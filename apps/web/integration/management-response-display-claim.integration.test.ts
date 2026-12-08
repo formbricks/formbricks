@@ -4,6 +4,7 @@ import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { createResponseWithQuotaEvaluation as createV1ManagementResponse } from "@/app/api/v1/management/responses/lib/response";
 import { createWorkspaceWithContactDirectory } from "@/integration/contact-directory-fixture";
 import { resetDb } from "@/integration/reset-db";
+import { updateResponseWithQuotaEvaluation as updateV2ManagementResponse } from "@/modules/api/v2/management/responses/[responseId]/lib/response";
 import { createResponseWithQuotaEvaluation as createV2ManagementResponse } from "@/modules/api/v2/management/responses/lib/response";
 import { ZResponseInput as ZV2ManagementResponseInput } from "@/modules/api/v2/management/responses/types/responses";
 
@@ -104,5 +105,60 @@ describe("management response creates with an already-claimed display (ENG-2241)
 
     expect(v1.displayId).toBe(freeDisplayId);
     expect(v2.ok && v2.data.displayId).toBe(secondFree.id);
+  });
+});
+
+describe("v2 management response update with the route's tenant anchor (ENG-2241)", () => {
+  // A partial PUT body: the update writes exactly these columns, and this directory is outside the
+  // typecheck, so the full `ZResponseUpdateSchema` shape is not needed here.
+  const updateBody = (displayId: string | null) => ({
+    finished: true,
+    data: {},
+    contactId: null,
+    displayId,
+  });
+
+  test("keeps the response's own display, refuses another response's, and refuses another survey's", async () => {
+    const { workspaceId, surveyId, claimedDisplayId, ownerId, freeDisplayId } = await seed();
+    const anchor = { workspaceId, surveyId };
+    const other = await prisma.response.create({ data: { surveyId, finished: true, data: {} } });
+    const otherSurvey = await prisma.survey.create({
+      data: { name: "ENG-2241 other survey", workspaceId, status: "inProgress" },
+    });
+    const otherSurveyDisplay = await prisma.display.create({ data: { surveyId: otherSurvey.id } });
+    const displayNotFound = {
+      ok: false,
+      error: { type: "not_found", details: [{ field: "displayId", issue: "not found" }] },
+    };
+
+    // Re-sending the response's own display is an idempotent PUT.
+    const own = await updateV2ManagementResponse(ownerId, anchor, updateBody(claimedDisplayId));
+    expect(own.ok && own.data.displayId).toBe(claimedDisplayId);
+
+    await expect(updateV2ManagementResponse(other.id, anchor, updateBody(claimedDisplayId))).resolves.toEqual(
+      displayNotFound
+    );
+    await expect(
+      updateV2ManagementResponse(other.id, anchor, updateBody(otherSurveyDisplay.id))
+    ).resolves.toEqual(displayNotFound);
+    await expectClaimUntouched(surveyId, claimedDisplayId, ownerId);
+
+    const linked = await updateV2ManagementResponse(other.id, anchor, updateBody(freeDisplayId));
+    expect(linked.ok && linked.data.displayId).toBe(freeDisplayId);
+  });
+
+  test("answers not-found for a response that no longer exists", async () => {
+    const { workspaceId, surveyId, freeDisplayId } = await seed();
+
+    await expect(
+      updateV2ManagementResponse(
+        "clqnfg59i000208i426pb4wcv",
+        { workspaceId, surveyId },
+        updateBody(freeDisplayId)
+      )
+    ).resolves.toEqual({
+      ok: false,
+      error: { type: "not_found", details: [{ field: "response", issue: "not found" }] },
+    });
   });
 });

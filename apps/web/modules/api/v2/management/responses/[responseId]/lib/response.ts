@@ -157,10 +157,15 @@ const notFound = (field: string): ApiErrorResponseV2 => ({
 /** Either the request-scoped transaction client or the shared one — both satisfy these reads. */
 type ResponseDbClient = Prisma.TransactionClient | typeof prisma;
 
-/** The response's own tenant anchor, loaded once and shared by the FK checks below. */
-type ResponseTenantAnchor = {
+/**
+ * The response's own tenant anchor, as the PUT route already resolved it before calling the update
+ * (`getWorkspaceId` and `getResponse`). Neither value can change under the update: `surveyId` is not
+ * updatable (omitted from the schema) and a survey never moves to another workspace, so the link checks
+ * below can trust it without re-reading the row inside the transaction.
+ */
+export type TResponseTenantAnchor = {
+  workspaceId: string;
   surveyId: string;
-  survey: { workspaceId: string };
 };
 
 /** Rejects a contact that is not in the response's own workspace. */
@@ -193,7 +198,7 @@ const validateContactScope = async (
 const validateDisplayScope = async (
   displayId: string,
   responseId: string,
-  anchor: ResponseTenantAnchor,
+  anchor: TResponseTenantAnchor,
   prismaClient: ResponseDbClient
 ): Promise<ApiErrorResponseV2 | null> => {
   let display: Awaited<ReturnType<typeof getDisplayForResponseValidation>>;
@@ -208,7 +213,7 @@ const validateDisplayScope = async (
 
   const isUsable =
     display !== null &&
-    display.workspaceId === anchor.survey.workspaceId &&
+    display.workspaceId === anchor.workspaceId &&
     display.surveyId === anchor.surveyId &&
     (display.responseId === null || display.responseId === responseId);
 
@@ -222,31 +227,20 @@ const validateDisplayScope = async (
  * another tenant's contact or display (cross-tenant BOLA). surveyId is not updatable (omitted from
  * the schema), so the response's workspace anchor is stable.
  *
- * Returns null when there is nothing to reject. When neither FK is supplied the tenant lookup is
- * skipped entirely; a missing response is still surfaced as a 404 by the update's
- * PrismaClientKnownRequestError handler.
+ * Returns null when there is nothing to reject. The anchor comes from the caller (see
+ * `TResponseTenantAnchor`), so no FK needs a read of the response itself; a response deleted in the
+ * meantime is still surfaced as a 404 by the update's PrismaClientKnownRequestError handler.
  */
 const validateResponseLinkScope = async (
   responseId: string,
+  anchor: TResponseTenantAnchor,
   responseInput: z.infer<typeof ZResponseUpdateSchema>,
   prismaClient: ResponseDbClient
 ): Promise<ApiErrorResponseV2 | null> => {
-  if (!responseInput.contactId && !responseInput.displayId) {
-    return null;
-  }
-
-  const anchor = await prismaClient.response.findUnique({
-    where: { id: responseId },
-    select: { surveyId: true, survey: { select: { workspaceId: true } } },
-  });
-  if (!anchor) {
-    return notFound("response");
-  }
-
   if (responseInput.contactId) {
     const contactError = await validateContactScope(
       responseInput.contactId,
-      anchor.survey.workspaceId,
+      anchor.workspaceId,
       prismaClient
     );
     if (contactError) {
@@ -263,13 +257,14 @@ const validateResponseLinkScope = async (
 
 export const updateResponse = async (
   responseId: string,
+  anchor: TResponseTenantAnchor,
   responseInput: z.infer<typeof ZResponseUpdateSchema>,
   tx?: Prisma.TransactionClient
 ): Promise<Result<Response, ApiErrorResponseV2>> => {
   try {
     const prismaClient = tx ?? prisma;
 
-    const linkScopeError = await validateResponseLinkScope(responseId, responseInput, prismaClient);
+    const linkScopeError = await validateResponseLinkScope(responseId, anchor, responseInput, prismaClient);
     if (linkScopeError) {
       return err(linkScopeError);
     }
@@ -324,19 +319,20 @@ export const updateResponse = async (
 };
 
 /**
- * `surveyId` is the stored response's survey, as the route already loaded it — passed in so the quota
- * definitions are read before the transaction opens. Evaluation still checks it against the updated
+ * `anchor` is the stored response's workspace and survey, as the route already loaded them — passed in
+ * so the quota definitions are read before the transaction opens and the link checks need no read of
+ * the response row. Evaluation still checks it against the updated
  * row and skips on a mismatch.
  */
 export const updateResponseWithQuotaEvaluation = async (
   responseId: string,
-  surveyId: string,
+  anchor: TResponseTenantAnchor,
   responseInput: z.infer<typeof ZResponseUpdateSchema>
 ): Promise<Result<Response, ApiErrorResponseV2>> => {
-  const quotaContext = await loadQuotaEvaluationContext(surveyId);
+  const quotaContext = await loadQuotaEvaluationContext(anchor.surveyId);
 
   const txResponse = await prisma.$transaction<Result<Response, ApiErrorResponseV2>>(async (tx) => {
-    const responseResult = await updateResponse(responseId, responseInput, tx);
+    const responseResult = await updateResponse(responseId, anchor, responseInput, tx);
 
     if (!responseResult.ok) {
       return responseResult;
