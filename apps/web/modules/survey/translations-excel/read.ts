@@ -9,6 +9,7 @@ import {
   TRANSLATIONS_INFO_SHEET,
   TRANSLATIONS_KIND,
   TRANSLATIONS_LOCATOR_HEADER,
+  TRANSLATIONS_MAX_ROWS,
   TRANSLATIONS_SHEET,
   clipEcho,
   hasDefaultMarker,
@@ -55,8 +56,14 @@ const parseSheets = (book: XLSX.WorkBook): TParsedSheet[] =>
     if (name.toLowerCase() === TRANSLATIONS_INFO_SHEET.toLowerCase()) return [];
     const sheet = book.Sheets[name];
     if (!sheet) return [];
-    const { origin, rows } = readSheetText(sheet);
-    const headerIndex = rows.findIndex((row) => row.some(isLocatorHeader));
+    const { origin, rows } = readSheetText(sheet, { maxRows: TRANSLATIONS_MAX_ROWS });
+    // The header is the row that names both columns; a title or note row that happens to say "Locator"
+    // alone is skipped. A sheet that only has the Locator header still reads, so a deleted default marker
+    // gets its own error.
+    const marked = rows.findIndex(
+      (row) => row.some(isLocatorHeader) && row.some((cell) => hasDefaultMarker(cell))
+    );
+    const headerIndex = marked >= 0 ? marked : rows.findIndex((row) => row.some(isLocatorHeader));
     if (headerIndex < 0) return [];
     return [{ name, origin, rows, headerIndex }];
   });
@@ -382,6 +389,21 @@ const hasDefaultHeader = (sheet: TParsedSheet): boolean =>
   (sheet.rows[sheet.headerIndex] ?? []).some((cell) => hasDefaultMarker(cell));
 
 /**
+ * Whether a sheet's Locator column holds at least one cell that reads as a translations Locator: the
+ * evidence a sheet named `Translations` needs before it is taken for a translations workbook whose
+ * default marker was deleted, rather than another tool's lookup table with a column of that name.
+ * Bounded to the rows a real sheet names its first texts in.
+ */
+const hasLocatorValues = (sheet: TParsedSheet): boolean => {
+  const header = sheet.rows[sheet.headerIndex] ?? [];
+  const locatorColumn = header.findIndex(isLocatorHeader);
+  if (locatorColumn < 0) return false;
+  return sheet.rows
+    .slice(sheet.headerIndex + 1, sheet.headerIndex + 21)
+    .some((row) => canonicalLocator((row[locatorColumn] ?? "").trim()) !== null);
+};
+
+/**
  * Whether a sheet called `Translations` is a broken translations workbook rather than another tool's
  * tab of that name: it keeps the default marker the writer puts on the first language header. Its rows
  * are read here only when no Locator-bearing sheet was found; a sheet past the limits is not ours.
@@ -393,7 +415,7 @@ const namedSheetLooksTranslations = (book: XLSX.WorkBook): boolean => {
   const sheet = name === undefined ? undefined : book.Sheets[name];
   if (!sheet) return false;
   try {
-    const { rows } = readSheetText(sheet);
+    const { rows } = readSheetText(sheet, { maxRows: TRANSLATIONS_MAX_ROWS });
     return rows.slice(0, 10).some((row) => row.some((cell) => hasDefaultMarker(cell)));
   } catch {
     return false;
@@ -402,8 +424,10 @@ const namedSheetLooksTranslations = (book: XLSX.WorkBook): boolean => {
 
 /**
  * A `Locator` cell alone is not enough: a survey question can be called "Locator". A translations sheet
- * is named `Translations`, is named by an Info sheet whose kind is `translations`, or carries the default
- * marker on one of its language headers. This keeps a survey export from being read as a broken file.
+ * is named by an Info sheet whose kind is `translations`, carries the default marker on one of its
+ * language headers, or is named `Translations` and holds actual translation Locators. The name alone only
+ * ranks a sheet; it does not make the workbook one, so another tool's `Translations` tab still imports as
+ * a document. This keeps a survey export from being read as a broken file.
  */
 const findTranslationsSheet = (
   book: XLSX.WorkBook,
@@ -412,12 +436,12 @@ const findTranslationsSheet = (
 ): { sheet: TParsedSheet; named: boolean; fromInfo: boolean } => {
   const named = book.SheetNames.some((name) => name.toLowerCase() === TRANSLATIONS_SHEET.toLowerCase());
   const fromInfo = info?.kind === TRANSLATIONS_KIND;
-  const namedCandidates = sheets.filter(isTranslationsSheetName);
-  const candidates =
-    namedCandidates.length > 0
-      ? namedCandidates
-      : sheets.filter((sheet) => fromInfo || hasDefaultHeader(sheet));
-  if (candidates.length === 0) {
+  const corroborated = (sheet: TParsedSheet): boolean =>
+    fromInfo || hasDefaultHeader(sheet) || (isTranslationsSheetName(sheet) && hasLocatorValues(sheet));
+  const candidates = sheets.filter(corroborated);
+  const namedCandidates = candidates.filter(isTranslationsSheetName);
+  const chosen = namedCandidates.length > 0 ? namedCandidates : candidates;
+  if (chosen.length === 0) {
     // A sheet the Info sheet names but the read could not find is a renamed or moved sheet, not a
     // workbook that is no translations file. A sheet that only carries the name gets the precise
     // error when it still looks like a translations file; another tool's tab of that name is not one.
@@ -438,13 +462,13 @@ const findTranslationsSheet = (
     }
     throw notTranslationsError(book, "The workbook is not a translations file");
   }
-  if (candidates.length > 1) {
+  if (chosen.length > 1) {
     throw new TranslationsFileError(
       "not_translations",
       "The workbook has more than one sheet that looks like a translations file"
     );
   }
-  const sheet = candidates[0];
+  const sheet = chosen[0];
   if (!sheet) throw notTranslationsError(book, "The workbook is not a translations file");
   return { sheet, named, fromInfo };
 };

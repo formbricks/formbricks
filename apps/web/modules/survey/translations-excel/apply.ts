@@ -29,6 +29,12 @@ export interface TTranslationsCreatedLanguages {
 }
 
 /**
+ * Languages one Apply creates at once. Enough that a multi-language workbook does not hold the dialog open
+ * for one request after another, and low enough to stay under the languages endpoint's rate limit.
+ */
+const LANGUAGE_CREATE_CONCURRENCY = 3;
+
+/**
  * Create the workspace languages the preview needs, before the survey is touched. A failed creation is
  * reported and its column skipped; the rest of the workbook still applies.
  */
@@ -39,23 +45,34 @@ export const createPreviewLanguages = async ({
   preview: TTranslationsPreview;
   createWorkspaceLanguage: (code: string) => Promise<Language>;
 }): Promise<TTranslationsCreatedLanguages> => {
+  const codes = preview.languages
+    .filter((language) => language.status === "create-in-workspace")
+    .map((language) => language.canonicalCode);
   const created = new Map<string, Language>();
-  const failedCodes = new Set<string>();
-  const issues: TTranslationsIssue[] = [];
-  for (const language of preview.languages) {
-    if (language.status !== "create-in-workspace") continue;
-    try {
-      created.set(language.canonicalCode, await createWorkspaceLanguage(language.canonicalCode));
-    } catch {
-      failedCodes.add(language.canonicalCode);
-      issues.push({
-        code: "language_not_in_workspace",
-        severity: "warning",
-        language: language.code,
-        params: { code: language.canonicalCode, reason: "create_failed" },
-      });
+
+  for (let start = 0; start < codes.length; start += LANGUAGE_CREATE_CONCURRENCY) {
+    const chunk = codes.slice(start, start + LANGUAGE_CREATE_CONCURRENCY);
+    const results = await Promise.allSettled(
+      chunk.map(async (code) => [code, await createWorkspaceLanguage(code)] as const)
+    );
+    for (const result of results) {
+      if (result.status === "fulfilled") created.set(...result.value);
     }
   }
+
+  const failedCodes = new Set(codes.filter((code) => !created.has(code)));
+  const issues = preview.languages.flatMap((language): TTranslationsIssue[] =>
+    language.status === "create-in-workspace" && failedCodes.has(language.canonicalCode)
+      ? [
+          {
+            code: "language_not_in_workspace",
+            severity: "warning",
+            language: language.code,
+            params: { code: language.canonicalCode, reason: "create_failed" },
+          },
+        ]
+      : []
+  );
   return { created, failedCodes, issues };
 };
 

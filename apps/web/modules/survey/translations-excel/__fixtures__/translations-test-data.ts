@@ -59,6 +59,7 @@ export const readOf = (
   info: null,
   issues: [],
   truncatedSuffix: TRUNCATED,
+  fallbackDefault: "Please specify",
 });
 
 export const previewOf = (
@@ -69,12 +70,14 @@ export const previewOf = (
     workspaceLanguages = [] as Language[],
     canManageWorkspace = false,
     fallbackDefault = "Please specify",
+    includeSource = false,
   }: {
     localSurvey?: TSurvey;
     persistedSurvey?: TSurvey;
     workspaceLanguages?: Language[];
     canManageWorkspace?: boolean;
     fallbackDefault?: string;
+    includeSource?: boolean;
   } = {}
 ) =>
   buildTranslationsPreview({
@@ -84,4 +87,5 @@ export const previewOf = (
     workspaceLanguages,
     canManageWorkspace,
     fallbackDefault,
+    includeSource,
   });

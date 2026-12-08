@@ -222,7 +222,11 @@ export async function previewTranslationsOperation({
 
       const allowExternalUrls = await getExternalUrlsPermission(authResult.organizationId);
       const fileLocale = AVAILABLE_LOCALES.find((locale) => locale === read.info?.locale) ?? DEFAULT_LOCALE;
-      const truncatedSuffix = (await getTranslate(fileLocale))("workspace.surveys.export.excel.truncated");
+      const translate = await getTranslate(fileLocale);
+      const truncatedSuffix = translate("workspace.surveys.export.excel.truncated");
+      // In the file's locale: an unset Other placeholder's cell carries the exporting editor's fallback, and
+      // the preview tells that echo apart from a source edit by comparing it with this string.
+      const fallbackDefault = translate("workspace.surveys.edit.please_specify");
       const { rows, issues } = await sanitizeReadRows({
         read,
         allowExternalUrls,
@@ -235,6 +239,7 @@ export async function previewTranslationsOperation({
         info: read.info,
         issues,
         truncatedSuffix,
+        fallbackDefault,
       };
       log.info({ statusCode: 200, workspaceId }, "Translations file parsed");
       return successResponse(preview, { requestId, cache: "private, no-store" });

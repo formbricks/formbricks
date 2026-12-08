@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
 import type { TSurvey } from "@formbricks/types/surveys/types";
+import { EXCEL_EXPORT_MAX_CELL_CHARS } from "@/modules/survey/excel-export/limits";
 import {
   SURVEY,
+  TRUNCATED,
   columns,
   headlineOf,
   languageOf,
@@ -286,13 +288,16 @@ describe("buildTranslationsPreview", () => {
         row("survey > blocks[block-1] > buttonLabel", { de: { raw: "Hallo" } }),
         row("survey > elements[open] > headline", {
           en: { raw: "What should we improve?" },
-          de: { raw: "Was sollen wir verbessern?" },
+          de: { raw: "Was sollten wir ändern?" },
         }),
       ]),
       { localSurvey: survey }
     );
 
-    expect(preview.translationChanges).toHaveLength(1);
+    // A changed value on the ambiguous row: resolving it to the first match would produce a change.
+    expect(preview.translationChanges).toEqual([
+      expect.objectContaining({ locator: "survey > blocks[block-1] > buttonLabel" }),
+    ]);
     expect(preview.issues).toContainEqual(
       expect.objectContaining({
         code: "locator_skipped",
@@ -323,6 +328,85 @@ describe("buildTranslationsPreview", () => {
         expect.objectContaining({ language: "default", next: "Bitte angeben" })
       );
     }
+  });
+
+  test("skips a cell the export cut even after the survey text was shortened", () => {
+    const survey = structuredClone(SURVEY);
+    const open = survey.blocks[0]?.elements.find((element) => element.id === "open") as unknown as {
+      headline: Record<string, string>;
+    };
+    open.headline = { default: "What should we improve?", de: "Kurz" };
+    const cut = `${"x".repeat(EXCEL_EXPORT_MAX_CELL_CHARS - TRUNCATED.length)}${TRUNCATED}`;
+    const preview = previewOf(
+      readOf([
+        row("survey > elements[open] > headline", {
+          en: { raw: "What should we improve?" },
+          de: { raw: cut },
+        }),
+      ]),
+      { localSurvey: survey }
+    );
+
+    expect(preview.translationChanges).toEqual([]);
+    expect(preview.issues).toContainEqual(
+      expect.objectContaining({ code: "cell_truncated", language: "de" })
+    );
+  });
+
+  test("checks a translation's recalls against the source edit Apply will write", () => {
+    const locator = "survey > elements[consent] > headline";
+    const read = readOf([
+      row(locator, {
+        en: { raw: "Hi #recall:payload.email/fallback:friend#" },
+        de: { raw: "Hallo #recall:payload.email/fallback:Freund#" },
+      }),
+    ]);
+
+    // The stored source has no recall; only the approved source edit brings it.
+    expect(previewOf(read, { includeSource: false }).translationChanges).toEqual([]);
+    expect(previewOf(read, { includeSource: true }).translationChanges).toHaveLength(1);
+  });
+
+  test("skips a translation whose recall the approved source edit removes", () => {
+    const survey = structuredClone(SURVEY);
+    const consent = survey.blocks
+      .flatMap((block) => block.elements)
+      .find((element) => element.id === "consent") as unknown as { headline: Record<string, string> };
+    consent.headline.default = "Hi #recall:payload.email/fallback:friend#";
+    const read = readOf([
+      row("survey > elements[consent] > headline", {
+        en: { raw: "Terms" },
+        de: { raw: "Hallo #recall:payload.email/fallback:Freund#" },
+      }),
+    ]);
+
+    expect(previewOf(read, { localSurvey: survey, includeSource: false }).translationChanges).toHaveLength(1);
+    const withSource = previewOf(read, { localSurvey: survey, includeSource: true });
+    expect(withSource.translationChanges).toEqual([]);
+    expect(withSource.issues).toContainEqual(
+      expect.objectContaining({ code: "recall_tokens_changed", language: "de" })
+    );
+  });
+
+  test("recognizes the exporter's Other fallback written in another locale", () => {
+    const survey = structuredClone(SURVEY);
+    const single = survey.blocks[0]?.elements.find((element) => element.id === "single") as unknown as {
+      otherOptionPlaceholder?: Record<string, string>;
+    };
+    single.otherOptionPlaceholder = { default: "", de: "Erzähl mehr" };
+    const read = {
+      ...readOf([
+        row("survey > elements[single] > otherOptionPlaceholder", {
+          en: { raw: "Bitte angeben" },
+          de: { raw: "Erzähl mehr" },
+        }),
+      ]),
+      fallbackDefault: "Bitte angeben",
+    };
+
+    const preview = previewOf(read, { localSurvey: survey, fallbackDefault: "Please specify" });
+
+    expect(preview.sourceChanges).toEqual([]);
   });
 
   test("keeps translations but skips source changes when the survey's default changed", () => {

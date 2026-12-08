@@ -9,6 +9,7 @@ const read: TTranslationsPreviewRead = {
   info: null,
   issues: [],
   truncatedSuffix: " [truncated]",
+  fallbackDefault: "Please specify",
 };
 
 const file = () => new File(["xlsx-bytes"], "translations.xlsx");

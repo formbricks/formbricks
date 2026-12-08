@@ -133,6 +133,8 @@ export interface TTranslationsPreviewRead {
   issues: TTranslationsIssue[];
   /** What the exporting file appends to a cell cut at Excel's limit, in the file's own locale. */
   truncatedSuffix: string;
+  /** The editor's "please specify" fallback in the exporting file's locale: what an unset Other cell holds. */
+  fallbackDefault: string;
 }
 
 /** The client-side preview model: what the file would change in the editor's `localSurvey`. */

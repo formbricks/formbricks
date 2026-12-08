@@ -143,6 +143,23 @@ describe("getExcelExportArchiveKind: the translations workbook", () => {
     expect(kindOf(renamed)).toBe("translations");
   });
 
+  test("tells it by the named Translations sheet below a cover sheet, with its Info sheet removed", () => {
+    const book = XLSX.read(translations(), { type: "array" });
+    const translationsSheet = book.Sheets.Translations;
+    const infoSheet = book.Sheets.Info;
+    if (!translationsSheet || !infoSheet) throw new Error("fixture sheets missing");
+    // A cover sheet inserted first, and the optional Info sheet removed: only the sheet's name is left.
+    book.SheetNames.unshift("Cover");
+    book.Sheets.Cover = XLSX.utils.aoa_to_sheet([["Translations for the launch survey"]]);
+    book.SheetNames = book.SheetNames.filter((name) => name !== "Info");
+    delete book.Sheets.Info;
+    const covered = new Uint8Array(
+      XLSX.write(book, { type: "buffer", bookType: "xlsx", bookSST: true }) as Buffer
+    );
+
+    expect(kindOf(covered)).toBe("translations");
+  });
+
   test("does not call a survey export or a random Locator sheet a translations file", () => {
     expect(kindOf(exported())).toBe("export");
     expect(kindOf(workbookOf({ Sheet1: [["Locator"], ["Just a note"]] }))).toBe("other");

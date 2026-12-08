@@ -13,6 +13,7 @@ import {
   TRANSLATIONS_INFO_SHEET,
   TRANSLATIONS_KIND,
   TRANSLATIONS_LOCATOR_HEADER,
+  TRANSLATIONS_SHEET,
   hasDefaultMarker,
 } from "@/modules/survey/translations-excel/format";
 
@@ -161,15 +162,20 @@ const sheetHasTranslationsMarkers = (sheet: Element, cellsOfSheet: TCellsOfSheet
 };
 
 /**
- * A translations workbook (ENG-4009) has no `formbricks` meta sheet; tell it by the Info sheet's kind or
- * the first sheet's header markers. A survey export has the meta sheet and is never passed here, so a
- * question called "Locator" cannot misclassify it. Only those two sheets are read, and only their first
- * rows: the file may be a large questionnaire, and this hint must not walk it cell by cell.
+ * A translations workbook (ENG-4009) has no `formbricks` meta sheet; tell it by the Info sheet's kind, the
+ * first sheet's header markers, or the sheet named `Translations` when a cover sheet was inserted ahead of
+ * it. A survey export has the meta sheet and is never passed here, so a question called "Locator" cannot
+ * misclassify it. Only those sheets are read, and only their first rows: the file may be a large
+ * questionnaire, and this hint must not walk it cell by cell.
  */
 const isTranslationsArchive = (sheets: Element[], cellsOfSheet: TCellsOfSheet): boolean => {
   if (infoSaysTranslations(sheets, cellsOfSheet)) return true;
   const first = sheets[0];
-  return first ? sheetHasTranslationsMarkers(first, cellsOfSheet) : false;
+  if (first && sheetHasTranslationsMarkers(first, cellsOfSheet)) return true;
+  const named = sheets.find(
+    (sheet) => sheet.getAttribute("name")?.toLowerCase() === TRANSLATIONS_SHEET.toLowerCase()
+  );
+  return named !== undefined && named !== first && sheetHasTranslationsMarkers(named, cellsOfSheet);
 };
 
 /** What an opened archive is laid out as; see `TExcelExportFileKind`. */

@@ -68,6 +68,26 @@ describe("translations locator", () => {
     expect(canonicalLocator("survey > elements[%5D] > headline")).toBe("survey > elements[%5D] > headline");
   });
 
+  test("keeps an id exactly as decoded, whitespace and empty included", () => {
+    expect(canonicalLocator("survey > elements[single] > choices[%20] > label")).toBe(
+      "survey > elements[single] > choices[%20] > label"
+    );
+    expect(canonicalLocator("survey > elements[single] > choices[] > label")).toBe(
+      "survey > elements[single] > choices[] > label"
+    );
+
+    const text = textOf("element.single.choice.no.label");
+    const space = {
+      ...text,
+      field: { kind: "choice" as const, choiceId: " ", index: 0, property: "label" as const },
+    };
+    expect(canonicalLocator(locatorOf(space))).toBe("survey > elements[single] > choices[%20] > label");
+  });
+
+  test("refuses a malformed escape in an id", () => {
+    expect(canonicalLocator("survey > elements[single] > choices[%E0%A4%A] > label")).toBeNull();
+  });
+
   test("indexes every walked text once, and leaves an ambiguous locator out", () => {
     const index = indexSurveyTextsByLocator(SURVEY);
 

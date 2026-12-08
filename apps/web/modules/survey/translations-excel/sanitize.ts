@@ -1,6 +1,6 @@
 import DOMPurify from "isomorphic-dompurify";
 import { SURVEY_HTML_SANITIZE_CONFIG, sanitizeSurveyHtml } from "@formbricks/survey-ui/sanitize";
-import { getTextContent, isValidHTML } from "@formbricks/types/surveys/validation";
+import { isValidHTML } from "@formbricks/types/surveys/validation";
 import { isTextWithinImportLimits, sanitizeText } from "@/modules/survey/import/core/sanitize-text";
 import type { TTranslationsIssue, TTranslationsIssueCode } from "./types";
 
@@ -60,11 +60,8 @@ const NO_LINKS_CONFIG = {
   ),
 };
 
-/**
- * The words an HTML fragment renders, with its entities decoded (`5 &lt; 10` → `5 < 10`). The wrapper gives
- * the shared helper an element to parse, which is how it takes the text-content path.
- */
-const decodedText = (fragment: string): string => getTextContent(`<p>${fragment}</p>`);
+/** A rich-text value with no element as one paragraph the renderer shows, characters rather than entities. */
+const asParagraph = (text: string): string => `<p>${text}</p>`;
 
 export type TSanitizedTranslationCell = { tooLong: true } | { value: string; issues: TTranslationsIssue[] };
 
@@ -119,14 +116,11 @@ const sanitizeRichTextCell = (
     value = DOMPurify.sanitize(value, NO_LINKS_CONFIG);
     issues.push(warning("link_stripped", { reason: "external_urls_not_allowed" }));
   }
-  // The renderer shows a value with no element as plain text, so an entity-encoded value would show the
-  // entities: a translator's `5 < 10` would read back as `5 &lt; 10`. Only flatten words that stay words:
-  // decoding escaped markup (`&lt;b&gt;`) would store real markup, which changes what the text means and
-  // gives the readers that sanitize with another profile (Manage translations) an image or a form to draw.
-  if (issues.length === 0 && !isValidHTML(value)) {
-    const decoded = decodedText(value);
-    if (!isValidHTML(decoded)) value = decoded;
-  }
+  // The rich-text model stores HTML, and the renderer shows a value with no element as plain text, where
+  // entity-encoded characters stay visible (`5 &lt; 10`). Wrapping the words in a paragraph keeps them rich
+  // text: the renderer shows the characters, and escaped markup (`&lt;b&gt;`) stays literal because entities
+  // are decoded after tokenizing. An empty result stays empty, so removing all of a cell's content skips it.
+  if (!isValidHTML(value) && value.trim() !== "") value = asParagraph(value);
   return { value, issues };
 };
 

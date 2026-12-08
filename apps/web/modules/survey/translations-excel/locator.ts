@@ -82,7 +82,7 @@ export const locatorOf = (text: TSurveyText): string => {
   return segments.map(renderSegment).join(SEGMENT_SEPARATOR);
 };
 
-const SEGMENT_PATTERN = /^([A-Za-z][A-Za-z0-9]*)(?:\[([^\]]+)\])?$/;
+const SEGMENT_PATTERN = /^([A-Za-z][A-Za-z0-9]*)(?:\[([^\]]*)\])?$/;
 
 const parseSegment = (raw: string): TLocatorSegment | null => {
   const match = SEGMENT_PATTERN.exec(raw.trim());
@@ -90,10 +90,11 @@ const parseSegment = (raw: string): TLocatorSegment | null => {
   const [, name, encodedId] = match;
   if (!name) return null;
   if (encodedId === undefined) return { name, id: null };
+  // The id is kept exactly as decoded, whitespace included: a survey id can be any string, and `[%20]` names
+  // an id of one space. The pattern's `[^\]]*` keeps a literal `]` out of the id, so an encoded one (`%5D`)
+  // round-trips without ending the segment early, and a malformed escape is refused by `decodeId`.
   const id = decodeId(encodedId);
-  // The encoded id cannot end the segment early: `[^\]]+` already stops at the first literal `]`, so an
-  // id that holds one round-trips as `%5D` and needs no refusal of its own.
-  if (!id?.trim()) return null;
+  if (id === null) return null;
   return { name, id: encodeId(id) };
 };
 

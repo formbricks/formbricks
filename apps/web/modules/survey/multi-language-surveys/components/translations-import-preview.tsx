@@ -5,9 +5,11 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { Language } from "@formbricks/database/prisma-browser";
+import { normalizeLanguageCode } from "@formbricks/i18n-utils/canonical";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { reviveTimestamps } from "@/modules/api/lib/json-timestamps";
-import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import { getWorkspaceLanguages } from "@/modules/survey/editor/lib/api-client";
 import { applyTranslationsPreview, createPreviewLanguages } from "@/modules/survey/translations-excel/apply";
 import { clipEcho } from "@/modules/survey/translations-excel/format";
 import {
@@ -15,6 +17,7 @@ import {
   TranslationsPreviewError,
   buildTranslationsPreview,
 } from "@/modules/survey/translations-excel/preview";
+import type { TTranslationsPreviewRead } from "@/modules/survey/translations-excel/types";
 import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import { Checkbox } from "@/modules/ui/components/checkbox";
@@ -105,10 +108,13 @@ const SourceSection = ({
   preview,
   includeSource,
   setIncludeSource,
+  disabled,
 }: Readonly<{
   preview: TTranslationsPreview;
   includeSource: boolean;
   setIncludeSource: (include: boolean) => void;
+  /** Apply is in flight: the choice it is using must not change under it. */
+  disabled: boolean;
 }>) => {
   const { t } = useTranslation();
   if (preview.sourceChanges.length === 0) return null;
@@ -123,6 +129,7 @@ const SourceSection = ({
         <Checkbox
           id="translations-import-source-checkbox"
           checked={includeSource}
+          disabled={disabled}
           onCheckedChange={(checked) => setIncludeSource(checked === true)}
         />
         <div className="space-y-0.5">
@@ -223,10 +230,12 @@ const ReadyBody = ({
   preview,
   includeSource,
   setIncludeSource,
+  isApplying,
 }: Readonly<{
   preview: TTranslationsPreview;
   includeSource: boolean;
   setIncludeSource: (include: boolean) => void;
+  isApplying: boolean;
 }>) => {
   const { t } = useTranslation();
   return (
@@ -247,7 +256,12 @@ const ReadyBody = ({
         </Alert>
       ) : null}
       <LanguagesSection preview={preview} />
-      <SourceSection preview={preview} includeSource={includeSource} setIncludeSource={setIncludeSource} />
+      <SourceSection
+        preview={preview}
+        includeSource={includeSource}
+        setIncludeSource={setIncludeSource}
+        disabled={isApplying}
+      />
       <ChangesSection preview={preview} />
       <FlaggedSection preview={preview} />
       <NotesSection preview={preview} />
@@ -272,6 +286,7 @@ export const TranslationsImportLoader = ({
 }: Readonly<TranslationsImportLoaderProps>) => {
   const { t } = useTranslation();
   const [state, setState] = useState<TPreviewState>({ status: "loading" });
+  const [read, setRead] = useState<TTranslationsPreviewRead | null>(null);
   const [includeSource, setIncludeSource] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
   const isMounted = useRef(true);
@@ -308,17 +323,9 @@ export const TranslationsImportLoader = ({
       file,
       signal: controller.signal,
     })
-      .then((read) => {
+      .then((next) => {
         if (controller.signal.aborted) return;
-        const preview = buildTranslationsPreview({
-          localSurvey: context.localSurvey,
-          persistedSurvey: context.persistedSurvey,
-          read,
-          workspaceLanguages: context.workspaceLanguages,
-          canManageWorkspace: context.canManageWorkspace,
-          fallbackDefault: context.fallbackDefault,
-        });
-        setState({ status: "ready", preview });
+        setRead(next);
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
@@ -326,6 +333,27 @@ export const TranslationsImportLoader = ({
       });
     return () => controller.abort();
   }, [file]);
+
+  // The preview is a pure function of the file and the editor state it was chosen in, so it is rebuilt when
+  // the source checkbox changes: a translation's recalls are checked against the source Apply will write.
+  useEffect(() => {
+    if (!read) return;
+    const context = contextAtUpload.current;
+    try {
+      const preview = buildTranslationsPreview({
+        localSurvey: context.localSurvey,
+        persistedSurvey: context.persistedSurvey,
+        read,
+        workspaceLanguages: context.workspaceLanguages,
+        canManageWorkspace: context.canManageWorkspace,
+        fallbackDefault: context.fallbackDefault,
+        includeSource,
+      });
+      setState({ status: "ready", preview });
+    } catch (error) {
+      setState({ status: "error", error });
+    }
+  }, [read, includeSource]);
 
   const errorMessage = (error: unknown): string => {
     if (error instanceof TranslationsPreviewError) {
@@ -352,13 +380,31 @@ export const TranslationsImportLoader = ({
       const createdLanguages = await createPreviewLanguages({
         preview: state.preview,
         createWorkspaceLanguage: async (code) => {
-          const created = await createLanguage(context.localSurvey.workspaceId, { code, alias: null });
-          const language: Language = {
-            ...reviveTimestamps(created),
-            workspaceId: context.localSurvey.workspaceId,
-          };
-          onWorkspaceLanguageCreated(language);
-          return language;
+          const workspaceId = context.localSurvey.workspaceId;
+          try {
+            const created = await createLanguage(workspaceId, { code, alias: null });
+            const language: Language = {
+              ...reviveTimestamps(created),
+              workspaceId,
+            };
+            onWorkspaceLanguageCreated(language);
+            return language;
+          } catch (error) {
+            // Another editor created this language after the upload (or the create landed and its answer
+            // was lost): use the workspace's copy instead of dropping the whole column.
+            if (error instanceof V3ApiError && error.status === 409) {
+              const wanted = normalizeLanguageCode(code);
+              const match = (await getWorkspaceLanguages(workspaceId)).find(
+                ({ code: existing }) =>
+                  existing === code || (wanted !== null && normalizeLanguageCode(existing) === wanted)
+              );
+              if (match) {
+                onWorkspaceLanguageCreated(match);
+                return match;
+              }
+            }
+            throw error;
+          }
         },
       });
       if (!isMounted.current) return;
@@ -417,7 +463,12 @@ export const TranslationsImportLoader = ({
         {state.status === "loading" ? <LoadingBody /> : null}
         {state.status === "error" ? <ErrorBody message={errorMessage(state.error)} /> : null}
         {preview ? (
-          <ReadyBody preview={preview} includeSource={includeSource} setIncludeSource={setIncludeSource} />
+          <ReadyBody
+            preview={preview}
+            includeSource={includeSource}
+            setIncludeSource={setIncludeSource}
+            isApplying={isApplying}
+          />
         ) : null}
       </DialogBody>
       <DialogFooter>

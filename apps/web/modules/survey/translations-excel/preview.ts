@@ -6,6 +6,7 @@ import { findLanguageCodesForDuplicateLabels } from "@formbricks/types/surveys/v
 import { addMultiLanguageLabels, extractLanguageCodes } from "@/lib/i18n/utils";
 import { createRecallTokenPattern, extractCompleteRecallIds } from "@/lib/utils/recall";
 import { isCutToFitCell, toCellText } from "@/modules/survey/excel-export/cell-text";
+import { EXCEL_EXPORT_MAX_CELL_CHARS } from "@/modules/survey/excel-export/limits";
 import { type TSurveyText, isOtherOptionPlaceholder } from "@/modules/survey/lib/survey-texts";
 import { isTranslationPathLocked } from "@/modules/survey/multi-language-surveys/lib/published-translation-lock";
 import { setTranslationAtPathMutable } from "@/modules/survey/multi-language-surveys/lib/utils";
@@ -101,6 +102,8 @@ type TPreviewBuildContext = {
   defaultMatches: boolean;
   /** What a text with no stored default (the Other placeholder) gets when a translation creates it. */
   fallbackDefault: string;
+  /** The fallback in the file's locale: what the export wrote into an unset Other placeholder's cell. */
+  fileFallback: string;
 };
 
 const pushIssue = (
@@ -125,17 +128,29 @@ const isEchoedSource = (text: TSurveyText, cell: { raw: string }, fallbackDefaul
  */
 const isIdentityLocator = (locator: string): boolean => locator.includes("[");
 
+/**
+ * Whether a cell is one the export cut at Excel's limit. `isCutToFitCell` reads a *text*: once the survey's
+ * text was shortened, the cell still holds the cut words and its marker, and writing it back would replace
+ * the complete text with a fragment. The marker only appears on cells the export cut, and a cut cell is the
+ * cell limit long.
+ */
+const isCutCell = (cell: string, truncatedSuffix: string): boolean =>
+  truncatedSuffix !== "" && cell.length >= EXCEL_EXPORT_MAX_CELL_CHARS - 1 && cell.endsWith(truncatedSuffix);
+
 /** One cell as a change, or `null` when it changes nothing. Pushes the reason when it is skipped. */
 const buildCellChange = ({
   row,
   mapping,
   text,
   context,
+  sourceNext,
 }: {
   row: TTranslationsPreviewRead["rows"][number];
   mapping: TTranslationsPreviewLanguage;
   text: TSurveyText;
   context: TPreviewBuildContext;
+  /** The source text Apply will write for this row, when the user approved its source edit. */
+  sourceNext?: string;
 }): { change: TTranslationsPreviewChange; isSource: boolean } | null => {
   const { read, localSurvey, persistedSurvey, issues } = context;
   const textKey = languageKeyOf(mapping);
@@ -152,8 +167,8 @@ const buildCellChange = ({
   if (cell.raw === toCellText(current, read.truncatedSuffix).trim()) return null;
   // The "Other" placeholder's default is the editor's fallback, not a stored source text; the file
   // carries it so the translator sees the words, but it must not become a source edit.
-  if (mapping.isDefault && isEchoedSource(text, cell, context.fallbackDefault)) return null;
-  if (isCutToFitCell(current)) {
+  if (mapping.isDefault && isEchoedSource(text, cell, context.fileFallback)) return null;
+  if (isCutToFitCell(current) || isCutCell(cell.raw, read.truncatedSuffix)) {
     pushIssue(issues, {
       code: "cell_truncated",
       row: row.row,
@@ -198,7 +213,9 @@ const buildCellChange = ({
     return { change, isSource: true };
   }
 
-  const allowedRecalls = new Set(extractCompleteRecallIds(text.value?.default ?? defaultValue));
+  // A translation may only recall what the source it will be read next to recalls: the approved source edit
+  // when there is one, the stored source otherwise.
+  const allowedRecalls = new Set(extractCompleteRecallIds(sourceNext ?? text.value?.default ?? defaultValue));
   if (recallIssue(next, allowedRecalls)) {
     pushIssue(issues, {
       code: "recall_tokens_changed",
@@ -211,12 +228,44 @@ const buildCellChange = ({
   return { change, isSource: false };
 };
 
+type TRowChanges = {
+  sourceChanges: TTranslationsPreviewChange[];
+  translationChanges: TTranslationsPreviewChange[];
+};
+
+/** One row's cells as changes: the source cell first, then translations checked against the source it writes. */
+const buildRowChanges = ({
+  row,
+  text,
+  context,
+  defaultMapping,
+  includeSource,
+}: {
+  row: TTranslationsPreviewRead["rows"][number];
+  text: TSurveyText;
+  context: TPreviewBuildContext;
+  defaultMapping: TTranslationsPreviewLanguage | undefined;
+  includeSource: boolean;
+}): TRowChanges => {
+  const changes: TRowChanges = { sourceChanges: [], translationChanges: [] };
+  const source = defaultMapping ? buildCellChange({ row, mapping: defaultMapping, text, context }) : null;
+  if (source) changes.sourceChanges.push(source.change);
+  const sourceNext = includeSource ? source?.change.next : undefined;
+  for (const mapping of context.languages) {
+    if (mapping.isDefault) continue;
+    const result = buildCellChange({ row, mapping, text, context, sourceNext });
+    if (result) changes.translationChanges.push(result.change);
+  }
+  return changes;
+};
+
 const buildChanges = (
   context: TPreviewBuildContext,
-  index: ReturnType<typeof indexSurveyTextsByLocator>
-): { sourceChanges: TTranslationsPreviewChange[]; translationChanges: TTranslationsPreviewChange[] } => {
-  const sourceChanges: TTranslationsPreviewChange[] = [];
-  const translationChanges: TTranslationsPreviewChange[] = [];
+  index: ReturnType<typeof indexSurveyTextsByLocator>,
+  includeSource: boolean
+): TRowChanges => {
+  const changes: TRowChanges = { sourceChanges: [], translationChanges: [] };
+  const defaultMapping = context.languages.find(({ isDefault }) => isDefault);
   for (const row of context.read.rows) {
     const text = index.byLocator.get(row.locator);
     if (!text) {
@@ -228,13 +277,11 @@ const buildChanges = (
       });
       continue;
     }
-    for (const mapping of context.languages) {
-      const result = buildCellChange({ row, mapping, text, context });
-      if (!result) continue;
-      (result.isSource ? sourceChanges : translationChanges).push(result.change);
-    }
+    const rowChanges = buildRowChanges({ row, text, context, defaultMapping, includeSource });
+    changes.sourceChanges.push(...rowChanges.sourceChanges);
+    changes.translationChanges.push(...rowChanges.translationChanges);
   }
-  return { sourceChanges, translationChanges };
+  return changes;
 };
 
 /** Keep only the languages a change actually carries, and drop their now-irrelevant "will be added" notes. */
@@ -358,6 +405,7 @@ export const buildTranslationsPreview = ({
   workspaceLanguages,
   canManageWorkspace,
   fallbackDefault,
+  includeSource,
 }: {
   localSurvey: TSurvey;
   persistedSurvey: TSurvey;
@@ -365,6 +413,8 @@ export const buildTranslationsPreview = ({
   workspaceLanguages: readonly Language[];
   canManageWorkspace: boolean;
   fallbackDefault: string;
+  /** Whether the preview's source edits are approved: a translation's recalls are checked against them. */
+  includeSource: boolean;
 }): TTranslationsPreview => {
   const issues: TTranslationsIssue[] = [...read.issues];
   const { languages, defaultMatches } = buildLanguageMappings({
@@ -384,8 +434,9 @@ export const buildTranslationsPreview = ({
     issues,
     defaultMatches,
     fallbackDefault,
+    fileFallback: read.fallbackDefault,
   };
-  const { sourceChanges, translationChanges } = buildChanges(context, index);
+  const { sourceChanges, translationChanges } = buildChanges(context, index, includeSource);
   // A workbook from another survey shares the welcome card, whose Locator has no id to tell surveys apart,
   // so a match there proves nothing. Without the optional Info sheet, a row that names a text by an id is
   // the only identity a file carries: refuse a file with no such match instead of previewing another

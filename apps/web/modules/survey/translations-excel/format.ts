@@ -21,6 +21,15 @@ export const TRANSLATIONS_CONTENT_TYPE = "application/vnd.openxmlformats-officed
 /** Excel's own cell limit. A longer text is cut and marked with the file's truncated suffix. */
 export const TRANSLATIONS_MAX_CELL_CHARS = 32_767;
 
+/**
+ * The most rows a translations sheet may hold: one per text. A survey's texts are bounded by the v3
+ * request's 50,000 array items (choices, matrix rows and columns are items too), so a workbook the editor
+ * exported always fits. The document reader's 5,000-row cap is for questionnaires and too low here: a
+ * 50-question survey with 100 options each is 5,000 texts on its own. The cells' total characters stay
+ * held to `EXCEL_EXPORT_IMPORT_MAX_TEXT_CHARS`, which bounds the processing.
+ */
+export const TRANSLATIONS_MAX_ROWS = 50_000;
+
 /** What a warning may echo of a file value: its own text, bounded, since the file is not trusted. */
 export const MAX_ECHOED_TEXT_CHARS = 200;
 

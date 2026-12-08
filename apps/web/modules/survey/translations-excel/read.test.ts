@@ -405,6 +405,70 @@ describe("translationsFromBook", () => {
     );
   });
 
+  test("finds the header below a title row that only says Locator", () => {
+    const bytes = editSheet(exportBytes(), TRANSLATIONS_SHEET, (rows) => [["Locator"], ...rows]);
+    const read = translationsFromBook(readBack(bytes));
+
+    expect(read.rows.length).toBeGreaterThan(0);
+    expect(read.languages.map(({ code }) => code)).toEqual(["en", "de"]);
+  });
+
+  test("leaves a named Translations sheet whose Locator column holds no translation rows to the document import", () => {
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["Question", "Answer"]]), "Sheet1");
+    XLSX.utils.book_append_sheet(
+      book,
+      XLSX.utils.aoa_to_sheet([
+        ["Locator", "Answer"],
+        ["some lookup key", "x"],
+      ]),
+      "Translations"
+    );
+    const bytes = new Uint8Array(
+      XLSX.write(book, { type: "array", bookType: "xlsx", bookSST: true, compression: true })
+    );
+
+    expect(readTranslationsBook(readBack(bytes))).toEqual({
+      status: "not_translations",
+      reason: "not_translations",
+    });
+  });
+
+  test("refuses a named Translations sheet that lost its default marker but holds translation rows", () => {
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["Question", "Answer"]]), "Sheet1");
+    XLSX.utils.book_append_sheet(
+      book,
+      XLSX.utils.aoa_to_sheet([
+        ["Locator", "English (en)", "German (de)"],
+        ["survey > welcomeCard > headline", "Welcome", "Willkommen"],
+        ["survey > welcomeCard > subheader", "Hi", "Hallo"],
+      ]),
+      "Translations"
+    );
+    const bytes = new Uint8Array(
+      XLSX.write(book, { type: "array", bookType: "xlsx", bookSST: true, compression: true })
+    );
+
+    expect(refusalOf(bytes)).toBe("missing_default");
+  });
+
+  test("reads a translations sheet past the document import's row limit", () => {
+    const rows: string[][] = [["Locator", "English (en) — default", "German (de)"]];
+    for (let index = 0; index < 5_001; index += 1) {
+      rows.push([`survey > elements[e${index}] > headline`, "Hello", "Hallo"]);
+    }
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(rows), TRANSLATIONS_SHEET);
+    const bytes = new Uint8Array(
+      XLSX.write(book, { type: "array", bookType: "xlsx", bookSST: true, compression: true })
+    );
+
+    const read = translationsFromBook(readBack(bytes));
+
+    expect(read.rows).toHaveLength(5_001);
+  });
+
   test("truncates a locator echoed into a warning", () => {
     const bytes = editSheet(exportBytes(), TRANSLATIONS_SHEET, (rows) => {
       if (rows[1]) rows[1][0] = "x".repeat(500);
