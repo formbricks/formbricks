@@ -1,9 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import { POST as postPasswordResetRequest } from "@/app/api/internal/password-reset-requests/route";
 import { completePasswordResetOperation } from "@/app/api/internal/password-resets/lib/operations";
-import { flushAfter } from "@/integration/after";
-import { postToPreLoginRoute } from "@/integration/pre-login-routes";
+import { requestPasswordResetToken } from "@/integration/password-reset";
 import { resetDb } from "@/integration/reset-db";
 import { InvalidEmailChangeTokenError, createEmailChangeToken, verifyEmailChangeToken } from "@/lib/jwt";
 import { auth } from "@/modules/auth/lib/auth";
@@ -17,6 +15,10 @@ import { sendPasswordResetLinkEmail } from "@/modules/email";
  * without `@updatedAt`, or that starts touching the row on sign-in, would land on a green unit suite. These
  * cases run the real reset and sign-in against real Postgres, and read the token back the way the
  * email-change verification route does.
+ *
+ * Out of scope: the first sign-in on a legacy credential row with a NULL `issuer` also moves `updatedAt`,
+ * because `credential-issuer-heal.ts` fills the column in. That fails closed (the user re-requests the
+ * change), and rows created today carry their issuer from the start, as this suite's user does.
  */
 
 // `after()` needs a Next request scope; the reset-request route mails from one (ENG-3639).
@@ -24,7 +26,6 @@ vi.mock("next/server", async (importOriginal) =>
   (await import("@/integration/after")).withAfterMock(await importOriginal<typeof import("next/server")>())
 );
 
-vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({
   cookies: vi.fn(async () => ({ get: () => undefined, delete: () => undefined })),
   headers: vi.fn(async () => new Headers()),
@@ -51,13 +52,7 @@ let userId: string;
 
 /** Resets the password the way a user does: the forgot-password route, the mailed link, the reset route. */
 const resetPassword = async (newPassword: string): Promise<void> => {
-  await postToPreLoginRoute(postPasswordResetRequest, "/api/internal/password-reset-requests", {
-    email: EMAIL,
-  });
-  await flushAfter(); // the route mails after its response (ENG-3639)
-  const link = vi.mocked(sendPasswordResetLinkEmail).mock.calls.at(-1)?.[0].verifyLink ?? "";
-  const token = /\/reset-password\/([^?]+)/.exec(link)?.[1];
-  if (!token) throw new Error(`No reset token in the captured mail link: "${link}"`);
+  const token = await requestPasswordResetToken(EMAIL);
 
   const response = await completePasswordResetOperation({
     body: { token, password: newPassword },
@@ -66,10 +61,11 @@ const resetPassword = async (newPassword: string): Promise<void> => {
   expect(response.status).toBe(204);
 };
 
+/** The credential row's `updatedAt`, read with the same filter the fingerprint uses. */
 const credentialUpdatedAt = async (): Promise<Date> =>
   (
     await prisma.account.findFirstOrThrow({
-      where: { provider: "credential", userId },
+      where: { provider: "credential", providerAccountId: userId },
       select: { updatedAt: true },
     })
   ).updatedAt;
@@ -102,7 +98,11 @@ describe("email-change token binding to the credential account (real Better Auth
 
     // The premise the binding rests on: the reset moved the column, not just the hash.
     expect((await credentialUpdatedAt()).getTime()).toBeGreaterThan(before.getTime());
-    await expect(verifyEmailChangeToken(token)).rejects.toThrow(InvalidEmailChangeTokenError);
+    // The stale-binding refusal specifically, not "user has no credential account", which a reset that
+    // replaced the row would also throw.
+    await expect(verifyEmailChangeToken(token)).rejects.toThrow(
+      new InvalidEmailChangeTokenError("Email change token is no longer valid")
+    );
   });
 
   test("a real sign-in leaves a pending token valid", async () => {
