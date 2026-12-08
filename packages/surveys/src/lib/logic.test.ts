@@ -307,6 +307,42 @@ describe("Survey Logic", () => {
       expect(evaluateLogic(mockSurvey, mockData, mockVariablesData, conditions, "default")).toBe(true);
     });
 
+    // The false branch of the same shape: the outer condition holds, so only the nested group decides.
+    test("a nested OR group with no condition true makes its AND parent false", () => {
+      const conditions: TConditionGroup = {
+        id: "group1",
+        connector: "and",
+        conditions: [
+          {
+            id: "condition1",
+            operator: "equals",
+            leftOperand: { type: "element", value: "q1" },
+            rightOperand: { type: "static", value: "test answer" },
+          },
+          {
+            id: "group2",
+            connector: "or",
+            conditions: [
+              {
+                id: "condition2",
+                operator: "equals",
+                leftOperand: { type: "element", value: "q2" },
+                rightOperand: { type: "static", value: "wrong" },
+              },
+              {
+                id: "condition3",
+                operator: "equals",
+                leftOperand: { type: "variable", value: "var1" },
+                rightOperand: { type: "static", value: "other value" },
+              },
+            ],
+          },
+        ],
+      };
+
+      expect(evaluateLogic(mockSurvey, mockData, mockVariablesData, conditions, "default")).toBe(false);
+    });
+
     test("evaluates false when any condition fails in AND group", () => {
       const conditions: TConditionGroup = {
         id: "group1",

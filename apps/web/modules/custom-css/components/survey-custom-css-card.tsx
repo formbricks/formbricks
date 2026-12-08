@@ -25,18 +25,14 @@ interface SurveyCustomCssCardProps {
   /** Run by the editor, which also feeds the preview from it. */
   validation: TCustomCssValidationState;
   appearance: TCustomCssAppearance;
-  /** The Appearance settings, where the inherited workspace CSS is edited. */
+  /** Where the inherited brand kit CSS is edited. */
   appearanceHref: string;
-  /** "Use custom styling for this survey" is off, so the survey's CSS does not apply (ENG-3723). */
-  disabled: boolean;
-  open: boolean;
-  setOpen: (open: boolean) => void;
 }
 
 /**
- * Survey Custom CSS in the Styling tab (ENG-3553). Like the tab's other styling cards it is only
- * available while "Use custom styling for this survey" is on; turned off, the saved CSS stays but
- * stops applying (ENG-3723). Edits go into the working copy of the survey and are saved — and
+ * Survey Custom CSS in the Styling tab (ENG-3553): the fields of its Custom CSS panel, the survey's layer
+ * on top of the inherited brand kit CSS. Like the tab's other panels it is only shown while "Use custom
+ * styling for this survey" is on; turned off, the saved CSS stays but stops applying (ENG-3723). Edits go into the working copy of the survey and are saved — and
  * validated again — by the editor's normal save and publish, which is what the survey's own edit
  * permission already governs.
  */
@@ -48,9 +44,6 @@ export const SurveyCustomCssCard = ({
   validation,
   appearance,
   appearanceHref,
-  disabled,
-  open,
-  setOpen,
 }: Readonly<SurveyCustomCssCardProps>) => {
   const mode = getCustomCssEditMode({ canEdit: true, planAllowed: config.planAllowed });
   const draft = toCustomCssDraft(getCustomCssSource(localSurvey.customCss));
@@ -97,9 +90,9 @@ export const SurveyCustomCssCard = ({
         ) : undefined
       }
       inherited={inherited}
-      disabled={disabled}
-      open={open}
-      setOpen={setOpen}
+      open
+      setOpen={() => {}}
+      embedded
     />
   );
 };

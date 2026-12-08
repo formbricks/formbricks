@@ -185,10 +185,15 @@ export const deleteFile = async (
 
 // Deletes all files for a workspace — cleans up both workspaceId-prefixed (new uploads) and
 // environmentId-prefixed (legacy uploads) paths. Errors are not thrown; callers should check results.
-export const deleteFilesByWorkspaceId = async (workspaceId: string, environmentIds: string[]) => {
+// `keep`: exact keys that stay, files a brand kit still shows (`readKitReferencedKeys`).
+export const deleteFilesByWorkspaceId = async (
+  workspaceId: string,
+  environmentIds: string[],
+  keep?: ReadonlySet<string>
+) => {
   const results = await Promise.all([
-    deleteFilesByPrefix(workspaceId),
-    ...environmentIds.map((envId) => deleteFilesByPrefix(envId)),
+    deleteFilesByPrefix(workspaceId, { keep }),
+    ...environmentIds.map((envId) => deleteFilesByPrefix(envId, { keep })),
   ]);
 
   // Return the first error if any, otherwise success
@@ -211,10 +216,14 @@ export const deleteFilesByWorkspaceId = async (workspaceId: string, environmentI
  * are gone. The cost of that choice is orphaned objects when storage is down, which is the same
  * trade-off `deleteWorkspace` has always made.
  */
-export const deleteWorkspaceFilesBestEffort = async (workspace: {
-  id: string;
-  legacyEnvironmentId?: string | null;
-}): Promise<void> => {
+export const deleteWorkspaceFilesBestEffort = async (
+  workspace: {
+    id: string;
+    legacyEnvironmentId?: string | null;
+  },
+  /** Exact keys that stay: an upgraded kit's logo filed here that a surviving kit still shows. */
+  keep?: ReadonlySet<string>
+): Promise<void> => {
   // Pre-#8044 uploads are keyed by the environment id the workspace was migrated from, so both
   // prefixes have to go. A null id is dropped here and never reaches deleteFilesByPrefix.
   const legacyPrefixes = [workspace.legacyEnvironmentId].filter((prefix): prefix is string =>
@@ -222,7 +231,7 @@ export const deleteWorkspaceFilesBestEffort = async (workspace: {
   );
 
   try {
-    const result = await deleteFilesByWorkspaceId(workspace.id, legacyPrefixes);
+    const result = await deleteFilesByWorkspaceId(workspace.id, legacyPrefixes, keep);
 
     if (!result.ok) {
       logger.error({ error: result.error, workspaceId: workspace.id }, "Error deleting S3 files");

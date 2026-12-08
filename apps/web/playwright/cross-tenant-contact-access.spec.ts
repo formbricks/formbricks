@@ -9,8 +9,8 @@ import { seedPublishedSurvey, seedResponse } from "./utils/seed";
 // contact by contactId alone, so pairing your own workspace with someone else's contact id read that
 // contact's attributes (email, userId, arbitrary custom PII), its responses and its displays. Every
 // read on this page now goes through getContactAuth, which ties the two ids together and fails
-// closed with a 404. The second test guards against a fix that over-blocks and takes the owner's own
-// contacts down with it.
+// closed with a 404. The test opens the workspace's own contact first, which guards against a fix that
+// over-blocks and takes the owner's own contacts down with it.
 //
 // ENG-7495: contacts now live in contact directories, and a workspace sees every contact of its
 // directory. The "Contact directories" tests cover the two sides of that: a contact of another
@@ -151,22 +151,20 @@ test.describe("Cross-tenant contact access (ENG-2290)", () => {
 
     await attacker.user.login();
 
-    await gotoContact(page, attacker.workspaceId, victim.contactId);
+    // Control: the attacker's own contact opens with every attribute, so the 404 below is the tenant
+    // boundary and not a fix that over-blocks and takes the workspace's own contacts down with it.
+    await test.step("open the workspace's own contact", async () => {
+      await gotoContact(page, attacker.workspaceId, attacker.contactId);
+      await expect(page.getByRole("heading", { name: attacker.pii.email })).toBeVisible();
+      await expect(page.getByText(attacker.pii.userId)).toBeVisible();
+      await expect(page.getByText(attacker.pii.plan)).toBeVisible();
+    });
 
-    await expect(page.getByTestId("error-code")).toHaveText("404");
-    await expectNoneInDocument(page, victim.pii, "the victim");
-  });
-
-  test("keeps access to the workspace's own contacts", async ({ page, users }) => {
-    const owner = await seedTenant(users, "owner");
-
-    await owner.user.login();
-
-    await gotoContact(page, owner.workspaceId, owner.contactId);
-
-    await expect(page.getByRole("heading", { name: owner.pii.email })).toBeVisible();
-    await expect(page.getByText(owner.pii.userId)).toBeVisible();
-    await expect(page.getByText(owner.pii.plan)).toBeVisible();
+    await test.step("get a 404 for the other tenant's contact", async () => {
+      await gotoContact(page, attacker.workspaceId, victim.contactId);
+      await expect(page.getByTestId("error-code")).toHaveText("404");
+      await expectNoneInDocument(page, victim.pii, "the victim");
+    });
   });
 });
 

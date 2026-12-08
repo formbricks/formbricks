@@ -20,6 +20,7 @@ import { setLocaleBaseUrl } from "@/lib/i18n.config";
 import { getPreviewPortalContainer } from "@/lib/preview-boundary";
 import { setFontBaseUrl } from "@/lib/signature-font-url";
 import { addCustomThemeToDom, addStylesToDom, setStyleNonce } from "@/lib/styles";
+import { resolveSurveyLook } from "@/lib/survey-look";
 
 // survey-ui is typed against React; in this bundle `react` resolves to preact/compat, so at runtime its
 // context is a Preact one and its Provider renders like any Preact component.
@@ -58,7 +59,10 @@ const withCustomCssRelease = (
   };
 };
 
-export const renderSurvey = (renderProps: SurveyContainerProps) => {
+export const renderSurvey = (hostProps: SurveyContainerProps) => {
+  // The survey's own brand kit look wins over what the host picked from the workspace settings, so a
+  // survey on a non-default kit renders right in SDKs that never learned about kits.
+  const renderProps: SurveyContainerProps = { ...hostProps, ...resolveSurveyLook(hostProps) };
   // render SurveyNew
   // if survey type is link, we don't pass the placement, overlay, clickOutside, onClose
 

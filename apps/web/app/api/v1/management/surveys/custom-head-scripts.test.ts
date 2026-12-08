@@ -113,6 +113,7 @@ describe("PUT /api/v1/management/surveys/[surveyId] custom head scripts", () => 
 
     expect(response.status).toBe(200);
     expect(updateSurvey).toHaveBeenCalledWith(expect.objectContaining({ customHeadScripts: script }), {
+      actor: { type: "apiKey", id: apiKey.apiKeyId },
       targetingActor: { enforced: true, kind: "apiKey" },
     });
   });
@@ -124,6 +125,7 @@ describe("PUT /api/v1/management/surveys/[surveyId] custom head scripts", () => 
 
     expect(response.status).toBe(200);
     expect(updateSurvey).toHaveBeenCalledWith(expect.objectContaining({ customHeadScripts: script }), {
+      actor: { type: "apiKey", id: apiKey.apiKeyId },
       targetingActor: { enforced: true, kind: "apiKey" },
     });
   });

@@ -1,4 +1,5 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
+import { FIXTURE_DIR_EXCLUDE } from "@formbricks/config-oxlint/fixture-dirs";
 
 // Tests for repo-level scripts that belong to no workspace (scripts/, .github/actions/). The
 // `//#test:root` Turbo task runs them as part of `pnpm test`.
@@ -10,5 +11,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["scripts/**/*.test.ts", ".github/**/*.test.ts"],
+    // Lint tests write throwaway `*.test.ts` fixtures here (@formbricks/config-oxlint/fixture-dirs).
+    exclude: [...configDefaults.exclude, FIXTURE_DIR_EXCLUDE],
   },
 });

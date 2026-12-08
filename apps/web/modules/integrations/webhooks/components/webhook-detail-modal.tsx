@@ -43,7 +43,14 @@ export const WebhookModal = ({
   const tabs = [
     {
       title: t("common.overview"),
-      children: <WebhookOverviewTab webhook={webhook} surveys={surveys} locale={locale} />,
+      children: (
+        <WebhookOverviewTab
+          webhook={webhook}
+          surveys={surveys}
+          locale={locale}
+          surveyVisibilityEnabled={surveyVisibilityEnabled}
+        />
+      ),
     },
     {
       title: t("common.settings"),

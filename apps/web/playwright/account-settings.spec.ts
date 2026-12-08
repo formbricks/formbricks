@@ -3,6 +3,7 @@ import { randomInt } from "node:crypto";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
 import { clickUntilURL } from "./utils/click-until";
+import { waitForEmailLink } from "./utils/mailbox";
 import { seedPublishedSurvey } from "./utils/seed";
 
 /**
@@ -11,8 +12,8 @@ import { seedPublishedSurvey } from "./utils/seed";
  *
  * Asserted at feature level — what the page shows and what the database holds — never how the page talks to
  * the server, so the same spec holds before and after these pages moved from server actions onto
- * `/api/internal/users/me` (ENG-3984). Password reset and SSO account deletion are off in the E2E stack
- * (`PASSWORD_RESET_DISABLED`, no identity provider), so their routes are covered by route tests instead.
+ * `/api/internal/users/me` (ENG-3984). The password reset journey is password-reset.spec.ts; SSO account deletion
+ * needs an identity provider the E2E stack does not have, so its routes are covered by route tests instead.
  */
 
 const stamp = () => `${Date.now()}-${randomInt(1e6)}`;
@@ -134,10 +135,18 @@ test.describe("Account settings", () => {
 
       // The fixture's password is the user's original name.
       await page.getByPlaceholder("*******").fill(name);
+      // With verification on, the form reloads the page once the link is sent; let it finish before leaving.
+      const reloaded = page.waitForEvent("load");
       await page.getByRole("button", { name: "Confirm" }).click();
+      await reloaded;
 
-      // Email verification is off in the E2E stack: the address changes at once and the user is signed out.
-      await page.waitForURL("**/email-change-without-verification-success");
+      // Email verification is on in the E2E stack: a link goes to the new address, and nothing changes until it
+      // is opened. The toast is gone with the reload, so the email is the signal.
+      const verifyLink = await waitForEmailLink(newEmail, /verify-email-change/);
+      expect((await storedUser(user.id)).email).toBe(`account-${run}@example.com`);
+
+      // Opening it changes the address and signs the user out.
+      await page.goto(verifyLink);
       await expect(page.getByText("Email changed successfully")).toBeVisible();
       await expect.poll(async () => (await storedUser(user.id)).email).toBe(newEmail);
     });

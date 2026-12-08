@@ -17,21 +17,31 @@ import {
   sendPasswordResetLinkEmail,
   sendPasswordResetNotifyEmail,
   sendResponseFinishedEmail,
-  sendSsoRecoveryFactorsRemovedEmail,
   sendSsoSignInHintEmail,
   sendSurveyRetentionNoticeEmail,
   sendVerificationEmail,
   sendVerificationLinkEmail,
   sendVerificationNewEmail,
 } from "./index";
+import {
+  sendSsoIdentityLinkedEmail,
+  sendSsoRecoveryFactorsRemovedEmail,
+  sendTwoFactorChangedEmail,
+} from "./lib/account-security-emails";
 
-const { sendEmail } = vi.hoisted(() => ({ sendEmail: vi.fn() }));
+const { sendEmail, constants } = vi.hoisted(() => ({
+  sendEmail: vi.fn(),
+  constants: { passwordResetDisabled: false },
+}));
 vi.mock("@/modules/email/lib/send-email", () => ({ sendEmail }));
 // The real limits module, with the limiter off: it still checks each sender passed the context its type
 // needs, without touching Redis.
 vi.mock("@/lib/constants", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/constants")>()),
   RATE_LIMITING_DISABLED: true,
+  get PASSWORD_RESET_DISABLED() {
+    return constants.passwordResetDisabled;
+  },
 }));
 vi.mock("@/lingodotdev/server", () => ({ getTranslate: async () => (key: string) => key }));
 vi.mock("@/lib/jwt", () => ({
@@ -60,8 +70,11 @@ vi.mock("@formbricks/email", () => ({
   renderNewEmailVerification: async () => "html",
   renderPasswordResetNotifyEmail: async () => "html",
   renderResponseFinishedEmail: async () => "html",
-  renderSsoRecoveryFactorsRemovedEmail: async () => "html",
+  renderSsoRecoveryFactorsRemovedEmail: vi.fn(async () => "html"),
   renderSsoSignInHintEmail: async () => "html",
+  renderSsoIdentityLinkedEmail: async () => "html",
+  renderSsoRecoveryEmail: async () => "html",
+  renderTwoFactorChangedEmail: vi.fn(async () => "html"),
   renderSurveyRetentionNoticeEmail: async () => "html",
   renderMemberRetentionNoticeEmail: async () => "html",
   renderVerificationEmail: async () => "html",
@@ -106,6 +119,29 @@ const senders: [string, () => Promise<unknown>][] = [
       }),
   ],
   ["sso_sign_in_hint", () => sendSsoSignInHintEmail({ email, locale, providerNames: ["Microsoft"] })],
+  ["sso_identity_linked", () => sendSsoIdentityLinkedEmail({ email, locale, providerName: "Microsoft" })],
+  [
+    "two_factor_enabled",
+    () =>
+      sendTwoFactorChangedEmail({
+        userId: "user",
+        email,
+        locale,
+        change: "enabled",
+        otherSessionsSignedOut: true,
+      }),
+  ],
+  [
+    "two_factor_disabled",
+    () =>
+      sendTwoFactorChangedEmail({
+        userId: "user",
+        email,
+        locale,
+        change: "disabled",
+        otherSessionsSignedOut: true,
+      }),
+  ],
   [
     "data_retention_notice",
     () =>
@@ -200,6 +236,8 @@ describe("email source attribution", () => {
       "survey_preview",
       "customization_preview",
       "attachment_export",
+      "two_factor_enabled",
+      "two_factor_disabled",
     ].includes(emailType)
       ? "user"
       : emailType === "response_notification"
@@ -280,11 +318,58 @@ describe("email source attribution", () => {
     );
   });
 
+  test("links the factors-removed email to the profile page, where both factors are re-enrolled", async () => {
+    const { renderSsoRecoveryFactorsRemovedEmail } = await import("@formbricks/email");
+    const { WEBAPP_URL } = await import("@/lib/constants");
+    await sendSsoRecoveryFactorsRemovedEmail({
+      email,
+      locale,
+      passwordRemoved: true,
+      twoFactorRemoved: true,
+      apiKeysRemoved: false,
+    });
+    expect(renderSsoRecoveryFactorsRemovedEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ securitySettingsLink: `${WEBAPP_URL}/account/settings/profile` })
+    );
+  });
+
+  test.each([
+    [false, `/auth/forgot-password`],
+    [true, undefined],
+  ])(
+    "with PASSWORD_RESET_DISABLED %s, links the 2FA-changed email's reset to %s",
+    async (passwordResetDisabled, resetPath) => {
+      const { renderTwoFactorChangedEmail } = await import("@formbricks/email");
+      const { WEBAPP_URL } = await import("@/lib/constants");
+      constants.passwordResetDisabled = passwordResetDisabled;
+      try {
+        await sendTwoFactorChangedEmail({
+          userId: "user",
+          email,
+          locale,
+          change: "disabled",
+          otherSessionsSignedOut: true,
+        });
+      } finally {
+        constants.passwordResetDisabled = false;
+      }
+      expect(renderTwoFactorChangedEmail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          passwordResetLink: resetPath === undefined ? undefined : `${WEBAPP_URL}${resetPath}`,
+        })
+      );
+    }
+  );
+
   test.each([
     ["email_verification", "email_verification"],
     ["sso_recovery", "sso_recovery_verification"],
   ] as const)("distinguishes the %s verification purpose", async (purpose, emailType) => {
-    await sendVerificationEmail({ id: "user", email, locale, purpose });
+    await sendVerificationEmail(
+      purpose === "sso_recovery"
+        ? { id: "user", email, locale, purpose, ssoRecoveryProviderName: "Google" }
+        : { id: "user", email, locale, purpose }
+    );
     expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ emailType }));
   });
 

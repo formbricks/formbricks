@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Workspace } from "@formbricks/database/prisma-browser";
 import type { TRendererCustomCss } from "@formbricks/types/custom-css";
 import { getIngestedStorageKeys } from "@formbricks/types/embedded-data-fields";
@@ -10,6 +11,8 @@ import { findElementByIdOrCode } from "@formbricks/types/surveys/element-lookup"
 import { TSurvey, TSurveyStyling } from "@formbricks/types/surveys/types";
 import { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { toJsWorkspaceStateSurvey } from "@/lib/survey/client-utils";
+import type { TKitLookFields } from "@/modules/brand-kits/lib/kit-look";
+import { getSurveyCardLogo } from "@/modules/brand-kits/lib/logo-placement";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { CustomScriptsInjector } from "@/modules/survey/link/components/custom-scripts-injector";
 import { LinkSurveyWrapper } from "@/modules/survey/link/components/link-survey-wrapper";
@@ -28,7 +31,7 @@ import { SurveyInline } from "@/modules/ui/components/survey";
 
 interface SurveyClientWrapperProps {
   readonly survey: TSurvey;
-  readonly workspace: Pick<Workspace, "styling" | "logo" | "linkSurveyBranding" | "customHeadScripts">;
+  readonly workspace: Pick<Workspace, "customHeadScripts"> & { linkSurveyBranding: boolean } & TKitLookFields;
   readonly styling: TWorkspaceStyling | TSurveyStyling;
   readonly publicDomain: string;
   readonly responseCount?: number;
@@ -83,6 +86,7 @@ export const SurveyClientWrapper = ({
   creativeId,
   rendererVersion,
 }: SurveyClientWrapperProps) => {
+  const { t } = useTranslation();
   const searchParams = useSearchParams();
 
   // The survey's active language: starts at the server-provided code, then follows the
@@ -201,6 +205,17 @@ export const SurveyClientWrapper = ({
   const jsSurvey = useMemo(() => toJsWorkspaceStateSurvey(survey), [survey]);
   const isCardless = styling.cardArrangement?.linkSurveys === "cardless";
   const hasLogo = !styling.isLogoHidden && !!(styling.logo?.url || workspace.logo?.url);
+  // The kit's logo placement (ENG-7668): "On the card" hands the logo to the survey card. Embedded surveys
+  // show no logo, as before.
+  const cardLogo = isEmbed
+    ? null
+    : getSurveyCardLogo({
+        placement: workspace.logoPlacement,
+        styling,
+        kitLogo: workspace.logo,
+        isCardless,
+        alt: t("workspace.surveys.edit.company_logo"),
+      });
 
   // Determine text direction based on language code for logo positioning only
   // which checks both language code and survey content. This is only for logo UI positioning.
@@ -265,7 +280,6 @@ export const SurveyClientWrapper = ({
       )}
       <LinkSurveyWrapper
         workspace={workspace}
-        workspaceId={survey.workspaceId}
         surveyId={survey.id}
         isWelcomeCardEnabled={survey.welcomeCard.enabled}
         isPreview={isPreview}
@@ -322,6 +336,7 @@ export const SurveyClientWrapper = ({
           offlineSupport={offlineSupport}
           onOfflineStatusChange={offlineSupport ? handleOfflineStatusChange : undefined}
           showCardlessPreviewLogoSlot={isCardless && hasLogo}
+          cardLogo={cardLogo}
         />
       </LinkSurveyWrapper>
       {offlineSupport && !isEmbed && (

@@ -8,6 +8,7 @@ import {
   TooManyRequestsError,
 } from "@formbricks/types/errors";
 import { cache } from "@/lib/cache";
+import { invalidateBrandKitCaches } from "@/modules/brand-kits/lib/kit-cache";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { processCustomCss } from "@/modules/custom-css/processor";
@@ -37,6 +38,7 @@ vi.mock("@formbricks/database", () => ({
 }));
 
 vi.mock("@/lib/cache", () => ({ cache: { del: vi.fn() } }));
+vi.mock("@/modules/brand-kits/lib/kit-cache", () => ({ invalidateBrandKitCaches: vi.fn() }));
 vi.mock("@/modules/core/rate-limit/helpers", () => ({ applyRateLimit: vi.fn() }));
 
 // The processor is W1's module; its contract is mocked here so this suite tests the save rules only.
@@ -366,15 +368,20 @@ describe("previewCustomCss", () => {
 describe("updateWorkspaceCustomCss", () => {
   const tx = {
     $queryRaw: vi.fn(),
-    workspace: { update: vi.fn() },
+    brandKit: { update: vi.fn() },
   };
-  /** What the save reads before processing, and what it finds once the row is locked. */
+  /**
+   * What the save reads before processing, and what it finds once the row is locked: the CSS of the
+   * workspace's default kit (ADR-0067).
+   */
   const givenStored = (value: TCustomCssStored | null, ...lockedReads: (TCustomCssStored | null)[]) => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({ customCss: value } as never);
+    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+      defaultBrandKit: { customCss: value },
+    } as never);
     const reads = lockedReads.length > 0 ? lockedReads : [value];
     tx.$queryRaw.mockReset();
-    for (const read of reads) tx.$queryRaw.mockResolvedValueOnce([{ customCss: read }]);
-    tx.$queryRaw.mockResolvedValue([{ customCss: reads[reads.length - 1] }]);
+    for (const read of reads) tx.$queryRaw.mockResolvedValueOnce([{ brandKitId: "kit_1", customCss: read }]);
+    tx.$queryRaw.mockResolvedValue([{ brandKitId: "kit_1", customCss: reads[reads.length - 1] }]);
   };
 
   beforeEach(() => {
@@ -382,7 +389,7 @@ describe("updateWorkspaceCustomCss", () => {
       fn(tx)) as never);
   });
 
-  test("an edit moves the replaced value into customCssPrevious atomically and invalidates the workspace state", async () => {
+  test("an edit moves the replaced value into customCssPrevious atomically and invalidates every workspace its kit reaches", async () => {
     const existing = stored("old{}", null, 7);
     givenStored(existing);
 
@@ -395,10 +402,10 @@ describe("updateWorkspaceCustomCss", () => {
     expect(outcome).toMatchObject({ ok: true, changed: true });
     expect(prisma.workspace.findUnique).toHaveBeenCalledWith({
       where: { id: "ws_1", organizationId: "org_1" },
-      select: { customCss: true },
+      select: { defaultBrandKit: { select: { customCss: true } } },
     });
-    expect(tx.workspace.update).toHaveBeenCalledWith({
-      where: { id: "ws_1", organizationId: "org_1" },
+    expect(tx.brandKit.update).toHaveBeenCalledWith({
+      where: { id: "kit_1" },
       data: {
         customCss: {
           light: { source: "new{}", compiled: "COMPILED(new{})" },
@@ -409,7 +416,8 @@ describe("updateWorkspaceCustomCss", () => {
       },
       select: { id: true },
     });
-    expect(cache.del).toHaveBeenCalledWith(["fb:env:ws_1:state"]);
+    // ENG-7670: the Workspace default kit may be shared, so every workspace using it is refreshed.
+    expect(invalidateBrandKitCaches).toHaveBeenCalledWith("kit_1");
   });
 
   test("processes the CSS before taking the row lock", async () => {
@@ -446,8 +454,8 @@ describe("updateWorkspaceCustomCss", () => {
     // `replaced` is what the audit entry records as the old value: the locked read, not the first one.
     expect(outcome).toMatchObject({ ok: true, changed: true, replaced: concurrent });
     expect(processCustomCss).toHaveBeenCalledTimes(2);
-    expect(tx.workspace.update).toHaveBeenCalledTimes(1);
-    expect(tx.workspace.update.mock.calls[0][0].data.customCssPrevious).toEqual(concurrent);
+    expect(tx.brandKit.update).toHaveBeenCalledTimes(1);
+    expect(tx.brandKit.update.mock.calls[0][0].data.customCssPrevious).toEqual(concurrent);
   });
 
   test("a removal that a concurrent clear turned into an addition needs the plan again", async () => {
@@ -461,7 +469,7 @@ describe("updateWorkspaceCustomCss", () => {
     });
 
     expect(outcome).toEqual({ ok: false, code: "plan_required" });
-    expect(tx.workspace.update).not.toHaveBeenCalled();
+    expect(tx.brandKit.update).not.toHaveBeenCalled();
     expect(cache.del).not.toHaveBeenCalled();
   });
 
@@ -475,7 +483,7 @@ describe("updateWorkspaceCustomCss", () => {
     });
 
     expect(prisma.$transaction).toHaveBeenCalledTimes(2);
-    expect(tx.workspace.update.mock.calls[0][0].data.customCssPrevious).toEqual(stored("old{}", null, 7));
+    expect(tx.brandKit.update.mock.calls[0][0].data.customCssPrevious).toEqual(stored("old{}", null, 7));
   });
 
   test("after one retry, a third contender is settled under the lock", async () => {
@@ -491,8 +499,8 @@ describe("updateWorkspaceCustomCss", () => {
     expect(outcome).toMatchObject({ ok: true, changed: true, replaced: latest });
     expect(prisma.$transaction).toHaveBeenCalledTimes(3);
     expect(processCustomCss).toHaveBeenCalledTimes(3);
-    expect(tx.workspace.update).toHaveBeenCalledTimes(1);
-    expect(tx.workspace.update.mock.calls[0][0].data.customCssPrevious).toEqual(latest);
+    expect(tx.brandKit.update).toHaveBeenCalledTimes(1);
+    expect(tx.brandKit.update.mock.calls[0][0].data.customCssPrevious).toEqual(latest);
   });
 
   test("an edit is charged to the principal once, even when a concurrent change makes it re-resolve", async () => {
@@ -541,7 +549,7 @@ describe("updateWorkspaceCustomCss", () => {
       })
     ).rejects.toBeInstanceOf(TooManyRequestsError);
     expect(processCustomCss).not.toHaveBeenCalled();
-    expect(tx.workspace.update).not.toHaveBeenCalled();
+    expect(tx.brandKit.update).not.toHaveBeenCalled();
   });
 
   test("the first save keeps an older recoverable revision rather than overwriting it with nothing", async () => {
@@ -553,7 +561,7 @@ describe("updateWorkspaceCustomCss", () => {
       input: { light: "new{}", dark: null },
     });
 
-    expect(tx.workspace.update.mock.calls[0][0].data).not.toHaveProperty("customCssPrevious");
+    expect(tx.brandKit.update.mock.calls[0][0].data).not.toHaveProperty("customCssPrevious");
   });
 
   test("clearing stores null and keeps what was cleared recoverable", async () => {
@@ -568,7 +576,7 @@ describe("updateWorkspaceCustomCss", () => {
     });
 
     expect(outcome).toEqual({ ok: true, stored: null, warnings: [], changed: true, replaced: existing });
-    const data = tx.workspace.update.mock.calls[0][0].data;
+    const data = tx.brandKit.update.mock.calls[0][0].data;
     expect(data.customCssPrevious).toEqual(existing);
     expect(String(data.customCss)).toContain("DbNull");
   });
@@ -588,7 +596,7 @@ describe("updateWorkspaceCustomCss", () => {
       scope: "workspace",
       input: { light: "restored{}", dark: null },
     });
-    expect(tx.workspace.update.mock.calls[0][0].data.customCssPrevious).toEqual(current);
+    expect(tx.brandKit.update.mock.calls[0][0].data.customCssPrevious).toEqual(current);
   });
 
   test("malformed CSS writes nothing and takes no lock, so the saved revision stays live", async () => {
@@ -603,7 +611,7 @@ describe("updateWorkspaceCustomCss", () => {
 
     expect(outcome).toEqual({ ok: false, code: "invalid_css", errors: [syntaxError] });
     expect(prisma.$transaction).not.toHaveBeenCalled();
-    expect(tx.workspace.update).not.toHaveBeenCalled();
+    expect(tx.brandKit.update).not.toHaveBeenCalled();
     expect(cache.del).not.toHaveBeenCalled();
   });
 
@@ -618,7 +626,7 @@ describe("updateWorkspaceCustomCss", () => {
 
     expect(outcome).toMatchObject({ ok: true, changed: false });
     expect(prisma.$transaction).not.toHaveBeenCalled();
-    expect(tx.workspace.update).not.toHaveBeenCalled();
+    expect(tx.brandKit.update).not.toHaveBeenCalled();
     expect(cache.del).not.toHaveBeenCalled();
   });
 
@@ -639,7 +647,7 @@ describe("updateWorkspaceCustomCss", () => {
     await expect(
       updateWorkspaceCustomCss({ workspaceId: "ws_1", organizationId: "org_1", input: null })
     ).rejects.toBeInstanceOf(ResourceNotFoundError);
-    expect(tx.workspace.update).not.toHaveBeenCalled();
+    expect(tx.brandKit.update).not.toHaveBeenCalled();
   });
 });
 
@@ -658,8 +666,10 @@ describe("isSameStoredCustomCss", () => {
 describe("getWorkspaceCustomCssRecord", () => {
   test("returns current and previous, treating a corrupt stored value as absent", async () => {
     vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
-      customCss: stored("a{}", null),
-      customCssPrevious: { light: "not the stored shape" },
+      defaultBrandKit: {
+        customCss: stored("a{}", null),
+        customCssPrevious: { light: "not the stored shape" },
+      },
     } as never);
 
     await expect(getWorkspaceCustomCssRecord("ws_1")).resolves.toEqual({

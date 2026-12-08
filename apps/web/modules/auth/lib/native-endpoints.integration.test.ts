@@ -98,7 +98,10 @@ const cookiesOf = (res: Response): string =>
     .join("; ");
 
 const secretFromUri = (uri: string): string => /[?&]secret=([^&]+)/.exec(uri)?.[1] ?? "";
-const totp = (secret: string): string => generateSync({ secret });
+// A code is accepted once (ENG-7599), so a second use in one test takes the next step's code
+// (`stepsAhead: 1`), which Better Auth's ±1 window still accepts.
+const totp = (secret: string, stepsAhead = 0): string =>
+  generateSync({ secret, epoch: Math.floor(Date.now() / 1000) + 30 * stepsAhead });
 
 const rawPost = (path: string, cookie: string, body: Record<string, unknown> = {}): Promise<Response> =>
   runWithSsoRequestContext(() =>
@@ -253,7 +256,8 @@ describe("Better Auth native endpoints", () => {
     const challenge = async (): Promise<string> =>
       cookiesOf(await auth.api.signInEmail({ body: { email: EMAIL, password: PASSWORD }, asResponse: true }));
 
-    const withTotp = await rawPost("/two-factor/verify-totp", await challenge(), { code: totp(secret) });
+    // The enrolment used this step's code.
+    const withTotp = await rawPost("/two-factor/verify-totp", await challenge(), { code: totp(secret, 1) });
     const withBackup = await rawPost("/two-factor/verify-backup-code", await challenge(), {
       code: backupCodes[0],
     });

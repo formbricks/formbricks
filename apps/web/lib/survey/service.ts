@@ -12,6 +12,7 @@ import {
   toLegacyEmbeddedFields,
 } from "@formbricks/types/embedded-data-mapping";
 import {
+  AuthorizationError,
   DatabaseError,
   InvalidInputError,
   OperationNotAllowedError,
@@ -43,6 +44,7 @@ import {
   ZSurveyCreateInput,
   ZSurveyHiddenFields,
 } from "@formbricks/types/surveys/types";
+import type { TAuthorizationActor } from "@/lib/authorization";
 import { lockSurveyVisibility } from "@/lib/authzed/survey";
 import {
   assertLinkableEmbeddedFields,
@@ -66,6 +68,8 @@ import {
   SurveyWriteAfterCommitError,
   type TSurveyWriteTransaction,
 } from "@/lib/survey/write-transaction";
+import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
+import { lockBrandKitForUse } from "@/modules/brand-kits/lib/kit-use";
 import {
   invalidateCustomCssCaches,
   parseStoredCustomCss,
@@ -178,6 +182,7 @@ export const selectSurvey = {
   visibilityProjectedVersion: true,
   visibilityChangedAt: true,
   visibilityChangedById: true,
+  brandKitId: true,
   status: true,
   welcomeCard: true,
   questions: true,
@@ -525,6 +530,40 @@ export type TUpdateSurveyOptions = {
    * surveys this actor can see, so a save that adds any fails without it.
    */
   targetingActor?: TSurveyActorContext;
+  /**
+   * ADR-0068: who is saving, for the checks that need the actor itself. A save that changes the survey's
+   * brand kit is refused without it.
+   */
+  actor?: TAuthorizationActor;
+};
+
+/**
+ * ADR-0068: the kit a save moves the survey to, or `null` when it keeps its kit (no `brandKitId` in the
+ * payload, or the stored one). A move is checked here, before anything is written: the kit must be usable
+ * by the saving actor in the survey's stored workspace (`workspace.write` and available there).
+ */
+const resolveSurveyBrandKitChange = async (
+  updatedSurvey: TSurvey,
+  currentSurvey: TSurvey,
+  options: TUpdateSurveyOptions
+): Promise<string | null> => {
+  const { brandKitId } = updatedSurvey;
+  if (brandKitId === undefined || brandKitId === currentSurvey.brandKitId) return null;
+  if (!options.actor) {
+    throw new AuthorizationError("Changing a survey's brand kit requires an authorized actor");
+  }
+  await assertCanUseBrandKit({
+    actor: options.actor,
+    brandKitId,
+    workspaceId: currentSurvey.workspaceId,
+  });
+  // The database half too, before the segment writes, which commit outside the survey's transaction: a
+  // kit SpiceDB still allows but PostgreSQL no longer makes available is refused before targeting
+  // changes. The survey's transaction checks again under the kit lock (`lockBrandKitForUse`).
+  await prisma.$transaction((tx) =>
+    lockBrandKitForUse(tx, { brandKitId, workspaceId: currentSurvey.workspaceId })
+  );
+  return brandKitId;
 };
 
 /** ENG-7127: what a survey save does with a key of its payload; see `SURVEY_SAVE_KEYS`. */
@@ -590,6 +629,7 @@ const SURVEY_SAVE_KEYS = {
   variables: "handler",
   hiddenFields: "handler",
   customCss: "handler",
+  brandKitId: "handler",
   updatedAt: "derived",
   publishOn: "derived",
   closeOn: "derived",
@@ -761,6 +801,84 @@ const assertSurveyIsEditable = (currentSurvey: TSurvey, updatedSurvey: TSurvey):
       throw new InvalidInputError(describePublishedLockViolations(lockViolations));
     }
   }
+};
+
+// By language id, not code: the id is what the write stores, and the workspace check validates it, while
+// the code in the payload is the client's own claim.
+const getDefaultLanguageId = (survey: TSurvey): string | undefined =>
+  survey.languages.find((surveyLanguage) => surveyLanguage.default)?.language.id;
+
+/**
+ * The default a save would store: the language id, `null` when the payload lists languages but marks
+ * none as the default (the write then clears every stored default flag, which changes the default as
+ * much as naming another one does), `undefined` when it lists no languages and so leaves the default to
+ * the existing handling.
+ */
+const getSavedDefaultLanguageId = (survey: TSurvey): string | null | undefined =>
+  survey.languages.length === 0 ? undefined : (getDefaultLanguageId(survey) ?? null);
+
+const refuseDefaultLanguageChangeWithResponses = async (
+  db: Pick<Prisma.TransactionClient, "response">,
+  surveyId: string
+): Promise<void> => {
+  const responseCount = await db.response.count({ where: { surveyId } });
+  if (responseCount > 0) {
+    throw new InvalidInputError(
+      "The default language cannot be changed because this survey already has responses."
+    );
+  }
+};
+
+/**
+ * The same refusal as {@link assertDefaultLanguageChangeHasNoResponses}, raised before the save writes
+ * anything. The segment edits of a save commit outside its transaction, so a refusal that only comes
+ * from inside it would leave them behind; this one, from the snapshot and without a lock, stops the
+ * ordinary case first. The locked check below stays the one that decides under concurrency.
+ */
+const assertDefaultLanguageChangeLooksAllowed = async (
+  currentSurvey: TSurvey,
+  updatedSurvey: TSurvey
+): Promise<void> => {
+  const currentId = getDefaultLanguageId(currentSurvey);
+  const updatedId = getSavedDefaultLanguageId(updatedSurvey);
+  if (!currentId || updatedId === undefined || currentId === updatedId) return;
+  await refuseDefaultLanguageChangeWithResponses(prisma, currentSurvey.id);
+};
+
+const SURVEY_LANGUAGE_LOCK_PREFIX = "survey-language:";
+
+/**
+ * A default-language change rewrites which language each stored text is in, so it is only safe while
+ * no response has been recorded against the survey. The editor only offers it for a draft with zero
+ * responses, but it decides that when it loads, so the save repeats the check on the stored survey.
+ *
+ * Runs inside the save's transaction and decides from the stored default, never from the snapshot the
+ * save read before it:
+ *
+ * 1. An advisory lock serializes saves of one survey that carry languages, so a save that keeps `en`
+ *    cannot skip the check because a concurrent save has already moved the default to `de`. It does not
+ *    touch responses, so ordinary saves never delay a respondent.
+ * 2. Only when the stored default differs from the payload's, `FOR UPDATE` locks the survey row. A
+ *    response insert takes a share lock on its survey row through the foreign key, which that conflicts
+ *    with: a response that is mid-insert is waited for and counted, and one that arrives afterwards
+ *    waits for this save to commit. Without it a response could commit between the count and the write.
+ */
+const assertDefaultLanguageChangeHasNoResponses = async (
+  tx: Prisma.TransactionClient,
+  surveyId: string,
+  payloadDefaultId: string | null | undefined
+): Promise<void> => {
+  if (payloadDefaultId === undefined) return;
+
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${SURVEY_LANGUAGE_LOCK_PREFIX + surveyId}))`;
+  const stored = await tx.surveyLanguage.findFirst({
+    where: { surveyId, default: true },
+    select: { languageId: true },
+  });
+  if (!stored || stored.languageId === payloadDefaultId) return;
+
+  await tx.$queryRaw`SELECT "id" FROM "Survey" WHERE "id" = ${surveyId} FOR UPDATE`;
+  await refuseDefaultLanguageChangeWithResponses(tx, surveyId);
 };
 
 /** Every Embedded Data refusal a save can meet, raised before anything is written. */
@@ -1226,7 +1344,13 @@ export const updateSurveyInternal = async (
     // revision.
     const customCssWrite = await resolveSurveyCustomCssWrite(customCss, currentSurvey, options);
 
+    const brandKitId = await resolveSurveyBrandKitChange(updatedSurvey, currentSurvey, options);
+    if (brandKitId) {
+      data.brandKit = { connect: { id: brandKitId } };
+    }
+
     if (languages) {
+      await assertDefaultLanguageChangeLooksAllowed(currentSurvey, updatedSurvey);
       data.languages = buildSurveyLanguagesUpdate(currentSurvey, updatedSurvey, languages);
     }
 
@@ -1254,9 +1378,23 @@ export const updateSurveyInternal = async (
 
     const persistedSurvey = await prisma.$transaction(
       async (tx) => {
+        if (languages) {
+          await assertDefaultLanguageChangeHasNoResponses(
+            tx,
+            surveyId,
+            getSavedDefaultLanguageId(updatedSurvey)
+          );
+        }
+
         if (creativeBlockedChange) {
           await lockSurveyVisibility(tx, surveyId);
           await assertNoLinkedCreatives(tx, linkedCreativesSurvey, creativeBlockedChange);
+        }
+
+        // ADR-0068: the new kit must still be available in the workspace when the write lands; this also
+        // serializes with a save that narrows the kit (`lockBrandKitForUse`).
+        if (brandKitId) {
+          await lockBrandKitForUse(tx, { brandKitId, workspaceId: currentSurvey.workspaceId });
         }
 
         // Narrow select: what this update returns would describe the survey before the reconcile
@@ -1844,6 +1982,11 @@ export type TCreateSurveyOptions = Readonly<{
    */
   customCss?: TCustomCssStored | null;
   /**
+   * ENG-7670: the brand kit the survey starts with, already checked usable in the workspace by the
+   * caller (`assertCanUseBrandKit`). Omitted, the database gives it the Workspace default kit.
+   */
+  brandKitId?: string;
+  /**
    * ENG-6845: a transaction the caller opened, for a create that must land together with the caller's
    * own writes (an import's References) or not at all. The writes, and the reads of the References the
    * caller may have created in it, go through it; the work this create runs after its commit waits for
@@ -1865,7 +2008,14 @@ const toNullableJsonColumn = <T>(value: T | null): T | typeof Prisma.DbNull => {
 export const createSurvey = async (
   workspaceId: string,
   surveyBody: TSurveyCreateInput,
-  { creationFacts, privateSegmentFilters = [], customCss, transaction, targetingActor }: TCreateSurveyOptions
+  {
+    creationFacts,
+    privateSegmentFilters = [],
+    customCss,
+    brandKitId,
+    transaction,
+    targetingActor,
+  }: TCreateSurveyOptions
 ): Promise<TSurvey> => {
   const [parsedWorkspaceId, parsedSurveyBody] = validateInputs(
     [workspaceId, ZId],
@@ -1981,10 +2131,16 @@ export const createSurvey = async (
     // the segment (seeded with any caller-supplied filters), and the segment connection must all land
     // or none, so a mid-write failure can't leave a survey with missing or partial targeting.
     const writeSurvey = async (tx: Prisma.TransactionClient) => {
+      // ADR-0068: a named kit must still be available in the workspace when the write lands
+      // (`lockBrandKitForUse`); the caller checked who may use it.
+      if (brandKitId) {
+        await lockBrandKitForUse(tx, { brandKitId, workspaceId: parsedWorkspaceId });
+      }
       const createdSurvey = await tx.survey.create({
         data: {
           ...data,
           ...(customCss ? { customCss } : {}),
+          ...(brandKitId ? { brandKit: { connect: { id: brandKitId } } } : {}),
           workspace: {
             connect: {
               id: parsedWorkspaceId,
