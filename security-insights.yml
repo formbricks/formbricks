@@ -110,8 +110,9 @@ repository:
           release: false
         results: {}
         comment: |
-          Scans every pull request and merge-queue run (the SonarQube job in .github/workflows/pr.yml) and
-          every push to main (.github/workflows/sonarqube.yml).
+          Scans pull requests from branches of this repository and every merge-queue run (the SonarQube
+          job in .github/workflows/pr.yml), and every push to main (.github/workflows/sonarqube.yml).
+          Pull requests from forks get no SONAR_TOKEN, so they are first scanned in the merge queue.
       - name: Dependabot
         type: SCA
         rulesets:
