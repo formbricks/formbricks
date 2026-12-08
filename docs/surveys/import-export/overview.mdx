@@ -202,7 +202,7 @@ The survey editor's **Language** tab has **Download translations** and **Upload 
 
 To add a language, add a column whose header is the language name and code, for example `Arabic (ar-SA)`. Filling the column adds the language to the survey. A language the workspace already has needs no extra permission; a language it lacks needs **Manage workspace** rights, which also adds it to the workspace, and without them that column is skipped with the reason. An empty column adds nothing.
 
-**Upload** shows a preview before anything changes:
+**Upload** matches each row to a text by the ids in its Locator, then shows a preview before anything changes. A workbook whose rows name none of this survey's ids is refused as another survey's file.
 
 - **Translation changes** replace the current text in that language. An empty cell leaves the text alone; a row whose text no longer exists is skipped.
 - **Source text changes** are edits to the default-language column. They are listed but not applied until you tick **Also update the source text**, off by default, because the file may hold an older copy of the source.
