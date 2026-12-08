@@ -4,6 +4,7 @@ import { ZI18nString } from "../i18n";
 import { isObjectPrototypeName } from "../safe-identifier";
 import { ZAllowedFileExtension } from "../storage";
 import { TSurveyElementTypeEnum } from "./constants";
+import { MAX_EARLIER_LABELS_PER_LANGUAGE } from "./earlier-labels";
 import { ZConditionGroup } from "./logic";
 import { FORBIDDEN_IDS } from "./validation";
 import { ZValidationRules } from "./validation-rules";
@@ -87,6 +88,15 @@ export const ZSurveyElementBase = z.object({
  * stored survey with a bad code is reported rather than made unreadable.
  */
 export const ZElementCode = z.string().optional();
+
+/**
+ * The texts an option had before an editor changed them on a published survey, per language (ADR 0069,
+ * GLOSSARY "Earlier text"). Answers given with them still belong to the option. Only the server writes
+ * them (`applyEarlierLabels`), so a client's value is accepted here and then replaced.
+ */
+export const ZEarlierLabels = z
+  .record(z.string(), z.array(z.string()).max(MAX_EARLIER_LABELS_PER_LANGUAGE))
+  .optional();
 
 // Every element that can be answered. CTA has no answer and therefore no code, so it extends
 // `ZSurveyElementBase` directly.
@@ -173,6 +183,7 @@ export const ZSurveyElementChoice = z.object({
   id: z.string(),
   label: ZI18nString,
   code: ZElementCode,
+  earlierLabels: ZEarlierLabels,
   ...ZOptionVisibility,
 });
 
@@ -379,6 +390,7 @@ export const ZSurveyMatrixElementChoice = z.object({
   id: z.string(),
   label: ZI18nString,
   code: ZElementCode,
+  earlierLabels: ZEarlierLabels,
   ...ZOptionVisibility,
 });
 

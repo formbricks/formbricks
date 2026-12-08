@@ -15,13 +15,27 @@
  * Adding questions and options stays free, and a code or translation that was never set can be set.
  * A code that is omitted is not a change (the write paths carry the stored one over by id).
  * The lock prevents accidents; it is not a security control (an API caller can revert to draft).
+ *
+ * ADR 0069: a save may name option texts the editor deliberately unlocked (`unlockedOptionTexts`). Those
+ * may change to another non-empty text; the option keeps the replaced one as an earlier text
+ * (`./earlier-labels`). No option may then take a text another option of its question has or had in that
+ * language, since one stored answer would match both.
  */
+import {
+  MAX_EARLIER_LABELS_PER_LANGUAGE,
+  type TEarlierLabels,
+  type TOptionListKey,
+  nextEarlierLabels,
+  normalizeOptionText,
+} from "./earlier-labels";
 
 export type TPublishedLockViolationKind =
   | "question_code_changed"
   | "answer_code_changed"
   | "question_type_changed"
   | "option_text_changed"
+  | "option_text_reused"
+  | "option_text_rename_limit"
   | "option_deleted";
 
 export type TPublishedLockViolation = {
@@ -31,7 +45,7 @@ export type TPublishedLockViolation = {
   elementId: string;
   /** The option, row or column the violation is about. */
   optionId?: string;
-  /** Only for `option_text_changed`: the language key (`default`, `de`, ...) whose text changed. */
+  /** Only for the option text kinds: the language key (`default`, `de`, ...) whose text changed. */
   languageCode?: string;
   message: string;
 };
@@ -50,6 +64,22 @@ export type TPublishedLockStoredSurvey = {
 export type TPublishedLockNextSurvey = {
   blocks: readonly unknown[];
 };
+
+/** One option text an editor deliberately unlocked: the option of `list` in question `elementId`, in `language`. */
+export type TUnlockedOptionText = {
+  elementId: string;
+  list: TOptionListKey;
+  optionId: string;
+  /** The label key: `default` for the default language, otherwise the language code. */
+  language: string;
+};
+
+export type TPublishedLockOptions = {
+  unlockedOptionTexts?: readonly TUnlockedOptionText[];
+};
+
+const unlockKey = (elementId: string, list: string, optionId: string, language: string): string =>
+  JSON.stringify([elementId, list, optionId, language]);
 
 const OPTION_LISTS = [
   { key: "choices", noun: "option" },
@@ -128,33 +158,128 @@ const checkOptionCode = (
   ];
 };
 
+type TOptionContext = {
+  optionId: string;
+  elementId: string;
+  list: TOptionList;
+  optionPath: (string | number)[];
+  unlocked: ReadonlySet<string>;
+};
+
+const languageName = (languageCode: string): string =>
+  languageCode === "default" ? "default-language" : languageCode;
+
 const checkOptionLabels = (
   storedOption: TRecord,
   nextOption: TRecord,
-  context: { optionId: string; elementId: string; noun: string; optionPath: (string | number)[] }
+  context: TOptionContext
 ): TPublishedLockViolation[] => {
-  const { optionId, elementId, noun, optionPath } = context;
+  const { optionId, elementId, list, optionPath, unlocked } = context;
   const nextLabel = labelOf(nextOption);
   const violations: TPublishedLockViolation[] = [];
+  let earlier: TEarlierLabels | undefined;
   for (const [languageCode, storedText] of Object.entries(labelOf(storedOption))) {
     // An empty translation matched no answer, so filling it in cannot orphan one.
     if (storedText.trim() === "" || nextLabel[languageCode] === storedText) continue;
-    violations.push({
-      kind: "option_text_changed",
-      path: [...optionPath, "label", languageCode],
-      elementId,
-      optionId,
-      languageCode,
-      message: `The ${languageCode === "default" ? "default-language" : languageCode} text of ${noun} "${optionId}" in question "${elementId}" cannot be changed after the survey is published.`,
-    });
+    const path = [...optionPath, "label", languageCode];
+    const nextText = nextLabel[languageCode];
+    const isUnlocked =
+      unlocked.has(unlockKey(elementId, list.key, optionId, languageCode)) &&
+      typeof nextText === "string" &&
+      nextText.trim() !== "";
+
+    if (!isUnlocked) {
+      violations.push({
+        kind: "option_text_changed",
+        path,
+        elementId,
+        optionId,
+        languageCode,
+        message: `The ${languageName(languageCode)} text of ${list.noun} "${optionId}" in question "${elementId}" cannot be changed after the survey is published.`,
+      });
+      continue;
+    }
+
+    earlier ??= nextEarlierLabels(storedOption, nextOption, true);
+    const earlierCount = new Map(Object.entries(earlier)).get(languageCode)?.length ?? 0;
+    if (earlierCount > MAX_EARLIER_LABELS_PER_LANGUAGE) {
+      violations.push({
+        kind: "option_text_rename_limit",
+        path,
+        elementId,
+        optionId,
+        languageCode,
+        message: `The ${languageName(languageCode)} text of ${list.noun} "${optionId}" in question "${elementId}" has been changed ${MAX_EARLIER_LABELS_PER_LANGUAGE} times, the most a published survey keeps.`,
+      });
+    }
   }
+  return violations;
+};
+
+/**
+ * ADR 0069: a text this save gives an option (a changed one, or any text of a new option) must not be a
+ * current or earlier text of another option of the same list in that language. Texts the save leaves
+ * as they were are not checked, so a survey that already has a clash stays editable.
+ */
+const checkOptionTextReuse = (
+  storedOptions: TRecord[],
+  nextOptions: TRecord[],
+  context: { elementId: string; list: TOptionList; listPath: (string | number)[] }
+): TPublishedLockViolation[] => {
+  const { elementId, list, listPath } = context;
+  const storedById = new Map<string, TRecord>();
+  for (const option of storedOptions) {
+    if (typeof option.id === "string" && !storedById.has(option.id)) storedById.set(option.id, option);
+  }
+
+  // Every text each option will have once saved, current and earlier, per language.
+  const texts = nextOptions.map((option) => {
+    const stored = typeof option.id === "string" ? storedById.get(option.id) : undefined;
+    const byLanguage = new Map<string, Map<string, "current" | "earlier">>();
+    const add = (language: string, text: string, kind: "current" | "earlier") => {
+      if (text.trim() === "") return;
+      const known = byLanguage.get(language) ?? new Map<string, "current" | "earlier">();
+      if (!known.has(normalizeOptionText(text))) known.set(normalizeOptionText(text), kind);
+      byLanguage.set(language, known);
+    };
+    for (const [language, text] of Object.entries(labelOf(option))) add(language, text, "current");
+    for (const [language, list] of Object.entries(nextEarlierLabels(stored, option, true))) {
+      for (const text of list) add(language, text, "earlier");
+    }
+    return { option, stored, byLanguage };
+  });
+
+  const violations: TPublishedLockViolation[] = [];
+  texts.forEach(({ option, stored }, index) => {
+    if (typeof option.id !== "string") return;
+    const storedLabel = stored ? labelOf(stored) : {};
+    for (const [languageCode, text] of Object.entries(labelOf(option))) {
+      if (text.trim() === "" || (stored && storedLabel[languageCode] === text)) continue;
+      const normalized = normalizeOptionText(text);
+      const clash = texts.find(
+        (other, otherIndex) => otherIndex !== index && other.byLanguage.get(languageCode)?.has(normalized)
+      );
+      if (!clash) continue;
+      const otherId = typeof clash.option.id === "string" ? clash.option.id : "?";
+      const how = clash.byLanguage.get(languageCode)?.get(normalized) === "earlier" ? "an earlier" : "the";
+      violations.push({
+        kind: "option_text_reused",
+        path: [...listPath, index, "label", languageCode],
+        elementId,
+        optionId: option.id,
+        languageCode,
+        message: `"${text}" is ${how} ${languageName(languageCode)} text of ${list.noun} "${otherId}" in question "${elementId}", so ${list.noun} "${option.id}" cannot use it: answers given with it would match both.`,
+      });
+    }
+  });
   return violations;
 };
 
 const checkOptionList = (
   stored: TLocatedElement,
   next: TLocatedElement,
-  list: TOptionList
+  list: TOptionList,
+  unlocked: ReadonlySet<string>
 ): TPublishedLockViolation[] => {
   const violations: TPublishedLockViolation[] = [];
   const nextOptions = optionsOf(next.raw, list.key);
@@ -178,17 +303,31 @@ const checkOptionList = (
     }
 
     const nextOption = nextOptions[nextIndex];
-    const context = {
-      optionId,
-      elementId: next.id,
-      noun: list.noun,
-      optionPath: [...listPath, nextIndex],
-    };
+    const optionPath = [...listPath, nextIndex];
     violations.push(
-      ...checkOptionCode(storedOption, nextOption, context),
-      ...checkOptionLabels(storedOption, nextOption, context)
+      ...checkOptionCode(storedOption, nextOption, {
+        optionId,
+        elementId: next.id,
+        noun: list.noun,
+        optionPath,
+      }),
+      ...checkOptionLabels(storedOption, nextOption, {
+        optionId,
+        elementId: next.id,
+        list,
+        optionPath,
+        unlocked,
+      })
     );
   }
+
+  violations.push(
+    ...checkOptionTextReuse(optionsOf(stored.raw, list.key), nextOptions, {
+      elementId: next.id,
+      list,
+      listPath,
+    })
+  );
 
   return violations;
 };
@@ -199,9 +338,16 @@ const checkOptionList = (
  */
 export const getPublishedLockViolations = (
   stored: TPublishedLockStoredSurvey,
-  next: TPublishedLockNextSurvey
+  next: TPublishedLockNextSurvey,
+  options: TPublishedLockOptions = {}
 ): TPublishedLockViolation[] => {
   if (stored.status === "draft") return [];
+
+  const unlocked = new Set(
+    (options.unlockedOptionTexts ?? []).map((entry) =>
+      unlockKey(entry.elementId, entry.list, entry.optionId, entry.language)
+    )
+  );
 
   const nextElements = collectElements(next.blocks);
   const violations: TPublishedLockViolation[] = [];
@@ -248,7 +394,7 @@ export const getPublishedLockViolations = (
     }
 
     for (const list of OPTION_LISTS) {
-      violations.push(...checkOptionList(storedElement, nextElement, list));
+      violations.push(...checkOptionList(storedElement, nextElement, list, unlocked));
     }
   }
 
