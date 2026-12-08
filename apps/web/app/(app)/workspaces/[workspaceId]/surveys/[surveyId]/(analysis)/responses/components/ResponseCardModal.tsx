@@ -55,9 +55,9 @@ export const ResponseCardModal = ({
   locale,
   outcomeActions,
 }: ResponseCardModalProps) => {
-  const [selectedResponseId, setSelectedResponseIdState] = useState<string | null>(null);
-  const setSelectedResponseId = useCallback((id: string | null) => {
-    startTransition(() => setSelectedResponseIdState(id));
+  const [selectedResponseId, setSelectedResponseId] = useState<string | null>(null);
+  const moveSelection = useCallback((id: string | null) => {
+    startTransition(() => setSelectedResponseId(id));
   }, []);
   // The response a Next/Back click left from. Navigation is in flight until the selection moves off it.
   const [navigatingFromId, setNavigatingFromId] = useState<string | null>(null);
@@ -77,20 +77,20 @@ export const ResponseCardModal = ({
   // deleting the open response), so clearing it always ends navigation.
   const selectResponse = (id: string | null) => {
     setNavigatingFromId((current) => navigatingFromIdAfterSelect(current, id));
-    setSelectedResponseId(id);
+    moveSelection(id);
   };
 
   const handleNext = () => {
     if (currentIndex !== null && currentIndex < responses.length - 1) {
       setNavigatingFromId(selectedResponseId);
-      setSelectedResponseId(responses[currentIndex + 1].id);
+      moveSelection(responses[currentIndex + 1].id);
     }
   };
 
   const handleBack = () => {
     if (currentIndex !== null && currentIndex > 0) {
       setNavigatingFromId(selectedResponseId);
-      setSelectedResponseId(responses[currentIndex - 1].id);
+      moveSelection(responses[currentIndex - 1].id);
     }
   };
 
