@@ -422,14 +422,19 @@ describe("nesting a private segment (ENG-7269)", () => {
     });
     const namesPrivate = nestedSegmentFilters(privateSegment.id);
 
-    await expect(assertNoAddedPrivateSegmentReferences(namesPrivate, [], workspaceId)).rejects.toThrow(
-      "A segment filter can't use a survey's own targeting segment"
-    );
     await expect(
-      assertNoAddedPrivateSegmentReferences(nestedSegmentFilters(ids.referenced), [], workspaceId)
+      assertNoAddedPrivateSegmentReferences(namesPrivate, [], workspaceId, directoryId)
+    ).rejects.toThrow("A segment filter can't use a survey's own targeting segment");
+    await expect(
+      assertNoAddedPrivateSegmentReferences(
+        nestedSegmentFilters(ids.referenced),
+        [],
+        workspaceId,
+        directoryId
+      )
     ).resolves.toBeUndefined();
     await expect(
-      assertNoAddedPrivateSegmentReferences(namesPrivate, namesPrivate, workspaceId)
+      assertNoAddedPrivateSegmentReferences(namesPrivate, namesPrivate, workspaceId, directoryId)
     ).resolves.toBeUndefined();
   });
 });
@@ -468,13 +473,16 @@ describe("a private segment nested before the rule (ENG-7269)", () => {
 
     // Nor can the editor's first-save path, which writes the survey's private segment by its title.
     await expect(
-      createSegment({
-        workspaceId,
-        surveyId: ids.restricted,
-        title: ids.restricted,
-        isPrivate: true,
-        filters: attributeFilters("rewritten@example.com"),
-      })
+      createSegment(
+        {
+          workspaceId,
+          surveyId: ids.restricted,
+          title: ids.restricted,
+          isPrivate: true,
+          filters: attributeFilters("rewritten@example.com"),
+        },
+        { expectedDirectoryId: directoryId }
+      )
     ).rejects.toThrow("This survey's targeting is used inside another segment");
 
     // Once nothing nests it, the survey owns its targeting again.

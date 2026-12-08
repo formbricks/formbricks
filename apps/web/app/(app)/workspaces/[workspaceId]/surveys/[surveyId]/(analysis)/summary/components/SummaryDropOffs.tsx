@@ -47,6 +47,7 @@ export const SummaryDropOffs = ({ dropOff, survey }: SummaryDropOffsProps) => {
         {dropOff.map((quesDropOff) => (
           <div
             key={quesDropOff.elementId}
+            data-testid={`drop-off-row-${quesDropOff.elementId}`}
             className="grid grid-cols-6 items-start border-b border-slate-100 text-xs text-slate-800 md:text-sm">
             <div className="col-span-3 flex gap-3 px-4 py-2 md:px-6">
               {getIcon(quesDropOff.elementType)}

@@ -17,6 +17,7 @@ import { cache } from "@/lib/cache";
 import { IS_FORMBRICKS_CLOUD, WEBAPP_URL } from "@/lib/constants";
 import { capturePostHogEvent, groupIdentifyPostHog } from "@/lib/posthog";
 import { getPostHogFeatureFlag } from "@/lib/posthog/get-feature-flag";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { BILLING_SYNC_LOCK_TTL_MS, acquireOrganizationBillingLock } from "./billing-lock";
 import { getCardRefusalReason } from "./card-refusal";
 import { buildFreeTrialEndParams, getFreeTrialEndUnix, hasFreeTrialFallback } from "./free-trial-end";
@@ -39,21 +40,6 @@ import {
 } from "./subscription-currency";
 
 const BILLING_SYNC_STALE_MS = 5 * 60 * 1000;
-// Hard deadline for the read-through sync, strictly below the lock TTL. This runs on a hot render
-// path, so if Stripe is slow we stop waiting and serve the cached snapshot instead of blocking the
-// request. Because the OrganizationBilling write is idempotent (Stripe is the source of truth;
-// last-write-wins on a single row), a sync that finishes after the deadline — or after the lease
-// expires — can't corrupt data or deadlock, so a lease heartbeat isn't needed.
-const BILLING_SYNC_DEADLINE_MS = 20 * 1000;
-
-/** A promise that rejects after `ms`, with a canceller so the timer never outlives the race. */
-const rejectAfter = (ms: number, message: string): { promise: Promise<never>; cancel: () => void } => {
-  let timer: ReturnType<typeof setTimeout>;
-  const promise = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(message)), ms);
-  });
-  return { promise, cancel: () => clearTimeout(timer) };
-};
 /**
  * Stripe request options for one write of a caller's intent (one click on a plan, say): the intent's
  * idempotency key with the step appended, so every write the intent makes has its own key and a retry of
@@ -2450,33 +2436,31 @@ export const getOrganizationBillingWithReadThroughSync = async (
     return cachedBilling;
   }
 
-  // Single-flight the stale refresh: withCache does NOT dedupe concurrent callers, so without this a
-  // burst of requests for the same org (e.g. the post-login workspace layout render) would each run
-  // the Stripe sync + OrganizationBilling write — a thundering herd and a deadlock surface (ENG-2038).
-  // Only the lock winner refreshes; everyone else (incl. the Redis-unavailable case) serves the
-  // already-cached snapshot, which is at most one stale cycle old — acceptable for billing display.
-  // The lock is the one explicit syncs and plan changes take too (billing-lock.ts), so a refresh never
-  // runs beside them; it is given back once the sync settles, even past the deadline below.
+  // Refresh in the background and serve the cached snapshot now (ENG-2040): this runs on hot render paths
+  // (the workspace layout, link surveys, entitlement checks), which must never wait on Stripe or perform
+  // the OrganizationBilling write. The snapshot served is at most one stale cycle old, and the refresh
+  // invalidates the billing cache when it lands, so the next read gets the synced snapshot.
+  //
+  // Single-flight the refresh: withCache does NOT dedupe concurrent callers, so without this a burst of
+  // requests for the same org would each start the Stripe sync + write — a thundering herd and a deadlock
+  // surface (ENG-2038). Only the lock winner refreshes; everyone else (incl. the Redis-unavailable case)
+  // just serves the snapshot. The lock is the one explicit syncs and plan changes take too
+  // (billing-lock.ts), so a refresh never runs beside them; it is given back once the sync settles. The
+  // write is idempotent (Stripe is the source of truth, last-write-wins on one row), so a sync that
+  // outlives the lease can't corrupt data.
   const lock = await acquireOrganizationBillingLock(organizationId, { ttlMs: BILLING_SYNC_LOCK_TTL_MS });
-  if (lock.status !== "acquired") {
-    return cachedBilling;
+  if (lock.status === "acquired") {
+    void syncOrganizationBillingFromStripe(organizationId)
+      .catch((error: unknown) => {
+        logger.warn(
+          { ...loggableError(error), organizationId },
+          "Failed to refresh billing snapshot from Stripe"
+        );
+      })
+      .finally(() => void lock.release());
   }
 
-  try {
-    const syncPromise = syncOrganizationBillingFromStripe(organizationId);
-    // Guard against an unhandled rejection if the sync settles after the deadline already won the race.
-    syncPromise.catch(() => undefined).finally(() => void lock.release());
-    const deadline = rejectAfter(BILLING_SYNC_DEADLINE_MS, "billing sync exceeded deadline");
-    try {
-      const syncedBilling = await Promise.race([syncPromise, deadline.promise]);
-      return syncedBilling ?? cachedBilling;
-    } finally {
-      deadline.cancel();
-    }
-  } catch (error) {
-    logger.warn({ error, organizationId }, "Failed to refresh billing snapshot from Stripe");
-    return cachedBilling;
-  }
+  return cachedBilling;
 };
 
 /**

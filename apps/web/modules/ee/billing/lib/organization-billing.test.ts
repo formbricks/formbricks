@@ -3355,9 +3355,16 @@ describe("organization-billing", () => {
     const result = await getOrganizationBillingWithReadThroughSync("org_1");
 
     expect(result).toEqual(cachedBilling);
-    expect(mocks.loggerWarn).toHaveBeenCalledWith(
-      { error: expect.any(Error), organizationId: "org_1" },
-      "Failed to refresh billing snapshot from Stripe"
+    // The refresh runs in the background, so its failure is logged after the request returned.
+    await vi.waitFor(() =>
+      expect(mocks.loggerWarn).toHaveBeenCalledWith(
+        expect.objectContaining({ errName: "Error", organizationId: "org_1" }),
+        "Failed to refresh billing snapshot from Stripe"
+      )
+    );
+    expect(mocks.loggerWarn).not.toHaveBeenCalledWith(
+      expect.objectContaining({ error: expect.anything() }),
+      expect.any(String)
     );
   });
 
@@ -3418,34 +3425,61 @@ describe("organization-billing", () => {
     expect(mocks.prismaOrganizationBillingUpdate).not.toHaveBeenCalled();
   });
 
-  test("getOrganizationBillingWithReadThroughSync stops waiting at the deadline and serves cached (never overruns the lease)", async () => {
+  test("getOrganizationBillingWithReadThroughSync serves a stale snapshot without waiting for its refresh (ENG-2040)", async () => {
     vi.useFakeTimers();
     try {
       const cachedBilling = {
         stripeCustomerId: "cus_1",
-        // Fixed old timestamp so staleness doesn't depend on the fake clock.
         stripe: { lastSyncedAt: new Date("2020-01-01T00:00:00.000Z").toISOString() },
       };
       mocks.cacheWithCacheNullable.mockResolvedValue(cachedBilling);
-      // Sync hangs on its first DB read → it would run past the 20s deadline (which is < the 30s lease).
+      // The refresh hangs on its first DB read, so only a caller that doesn't wait for it can return.
       mocks.prismaOrganizationBillingFindUnique.mockReturnValue(new Promise(() => {}));
 
-      const resultPromise = getOrganizationBillingWithReadThroughSync("org_1");
-      await vi.advanceTimersByTimeAsync(20_000 + 1);
-      const result = await resultPromise;
+      let result: unknown = "pending";
+      void getOrganizationBillingWithReadThroughSync("org_1").then((value) => {
+        result = value;
+      });
+      // Flush promise jobs only: no timer may fire, so a deadline-bound wait can't be what returns.
+      await vi.advanceTimersByTimeAsync(0);
 
       expect(result).toEqual(cachedBilling);
-      // Deadline fired before any write, so the request returns without blocking or writing.
-      expect(mocks.prismaOrganizationBillingUpdate).not.toHaveBeenCalled();
-      // The sync still runs, so it still holds the lock.
+      // The refresh still started in the background, and holds the lock until it settles.
+      expect(mocks.prismaOrganizationBillingFindUnique).toHaveBeenCalled();
       expect(mocks.cacheRunRedisOperation).not.toHaveBeenCalled();
-      expect(mocks.loggerWarn).toHaveBeenCalledWith(
-        { error: expect.any(Error), organizationId: "org_1" },
-        "Failed to refresh billing snapshot from Stripe"
-      );
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  test("getOrganizationBillingWithReadThroughSync serves the cached snapshot even when its refresh succeeds", async () => {
+    const cachedBilling = {
+      stripeCustomerId: "cus_1",
+      stripe: { plan: "pro", lastSyncedAt: new Date(Date.now() - 6 * 60 * 1000).toISOString() },
+    };
+    mocks.cacheWithCacheNullable.mockResolvedValue(cachedBilling);
+    // The refresh finds the row and a customer with no subscription, so it syncs the org to hobby.
+    mocks.prismaOrganizationBillingFindUnique.mockResolvedValue({
+      stripeCustomerId: "cus_1",
+      limits: { workspaces: 3, monthly: { responses: 1500 } },
+      usageCycleAnchor: new Date(),
+      stripe: { plan: "pro", lastSyncedEventId: null },
+    });
+    mocks.subscriptionsList.mockResolvedValue({ data: [] });
+    mocks.entitlementsList.mockResolvedValue({ data: [], has_more: false });
+
+    const result = await getOrganizationBillingWithReadThroughSync("org_1");
+
+    // The request gets the snapshot it read, not the synced one.
+    expect(result).toBe(cachedBilling);
+    // The refresh writes the synced plan and clears the cache, so the next read gets it.
+    await vi.waitFor(() => expect(mocks.cacheDel).toHaveBeenCalledWith(["billing-cache-key"]));
+    expect(mocks.prismaOrganizationBillingUpdate).toHaveBeenCalledWith({
+      where: { organizationId: "org_1" },
+      data: expect.objectContaining({ stripe: expect.objectContaining({ plan: "hobby" }) }),
+    });
+    await vi.waitFor(() => expect(mocks.cacheRunRedisOperation).toHaveBeenCalledTimes(1));
+    expect(mocks.loggerWarn).not.toHaveBeenCalled();
   });
 
   test("getOrganizationBillingWithReadThroughSync bypasses Redis cache in self-hosted mode", async () => {
