@@ -164,13 +164,13 @@ const creativeTextMapPaths = (content: string): string[] =>
  * type, per step type (the action union first, then If/else, Filter and Switch), and the definition's own.
  */
 const workflowDefinitionUiPaths = (definition: string): string[] => [
-  `${definition}.nodes[].anyOf|0.oneOf|0.ui`,
-  `${definition}.nodes[].anyOf|0.oneOf|1.ui`,
+  `${definition}.nodes[].oneOf|0.oneOf|0.ui`,
+  `${definition}.nodes[].oneOf|0.oneOf|1.ui`,
   // The Create invite step (ENG-7792): its builder metadata, like every step's.
-  `${definition}.nodes[].anyOf|0.oneOf|2.ui`,
-  `${definition}.nodes[].anyOf|1.ui`,
-  `${definition}.nodes[].anyOf|2.ui`,
-  `${definition}.nodes[].anyOf|3.ui`,
+  `${definition}.nodes[].oneOf|0.oneOf|2.ui`,
+  `${definition}.nodes[].oneOf|1.ui`,
+  `${definition}.nodes[].oneOf|2.ui`,
+  `${definition}.nodes[].oneOf|3.ui`,
   `${definition}.trigger.anyOf|0.oneOf|0.ui`,
   `${definition}.trigger.anyOf|0.oneOf|1.ui`,
   `${definition}.trigger.anyOf|0.oneOf|2.ui`,

@@ -33,7 +33,10 @@ export const ZWorkflowSchemaVersion = z
   .default(WORKFLOW_SCHEMA_VERSION)
   .describe("Workflow definition schema version understood by this package.");
 
-export const ZWorkflowChildNode = z.union([
+// Discriminated on `type` so a malformed node is checked against the variant its `type` names and the
+// error points inside it (`nodes.0.config.condition`), rather than one "Invalid input" for the whole
+// node from trying every variant (ENG-3081).
+export const ZWorkflowChildNode = z.discriminatedUnion("type", [
   ZWorkflowActionNode,
   ZWorkflowIfElseNode,
   ZWorkflowFilterNode,
@@ -41,7 +44,7 @@ export const ZWorkflowChildNode = z.union([
 ]);
 export type TWorkflowChildNode = z.infer<typeof ZWorkflowChildNode>;
 
-export const ZWorkflowNode = z.union([ZWorkflowChildNode, ZWorkflowTriggerNode]);
+export const ZWorkflowNode = z.discriminatedUnion("type", [ZWorkflowChildNode, ZWorkflowTriggerNode]);
 export type TWorkflowNode = z.infer<typeof ZWorkflowNode>;
 
 export const ZWorkflowIfElseBranch = z.enum(["then", "else"]);

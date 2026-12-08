@@ -12,7 +12,7 @@ import { getFeedbackSourcesToReconcile } from "./service";
 
 vi.mock("@formbricks/database", () => ({
   prisma: {
-    feedbackSource: { update: vi.fn(), updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    feedbackSource: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     survey: { findUnique: vi.fn() },
     feedbackSourceFormbricksMapping: {
       count: vi.fn(),
@@ -57,7 +57,7 @@ const mapping = (elementId: string, hubFieldType: string, surveyId = SURVEY_ID) 
 
 const mockTx = () => {
   const tx = {
-    feedbackSource: { update: vi.fn(), updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    feedbackSource: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     feedbackSourceFormbricksMapping: {
       count: vi.fn().mockResolvedValue(1),
       createMany: vi.fn(),
@@ -497,7 +497,11 @@ describe("applyReconciliationToFeedbackSource", () => {
       toUpdate: [],
     });
 
-    expect(tx.feedbackSource.update).not.toHaveBeenCalled();
+    // The flag is written with updateMany; `update` is never called here, so asserting on it would hold
+    // even with the `remainingMappings === 0` guard deleted.
+    expect(tx.feedbackSource.updateMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: { status: "error" } })
+    );
   });
 
   // The count must run after the creates, or a source about to regain rows gets flagged.
@@ -514,7 +518,9 @@ describe("applyReconciliationToFeedbackSource", () => {
     const countOrder = tx.feedbackSourceFormbricksMapping.count.mock.invocationCallOrder[0];
     const createOrder = tx.feedbackSourceFormbricksMapping.createMany.mock.invocationCallOrder[0];
     expect(countOrder).toBeGreaterThan(createOrder);
-    expect(tx.feedbackSource.update).not.toHaveBeenCalled();
+    expect(tx.feedbackSource.updateMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: { status: "error" } })
+    );
   });
 
   // A previous run flags `error` when it strips the last mapping. Reconciliation is also what repairs
