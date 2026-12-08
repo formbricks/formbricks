@@ -2,7 +2,11 @@ import "server-only";
 import type { Prisma } from "@formbricks/database/prisma";
 import type { TI18nString } from "@formbricks/types/i18n";
 import type { TEarlierLabels } from "@formbricks/types/surveys/earlier-labels";
-import { findByLocalizedLabel, getAllLocalizedLabels } from "@formbricks/types/surveys/localized-label";
+import {
+  findByLocalizedLabel,
+  getAllLocalizedLabels,
+  localizedLabelIndex,
+} from "@formbricks/types/surveys/localized-label";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 
@@ -45,6 +49,17 @@ export const filterLanguagesOf = (survey: Pick<TSurvey, "languages">): string[] 
  */
 export type TStoredText<TValue> = { text: TValue | string; where?: Prisma.ResponseWhereInput };
 
+/** The option a text names in a response language, as `findByLocalizedLabel` reads it. */
+type TNamedIn = (text: string, language: string) => TTextOption | undefined;
+
+/** `TNamedIn` for `options`, indexed once for the default language and each of `languages`. */
+const namedInOf = (options: readonly TTextOption[], languages: readonly string[]): TNamedIn => {
+  const indexes = new Map(
+    ["default", ...languages].map((language) => [language, localizedLabelIndex(options, language)])
+  );
+  return (text, language) => indexes.get(language)?.(text);
+};
+
 /**
  * The response languages in which `text` names `option`, read the way the summary reads it
  * (`findByLocalizedLabel` in the response's language): two options may share a text across languages,
@@ -52,12 +67,12 @@ export type TStoredText<TValue> = { text: TValue | string; where?: Prisma.Respon
  * so it can be negated: a response without a language is in the default language, never in another.
  */
 const languageWhere = (
-  options: readonly TTextOption[],
+  namedIn: TNamedIn,
   option: TTextOption,
   text: string,
   languages: readonly string[]
 ): Prisma.ResponseWhereInput | undefined | null => {
-  const names = (language: string) => findByLocalizedLabel(options, text, language)?.id === option.id;
+  const names = (language: string) => namedIn(text, language)?.id === option.id;
   const elsewhere = languages.filter((language) => !names(language));
   if (names("default")) {
     if (elsewhere.length === 0) return undefined;
@@ -70,12 +85,12 @@ const languageWhere = (
 
 /** Every text of `option`, each under the response languages where it names that option. */
 const textsNaming = <TValue extends string | number = string>(
-  options: readonly TTextOption[],
+  namedIn: TNamedIn,
   option: TTextOption,
   languages: readonly string[]
 ): TStoredText<TValue>[] =>
   optionTexts(option).flatMap((text) => {
-    const where = languageWhere(options, option, text, languages);
+    const where = languageWhere(namedIn, option, text, languages);
     if (where === null) return [];
     return where ? [{ text, where }] : [{ text }];
   });
@@ -93,7 +108,7 @@ export const storedTextsOf = <TValue extends string | number>(
 ): TStoredText<TValue>[] => {
   const option = typeof value === "string" ? findByLocalizedLabel(options, value, "default") : undefined;
   if (!option) return [{ text: value }];
-  return textsNaming<TValue>(options, option, languages);
+  return textsNaming<TValue>(namedInOf(options, languages), option, languages);
 };
 
 /**
@@ -104,14 +119,17 @@ export const textsOfOptionsOtherThan = (
   options: readonly TTextOption[],
   selectedIds: ReadonlySet<string | undefined>,
   languages: readonly string[]
-): TStoredText<string>[] => [
-  ...new Map(
-    options
-      .filter((option) => !selectedIds.has(option.id))
-      .flatMap((option) => textsNaming(options, option, languages))
-      .map((stored) => [JSON.stringify(stored), stored])
-  ).values(),
-];
+): TStoredText<string>[] => {
+  const namedIn = namedInOf(options, languages);
+  return [
+    ...new Map(
+      options
+        .filter((option) => !selectedIds.has(option.id))
+        .flatMap((option) => textsNaming(namedIn, option, languages))
+        .map((stored) => [JSON.stringify(stored), stored])
+    ).values(),
+  ];
+};
 
 /** "The answer at `path` is not `stored`", where it names its option: outside those languages, it is not. */
 export const notStoredAt = (path: string[], stored: TStoredText<string>): Prisma.ResponseWhereInput => ({

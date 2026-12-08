@@ -46,6 +46,35 @@ export const findByLocalizedLabel = <TItem extends { label?: TI18nString; earlie
   items.find((item) => allEarlier(item.earlierLabels).includes(value));
 
 /**
+ * `findByLocalizedLabel` for many values over the same items and language: the items are read once, so a
+ * caller looking up each of n items' texts does O(n) work rather than O(n²).
+ */
+export const localizedLabelIndex = <TItem extends { label?: TI18nString; earlierLabels?: TEarlierLabels }>(
+  items: readonly TItem[],
+  languageId: string
+): ((value: string) => TItem | undefined) => {
+  const tiers = [
+    (item: TItem) => [getLabelInLanguage(item.label, languageId)],
+    (item: TItem) => earlierTextsIn(item.earlierLabels, languageId),
+    (item: TItem) => getAllLocalizedLabels(item.label),
+    (item: TItem) => allEarlier(item.earlierLabels),
+  ].map((textsOf) => {
+    const firstByText = new Map<string, TItem>();
+    for (const item of items) {
+      for (const text of textsOf(item)) if (!firstByText.has(text)) firstByText.set(text, item);
+    }
+    return firstByText;
+  });
+  return (value) => {
+    for (const tier of tiers) {
+      const item = tier.get(value);
+      if (item) return item;
+    }
+    return undefined;
+  };
+};
+
+/**
  * The key a matrix answer stores a row under: the row's label in `languageId` first, then in any
  * other language (a language switch after the matrix was answered keeps its keys in the language it
  * was answered in). `undefined` when the answer has no entry for the row.

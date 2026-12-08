@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { findByLocalizedLabel, findMatrixRowKey, matrixRowKeysOf } from "./localized-label";
+import {
+  findByLocalizedLabel,
+  findMatrixRowKey,
+  localizedLabelIndex,
+  matrixRowKeysOf,
+} from "./localized-label";
 
 // "Good" was "Gut" in German before an editor changed it on the live survey (ADR 0069).
 const good = { id: "c1", label: { default: "Good", de: "Sehr gut" }, earlierLabels: { de: ["Gut"] } };
@@ -21,6 +26,27 @@ describe("findByLocalizedLabel", () => {
 
   test("an answer matching no current or earlier text finds nothing", () => {
     expect(findByLocalizedLabel([good, bad], "Okay", "de")).toBeUndefined();
+  });
+});
+
+describe("localizedLabelIndex", () => {
+  test("finds what findByLocalizedLabel finds, in every language", () => {
+    const items = [
+      good,
+      bad,
+      { id: "c3", label: { default: "Okay", de: "Gut" } },
+      { id: "c4", label: { default: "Rot", de: "Drehung" }, earlierLabels: { default: ["Good"] } },
+      { id: "c5", label: { default: "Red", de: "Rot" }, earlierLabels: { de: ["Schlecht"] } },
+    ];
+    const values = ["Good", "Gut", "Sehr gut", "Bad", "Schlecht", "Okay", "Rot", "Red", "Drehung", "Nope"];
+    for (const language of ["default", "de", "fr"]) {
+      const find = localizedLabelIndex(items, language);
+      for (const value of values) {
+        expect(find(value)?.id, `${value} in ${language}`).toBe(
+          findByLocalizedLabel(items, value, language)?.id
+        );
+      }
+    }
   });
 });
 
