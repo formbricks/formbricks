@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { InvalidInputError } from "@formbricks/types/errors";
+import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
 
 const mocks = vi.hoisted(() => ({
   assertCan: vi.fn(),
@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   assertSurveyInteractionSurveyIds: vi.fn(),
   assertSegmentSurveyFiltersVisible: vi.fn(),
   assertAddedSegmentSurveyFiltersVisible: vi.fn(),
+  isPrivateSegmentOfHiddenSurvey: vi.fn(),
   resolveSurveyActorContext: vi.fn(),
   cloneSegment: vi.fn(),
   createSegment: vi.fn(),
@@ -79,6 +80,7 @@ vi.mock("@/modules/ee/contacts/segments/lib/helper", () => ({
   assertSurveyInteractionSurveyIds: mocks.assertSurveyInteractionSurveyIds,
   assertSurveysInWorkspace: mocks.assertSurveysInWorkspace,
   checkForRecursiveSegmentFilter: vi.fn(),
+  isPrivateSegmentOfHiddenSurvey: mocks.isPrivateSegmentOfHiddenSurvey,
   restoreHiddenSegmentSurveyIds: mocks.restoreHiddenSegmentSurveyIds,
 }));
 
@@ -359,5 +361,27 @@ describe("segment mutations authorize every referenced survey (ENG-3282)", () =>
     await run(updateSegmentAction, { segmentId: "seg1", data: { surveys: ["s1"] } });
     expect(mocks.assertSegmentSurveyFiltersVisible).not.toHaveBeenCalled();
     expect(mocks.updateSegment).toHaveBeenCalledOnce();
+  });
+
+  // ENG-7556: a private segment is its survey's targeting. Attaching, copying or editing it hands its filters
+  // to the caller, so it is refused, as not found, when the survey it belongs to is hidden from them.
+  test.each([
+    ["loadNewSegmentAction", () => run(loadNewSegmentAction, { surveyId: "s1", segmentId: "seg1" })],
+    ["cloneSegmentAction", () => run(cloneSegmentAction, { surveyId: "s1", segmentId: "seg1" })],
+    [
+      "updateSegmentAction",
+      () => run(updateSegmentAction, { segmentId: "seg1", data: { title: "Renamed" } }),
+    ],
+  ] as const)("%s refuses a private segment whose survey is hidden from the caller", async (_n, call) => {
+    actAs(true);
+    const privateSegment = { id: "seg1", workspaceId: "ws1", filters: [], isPrivate: true, surveys: ["s2"] };
+    mocks.getSegment.mockResolvedValue(privateSegment);
+    mocks.isPrivateSegmentOfHiddenSurvey.mockResolvedValueOnce(true);
+
+    await expect(call()).rejects.toThrow(ResourceNotFoundError);
+    expect(mocks.isPrivateSegmentOfHiddenSurvey).toHaveBeenCalledWith(privateSegment, memberActor);
+    expect(mocks.loadNewSegmentInSurvey).not.toHaveBeenCalled();
+    expect(mocks.cloneSegment).not.toHaveBeenCalled();
+    expect(mocks.updateSegment).not.toHaveBeenCalled();
   });
 });
