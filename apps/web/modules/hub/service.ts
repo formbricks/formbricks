@@ -238,7 +238,7 @@ export type FeedbackRecordTenantResult = {
 };
 
 /** How long a fail-fast Hub request may take, for a page that can render without the answer. */
-export const HUB_FAIL_FAST_TIMEOUT_MS = 3_000;
+const HUB_FAIL_FAST_TIMEOUT_MS = 3_000;
 
 // One attempt with a short timeout, in place of the client's default of 2 retries of 60 s each. Built once:
 // a fetch carries no per-request state.
