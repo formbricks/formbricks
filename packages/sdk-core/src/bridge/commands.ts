@@ -2,9 +2,11 @@ import { sendToShell } from "@/bridge/host";
 import { type TCommandArgs, type TCommandErrorCode, type TCommandName } from "@/bridge/types";
 import * as Appearance from "@/lib/common/appearance";
 import { CommandQueue, CommandType } from "@/lib/common/command-queue";
+import { Config } from "@/lib/common/config";
 import { hasOwn } from "@/lib/common/has-own";
 import { Logger } from "@/lib/common/logger";
 import * as Setup from "@/lib/common/setup";
+import { getIsSetup } from "@/lib/common/status";
 import * as Action from "@/lib/survey/action";
 import { EmbeddedDataStore, type TEmbeddedDataInput } from "@/lib/survey/embedded-data";
 import { updateOpenSurveyAppearance } from "@/lib/survey/widget";
@@ -61,6 +63,14 @@ const afterUserUpdates = async (result: TCommandResult): Promise<TCommandResult>
 };
 
 const queue = (): CommandQueue => CommandQueue.getInstance();
+
+/**
+ * Runs without a finished setup: 2.3's mobile SDKs cleared the user at once, so a logout before setup
+ * (or one a shell resends after SDK Core restarted) still logs out a saved user. Queued, it runs after
+ * a setup sent before it. Saved data too broken to log out is thrown away by the next setup anyway.
+ */
+const logoutEvenIfNotSetUp = (): Result<void> =>
+  getIsSetup() || Config.getInstance().peek() ? User.logout() : okVoid();
 
 /**
  * Runs an Embedded Data change at once, or behind the commands already queued. A `setUserId` or
@@ -146,7 +156,7 @@ const handlers: Record<Exclude<TCommandName, TMobileCommandName>, TCommandHandle
       else store.clearEmbeddedData(key);
     });
   },
-  logout: () => queue().add(User.logout, CommandType.GeneralAction),
+  logout: () => queue().add(logoutEvenIfNotSetUp, CommandType.GeneralAction, false),
 };
 
 const isCommandName = (name: string): name is TCommandName => hasOwn(handlers, name);

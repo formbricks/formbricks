@@ -407,6 +407,27 @@ describe("logout (the old tearDown)", () => {
 
     expect(harness.lastSaved()).toMatchObject({ user: makeUserState() });
   });
+
+  test("works before setup: logs out a saved user, so the next setup is anonymous", async () => {
+    const harness = await startWith(
+      makeSavedData({ user: makeUserState({ userId: "user-1", contactId: "contact-1" }, inMinutes(60)) })
+    );
+
+    expect(await harness.run("logout")).toMatchObject({ ok: true });
+    expect(harness.lastSaved()).toMatchObject({ workspaceId: WORKSPACE_ID, user: makeUserState() });
+
+    expect(await harness.run("setup", SETUP)).toMatchObject({ ok: true });
+    expect(harness.requests(isUserRequest)).toEqual([]);
+    expect(harness.lastSaved()).toMatchObject({ user: makeUserState() });
+  });
+
+  test("before setup with nothing saved changes nothing", async () => {
+    const harness = await createHarness();
+    harness.start();
+
+    expect(await harness.run("logout")).toMatchObject({ ok: true });
+    expect(harness.messages("storage.save")).toEqual([]);
+  });
 });
 
 describe("appearance at setup", () => {

@@ -21,11 +21,11 @@ afterEach(() => {
 const SETUP_ARGS = { workspaceId: WORKSPACE_ID, appUrl: APP_URL };
 
 describe("commands", () => {
-  test("a command made before setup is dropped with a warning and answered not_setup", async () => {
+  test("a command made before setup (logout aside) is dropped with a warning and answered not_setup", async () => {
     const harness = await createHarness();
     harness.start();
 
-    for (const name of ["setUserId", "setAttributes", "setLanguage", "track", "logout"]) {
+    for (const name of ["setUserId", "setAttributes", "setLanguage", "track"]) {
       const result = await harness.run(name, {
         userId: "u",
         attributes: { a: "b" },
@@ -34,7 +34,7 @@ describe("commands", () => {
       });
       expect(result, name).toMatchObject({ error: { code: "not_setup" } });
     }
-    expect(harness.logs("warn")).toHaveLength(5);
+    expect(harness.logs("warn")).toHaveLength(4);
   });
 
   test("a command made while setup runs waits behind it", async () => {
