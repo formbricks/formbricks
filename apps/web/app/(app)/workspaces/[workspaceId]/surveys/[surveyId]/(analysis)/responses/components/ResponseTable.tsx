@@ -1,8 +1,8 @@
 "use client";
 
 import { arrayMove } from "@dnd-kit/sortable";
-import { VisibilityState, getCoreRowModel, useReactTable } from "@tanstack/react-table";
-import { startTransition, useCallback, useEffect, useMemo, useState } from "react";
+import { type Row, VisibilityState, getCoreRowModel, useReactTable } from "@tanstack/react-table";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TSurveyQuota } from "@formbricks/types/quota";
 import { TResponseTableData, TResponseWithQuotas } from "@formbricks/types/responses";
@@ -14,7 +14,10 @@ import {
   type TResponseToolbarState,
 } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/components/ResponseToolbar";
 import { ExportModal } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/components/export-modal";
-import { ResponseCardModal } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/responses/components/ResponseCardModal";
+import {
+  ResponseCardModal,
+  type TResponseCardModalHandle,
+} from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/responses/components/ResponseCardModal";
 import { generateResponseTableColumns } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/responses/components/ResponseTableColumns";
 import { readLocalStorage, writeLocalStorage } from "@/lib/localStorage";
 import { deleteResponse as deleteResponseRequest } from "@/modules/analysis/components/SingleResponseCard/lib/api-client";
@@ -84,13 +87,12 @@ export const ResponseTable = ({
   const { t } = useTranslation();
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
   const [rowSelection, setRowSelection] = useState({});
-  // The opened response lives here rather than in ResponseDataView, so opening one re-renders only
-  // this table and its modal, not the parent that maps the loaded responses into rows.
-  const [selectedResponseId, setSelectedResponseIdState] = useState<string | null>(null);
-  const setSelectedResponseId = useCallback((id: string | null) => {
-    startTransition(() => setSelectedResponseIdState(id));
-  }, []);
-  const selectedResponse = responses?.find((response) => response.id === selectedResponseId) ?? null;
+  // The modal owns which response is open: a row click re-renders the modal, not this table's cells.
+  const responseModalRef = useRef<TResponseCardModalHandle>(null);
+  const openResponse = useCallback(
+    (row: Row<TResponseTableData>) => responseModalRef.current?.open(row.id),
+    []
+  );
   const [isExpanded, setIsExpanded] = useState<boolean | null>(null);
   // Set while the Export modal is open for a selection of rows.
   const [exportResponseIds, setExportResponseIds] = useState<string[] | null>(null);
@@ -251,7 +253,7 @@ export const ResponseTable = ({
         hasFilters={toolbar.filterState.hasFilters}
         onClearFilters={toolbar.filterState.clearFilters}
         // A row opens that response's card; its checkbox and links keep their own clicks.
-        onRowClick={(row) => setSelectedResponseId(row.id)}
+        onRowClick={openResponse}
         isExpanded={isExpanded ?? false}
         hasNextPage={hasMore && data.length > 0}
         onLoadMore={fetchNextPage}
@@ -260,6 +262,7 @@ export const ResponseTable = ({
 
       {responses && (
         <ResponseCardModal
+          handleRef={responseModalRef}
           survey={survey}
           responses={responses}
           user={user}
@@ -268,15 +271,7 @@ export const ResponseTable = ({
           outcomeActions={outcomeActions}
           updateResponse={updateResponse}
           updateResponseList={updateResponseList}
-          setSelectedResponseId={setSelectedResponseId}
-          selectedResponseId={selectedResponseId}
-          open={selectedResponse !== null}
           locale={locale}
-          setOpen={(open) => {
-            if (!open) {
-              setSelectedResponseId(null);
-            }
-          }}
         />
       )}
       <ExportModal
