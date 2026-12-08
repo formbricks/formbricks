@@ -237,11 +237,28 @@ export type FeedbackRecordTenantResult = {
   error: { status: number; message: string; detail: string } | null;
 };
 
+/** How long a fail-fast Hub request may take, for a page that can render without the answer. */
+export const HUB_FAIL_FAST_TIMEOUT_MS = 3_000;
+
+// One attempt with a short timeout, in place of the client's default of 2 retries of 60 s each. Built once:
+// a fetch carries no per-request state.
+const failFastHubFetch = hub.createHubFetch({ maxRetries: 0, timeout: HUB_FAIL_FAST_TIMEOUT_MS });
+
+export type HubRequestOptions = {
+  /**
+   * Make one attempt of at most {@link HUB_FAIL_FAST_TIMEOUT_MS} and no retries. For reads a page waits on
+   * but can do without, such as "does this directory have any records" (ENG-3794). A timeout comes back as
+   * an error result, like any other failure.
+   */
+  failFast?: boolean;
+};
+
 /**
  * List feedback records from the Hub with optional filters and pagination.
  */
 export const listFeedbackRecords = async (
-  params: FeedbackRecordListParams
+  params: FeedbackRecordListParams,
+  options: HubRequestOptions = {}
 ): Promise<ListFeedbackRecordsResult> => {
   const client = getHubClient();
   if (!client) {
@@ -251,7 +268,12 @@ export const listFeedbackRecords = async (
     // Before the SDK serializes the filters: it silently drops an empty array or a null, which would widen
     // the result instead of narrowing it. Inside the try, so a refusal is the same relayed error as any other.
     assertSerializableHubQuery(params);
-    const { data } = await hub.listFeedbackRecords({ client, query: params, throwOnError: true });
+    const { data } = await hub.listFeedbackRecords({
+      client,
+      query: params,
+      throwOnError: true,
+      ...(options.failFast ? { fetch: failFastHubFetch } : {}),
+    });
     return { data, error: null };
   } catch (err) {
     logger.warn({ err, hint: getHubErrorHint(err) }, "Hub: listFeedbackRecords failed");
