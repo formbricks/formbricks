@@ -118,11 +118,16 @@ export const FieldCapturedWhen = ({
     );
   }
 
-  if (capturedWhen.kind === "hostOrCdnCountry") {
+  // Latitude and longitude read exactly like country, so a self-hoster sees the same two routes: pass
+  // the value yourself, or put Cloudflare or CloudFront in front. One sentence, one translation.
+  if (capturedWhen.kind === "hostOrCdnCountry" || capturedWhen.kind === "hostOrCdnLocation") {
     return (
       <Trans
         i18nKey="workspace.embedded_data.captured_host_or_cdn_country"
-        values={{ param: "?country=", sdkCall: "setEmbeddedData" }}
+        values={{
+          param: capturedWhen.kind === "hostOrCdnCountry" ? "?country=" : "?latitude=&longitude=",
+          sdkCall: "setEmbeddedData",
+        }}
         components={{ code: CODE_TOKEN }}
       />
     );

@@ -5760,7 +5760,9 @@ checksums:
     workspace/surveys/responses/how_to_identify_users: c886035d9d9a0cfc3fa9703972001044
     workspace/surveys/responses/ip_address: 8f2b4d42a165a4c165eca4d7639ce57e
     workspace/surveys/responses/last_name: 2c9a7de7738ca007ba9023c385149c26
+    workspace/surveys/responses/latitude: 83de47fb037c31a620e91b75986b5d2c
     workspace/surveys/responses/locale: f7085e279c3b4d53e701f3b2dd012767
+    workspace/surveys/responses/longitude: 16db438d2c49ba27d540051c1d3fbc90
     workspace/surveys/responses/low_quality: 8c99a10632579680c30ca19951c115cc
     workspace/surveys/responses/mark_low_quality: 6fdd5a9a25ebc16f0d17d7b0d1f6e797
     workspace/surveys/responses/marked_low_quality: 3c2f16ce6aae7f1f0d8201764baf8d8d

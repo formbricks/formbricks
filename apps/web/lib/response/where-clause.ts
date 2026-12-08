@@ -44,6 +44,8 @@ export const RESERVED_FILTER_LOCATORS: Record<string, TReservedFilterLocator> = 
   source: { kind: "meta", path: ["source"] },
   url: { kind: "meta", path: ["url"] },
   country: { kind: "meta", path: ["country"] },
+  latitude: { kind: "meta", path: ["latitude"] },
+  longitude: { kind: "meta", path: ["longitude"] },
   action: { kind: "meta", path: ["action"] },
   browser: { kind: "meta", path: ["userAgent", "browser"] },
   os: { kind: "meta", path: ["userAgent", "os"] },

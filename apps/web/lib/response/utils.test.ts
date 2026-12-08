@@ -976,6 +976,18 @@ describe("Response Utils", () => {
       });
     });
 
+    test("latitude and longitude filter numerically on their own meta keys (ENG-7817)", () => {
+      const result = buildWhereClause(reservedSurvey, {
+        reserved: {
+          latitude: { op: "greaterThan", value: 38 },
+          longitude: { op: "lessThan", value: -77 },
+        },
+      });
+      expect(result.AND).toContainEqual({
+        AND: [{ meta: { path: ["latitude"], gt: 38 } }, { meta: { path: ["longitude"], lt: -77 } }],
+      });
+    });
+
     test("negated text ops wrap in NOT, and notEquals also matches absent values", () => {
       const contains = buildWhereClause(reservedSurvey, {
         reserved: { pagePath: { op: "doesNotContain", value: "/checkout" } },
