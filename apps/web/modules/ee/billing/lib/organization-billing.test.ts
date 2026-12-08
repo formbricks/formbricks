@@ -3455,16 +3455,29 @@ describe("organization-billing", () => {
   test("getOrganizationBillingWithReadThroughSync serves the cached snapshot even when its refresh succeeds", async () => {
     const cachedBilling = {
       stripeCustomerId: "cus_1",
-      stripe: { plan: "hobby", lastSyncedAt: new Date(Date.now() - 6 * 60 * 1000).toISOString() },
+      stripe: { plan: "pro", lastSyncedAt: new Date(Date.now() - 6 * 60 * 1000).toISOString() },
     };
     mocks.cacheWithCacheNullable.mockResolvedValue(cachedBilling);
-    // The billing row is gone, so the refresh settles with null and writes nothing.
-    mocks.prismaOrganizationBillingFindUnique.mockResolvedValue(null);
+    // The refresh finds the row and a customer with no subscription, so it syncs the org to hobby.
+    mocks.prismaOrganizationBillingFindUnique.mockResolvedValue({
+      stripeCustomerId: "cus_1",
+      limits: { workspaces: 3, monthly: { responses: 1500 } },
+      usageCycleAnchor: new Date(),
+      stripe: { plan: "pro", lastSyncedEventId: null },
+    });
+    mocks.subscriptionsList.mockResolvedValue({ data: [] });
+    mocks.entitlementsList.mockResolvedValue({ data: [], has_more: false });
 
     const result = await getOrganizationBillingWithReadThroughSync("org_1");
 
-    // The request gets the snapshot it read; the refresh's outcome reaches the next read via the cache.
+    // The request gets the snapshot it read, not the synced one.
     expect(result).toBe(cachedBilling);
+    // The refresh writes the synced plan and clears the cache, so the next read gets it.
+    await vi.waitFor(() => expect(mocks.cacheDel).toHaveBeenCalledWith(["billing-cache-key"]));
+    expect(mocks.prismaOrganizationBillingUpdate).toHaveBeenCalledWith({
+      where: { organizationId: "org_1" },
+      data: expect.objectContaining({ stripe: expect.objectContaining({ plan: "hobby" }) }),
+    });
     await vi.waitFor(() => expect(mocks.cacheRunRedisOperation).toHaveBeenCalledTimes(1));
     expect(mocks.loggerWarn).not.toHaveBeenCalled();
   });
