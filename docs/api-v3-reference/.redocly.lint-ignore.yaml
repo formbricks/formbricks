@@ -12,3 +12,19 @@ src/openapi.yml:
     - '#/paths/~1api~1v3~1workflows~1{workflowId}~1sample'
     - '#/paths/~1api~1v3~1workflows~1{workflowId}~1samples'
     - '#/paths/~1api~1v3~1workflows~1{workflowId}~1test-runs'
+src/components/schemas/SurveyCtaElement.yml:
+  no-required-schema-properties-undefined:
+    - '#/allOf/2/then/required/0'
+    - '#/allOf/2/then/required/1'
+src/components/schemas/WidgetCreateRequest.yml:
+  no-required-schema-properties-undefined:
+    - '#/allOf/0/then/required/0'
+    - '#/allOf/1/then/not/required/0'
+    - '#/allOf/2/then/not/required/0'
+    - '#/allOf/3/then/not/required/0'
+src/components/schemas/SegmentFilter.yml:
+  no-illogical-composition-keywords:
+    - '#/oneOf'
+src/components/schemas/PatchCreativeRequest.yml:
+  no-illogical-composition-keywords:
+    - '#/properties/styling/oneOf'

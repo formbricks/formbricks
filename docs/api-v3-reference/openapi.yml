@@ -13323,8 +13323,7 @@ components:
             - paused
             - completed
         metadata:
-          allOf:
-            - $ref: '#/components/schemas/SurveyMetadata'
+          $ref: '#/components/schemas/SurveyMetadata'
         languages:
           type: array
           maxItems: 50

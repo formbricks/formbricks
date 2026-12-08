@@ -99,8 +99,7 @@ properties:
       - paused
       - completed
   metadata:
-    allOf:
-      - $ref: ./SurveyMetadata.yml
+    $ref: ./SurveyMetadata.yml
   languages:
     type: array
     maxItems: 50

@@ -12,3 +12,17 @@ rules:
   no-ambiguous-paths: error
   # Raised from warn: response examples must validate against their schemas.
   no-invalid-media-type-examples: error
+  # Both rules joined `recommended` in Redocly 2 as warnings; raised so a NEW finding fails CI.
+  # no-required-schema-properties-undefined looks for a required name in the schema itself and in
+  # the allOf/anyOf/oneOf parents above it, and nowhere else. It therefore cannot see a property
+  # declared on a sibling allOf branch (SurveyCtaElement) or above an `if`/`then`/`not`
+  # (WidgetCreateRequest, where `not: required: [chartId]` is how JSON Schema forbids a key). Those
+  # six are listed in .redocly.lint-ignore.yaml; the names are all defined.
+  no-required-schema-properties-undefined: error
+  # no-illogical-composition-keywords compares oneOf branches by their top-level properties only.
+  # The SegmentFilter variants and the two creative stylings share top-level keys but are told apart
+  # one level down, by closed objects with disjoint enums or required keys (`root.type`;
+  # `position.desktop` and `theme.borderRadius`), so exactly one branch matches. Both oneOf
+  # locations are listed in .redocly.lint-ignore.yaml. The entry covers the whole oneOf, so a
+  # variant added there later is not checked by this rule: keep it distinguishable by hand.
+  no-illogical-composition-keywords: error
