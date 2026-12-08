@@ -2233,6 +2233,68 @@ describe("Matrix question type tests", () => {
     ).toBe(50);
   });
 
+  // The schema lets two rows (or columns) share an id: each keeps its own count.
+  test("getQuestionSummary counts rows and columns that share an id separately", async () => {
+    const question = {
+      id: "matrix-q1",
+      type: TSurveyElementTypeEnum.Matrix,
+      headline: { default: "Rate these aspects" },
+      required: true,
+      rows: [
+        { id: "x", label: { default: "A" } },
+        { id: "x", label: { default: "B" } },
+      ],
+      columns: [
+        { id: "y", label: { default: "Yes" } },
+        { id: "y", label: { default: "No" } },
+      ],
+    };
+    const survey = {
+      id: "survey-1",
+      blocks: [{ id: "block1", name: "Block 1", elements: [question] }],
+      questions: [],
+      languages: [],
+      welcomeCard: { enabled: false },
+    } as unknown as TSurvey;
+    const responses: TSummaryResponse[] = [
+      {
+        id: "response-1",
+        data: { "matrix-q1": { A: "Yes", B: "No" } },
+        updatedAt: new Date(),
+        contact: null,
+        contactAttributes: {},
+        language: null,
+        ttc: {},
+        finished: true,
+      },
+    ];
+    const dropOff = [
+      { elementId: "matrix-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
+    ] as unknown as TSurveySummary["dropOff"];
+
+    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+
+    const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Matrix);
+    expect(entry.data.map((row) => [row.rowLabel, row.totalResponsesForRow, row.columnPercentages])).toEqual([
+      [
+        "A",
+        1,
+        [
+          { column: "Yes", percentage: 100 },
+          { column: "No", percentage: 0 },
+        ],
+      ],
+      [
+        "B",
+        1,
+        [
+          { column: "Yes", percentage: 0 },
+          { column: "No", percentage: 100 },
+        ],
+      ],
+    ]);
+  });
+
   test("getQuestionSummary correctly processes Matrix question with non-default language responses", async () => {
     const question = {
       id: "matrix-q1",

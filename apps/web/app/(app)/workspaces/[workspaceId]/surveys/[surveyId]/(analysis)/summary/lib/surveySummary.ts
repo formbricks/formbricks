@@ -834,10 +834,11 @@ const summarizeCalElement = (
 /** Whether a stored matrix cell holds a pick. */
 const isFilledCell = (value: unknown): boolean => typeof value === "string" && value.trim() !== "";
 
-const matrixCellKey = (rowId: string, columnId: string): string => JSON.stringify([rowId, columnId]);
+/** A cell by row and column position: the schema lets two rows, or two columns, share an id. */
+const matrixCellKey = (rowIndex: number, columnIndex: number): string => `${rowIndex}:${columnIndex}`;
 
 /**
- * Counts one matrix answer's cells into `counts` by row and column id, reading rows and columns by
+ * Counts one matrix answer's cells into `counts` by row and column position, reading rows and columns by
  * their texts in any language and their earlier texts (ADR 0069). Returns how many filled cells match
  * no row or no column.
  */
@@ -851,7 +852,7 @@ const countMatrixCells = (
   let unmapped = 0;
   const rowKeys = matrixRowKeysOf(element.rows, cells, languageCode);
   const claimed = new Set(rowKeys.values());
-  for (const row of element.rows) {
+  for (const [rowIndex, row] of element.rows.entries()) {
     const key = rowKeys.get(row);
     if (key === undefined) continue;
     const value = cells[key];
@@ -863,7 +864,7 @@ const countMatrixCells = (
     ) {
       continue;
     }
-    if (column) countOne(counts, matrixCellKey(row.id, column.id));
+    if (column) countOne(counts, matrixCellKey(rowIndex, element.columns.indexOf(column)));
     else if (isFilledCell(value)) unmapped++;
   }
   for (const [key, value] of Object.entries(cells)) {
@@ -894,8 +895,10 @@ const summarizeMatrixElement = (
 
   // ENG-6937: a row shown to fewer than everyone who answered says so.
   const rowsNotShown = countOptionsNotShown(answered, "rows", element.id);
-  const matrixSummary = element.rows.map((row) => {
-    const rowCounts = element.columns.map((column) => counts.get(matrixCellKey(row.id, column.id)) ?? 0);
+  const matrixSummary = element.rows.map((row, rowIndex) => {
+    const rowCounts = element.columns.map(
+      (_column, columnIndex) => counts.get(matrixCellKey(rowIndex, columnIndex)) ?? 0
+    );
     const totalResponsesForRow = rowCounts.reduce((sum, count) => sum + count, 0);
 
     const columnPercentages = element.columns.map((column, columnIdx) => ({
