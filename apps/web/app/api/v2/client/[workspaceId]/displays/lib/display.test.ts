@@ -105,6 +105,28 @@ describe("createDisplay", () => {
     expect(result).toEqual(mockDisplay); // Changed this line
   });
 
+  test("looks the survey up without waiting for the contact lookup", async () => {
+    let resolveContactLookup: (exists: boolean) => void = () => {};
+    vi.mocked(doesContactExistInWorkspace).mockReturnValue(
+      new Promise<boolean>((resolve) => {
+        resolveContactLookup = resolve;
+      })
+    );
+    vi.mocked(prisma.display.create).mockResolvedValue(mockDisplay);
+
+    const pending = createDisplay(displayInput);
+
+    // The contact lookup has not answered yet, and the survey lookup has already started.
+    expect(doesContactExistInWorkspace).toHaveBeenCalledWith(contactId, workspaceId);
+    expect(prisma.survey.findUnique).toHaveBeenCalledWith({
+      where: { id: surveyId, workspaceId },
+      select: { status: true },
+    });
+
+    resolveContactLookup(true);
+    await expect(pending).resolves.toEqual(mockDisplay);
+  });
+
   test("should create a display without contactId successfully", async () => {
     vi.mocked(prisma.display.create).mockResolvedValue(mockDisplayWithoutContact);
 

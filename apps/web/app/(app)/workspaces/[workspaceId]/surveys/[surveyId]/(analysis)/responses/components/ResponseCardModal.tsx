@@ -1,6 +1,6 @@
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useMemo, useState } from "react";
+import { type Ref, startTransition, useCallback, useImperativeHandle, useMemo, useState } from "react";
 import { TResponse } from "@formbricks/types/responses";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TTag } from "@formbricks/types/tags";
@@ -21,37 +21,50 @@ import {
   DialogTitle,
 } from "@/modules/ui/components/dialog";
 
+/** How the table opens a response in the modal. */
+export interface TResponseCardModalHandle {
+  open: (responseId: string) => void;
+}
+
 interface ResponseCardModalProps {
+  /**
+   * The modal owns which response is open, so opening one or moving next/back re-renders only the
+   * modal, not the table and its cells (ENG-3800). The table opens a response through this handle.
+   */
+  readonly handleRef: Ref<TResponseCardModalHandle>;
   readonly responses: TResponse[];
-  readonly selectedResponseId: string | null;
-  readonly setSelectedResponseId: (id: string | null) => void;
   readonly survey: TSurvey;
   readonly user?: TUser;
   readonly environmentTags: TTag[];
   readonly updateResponse: (responseId: string, updatedResponse: TResponse) => void;
   readonly updateResponseList: (responseIds: string[]) => void;
   readonly isReadOnly: boolean;
-  readonly open: boolean;
-  readonly setOpen: React.Dispatch<React.SetStateAction<boolean>>;
   readonly locale: TUserLocale;
   readonly outcomeActions?: TOutcomeActions;
+  /** The response open on load: the one a response link opened (ADR 0089). */
+  readonly initialResponseId?: string | null;
+  /** Called whenever the open response is cleared: the modal closed, or its response was deleted. */
+  readonly onResponseClosed?: () => void;
 }
 
 export const ResponseCardModal = ({
+  handleRef,
   responses,
-  selectedResponseId,
-  setSelectedResponseId,
   survey,
   user,
   environmentTags,
   updateResponse,
   updateResponseList,
   isReadOnly,
-  open,
-  setOpen,
   locale,
   outcomeActions,
+  initialResponseId = null,
+  onResponseClosed,
 }: ResponseCardModalProps) => {
+  const [selectedResponseId, setSelectedResponseId] = useState<string | null>(initialResponseId);
+  const moveSelection = useCallback((id: string | null) => {
+    startTransition(() => setSelectedResponseId(id));
+  }, []);
   // The response a Next/Back click left from. Navigation is in flight until the selection moves off it.
   const [navigatingFromId, setNavigatingFromId] = useState<string | null>(null);
 
@@ -70,25 +83,27 @@ export const ResponseCardModal = ({
   // deleting the open response), so clearing it always ends navigation.
   const selectResponse = (id: string | null) => {
     setNavigatingFromId((current) => navigatingFromIdAfterSelect(current, id));
-    setSelectedResponseId(id);
+    if (id === null) onResponseClosed?.();
+    moveSelection(id);
   };
 
   const handleNext = () => {
     if (currentIndex !== null && currentIndex < responses.length - 1) {
       setNavigatingFromId(selectedResponseId);
-      setSelectedResponseId(responses[currentIndex + 1].id);
+      moveSelection(responses[currentIndex + 1].id);
     }
   };
 
   const handleBack = () => {
     if (currentIndex !== null && currentIndex > 0) {
       setNavigatingFromId(selectedResponseId);
-      setSelectedResponseId(responses[currentIndex - 1].id);
+      moveSelection(responses[currentIndex - 1].id);
     }
   };
 
+  useImperativeHandle(handleRef, () => ({ open: (responseId) => selectResponse(responseId) }));
+
   const handleClose = (open: boolean) => {
-    setOpen(open);
     if (!open) {
       selectResponse(null);
     }
@@ -107,7 +122,7 @@ export const ResponseCardModal = ({
     return null;
 
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
+    <Dialog open onOpenChange={handleClose}>
       <DialogContent width="wide">
         <VisuallyHidden asChild>
           <DialogTitle>Survey Response Details</DialogTitle>

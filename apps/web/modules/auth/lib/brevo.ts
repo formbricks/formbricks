@@ -2,7 +2,15 @@ import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
 import { TUserEmail, ZUserEmail } from "@formbricks/types/user";
 import { BREVO_API_KEY, BREVO_LIST_ID } from "@/lib/constants";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
+
+/**
+ * How long one Brevo contact request (headers and body) may take. Contact sync is best-effort, but the
+ * profile, email-change and account-deletion requests await it, so a stalled Brevo must not hold them:
+ * past this deadline the request is abandoned and logged like any other Brevo failure.
+ */
+export const BREVO_REQUEST_TIMEOUT_MS = 5_000;
 
 type BrevoCreateContact = {
   email?: string;
@@ -51,6 +59,7 @@ export const createBrevoCustomer = async ({ id, email }: { id: string; email: TU
         "Content-Type": "application/json",
         "api-key": BREVO_API_KEY,
       },
+      signal: AbortSignal.timeout(BREVO_REQUEST_TIMEOUT_MS),
       body: JSON.stringify(requestBody),
     });
 
@@ -59,7 +68,7 @@ export const createBrevoCustomer = async ({ id, email }: { id: string; email: TU
       logger.error({ errorText }, "Error sending user to Brevo");
     }
   } catch (error) {
-    logger.error(error, "Error sending user to Brevo");
+    logger.error(loggableError(error), "Error sending user to Brevo");
   }
 };
 
@@ -84,6 +93,7 @@ export const updateBrevoCustomer = async ({ id, email }: { id: string; email: TU
         "Content-Type": "application/json",
         "api-key": BREVO_API_KEY,
       },
+      signal: AbortSignal.timeout(BREVO_REQUEST_TIMEOUT_MS),
       body: JSON.stringify(requestBody),
     });
 
@@ -92,7 +102,7 @@ export const updateBrevoCustomer = async ({ id, email }: { id: string; email: TU
       logger.error({ errorText }, "Error updating user in Brevo");
     }
   } catch (error) {
-    logger.error(error, "Error updating user in Brevo");
+    logger.error(loggableError(error), "Error updating user in Brevo");
   }
 };
 
@@ -110,6 +120,7 @@ export const deleteBrevoCustomerByEmail = async ({ email }: { email: TUserEmail 
         Accept: "application/json",
         "api-key": BREVO_API_KEY,
       },
+      signal: AbortSignal.timeout(BREVO_REQUEST_TIMEOUT_MS),
     });
 
     if (res.status !== 204) {
@@ -117,6 +128,7 @@ export const deleteBrevoCustomerByEmail = async ({ email }: { email: TUserEmail 
       logger.error({ errorText }, "Error deleting user from Brevo");
     }
   } catch (error) {
-    logger.error(error, "Error deleting user from Brevo");
+    // Name and frames only: the request URL can carry the email, and a fetch error can repeat it.
+    logger.error(loggableError(error), "Error deleting user from Brevo");
   }
 };
