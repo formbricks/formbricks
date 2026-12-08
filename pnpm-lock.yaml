@@ -204,8 +204,9 @@ overrides:
   postcss-selector-parser: 7.1.6
   lodash: 4.18.1
   node-forge: 1.4.4
-  minimatch@10: 11.0.8
-  minimatch@9: 11.0.8
+  minimatch@10: 11.0.10
+  minimatch@9: 11.0.10
+  minimatch@11: 11.0.10
   postcss: 8.5.23
   fast-xml-parser: 5.12.1
   dompurify: 3.5.0
@@ -213,6 +214,7 @@ overrides:
   uuid@8: 11.1.1
   ws@8: 8.23.0
   ws@7: 7.5.14
+  engine.io: 6.6.13
   '@opentelemetry/core': 2.11.0
   cross-spawn@7: 7.1.2
   js-yaml@4: 4.3.2
@@ -5886,6 +5888,7 @@ packages:
   '@sentry/cli@2.58.6':
     resolution: {integrity: sha512-baBcNPLLfUi9WuL+Tpri9BFaAdvugZIKelC5X0tt0Zdy+K0K+PCVSrnNmwMWU/HyaF/SEv6b6UHnXIdqanBlcg==}
     engines: {node: '>= 10'}
+    deprecated: Use the sentry package instead.
     hasBin: true
 
   '@sentry/conventions@0.16.0':
@@ -8203,8 +8206,8 @@ packages:
     resolution: {integrity: sha512-HqD3yTBfnBxIrbnM1DoD6Pcq8NECnh8d4As1Qgh0z5Gg3jRRIqijury0CL3ghu/edArpUYiYqQiDUQBIs4np3Q==}
     engines: {node: '>=10.0.0'}
 
-  engine.io@6.6.12:
-    resolution: {integrity: sha512-o6WqrYV9WuxuGxpaPLibbqnvgO7YUpVf2Z6hYJNpizzNYCxQbAEu5w9Cm0aW8u4FIefnWCdGM1uZwor6iDRERg==}
+  engine.io@6.6.13:
+    resolution: {integrity: sha512-KoGsH77uceU1N1dyTEYgHTsEk9aEpwraBlzGtgph/OiCX5v3S27h/uwqKi8K2QLxWNoHDKWE/jW0bWbQrwwSmQ==}
     engines: {node: '>=10.2.0'}
 
   enhanced-resolve@5.21.6:
@@ -9532,12 +9535,8 @@ packages:
   mini-svg-data-uri@1.4.4:
     resolution: {integrity: sha512-r9deDe9p5FJUPZAk3A59wGH7Ii9YrjjWw0jmw/liSbHl2CHiyXj6FcDXDu2K3TjVAXqiJdaw3xxwlZZr9E6nHg==}
 
-  minimatch@11.0.8:
-    resolution: {integrity: sha512-nFQuYSTVrGvysVBps5Ih+0BdnYFN/Cj3C816r6+p7yK+FHrVLGE4O4N9AFwykrlNlvM2HYt+Rad1Uiro6h88Ig==}
-    engines: {node: 20 || >=22}
-
-  minimatch@11.0.9:
-    resolution: {integrity: sha512-KCFkfyjqerNlSstjlhIGNXIKZGA/6O4V4RlhZ+Dsr621SPPw0mzlypE9D9ZOoPiVefHID+j7/XuMMlqfD/F60Q==}
+  minimatch@11.0.10:
+    resolution: {integrity: sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==}
     engines: {node: 20 || >=22}
 
   minimatch@3.1.5:
@@ -14234,7 +14233,7 @@ snapshots:
       '@rushstack/ts-command-line': 5.3.3(@types/node@25.4.0)
       diff: 8.0.4
       lodash: 4.18.1
-      minimatch: 11.0.8
+      minimatch: 11.0.10
       resolve: 1.22.11
       semver: 7.5.4
       source-map: 0.6.1
@@ -14253,7 +14252,7 @@ snapshots:
       '@rushstack/ts-command-line': 5.3.3(@types/node@26.6.6)
       diff: 8.0.4
       lodash: 4.18.1
-      minimatch: 11.0.8
+      minimatch: 11.0.10
       resolve: 1.22.11
       semver: 7.5.4
       source-map: 0.6.1
@@ -17720,7 +17719,7 @@ snapshots:
       '@babel/types': 7.29.7
       javascript-natural-sort: 0.7.1
       lodash-es: 4.18.1
-      minimatch: 11.0.8
+      minimatch: 11.0.10
       parse-imports-exports: 0.2.4
       prettier: 3.8.3
     transitivePeerDependencies:
@@ -18034,7 +18033,7 @@ snapshots:
       '@typescript-eslint/types': 8.63.0
       '@typescript-eslint/visitor-keys': 8.63.0
       debug: 4.4.3
-      minimatch: 11.0.8
+      minimatch: 11.0.10
       semver: 7.8.5
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(typescript@5.9.3)
@@ -18299,7 +18298,7 @@ snapshots:
       '@vue/compiler-vue2': 2.7.16
       '@vue/shared': 3.5.26
       alien-signals: 0.4.14
-      minimatch: 11.0.8
+      minimatch: 11.0.10
       muggle-string: 0.4.1
       path-browserify: 1.0.1
     optionalDependencies:
@@ -19471,7 +19470,7 @@ snapshots:
 
   engine.io-parser@5.2.3: {}
 
-  engine.io@6.6.12:
+  engine.io@6.6.13:
     dependencies:
       '@types/cors': 2.8.19
       '@types/node': 26.6.6
@@ -19581,7 +19580,7 @@ snapshots:
       functional-red-black-tree: 1.0.1
       jsx-ast-utils-x: 0.1.0
       lodash.merge: 4.6.2
-      minimatch: 11.0.8
+      minimatch: 11.0.10
       scslre: 0.3.0
       semver: 7.7.4
       typescript: 5.9.3
@@ -19965,7 +19964,7 @@ snapshots:
 
   glob@14.0.6:
     dependencies:
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       minipass: 7.1.3
       path-scurry: 3.0.0
 
@@ -20827,12 +20826,7 @@ snapshots:
 
   mini-svg-data-uri@1.4.4: {}
 
-  minimatch@11.0.8:
-    dependencies:
-      '@isaacs/nonrecursive-glob-match': 1.1.0
-      brace-expansion: 5.0.12
-
-  minimatch@11.0.9:
+  minimatch@11.0.10:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.0.12
@@ -21930,7 +21924,7 @@ snapshots:
 
   readdir-glob@3.0.0:
     dependencies:
-      minimatch: 11.0.8
+      minimatch: 11.0.10
 
   readdirp@3.6.0:
     dependencies:
@@ -22477,7 +22471,7 @@ snapshots:
       base64id: 2.0.0
       cors: 2.8.5
       debug: 4.4.3
-      engine.io: 6.6.12
+      engine.io: 6.6.13
       socket.io-adapter: 2.5.5
       socket.io-parser: 4.2.7
     transitivePeerDependencies:
