@@ -123,7 +123,6 @@ export const MatrixSortableItem = ({
             item={choice}
             listKey={listKey}
             onSetHidden={onSetOptionHidden}
-            variant="ghost"
             className="ml-2"
           />
         )}
@@ -136,7 +135,7 @@ export const MatrixSortableItem = ({
             delayDuration={isDeleteLocked ? LOCK_TOOLTIP_DELAY_MS : undefined}
             className={isDeleteLocked ? "max-w-xs text-xs" : undefined}>
             <Button
-              variant="ghost"
+              variant="secondary"
               size="icon"
               className="ml-2"
               disabled={isDeleteLocked}
