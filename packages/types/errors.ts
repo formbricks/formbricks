@@ -230,6 +230,9 @@ export const EXPECTED_ERROR_NAMES = new Set([
   "SurveyLinkedCreativesError",
   // A survey save refused because its segment changed since it was read (409); defined in apps/web's survey service.
   "SurveySegmentChangedError",
+  // A survey save refused because another save changed the survey since it was read (409, ADR 0069);
+  // defined in apps/web's survey service.
+  "SurveyChangedWhileSavingError",
   // A contact read or write for a workspace with no contact directory (403); defined in apps/web's contacts module.
   "ContactDirectoryMissingError",
 ]);

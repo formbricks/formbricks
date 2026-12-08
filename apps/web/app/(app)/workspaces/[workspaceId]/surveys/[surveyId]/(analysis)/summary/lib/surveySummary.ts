@@ -852,7 +852,7 @@ const countMatrixCells = (
   const rowKeys = matrixRowKeysOf(element.rows, cells, languageCode);
   const claimed = new Set(rowKeys.values());
   for (const row of element.rows) {
-    const key = rowKeys.get(row.id);
+    const key = rowKeys.get(row);
     if (key === undefined) continue;
     const value = cells[key];
     const column =

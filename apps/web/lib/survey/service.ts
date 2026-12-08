@@ -1024,11 +1024,29 @@ const buildSurveyLanguagesUpdate = (
 };
 
 /**
- * A targeting write, checked before the save's transaction opens and run inside it after the survey's own
- * write: a write that touches the survey row moves its `updatedAt`, so run first it would fail that write's
- * revision check (ADR 0069), and in the transaction a refused save leaves the targeting as it was.
+ * A targeting write, checked before the save's transaction opens and run inside it, so a refused save
+ * leaves the targeting as it was. A write to the survey row runs after the survey's own write: it moves
+ * `updatedAt`, so run first it would fail that write's revision check (ADR 0069). A write to the segment
+ * row alone runs before it: Segment, then Survey, the order a v3 targeting write locks them in, so the
+ * two saves wait for each other rather than deadlock.
  */
-type TSurveySegmentWrite = (client: Prisma.TransactionClient) => Promise<void>;
+type TSurveySegmentWrite = {
+  phase: "beforeSurveyRow" | "afterSurveyRow";
+  run: (client: Prisma.TransactionClient) => Promise<void>;
+};
+
+const afterSurveyRow = (run: TSurveySegmentWrite["run"]): TSurveySegmentWrite => ({
+  phase: "afterSurveyRow",
+  run,
+});
+
+const runSegmentWriteIn = async (
+  phase: TSurveySegmentWrite["phase"],
+  write: TSurveySegmentWrite | null,
+  client: Prisma.TransactionClient
+): Promise<void> => {
+  if (write?.phase === phase) await write.run(client);
+};
 
 /** An app survey's segment: validated here, checked and planned by `planAppSurveySegmentWrite`. */
 const planAppSurveySegmentUpdate = async (
@@ -1079,7 +1097,7 @@ const planAppSurveySegmentCreation = async (
   if (currentSurvey.segment) return null;
   const workspaceId = currentSurvey.workspaceId;
   const directoryId = await getWorkspaceContactDirectoryId(workspaceId);
-  return async (client) => {
+  return afterSurveyRow(async (client) => {
     await client.survey.update({
       where: {
         id: surveyId,
@@ -1099,7 +1117,7 @@ const planAppSurveySegmentCreation = async (
         },
       },
     });
-  };
+  });
 };
 
 /**
@@ -1125,7 +1143,7 @@ const planSurveySegmentChanges = async ({
   keepsStoredSegment: boolean;
 }): Promise<TSurveySegmentWrite | null> => {
   if (keepsStoredSegment) return null;
-  if (type !== "app") return (client) => unlinkSurveySegment(currentSurvey, client);
+  if (type !== "app") return afterSurveyRow((client) => unlinkSurveySegment(currentSurvey, client));
   if (segment) return planAppSurveySegmentUpdate(segment, currentSurvey, skipValidation, options);
   return planAppSurveySegmentCreation(currentSurvey, currentSurvey.id);
 };
@@ -1256,7 +1274,10 @@ const writeSurveyRow = async (
     data,
   }: { surveyId: string; currentSurvey: TSurvey; skipValidation: boolean; data: Prisma.SurveyUpdateInput }
 ): Promise<void> => {
-  const guardsEarlierTexts = currentSurvey.status !== "draft" && Array.isArray(data.blocks);
+  // A publish too: it derives no earlier texts from the draft it read, so a competing publish that landed
+  // first, and may already hold answers, must not lose its texts to this one.
+  const writesLiveSurvey = currentSurvey.status !== "draft" || (data.status ?? "draft") !== "draft";
+  const guardsEarlierTexts = writesLiveSurvey && Array.isArray(data.blocks);
   try {
     await tx.survey.update({
       where: skipValidation
@@ -1459,16 +1480,15 @@ export const updateSurveyInternal = async (
         // status predicate alone would still match. That P2025 is the guard's own refusal, not a
         // database failure — the outer catch would otherwise report a 500. It also covers the row being
         // deleted in the same window, which shares this refusal because none of the cases match the
-        // predicate. The segment writes run after this write, in this transaction, so a save that loses
-        // the race leaves the targeting as it was.
+        // predicate. The segment writes run in this transaction (`TSurveySegmentWrite`), so a save that
+        // loses the race leaves the targeting as it was.
         // ADR 0069: a published survey's earlier texts are derived from the survey as read above, so the
         // write lands only on that same revision. Two saves racing on the same read would otherwise each
         // keep only the text both replaced, and answers given with the first save's text would stop
         // matching their option. The losing save is refused, to be reloaded and made again.
+        await runSegmentWriteIn("beforeSurveyRow", segmentWrite, tx);
         await writeSurveyRow(tx, { surveyId, currentSurvey, skipValidation, data });
-
-        // After the guarded write, which it would otherwise fail by moving `updatedAt` (`TSurveySegmentWrite`).
-        if (segmentWrite) await segmentWrite(tx);
+        await runSegmentWriteIn("afterSurveyRow", segmentWrite, tx);
 
         // ENG-6934: the quotas' matrix conditions follow a row or column reorder, as the blocks' do.
         if (syncsQuotaMatrix) await syncQuotaMatrixConditions(tx, surveyId, data.blocks);
@@ -1746,30 +1766,33 @@ const planAppSurveySegmentWrite = async (
       await assertPrivateSegmentNotNestedElsewhere(segmentId);
     }
     const storedFilters = survey.segment.filters;
-    return async (client) => {
-      let written: { count: number };
-      try {
-        // Only the filters: the title names the survey (`connectOrCreate` finds the segment by it), and a
-        // segment is made shared through the segment endpoints. The `where` repeats the ownership check,
-        // so a segment shared since the survey was read is left alone.
-        written = await client.segment.updateMany({
-          where: {
-            id: segmentId,
-            workspaceId: survey.workspaceId,
-            isPrivate: true,
-            surveys: { some: { id: survey.id }, every: { id: survey.id } },
-            // The filters the visibility check compared against: a segment changed since is left alone.
-            filters: { equals: storedFilters as unknown as Prisma.InputJsonValue },
-          },
-          data: { filters: segment.filters },
-        });
-      } catch (error) {
-        logger.error(loggableError(error), "Error updating survey");
-        throw new Error("Error updating survey");
-      }
-      if (written.count === 0) {
-        throw new SurveySegmentChangedError();
-      }
+    return {
+      phase: "beforeSurveyRow",
+      run: async (client) => {
+        let written: { count: number };
+        try {
+          // Only the filters: the title names the survey (`connectOrCreate` finds the segment by it), and a
+          // segment is made shared through the segment endpoints. The `where` repeats the ownership check,
+          // so a segment shared since the survey was read is left alone.
+          written = await client.segment.updateMany({
+            where: {
+              id: segmentId,
+              workspaceId: survey.workspaceId,
+              isPrivate: true,
+              surveys: { some: { id: survey.id }, every: { id: survey.id } },
+              // The filters the visibility check compared against: a segment changed since is left alone.
+              filters: { equals: storedFilters as unknown as Prisma.InputJsonValue },
+            },
+            data: { filters: segment.filters },
+          });
+        } catch (error) {
+          logger.error(loggableError(error), "Error updating survey");
+          throw new Error("Error updating survey");
+        }
+        if (written.count === 0) {
+          throw new SurveySegmentChangedError();
+        }
+      },
     };
   }
 
@@ -1800,13 +1823,13 @@ const planAppSurveySegmentWrite = async (
     segmentId
   );
   // `isPrivate` and `directoryId` repeat the checks in the write: a segment that no longer matches fails it.
-  return async (client) => {
+  return afterSurveyRow(async (client) => {
     await client.survey.update({
       where: { id: survey.id, workspaceId: survey.workspaceId },
       data: { segment: { connect: { id: segmentId, isPrivate: false, directoryId } } },
       select: { id: true },
     });
-  };
+  });
 };
 
 /**

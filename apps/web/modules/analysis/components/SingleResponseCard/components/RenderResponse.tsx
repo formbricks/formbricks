@@ -66,7 +66,7 @@ const renderMatrixResponse = (
     <>
       {element.rows.map((row) => {
         const rowValueInSelectedLanguage = getLocalizedValue(row.label, languageCode);
-        const rowKey = rowKeys.get(row.id);
+        const rowKey = rowKeys.get(row);
         if (rowKey === undefined || !responseData[rowKey]) return null;
         return (
           <p key={row.id} className="ph-no-capture my-1 font-normal text-slate-700">

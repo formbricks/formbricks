@@ -33,6 +33,7 @@ import {
 import {
   findByLocalizedLabel,
   getLabelInLanguage,
+  getOwnLabelInLanguage,
   matrixRowKeysOf,
 } from "@formbricks/types/surveys/localized-label";
 import { TSurvey } from "@formbricks/types/surveys/types";
@@ -116,11 +117,13 @@ export const getChoiceIdByValue = (
     return element.choices.find((choice) => choice.imageUrl === value)?.id ?? "other";
   }
 
-  // The response language first: each choice's text in it (its default text when it has no translation),
-  // then its earlier texts in it (ADR 0069). Only then the default language's texts and earlier texts, so
-  // another choice's default text cannot take an answer given in the response language. No other
-  // cross-language fallback: free text that happens to equal another language's label stays "other".
+  // The response language first: each choice's own text in it, then the default text an untranslated
+  // choice shows there, then its earlier texts in it (ADR 0069). Only then the default language's texts and
+  // earlier texts, so another choice's default text cannot take an answer given in the response language.
+  // No other cross-language fallback: free text that happens to equal another language's label stays
+  // "other".
   const match =
+    element.choices.find((choice) => getOwnLabelInLanguage(choice.label, language) === value) ??
     element.choices.find((choice) => getLabelInLanguage(choice.label, language) === value) ??
     element.choices.find((choice) => earlierTextsIn(choice.earlierLabels, language).includes(value)) ??
     element.choices.find((choice) => choice.label.default === value) ??
@@ -473,7 +476,7 @@ export const getResponsesJson = (
         elementHeadline.forEach((headline, index) => {
           if (answer) {
             const row = element.rows[index];
-            const rowKey = row ? rowKeys.get(row.id) : undefined;
+            const rowKey = row ? rowKeys.get(row) : undefined;
             jsonData[idx][headline] = rowKey ? rowAnswers[rowKey] : "";
           }
         });

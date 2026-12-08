@@ -24,6 +24,13 @@ describe("findByLocalizedLabel", () => {
     expect(findByLocalizedLabel([good, renamedToGut], "Gut", "de")?.id).toBe("c3");
   });
 
+  test("a translation wins over another option's default text standing in for a blank one", () => {
+    const blankInGerman = { id: "a", label: { default: "Old", de: "" } };
+    const oldInGerman = { id: "b", label: { default: "B", de: "Old" } };
+    expect(findByLocalizedLabel([blankInGerman, oldInGerman], "Old", "de")?.id).toBe("b");
+    expect(findByLocalizedLabel([blankInGerman, oldInGerman], "Old", "default")?.id).toBe("a");
+  });
+
   test("an answer matching no current or earlier text finds nothing", () => {
     expect(findByLocalizedLabel([good, bad], "Okay", "de")).toBeUndefined();
   });
@@ -37,8 +44,13 @@ describe("localizedLabelIndex", () => {
       { id: "c3", label: { default: "Okay", de: "Gut" } },
       { id: "c4", label: { default: "Rot", de: "Drehung" }, earlierLabels: { default: ["Good"] } },
       { id: "c5", label: { default: "Red", de: "Rot" }, earlierLabels: { de: ["Schlecht"] } },
+      { id: "c6", label: { default: "Old", de: "" } },
+      { id: "c7", label: { default: "B", de: "Old" } },
     ];
-    const values = ["Good", "Gut", "Sehr gut", "Bad", "Schlecht", "Okay", "Rot", "Red", "Drehung", "Nope"];
+    const values = [
+      ...["Good", "Gut", "Sehr gut", "Bad", "Schlecht", "Okay", "Rot", "Red", "Drehung", "Nope"],
+      ...["Old", "B"],
+    ];
     for (const language of ["default", "de", "fr"]) {
       const find = localizedLabelIndex(items, language);
       for (const value of values) {
@@ -70,8 +82,8 @@ describe("matrixRowKeysOf", () => {
       { id: "a", label: { default: "A", de: "B" } },
       { id: "b", label: { default: "B", de: "A" } },
     ];
-    expect(matrixRowKeysOf(rows, { B: "No" }, "default")).toEqual(new Map([["b", "B"]]));
-    expect(matrixRowKeysOf(rows, { B: "No" }, "de")).toEqual(new Map([["a", "B"]]));
+    expect(matrixRowKeysOf(rows, { B: "No" }, "default")).toEqual(new Map([[rows[1], "B"]]));
+    expect(matrixRowKeysOf(rows, { B: "No" }, "de")).toEqual(new Map([[rows[0], "B"]]));
   });
 
   test("one row's earlier text does not read another row's answer", () => {
@@ -83,14 +95,27 @@ describe("matrixRowKeysOf", () => {
       },
       { id: "help", label: { default: "Help", de: "Service" } },
     ];
-    expect(matrixRowKeysOf(rows, { Service: "Good" }, "de")).toEqual(new Map([["help", "Service"]]));
-    expect(matrixRowKeysOf(rows, { Service: "Good" }, "default")).toEqual(new Map([["support", "Service"]]));
+    expect(matrixRowKeysOf(rows, { Service: "Good" }, "de")).toEqual(new Map([[rows[1], "Service"]]));
+    expect(matrixRowKeysOf(rows, { Service: "Good" }, "default")).toEqual(new Map([[rows[0], "Service"]]));
+  });
+
+  test("rows that share an id keep a cell each", () => {
+    const rows = [
+      { id: "x", label: { default: "A" } },
+      { id: "x", label: { default: "B" } },
+    ];
+    expect(matrixRowKeysOf(rows, { A: "Yes", B: "No" }, "default")).toEqual(
+      new Map([
+        [rows[0], "A"],
+        [rows[1], "B"],
+      ])
+    );
   });
 
   test("a row answered before it was renamed keeps its answer", () => {
     const rows = [
       { id: "price", label: { default: "Cost", de: "Kosten" }, earlierLabels: { de: ["Preis"] } },
     ];
-    expect(matrixRowKeysOf(rows, { Preis: "Gut" }, "de")).toEqual(new Map([["price", "Preis"]]));
+    expect(matrixRowKeysOf(rows, { Preis: "Gut" }, "de")).toEqual(new Map([[rows[0], "Preis"]]));
   });
 });

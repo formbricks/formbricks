@@ -2196,6 +2196,47 @@ describe("patchV3Survey", () => {
       );
     });
 
+    // Only the survey row's own miss says the survey moved on; a quota deleted under the re-sync does not.
+    test("reports a quota the re-sync lost as a database error, not a stale survey", async () => {
+      vi.mocked(prisma.surveyQuota.findMany).mockResolvedValueOnce([
+        {
+          id: "quota_1",
+          logic: {
+            connector: "and",
+            conditions: [
+              {
+                id: "qc1",
+                leftOperand: { type: "element", value: "grid", meta: { row: "0", rowId: "netflix" } },
+                operator: "equals",
+                rightOperand: { type: "static", value: "0", columnId: "good" },
+              },
+            ],
+          },
+        },
+      ] as never);
+      vi.mocked(prisma.surveyQuota.update).mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError("no rows", { code: "P2025", clientVersion: "7" })
+      );
+      const blocks = blocksWith(
+        grid(["disney", "netflix"], ["good", "poor"]),
+        { row: "1", rowId: "netflix" },
+        { value: "0", columnId: "good" }
+      );
+
+      await expect(
+        patchV3Survey(
+          currentSurvey,
+          { blocks },
+          {
+            requestId: "req_matrix_quota_gone",
+            organizationId: "org_1",
+            precondition: { expectedUpdatedAt: currentSurvey.updatedAt },
+          }
+        )
+      ).rejects.toMatchObject({ name: "DatabaseError" });
+      expect(prisma.survey.findFirst).not.toHaveBeenCalled();
+    });
+
     test("leaves the quotas alone where quotas are not licensed", async () => {
       vi.mocked(getIsQuotasEnabled).mockResolvedValue(false);
       const blocks = blocksWith(
@@ -2285,6 +2326,26 @@ describe("patchV3Survey", () => {
         detectedAt: "write",
         currentUpdatedAt: movedOnAt,
       });
+      expect(prisma.survey.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: currentSurvey.id, archivedAt: null, updatedAt: currentSurvey.updatedAt },
+        })
+      );
+    });
+
+    // The publish computes earlier texts from the draft it read, so a competing publish that landed first
+    // must win: this one gets the stale 409 instead of replacing the live texts.
+    test("guards a draft's publish with the updatedAt it read when no precondition is supplied", async () => {
+      rejectWithP2025();
+      vi.mocked(prisma.survey.findFirst).mockResolvedValue({ updatedAt: movedOnAt } as never);
+
+      await expect(
+        patchV3Survey(
+          currentSurvey,
+          { status: "inProgress" },
+          { requestId: "req_cas_2c", organizationId: "org_1" }
+        )
+      ).rejects.toMatchObject({ name: "V3SurveyStaleError", detectedAt: "write" });
       expect(prisma.survey.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: currentSurvey.id, archivedAt: null, updatedAt: currentSurvey.updatedAt },

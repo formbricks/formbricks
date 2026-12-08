@@ -14,12 +14,18 @@ import { type TEarlierLabels, earlierTextsIn } from "./earlier-labels";
  * editor changed the text still belongs to the option.
  */
 
-/** An item's label in `languageId`, or its `default` label when that one is missing or blank. */
-export const getLabelInLanguage = (value: TI18nString | undefined, languageId: string): string => {
+/** An item's own label in `languageId`: `undefined` when it has none there or it is blank. */
+export const getOwnLabelInLanguage = (
+  value: TI18nString | undefined,
+  languageId: string
+): string | undefined => {
   const localized = value?.[languageId];
-  if (typeof localized === "string" && localized.trim() !== "") return localized;
-  return typeof value?.default === "string" ? value.default : "";
+  return typeof localized === "string" && localized.trim() !== "" ? localized : undefined;
 };
+
+/** An item's label in `languageId`, or its `default` label when that one is missing or blank. */
+export const getLabelInLanguage = (value: TI18nString | undefined, languageId: string): string =>
+  getOwnLabelInLanguage(value, languageId) ?? (typeof value?.default === "string" ? value.default : "");
 
 /** Every label an item has, in every language of the survey (empty ones left out). */
 export const getAllLocalizedLabels = (value: TI18nString | undefined): string[] =>
@@ -32,14 +38,17 @@ const allEarlier = (earlierLabels: TEarlierLabels | undefined): string[] =>
   Object.values(earlierLabels ?? {}).flat();
 
 /**
- * The item an answer names by its label: the label in `languageId` wins, then an earlier text in that
- * language, then a label in any other language, then an earlier text in any other language.
+ * The item an answer names by its label: a label of its own in `languageId` wins, then the default text
+ * an untranslated item shows there, then an earlier text in that language, then a label in any other
+ * language, then an earlier text in any other language. A translation goes first so that another item's
+ * default text, standing in for a blank translation, cannot take the answer.
  */
 export const findByLocalizedLabel = <TItem extends { label?: TI18nString; earlierLabels?: TEarlierLabels }>(
   items: readonly TItem[],
   value: string,
   languageId: string
 ): TItem | undefined =>
+  items.find((item) => getOwnLabelInLanguage(item.label, languageId) === value) ??
   items.find((item) => getLabelInLanguage(item.label, languageId) === value) ??
   items.find((item) => earlierTextsIn(item.earlierLabels, languageId).includes(value)) ??
   items.find((item) => getAllLocalizedLabels(item.label).includes(value)) ??
@@ -54,6 +63,7 @@ export const localizedLabelIndex = <TItem extends { label?: TI18nString; earlier
   languageId: string
 ): ((value: string) => TItem | undefined) => {
   const tiers = [
+    (item: TItem) => [getOwnLabelInLanguage(item.label, languageId) ?? []].flat(),
     (item: TItem) => [getLabelInLanguage(item.label, languageId)],
     (item: TItem) => earlierTextsIn(item.earlierLabels, languageId),
     (item: TItem) => getAllLocalizedLabels(item.label),
@@ -93,22 +103,21 @@ export const findMatrixRowKey = (
   ].find((label) => label in answer);
 
 /**
- * The key of a matrix answer each row's cell is stored under, by row id. Each key belongs to the one row
- * it names in `languageId` (`findByLocalizedLabel`), so rows that share a text across languages, or one
- * row's earlier text that is another's current one, never read each other's cell. A row whose own key
- * is missing gets none; keys that name no row are left out.
+ * The key of a matrix answer each row's cell is stored under, by row (the row object, not its id: two
+ * rows may share an id). Each key belongs to the one row it names in `languageId`
+ * (`findByLocalizedLabel`), so rows that share a text across languages, or one row's earlier text that is
+ * another's current one, never read each other's cell. A row whose own key is missing gets none; keys
+ * that name no row are left out.
  */
-export const matrixRowKeysOf = <
-  TRow extends { id: string; label?: TI18nString; earlierLabels?: TEarlierLabels },
->(
+export const matrixRowKeysOf = <TRow extends { label?: TI18nString; earlierLabels?: TEarlierLabels }>(
   rows: readonly TRow[],
   answer: Record<string, unknown>,
   languageId: string
-): Map<string, string> => {
+): Map<TRow, string> => {
   const ownerOf = new Map(
     Object.keys(answer).map((key) => [key, findByLocalizedLabel(rows, key, languageId)])
   );
-  const keys = new Map<string, string>();
+  const keys = new Map<TRow, string>();
   for (const row of rows) {
     const key = [
       getLabelInLanguage(row.label, languageId),
@@ -116,7 +125,7 @@ export const matrixRowKeysOf = <
       ...getAllLocalizedLabels(row.label),
       ...allEarlier(row.earlierLabels),
     ].find((label) => ownerOf.get(label) === row);
-    if (key !== undefined) keys.set(row.id, key);
+    if (key !== undefined) keys.set(row, key);
   }
   return keys;
 };

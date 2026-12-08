@@ -867,18 +867,18 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
           break;
         case "includesOne": {
           const values = new Set(val.value.map((v) => v.toString()));
-          const otherChoice =
+          const choiceElement =
             element && (element.type === "multipleChoiceMulti" || element.type === "multipleChoiceSingle")
-              ? element.choices.find((choice) => choice.id === "other")
+              ? element
               : null;
+          // Each value names an option by any of its texts, so Other is selected by an earlier text too.
+          const selectedIds = new Set(
+            choiceElement
+              ? [...values].map((value) => findByLocalizedLabel(choiceElement.choices, value, "default")?.id)
+              : []
+          );
 
-          if (
-            element &&
-            (element.type === "multipleChoiceMulti" || element.type === "multipleChoiceSingle") &&
-            element.choices.map((choice) => choice.id).includes("other") &&
-            otherChoice &&
-            values.has(otherChoice.label.default)
-          ) {
+          if (choiceElement && selectedIds.has("other")) {
             // Deduplicated: a choice left untranslated carries the same text under every language
             // key, and `{ not: label }` twice is the same clause twice. Charging it once per language
             // spent the budget on nothing (ENG-3161 review).
@@ -888,12 +888,9 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
             // not a write-in (ADR 0069). Each text excludes an answer only in the response languages
             // where it names an unselected option: "Rot" may be a selected option's German text and
             // another option's default one.
-            const selectedIds = new Set(
-              [...values].map((value) => findByLocalizedLabel(element.choices, value, "default")?.id)
-            );
-            const predefinedLabels = textsOfOptionsOtherThan(element.choices, selectedIds, languages);
+            const predefinedLabels = textsOfOptionsOtherThan(choiceElement.choices, selectedIds, languages);
 
-            if (element.type === "multipleChoiceMulti") {
+            if (choiceElement.type === "multipleChoiceMulti") {
               // A multi answer is a string[] of the chosen labels, with the "Other" write-in stored
               // as the raw typed text. "Other was chosen" therefore means: at least one entry is
               // not a predefined label. Prisma's JSON filters have no subset operator, so each
@@ -914,7 +911,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
               // The slack covers both at realistic sizes. It cannot close the class — an array with
               // more than SLACK duplicates still escapes — because a positional probe cannot bound an
               // unbounded array. Bounding the stored array on write is the real fix and its own ticket.
-              data.push(writeInEntryClause(key, element.choices.length, predefinedLabels, spend));
+              data.push(writeInEntryClause(key, choiceElement.choices.length, predefinedLabels, spend));
             } else {
               // A single answer is a scalar string, so "not any predefined label" is directly
               // expressible and stays linear in the label count.

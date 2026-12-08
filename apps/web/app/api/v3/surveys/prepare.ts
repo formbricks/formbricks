@@ -343,12 +343,14 @@ export function getPublishedLockIssues(
   const isDefaultLanguage = (language: string) =>
     normalizeLanguageCode(language)?.toLowerCase() ===
     normalizeLanguageCode(currentDocument.defaultLanguage)?.toLowerCase();
-  const unlocked = unlockedOptionTexts.map((entry) => ({
-    ...entry,
-    language: isDefaultLanguage(entry.language)
+  // A language the survey cannot resolve unlocks nothing, so the lock refuses the change and names the
+  // entry to send. Never the raw value: `default` is the document's internal key, not a language code.
+  const unlocked = unlockedOptionTexts.flatMap((entry) => {
+    const language = isDefaultLanguage(entry.language)
       ? "default"
-      : (normalizeV3SurveyWriteLanguageCode(entry.language, allowedLanguageCodes) ?? entry.language),
-  }));
+      : normalizeV3SurveyWriteLanguageCode(entry.language, allowedLanguageCodes);
+    return language ? [{ ...entry, language }] : [];
+  });
   // The document keys the default language's text as `default`; the wire speaks its language code.
   const wireLanguage = (language: string) =>
     language === "default" ? currentDocument.defaultLanguage : language;

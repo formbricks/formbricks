@@ -819,6 +819,23 @@ describe("Tests for updateSurvey", () => {
       );
     });
 
+    // A v3 targeting write locks the segment, then the survey: the editor's save takes them in the same
+    // order, so two saves of one survey wait for each other instead of deadlocking.
+    test("writes its own segment's filters before the survey row", async () => {
+      prisma.survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
+      prisma.segment.findUnique.mockResolvedValueOnce({ directoryId: mockDirectoryId } as never);
+      prisma.survey.update.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" } as never);
+
+      await updateSurveyInternal(
+        { ...updateSurveyInput, status: "draft", type: "app", segment: OWN_PRIVATE_SEGMENT } as never,
+        true
+      );
+
+      const segmentWrittenAt = vi.mocked(prisma.segment.updateMany).mock.invocationCallOrder[0];
+      const surveyWrittenAt = vi.mocked(prisma.survey.update).mock.invocationCallOrder[0];
+      expect(segmentWrittenAt).toBeLessThan(surveyWrittenAt);
+    });
+
     // ENG-6957: a segment other surveys use is edited through the segment endpoints, which hold
     // `workspace.write`; nor does a save write a segment the survey is not on.
     test.each([
@@ -3728,14 +3745,15 @@ describe("updateSurveyDraftAction", () => {
       await expect(save).rejects.toThrow("Only draft surveys can be updated without validation");
     });
 
-    // The predicate and the P2025 mapping are draft-path guards only: a validated save must still
-    // write a survey in any status, publishing included. An unconditional predicate fails the first
-    // of these; dropping `skipValidation` from the catch fails the second.
+    // The predicate and the P2025 mapping are draft-path guards only: a validated save of a draft that
+    // stays a draft writes on id and workspace (a publish lands on its read revision, tested below). An
+    // unconditional predicate fails the first of these; dropping `skipValidation` from the catch fails
+    // the second.
     test("leaves the validated save's predicate as id and workspace", async () => {
       prisma.survey.findUnique.mockResolvedValue({ ...mockSurveyOutput, status: "draft" });
       prisma.survey.update.mockResolvedValue(mockSurveyOutput);
 
-      await updateSurvey({ ...updateSurveyInput });
+      await updateSurvey({ ...updateSurveyInput, status: "draft" });
 
       expect(prisma.survey.update).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -3753,7 +3771,7 @@ describe("updateSurveyDraftAction", () => {
         })
       );
 
-      await expect(updateSurvey({ ...updateSurveyInput })).rejects.toThrow(DatabaseError);
+      await expect(updateSurvey({ ...updateSurveyInput, status: "draft" })).rejects.toThrow(DatabaseError);
     });
 
     // ADR 0069: earlier texts are derived from the survey as read, so a published survey's write lands
@@ -3768,6 +3786,25 @@ describe("updateSurveyDraftAction", () => {
       );
 
       await expect(updateSurvey({ ...updateSurveyInput })).rejects.toThrow(SurveyChangedWhileSavingError);
+      expect(prisma.survey.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ updatedAt: mockSurveyOutput.updatedAt }) })
+      );
+    });
+
+    // A publish computes earlier texts from the draft it read: a competing publish that landed first, and
+    // may already hold answers, must refuse this one rather than lose its texts to it.
+    test("refuses a draft's publish when another save changed it after the read", async () => {
+      prisma.survey.findUnique.mockResolvedValue({ ...mockSurveyOutput, status: "draft" });
+      prisma.survey.update.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError("Record to update not found.", {
+          code: PrismaErrorType.RecordNotFound,
+          clientVersion: "0.0.1",
+        })
+      );
+
+      await expect(updateSurvey({ ...updateSurveyInput, status: "inProgress" })).rejects.toThrow(
+        SurveyChangedWhileSavingError
+      );
       expect(prisma.survey.update).toHaveBeenCalledWith(
         expect.objectContaining({ where: expect.objectContaining({ updatedAt: mockSurveyOutput.updatedAt }) })
       );

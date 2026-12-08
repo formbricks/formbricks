@@ -539,7 +539,7 @@ const planMatrix = (
       element.rows.forEach((row, index) => {
         // ENG-6937: a row the respondent was not shown is blank.
         if (rowsNotShown.includes(row.id)) return;
-        const text = matrixRowAnswer(record, rowKeys.get(row.id));
+        const text = matrixRowAnswer(record, rowKeys.get(row));
         if (text === null) return;
         const resolution = resolveAnswerOption({ text, choices: columnOptions, language: ctx.language });
         if (resolution.status === "matched") {

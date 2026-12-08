@@ -1468,6 +1468,25 @@ describe("prepareV3SurveyPatchInput published lock (ENG-6783)", () => {
       expect(preparation.ok).toBe(true);
     });
 
+    // `default` is the document's internal key, not a language code: it unlocks nothing on the wire.
+    test("unlocks nothing for a language the survey cannot resolve, the internal default key included", () => {
+      const preparation = prepareV3SurveyPatchInput(storedWith("inProgress"), {
+        blocks: [
+          lockedBlock({
+            choices: [{ ...apple, label: { "en-US": "Apples", "de-DE": "Apfel" } }, pear, plum],
+          }),
+        ],
+        unlockedOptionTexts: [unlock("default")],
+      });
+
+      expect(preparation.ok ? null : preparation.validation.invalidParams).toEqual([
+        expect.objectContaining({
+          code: "immutable_option_text",
+          name: "blocks.0.elements.0.choices.0.label.en-US",
+        }),
+      ]);
+    });
+
     test("still refuses a changed text that was not unlocked, naming it on the wire", () => {
       const preparation = prepareV3SurveyPatchInput(storedWith("inProgress"), {
         blocks: [lockedBlock({ choices: renamed })],

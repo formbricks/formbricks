@@ -119,6 +119,17 @@ describe("Response Utils", () => {
       expect(getChoiceIdByValue("Nein", clash, "de")).toBe("second");
     });
 
+    test("prefers a translation over another choice's default label standing in for a blank one", () => {
+      const blank = {
+        ...element,
+        choices: [
+          { id: "a", label: { default: "Old", de: "" } },
+          { id: "b", label: { default: "B", de: "Old" } },
+        ],
+      } as Parameters<typeof getChoiceIdByValue>[1];
+      expect(getChoiceIdByValue("Old", blank, "de")).toBe("b");
+    });
+
     test("falls back to the default label when the choice has no translation", () => {
       const untranslated = {
         ...element,

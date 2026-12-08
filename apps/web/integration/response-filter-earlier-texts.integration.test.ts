@@ -43,7 +43,11 @@ const BLOCKS = [
         headline: { default: "Pick many" },
         required: false,
         shuffleOption: "none",
-        choices: [apple, banana, { id: "other", label: { default: "Other" } }],
+        choices: [
+          apple,
+          banana,
+          { id: "other", label: { default: "Other" }, earlierLabels: { default: ["Something else"] } },
+        ],
       },
       {
         id: SINGLE_ID,
@@ -190,6 +194,12 @@ describe("option filters with earlier texts (ADR 0069)", () => {
       "multi: earlier text + write-in",
       "multi: write-in",
     ]);
+  });
+
+  test("an Other filter by Other's earlier text still finds the write-ins", async () => {
+    expect(
+      await matchingNames({ data: { [MULTI_ID]: { op: "includesOne", value: ["Something else"] } } })
+    ).toEqual(["multi: earlier text + write-in", "multi: write-in"]);
   });
 
   test("includes all needs each option, by any of its texts", async () => {

@@ -1,6 +1,8 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
+import type { PrismaClientKnownRequestError } from "@formbricks/database/prisma";
+import { PrismaErrorType } from "@formbricks/database/types/error";
 import type { TCustomCssStored } from "@formbricks/types/custom-css";
 import type { TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resolver";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
@@ -29,6 +31,7 @@ import {
   SURVEY_WRITE_TRANSACTION_OPTIONS,
   type TSurveyWriteTransaction,
 } from "@/lib/survey/write-transaction";
+import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import { lockBrandKitForUse } from "@/modules/brand-kits/lib/kit-use";
 import { assertBrandKitUsable } from "@/modules/brand-kits/lib/kit-use-check";
 import { invalidateCustomCssCaches, resolveCustomCssWrite } from "@/modules/custom-css/lib/service";
@@ -327,10 +330,15 @@ export class V3SurveyArchivedError extends Error {
  */
 const writePreconditionOf = (
   currentSurvey: Pick<TSurvey, "status" | "updatedAt">,
+  nextStatus: TSurvey["status"],
   precondition: TV3SurveyWritePrecondition | undefined
 ): TV3SurveyWritePrecondition | undefined =>
   precondition ??
-  (currentSurvey.status === "draft" ? undefined : { expectedUpdatedAt: currentSurvey.updatedAt });
+  // A publish too: it derives no earlier texts from the draft it read, so a competing publish that
+  // landed first, and may already hold answers, must not lose its texts to this one.
+  (currentSurvey.status === "draft" && nextStatus === "draft"
+    ? undefined
+    : { expectedUpdatedAt: currentSurvey.updatedAt });
 
 /**
  * Throw when the caller's precondition no longer matches the stored survey.
@@ -385,6 +393,14 @@ async function resolveUpdateMiss(
 
   // Live, unarchived, unconditional — and the UPDATE still missed it. Not a state this code can explain.
   return new DatabaseError(cause.message);
+}
+
+/** The survey UPDATE matched no row, told apart from any other write's P2025 in the same transaction. */
+class SurveyRowMissed extends Error {
+  constructor(override readonly cause: PrismaClientKnownRequestError) {
+    super(cause.message);
+    this.name = "SurveyRowMissed";
+  }
 }
 
 /** ENG-7670: the survey's new kit as a relation write; nothing when the patch keeps its kit. */
@@ -551,33 +567,39 @@ export async function executeV3SurveyPatch(params: {
   // ENG-6934: the license is resolved here, outside the transaction.
   const syncQuotaMatrix = await prepareV3QuotaMatrixSync(currentSurvey, data.blocks, organizationId);
 
-  const writePrecondition = writePreconditionOf(currentSurvey, precondition);
+  const writePrecondition = writePreconditionOf(currentSurvey, document.status, precondition);
 
   const runSurveyUpdate = (client: Prisma.TransactionClient) =>
-    client.survey.update({
-      // ENG-3069: compare-and-set. `updatedAt` is legal in a unique where (extendedWhereUnique), and
-      // Survey's @updatedAt bumps on every writer — so the row matches only if nobody has written
-      // since the caller's read. Two agents editing different blocks can no longer silently
-      // overwrite each other's whole `blocks` array.
-      //
-      // `archivedAt: null` makes the pipeline's archived guard hold for the whole request: that guard
-      // reads the survey once, up front, and this UPDATE carries `status` from the same read — so an
-      // archive landing in between would otherwise be written straight back to `inProgress`.
-      where: {
-        id: currentSurvey.id,
-        archivedAt: null,
-        ...(writePrecondition ? { updatedAt: writePrecondition.expectedUpdatedAt } : {}),
-        // ENG-7269: a targeting write goes to the segment the survey had at the read. The survey must
-        // still be on it, or another save moved it after that write and the PATCH would report targeting
-        // it no longer has; the miss rolls the segment write back.
-        ...(segmentFilterWrite ? { segmentId: segmentFilterWrite.segmentId } : {}),
-        ...(keptBrandKitId ? { brandKitId: keptBrandKitId } : {}),
-      },
-      data,
-      // Narrow: the survey this returns would describe the Embedded Data rows before the reconcile
-      // below, so the transaction re-reads through `selectSurvey` after it instead.
-      select: { id: true },
-    });
+    client.survey
+      .update({
+        // ENG-3069: compare-and-set. `updatedAt` is legal in a unique where (extendedWhereUnique), and
+        // Survey's @updatedAt bumps on every writer — so the row matches only if nobody has written
+        // since the caller's read. Two agents editing different blocks can no longer silently
+        // overwrite each other's whole `blocks` array.
+        //
+        // `archivedAt: null` makes the pipeline's archived guard hold for the whole request: that guard
+        // reads the survey once, up front, and this UPDATE carries `status` from the same read — so an
+        // archive landing in between would otherwise be written straight back to `inProgress`.
+        where: {
+          id: currentSurvey.id,
+          archivedAt: null,
+          ...(writePrecondition ? { updatedAt: writePrecondition.expectedUpdatedAt } : {}),
+          // ENG-7269: a targeting write goes to the segment the survey had at the read. The survey must
+          // still be on it, or another save moved it after that write and the PATCH would report targeting
+          // it no longer has; the miss rolls the segment write back.
+          ...(segmentFilterWrite ? { segmentId: segmentFilterWrite.segmentId } : {}),
+          ...(keptBrandKitId ? { brandKitId: keptBrandKitId } : {}),
+        },
+        data,
+        // Narrow: the survey this returns would describe the Embedded Data rows before the reconcile
+        // below, so the transaction re-reads through `selectSurvey` after it instead.
+        select: { id: true },
+      })
+      .catch((error: unknown) => {
+        throw isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound)
+          ? new SurveyRowMissed(error)
+          : error;
+      });
 
   // One transaction, always. Two writes have to land with the survey or not at all:
   //
@@ -693,19 +715,18 @@ export async function executeV3SurveyPatch(params: {
 
     return await finishAfterCommit();
   } catch (error) {
+    // Only the survey UPDATE's own miss says the survey moved on. Another write's P2025 — a quota the
+    // re-sync updates, deleted under it — is a database error like any other.
+    if (error instanceof SurveyRowMissed) {
+      throw await resolveUpdateMiss(
+        currentSurvey,
+        writePrecondition,
+        error.cause,
+        segmentFilterWrite?.segmentId,
+        keptBrandKitId
+      );
+    }
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      // Only the survey UPDATE can raise a P2025 here: the segment write wraps its own, the
-      // reconcile and trigger writes are `*Many`/`create`, and the re-read runs inside the
-      // transaction that just updated the row, so it cannot miss.
-      if (error.code === "P2025") {
-        throw await resolveUpdateMiss(
-          currentSurvey,
-          writePrecondition,
-          error,
-          segmentFilterWrite?.segmentId,
-          keptBrandKitId
-        );
-      }
       throw new DatabaseError(error.message);
     }
 
