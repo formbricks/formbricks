@@ -824,7 +824,7 @@ describe("Segment Service Tests", () => {
       );
     });
 
-    test("conditions a first save on the empty tree it was checked against", async () => {
+    test("conditions the write on an existing row's empty tree", async () => {
       vi.mocked(prisma.segment.findUnique, { partial: true }).mockResolvedValue({
         id: segmentId,
         isPrivate: true,

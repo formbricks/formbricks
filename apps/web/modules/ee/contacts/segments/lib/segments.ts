@@ -516,8 +516,9 @@ const upsertPrivateSegment = async (
     select: selectSegment,
   });
 
-  // Checked against a stored tree: if this created a row instead of updating the one it was read from, that
-  // row was deleted (or replaced) since, and the create would put back references the delete removed.
+  // Checked against a stored tree: if this created a row instead of updating the one this transaction read,
+  // the row the baseline named is gone, and the create would put back references its deletion removed. A row
+  // re-created with the same tree is updated in place — it stores what was checked, so nothing is refused.
   if (expectedFilters && existing?.id !== row.id) throw new SegmentSurveysChangedError();
 
   return row;

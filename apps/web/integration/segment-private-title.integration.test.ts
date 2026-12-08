@@ -6,6 +6,7 @@ import type { TBaseFilters, TSegmentCreateInput } from "@formbricks/types/segmen
 import { createWorkspaceWithContactDirectory } from "@/integration/contact-directory-fixture";
 import { resetDb } from "@/integration/reset-db";
 import { ContactDirectoryMissingError } from "@/modules/ee/contacts/lib/contact-directory";
+import { SegmentSurveysChangedError } from "@/modules/ee/contacts/segments/lib/segment-errors";
 import { createSegment, updateSegment } from "@/modules/ee/contacts/segments/lib/segments";
 
 /**
@@ -197,6 +198,37 @@ describe("shared segment titles (ENG-6956)", () => {
 
     expect(fromSegmentsPage).toMatchObject({ title: "Power users", isPrivate: false, surveys: [] });
     expect(fromSurvey).toMatchObject({ title: "Loyal users", isPrivate: false, surveys: [attackerSurveyId] });
+  });
+
+  test("lands a create conditioned on an empty stored tree, and conflicts once that tree changed (ENG-7756)", async () => {
+    // The survey's private segment as the survey save leaves it before any filters are set.
+    await prisma.segment.create({
+      data: {
+        title: attackerSurveyId,
+        isPrivate: true,
+        filters: [],
+        workspaceId,
+        directoryId,
+        surveys: { connect: { id: attackerSurveyId } },
+      },
+    });
+
+    // The empty tree is stored, so the conditional write lands.
+    const written = await createSegment(privateInput(attackerSurveyId, attackerSurveyId, "one@example.com"), {
+      expectedDirectoryId: directoryId,
+      expectedFilters: [],
+    });
+    expect(written.id).toBe((await segmentOf(attackerSurveyId)).id);
+
+    // It stores that tree now, so the empty baseline no longer matches: one conflict, and the tree stands.
+    await expect(
+      createSegment(privateInput(attackerSurveyId, attackerSurveyId, "two@example.com"), {
+        expectedDirectoryId: directoryId,
+        expectedFilters: [],
+      })
+    ).rejects.toBeInstanceOf(SegmentSurveysChangedError);
+
+    expect(JSON.stringify((await segmentOf(attackerSurveyId)).filters)).not.toContain("two@example.com");
   });
 
   test("writes nothing when the guard's directory is not the workspace's (ENG-7756)", async () => {
