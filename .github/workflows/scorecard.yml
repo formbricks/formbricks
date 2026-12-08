@@ -1,0 +1,76 @@
+name: Scorecard supply-chain security
+
+# Publishes the OpenSSF Scorecard for this repository to api.scorecard.dev. The Scorecard API rejects
+# results from a workflow that breaks its restrictions, so before editing read
+# https://github.com/ossf/scorecard-action#workflow-restrictions:
+# - no top-level `env` or `defaults`, and no write permission at workflow level;
+# - the job has no `env`, `defaults`, container or services, and runs on a GitHub-hosted Ubuntu
+#   runner (not Blacksmith);
+# - its steps may only use actions/checkout, actions/upload-artifact,
+#   github/codeql-action/upload-sarif, ossf/scorecard-action and step-security/harden-runner
+#   (no `run:` steps, no local actions).
+on:
+  # For the Branch-Protection check. Only the default branch is supported.
+  branch_protection_rule:
+  # Keeps the Maintained check updated.
+  schedule:
+    - cron: "15 14 * * 0" # Sundays at 14:15 UTC
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Blocks all cache access. Linters released before GitHub added this key in September 2026 may not
+# recognize it; see https://github.com/ossf/scorecard-action#workflow-linters.
+cache-mode: none
+
+jobs:
+  analysis:
+    name: Scorecard analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Scorecard only supports the default branch.
+    if: ${{ github.event.repository.default_branch == github.ref_name }}
+    permissions:
+      contents: read
+      security-events: write # Upload SARIF to GitHub code scanning.
+      id-token: write # Sign the results published to api.scorecard.dev.
+    steps:
+      - name: Harden the runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run analysis
+        uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          publish_results: true
+          # Fail the step when the Scorecard API rejects the results, instead of passing silently.
+          fail_on_publish_error: true
+
+      - name: Upload artifact
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: SARIF file
+          path: results.sarif
+          retention-days: 5
+
+      - name: Upload to code scanning
+        if: ${{ always() && hashFiles('results.sarif') != '' }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: results.sarif
