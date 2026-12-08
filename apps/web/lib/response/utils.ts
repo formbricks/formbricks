@@ -29,6 +29,7 @@ import {
   TSurveyPictureSelectionElement,
   TSurveyRankingElement,
 } from "@formbricks/types/surveys/elements";
+import { findByLocalizedLabel } from "@formbricks/types/surveys/localized-label";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { getLanguageCode, getLocalizedValue } from "@/lib/i18n/utils";
@@ -81,18 +82,9 @@ export const extractChoiceIdsFromResponse = (
 
   const defaultLanguage = language ?? "default";
 
-  // Helper function to find choice by label - eliminates duplication
-  const findChoiceByLabel = (choiceLabel: string): string | null => {
-    const targetChoice = element.choices.find((c) => {
-      // Try exact language match first
-      if (c.label[defaultLanguage] === choiceLabel) {
-        return true;
-      }
-      // Fall back to checking all language values
-      return Object.values(c.label).includes(choiceLabel);
-    });
-    return targetChoice?.id || "other";
-  };
+  // The response language first, then any language, each before the options' earlier texts (ADR 0069).
+  const findChoiceByLabel = (choiceLabel: string): string =>
+    findByLocalizedLabel(element.choices, choiceLabel, defaultLanguage)?.id ?? "other";
 
   if (Array.isArray(responseValue)) {
     // Multiple choice case - response is an array of selected choice labels
@@ -119,11 +111,16 @@ export const getChoiceIdByValue = (
     return element.choices.find((choice) => choice.imageUrl === value)?.id ?? "other";
   }
 
-  // Response language first, then the default label (stored when a choice has no translation).
-  // No cross-language fallback: free text that happens to equal another language's label stays "other".
+  // Response language first, then the default label (stored when a choice has no translation), then the
+  // option's earlier texts in those two (ADR 0069). No cross-language fallback: free text that happens to
+  // equal another language's label stays "other".
+  const earlierIn = (choice: (typeof element.choices)[number], key: string): string[] =>
+    new Map(Object.entries(choice.earlierLabels ?? {})).get(key) ?? [];
   const match =
     element.choices.find((choice) => choice.label[language] === value) ??
-    element.choices.find((choice) => choice.label.default === value);
+    element.choices.find((choice) => choice.label.default === value) ??
+    element.choices.find((choice) => earlierIn(choice, language).includes(value)) ??
+    element.choices.find((choice) => earlierIn(choice, "default").includes(value));
 
   return match?.id ?? "other";
 };
@@ -474,8 +471,13 @@ export const getResponsesJson = (
           if (answer) {
             const row = element.rows[index];
             const rowAnswers = answer as Record<string, string>;
+            // Then the row's earlier texts (ADR 0069), for answers given before it was renamed.
             const rowKeys = row
-              ? [getLocalizedValue(row.label, responseLanguageCode), row.label.default]
+              ? [
+                  getLocalizedValue(row.label, responseLanguageCode),
+                  row.label.default,
+                  ...Object.values(row.earlierLabels ?? {}).flat(),
+                ]
               : [];
             const rowKey = findAnsweredKey(rowKeys, rowAnswers);
             jsonData[idx][headline] = rowKey ? rowAnswers[rowKey] : "";

@@ -40,12 +40,21 @@ const getChoiceLabel = (choice: { label: TSurveyElementChoice["label"] }, langua
   return getTextContent(getLocalizedValue(choice.label, language));
 };
 
-const findChoiceByLabel = <T extends { id: string; label: TSurveyElementChoice["label"] }>(
+const findChoiceByLabel = <
+  T extends { id: string; label: TSurveyElementChoice["label"]; earlierLabels?: Record<string, string[]> },
+>(
   choices: T[],
   label: string,
   language: string
 ): T | undefined => {
-  return choices.find((choice) => getChoiceLabel(choice, language) === label);
+  // Then an earlier text in the response language (ADR 0069): the answer was given before an editor
+  // changed the option's text, and still belongs to it.
+  return (
+    choices.find((choice) => getChoiceLabel(choice, language) === label) ??
+    choices.find((choice) =>
+      (new Map(Object.entries(choice.earlierLabels ?? {})).get(language) ?? []).includes(label)
+    )
+  );
 };
 
 interface NormalizedChoiceValue {

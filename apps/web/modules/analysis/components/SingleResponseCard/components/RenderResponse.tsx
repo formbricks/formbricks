@@ -2,6 +2,7 @@ import { CheckCheckIcon, MousePointerClickIcon, PhoneIcon } from "lucide-react";
 import React from "react";
 import { TResponseDataValue } from "@formbricks/types/responses";
 import { TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import { findMatrixRowKey } from "@formbricks/types/surveys/localized-label";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { cn } from "@/lib/cn";
@@ -63,10 +64,12 @@ const renderMatrixResponse = (
       {element.rows.map((row) => {
         const languagCode = getLanguageCode(survey.languages, language);
         const rowValueInSelectedLanguage = getLocalizedValue(row.label, languagCode);
-        if (!responseData[rowValueInSelectedLanguage]) return null;
+        // The answer may be stored under a text the row had before it was renamed (ADR 0069).
+        const rowKey = findMatrixRowKey(row.label, responseData, languagCode, row.earlierLabels);
+        if (rowKey === undefined || !responseData[rowKey]) return null;
         return (
-          <p key={rowValueInSelectedLanguage} className="ph-no-capture my-1 font-normal text-slate-700">
-            {rowValueInSelectedLanguage}:{processResponseData(responseData[rowValueInSelectedLanguage])}
+          <p key={row.id} className="ph-no-capture my-1 font-normal text-slate-700">
+            {rowValueInSelectedLanguage}:{processResponseData(responseData[rowKey])}
           </p>
         );
       })}

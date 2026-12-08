@@ -127,6 +127,21 @@ describe("Response Utils", () => {
       expect(getChoiceIdByValue("Maybe", untranslated, "de")).toBe("c");
     });
 
+    test("an answer given with an earlier text keeps the option's id (ADR 0069)", () => {
+      const renamed = {
+        ...element,
+        choices: [
+          {
+            id: "no",
+            label: { default: "Nope", de: "Nö" },
+            earlierLabels: { de: ["Nein"], default: ["No"] },
+          },
+        ],
+      } as Parameters<typeof getChoiceIdByValue>[1];
+      expect(getChoiceIdByValue("Nein", renamed, "de")).toBe("no");
+      expect(getChoiceIdByValue("No", renamed, "de")).toBe("no");
+    });
+
     test("does not match other languages' labels as free text", () => {
       expect(getChoiceIdByValue("Nein", element)).toBe("other");
     });
@@ -2183,6 +2198,21 @@ describe("Response Utils", () => {
 });
 
 describe("extractChoiceIdsFromResponse", () => {
+  test("an answer given with an earlier text keeps the option's id (ADR 0069)", () => {
+    const renamed = {
+      id: "q",
+      type: TSurveyElementTypeEnum.MultipleChoiceMulti as typeof TSurveyElementTypeEnum.MultipleChoiceMulti,
+      headline: { default: "Pick" },
+      required: false,
+      choices: [
+        { id: "c1", label: { default: "Great", es: "Genial" }, earlierLabels: { es: ["Bueno"] } },
+        { id: "c2", label: { default: "Bad", es: "Malo" } },
+      ],
+      shuffleOption: "none" as const,
+    };
+    expect(extractChoiceIdsFromResponse(["Bueno", "Malo"], renamed, "es")).toEqual(["c1", "c2"]);
+  });
+
   const multipleChoiceMultiQuestion = {
     id: "multi-choice-id",
     type: TSurveyElementTypeEnum.MultipleChoiceMulti as typeof TSurveyElementTypeEnum.MultipleChoiceMulti,
