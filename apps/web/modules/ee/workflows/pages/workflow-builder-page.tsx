@@ -84,8 +84,10 @@ export const WorkflowBuilderPage = ({
   // the canvas summary and enable gate stay correct without opening the inspector.
   useReconcileTriggerEndingCards({ definition, isEditable: builder.canEditDefinition });
 
-  // Deep-link the inspected node (?node=…) once the editor is hydrated.
-  useWorkflowNodeUrlSync({ isEnabled: Boolean(builder.workflow) });
+  // Deep-link the inspected node (?node=…) once this mount's fetch has hydrated the editor. Coming back
+  // from the Runs tab ("Edit step") the store still holds the workflow, and opening the node before the
+  // fetch lands would be undone by its hydrate, which closes the panel and strips `?node=`.
+  useWorkflowNodeUrlSync({ isEnabled: Boolean(builder.workflow) && !builder.isFetching });
 
   // Analytics: the builder counts as visited once the workflow is loaded, not while the skeleton shows.
   useTrackWorkflowSurface(builder.workflow ? "builder" : null, {

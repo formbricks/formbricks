@@ -498,6 +498,9 @@ export const useWorkflowBuilder = ({
     workflow,
     definition,
     isLoading,
+    /** True from mount until this mount's fetch has hydrated the editor, also while the store still
+     * holds the workflow from an earlier mount (the Runs tab), which `isLoading` doesn't cover. */
+    isFetching,
     loadError,
     isSaving,
     isDirty,
