@@ -21,9 +21,9 @@ const handleAuth = async (request: NextRequest): Promise<NextResponse | null> =>
 
   // ENG-3788: the lookup is a database query, and Proxy runs on every matched request (API calls, link
   // surveys, prefetches). Only the three checks below that read `session` need it; anywhere else the
-  // page or route handler checks the session itself.
-  const session =
-    isProtectedRoute || isRootPath || validatedCallbackUrl ? await getProxySession(request) : null;
+  // page or route handler checks the session itself. A new check that reads `session` must join here.
+  const needsSession = isProtectedRoute || isRootPath || validatedCallbackUrl !== null;
+  const session = needsSession ? await getProxySession(request) : null;
 
   if (isProtectedRoute && !session) {
     const loginUrl = `${WEBAPP_URL}/auth/login?callbackUrl=${encodeURIComponent(WEBAPP_URL + request.nextUrl.pathname + request.nextUrl.search)}`;

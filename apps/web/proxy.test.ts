@@ -153,8 +153,7 @@ describe("proxy", () => {
     });
   });
 
-  // ENG-3788: the session lookup is a database query, and Proxy runs on every matched request (API calls,
-  // link surveys, prefetches). Only a protected route, the root path and a callbackUrl read the session.
+  // ENG-3788
   describe("session lookup", () => {
     test.each([
       ["a v3 API call", "http://localhost:3000/api/v3/surveys"],
