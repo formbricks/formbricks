@@ -308,11 +308,7 @@
     },
     "@formbricks/web-shell#build:dev": {
       "dependsOn": ["^build:dev", "@formbricks/sdk-core#build"],
-      "outputs": [
-        "dist/**",
-        "$TURBO_ROOT$/apps/web/public/js/sdk/web.*",
-        "$TURBO_ROOT$/apps/web/public/js/sdk/web-debug.*"
-      ]
+      "outputs": ["dist/**"]
     },
     "@formbricks/web-shell#test": {
       "cache": false,
