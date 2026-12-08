@@ -345,6 +345,8 @@ export const SurveyMenuBar = ({
         isOpenedByCreative,
         isCustomCssBlocking: isCustomCssBlockingManualSave(customCssValidationStatus),
         locale,
+        // ADR 0069: an unlocked option text the server would refuse is marked on its input before the save.
+        publishedLock: { storedSurvey: survey, unlockedOptionTexts },
       },
       t
     );

@@ -517,16 +517,17 @@ export const SurveyEditor = ({
     if (message) setSummaryFocusRequest((count) => count + 1);
   }, []);
 
-  const collectFor = (survey: TSurvey, targetStatus: TSurveyStatus) =>
+  const collectFor = (editedSurvey: TSurvey, targetStatus: TSurveyStatus) =>
     collectEditorIssues(
       {
-        survey,
+        survey: editedSurvey,
         selectedLanguageCode,
         finishedResponseCount,
         targetStatus,
         isOpenedByCreative: linkedCreatives.length > 0,
         isCustomCssBlocking: isCustomCssBlockingManualSave(surveyCustomCssValidation.status),
         locale,
+        publishedLock: { storedSurvey: survey, unlockedOptionTexts: optionTextUnlocks.unlockedOptionTexts },
       },
       t
     );

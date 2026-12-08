@@ -1144,7 +1144,8 @@ test.describe("Renaming an option on a live survey (ADR 0069)", () => {
           shuffleOption: "none",
           choices: [
             { id: "apple", label: { default: "Apple" } },
-            { id: "banana", label: { default: "Banana" } },
+            // ADR 0069: Banana was once called Pear, so Pear is not free for another option.
+            { id: "banana", label: { default: "Banana" }, earlierLabels: { default: ["Pear"] } },
           ],
         },
       ] as never,
@@ -1162,6 +1163,18 @@ test.describe("Renaming an option on a live survey (ADR 0069)", () => {
       await expect(page.getByText("Unlock this text?")).toBeVisible();
       await page.getByRole("button", { name: "Unlock", exact: true }).click();
       await expect(firstOption).toBeEnabled();
+    });
+
+    await test.step("a text another option had is refused on the option's own input", async () => {
+      await firstOption.clear();
+      await firstOption.pressSequentially("Pear");
+      await expect(page.locator("#survey-preview").getByText("Pear", { exact: true })).toBeVisible();
+      await page.locator("[data-save-button]").click();
+      await expect(page.getByRole("button", { name: "1 error found" })).toBeVisible();
+      await expect(
+        page.getByText("“Pear” is or was the text of the option “Banana” in this question.", { exact: false })
+      ).toBeVisible();
+      await expect(page.getByRole("region", { name: /^Something went wrong/ })).toHaveCount(0);
     });
 
     await test.step("the renamed text saves", async () => {
