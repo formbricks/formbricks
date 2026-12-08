@@ -1588,6 +1588,46 @@ describe("Tests for updateSurvey", () => {
         expect(prisma.survey.update).not.toHaveBeenCalled();
       });
 
+      // The response check locks the survey row; a v3 targeting write locks the segment, then the survey.
+      // The save's own segment write goes first, so the two wait for each other rather than deadlock.
+      test("writes its own segment's filters before the default language check locks the survey", async () => {
+        vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValueOnce({
+          ...(draftSurveyWithOwnPrivateSegment() as object),
+          type: "app",
+        });
+        vi.mocked(prisma.language.findMany).mockResolvedValueOnce(
+          mockSurveyLanguages.map(({ language }) => language)
+        );
+        vi.mocked(prisma.segment.findUnique).mockResolvedValueOnce({ directoryId: mockDirectoryId } as never);
+        // The stored default differs from the payload's, so the check locks the survey row.
+        vi.mocked(prisma.surveyLanguage.findFirst).mockResolvedValueOnce({
+          languageId: mockSurveyLanguages[1].language.id,
+        } as never);
+        vi.mocked(prisma.response.count).mockResolvedValueOnce(0);
+        vi.mocked(prisma.survey.update, { partial: true }).mockResolvedValueOnce(mockSurveyOutput);
+
+        await updateSurveyInternal(
+          {
+            ...updateSurveyInput,
+            status: "draft",
+            type: "app",
+            segment: OWN_PRIVATE_SEGMENT,
+            languages: withDefault("en"),
+          } as never,
+          true
+        );
+
+        const queries = vi.mocked(prisma.$queryRaw).mock;
+        const surveyLockedAt = queries.calls
+          .map((call, index) => [String((call[0] as unknown as string[]).join("")), index] as const)
+          .filter(([sql]) => sql.includes("FOR UPDATE"))
+          .map(([, index]) => queries.invocationCallOrder[index]);
+        expect(surveyLockedAt).toHaveLength(1);
+        expect(vi.mocked(prisma.segment.updateMany).mock.invocationCallOrder[0]).toBeLessThan(
+          surveyLockedAt[0]
+        );
+      });
+
       test("does not look at responses when the default language stays the same", async () => {
         vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValueOnce({
           ...mockSurveyOutput,

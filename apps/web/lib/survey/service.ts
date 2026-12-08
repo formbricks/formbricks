@@ -1027,8 +1027,9 @@ const buildSurveyLanguagesUpdate = (
  * A targeting write, checked before the save's transaction opens and run inside it, so a refused save
  * leaves the targeting as it was. A write to the survey row runs after the survey's own write: it moves
  * `updatedAt`, so run first it would fail that write's revision check (ADR 0069). A write to the segment
- * row alone runs before it: Segment, then Survey, the order a v3 targeting write locks them in, so the
- * two saves wait for each other rather than deadlock.
+ * row alone runs first in the transaction, before anything locks the survey row (the default language
+ * check does): Segment, then Survey, the order a v3 targeting write locks them in, so the two saves
+ * wait for each other rather than deadlock.
  */
 type TSurveySegmentWrite = {
   phase: "beforeSurveyRow" | "afterSurveyRow";
@@ -1446,6 +1447,9 @@ export const updateSurveyInternal = async (
 
     const persistedSurvey = await prisma.$transaction(
       async (tx) => {
+        // First, before anything here locks the survey row (`TSurveySegmentWrite`).
+        await runSegmentWriteIn("beforeSurveyRow", segmentWrite, tx);
+
         if (languages) {
           await assertDefaultLanguageChangeHasNoResponses(
             tx,
@@ -1486,7 +1490,6 @@ export const updateSurveyInternal = async (
         // write lands only on that same revision. Two saves racing on the same read would otherwise each
         // keep only the text both replaced, and answers given with the first save's text would stop
         // matching their option. The losing save is refused, to be reloaded and made again.
-        await runSegmentWriteIn("beforeSurveyRow", segmentWrite, tx);
         await writeSurveyRow(tx, { surveyId, currentSurvey, skipValidation, data });
         await runSegmentWriteIn("afterSurveyRow", segmentWrite, tx);
 
