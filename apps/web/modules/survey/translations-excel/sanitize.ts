@@ -114,9 +114,13 @@ const sanitizeRichTextCell = (
     issues.push(warning("link_stripped", { reason: "external_urls_not_allowed" }));
   }
   // The renderer shows a value with no element as plain text, so an entity-encoded value would show the
-  // entities: a translator's `5 < 10` would read back as `5 &lt; 10`. With nothing removed, the words are
-  // exactly what was typed, and plain text is what the renderer needs.
-  if (issues.length === 0 && !isValidHTML(value)) value = getTextContent(`<p>${value}</p>`);
+  // entities: a translator's `5 < 10` would read back as `5 &lt; 10`. Only flatten words that stay words:
+  // decoding escaped markup (`&lt;b&gt;`) would store real markup, which changes what the text means and
+  // gives the readers that sanitize with another profile (Manage translations) an image or a form to draw.
+  if (issues.length === 0 && !isValidHTML(value)) {
+    const decoded = getTextContent(`<p>${value}</p>`);
+    if (!isValidHTML(decoded)) value = decoded;
+  }
   return { value, issues };
 };
 

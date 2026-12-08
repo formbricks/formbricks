@@ -189,8 +189,8 @@ describe("buildTranslationsPreview", () => {
   test("blocks a language the workspace cannot create instead of promising it", () => {
     const read = readOf(
       [
-        row("survey > welcomeCard > headline", {
-          en: { raw: "Welcome" },
+        row("survey > elements[open] > headline", {
+          en: { raw: "What should we improve?" },
           nso: { raw: "Kamogelo" },
         }),
       ],
@@ -258,7 +258,7 @@ describe("buildTranslationsPreview", () => {
   test("skips a row whose locator no longer exists", () => {
     const preview = previewOf(
       readOf([
-        row("survey > welcomeCard > headline", { de: { raw: "Hallo" } }),
+        row("survey > elements[open] > headline", { de: { raw: "Hallo" } }),
         row("survey > elements[gone] > headline", {
           en: { raw: "Gone" },
           de: { raw: "Weg" },
@@ -283,7 +283,7 @@ describe("buildTranslationsPreview", () => {
     block.elements.push(structuredClone(open));
     const preview = previewOf(
       readOf([
-        row("survey > welcomeCard > headline", { de: { raw: "Hallo" } }),
+        row("survey > blocks[block-1] > buttonLabel", { de: { raw: "Hallo" } }),
         row("survey > elements[open] > headline", {
           en: { raw: "What should we improve?" },
           de: { raw: "Was sollen wir verbessern?" },
@@ -296,28 +296,33 @@ describe("buildTranslationsPreview", () => {
     expect(preview.issues).toContainEqual(
       expect.objectContaining({
         code: "locator_skipped",
+        row: 2,
         params: expect.objectContaining({ reason: "duplicate" }),
       })
     );
   });
 
   test("does not treat the exported Other fallback as a source edit", () => {
-    const survey = structuredClone(SURVEY);
-    const single = survey.blocks[0]?.elements.find((element) => element.id === "single") as unknown as {
-      otherOptionPlaceholder?: Record<string, string>;
-    };
-    single.otherOptionPlaceholder = { default: "", de: "Erzähl mehr" };
     const locator = "survey > elements[single] > otherOptionPlaceholder";
-    const previewWithDefault = (raw: string) =>
-      previewOf(readOf([row(locator, { en: { raw }, de: { raw: "Erzähl mehr" } })]), {
+    const previewWith = (stored: Record<string, string> | undefined, raw: string) => {
+      const survey = structuredClone(SURVEY);
+      const single = survey.blocks[0]?.elements.find((element) => element.id === "single") as unknown as {
+        otherOptionPlaceholder?: Record<string, string>;
+      };
+      single.otherOptionPlaceholder = stored;
+      return previewOf(readOf([row(locator, { en: { raw }, de: { raw: "Erzähl mehr" } })]), {
         localSurvey: survey,
         fallbackDefault: "Please specify",
       });
+    };
 
-    expect(previewWithDefault("Please specify").sourceChanges).toEqual([]);
-    expect(previewWithDefault("Bitte angeben").sourceChanges).toContainEqual(
-      expect.objectContaining({ language: "default", next: "Bitte angeben" })
-    );
+    // An empty stored default and no stored value at all both export the editor's fallback.
+    for (const stored of [{ default: "", de: "Erzähl mehr" }, undefined]) {
+      expect(previewWith(stored, "Please specify").sourceChanges).toEqual([]);
+      expect(previewWith(stored, "Bitte angeben").sourceChanges).toContainEqual(
+        expect.objectContaining({ language: "default", next: "Bitte angeben" })
+      );
+    }
   });
 
   test("keeps translations but skips source changes when the survey's default changed", () => {
@@ -326,7 +331,7 @@ describe("buildTranslationsPreview", () => {
     if (!defaultLanguage) throw new Error("fixture default language missing");
     defaultLanguage.language.code = "fr-FR";
     const preview = previewOf(
-      readOf([row("survey > welcomeCard > headline", { en: { raw: "Bienvenue" }, de: { raw: "Hallo" } })]),
+      readOf([row("survey > elements[open] > headline", { en: { raw: "Bienvenue" }, de: { raw: "Hallo" } })]),
       { localSurvey: survey }
     );
 
@@ -344,7 +349,7 @@ describe("buildTranslationsPreview", () => {
     defaultLanguage.language.code = "de-DE";
     otherLanguage.language.code = "en";
     const preview = previewOf(
-      readOf([row("survey > welcomeCard > headline", { en: { raw: "Bienvenue" }, de: { raw: "Hallo" } })]),
+      readOf([row("survey > elements[open] > headline", { en: { raw: "Bienvenue" }, de: { raw: "Hallo" } })]),
       { localSurvey: survey }
     );
 
@@ -362,7 +367,7 @@ describe("buildTranslationsPreview", () => {
     const german = survey.languages.find(({ default: isDefault }) => !isDefault);
     if (!german) throw new Error("fixture language missing");
     german.language.code = "de-DE";
-    const preview = previewOf(readOf([row("survey > welcomeCard > headline", { de: { raw: "Hallo" } })]), {
+    const preview = previewOf(readOf([row("survey > elements[open] > headline", { de: { raw: "Hallo" } })]), {
       localSurvey: survey,
     });
 
@@ -376,6 +381,23 @@ describe("buildTranslationsPreview", () => {
     try {
       previewOf(
         readOf([row("survey > elements[gone] > headline", { en: { raw: "Gone" }, de: { raw: "Weg" } })])
+      );
+      expect.unreachable();
+    } catch (error) {
+      expect(error).toBeInstanceOf(TranslationsPreviewError);
+      expect((error as TranslationsPreviewError).reason).toBe("no_matching_rows");
+    }
+  });
+
+  test("refuses a workbook whose only matching row is the shared welcome card", () => {
+    // Every survey has a welcome card and its Locator holds no id, so a file from another survey always
+    // matches that row; it proves nothing about which survey the file belongs to.
+    try {
+      previewOf(
+        readOf([
+          row("survey > welcomeCard > headline", { en: { raw: "Welcome" } }),
+          row("survey > elements[gone] > headline", { en: { raw: "Gone" }, de: { raw: "Weg" } }),
+        ])
       );
       expect.unreachable();
     } catch (error) {

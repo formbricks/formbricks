@@ -111,13 +111,19 @@ const pushIssue = (
 };
 
 /**
- * Whether a default cell is the editor's fallback rather than a stored source text: an "Other" placeholder
- * the survey never stored, which the export writes with the editor's fallback so a translator sees the
- * words. Coming back untouched it is not a source edit; a real replacement differs from the fallback.
+ * Whether a default cell is the export's echo of the editor's fallback rather than a stored source text:
+ * an "Other" placeholder the survey never stored (or stored empty), which the export writes with the
+ * editor's fallback so a translator sees the words. Coming back untouched it is not a source edit; a
+ * real replacement differs from the fallback and is offered as one.
  */
 const isEchoedSource = (text: TSurveyText, cell: { raw: string }, fallbackDefault: string): boolean =>
-  !text.value ||
-  (isOtherOptionPlaceholder(text) && !text.value.default?.trim() && cell.raw === fallbackDefault.trim());
+  isOtherOptionPlaceholder(text) && !text.value?.default?.trim() && cell.raw === fallbackDefault.trim();
+
+/**
+ * Whether a Locator names its text by an id. The welcome card is the one holder with no id, so its Locator
+ * is the same in every survey and a match on it says nothing about which survey the file belongs to.
+ */
+const isIdentityLocator = (locator: string): boolean => locator.includes("[");
 
 /** One cell as a change, or `null` when it changes nothing. Pushes the reason when it is skipped. */
 const buildCellChange = ({
@@ -369,9 +375,6 @@ export const buildTranslationsPreview = ({
     issues,
   });
   const index = indexSurveyTextsByLocator(localSurvey);
-  for (const locator of index.duplicates) {
-    pushIssue(issues, { code: "locator_skipped", locator, params: { reason: "duplicate" } });
-  }
 
   const context: TPreviewBuildContext = {
     localSurvey,
@@ -383,9 +386,11 @@ export const buildTranslationsPreview = ({
     fallbackDefault,
   };
   const { sourceChanges, translationChanges } = buildChanges(context, index);
-  // A workbook whose every Locator names a text this survey does not have is another survey's file
-  // (most likely with the optional Info sheet removed). Refuse it instead of showing "nothing to import".
-  if (!read.rows.some((row) => index.byLocator.has(row.locator))) {
+  // A workbook from another survey shares the welcome card, whose Locator has no id to tell surveys apart,
+  // so a match there proves nothing. Without the optional Info sheet, a row that names a text by an id is
+  // the only identity a file carries: refuse a file with no such match instead of previewing another
+  // survey's welcome text.
+  if (!read.rows.some((row) => isIdentityLocator(row.locator) && index.byLocator.has(row.locator))) {
     throw new TranslationsPreviewError(
       "no_matching_rows",
       "No row names a text of this survey; download the translations file for this survey and try again"

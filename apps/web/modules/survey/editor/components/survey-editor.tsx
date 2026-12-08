@@ -325,6 +325,8 @@ export const SurveyEditor = ({
   const surveyEditorRef = useRef(null);
   const [localWorkspace, setLocalWorkspace] = useState<TEditorWorkspace>(workspace);
   const [localWorkspaceLanguages, setLocalWorkspaceLanguages] = useState<Language[]>(workspaceLanguages);
+  /** A manual save or publish is in flight; its response replaces the editor's survey when it lands. */
+  const [isSurveyWritePending, setIsSurveyWritePending] = useState(false);
 
   /** A translations upload created a workspace language; put it in the picker without waiting for a tab switch. */
   const handleWorkspaceLanguageCreated = (language: Language) => {
@@ -660,6 +662,7 @@ export const SurveyEditor = ({
         isVisibilityRefreshing={isVisibilityRefreshing}
         onVisibilityChanged={handleVisibilityChanged}
         onVisibilityNotEnabled={handleVisibilityNotEnabled}
+        onWritePendingChange={setIsSurveyWritePending}
         surveyAccess={surveyAccess}
         ownerName={ownerName}
         customCssValidationStatus={surveyCustomCssValidation.status}
@@ -763,6 +766,7 @@ export const SurveyEditor = ({
               workspaceLanguages={localWorkspaceLanguages}
               canManageWorkspace={canManageWorkspace}
               onWorkspaceLanguageCreated={handleWorkspaceLanguageCreated}
+              isWritePending={isSurveyWritePending}
               locale={locale}
               setHasIncompleteTranslations={setHasIncompleteTranslations}
             />

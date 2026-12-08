@@ -33,6 +33,16 @@ describe("sanitizeTranslationCell", () => {
     expect(rich("5 < 10 & more")).toEqual({ value: "5 < 10 & more", issues: [] });
   });
 
+  test("leaves entity-encoded markup escaped, so it cannot become markup", () => {
+    // `&lt;img&gt;` would become a real image, which the Manage translations reader sanitizes with a
+    // different profile and would fetch; the escaped form stays text everywhere.
+    expect(rich("&lt;b&gt;bold&lt;/b&gt;")).toEqual({ value: "&lt;b&gt;bold&lt;/b&gt;", issues: [] });
+    expect(rich("&lt;img src=x onerror=alert(1)&gt;")).toEqual({
+      value: "&lt;img src=x onerror=alert(1)&gt;",
+      issues: [],
+    });
+  });
+
   test("keeps the words around markup it removed", () => {
     const result = rich("Before <img src=x onerror=alert(1)> after");
 

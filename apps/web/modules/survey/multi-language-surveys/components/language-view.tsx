@@ -65,6 +65,8 @@ interface LanguageViewProps {
   /** The viewer may manage the workspace, which is what lets a translations upload create a language. */
   readonly canManageWorkspace: boolean;
   readonly onWorkspaceLanguageCreated: (language: Language) => void;
+  /** A manual save or publish is in flight; its response would replace the survey an upload applies to. */
+  readonly isWritePending: boolean;
   readonly locale: TUserLocale;
   readonly setHasIncompleteTranslations: (has: boolean) => void;
 }
@@ -88,6 +90,7 @@ export const LanguageView = ({
   workspaceLanguages,
   canManageWorkspace,
   onWorkspaceLanguageCreated,
+  isWritePending,
   locale,
   setHasIncompleteTranslations,
 }: LanguageViewProps) => {
@@ -454,6 +457,7 @@ export const LanguageView = ({
                   variant="secondary"
                   size="sm"
                   onClick={() => fileInputRef.current?.click()}
+                  disabled={isWritePending}
                   data-testid="upload-translations">
                   <UploadIcon className="mr-1 size-4" aria-hidden />
                   {t("workspace.surveys.edit.upload_translations")}
