@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
 import { findWorkspaceByIdOrLegacyEnvId } from "@/lib/utils/resolve-client-id";
 import { deleteFile } from "@/modules/storage/service";
-import { deleteResponseFileUrls } from "./delete-response-files";
+import { RESPONSE_FILE_DELETE_CONCURRENCY, deleteResponseFileUrls } from "./delete-response-files";
 
 const { mockDeleteFromS3 } = vi.hoisted(() => ({ mockDeleteFromS3: vi.fn() }));
 
@@ -136,6 +136,35 @@ describe("deleteResponseFileUrls", () => {
 
     expect(mockedResolve).toHaveBeenCalledTimes(1);
     expect(mockedDeleteFile).toHaveBeenCalledTimes(2);
+  });
+
+  // ENG-2396: a response can carry thousands of file URLs, and each costs a workspace lookup and a
+  // storage call. Starting them all at once turns one delete into a burst against the database pool and
+  // the storage API, so the batch runs a bounded number at a time and still deletes every file.
+  test("keeps at most RESPONSE_FILE_DELETE_CONCURRENCY lookups and deletes in flight", async () => {
+    const fileCount = RESPONSE_FILE_DELETE_CONCURRENCY * 5;
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const track = async <T>(value: T): Promise<T> => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      // Yield a few times so every call that the code starts together is in flight together.
+      for (let tick = 0; tick < 3; tick += 1) await Promise.resolve();
+      inFlight -= 1;
+      return value;
+    };
+    // A distinct storage id per file, so the per-id lookup cache can't hide a lookup either.
+    mockedResolve.mockImplementation((storageId) => track({ id: OWN_WORKSPACE, organizationId: storageId }));
+    mockedDeleteFile.mockImplementation(() => track({ ok: true as const, data: undefined }));
+    const urls = Array.from({ length: fileCount }, (_, index) => `/storage/legacy-${index}/private/f.png`);
+
+    const { failed } = await deleteResponseFileUrls(urls, OWN_WORKSPACE);
+
+    expect(maxInFlight).toBeLessThanOrEqual(RESPONSE_FILE_DELETE_CONCURRENCY);
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(mockedResolve).toHaveBeenCalledTimes(fileCount);
+    expect(mockedDeleteFile).toHaveBeenCalledTimes(fileCount);
+    expect(failed).toEqual([]);
   });
 
   // The URL carries a percent-encoded file name but the object is stored under the decoded name, so the

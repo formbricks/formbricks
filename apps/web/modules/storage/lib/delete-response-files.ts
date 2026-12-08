@@ -1,9 +1,19 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
 import { StorageErrorCode } from "@formbricks/storage";
+import { loggableError } from "@/lib/utils/loggable-error";
+import { mapWithConcurrency } from "@/lib/utils/map-with-concurrency";
 import { findWorkspaceByIdOrLegacyEnvId } from "@/lib/utils/resolve-client-id";
 import { deleteFile } from "@/modules/storage/service";
 import { parseStorageFileUrl } from "@/modules/storage/utils";
+
+/**
+ * How many files one batch works on at a time: each costs a workspace lookup and a storage delete. A
+ * response can carry up to 10,000 answer values (`MAX_RESPONSE_DATA_ENTRIES`), and rows written before
+ * that cap carry any number, so starting every file at once would turn one response delete into a burst
+ * against the database pool and the storage API (ENG-2396).
+ */
+export const RESPONSE_FILE_DELETE_CONCURRENCY = 10;
 
 /**
  * Deletes the storage objects a response's answers point at, as picked by `collectResponseFileUrls`,
@@ -50,69 +60,67 @@ export const deleteResponseFileUrls = async (
 
   // No log here carries a URL: it holds the file name the respondent chose, which can be personal data
   // (ENG-3721), and a failure the cleanup drain retries would be logged again on every retry.
-  await Promise.all(
-    fileUrls.map(async (fileUrl) => {
-      const storageFile = parseStorageFileUrl(fileUrl);
-      if (!storageFile) {
-        logger.error({ surveyWorkspaceId }, "Skipping response file deletion: not a storage file URL");
+  await mapWithConcurrency(fileUrls, RESPONSE_FILE_DELETE_CONCURRENCY, async (fileUrl) => {
+    const storageFile = parseStorageFileUrl(fileUrl);
+    if (!storageFile) {
+      logger.error({ surveyWorkspaceId }, "Skipping response file deletion: not a storage file URL");
+      return;
+    }
+
+    // The URL carries the percent-encoded file name, but the object is stored under the decoded
+    // name (upload encodes it into the URL; the download path decodes before hitting S3). Decode
+    // here too, or files with spaces/non-ASCII names miss their key and never get deleted. Decoding
+    // before deleteFile also lets its hasTraversalSegment check run on the decoded segments.
+    let fileName: string;
+    try {
+      fileName = decodeURIComponent(storageFile.fileName);
+    } catch {
+      logger.error(
+        { storageId: storageFile.storageId, accessType: storageFile.accessType },
+        "Skipping response file deletion: malformed file name"
+      );
+      return;
+    }
+
+    try {
+      const storageWorkspace = await resolveStorageWorkspace(storageFile.storageId);
+      if (storageWorkspace?.id !== surveyWorkspaceId) {
+        logger.error(
+          { surveyWorkspaceId, storageId: storageFile.storageId, accessType: storageFile.accessType },
+          "Refusing to delete a response file stored outside the survey's workspace"
+        );
         return;
       }
 
-      // The URL carries the percent-encoded file name, but the object is stored under the decoded
-      // name (upload encodes it into the URL; the download path decodes before hitting S3). Decode
-      // here too, or files with spaces/non-ASCII names miss their key and never get deleted. Decoding
-      // before deleteFile also lets its hasTraversalSegment check run on the decoded segments.
-      let fileName: string;
-      try {
-        fileName = decodeURIComponent(storageFile.fileName);
-      } catch {
+      // deleteFile returns an error result (it does not throw) on S3 failures, so a discarded result
+      // would treat a failed deletion as a success and leave the object behind unlogged.
+      const result = await deleteFile(
+        storageFile.storageId,
+        storageFile.accessType,
+        fileName,
+        surveyWorkspaceId
+      );
+      if (!result.ok) {
+        // Already gone is done; a key storage refuses (traversal, empty segment) is final.
+        if (result.error.code === StorageErrorCode.FileNotFoundError) return;
+        if (result.error.code !== StorageErrorCode.InvalidInput) failed.push(fileUrl);
         logger.error(
-          { storageId: storageFile.storageId, accessType: storageFile.accessType },
-          "Skipping response file deletion: malformed file name"
-        );
-        return;
-      }
-
-      try {
-        const storageWorkspace = await resolveStorageWorkspace(storageFile.storageId);
-        if (storageWorkspace?.id !== surveyWorkspaceId) {
-          logger.error(
-            { surveyWorkspaceId, storageId: storageFile.storageId, accessType: storageFile.accessType },
-            "Refusing to delete a response file stored outside the survey's workspace"
-          );
-          return;
-        }
-
-        // deleteFile returns an error result (it does not throw) on S3 failures, so a discarded result
-        // would treat a failed deletion as a success and leave the object behind unlogged.
-        const result = await deleteFile(
-          storageFile.storageId,
-          storageFile.accessType,
-          fileName,
-          surveyWorkspaceId
-        );
-        if (!result.ok) {
-          // Already gone is done; a key storage refuses (traversal, empty segment) is final.
-          if (result.error.code === StorageErrorCode.FileNotFoundError) return;
-          if (result.error.code !== StorageErrorCode.InvalidInput) failed.push(fileUrl);
-          logger.error(
-            {
-              storageId: storageFile.storageId,
-              accessType: storageFile.accessType,
-              surveyWorkspaceId,
-              error: result.error,
-            },
-            "Failed to delete a response file from storage"
-          );
-        }
-      } catch (error) {
-        failed.push(fileUrl);
-        logger.error(
-          { err: error, storageId: storageFile.storageId, accessType: storageFile.accessType },
-          "Failed to delete file"
+          {
+            storageId: storageFile.storageId,
+            accessType: storageFile.accessType,
+            surveyWorkspaceId,
+            error: result.error,
+          },
+          "Failed to delete a response file from storage"
         );
       }
-    })
-  );
+    } catch (error) {
+      failed.push(fileUrl);
+      logger.error(
+        { err: loggableError(error), storageId: storageFile.storageId, accessType: storageFile.accessType },
+        "Failed to delete file"
+      );
+    }
+  });
   return { failed };
 };
