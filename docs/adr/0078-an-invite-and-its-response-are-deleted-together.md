@@ -32,7 +32,7 @@ Nothing removes an invite by age. An unanswered invite stays until it is deleted
 
 ## Consequences
 
-- Completed stays final while the invite exists (ADR 0069), but the number of completed invites drops when responses are deleted, as the survey's response count does.
+- Completed stays final while the invite exists (ADR 0092), but the number of completed invites drops when responses are deleted, as the survey's response count does.
 - A person whose response was deleted sees "link invalid", not "already answered".
 - A survey reset removes its started and completed invites. Unanswered ones keep working.
 - The rule lives in a migration, so its tests need a real database. An invite removed with its response gets no audit event of its own; the response's event is the record.

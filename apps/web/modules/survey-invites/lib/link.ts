@@ -100,7 +100,7 @@ export const recordSurveyInviteOpen = async (
 };
 
 /**
- * What a save through the link writes on its invite (ADR 0069), in the save's own transaction: `startedAt`
+ * What a save through the link writes on its invite (ADR 0092), in the save's own transaction: `startedAt`
  * once a response exists, `completedAt` once it is finished, and `openedAt` if it is still empty. A
  * timestamp already written is kept. Also the repair the gate asks for when a finished response's invite
  * has no `completedAt` (a save that landed on a server of the previous release during an upgrade).

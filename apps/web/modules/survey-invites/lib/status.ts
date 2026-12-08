@@ -1,7 +1,7 @@
 import type { SurveyInviteStatusZodType } from "@formbricks/api-v3-schemas";
 
 /**
- * A survey invite's status, read from its timestamps (ADR 0069). There is no status column: when several
+ * A survey invite's status, read from its timestamps (ADR 0092). There is no status column: when several
  * apply, the first of Completed, Revoked, Expired, Started, Opened and Created wins. Completed and Revoked
  * are final; Expired is not, because the expiry can still move. The statuses are the Invites API's
  * (`SurveyInviteStatus` in the OpenAPI spec).

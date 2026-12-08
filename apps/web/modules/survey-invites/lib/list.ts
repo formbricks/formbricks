@@ -18,7 +18,7 @@ export type TSurveyInviteListFilter = {
   createdAtLt?: Date;
 };
 
-/** The condition for one status: the order of ADR 0069 as columns, `expired` against `now`. */
+/** The condition for one status: the order of ADR 0092 as columns, `expired` against `now`. */
 const statusWhere = (status: TSurveyInviteStatus, now: Date): SurveyInviteWhereInput => {
   const live = { completedAt: null, revokedAt: null };
   const notExpired = { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] };

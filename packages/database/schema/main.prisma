@@ -323,9 +323,9 @@ enum SurveyInviteSource {
   workflow
 }
 
-/// One entry to a link survey that is answered once (`GLOSSARY.md`, "Survey invite"; ADRs 0091, 0069).
+/// One entry to a link survey that is answered once (`GLOSSARY.md`, "Survey invite"; ADRs 0091, 0092).
 /// Its link carries a random token and nothing else. There is no status column: the status is read from
-/// the timestamps (ADR 0069).
+/// the timestamps (ADR 0092).
 ///
 /// @property tokenHash - SHA-256 of the token, what an open finds the invite by
 /// @property tokenEncrypted - the token encrypted with ENCRYPTION_KEY, so the same link can be returned again

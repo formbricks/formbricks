@@ -21,7 +21,7 @@ export type TSurveyInviteGateInvite = TSurveyInviteTimestamps & {
 
 export type TSurveyInviteGateSurvey = TLinkSurveyAccessFields & { id: string; workspaceId: string };
 
-/** The three invite states that end its link, in the order the status reads them (ADR 0069). */
+/** The three invite states that end its link, in the order the status reads them (ADR 0092). */
 export type TClosedSurveyInviteStatus = "completed" | "revoked" | "expired";
 
 type TGateBase = {

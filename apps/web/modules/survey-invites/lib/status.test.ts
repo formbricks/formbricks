@@ -13,7 +13,7 @@ const NOTHING = {
   expiresAt: null,
 };
 
-describe("getSurveyInviteStatus (ADR 0069)", () => {
+describe("getSurveyInviteStatus (ADR 0092)", () => {
   test("an invite nothing happened to is created", () => {
     expect(getSurveyInviteStatus(NOTHING, NOW)).toBe("created");
   });

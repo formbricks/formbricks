@@ -8,7 +8,7 @@ The checks run in this order, and the first that applies decides what the link s
 
 1. The token is unknown or malformed: the generic "link invalid" screen with HTTP 404 (ADR 0091). A deleted survey takes its invites with it, so its links end here.
 2. The survey is a draft, archived or not a link survey: the same 404 as on `/s/`.
-3. The invite is revoked, completed or expired: its own screen (ADR 0069 has the order).
+3. The invite is revoked, completed or expired: its own screen (ADR 0092 has the order).
 4. The survey is paused, scheduled or closed: the screens `/s/` shows, including the survey's own closed message.
 5. Otherwise the survey opens. A started invite can't continue while its survey is paused or closed, as on every survey link.
 

@@ -14,11 +14,11 @@ import {
 import { type TSurveyInviteStatus, getSurveyInviteStatus } from "./status";
 
 /**
- * Changing, revoking and deleting an invite (spec 5.2): what each allows in the invite's state (ADR 0069),
+ * Changing, revoking and deleting an invite (spec 5.2): what each allows in the invite's state (ADR 0092),
  * checked by the write itself or under the invite's row lock.
  */
 
-/** What can't change in the invite's current state (ADR 0069). */
+/** What can't change in the invite's current state (ADR 0092). */
 export type TSurveyInviteStateRefusal = {
   ok: false;
   reason: "invalid_state";

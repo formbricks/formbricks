@@ -12,7 +12,7 @@ vi.mock("@/lib/constants", async (importOriginal: () => Promise<typeof import("@
 }));
 
 /**
- * Changing, revoking and deleting an invite (spec 5.2): what each allows in the invite's state (ADR 0069).
+ * Changing, revoking and deleting an invite (spec 5.2): what each allows in the invite's state (ADR 0092).
  * Which rows the writes leave and the row lock itself are proven against PostgreSQL; here, the decisions.
  */
 

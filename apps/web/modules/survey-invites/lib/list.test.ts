@@ -5,7 +5,7 @@ import { type TSurveyInviteStatus, getSurveyInviteStatus } from "./status";
 
 /**
  * Listing a survey's invites (spec 5.2). There is no status column, so the status filter is a set of
- * column conditions that must pick exactly the invites `getSurveyInviteStatus` names that status (ADR 0069).
+ * column conditions that must pick exactly the invites `getSurveyInviteStatus` names that status (ADR 0092).
  * The where clauses are read back from the query and evaluated against rows here, so a condition that drifts
  * from the status function, or a cursor that skips or repeats a row, fails.
  */
