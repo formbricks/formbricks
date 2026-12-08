@@ -30,8 +30,10 @@ import {
   describeDeclaredFieldNameErrors,
   validateNewDeclaredFields,
 } from "@formbricks/types/surveys/declared-field-guard";
+import { applyEarlierLabels, withoutEarlierLabels } from "@formbricks/types/surveys/earlier-labels";
 import { carryOverCodes } from "@formbricks/types/surveys/fill-missing-codes";
 import {
+  type TUnlockedOptionText,
   describePublishedLockViolations,
   getPublishedLockViolations,
 } from "@formbricks/types/surveys/published-lock";
@@ -535,6 +537,11 @@ export type TUpdateSurveyOptions = {
    * brand kit is refused without it.
    */
   actor?: TAuthorizationActor;
+  /**
+   * ADR 0069: the option texts the editor deliberately unlocked on a published survey. The published lock
+   * lets exactly these change; every other option text stays locked. The v1 PUT never sends any.
+   */
+  unlockedOptionTexts?: readonly TUnlockedOptionText[];
 };
 
 /**
@@ -778,7 +785,11 @@ const assertAppSurveyTargeting = async (
 };
 
 /** Archived surveys are read-only, and a published one keeps its locked parts (ENG-6783). */
-const assertSurveyIsEditable = (currentSurvey: TSurvey, updatedSurvey: TSurvey): void => {
+const assertSurveyIsEditable = (
+  currentSurvey: TSurvey,
+  updatedSurvey: TSurvey,
+  unlockedOptionTexts: TUpdateSurveyOptions["unlockedOptionTexts"]
+): void => {
   // Archived surveys are read-only. This covers every write path that flows through here
   // (editor save, the summary status dropdown's server action, etc.) — not just the v3 API.
   // Archive/restore themselves bypass this guard: they write archivedAt directly, not via update.
@@ -789,8 +800,9 @@ const assertSurveyIsEditable = (currentSurvey: TSurvey, updatedSurvey: TSurvey):
   // ENG-6783: once published, codes, question types and option text are locked (ADR 0020). The
   // comparison is against the stored survey, so a client cannot unlock an element by flagging it
   // `isDraft`. Covers the editor save and v1 PUT; v3 PATCH runs the same function in its own path.
+  // ADR 0069: the option texts the editor unlocked may change.
   if (currentSurvey.status !== "draft") {
-    const lockViolations = getPublishedLockViolations(currentSurvey, updatedSurvey);
+    const lockViolations = getPublishedLockViolations(currentSurvey, updatedSurvey, { unlockedOptionTexts });
     if (lockViolations.length > 0) {
       throw new InvalidInputError(describePublishedLockViolations(lockViolations));
     }
@@ -1187,8 +1199,12 @@ const buildSurveyWriteData = ({
   if (updatedSurvey.blocks && updatedSurvey.blocks.length > 0) {
     // ENG-6782: an element re-sent without a code (an older client, the v1 API) keeps its stored
     // code, matched by id; what is still uncoded then gets the next default.
+    // ADR 0069: the server alone writes earlier texts, carried over by option id.
     data.blocks = fillSurveyBlockCodes(
-      carryOverCodes(currentSurvey.blocks, stripIsDraftFromBlocks(updatedSurvey.blocks)),
+      applyEarlierLabels(
+        currentSurvey,
+        carryOverCodes(currentSurvey.blocks, stripIsDraftFromBlocks(updatedSurvey.blocks))
+      ),
       updatedSurvey
     );
   }
@@ -1256,7 +1272,7 @@ export const updateSurveyInternal = async (
       ]);
     }
 
-    assertSurveyIsEditable(currentSurvey, updatedSurvey);
+    assertSurveyIsEditable(currentSurvey, updatedSurvey, options.unlockedOptionTexts);
 
     // ENG-1749: workspaceId and id are the survey's tenant anchors. Always resolve the workspace from
     // the existing survey (never the client payload), and strip workspaceId/id from the update below,
@@ -2074,7 +2090,8 @@ export const createSurvey = async (
     const baseData = {
       ...restSurveyBody,
       ...(restSurveyBody.blocks
-        ? { blocks: fillSurveyBlockCodes(restSurveyBody.blocks, parsedSurveyBody) }
+        ? // ADR 0069: only the server writes earlier texts, and a new survey has none.
+          { blocks: fillSurveyBlockCodes(withoutEarlierLabels(restSurveyBody.blocks), parsedSurveyBody) }
         : {}),
       styling: styling === null ? Prisma.JsonNull : styling,
       showConditions: toNullableJsonColumn(restSurveyBody.showConditions),

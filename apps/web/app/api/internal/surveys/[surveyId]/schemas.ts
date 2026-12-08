@@ -79,14 +79,38 @@ const reviveAndBound = (body: unknown, ctx: z.RefinementCtx): unknown => {
  * transforms, defaults), and the editor's working copy carries keys the schema doesn't list, which the
  * action always dropped. The public survey PATCH is the strict contract (ENG-7107).
  */
-export const ZSurveySaveBody = z.preprocess(reviveAndBound, ZSurvey);
+/**
+ * ADR 0069: the option texts the editor deliberately unlocked on a published survey, sent next to the
+ * survey's own fields. The published lock lets exactly these change; the list's length is held by the
+ * save's array caps (`./lib/limits.ts`).
+ */
+export const ZUnlockedOptionTexts = z.array(
+  z
+    .object({
+      elementId: z.string().min(1),
+      list: z.enum(["choices", "rows", "columns"]),
+      optionId: z.string().min(1),
+      language: z.string().min(1),
+    })
+    .strict()
+);
+
+const ZUnlockedOptionTextsField = z.object({ unlockedOptionTexts: ZUnlockedOptionTexts.optional() });
+
+export const ZSurveySaveBody = z.preprocess(
+  reviveAndBound,
+  z.intersection(ZSurvey, ZUnlockedOptionTextsField)
+);
 
 /**
  * `PUT /api/internal/surveys/{surveyId}/draft` body: the editor's draft, as loose as the
  * `updateSurveyDraftAction` it replaces took it (`ZSurveyDraft`): a draft may be incomplete, and is
  * checked in full when it is published.
  */
-export const ZSurveyDraftSaveBody = z.preprocess(reviveAndBound, ZSurveyDraft);
+export const ZSurveyDraftSaveBody = z.preprocess(
+  reviveAndBound,
+  z.intersection(ZSurveyDraft, ZUnlockedOptionTextsField)
+);
 
 export type TSurveySaveBody = z.infer<typeof ZSurveySaveBody>;
 export type TSurveyDraftSaveBody = z.infer<typeof ZSurveyDraftSaveBody>;

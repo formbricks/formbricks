@@ -430,6 +430,7 @@ const DOCUMENT_ROOT_KEYS = new Set(
 const PATCH_ROOT_KEYS = new Set([
   "customCss",
   "brandKitId",
+  "unlockedOptionTexts",
   "name",
   "status",
   "metadata",
@@ -665,7 +666,8 @@ function isElementTypeWithStrictKeys(type: string): type is ElementTypeWithStric
   return Object.hasOwn(ELEMENT_KEYS_BY_TYPE, type);
 }
 // ENG-6937: option, row and column show-if and Hidden (json-shapes §2).
-const LABEL_CHOICE_KEYS = new Set(["id", "label", "code", "showIf", "hidden"]);
+// `earlierLabels` is server-written (ADR 0069): accepted so a GET can be sent back, then replaced.
+const LABEL_CHOICE_KEYS = new Set(["id", "label", "code", "showIf", "hidden", "earlierLabels"]);
 const PICTURE_CHOICE_KEYS = new Set(["id", "code", "imageUrl", "imageAltText", "showIf", "hidden"]);
 const TOGGLE_INPUT_KEYS = new Set(["show", "required", "placeholder"]);
 const CHAR_LIMIT_KEYS = new Set(["enabled", "min", "max"]);
@@ -1520,8 +1522,27 @@ function createV3SurveyDocumentShape(options?: TV3LanguageCompatibilityOptions, 
   };
 }
 
+/** How many option texts one PATCH may unlock: every option of a large survey in several languages. */
+export const V3_SURVEY_MAX_UNLOCKED_OPTION_TEXTS = 10_000;
+const V3_UNLOCK_ID_MAX_LENGTH = 128;
+
+/**
+ * ADR 0069: the option texts the caller deliberately unlocked on a published survey. The published lock
+ * lets exactly these change. `language` is the language code, the default language's included.
+ */
+export const ZV3UnlockedOptionTexts = lengthBoundedArray(
+  z.strictObject({
+    elementId: z.string().min(1).max(V3_UNLOCK_ID_MAX_LENGTH),
+    list: z.enum(["choices", "rows", "columns"]),
+    optionId: z.string().min(1).max(V3_UNLOCK_ID_MAX_LENGTH),
+    language: z.string().min(1).max(V3_UNLOCK_ID_MAX_LENGTH),
+  }),
+  { max: V3_SURVEY_MAX_UNLOCKED_OPTION_TEXTS }
+);
+
 function createV3SurveyPatchShape(options?: TV3LanguageCompatibilityOptions) {
   return {
+    unlockedOptionTexts: ZV3UnlockedOptionTexts.optional(),
     name: ZV3SurveyName.optional(),
     status: ZSurveyStatus.optional(),
     metadata: ZSurveyMetadata.optional(),
@@ -1782,6 +1803,8 @@ export const ZV3EditSurveyBlocksBody = z.strictObject({
     description: "Operations applied in order, atomically — all of them or none.",
   }),
   expectedUpdatedAt: ZV3ExpectedUpdatedAt.optional(),
+  // ADR 0069: as on the survey PATCH, the option texts the caller deliberately unlocked.
+  unlockedOptionTexts: ZV3UnlockedOptionTexts.optional(),
 });
 
 /**

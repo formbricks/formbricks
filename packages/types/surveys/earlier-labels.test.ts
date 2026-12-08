@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { applyEarlierLabels } from "./earlier-labels";
+import { applyEarlierLabels, withoutEarlierLabels } from "./earlier-labels";
 
 type TestElement = Record<string, unknown> & { id: string; type: string };
 
@@ -115,5 +115,21 @@ describe("applyEarlierLabels", () => {
       .elements[0] as { rows: Record<string, unknown>[]; columns: Record<string, unknown>[] };
     expect(element.rows[0].earlierLabels).toEqual({ default: ["Price"] });
     expect(element.columns[0]).not.toHaveProperty("earlierLabels");
+  });
+
+  test("a new survey or a copy starts without earlier texts, whatever it was given", () => {
+    const blocks = [
+      block(
+        single([
+          { id: "a", label: { default: "Apple" }, earlierLabels: { default: ["Pear"] } },
+          { id: "b", label: { default: "Banana" } },
+        ])
+      ),
+    ];
+
+    expect(choicesOf(withoutEarlierLabels(blocks))).toEqual([
+      { id: "a", label: { default: "Apple" } },
+      { id: "b", label: { default: "Banana" } },
+    ]);
   });
 });

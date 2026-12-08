@@ -1441,6 +1441,74 @@ describe("prepareV3SurveyPatchInput published lock (ENG-6783)", () => {
     expect(params).toEqual([expect.objectContaining({ code, name, referenceType: "element" })]);
   });
 
+  describe("unlocked option texts (ADR 0069)", () => {
+    const renamed = [{ ...apple, label: { "en-US": "Apples", "de-DE": "Äpfel" } }, pear, plum];
+    const unlock = (language: string) => ({
+      elementId: "fruit",
+      list: "choices",
+      optionId: "apple",
+      language,
+    });
+
+    test("lets exactly the unlocked texts change, the default language named by its code", () => {
+      const preparation = prepareV3SurveyPatchInput(storedWith("inProgress"), {
+        blocks: [lockedBlock({ choices: renamed })],
+        unlockedOptionTexts: [unlock("en-US"), unlock("de-DE")],
+      });
+
+      expect(preparation.ok).toBe(true);
+    });
+
+    test("still refuses a changed text that was not unlocked, naming it on the wire", () => {
+      const preparation = prepareV3SurveyPatchInput(storedWith("inProgress"), {
+        blocks: [lockedBlock({ choices: renamed })],
+        unlockedOptionTexts: [unlock("de-DE")],
+      });
+
+      expect(preparation.ok ? null : preparation.validation.invalidParams).toEqual([
+        expect.objectContaining({
+          code: "immutable_option_text",
+          name: "blocks.0.elements.0.choices.0.label.en-US",
+        }),
+      ]);
+    });
+
+    test("refuses a text another option has or had", () => {
+      const preparation = prepareV3SurveyPatchInput(storedWith("inProgress"), {
+        blocks: [
+          lockedBlock({ choices: [{ ...apple, label: { "en-US": "Pear", "de-DE": "Apfel" } }, pear, plum] }),
+        ],
+        unlockedOptionTexts: [unlock("en-US")],
+      });
+
+      expect(preparation.ok ? null : preparation.validation.invalidParams).toEqual([
+        expect.objectContaining({
+          code: "reused_option_text",
+          name: "blocks.0.elements.0.choices.0.label.en-US",
+        }),
+      ]);
+    });
+
+    test("accepts the earlier texts GET returned and ignores them", () => {
+      const preparation = prepareV3SurveyPatchInput(storedWith("inProgress"), {
+        blocks: [
+          lockedBlock({ choices: [{ ...apple, earlierLabels: { "en-US": ["Invented"] } }, pear, plum] }),
+        ],
+      });
+
+      expect(preparation.ok).toBe(true);
+    });
+
+    test("refuses an unlock with a list options cannot be in", () => {
+      const preparation = prepareV3SurveyPatchInput(storedWith("inProgress"), {
+        blocks: [lockedBlock()],
+        unlockedOptionTexts: [{ ...unlock("en-US"), list: "headline" }],
+      });
+
+      expect(preparation.ok).toBe(false);
+    });
+  });
+
   test.each(["paused", "completed"] as const)("also refuses on a %s survey", (status) => {
     expect(invalidParamsOf(storedWith(status), [lockedBlock({ code: "renamed" })])).toEqual([
       expect.objectContaining({ code: "immutable_question_code" }),

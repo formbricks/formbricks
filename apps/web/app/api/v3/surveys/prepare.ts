@@ -1,7 +1,9 @@
 import { isDeepStrictEqual } from "node:util";
+import { normalizeLanguageCode } from "@formbricks/i18n-utils/canonical";
 import {
   type TPublishedLockViolation,
   type TPublishedLockViolationKind,
+  type TUnlockedOptionText,
   getPublishedLockViolations,
 } from "@formbricks/types/surveys/published-lock";
 import type { TSurvey as TInternalSurvey } from "@formbricks/types/surveys/types";
@@ -315,6 +317,8 @@ const PUBLISHED_LOCK_INVALID_PARAM_CODES = {
   answer_code_changed: "immutable_answer_code",
   question_type_changed: "immutable_question_type",
   option_text_changed: "immutable_option_text",
+  option_text_reused: "reused_option_text",
+  option_text_rename_limit: "limit_exceeded",
   option_deleted: "immutable_option_deletion",
 } as const satisfies Record<TPublishedLockViolationKind, InvalidParam["code"]>;
 
@@ -325,9 +329,17 @@ const PUBLISHED_LOCK_INVALID_PARAM_CODES = {
  */
 export function getPublishedLockIssues(
   currentDocument: TV3SurveyDocument,
-  patchedDocument: TV3SurveyDocument
+  patchedDocument: TV3SurveyDocument,
+  unlockedOptionTexts: readonly TUnlockedOptionText[] = []
 ): InvalidParam[] {
-  return getPublishedLockViolations(currentDocument, patchedDocument).map(
+  // ADR 0069: the wire names the default language by its code; the document keys its text `default`.
+  const isDefaultLanguage = (language: string) =>
+    normalizeLanguageCode(language)?.toLowerCase() ===
+    normalizeLanguageCode(currentDocument.defaultLanguage)?.toLowerCase();
+  const unlocked = unlockedOptionTexts.map((entry) =>
+    isDefaultLanguage(entry.language) ? { ...entry, language: "default" } : entry
+  );
+  return getPublishedLockViolations(currentDocument, patchedDocument, { unlockedOptionTexts: unlocked }).map(
     (violation: TPublishedLockViolation): InvalidParam => ({
       // The document keys the default language's text as `default`; the wire speaks its language code.
       name: (violation.languageCode === "default"
@@ -676,7 +688,7 @@ export function prepareV3SurveyPatchInput(
 
   // The patch alone decides which legacy keys were sent: the merge below fills the rest from the
   // stored survey, which says nothing about whether this request agrees with itself.
-  const { brandKitId, ...patchBody } = parsedPatch.data;
+  const { brandKitId, unlockedOptionTexts, ...patchBody } = parsedPatch.data;
   const settledPatch = settleDocumentEmbeddedFields(patchBody, {
     variables: patchBody.variables !== undefined,
     hiddenFields: patchBody.hiddenFields !== undefined,
@@ -691,7 +703,11 @@ export function prepareV3SurveyPatchInput(
     return invalidPreparation(immutableElementIdIssues);
   }
 
-  const publishedLockIssues = getPublishedLockIssues(currentDocument.document, patchedDocument);
+  const publishedLockIssues = getPublishedLockIssues(
+    currentDocument.document,
+    patchedDocument,
+    unlockedOptionTexts
+  );
   if (publishedLockIssues.length > 0) {
     return invalidPreparation(publishedLockIssues);
   }

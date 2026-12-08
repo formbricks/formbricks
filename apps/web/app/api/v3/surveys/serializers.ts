@@ -195,12 +195,29 @@ function serializeCanonicalValue(
     return Object.fromEntries(
       Object.entries(value).map(([key, entry]) => [
         key,
-        serializeCanonicalValue(entry, defaultLanguage, languageCodes, options),
+        key === "earlierLabels"
+          ? serializeEarlierLabels(entry, defaultLanguage)
+          : serializeCanonicalValue(entry, defaultLanguage, languageCodes, options),
       ])
     );
   }
 
   return value as TSerializedValue;
+}
+
+/**
+ * ADR 0069: an option's earlier texts, keyed like its label on the wire: the default language by its code
+ * instead of the stored `default`. Every language is kept, so an answer in a language turned off since can
+ * still be matched by a reader of the API.
+ */
+function serializeEarlierLabels(value: unknown, defaultLanguage: string): TSerializedValue {
+  if (!isPlainObject(value)) return value as TSerializedValue;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, texts]) => [
+      key === "default" ? defaultLanguage : key,
+      texts as TSerializedValue,
+    ])
+  );
 }
 
 function serializeMetadata(

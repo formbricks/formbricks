@@ -27,4 +27,17 @@ properties:
       Use it to retire an option on a published survey instead of deleting it (deleting an option that
       existed at launch is refused): it keeps its id, answer code and earlier answers, and stays in
       results labelled Hidden.
+  earlierLabels:
+    type: object
+    readOnly: true
+    description: >-
+      Texts this option had before they were changed on the published survey, per language code (the
+      default language's included). Answers are stored as the text the respondent saw, so answers
+      given with an earlier text still belong to this option and keep its answer code. Server-owned:
+      a value sent back with a PATCH is accepted and ignored. Absent when the option was never renamed.
+    additionalProperties:
+      type: array
+      maxItems: 20
+      items:
+        type: string
 additionalProperties: false

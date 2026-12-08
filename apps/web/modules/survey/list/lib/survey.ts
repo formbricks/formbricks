@@ -16,6 +16,7 @@ import {
   OperationNotAllowedError,
   ResourceNotFoundError,
 } from "@formbricks/types/errors";
+import { withoutEarlierLabels } from "@formbricks/types/surveys/earlier-labels";
 import { TSurveyFilterCriteria } from "@formbricks/types/surveys/types";
 import { reconcileEmbeddedData } from "@/lib/embedded-data/reconcile";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
@@ -638,7 +639,8 @@ export const copySurveyToOtherWorkspace = async (
       status: "draft",
       welcomeCard: structuredClone(existingSurvey.welcomeCard),
       // ENG-6782: the copy keeps every code; an older survey that never had any is coded here.
-      blocks: fillSurveyBlockCodes(structuredClone(existingSurvey.blocks), {
+      // ADR 0069: the copy has no answers yet, so it starts without the source's earlier texts.
+      blocks: fillSurveyBlockCodes(withoutEarlierLabels(structuredClone(existingSurvey.blocks)), {
         embeddedFields: copiedEmbeddedFields,
       }),
       endings: structuredClone(existingSurvey.endings),

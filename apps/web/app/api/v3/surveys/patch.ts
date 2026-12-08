@@ -10,6 +10,7 @@ import {
   describeDeclaredFieldNameError,
   validateNewDeclaredFieldNames,
 } from "@formbricks/types/surveys/declared-field-guard";
+import { applyEarlierLabels } from "@formbricks/types/surveys/earlier-labels";
 import { carryOverCodes } from "@formbricks/types/surveys/fill-missing-codes";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { type TV3SurveyWriteReport, toV3CustomCssError } from "@/app/api/v3/lib/custom-css";
@@ -500,8 +501,12 @@ export async function executeV3SurveyPatch(params: {
     welcomeCard: document.welcomeCard,
     // ENG-6782: a block `update` replaces the whole block, so a caller that sends none of the codes
     // would otherwise wipe the stored ones. Carry them over by id first, then code what is new.
+    // ADR 0069: earlier texts are the server's alone, carried over by option id and added on a rename.
     blocks: fillSurveyBlockCodes(
-      carryOverCodes(currentSurvey.blocks, stripIsDraftFromBlocks(document.blocks)),
+      applyEarlierLabels(
+        currentSurvey,
+        carryOverCodes(currentSurvey.blocks, stripIsDraftFromBlocks(document.blocks))
+      ),
       declared
     ),
     endings: document.endings,

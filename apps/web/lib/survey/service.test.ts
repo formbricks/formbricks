@@ -1671,6 +1671,38 @@ describe("Tests for updateSurvey", () => {
         expect(prisma.survey.update).toHaveBeenCalledTimes(1);
       });
 
+      test("saves an unlocked option text and keeps the replaced one as its earlier text (ADR 0069)", async () => {
+        prisma.survey.findUnique.mockResolvedValueOnce(stored("inProgress"));
+        prisma.survey.update.mockResolvedValueOnce(mockSurveyOutput);
+        const renamed = {
+          choices: [
+            {
+              id: "apple",
+              label: { default: "Apples" },
+              code: "1",
+              earlierLabels: { default: ["Sent by client"] },
+            },
+            { id: "pear", label: { default: "Pear" }, code: "2" },
+            { id: "plum", label: { default: "Plum" }, code: "3" },
+          ],
+        };
+
+        await updateSurveyInternal(incoming(choiceElement(renamed)), false, {
+          unlockedOptionTexts: [
+            { elementId: "fruit", list: "choices", optionId: "apple", language: "default" },
+          ],
+        });
+
+        const written = prisma.survey.update.mock.calls[0][0].data.blocks as {
+          elements: { choices: Record<string, unknown>[] }[];
+        }[];
+        expect(written[0].elements[0].choices[0]).toMatchObject({
+          id: "apple",
+          label: { default: "Apples" },
+          earlierLabels: { default: ["Apple"] },
+        });
+      });
+
       test("allows adding an option and editing the headline on a published survey", async () => {
         prisma.survey.findUnique.mockResolvedValueOnce(stored("inProgress"));
         prisma.survey.update.mockResolvedValueOnce(mockSurveyOutput);
@@ -2463,6 +2495,40 @@ describe("Tests for createSurvey", () => {
         .filter((element) => element.type !== "cta");
       expect(coded.length).toBeGreaterThan(0);
       expect(coded.map((element) => element.code)).toEqual(coded.map((_, index) => `q${index + 1}`));
+    });
+
+    test("stores no earlier texts a client sent, as the new survey has no answers yet (ADR 0069)", async () => {
+      vi.mocked(getOrganizationByWorkspaceId).mockResolvedValueOnce(mockOrganizationOutput);
+      prisma.survey.create.mockResolvedValueOnce({ ...mockSurveyOutput });
+      const blocks = [
+        {
+          id: "block1",
+          name: "Block 1",
+          elements: [
+            {
+              id: "fruit",
+              type: "multipleChoiceSingle",
+              headline: { default: "Fruit?" },
+              required: true,
+              choices: [
+                { id: "c1", label: { default: "Apple" }, earlierLabels: { default: ["Pear"] } },
+                { id: "c2", label: { default: "Banana" } },
+              ],
+            },
+          ],
+        },
+      ];
+
+      await createSurvey(
+        mockWorkspaceId,
+        { ...mockCreateSurveyInput, questions: undefined, blocks } as never,
+        { creationFacts: WORKSPACE_CREATION_FACTS, targetingActor: OWNER_TARGETING_ACTOR }
+      );
+
+      const { data } = prisma.survey.create.mock.calls[0][0] as {
+        data: { blocks: { elements: { choices: Record<string, unknown>[] }[] }[] };
+      };
+      expect(data.blocks[0].elements[0].choices[0]).not.toHaveProperty("earlierLabels");
     });
 
     test("writes the visibility and owner it was handed, not anything from the body (ENG-3282)", async () => {

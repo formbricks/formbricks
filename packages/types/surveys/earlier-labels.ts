@@ -143,3 +143,10 @@ export const applyEarlierLabels = <TBlock>(
     return Object.keys(earlier).length > 0 ? { ...rest, earlierLabels: earlier } : rest;
   });
 };
+
+/**
+ * `blocks` with no earlier texts, for a survey that has no answers yet: a new survey, or a copy, whose
+ * answers can only ever carry its own texts. Whatever the client sent for the field is ignored.
+ */
+export const withoutEarlierLabels = <TBlock>(blocks: readonly TBlock[]): TBlock[] =>
+  applyEarlierLabels({ status: "draft", blocks: [] }, blocks);
