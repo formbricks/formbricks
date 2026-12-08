@@ -381,6 +381,32 @@ describe("a survey save changes only its own survey's targeting (ENG-6957)", () 
     expect(await prisma.segment.findUnique({ where: { id: ids.segmentW } })).not.toBeNull();
   });
 
+  // ADR 0069: a published survey's save lands only on the revision it read. The save's own targeting
+  // write moves `updatedAt` too, and must not read as another save having won (409).
+  test("a published app survey's save changes its targeting without refusing itself", async () => {
+    // A live app survey needs a trigger to be saved with a non-draft status.
+    const actionClass = await prisma.actionClass.create({
+      data: { name: "Opened", type: "code", key: "opened", workspaceId },
+      select: { id: true },
+    });
+    await prisma.survey.update({
+      where: { id: ids.W },
+      data: { status: "inProgress", triggers: { create: { actionClassId: actionClass.id } } },
+    });
+
+    // Linking a shared segment writes the survey row.
+    const w = await loadSurvey(ids.W);
+    await updateSurvey(
+      { ...w, segment: { ...w.segment!, id: ids.shared, surveys: [ids.W] } },
+      { targetingActor: member() }
+    );
+    expect(await segmentIdOf(ids.W)).toBe(ids.shared);
+
+    // So does leaving app targeting.
+    await updateSurvey({ ...(await loadSurvey(ids.W)), type: "link" }, { targetingActor: member() });
+    expect(await segmentIdOf(ids.W)).toBeNull();
+  });
+
   // ENG-6870 on the link path: the survey is targeted with the shared segment's stored tree, so a member
   // may not link it to a segment that reads a Restricted survey.
   test("a member cannot link their survey to a shared segment that reads a Restricted survey", async () => {

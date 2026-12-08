@@ -20,12 +20,6 @@ import { refuseCodeIssuedBeforeRevocationBeforeHandler } from "./oauth-revocatio
 import { rememberPasswordResetUserBeforeHandler } from "./password-reset-follow-ups";
 import { signupPolicyBeforeHandler } from "./signup-policy";
 
-const constants = vi.hoisted(() => ({ passwordResetDisabled: false }));
-vi.mock("@/lib/constants", () => ({
-  get PASSWORD_RESET_DISABLED() {
-    return constants.passwordResetDisabled;
-  },
-}));
 vi.mock("@/modules/account/lib/better-auth-account-deletion", () => ({
   requireDeletionConfirmationBeforeHandler: vi.fn(),
 }));
@@ -77,7 +71,6 @@ const callOrder = (handler: (typeof ORDER)[number]) => vi.mocked(handler).mock.i
 describe("runBeforeAuthHooks", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    constants.passwordResetDisabled = false;
     vi.mocked(trustDeviceBeforeHandler).mockReturnValue(undefined);
     vi.mocked(twoFactorBeforeHandler).mockResolvedValue(undefined);
     vi.mocked(restrictDashboardViewerConsentBeforeHandler).mockResolvedValue(undefined);
@@ -90,20 +83,8 @@ describe("runBeforeAuthHooks", () => {
     for (const handler of ORDER) expect(handler).toHaveBeenCalledOnce();
     const orders = ORDER.map(callOrder);
     expect(orders).toEqual([...orders].sort((a, b) => a - b));
-    expect(boundOAuthRecordsBeforeHandler).toHaveBeenCalledWith(ctx);
-    expect(oauthGrantReadsSessionStoreBeforeHandler).toHaveBeenCalledWith(ctx);
+    for (const handler of ORDER) expect(handler).toHaveBeenCalledWith(ctx);
   });
-
-  test.each([true, false])(
-    "passes the operator's password-reset switch (PASSWORD_RESET_DISABLED=%s) to the reset gate",
-    async (disabled) => {
-      constants.passwordResetDisabled = disabled;
-
-      await runBeforeAuthHooks(ctx);
-
-      expect(requirePasswordResetEnabledBeforeHandler).toHaveBeenCalledWith(ctx, disabled);
-    }
-  );
 
   test("returns the trust-device refusal and runs nothing after it", async () => {
     const refusal = { context: {} };

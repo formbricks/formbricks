@@ -327,9 +327,9 @@ raises them too — but that is a second pair of eyes, and its silence is not a 
   serialized across workers or replaced by one atomic write, or one conditional on the value it read (a
   lock alone does not do this once its lease can expire); idempotency makes a retry safe but does not
   prevent a lost update.
-- `ON DELETE CASCADE` reaches only Postgres. Deleting a survey, response, workspace, organization or account
-  also deletes its storage objects (under the `workspaceId` prefix and the legacy `environmentId` one), its
-  Hub records and its pending invites, and its test asserts those deletes.
+- `ON DELETE CASCADE` reaches only Postgres. Deleting a survey, response, contact, workspace, organization or
+  account also deletes its storage objects (under the `workspaceId` prefix and the legacy `environmentId`
+  one), its Hub records and its pending invites, and its test asserts those deletes.
 - A query on a model with an `isActive` or `deletedAt` column filters on that column, unless it is meant to
   read inactive or deleted rows.
 - `prisma.response.count()` takes a `where` only, never `skip` or `offset`.

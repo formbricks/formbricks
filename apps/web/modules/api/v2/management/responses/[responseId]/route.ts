@@ -269,7 +269,7 @@ export const PUT = (request: Request, props: { params: Promise<{ responseId: str
 
       const response = await updateResponseWithQuotaEvaluation(
         params.responseId,
-        existingResponse.data.surveyId,
+        { workspaceId: workspaceIdResult.data.workspaceId, surveyId: existingResponse.data.surveyId },
         body
       );
 

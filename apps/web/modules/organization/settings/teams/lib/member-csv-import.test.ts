@@ -1,6 +1,7 @@
 import Papa from "papaparse";
 import { describe, expect, test } from "vitest";
 import { MEMBER_ATTRIBUTE_MAX_BULK_ROWS } from "@/modules/ee/member-attributes/lib/limits";
+import { parseRoleCell } from "./bulk-invite-roles";
 import {
   buildMemberCsvExport,
   buildMemberCsvTemplate,
@@ -103,6 +104,43 @@ describe("planMemberCsvImport", () => {
     });
     expect(capped.tooManyRows).toBe(true);
     expect(capped.entries).toHaveLength(MEMBER_ATTRIBUTE_MAX_BULK_ROWS);
+  });
+
+  test("plans a full-size file of Dashboard viewers with their team, and refuses one row more", () => {
+    const dashboardViewerRows = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        "Full Name": `Rep ${i}`,
+        "Email Address": `rep-${i}@example.com`,
+        "Organization Role": "Dashboard viewer",
+        Teams: "Field force",
+      }));
+    const memberHeaders = ["Full Name", "Email Address", "Organization Role", "Teams"];
+
+    const plan = planMemberCsvImport({
+      headers: memberHeaders,
+      rows: dashboardViewerRows(MEMBER_ATTRIBUTE_MAX_BULK_ROWS),
+      attributeKeys,
+      existingEmails: [],
+    });
+    expect(plan.tooManyRows).toBe(false);
+    expect(plan.summary).toEqual({
+      rows: MEMBER_ATTRIBUTE_MAX_BULK_ROWS,
+      invites: MEMBER_ATTRIBUTE_MAX_BULK_ROWS,
+      updates: 0,
+      invalid: 0,
+    });
+    expect(new Set(plan.entries.map((entry) => parseRoleCell(entry.roleCell, true)))).toEqual(
+      new Set(["dashboard_viewer"])
+    );
+    expect(plan.entries.every((entry) => entry.teamsCell === "Field force")).toBe(true);
+
+    const overCap = planMemberCsvImport({
+      headers: memberHeaders,
+      rows: dashboardViewerRows(MEMBER_ATTRIBUTE_MAX_BULK_ROWS + 1),
+      attributeKeys,
+      existingEmails: [],
+    });
+    expect(overCap.tooManyRows).toBe(true);
   });
 
   test("sends no attribute rows for a file without attribute columns", () => {

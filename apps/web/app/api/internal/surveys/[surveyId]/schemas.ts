@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ZId } from "@formbricks/types/common";
+import { ZUnlockedOptionText } from "@formbricks/types/surveys/elements";
 import { ZSurvey } from "@formbricks/types/surveys/types";
 import {
   checkEntriesMax,
@@ -79,7 +80,17 @@ const reviveAndBound = (body: unknown, ctx: z.RefinementCtx): unknown => {
  * transforms, defaults), and the editor's working copy carries keys the schema doesn't list, which the
  * action always dropped. The public survey PATCH is the strict contract (ENG-7107).
  */
-export const ZSurveySaveBody = z.preprocess(reviveAndBound, ZSurvey);
+/**
+ * ADR 0069: the option texts the editor deliberately unlocked on a published survey, sent next to the
+ * survey's own fields. The published lock lets exactly these change; the list's length is held by the
+ * save's array caps (`./lib/limits.ts`).
+ */
+const ZUnlockedOptionTextsField = z.object({ unlockedOptionTexts: z.array(ZUnlockedOptionText).optional() });
+
+export const ZSurveySaveBody = z.preprocess(
+  reviveAndBound,
+  z.intersection(ZSurvey, ZUnlockedOptionTextsField)
+);
 
 /**
  * `PUT /api/internal/surveys/{surveyId}/draft` body: the editor's draft, as loose as the
