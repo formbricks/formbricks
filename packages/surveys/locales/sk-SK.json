@@ -6,10 +6,12 @@
     "close_enlarged_image": "Zavrieť zväčšený obrázok",
     "close_survey": "Zavrieť prieskum",
     "company_logo": "Logo spoločnosti",
+    "day": "Deň",
     "enlarge_image_of": "Zväčšiť obrázok: {option}",
     "finish": "Dokončiť",
     "language_switch": "Prepínač jazyka",
     "language_switch_current": "Jazyk: {language}",
+    "month": "Mesiac",
     "next": "Ďalej",
     "no_results_found": "Nenašli sa žiadne výsledky",
     "open_in_new_tab": "Otvoriť na novej karte",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "Budú okamžite presmerovaní",
     "time_remaining_before_the_survey_closes": "Zostávajúci čas do zatvorenia prieskumu",
     "welcome_video": "Video uvítacej karty",
+    "year": "Rok",
     "your_feedback_is_stuck": "Tvoja spätná väzba uviazla :("
   },
   "errors": {

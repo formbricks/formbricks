@@ -84,3 +84,18 @@ export const getElementLock = (
       typeof findStoredOption(stored, list, optionId)?.code === "string",
   };
 };
+
+/**
+ * Whether a date question's `format` may no longer change. Answers stored before ISO dates are read
+ * back by `format` (`lib/utils/date-display.ts`), so a new order would show "03-04-2020" as another
+ * day. The lock holds once the survey has responses and the saved survey already has the question;
+ * one added since the last save has no answers yet and stays editable.
+ */
+export const isDateFormatLocked = (
+  persisted: TPersistedSurveyForLock | null | undefined,
+  elementId: string,
+  responseCount: number
+): boolean => {
+  if (!persisted || responseCount === 0) return false;
+  return findStoredElement(persisted, elementId) !== undefined;
+};

@@ -104,6 +104,9 @@ export function DateElement({
         imageUrl={element.imageUrl}
         imageAltText={getLocalizedValue(element.imageAltText, languageCode)}
         videoUrl={element.videoUrl}
+        displayType={element.displayType}
+        format={element.format}
+        dateLabels={{ day: t("common.day"), month: t("common.month"), year: t("common.year") }}
       />
     </form>
   );

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { getPublishedLockViolations } from "@formbricks/types/surveys/published-lock";
-import { getElementLock } from "./published-lock";
+import { getElementLock, isDateFormatLocked } from "./published-lock";
 
 const choice = (id: string, text: string, code?: string) => ({ id, label: { default: text }, code });
 
@@ -118,5 +118,23 @@ describe("getElementLock", () => {
         kind
       );
     }
+  });
+});
+
+describe("isDateFormatLocked", () => {
+  const dateElement = element({ id: "q-date", type: "date", format: "M-d-y", choices: undefined });
+
+  test("leaves the order editable while the survey has no responses", () => {
+    expect(isDateFormatLocked(survey("inProgress", [dateElement]), "q-date", 0)).toBe(false);
+  });
+
+  test("locks the order of a saved date question once the survey has responses", () => {
+    expect(isDateFormatLocked(survey("inProgress", [dateElement]), "q-date", 3)).toBe(true);
+    expect(isDateFormatLocked(survey("draft", [dateElement]), "q-date", 1)).toBe(true);
+  });
+
+  test("leaves a date question added since the last save editable", () => {
+    expect(isDateFormatLocked(survey("inProgress", [dateElement]), "q-new", 3)).toBe(false);
+    expect(isDateFormatLocked(null, "q-date", 3)).toBe(false);
   });
 });

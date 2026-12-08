@@ -6,10 +6,12 @@
     "close_enlarged_image": "Fechar imagem ampliada",
     "close_survey": "Fechar pesquisa",
     "company_logo": "Logo da empresa",
+    "day": "Dia",
     "enlarge_image_of": "Ampliar imagem de {option}",
     "finish": "Finalizar",
     "language_switch": "Alternar idioma",
     "language_switch_current": "Idioma: {language}",
+    "month": "Mês",
     "next": "Próximo",
     "no_results_found": "Nenhum resultado encontrado",
     "open_in_new_tab": "Abrir em nova aba",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "Eles serão redirecionados imediatamente",
     "time_remaining_before_the_survey_closes": "Tempo restante antes da pesquisa fechar",
     "welcome_video": "Vídeo do Cartão de Boas-vindas",
+    "year": "Ano",
     "your_feedback_is_stuck": "Seu feedback está preso :("
   },
   "errors": {

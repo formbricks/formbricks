@@ -1,7 +1,16 @@
 import * as React from "react";
 import { Calendar } from "@/components/general/calendar";
+import { DateDropdowns } from "@/components/general/date-dropdowns";
 import { ElementError, getElementErrorAria } from "@/components/general/element-error";
 import { ElementHeader } from "@/components/general/element-header";
+import {
+  type TDateFormat,
+  type TDatePart,
+  type TDateParts,
+  composeIsoDate,
+  keepPickableParts,
+  parseIsoDateParts,
+} from "@/lib/date-parts";
 import { getDateFnsLocale } from "@/lib/locale";
 
 // Parse YYYY-MM-DD format as local date (not UTC)
@@ -46,7 +55,21 @@ interface DateElementProps {
   imageAltText?: string;
   /** Video URL to display above the headline */
   videoUrl?: string;
+  /** "calendar" (default) shows the calendar grid; "dropdowns" shows Day, Month and Year selects */
+  displayType?: "calendar" | "dropdowns";
+  /** Order of the Day, Month and Year selects in "dropdowns" mode. Defaults to "M-d-y" */
+  format?: TDateFormat;
+  /** Placeholder and accessible name of each select in "dropdowns" mode, in the survey language */
+  dateLabels?: Record<TDatePart, string>;
 }
+
+const DEFAULT_DATE_LABELS: Record<TDatePart, string> = { day: "Day", month: "Month", year: "Year" };
+
+/** The +/-100 year window the survey renderer also falls back to when no rule bounds the range. */
+const getFallbackBound = (yearOffset: number): string => {
+  const year = new Date().getFullYear() + yearOffset;
+  return `${String(year)}-01-01`;
+};
 
 function DateElement({
   elementId,
@@ -66,7 +89,180 @@ function DateElement({
   imageUrl,
   imageAltText,
   videoUrl,
+  displayType = "calendar",
+  format = "M-d-y",
+  dateLabels = DEFAULT_DATE_LABELS,
 }: Readonly<DateElementProps>): React.JSX.Element {
+  const errorAria = getElementErrorAria(inputId, errorMessage);
+
+  const header = (
+    <ElementHeader
+      headlineId={`${inputId}-headline`}
+      headline={headline}
+      description={description}
+      required={required}
+      requiredLabel={requiredLabel}
+      htmlFor={displayType === "dropdowns" ? undefined : inputId}
+      imageUrl={imageUrl}
+      imageAltText={imageAltText}
+      videoUrl={videoUrl}
+    />
+  );
+
+  if (displayType === "dropdowns") {
+    return (
+      <div className="w-full space-y-4" id={elementId} dir={dir}>
+        {header}
+        <div className="relative" data-element-input>
+          <ElementError errorMessage={errorMessage} dir={dir} id={errorAria.errorId} />
+          {/* A native fieldset groups the three selects under the headline; each select carries
+              its own name (Day, Month, Year) and the invalid state, which selects support. */}
+          <fieldset className="m-0 w-full min-w-0 border-0 p-0" aria-labelledby={`${inputId}-headline`}>
+            <DateDropdownsInput
+              inputId={inputId}
+              value={value}
+              onChange={onChange}
+              minDate={minDate ?? getFallbackBound(-100)}
+              maxDate={maxDate ?? getFallbackBound(100)}
+              format={format}
+              locale={locale}
+              labels={dateLabels}
+              disabled={disabled}
+              ariaInvalid={errorAria.ariaInvalid}
+              ariaDescribedBy={errorAria.ariaDescribedBy}
+            />
+          </fieldset>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <CalendarDateInput
+      elementId={elementId}
+      inputId={inputId}
+      header={header}
+      value={value}
+      onChange={onChange}
+      required={required}
+      minDate={minDate}
+      maxDate={maxDate}
+      dir={dir}
+      disabled={disabled}
+      locale={locale}
+      errorMessage={errorMessage}
+    />
+  );
+}
+
+interface DateDropdownsInputProps {
+  inputId: string;
+  value?: string;
+  onChange: (value: string) => void;
+  minDate: string;
+  maxDate: string;
+  format: TDateFormat;
+  locale?: string;
+  labels: Record<TDatePart, string>;
+  disabled: boolean;
+  ariaInvalid?: boolean;
+  ariaDescribedBy?: string;
+}
+
+/**
+ * Holds the parts picked so far. The answer stays "" until all three are picked, so a required
+ * question shows its usual error and an optional one saves nothing.
+ */
+function DateDropdownsInput({
+  inputId,
+  value,
+  onChange,
+  minDate,
+  maxDate,
+  format,
+  locale,
+  labels,
+  disabled,
+  ariaInvalid,
+  ariaDescribedBy,
+}: Readonly<DateDropdownsInputProps>): React.JSX.Element {
+  const bounds = React.useMemo(() => ({ minDate, maxDate }), [minDate, maxDate]);
+  const [parts, setParts] = React.useState<TDateParts>(() => parseIsoDateParts(value));
+
+  // Follow a value set from outside (a restored answer, a reset), during render as the calendar does.
+  // A partial pick emits "", so "" only clears the parts when they formed a complete date.
+  const [syncedValue, setSyncedValue] = React.useState(value);
+  if (value !== syncedValue) {
+    setSyncedValue(value);
+    const composed = composeIsoDate(parts);
+    if (value && value !== composed) setParts(parseIsoDateParts(value));
+    if (!value && composed) setParts({});
+  }
+
+  // Bounds can move under a picked date (relative rules re-anchor at local midnight), and a restored
+  // answer may not be an ISO date at all: show only what is still pickable.
+  const pickableParts = keepPickableParts(parts, bounds);
+  const visibleValue = composeIsoDate(pickableParts);
+
+  // The answer must match what the selects show: once a part is hidden, the stored date is no
+  // longer the respondent's pick, so it empties and the question reads as unanswered.
+  React.useEffect(() => {
+    if (value && value !== visibleValue) onChange("");
+  }, [value, visibleValue, onChange]);
+
+  const handlePartChange = (part: TDatePart, partValue: number | undefined): void => {
+    const next = keepPickableParts({ ...pickableParts, [part]: partValue }, bounds);
+    setParts(next);
+    const nextValue = composeIsoDate(next);
+    setSyncedValue(nextValue);
+    if (nextValue !== (value ?? "")) onChange(nextValue);
+  };
+
+  return (
+    <DateDropdowns
+      inputId={inputId}
+      parts={pickableParts}
+      onPartChange={handlePartChange}
+      bounds={bounds}
+      format={format}
+      locale={locale}
+      labels={labels}
+      disabled={disabled}
+      ariaInvalid={ariaInvalid}
+      ariaDescribedBy={ariaDescribedBy}
+    />
+  );
+}
+
+interface CalendarDateInputProps {
+  elementId: string;
+  inputId: string;
+  header: React.ReactNode;
+  value?: string;
+  onChange: (value: string) => void;
+  required: boolean;
+  minDate?: string;
+  maxDate?: string;
+  dir: "ltr" | "rtl" | "auto";
+  disabled: boolean;
+  locale: string;
+  errorMessage?: string;
+}
+
+function CalendarDateInput({
+  elementId,
+  inputId,
+  header,
+  value,
+  onChange,
+  required,
+  minDate,
+  maxDate,
+  dir,
+  disabled,
+  locale,
+  errorMessage,
+}: Readonly<CalendarDateInputProps>): React.JSX.Element {
   const errorAria = getElementErrorAria(inputId, errorMessage);
 
   // Initialize date from value string, parsing as local time to avoid timezone issues
@@ -151,18 +347,7 @@ function DateElement({
 
   return (
     <div className="w-full space-y-4" id={elementId} dir={dir}>
-      {/* Headline */}
-      <ElementHeader
-        headlineId={`${inputId}-headline`}
-        headline={headline}
-        description={description}
-        required={required}
-        requiredLabel={requiredLabel}
-        htmlFor={inputId}
-        imageUrl={imageUrl}
-        imageAltText={imageAltText}
-        videoUrl={videoUrl}
-      />
+      {header}
 
       <div className="relative" data-element-input>
         <ElementError errorMessage={errorMessage} dir={dir} id={errorAria.errorId} />

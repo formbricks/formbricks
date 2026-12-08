@@ -14,6 +14,8 @@ interface AdvancedSettingsProps {
   readonly updateElement: (elementIdx: number, updatedAttributes: Record<string, unknown>) => void;
   readonly workspace?: TWorkspaceWithoutCustomCss;
   readonly isFormbricksCloud?: boolean;
+  /** The date question's order can no longer change: the survey has responses (ENG-3944). */
+  readonly isDateFormatLocked?: boolean;
   /** "Show question if…" and "Show options if…" (ENG-6949), first on the tab. */
   readonly showIfSettings?: ReactNode;
 }
@@ -31,6 +33,7 @@ export const AdvancedSettings = ({
   updateElement,
   workspace,
   isFormbricksCloud,
+  isDateFormatLocked,
   showIfSettings,
 }: AdvancedSettingsProps) => {
   return (
@@ -42,6 +45,7 @@ export const AdvancedSettings = ({
         updateElement={updateElement}
         workspace={workspace}
         isFormbricksCloud={isFormbricksCloud}
+        isDateFormatLocked={isDateFormatLocked}
       />
 
       <RecodeSection
