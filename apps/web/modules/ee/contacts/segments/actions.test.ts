@@ -160,6 +160,7 @@ describe("segment mutations authorize every referenced survey (ENG-3282)", () =>
     mocks.getOrganization.mockResolvedValue({ id: "org1" });
     mocks.getUserVisibleSurveyWhere.mockResolvedValue(visibleWhere);
     mocks.resolveSurveyActorContext.mockResolvedValue(memberActor);
+    mocks.isPrivateSegmentOfHiddenSurvey.mockResolvedValue(false);
     mocks.getSegment.mockResolvedValue({ id: "seg1", workspaceId: "ws1", filters: [] });
     mocks.getSurveyWorkspaceIdMap.mockResolvedValue(
       new Map([
@@ -376,7 +377,7 @@ describe("segment mutations authorize every referenced survey (ENG-3282)", () =>
     actAs(true);
     const privateSegment = { id: "seg1", workspaceId: "ws1", filters: [], isPrivate: true, surveys: ["s2"] };
     mocks.getSegment.mockResolvedValue(privateSegment);
-    mocks.isPrivateSegmentOfHiddenSurvey.mockResolvedValueOnce(true);
+    mocks.isPrivateSegmentOfHiddenSurvey.mockResolvedValue(true);
 
     await expect(call()).rejects.toThrow(ResourceNotFoundError);
     expect(mocks.isPrivateSegmentOfHiddenSurvey).toHaveBeenCalledWith(privateSegment, memberActor);
