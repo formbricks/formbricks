@@ -29,6 +29,44 @@ const outageEntries = new Map<string, OutageEntry>();
 const outageLoads = new Map<string, Promise<WorkspaceState>>();
 let outageBytes = 0;
 
+/**
+ * The cache fills running in this process while Redis is healthy, by workspace (ENG-3762): requests that
+ * miss together while one fills wait for it instead of loading the same state again. An entry lives only
+ * until its fill settles. Past the cap a miss loads on its own, as before coalescing.
+ */
+const MAX_HEALTHY_LOADS = 10_000;
+const healthyLoads = new Map<string, Promise<WorkspaceState>>();
+
+/** Loads the state and writes it to Redis, once per workspace at a time in this process. */
+const loadAndCache = async (
+  workspaceId: string,
+  key: string,
+  load: () => Promise<WorkspaceState>
+): Promise<WorkspaceState> => {
+  const pending = healthyLoads.get(workspaceId);
+  if (pending) return pending;
+
+  const fill = async (): Promise<WorkspaceState> => {
+    const fresh = await load();
+    try {
+      await cache.set(key, fresh, 60 * 1000);
+    } catch (error) {
+      // The data is already fresh, so the request still succeeds without the write.
+      logger.error(loggableError(error), "Workspace state cache write threw");
+    }
+    return fresh;
+  };
+  if (healthyLoads.size >= MAX_HEALTHY_LOADS) return fill();
+
+  const filling = fill();
+  healthyLoads.set(workspaceId, filling);
+  try {
+    return await filling;
+  } finally {
+    healthyLoads.delete(workspaceId);
+  }
+};
+
 const forgetOutageEntry = (workspaceId: string): void => {
   const entry = outageEntries.get(workspaceId);
   if (!entry) return;
@@ -163,12 +201,5 @@ export const getWorkspaceState = async (workspaceId: string): Promise<{ data: TW
     return loadDuringRedisOutage(workspaceId, loadState);
   }
 
-  const fresh = await loadState();
-  try {
-    await cache.set(key, fresh, 60 * 1000);
-  } catch (error) {
-    // The data is already fresh, so the request still succeeds without the write.
-    logger.error(loggableError(error), "Workspace state cache write threw");
-  }
-  return fresh;
+  return loadAndCache(workspaceId, key, loadState);
 };

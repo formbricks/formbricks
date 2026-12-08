@@ -361,6 +361,60 @@ describe("getWorkspaceState", () => {
     expect(getWorkspaceStateData).toHaveBeenCalledOnce();
   });
 
+  // ENG-3762: when a hot workspace's state expires, the requests that miss together load it once.
+  test("loads and caches the state once for concurrent misses while Redis is healthy", async () => {
+    let finishLoad: ((value: WorkspaceStateData) => void) | undefined;
+    vi.mocked(getWorkspaceStateData).mockReturnValue(
+      new Promise<WorkspaceStateData>((resolve) => {
+        finishLoad = resolve;
+      })
+    );
+
+    const requests = Array.from({ length: 50 }, () => getWorkspaceState("expired-hot-workspace"));
+    await vi.waitFor(() => expect(getWorkspaceStateData).toHaveBeenCalled());
+    finishLoad?.(mockWorkspaceStateData);
+
+    const states = await Promise.all(requests);
+    expect(new Set(states.map((state) => JSON.stringify(state))).size).toBe(1);
+    expect(getWorkspaceStateData).toHaveBeenCalledOnce();
+    expect(cache.set).toHaveBeenCalledOnce();
+  });
+
+  test("loads again on the next miss once a healthy load has finished", async () => {
+    await getWorkspaceState("reloaded-workspace");
+    await getWorkspaceState("reloaded-workspace");
+
+    expect(getWorkspaceStateData).toHaveBeenCalledTimes(2);
+  });
+
+  test("loads a miss on its own once the process holds the most healthy loads it coalesces", async () => {
+    let finishHeld: ((value: WorkspaceStateData) => void) | undefined;
+    vi.mocked(getWorkspaceStateData).mockReturnValue(
+      new Promise<WorkspaceStateData>((resolve) => {
+        finishHeld = resolve;
+      })
+    );
+    const held = Array.from({ length: 10_000 }, (_, index) => getWorkspaceState(`held-workspace-${index}`));
+    await vi.waitFor(() => expect(getWorkspaceStateData).toHaveBeenCalledTimes(10_000));
+
+    vi.mocked(getWorkspaceStateData).mockResolvedValue(mockWorkspaceStateData);
+    await Promise.all([getWorkspaceState("over-the-cap"), getWorkspaceState("over-the-cap")]);
+    expect(getWorkspaceStateData).toHaveBeenCalledTimes(10_002);
+
+    finishHeld?.(mockWorkspaceStateData);
+    await Promise.all(held);
+  });
+
+  test("lets a failed healthy load go, so the next miss loads again", async () => {
+    vi.mocked(getWorkspaceStateData)
+      .mockRejectedValueOnce(new Error("database unavailable"))
+      .mockResolvedValueOnce(mockWorkspaceStateData);
+
+    await expect(getWorkspaceState("failing-workspace")).rejects.toThrow("database unavailable");
+    await expect(getWorkspaceState("failing-workspace")).resolves.toHaveProperty("data");
+    expect(getWorkspaceStateData).toHaveBeenCalledTimes(2);
+  });
+
   test("falls back and logs safely when the cache read throws", async () => {
     vi.mocked(cache.get).mockRejectedValueOnce(new Error("cache read failed"));
 

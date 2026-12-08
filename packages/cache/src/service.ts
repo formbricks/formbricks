@@ -7,6 +7,15 @@ import { ZTtlMs, ZTtlMsOptional } from "@/types/service";
 import { REDIS_OPERATION_CLEANUP_DELAY_MS, REDIS_OPERATION_TIMEOUT_MS, withRedisDeadline } from "./deadline";
 import { validateInputs } from "./utils/validation";
 
+/**
+ * The value a cache hit would return for `value`: a JSON round trip. A value JSON cannot copy is returned
+ * as it is, which only a type-erased caller can produce (`undefined`).
+ */
+const copyAsCached = <V>(value: V): V => {
+  const serialized = JSON.stringify(value) as string | undefined;
+  return serialized === undefined ? value : (JSON.parse(serialized) as V);
+};
+
 /** Marker for the nullable cache wire format. */
 const NULLABLE_BOX_MARKER = "__fb_nullable_v1";
 
@@ -16,9 +25,24 @@ interface NullableCacheBox<T> {
 }
 
 /**
+ * The most cache fills one process coalesces at a time (ENG-3762). A fill holds one entry, removed when it
+ * settles, so this is only reached by far more distinct keys missing at once than real traffic produces;
+ * past it, a miss runs its function directly, as before coalescing.
+ */
+export const MAX_COALESCED_FILLS = 10_000;
+
+/**
  * Core cache service providing basic Redis operations with JSON serialization
  */
 export class CacheService {
+  /**
+   * The cache fills running in this process, by key, one map per wire format (ENG-3762). Coalescing is
+   * process-local: each replica still runs at most one fill per key at a time, so a key's expiry costs
+   * one origin call per replica rather than one per concurrent request.
+   */
+  private readonly fillsInFlight = new Map<CacheKey, Promise<unknown>>();
+  private readonly nullableFillsInFlight = new Map<CacheKey, Promise<unknown>>();
+
   constructor(
     private readonly redis: RedisClient,
     private readonly onTimeout: () => void = () => {}
@@ -257,6 +281,7 @@ export class CacheService {
    *
    * Bare JSON null is treated as a miss; use withCacheNullable for intentional null values.
    * Never throws due to cache errors; function errors propagate without retry.
+   * Concurrent misses for one key in this process run `fn` once (see `coalesceFill`).
    *
    * @param fn - Function to execute (and optionally cache).
    * @param key - Cache key
@@ -277,15 +302,18 @@ export class CacheService {
       return cachedValue;
     }
 
-    const fresh = await fn();
-    await this.trySetCache(key, fresh, ttlMs);
-    return fresh;
+    return await this.coalesceFill(this.fillsInFlight, key, async () => {
+      const fresh = await fn();
+      await this.trySetCache(key, fresh, ttlMs);
+      return fresh;
+    });
   }
 
   /**
    * Cache wrapper for functions whose result may legitimately be `null`.
    *
    * Stores results in a marked envelope so cached nulls are distinct from misses.
+   * Concurrent misses for one key in this process run `fn` once (see `coalesceFill`).
    *
    * @param fn - Function to execute (and optionally cache); may return null.
    * @param key - Cache key
@@ -313,14 +341,57 @@ export class CacheService {
       );
     }
 
-    const fresh = await fn();
-    // Guard against type-erased callers resolving undefined: the types exclude it, but a caller that
-    // erased them can still return it.
-    if (fresh !== undefined) {
-      const box: NullableCacheBox<T> = { [NULLABLE_BOX_MARKER]: true, value: fresh };
-      await this.trySetCache(key, box, ttlMs);
+    return await this.coalesceFill(this.nullableFillsInFlight, key, async () => {
+      const fresh = await fn();
+      // Guard against type-erased callers resolving undefined: the types exclude it, but a caller that
+      // erased them can still return it.
+      if (fresh !== undefined) {
+        const box: NullableCacheBox<T> = { [NULLABLE_BOX_MARKER]: true, value: fresh };
+        await this.trySetCache(key, box, ttlMs);
+      }
+      return fresh;
+    });
+  }
+
+  /**
+   * Runs a cache miss's `fill` (the origin call plus the cache write), or joins the one already running
+   * for `key` in this process (ENG-3762), so a burst of misses on an expired key reaches the origin once.
+   *
+   * - A joining caller gets the value as a cache hit would: a JSON copy, never the object the filling
+   *   caller holds, so no caller can mutate what another one returns.
+   * - When the running fill fails, a joining caller runs its own `fill` instead of sharing the error: the
+   *   error, and anything request-specific in it, belongs to the caller whose function threw.
+   * - The entry is removed once the fill settles, after the cache write, so a later miss starts afresh.
+   */
+  private async coalesceFill<V>(
+    fills: Map<CacheKey, Promise<unknown>>,
+    key: CacheKey,
+    fill: () => Promise<V>
+  ): Promise<V> {
+    const running = fills.get(key);
+    if (running) {
+      try {
+        return copyAsCached((await running) as V);
+      } catch {
+        // The filling caller's error is its own (see above), and a value JSON cannot copy is not shared:
+        // either way this caller computes its value itself.
+        return await fill();
+      }
     }
-    return fresh;
+
+    if (fills.size >= MAX_COALESCED_FILLS) {
+      return await fill();
+    }
+
+    const filling = fill();
+    fills.set(key, filling);
+    try {
+      return await filling;
+    } finally {
+      if (fills.get(key) === filling) {
+        fills.delete(key);
+      }
+    }
   }
 
   /** Returns false when callers should bypass cache and execute directly. */
