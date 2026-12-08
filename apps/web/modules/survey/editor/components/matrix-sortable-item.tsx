@@ -117,7 +117,7 @@ export const MatrixSortableItem = ({
             }
           />
         )}
-        {lock.isActive && !isTextLocked && <span aria-hidden="true" className="ml-2 size-6 shrink-0" />}
+        {lock.isActive && !isTextLocked && <span aria-hidden="true" className="ml-2 size-9 shrink-0" />}
         {onSetOptionHidden && (
           <OptionHideButton
             item={choice}

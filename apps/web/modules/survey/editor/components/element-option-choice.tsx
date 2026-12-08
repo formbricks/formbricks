@@ -196,7 +196,7 @@ export const ElementOptionChoice = ({
           />
         )}
         {/* An option added since launch has no lock; keep its row in line with the locked ones. */}
-        {lock.isActive && !isTextLocked && <span aria-hidden="true" className="size-6 shrink-0" />}
+        {lock.isActive && !isTextLocked && <span aria-hidden="true" className="size-9 shrink-0" />}
         <CopyIdButton id={choice.id} label={t("workspace.surveys.edit.copy_option_id")} />
         {onSetOptionHidden && (
           <OptionHideButton item={choice} listKey="choices" onSetHidden={onSetOptionHidden} />

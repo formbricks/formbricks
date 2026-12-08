@@ -42,7 +42,20 @@ export const PublishedLockNotice = ({ kind, className, onUnlock }: Readonly<Publ
     optionDelete: t("workspace.surveys.edit.lock_explanation_option_delete"),
   }[kind];
 
-  const lockButton = (
+  // A lock that unlocks is a control like the option's other buttons, so it looks like one; a lock that
+  // only explains itself stays a quiet icon.
+  const lockButton = onUnlock ? (
+    <Button
+      type="button"
+      variant="secondary"
+      size="icon"
+      aria-label={t("workspace.surveys.edit.locked_after_publishing")}
+      data-testid={`published-lock-${kind}`}
+      className={cn("shrink-0", className)}
+      onClick={(event) => event.stopPropagation()}>
+      <LockIcon aria-hidden="true" />
+    </Button>
+  ) : (
     <button
       type="button"
       aria-label={t("workspace.surveys.edit.locked_after_publishing")}
