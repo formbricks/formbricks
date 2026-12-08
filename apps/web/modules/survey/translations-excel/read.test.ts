@@ -385,6 +385,24 @@ describe("translationsFromBook", () => {
     expect(refusalOf(bytes)).toBe("duplicate_locator");
   });
 
+  test("skips the second of two filled rows for one Locator, and says so", () => {
+    const bytes = editSheet(exportBytes(), TRANSLATIONS_SHEET, (rows) => {
+      const first = rows[1];
+      if (first) rows.splice(1, 0, [...first]);
+      return rows;
+    });
+    const read = translationsFromBook(readBack(bytes));
+
+    expect(read.rows.filter(({ locator }) => locator === "survey > welcomeCard > headline")).toHaveLength(1);
+    expect(read.issues).toContainEqual(
+      expect.objectContaining({
+        code: "locator_skipped",
+        locator: "survey > welcomeCard > headline",
+        params: expect.objectContaining({ reason: "duplicate" }),
+      })
+    );
+  });
+
   test("lets a filled row win over an earlier empty duplicate of its Locator", () => {
     const bytes = editSheet(exportBytes(), TRANSLATIONS_SHEET, (rows) => {
       const header = rows[0] ?? [];

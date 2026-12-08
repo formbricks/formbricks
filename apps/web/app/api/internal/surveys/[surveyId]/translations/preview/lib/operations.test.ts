@@ -190,7 +190,7 @@ describe("previewTranslationsOperation", () => {
     expect(issue?.locator?.endsWith("…")).toBe(true);
   });
 
-  test("refuses a rich cell past the import's tag budget instead of failing the request", async () => {
+  test("skips a rich cell past the import's tag budget instead of failing the request", async () => {
     const bytes = writeTranslationsWorkbook({ survey: SURVEY, t, locale: "en-US" });
     const book = (await import("xlsx")).read(bytes, { type: "array" });
     const rows = (await import("xlsx")).utils.sheet_to_json<string[]>(book.Sheets[TRANSLATIONS_SHEET], {
@@ -209,10 +209,15 @@ describe("previewTranslationsOperation", () => {
     );
 
     const response = await run(fileOf(edited));
-    expect(response.status).toBe(422);
-    await expect(jsonOf(response)).resolves.toMatchObject({
-      invalid_params: [expect.objectContaining({ identifier: "text_size" })],
-    });
+    expect(response.status).toBe(200);
+    const data = (await jsonOf(response)).data as {
+      rows: { locator: string; cells: Record<string, unknown> }[];
+      issues: { code: string; language?: string }[];
+    };
+    expect(data.issues).toContainEqual(expect.objectContaining({ code: "cell_too_long", language: "de" }));
+    const subheader = data.rows.find((row) => row.locator === "survey > welcomeCard > subheader");
+    expect(subheader?.cells).not.toHaveProperty("de");
+    expect(subheader?.cells).toHaveProperty("en");
   });
 
   test("strips links when the plan disallows external URLs but keeps the other formatting", async () => {

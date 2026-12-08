@@ -6341,6 +6341,7 @@
           "flagged_more": "{count, plural, other {還有 # 個問題未顯示。}}",
           "flagged_title": "已略過及已標記的項目",
           "issues": {
+            "cell_too_long": "第 {row} 列（{language}）：儲存格中的文字或格式超出預覽可讀取的範圍，因此已略過。",
             "cell_truncated": "第 {row} 列（{language}）：檔案中的原文遭截斷，因此已略過此儲存格。",
             "default_language_changed": "檔案的預設語言（{file}）與問卷目前的預設語言（{survey}）不同，因此不會套用原文的變更。翻譯仍會套用；請重新下載檔案以更新原文。",
             "duplicate_labels": "問題 {element}：翻譯導致兩個選項在{language}中完全相同，因此將無法儲存。",

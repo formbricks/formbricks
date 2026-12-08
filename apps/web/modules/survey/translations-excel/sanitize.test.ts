@@ -54,6 +54,22 @@ describe("sanitizeTranslationCell", () => {
     expect(getTextContent(image.value)).toBe("<img src=x onerror=alert(1)>");
   });
 
+  test("does not warn about the editor's own inline style", () => {
+    const result = rich('<p><span style="white-space: pre-wrap;">x</span></p>');
+
+    if ("tooLong" in result) throw new Error("unexpected tooLong");
+    expect(result.issues).toEqual([]);
+  });
+
+  test("wraps text whose character references would read differently in the two readers", () => {
+    const result = rich("Use &amp;copy;");
+
+    if ("tooLong" in result) throw new Error("unexpected tooLong");
+    // Both readers show the reference the translator wrote, not © in one and &copy; in the other.
+    expect(result.value).toBe("<p>Use &amp;copy;</p>");
+    expect(getTextContent(result.value)).toBe("Use &copy;");
+  });
+
   test("keeps the words around markup it removed", () => {
     const result = rich("Before <img src=x onerror=alert(1)> after");
 

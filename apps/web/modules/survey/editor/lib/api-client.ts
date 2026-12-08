@@ -88,7 +88,12 @@ export const getEditorWorkspace = async (workspaceId: string): Promise<TEditorWo
   );
 
 /** The workspace's languages by code. The route leaves out the workspace, which the caller named. */
-export const getWorkspaceLanguages = async (workspaceId: string): Promise<Language[]> =>
-  (await getApiData<TLanguageResource[]>(buildApiUrl("/api/internal/languages", { workspaceId }))).map(
-    (language) => ({ ...reviveTimestamps(language), workspaceId })
-  );
+export const getWorkspaceLanguages = async (
+  workspaceId: string,
+  { signal }: { signal?: AbortSignal } = {}
+): Promise<Language[]> =>
+  (
+    await getApiData<TLanguageResource[]>(buildApiUrl("/api/internal/languages", { workspaceId }), {
+      signal,
+    })
+  ).map((language) => ({ ...reviveTimestamps(language), workspaceId }));

@@ -391,15 +391,15 @@ const hasDefaultHeader = (sheet: TParsedSheet): boolean =>
 /**
  * Whether a sheet's Locator column holds at least one cell that reads as a translations Locator: the
  * evidence a sheet named `Translations` needs before it is taken for a translations workbook whose
- * default marker was deleted, rather than another tool's lookup table with a column of that name.
- * Bounded to the rows a real sheet names its first texts in.
+ * default marker was deleted, rather than another tool's lookup table with a column of that name. The
+ * rows are the sheet's bounded data rows, read already; blank rows a translator inserted are skipped.
  */
 const hasLocatorValues = (sheet: TParsedSheet): boolean => {
   const header = sheet.rows[sheet.headerIndex] ?? [];
   const locatorColumn = header.findIndex(isLocatorHeader);
   if (locatorColumn < 0) return false;
   return sheet.rows
-    .slice(sheet.headerIndex + 1, sheet.headerIndex + 21)
+    .slice(sheet.headerIndex + 1)
     .some((row) => canonicalLocator((row[locatorColumn] ?? "").trim()) !== null);
 };
 

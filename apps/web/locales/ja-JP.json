@@ -6341,6 +6341,7 @@
           "flagged_more": "{count, plural, other {ほか#件の問題は表示されていません。}}",
           "flagged_title": "スキップされた項目と注意が必要な項目",
           "issues": {
+            "cell_too_long": "行 {row}（{language}）：セル内のテキストまたは書式設定がプレビューで読み取れる量を超えているため、このセルはスキップされました。",
             "cell_truncated": "行{row}（{language}）：ファイル内で原文が途中で切れていたため、このセルをスキップしました。",
             "default_language_changed": "ファイルのデフォルト言語（{file}）がアンケートの現在のデフォルト言語（{survey}）と異なるため、原文の変更は適用されません。翻訳は引き続き適用されます。原文を更新するには、ファイルをもう一度ダウンロードしてください。",
             "duplicate_labels": "質問{element}：{language}の翻訳で2つの選択肢が同じになっているため、保存できません。",

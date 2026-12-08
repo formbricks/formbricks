@@ -6341,6 +6341,7 @@
           "flagged_more": "{count, plural, one {Mais # problema não exibido} many {Mais # problemas não exibidos} other {Mais # problemas não exibidos}}.",
           "flagged_title": "Ignorados e sinalizados",
           "issues": {
+            "cell_too_long": "Linha {row} ({language}): a célula contém mais texto ou formatação do que a prévia consegue ler, por isso foi ignorada.",
             "cell_truncated": "Linha {row} ({language}): o texto original foi cortado no arquivo, então a célula foi ignorada.",
             "default_language_changed": "O idioma padrão do arquivo ({file}) não é o idioma padrão atual da pesquisa ({survey}), por isso as alterações no texto original não são aplicadas. As traduções continuam sendo aplicadas; baixe o arquivo novamente para atualizar o texto original.",
             "duplicate_labels": "Pergunta {element}: a tradução deixa duas opções idênticas em {language}, o que impediria o salvamento.",

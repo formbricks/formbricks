@@ -77,28 +77,33 @@ const invalidFile = (
  */
 const MAX_REPORTED_ISSUES = 20_000;
 
-const sanitizeRow = ({
+const sanitizeRow = async ({
   row,
   issues,
   allowExternalUrls,
+  slice,
 }: {
   row: TTranslationsRead["rows"][number];
   issues: TTranslationsIssue[];
   allowExternalUrls: boolean;
-}): TTranslationsSanitizedRow => {
+  /** Yields the event loop; a wide row can hold a hundred cells, each its own sanitizer pass. */
+  slice: () => Promise<void>;
+}): Promise<TTranslationsSanitizedRow> => {
   const cells: TTranslationsSanitizedRow["cells"] = {};
   const isRichText = isRichTextLocator(row.locator);
   // Warnings name the row; the locator is only echoed clipped, or one long id would be repeated into
   // thousands of warnings.
   const locator = clipEcho(row.locator);
   for (const [code, raw] of row.cells) {
+    await slice();
     const sanitized = sanitizeTranslationCell({ raw, isRichText, allowExternalUrls });
     if ("tooLong" in sanitized) {
-      throw documentLimitExceeded(
-        "text_size",
-        "file",
-        "A translation cell holds more text than a survey can store."
-      );
+      // One cell past the reader's budget (a long rich text with many tags, or a cell the export cut)
+      // leaves the rest of the workbook readable: skip that cell and say so, rather than refusing the file.
+      if (issues.length < MAX_REPORTED_ISSUES) {
+        issues.push({ code: "cell_too_long", severity: "warning", row: row.row, locator, language: code });
+      }
+      continue;
     }
     cells[code] = sanitized.value === raw ? { raw } : { raw, value: sanitized.value };
     for (const issue of sanitized.issues) {
@@ -112,9 +117,9 @@ const sanitizeRow = ({
 /**
  * Sanitize every cell of a parsed workbook. DOMPurify is synchronous and costs a fraction of a
  * millisecond per short cell, more for markup and one more pass for a link; a file at the limits can
- * hold a quarter of a million cells. Yield between slices
- * and stop at the import's deadline, so one upload cannot hold the pod's event loop or a concurrency slot
- * for an unbounded time.
+ * hold a quarter of a million cells, and one cell at the parse limits took tens of milliseconds. Yield
+ * between cells and stop at the import's deadline, so one upload cannot hold the pod's event loop or a
+ * concurrency slot for an unbounded time.
  */
 const sanitizeReadRows = async ({
   read,
@@ -134,7 +139,7 @@ const sanitizeReadRows = async ({
     if (performance.now() > deadline) {
       throw documentLimitExceeded("text_size", "file", "Reading the file's cells took too long.");
     }
-    rows.push(sanitizeRow({ row, issues, allowExternalUrls }));
+    rows.push(await sanitizeRow({ row, issues, allowExternalUrls, slice }));
   }
   return { rows, issues };
 };

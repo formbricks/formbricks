@@ -6341,6 +6341,7 @@
           "flagged_more": "{count, plural, one {Ytterligare # problem visas inte.} other {Ytterligare # problem visas inte.}}",
           "flagged_title": "Överhoppat och flaggat",
           "issues": {
+            "cell_too_long": "Rad {row} ({language}): cellen innehåller mer text eller formatering än vad förhandsgranskningen kan läsa, så den hoppades över.",
             "cell_truncated": "Rad {row} ({language}): källtexten var avklippt i filen, så cellen hoppades över.",
             "default_language_changed": "Filens standardspråk ({file}) är inte samma som enkätens nuvarande standardspråk ({survey}), så ändringar i källtexten tillämpas inte. Översättningarna tillämpas ändå. Ladda ner filen igen för att uppdatera källtexten.",
             "duplicate_labels": "Fråga {element}: översättningen gör två alternativ identiska på {language}, så det skulle inte gå att spara.",

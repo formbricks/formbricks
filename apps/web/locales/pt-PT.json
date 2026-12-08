@@ -6341,6 +6341,7 @@
           "flagged_more": "{count, plural, one {Mais # problema não apresentado} many {Mais # problemas não apresentados} other {Mais # problemas não apresentados}}.",
           "flagged_title": "Itens ignorados e assinalados",
           "issues": {
+            "cell_too_long": "Linha {row} ({language}): a célula contém mais texto ou formatação do que a pré-visualização consegue ler, pelo que foi ignorada.",
             "cell_truncated": "Linha {row} ({language}): o texto de origem foi truncado no ficheiro, pelo que a célula foi ignorada.",
             "default_language_changed": "O idioma predefinido do ficheiro ({file}) não é o idioma predefinido atual do inquérito ({survey}), pelo que as alterações ao texto de origem não são aplicadas. As traduções continuam a ser aplicadas; descarrega o ficheiro novamente para atualizar o texto de origem.",
             "duplicate_labels": "Pergunta {element}: a tradução torna duas opções idênticas em {language}, pelo que não seria possível guardar.",

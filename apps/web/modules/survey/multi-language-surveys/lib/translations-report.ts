@@ -62,6 +62,8 @@ export const getTranslationsIssueLine = (issue: TTranslationsIssue, t: TFunction
       });
     case "cell_truncated":
       return t("workspace.surveys.translations.import.issues.cell_truncated", { row, language });
+    case "cell_too_long":
+      return t("workspace.surveys.translations.import.issues.cell_too_long", { row, language });
     case "markup_escaped":
       return t("workspace.surveys.translations.import.issues.markup_escaped", { row, language });
     case "formatting_stripped":

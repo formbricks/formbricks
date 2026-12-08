@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import type { Language } from "@formbricks/database/prisma-browser";
 import { normalizeLanguageCode } from "@formbricks/i18n-utils/canonical";
 import type { TSurvey } from "@formbricks/types/surveys/types";
+import { API_MUTATION_TIMEOUT_MS } from "@/modules/api/lib/internal-api-client";
 import { reviveTimestamps } from "@/modules/api/lib/json-timestamps";
 import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { getWorkspaceLanguages } from "@/modules/survey/editor/lib/api-client";
@@ -368,7 +369,8 @@ export const TranslationsImportLoader = ({
         }
       }
     }
-    return getTranslationsErrorMessage(error, t) ?? t("workspace.surveys.translations.import.upload_failed");
+    // The alert's title is already "Upload failed", so the fallback body says what to do instead.
+    return getTranslationsErrorMessage(error, t) ?? t("common.try_again");
   };
 
   const handleApply = async () => {
@@ -394,7 +396,12 @@ export const TranslationsImportLoader = ({
             // was lost): use the workspace's copy instead of dropping the whole column.
             if (error instanceof V3ApiError && error.status === 409) {
               const wanted = normalizeLanguageCode(code);
-              const match = (await getWorkspaceLanguages(workspaceId)).find(
+              const languages = await getWorkspaceLanguages(workspaceId, {
+                // The creation's own timeout does not cover this lookup: bound it too, and let a timeout
+                // fall through to the per-language failure instead of holding the non-dismissible dialog.
+                signal: AbortSignal.timeout(API_MUTATION_TIMEOUT_MS),
+              });
+              const match = languages.find(
                 ({ code: existing }) =>
                   existing === code || (wanted !== null && normalizeLanguageCode(existing) === wanted)
               );

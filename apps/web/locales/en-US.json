@@ -6341,6 +6341,7 @@
           "flagged_more": "{count, plural, one {# more issue} other {# more issues}} not shown.",
           "flagged_title": "Skipped and flagged",
           "issues": {
+            "cell_too_long": "Row {row} ({language}): the cell holds more text or formatting than the preview can read, so it was skipped.",
             "cell_truncated": "Row {row} ({language}): the source text was cut in the file, so the cell was skipped.",
             "default_language_changed": "The file's default language ({file}) is not the survey's current default ({survey}), so source-text changes are not applied. The translations still apply; download the file again to update the source.",
             "duplicate_labels": "Question {element}: the translation makes two options identical in {language}, so saving would fail.",

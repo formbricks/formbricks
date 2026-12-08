@@ -6341,6 +6341,7 @@
           "flagged_more": "{count, plural, one {# sorun daha gösterilmiyor.} other {# sorun daha gösterilmiyor.}}",
           "flagged_title": "Atlananlar ve işaretlenenler",
           "issues": {
+            "cell_too_long": "Satır {row} ({language}): Hücre, önizlemenin okuyabileceğinden daha fazla metin veya biçimlendirme içerdiği için atlandı.",
             "cell_truncated": "Satır {row} ({language}): Kaynak metin dosyada kesildiği için hücre atlandı.",
             "default_language_changed": "Dosyanın varsayılan dili ({file}), anketin mevcut varsayılan diliyle ({survey}) aynı olmadığından kaynak metindeki değişiklikler uygulanmaz. Çeviriler yine de uygulanır; kaynak metni güncellemek için dosyayı yeniden indir.",
             "duplicate_labels": "Soru {element}: Çeviri, {language} dilinde iki seçeneği aynı hâle getirdiği için kaydetme işlemi başarısız olur.",

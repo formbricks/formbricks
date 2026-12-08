@@ -6341,6 +6341,7 @@
           "flagged_more": "{count, plural, one {# problème supplémentaire non affiché.} many {# problèmes supplémentaires non affichés.} other {# problèmes supplémentaires non affichés.}}",
           "flagged_title": "Éléments ignorés et signalés",
           "issues": {
+            "cell_too_long": "Ligne {row} ({language}) : la cellule contient trop de texte ou de mise en forme pour être lue dans l’aperçu. Elle a donc été ignorée.",
             "cell_truncated": "Ligne {row} ({language}) : le texte source a été tronqué dans le fichier, la cellule a donc été ignorée.",
             "default_language_changed": "La langue par défaut du fichier ({file}) ne correspond pas à la langue par défaut actuelle du questionnaire ({survey}). Les modifications du texte source ne sont donc pas appliquées. Les traductions sont tout de même appliquées ; télécharge à nouveau le fichier pour mettre à jour le texte source.",
             "duplicate_labels": "Question {element} : la traduction rend deux options identiques en {language}, ce qui empêcherait l’enregistrement.",

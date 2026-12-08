@@ -6341,6 +6341,7 @@
           "flagged_more": "{count, plural, one {További # probléma nincs megjelenítve.} other {További # probléma nincs megjelenítve.}}",
           "flagged_title": "Kihagyott és megjelölt tételek",
           "issues": {
+            "cell_too_long": "A(z) {row}. sorban ({language}) található cella az előnézet által feldolgozhatónál több szöveget vagy formázást tartalmaz, ezért a rendszer kihagyta.",
             "cell_truncated": "{row}. sor ({language}): a fájlban a forrásszöveg csonkolva szerepelt, ezért a cella kimaradt.",
             "default_language_changed": "A fájl alapértelmezett nyelve ({file}) nem egyezik meg a kérdőív jelenlegi alapértelmezett nyelvével ({survey}), ezért a forrásszöveg módosításai nem kerülnek alkalmazásra. A fordítások ettől függetlenül alkalmazásra kerülnek; a forrásszöveg frissítéséhez kérjük, töltse le ismét a fájlt.",
             "duplicate_labels": "{element} kérdés: a fordítás két válaszlehetőséget azonossá tesz ezen a nyelven: {language}, ezért a mentés sikertelen lenne.",

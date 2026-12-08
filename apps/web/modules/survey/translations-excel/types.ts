@@ -19,6 +19,7 @@ export type TTranslationsIssueCode =
   | "markup_escaped"
   | "duplicate_labels"
   | "cell_truncated"
+  | "cell_too_long"
   | "source_text_changed"
   | "default_language_changed"
   | "translation_locked"

@@ -6341,6 +6341,7 @@
           "flagged_more": "{count, plural, one {Nog # probleem wordt niet weergegeven.} other {Nog # problemen worden niet weergegeven.}}",
           "flagged_title": "Overgeslagen en gemarkeerd",
           "issues": {
+            "cell_too_long": "Rij {row} ({language}): de cel bevat meer tekst of opmaak dan het voorbeeld kan lezen en is daarom overgeslagen.",
             "cell_truncated": "Rij {row} ({language}): de brontekst is afgekapt in het bestand, dus de cel is overgeslagen.",
             "default_language_changed": "De standaardtaal van het bestand ({file}) komt niet overeen met de huidige standaardtaal van de enquête ({survey}). Daarom worden wijzigingen in de brontekst niet toegepast. De vertalingen worden wel toegepast. Download het bestand opnieuw om de brontekst bij te werken.",
             "duplicate_labels": "Vraag {element}: door de vertaling zijn twee opties identiek in het {language}, waardoor opslaan zou mislukken.",

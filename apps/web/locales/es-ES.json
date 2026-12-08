@@ -6341,6 +6341,7 @@
           "flagged_more": "{count, plural, one {# incidencia más sin mostrar.} many {# incidencias más sin mostrar.} other {# incidencias más sin mostrar.}}",
           "flagged_title": "Elementos omitidos y marcados",
           "issues": {
+            "cell_too_long": "Fila {row} ({language}): la celda contiene más texto o formato del que puede leer la vista previa, por lo que se ha omitido.",
             "cell_truncated": "Fila {row} ({language}): el texto de origen estaba truncado en el archivo, por lo que se ha omitido la celda.",
             "default_language_changed": "El idioma predeterminado del archivo ({file}) no coincide con el idioma predeterminado actual de la encuesta ({survey}), por lo que no se aplican los cambios en el texto de origen. Las traducciones sí se aplican; vuelve a descargar el archivo para actualizar el texto de origen.",
             "duplicate_labels": "Pregunta {element}: la traducción hace que dos opciones sean idénticas en {language}, por lo que no se podría guardar.",

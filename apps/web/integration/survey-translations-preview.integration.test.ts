@@ -4,6 +4,7 @@ import { POST as previewTranslations } from "@/app/api/internal/surveys/[surveyI
 import { type TApiOwner, callRoute, seedOwner, signIn } from "@/integration/api-routes";
 import { resetDb } from "@/integration/reset-db";
 import { createIcuTranslate } from "@/modules/survey/excel-export/__fixtures__/translate";
+import { SURVEY_IMPORT_MAX_BODY_BYTES } from "@/modules/survey/import/limits";
 import { EVERY_TEXT_SURVEY } from "@/modules/survey/lib/__fixtures__/every-text-survey";
 import { writeTranslationsWorkbook } from "@/modules/survey/translations-excel/write";
 
@@ -75,5 +76,14 @@ describe("a translations preview of another workspace's survey", () => {
     const refused = await preview(otherSurveyId, notAWorkbook, cookie);
     expect(refused.status, JSON.stringify(refused.body)).toBe(403);
     expect(refused.body).not.toHaveProperty("data");
+  });
+
+  test("refuses a body past the route's own limit", async () => {
+    const cookie = await signIn(other);
+    const oversized = new File([new Uint8Array(SURVEY_IMPORT_MAX_BODY_BYTES + 1)], "translations.xlsx");
+
+    const response = await preview(otherSurveyId, oversized, cookie);
+
+    expect(response.status, JSON.stringify(response.body)).toBe(413);
   });
 });

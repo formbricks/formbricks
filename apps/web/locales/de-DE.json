@@ -6341,6 +6341,7 @@
           "flagged_more": "{count, plural, one {# weiteres Problem wird nicht angezeigt.} other {# weitere Probleme werden nicht angezeigt.}}",
           "flagged_title": "Übersprungen und markiert",
           "issues": {
+            "cell_too_long": "Zeile {row} ({language}): Die Zelle enthält mehr Text oder Formatierungen, als die Vorschau verarbeiten kann. Daher wurde sie übersprungen.",
             "cell_truncated": "Zeile {row} ({language}): Der Ausgangstext wurde in der Datei abgeschnitten, daher wurde die Zelle übersprungen.",
             "default_language_changed": "Die Standardsprache der Datei ({file}) stimmt nicht mit der aktuellen Standardsprache der Umfrage ({survey}) überein. Daher werden Änderungen am Ausgangstext nicht übernommen. Die Übersetzungen werden trotzdem übernommen. Lade die Datei erneut herunter, um den Ausgangstext zu aktualisieren.",
             "duplicate_labels": "Frage {element}: Durch die Übersetzung sind zwei Optionen auf {language} identisch. Das Speichern würde deshalb fehlschlagen.",

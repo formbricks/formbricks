@@ -256,6 +256,31 @@ describe("streamSurveyImport: a translations workbook", () => {
   });
 });
 
+describe("streamSurveyImport: a broken translations workbook", () => {
+  test("is still refused as translations when its Info sheet identifies it", async () => {
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["Question", "Answer"]]), "Sheet1");
+    XLSX.utils.book_append_sheet(
+      book,
+      XLSX.utils.aoa_to_sheet([
+        ["Locator", "English (en)"],
+        ["survey > welcomeCard > headline", "Welcome"],
+      ]),
+      "Translations"
+    );
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["kind", "translations"]]), "Info");
+    const bytes = new Uint8Array(
+      XLSX.write(book, { type: "array", bookType: "xlsx", bookSST: true, compression: true })
+    );
+
+    const response = await importFile(sheetFile(bytes, "broken-translations.xlsx"));
+
+    expect(response.status).toBe(422);
+    await expect(response.json()).resolves.toMatchObject({ code: "translations_workbook_elsewhere" });
+    expect(mocks.assertOrganizationAIConfigured).not.toHaveBeenCalled();
+  });
+});
+
 describe("streamSurveyImport: any other workbook goes to the document import", () => {
   test("a sheet that is merely named Translations is read as a document", async () => {
     const book = XLSX.utils.book_new();

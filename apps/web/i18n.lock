@@ -6088,6 +6088,7 @@ checksums:
     workspace/surveys/translations/import/errors/unreadable: 6ba369f49c0dc80e0af788659897b789
     workspace/surveys/translations/import/flagged_more: b1b9a9b44bd54fb18e692d914d700f13
     workspace/surveys/translations/import/flagged_title: 499b5d2d3056e2a43ca4928ded83e2ef
+    workspace/surveys/translations/import/issues/cell_too_long: 7045d9401e7a61619605e275c4944c8a
     workspace/surveys/translations/import/issues/cell_truncated: 9e8f441d54e42ee43e64fd1da550cf0d
     workspace/surveys/translations/import/issues/default_language_changed: fff3ad5823bfcd9b0b234571518cfda7
     workspace/surveys/translations/import/issues/duplicate_labels: a682c1903a4c0594c0754ef73f5a10fd

@@ -6341,6 +6341,7 @@
           "flagged_more": "{count, plural, other {还有 # 个问题未显示。}}",
           "flagged_title": "已跳过和已标记的项目",
           "issues": {
+            "cell_too_long": "第 {row} 行（{language}）：此单元格中的文本或格式超出了预览可读取的范围，因此已跳过。",
             "cell_truncated": "第 {row} 行（{language}）：文件中的源文本被截断，因此已跳过此单元格。",
             "default_language_changed": "文件的默认语言（{file}）与问卷当前的默认语言（{survey}）不一致，因此未应用原文更改。译文仍会应用；请重新下载文件以更新原文。",
             "duplicate_labels": "问题 {element}：此翻译导致 {language} 中的两个选项完全相同，因此将无法保存。",

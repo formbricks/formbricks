@@ -69,6 +69,11 @@ const decodedText = (fragment: string): string => getTextContent(`<p>${fragment}
 /** A value with no element as one paragraph the renderer shows, characters rather than entities. */
 const asParagraph = (text: string): string => `<p>${text}</p>`;
 
+// A character reference the text still spells out (`&copy;`, `&#169;`). Stored as plain text, the two
+// readers disagree on it: the survey's text path shows the reference, Manage translations injects HTML and
+// shows the character. Wrapping the escaped value keeps both showing the reference.
+const HAS_CHARACTER_REFERENCE = /&(?:[a-zA-Z][a-zA-Z0-9]{1,31}|#\d{1,7}|#[xX][0-9a-fA-F]{1,6});/;
+
 export type TSanitizedTranslationCell = { tooLong: true } | { value: string; issues: TTranslationsIssue[] };
 
 const warning = (code: TTranslationsIssueCode, params?: TTranslationsIssue["params"]) => ({
@@ -84,10 +89,14 @@ const elementIssue = (element: Node): TTranslationsIssue | null => {
   return warning("formatting_stripped", { element: MEDIA_TAGS.has(tag) ? "image" : "formatting" });
 };
 
-const attributeIssue = (name: string): TTranslationsIssue =>
-  name === "href"
+const attributeIssue = (name: string): TTranslationsIssue | null => {
+  // The editor wraps rich text in `<span style="white-space: pre-wrap;">`; the renderer strips inline styles
+  // itself, so dropping one here changes nothing a respondent sees and would warn on every exported cell.
+  if (name === "style") return null;
+  return name === "href"
     ? warning("link_stripped", { attribute: name })
     : warning("formatting_stripped", { attribute: name });
+};
 
 type TRemovedEntry = (typeof DOMPurify.removed)[number];
 
@@ -128,7 +137,7 @@ const sanitizeRichTextCell = (
   // (`&lt;b&gt;` as text, not bold) and the removal warnings stay. Empty results stay empty.
   if (!isValidHTML(value) && value.trim() !== "") {
     const decoded = decodedText(value);
-    value = isValidHTML(decoded) ? asParagraph(value) : decoded;
+    value = isValidHTML(decoded) || HAS_CHARACTER_REFERENCE.test(decoded) ? asParagraph(value) : decoded;
   }
   return { value, issues };
 };
