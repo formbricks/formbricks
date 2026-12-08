@@ -13,7 +13,7 @@ import { getIsDebug } from "@/lib/common/utils";
 import { reconcileCreatives } from "@/lib/creatives/creatives";
 import * as Action from "@/lib/survey/action";
 import { EmbeddedDataStore, type TEmbeddedDataInput } from "@/lib/survey/embedded-data";
-import { checkPageUrl } from "@/lib/survey/no-code-action";
+import { checkPageUrl, checkPageUrlOnRouteChange } from "@/lib/survey/no-code-action";
 import * as Attribute from "@/lib/user/attribute";
 import * as User from "@/lib/user/user";
 import { type TConfigInput, type TLegacyConfigInput } from "@/types/config";
@@ -104,7 +104,7 @@ const track = async (code: string, properties?: TTrackProperties): Promise<void>
 };
 
 const registerRouteChange = async (): Promise<void> => {
-  await queue.add(checkPageUrl, CommandType.GeneralAction);
+  await queue.add(checkPageUrlOnRouteChange, CommandType.GeneralAction);
 };
 
 /**

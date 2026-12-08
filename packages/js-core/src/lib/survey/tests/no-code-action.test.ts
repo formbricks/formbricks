@@ -335,7 +335,9 @@ describe("no-code-event-listeners file", () => {
     });
 
     addScrollDepthListener();
-    expect(window.addEventListener as Mock).toHaveBeenCalledWith("scroll", expect.any(Function));
+    expect(window.addEventListener as Mock).toHaveBeenCalledWith("scroll", expect.any(Function), {
+      passive: true,
+    });
 
     (window.addEventListener as Mock).mockRestore();
   });
@@ -446,6 +448,11 @@ describe("no-code-event-listeners file", () => {
         removeEventListener: removeEventListenerSpy,
         scrollY: 0,
         innerHeight: 500,
+        // The listener checks once per animation frame; run the frame straight away.
+        requestAnimationFrame: (callback: FrameRequestCallback) => {
+          callback(0);
+          return 0;
+        },
       });
       vi.stubGlobal("document", {
         readyState: "complete",
@@ -475,7 +482,7 @@ describe("no-code-event-listeners file", () => {
 
     test("addScrollDepthListener does not re-add listener if already added", () => {
       addScrollDepthListener(); // First call
-      expect(window.addEventListener).toHaveBeenCalledWith("scroll", expect.any(Function));
+      expect(window.addEventListener).toHaveBeenCalledWith("scroll", expect.any(Function), { passive: true });
       expect(window.addEventListener).toHaveBeenCalledTimes(1);
 
       addScrollDepthListener(); // Second call
@@ -493,8 +500,10 @@ describe("no-code-event-listeners file", () => {
       window.scrollY = 1000; // Past 50%
 
       addScrollDepthListener();
-      const scrollCallback = addEventListenerSpy.mock.calls[0][1] as () => Promise<void>; // Added type assertion
-      await scrollCallback();
+      const scrollCallback = addEventListenerSpy.mock.calls[0][1] as () => void;
+      scrollCallback();
+      // Let the queued scroll action settle before asserting on it.
+      await new Promise((resolve) => setTimeout(resolve, 0));
 
       expect(handleUrlFilters).not.toHaveBeenCalled();
       expect(trackNoCodeAction).not.toHaveBeenCalled();
@@ -517,8 +526,10 @@ describe("no-code-event-listeners file", () => {
       window.scrollY = 200; // scrollPosition / (bodyHeight - windowSize) = 200 / (2000 - 500) = 200 / 1500 < 0.5
 
       addScrollDepthListener();
-      const scrollCallback = addEventListenerSpy.mock.calls[0][1] as () => Promise<void>; // Added type assertion
-      await scrollCallback();
+      const scrollCallback = addEventListenerSpy.mock.calls[0][1] as () => void;
+      scrollCallback();
+      // Let the queued scroll action settle before asserting on it.
+      await new Promise((resolve) => setTimeout(resolve, 0));
 
       expect(trackNoCodeAction).not.toHaveBeenCalled();
     });
@@ -529,6 +540,7 @@ describe("no-code-event-listeners file", () => {
           urlFilters[0]?.value === "valid-scroll"
       );
       (trackNoCodeAction as Mock).mockResolvedValue({ ok: true });
+      (checkSetup as Mock).mockReturnValue({ ok: true });
 
       const mockActionValid = {
         name: "scrollValid",
@@ -549,8 +561,12 @@ describe("no-code-event-listeners file", () => {
       window.scrollY = 1000; // Past 50%
 
       addScrollDepthListener();
-      const scrollCallback = addEventListenerSpy.mock.calls[0][1] as () => Promise<void>; // Added type assertion
-      await scrollCallback();
+      const scrollCallback = addEventListenerSpy.mock.calls[0][1] as () => void;
+      scrollCallback();
+      // Wait for the queued valid action, so nothing is still queued when the next test starts.
+      await vi.waitFor(() => {
+        expect(trackNoCodeAction).toHaveBeenCalledWith("scrollValid");
+      });
 
       expect(trackNoCodeAction).not.toHaveBeenCalledWith("scrollInvalid");
     });

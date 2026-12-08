@@ -71,6 +71,11 @@ const cancelScheduledSurvey = (actionName: string): boolean => {
 // Page URL Event Handlers
 let arePageUrlEventListenersAdded = false;
 let isHistoryPatched = false;
+// The href the page-view actions were last evaluated for, so a repeat signal for the same navigation
+// (the `load` event, a `replaceState` that keeps the URL, `registerRouteChange()` after the history
+// patch already fired) does not evaluate them, roll display percentages or push to the dataLayer again.
+let lastCheckedHref: string | null = null;
+let isPageUrlCheckScheduled = false;
 export const setIsHistoryPatched = (value: boolean): void => {
   isHistoryPatched = value;
 };
@@ -166,6 +171,8 @@ export const checkPageUrl = async (): Promise<Result<void, unknown>> => {
   const actionClasses = getActionClasses();
   if (!actionClasses) return { ok: true, data: undefined };
 
+  lastCheckedHref = window.location.href;
+
   const noCodePageViewActionClasses = actionClasses.filter(
     (action) => action.type === "noCode" && action.noCodeConfig?.type === "pageView"
   );
@@ -188,8 +195,25 @@ export const checkPageUrl = async (): Promise<Result<void, unknown>> => {
   return { ok: true, data: undefined };
 };
 
+/**
+ * `checkPageUrl` for a route change: skipped when the href is the one the page-view actions were last
+ * evaluated for. `registerRouteChange()` and the history listeners use it; setup calls `checkPageUrl`
+ * directly, because a fresh setup evaluates the current page whatever ran before it.
+ */
+export const checkPageUrlOnRouteChange = async (): Promise<Result<void, unknown>> => {
+  if (window.location.href === lastCheckedHref) return { ok: true, data: undefined };
+  return checkPageUrl();
+};
+
+// Coalesces the history events of one tick (a router's `pushState` then `replaceState`, `popstate`
+// then `hashchange`) into one check of the URL they leave behind.
 const checkPageUrlWrapper = (): void => {
-  void checkPageUrl();
+  if (isPageUrlCheckScheduled) return;
+  isPageUrlCheckScheduled = true;
+  setTimeout(() => {
+    isPageUrlCheckScheduled = false;
+    void checkPageUrlOnRouteChange();
+  });
 };
 
 export const addPageUrlEventListeners = (): void => {
@@ -319,9 +343,17 @@ export const removeExitIntentListener = (): void => {
 // Scroll Depth Handlers
 let scrollDepthListenerAdded = false;
 let scrollDepthTriggered = false;
+let isScrollDepthCheckScheduled = false;
 
 const checkScrollDepth = async (): Promise<void> => {
   const queue = CommandQueue.getInstance();
+
+  // Decide from the config before touching layout: reading `scrollHeight` forces a reflow when the host
+  // page has pending style changes, and a workspace without a scroll-depth action has no use for it.
+  const noCodefiftyPercentScrollActionClasses = getActionClasses()?.filter(
+    (action) => action.type === "noCode" && action.noCodeConfig?.type === "fiftyPercentScroll"
+  );
+  if (!noCodefiftyPercentScrollActionClasses?.length) return;
 
   const scrollPosition = window.scrollY;
   const windowSize = window.innerHeight;
@@ -333,13 +365,6 @@ const checkScrollDepth = async (): Promise<void> => {
 
   if (!scrollDepthTriggered && scrollPosition / (bodyHeight - windowSize) >= 0.5) {
     scrollDepthTriggered = true;
-
-    const actionClasses = getActionClasses();
-    if (!actionClasses) return;
-
-    const noCodefiftyPercentScrollActionClasses = actionClasses.filter(
-      (action) => action.type === "noCode" && action.noCodeConfig?.type === "fiftyPercentScroll"
-    );
 
     for (const event of noCodefiftyPercentScrollActionClasses) {
       const urlFilters = event.noCodeConfig?.urlFilters ?? [];
@@ -353,18 +378,26 @@ const checkScrollDepth = async (): Promise<void> => {
   }
 };
 
+// Checks at most once per animation frame, however many scroll events the frame saw.
 const checkScrollDepthWrapper = (): void => {
-  void checkScrollDepth();
+  if (isScrollDepthCheckScheduled) return;
+  isScrollDepthCheckScheduled = true;
+  window.requestAnimationFrame(() => {
+    isScrollDepthCheckScheduled = false;
+    void checkScrollDepth();
+  });
+};
+
+const addScrollListener = (): void => {
+  window.addEventListener("scroll", checkScrollDepthWrapper, { passive: true });
 };
 
 export const addScrollDepthListener = (): void => {
   if (typeof window !== "undefined" && !scrollDepthListenerAdded) {
     if (document.readyState === "complete") {
-      window.addEventListener("scroll", checkScrollDepthWrapper as EventListener);
+      addScrollListener();
     } else {
-      window.addEventListener("load", () => {
-        window.addEventListener("scroll", checkScrollDepthWrapper as EventListener);
-      });
+      window.addEventListener("load", addScrollListener);
     }
     scrollDepthListenerAdded = true;
   }
@@ -372,7 +405,7 @@ export const addScrollDepthListener = (): void => {
 
 export const removeScrollDepthListener = (): void => {
   if (scrollDepthListenerAdded) {
-    window.removeEventListener("scroll", checkScrollDepthWrapper as EventListener);
+    window.removeEventListener("scroll", checkScrollDepthWrapper);
     scrollDepthListenerAdded = false;
   }
 };
