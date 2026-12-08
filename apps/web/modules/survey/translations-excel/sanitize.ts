@@ -104,8 +104,8 @@ const sanitizeRichTextCell = (
   // The survey renderer's allowlist, applied directly so DOMPurify's `removed` list names what it took
   // out. The renderer runs the same pass again at render time; `sanitizeSurveyHtml` also rewrites link
   // targets and adds `rel`, so the stored value is the renderer's canonical form rather than a variant
-  // the renderer would change later.
-  let value = DOMPurify.sanitize(raw, RICH_CONFIG);
+  // the renderer would change later. Without `RETURN_TRUSTED_TYPE` the sanitizer returns a string.
+  let value: string = DOMPurify.sanitize(raw, RICH_CONFIG);
   const issues = richTextIssues();
   // Only a cell with a link needs the renderer's link hook; a cell without one is already canonical.
   if (HAS_LINK.test(value)) value = sanitizeSurveyHtml(value);
