@@ -4,6 +4,15 @@ vi.mock("server-only", () => ({}));
 
 const mockListFeedbackRecords = vi.fn();
 const mockGetFeedbackDirectoriesByWorkspaceId = vi.fn();
+const mockCacheGet = vi.fn();
+const mockCacheSet = vi.fn();
+
+vi.mock("@/lib/cache", () => ({
+  cache: {
+    get: (...args: unknown[]) => mockCacheGet(...args),
+    set: (...args: unknown[]) => mockCacheSet(...args),
+  },
+}));
 
 vi.mock("@/modules/hub/service", () => ({
   listFeedbackRecords: (...args: unknown[]) => mockListFeedbackRecords(...args),
@@ -33,9 +42,19 @@ const nullDataResult = () => ({
   error: null,
 });
 
+const PROBE = { failFast: true };
+
+const cacheMiss = () => ({ ok: true, data: null });
+
+const resetCache = () => {
+  mockCacheGet.mockResolvedValue(cacheMiss());
+  mockCacheSet.mockResolvedValue({ ok: true, data: undefined });
+};
+
 describe("hasFeedbackRecordsInDirectories", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetCache();
   });
 
   test("returns false for empty directory list without calling the hub", async () => {
@@ -55,8 +74,8 @@ describe("hasFeedbackRecordsInDirectories", () => {
 
     expect(result).toBe(true);
     expect(mockListFeedbackRecords).toHaveBeenCalledTimes(2);
-    expect(mockListFeedbackRecords).toHaveBeenCalledWith({ tenant_id: mockDirectoryId1, limit: 1 });
-    expect(mockListFeedbackRecords).toHaveBeenCalledWith({ tenant_id: mockDirectoryId2, limit: 1 });
+    expect(mockListFeedbackRecords).toHaveBeenCalledWith({ tenant_id: mockDirectoryId1, limit: 1 }, PROBE);
+    expect(mockListFeedbackRecords).toHaveBeenCalledWith({ tenant_id: mockDirectoryId2, limit: 1 }, PROBE);
   });
 
   test("returns false when all directories are empty and no errors occur", async () => {
@@ -120,14 +139,101 @@ describe("hasFeedbackRecordsInDirectories", () => {
     await hasFeedbackRecordsInDirectories([mockDirectoryId1, mockDirectoryId2]);
 
     expect(mockListFeedbackRecords).toHaveBeenCalledTimes(2);
-    expect(mockListFeedbackRecords).toHaveBeenNthCalledWith(1, { tenant_id: mockDirectoryId1, limit: 1 });
-    expect(mockListFeedbackRecords).toHaveBeenNthCalledWith(2, { tenant_id: mockDirectoryId2, limit: 1 });
+    expect(mockListFeedbackRecords).toHaveBeenNthCalledWith(
+      1,
+      { tenant_id: mockDirectoryId1, limit: 1 },
+      PROBE
+    );
+    expect(mockListFeedbackRecords).toHaveBeenNthCalledWith(
+      2,
+      { tenant_id: mockDirectoryId2, limit: 1 },
+      PROBE
+    );
+  });
+});
+
+// ENG-3794: the Dashboards and Charts list pages run this probe on every render. Once a directory has
+// records it practically never loses them, so a positive answer is cached and the Hub is not asked again.
+describe("hasFeedbackRecordsInDirectories caching", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetCache();
+  });
+
+  test("answers from the cache without calling the Hub once a directory is known to have records", async () => {
+    mockCacheGet.mockResolvedValue({ ok: true, data: true });
+    const { hasFeedbackRecordsInDirectories } = await import("./feedback-records");
+
+    const result = await hasFeedbackRecordsInDirectories([mockDirectoryId1]);
+
+    expect(result).toBe(true);
+    expect(mockCacheGet).toHaveBeenCalledWith(`fb:hub:${mockDirectoryId1}:has_feedback_records`);
+    expect(mockListFeedbackRecords).not.toHaveBeenCalled();
+  });
+
+  test("caches a directory that has records for five minutes", async () => {
+    mockListFeedbackRecords.mockResolvedValueOnce(recordsResult(1));
+    const { hasFeedbackRecordsInDirectories } = await import("./feedback-records");
+
+    await hasFeedbackRecordsInDirectories([mockDirectoryId1]);
+
+    expect(mockCacheSet).toHaveBeenCalledWith(
+      `fb:hub:${mockDirectoryId1}:has_feedback_records`,
+      true,
+      5 * 60 * 1000
+    );
+  });
+
+  test("does not cache an empty directory, so its first record shows up on the next render", async () => {
+    mockListFeedbackRecords.mockResolvedValueOnce(recordsResult(0));
+    const { hasFeedbackRecordsInDirectories } = await import("./feedback-records");
+
+    await hasFeedbackRecordsInDirectories([mockDirectoryId1]);
+
+    expect(mockCacheSet).not.toHaveBeenCalled();
+  });
+
+  test("does not cache a failed probe as a positive answer", async () => {
+    mockListFeedbackRecords.mockResolvedValueOnce(errorResult());
+    const { hasFeedbackRecordsInDirectories } = await import("./feedback-records");
+
+    const result = await hasFeedbackRecordsInDirectories([mockDirectoryId1]);
+
+    expect(result).toBe(true);
+    expect(mockCacheSet).not.toHaveBeenCalled();
+  });
+
+  test("only probes the directories the cache cannot answer for", async () => {
+    mockCacheGet.mockImplementation(async (key: string) =>
+      key.includes(mockDirectoryId1) ? { ok: true, data: true } : cacheMiss()
+    );
+    mockListFeedbackRecords.mockResolvedValue(recordsResult(0));
+    const { hasFeedbackRecordsInDirectories } = await import("./feedback-records");
+
+    const result = await hasFeedbackRecordsInDirectories([mockDirectoryId1, mockDirectoryId2]);
+
+    expect(result).toBe(true);
+    expect(mockListFeedbackRecords).toHaveBeenCalledTimes(1);
+    expect(mockListFeedbackRecords).toHaveBeenCalledWith({ tenant_id: mockDirectoryId2, limit: 1 }, PROBE);
+  });
+
+  test("still probes the Hub when the cache is unavailable", async () => {
+    mockCacheGet.mockResolvedValue({ ok: false, error: { code: "redis_connection_error" } });
+    mockCacheSet.mockResolvedValue({ ok: false, error: { code: "redis_connection_error" } });
+    mockListFeedbackRecords.mockResolvedValueOnce(recordsResult(1));
+    const { hasFeedbackRecordsInDirectories } = await import("./feedback-records");
+
+    const result = await hasFeedbackRecordsInDirectories([mockDirectoryId1]);
+
+    expect(result).toBe(true);
+    expect(mockListFeedbackRecords).toHaveBeenCalledWith({ tenant_id: mockDirectoryId1, limit: 1 }, PROBE);
   });
 });
 
 describe("hasWorkspaceFeedbackRecords", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetCache();
   });
 
   test("returns false when the workspace has no directories", async () => {
