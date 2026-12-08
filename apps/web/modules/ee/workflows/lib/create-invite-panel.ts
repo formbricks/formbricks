@@ -2,6 +2,7 @@ import {
   type TWorkflowCreateInviteActionConfig,
   type TWorkflowCreateInviteActionNode,
   type TWorkflowCreateInviteProblem,
+  type TWorkflowDefinition,
   type TWorkflowInviteLinkParameter,
   type TWorkflowInviteSurveyFacts,
   WORKFLOW_INVITE_LINK_PARAMETER_KEYS,
@@ -162,3 +163,23 @@ export const formatInviteExpiresAt = (expiresAt: string, locale: string, timeZon
     minute: "2-digit",
     timeZone,
   })} (${timeZone})`;
+
+/**
+ * The canvas's Valid badge for Create invite steps: a step whose survey checks fail (a field removed or
+ * locked, a link parameter named like a field, an archived survey) is a problem at the step, the same
+ * one Enable refuses. A step whose survey hasn't loaded is left out: unknown is never shown as a problem.
+ * Each problem opens the step, where the panel names the setting.
+ */
+export const getCreateInviteSurveyValidationProblems = (
+  definition: TWorkflowDefinition | null,
+  factsBySurveyId: ReadonlyMap<string, TWorkflowInviteSurveyFacts>,
+  options: { isContactsEnabled: boolean; now: Date }
+): { code: "step_needs_setup"; field: string }[] =>
+  (definition?.nodes ?? []).flatMap((node, index) => {
+    if (node.type !== "action" || node.actionType !== "create_invite") return [];
+    const facts = factsBySurveyId.get(node.config.surveyId);
+    if (!facts) return [];
+    return checkCreateInviteStepSurvey(node, facts, options).length > 0
+      ? [{ code: "step_needs_setup" as const, field: `nodes.${index.toString()}.config` }]
+      : [];
+  });

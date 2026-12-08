@@ -9,6 +9,7 @@ import {
   formatInviteExpiresAt,
   getAvailableLinkParameterKeys,
   getCreateInviteEmbeddedRows,
+  getCreateInviteSurveyValidationProblems,
   setCreateInviteEmbeddedValue,
   toInviteSurveyFacts,
 } from "./create-invite-panel";
@@ -130,5 +131,52 @@ describe("an invite's expiry in run detail", () => {
     expect(formatInviteExpiresAt("2026-12-31T22:59:00.000Z", "en-US", "America/New_York")).toBe(
       "Dec 31, 2026, 5:59 PM (America/New_York)"
     );
+  });
+});
+
+describe("getCreateInviteSurveyValidationProblems", () => {
+  const definition = (inviteConfig: TWorkflowCreateInviteActionConfig) =>
+    ({
+      schemaVersion: 1,
+      trigger: { id: "trigger", type: "trigger", triggerType: "webhook", config: {} },
+      nodes: [
+        {
+          id: "invite",
+          type: "action",
+          label: "Create invite",
+          actionType: "create_invite",
+          config: inviteConfig,
+        },
+      ],
+      edges: [{ id: "e1", source: "trigger", target: "invite" }],
+      entryNodeId: "trigger",
+    }) as never;
+  const options = { isContactsEnabled: true, now: new Date("2026-12-08T00:00:00Z") };
+  const facts = new Map([["srvone1", toInviteSurveyFacts({ ...survey, id: "srvone1" }, false)]]);
+
+  test("a step whose survey checks fail is a problem at the step, so the badge isn't Valid", () => {
+    const problems = getCreateInviteSurveyValidationProblems(
+      definition(config({ surveyId: "srvone1", embeddedData: [{ field: "segment", value: "x" }] })),
+      facts,
+      options
+    );
+    expect(problems).toEqual([{ code: "step_needs_setup", field: "nodes.0.config" }]);
+  });
+
+  test("a step that fits its survey, or whose survey hasn't loaded, adds nothing", () => {
+    expect(
+      getCreateInviteSurveyValidationProblems(
+        definition(config({ surveyId: "srvone1", embeddedData: [{ field: "agent", value: "x" }] })),
+        facts,
+        options
+      )
+    ).toEqual([]);
+    expect(
+      getCreateInviteSurveyValidationProblems(
+        definition(config({ surveyId: "srvtwo2", embeddedData: [{ field: "nope", value: "x" }] })),
+        facts,
+        options
+      )
+    ).toEqual([]);
   });
 });

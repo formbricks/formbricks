@@ -2,19 +2,31 @@
 
 import { useAtomValue } from "jotai";
 import { CheckIcon, TriangleAlertIcon } from "lucide-react";
-import { useState } from "react";
+import { useParams } from "next/navigation";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { isResponseCompletedTrigger } from "@formbricks/workflows";
+import { type TWorkflowInviteSurveyFacts, isResponseCompletedTrigger } from "@formbricks/workflows";
 import { cn } from "@/lib/cn";
-import { useWorkflowSurveyEndings } from "@/modules/ee/workflows/hooks/use-trigger-survey-picker";
+import { useWorkflowEmailAuthoringContext } from "@/modules/ee/workflows/components/workflow-email-authoring-context";
+import { useCreateInviteSurveys } from "@/modules/ee/workflows/hooks/use-create-invite-survey";
+import {
+  useWorkflowSurveyEndings,
+  useWorkflowSurveyOptions,
+} from "@/modules/ee/workflows/hooks/use-trigger-survey-picker";
 import { summarizeValidationProblems, trackWorkflowEvent } from "@/modules/ee/workflows/lib/analytics";
 import { WORKFLOW_CLIENT_EVENTS } from "@/modules/ee/workflows/lib/analytics-events";
 import {
+  getCreateInviteSurveyValidationProblems,
+  toInviteSurveyFacts,
+} from "@/modules/ee/workflows/lib/create-invite-panel";
+import {
   deriveTriggerEndingProblems,
+  isSurveyVisibilityEnabledAtom,
   workflowAtom,
   workflowDefinitionAtom,
   workflowValidationProblemsAtom,
 } from "@/modules/ee/workflows/state/editor";
+import { isRestrictedSurveyPick } from "@/modules/survey/visibility/lib/outbound";
 import { WorkflowValidationProblemsDialog } from "../workflow-validation-problems-dialog";
 
 // Same pill geometry as the Badge component (which only renders plain text, hence hand-rolled
@@ -52,7 +64,13 @@ export const WorkflowValidationStatus = () => {
           endingsQuery.endings.map((ending) => ending.id)
         )
       : [];
-  const problems = [...atomProblems, ...endingProblems];
+  const createInviteProblems = useCreateInviteSurveyProblems();
+  const problems = [
+    ...atomProblems,
+    ...endingProblems,
+    // A step the live checks already flag is listed once.
+    ...createInviteProblems.filter((problem) => !atomProblems.some((other) => other.field === problem.field)),
+  ];
 
   // Nothing to report until the editor is hydrated.
   if (!workflow) return null;
@@ -96,4 +114,37 @@ export const WorkflowValidationStatus = () => {
       />
     </div>
   );
+};
+
+/**
+ * The Create invite survey checks Enable runs (a field removed or locked, a link parameter named like a
+ * field, an archived or restricted survey). They need each step's survey from the server, so they are
+ * merged here like the ending check, from the cache entries the step's panel reads.
+ */
+const useCreateInviteSurveyProblems = () => {
+  const params = useParams<{ workspaceId: string }>();
+  const definition = useAtomValue(workflowDefinitionAtom);
+  const isSurveyVisibilityEnabled = useAtomValue(isSurveyVisibilityEnabledAtom);
+  const isContactsEnabled = useWorkflowEmailAuthoringContext()?.isContactsEnabled ?? false;
+  const surveyOptions = useWorkflowSurveyOptions(params?.workspaceId ?? "");
+  const [now] = useState(() => new Date());
+  const surveyIds = (definition?.nodes ?? []).flatMap((node) =>
+    node.type === "action" && node.actionType === "create_invite" ? [node.config.surveyId] : []
+  );
+  const surveys = useCreateInviteSurveys(surveyIds);
+
+  return useMemo(() => {
+    const facts = new Map<string, TWorkflowInviteSurveyFacts>();
+    for (const [surveyId, survey] of surveys) {
+      const listed = surveyOptions.options.find((option) => option.id === surveyId);
+      facts.set(
+        surveyId,
+        toInviteSurveyFacts(
+          survey,
+          Boolean(listed) && isRestrictedSurveyPick(isSurveyVisibilityEnabled, listed!, [])
+        )
+      );
+    }
+    return getCreateInviteSurveyValidationProblems(definition, facts, { isContactsEnabled, now });
+  }, [definition, surveys, surveyOptions.options, isSurveyVisibilityEnabled, isContactsEnabled, now]);
 };

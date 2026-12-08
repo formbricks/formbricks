@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import {
   type TRawWorkflowSurvey,
   collectElementLabels,
@@ -11,7 +11,7 @@ import {
 import type { TV3InviteSurvey } from "@/modules/ee/workflows/lib/create-invite-panel";
 
 /** What the Create invite panel reads of a fetched survey. */
-const selectInviteSurvey = (
+export const selectInviteSurvey = (
   data: TRawWorkflowSurvey
 ): { survey: TV3InviteSurvey; questionLabels: Record<string, string> } => ({
   survey: {
@@ -44,3 +44,20 @@ export const useCreateInviteSurvey = (surveyId: string) => {
     isLoading: query.isLoading,
   };
 };
+
+/**
+ * The surveys of every Create invite step of a definition, from the same cache entries the panel reads,
+ * keyed by survey ID. A survey that is loading or can't be read is missing from the map.
+ */
+export const useCreateInviteSurveys = (surveyIds: readonly string[]): ReadonlyMap<string, TV3InviteSurvey> =>
+  useQueries({
+    queries: [...new Set(surveyIds)]
+      .filter((surveyId) => surveyId !== "")
+      .map((surveyId) => ({ ...workflowSurveyQueryOptions(surveyId), select: selectInviteSurvey })),
+    combine: (results) =>
+      new Map(
+        results.flatMap((result) =>
+          result.data ? [[result.data.survey.id, result.data.survey] as const] : []
+        )
+      ),
+  });
