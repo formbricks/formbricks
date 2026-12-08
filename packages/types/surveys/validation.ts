@@ -13,6 +13,26 @@ import type {
   TSurveyQuestionId,
 } from "./types";
 
+type THtmlRoot = ReturnType<typeof parse>;
+
+/**
+ * Parses a string as HTML, or returns null when it cannot hold markup. Markup needs a `<`, so plain text
+ * (most labels) skips the parser entirely (ENG-3893).
+ */
+const parseHtml = (str: string): THtmlRoot | null => {
+  if (!str.includes("<")) return null;
+
+  try {
+    return parse(str);
+  } catch {
+    return null;
+  }
+};
+
+// nodeType 1 = ELEMENT_NODE: a parsed string holding only text nodes is not HTML.
+const hasElementNode = (root: THtmlRoot): boolean =>
+  root.childNodes.some((node) => Number(node.nodeType) === 1);
+
 /**
  * Checks if a string contains valid HTML markup
  * @param str - The input string to test
@@ -21,37 +41,24 @@ import type {
 export const isValidHTML = (str: string): boolean => {
   if (!str) return false;
 
-  try {
-    const root = parse(str);
-    // Check if there are any element nodes (not just text nodes)
-    // nodeType 1 = ELEMENT_NODE
-    return root.childNodes.some((node) => Number(node.nodeType) === 1);
-  } catch {
-    return false;
-  }
+  const root = parseHtml(str);
+  return root !== null && hasElementNode(root);
 };
 
 /**
  * Extracts text content from an HTML string
  * Works in both browser and Node.js using node-html-parser
+ * Parses the string at most once: survey validation calls this for every label.
  * @param str - The input string (can be HTML or plain text)
  * @returns The extracted text content without HTML tags
  */
 export const getTextContent = (str: string): string => {
   if (!str || str.trim() === "") return "";
 
-  if (isValidHTML(str)) {
-    try {
-      const root = parse(str);
-      const textContent = root.textContent;
-      return textContent.trim();
-    } catch {
-      // If parsing fails, treat as plain text
-      return str.trim();
-    }
-  }
+  const root = parseHtml(str);
+  if (root === null || !hasElementNode(root)) return str.trim();
 
-  return str.trim();
+  return root.textContent.trim();
 };
 
 // Defined in `link-survey-params` so the link page can read them without this module's HTML parser.
