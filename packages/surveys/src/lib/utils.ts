@@ -186,9 +186,11 @@ export const makeRequest = async <T>(
 
   const res = await wrapThrowsAsync(fetch)(url.toString(), {
     method,
-    // Only with a body: Content-Type: application/json is not CORS-safelisted, so on a body-less GET
-    // it would make the browser send an OPTIONS preflight first (ENG-3775).
-    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    headers: {
+      // Only with a body: Content-Type: application/json is not CORS-safelisted, so on a body-less
+      // GET it would make the browser send an OPTIONS preflight first (ENG-3775).
+      ...(body !== undefined && { "Content-Type": "application/json" }),
+    },
     body,
   });
 
