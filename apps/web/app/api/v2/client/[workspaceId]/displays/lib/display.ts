@@ -16,8 +16,8 @@ export const createDisplay = async (displayInput: TDisplayCreateInputV2): Promis
 
   try {
     // The three lookups are independent reads, so they run together: this runs once per survey shown.
-    // Status only: it never loads the survey's content or its stored custom CSS. The creative lookup
-    // only runs when a creative's click opened the survey.
+    // The survey lookup reads the status only, never the survey's content or its stored custom CSS.
+    // The creative lookup only runs when a creative's click opened the survey.
     const [contactExists, survey, openedBy] = await Promise.all([
       contactId ? doesContactExistInWorkspace(contactId, workspaceId) : false,
       prisma.survey.findUnique({
