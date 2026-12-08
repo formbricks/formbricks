@@ -14,15 +14,21 @@ import { getProxySession } from "@/modules/auth/lib/proxy-session";
 import { MARKETING_LINKS_ROUTE, isMarketingLinkPath } from "@/modules/settings/lib/marketing-redirects";
 
 const handleAuth = async (request: NextRequest): Promise<NextResponse | null> => {
-  const session = await getProxySession(request);
+  const isProtectedRoute = isAuthProtectedRoute(request.nextUrl.pathname);
+  const isRootPath = request.nextUrl.pathname === "/";
+  const callbackUrl = request.nextUrl.searchParams.get("callbackUrl");
+  const validatedCallbackUrl = getValidatedCallbackUrl(callbackUrl, WEBAPP_URL);
 
-  if (isAuthProtectedRoute(request.nextUrl.pathname) && !session) {
+  // ENG-3788: the lookup is a database query, and Proxy runs on every matched request (API calls, link
+  // surveys, prefetches). Only the three checks below that read `session` need it; anywhere else the
+  // page or route handler checks the session itself.
+  const session =
+    isProtectedRoute || isRootPath || validatedCallbackUrl ? await getProxySession(request) : null;
+
+  if (isProtectedRoute && !session) {
     const loginUrl = `${WEBAPP_URL}/auth/login?callbackUrl=${encodeURIComponent(WEBAPP_URL + request.nextUrl.pathname + request.nextUrl.search)}`;
     return NextResponse.redirect(loginUrl);
   }
-
-  const callbackUrl = request.nextUrl.searchParams.get("callbackUrl");
-  const validatedCallbackUrl = getValidatedCallbackUrl(callbackUrl, WEBAPP_URL);
 
   if (callbackUrl && !validatedCallbackUrl) {
     return NextResponse.json({ error: "Invalid callback URL" }, { status: 400 });
@@ -33,7 +39,7 @@ const handleAuth = async (request: NextRequest): Promise<NextResponse | null> =>
   }
 
   // `/` without a session only ever redirects; doing it here keeps the 307 free of a rendered body.
-  if (request.nextUrl.pathname === "/" && !session) {
+  if (isRootPath && !session) {
     return NextResponse.redirect(`${WEBAPP_URL}${await getUnauthenticatedRootRedirectPath()}`);
   }
 
