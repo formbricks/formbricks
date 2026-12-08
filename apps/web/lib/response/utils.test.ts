@@ -142,6 +142,17 @@ describe("Response Utils", () => {
       expect(getChoiceIdByValue("No", renamed, "de")).toBe("no");
     });
 
+    test("an earlier text in the response language beats another option's default text", () => {
+      const renamed = {
+        ...element,
+        choices: [
+          { id: "a", label: { default: "A", ar: "جديد" }, earlierLabels: { ar: ["Old"] } },
+          { id: "b", label: { default: "Old", ar: "ب" } },
+        ],
+      } as Parameters<typeof getChoiceIdByValue>[1];
+      expect(getChoiceIdByValue("Old", renamed, "ar")).toBe("a");
+    });
+
     test("does not match other languages' labels as free text", () => {
       expect(getChoiceIdByValue("Nein", element)).toBe("other");
     });

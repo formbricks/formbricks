@@ -319,6 +319,20 @@ export class V3SurveyArchivedError extends Error {
 }
 
 /**
+ * The revision a write may land on. ADR 0069: a published survey's earlier texts are derived from the
+ * survey read, so even a caller without a precondition writes only onto that revision. Two unconditional
+ * patches racing on the same read would otherwise each keep only the text both replaced, and answers
+ * given with the first one's text would stop matching their option. The loser gets the stale-survey
+ * 409, to re-read and retry.
+ */
+const writePreconditionOf = (
+  currentSurvey: Pick<TSurvey, "status" | "updatedAt">,
+  precondition: TV3SurveyWritePrecondition | undefined
+): TV3SurveyWritePrecondition | undefined =>
+  precondition ??
+  (currentSurvey.status === "draft" ? undefined : { expectedUpdatedAt: currentSurvey.updatedAt });
+
+/**
  * Throw when the caller's precondition no longer matches the stored survey.
  *
  * Exported because the no-write paths need it too. RFC 9110 evaluates a precondition *before* the
@@ -537,6 +551,8 @@ export async function executeV3SurveyPatch(params: {
   // ENG-6934: the license is resolved here, outside the transaction.
   const syncQuotaMatrix = await prepareV3QuotaMatrixSync(currentSurvey, data.blocks, organizationId);
 
+  const writePrecondition = writePreconditionOf(currentSurvey, precondition);
+
   const runSurveyUpdate = (client: Prisma.TransactionClient) =>
     client.survey.update({
       // ENG-3069: compare-and-set. `updatedAt` is legal in a unique where (extendedWhereUnique), and
@@ -550,7 +566,7 @@ export async function executeV3SurveyPatch(params: {
       where: {
         id: currentSurvey.id,
         archivedAt: null,
-        ...(precondition ? { updatedAt: precondition.expectedUpdatedAt } : {}),
+        ...(writePrecondition ? { updatedAt: writePrecondition.expectedUpdatedAt } : {}),
         // ENG-7269: a targeting write goes to the segment the survey had at the read. The survey must
         // still be on it, or another save moved it after that write and the PATCH would report targeting
         // it no longer has; the miss rolls the segment write back.
@@ -684,7 +700,7 @@ export async function executeV3SurveyPatch(params: {
       if (error.code === "P2025") {
         throw await resolveUpdateMiss(
           currentSurvey,
-          precondition,
+          writePrecondition,
           error,
           segmentFilterWrite?.segmentId,
           keptBrandKitId

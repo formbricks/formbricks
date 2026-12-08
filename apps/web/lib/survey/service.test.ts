@@ -48,6 +48,7 @@ import {
   updateSurveyInput,
 } from "./__mock__/survey.mock";
 import {
+  SurveyChangedWhileSavingError,
   SurveySegmentChangedError,
   createSurvey,
   getSurvey,
@@ -518,9 +519,11 @@ describe("Tests for updateSurvey", () => {
       // …and the `where` carries the tenant anchor rather than the id alone, so the write is scoped
       // by workspace the way every other query in this file is. The value is the stored survey's,
       // never the payload's — that is what the two assertions above keep true.
+      // A published survey's write also lands only on the revision it read (ADR 0069).
       expect(updateArg?.where).toEqual({
         id: updateSurveyInput.id,
         workspaceId: mockSurveyOutput.workspaceId,
+        updatedAt: mockSurveyOutput.updatedAt,
       });
     });
 
@@ -3723,7 +3726,7 @@ describe("updateSurveyDraftAction", () => {
     // write a survey in any status, publishing included. An unconditional predicate fails the first
     // of these; dropping `skipValidation` from the catch fails the second.
     test("leaves the validated save's predicate as id and workspace", async () => {
-      prisma.survey.findUnique.mockResolvedValue(mockSurveyOutput);
+      prisma.survey.findUnique.mockResolvedValue({ ...mockSurveyOutput, status: "draft" });
       prisma.survey.update.mockResolvedValue(mockSurveyOutput);
 
       await updateSurvey({ ...updateSurveyInput });
@@ -3736,7 +3739,7 @@ describe("updateSurveyDraftAction", () => {
     });
 
     test("keeps a P2025 on the validated path a database error", async () => {
-      prisma.survey.findUnique.mockResolvedValue(mockSurveyOutput);
+      prisma.survey.findUnique.mockResolvedValue({ ...mockSurveyOutput, status: "draft" });
       prisma.survey.update.mockRejectedValue(
         new Prisma.PrismaClientKnownRequestError("Record to update not found.", {
           code: PrismaErrorType.RecordNotFound,
@@ -3745,6 +3748,23 @@ describe("updateSurveyDraftAction", () => {
       );
 
       await expect(updateSurvey({ ...updateSurveyInput })).rejects.toThrow(DatabaseError);
+    });
+
+    // ADR 0069: earlier texts are derived from the survey as read, so a published survey's write lands
+    // only on that revision; a save that lost the race to another is refused, not merged.
+    test("refuses a published survey's save when another save changed it after the read", async () => {
+      prisma.survey.findUnique.mockResolvedValue(mockSurveyOutput);
+      prisma.survey.update.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError("Record to update not found.", {
+          code: PrismaErrorType.RecordNotFound,
+          clientVersion: "0.0.1",
+        })
+      );
+
+      await expect(updateSurvey({ ...updateSurveyInput })).rejects.toThrow(SurveyChangedWhileSavingError);
+      expect(prisma.survey.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ updatedAt: mockSurveyOutput.updatedAt }) })
+      );
     });
 
     test("should allow draft with invalid images if gating is applied", async () => {

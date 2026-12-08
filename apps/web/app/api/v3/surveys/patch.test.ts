@@ -2271,6 +2271,23 @@ describe("patchV3Survey", () => {
       );
     });
 
+    // ADR 0069: a published survey's earlier texts are derived from the survey as read, so even an
+    // unconditional patch writes only onto that revision, and the loser of a race gets the stale 409.
+    test("guards a published survey's write with the updatedAt it read when no precondition is supplied", async () => {
+      const published = { ...currentSurvey, status: "inProgress" } as typeof currentSurvey;
+      rejectWithP2025();
+      vi.mocked(prisma.survey.findFirst).mockResolvedValue({ updatedAt: movedOnAt } as never);
+
+      await expect(
+        patchV3Survey(published, { name: "raced" }, { requestId: "req_cas_2b", organizationId: "org_1" })
+      ).rejects.toMatchObject({ name: "V3SurveyStaleError", detectedAt: "write", currentUpdatedAt: movedOnAt });
+      expect(prisma.survey.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: currentSurvey.id, archivedAt: null, updatedAt: currentSurvey.updatedAt },
+        })
+      );
+    });
+
     test("rejects a stale precondition before attempting the write", async () => {
       const stale = new Date("2026-04-20T09:00:00.000Z");
 

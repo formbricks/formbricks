@@ -176,6 +176,7 @@ export const describeLockRefusal = (
     answer_code_changed: () => t("workspace.surveys.edit.lock_explanation_code"),
     question_type_changed: () => t("workspace.surveys.edit.lock_explanation_type"),
     option_text_changed: () => t("workspace.surveys.edit.lock_explanation_option_text"),
+    option_text_emptied: () => t("workspace.surveys.edit.lock_explanation_option_text_emptied"),
     // ADR 0069: the one place the editor shows an earlier text.
     option_text_reused: (violation) =>
       t("workspace.surveys.edit.lock_explanation_option_text_reused", {

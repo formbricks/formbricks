@@ -15,6 +15,8 @@ The published lock stays on the server. A save names the option texts the editor
 
 - Only the server writes `earlierLabels`. On a save it adds the replaced text of a launched option in that language, carries the stored list over by option id and ignores whatever the client sends, so a client that does not know the field cannot wipe it. The list is capped per language.
 - No option may take a text that another option of the same question has or had in that language, in the editor or on the server; otherwise one stored answer could match two options. The refusal names the option that had the text.
+- Two options may share a text in different languages, so an answer is always read in its response's language: a filter on an option matches each of its texts only in the response languages where that text names it, and each key of a matrix answer belongs to one row.
+- A save of a published survey writes only onto the revision it read, because it derives the earlier texts from it; a save that raced another gets a conflict and has to reload.
 - Copied options are not synced: renaming a source option leaves its copies as they are, each with its own lock and earlier texts.
 - On a question without an Other option, the summary counts the answers that match no current or earlier text (Unmapped values, one per selected value or matrix cell) and says so; on a question with Other, those answers stay Other write-ins.
 - Earlier texts are kept, never shown to respondents, and never shown in the editor except in the refusal above. They do not record who changed the text or when; the audit log does, where it is turned on.

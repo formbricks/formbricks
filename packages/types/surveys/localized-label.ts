@@ -62,3 +62,32 @@ export const findMatrixRowKey = (
     ...getAllLocalizedLabels(rowLabel),
     ...allEarlier(earlierLabels),
   ].find((label) => label in answer);
+
+/**
+ * The key of a matrix answer each row's cell is stored under, by row id. Each key belongs to the one row
+ * it names in `languageId` (`findByLocalizedLabel`), so rows that share a text across languages, or one
+ * row's earlier text that is another's current one, never read each other's cell. A row whose own key
+ * is missing gets none; keys that name no row are left out.
+ */
+export const matrixRowKeysOf = <
+  TRow extends { id: string; label?: TI18nString; earlierLabels?: TEarlierLabels },
+>(
+  rows: readonly TRow[],
+  answer: Record<string, unknown>,
+  languageId: string
+): Map<string, string> => {
+  const ownerOf = new Map(
+    Object.keys(answer).map((key) => [key, findByLocalizedLabel(rows, key, languageId)])
+  );
+  const keys = new Map<string, string>();
+  for (const row of rows) {
+    const key = [
+      getLabelInLanguage(row.label, languageId),
+      ...earlierTextsIn(row.earlierLabels, languageId),
+      ...getAllLocalizedLabels(row.label),
+      ...allEarlier(row.earlierLabels),
+    ].find((label) => ownerOf.get(label) === row);
+    if (key !== undefined) keys.set(row.id, key);
+  }
+  return keys;
+};

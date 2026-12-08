@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { findByLocalizedLabel, findMatrixRowKey } from "./localized-label";
+import { findByLocalizedLabel, findMatrixRowKey, matrixRowKeysOf } from "./localized-label";
 
 // "Good" was "Gut" in German before an editor changed it on the live survey (ADR 0069).
 const good = { id: "c1", label: { default: "Good", de: "Sehr gut" }, earlierLabels: { de: ["Gut"] } };
@@ -35,5 +35,36 @@ describe("findMatrixRowKey", () => {
     expect(
       findMatrixRowKey({ default: "Cost" }, { Price: "Bad", Cost: "Good" }, "default", { default: ["Price"] })
     ).toBe("Cost");
+  });
+});
+
+describe("matrixRowKeysOf", () => {
+  test("a key belongs to the row it names in the response language, not to every row that has it", () => {
+    const rows = [
+      { id: "a", label: { default: "A", de: "B" } },
+      { id: "b", label: { default: "B", de: "A" } },
+    ];
+    expect(matrixRowKeysOf(rows, { B: "No" }, "default")).toEqual(new Map([["b", "B"]]));
+    expect(matrixRowKeysOf(rows, { B: "No" }, "de")).toEqual(new Map([["a", "B"]]));
+  });
+
+  test("one row's earlier text does not read another row's answer", () => {
+    const rows = [
+      {
+        id: "support",
+        label: { default: "Support", de: "Unterstützung" },
+        earlierLabels: { default: ["Service"] },
+      },
+      { id: "help", label: { default: "Help", de: "Service" } },
+    ];
+    expect(matrixRowKeysOf(rows, { Service: "Good" }, "de")).toEqual(new Map([["help", "Service"]]));
+    expect(matrixRowKeysOf(rows, { Service: "Good" }, "default")).toEqual(new Map([["support", "Service"]]));
+  });
+
+  test("a row answered before it was renamed keeps its answer", () => {
+    const rows = [
+      { id: "price", label: { default: "Cost", de: "Kosten" }, earlierLabels: { de: ["Preis"] } },
+    ];
+    expect(matrixRowKeysOf(rows, { Preis: "Gut" }, "de")).toEqual(new Map([["price", "Preis"]]));
   });
 });

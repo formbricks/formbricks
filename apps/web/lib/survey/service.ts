@@ -1427,11 +1427,20 @@ export const updateSurveyInternal = async (
         // the segment's filters, link the survey to a segment, or disconnect and delete its private
         // segment on a type change, so a save that loses the race still changes the targeting of a
         // survey that is now published or archived.
+        // ADR 0069: a published survey's earlier texts are derived from the survey as read above, so the
+        // write lands only on that same revision. Two saves racing on the same read would otherwise each
+        // keep only the text both replaced, and answers given with the first save's text would stop
+        // matching their option. The losing save is refused, to be reloaded and made again.
+        const guardsEarlierTexts = currentSurvey.status !== "draft" && Array.isArray(data.blocks);
         try {
           await tx.survey.update({
             where: skipValidation
               ? { id: surveyId, workspaceId: currentSurvey.workspaceId, status: "draft", archivedAt: null }
-              : { id: surveyId, workspaceId: currentSurvey.workspaceId },
+              : {
+                  id: surveyId,
+                  workspaceId: currentSurvey.workspaceId,
+                  ...(guardsEarlierTexts ? { updatedAt: currentSurvey.updatedAt } : {}),
+                },
             data,
             select: { id: true },
           });
@@ -1442,6 +1451,13 @@ export const updateSurveyInternal = async (
             error.code === PrismaErrorType.RecordNotFound
           ) {
             throw new OperationNotAllowedError("Only draft surveys can be updated without validation");
+          }
+          if (
+            guardsEarlierTexts &&
+            error instanceof Prisma.PrismaClientKnownRequestError &&
+            error.code === PrismaErrorType.RecordNotFound
+          ) {
+            throw new SurveyChangedWhileSavingError();
           }
 
           throw error;
@@ -1672,6 +1688,16 @@ const SHARED_SEGMENT_ONLY_MESSAGE = "A survey can only be linked to a shared seg
  * is fine, the survey's state moved under it. Listed in `EXPECTED_ERROR_NAMES`, so server actions and the
  * v1 API surface its message.
  */
+/** ADR 0069: another save changed the published survey after this one read it. */
+export class SurveyChangedWhileSavingError extends Error {
+  readonly statusCode = 409;
+
+  constructor() {
+    super("The survey changed while saving. Reload and try again.");
+    this.name = "SurveyChangedWhileSavingError";
+  }
+}
+
 export class SurveySegmentChangedError extends Error {
   readonly statusCode = 409;
 

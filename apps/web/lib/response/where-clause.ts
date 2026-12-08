@@ -16,10 +16,12 @@ import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import {
   type TFilterElement,
   containsEachClauses,
+  filterLanguagesOf,
   matrixClauses,
   optionTexts,
   storedTextsOf,
   textOptionsOf,
+  whereStored,
 } from "./option-text-filter";
 import { buildShownFilterClauses } from "./shown-filter";
 
@@ -488,16 +490,17 @@ const includesAllClauses = (
   key: string,
   element: TFilterElement,
   values: (string | number)[],
+  languages: readonly string[],
   spend: (count: number) => void
 ): Prisma.ResponseWhereInput[] => {
-  if (element?.type !== "multipleChoiceMulti" || values.length === 0) {
-    return [{ data: { path: [key], array_contains: values } }];
-  }
+  if (values.length === 0) return [{ data: { path: [key], array_contains: values } }];
+  if (element?.type === "ranking") return containsEachClauses(key, element.choices, values, languages, spend);
+  if (element?.type !== "multipleChoiceMulti") return [{ data: { path: [key], array_contains: values } }];
   const otherChoice = element.choices.find((choice) => choice.id === "other");
   const otherLabels = new Set(otherChoice ? optionTexts(otherChoice) : []);
   const predefined = values.filter((value) => !otherLabels.has(String(value)));
   const options = element.choices.filter((choice) => choice.id !== "other");
-  const containsEach = containsEachClauses(key, options, predefined, spend);
+  const containsEach = containsEachClauses(key, options, predefined, languages, spend);
   if (predefined.length === values.length) return containsEach;
 
   // An earlier text is a predefined option's, not a write-in (ADR 0069).
@@ -548,6 +551,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
   const whereClause: Prisma.ResponseWhereInput["AND"] = [];
 
   const spend = createClauseBudget();
+  const languages = filterLanguagesOf(survey);
 
   if (filterCriteria?.finished !== undefined) {
     whereClause.push({
@@ -852,7 +856,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
           data.push(...buildDataRangeConditions(key, val, rangeableIngestedKeys));
           break;
         case "includesAll":
-          data.push(...includesAllClauses(key, element, val.value, spend));
+          data.push(...includesAllClauses(key, element, val.value, languages, spend));
           break;
         case "includesOne": {
           const values = new Set(val.value.map((v) => v.toString()));
@@ -929,26 +933,24 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
             // Every text of each selected option (ADR 0069), two clauses per text: the array shape
             // and the scalar shape.
             const options = textOptionsOf(element);
-            const texts = [...new Set(val.value.flatMap((value) => storedTextsOf(options, value)))];
+            const texts = [
+              ...new Map(
+                val.value
+                  .flatMap((value) => storedTextsOf(options, value, languages))
+                  .map((stored) => [JSON.stringify(stored), stored])
+              ).values(),
+            ];
             spend(texts.length * 2);
 
             data.push({
-              OR: texts.map((value: string | number) => ({
-                OR: [
-                  {
-                    data: {
-                      path: [key],
-                      array_contains: [value],
-                    },
-                  },
-                  {
-                    data: {
-                      path: [key],
-                      equals: value,
-                    },
-                  },
-                ],
-              })),
+              OR: texts.map((stored) =>
+                whereStored(stored, {
+                  OR: [
+                    { data: { path: [key], array_contains: [stored.text] } },
+                    { data: { path: [key], equals: stored.text } },
+                  ],
+                })
+              ),
             });
           }
 
@@ -1005,7 +1007,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
           });
           break;
         case "matrix":
-          data.push(...matrixClauses(key, element, val.value, spend));
+          data.push(...matrixClauses(key, element, val.value, languages, spend));
           break;
         // Text ops for string-typed ingested Embedded Data fields (ENG-1848).
         case "contains":

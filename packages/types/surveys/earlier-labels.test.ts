@@ -40,6 +40,15 @@ describe("applyEarlierLabels", () => {
     expect(choicesOf(applyEarlierLabels(stored, next))[0].earlierLabels).toEqual({ de: ["Gut", "Sehr gut"] });
   });
 
+  test("a text that differs only in its Unicode form is still kept, as answers are matched exactly", () => {
+    const precomposed = "Caf\u00e9";
+    const decomposed = "Cafe\u0301";
+    const stored = survey("inProgress", single([{ id: "c1", label: { default: precomposed } }]));
+    const next = [block(single([{ id: "c1", label: { default: decomposed } }]))];
+
+    expect(choicesOf(applyEarlierLabels(stored, next))[0].earlierLabels).toEqual({ default: [precomposed] });
+  });
+
   test("the stored list is carried over when the client leaves the field out", () => {
     const stored = survey(
       "inProgress",

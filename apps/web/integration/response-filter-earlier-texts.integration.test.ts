@@ -14,6 +14,8 @@ import { buildWhereClause } from "@/lib/response/where-clause";
 const MULTI_ID = "qMulti";
 const SINGLE_ID = "qSingle";
 const MATRIX_ID = "qMatrix";
+const RANKING_ID = "qRanking";
+const COLOR_ID = "qColor";
 
 const apple = {
   id: "apple",
@@ -58,14 +60,39 @@ const BLOCKS = [
           { id: "good", label: { default: "Good" } },
         ],
       },
+      {
+        id: RANKING_ID,
+        type: "ranking",
+        headline: { default: "Order" },
+        required: false,
+        shuffleOption: "none",
+        choices: [apple, banana, { id: "cherry", label: { default: "Cherry" } }],
+      },
+      {
+        // "Rot" is one option's German text and the other's default one (ADR 0069 review).
+        id: COLOR_ID,
+        type: "multipleChoiceSingle",
+        headline: { default: "Colour" },
+        required: false,
+        shuffleOption: "none",
+        choices: [
+          { id: "red", label: { default: "Red", de: "Rot" } },
+          { id: "rot", label: { default: "Rot", de: "Drehung" } },
+        ],
+      },
     ],
   },
 ];
 
-/** The survey as `buildWhereClause` reads it: it only ever touches `blocks`. */
-const survey = { id: "unused", blocks: BLOCKS } as unknown as TSurvey;
+const LANGUAGES = [
+  { default: true, enabled: true, language: { code: "en" } },
+  { default: false, enabled: true, language: { code: "de" } },
+];
 
-const CASES: { name: string; data: Record<string, unknown> }[] = [
+/** The survey as `buildWhereClause` reads it: it only ever touches `blocks`. */
+const survey = { id: "unused", blocks: BLOCKS, languages: LANGUAGES } as unknown as TSurvey;
+
+const CASES: { name: string; data: Record<string, unknown>; language?: string | null }[] = [
   { name: "multi: earlier text", data: { [MULTI_ID]: ["Pear"] } },
   { name: "multi: german text", data: { [MULTI_ID]: ["Apfel"] } },
   { name: "multi: current text", data: { [MULTI_ID]: ["Apple"] } },
@@ -78,6 +105,11 @@ const CASES: { name: string; data: Record<string, unknown> }[] = [
   { name: "matrix: earlier row and column", data: { [MATRIX_ID]: { Cost: "OK" } } },
   { name: "matrix: current row and column", data: { [MATRIX_ID]: { Price: "Fair" } } },
   { name: "matrix: other column", data: { [MATRIX_ID]: { Price: "Good" } } },
+  { name: "ranking: earlier text", data: { [RANKING_ID]: ["Pear", "Banana", "Cherry"] } },
+  { name: "ranking: without apple", data: { [RANKING_ID]: ["Banana", "Cherry"] } },
+  { name: "colour: red in german", data: { [COLOR_ID]: "Rot" }, language: "DE" },
+  { name: "colour: rot in default", data: { [COLOR_ID]: "Rot" }, language: null },
+  { name: "colour: red in default", data: { [COLOR_ID]: "Red" }, language: "en" },
 ];
 
 let surveyId: string;
@@ -103,7 +135,7 @@ const seed = async (): Promise<void> => {
   idsByName = new Map();
   for (const testCase of CASES) {
     const response = await prisma.response.create({
-      data: { surveyId, finished: true, data: testCase.data as never },
+      data: { surveyId, finished: true, data: testCase.data as never, language: testCase.language },
       select: { id: true },
     });
     idsByName.set(testCase.name, response.id);
@@ -148,6 +180,22 @@ describe("option filters with earlier texts (ADR 0069)", () => {
     expect(
       await matchingNames({ data: { [MULTI_ID]: { op: "includesAll", value: ["Apple", "Other"] } } })
     ).toEqual(["multi: earlier text + write-in"]);
+  });
+
+  test("includes all on a ranking needs each option, by any of its texts", async () => {
+    expect(
+      await matchingNames({ data: { [RANKING_ID]: { op: "includesAll", value: ["Apple", "Banana"] } } })
+    ).toEqual(["ranking: earlier text"]);
+  });
+
+  test("a text two options share across languages names the option of the response's language", async () => {
+    expect(await matchingNames({ data: { [COLOR_ID]: { op: "includesOne", value: ["Red"] } } })).toEqual([
+      "colour: red in default",
+      "colour: red in german",
+    ]);
+    expect(await matchingNames({ data: { [COLOR_ID]: { op: "includesOne", value: ["Rot"] } } })).toEqual([
+      "colour: rot in default",
+    ]);
   });
 
   test("a matrix filter finds a row and column by their earlier texts", async () => {

@@ -15,7 +15,7 @@ import { applyRateLimitOrRespond, rateLimitedResponse } from "@/app/api/v3/lib/o
 import { problemBadRequest, problemConflict, successResponse } from "@/app/api/v3/lib/response";
 import { IS_FORMBRICKS_SURVEYS_CONFIGURED, POSTHOG_KEY } from "@/lib/constants";
 import { capturePostHogEvent } from "@/lib/posthog";
-import { SurveySegmentChangedError } from "@/lib/survey/service";
+import { SurveyChangedWhileSavingError, SurveySegmentChangedError } from "@/lib/survey/service";
 import { resolveSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { getOrganizationIdFromSurveyId, getWorkspaceIdFromSurveyId } from "@/lib/utils/helper";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
@@ -96,7 +96,8 @@ const saveRefusal = (error: unknown, { requestId, instance }: TSaveContext): Res
   if (
     error instanceof SurveyLinkedCreativesError ||
     error instanceof UniqueConstraintError ||
-    error instanceof SurveySegmentChangedError
+    error instanceof SurveySegmentChangedError ||
+    error instanceof SurveyChangedWhileSavingError
   ) {
     return problemConflict(requestId, error.message, instance);
   }

@@ -38,6 +38,7 @@ export type TPublishedLockViolationKind =
   | "answer_code_changed"
   | "question_type_changed"
   | "option_text_changed"
+  | "option_text_emptied"
   | "option_text_reused"
   | "option_text_rename_limit"
   | "option_deleted";
@@ -186,8 +187,19 @@ const checkOptionLabels = (
     const path = [...optionPath, "label", languageCode];
     const nextText = nextLabel[languageCode];
     const unlock: TUnlockedOptionText = { elementId, list: list.key, optionId, language: languageCode };
-    const isUnlocked =
-      unlocked.has(unlockKey(unlock)) && typeof nextText === "string" && nextText.trim() !== "";
+    const isUnlocked = unlocked.has(unlockKey(unlock));
+    if (isUnlocked && (typeof nextText !== "string" || nextText.trim() === "")) {
+      // Unlocked, but an option needs a text to be answered by: the fix is the text, not another unlock.
+      violations.push({
+        kind: "option_text_emptied",
+        path,
+        elementId,
+        optionId,
+        languageCode,
+        message: `The ${languageName(languageCode)} text of ${list.noun} "${optionId}" in question "${elementId}" is unlocked but empty: give it the text it changes to.`,
+      });
+      continue;
+    }
 
     if (!isUnlocked) {
       violations.push({

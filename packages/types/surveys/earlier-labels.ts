@@ -61,8 +61,6 @@ export const labelOf = (option: TRecord): Record<string, string> =>
 const textIn = (label: Record<string, string>, language: string): string | undefined =>
   new Map(Object.entries(label)).get(language);
 
-const sameText = (a: string, b: string): boolean => normalizeOptionText(a) === normalizeOptionText(b);
-
 /**
  * The earlier texts `next` should carry, given the stored option it replaces (or `undefined` for an
  * option the stored survey does not have). A text replaced on a published survey is appended; a text the
@@ -82,14 +80,16 @@ export const nextEarlierLabels = (
       const nextText = textIn(nextLabel, language);
       if (storedText.trim() === "" || nextText === undefined || nextText === storedText) continue;
       const list = earlierTextsIn(earlier, language);
-      if (!list.some((text) => sameText(text, storedText))) earlier[language] = [...list, storedText];
+      // Compared exactly, as the readers that match answers compare: a text that differs only in its
+      // Unicode form is still another stored answer.
+      if (!list.includes(storedText)) earlier[language] = [...list, storedText];
     }
   }
 
   const result: TEarlierLabels = {};
   for (const [language, texts] of Object.entries(earlier)) {
     const current = textIn(nextLabel, language);
-    const kept = current === undefined ? texts : texts.filter((text) => !sameText(text, current));
+    const kept = current === undefined ? texts : texts.filter((text) => text !== current);
     if (kept.length > 0) result[language] = kept;
   }
   return result;

@@ -15,7 +15,7 @@ import {
   ZResponseFilterCriteria,
 } from "@formbricks/types/responses";
 import { TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
-import { findByLocalizedLabel, findMatrixRowKey } from "@formbricks/types/surveys/localized-label";
+import { findByLocalizedLabel, matrixRowKeysOf } from "@formbricks/types/surveys/localized-label";
 import {
   type TNotShownRecordKey,
   type TResponseNotShown,
@@ -849,11 +849,11 @@ const countMatrixCells = (
   counts: Map<string, number>
 ): number => {
   let unmapped = 0;
-  const claimed = new Set<string>();
+  const rowKeys = matrixRowKeysOf(element.rows, cells, languageCode);
+  const claimed = new Set(rowKeys.values());
   for (const row of element.rows) {
-    const key = findMatrixRowKey(row.label, cells, languageCode, row.earlierLabels);
+    const key = rowKeys.get(row.id);
     if (key === undefined) continue;
-    claimed.add(key);
     const value = cells[key];
     const column =
       typeof value === "string" ? findByLocalizedLabel(element.columns, value, languageCode) : undefined;

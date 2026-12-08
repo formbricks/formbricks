@@ -3,6 +3,7 @@ import type { Prisma } from "@formbricks/database/prisma";
 import type { TI18nString } from "@formbricks/types/i18n";
 import type { TEarlierLabels } from "@formbricks/types/surveys/earlier-labels";
 import { findByLocalizedLabel, getAllLocalizedLabels } from "@formbricks/types/surveys/localized-label";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 
 /**
@@ -31,17 +32,65 @@ export const textOptionsOf = (element: TFilterElement): readonly TTextOption[] =
     : [];
 
 /**
+ * The response languages a filter tells apart: the survey's non-default language codes. A response in
+ * any other language (none, `default`, the default language's code, an unknown one) reads its answers in
+ * the default language, as the summary does (`getLanguageCode`).
+ */
+export const filterLanguagesOf = (survey: Pick<TSurvey, "languages">): string[] =>
+  (survey.languages ?? []).filter((language) => !language.default).map((language) => language.language.code);
+
+/**
+ * A text an answer may store an option as, with the condition on the response's language under which the
+ * text names that option. `where` is absent when it does in every language.
+ */
+export type TStoredText<TValue> = { text: TValue | string; where?: Prisma.ResponseWhereInput };
+
+/**
+ * The response languages in which `text` names `option`, read the way the summary reads it
+ * (`findByLocalizedLabel` in the response's language): two options may share a text across languages,
+ * say "Rot" as one's German text and another's default one. `null` when it names it in none.
+ */
+const languageWhere = (
+  options: readonly TTextOption[],
+  option: TTextOption,
+  text: string,
+  languages: readonly string[]
+): Prisma.ResponseWhereInput | undefined | null => {
+  const names = (language: string) => findByLocalizedLabel(options, text, language)?.id === option.id;
+  const elsewhere = languages.filter((language) => !names(language));
+  if (names("default")) {
+    if (elsewhere.length === 0) return undefined;
+    return { OR: [{ language: null }, { NOT: { language: { in: elsewhere, mode: "insensitive" } } }] };
+  }
+  const named = languages.filter(names);
+  return named.length === 0 ? null : { language: { in: named, mode: "insensitive" } };
+};
+
+/**
  * The texts an answer may store a filter value as: every text of the option the value names, so an
- * answer given in another language or before an editor changed the text matches. A value that names
- * no option (a number, an id, a text no option has) is matched as itself.
+ * answer given in another language or before an editor changed the text matches, each under the response
+ * languages where it names that option. A value that names no option (a number, an id, a text no option
+ * has) is matched as itself.
  */
 export const storedTextsOf = <TValue extends string | number>(
   options: readonly TTextOption[],
-  value: TValue
-): (TValue | string)[] => {
+  value: TValue,
+  languages: readonly string[]
+): TStoredText<TValue>[] => {
   const option = typeof value === "string" ? findByLocalizedLabel(options, value, "default") : undefined;
-  return option ? optionTexts(option) : [value];
+  if (!option) return [{ text: value }];
+  return optionTexts(option).flatMap((text) => {
+    const where = languageWhere(options, option, text, languages);
+    if (where === null) return [];
+    return where ? [{ text, where }] : [{ text }];
+  });
 };
+
+/** `clause` for a stored text, narrowed to the response languages where the text names its option. */
+export const whereStored = (
+  stored: Pick<TStoredText<unknown>, "where">,
+  clause: Prisma.ResponseWhereInput
+): Prisma.ResponseWhereInput => (stored.where ? { AND: [clause, stored.where] } : clause);
 
 /**
  * "The answer holds each of `values`": one `array_contains` for the values stored only as themselves,
@@ -51,42 +100,55 @@ export const containsEachClauses = (
   key: string,
   options: readonly TTextOption[],
   values: (string | number)[],
+  languages: readonly string[],
   spend: (count: number) => void
 ): Prisma.ResponseWhereInput[] => {
   const plain: (string | number)[] = [];
-  const alternatives: (string | number)[][] = [];
+  const alternatives: TStoredText<string | number>[][] = [];
   for (const value of values) {
-    const texts = storedTextsOf(options, value);
-    if (texts.length === 1 && texts[0] === value) plain.push(value);
+    const texts = storedTextsOf(options, value, languages);
+    if (texts.length === 1 && texts[0].text === value && !texts[0].where) plain.push(value);
     else alternatives.push(texts);
   }
   spend(alternatives.reduce((count, texts) => count + texts.length, 0));
   return [
     ...(plain.length > 0 ? [{ data: { path: [key], array_contains: plain } }] : []),
     ...alternatives.map((texts) => ({
-      OR: texts.map((text) => ({ data: { path: [key], array_contains: [text] } })),
+      OR: texts.map((stored) =>
+        whereStored(stored, { data: { path: [key], array_contains: [stored.text] } })
+      ),
     })),
   ];
 };
 
+/** "The row stored under `row` holds `cell`", in the response languages where both name their option. */
+const matrixCellClause = (
+  key: string,
+  row: TStoredText<string>,
+  cell: TStoredText<string>
+): Prisma.ResponseWhereInput => {
+  const conditions = [row.where, cell.where].filter((where) => where !== undefined);
+  const clause = { data: { path: [key, row.text], equals: cell.text } };
+  return conditions.length === 0 ? clause : { AND: [clause, ...conditions] };
+};
+
 /**
  * A matrix filter: each row holds its column. A row and a column match by any of their texts, in every
- * language and earlier ones included (ADR 0069).
+ * language and earlier ones included (ADR 0069), each in the response languages where it names them.
  */
 export const matrixClauses = (
   key: string,
   element: TFilterElement,
   value: Record<string, string>,
+  languages: readonly string[],
   spend: (count: number) => void
 ): Prisma.ResponseWhereInput[] => {
   const matrix = element?.type === "matrix" ? element : undefined;
   return Object.entries(value).map(([rowLabel, column]) => {
-    const rowKeys = matrix ? storedTextsOf(matrix.rows, rowLabel) : [rowLabel];
-    const columnTexts = matrix ? storedTextsOf(matrix.columns, column) : [column];
+    const rowKeys = matrix ? storedTextsOf(matrix.rows, rowLabel, languages) : [{ text: rowLabel }];
+    const columnTexts = matrix ? storedTextsOf(matrix.columns, column, languages) : [{ text: column }];
     spend(rowKeys.length * columnTexts.length);
-    const cells = rowKeys.flatMap((rowKey) =>
-      columnTexts.map((text) => ({ data: { path: [key, rowKey], equals: text } }))
-    );
+    const cells = rowKeys.flatMap((row) => columnTexts.map((cell) => matrixCellClause(key, row, cell)));
     return cells.length === 1 ? cells[0] : { OR: cells };
   });
 };

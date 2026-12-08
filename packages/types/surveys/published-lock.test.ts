@@ -510,8 +510,16 @@ describe("getPublishedLockViolations: unlocked option texts (ADR 0069)", () => {
           unlock("q1", "choices", "a", "de"),
           unlock("q1", "choices", "b", "de"),
         ],
-      }).map(({ optionId, languageCode }) => `${optionId}.${languageCode}`)
-    ).toEqual(["a.default", "a.de", "b.de"]);
+      }).map(({ kind, optionId, languageCode, unlock }) => ({
+        kind,
+        at: `${optionId}.${languageCode}`,
+        unlock,
+      }))
+    ).toEqual([
+      { kind: "option_text_emptied", at: "a.default", unlock: undefined },
+      { kind: "option_text_emptied", at: "a.de", unlock: undefined },
+      { kind: "option_text_emptied", at: "b.de", unlock: undefined },
+    ]);
   });
 
   test("an unlock lifts the text lock only, never the answer code", () => {

@@ -11,7 +11,11 @@ import type { InvalidParam } from "@/app/api/v3/lib/response";
 import { toCustomCssSource } from "@/modules/custom-css/lib/source";
 import { surveyToV3Distribution, surveyToV3Targeting } from "./distribution";
 import { settleV3EmbeddedFieldFormats, toV3SurveyEmbeddedFields } from "./embedded-fields";
-import { getV3SurveyDefaultLanguage, getV3SurveyLanguages } from "./language";
+import {
+  getV3SurveyDefaultLanguage,
+  getV3SurveyLanguages,
+  normalizeV3SurveyWriteLanguageCode,
+} from "./language";
 import { type TV3SurveyLanguageRequest, deriveV3SurveyLanguageRequests } from "./languages";
 import {
   DEFAULT_V3_SURVEY_LANGUAGE,
@@ -317,6 +321,7 @@ const PUBLISHED_LOCK_INVALID_PARAM_CODES = {
   answer_code_changed: "immutable_answer_code",
   question_type_changed: "immutable_question_type",
   option_text_changed: "immutable_option_text",
+  option_text_emptied: "immutable_option_text",
   option_text_reused: "reused_option_text",
   option_text_rename_limit: "limit_exceeded",
   option_deleted: "immutable_option_deletion",
@@ -330,15 +335,20 @@ const PUBLISHED_LOCK_INVALID_PARAM_CODES = {
 export function getPublishedLockIssues(
   currentDocument: TV3SurveyDocument,
   patchedDocument: TV3SurveyDocument,
-  unlockedOptionTexts: readonly TUnlockedOptionText[] = []
+  unlockedOptionTexts: readonly TUnlockedOptionText[] = [],
+  allowedLanguageCodes?: readonly string[]
 ): InvalidParam[] {
-  // ADR 0069: the wire names the default language by its code; the document keys its text `default`.
+  // ADR 0069: the wire names the default language by its code; the document keys its text `default`,
+  // and every other language by the code the survey stores, which a label key resolves to the same way.
   const isDefaultLanguage = (language: string) =>
     normalizeLanguageCode(language)?.toLowerCase() ===
     normalizeLanguageCode(currentDocument.defaultLanguage)?.toLowerCase();
-  const unlocked = unlockedOptionTexts.map((entry) =>
-    isDefaultLanguage(entry.language) ? { ...entry, language: "default" } : entry
-  );
+  const unlocked = unlockedOptionTexts.map((entry) => ({
+    ...entry,
+    language: isDefaultLanguage(entry.language)
+      ? "default"
+      : (normalizeV3SurveyWriteLanguageCode(entry.language, allowedLanguageCodes) ?? entry.language),
+  }));
   // The document keys the default language's text as `default`; the wire speaks its language code.
   const wireLanguage = (language: string) =>
     language === "default" ? currentDocument.defaultLanguage : language;
@@ -713,7 +723,8 @@ export function prepareV3SurveyPatchInput(
   const publishedLockIssues = getPublishedLockIssues(
     currentDocument.document,
     patchedDocument,
-    unlockedOptionTexts
+    unlockedOptionTexts,
+    allowedLanguageCodes
   );
   if (publishedLockIssues.length > 0) {
     return invalidPreparation(publishedLockIssues);

@@ -5714,4 +5714,30 @@ describe("earlier texts and unmapped values (ADR 0069)", () => {
     ]);
     expect(entry.unmappedCount).toBe(2);
   });
+
+  test("counts a matrix cell once, for the row its key names in the response language", async () => {
+    const survey = surveyWith({
+      id: "grid",
+      type: TSurveyElementTypeEnum.Matrix,
+      headline: { default: "Rate" },
+      required: true,
+      rows: [
+        { id: "r1", label: { default: "A", de: "B" } },
+        { id: "r2", label: { default: "B", de: "A" } },
+      ],
+      columns: [{ id: "k1", label: { default: "Good", de: "Gut" } }],
+    });
+
+    const entry = asSummaryOf(
+      await summarize(survey, answers("grid", [{ B: "Good" }, null])),
+      TSurveyElementTypeEnum.Matrix
+    );
+
+    expect(
+      entry.data.map(({ rowLabel, totalResponsesForRow }) => ({ rowLabel, totalResponsesForRow }))
+    ).toEqual([
+      { rowLabel: "A", totalResponsesForRow: 0 },
+      { rowLabel: "B", totalResponsesForRow: 1 },
+    ]);
+  });
 });

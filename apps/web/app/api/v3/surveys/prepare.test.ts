@@ -1459,6 +1459,15 @@ describe("prepareV3SurveyPatchInput published lock (ENG-6783)", () => {
       expect(preparation.ok).toBe(true);
     });
 
+    test("resolves an unlock's language the way a label key resolves, whatever its letter case", () => {
+      const preparation = prepareV3SurveyPatchInput(storedWith("inProgress"), {
+        blocks: [lockedBlock({ choices: renamed })],
+        unlockedOptionTexts: [unlock("EN-us"), unlock("de-de")],
+      });
+
+      expect(preparation.ok).toBe(true);
+    });
+
     test("still refuses a changed text that was not unlocked, naming it on the wire", () => {
       const preparation = prepareV3SurveyPatchInput(storedWith("inProgress"), {
         blocks: [lockedBlock({ choices: renamed })],

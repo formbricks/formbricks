@@ -18,6 +18,7 @@ import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { EXPORT_COLUMN_NAMES } from "@formbricks/types/surveys/codes";
 import type { TSurveyElement } from "@formbricks/types/surveys/elements";
 import { fillMissingCodes } from "@formbricks/types/surveys/fill-missing-codes";
+import { matrixRowKeysOf } from "@formbricks/types/surveys/localized-label";
 import {
   type TResponseNotShown,
   getNotShownElementIds,
@@ -147,25 +148,6 @@ const headlineOf = (element: TSurveyElement): string =>
   getTextContent(element.headline?.default ?? "") || element.id;
 
 const matchables = (options: readonly TMatchableOption[]): TMatchableOption[] => [...options];
-
-/**
- * Every key under which a matrix row's answer may be stored: response language, default, then any; then
- * the row's earlier texts (ADR 0069) in the response language, then in any.
- */
-const matrixRowKeys = (
-  row: Pick<TMatchableOption, "label" | "earlierLabels">,
-  language: string
-): string[] => {
-  const { label, earlierLabels = {} } = row;
-  const keys = [
-    label[language],
-    label.default,
-    ...Object.values(label),
-    ...(earlierLabels[language] ?? []),
-    ...Object.values(earlierLabels).flat(),
-  ];
-  return keys.filter((key, i): key is string => !!key && keys.indexOf(key) === i);
-};
 
 const snakeCase = (name: string): string =>
   name
@@ -529,12 +511,7 @@ const planPictureSelection = (element: TElementOf<"pictureSelection">, env: TQue
 };
 
 /** The text a matrix row was answered with, or null when that row is blank. */
-const matrixRowAnswer = (
-  record: Record<string, string>,
-  row: Pick<TMatchableOption, "label" | "earlierLabels">,
-  language: string
-): string | null => {
-  const key = matrixRowKeys(row, language).find((k) => record[k] !== undefined);
+const matrixRowAnswer = (record: Record<string, string>, key: string | undefined): string | null => {
   const value = key === undefined ? "" : record[key];
   return isBlank(value) ? null : toText(value);
 };
@@ -557,10 +534,12 @@ const planMatrix = (
       if (!answer || typeof answer !== "object" || Array.isArray(answer)) return;
       const record = answer;
       const { rows: rowsNotShown, columns: columnsNotShown } = ctx.notShownOptions;
+      // Each key is the one row's it names, earlier texts included (ADR 0069).
+      const rowKeys = matrixRowKeysOf(element.rows, record, ctx.language);
       element.rows.forEach((row, index) => {
         // ENG-6937: a row the respondent was not shown is blank.
         if (rowsNotShown.includes(row.id)) return;
-        const text = matrixRowAnswer(record, row, ctx.language);
+        const text = matrixRowAnswer(record, rowKeys.get(row.id));
         if (text === null) return;
         const resolution = resolveAnswerOption({ text, choices: columnOptions, language: ctx.language });
         if (resolution.status === "matched") {
