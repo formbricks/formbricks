@@ -231,6 +231,46 @@ describe("contact delete (decision 9)", () => {
     expect(await prisma.contact.findUnique({ where: { id: layout.contactOfC } })).toBeNull();
   });
 
+  // ENG-7780: `ON DELETE CASCADE` reaches only Postgres, so the responses go through the response delete
+  // and leave their Hub cleanup queued.
+  test("deletes the contact's responses and queues their Hub cleanup", async () => {
+    const { organizationId } = await prisma.workspace.findUniqueOrThrow({
+      where: { id: layout.workspaceC },
+      select: { organizationId: true },
+    });
+    await prisma.feedbackDirectory.create({ data: { name: "Main", organizationId } });
+    const surveyOfC = (
+      await prisma.survey.create({
+        data: { name: "Survey of C", type: "link", status: "inProgress", workspaceId: layout.workspaceC },
+        select: { id: true },
+      })
+    ).id;
+    const display = await prisma.display.create({
+      data: { surveyId: surveyOfC, contactId: layout.contactOfC },
+      select: { id: true },
+    });
+    const responses = await Promise.all(
+      [display.id, null].map(async (displayId) =>
+        prisma.response.create({
+          data: { surveyId: surveyOfC, contactId: layout.contactOfC, displayId, finished: true, data: {} },
+          select: { id: true },
+        })
+      )
+    );
+
+    await deleteContactInWorkspace(layout.contactOfC, layout.workspaceC);
+
+    expect(await prisma.contact.findUnique({ where: { id: layout.contactOfC } })).toBeNull();
+    expect(await prisma.response.count({ where: { surveyId: surveyOfC } })).toBe(0);
+    expect(await prisma.display.count({ where: { surveyId: surveyOfC } })).toBe(0);
+    const hubCleanup = await prisma.deletionCleanup.findFirst({
+      where: { kind: "hubResponses", surveyId: surveyOfC },
+      select: { workspaceId: true, responseIds: true },
+    });
+    expect(hubCleanup?.workspaceId).toBe(layout.workspaceC);
+    expect(hubCleanup?.responseIds.sort()).toEqual(responses.map((response) => response.id).sort());
+  });
+
   test("is refused when a workspace that left the directory has the contact's response", async () => {
     // B leaves D1, so A is its only workspace; B's survey still has the contact's response.
     const surveyOfB = (
