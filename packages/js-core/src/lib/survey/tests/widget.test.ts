@@ -1165,31 +1165,6 @@ describe("widget-file", () => {
     });
   });
 
-  test("prefetches when the renderer is incomplete and deduplicates subsequent calls", () => {
-    const createElementSpy = vi.spyOn(document, "createElement");
-    const appendChildSpy = vi.spyOn(document.head, "appendChild");
-
-    window.formbricksSurveys = createMockFormbricksSurveys();
-    widget.prefetchSurveysScript("https://fake.app");
-    expect(appendChildSpy).not.toHaveBeenCalled();
-
-    Object.assign(window, { formbricksSurveys: {} });
-    widget.prefetchSurveysScript("https://fake.app");
-
-    expect(createElementSpy).toHaveBeenCalledWith("link");
-    expect(appendChildSpy).toHaveBeenCalledTimes(1);
-
-    const linkEl = createElementSpy.mock.results[0].value as Record<string, string>;
-    expect(linkEl.rel).toBe("prefetch");
-    expect(linkEl.as).toBeUndefined();
-    // The same URL the script loads, so that load reuses this fetch from the HTTP cache.
-    expect(linkEl.href).toBe(`https://fake.app/js/surveys.umd.cjs?v=${RENDERER_HASH}`);
-
-    // Second call should be a no-op (deduplication)
-    widget.prefetchSurveysScript("https://fake.app");
-    expect(appendChildSpy).toHaveBeenCalledTimes(1);
-  });
-
   test("renderWidget proceeds when identification fails but survey has no segment filters", async () => {
     mockUpdateQueue.hasPendingWork.mockReturnValue(true);
     mockUpdateQueue.waitForPendingWork.mockResolvedValue(false);

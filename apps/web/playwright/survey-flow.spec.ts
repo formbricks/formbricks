@@ -5,7 +5,7 @@ import {
   surveyFlowFixture as fixture,
   SURVEY_FLOW_FIXTURE_IDS as ids,
 } from "@formbricks/types/surveys/test-fixtures/survey-flow-fixture";
-import { test } from "./lib/fixtures";
+import { type Fixtures, test } from "./lib/fixtures";
 import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
 
 /**
@@ -25,6 +25,8 @@ import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
  *     Set value result stored, and trips "If hours > 112 → Mark as low quality".
  *  4. Results: the response card shows "Not shown", the summary counts "Not shown to 2", and the
  *     response is Low quality.
+ *
+ * Step 2 is one test and steps 3 and 4 another; each creates its own copy of the fixture through v3.
  *
  * ENG-7437: the "hours > 112" rule also pre-selects "Netflix + Prime Video" in "bundle". The first
  * respondent never matches it and finds nothing pre-selected; the second finds it pre-selected, changes
@@ -134,42 +136,52 @@ const skipPage = async (page: Page, blockId: string) => {
   await current.getByRole("button", { name: "Next" }).click();
 };
 
-test.describe("Survey flow @slow", () => {
-  test("a flow seeded through v3 shows on the Flow tab, runs in the link survey and reports in results", async ({
-    page,
-    users,
-  }) => {
-    const owner = await users.create({ skipSurveySeed: true });
-    if (!owner.workspaceId) throw new Error("users.create() did not return a workspaceId");
-    const { workspaceId } = owner;
+/**
+ * Creates the fixture survey through `POST /api/v3/surveys`, as an API client would, for a new owner,
+ * and leaves the page signed in as that owner.
+ */
+const createFixtureSurveyThroughV3 = async (
+  page: Page,
+  users: Fixtures["users"]
+): Promise<{ workspaceId: string; surveyId: string }> => {
+  const owner = await users.create({ skipSurveySeed: true });
+  if (!owner.workspaceId) throw new Error("users.create() did not return a workspaceId");
+  const { workspaceId } = owner;
 
-    const surveyId = await test.step("the fixture survey is created through v3", async () => {
-      // The fixture links one field from the workspace library by its key, so the library has it.
-      const planTier = EMBEDDED_FIELDS.find((entry) => entry.field.key === "plan_tier")?.field;
-      if (!planTier || planTier.source === "reserved") throw new Error("The fixture lost its library field");
-      await prisma.embeddedData.create({
-        data: {
-          workspaceId,
-          key: "plan_tier",
-          name: planTier.name,
-          source: planTier.source,
-          dataType: planTier.dataType,
-          defaultValue: planTier.defaultValue ?? undefined,
-          locked: planTier.locked,
-        },
-      });
-
-      await owner.login();
-      // The page's session writes like the dashboard does, so it carries the browser's same-origin header.
-      const response = await page.request.post("/api/v3/surveys", {
-        data: toV3CreateBody(workspaceId),
-        headers: SAME_ORIGIN_HEADERS,
-      });
-      const body = (await response.json().catch(() => null)) as { data?: { id?: string } } | null;
-      expect(response.status(), JSON.stringify(body)).toBe(201);
-      if (typeof body?.data?.id !== "string") throw new TypeError("Survey create response carried no id");
-      return body.data.id;
+  const surveyId = await test.step("the fixture survey is created through v3", async () => {
+    // The fixture links one field from the workspace library by its key, so the library has it.
+    const planTier = EMBEDDED_FIELDS.find((entry) => entry.field.key === "plan_tier")?.field;
+    if (!planTier || planTier.source === "reserved") throw new Error("The fixture lost its library field");
+    await prisma.embeddedData.create({
+      data: {
+        workspaceId,
+        key: "plan_tier",
+        name: planTier.name,
+        source: planTier.source,
+        dataType: planTier.dataType,
+        defaultValue: planTier.defaultValue ?? undefined,
+        locked: planTier.locked,
+      },
     });
+
+    await owner.login();
+    // The page's session writes like the dashboard does, so it carries the browser's same-origin header.
+    const response = await page.request.post("/api/v3/surveys", {
+      data: toV3CreateBody(workspaceId),
+      headers: SAME_ORIGIN_HEADERS,
+    });
+    const body = (await response.json().catch(() => null)) as { data?: { id?: string } } | null;
+    expect(response.status(), JSON.stringify(body)).toBe(201);
+    if (typeof body?.data?.id !== "string") throw new TypeError("Survey create response carried no id");
+    return body.data.id;
+  });
+
+  return { workspaceId, surveyId };
+};
+
+test.describe("Survey flow", () => {
+  test("the Flow tab outlines every construct of a flow seeded through v3", async ({ page, users }) => {
+    const { workspaceId, surveyId } = await createFixtureSurveyThroughV3(page, users);
 
     await test.step("the Flow tab shows every construct of the fixture", async () => {
       await page.goto(`/workspaces/${workspaceId}/surveys/${surveyId}/edit`);
@@ -229,6 +241,13 @@ test.describe("Survey flow @slow", () => {
         await expect(page.locator(`[id="flow-${ending.id}"]`)).toContainText(endingLabel(ending.id));
       }
     });
+  });
+
+  test("respondents run the flow in the link survey and the results report it @slow", async ({
+    page,
+    users,
+  }) => {
+    const { workspaceId, surveyId } = await createFixtureSurveyThroughV3(page, users);
 
     // The last page holds a Cal.com booking question, which loads its embed from cal.com. Nobody books
     // here, so the embed is refused: the journey never waits on, or fails with, outbound network.
@@ -265,8 +284,8 @@ test.describe("Survey flow @slow", () => {
       ).not.toBeChecked();
 
       await overall.getByRole("button", { name: "Next" }).click();
-      // The ending renders once the response write resolves; the first one of a run can be slow.
-      await expect(page.getByText(THANKS)).toBeVisible({ timeout: 60000 });
+      // The ending renders once the response write resolves.
+      await expect(page.getByText(THANKS)).toBeVisible({ timeout: 15000 });
     });
 
     await test.step("later questions offer only what earlier answers allow, and Low quality fires", async () => {
@@ -310,7 +329,7 @@ test.describe("Survey flow @slow", () => {
       }
       await expect(recommend.getByRole("checkbox", { name: "Apple TV+" })).toHaveCount(0);
       await profile.getByRole("button", { name: "Finish" }).click();
-      await expect(page.getByText(THANKS)).toBeVisible({ timeout: 60000 });
+      await expect(page.getByText(THANKS)).toBeVisible({ timeout: 15000 });
 
       // The stored response: marked Low quality, with the Set value result
       // score = max(min(abs(150 − 40), 100), 150 ÷ 2) = 100, and its not-shown record.
@@ -351,10 +370,16 @@ test.describe("Survey flow @slow", () => {
       await page.goto(`/workspaces/${workspaceId}/surveys/${surveyId}/responses`);
       const notShown = page.getByTestId("response-card-not-shown");
       // A click on the row before the table hydrates opens nothing, so it is retried until the card opens.
+      // Only the click is retried: once the card's dialog is open it covers the row, so a retry would
+      // click the overlay instead, and the card may need more than a retry's slice to render its body.
+      const responseDialog = page.getByRole("dialog");
       await expect(async () => {
-        await page.getByRole("row").filter({ hasText: LOW_QUALITY_EMAIL }).click();
-        await expect(notShown).toBeVisible({ timeout: 2000 });
+        if (!(await responseDialog.isVisible())) {
+          await page.getByRole("row").filter({ hasText: LOW_QUALITY_EMAIL }).click();
+        }
+        await expect(responseDialog).toBeVisible({ timeout: 2000 });
       }).toPass({ timeout: 30000 });
+      await expect(notShown).toBeVisible({ timeout: 15000 });
       await expect(page.getByTestId("response-card-not-shown-group")).toContainText(APPLE_REASON);
       // A Low quality response offers to be restored as complete.
       await expect(page.getByRole("button", { name: "Restore as complete" })).toBeVisible();

@@ -3,17 +3,25 @@ import { test } from "./lib/fixtures";
 import { gotoSurveyList } from "./lib/utils";
 import { activateSurvey, createSurveyFromScratch, pickCalendarDay } from "./utils/helper";
 
-const getDateToggleContainer = (page: Page, title: string) =>
-  page.locator("h3", { hasText: title }).locator("xpath=ancestor::div[contains(@class,'px-4 py-2')][1]");
-
+/** The toggle's switch, named by its label: the title followed by its description. */
 const getDateToggleSwitch = (page: Page, toggleTitle: string) =>
-  getDateToggleContainer(page, toggleTitle).getByRole("switch");
+  page.getByRole("switch", { name: new RegExp(`^${toggleTitle}`) });
 
-const getDatePickerTrigger = (page: Page, toggleTitle: string) =>
-  getDateToggleContainer(page, toggleTitle)
-    .locator("xpath=.//div[contains(@class,'mt-4') and contains(@class,'bg-slate-50')]")
+/**
+ * The date picker an enabled toggle reveals: the popover trigger inside the innermost element that holds
+ * both the toggle's switch and a picker. Enabling a toggle can prefill a date, so the trigger is found by
+ * its popover, not by its "Pick a date" placeholder.
+ */
+const getDatePickerTrigger = (page: Page, toggleTitle: string) => {
+  const datePickerTriggers = page.getByRole("button").and(page.locator('[aria-haspopup="dialog"]'));
+  return page
+    .locator("div")
+    .filter({ has: getDateToggleSwitch(page, toggleTitle) })
+    .filter({ has: datePickerTriggers })
+    .last()
     .getByRole("button")
-    .first();
+    .and(page.locator('[aria-haspopup="dialog"]'));
+};
 
 const ensureDateToggleEnabled = async (page: Page, toggleTitle: string) => {
   const toggleSwitch = getDateToggleSwitch(page, toggleTitle);
