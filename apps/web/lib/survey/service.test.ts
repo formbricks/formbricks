@@ -896,7 +896,10 @@ describe("Tests for updateSurvey", () => {
           true
         )
       ).rejects.toThrow(SurveySegmentChangedError);
-      expect(prisma.survey.update).not.toHaveBeenCalled();
+      // Refused inside the save's transaction, so the survey's write rolls back with it.
+      await expect(vi.mocked(prisma.$transaction).mock.results[0].value).rejects.toThrow(
+        SurveySegmentChangedError
+      );
     });
 
     test("links the survey to a shared segment that segment.surveys names it on", async () => {
@@ -1017,7 +1020,10 @@ describe("Tests for updateSurvey", () => {
         )
       ).rejects.toThrow(SurveySegmentChangedError);
       expect(prisma.segment.deleteMany).not.toHaveBeenCalled();
-      expect(prisma.survey.update).not.toHaveBeenCalled();
+      // Refused inside the save's transaction, so the survey's write rolls back with it.
+      await expect(vi.mocked(prisma.$transaction).mock.results[0].value).rejects.toThrow(
+        SurveySegmentChangedError
+      );
     });
 
     // ENG-2305: the draft save (skipValidation=true) deliberately skips full semantic validation,
@@ -3764,6 +3770,41 @@ describe("updateSurveyDraftAction", () => {
       await expect(updateSurvey({ ...updateSurveyInput })).rejects.toThrow(SurveyChangedWhileSavingError);
       expect(prisma.survey.update).toHaveBeenCalledWith(
         expect.objectContaining({ where: expect.objectContaining({ updatedAt: mockSurveyOutput.updatedAt }) })
+      );
+    });
+
+    // The save's own segment write moves `updatedAt` too: a published app survey saved as a link survey
+    // unlinks its segment in the same save, which must not read as another save having won.
+    test("saves a published app survey as a link survey without refusing its own segment write", async () => {
+      prisma.survey.findUnique.mockResolvedValue({
+        ...mockSurveyOutput,
+        type: "app",
+        segment: { ...OWN_PRIVATE_SEGMENT, surveys: OWN_PRIVATE_SEGMENT.surveys.map((id) => ({ id })) },
+      } as never);
+      // The row as Postgres keeps it: every write to it moves `updatedAt`, and a write that names an
+      // older `updatedAt` matches no row.
+      let storedUpdatedAt = mockSurveyOutput.updatedAt;
+      const touch = () => {
+        storedUpdatedAt = new Date(storedUpdatedAt.getTime() + 1);
+      };
+      prisma.survey.updateMany.mockImplementation((async () => {
+        touch();
+        return { count: 1 };
+      }) as never);
+      prisma.survey.update.mockImplementation((async ({ where }: { where: { updatedAt?: Date } }) => {
+        if (where.updatedAt && where.updatedAt.getTime() !== storedUpdatedAt.getTime()) {
+          throw new Prisma.PrismaClientKnownRequestError("Record to update not found.", {
+            code: PrismaErrorType.RecordNotFound,
+            clientVersion: "0.0.1",
+          });
+        }
+        touch();
+        return mockSurveyOutput;
+      }) as never);
+
+      await expect(updateSurvey({ ...updateSurveyInput, type: "link" })).resolves.toBeDefined();
+      expect(prisma.survey.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { segmentId: null } })
       );
     });
 
