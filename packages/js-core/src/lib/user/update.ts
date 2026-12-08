@@ -2,6 +2,7 @@ import { ApiClient } from "@/lib/common/api";
 import { Config } from "@/lib/common/config";
 import { Logger } from "@/lib/common/logger";
 import { filterSurveys, getIsDebug } from "@/lib/common/utils";
+import { resetPageUrlCheck } from "@/lib/survey/no-code-action";
 import { type TUpdates, type TUserState } from "@/types/config";
 import { type ApiErrorResponse, type Result, type ResultError, err, ok } from "@/types/error";
 
@@ -106,6 +107,9 @@ export const sendUpdates = async ({
       },
       filteredSurveys,
     });
+    // The visitor's eligible surveys may have changed, so the next route change re-evaluates the
+    // page-view actions even on the same URL (ENG-3780).
+    resetPageUrlCheck();
 
     return ok({ hasWarnings: Boolean(errors?.length) });
   } catch (e) {

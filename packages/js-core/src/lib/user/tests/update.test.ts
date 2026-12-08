@@ -2,6 +2,7 @@ import { type Mock, beforeEach, describe, expect, test, vi } from "vitest";
 import { ApiClient } from "@/lib/common/api";
 import { Config } from "@/lib/common/config";
 import { Logger } from "@/lib/common/logger";
+import { resetPageUrlCheck } from "@/lib/survey/no-code-action";
 import {
   mockAppUrl,
   mockAttributes,
@@ -31,6 +32,10 @@ vi.mock("@/lib/common/logger", () => ({
 vi.mock("@/lib/common/utils", () => ({
   filterSurveys: vi.fn(),
   getIsDebug: vi.fn(),
+}));
+
+vi.mock("@/lib/survey/no-code-action", () => ({
+  resetPageUrlCheck: vi.fn(),
 }));
 
 vi.mock("@/lib/common/api", () => ({
@@ -169,6 +174,8 @@ describe("sendUpdates", () => {
     if (result.ok) {
       expect(result.data.hasWarnings).toBe(false);
     }
+    // New eligible surveys: the next route change re-evaluates page-view actions on the same URL.
+    expect(resetPageUrlCheck).toHaveBeenCalledTimes(1);
   });
 
   test("handles backend errors", async () => {
@@ -193,6 +200,7 @@ describe("sendUpdates", () => {
     if (!result.ok) {
       expect(result.error.code).toBe("invalid_request");
     }
+    expect(resetPageUrlCheck).not.toHaveBeenCalled();
   });
 
   test("handles unexpected errors", async () => {
