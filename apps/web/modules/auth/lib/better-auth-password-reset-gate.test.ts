@@ -20,32 +20,34 @@ describe("requirePasswordResetEnabledBeforeHandler (ENG-2105 password-reset disa
 
   test.each(["/request-password-reset", "/reset-password", "/sign-in/email"])(
     "allows %s when password reset is NOT disabled",
-    async (path) => {
-      await expect(requirePasswordResetEnabledBeforeHandler(ctxFor(path))).resolves.toBeUndefined();
+    (path) => {
+      expect(() => requirePasswordResetEnabledBeforeHandler(ctxFor(path))).not.toThrow();
     }
   );
 
   test.each(["/request-password-reset", "/reset-password"])(
     "rejects %s with FORBIDDEN and the stable password_reset_disabled code when password reset is disabled",
-    async (path) => {
+    (path) => {
       constants.passwordResetDisabled = true;
 
-      const rejection = requirePasswordResetEnabledBeforeHandler(ctxFor(path));
+      const refuse = () => requirePasswordResetEnabledBeforeHandler(ctxFor(path));
 
-      await expect(rejection).rejects.toBeInstanceOf(APIError);
-      await expect(rejection).rejects.toMatchObject({
-        status: "FORBIDDEN",
-        body: { code: PASSWORD_RESET_DISABLED_ERROR_CODE, message: "Password reset is disabled" },
-      });
+      expect(refuse).toThrow(APIError);
+      expect(refuse).toThrow(
+        expect.objectContaining({
+          status: "FORBIDDEN",
+          body: { code: PASSWORD_RESET_DISABLED_ERROR_CODE, message: "Password reset is disabled" },
+        })
+      );
     }
   );
 
   test.each(["/sign-in/email", "/sign-up/email", "/delete-user"])(
     "allows %s even when password reset is disabled",
-    async (path) => {
+    (path) => {
       constants.passwordResetDisabled = true;
 
-      await expect(requirePasswordResetEnabledBeforeHandler(ctxFor(path))).resolves.toBeUndefined();
+      expect(() => requirePasswordResetEnabledBeforeHandler(ctxFor(path))).not.toThrow();
     }
   );
 });

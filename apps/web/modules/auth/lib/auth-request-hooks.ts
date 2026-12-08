@@ -40,7 +40,7 @@ export const runBeforeAuthHooks = async (ctx: AuthHookContext) => {
   await requireDeletionConfirmationBeforeHandler(ctx);
   // ENG-2105: reject password-reset requests at the native Better Auth layer when the operator
   // has disabled password resets (PASSWORD_RESET_DISABLED=1). See better-auth-password-reset-gate.ts.
-  await requirePasswordResetEnabledBeforeHandler(ctx);
+  requirePasswordResetEnabledBeforeHandler(ctx);
   // ENG-2293: enforce the closed-sign-up policy on Better Auth's native /sign-up/email, which used
   // to be served beside the sign-up route and bypassed it entirely. The HTTP route is now closed
   // (`disabledPaths`, ENG-3988), so this guards in-process callers other than the action. Runs

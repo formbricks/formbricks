@@ -17,7 +17,7 @@ const PASSWORD_RESET_PATHS = new Set(["/request-password-reset", "/reset-passwor
  *
  * ENG-2105.
  */
-export const requirePasswordResetEnabledBeforeHandler = async (ctx: AuthHookContext): Promise<void> => {
+export const requirePasswordResetEnabledBeforeHandler = (ctx: AuthHookContext): void => {
   if (!PASSWORD_RESET_DISABLED || !PASSWORD_RESET_PATHS.has(ctx.path)) return;
 
   throw new APIError("FORBIDDEN", {
