@@ -1,24 +1,16 @@
 "use client";
 
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { extractFallbackValue, extractId, extractRecallInfo } from "@/lib/utils/recall";
 import { getApiData } from "@/modules/api/lib/internal-api-client";
-import { initialFilters } from "@/modules/survey/list/lib/constants";
-import { listSurveys } from "@/modules/survey/list/lib/v3-surveys-client";
-import type { TOutboundSurvey } from "@/modules/survey/visibility/lib/outbound";
+import {
+  type TWorkflowSurveyOption,
+  buildWorkflowSurveySearchQuery,
+  toWorkflowSurveyOption,
+} from "@/modules/ee/workflows/lib/workflow-survey-search";
 
-// Picker needs every survey, so walk the v3 cursor list until exhausted.
-const SURVEY_LIST_PAGE_SIZE = 100;
-// Ceiling so a runaway cursor can't spin forever; covers 2,000 surveys, then the picker truncates.
-const SURVEY_LIST_MAX_PAGES = 20;
-
-export interface TWorkflowSurveyOption extends TOutboundSurvey {
-  id: string;
-  name: string;
-  /** Only a link survey can be sent as a Send email survey link (ENG-7180). */
-  type: "link" | "app" | "website" | "web";
-}
+export type { TWorkflowSurveyOption } from "@/modules/ee/workflows/lib/workflow-survey-search";
 
 interface TWorkflowSurveyEnding {
   id: string;
@@ -57,6 +49,8 @@ type RecallLabels = Record<string, string>;
 /** `GET /api/v3/surveys/{id}` as the editor reads it: untyped below the fields each hook checks. */
 export interface TRawWorkflowSurvey {
   id?: unknown;
+  name?: unknown;
+  visibility?: unknown;
   type?: string;
   archivedAt?: string | null;
   defaultLanguage?: unknown;
@@ -181,43 +175,40 @@ const endingDisplayLabel = (raw: RawEnding, defaultLanguage: string, recallLabel
 const isEndingArray = (value: unknown): value is RawEnding[] =>
   Array.isArray(value) && value.every((entry) => entry && typeof entry === "object");
 
-export const useWorkflowSurveyOptions = (workspaceId: string) => {
-  const query = useQuery({
-    queryKey: ["workflow-trigger", "surveys", workspaceId],
-    queryFn: async ({ signal }) => {
-      const options: TWorkflowSurveyOption[] = [];
-      let cursor: string | null = null;
-      let pages = 0;
-      do {
-        const page = await listSurveys({
-          workspaceId,
-          limit: SURVEY_LIST_PAGE_SIZE,
-          cursor,
-          filters: initialFilters,
+/** The pickers' search (`buildWorkflowSurveySearchQuery`); the previous results stay while the next loads. */
+export const workflowSurveySearchQueryOptions = (input: {
+  workspaceId: string;
+  search: string;
+  linkOnly: boolean;
+}) =>
+  queryOptions({
+    queryKey: ["workflow-survey-search", input.workspaceId, input.linkOnly, input.search],
+    queryFn: async ({ signal }): Promise<TWorkflowSurveyOption[]> => {
+      const rows = await getApiData<unknown[]>(
+        `/api/v3/surveys?${buildWorkflowSurveySearchQuery(input).toString()}`,
+        {
           signal,
-        });
-        for (const survey of page.data) {
-          // `visibility` lets the picker refuse a restricted survey (ENG-3395).
-          options.push({
-            id: survey.id,
-            name: survey.name,
-            visibility: survey.visibility,
-            type: survey.type,
-          });
         }
-        cursor = page.meta.nextCursor;
-        pages += 1;
-        if (pages >= SURVEY_LIST_MAX_PAGES && cursor) {
-          console.warn(
-            `Workflow trigger survey picker truncated at ${SURVEY_LIST_MAX_PAGES * SURVEY_LIST_PAGE_SIZE} surveys.`
-          );
-          break;
-        }
-      } while (cursor);
-      return options;
+      );
+      return rows.flatMap((row) => toWorkflowSurveyOption(row) ?? []);
     },
+    enabled: input.workspaceId !== "",
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
   });
-  return { ...query, options: query.data ?? [] };
+
+/**
+ * One survey as a picker option (its name, type and visibility), from the cache entry every editor hook
+ * shares (`workflowSurveyQueryOptions`). `survey` is null while loading, when nothing is picked, and when
+ * it can't be read (deleted, or not visible to the member); `isMissing` tells the last case apart.
+ */
+export const useWorkflowSurvey = (surveyId: string | null) => {
+  const query = useQuery({
+    ...workflowSurveyQueryOptions(surveyId ?? ""),
+    enabled: Boolean(surveyId),
+    select: toWorkflowSurveyOption,
+  });
+  return { survey: query.data ?? null, isLoading: query.isLoading, isMissing: query.isError };
 };
 
 /** The endings of a fetched survey, with the survey's own id (see `resolvedSurveyId`). */

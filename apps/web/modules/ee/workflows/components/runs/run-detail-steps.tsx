@@ -1,14 +1,13 @@
 "use client";
 
 import type { TFunction } from "i18next";
-import { useParams } from "next/navigation";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useOrganization } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
 import { cn } from "@/lib/cn";
 import { getReportingTimeZone } from "@/lib/date-ranges";
 import { useBoundTriggerSurvey } from "@/modules/ee/workflows/hooks/use-bound-trigger-survey";
-import { useWorkflowSurveyOptions } from "@/modules/ee/workflows/hooks/use-trigger-survey-picker";
+import { useWorkflowSurvey } from "@/modules/ee/workflows/hooks/use-trigger-survey-picker";
 import { getSurveyChoiceLabels } from "@/modules/ee/workflows/lib/choice-conditions";
 import { formatInviteExpiresAt } from "@/modules/ee/workflows/lib/create-invite-panel";
 import { getWorkflowTriggerTypeLabel } from "@/modules/ee/workflows/lib/display";
@@ -320,9 +319,8 @@ const CreateInviteBody = ({
   readonly isTestRun: boolean;
 }) => {
   const { t, i18n } = useTranslation();
-  const params = useParams<{ workspaceId?: string }>();
-  const surveys = useWorkflowSurveyOptions(params?.workspaceId ?? "");
-  const surveyName = surveys.options.find((survey) => survey.id === row.surveyId)?.name ?? row.surveyId;
+  // Read by its id: the survey's name, or its id when it can't be read (deleted, or not visible).
+  const surveyName = useWorkflowSurvey(row.surveyId || null).survey?.name ?? row.surveyId;
   const { organization } = useOrganization();
   const timeZone = getReportingTimeZone(organization?.displayTimeZone);
   let created: string | null = null;

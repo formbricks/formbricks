@@ -1,3 +1,4 @@
+import type { TSurveyVisibility } from "@formbricks/types/surveys/types";
 import {
   type TWorkflowCreateInviteActionConfig,
   type TWorkflowCreateInviteActionNode,
@@ -22,6 +23,8 @@ export interface TV3InviteSurvey {
   id: string;
   type: string;
   archivedAt: string | null;
+  /** "restricted" when only some members may see it; the check refuses it while visibility is enforced. */
+  visibility: TSurveyVisibility | null;
   embeddedFields: { name: string; storageKey: string; source: string; locked: boolean }[];
   /** The survey's question ids, in order. */
   questionIds: string[];

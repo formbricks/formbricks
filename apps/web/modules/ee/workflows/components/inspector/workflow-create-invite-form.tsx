@@ -28,7 +28,6 @@ import { WorkflowVariableInput } from "@/modules/ee/workflows/components/inspect
 import { useWorkflowVariablePicker } from "@/modules/ee/workflows/components/variable-picker/use-workflow-variable-picker";
 import { useWorkflowEmailAuthoringContext } from "@/modules/ee/workflows/components/workflow-email-authoring-context";
 import { useCreateInviteSurvey } from "@/modules/ee/workflows/hooks/use-create-invite-survey";
-import { useWorkflowSurveyOptions } from "@/modules/ee/workflows/hooks/use-trigger-survey-picker";
 import { useWorkflowNodeFieldFocus } from "@/modules/ee/workflows/hooks/use-workflow-node-field-focus";
 import {
   getCreateInviteEmbeddedRows,
@@ -62,7 +61,6 @@ export const WorkflowCreateInviteForm = ({
   const timeZone = authoringContext?.displayTimeZone ?? "UTC";
   const isSurveyVisibilityEnabled = useAtomValue(isSurveyVisibilityEnabledAtom);
   const picker = useWorkflowVariablePicker({ nodeId: node.id });
-  const surveyOptions = useWorkflowSurveyOptions(params?.workspaceId ?? "");
   const { config } = node;
   const inviteSurvey = useCreateInviteSurvey(config.surveyId);
 
@@ -77,15 +75,11 @@ export const WorkflowCreateInviteForm = ({
   // When the panel opened: a picked expiry date that is not later than this has passed.
   const [openedAt] = useState(() => new Date());
 
-  const linkSurveys = surveyOptions.options.filter(
-    (survey) => survey.type === "link" || survey.id === config.surveyId
-  );
-  const listedSurvey = surveyOptions.options.find((survey) => survey.id === config.surveyId);
   const facts =
     inviteSurvey.survey && inviteSurvey.survey.id === config.surveyId
       ? toInviteSurveyFacts(
           inviteSurvey.survey,
-          Boolean(listedSurvey) && isRestrictedSurveyPick(isSurveyVisibilityEnabled, listedSurvey!, [])
+          isRestrictedSurveyPick(isSurveyVisibilityEnabled, inviteSurvey.survey, [])
         )
       : null;
   // Before the survey loads nothing is refused but what needs no survey; an unset survey asks for one.
@@ -149,8 +143,8 @@ export const WorkflowCreateInviteForm = ({
         <WorkflowSurveySelect
           id={`workflow-invite-survey-${node.id}`}
           value={config.surveyId}
-          surveys={linkSurveys}
-          isLoading={surveyOptions.isLoading}
+          workspaceId={params?.workspaceId ?? ""}
+          linkOnly
           disabled={!isEditable}
           isInvalid={Boolean(surveyError)}
           errorId={`workflow-invite-survey-${node.id}-error`}

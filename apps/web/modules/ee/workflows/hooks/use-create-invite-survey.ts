@@ -18,6 +18,7 @@ export const selectInviteSurvey = (
     id: typeof data.id === "string" ? data.id : "",
     type: data.type ?? "",
     archivedAt: data.archivedAt ?? null,
+    visibility: data.visibility === "restricted" || data.visibility === "workspace" ? data.visibility : null,
     embeddedFields: data.embeddedFields ?? [],
     questionIds: rawElementsFromBlocks(data.blocks).flatMap((element) => {
       const id = (element as { id?: unknown } | null)?.id;

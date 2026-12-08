@@ -11,10 +11,7 @@ import {
   WorkflowFieldLabel,
 } from "@/modules/ee/workflows/components/inspector/workflow-field";
 import { WorkflowSurveySelect } from "@/modules/ee/workflows/components/inspector/workflow-survey-select";
-import {
-  useWorkflowSurveyEndings,
-  useWorkflowSurveyOptions,
-} from "@/modules/ee/workflows/hooks/use-trigger-survey-picker";
+import { useWorkflowSurveyEndings } from "@/modules/ee/workflows/hooks/use-trigger-survey-picker";
 import { useWorkflowNodeFieldFocus } from "@/modules/ee/workflows/hooks/use-workflow-node-field-focus";
 import { reconcileEndingCardIds } from "@/modules/ee/workflows/lib/trigger-ending-cards";
 import {
@@ -45,7 +42,6 @@ export const WorkflowTriggerForm = ({ node, isEditable, onChange }: Readonly<Wor
   const { t } = useTranslation();
   const params = useParams<{ workspaceId: string }>();
   const workspaceId = params?.workspaceId ?? "";
-  const surveyOptionsQuery = useWorkflowSurveyOptions(workspaceId);
   const triggerSurveyId = node.config.surveyId || null;
   const endingsQuery = useWorkflowSurveyEndings(triggerSurveyId);
   const hasBoundSurvey = useAtomValue(hasBoundTriggerSurveyAtom);
@@ -211,8 +207,7 @@ export const WorkflowTriggerForm = ({ node, isEditable, onChange }: Readonly<Wor
         <WorkflowSurveySelect
           id="workflow-trigger-survey"
           value={node.config.surveyId}
-          surveys={surveyOptionsQuery.options}
-          isLoading={surveyOptionsQuery.isLoading}
+          workspaceId={workspaceId}
           disabled={!isEditable}
           isInvalid={isSurveyInvalid}
           errorId="workflow-trigger-survey-error"

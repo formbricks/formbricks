@@ -18,6 +18,7 @@ const survey = {
   id: "srv_1",
   type: "link",
   archivedAt: null,
+  visibility: null,
   embeddedFields: [
     { name: "agent", storageKey: "agent", source: "ingested", locked: false },
     { name: "segment", storageKey: "segment", source: "ingested", locked: true },
