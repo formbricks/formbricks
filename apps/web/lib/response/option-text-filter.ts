@@ -2,11 +2,7 @@ import "server-only";
 import type { Prisma } from "@formbricks/database/prisma";
 import type { TI18nString } from "@formbricks/types/i18n";
 import type { TEarlierLabels } from "@formbricks/types/surveys/earlier-labels";
-import {
-  findByLocalizedLabel,
-  getAllLocalizedLabels,
-  localizedLabelIndex,
-} from "@formbricks/types/surveys/localized-label";
+import { getAllLocalizedLabels, localizedLabelIndex } from "@formbricks/types/surveys/localized-label";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 
@@ -99,16 +95,19 @@ const textsNaming = <TValue extends string | number = string>(
  * The texts an answer may store a filter value as: every text of the option the value names, so an
  * answer given in another language or before an editor changed the text matches, each under the response
  * languages where it names that option. A value that names no option (a number, an id, a text no option
- * has) is matched as itself.
+ * has) is matched as itself. The options are indexed once, for every value the returned function reads.
  */
-export const storedTextsOf = <TValue extends string | number>(
+export const storedTextsResolverOf = (
   options: readonly TTextOption[],
-  value: TValue,
   languages: readonly string[]
-): TStoredText<TValue>[] => {
-  const option = typeof value === "string" ? findByLocalizedLabel(options, value, "default") : undefined;
-  if (!option) return [{ text: value }];
-  return textsNaming<TValue>(namedInOf(options, languages), option, languages);
+): (<TValue extends string | number>(value: TValue) => TStoredText<TValue>[]) => {
+  const namedIn = namedInOf(options, languages);
+  return <TValue extends string | number>(value: TValue): TStoredText<TValue>[] => {
+    // `namedIn(value, "default")` is `findByLocalizedLabel(options, value, "default")`, indexed.
+    const option = typeof value === "string" ? namedIn(value, "default") : undefined;
+    if (!option) return [{ text: value }];
+    return textsNaming<TValue>(namedIn, option, languages);
+  };
 };
 
 /**
@@ -155,8 +154,9 @@ export const containsEachClauses = (
 ): Prisma.ResponseWhereInput[] => {
   const plain: (string | number)[] = [];
   const alternatives: TStoredText<string | number>[][] = [];
+  const storedTextsOf = storedTextsResolverOf(options, languages);
   for (const value of values) {
-    const texts = storedTextsOf(options, value, languages);
+    const texts = storedTextsOf(value);
     if (texts.length === 1 && texts[0].text === value && !texts[0].where) plain.push(value);
     else alternatives.push(texts);
   }
@@ -194,9 +194,11 @@ export const matrixClauses = (
   spend: (count: number) => void
 ): Prisma.ResponseWhereInput[] => {
   const matrix = element?.type === "matrix" ? element : undefined;
+  const rowTextsOf = matrix ? storedTextsResolverOf(matrix.rows, languages) : undefined;
+  const columnTextsOf = matrix ? storedTextsResolverOf(matrix.columns, languages) : undefined;
   return Object.entries(value).map(([rowLabel, column]) => {
-    const rowKeys = matrix ? storedTextsOf(matrix.rows, rowLabel, languages) : [{ text: rowLabel }];
-    const columnTexts = matrix ? storedTextsOf(matrix.columns, column, languages) : [{ text: column }];
+    const rowKeys = rowTextsOf ? rowTextsOf(rowLabel) : [{ text: rowLabel }];
+    const columnTexts = columnTextsOf ? columnTextsOf(column) : [{ text: column }];
     spend(rowKeys.length * columnTexts.length);
     const cells = rowKeys.flatMap((row) => columnTexts.map((cell) => matrixCellClause(key, row, cell)));
     return cells.length === 1 ? cells[0] : { OR: cells };

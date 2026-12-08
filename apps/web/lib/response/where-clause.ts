@@ -10,7 +10,7 @@ import {
 } from "@formbricks/types/embedded-data-resolver";
 import { InvalidInputError } from "@formbricks/types/errors";
 import { TResponseFilterCriteria, TResponseStatusFilter } from "@formbricks/types/responses";
-import { findByLocalizedLabel } from "@formbricks/types/surveys/localized-label";
+import { localizedLabelIndex } from "@formbricks/types/surveys/localized-label";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import {
@@ -21,7 +21,7 @@ import {
   matrixClauses,
   notStoredAt,
   optionTexts,
-  storedTextsOf,
+  storedTextsResolverOf,
   textOptionsOf,
   textsOfOptionsOtherThan,
   whereStored,
@@ -489,6 +489,19 @@ const writeInEntryClause = (
 };
 
 /**
+ * The ids of the options a filter's values name, each by any of its texts (`findByLocalizedLabel` in the
+ * default language, indexed once): Other is selected by an earlier text too (ADR 0069).
+ */
+const selectedOptionIdsOf = (
+  element: Extract<TFilterElement, { type: "multipleChoiceMulti" | "multipleChoiceSingle" }> | null,
+  values: ReadonlySet<string>
+): Set<string | undefined> => {
+  if (!element) return new Set();
+  const optionNamedBy = localizedLabelIndex(element.choices, "default");
+  return new Set([...values].map((value) => optionNamedBy(value)?.id));
+};
+
+/**
  * "Includes all" of a multi answer. Other is never stored as such: the answer holds the typed text
  * instead, so Other among the values means "has a write-in", next to the predefined values it must
  * contain.
@@ -871,12 +884,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
             element && (element.type === "multipleChoiceMulti" || element.type === "multipleChoiceSingle")
               ? element
               : null;
-          // Each value names an option by any of its texts, so Other is selected by an earlier text too.
-          const selectedIds = new Set(
-            choiceElement
-              ? [...values].map((value) => findByLocalizedLabel(choiceElement.choices, value, "default")?.id)
-              : []
-          );
+          const selectedIds = selectedOptionIdsOf(choiceElement, values);
 
           if (choiceElement && selectedIds.has("other")) {
             // Deduplicated: a choice left untranslated carries the same text under every language
@@ -922,11 +930,11 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
           } else {
             // Every text of each selected option (ADR 0069), two clauses per text: the array shape
             // and the scalar shape.
-            const options = textOptionsOf(element);
+            const storedTextsOf = storedTextsResolverOf(textOptionsOf(element), languages);
             const texts = [
               ...new Map(
                 val.value
-                  .flatMap((value) => storedTextsOf(options, value, languages))
+                  .flatMap((value) => storedTextsOf(value))
                   .map((stored) => [JSON.stringify(stored), stored])
               ).values(),
             ];
