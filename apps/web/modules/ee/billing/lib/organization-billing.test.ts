@@ -3452,6 +3452,23 @@ describe("organization-billing", () => {
     }
   });
 
+  test("getOrganizationBillingWithReadThroughSync serves the cached snapshot even when its refresh succeeds", async () => {
+    const cachedBilling = {
+      stripeCustomerId: "cus_1",
+      stripe: { plan: "hobby", lastSyncedAt: new Date(Date.now() - 6 * 60 * 1000).toISOString() },
+    };
+    mocks.cacheWithCacheNullable.mockResolvedValue(cachedBilling);
+    // The billing row is gone, so the refresh settles with null and writes nothing.
+    mocks.prismaOrganizationBillingFindUnique.mockResolvedValue(null);
+
+    const result = await getOrganizationBillingWithReadThroughSync("org_1");
+
+    // The request gets the snapshot it read; the refresh's outcome reaches the next read via the cache.
+    expect(result).toBe(cachedBilling);
+    await vi.waitFor(() => expect(mocks.cacheRunRedisOperation).toHaveBeenCalledTimes(1));
+    expect(mocks.loggerWarn).not.toHaveBeenCalled();
+  });
+
   test("getOrganizationBillingWithReadThroughSync bypasses Redis cache in self-hosted mode", async () => {
     mocks.isCloud = false;
     mocks.prismaOrganizationBillingFindUnique.mockResolvedValue({
