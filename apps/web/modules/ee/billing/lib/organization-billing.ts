@@ -1855,9 +1855,70 @@ const claimSetupCheckout = async (organizationId: string, checkoutSessionId: str
   }
 };
 
-/** Gives a claim back, so a reload can finalize the session again: after a failure, or a pending 3DS step. */
+/** Gives a claim back, so a reload can finalize the session again after a failure. */
 const releaseSetupCheckout = async (organizationId: string, checkoutSessionId: string): Promise<void> => {
   await prisma.organizationSetupCheckout.deleteMany({ where: { checkoutSessionId, organizationId } });
+};
+
+// A PaymentIntent's client secret is "<payment intent id>_secret_<secret>".
+const PAYMENT_INTENT_CLIENT_SECRET_PATTERN = /^(pi_[A-Za-z0-9]+)_secret_[A-Za-z0-9]+$/;
+
+/** States in which the billing page can still show a payment's 3D Secure step. */
+const AWAITING_AUTHENTICATION_STATUSES: ReadonlySet<Stripe.PaymentIntent.Status> = new Set([
+  "requires_action",
+  "requires_confirmation",
+]);
+
+/**
+ * Keeps the claim of a setup checkout whose upgrade payment waits for 3D Secure, and records that payment, so
+ * a reload shows the same step instead of finalizing again. Gives the claim back when the payment can't be
+ * told from the client secret, so a reload can still finalize.
+ */
+const holdSetupCheckoutForAuthentication = async (
+  organizationId: string,
+  checkoutSessionId: string,
+  clientSecret: string | null | undefined
+): Promise<void> => {
+  const pendingPaymentIntentId = clientSecret?.match(PAYMENT_INTENT_CLIENT_SECRET_PATTERN)?.[1];
+  if (!pendingPaymentIntentId) {
+    await releaseSetupCheckout(organizationId, checkoutSessionId);
+    return;
+  }
+  await prisma.organizationSetupCheckout.update({
+    where: { checkoutSessionId },
+    data: { pendingPaymentIntentId },
+  });
+};
+
+/**
+ * Answers a reload of an already claimed setup checkout. Only one whose upgrade payment still waits for
+ * 3D Secure, for this customer, gets that payment's secret back; the card and the plan are not touched again.
+ */
+const resumeClaimedSetupCheckout = async (
+  client: Stripe,
+  claim: { organizationId: string; checkoutSessionId: string; customerId: string },
+  targetPlan: Exclude<TStandardCloudPlan, "hobby">
+): Promise<TSetupCheckoutUpgradeResult> => {
+  const row = await prisma.organizationSetupCheckout.findUnique({
+    where: { checkoutSessionId: claim.checkoutSessionId },
+    select: { organizationId: true, pendingPaymentIntentId: true },
+  });
+  if (row?.organizationId !== claim.organizationId || !row.pendingPaymentIntentId) {
+    return NO_SETUP_UPGRADE;
+  }
+
+  const paymentIntent = await client.paymentIntents.retrieve(row.pendingPaymentIntentId);
+  const paymentCustomerId =
+    typeof paymentIntent.customer === "string" ? paymentIntent.customer : paymentIntent.customer?.id;
+  if (
+    paymentCustomerId !== claim.customerId ||
+    !paymentIntent.client_secret ||
+    !AWAITING_AUTHENTICATION_STATUSES.has(paymentIntent.status)
+  ) {
+    return NO_SETUP_UPGRADE;
+  }
+
+  return { mode: "immediate", clientSecret: paymentIntent.client_secret, requiresAction: true, targetPlan };
 };
 
 /** Makes the card a setup checkout saved the customer's default, and the replaced subscription's. */
@@ -1919,8 +1980,9 @@ const applyClaimedSetupCheckout = async (
  * Each session is fulfilled once (ENG-7090), so replaying an old session cannot re-attach its card or
  * re-apply its plan change. A session completed more than an hour ago is a no-op. Otherwise the session is
  * claimed (`OrganizationSetupCheckout`) before anything changes, and a session already claimed is a no-op.
- * The claim is given back when finalizing fails or the payment still needs 3DS, so a reload within the
- * hour can finalize again or answer the 3DS step.
+ * The claim is given back when finalizing fails, so a reload within the hour can finalize again. When the
+ * payment still needs 3DS the claim stays and records that payment: a reload within the hour shows the same
+ * 3DS step and changes nothing else.
  */
 export const applySetupCheckoutUpgrade = async (input: {
   organizationId: string;
@@ -1964,7 +2026,11 @@ export const applySetupCheckoutUpgrade = async (input: {
     throw new OperationNotAllowedError("checkout_session_mismatch");
   }
   if (!(await claimSetupCheckout(input.organizationId, session.id))) {
-    return NO_SETUP_UPGRADE;
+    return await resumeClaimedSetupCheckout(
+      stripeClient,
+      { organizationId: input.organizationId, checkoutSessionId: session.id, customerId },
+      targetPlan
+    );
   }
 
   let result: Awaited<ReturnType<typeof switchOrganizationToCloudPlan>>;
@@ -1980,7 +2046,7 @@ export const applySetupCheckoutUpgrade = async (input: {
     throw error;
   }
   if (result.requiresAction) {
-    await releaseSetupCheckout(input.organizationId, session.id);
+    await holdSetupCheckoutForAuthentication(input.organizationId, session.id, result.clientSecret);
   }
 
   return {

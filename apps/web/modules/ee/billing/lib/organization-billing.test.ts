@@ -35,6 +35,8 @@ const mocks = vi.hoisted(() => ({
   prismaOrganizationBillingUpdate: vi.fn(),
   prismaOrganizationSetupCheckoutCreate: vi.fn(),
   prismaOrganizationSetupCheckoutDeleteMany: vi.fn(),
+  prismaOrganizationSetupCheckoutFindUnique: vi.fn(),
+  prismaOrganizationSetupCheckoutUpdate: vi.fn(),
   cacheWithCache: vi.fn(),
   cacheWithCacheNullable: vi.fn(),
   cacheDel: vi.fn(),
@@ -47,6 +49,7 @@ const mocks = vi.hoisted(() => ({
   checkoutSessionsRetrieve: vi.fn(),
   invoicesRetrieve: vi.fn(),
   paymentMethodsRetrieve: vi.fn(),
+  paymentIntentsRetrieve: vi.fn(),
   invoicesCreatePreview: vi.fn(),
   invoicesList: vi.fn(),
   invoiceItemsList: vi.fn(),
@@ -111,6 +114,8 @@ vi.mock("@formbricks/database", () => ({
     organizationSetupCheckout: {
       create: mocks.prismaOrganizationSetupCheckoutCreate,
       deleteMany: mocks.prismaOrganizationSetupCheckoutDeleteMany,
+      findUnique: mocks.prismaOrganizationSetupCheckoutFindUnique,
+      update: mocks.prismaOrganizationSetupCheckoutUpdate,
     },
     membership: {
       findFirst: mocks.prismaMembershipFindFirst,
@@ -193,6 +198,7 @@ vi.mock("./stripe-client", () => ({
     },
     prices: { list: mocks.pricesList, retrieve: mocks.pricesRetrieve },
     paymentMethods: { retrieve: mocks.paymentMethodsRetrieve },
+    paymentIntents: { retrieve: mocks.paymentIntentsRetrieve },
     entitlements: {
       activeEntitlements: {
         list: mocks.entitlementsList,
@@ -4174,6 +4180,78 @@ describe("organization-billing", () => {
       expect(mocks.prismaOrganizationSetupCheckoutDeleteMany).not.toHaveBeenCalled();
     });
 
+    test("a reload of a session waiting for 3DS shows the same 3DS step, without touching the card or the plan", async () => {
+      mockHobbySubscriptionForUpgrade();
+      mocks.checkoutSessionsRetrieve.mockResolvedValue(proSetupCheckout());
+      mocks.prismaOrganizationSetupCheckoutCreate.mockRejectedValueOnce(alreadyClaimed());
+      mocks.prismaOrganizationSetupCheckoutFindUnique.mockResolvedValue({
+        organizationId: "org_1",
+        pendingPaymentIntentId: "pi_1",
+      });
+      mocks.paymentIntentsRetrieve.mockResolvedValue({
+        id: "pi_1",
+        customer: "cus_1",
+        status: "requires_action",
+        client_secret: "pi_1_secret_abc",
+      });
+
+      const result = await applySetupCheckoutUpgrade({ organizationId: "org_1", checkoutSessionId: "cs_1" });
+
+      expect(result).toEqual({
+        mode: "immediate",
+        clientSecret: "pi_1_secret_abc",
+        requiresAction: true,
+        targetPlan: "pro",
+      });
+      expect(mocks.paymentIntentsRetrieve).toHaveBeenCalledWith("pi_1");
+      expect(mocks.customersUpdate).not.toHaveBeenCalled();
+      expect(mocks.subscriptionsUpdate).not.toHaveBeenCalled();
+      expect(mocks.subscriptionsCreate).not.toHaveBeenCalled();
+      expect(mocks.prismaOrganizationSetupCheckoutDeleteMany).not.toHaveBeenCalled();
+    });
+
+    test("a reload once its 3DS step is done changes nothing", async () => {
+      mockHobbySubscriptionForUpgrade();
+      mocks.checkoutSessionsRetrieve.mockResolvedValue(proSetupCheckout());
+      mocks.prismaOrganizationSetupCheckoutCreate.mockRejectedValueOnce(alreadyClaimed());
+      mocks.prismaOrganizationSetupCheckoutFindUnique.mockResolvedValue({
+        organizationId: "org_1",
+        pendingPaymentIntentId: "pi_1",
+      });
+      mocks.paymentIntentsRetrieve.mockResolvedValue({
+        id: "pi_1",
+        customer: "cus_1",
+        status: "succeeded",
+        client_secret: "pi_1_secret_abc",
+      });
+
+      const result = await applySetupCheckoutUpgrade({ organizationId: "org_1", checkoutSessionId: "cs_1" });
+
+      expect(result).toEqual(NO_SETUP_UPGRADE);
+      expect(mocks.customersUpdate).not.toHaveBeenCalled();
+      expect(mocks.subscriptionsUpdate).not.toHaveBeenCalled();
+    });
+
+    test("a reload never hands out a payment that belongs to another customer", async () => {
+      mockHobbySubscriptionForUpgrade();
+      mocks.checkoutSessionsRetrieve.mockResolvedValue(proSetupCheckout());
+      mocks.prismaOrganizationSetupCheckoutCreate.mockRejectedValueOnce(alreadyClaimed());
+      mocks.prismaOrganizationSetupCheckoutFindUnique.mockResolvedValue({
+        organizationId: "org_1",
+        pendingPaymentIntentId: "pi_1",
+      });
+      mocks.paymentIntentsRetrieve.mockResolvedValue({
+        id: "pi_1",
+        customer: "cus_other",
+        status: "requires_action",
+        client_secret: "pi_1_secret_abc",
+      });
+
+      const result = await applySetupCheckoutUpgrade({ organizationId: "org_1", checkoutSessionId: "cs_1" });
+
+      expect(result).toEqual(NO_SETUP_UPGRADE);
+    });
+
     test("a failed finalize gives the claim back, so a reload can retry", async () => {
       mockHobbySubscriptionForUpgrade();
       mocks.checkoutSessionsRetrieve.mockResolvedValue(proSetupCheckout());
@@ -4809,21 +4887,24 @@ describe("organization-billing", () => {
       });
       mocks.invoicesRetrieve.mockResolvedValue({
         id: "in_new",
-        confirmation_secret: { client_secret: "pi_new_secret" },
+        confirmation_secret: { client_secret: "pi_new_secret_abc" },
       });
 
       const result = await applySetupCheckoutUpgrade({ organizationId: "org_1", checkoutSessionId: "cs_1" });
 
       expect(result).toEqual({
         mode: "immediate",
-        clientSecret: "pi_new_secret",
+        clientSecret: "pi_new_secret_abc",
         requiresAction: true,
         targetPlan: "pro",
       });
-      // The claim is given back while 3DS is pending, so another reload can still answer it.
-      expect(mocks.prismaOrganizationSetupCheckoutDeleteMany).toHaveBeenCalledWith({
-        where: { checkoutSessionId: "cs_1", organizationId: "org_1" },
+      // The claim stays while 3DS is pending and remembers the payment, so a reload shows the same 3DS
+      // step instead of finalizing the session again.
+      expect(mocks.prismaOrganizationSetupCheckoutUpdate).toHaveBeenCalledWith({
+        where: { checkoutSessionId: "cs_1" },
+        data: { pendingPaymentIntentId: "pi_new" },
       });
+      expect(mocks.prismaOrganizationSetupCheckoutDeleteMany).not.toHaveBeenCalled();
       expect(mocks.subscriptionsUpdate).not.toHaveBeenCalledWith("sub_hobby", expect.anything());
       expect(mocks.subscriptionsCancel).not.toHaveBeenCalled();
       expect(mocks.subscriptionsCreate).not.toHaveBeenCalled();

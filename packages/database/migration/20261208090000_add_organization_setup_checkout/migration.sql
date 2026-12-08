@@ -1,6 +1,7 @@
 -- ENG-7090: each setup-mode Checkout upgrade is finalized once. Finalizing inserts the session's row
 -- before it changes the card or the plan; a second finalize of the same session hits the primary key and
--- does nothing. The previous release neither reads nor writes this table, so a rolling upgrade is safe.
+-- does nothing. While the upgrade payment waits for 3D Secure the row keeps that payment's id, so a reload
+-- shows the same step again. The previous release neither reads nor writes this table, so a rolling upgrade is safe.
 
 BEGIN;
 SET LOCAL lock_timeout = '5s';
@@ -9,6 +10,7 @@ CREATE TABLE IF NOT EXISTS "OrganizationSetupCheckout" (
     "checkout_session_id" TEXT NOT NULL,
     "organization_id" TEXT NOT NULL,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "pending_payment_intent_id" TEXT,
 
     CONSTRAINT "OrganizationSetupCheckout_pkey" PRIMARY KEY ("checkout_session_id")
 );

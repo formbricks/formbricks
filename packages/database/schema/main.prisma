@@ -942,10 +942,13 @@ model OrganizationBilling {
 /// @property checkoutSessionId - The Stripe Checkout session id (cs_...)
 /// @property organizationId - The organization the session upgraded
 model OrganizationSetupCheckout {
-  checkoutSessionId String       @id @map(name: "checkout_session_id")
-  organizationId    String       @map(name: "organization_id")
-  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  createdAt         DateTime     @default(now()) @map(name: "created_at")
+  checkoutSessionId      String       @id @map(name: "checkout_session_id")
+  organizationId         String       @map(name: "organization_id")
+  organization           Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt              DateTime     @default(now()) @map(name: "created_at")
+  /// The upgrade payment still waiting for 3D Secure, so a reload shows that step again instead of
+  /// finalizing the session a second time.
+  pendingPaymentIntentId String?      @map(name: "pending_payment_intent_id")
 
   @@index([organizationId])
 }
