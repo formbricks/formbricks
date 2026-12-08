@@ -9,7 +9,10 @@ import {
   listShadowingNames,
 } from "@formbricks/types/embedded-data-resolver";
 import { InvalidInputError } from "@formbricks/types/errors";
+import { type TI18nString } from "@formbricks/types/i18n";
 import { TResponseFilterCriteria, TResponseStatusFilter } from "@formbricks/types/responses";
+import { type TEarlierLabels } from "@formbricks/types/surveys/earlier-labels";
+import { findByLocalizedLabel, getAllLocalizedLabels } from "@formbricks/types/surveys/localized-label";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { buildShownFilterClauses } from "./shown-filter";
@@ -470,6 +473,63 @@ const writeInEntryClause = (
   };
 };
 
+/** An option a filter names by text: a choice, a ranking option, a matrix row or column. */
+type TTextOption = { id: string; label?: TI18nString; earlierLabels?: TEarlierLabels };
+
+type TFilterElement = ReturnType<typeof getElementsFromBlocks>[number] | undefined;
+
+/** Every text an answer may hold for an option: its text in each language and its earlier texts (ADR 0069). */
+const optionTexts = (option: TTextOption): string[] => [
+  ...new Set([...getAllLocalizedLabels(option.label), ...Object.values(option.earlierLabels ?? {}).flat()]),
+];
+
+/** The options of an element whose answers store option texts, which an option filter names. */
+const textOptionsOf = (element: TFilterElement): readonly TTextOption[] =>
+  element?.type === "multipleChoiceMulti" ||
+  element?.type === "multipleChoiceSingle" ||
+  element?.type === "ranking"
+    ? element.choices
+    : [];
+
+/**
+ * The texts an answer may store a filter value as: every text of the option the value names, so an
+ * answer given in another language or before an editor changed the text matches. A value that names
+ * no option (a number, an id, a text no option has) is matched as itself.
+ */
+const storedTextsOf = <TValue extends string | number>(
+  options: readonly TTextOption[],
+  value: TValue
+): (TValue | string)[] => {
+  const option = typeof value === "string" ? findByLocalizedLabel(options, value, "default") : undefined;
+  return option ? optionTexts(option) : [value];
+};
+
+/**
+ * "The answer holds each of `values`": one `array_contains` for the values stored only as themselves,
+ * and for a value whose option has other texts, any one of them.
+ */
+const containsEachClauses = (
+  key: string,
+  options: readonly TTextOption[],
+  values: (string | number)[],
+  spend: (count: number) => void
+): Prisma.ResponseWhereInput[] => {
+  const plain: (string | number)[] = [];
+  const alternatives: (string | number)[][] = [];
+  for (const value of values) {
+    const texts = storedTextsOf(options, value);
+    if (texts.length === 1 && texts[0] === value) plain.push(value);
+    else alternatives.push(texts);
+  }
+  spend(alternatives.reduce((count, texts) => count + texts.length, 0));
+  return [
+    ...(plain.length > 0 ? [{ data: { path: [key], array_contains: plain } }] : []),
+    ...alternatives.map((texts) => ({
+      OR: texts.map((text) => ({ data: { path: [key], array_contains: [text] } })),
+    })),
+  ];
+};
+
 /**
  * "Includes all" of a multi answer. Other is never stored as such: the answer holds the typed text
  * instead, so Other among the values means "has a write-in", next to the predefined values it must
@@ -477,27 +537,23 @@ const writeInEntryClause = (
  */
 const includesAllClauses = (
   key: string,
-  element: ReturnType<typeof getElementsFromBlocks>[number] | undefined,
+  element: TFilterElement,
   values: (string | number)[],
   spend: (count: number) => void
 ): Prisma.ResponseWhereInput[] => {
-  if (element?.type !== "multipleChoiceMulti") return [{ data: { path: [key], array_contains: values } }];
+  if (element?.type !== "multipleChoiceMulti" || values.length === 0) {
+    return [{ data: { path: [key], array_contains: values } }];
+  }
   const otherChoice = element.choices.find((choice) => choice.id === "other");
-  const otherLabels = new Set(otherChoice ? Object.values(otherChoice.label) : []);
+  const otherLabels = new Set(otherChoice ? optionTexts(otherChoice) : []);
   const predefined = values.filter((value) => !otherLabels.has(String(value)));
-  if (predefined.length === values.length) return [{ data: { path: [key], array_contains: values } }];
+  const options = element.choices.filter((choice) => choice.id !== "other");
+  const containsEach = containsEachClauses(key, options, predefined, spend);
+  if (predefined.length === values.length) return containsEach;
 
-  const predefinedLabels = [
-    ...new Set(
-      element.choices
-        .filter((choice) => choice.id !== "other")
-        .flatMap((choice) => Object.values(choice.label))
-    ),
-  ];
-  return [
-    ...(predefined.length > 0 ? [{ data: { path: [key], array_contains: predefined } }] : []),
-    writeInEntryClause(key, element.choices.length, predefinedLabels, spend),
-  ];
+  // An earlier text is a predefined option's, not a write-in (ADR 0069).
+  const predefinedLabels = [...new Set(options.flatMap(optionTexts))];
+  return [...containsEach, writeInEntryClause(key, element.choices.length, predefinedLabels, spend)];
 };
 
 /** Whether the filter selects Low quality responses, by `outcome` or as one of several `statuses`. */
@@ -866,14 +922,18 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
             // Deduplicated: a choice left untranslated carries the same text under every language
             // key, and `{ not: label }` twice is the same clause twice. Charging it once per language
             // spent the budget on nothing (ENG-3161 review).
+            //
+            // A selected option drops out with every text it has, so an answer holding it in another
+            // language or by an earlier text matches; any other option's earlier text is predefined,
+            // not a write-in (ADR 0069).
             const predefinedLabelSet = new Set<string>();
+            const selectedIds = new Set(
+              [...values].map((value) => findByLocalizedLabel(element.choices, value, "default")?.id)
+            );
 
             element.choices.forEach((choice) => {
-              Object.values(choice.label).forEach((label) => {
-                if (!values.has(label)) {
-                  predefinedLabelSet.add(label);
-                }
-              });
+              if (selectedIds.has(choice.id)) return;
+              optionTexts(choice).forEach((label) => predefinedLabelSet.add(label));
             });
 
             const predefinedLabels = [...predefinedLabelSet];
@@ -917,11 +977,14 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
               });
             }
           } else {
-            // Two clauses per selected value: the array shape and the scalar shape.
-            spend(val.value.length * 2);
+            // Every text of each selected option (ADR 0069), two clauses per text: the array shape
+            // and the scalar shape.
+            const options = textOptionsOf(element);
+            const texts = [...new Set(val.value.flatMap((value) => storedTextsOf(options, value)))];
+            spend(texts.length * 2);
 
             data.push({
-              OR: val.value.map((value: string | number) => ({
+              OR: texts.map((value: string | number) => ({
                 OR: [
                   {
                     data: {
@@ -993,10 +1056,16 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
           });
           break;
         case "matrix": {
-          const rows = Object.entries(val.value);
-          spend(rows.length);
-          for (const [rowLabel, column] of rows) {
-            data.push({ data: { path: [key, rowLabel], equals: column } });
+          // A row and a column match by any of their texts, earlier texts included (ADR 0069).
+          const matrix = element?.type === "matrix" ? element : undefined;
+          for (const [rowLabel, column] of Object.entries(val.value)) {
+            const rowKeys = matrix ? storedTextsOf(matrix.rows, rowLabel) : [rowLabel];
+            const columnTexts = matrix ? storedTextsOf(matrix.columns, column) : [column];
+            spend(rowKeys.length * columnTexts.length);
+            const cells = rowKeys.flatMap((rowKey) =>
+              columnTexts.map((text) => ({ data: { path: [key, rowKey], equals: text } }))
+            );
+            data.push(cells.length === 1 ? cells[0] : { OR: cells });
           }
           break;
         }
