@@ -16,6 +16,7 @@ const SINGLE_ID = "qSingle";
 const MATRIX_ID = "qMatrix";
 const RANKING_ID = "qRanking";
 const COLOR_ID = "qColor";
+const COLORS_ID = "colors";
 
 const apple = {
   id: "apple",
@@ -23,6 +24,13 @@ const apple = {
   earlierLabels: { default: ["Pear"] },
 };
 const banana = { id: "banana", label: { default: "Banana", de: "Banane" } };
+
+// "Rot" is one option's German text and the other's default one (ADR 0069 review).
+const COLOR_CHOICES = [
+  { id: "red", label: { default: "Red", de: "Rot" } },
+  { id: "rot", label: { default: "Rot", de: "Drehung" } },
+  { id: "other", label: { default: "Other", de: "Andere" } },
+];
 
 const BLOCKS = [
   {
@@ -69,16 +77,20 @@ const BLOCKS = [
         choices: [apple, banana, { id: "cherry", label: { default: "Cherry" } }],
       },
       {
-        // "Rot" is one option's German text and the other's default one (ADR 0069 review).
         id: COLOR_ID,
         type: "multipleChoiceSingle",
         headline: { default: "Colour" },
         required: false,
         shuffleOption: "none",
-        choices: [
-          { id: "red", label: { default: "Red", de: "Rot" } },
-          { id: "rot", label: { default: "Rot", de: "Drehung" } },
-        ],
+        choices: COLOR_CHOICES,
+      },
+      {
+        id: COLORS_ID,
+        type: "multipleChoiceMulti",
+        headline: { default: "Colours" },
+        required: false,
+        shuffleOption: "none",
+        choices: COLOR_CHOICES,
       },
     ],
   },
@@ -110,6 +122,10 @@ const CASES: { name: string; data: Record<string, unknown>; language?: string | 
   { name: "colour: red in german", data: { [COLOR_ID]: "Rot" }, language: "DE" },
   { name: "colour: rot in default", data: { [COLOR_ID]: "Rot" }, language: null },
   { name: "colour: red in default", data: { [COLOR_ID]: "Red" }, language: "en" },
+  { name: "colour: write-in", data: { [COLOR_ID]: "Blue" }, language: null },
+  { name: "colours: red in german", data: { [COLORS_ID]: ["Rot"] }, language: "de" },
+  { name: "colours: rot in default", data: { [COLORS_ID]: ["Rot"] }, language: null },
+  { name: "colours: write-in", data: { [COLORS_ID]: ["Blau"] }, language: "de" },
 ];
 
 let surveyId: string;
@@ -196,6 +212,21 @@ describe("option filters with earlier texts (ADR 0069)", () => {
     expect(await matchingNames({ data: { [COLOR_ID]: { op: "includesOne", value: ["Rot"] } } })).toEqual([
       "colour: rot in default",
     ]);
+  });
+
+  test("with Other selected, an option's text excludes an answer only in the languages it names it", async () => {
+    expect(
+      await matchingNames({ data: { [COLOR_ID]: { op: "includesOne", value: ["Red", "Other"] } } })
+    ).toEqual(["colour: red in default", "colour: red in german", "colour: write-in"]);
+    expect(
+      await matchingNames({ data: { [COLOR_ID]: { op: "includesOne", value: ["Rot", "Other"] } } })
+    ).toEqual(["colour: rot in default", "colour: write-in"]);
+    expect(
+      await matchingNames({ data: { [COLORS_ID]: { op: "includesOne", value: ["Red", "Other"] } } })
+    ).toEqual(["colours: red in german", "colours: write-in"]);
+    expect(
+      await matchingNames({ data: { [COLORS_ID]: { op: "includesOne", value: ["Rot", "Other"] } } })
+    ).toEqual(["colours: rot in default", "colours: write-in"]);
   });
 
   test("a matrix filter finds a row and column by their earlier texts", async () => {

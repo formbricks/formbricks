@@ -15,12 +15,15 @@ import { TSurvey } from "@formbricks/types/surveys/types";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import {
   type TFilterElement,
+  type TStoredText,
   containsEachClauses,
   filterLanguagesOf,
   matrixClauses,
+  notStoredAt,
   optionTexts,
   storedTextsOf,
   textOptionsOf,
+  textsOfOptionsOtherThan,
   whereStored,
 } from "./option-text-filter";
 import { buildShownFilterClauses } from "./shown-filter";
@@ -466,16 +469,20 @@ const createClauseBudget = (): ((count: number) => void) => {
 const writeInEntryClause = (
   key: string,
   choiceCount: number,
-  predefinedLabels: readonly string[],
+  predefinedTexts: readonly TStoredText<string>[],
   spend: (count: number) => void
 ): Prisma.ResponseWhereInput => {
   const positions = choiceCount + OTHER_WRITE_IN_PROBE_SLACK;
-  spend(positions * (predefinedLabels.length + 1));
+  spend(positions * (predefinedTexts.length + 1));
   return {
     OR: Array.from({ length: positions }, (_unused, index) => ({
       AND: [
         { data: { path: [key, String(index)], not: Prisma.DbNull } },
-        ...predefinedLabels.map((label) => ({ data: { path: [key, String(index)], not: label } })),
+        ...predefinedTexts.map((stored) =>
+          stored.where
+            ? notStoredAt([key, String(index)], stored)
+            : { data: { path: [key, String(index)], not: stored.text } }
+        ),
       ],
     })),
   };
@@ -504,8 +511,8 @@ const includesAllClauses = (
   if (predefined.length === values.length) return containsEach;
 
   // An earlier text is a predefined option's, not a write-in (ADR 0069).
-  const predefinedLabels = [...new Set(options.flatMap(optionTexts))];
-  return [...containsEach, writeInEntryClause(key, element.choices.length, predefinedLabels, spend)];
+  const predefinedTexts = [...new Set(options.flatMap(optionTexts))].map((text) => ({ text }));
+  return [...containsEach, writeInEntryClause(key, element.choices.length, predefinedTexts, spend)];
 };
 
 /** Whether the filter selects Low quality responses, by `outcome` or as one of several `statuses`. */
@@ -878,18 +885,13 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
             //
             // A selected option drops out with every text it has, so an answer holding it in another
             // language or by an earlier text matches; any other option's earlier text is predefined,
-            // not a write-in (ADR 0069).
-            const predefinedLabelSet = new Set<string>();
+            // not a write-in (ADR 0069). Each text excludes an answer only in the response languages
+            // where it names an unselected option: "Rot" may be a selected option's German text and
+            // another option's default one.
             const selectedIds = new Set(
               [...values].map((value) => findByLocalizedLabel(element.choices, value, "default")?.id)
             );
-
-            element.choices.forEach((choice) => {
-              if (selectedIds.has(choice.id)) return;
-              optionTexts(choice).forEach((label) => predefinedLabelSet.add(label));
-            });
-
-            const predefinedLabels = [...predefinedLabelSet];
+            const predefinedLabels = textsOfOptionsOtherThan(element.choices, selectedIds, languages);
 
             if (element.type === "multipleChoiceMulti") {
               // A multi answer is a string[] of the chosen labels, with the "Other" write-in stored
@@ -918,16 +920,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
               // expressible and stays linear in the label count.
               spend(predefinedLabels.length);
 
-              data.push({
-                AND: predefinedLabels.map((label) => ({
-                  NOT: {
-                    data: {
-                      path: [key],
-                      equals: label,
-                    },
-                  },
-                })),
-              });
+              data.push({ AND: predefinedLabels.map((stored) => notStoredAt([key], stored)) });
             }
           } else {
             // Every text of each selected option (ADR 0069), two clauses per text: the array shape

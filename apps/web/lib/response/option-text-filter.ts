@@ -48,7 +48,8 @@ export type TStoredText<TValue> = { text: TValue | string; where?: Prisma.Respon
 /**
  * The response languages in which `text` names `option`, read the way the summary reads it
  * (`findByLocalizedLabel` in the response's language): two options may share a text across languages,
- * say "Rot" as one's German text and another's default one. `null` when it names it in none.
+ * say "Rot" as one's German text and another's default one. `null` when it names it in none. Null-safe,
+ * so it can be negated: a response without a language is in the default language, never in another.
  */
 const languageWhere = (
   options: readonly TTextOption[],
@@ -63,8 +64,21 @@ const languageWhere = (
     return { OR: [{ language: null }, { NOT: { language: { in: elsewhere, mode: "insensitive" } } }] };
   }
   const named = languages.filter(names);
-  return named.length === 0 ? null : { language: { in: named, mode: "insensitive" } };
+  if (named.length === 0) return null;
+  return { AND: [{ NOT: { language: null } }, { language: { in: named, mode: "insensitive" } }] };
 };
+
+/** Every text of `option`, each under the response languages where it names that option. */
+const textsNaming = <TValue extends string | number = string>(
+  options: readonly TTextOption[],
+  option: TTextOption,
+  languages: readonly string[]
+): TStoredText<TValue>[] =>
+  optionTexts(option).flatMap((text) => {
+    const where = languageWhere(options, option, text, languages);
+    if (where === null) return [];
+    return where ? [{ text, where }] : [{ text }];
+  });
 
 /**
  * The texts an answer may store a filter value as: every text of the option the value names, so an
@@ -79,12 +93,30 @@ export const storedTextsOf = <TValue extends string | number>(
 ): TStoredText<TValue>[] => {
   const option = typeof value === "string" ? findByLocalizedLabel(options, value, "default") : undefined;
   if (!option) return [{ text: value }];
-  return optionTexts(option).flatMap((text) => {
-    const where = languageWhere(options, option, text, languages);
-    if (where === null) return [];
-    return where ? [{ text, where }] : [{ text }];
-  });
+  return textsNaming<TValue>(options, option, languages);
 };
+
+/**
+ * The texts that name an option other than `selectedIds`, each under the response languages where it
+ * does: an answer holding one holds that option, not a selected one or a write-in.
+ */
+export const textsOfOptionsOtherThan = (
+  options: readonly TTextOption[],
+  selectedIds: ReadonlySet<string | undefined>,
+  languages: readonly string[]
+): TStoredText<string>[] => [
+  ...new Map(
+    options
+      .filter((option) => !selectedIds.has(option.id))
+      .flatMap((option) => textsNaming(options, option, languages))
+      .map((stored) => [JSON.stringify(stored), stored])
+  ).values(),
+];
+
+/** "The answer at `path` is not `stored`", where it names its option: outside those languages, it is not. */
+export const notStoredAt = (path: string[], stored: TStoredText<string>): Prisma.ResponseWhereInput => ({
+  NOT: whereStored(stored, { data: { path, equals: stored.text } }),
+});
 
 /** `clause` for a stored text, narrowed to the response languages where the text names its option. */
 export const whereStored = (
