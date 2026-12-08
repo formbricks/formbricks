@@ -33,16 +33,9 @@ describe("sanitizeTranslationCell", () => {
   });
 
   test("keeps tagless rich text as the characters the respondent should read", () => {
-    const lessThan = rich("5 < 10");
-    if ("tooLong" in lessThan) throw new Error("unexpected tooLong");
-    // A paragraph, so the renderer shows the characters rather than the entities `5 &lt; 10`.
-    expect(lessThan.value).toBe("<p>5 &lt; 10</p>");
-    expect(getTextContent(lessThan.value)).toBe("5 < 10");
-    expect(lessThan.issues).toEqual([]);
-
-    const ampersand = rich("5 < 10 & more");
-    if ("tooLong" in ampersand) throw new Error("unexpected tooLong");
-    expect(getTextContent(ampersand.value)).toBe("5 < 10 & more");
+    // Plain words stay plain: the renderer shows them as text, and the entities never reach it.
+    expect(rich("5 < 10")).toEqual({ value: "5 < 10", issues: [] });
+    expect(rich("5 < 10 & more")).toEqual({ value: "5 < 10 & more", issues: [] });
   });
 
   test("keeps entity-encoded markup literal, so it cannot become markup", () => {
@@ -50,6 +43,8 @@ describe("sanitizeTranslationCell", () => {
     // different profile and would fetch; inside a paragraph the escaped form stays the text it was.
     const bold = rich("&lt;b&gt;bold&lt;/b&gt;");
     if ("tooLong" in bold) throw new Error("unexpected tooLong");
+    // Wrapped, not decoded: the renderer shows the literal markup the translator wrote.
+    expect(bold.value).toBe("<p>&lt;b&gt;bold&lt;/b&gt;</p>");
     expect(getTextContent(bold.value)).toBe("<b>bold</b>");
     expect(bold.issues).toEqual([]);
 
