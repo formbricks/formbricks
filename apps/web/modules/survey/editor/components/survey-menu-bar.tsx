@@ -582,7 +582,7 @@ export const SurveyMenuBar = ({
     if (lockDetails === null) return errorMessage;
     // The same comparison the server made, rendered with the editor's translated explanations; the server's
     // own sentence (English, with internal IDs) is the fallback when this one finds nothing.
-    const violations = getPublishedLockViolations(survey, localSurvey);
+    const violations = getPublishedLockViolations(survey, localSurvey, { unlockedOptionTexts });
     return t("workspace.surveys.edit.published_survey_locked", {
       details: violations.length > 0 ? describeLockRefusal(violations, localSurvey, t) : lockDetails,
     });

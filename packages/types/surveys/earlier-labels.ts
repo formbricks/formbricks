@@ -12,23 +12,29 @@
  * Pure and Zod-free over loosely typed input, like `./published-lock`, so the server and the editor
  * share it.
  */
+import type { TOptionListKey } from "./show-if";
 
 /** Per option and language. A rename past it is refused by the published lock (`option_text_rename_limit`). */
 export const MAX_EARLIER_LABELS_PER_LANGUAGE = 20;
 
 export type TEarlierLabels = Record<string, string[]>;
 
-export const OPTION_LIST_KEYS = ["choices", "rows", "columns"] as const;
+export type { TOptionListKey };
 
-export type TOptionListKey = (typeof OPTION_LIST_KEYS)[number];
+/** The lists an element keeps its options in: choices (and ranking items), matrix rows and columns. */
+export const OPTION_LIST_KEYS = ["choices", "rows", "columns"] as const satisfies readonly TOptionListKey[];
 
-type TRecord = Record<string, unknown>;
+export type TRecord = Record<string, unknown>;
 
-const isRecord = (value: unknown): value is TRecord =>
+export const isRecord = (value: unknown): value is TRecord =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** How texts are compared everywhere an answer is matched to an option (the export's matcher too). */
 export const normalizeOptionText = (text: string): string => text.normalize("NFC").trim();
+
+/** An option's earlier texts in `language` (the language code, `default` included). */
+export const earlierTextsIn = (earlierLabels: TEarlierLabels | undefined, language: string): string[] =>
+  new Map(Object.entries(earlierLabels ?? {})).get(language) ?? [];
 
 /** The option's stored earlier texts, keeping only well-formed, non-empty strings. */
 export const earlierLabelsOf = (option: unknown): TEarlierLabels => {
@@ -42,7 +48,8 @@ export const earlierLabelsOf = (option: unknown): TEarlierLabels => {
   return result;
 };
 
-const labelOf = (option: TRecord): Record<string, string> =>
+/** An option's label as plain text per language, leaving out anything that is not a string. */
+export const labelOf = (option: TRecord): Record<string, string> =>
   isRecord(option.label)
     ? Object.fromEntries(
         Object.entries(option.label).filter(
@@ -74,7 +81,7 @@ export const nextEarlierLabels = (
     for (const [language, storedText] of Object.entries(labelOf(storedOption))) {
       const nextText = textIn(nextLabel, language);
       if (storedText.trim() === "" || nextText === undefined || nextText === storedText) continue;
-      const list = new Map(Object.entries(earlier)).get(language) ?? [];
+      const list = earlierTextsIn(earlier, language);
       if (!list.some((text) => sameText(text, storedText))) earlier[language] = [...list, storedText];
     }
   }

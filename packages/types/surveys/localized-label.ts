@@ -1,5 +1,5 @@
 import type { TI18nString } from "../i18n";
-import type { TEarlierLabels } from "./earlier-labels";
+import { type TEarlierLabels, earlierTextsIn } from "./earlier-labels";
 
 /**
  * Answers name single and multi select, ranking and matrix options by their label in the language
@@ -27,10 +27,6 @@ export const getAllLocalizedLabels = (value: TI18nString | undefined): string[] 
     (label): label is string => typeof label === "string" && label.trim() !== ""
   );
 
-/** An item's earlier texts in `languageId`. */
-const earlierIn = (earlierLabels: TEarlierLabels | undefined, languageId: string): string[] =>
-  new Map(Object.entries(earlierLabels ?? {})).get(languageId) ?? [];
-
 /** Every earlier text an item has, in every language. */
 const allEarlier = (earlierLabels: TEarlierLabels | undefined): string[] =>
   Object.values(earlierLabels ?? {}).flat();
@@ -45,7 +41,7 @@ export const findByLocalizedLabel = <TItem extends { label?: TI18nString; earlie
   languageId: string
 ): TItem | undefined =>
   items.find((item) => getLabelInLanguage(item.label, languageId) === value) ??
-  items.find((item) => earlierIn(item.earlierLabels, languageId).includes(value)) ??
+  items.find((item) => earlierTextsIn(item.earlierLabels, languageId).includes(value)) ??
   items.find((item) => getAllLocalizedLabels(item.label).includes(value)) ??
   items.find((item) => allEarlier(item.earlierLabels).includes(value));
 
@@ -62,7 +58,7 @@ export const findMatrixRowKey = (
 ): string | undefined =>
   [
     getLabelInLanguage(rowLabel, languageId),
-    ...earlierIn(earlierLabels, languageId),
+    ...earlierTextsIn(earlierLabels, languageId),
     ...getAllLocalizedLabels(rowLabel),
     ...allEarlier(earlierLabels),
   ].find((label) => label in answer);

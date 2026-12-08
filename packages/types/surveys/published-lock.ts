@@ -25,6 +25,10 @@ import {
   MAX_EARLIER_LABELS_PER_LANGUAGE,
   type TEarlierLabels,
   type TOptionListKey,
+  type TRecord,
+  earlierTextsIn,
+  isRecord,
+  labelOf,
   nextEarlierLabels,
   normalizeOptionText,
 } from "./earlier-labels";
@@ -49,6 +53,10 @@ export type TPublishedLockViolation = {
   languageCode?: string;
   /** Only for `option_text_reused`: the text another option of the question has or had. */
   text?: string;
+  /** Only for `option_text_reused`: that other option's current text in the same language. */
+  otherOptionText?: string;
+  /** Only for `option_text_changed`: the `unlockedOptionTexts` entry that lets this text change. */
+  unlock?: TUnlockedOptionText;
   message: string;
 };
 
@@ -80,19 +88,18 @@ export type TPublishedLockOptions = {
   unlockedOptionTexts?: readonly TUnlockedOptionText[];
 };
 
-const unlockKey = (elementId: string, list: string, optionId: string, language: string): string =>
+const unlockKey = ({ elementId, list, optionId, language }: TUnlockedOptionText): string =>
   JSON.stringify([elementId, list, optionId, language]);
+
+/** Whether two unlock entries name the same option text. The one comparison the lock and the editor share. */
+export const isSameUnlockedOptionText = (a: TUnlockedOptionText, b: TUnlockedOptionText): boolean =>
+  unlockKey(a) === unlockKey(b);
 
 const OPTION_LISTS = [
   { key: "choices", noun: "option" },
   { key: "rows", noun: "row" },
   { key: "columns", noun: "column" },
-] as const;
-
-type TRecord = Record<string, unknown>;
-
-const isRecord = (value: unknown): value is TRecord =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
+] as const satisfies readonly { key: TOptionListKey; noun: string }[];
 
 type TLocatedElement = { raw: TRecord; id: string; blockIndex: number; elementIndex: number };
 
@@ -122,13 +129,6 @@ const codeOf = (value: unknown): string | undefined => (typeof value === "string
 const isCodeChange = (storedCode: string, nextCode: unknown): boolean => {
   const next = codeOf(nextCode);
   return next !== undefined && next !== storedCode;
-};
-
-const labelOf = (option: TRecord): Record<string, string> => {
-  if (!isRecord(option.label)) return {};
-  return Object.fromEntries(
-    Object.entries(option.label).filter((entry): entry is [string, string] => typeof entry[1] === "string")
-  );
 };
 
 type TOptionList = (typeof OPTION_LISTS)[number];
@@ -185,10 +185,9 @@ const checkOptionLabels = (
     if (storedText.trim() === "" || nextLabel[languageCode] === storedText) continue;
     const path = [...optionPath, "label", languageCode];
     const nextText = nextLabel[languageCode];
+    const unlock: TUnlockedOptionText = { elementId, list: list.key, optionId, language: languageCode };
     const isUnlocked =
-      unlocked.has(unlockKey(elementId, list.key, optionId, languageCode)) &&
-      typeof nextText === "string" &&
-      nextText.trim() !== "";
+      unlocked.has(unlockKey(unlock)) && typeof nextText === "string" && nextText.trim() !== "";
 
     if (!isUnlocked) {
       violations.push({
@@ -197,13 +196,14 @@ const checkOptionLabels = (
         elementId,
         optionId,
         languageCode,
+        unlock,
         message: `The ${languageName(languageCode)} text of ${list.noun} "${optionId}" in question "${elementId}" cannot be changed after the survey is published.`,
       });
       continue;
     }
 
     earlier ??= nextEarlierLabels(storedOption, nextOption, true);
-    const earlierCount = new Map(Object.entries(earlier)).get(languageCode)?.length ?? 0;
+    const earlierCount = earlierTextsIn(earlier, languageCode).length;
     if (earlierCount > MAX_EARLIER_LABELS_PER_LANGUAGE) {
       violations.push({
         kind: "option_text_rename_limit",
@@ -263,6 +263,8 @@ const checkOptionTextReuse = (
       );
       if (!clash) continue;
       const otherId = typeof clash.option.id === "string" ? clash.option.id : "?";
+      const otherLabel = labelOf(clash.option);
+      const otherOptionText = otherLabel[languageCode] || otherLabel.default || otherId;
       const how = clash.byLanguage.get(languageCode)?.get(normalized) === "earlier" ? "an earlier" : "the";
       violations.push({
         kind: "option_text_reused",
@@ -271,6 +273,7 @@ const checkOptionTextReuse = (
         optionId: option.id,
         languageCode,
         text,
+        otherOptionText,
         message: `"${text}" is ${how} ${languageName(languageCode)} text of ${list.noun} "${otherId}" in question "${elementId}", so ${list.noun} "${option.id}" cannot use it: answers given with it would match both.`,
       });
     }
@@ -346,11 +349,7 @@ export const getPublishedLockViolations = (
 ): TPublishedLockViolation[] => {
   if (stored.status === "draft") return [];
 
-  const unlocked = new Set(
-    (options.unlockedOptionTexts ?? []).map((entry) =>
-      unlockKey(entry.elementId, entry.list, entry.optionId, entry.language)
-    )
-  );
+  const unlocked = new Set((options.unlockedOptionTexts ?? []).map((entry) => unlockKey(entry)));
 
   const nextElements = collectElements(next.blocks);
   const violations: TPublishedLockViolation[] = [];

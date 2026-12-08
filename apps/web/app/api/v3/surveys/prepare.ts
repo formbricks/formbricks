@@ -339,14 +339,21 @@ export function getPublishedLockIssues(
   const unlocked = unlockedOptionTexts.map((entry) =>
     isDefaultLanguage(entry.language) ? { ...entry, language: "default" } : entry
   );
+  // The document keys the default language's text as `default`; the wire speaks its language code.
+  const wireLanguage = (language: string) =>
+    language === "default" ? currentDocument.defaultLanguage : language;
+  // A refused option text names the entry that unlocks it, so an agent can ask the person and retry.
+  const reasonOf = ({ message, unlock }: TPublishedLockViolation) =>
+    unlock
+      ? `${message} If the person agrees to change it, add ${JSON.stringify({ ...unlock, language: wireLanguage(unlock.language) })} to unlockedOptionTexts.`
+      : message;
   return getPublishedLockViolations(currentDocument, patchedDocument, { unlockedOptionTexts: unlocked }).map(
     (violation: TPublishedLockViolation): InvalidParam => ({
-      // The document keys the default language's text as `default`; the wire speaks its language code.
       name: (violation.languageCode === "default"
-        ? [...violation.path.slice(0, -1), currentDocument.defaultLanguage]
+        ? [...violation.path.slice(0, -1), wireLanguage("default")]
         : violation.path
       ).join("."),
-      reason: violation.message,
+      reason: reasonOf(violation),
       code: PUBLISHED_LOCK_INVALID_PARAM_CODES[violation.kind],
       identifier: violation.optionId ?? violation.elementId,
       referenceType: "element",

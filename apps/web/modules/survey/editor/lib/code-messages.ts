@@ -178,7 +178,10 @@ export const describeLockRefusal = (
     option_text_changed: () => t("workspace.surveys.edit.lock_explanation_option_text"),
     // ADR 0069: the one place the editor shows an earlier text.
     option_text_reused: (violation) =>
-      t("workspace.surveys.edit.lock_explanation_option_text_reused", { text: violation.text ?? "" }),
+      t("workspace.surveys.edit.lock_explanation_option_text_reused", {
+        text: violation.text ?? "",
+        option: violation.otherOptionText ?? "",
+      }),
     option_text_rename_limit: () =>
       t("workspace.surveys.edit.lock_explanation_option_text_rename_limit", {
         max: MAX_EARLIER_LABELS_PER_LANGUAGE,

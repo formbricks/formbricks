@@ -275,7 +275,7 @@ export async function saveSurveyOperation({
  * the route itself.
  */
 export async function saveSurveyDraftOperation({
-  body: { unlockedOptionTexts, ...body },
+  body,
   ...context
 }: TSaveContext & { body: TSurveyDraftSaveBody }): Promise<Response> {
   // `ZSurveyDraft` checks the structure a draft needs; the rest is checked in full on publish.
@@ -286,7 +286,7 @@ export async function saveSurveyDraftOperation({
     if (scope instanceof Response) return scope;
     const { userId, organizationId, oldSurvey } = scope;
 
-    const saved = await updateSurveyDraft(survey, { ...(await writeOptions(scope)), unlockedOptionTexts });
+    const saved = await updateSurveyDraft(survey, await writeOptions(scope));
     if (context.auditLog) {
       context.auditLog.oldObject = oldSurvey;
       context.auditLog.newObject = saved;

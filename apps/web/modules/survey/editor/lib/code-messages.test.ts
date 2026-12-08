@@ -226,7 +226,7 @@ describe("describeLockRefusal", () => {
     expect(message).not.toContain("blocks");
   });
 
-  test("a reused text is named, and is the one place an earlier text shows in the editor (ADR 0069)", () => {
+  test("a reused text and the option that has or had it are named: the one place an earlier text shows in the editor (ADR 0069)", () => {
     const options = (second: Record<string, unknown>) => [
       {
         ...element("a", "q1"),
@@ -245,7 +245,7 @@ describe("describeLockRefusal", () => {
     });
 
     expect(describeLockRefusal(violations, next, t)).toBe(
-      `Fruit?: ${en.workspace.surveys.edit.lock_explanation_option_text_reused.replace("{text}", "Pear")}`
+      "Fruit?: “Pear” is or was the text of the option “Apple” in this question. Answers given with it would match both options, so choose a different text."
     );
   });
 });

@@ -5092,7 +5092,7 @@
         "lock_explanation_option_delete": "Options that existed when the survey was published cannot be deleted, so earlier answers keep their option. A scheduled survey locks when you schedule it. Add a new option instead.",
         "lock_explanation_option_text": "Answers are stored as the option text, so it is locked once a survey is published (a scheduled survey locks when you schedule it). Select the lock to unlock it: answers already given stay on the option.",
         "lock_explanation_option_text_rename_limit": "This option's text has been changed {max} times, the most a published survey keeps. Add a new option instead.",
-        "lock_explanation_option_text_reused": "“{text}” is or was the text of another option of this question. Answers given with it would match both options, so choose a different text.",
+        "lock_explanation_option_text_reused": "“{text}” is or was the text of the option “{option}” in this question. Answers given with it would match both options, so choose a different text.",
         "lock_explanation_type": "The type of a question cannot change once a survey is published, because earlier answers are stored in its shape. A scheduled survey locks when you schedule it. Add a new question instead.",
         "locked_after_publishing": "Locked after publishing",
         "logic_error_warning": "Changing will cause logic errors",

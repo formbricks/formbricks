@@ -86,14 +86,11 @@ export const saveSurvey = async (
   );
 
 /** Save a draft as it stands, from the draft save and the autosave. Answers the survey as stored. */
-export const saveSurveyDraft = async (
-  survey: TSurveyDraft,
-  unlockedOptionTexts: readonly TUnlockedOptionText[] = []
-): Promise<TSurvey> =>
+export const saveSurveyDraft = async (survey: TSurveyDraft): Promise<TSurvey> =>
   reviveSurveyDates(
     await sendApiRequest<unknown>(`${surveyPath(survey.id)}/draft`, {
       method: "PUT",
-      body: withUnlockedOptionTexts(survey, unlockedOptionTexts),
+      body: survey,
       timeoutMs: SURVEY_SAVE_TIMEOUT_MS,
     })
   );

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ZId } from "@formbricks/types/common";
+import { ZUnlockedOptionText } from "@formbricks/types/surveys/elements";
 import { ZSurvey } from "@formbricks/types/surveys/types";
 import {
   checkEntriesMax,
@@ -84,18 +85,7 @@ const reviveAndBound = (body: unknown, ctx: z.RefinementCtx): unknown => {
  * survey's own fields. The published lock lets exactly these change; the list's length is held by the
  * save's array caps (`./lib/limits.ts`).
  */
-export const ZUnlockedOptionTexts = z.array(
-  z
-    .object({
-      elementId: z.string().min(1),
-      list: z.enum(["choices", "rows", "columns"]),
-      optionId: z.string().min(1),
-      language: z.string().min(1),
-    })
-    .strict()
-);
-
-const ZUnlockedOptionTextsField = z.object({ unlockedOptionTexts: ZUnlockedOptionTexts.optional() });
+const ZUnlockedOptionTextsField = z.object({ unlockedOptionTexts: z.array(ZUnlockedOptionText).optional() });
 
 export const ZSurveySaveBody = z.preprocess(
   reviveAndBound,
@@ -107,10 +97,7 @@ export const ZSurveySaveBody = z.preprocess(
  * `updateSurveyDraftAction` it replaces took it (`ZSurveyDraft`): a draft may be incomplete, and is
  * checked in full when it is published.
  */
-export const ZSurveyDraftSaveBody = z.preprocess(
-  reviveAndBound,
-  z.intersection(ZSurveyDraft, ZUnlockedOptionTextsField)
-);
+export const ZSurveyDraftSaveBody = z.preprocess(reviveAndBound, ZSurveyDraft);
 
 export type TSurveySaveBody = z.infer<typeof ZSurveySaveBody>;
 export type TSurveyDraftSaveBody = z.infer<typeof ZSurveyDraftSaveBody>;

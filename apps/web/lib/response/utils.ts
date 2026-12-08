@@ -23,6 +23,7 @@ import {
   TSurveyMetaFieldFilter,
 } from "@formbricks/types/responses";
 import { formatFieldNameToTitleCase } from "@formbricks/types/safe-identifier";
+import { earlierTextsIn } from "@formbricks/types/surveys/earlier-labels";
 import {
   TSurveyElement,
   TSurveyMultipleChoiceElement,
@@ -114,13 +115,11 @@ export const getChoiceIdByValue = (
   // Response language first, then the default label (stored when a choice has no translation), then the
   // option's earlier texts in those two (ADR 0069). No cross-language fallback: free text that happens to
   // equal another language's label stays "other".
-  const earlierIn = (choice: (typeof element.choices)[number], key: string): string[] =>
-    new Map(Object.entries(choice.earlierLabels ?? {})).get(key) ?? [];
   const match =
     element.choices.find((choice) => choice.label[language] === value) ??
     element.choices.find((choice) => choice.label.default === value) ??
-    element.choices.find((choice) => earlierIn(choice, language).includes(value)) ??
-    element.choices.find((choice) => earlierIn(choice, "default").includes(value));
+    element.choices.find((choice) => earlierTextsIn(choice.earlierLabels, language).includes(value)) ??
+    element.choices.find((choice) => earlierTextsIn(choice.earlierLabels, "default").includes(value));
 
   return match?.id ?? "other";
 };

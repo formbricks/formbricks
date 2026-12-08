@@ -171,6 +171,8 @@ describe("getPublishedLockViolations: rejected edits", () => {
         optionId: "a",
         languageCode: "default",
         path: ["blocks", 0, "elements", 0, "choices", 0, "label", "default"],
+        // The entry a caller adds to `unlockedOptionTexts` to make this change.
+        unlock: { elementId: "q1", list: "choices", optionId: "a", language: "default" },
       },
     ]);
   });
@@ -546,6 +548,7 @@ describe("getPublishedLockViolations: unlocked option texts (ADR 0069)", () => {
         optionId: "b",
         languageCode: "default",
         text: "Pear",
+        otherOptionText: "Apple",
         path: ["blocks", 0, "elements", 0, "choices", 1, "label", "default"],
       },
     ]);

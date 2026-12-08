@@ -3,6 +3,7 @@ import type { TEmbeddedFieldsSurvey } from "@formbricks/types/embedded-data-reso
 import { TFeedbackSourceFormbricksMapping, THubFieldType } from "@formbricks/types/feedback-source";
 import { TResponse, TResponseData, TResponseDataValue } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
+import { earlierTextsIn } from "@formbricks/types/surveys/earlier-labels";
 import type {
   TSurveyElement,
   TSurveyElementChoice,
@@ -47,13 +48,13 @@ const findChoiceByLabel = <
   label: string,
   language: string
 ): T | undefined => {
-  // Then an earlier text in the response language (ADR 0069): the answer was given before an editor
-  // changed the option's text, and still belongs to it.
+  // Then an earlier text in the response language, or in the default language that a missing translation
+  // falls back to (ADR 0069): the answer was given before an editor changed the option's text, and still
+  // belongs to it. The same order as the CSV option-ID column (`getChoiceIdByValue`).
   return (
     choices.find((choice) => getChoiceLabel(choice, language) === label) ??
-    choices.find((choice) =>
-      (new Map(Object.entries(choice.earlierLabels ?? {})).get(language) ?? []).includes(label)
-    )
+    choices.find((choice) => earlierTextsIn(choice.earlierLabels, language).includes(label)) ??
+    choices.find((choice) => earlierTextsIn(choice.earlierLabels, "default").includes(label))
   );
 };
 

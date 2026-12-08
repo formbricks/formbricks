@@ -1324,27 +1324,33 @@ test.describe("Renaming an option on a live survey (ADR 0069)", () => {
     });
     await seedResponse({ surveyId: survey.id, data: { fruit: "Apple" } });
 
-    await page.goto(`/workspaces/${workspaceId}/surveys/${survey.id}/edit`);
-    await page.getByText(headline).first().click();
     const firstOption = page.locator("#choice-0");
-    await expect(firstOption).toBeDisabled();
 
-    await page.getByTestId("published-lock-optionText").first().click();
-    await expect(page.getByText("Unlock this text?")).toBeVisible();
-    await page.getByRole("button", { name: "Unlock", exact: true }).click();
+    await test.step("the option's text is locked until the editor confirms the unlock", async () => {
+      await page.goto(`/workspaces/${workspaceId}/surveys/${survey.id}/edit`);
+      await page.getByText(headline).first().click();
+      await expect(firstOption).toBeDisabled();
 
-    await expect(firstOption).toBeEnabled();
-    await firstOption.clear();
-    await firstOption.pressSequentially("Green apple");
-    // The option input hands its text to the editor after a short debounce; the preview shows it then.
-    await expect(page.locator("#survey-preview").getByText("Green apple", { exact: true })).toBeVisible();
-    await page.locator("[data-save-button]").click();
-    await expect(page.getByText("Changes saved")).toBeVisible();
+      await page.getByTestId("published-lock-optionText").first().click();
+      await expect(page.getByText("Unlock this text?")).toBeVisible();
+      await page.getByRole("button", { name: "Unlock", exact: true }).click();
+      await expect(firstOption).toBeEnabled();
+    });
 
-    await page.goto(`/workspaces/${workspaceId}/surveys/${survey.id}/summary`);
-    const greenApple = page.getByText("Green apple", { exact: true });
-    await expect(greenApple).toBeVisible();
-    await expect(page.getByText("1 selection", { exact: true }).first()).toBeVisible();
-    await expect(page.getByText("100%")).toBeVisible();
+    await test.step("the renamed text saves", async () => {
+      await firstOption.clear();
+      await firstOption.pressSequentially("Green apple");
+      // The option input hands its text to the editor after a short debounce; the preview shows it then.
+      await expect(page.locator("#survey-preview").getByText("Green apple", { exact: true })).toBeVisible();
+      await page.locator("[data-save-button]").click();
+      await expect(page.getByText("Changes saved")).toBeVisible();
+    });
+
+    await test.step("the earlier answer still counts on the renamed option", async () => {
+      await page.goto(`/workspaces/${workspaceId}/surveys/${survey.id}/summary`);
+      await expect(page.getByText("Green apple", { exact: true })).toBeVisible();
+      await expect(page.getByText("1 selection", { exact: true }).first()).toBeVisible();
+      await expect(page.getByText("100%")).toBeVisible();
+    });
   });
 });

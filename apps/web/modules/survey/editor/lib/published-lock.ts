@@ -1,4 +1,4 @@
-import type { TUnlockedOptionText } from "@formbricks/types/surveys/published-lock";
+import { type TUnlockedOptionText, isSameUnlockedOptionText } from "@formbricks/types/surveys/published-lock";
 import type { TOptionListKey } from "./element-codes";
 
 /**
@@ -80,12 +80,8 @@ export const getElementLock = (
     isTypeLocked: true,
     isOptionLocked: (list, optionId) => findStoredOption(stored, list, optionId) !== undefined,
     isOptionTextLocked: (list, optionId, languageCode) => {
-      const isUnlocked = unlockedOptionTexts.some(
-        (unlocked) =>
-          unlocked.elementId === elementId &&
-          unlocked.list === list &&
-          unlocked.optionId === optionId &&
-          unlocked.language === languageCode
+      const isUnlocked = unlockedOptionTexts.some((unlocked) =>
+        isSameUnlockedOptionText(unlocked, { elementId, list, optionId, language: languageCode })
       );
       if (isUnlocked) return false;
       const label = findStoredOption(stored, list, optionId)?.label;

@@ -19,7 +19,6 @@ import { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
 import { TSurveyQuota } from "@formbricks/types/quota";
 import { TSegment } from "@formbricks/types/segment";
 import type { TSurveyBlockLogic } from "@formbricks/types/surveys/blocks";
-import type { TUnlockedOptionText } from "@formbricks/types/surveys/published-lock";
 import {
   TSurvey,
   TSurveyEditorTabs,
@@ -64,7 +63,7 @@ import { FlowView } from "@/modules/survey/editor/components/flow-view";
 import { LoadingSkeleton } from "@/modules/survey/editor/components/loading-skeleton";
 import {
   OptionTextUnlocksProvider,
-  type TOptionTextUnlocks,
+  useOptionTextUnlocksState,
 } from "@/modules/survey/editor/components/option-text-unlocks-context";
 import { SettingsView } from "@/modules/survey/editor/components/settings-view";
 import { StylingView } from "@/modules/survey/editor/components/styling-view";
@@ -177,20 +176,6 @@ interface SurveyEditorProps {
   canEditBrandKits: boolean;
 }
 
-const withUnlockedOptionText = (
-  current: TUnlockedOptionText[],
-  unlocked: TUnlockedOptionText
-): TUnlockedOptionText[] =>
-  current.some(
-    (entry) =>
-      entry.elementId === unlocked.elementId &&
-      entry.list === unlocked.list &&
-      entry.optionId === unlocked.optionId &&
-      entry.language === unlocked.language
-  )
-    ? current
-    : [...current, unlocked];
-
 export const SurveyEditor = ({
   survey,
   workspace,
@@ -271,15 +256,7 @@ export const SurveyEditor = ({
   // server sent it and be sent back the same way, which is also what keeps that comparison honest.
   const [localSurvey, setLocalSurvey] = useState<TSurvey | null>(() => structuredClone(survey));
   // ADR 0069: option texts unlocked on a published survey stay unlocked until the editor reloads.
-  const [unlockedOptionTexts, setUnlockedOptionTexts] = useState<TUnlockedOptionText[]>([]);
-  const optionTextUnlocks = useMemo<TOptionTextUnlocks>(
-    () => ({
-      unlockedOptionTexts,
-      unlockOptionText: (unlocked) =>
-        setUnlockedOptionTexts((current) => withUnlockedOptionText(current, unlocked)),
-    }),
-    [unlockedOptionTexts]
-  );
+  const optionTextUnlocks = useOptionTextUnlocksState();
   // Only the preview trails; the editor panes keep reading `localSurvey` so input stays immediate.
   const debouncedPreviewSurvey = useDebouncedValue(localSurvey, PREVIEW_DEBOUNCE_MS);
   const { t, i18n } = useTranslation();

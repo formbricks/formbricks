@@ -4,6 +4,7 @@ import { ZCustomCssInput, ZCustomCssScope } from "@formbricks/types/custom-css";
 import { ZSegmentFilters } from "@formbricks/types/segment";
 import { ZShowConditions } from "@formbricks/types/show-conditions";
 import { ZSurveyBlockLogic, ZSurveyBlocks } from "@formbricks/types/surveys/blocks";
+import { ZUnlockedOptionText } from "@formbricks/types/surveys/elements";
 import { EXPRESSION_MAX_DEPTH } from "@formbricks/types/surveys/expressions";
 import {
   MAX_START_LOGIC_RULES,
@@ -1524,21 +1525,13 @@ function createV3SurveyDocumentShape(options?: TV3LanguageCompatibilityOptions, 
 
 /** How many option texts one PATCH may unlock: every option of a large survey in several languages. */
 export const V3_SURVEY_MAX_UNLOCKED_OPTION_TEXTS = 10_000;
-const V3_UNLOCK_ID_MAX_LENGTH = 128;
-
 /**
  * ADR 0069: the option texts the caller deliberately unlocked on a published survey. The published lock
  * lets exactly these change. `language` is the language code, the default language's included.
  */
-export const ZV3UnlockedOptionTexts = lengthBoundedArray(
-  z.strictObject({
-    elementId: z.string().min(1).max(V3_UNLOCK_ID_MAX_LENGTH),
-    list: z.enum(["choices", "rows", "columns"]),
-    optionId: z.string().min(1).max(V3_UNLOCK_ID_MAX_LENGTH),
-    language: z.string().min(1).max(V3_UNLOCK_ID_MAX_LENGTH),
-  }),
-  { max: V3_SURVEY_MAX_UNLOCKED_OPTION_TEXTS }
-);
+export const ZV3UnlockedOptionTexts = lengthBoundedArray(ZUnlockedOptionText, {
+  max: V3_SURVEY_MAX_UNLOCKED_OPTION_TEXTS,
+});
 
 function createV3SurveyPatchShape(options?: TV3LanguageCompatibilityOptions) {
   return {
@@ -1804,7 +1797,9 @@ export const ZV3EditSurveyBlocksBody = z.strictObject({
   }),
   expectedUpdatedAt: ZV3ExpectedUpdatedAt.optional(),
   // ADR 0069: as on the survey PATCH, the option texts the caller deliberately unlocked.
-  unlockedOptionTexts: ZV3UnlockedOptionTexts.optional(),
+  unlockedOptionTexts: ZV3UnlockedOptionTexts.optional().describe(
+    "On a published survey, the option texts the person agreed to change ({ elementId, list, optionId, language }); ask them first, since a changed option keeps its earlier answers. A refused option text names the entry to add."
+  ),
 });
 
 /**

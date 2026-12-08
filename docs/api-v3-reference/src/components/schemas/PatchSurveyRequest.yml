@@ -201,7 +201,7 @@ properties:
       On a published survey, the option texts the caller deliberately unlocked: each may change to
       another non-empty text in this request, and the option keeps the replaced text in
       `earlierLabels`, so earlier answers stay on it. Every other changed option text is still a
-      **422** `immutable_option_text`, whose `name` says which entry to add. A text that another option
+      **422** `immutable_option_text`, whose `reason` names the entry to add. A text that another option
       of the same list has or had in that language is a **422** `reused_option_text`. Ask the person
       before you unlock: changing what an option means can make earlier answers misleading. Not stored.
     items:

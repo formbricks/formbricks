@@ -1,7 +1,7 @@
 "use client";
 
-import { createContext, useContext } from "react";
-import type { TUnlockedOptionText } from "@formbricks/types/surveys/published-lock";
+import { createContext, useContext, useMemo, useState } from "react";
+import { type TUnlockedOptionText, isSameUnlockedOptionText } from "@formbricks/types/surveys/published-lock";
 
 export type TOptionTextUnlocks = {
   /**
@@ -21,3 +21,25 @@ export const OptionTextUnlocksProvider = OptionTextUnlocksContext.Provider;
 
 /** The editor's unlocked option texts; outside the editor there are none and nothing can be unlocked. */
 export const useOptionTextUnlocks = (): TOptionTextUnlocks => useContext(OptionTextUnlocksContext);
+
+const withUnlockedOptionText = (
+  current: TUnlockedOptionText[],
+  unlocked: TUnlockedOptionText
+): TUnlockedOptionText[] =>
+  current.some((entry) => isSameUnlockedOptionText(entry, unlocked)) ? current : [...current, unlocked];
+
+/**
+ * The editor's own unlock state, for `OptionTextUnlocksProvider`. Kept in memory only (ADR 0069): a reload
+ * locks every text again, and unlocking the same text twice keeps one entry.
+ */
+export const useOptionTextUnlocksState = (): TOptionTextUnlocks => {
+  const [unlockedOptionTexts, setUnlockedOptionTexts] = useState<TUnlockedOptionText[]>([]);
+  return useMemo(
+    () => ({
+      unlockedOptionTexts,
+      unlockOptionText: (unlocked) =>
+        setUnlockedOptionTexts((current) => withUnlockedOptionText(current, unlocked)),
+    }),
+    [unlockedOptionTexts]
+  );
+};

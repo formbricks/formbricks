@@ -9,12 +9,18 @@ import {
   listShadowingNames,
 } from "@formbricks/types/embedded-data-resolver";
 import { InvalidInputError } from "@formbricks/types/errors";
-import { type TI18nString } from "@formbricks/types/i18n";
 import { TResponseFilterCriteria, TResponseStatusFilter } from "@formbricks/types/responses";
-import { type TEarlierLabels } from "@formbricks/types/surveys/earlier-labels";
-import { findByLocalizedLabel, getAllLocalizedLabels } from "@formbricks/types/surveys/localized-label";
+import { findByLocalizedLabel } from "@formbricks/types/surveys/localized-label";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
+import {
+  type TFilterElement,
+  containsEachClauses,
+  matrixClauses,
+  optionTexts,
+  storedTextsOf,
+  textOptionsOf,
+} from "./option-text-filter";
 import { buildShownFilterClauses } from "./shown-filter";
 
 type TTypedFieldFilterCondition = NonNullable<TResponseFilterCriteria["reserved"]>[string];
@@ -473,63 +479,6 @@ const writeInEntryClause = (
   };
 };
 
-/** An option a filter names by text: a choice, a ranking option, a matrix row or column. */
-type TTextOption = { id: string; label?: TI18nString; earlierLabels?: TEarlierLabels };
-
-type TFilterElement = ReturnType<typeof getElementsFromBlocks>[number] | undefined;
-
-/** Every text an answer may hold for an option: its text in each language and its earlier texts (ADR 0069). */
-const optionTexts = (option: TTextOption): string[] => [
-  ...new Set([...getAllLocalizedLabels(option.label), ...Object.values(option.earlierLabels ?? {}).flat()]),
-];
-
-/** The options of an element whose answers store option texts, which an option filter names. */
-const textOptionsOf = (element: TFilterElement): readonly TTextOption[] =>
-  element?.type === "multipleChoiceMulti" ||
-  element?.type === "multipleChoiceSingle" ||
-  element?.type === "ranking"
-    ? element.choices
-    : [];
-
-/**
- * The texts an answer may store a filter value as: every text of the option the value names, so an
- * answer given in another language or before an editor changed the text matches. A value that names
- * no option (a number, an id, a text no option has) is matched as itself.
- */
-const storedTextsOf = <TValue extends string | number>(
-  options: readonly TTextOption[],
-  value: TValue
-): (TValue | string)[] => {
-  const option = typeof value === "string" ? findByLocalizedLabel(options, value, "default") : undefined;
-  return option ? optionTexts(option) : [value];
-};
-
-/**
- * "The answer holds each of `values`": one `array_contains` for the values stored only as themselves,
- * and for a value whose option has other texts, any one of them.
- */
-const containsEachClauses = (
-  key: string,
-  options: readonly TTextOption[],
-  values: (string | number)[],
-  spend: (count: number) => void
-): Prisma.ResponseWhereInput[] => {
-  const plain: (string | number)[] = [];
-  const alternatives: (string | number)[][] = [];
-  for (const value of values) {
-    const texts = storedTextsOf(options, value);
-    if (texts.length === 1 && texts[0] === value) plain.push(value);
-    else alternatives.push(texts);
-  }
-  spend(alternatives.reduce((count, texts) => count + texts.length, 0));
-  return [
-    ...(plain.length > 0 ? [{ data: { path: [key], array_contains: plain } }] : []),
-    ...alternatives.map((texts) => ({
-      OR: texts.map((text) => ({ data: { path: [key], array_contains: [text] } })),
-    })),
-  ];
-};
-
 /**
  * "Includes all" of a multi answer. Other is never stored as such: the answer holds the typed text
  * instead, so Other among the values means "has a write-in", next to the predefined values it must
@@ -554,28 +503,6 @@ const includesAllClauses = (
   // An earlier text is a predefined option's, not a write-in (ADR 0069).
   const predefinedLabels = [...new Set(options.flatMap(optionTexts))];
   return [...containsEach, writeInEntryClause(key, element.choices.length, predefinedLabels, spend)];
-};
-
-/**
- * A matrix filter: each row holds its column. A row and a column match by any of their texts, in every
- * language and earlier ones included (ADR 0069).
- */
-const matrixClauses = (
-  key: string,
-  element: TFilterElement,
-  value: Record<string, string>,
-  spend: (count: number) => void
-): Prisma.ResponseWhereInput[] => {
-  const matrix = element?.type === "matrix" ? element : undefined;
-  return Object.entries(value).map(([rowLabel, column]) => {
-    const rowKeys = matrix ? storedTextsOf(matrix.rows, rowLabel) : [rowLabel];
-    const columnTexts = matrix ? storedTextsOf(matrix.columns, column) : [column];
-    spend(rowKeys.length * columnTexts.length);
-    const cells = rowKeys.flatMap((rowKey) =>
-      columnTexts.map((text) => ({ data: { path: [key, rowKey], equals: text } }))
-    );
-    return cells.length === 1 ? cells[0] : { OR: cells };
-  });
 };
 
 /** Whether the filter selects Low quality responses, by `outcome` or as one of several `statuses`. */

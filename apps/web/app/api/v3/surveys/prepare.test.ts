@@ -1469,6 +1469,10 @@ describe("prepareV3SurveyPatchInput published lock (ENG-6783)", () => {
         expect.objectContaining({
           code: "immutable_option_text",
           name: "blocks.0.elements.0.choices.0.label.en-US",
+          // The entry to add, in the wire's language code, so an agent can ask the person and retry.
+          reason: expect.stringContaining(
+            'add {"elementId":"fruit","list":"choices","optionId":"apple","language":"en-US"} to unlockedOptionTexts'
+          ),
         }),
       ]);
     });
