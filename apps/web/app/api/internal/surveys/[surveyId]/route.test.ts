@@ -233,6 +233,27 @@ describe("PUT /api/internal/surveys/{surveyId}", () => {
     expect(written.followUps[0].createdAt).toEqual(survey.followUps[0].createdAt);
   });
 
+  test("hands the option texts the editor unlocked to the write, apart from the survey (ADR 0069)", async () => {
+    const unlockedOptionTexts = [{ elementId: "q1", list: "choices", optionId: "c1", language: "de" }];
+
+    expect((await save({ ...buildSavedSurvey({ status: "inProgress" }), unlockedOptionTexts })).status).toBe(
+      200
+    );
+
+    const [written, options] = mocks.updateSurvey.mock.calls[0];
+    expect(written).not.toHaveProperty("unlockedOptionTexts");
+    expect(options).toMatchObject({ unlockedOptionTexts });
+  });
+
+  test("refuses an unlock that names a list options cannot be in", async () => {
+    const unlockedOptionTexts = [{ elementId: "q1", list: "headline", optionId: "c1", language: "de" }];
+
+    const response = await save({ ...buildSavedSurvey({ status: "inProgress" }), unlockedOptionTexts });
+
+    expect(response.status).toBe(400);
+    expect(mocks.updateSurvey).not.toHaveBeenCalled();
+  });
+
   test("refuses a date that is not one, as the action's schema did", async () => {
     const response = await save({ ...JSON.parse(JSON.stringify(buildSavedSurvey())), publishOn: "soon" });
 

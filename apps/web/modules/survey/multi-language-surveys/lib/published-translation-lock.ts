@@ -1,3 +1,4 @@
+import { type TUnlockedOptionText } from "@formbricks/types/surveys/published-lock";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getElementLock } from "@/modules/survey/editor/lib/published-lock";
 
@@ -13,26 +14,50 @@ const OPTION_LISTS = ["choices", "rows", "columns"] as const;
 /** The path of an option label as `extractTranslatableStrings` writes it: `blocks.0.elements.1.choices.2.label`. */
 const OPTION_LABEL_PATH = /^blocks\.(\d+)\.elements\.(\d+)\.(choices|rows|columns)\.(\d+)\.label$/;
 
-/** Whether the translatable string at `path` is an option text that already has this language when stored. */
-export const isTranslationPathLocked = (
+/**
+ * The option text the translatable string at `path` is, in `languageCode`, as the editor unlocks it
+ * (ADR 0069); `undefined` when the string is not an option text.
+ */
+export const getTranslationPathOption = (
   localSurvey: TSurvey,
-  persistedSurvey: TSurvey,
   path: string,
   languageCode: string
-): boolean => {
+): TUnlockedOptionText | undefined => {
   const match = OPTION_LABEL_PATH.exec(path);
-  if (!match) return false;
+  if (!match) return undefined;
 
   const [, blockIndex, elementIndex, list, optionIndex] = match;
   const element = localSurvey.blocks[Number(blockIndex)]?.elements[Number(elementIndex)];
   const option = (element as unknown as Record<string, { id: string }[] | undefined> | undefined)?.[list]?.[
     Number(optionIndex)
   ];
-  if (!element || !option) return false;
+  if (!element || !option) return undefined;
 
-  return getElementLock(persistedSurvey, element.id).isOptionTextLocked(
-    list as (typeof OPTION_LISTS)[number],
-    option.id,
+  return {
+    elementId: element.id,
+    list: list as (typeof OPTION_LISTS)[number],
+    optionId: option.id,
+    language: languageCode,
+  };
+};
+
+/**
+ * Whether the translatable string at `path` is an option text that already has this language when stored,
+ * and the editor has not unlocked it.
+ */
+export const isTranslationPathLocked = (
+  localSurvey: TSurvey,
+  persistedSurvey: TSurvey,
+  path: string,
+  languageCode: string,
+  unlockedOptionTexts: readonly TUnlockedOptionText[] = []
+): boolean => {
+  const option = getTranslationPathOption(localSurvey, path, languageCode);
+  if (!option) return false;
+
+  return getElementLock(persistedSurvey, option.elementId, unlockedOptionTexts).isOptionTextLocked(
+    option.list,
+    option.optionId,
     languageCode
   );
 };

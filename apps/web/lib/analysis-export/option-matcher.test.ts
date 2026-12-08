@@ -31,6 +31,32 @@ describe("resolveAnswerOption", () => {
     });
   });
 
+  test("an answer given with an option's earlier text keeps that option's code (ADR 0069)", () => {
+    const renamed = [
+      { ...choice("c1", "1", { default: "Crimson", ar: "قرمزي" }), earlierLabels: { default: ["Red"] } },
+      colors[1],
+    ];
+    expect(resolveAnswerOption({ text: "Red", choices: renamed, language: "default" })).toMatchObject({
+      status: "matched",
+      choice: { code: "1" },
+    });
+    expect(resolveAnswerOption({ text: "Red", choices: renamed, language: "ar" })).toMatchObject({
+      status: "matched",
+      choice: { code: "1" },
+    });
+  });
+
+  test("a current text wins over another option's earlier text", () => {
+    const options = [
+      { ...choice("c1", "1", { default: "Crimson" }), earlierLabels: { default: ["Red"] } },
+      choice("c2", "2", { default: "Red" }),
+    ];
+    expect(resolveAnswerOption({ text: "Red", choices: options, language: "default" })).toMatchObject({
+      status: "matched",
+      choice: { code: "2" },
+    });
+  });
+
   test("an option renamed after the answer was given is unmapped, not guessed", () => {
     const renamed = [choice("c1", "1", { default: "Crimson", ar: "قرمزي" }), colors[1]];
     expect(resolveAnswerOption({ text: "Red", choices: renamed, language: "default" })).toEqual({

@@ -232,13 +232,15 @@ describe('multipleChoiceMulti filtered by "Other"', () => {
   });
 
   test("selecting Other alongside a predefined label also returns that label's responses", async () => {
-    // "A0" is now a selected value, so it drops out of predefinedLabels and any entry holding it
-    // counts as "outside the predefined set".
+    // "A0" is now a selected value, so its option drops out of predefinedLabels with every text it
+    // has, its German "D0" included (ADR 0069), and any entry holding one counts as "outside the
+    // predefined set".
     expect(await matchingNames(otherFilter(MULTI_ID, ["Other", "A0"]))).toEqual([
       "duplicated label",
       "duplicates past the choice count, then write-in",
       "every choice then write-in",
       "german label + write-in",
+      "german labels only",
       "one predefined label",
       "predefined + write-in",
       "reversed order",
