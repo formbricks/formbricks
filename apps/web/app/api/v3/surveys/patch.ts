@@ -19,7 +19,7 @@ import type { TAuthorizationActor } from "@/lib/authorization";
 import { reconcileEmbeddedData } from "@/lib/embedded-data/reconcile";
 import { scheduleFeedbackSourceReconciliation } from "@/lib/feedback-source/mapping-reconciliation";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
-import { hasResponsesLockingDateFormats } from "@/lib/survey/date-format-lock";
+import { hasResponsesLockingDateFormats, patchSendsBlocks } from "@/lib/survey/date-format-lock";
 import { fillSurveyBlockCodes } from "@/lib/survey/fill-codes";
 import { APP_SURVEY_TRIGGER_REQUIRED_MESSAGE } from "@/lib/survey/publish-rule";
 import { isOwnPrivateSegment } from "@/lib/survey/segment-ownership";
@@ -837,7 +837,10 @@ export async function patchV3Survey(
 
   const preparation = prepareV3SurveyPatchInput(currentSurvey, resolved.input, {
     reportedVisibility,
-    hasResponses: await hasResponsesLockingDateFormats(currentSurvey),
+    // A patch without blocks cannot change a date question's order, so it skips the read.
+    hasResponses:
+      patchSendsBlocks(resolved.input) &&
+      (await hasResponsesLockingDateFormats(currentSurvey, transaction?.tx)),
   });
   if (!preparation.ok) {
     throw toV3SurveyPreparationError(preparation.origin, preparation.validation.invalidParams);
