@@ -1,10 +1,12 @@
 description: Rate limit exceeded.
 headers:
   X-Request-Id:
+    required: true
     schema:
       type: string
     description: Request correlation ID
   Cache-Control:
+    required: true
     schema:
       type: string
     example: private, no-store

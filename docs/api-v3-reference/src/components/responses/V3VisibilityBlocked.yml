@@ -2,9 +2,11 @@ description: Conflict — `restricted` was requested while outbound connections 
   re-point them, then retry. `details.blockers` matches `blockers[]` from the `GET`.
 headers:
   X-Request-Id:
+    required: true
     schema:
       type: string
   Cache-Control:
+    required: true
     schema:
       type: string
     example: private, no-store

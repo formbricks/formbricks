@@ -5,9 +5,11 @@ description: "Forbidden, one of two codes. `forbidden`: the caller cannot see th
   not set; this answer does not depend on the survey."
 headers:
   X-Request-Id:
+    required: true
     schema:
       type: string
   Cache-Control:
+    required: true
     schema:
       type: string
     example: private, no-store

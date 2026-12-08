@@ -15,10 +15,12 @@ get:
       description: Workflow retrieved successfully
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
           example: private, no-store
@@ -104,10 +106,12 @@ patch:
       description: Workflow updated successfully
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
           example: private, no-store
@@ -135,10 +139,12 @@ patch:
         retry.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
           example: private, no-store
@@ -187,10 +193,12 @@ delete:
       description: Workflow deleted successfully
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
           example: private, no-store

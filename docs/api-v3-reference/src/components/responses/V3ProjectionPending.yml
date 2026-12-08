@@ -12,9 +12,11 @@ headers:
       type: integer
     example: 5
   X-Request-Id:
+    required: true
     schema:
       type: string
   Cache-Control:
+    required: true
     schema:
       type: string
     example: private, no-store

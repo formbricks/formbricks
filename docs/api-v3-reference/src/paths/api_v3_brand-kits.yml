@@ -80,6 +80,7 @@ post:
       description: The created kit
       headers:
         Location:
+          required: true
           schema:
             type: string
           description: The kit's URL.

@@ -27,14 +27,17 @@ post:
       description: Workflow duplicated successfully
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
           example: private, no-store
         Location:
+          required: true
           schema:
             type: string
           example: /api/v3/workflows/clworkflowcopy000000000

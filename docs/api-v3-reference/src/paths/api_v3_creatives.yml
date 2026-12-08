@@ -69,10 +69,12 @@ get:
       description: Creatives retrieved successfully
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
           example: private, no-store
@@ -246,14 +248,17 @@ post:
       description: Creative created
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Location:
+          required: true
           schema:
             type: string
           description: URL of the new creative.
         Cache-Control:
+          required: true
           schema:
             type: string
           example: private, no-store

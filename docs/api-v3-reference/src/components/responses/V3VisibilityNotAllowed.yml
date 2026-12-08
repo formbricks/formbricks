@@ -4,9 +4,11 @@ description:
   is not a state the product offers. Duplicate the survey to get a restricted copy you own.'
 headers:
   X-Request-Id:
+    required: true
     schema:
       type: string
   Cache-Control:
+    required: true
     schema:
       type: string
     example: private, no-store

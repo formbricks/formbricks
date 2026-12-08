@@ -15,10 +15,12 @@ get:
       description: Creative retrieved successfully
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
           example: private, no-store
@@ -193,10 +195,12 @@ patch:
       description: Creative updated
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
           example: private, no-store
@@ -263,6 +267,7 @@ delete:
       description: Creative deleted
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID

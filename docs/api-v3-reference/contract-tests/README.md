@@ -39,7 +39,7 @@ SCHEMATHESIS_HOOKS=docs/api-v3-reference/contract-tests/hooks.py \
   run docs/api-v3-reference/openapi.yml \
   --url http://localhost:3000 \
   --phases examples \
-  --checks not_a_server_error,status_code_conformance,content_type_conformance,response_schema_conformance \
+  --checks not_a_server_error,status_code_conformance,content_type_conformance,response_schema_conformance,response_headers_conformance \
   -H "x-api-key: fbk_${SEED_API_KEY}"
 ```
 

@@ -19,10 +19,12 @@ get:
       description: The dashboard
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
           example: private, no-store
@@ -71,10 +73,12 @@ patch:
       description: The renamed dashboard
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
           example: private, no-store
@@ -139,10 +143,12 @@ put:
       description: The saved dashboard
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
           example: private, no-store
@@ -169,10 +175,12 @@ put:
         `expectedUpdatedAt` and the live `currentUpdatedAt`: read it again and retry.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
           example: private, no-store

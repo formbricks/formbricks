@@ -26,14 +26,17 @@ post:
       description: The new widget
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
           example: private, no-store
         Location:
+          required: true
           schema:
             type: string
           example: /api/v3/dashboards/cldash00000000000000000001/widgets/clwidget000000000000000001

@@ -44,10 +44,12 @@ post:
       description: The request that was sent and the answer it got.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
           example: private, no-store
@@ -70,6 +72,7 @@ post:
       description: The workflow has no HTTP request step with this id.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID

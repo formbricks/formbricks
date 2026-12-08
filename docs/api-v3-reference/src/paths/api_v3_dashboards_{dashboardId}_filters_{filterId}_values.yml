@@ -59,10 +59,12 @@ get:
       description: The filter's values
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
           example: private, no-store
@@ -86,10 +88,12 @@ get:
         The filter has no value list, the picks or date range are not valid, or a limit is exceeded.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
           example: private, no-store

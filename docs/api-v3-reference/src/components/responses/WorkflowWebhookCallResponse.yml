@@ -4,6 +4,7 @@ description: >-
   is a draft or disabled (202).
 headers:
   X-Request-Id:
+    required: true
     schema:
       type: string
     description: Request correlation ID

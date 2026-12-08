@@ -136,10 +136,12 @@ get:
       description: Responses retrieved successfully
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
           example: private, no-store
@@ -369,15 +371,18 @@ post:
       description: Response created successfully
       headers:
         Location:
+          required: true
           schema:
             type: string
           description: Relative URL of the created response.
           example: /api/v3/responses/clrs1234567890123456789012
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
           example: private, no-store

@@ -38,10 +38,12 @@ put:
       description: The expected payload and its Variables.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
           example: private, no-store
@@ -64,6 +66,7 @@ put:
       description: The payload is over 100 KB.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID

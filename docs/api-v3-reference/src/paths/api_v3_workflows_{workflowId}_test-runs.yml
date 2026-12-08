@@ -45,14 +45,17 @@ post:
       description: The finished Test run.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Location:
+          required: true
           schema:
             type: string
           description: The run's address, `/api/v3/workflows/runs/{runId}`.
         Cache-Control:
+          required: true
           schema:
             type: string
           example: private, no-store
@@ -75,6 +78,7 @@ post:
       description: The test payload is over 100 KB.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID

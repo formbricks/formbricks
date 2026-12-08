@@ -1,6 +1,7 @@
 description: Not authenticated (no valid session or API key).
 headers:
   WWW-Authenticate:
+    required: true
     schema:
       type: string
     example: Bearer realm="formbricks"
@@ -11,10 +12,12 @@ headers:
       challenge — see `V3UnauthorizedSession`. The MCP endpoints send a richer OAuth challenge carrying
       `resource_metadata` and `scope`.
   X-Request-Id:
+    required: true
     schema:
       type: string
     description: Request correlation ID
   Cache-Control:
+    required: true
     schema:
       type: string
     example: private, no-store
