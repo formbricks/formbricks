@@ -7,10 +7,12 @@ every PR via [`.github/workflows/api-v3-contract-tests.yml`](../../../.github/wo
 and is part of the `PR Check Summary` required check.
 
 The header check only fails on a header the spec marks `required: true`; an optional one is validated
-only when it is present. So a header a route always sends is declared `required: true`: `X-Request-Id`
-and `Cache-Control` (pinned to `private, no-store`) on every response, `Location` on a 201, and
-`WWW-Authenticate` on an API-key 401. `packages/api-v3-schemas/src/response-headers.contract.test.ts`
-fails on a declaration that leaves one of them optional (ENG-2620).
+only when it is present, and a header a response does not declare at all is never checked. So a header
+a route always sends is declared `required: true`: `X-Request-Id` and `Cache-Control` (pinned to
+`private, no-store`), `Location` on a 201, and `WWW-Authenticate` on an API-key 401.
+`packages/api-v3-schemas/src/response-headers.contract.test.ts` fails on a declaration that leaves one
+of them optional (ENG-2620). It cannot see a response that omits the declaration: some inline 4xx
+responses still do, although their routes send both headers. Declare them when you touch one.
 
 `api-v3-spec.yml` already lints the source tree and fails on a stale bundle. That proves the
 document is well-formed and current; this proves the running API still matches it.
