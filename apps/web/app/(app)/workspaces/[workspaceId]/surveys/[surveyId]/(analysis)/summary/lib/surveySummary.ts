@@ -15,6 +15,7 @@ import {
   ZResponseFilterCriteria,
 } from "@formbricks/types/responses";
 import { TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import { findByLocalizedLabel, matrixRowKeysOf } from "@formbricks/types/surveys/localized-label";
 import {
   type TNotShownRecordKey,
   type TResponseNotShown,
@@ -322,50 +323,6 @@ const getLanguageCode = (surveyLanguages: TSurveyLanguage[], languageCode: strin
   return language?.default ? "default" : language?.language.code || "default";
 };
 
-const checkForI18n = (
-  responseData: TResponseData,
-  id: string,
-  elements: TSurveyElement[],
-  languageCode: string
-) => {
-  const element = elements.find((element) => element.id === id);
-
-  if (
-    element?.type === TSurveyElementTypeEnum.MultipleChoiceMulti ||
-    element?.type === TSurveyElementTypeEnum.Ranking
-  ) {
-    // Initialize an array to hold the choice values
-    const choiceValues = [] as string[];
-
-    // Type guard: both element types have choices property
-    const hasChoices = "choices" in element;
-    if (!hasChoices) return [];
-
-    (typeof responseData[id] === "string"
-      ? ([responseData[id]] as string[])
-      : (responseData[id] as string[])
-    )?.forEach((data) => {
-      choiceValues.push(
-        getLocalizedValue(
-          element.choices.find((choice) => choice.label[languageCode] === data)?.label,
-          "default"
-        ) || data
-      );
-    });
-
-    // Return the array of localized choice values of multiSelect multi elements
-    return choiceValues;
-  }
-
-  // Return the localized value of the choice fo multiSelect single element
-  if (element?.type === TSurveyElementTypeEnum.MultipleChoiceSingle) {
-    const choice = element.choices?.find((choice) => choice.label[languageCode] === responseData[id]);
-    return choice ? getLocalizedValue(choice.label, "default") || responseData[id] : responseData[id];
-  }
-
-  return responseData[id];
-};
-
 const computeNumericScaleStats = (
   elementId: string,
   range: number,
@@ -437,91 +394,55 @@ const summarizeOpenTextElement = (
   };
 };
 
+/** Adds one to the count kept under `key`. */
+const countOne = (counts: Map<string, number>, key: string, by = 1) =>
+  counts.set(key, (counts.get(key) ?? 0) + by);
+
+/** The values a multiple-choice answer picks: a multi select stores a list, a single select one text. */
+const getPickedValues = (answer: unknown, isMulti: boolean): string[] => {
+  if (isMulti) return Array.isArray(answer) ? answer.filter((value) => typeof value === "string") : [];
+  return typeof answer === "string" ? [answer] : [];
+};
+
 const summarizeMultipleChoiceElement = (
   survey: TSurvey,
   element: Extract<
     TSurveyElement,
     { type: TSurveyElementTypeEnum.MultipleChoiceSingle | TSurveyElementTypeEnum.MultipleChoiceMulti }
   >,
-  elements: TSurveyElement[],
   responses: TSurveySummaryResponse[]
 ): TSurveySummary["summary"][number] | undefined => {
   const values: TSurveyElementSummaryMultipleChoice["choices"] = [];
 
   const otherOption = element.choices.find((choice) => choice.id === "other");
   const noneOption = element.choices.find((choice) => choice.id === "none");
+  const regularChoices = element.choices.filter((choice) => choice.id !== "other" && choice.id !== "none");
+  const isMulti = element.type === TSurveyElementTypeEnum.MultipleChoiceMulti;
 
-  const elementChoices = element.choices
-    .filter((choice) => choice.id !== "other" && choice.id !== "none")
-    .map((choice) => getLocalizedValue(choice.label, "default"));
-
-  const choiceCountMap = elementChoices.reduce((acc: Record<string, number>, choice) => {
-    acc[choice] = 0;
-    return acc;
-  }, {});
-
-  // Track "none" count separately
-  const noneLabel = noneOption ? getLocalizedValue(noneOption.label, "default") : null;
-  let noneCount = 0;
-
+  const countById = new Map<string, number>();
   const otherValues: TSurveyElementSummaryMultipleChoice["choices"][number]["others"] = [];
   let totalSelectionCount = 0;
   let totalResponseCount = 0;
+  let unmappedCount = 0;
   const answered: TSurveySummaryResponse[] = [];
-  const choiceByLabel = new Map(
-    element.choices.map((choice) => [getLocalizedValue(choice.label, "default"), choice])
-  );
+
   responses.forEach((response) => {
-    const responseLanguageCode = getLanguageCode(survey.languages, response.language);
-
-    const answer =
-      responseLanguageCode === "default"
-        ? response.data[element.id]
-        : checkForI18n(response.data, element.id, elements, responseLanguageCode);
-
+    const languageCode = getLanguageCode(survey.languages, response.language);
     let hasValidAnswer = false;
-    // The option a pick names: a choice by label, "none", else the "other" text (P51).
-    const pickNotShown = (value: string) => {
-      let optionId: string | undefined = "other";
-      if (elementChoices.includes(value)) optionId = choiceByLabel.get(value)?.id;
-      else if (noneLabel && value === noneLabel) optionId = "none";
-      return wasOptionNotShown(response, "options", element.id, optionId);
-    };
 
-    if (Array.isArray(answer) && element.type === TSurveyElementTypeEnum.MultipleChoiceMulti) {
-      answer.forEach((value) => {
-        if (value && !pickNotShown(value)) {
-          totalSelectionCount++;
-          if (elementChoices.includes(value)) {
-            choiceCountMap[value]++;
-          } else if (noneLabel && value === noneLabel) {
-            noneCount++;
-          } else if (otherOption) {
-            otherValues.push({
-              value,
-              contact: response.contact,
-              contactAttributes: response.contactAttributes,
-            });
-          }
-          hasValidAnswer = true;
-        }
-      });
-    } else if (typeof answer === "string" && element.type === TSurveyElementTypeEnum.MultipleChoiceSingle) {
-      if (answer && !pickNotShown(answer)) {
-        totalSelectionCount++;
-        if (elementChoices.includes(answer)) {
-          choiceCountMap[answer]++;
-        } else if (noneLabel && answer === noneLabel) {
-          noneCount++;
-        } else if (otherOption) {
-          otherValues.push({
-            value: answer,
-            contact: response.contact,
-            contactAttributes: response.contactAttributes,
-          });
-        }
-        hasValidAnswer = true;
-      }
+    for (const value of getPickedValues(response.data[element.id], isMulti)) {
+      if (!value) continue;
+      // The option a pick names, else the "other" text (P51); an Other option's own text is Other too.
+      const option = findByLocalizedLabel(element.choices, value, languageCode);
+      const optionId = option && option.id !== "other" ? option.id : "other";
+      if (wasOptionNotShown(response, "options", element.id, optionId)) continue;
+
+      totalSelectionCount++;
+      hasValidAnswer = true;
+      if (optionId !== "other") countOne(countById, optionId);
+      else if (otherOption) {
+        otherValues.push({ value, contact: response.contact, contactAttributes: response.contactAttributes });
+      } else unmappedCount++;
     }
 
     if (hasValidAnswer) {
@@ -533,12 +454,12 @@ const summarizeMultipleChoiceElement = (
   // ENG-6937: each option's base is who answered less who wasn't shown it.
   const notShownCounts = countOptionsNotShown(answered, "options", element.id);
 
-  Object.entries(choiceCountMap).forEach(([label, count]) => {
-    const choice = choiceByLabel.get(label);
+  regularChoices.forEach((choice) => {
+    const count = countById.get(choice.id) ?? 0;
     values.push({
-      value: label,
+      value: getLocalizedValue(choice.label, "default"),
       count,
-      ...getOptionBase(count, totalResponseCount, choice && notShownCounts[choice.id], choice),
+      ...getOptionBase(count, totalResponseCount, notShownCounts[choice.id], choice),
     });
   });
 
@@ -552,7 +473,9 @@ const summarizeMultipleChoiceElement = (
   }
 
   // Add "none" option at the end if it exists
+  const noneLabel = noneOption ? getLocalizedValue(noneOption.label, "default") : null;
   if (noneOption && noneLabel) {
+    const noneCount = countById.get("none") ?? 0;
     values.push({
       value: noneLabel,
       count: noneCount,
@@ -565,6 +488,7 @@ const summarizeMultipleChoiceElement = (
     element,
     responseCount: totalResponseCount,
     selectionCount: totalSelectionCount,
+    ...(unmappedCount > 0 ? { unmappedCount } : {}),
     choices: values,
   };
 };
@@ -907,82 +831,91 @@ const summarizeCalElement = (
   };
 };
 
+/** Whether a stored matrix cell holds a pick. */
+const isFilledCell = (value: unknown): boolean => typeof value === "string" && value.trim() !== "";
+
+/** A cell by row and column position: the schema lets two rows, or two columns, share an id. */
+const matrixCellKey = (rowIndex: number, columnIndex: number): string => `${rowIndex}:${columnIndex}`;
+
+/**
+ * Counts one matrix answer's cells into `counts` by row and column position, reading rows and columns by
+ * their texts in any language and their earlier texts (ADR 0069). Returns how many filled cells match
+ * no row or no column.
+ */
+const countMatrixCells = (
+  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.Matrix }>,
+  response: TSurveySummaryResponse,
+  cells: Record<string, unknown>,
+  languageCode: string,
+  counts: Map<string, number>
+): number => {
+  let unmapped = 0;
+  const rowKeys = matrixRowKeysOf(element.rows, cells, languageCode);
+  const claimed = new Set(rowKeys.values());
+  for (const [rowIndex, row] of element.rows.entries()) {
+    const key = rowKeys.get(row);
+    if (key === undefined) continue;
+    const value = cells[key];
+    const column =
+      typeof value === "string" ? findByLocalizedLabel(element.columns, value, languageCode) : undefined;
+    if (
+      wasOptionNotShown(response, "rows", element.id, row.id) ||
+      wasOptionNotShown(response, "columns", element.id, column?.id)
+    ) {
+      continue;
+    }
+    if (column) countOne(counts, matrixCellKey(rowIndex, element.columns.indexOf(column)));
+    else if (isFilledCell(value)) unmapped++;
+  }
+  for (const [key, value] of Object.entries(cells)) {
+    if (!claimed.has(key) && isFilledCell(value)) unmapped++;
+  }
+  return unmapped;
+};
+
 const summarizeMatrixElement = (
   survey: TSurvey,
   element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.Matrix }>,
   responses: TSurveySummaryResponse[]
 ): TSurveySummary["summary"][number] | undefined => {
-  const rows = element.rows.map((row) => getLocalizedValue(row.label, "default"));
-  const columns = element.columns.map((column) => getLocalizedValue(column.label, "default"));
+  const counts = new Map<string, number>();
   let totalResponseCount = 0;
-
-  // Initialize count object
-  const countMap: Record<string, Record<string, number>> = rows.reduce(
-    (acc: Record<string, Record<string, number>>, row) => {
-      acc[row] = columns.reduce(
-        (colAcc: Record<string, number>, col) => {
-          colAcc[col] = 0;
-          return colAcc;
-        },
-        {} as Record<string, number>
-      );
-      return acc;
-    },
-    {} as Record<string, Record<string, number>>
-  );
+  let unmappedCount = 0;
 
   const answered: TSurveySummaryResponse[] = [];
   responses.forEach((response) => {
-    const selectedResponses = response.data[element.id] as Record<string, string>;
-    const responseLanguageCode = getLanguageCode(survey.languages, response.language);
-    if (selectedResponses) {
-      totalResponseCount++;
-      answered.push(response);
-      element.rows.forEach((row) => {
-        const localizedRow = getLocalizedValue(row.label, responseLanguageCode);
-        const colValue = element.columns.find((column) => {
-          return getLocalizedValue(column.label, responseLanguageCode) === selectedResponses[localizedRow];
-        });
-        const colValueInDefaultLanguage = getLocalizedValue(colValue?.label, "default");
-        if (
-          wasOptionNotShown(response, "rows", element.id, row.id) ||
-          wasOptionNotShown(response, "columns", element.id, colValue?.id)
-        ) {
-          return;
-        }
-        if (colValueInDefaultLanguage && columns.includes(colValueInDefaultLanguage)) {
-          countMap[getLocalizedValue(row.label, "default")][colValueInDefaultLanguage] += 1;
-        }
-      });
-    }
+    const answer = response.data[element.id];
+    if (!answer) return;
+    totalResponseCount++;
+    answered.push(response);
+    if (typeof answer !== "object" || Array.isArray(answer)) return;
+    const languageCode = getLanguageCode(survey.languages, response.language);
+    unmappedCount += countMatrixCells(element, response, answer, languageCode, counts);
   });
 
   // ENG-6937: a row shown to fewer than everyone who answered says so.
   const rowsNotShown = countOptionsNotShown(answered, "rows", element.id);
-  const matrixSummary = rows.map((row, rowIdx) => {
-    const elementRow = element.rows[rowIdx];
-    let totalResponsesForRow = 0;
-    columns.forEach((col) => {
-      totalResponsesForRow += countMap[row][col];
-    });
+  const matrixSummary = element.rows.map((row, rowIndex) => {
+    const rowCounts = element.columns.map(
+      (_column, columnIndex) => counts.get(matrixCellKey(rowIndex, columnIndex)) ?? 0
+    );
+    const totalResponsesForRow = rowCounts.reduce((sum, count) => sum + count, 0);
 
-    const columnPercentages = columns.map((col) => {
-      const count = countMap[row][col];
-      const percentage =
-        totalResponsesForRow > 0 ? ((count / totalResponsesForRow) * 100).toFixed(2) : "0.00";
-      return {
-        column: col,
-        percentage: Number(percentage),
-      };
-    });
+    const columnPercentages = element.columns.map((column, columnIdx) => ({
+      column: getLocalizedValue(column.label, "default"),
+      percentage:
+        totalResponsesForRow > 0
+          ? Number(((rowCounts[columnIdx] / totalResponsesForRow) * 100).toFixed(2))
+          : 0,
+    }));
 
-    const notShownCount = rowsNotShown[elementRow.id];
+    const notShownCount = rowsNotShown[row.id];
     return {
-      rowLabel: row,
+      rowLabel: getLocalizedValue(row.label, "default"),
       columnPercentages,
       totalResponsesForRow,
       ...(notShownCount ? { shownCount: totalResponseCount - notShownCount } : {}),
-      ...(elementRow.hidden ? { hidden: true as const } : {}),
+      ...(row.hidden ? { hidden: true as const } : {}),
     };
   });
 
@@ -990,6 +923,7 @@ const summarizeMatrixElement = (
     type: element.type,
     element,
     responseCount: totalResponseCount,
+    ...(unmappedCount > 0 ? { unmappedCount } : {}),
     data: matrixSummary,
   };
 };
@@ -1049,82 +983,67 @@ const summarizeContactInfoElement = (
 const summarizeRankingElement = (
   survey: TSurvey,
   element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.Ranking }>,
-  elements: TSurveyElement[],
   responses: TSurveySummaryResponse[]
 ): TSurveySummary["summary"][number] | undefined => {
   const values: TSurveyElementSummaryRanking["choices"] = [];
   const otherOption = element.choices.find((choice) => choice.id === "other");
-  const elementChoices = element.choices
-    .filter((choice) => choice.id !== "other")
-    .map((choice) => getLocalizedValue(choice.label, "default"));
+  const rankingChoices = element.choices.filter((choice) => choice.id !== "other");
   let totalResponseCount = 0;
-  const choiceRankSums: Record<string, number> = {};
-  const choiceCountMap: Record<string, number> = {};
+  const rankSums = new Map<string, number>();
+  const countById = new Map<string, number>();
   // A ranked "Other" stores the respondent's text in its slot, so any unmatched entry is it.
   let otherRankSum = 0;
   let otherCount = 0;
+  let unmappedCount = 0;
   const otherValues: NonNullable<TSurveyElementSummaryRanking["choices"][number]["others"]> = [];
   const answered: TSurveySummaryResponse[] = [];
 
-  elementChoices.forEach((choice: string) => {
-    choiceRankSums[choice] = 0;
-    choiceCountMap[choice] = 0;
-  });
-
   responses.forEach((response) => {
-    const responseLanguageCode = getLanguageCode(survey.languages, response.language);
-
-    const answer =
-      responseLanguageCode === "default"
-        ? response.data[element.id]
-        : checkForI18n(response.data, element.id, elements, responseLanguageCode);
-
-    if (Array.isArray(answer)) {
-      totalResponseCount++;
-      answered.push(response);
-      answer.forEach((value, index) => {
-        const ranking = index + 1; // Calculate ranking based on index
-        const rankedChoiceId = elementChoices.includes(value)
-          ? element.choices.find((choice) => getLocalizedValue(choice.label, "default") === value)?.id
-          : "other";
-        if (wasOptionNotShown(response, "options", element.id, rankedChoiceId)) return;
-        if (elementChoices.includes(value)) {
-          choiceRankSums[value] += ranking;
-          choiceCountMap[value]++;
-        } else if (otherOption && typeof value === "string") {
-          otherRankSum += ranking;
-          otherCount++;
-          if (value.trim() !== "") {
-            otherValues.push({
-              value,
-              contact: response.contact,
-              contactAttributes: response.contactAttributes,
-            });
-          }
+    const answer = response.data[element.id];
+    if (!Array.isArray(answer)) return;
+    const languageCode = getLanguageCode(survey.languages, response.language);
+    totalResponseCount++;
+    answered.push(response);
+    answer.forEach((value: unknown, index) => {
+      if (typeof value !== "string") return;
+      const ranking = index + 1; // Calculate ranking based on index
+      const option = findByLocalizedLabel(rankingChoices, value, languageCode);
+      if (wasOptionNotShown(response, "options", element.id, option?.id ?? "other")) return;
+      if (option) {
+        countOne(rankSums, option.id, ranking);
+        countOne(countById, option.id);
+      } else if (otherOption) {
+        otherRankSum += ranking;
+        otherCount++;
+        if (value.trim() !== "") {
+          otherValues.push({
+            value,
+            contact: response.contact,
+            contactAttributes: response.contactAttributes,
+          });
         }
-      });
-    }
+      } else if (value.trim() !== "") unmappedCount++;
+    });
   });
 
   // ENG-6937: an option shown to fewer than everyone who ranked says so.
   const notShownCounts = countOptionsNotShown(answered, "options", element.id);
-  const rankingChoices = element.choices.filter((choice) => choice.id !== "other");
-  const rankingBase = (choice: (typeof element.choices)[number] | undefined) => {
-    const notShownCount = choice ? notShownCounts[choice.id] : undefined;
+  const rankingBase = (choice: (typeof element.choices)[number]) => {
+    const notShownCount = notShownCounts[choice.id];
     return {
       ...(notShownCount ? { shownCount: totalResponseCount - notShownCount } : {}),
-      ...(choice?.hidden ? { hidden: true as const } : {}),
+      ...(choice.hidden ? { hidden: true as const } : {}),
     };
   };
 
-  elementChoices.forEach((choice: string, choiceIdx) => {
-    const count = choiceCountMap[choice];
-    const avgRanking = count > 0 ? choiceRankSums[choice] / count : 0;
+  rankingChoices.forEach((choice) => {
+    const count = countById.get(choice.id) ?? 0;
+    const avgRanking = count > 0 ? (rankSums.get(choice.id) ?? 0) / count : 0;
     values.push({
-      value: choice,
+      value: getLocalizedValue(choice.label, "default"),
       count,
       avgRanking: convertFloatTo2Decimal(avgRanking),
-      ...rankingBase(rankingChoices[choiceIdx]),
+      ...rankingBase(choice),
     });
   });
 
@@ -1142,6 +1061,7 @@ const summarizeRankingElement = (
     type: element.type,
     element,
     responseCount: totalResponseCount,
+    ...(unmappedCount > 0 ? { unmappedCount } : {}),
     choices: values,
   };
 };
@@ -1159,7 +1079,7 @@ const summarizeElement = (
       return summarizeOpenTextElement(element, responses);
     case TSurveyElementTypeEnum.MultipleChoiceSingle:
     case TSurveyElementTypeEnum.MultipleChoiceMulti:
-      return summarizeMultipleChoiceElement(survey, element, elements, responses);
+      return summarizeMultipleChoiceElement(survey, element, responses);
     case TSurveyElementTypeEnum.PictureSelection:
       return summarizePictureSelectionElement(element, responses);
     case TSurveyElementTypeEnum.Rating:
@@ -1188,7 +1108,7 @@ const summarizeElement = (
     case TSurveyElementTypeEnum.ContactInfo:
       return summarizeContactInfoElement(element, responses);
     case TSurveyElementTypeEnum.Ranking:
-      return summarizeRankingElement(survey, element, elements, responses);
+      return summarizeRankingElement(survey, element, responses);
     default:
       return undefined;
   }

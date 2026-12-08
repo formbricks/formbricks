@@ -789,6 +789,14 @@ export const ZResponseMeta = ZAutoCapturedResponseMeta.extend({
     })
     .optional(),
   country: z.string().optional(),
+  /**
+   * Where the respondent is, in decimal degrees: a pair the host set (`?latitude=` and `?longitude=`
+   * on a link survey, or both in `setEmbeddedData`), else the CDN's estimate from the IP address
+   * (see `resolveResponseLocation`). Roughly city-level, never GPS. Always both or neither.
+   */
+  // Anything but a number is dropped rather than refusing the response; the routes re-check the pair.
+  latitude: z.number().optional().catch(undefined),
+  longitude: z.number().optional().catch(undefined),
   action: z.string().optional(),
   ipAddress: z.string().optional(),
   /**
@@ -815,8 +823,9 @@ export type TResponseMeta = z.infer<typeof ZResponseMeta>;
  * cannot fall behind the shape it is supposed to mirror.
  *
  * Only the keys a browser can honestly observe live here. `country`, `userAgent` and `ipAddress`
- * stay out: the routes derive those from the request itself. `country` is the one a client may also
- * set (see {@link normalizeCountryCode}), and the routes handle that explicitly.
+ * stay out: the routes derive those from the request itself. `country` and the `latitude`/`longitude`
+ * pair are the ones a client may also set (see {@link normalizeCountryCode} and
+ * {@link normalizeCoordinates}), and the routes handle those explicitly.
  */
 export const pickAutoCapturedResponseMeta = (meta: TResponseMeta | undefined): TAutoCapturedResponseMeta =>
   ZAutoCapturedResponseMeta.parse(meta ?? {});
@@ -832,6 +841,34 @@ export const normalizeCountryCode = (value: unknown): string | undefined => {
   if (typeof value !== "string") return undefined;
   const code = value.trim().toUpperCase();
   return ISO_COUNTRY_CODES.has(code) ? code : undefined;
+};
+
+/** A coordinate pair in decimal degrees, as `normalizeCoordinates` keeps it. */
+export interface TResponseCoordinates {
+  latitude: number;
+  longitude: number;
+}
+
+const toCoordinate = (value: unknown, limit: number): number | undefined => {
+  let parsed: number | undefined;
+  if (typeof value === "number") parsed = value;
+  else if (typeof value === "string" && value.trim() !== "") parsed = Number(value);
+  return parsed !== undefined && Number.isFinite(parsed) && Math.abs(parsed) <= limit ? parsed : undefined;
+};
+
+/**
+ * A latitude and longitude set from outside, or read from a CDN header, as one pair of numbers in
+ * decimal degrees: latitude within ±90, longitude within ±180, a number or a numeric string. The pair
+ * is kept only when **both** halves are valid, so a response never carries a latitude from one source
+ * and a longitude from another, and a half-set pair falls back to the CDN as a whole.
+ */
+export const normalizeCoordinates = (
+  latitude: unknown,
+  longitude: unknown
+): TResponseCoordinates | undefined => {
+  const lat = toCoordinate(latitude, 90);
+  const lng = toCoordinate(longitude, 180);
+  return lat === undefined || lng === undefined ? undefined : { latitude: lat, longitude: lng };
 };
 
 export const ZResponse = z.object({
@@ -879,8 +916,9 @@ export const ZResponseInput = z.object({
   // The same shape as the stored `ZResponseMeta`, and now literally it: this used to be a hand-copied
   // duplicate, which is how a field added to one could pass review and still fail to parse on the way
   // in. The ingest routes rebuild `meta` from a whitelist afterwards, so accepting a key here is not
-  // the same as trusting it — `userAgent` and `ipAddress` are always re-derived server-side, and a
-  // client `country` is kept only as a two-letter code (`normalizeCountryCode`).
+  // the same as trusting it — `userAgent` and `ipAddress` are always re-derived server-side, a
+  // client `country` is kept only as a two-letter code (`normalizeCountryCode`), and a client
+  // `latitude`/`longitude` only as a valid pair (`normalizeCoordinates`).
   meta: ZResponseMeta.optional(),
 });
 
@@ -958,14 +996,16 @@ export const ZResponseUpdate = z.object({
   language: z.string().optional(),
   variables: ZResponseVariables.optional(),
   ttc: ZResponseTtcInput.optional(),
-  // Only what a browser can actually observe, plus `country` when the host set one explicitly. The
-  // other server-derived keys (`userAgent`, `ipAddress`) stay out on purpose: this is the
-  // renderer-to-queue shape, and the renderer has no business claiming a value the ingest route
-  // derives from the request itself.
+  // Only what a browser can actually observe, plus `country` and the `latitude`/`longitude` pair when
+  // the host set them explicitly. The other server-derived keys (`userAgent`, `ipAddress`) stay out
+  // on purpose: this is the renderer-to-queue shape, and the renderer has no business claiming a
+  // value the ingest route derives from the request itself.
   meta: ZAutoCapturedResponseMeta.extend({
     url: z.string().optional(),
     source: z.string().optional(),
     country: z.string().optional(),
+    latitude: z.number().optional(),
+    longitude: z.number().optional(),
     action: z.string().optional(),
     // The id only: the ingest routes check it and stamp the name (ENG-4001).
     openedByCreativeId: z.string().optional(),

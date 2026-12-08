@@ -153,7 +153,7 @@ export const LanguageView = ({
   // removing a language, or changing the default (which removes them all), would be refused on save.
   const isRemovalLocked = (languageCode?: string): boolean => {
     if (!hasLockedTranslations(persistedSurvey, languageCode)) return false;
-    toast.error(t("workspace.surveys.edit.lock_explanation_option_text"));
+    toast.error(t("workspace.surveys.edit.lock_explanation_language_removal"));
     return true;
   };
 

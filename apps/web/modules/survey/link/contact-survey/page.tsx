@@ -3,10 +3,10 @@ import { notFound } from "next/navigation";
 import { findMatchingLocale, getAcceptedLanguages } from "@/lib/utils/locale";
 import { getTranslate } from "@/lingodotdev/server";
 import { verifyContactSurveyToken } from "@/modules/ee/contacts/lib/contact-survey-link";
-import { getResponseCountBySurveyId } from "@/modules/survey/lib/response";
 import { SurveyInactive } from "@/modules/survey/link/components/survey-inactive";
 import { renderSurvey } from "@/modules/survey/link/components/survey-renderer";
 import { getExistingContactResponse, getResponseBySingleUseId } from "@/modules/survey/link/lib/data";
+import { getLinkSurveyResponseCount } from "@/modules/survey/link/lib/response-count";
 import { getServableLinkSurvey } from "@/modules/survey/link/lib/servable-survey";
 import { getLinkSurveySingleUseAccess } from "@/modules/survey/link/lib/single-use-link";
 import type { TLinkSurveySearchParams } from "@/modules/survey/link/lib/types";
@@ -90,27 +90,27 @@ export const ContactSurveyPage = async (props: ContactSurveyPageProps) => {
   }
   const { singleUseId } = singleUse;
 
-  // Parallel fetch of workspace context, locale and the respondent's browser languages
-  const [workspaceContext, locale, acceptedLanguages, singleUseLinkResponse] = await Promise.all([
-    getWorkspaceContextForLinkSurvey(survey.workspaceId, survey.brandKitId),
-    findMatchingLocale(),
-    getAcceptedLanguages(),
-    // The single-use link's own response, whoever gave it. Once finished, the link is "already answered"
-    // here as on /s, which is also what the PIN and verify-email routes answer for it (ENG-4041): the
-    // client routes accept one response per single-use id, so the link is spent whichever contact opens it.
-    singleUseId ? getResponseBySingleUseId(survey.id, singleUseId)() : Promise.resolve(null),
-  ]);
+  // Parallel fetch of workspace context, locale, the respondent's browser languages and the response count
+  const [workspaceContext, locale, acceptedLanguages, singleUseLinkResponse, responseCount] =
+    await Promise.all([
+      getWorkspaceContextForLinkSurvey(survey.workspaceId, survey.brandKitId),
+      findMatchingLocale(),
+      getAcceptedLanguages(),
+      // The single-use link's own response, whoever gave it. Once finished, the link is "already answered"
+      // here as on /s, which is also what the PIN and verify-email routes answer for it (ENG-4041): the
+      // client routes accept one response per single-use id, so the link is spent whichever contact opens it.
+      singleUseId ? getResponseBySingleUseId(survey.id, singleUseId)() : Promise.resolve(null),
+      // Only when the welcome card shows it; cached for a minute (ENG-3774)
+      survey.welcomeCard.showResponseCount
+        ? getLinkSurveyResponseCount(survey.id)
+        : Promise.resolve(undefined),
+    ]);
   // Hand the renderer the row this page should resume, so the survey client updates it instead of creating a
   // second response: the single-use link's own response when the link carries one, otherwise the contact's
   // unfinished attempt (a finished one returned above as "response submitted" already).
   const resumableResponse = singleUseId ? singleUseLinkResponse : existingResponse;
   const singleUseResponse = resumableResponse
     ? { id: resumableResponse.id, finished: resumableResponse.finished }
-    : undefined;
-
-  // Fetch responseCount only if needed
-  const responseCount = survey.welcomeCard.showResponseCount
-    ? await getResponseCountBySurveyId(survey.id)
     : undefined;
 
   return renderSurvey({

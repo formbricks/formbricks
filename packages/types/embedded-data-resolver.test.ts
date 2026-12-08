@@ -777,6 +777,22 @@ describe("RESERVED_FIELD_CATALOG", () => {
         capturedWhen: { kind: "hostOrCdnCountry" },
       },
       {
+        name: "latitude",
+        dataType: "number",
+        availability: "server",
+        privacy: "drop",
+        display: "secondary",
+        capturedWhen: { kind: "hostOrCdnLocation" },
+      },
+      {
+        name: "longitude",
+        dataType: "number",
+        availability: "server",
+        privacy: "drop",
+        display: "secondary",
+        capturedWhen: { kind: "hostOrCdnLocation" },
+      },
+      {
         name: "action",
         dataType: "string",
         availability: "client",
@@ -2053,6 +2069,8 @@ describe("listDisplayableReservedFields", () => {
       visitUrls: "/ · /pricing · /plans · /pricing",
       openedByCreativeId: "clh7m1qkx0000qwer1234abcd",
       openedByCreativeName: "Feedback tab",
+      latitude: 38.9,
+      longitude: -77.04,
     },
     inviteId: "clin1234567890123456789012",
   };
@@ -2075,8 +2093,10 @@ describe("listDisplayableReservedFields", () => {
     ]);
   });
 
-  test("secondary carries the browser-runtime context and the visit, plus ipAddress, the opening creative and the invite", () => {
+  test("secondary carries the location, the browser-runtime context and the visit, plus ipAddress, the opening creative and the invite", () => {
     expect(names("secondary")).toStrictEqual([
+      "latitude",
+      "longitude",
       "ipAddress",
       "pagePath",
       "pageReferrer",

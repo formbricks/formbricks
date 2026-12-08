@@ -15,6 +15,7 @@ import {
   LayoutTemplateIcon,
   LogInIcon,
   type LucideIcon,
+  MapPinIcon,
   MegaphoneIcon,
   MonitorIcon,
   MousePointerClickIcon,
@@ -73,8 +74,11 @@ const RESERVED_FIELD_LABELS: Record<string, (t: TFunction) => string> = {
   os: (t) => t("workspace.surveys.responses.os"),
   source: (t) => t("workspace.surveys.responses.source"),
   url: (t) => t("common.url"),
-  // The nineteen `secondary` fields. `ipAddress` is the only one with copy older than ENG-1841.
+  // The `secondary` fields. `ipAddress` is the only one with copy older than ENG-1841.
   ipAddress: (t) => t("workspace.surveys.responses.ip_address"),
+  // Where the respondent is, from the host or the CDN, beside `country`.
+  latitude: (t) => t("workspace.surveys.responses.latitude"),
+  longitude: (t) => t("workspace.surveys.responses.longitude"),
   locale: (t) => t("workspace.surveys.responses.locale"),
   pagePath: (t) => t("workspace.surveys.responses.page_path"),
   pageReferrer: (t) => t("workspace.surveys.responses.page_referrer"),
@@ -146,6 +150,8 @@ export const RESERVED_FIELD_ICONS: Record<string, LucideIcon> = {
   // Not displayed by the table (display: "none") but offered by the response filter (ENG-1848).
   durationSeconds: TimerIcon,
   ipAddress: ShieldIcon,
+  latitude: MapPinIcon,
+  longitude: MapPinIcon,
   // The survey language the respondent is answering in, beside `locale`, the device's own setting.
   language: FlagIcon,
   locale: LanguagesIcon,

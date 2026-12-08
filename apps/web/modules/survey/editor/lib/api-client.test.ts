@@ -127,6 +127,20 @@ describe("survey editor API client", () => {
     expect(saved.languages[0].language.updatedAt).toEqual(survey.languages[0].language.updatedAt);
   });
 
+  test("sends the option texts the editor unlocked with a save, and nothing when there are none (ADR 0069)", async () => {
+    const unlocked = [{ elementId: "q1", list: "choices" as const, optionId: "c1", language: "default" }];
+    const lastBody = () => JSON.parse(vi.mocked(global.fetch).mock.calls.at(-1)?.[1]?.body as string);
+    routeFetch({
+      [`PUT /api/internal/surveys/${SAVED_SURVEY_ID}`]: [json({ data: {} }), json({ data: {} })],
+    });
+
+    await saveSurvey(buildSavedSurvey(), unlocked);
+    expect(lastBody()).toMatchObject({ id: SAVED_SURVEY_ID, unlockedOptionTexts: unlocked });
+
+    await saveSurvey(buildSavedSurvey());
+    expect(lastBody()).not.toHaveProperty("unlockedOptionTexts");
+  });
+
   test("gives a save longer than the write can take, past the shared 15 s mutation timeout", async () => {
     const timeout = vi.spyOn(AbortSignal, "timeout");
     routeFetch({

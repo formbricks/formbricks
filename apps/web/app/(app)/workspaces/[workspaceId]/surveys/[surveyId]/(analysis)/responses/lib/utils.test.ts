@@ -240,7 +240,9 @@ describe("utils", () => {
       expect(RESERVED_COLUMN_ENTRIES.map((entry) => entry.name)).toContain("openedByCreativeName");
       // And the survey invite's ID (ADR 0079), a column that starts unchecked (see below).
       expect(RESERVED_COLUMN_ENTRIES.map((entry) => entry.name)).toContain("inviteId");
-      expect(RESERVED_COLUMN_ENTRIES).toHaveLength(29);
+      // ENG-7817's latitude/longitude pair too.
+      expect(RESERVED_COLUMN_ENTRIES.map((entry) => entry.name)).toContain("latitude");
+      expect(RESERVED_COLUMN_ENTRIES).toHaveLength(31);
     });
 
     test("today's six columns are still visible by default, and the new ones are not", () => {
