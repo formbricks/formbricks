@@ -1,11 +1,12 @@
 import "server-only";
+import { prisma } from "@formbricks/database";
 import { type TChartQuery, type TCubeFilter } from "@formbricks/types/analysis";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
-import type { TSurveyElementChoice } from "@formbricks/types/surveys/elements";
+import type { TSurveyElement, TSurveyElementChoice } from "@formbricks/types/surveys/elements";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { getFeedbackSourcesWithMappings } from "@/lib/feedback-source/service";
 import { getLocalizedValue } from "@/lib/i18n/utils";
-import { getSurvey } from "@/lib/survey/service";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
 import { isLabelledValueDimension } from "@/modules/ee/analysis/lib/schema-definition";
 
@@ -35,7 +36,19 @@ interface TMappingRef {
   customFieldLabel?: string | null;
 }
 
-type TSurveyLoader = (surveyId: string) => Promise<Awaited<ReturnType<typeof getSurvey>> | undefined>;
+/** The parts of a survey the label maps read: its name, its endings, and its elements by id. */
+interface TLabelSurvey {
+  id: string;
+  name: string;
+  endings: TSurvey["endings"];
+  elementsById: Map<string, TSurveyElement>;
+}
+
+/**
+ * Reads surveys for one resolve: fetches every id it has not seen yet in one query and returns the
+ * cache, so a caller loads all the surveys it is about to walk before the loop, never inside it.
+ */
+type TSurveyLoader = (surveyIds: Iterable<string>) => Promise<Map<string, TLabelSurvey | null>>;
 
 export interface TOptionGroupingResult {
   rewrittenQuery: TChartQuery;
@@ -51,18 +64,43 @@ export interface TOptionGroupingResult {
   pinned?: boolean;
 }
 
-/** Dedupe survey loads so we only call getSurvey once per distinct surveyId within one resolve. */
-const createSurveyLoader = (): TSurveyLoader => {
-  const cache = new Map<string, Awaited<ReturnType<typeof getSurvey>>>();
-  return async (surveyId: string) => {
-    if (!cache.has(surveyId)) {
-      cache.set(surveyId, await getSurvey(surveyId));
+/**
+ * Load surveys in batches, at most one query per call and none for ids already read, so the label
+ * maps cost one survey query whatever the number of mapped surveys (ENG-3758). Only the columns the
+ * maps read are selected, and only surveys of `workspaceId`: a mapping that names a survey of another
+ * workspace finds nothing and contributes no label. Each survey's elements are indexed once, so a
+ * mapping looks its element up instead of flattening the blocks again.
+ */
+const createSurveyLoader = (workspaceId: string): TSurveyLoader => {
+  const cache = new Map<string, TLabelSurvey | null>();
+  return async (surveyIds) => {
+    const missing = [...new Set(surveyIds)].filter((surveyId) => !cache.has(surveyId));
+    if (missing.length === 0) return cache;
+
+    const surveys = await prisma.survey.findMany({
+      where: { id: { in: missing }, workspaceId },
+      select: { id: true, name: true, blocks: true, endings: true },
+    });
+    for (const surveyId of missing) cache.set(surveyId, null);
+    for (const survey of surveys) {
+      const elements = getElementsFromBlocks(survey.blocks);
+      cache.set(survey.id, {
+        id: survey.id,
+        name: survey.name,
+        endings: survey.endings,
+        elementsById: new Map(elements.map((element) => [element.id, element])),
+      });
     }
-    return cache.get(surveyId);
+    return cache;
   };
 };
 
-/** Every mapping in the workspace, flattened across feedback sources. */
+/** The mapping's element in its survey, read from surveys the caller has already loaded. */
+const findMappedElement = (
+  mapping: TMappingRef,
+  surveys: Map<string, TLabelSurvey | null>
+): TSurveyElement | undefined => surveys.get(mapping.surveyId)?.elementsById.get(mapping.elementId);
+
 /**
  * Every mapping of the workspace's feedback sources that feed `feedbackDirectoryId` — the directory
  * the chart reads. A source feeding another directory never contributes rows to this chart, so its
@@ -97,20 +135,18 @@ const resolveMappingsByFieldId = (fieldId: string, mappings: TMappingRef[]): TMa
  * A mapping's effective label is customFieldLabel if set, otherwise the element's
  * default-language headline (mirroring how transform.ts computes field_label on ingest).
  */
-const getMappingEffectiveLabel = async (
-  mapping: TMappingRef,
-  loadSurvey: TSurveyLoader
-): Promise<string | undefined> => {
-  // Fast path: customFieldLabel is already stored on the mapping. Even if it doesn't match,
-  // skip the survey load because the effective label is the custom one, not the headline.
-  if (mapping.customFieldLabel !== null && mapping.customFieldLabel !== undefined) {
-    return mapping.customFieldLabel;
-  }
+const hasCustomFieldLabel = (mapping: TMappingRef): mapping is TMappingRef & { customFieldLabel: string } =>
+  mapping.customFieldLabel !== null && mapping.customFieldLabel !== undefined;
 
-  const survey = await loadSurvey(mapping.surveyId);
-  if (!survey) return undefined;
-  const elements = getElementsFromBlocks(survey.blocks);
-  const element = elements.find((el) => el.id === mapping.elementId);
+const getMappingEffectiveLabel = (
+  mapping: TMappingRef,
+  surveys: Map<string, TLabelSurvey | null>
+): string | undefined => {
+  // customFieldLabel is already stored on the mapping. Even if it doesn't match, the effective label
+  // is the custom one, not the headline — which is why its survey is never loaded.
+  if (hasCustomFieldLabel(mapping)) return mapping.customFieldLabel;
+
+  const element = findMappedElement(mapping, surveys);
   if (!element) return undefined;
   return getTextContent(getLocalizedValue(element.headline ?? {}, "default"));
 };
@@ -124,16 +160,16 @@ const getMappingEffectiveLabel = async (
 const resolveMappingsByFieldLabel = async (
   fieldLabelFilter: string,
   mappings: TMappingRef[],
-  loadSurvey: TSurveyLoader
+  loadSurveys: TSurveyLoader
 ): Promise<TMappingRef[]> => {
-  const candidates: TMappingRef[] = [];
-  for (const mapping of mappings) {
-    const effectiveLabel = await getMappingEffectiveLabel(mapping, loadSurvey);
-    if (effectiveLabel === fieldLabelFilter) {
-      candidates.push(mapping);
-    }
-  }
-  return candidates;
+  // Load, alongside the headlines it compares against, the surveys of the mappings whose custom label
+  // already matches: the label maps read them next, and loading them now keeps the resolve at one query.
+  const surveys = await loadSurveys(
+    mappings
+      .filter((mapping) => !hasCustomFieldLabel(mapping) || mapping.customFieldLabel === fieldLabelFilter)
+      .map((mapping) => mapping.surveyId)
+  );
+  return mappings.filter((mapping) => getMappingEffectiveLabel(mapping, surveys) === fieldLabelFilter);
 };
 
 /**
@@ -216,15 +252,14 @@ const collectMatrixRowLabels = (
 /** Resolve each mapping to its element and merge every option (and matrix row) label it can produce. */
 const buildLabelMaps = async (
   mappings: TMappingRef[],
-  loadSurvey: TSurveyLoader,
+  loadSurveys: TSurveyLoader,
   attributable: boolean
 ): Promise<{ optionLabels: Record<string, string>; fieldLabels: Record<string, string> }> => {
   const optionLabels: Record<string, string> = {};
   const fieldLabels: Record<string, string> = {};
+  const surveys = await loadSurveys(mappings.map((mapping) => mapping.surveyId));
   for (const mapping of mappings) {
-    const survey = await loadSurvey(mapping.surveyId);
-    if (!survey) continue;
-    const element = getElementsFromBlocks(survey.blocks).find((el) => el.id === mapping.elementId);
+    const element = findMappedElement(mapping, surveys);
     if (!element) continue;
     collectOptionLabels(element, optionLabels, attributable);
     collectMatrixRowLabels(element, fieldLabels);
@@ -290,7 +325,7 @@ export const pruneFieldLabels = (
 const resolvePinnedMappings = async (
   filters: TCubeFilter[],
   workspaceMappings: TMappingRef[],
-  loadSurvey: TSurveyLoader
+  loadSurveys: TSurveyLoader
 ): Promise<TMappingRef[]> => {
   const fieldId = extractMemberEqualsValue(filters, "FeedbackRecords.fieldId");
   if (fieldId) return resolveMappingsByFieldId(fieldId, workspaceMappings);
@@ -298,7 +333,7 @@ const resolvePinnedMappings = async (
   const labelFilter =
     extractMemberEqualsValue(filters, "FeedbackRecords.fieldLabel") ??
     extractMemberEqualsValue(filters, "FeedbackRecords.fieldGroupLabel");
-  return labelFilter ? resolveMappingsByFieldLabel(labelFilter, workspaceMappings, loadSurvey) : [];
+  return labelFilter ? resolveMappingsByFieldLabel(labelFilter, workspaceMappings, loadSurveys) : [];
 };
 
 /**
@@ -371,9 +406,9 @@ export async function resolveOptionGrouping(
   }
 
   const workspaceMappings = await getDirectoryMappings(workspaceId, feedbackDirectoryId);
-  const loadSurvey = createSurveyLoader();
+  const loadSurveys = createSurveyLoader(workspaceId);
 
-  let mappings = await resolvePinnedMappings(query.filters ?? [], workspaceMappings, loadSurvey);
+  let mappings = await resolvePinnedMappings(query.filters ?? [], workspaceMappings, loadSurveys);
 
   // Nothing pinned down, but the chart is grouping by a raw id: label from every question in the
   // chart's directory rather than leaving the ids bare. The map is then not attributable to one question, which
@@ -387,7 +422,7 @@ export async function resolveOptionGrouping(
     return { rewrittenQuery: query };
   }
 
-  const maps = await buildLabelMaps(mappings, loadSurvey, attributable);
+  const maps = await buildLabelMaps(mappings, loadSurveys, attributable);
   const optionLabels =
     (hasValueId || hasValueText) && Object.keys(maps.optionLabels).length > 0 ? maps.optionLabels : undefined;
   const rowLabels = narrowToFilteredRow(maps.fieldLabels, query.filters ?? []);
@@ -408,10 +443,8 @@ export async function resolveOptionGrouping(
 
 const SOURCE_ID_DIMENSION = "FeedbackRecords.sourceId";
 
-type TLoadedSurvey = NonNullable<Awaited<ReturnType<TSurveyLoader>>>;
-
 /** An ending's default-language text: an end screen's headline, a redirect's label; none when blank. */
-const getEndingLabelDefault = (ending: TLoadedSurvey["endings"][number]): string | undefined => {
+const getEndingLabelDefault = (ending: TLabelSurvey["endings"][number]): string | undefined => {
   const text =
     ending.type === "endScreen"
       ? getTextContent(getLocalizedValue(ending.headline ?? {}, "default"))
@@ -420,13 +453,13 @@ const getEndingLabelDefault = (ending: TLoadedSurvey["endings"][number]): string
 };
 
 /** Add a survey's own ids → labels for `field` to `into`: its name for a source id, its endings' texts. */
-const collectSurveyLabels = (field: string, survey: TLoadedSurvey, into: Record<string, string>): void => {
+const collectSurveyLabels = (field: string, survey: TLabelSurvey, into: Record<string, string>): void => {
   if (field === SOURCE_ID_DIMENSION) {
     // A survey's records carry its id as their source id (transform.ts), and its name as source name.
     if (survey.name.trim()) into[survey.id] ??= survey.name;
     return;
   }
-  for (const ending of survey.endings ?? []) {
+  for (const ending of survey.endings) {
     const label = getEndingLabelDefault(ending);
     if (label) into[ending.id] ??= label;
   }
@@ -450,13 +483,15 @@ export async function resolveDatasetValueLabels(
 ): Promise<Record<string, string>> {
   if (!isLabelledValueDimension(field)) return {};
   const mappings = await getDirectoryMappings(workspaceId, feedbackDirectoryId);
-  const loadSurvey = createSurveyLoader();
+  const loadSurveys = createSurveyLoader(workspaceId);
   if (field === VALUE_ID_DIMENSION) {
-    return (await buildLabelMaps(mappings, loadSurvey, false)).optionLabels;
+    return (await buildLabelMaps(mappings, loadSurveys, false)).optionLabels;
   }
+  const surveyIds = new Set(mappings.map((mapping) => mapping.surveyId));
+  const surveys = await loadSurveys(surveyIds);
   const labels: Record<string, string> = {};
-  for (const surveyId of new Set(mappings.map((mapping) => mapping.surveyId))) {
-    const survey = await loadSurvey(surveyId);
+  for (const surveyId of surveyIds) {
+    const survey = surveys.get(surveyId);
     if (survey) collectSurveyLabels(field, survey, labels);
   }
   return labels;
