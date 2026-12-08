@@ -805,10 +805,15 @@ describe("Segment Service Tests", () => {
     // tree is still stored. A concurrent write that removed a reference is a conflict, not an overwrite.
     test("lands a checked private upsert only while the tree it was checked against is stored", async () => {
       const stored = [{ id: "stored", connector: null, resource: [] }];
+      vi.mocked(prisma.segment.findUnique, { partial: true }).mockResolvedValue({
+        id: segmentId,
+        isPrivate: true,
+        filters: stored,
+      });
       vi.mocked(prisma.segment.upsert).mockResolvedValue({ ...mockSegmentPrisma, isPrivate: true });
 
       await createSegment(
-        { ...mockSegmentCreateInput, title: surveyId, isPrivate: true, surveyId },
+        { ...mockSegmentCreateInput, title: surveyId, isPrivate: true, surveyId, filters: stored },
         { expectedDirectoryId: directoryId, expectedFilters: stored }
       );
 
@@ -820,6 +825,11 @@ describe("Segment Service Tests", () => {
     });
 
     test("conditions a first save on the empty tree it was checked against", async () => {
+      vi.mocked(prisma.segment.findUnique, { partial: true }).mockResolvedValue({
+        id: segmentId,
+        isPrivate: true,
+        filters: [],
+      });
       vi.mocked(prisma.segment.upsert).mockResolvedValue({ ...mockSegmentPrisma, isPrivate: true });
 
       await createSegment(
@@ -830,6 +840,27 @@ describe("Segment Service Tests", () => {
       expect(prisma.segment.upsert).toHaveBeenCalledWith(
         expect.objectContaining({ where: expect.objectContaining({ filters: { equals: [] } }) })
       );
+    });
+
+    test("answers a conflict when the row it was checked against was deleted meanwhile", async () => {
+      vi.mocked(prisma.segment.findUnique, { partial: true }).mockResolvedValue({
+        id: "deleted-row",
+        isPrivate: true,
+        filters: [{ id: "checked", connector: null, resource: [] }],
+      });
+      // The row is gone by the write, so the upsert takes its create branch: a new id.
+      vi.mocked(prisma.segment.upsert).mockResolvedValue({ ...mockSegmentPrisma, isPrivate: true });
+      vi.mocked(prisma.$queryRaw).mockResolvedValueOnce([{ nested: false }]);
+
+      await expect(
+        createSegment(
+          { ...mockSegmentCreateInput, title: surveyId, isPrivate: true, surveyId },
+          {
+            expectedDirectoryId: directoryId,
+            expectedFilters: [{ id: "checked", connector: null, resource: [] }],
+          }
+        )
+      ).rejects.toBeInstanceOf(SegmentSurveysChangedError);
     });
 
     test("refuses a baseline without the directory it was read from", async () => {

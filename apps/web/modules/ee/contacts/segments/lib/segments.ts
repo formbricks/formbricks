@@ -492,7 +492,7 @@ const upsertPrivateSegment = async (
     throw new InvalidInputError(PRIVATE_SEGMENT_NESTED_ELSEWHERE_MESSAGE);
   }
 
-  return client.segment.upsert({
+  const row = await client.segment.upsert({
     // A shared segment holding the title, or a private one other surveys also use (only possible
     // through older bugs), is not this survey's to rewrite: the create clashes and the save is refused.
     where: {
@@ -515,6 +515,12 @@ const upsertPrivateSegment = async (
     update: { description, filters, surveys: { connect: { id: surveyId } } },
     select: selectSegment,
   });
+
+  // Checked against a stored tree: if this created a row instead of updating the one it was read from, that
+  // row was deleted (or replaced) since, and the create would put back references the delete removed.
+  if (expectedFilters && existing?.id !== row.id) throw new SegmentSurveysChangedError();
+
+  return row;
 };
 
 /**
