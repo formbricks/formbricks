@@ -1922,8 +1922,8 @@ const resumeClaimedSetupCheckout = async (
 };
 
 /**
- * Whether the customer's default card was saved after `paymentMethod`, e.g. by a later checkout. A retried
- * session must not put its older card back over it.
+ * Whether the customer's default card was saved after `paymentMethod` (or in the same second), e.g. by a
+ * later checkout. A retried session must not put its older card back over it.
  */
 const hasNewerDefaultCard = async (
   client: Stripe,
@@ -1936,7 +1936,8 @@ const hasNewerDefaultCard = async (
   if (!customer || customer.deleted) return false;
   const defaultCard = customer.invoice_settings?.default_payment_method;
   if (!defaultCard || typeof defaultCard === "string" || defaultCard.id === paymentMethod.id) return false;
-  return defaultCard.created > paymentMethod.created;
+  // `created` is in whole seconds: a different default card saved in the same second is kept.
+  return defaultCard.created >= paymentMethod.created;
 };
 
 /**

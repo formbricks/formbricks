@@ -4276,6 +4276,26 @@ describe("organization-billing", () => {
       expect(mocks.subscriptionsUpdate).not.toHaveBeenCalledWith("sub_1", { default_payment_method: "pm_1" });
     });
 
+    test("a retried session keeps a different default card saved in the same second as its own", async () => {
+      mockHobbySubscriptionForUpgrade();
+      const savedAt = Math.floor(Date.now() / 1000) - 60;
+      mocks.checkoutSessionsRetrieve.mockResolvedValue(
+        proSetupCheckout({ setup_intent: { payment_method: { id: "pm_1", created: savedAt } } })
+      );
+      mocks.customersRetrieve.mockResolvedValue({
+        id: "cus_1",
+        deleted: false,
+        invoice_settings: { default_payment_method: { id: "pm_2", created: savedAt } },
+        tax: { automatic_tax: "supported" },
+      });
+
+      await applySetupCheckoutUpgrade({ organizationId: "org_1", checkoutSessionId: "cs_1" });
+
+      expect(mocks.customersUpdate).not.toHaveBeenCalledWith("cus_1", {
+        invoice_settings: { default_payment_method: "pm_1" },
+      });
+    });
+
     test("a failed finalize gives the claim back, so a reload can retry", async () => {
       mockHobbySubscriptionForUpgrade();
       mocks.checkoutSessionsRetrieve.mockResolvedValue(proSetupCheckout());
