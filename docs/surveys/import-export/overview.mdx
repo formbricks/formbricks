@@ -210,7 +210,7 @@ To add a language, add a column whose header is the language name and code, for 
 
 Apply puts the changes into the editor. Save the survey to keep them; a draft's autosave can store them before you do. The translations upload does not run on an active-survey lock exception: locked option texts are skipped, never written. If the survey's default language changed since the file was downloaded, the translations still apply; the file's source-text cells are skipped and the preview says so.
 
-A translations workbook is not a questionnaire: **New survey** › **Import survey** refuses it and points at the Language tab. A survey Excel export is not a translations file: the upload refuses it too. The workbook is held to the import limits (15 MB, 100 columns, 32,767 characters a cell), with 50,000 rows rather than the document import's 5,000 so a workbook exported from a large survey comes back.
+A translations workbook is not a questionnaire: **New survey** › **Import survey** refuses it and points at the Language tab. A survey Excel export is not a translations file: the upload refuses it too. The workbook is held to the import limits (15 MB, 100 columns, 32,767 characters a cell), with 50,000 rows rather than the document import's 5,000 so a workbook exported from a large survey comes back. Its cells may hold 4,063,232 characters together, Locators included; a file past that is refused however small its cells are.
 
 ## Import a document
 
