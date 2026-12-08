@@ -49,15 +49,6 @@ export const ZOrganizationStripeBilling = z.object({
     })
     .nullable()
     .optional(),
-  // The newest setup-mode Checkout session whose upgrade was fulfilled: that session and older ones are
-  // not fulfilled again (ENG-7090). `createdAt` is the session's Stripe creation time.
-  fulfilledSetupCheckout: z
-    .object({
-      sessionId: z.string(),
-      createdAt: z.string(),
-    })
-    .nullable()
-    .optional(),
 });
 export type TOrganizationStripeBilling = z.infer<typeof ZOrganizationStripeBilling>;
 

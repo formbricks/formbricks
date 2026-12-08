@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { Prisma } from "@formbricks/database/prisma";
 import {
   DEFAULT_PRO_TRIAL_DAYS,
   addOptimisticBillingFeature,
@@ -32,6 +33,8 @@ const mocks = vi.hoisted(() => ({
   prismaOrganizationBillingCreate: vi.fn(),
   prismaOrganizationBillingUpsert: vi.fn(),
   prismaOrganizationBillingUpdate: vi.fn(),
+  prismaOrganizationSetupCheckoutCreate: vi.fn(),
+  prismaOrganizationSetupCheckoutDeleteMany: vi.fn(),
   cacheWithCache: vi.fn(),
   cacheWithCacheNullable: vi.fn(),
   cacheDel: vi.fn(),
@@ -104,6 +107,10 @@ vi.mock("@formbricks/database", () => ({
       create: mocks.prismaOrganizationBillingCreate,
       upsert: mocks.prismaOrganizationBillingUpsert,
       update: mocks.prismaOrganizationBillingUpdate,
+    },
+    organizationSetupCheckout: {
+      create: mocks.prismaOrganizationSetupCheckoutCreate,
+      deleteMany: mocks.prismaOrganizationSetupCheckoutDeleteMany,
     },
     membership: {
       findFirst: mocks.prismaMembershipFindFirst,
@@ -4081,20 +4088,19 @@ describe("organization-billing", () => {
       ...overrides,
     });
 
-    const withFulfilledSetupCheckout = (fulfilled: { sessionId: string; createdAt: string }) => {
-      mocks.prismaOrganizationBillingFindUnique.mockResolvedValue({
-        stripeCustomerId: "cus_1",
-        limits: { workspaces: 1, monthly: { responses: 500 } },
-        usageCycleAnchor: new Date(),
-        stripe: {
-          subscriptionId: "sub_1",
-          plan: "pro",
-          interval: "monthly",
-          hasPaymentMethod: true,
-          fulfilledSetupCheckout: fulfilled,
-        },
+    const alreadyClaimed = () =>
+      new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+        code: "P2002",
+        clientVersion: "test",
       });
-    };
+
+    const mockCustomerWithCard = () =>
+      mocks.customersRetrieve.mockResolvedValue({
+        id: "cus_1",
+        deleted: false,
+        invoice_settings: { default_payment_method: "pm_1" },
+        tax: { automatic_tax: "supported" },
+      });
 
     const NO_SETUP_UPGRADE = {
       mode: "immediate",
@@ -4103,40 +4109,27 @@ describe("organization-billing", () => {
       targetPlan: null,
     };
 
-    test("records the fulfilled session on the billing record", async () => {
+    test("claims the session before it changes the card or the plan, and keeps the claim", async () => {
       mockHobbySubscriptionForUpgrade();
-      mocks.customersRetrieve.mockResolvedValue({
-        id: "cus_1",
-        deleted: false,
-        invoice_settings: { default_payment_method: "pm_1" },
-        tax: { automatic_tax: "supported" },
-      });
-      const session = proSetupCheckout();
-      mocks.checkoutSessionsRetrieve.mockResolvedValue(session);
+      mockCustomerWithCard();
+      mocks.checkoutSessionsRetrieve.mockResolvedValue(proSetupCheckout());
 
-      await applySetupCheckoutUpgrade({ organizationId: "org_1", checkoutSessionId: "cs_1" });
+      const result = await applySetupCheckoutUpgrade({ organizationId: "org_1", checkoutSessionId: "cs_1" });
 
-      expect(mocks.prismaOrganizationBillingUpdate).toHaveBeenCalledWith({
-        where: { organizationId: "org_1" },
-        data: {
-          stripe: expect.objectContaining({
-            subscriptionId: "sub_1",
-            fulfilledSetupCheckout: {
-              sessionId: "cs_1",
-              createdAt: new Date(session.created * 1000).toISOString(),
-            },
-          }),
-        },
+      expect(result).toMatchObject({ mode: "immediate", targetPlan: "pro" });
+      expect(mocks.prismaOrganizationSetupCheckoutCreate).toHaveBeenCalledWith({
+        data: { checkoutSessionId: "cs_1", organizationId: "org_1" },
       });
+      expect(mocks.prismaOrganizationSetupCheckoutCreate.mock.invocationCallOrder[0]).toBeLessThan(
+        mocks.customersUpdate.mock.invocationCallOrder[0]
+      );
+      expect(mocks.prismaOrganizationSetupCheckoutDeleteMany).not.toHaveBeenCalled();
     });
 
-    test("a replay of the fulfilled session changes nothing", async () => {
-      const session = proSetupCheckout();
-      withFulfilledSetupCheckout({
-        sessionId: "cs_1",
-        createdAt: new Date(session.created * 1000).toISOString(),
-      });
-      mocks.checkoutSessionsRetrieve.mockResolvedValue(session);
+    test("a session already claimed changes nothing", async () => {
+      mockHobbySubscriptionForUpgrade();
+      mocks.checkoutSessionsRetrieve.mockResolvedValue(proSetupCheckout());
+      mocks.prismaOrganizationSetupCheckoutCreate.mockRejectedValueOnce(alreadyClaimed());
 
       const result = await applySetupCheckoutUpgrade({ organizationId: "org_1", checkoutSessionId: "cs_1" });
 
@@ -4144,35 +4137,20 @@ describe("organization-billing", () => {
       expect(mocks.customersUpdate).not.toHaveBeenCalled();
       expect(mocks.subscriptionsUpdate).not.toHaveBeenCalled();
       expect(mocks.subscriptionsCreate).not.toHaveBeenCalled();
+      expect(mocks.prismaOrganizationSetupCheckoutDeleteMany).not.toHaveBeenCalled();
     });
 
-    test("a session older than the last fulfilled one changes nothing", async () => {
-      const session = proSetupCheckout({ id: "cs_old" });
-      withFulfilledSetupCheckout({
-        sessionId: "cs_newer",
-        createdAt: new Date((session.created + 60) * 1000).toISOString(),
-      });
-      mocks.checkoutSessionsRetrieve.mockResolvedValue(session);
-
-      const result = await applySetupCheckoutUpgrade({
-        organizationId: "org_1",
-        checkoutSessionId: "cs_old",
-      });
-
-      expect(result).toEqual(NO_SETUP_UPGRADE);
-      expect(mocks.customersUpdate).not.toHaveBeenCalled();
-      expect(mocks.subscriptionsUpdate).not.toHaveBeenCalled();
-    });
-
-    test("an unreadable fulfilled record refuses every session", async () => {
-      withFulfilledSetupCheckout({ sessionId: "cs_other", createdAt: "not-a-date" });
+    test("a failed finalize gives the claim back, so a reload can retry", async () => {
+      mockHobbySubscriptionForUpgrade();
       mocks.checkoutSessionsRetrieve.mockResolvedValue(proSetupCheckout());
+      mocks.customersUpdate.mockRejectedValueOnce(new Error("Stripe is down"));
 
-      const result = await applySetupCheckoutUpgrade({ organizationId: "org_1", checkoutSessionId: "cs_1" });
-
-      expect(result).toEqual(NO_SETUP_UPGRADE);
-      expect(mocks.customersUpdate).not.toHaveBeenCalled();
-      expect(mocks.subscriptionsUpdate).not.toHaveBeenCalled();
+      await expect(
+        applySetupCheckoutUpgrade({ organizationId: "org_1", checkoutSessionId: "cs_1" })
+      ).rejects.toThrow("Stripe is down");
+      expect(mocks.prismaOrganizationSetupCheckoutDeleteMany).toHaveBeenCalledWith({
+        where: { checkoutSessionId: "cs_1", organizationId: "org_1" },
+      });
     });
 
     test("a session whose card was saved more than an hour ago changes nothing", async () => {
@@ -4188,18 +4166,14 @@ describe("organization-billing", () => {
       const result = await applySetupCheckoutUpgrade({ organizationId: "org_1", checkoutSessionId: "cs_1" });
 
       expect(result).toEqual(NO_SETUP_UPGRADE);
+      expect(mocks.prismaOrganizationSetupCheckoutCreate).not.toHaveBeenCalled();
       expect(mocks.customersUpdate).not.toHaveBeenCalled();
       expect(mocks.subscriptionsUpdate).not.toHaveBeenCalled();
     });
 
     test("a session opened long ago whose card was saved just now is finalized", async () => {
       mockHobbySubscriptionForUpgrade();
-      mocks.customersRetrieve.mockResolvedValue({
-        id: "cus_1",
-        deleted: false,
-        invoice_settings: { default_payment_method: "pm_1" },
-        tax: { automatic_tax: "supported" },
-      });
+      mockCustomerWithCard();
       const now = Math.floor(Date.now() / 1000);
       mocks.checkoutSessionsRetrieve.mockResolvedValue(
         proSetupCheckout({
@@ -4223,6 +4197,7 @@ describe("organization-billing", () => {
       await expect(
         applySetupCheckoutUpgrade({ organizationId: "org_1", checkoutSessionId: "cs_1" })
       ).rejects.toMatchObject({ name: "OperationNotAllowedError", message: "checkout_session_mismatch" });
+      expect(mocks.prismaOrganizationSetupCheckoutCreate).not.toHaveBeenCalled();
       expect(mocks.customersUpdate).not.toHaveBeenCalled();
       expect(mocks.subscriptionsUpdate).not.toHaveBeenCalled();
     });
@@ -4811,12 +4786,10 @@ describe("organization-billing", () => {
         requiresAction: true,
         targetPlan: "pro",
       });
-      // Not fulfilled until the payment needs no action, so another reload can still answer the 3DS step.
-      expect(mocks.prismaOrganizationBillingUpdate).not.toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: { stripe: expect.objectContaining({ fulfilledSetupCheckout: expect.anything() }) },
-        })
-      );
+      // The claim is given back while 3DS is pending, so another reload can still answer it.
+      expect(mocks.prismaOrganizationSetupCheckoutDeleteMany).toHaveBeenCalledWith({
+        where: { checkoutSessionId: "cs_1", organizationId: "org_1" },
+      });
       expect(mocks.subscriptionsUpdate).not.toHaveBeenCalledWith("sub_hobby", expect.anything());
       expect(mocks.subscriptionsCancel).not.toHaveBeenCalled();
       expect(mocks.subscriptionsCreate).not.toHaveBeenCalled();

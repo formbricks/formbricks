@@ -17,6 +17,7 @@ import { cache } from "@/lib/cache";
 import { IS_FORMBRICKS_CLOUD, WEBAPP_URL } from "@/lib/constants";
 import { capturePostHogEvent, groupIdentifyPostHog } from "@/lib/posthog";
 import { getPostHogFeatureFlag } from "@/lib/posthog/get-feature-flag";
+import { isUniqueConstraintError } from "@/lib/utils/prisma-constraint";
 import { BILLING_SYNC_LOCK_TTL_MS, acquireOrganizationBillingLock } from "./billing-lock";
 import { getCardRefusalReason } from "./card-refusal";
 import { buildFreeTrialEndParams, getFreeTrialEndUnix, hasFreeTrialFallback } from "./free-trial-end";
@@ -1832,8 +1833,6 @@ const NO_SETUP_UPGRADE: TSetupCheckoutUpgradeResult = {
   targetPlan: null,
 };
 
-type TSetupCheckoutSessionRef = Pick<Stripe.Checkout.Session, "id" | "created">;
-
 const getStripeCreatedAt = (created: number): Date => new Date(created * 1000);
 
 // Finalization runs as Stripe redirects back, right after the card is saved; a reload after a lost answer
@@ -1856,39 +1855,23 @@ const getSetupCheckoutCompletedAt = (session: Stripe.Checkout.Session): Date => 
   );
 };
 
-const isSetupCheckoutAlreadyFulfilled = (
-  session: TSetupCheckoutSessionRef,
-  fulfilled: TOrganizationStripeBilling["fulfilledSetupCheckout"]
-): boolean => {
-  if (!fulfilled) return false;
-  if (fulfilled.sessionId === session.id) return true;
-  const fulfilledCreatedAt = getDateFromBilling(fulfilled.createdAt);
-  // A security check fails closed: an unreadable record refuses every session.
-  if (!fulfilledCreatedAt) return true;
-  return getStripeCreatedAt(session.created) < fulfilledCreatedAt;
+/**
+ * Claims a setup checkout for finalization by inserting its row. The primary key makes the claim atomic:
+ * of two finalizes of one session, concurrent or not, only one inserts. False when it is already claimed.
+ */
+const claimSetupCheckout = async (organizationId: string, checkoutSessionId: string): Promise<boolean> => {
+  try {
+    await prisma.organizationSetupCheckout.create({ data: { checkoutSessionId, organizationId } });
+    return true;
+  } catch (error) {
+    if (isUniqueConstraintError(error)) return false;
+    throw error;
+  }
 };
 
-const recordFulfilledSetupCheckout = async (
-  organizationId: string,
-  session: TSetupCheckoutSessionRef
-): Promise<void> => {
-  // Re-read right before the write, so the spread carries what the plan switch just synced.
-  const billing = await ensureOrganizationBillingRecord(organizationId);
-  if (!billing) return;
-
-  await prisma.organizationBilling.update({
-    where: { organizationId },
-    data: {
-      stripe: {
-        ...billing.stripe,
-        fulfilledSetupCheckout: {
-          sessionId: session.id,
-          createdAt: getStripeCreatedAt(session.created).toISOString(),
-        },
-      },
-    },
-  });
-  await invalidateOrganizationBillingCache(organizationId);
+/** Gives a claim back, so a reload can finalize the session again: after a failure, or a pending 3DS step. */
+const releaseSetupCheckout = async (organizationId: string, checkoutSessionId: string): Promise<void> => {
+  await prisma.organizationSetupCheckout.deleteMany({ where: { checkoutSessionId, organizationId } });
 };
 
 /** Makes the card a setup checkout saved the customer's default, and the replaced subscription's. */
@@ -1921,14 +1904,37 @@ const attachSetupCheckoutCard = async (
   }
 };
 
+/** Attaches the card a claimed setup checkout saved, then applies the upgrade it carried. */
+const applyClaimedSetupCheckout = async (
+  client: Stripe,
+  session: Stripe.Checkout.Session,
+  upgrade: {
+    organizationId: string;
+    customerId: string;
+    targetPlan: Exclude<TStandardCloudPlan, "hobby">;
+    targetInterval: TCloudBillingInterval;
+  }
+) => {
+  const { organizationId, customerId, targetPlan, targetInterval } = upgrade;
+  await attachSetupCheckoutCard(client, session, customerId);
+  return await switchOrganizationToCloudPlan({
+    organizationId,
+    customerId,
+    targetPlan,
+    targetInterval,
+    replacesSubscriptionId: session.metadata?.subscriptionId,
+  });
+};
+
 /**
  * Finalizes a completed setup-mode Checkout upgrade: attaches the saved card synchronously (no
  * webhook dependency), applies the upgrade, and returns any client_secret for 3DS completion.
  *
- * Each session is fulfilled once (ENG-7090): a session already fulfilled, older than the last fulfilled
- * one, or completed more than an hour ago is a no-op, so replaying an old session cannot re-attach its card or re-apply
- * its plan change. A session whose payment still needs 3DS is not yet fulfilled, so a reload within the
- * window can still answer it.
+ * Each session is fulfilled once (ENG-7090), so replaying an old session cannot re-attach its card or
+ * re-apply its plan change. A session completed more than an hour ago is a no-op. Otherwise the session is
+ * claimed (`OrganizationSetupCheckout`) before anything changes, and a session already claimed is a no-op.
+ * The claim is given back when finalizing fails or the payment still needs 3DS, so a reload within the
+ * hour can finalize again or answer the 3DS step.
  */
 export const applySetupCheckoutUpgrade = async (input: {
   organizationId: string;
@@ -1971,22 +1977,24 @@ export const applySetupCheckoutUpgrade = async (input: {
   if (billing?.stripeCustomerId !== customerId) {
     throw new OperationNotAllowedError("checkout_session_mismatch");
   }
-  if (isSetupCheckoutAlreadyFulfilled(session, billing.stripe?.fulfilledSetupCheckout)) {
+  if (!(await claimSetupCheckout(input.organizationId, session.id))) {
     return NO_SETUP_UPGRADE;
   }
 
-  await attachSetupCheckoutCard(stripeClient, session, customerId);
-
-  const result = await switchOrganizationToCloudPlan({
-    organizationId: input.organizationId,
-    customerId,
-    targetPlan,
-    targetInterval,
-    replacesSubscriptionId: session.metadata?.subscriptionId,
-  });
-
-  if (!result.requiresAction) {
-    await recordFulfilledSetupCheckout(input.organizationId, session);
+  let result: Awaited<ReturnType<typeof switchOrganizationToCloudPlan>>;
+  try {
+    result = await applyClaimedSetupCheckout(stripeClient, session, {
+      organizationId: input.organizationId,
+      customerId,
+      targetPlan,
+      targetInterval,
+    });
+  } catch (error) {
+    await releaseSetupCheckout(input.organizationId, session.id);
+    throw error;
+  }
+  if (result.requiresAction) {
+    await releaseSetupCheckout(input.organizationId, session.id);
   }
 
   return {
