@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { KNOWLEDGE_GRAPH_LIMITS } from "@/modules/ee/knowledge-graphs/lib/document";
+import { ZKnowledgeGraphSelectionSearch } from "@/modules/ee/knowledge-graphs/lib/selection-query";
 
 export const ZKnowledgeGraphAssignmentTargetsQuery = z
   .object({
     organizationId: z.cuid2(),
     type: z.enum(["workspace", "dataset"]),
-    search: z.string().trim().max(KNOWLEDGE_GRAPH_LIMITS.selectionSearchCharacters).default(""),
+    search: ZKnowledgeGraphSelectionSearch,
     after: z.cuid2().optional(),
   })
   .strict();

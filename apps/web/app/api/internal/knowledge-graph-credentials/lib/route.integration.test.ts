@@ -141,3 +141,49 @@ test("credential issuance requires a live owner session and a same-origin write"
   expect((await invoke("GET", { cookie })).status).toBe(401);
   expect((await invokeOptions({}, { cookie })).status).toBe(401);
 });
+
+test.each(["apiKey", "mcpGrant"] as const)(
+  "%s credential metadata rejects embedded NUL with a returned valid sibling",
+  async (type) => {
+    await createUser("search-nul-owner@example.com", "Correct-Horse1", "Search owner");
+    const { cookie, userId } = await signIn("search-nul-owner@example.com", "Correct-Horse1");
+    const organization = await prisma.organization.create({ data: { name: "Search boundary" } });
+    await prisma.membership.create({
+      data: { organizationId: organization.id, userId, role: "owner", accepted: true },
+    });
+    let rowId: string;
+    if (type === "apiKey") {
+      const row = await prisma.apiKey.create({
+        data: {
+          organizationId: organization.id,
+          label: "Valid search credential",
+          hashedKey: "search-synthetic-hash",
+        },
+      });
+      rowId = row.id;
+    } else {
+      const client = await prisma.oauthClient.create({
+        data: { clientId: "search-nul-client", name: "Valid search credential", redirectUris: [] },
+      });
+      const row = await prisma.mcpGrant.create({ data: { userId, clientId: client.clientId } });
+      rowId = row.id;
+    }
+    await synchronizeAuthzedIntegrationFixture();
+    const invoke = async (search: string) => {
+      const url = new URL(`${BASE_URL}/api/internal/knowledge-graph-credentials/options`);
+      url.search = new URLSearchParams({ organizationId: organization.id, type, search }).toString();
+      const request = new NextRequest(url, { headers: { cookie } });
+      frameworkRequest.headers = new Headers(request.headers);
+      const response = await GET_OPTIONS(request, { params: Promise.resolve({}) });
+      for (const task of frameworkRequest.tasks.splice(0)) await task();
+      return response;
+    };
+    const valid = await invoke("");
+    expect(valid.status).toBe(200);
+    expect(await valid.json()).toEqual({
+      data: { items: [{ id: rowId, name: "Valid search credential" }], nextCursor: null },
+    });
+    const invalid = await invoke("x\u0000y");
+    expect(invalid.status).toBe(400);
+  }
+);

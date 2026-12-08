@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ZKnowledgeGraphCredentialAccessInput } from "@/modules/ee/knowledge-graphs/lib/credential-schemas";
 import { KNOWLEDGE_GRAPH_LIMITS } from "@/modules/ee/knowledge-graphs/lib/document";
+import { ZKnowledgeGraphSelectionSearch } from "@/modules/ee/knowledge-graphs/lib/selection-query";
 
 export const ZGraphCredentialParams = z
   .object({
@@ -20,7 +21,7 @@ export const ZGraphCredentialOptionsQuery = z
   .object({
     organizationId: z.cuid2(),
     type: z.enum(["apiKey", "mcpGrant"]),
-    search: z.string().trim().max(KNOWLEDGE_GRAPH_LIMITS.selectionSearchCharacters).default(""),
+    search: ZKnowledgeGraphSelectionSearch,
     after: z.cuid2().optional(),
   })
   .strict();

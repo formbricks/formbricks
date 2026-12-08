@@ -1,0 +1,299 @@
+---
+title: "MCP local setup and clients"
+description: "Developer reference for Formbricks MCP."
+---
+
+## Local Setup
+
+Start Formbricks and prepare the database:
+
+```bash
+pnpm db:up
+pnpm db:migrate:dev
+pnpm --filter @formbricks/web dev
+```
+
+<Note>
+  Restart the dev server after changing tool registrations. The MCP server is built once at module scope by
+  `createMcpHandler`, so hot reload does not pick up an added, removed or renamed tool — `tools/list` keeps
+  serving the previous set until the process restarts.
+</Note>
+
+Verify OAuth discovery:
+
+```bash
+curl -sS http://localhost:3000/.well-known/oauth-protected-resource/api/mcp
+curl -sS http://localhost:3000/.well-known/oauth-authorization-server/api/auth
+```
+
+OAuth-capable MCP clients should dynamically register a public client and request `resource` equal to
+the MCP URL:
+
+```text
+http://localhost:3000/api/mcp
+```
+
+Manual Dynamic Client Registration smoke test:
+
+```bash
+curl -sS -X POST http://localhost:3000/api/auth/oauth2/register \
+  -H "Content-Type: application/json" \
+  --data '{
+    "client_name": "MCP Inspector",
+    "redirect_uris": ["http://127.0.0.1:6274/oauth/callback"],
+    "token_endpoint_auth_method": "none",
+    "grant_types": ["authorization_code", "refresh_token"],
+    "response_types": ["code"],
+    "scope": "openid profile email offline_access surveys:read surveys:write workflows:read workflows:write feedbackRecords:read feedbackRecords:write responses:read responses:write dashboards:read dashboards:write"
+  }'
+```
+
+<Note>
+  This passes `scope` explicitly, so it does **not** reproduce a real client's behavior — real MCP clients
+  register with the scopes from the protected-resource metadata's `scopes_supported` (`surveys:read
+  surveys:write workflows:read workflows:write feedbackRecords:read feedbackRecords:write responses:read
+  responses:write dashboards:read dashboards:write offline_access`, built from
+  `MCP_PROTECTED_RESOURCE_SCOPES`). Because the authorization server validates the `/authorize` request
+  against the client's **registered** scopes, a client that registers with a narrower set than it later
+  requests (e.g. it registers surveys-only but requests `offline_access`) is rejected with `invalid_scope`. To
+  smoke-test the real path, omit `scope` and let the client adopt the advertised set, or pass exactly what the
+  metadata advertises.
+</Note>
+
+<Note>
+  For the same reason, the `scope` in the MCP endpoint's 401 `WWW-Authenticate` challenge is exactly the
+  metadata's `scopes_supported`, not a subset — a client that hits the 401 before fetching the metadata uses
+  the challenge string as its registration scope. The two are derived from one constant
+  (`MCP_CHALLENGE_SCOPE`) and a test asserts they stay equal; when they diverged, every new client failed its
+  first connect with `invalid_scope` and only succeeded on retry.
+</Note>
+
+The consent screen is served at `/account/authorize`; Allow saves the MCP client's grant at the levels
+the approved scopes give. Users can revoke approved MCP clients from `/account/settings/authorized-apps`,
+which deletes the consent and the grant together, so the client's next call is refused.
+
+Integration tests that call `/api/mcp` as a client does use `apps/web/integration/mcp-client.ts`
+(`callMcpTool`, with a token from `integration/oauth-flow.ts` `grant()`); see
+`modules/mcp/mcp-grants.integration.test.ts`.
+
+For API-key fallback, create an API key in the Formbricks app with access to the target workspace.
+Use the least privileged permission needed by the agent workflow.
+
+Verify that the MCP endpoint can list tools:
+
+```bash
+export FORMBRICKS_MCP_API_KEY="fbk_..."
+
+curl -sS -X POST http://localhost:3000/api/mcp \
+  -H "Accept: application/json, text/event-stream" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $FORMBRICKS_MCP_API_KEY" \
+  --data '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+```
+
+
+## Codex Configuration
+
+### OAuth
+
+Add the HTTP MCP server. Include `--oauth-resource` so the OAuth access token is audience-bound to
+the MCP resource URL:
+
+```bash
+codex mcp add formbricks-local \
+  --url http://localhost:3000/api/mcp \
+  --oauth-resource http://localhost:3000/api/mcp
+```
+
+Authenticate and request the scopes the agent needs:
+
+```bash
+codex mcp login formbricks-local \
+  --scopes openid,profile,email,offline_access,surveys:read,surveys:write,workflows:read,workflows:write,feedbackRecords:read,feedbackRecords:write
+```
+
+For read-only usage, omit the `:write` scopes:
+
+```bash
+codex mcp login formbricks-local \
+  --scopes openid,profile,email,offline_access,surveys:read,workflows:read,feedbackRecords:read
+```
+
+Scope groups are independent — a token needs at least one resource scope, but not all of them. To use
+only the feedback-record tools, request `feedbackRecords:read` (plus `feedbackRecords:write` to create)
+and omit the survey scopes.
+
+Codex opens the browser to Formbricks, completes Dynamic Client Registration, and stores the OAuth
+client and tokens in Codex's credential store. The user approves the requested scopes on the
+Formbricks consent screen.
+
+Equivalent Codex config for the server entry:
+
+```toml
+[mcp_servers.formbricks-local]
+url = "http://localhost:3000/api/mcp"
+oauth_resource = "http://localhost:3000/api/mcp"
+```
+
+Verify the registration:
+
+```bash
+codex mcp list
+codex mcp get formbricks-local
+```
+
+Then ask Codex to use the configured server:
+
+```text
+Use the formbricks-local MCP server to list surveys for workspace clxx1234567890123456789012.
+```
+
+### API-key fallback
+
+Store the API key in the shell environment:
+
+```bash
+export FORMBRICKS_MCP_API_KEY="fbk_..."
+```
+
+For Codex Desktop on macOS, persist the value in the launch environment and restart Codex Desktop:
+
+```bash
+launchctl setenv FORMBRICKS_MCP_API_KEY "fbk_..."
+```
+
+Register the local MCP server with a bearer-token environment variable:
+
+```bash
+codex mcp add formbricks-local-api-key \
+  --url http://localhost:3000/api/mcp \
+  --bearer-token-env-var FORMBRICKS_MCP_API_KEY
+```
+
+
+## Claude Configuration
+
+### Claude Code
+
+#### OAuth
+
+Add the remote HTTP MCP server:
+
+```bash
+claude mcp add --transport http formbricks-local http://localhost:3000/api/mcp
+```
+
+Run `/mcp` and authenticate `formbricks-local`. Claude Code discovers the MCP protected-resource
+metadata, registers a public client whose scopes are taken from that metadata's `scopes_supported`
+(`surveys:read surveys:write workflows:read workflows:write feedbackRecords:read
+feedbackRecords:write offline_access`), and launches the browser-based OAuth flow — there is no
+scope-entry step. You approve the requested scopes on the Formbricks consent screen. A `:write` tool
+requires both the matching `:write` scope on the token and write/manage permission on the target
+workspace at execution time (see [Authentication](/development/technical-handbook/mcp-server#authentication)).
+
+Verify it:
+
+```bash
+claude mcp list
+claude mcp get formbricks-local
+```
+
+For project-shared Claude Code configuration, use `.mcp.json` without static credentials:
+
+```json
+{
+  "mcpServers": {
+    "formbricks-local": {
+      "type": "http",
+      "url": "http://localhost:3000/api/mcp"
+    }
+  }
+}
+```
+
+If the installed Claude Code version does not start the OAuth flow for remote HTTP servers, use the
+API-key fallback below until that client is updated.
+
+#### API-key fallback
+
+Set the API key:
+
+```bash
+export FORMBRICKS_MCP_API_KEY="fbk_..."
+```
+
+Add the HTTP MCP server:
+
+```bash
+claude mcp add --transport http formbricks-local-api-key http://localhost:3000/api/mcp \
+  --header "Authorization: Bearer $FORMBRICKS_MCP_API_KEY"
+```
+
+For a project-shared fallback configuration, keep the API key outside git:
+
+```json
+{
+  "mcpServers": {
+    "formbricks-local-api-key": {
+      "headers": {
+        "Authorization": "Bearer ${FORMBRICKS_MCP_API_KEY}"
+      },
+      "type": "http",
+      "url": "http://localhost:3000/api/mcp"
+    }
+  }
+}
+```
+
+Claude Code will fail to parse this fallback config if `FORMBRICKS_MCP_API_KEY` is not set.
+
+### Claude Desktop
+
+If the installed Claude Desktop build supports remote HTTP MCP server entries, add the same server
+definition to the Claude Desktop config file and restart Claude Desktop. Prefer the OAuth entry
+without headers when supported; use the API-key header entry only as a fallback.
+
+macOS config path:
+
+```text
+~/Library/Application Support/Claude/claude_desktop_config.json
+```
+
+Example config:
+
+```json
+{
+  "mcpServers": {
+    "formbricks-local": {
+      "type": "http",
+      "url": "http://localhost:3000/api/mcp"
+    }
+  }
+}
+```
+
+Fallback config with an API key:
+
+```json
+{
+  "mcpServers": {
+    "formbricks-local-api-key": {
+      "headers": {
+        "Authorization": "Bearer ${FORMBRICKS_MCP_API_KEY}"
+      },
+      "type": "http",
+      "url": "http://localhost:3000/api/mcp"
+    }
+  }
+}
+```
+
+Set the API key in the Desktop launch environment before opening Claude Desktop when using the
+fallback config:
+
+```bash
+launchctl setenv FORMBRICKS_MCP_API_KEY "fbk_..."
+```
+
+If a Claude Desktop version only supports stdio MCP servers, use Claude Code for the HTTP endpoint or
+add a local stdio-to-HTTP bridge.

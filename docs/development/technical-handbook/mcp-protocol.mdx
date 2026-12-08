@@ -1,0 +1,141 @@
+---
+title: "MCP protocol and tool contracts"
+description: "Developer reference for Formbricks MCP."
+---
+
+## Endpoint
+
+Use the streamable HTTP MCP endpoint on the Formbricks app:
+
+```text
+https://app.formbricks.com/api/mcp
+```
+
+For local development:
+
+```text
+http://localhost:3000/api/mcp
+```
+
+The route supports `POST` requests, runs with the Next.js Node.js runtime, and sets private no-store
+response headers. Browser-origin MCP requests must come from the configured Formbricks app origin.
+
+### Protocol revisions
+
+The server implements protocol revision **2026-07-28** and keeps serving the 2025 era from the same
+endpoint, so a client on an older revision does not need to change anything. The MCP TypeScript SDK
+answers the legacy `initialize` handshake alongside `server/discover`, and `mcp-handler` serves with
+`legacy: "stateless"`.
+
+Three parts of the revision are handled by the SDK rather than by our code: the `server/discover` RPC,
+the `resultType` field now required on every result, and the `ttlMs` / `cacheScope` cache hints (which
+default conservatively to `ttlMs: 0` and `cacheScope: "private"`).
+
+Notable removals in the revision that used to be configured here: protocol-level sessions and the
+`Mcp-Session-Id` header, the `initialize` handshake as a precondition, and the HTTP+SSE transport. The
+handler therefore takes no `sessionIdGenerator`, `disableSse`, `basePath`, or `maxDuration` option — the
+route this handler is mounted on is the only mount point.
+
+OAuth clients discover the protected resource metadata here:
+
+```text
+https://app.formbricks.com/.well-known/oauth-protected-resource/api/mcp
+```
+
+The metadata advertises `/api/mcp` as the protected resource and points clients to the Better Auth
+issuer under `/api/auth`.
+
+
+## Tool Responses
+
+Tool results include both `structuredContent` and a text content item containing the same JSON string.
+Successful results mirror the v3 REST response body and add `requestId` for correlation.
+
+Errors are returned as MCP error tool results with a structured v3 problem payload:
+
+```json
+{
+  "error": {
+    "code": "bad_request",
+    "detail": "Invalid survey document",
+    "invalid_params": [
+      {
+        "name": "blocks.0.elements.0.headline",
+        "reason": "Required"
+      }
+    ],
+    "requestId": "req_...",
+    "status": 400,
+    "title": "Bad Request"
+  }
+}
+```
+
+### Declared result shapes
+
+Most tools advertise an `outputSchema` — responses, creatives, dashboards, tags, workspace custom CSS,
+the workflow test tools, and on the survey side `generate_survey`, `archive_survey`, `restore_survey`,
+`get_survey_visibility` and `set_survey_visibility`.
+A client can read the result shape off `tools/list` rather than inferring it from an example, and the SDK
+checks the structured result against the same schema it advertised. The remaining survey tools, the
+workflow tools other than `send_test_request`, `set_expected_response` and `run_test`, feedback records,
+Audience and `list_workspaces` do not advertise one yet: their results are list projections, redacted resources or the
+survey document, which have no single v3 resource schema to build from.
+
+One object root with every branch optional, built by `mcpToolOutput`: a tool answers either the
+success payload or the error one, which reads like a union — but a union converts to a root-level
+`anyOf`, and the SDK then wraps the result for a 2025-era client to keep the wire shape legal. An
+object root is identity on both eras, so the same structured payload reaches every client. The cost is
+that the schema cannot say "exactly one of these", which is why the error branch is described in full:
+a client can still tell the two apart by which key is present.
+
+
+## Tool Arguments
+
+Every tool input schema is **strict**: an argument a tool does not declare is rejected, not ignored.
+The advertised JSON Schema carries `additionalProperties: false`, and the SDK validates the call before
+the handler runs, so an undeclared or misspelled key comes back as an input-validation error result and
+the underlying v3 operation is never reached.
+
+This matters most on filters. A dropped filter does not narrow, so the pre-strict behaviour ran the
+query wider than asked and reported success — `count_feedback_records` with a misspelled `userId`
+(the correct key is `user_id`) returned the count for every record in the dataset, which an agent has no
+way to tell from a real answer.
+
+Strictness applies at every depth, not just to the outermost object: a misspelled key inside
+`filter.status` is rejected the same way a misspelled top-level argument is. This matters because a
+dropped nested filter key does not merely lose the key — it leaves the filter object empty, so the query
+runs wider than asked.
+
+Two kinds of exception:
+
+- **Free-form by design.** `blocks`, `metadata`, `welcomeCard` and friends on `create_survey`, and the
+  `data` payload on `patch_survey` / `validate_survey`, accept any nested shape. They are validated by the
+  v3 survey document contract once the call reaches the operation.
+- **Workflow `ui` metadata.** The `definition` on `create_workflow` and `patch_workflow` is strict at
+  every level, so a misspelled key inside a trigger, step, edge or step `config` is rejected and named.
+  Only the builder's `ui` objects (on the definition, the trigger and each step) keep any key, so a
+  definition read back from `get_workflow` can be sent again. The v3 Workflows REST API still drops
+  unknown keys inside `definition` until the next major.
+
+<Note>
+  A client that adds its own keys to a tool call's `arguments` will be rejected. Nothing in the MCP spec
+  invites that, but it is a behaviour change from earlier Formbricks releases, which silently dropped
+  such keys.
+
+Two consequences worth knowing. **Read-modify-write needs trimming:** `update_feedback_record` accepts
+only the eight mutable fields, so echoing a record straight back from `get_feedback_record` is rejected
+— strip the provenance (`source_*`, `field_*`, `submission_id`, `collected_at`) and the derived
+sentiment/emotions/translation first. The error names every key to remove. And **`list_workspaces`
+takes no arguments at all**, so a client that pads zero-argument calls with a placeholder key will fail
+on the one tool every other workspace-scoped tool depends on for its `workspaceId`.
+
+</Note>
+
+Array arguments are bounded. No array in a tool call may hold more than 1 000 items, and all the arrays
+in one call together at most 50 000 elements, at any depth; and a call may nest at most 256 levels of
+objects and arrays. A call over any of these is refused with a JSON-RPC `-32602` error before its
+arguments are parsed. Fields with a tighter bound advertise it as
+`maxItems` in the tool's input schema — `create_survey`'s `blocks`, `endings`, `variables`, `startLogic` and
+`languages`, `get_survey`'s `lang`, the list filters' `in` arrays, and `create_feedback_records`'
+`records`. A request body may be at most 2 MB, whether or not it declares a `Content-Length`.

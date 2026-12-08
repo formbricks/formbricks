@@ -1,0 +1,138 @@
+---
+title: "MCP API integration and implementation"
+description: "Developer reference for Formbricks MCP."
+---
+
+## Relationship to V3 Workflows API
+
+Like the survey tools, workflow tools run no custom database queries — each calls the shared,
+framework-agnostic `@formbricks/workflows` handlers used by the v3 REST routes:
+
+| MCP Tool | REST Contract |
+| -------------------- | ----------------------------------------------- |
+| `list_workflows` | `GET /api/v3/workflows` |
+| `get_workflow` | `GET /api/v3/workflows/{workflowId}` |
+| `list_workflow_runs` | `GET /api/v3/workflows/runs` |
+| `get_workflow_run` | `GET /api/v3/workflows/runs/{runId}` |
+| `test_workflow` | `POST /api/v3/workflows/{workflowId}/test` |
+| `create_workflow` | `POST /api/v3/workflows` |
+| `patch_workflow` | `PATCH /api/v3/workflows/{workflowId}` |
+| `duplicate_workflow` | `POST /api/v3/workflows/{workflowId}/duplicate` |
+| `delete_workflow` | `DELETE /api/v3/workflows/{workflowId}` |
+| `enable_workflow` | `POST /api/v3/workflows/{workflowId}/enable` |
+| `disable_workflow` | `POST /api/v3/workflows/{workflowId}/disable` |
+| `archive_workflow` | `POST /api/v3/workflows/{workflowId}/archive` |
+| `unarchive_workflow` | `POST /api/v3/workflows/{workflowId}/unarchive` |
+| `get_webhook_url` | `GET /api/v3/workflows/{workflowId}/webhook` |
+| `regenerate_webhook_url` | `POST /api/v3/workflows/{workflowId}/webhook/regenerate` |
+| `set_sample_payload` | `PUT /api/v3/workflows/{workflowId}/sample` |
+| `send_test_request` | `POST /api/v3/workflows/{workflowId}/steps/{stepId}/test-request` |
+| `set_expected_response` | `PUT /api/v3/workflows/{workflowId}/steps/{stepId}/expected-response` |
+| `run_test` | `POST /api/v3/workflows/{workflowId}/test-runs` |
+
+
+## Relationship to V3 Creatives API
+
+The creative tools call the same operations as the REST routes (`app/api/v3/creatives/lib/operations.ts`):
+
+| MCP Tool | REST Contract |
+| -------------------- | ----------------------------------------------- |
+| `list_creatives` | `GET /api/v3/creatives` |
+| `get_creative` | `GET /api/v3/creatives/{creativeId}` |
+| `get_creative_stats` | `GET /api/v3/creatives/{creativeId}/stats` |
+| `create_creative` | `POST /api/v3/creatives` |
+| `patch_creative` | `PATCH /api/v3/creatives/{creativeId}` |
+| `delete_creative` | `DELETE /api/v3/creatives/{creativeId}` |
+| `duplicate_creative` | `POST /api/v3/creatives/{creativeId}/duplicate` |
+| `archive_creative` | `POST /api/v3/creatives/{creativeId}/archive` |
+| `restore_creative` | `POST /api/v3/creatives/{creativeId}/restore` |
+
+The creative schemas are generated from the contract (`@formbricks/api-v3-schemas`), so the tools' input
+and output schemas follow it through `pnpm api:v3:sync` rather than by hand.
+
+
+## Relationship to V3 Surveys API
+
+The MCP server does not run custom survey database queries. Each tool calls the shared server-only v3
+survey operations used by the REST routes:
+
+| MCP Tool | REST Contract |
+| ---------------------------- | --------------------------------------------------- |
+| `list_surveys` | `GET /api/v3/surveys` |
+| `get_survey` | `GET /api/v3/surveys/{surveyId}` |
+| `create_survey` | `POST /api/v3/surveys` |
+| `validate_survey` | `POST /api/v3/surveys/validate` |
+| `generate_survey` | `POST /api/v3/surveys/generate` |
+| `patch_survey` | `PATCH /api/v3/surveys/{surveyId}` |
+| `edit_survey_blocks` | `PATCH /api/v3/surveys/{surveyId}/blocks` |
+| `set_survey_block_order` | `PUT /api/v3/surveys/{surveyId}/blocks/order` |
+| `archive_survey` | `POST /api/v3/surveys/{surveyId}/archive` |
+| `restore_survey` | `POST /api/v3/surveys/{surveyId}/restore` |
+| `get_survey_visibility` | `GET /api/v3/surveys/{surveyId}/visibility` |
+| `set_survey_visibility` | `POST /api/v3/surveys/{surveyId}/visibility` |
+| `delete_survey` | `DELETE /api/v3/surveys/{surveyId}` |
+| `get_workspace_custom_css` | `GET /api/v3/workspaces/{workspaceId}/custom-css` |
+| `patch_workspace_custom_css` | `PATCH /api/v3/workspaces/{workspaceId}/custom-css` |
+
+When the v3 OpenAPI contract changes, update the MCP schemas and this page together. The v3 spec is
+hand-authored under `docs/api-v3-reference/src/` and bundled to `docs/api-v3-reference/openapi.yml`. For
+resources whose schemas are generated (Responses today), the tools' output schemas follow the contract through
+`pnpm api:v3:sync`; their input schemas and this page are still updated by hand. See
+[API v3 Schema Generation](/development/technical-handbook/api-v3-schema-generation).
+
+
+## Feedback Records And The Hub
+
+Feedback-record tools do not map to a v3 REST route. They call the shared server-only Hub service
+(`@/modules/hub/service`) — the same client the Unify Feedback UI uses — and enforce the same
+`feedbackDirectories` Enterprise entitlement.
+
+A feedback record lives in the Formbricks Hub, addressed by an opaque tenant id. Every tool
+resolves that tenant server-side: it authorizes the caller's access to `workspaceId`, checks the
+`feedbackDirectories` license, then maps the workspace to its assigned feedback dataset — the
+`FeedbackDirectory` id **is** the Hub tenant id, and it is surfaced to callers as `dataset_id`.
+
+Assignment is a join table, but the application enforces at most one _non-archived_ directory per
+workspace, so in practice `datasetId` can be omitted and the single active dataset is used.
+It becomes required only if a workspace somehow has several active directories, in which case the tools
+return `400` rather than guessing. A tenant id is never accepted from tool input.
+
+Three Hub endpoints — get, delete, and similar — take a bare record id and derive the tenant from the
+stored record, delegating record-level authorization to the product. So `get_feedback_record`,
+`delete_feedback_record` and `find_similar_feedback_records` all retrieve the record first and verify its
+tenant — the named dataset when one was given, otherwise any dataset the workspace owns — before acting.
+A foreign record and an unknown record produce the same generic authorization error, so record ids cannot
+be probed across tenants. `search_feedback_records` instead has the resolved tenant injected into the Hub
+query, like `create_feedback_record`.
+
+
+## Implementation Files
+
+- `apps/web/app/api/mcp/route.ts`
+- `apps/web/modules/mcp/auth.ts` (transport authentication and trusted request identity)
+- `apps/web/modules/mcp/auth-oauth.ts` (OAuth token, current-user and connection checks)
+- `apps/web/modules/mcp/auth-api-key.ts` (API-key authentication and tool scopes)
+- `apps/web/modules/mcp/auth-refusal.ts` (challenges and authentication refusals)
+- `apps/web/modules/mcp/auth-types.ts` and `tool-auth.ts` (shared types and SDK context readers)
+- `apps/web/modules/mcp/server.ts`
+- `apps/web/modules/mcp/permissions.ts` (the permission registry: categories, permissions, scope families, access levels)
+- `apps/web/modules/mcp/tools/guard-permissions.ts` (`registerMcpTool`, the permission gate)
+- `apps/web/modules/mcp/tools/surveys.ts`
+- `apps/web/modules/mcp/tools/workspaces.ts` (workspace discovery and the workspace custom CSS tools)
+- `apps/web/modules/mcp/tools/feedback-records.ts`
+- `apps/web/modules/mcp/tools/schemas.ts`
+- `apps/web/modules/mcp/tools/workflows.ts`
+- `apps/web/modules/mcp/tools/workflow-schemas.ts`
+- `apps/web/modules/mcp/tools/creatives.ts`
+- `apps/web/modules/mcp/tools/tags.ts`, `tag-schemas.ts` and `tag-output-schemas.ts`
+- `apps/web/app/api/v3/tags/lib/operations.ts`
+- `apps/web/app/api/v3/surveys/generate/operations.ts` (survey generation, shared by the REST route and `generate_survey`)
+- `apps/web/modules/mcp/tools/creative-schemas.ts` and `creative-output-schemas.ts`
+- `apps/web/app/api/v3/creatives/lib/operations.ts`
+- `apps/web/app/api/v3/surveys/lib/operations.ts`
+- `apps/web/app/api/v3/workspaces/lib/custom-css.ts` (workspace custom CSS operations)
+- `apps/web/app/api/v3/surveys/blocks.ts` (pure block op-application and reorder logic)
+- `apps/web/app/api/v3/workflows/lib/context.ts` (adapter to the `@formbricks/workflows` handlers)
+- `apps/web/app/api/v3/feedbackRecords/lib/operations.ts`
+- `apps/web/app/api/v3/feedbackRecords/lib/access.ts` (tenant resolution + per-record ownership guard)
+- `apps/web/app/api/v3/feedbackRecords/lib/errors.ts` (Hub error → v3 problem mapping)

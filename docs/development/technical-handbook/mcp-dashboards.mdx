@@ -1,0 +1,81 @@
+---
+title: "MCP chart and dashboard tools"
+description: "Developer reference for Formbricks MCP."
+---
+
+### Chart and dashboard tools
+
+Twenty-five tools over the v3 chart and dashboard operations (`modules/mcp/tools/dashboards.ts`), one per
+operation, minus deletion: there is no tool that deletes a chart or a dashboard, so a vague prompt such as
+"clean up old charts" cannot remove a chart or a dashboard. Widgets are another matter:
+`delete_dashboard_page` permanently removes a page with its widgets, and `remove_chart_from_dashboard` removes
+one widget. The charts stay, but a removed text or image block's content is gone. There is no AI generation
+tool either — an agent writes the chart query itself.
+
+- **Write against the catalog.** `list_chart_fields` returns every field a chart query may use; the query
+  validator refuses anything else with `invalid_params` naming each problem. `preview_chart` runs an unsaved
+  chart so an agent can check it before `create_chart` saves it.
+- **Relative date ranges.** `preview_chart`, `get_chart_data` and `list_dashboard_filter_values` take
+  `dateRange` as a preset, `'all-time'`, `{ from, to }`, or `{ last, unit }` with `unit` one of `day`, `week`
+  or `month`. The tools resolve the relative form to an inclusive `{ from, to }` of `YYYY-MM-DD` before the v3
+  call (`modules/mcp/tools/chart-date-range.ts`), so neither the API contract nor Cube changes. It is a
+  trailing window ending today: `{ last: 8, unit: "week" }` is 8 weeks ending today (56 days), and
+  `{ last: 3, unit: "month" }` subtracts three calendar months with the day-of-month clamped. The window
+  covers at most 365 days: `last` is 1–365, and a week or month count that resolves past the cap is refused.
+  A 12-month window is 366 inclusive days (e.g. 2025-11-24 through 2026-11-24) and 367 when it spans a leap
+  day, so it is always refused: a full year needs `{ from, to }` or 11 months.
+  "Today" is the date in the organization's reporting time zone, as the app's presets anchor it; the tool
+  reads that zone only for a relative window (`chart-time-zone.ts`), and the resolved days are read in the
+  same zone like every other chart range.
+- **A chart definition needs Charts: Read alone.** `list_charts` and `get_chart` return chart definitions,
+  Charts data, so they declare Charts at `read` and nothing else; the chart write tools return the chart they
+  wrote under Charts: Write, which includes Read.
+- **Free-form numbers need feedback access.** `preview_chart` and `list_chart_field_values` run a caller's own
+  query over respondents' answers, so they declare Charts **and** Feedback records at `read`, which need
+  `dashboards:read` and `feedbackRecords:read`.
+  `get_chart_data` declares the same two, with one exception through `registerMcpTool`'s `{ byInput }` form:
+  given a `dashboardId` it reads the chart as that dashboard shows it, and a Dashboard viewer's token (trimmed to
+  `dashboards:read`, flagged `dashboardViewerOnly` at authentication) may do that on Dashboards at `read`
+  alone, which needs `dashboards:read` (ADR-0025). Without `dashboardId` it is the chart-only read it always was. Each operation also checks read
+  access to the chart's feedback dataset, the dashboard-bound one through `dashboard_read` for a viewer. They spend from
+  the same 600/min budget as the REST data routes, and share their limit of 20 queries running at once, both
+  charged inside the operation.
+- **A dashboard carries its charts.** `get_dashboard` returns each widget's whole chart, so it declares
+  Dashboards **and** Charts at `read` (both under `dashboards:read`), and a Dashboard viewer Dashboards alone,
+  through `{ byInput }`. `duplicate_chart` declares Charts at `write`, and Dashboards at `write` too when
+  it is given a `dashboardId`, since the copy then joins that dashboard as `add_chart_to_dashboard` would.
+- **Dashboard filter values.** `list_dashboard_filter_values` is `GET /api/v3/dashboards/{dashboardId}/filters/{filterId}/values`:
+  the values a list filter offers, narrowed by the date range, the other filters' picks and `search`, which an
+  agent then passes as `picks` to `get_chart_data`. It is gated like a chart read through its dashboard —
+  `dashboards:read` and `feedbackRecords:read`, or `dashboards:read` alone for a Dashboard viewer — and spends
+  from the default v3 budget on every call and from the chart-query budget per Cube query on a cache miss.
+- **Dashboard filter fields.** `list_dashboard_filter_fields` is `GET /api/v3/dashboards/{dashboardId}/filter-fields`:
+  the embedded-data fields (`FeedbackRecords.ed_*`) of the feedback datasets the dashboard's charts read, which an
+  agent uses as a filter's `field` in `set_dashboard_filters`, `get_chart_data` and `list_dashboard_filter_values`.
+  A Dashboard viewer cannot call `list_chart_fields`, so this is how its agent finds them. It is gated like
+  `list_dashboard_filter_values`, and spends from the default v3 budget.
+- **Pages and blocks.** `get_dashboard` returns the dashboard's `pages` (with each page's `teamIds`) and each
+  widget's `pageId`, `kind` and `content`. `create_dashboard_page`, `update_dashboard_page` (rename only) and
+  `delete_dashboard_page` are `POST`, `PATCH` and `DELETE /api/v3/dashboards/{dashboardId}/pages[/{pageId}]`;
+  `add_dashboard_block` is `POST /api/v3/dashboards/{dashboardId}/widgets` with a `kind` of `text`, `image` or
+  `separator`. An agent adds an empty image block and sets how it shows; the file itself is uploaded in the
+  app. `add_chart_to_dashboard` and `duplicate_chart` take a `pageId` (the first page without one), and
+  `update_widget` moves a widget to another page and edits a block's text or image settings. No tool takes
+  `teamIds`: which teams see a page is an Owner's or Manager's decision, made in the app or over HTTP
+  (ENG-7481), so MCP can read a page's limit but never change it.
+- **Shared charts.** `update_chart`'s description says an edit shows on every dashboard holding the chart, and
+  points at `duplicate_chart` + `update_widget` for a per-dashboard change. `duplicate_dashboard` says the copy
+  shares its charts. `remove_chart_from_dashboard` says the chart is kept.
+- **Rearranging.** `update_dashboard_layout` takes `{ expectedUpdatedAt, widgets: [{ widgetId, layout }] }` and is
+  refused unless it lists exactly the current widgets, so it can never remove a widget by omission. A stale
+  `expectedUpdatedAt` answers `409` with the current one in `details`.
+- **Locked filters.** `set_dashboard_filters` takes `{ expectedUpdatedAt, filters }` and replaces the dashboard's
+  locked filters — the `filters` of `PUT /api/v3/dashboards/{dashboardId}` without the rest of the save, through
+  `setV3DashboardFilters`, which keeps the name and every widget. The list is the whole set: a filter is kept by
+  sending it back as `get_dashboard` read it, changed by sending it changed, removed by leaving it out, and an empty
+  list removes them all. A filter sent without `id` gets a new one. The input carries the PUT body's checks (at most
+  10 filters, a catalog dimension or embedded-data field with an operator it allows, values within the picks
+  budget), and the operation the save's: an embedded-data key none of the dashboard's charts reads answers `422`, a
+  stale `expectedUpdatedAt` `409`. Locked filters are ANDed; there are no OR groups.
+
+Every write runs through `runMcpMutation`, so it leaves the same audit event as the REST call.

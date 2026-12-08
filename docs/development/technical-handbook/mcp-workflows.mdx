@@ -1,0 +1,225 @@
+---
+title: "MCP workflow tools"
+description: "Developer reference for Formbricks MCP."
+---
+
+### Workflow tools
+
+Workflow tools operate on the v3 Workflows API (trigger → condition → action automations). They reuse
+the same authentication, authorization, audit logging, and error mapping as the survey tools.
+
+#### list_workflows
+
+Lists workflows in one workspace. Read-only and idempotent.
+
+Input:
+
+```json
+{
+  "cursor": "opaque-cursor-from-previous-response",
+  "filter": {
+    "name": { "contains": "welcome" },
+    "status": { "in": ["draft", "enabled"] }
+  },
+  "limit": 20,
+  "sortBy": "updatedAt",
+  "workspaceId": "clxx1234567890123456789012"
+}
+```
+
+Output mirrors the v3 list envelope: `{ "data": [...], "meta": { "limit", "nextCursor" }, "requestId" }`.
+Omitting `filter.status.in` returns every status except archived. Each workflow's embedded `lastRun.error`
+is `null` without Responses: Read, as on `get_workflow`.
+
+#### get_workflow
+
+Gets one workflow by ID. Read-only and idempotent. Unknown or cross-workspace ids return `403`
+(never `404`) so existence is not leaked. Each workflow carries its `lastRun` summary, whose `error` can
+quote what a failed step sent; without Responses: Read (in the grant and in the token's scopes) it comes
+back as `null`, on this tool, on `list_workflows`, and on every workflow mutation that returns the resource
+(`patch_workflow`, `enable_workflow`, and the rest).
+
+```json
+{ "workflowId": "clwf1234567890123456789012" }
+```
+
+#### list_workflow_runs
+
+Lists workflow runs for a workspace, newest first. Read-only and idempotent. Declares Workflow runs: Read
+alone, like `get_workflow_run`, and like it leaves out what can quote respondents' answers: without
+Responses: Read (in the grant and in the token's scopes) each run's `error` comes back as `null`.
+
+```json
+{
+  "filter": { "isDryRun": false, "status": { "in": ["completed"] } },
+  "limit": 20,
+  "responseId": "clrs1234567890123456789012",
+  "workflowId": "clwf1234567890123456789012",
+  "workspaceId": "clxx1234567890123456789012"
+}
+```
+
+Only `workspaceId` is required. Omit `filter.isDryRun` to return both real and dry runs.
+
+#### get_workflow_run
+
+Gets one workflow run with its ordered step logs. Read-only and idempotent. Declares Workflow runs: Read
+alone, so a client upgraded with `workflows:read` keeps it. The run's trigger payload, its data and each
+step's input and output carry respondents' answers, and the run's and each step's error text can quote them
+(an SMTP rejection names the address it was sent to): without Responses: Read (in the grant and in the
+token's scopes) they come back as `null`, and the rest of the run (status, timing, step order) is returned
+as it is.
+
+```json
+{ "runId": "clrn1234567890123456789012" }
+```
+
+#### test_workflow
+
+Dry-runs a workflow: validates its live definition would execute and resolves the trigger's survey +
+ending cards, and checks that every `send_email` survey link points to a link survey in the workspace. No
+run is persisted and no side effects occur; the result reports `{ ok, problems, warnings }`. Warnings
+(such as survey link Embedded Data keys the survey doesn't accept) never make `ok` false.
+Annotated read-only (no world mutation). **Drafts are testable** — checking the setup before going
+live is the point of a dry run — so a workflow can be tested straight after `create_workflow`. Only
+**archived** workflows are rejected, with `422 invalid_workflow_state`, since they are soft-deleted.
+
+```json
+{ "workflowId": "clwf1234567890123456789012" }
+```
+
+#### create_workflow
+
+Creates a workflow, always as a draft (only `enable_workflow` makes it live). Writes data; not
+idempotent. Takes the full v3 create payload:
+
+```json
+{
+  "definition": {
+    "edges": [],
+    "entryNodeId": "trigger",
+    "nodes": [],
+    "schemaVersion": 1,
+    "trigger": {
+      "config": { "endingCardIds": ["ending-1"], "surveyId": "clsv1234567890123456789012" },
+      "id": "trigger",
+      "triggerType": "response.completed",
+      "type": "trigger"
+    }
+  },
+  "name": "Notify on churn survey completion",
+  "workspaceId": "clxx1234567890123456789012"
+}
+```
+
+#### patch_workflow
+
+Updates a workflow (v3 PATCH contract: top-level partial merge, no deep merge). Destructive; not
+idempotent. `definition` edits are only accepted while the workflow is draft or disabled.
+
+The workflow `get_workflow` returns can be sent back as `data` with only the fields to change edited
+(ENG-3080). Its server-owned fields are verified, never written: `id`, `workspaceId`, `status`,
+`createdBy` and `createdAt` must keep the returned value, and `triggerType` and `surveyId` must match
+the stored value or the one the submitted `definition` derives; anything else is a `422`
+`read_only_field`. `creator`, `lastRun` and `runCount` are ignored. The returned `definition` sent back
+unchanged is not an edit, so an enabled workflow accepts it. A round-tripped `updatedAt` is an
+optimistic-concurrency precondition: if the workflow changed since that read, none of the call's fields
+are written and the tool answers `409`. A new secret header value the call sent can already be stored
+only when another write lands after the call has begun writing (between its guarded claim of the
+workflow and its content write): secret values are write-only, so it cannot be restored.
+
+```json
+{
+  "data": { "name": "Renamed workflow" },
+  "workflowId": "clwf1234567890123456789012"
+}
+```
+
+#### duplicate_workflow
+
+Duplicates a workflow as a new draft with empty run and version history. Writes data; not idempotent.
+
+```json
+{ "name": "Copy of workflow", "workflowId": "clwf1234567890123456789012" }
+```
+
+`name` is optional; if omitted the server picks a non-conflicting copy name.
+
+#### Lifecycle tools
+
+`delete_workflow`, `enable_workflow`, `disable_workflow`, `archive_workflow`, and `unarchive_workflow`
+each take only a workflow id:
+
+```json
+{ "workflowId": "clwf1234567890123456789012" }
+```
+
+- `enable_workflow` — validates executability, snapshots an immutable version, and makes the workflow
+  live. A non-executable definition is refused with `422 workflow_not_executable`.
+
+  <Warning>Once live, the workflow runs on matching survey responses and can send emails.</Warning>
+
+- `disable_workflow` — stops future runs.
+- `archive_workflow` / `unarchive_workflow` — soft archive and restore (to draft).
+- `delete_workflow` — the v3 delete returns `204 No Content`; the MCP result contains the `requestId`.
+
+#### Webhook trigger tools
+
+A workflow with a Webhook trigger starts a run whenever an outside system POSTs JSON to its Webhook
+Secret URL. The URL is a credential (ADR 0057), so all three tools need `workflows:write`, reading
+included.
+
+- `get_webhook_url` — `{ "workflowId" }`. Returns the Secret URL, when it was last called and from
+  which IP and its payload, and the expected payload with the Variables inferred from it. Its description tells the agent the
+  result is a credential.
+- `regenerate_webhook_url` — `{ "workflowId" }`. Replaces the URL; the old one answers 404 from the
+  next call on. Audited as `webhookUrlRegenerated`.
+- `set_sample_payload` — `{ "workflowId", "payload" }`. Sets the expected payload (a JSON object up
+  to 100 KB, 10 levels deep) and returns its Variables. Audited as `updated` on the workflow, without the payload.
+
+Injection assessment: the expected payload, the last call and Variable paths are caller-supplied text that reaches the
+agent's context. The tools return nothing beyond the one workflow the caller can already write, and
+permit nothing beyond what the caller's `workflows:write` scope and v3 authorization already allow, so
+hostile text in a payload cannot cross a workspace or user boundary.
+
+- `send_test_request` — `{ "workflowId", "stepId", "config"?, "variables"? }`. Makes one real call of an
+  HTTP request step (saved settings, or the draft `config`) and returns the request, with secret header
+  values masked, and the response. Not a run. Keeps the response as the step's last test response, which
+  never changes the step's expected response body (ADR 0054). Shares the
+  30-per-minute budget of `POST /api/v3/workflows/{workflowId}/steps/{stepId}/test-request` and is
+  audited as `testRequestSent` (host and status).
+
+Injection assessment for `send_test_request`: the response body comes from an outside server and reaches
+the agent's context as untrusted text; the tool description says so. A hostile body cannot widen what
+the tool does: the URL's origin is fixed by the step and Variables only fill encoded path segments
+(ADR 0053), a stored secret goes only to the origin it was
+set for and comes back masked, and the call needs `workflows:write` on that workflow. An agent persuaded to
+point the step elsewhere, in the draft `config` or with `patch_workflow`, cannot take a stored credential
+with it: the call is refused and Enable fails until someone who has the value enters it again (ADR 0051).
+
+- `set_expected_response` — `{ "workflowId", "stepId", "body" }`. Sets an HTTP request step's expected
+  response (ADR 0054): the JSON object its API answers with (up to 100 KB, 10 levels deep). Returns it with
+  its Variables under `steps.<stepId>.body.*`. Later steps use those Variables, and `run_test` answers
+  "Wait and use it" with this body. Calls nothing. Audited as `updated` on the workflow, with the step id
+  and without the body.
+
+Injection assessment for `set_expected_response`: the body is the caller's own JSON, stored for one
+workflow the caller can already write. Hostile text in it can only name Variables in that workflow, which
+an editor sees in the step's Expected response body card; it reaches no other workspace or user, and the tool
+calls nothing outside Formbricks.
+
+- `run_test` — `{ "workflowId", "payload"? }`. Runs a Webhook workflow's current draft once, at once,
+  with fake effects (ADR 0049): If/else conditions are evaluated for real, emails record whom they would
+  go to, HTTP requests record what they would call and, in "Wait and use it", answer with the step's
+  expected response body. Nothing is sent or called. Returns the finished run (`isDryRun: true`, no
+  version) with run detail per step: the branch taken, each condition matched or not, and the steps not
+  taken. Uses the workflow's expected payload when `payload` is absent. Shares the 30-per-minute budget of
+  `POST /api/v3/workflows/{workflowId}/test-runs` and is audited as `testRunStarted` (run id only).
+  Like `get_workflow_run`, it leaves out the run's trigger payload, data, error and each step's input,
+  output and error unless the caller holds Responses: Read: a Response completed test run reads an
+  existing response's answers.
+
+Injection assessment for `run_test`: the result carries the test payload's values and stored Test request
+responses, untrusted text the description flags. Hostile text cannot widen what the tool does: it walks
+only the caller's own draft, sends and calls nothing, returns secret header values masked, and needs
+`workflows:write` on that workflow.

@@ -1,0 +1,348 @@
+---
+title: "MCP survey editing"
+description: "Developer reference for Formbricks MCP."
+---
+
+### patch_survey
+
+Updates a survey by ID using the v3 survey patch contract. The tool writes data, can be
+destructive, and is not idempotent. Omitted top-level fields are preserved. Provided top-level
+objects and arrays replace that whole subtree, so omitted nested entries inside a provided subtree
+can be removed. The patch tool does not deep-merge nested objects and does not implement JSON Patch.
+For a change confined to one or a few blocks, prefer `edit_survey_blocks`, which does not require
+resending the others.
+
+The full `get_survey` output may be sent straight back: server-owned fields (`id`, `workspaceId`,
+`type`, `createdAt`, `archivedAt`, `defaultLanguage`, `languages[].alias`) are accepted and verified,
+and changing one is a `422` `read_only_field` rather than a silent ignore. A round-tripped
+`updatedAt` acts as an optimistic-concurrency precondition, so the patch is rejected with `409` if
+the survey changed since your read.
+
+<Note>
+  For agent workflows, fetch the current survey first, modify only the intended top-level fields, run
+  `validate_survey` with `operation: "patch"`, and then submit the same patch with `patch_survey`. If the
+  change is confined to blocks, stop here and use `edit_survey_blocks` or `set_survey_block_order` instead —
+  they are cheaper and cannot drop a block by omission.
+</Note>
+
+Input:
+
+```json
+{
+  "data": {
+    "metadata": {
+      "cx_operation": "enterprise_onboarding",
+      "title": {
+        "en-US": "Updated Product Feedback"
+      }
+    },
+    "name": "Updated Product Feedback"
+  },
+  "surveyId": "clsv1234567890123456789012"
+}
+```
+
+Output is a **concise acknowledgement** by default: `id`, `updatedAt` — which is the next call's
+`expectedUpdatedAt` — `blockCount`, `visibility`, plus a top-level `warnings` array when the server
+processed and altered custom CSS, and the MCP `requestId`. `response_format: "detailed"` returns the
+full survey resource instead: the same shape as `GET /api/v3/surveys/{surveyId}`. REST always returns
+the full resource.
+
+<Note>
+  Visibility is not a patch field. `PATCH /api/v3/surveys/{surveyId}` accepts `visibility` only as the
+  exact value `get_survey` returned (a fetched survey round-trips); a different value is a `422`
+  `unsupported_field`. Change it with [`set_survey_visibility`](/development/technical-handbook/mcp-server#set_survey_visibility), after reading
+  [`get_survey_visibility`](/development/technical-handbook/mcp-server#get_survey_visibility).
+</Note>
+
+#### Confirmation on surveys with responses
+
+`patch_survey`, `edit_survey_blocks` and `set_survey_block_order` take an optional `confirm` argument.
+On a survey that is not a draft and already has at least one response, a call without `confirm: true`
+changes nothing: it returns an error (`status: 428`, "Confirmation required") whose `detail` is the
+caution the editor shows a person (mixed old and new responses), followed by "Pass confirm: true after
+the user agrees". The agent
+shows that to the user and retries with `confirm: true` only after they agree. Drafts and surveys
+without responses need nothing. The rule is MCP-only: the v3 HTTP API is unchanged, and an operation
+enforces it only when the tool passes `writeConfirmation`. `delete_survey` confirms every delete through
+the delete gate instead (see "Confirmation and untrusted text").
+
+`customCss` on `create_survey` and `patch_survey` is source only — `{ "light": "…", "dark": "…" }`, both
+keys, each a string or `null`; `null` clears it, and on a patch an omitted `customCss` is kept. Compiled
+output is computed by the server, and a payload carrying `compiled` or `processorVersion` is rejected. A
+successful write that processed CSS returns the removed constructs as a top-level `warnings` array beside
+`data`; adding or editing CSS on a Cloud organization without the Scale plan is a `403`
+`custom_css_plan_required`, clearing it never is. `get_survey` returns the source in `customCss`.
+
+
+### get_workspace_custom_css
+
+Reads a workspace's shared survey CSS: `customCss` and `previous` (the one recoverable revision) as
+source, `status` (`ok`, `stale` — recompiled from source because the processor changed — or `withheld`,
+when that source no longer passes and respondents get none of it), and `canEdit` / `planAllowed` for the
+caller. Read-only and idempotent; `surveys:read` plus read access to the workspace.
+
+Input:
+
+```json
+{
+  "workspaceId": "clxx1234567890123456789012"
+}
+```
+
+
+### patch_workspace_custom_css
+
+Saves or clears the workspace's shared survey CSS. `customCss` replaces both fields; `null` clears all of
+it, and unchanged source writes nothing. Removed constructs come back as top-level `warnings`; CSS the
+processor rejects is a `422` with `details.errors`, and the saved CSS stays in effect. The replaced value
+becomes `previous`, restored by sending its source back.
+
+The scope is `surveys:write` because this is shared survey CSS, but the scope is only the first gate:
+the operation still requires an **organization owner or manager** (OAuth or session user) or an API key
+with **`manage`** on the workspace — a `write` grant is refused — and, on Cloud, the Scale plan to add or
+edit. Both refusals, like a scope refusal, are audited.
+
+Input:
+
+```json
+{
+  "customCss": {
+    "dark": "#fbjs[data-appearance=\"dark\"] { --acme-ink: #e6eef5; }",
+    "light": "[data-fb-part=\"button-primary\"] { border-radius: 999px; }"
+  },
+  "workspaceId": "clxx1234567890123456789012"
+}
+```
+
+Both tools declare an `outputSchema`: the workspace custom CSS resource under `data`, plus `warnings` on
+a write.
+
+
+### edit_survey_blocks
+
+Edits a survey's blocks in place — update, insert or remove whole blocks without resending the ones
+you are not changing. The tool writes data, can be destructive, and is not idempotent. Operations
+apply in order against a single snapshot and land atomically: either all of them do or none do.
+
+Blocks are addressed by id, never by position, so a concurrent edit cannot redirect an operation onto
+a different block. An `update` replaces the target block entirely, and the replacement must carry
+every language the survey has configured. An `insert` anchors at `start`, `end`, or `after` a block
+id — including one an earlier operation in the same request inserted. `block.id` is optional on
+both: an insert without one gets a server-generated id, returned in the concise response's `applied`
+list, and an update takes it from the operation's `id`.
+
+Removing a block orphans any answers already collected for its elements, and the API cannot undo
+that. The editor shows a human a caution before this, and the tool does the same: on a survey that is
+not a draft and has responses it refuses until the call passes `confirm: true` (see
+[Confirmation on surveys with responses](/development/technical-handbook/mcp-server#confirmation-on-surveys-with-responses)).
+
+<Note>
+  Fetch the survey first and pass its `updatedAt` as `expectedUpdatedAt`. If the survey changed since your
+  read the call returns `409` with both timestamps in `details` — re-read and retry. The concise response
+  carries the new `updatedAt`, so a run of edits chains without fetching again.
+</Note>
+
+Input:
+
+```json
+{
+  "expectedUpdatedAt": "2026-04-21T10:00:00.000Z",
+  "ops": [
+    {
+      "block": {
+        "elements": [
+          {
+            "headline": { "en-US": "How satisfied were you?" },
+            "id": "satisfaction",
+            "inputType": "text",
+            "required": true,
+            "type": "openText"
+          }
+        ],
+        "id": "k1p9wq2m4x7c3v8b5n6t0j2r",
+        "name": "Satisfaction"
+      },
+      "id": "k1p9wq2m4x7c3v8b5n6t0j2r",
+      "op": "update"
+    }
+  ],
+  "response_format": "concise",
+  "surveyId": "clsv1234567890123456789012"
+}
+```
+
+Output defaults to a concise acknowledgement — `id`, `updatedAt`, `blockCount` and the operations
+applied — plus the MCP `requestId`. The full survey resource is ~15k tokens on a large survey, which
+would refill an agent's context as fast as resending the blocks did, so it is opt-in via
+`response_format: "detailed"`. `REST` always returns the full resource.
+
+
+### set_survey_block_order
+
+Replaces the order of a survey's blocks by listing every current block id exactly once. Block content
+is untouched. The tool writes data and can be destructive, but unlike every other survey write it is
+**idempotent**: the same order yields the same survey, and an order that already matches performs no
+write at all, so `updatedAt` does not move and other callers' preconditions stay valid. A stale
+`expectedUpdatedAt` still returns `409` on that path: the precondition is evaluated before the
+method, so a no-op outcome never reports success to a caller whose view is out of date.
+
+Because the list must be a permutation, a dropped or duplicated block is rejected rather than
+silently applied — the failure that resending the whole `blocks` array cannot catch.
+
+Input:
+
+```json
+{
+  "expectedUpdatedAt": "2026-04-21T10:00:00.000Z",
+  "order": ["b4h8s2d6f0g3j5k7l9z1x3c5", "k1p9wq2m4x7c3v8b5n6t0j2r"],
+  "response_format": "concise",
+  "surveyId": "clsv1234567890123456789012"
+}
+```
+
+Output matches `edit_survey_blocks`: concise by default, echoing the applied `order`.
+
+
+### get_survey_visibility
+
+Reads a survey's visibility and what a change would do: the enforced value (`restricted` or `workspace`),
+its owner, your `access.canManageVisibility`, the `blockers[]` that currently make `restricted` refusable,
+`impact.memberCount` and `impact.responseCount`, any `pending` change, the `version`, and the
+`allowedTargets[]` a change would act on now (`blockers[]` is empty once the survey is settled at restricted
+with no change in flight). Read-only and idempotent, and it needs **Surveys: Read**; it is limited to the survey's owner while they still
+hold read access to its workspace, or an organization owner/manager; API keys are refused. It also requires the
+survey visibility feature (Access Control), or it answers `403 visibility_not_enabled`.
+
+Use it before `set_survey_visibility` and show the user the impact and any blockers first.
+
+Input:
+
+```json
+{
+  "surveyId": "clsv1234567890123456789012"
+}
+```
+
+Output mirrors `GET /api/v3/surveys/{surveyId}/visibility`. The output schema is hand-typed from the contract
+because the visibility components are not in the generated Zod bundle.
+
+
+### set_survey_visibility
+
+Changes a survey between `workspace` (everyone in the workspace can see it) and `restricted` (only its owner
+and organization owners/managers). Destructive: a restriction can remove access and unlinks archived
+creatives. Call `get_survey_visibility` first and ask the user.
+
+Sharing (`visibility: "workspace"`) confirms first through the delete gate (see "Confirmation and untrusted
+text"): it shows the survey's responses to every workspace member, and restricting it again cannot take
+back what they read. `confirm` counts only where the client cannot show the prompt. Restricting does not
+ask, and an API key gets the operation's `403` without a prompt. Each sharing call asks again, including a retry after
+`503 projection_pending` and a survey that is already shared.
+
+The operation's rules apply unchanged:
+
+- It needs **Surveys: Write** and the survey's owner while they still hold read access to its workspace, or an
+  organization owner/manager; API keys are refused.
+- `workspace → restricted` answers `409 visibility_blocked_by_connections` with `details.blockers` while a
+  webhook, integration, active feedback source, draft or enabled workflow, or non-archived creative uses the
+  survey. Archived creatives do not block; the restriction unlinks them.
+- A survey without an owner answers `422 visibility_change_not_allowed`; ask the user to duplicate it in the
+  Formbricks app to get a restricted copy.
+- A `restricted → workspace` change the graph has not acknowledged answers `503 projection_pending`: the change
+  is stored, retry in a few seconds, and the survey stays restricted until it takes effect.
+- Changes are limited to **10 per minute per actor**, on REST and MCP alike; an over-limit call answers `429`
+  with `Retry-After`. A client that retries a `503` every 5 seconds reaches that budget after about 45 seconds.
+- Setting the value the survey already has is a `200` no-op and is not audited.
+
+Input:
+
+```json
+{
+  "surveyId": "clsv1234567890123456789012",
+  "visibility": "workspace",
+  "confirm": true
+}
+```
+
+Output mirrors `POST /api/v3/surveys/{surveyId}/visibility`: `id`, `visibility`, `owner`, `access`, `version`,
+`pending`, `changedAt`, `changedBy`. Each real change is audit-logged as `visibilityChanged`.
+
+
+### archive_survey
+
+Archives (soft-deletes) one survey by ID: it leaves the default list, stops collecting responses (an
+in-progress survey is paused) and becomes read-only until restored. Formbricks permanently deletes an
+archived survey and its responses at least 30 days after it was archived, unless a data-retention
+exemption holds it longer. It confirms first through the delete gate, drafts included, like
+`delete_survey`: archiving pauses a live survey, responses that would have arrived meanwhile are lost, and
+the purge is permanent. `confirm` counts only where the client cannot show the prompt. Archiving is
+idempotent: a second call changes nothing and does not restart that clock. The tool is
+destructive because it removes the survey from default reads.
+
+To find an archived survey again, list with `filter.status.in: ["archived"]`. Agents should archive
+rather than call the deprecated `delete_survey`, so a survey and its responses keep a 30-day recovery
+window.
+
+Input:
+
+```json
+{
+  "confirm": true,
+  "surveyId": "clsv1234567890123456789012"
+}
+```
+
+Output is the v3 lifecycle acknowledgement, not the survey resource: archive works on legacy
+question-based surveys that cannot be serialized as a v3 document.
+
+```json
+{
+  "data": {
+    "id": "clsv1234567890123456789012",
+    "status": "paused",
+    "archivedAt": "2026-11-23T10:00:00.000Z"
+  },
+  "requestId": "req_..."
+}
+```
+
+
+### restore_survey
+
+Restores an archived survey: it is listed and editable again, and keeps the status it had before the
+restore, so a survey archived while in progress comes back paused. If a data-retention policy archived
+it, restoring gives it a fresh retention period. Restoring a survey that is not archived changes nothing,
+so the tool is idempotent and is not destructive.
+
+Input is `{ "surveyId" }` alone (restoring does not confirm); output matches `archive_survey`, with
+`archivedAt` `null` in the acknowledgement.
+
+
+### delete_survey (deprecated)
+
+Deprecated in 6.3 and removed in 7.0: use `archive_survey`. Its description says so first, so an agent
+picks the reversible tool. Until then it keeps its 6.x behaviour, because the release policy forbids
+changing an integration's behaviour in a minor.
+
+Deletes one survey and all of its responses by ID. The tool is destructive, writes data, and is not
+idempotent. It confirms first through the delete gate, drafts included; `confirm` counts only on a
+client that cannot show the prompt.
+
+Input:
+
+```json
+{
+  "confirm": true,
+  "surveyId": "clsv1234567890123456789012"
+}
+```
+
+The v3 REST delete operation returns `204 No Content`. The MCP tool result contains the `requestId`
+so callers can correlate the audit trail:
+
+```json
+{
+  "requestId": "req_..."
+}
+```

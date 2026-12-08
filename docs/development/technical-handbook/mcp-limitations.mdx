@@ -1,0 +1,86 @@
+---
+title: "MCP limits and compatibility"
+description: "Developer reference for Formbricks MCP."
+---
+
+## Limitations
+
+- OAuth is user-delegated only. Machine-to-machine client credentials for MCP are not supported.
+- OAuth access tokens must be JWTs audience-bound to `/api/mcp`; opaque MCP access token introspection is not
+  accepted by the MCP route.
+- API-key authentication remains supported for compatibility and fallback use.
+- The MCP server exposes only the survey, creative, workflow, response, feedback-record, chart and dashboard operations listed on this page.
+- Creative tools require a self-hosted Enterprise license that includes Creatives; elsewhere they answer
+  403 `creatives_not_entitled`. In wind-down (the license lost Creatives) only reads, pause, close and delete
+  are allowed. `POST /api/v3/creatives/pause` has no tool.
+- Survey and workflow tool coverage depends on the current v3 Surveys and Workflows REST endpoint
+  coverage; feedback-record tool coverage depends on the Hub feedback-records API.
+- `enable_workflow` makes a workflow live and can trigger email sending; treat it as a high-impact
+  mutation when granting agents write access.
+- `create_workflow` requires a complete workflow `definition` (schema version, trigger, entry node);
+  it is created as a draft and only `enable_workflow` can make it live.
+- Feedback-record tools require the `feedbackDirectories` Enterprise entitlement and a feedback
+  directory assigned to the workspace; without either they return 403 / 422.
+- A feedback record's **provenance** is immutable: `update_feedback_record` changes values, users, language
+  and metadata, but not which source, question or submission a record belongs to, nor when it was
+  collected. The derived enrichment fields are the Hub's to compute and are never accepted from callers.
+- `delete_feedback_record` deletes one record at a time. The Hub's bulk and delete-by-user endpoints are
+  deliberately not exposed: they are erasure operations whose blast radius does not belong on an agent
+  surface. There is deliberately no batch _delete_ to match `create_feedback_records`.
+- Counting and filtering cover the Hub's own filter set only. There is no aggregation by sentiment or
+  emotion, and semantic search cannot be narrowed by source or date — the Hub's search endpoint takes only
+  a query and a tenant. Those need Hub-side support first.
+- The search tools require an embedding model configured on the Hub API **and** the Hub worker; without
+  one they return 503. Embedding is asynchronous and covers only records with text.
+- Most survey tools, the workflow tools other than `send_test_request`, `set_expected_response` and
+  `run_test`, the feedback-record and Audience tools, and `list_workspaces` advertise no result shape (`outputSchema`), so a
+  client has to infer theirs from an example. An output schema is built from the v3 resource schema and
+  never retyped, and those tools' results are list projections, redacted resources or the survey document,
+  which have no single schema to build from. The survey exceptions are `generate_survey`, and
+  `archive_survey` / `restore_survey`, whose lifecycle acknowledgement is typed by hand from the v3
+  archive/restore response, because the contract declares that response inline and generates no schema
+  for it; and `get_survey_visibility` / `set_survey_visibility`, also typed by hand, with a type test
+  (`survey-visibility-schemas.test.ts`) holding them to the v3 visibility operations' results.
+- The response tools cover the v3 operations and nothing more: there is no tool that adds or removes a
+  single tag, because `PATCH` replaces the tag set wholesale and such a tool would be a read-modify-write
+  wrapper with its own race rather than an operation.
+- `create_survey` creates link surveys only. In-app survey creation and distribution settings are not
+  part of the current v3 create operation.
+- `edit_survey_blocks` and `set_survey_block_order` operate on whole blocks. There is no element-level
+  operation: elements travel inside the block payload, and going finer would reintroduce the same
+  resend problem one level down.
+- Ordering is validated as a delta on the **patch family only**: a change may not _introduce_ a
+  `#recall:` that points forwards, a logic condition reading a later block, or a `requireAnswer`
+  targeting an earlier one (`misordered_reference`). Violations a survey already contains are left
+  alone, so an existing survey never becomes unpatchable — enforcing the full set would repeat the
+  ENG-3070 failure. `create_survey` is deliberately not covered: tightening it would reject payloads
+  that are valid today, which needs its own versioned rollout.
+- `stored_survey_invalid` (422) means the _stored_ survey cannot be read as a v3 document (legacy
+  questions, no v3 block list, a shape that does not parse); the reported paths are into the survey,
+  not the request — repair it in the editor. A survey that reads fine but already fails validation
+  stays patchable: issues it already had are not refused, only issues a patch newly introduces
+  (ENG-3975). Publishing a draft is the exception — it is refused as `stored_survey_invalid` until
+  the survey passes.
+- `patch_survey` follows the v3 PATCH contract: top-level partial document updates only, no JSON Patch,
+  and no nested deep merge. Provided top-level objects and arrays replace their whole subtree and can
+  remove omitted nested entries.
+- `validate_survey` validates payload shape and references; it does not create languages, survey
+  versions, or surveys, and it does not check permissions, entitlements, workspace limits, targeting
+  resolution or feature gates (see [Validate survey](/development/technical-handbook/mcp-survey-creation#validate_survey)).
+- Query-string credentials are rejected; use headers for API keys.
+- Large request bodies are rejected before the MCP handler using the same body-size policy as v3 APIs.
+- A whole MCP request may contain at most 50,000 object members and array entries combined, including
+  protocol metadata and all calls in a legacy batch. An over-budget request returns HTTP 400 with
+  JSON-RPC code `-32602` before any tool executes. Reduce the arguments or split batches into smaller
+  requests. Existing limits of 2 MiB, 1,000 entries per array, and 256 nesting levels still apply.
+- Legacy JSON-RPC batches are limited to 100 messages by SDK 2.3. Larger batches return HTTP 400 with
+  JSON-RPC code `-32600`; split them into requests of at most 100 messages. Individual calls are unaffected.
+- Tool arguments are strict: undeclared keys are rejected rather than ignored (see [Tool
+  Arguments](/development/technical-handbook/mcp-server#tool-arguments)).
+- Resources and prompts are not exposed — the server registers tools only, so there is no MCP resource
+  for the survey document contract yet.
+- `subscriptions/listen` is refused (`maxSubscriptions: 0`). The 2026-07-28 revision replaced the GET SSE
+  endpoint with a long-lived POST-response stream, but with no resources registered and no list-changed
+  notifications emitted, such a stream could never deliver anything — it would just hold a connection.
+  A client that opens one gets `Subscription limit reached`; the list endpoints remain the way to see
+  current tools, prompts and resources.

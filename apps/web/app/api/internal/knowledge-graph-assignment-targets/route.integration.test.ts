@@ -155,3 +155,25 @@ test("the real wrapper bounds search and refuses unsupported query fields before
     expect((await f.invoke(query)).status).toBe(400);
   }
 });
+
+test.each(["workspace", "dataset"] as const)(
+  "%s metadata rejects embedded NUL with a returned valid sibling",
+  async (type) => {
+    const f = await fixture();
+    const row =
+      type === "workspace"
+        ? await prisma.workspace.create({
+            data: { organizationId: f.organization.id, name: "Valid search context" },
+          })
+        : await prisma.feedbackDirectory.create({
+            data: { organizationId: f.organization.id, name: "Valid search context" },
+          });
+    const valid = await f.invoke({ type, search: "" });
+    expect(valid.status).toBe(200);
+    expect(await valid.json()).toEqual({
+      data: { items: [{ id: row.id, name: row.name }], nextCursor: null },
+    });
+    const invalid = await f.invoke({ type, search: "x\u0000y" });
+    expect(invalid.status).toBe(400);
+  }
+);

@@ -1,0 +1,231 @@
+---
+title: "MCP authentication and scopes"
+description: "Developer reference for Formbricks MCP."
+---
+
+## Authentication
+
+### OAuth 2.1
+
+OAuth clients use Authorization Code + PKCE with Dynamic Client Registration. Registration is open
+(no initial access token — MCP clients self-register), so it accepts only redirect URIs an attacker
+can never receive an authorization code at:
+
+- `http` loopback — `localhost`, `127.0.0.1` or `[::1]` on any port — which local clients (Claude
+  Code, Codex, MCP Inspector) use.
+- An exact hosted-connector callback: `https://claude.ai/api/mcp/auth_callback`,
+  `https://claude.com/api/mcp/auth_callback` and `https://chatgpt.com/connector_platform_oauth_redirect`
+  (`HOSTED_MCP_CLIENT_REDIRECT_URIS` in `apps/web/modules/auth/lib/mcp-dcr-redirect-policy.ts`), plus
+  any a self-hoster adds with `MCP_DCR_ALLOWED_REDIRECT_URIS`. These match by exact string, so a code
+  can only ever reach the vendor.
+
+Any other redirect URI is refused with `400 invalid_redirect_uri` before Better Auth sees the
+request. `post_logout_redirect_uris` stays loopback-only. A registration that sets
+`backchannel_logout_uri` or `backchannel_logout_session_required` is refused with
+`400 invalid_client_metadata`: back-channel logout makes the server POST to a URL the registrant
+chose, and no MCP client uses it.
+
+A registration body is limited to 8 KiB and each string in it to 512 characters (`400
+invalid_client_metadata`; `mcp-dcr-size-limits.ts`). The daily `oauth-client.cleanup` job deletes anonymous
+clients older than 7 days that have no consent and no live token. Access tokens carry `email` only when
+the `email` scope was granted and `name` only for `profile`, and the MCP rate limit is one bucket per
+user, whichever client the token belongs to. The MCP protected resource is:
+
+```text
+https://app.formbricks.com/api/mcp
+```
+
+The authorization server issuer is:
+
+```text
+https://app.formbricks.com/api/auth
+```
+
+Discovery endpoints:
+
+| Endpoint | Purpose |
+| -------------------------------------------------- | ------------------------------------ |
+| `/api/auth/.well-known/oauth-authorization-server` | Better Auth authorization metadata |
+| `/api/auth/.well-known/openid-configuration` | OpenID Connect metadata |
+| `/.well-known/oauth-authorization-server/api/auth` | RFC 8414 path-insertion alias |
+| `/.well-known/openid-configuration/api/auth` | RFC 8414 OpenID path-insertion alias |
+| `/.well-known/oauth-protected-resource` | MCP protected resource metadata |
+| `/.well-known/oauth-protected-resource/api/mcp` | MCP resource-specific metadata |
+
+Supported scopes:
+
+| Scope | Use |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `surveys:read` | `list_surveys`, `get_survey`, `get_survey_visibility`, `validate_survey`, `get_workspace_custom_css`, `list_creatives`, `get_creative`, `get_creative_stats` |
+| `surveys:write` | `create_survey`, `generate_survey`, `patch_survey`, `edit_survey_blocks`, `set_survey_block_order`, `archive_survey`, `restore_survey`, `set_survey_visibility`, `delete_survey` (deprecated), `patch_workspace_custom_css`, `create_creative`, `patch_creative`, `delete_creative`, `duplicate_creative`, `archive_creative`, `restore_creative` |
+| `workflows:read` | `list_workflows`, `get_workflow`, `list_workflow_runs`, `get_workflow_run`, `test_workflow` |
+| `workflows:write` | `create_workflow`, `patch_workflow`, `duplicate_workflow`, `delete_workflow`, the enable/disable/archive/unarchive mutations, and the Webhook trigger tools `get_webhook_url`, `regenerate_webhook_url`, `set_sample_payload`, `send_test_request`, `set_expected_response`, and `run_test` |
+| `feedbackRecords:read` | `list_feedback_datasets`, `list_feedback_records`, `count_feedback_records`, `get_feedback_record`, `search_feedback_records`, `find_similar_feedback_records` |
+| `feedbackRecords:write` | `create_feedback_record`, `create_feedback_records`, `update_feedback_record`, `delete_feedback_record` |
+| `responses:read` | `list_responses`, `count_responses`, `get_response`, `list_tags` |
+| `responses:write` | `validate_response`, `create_response`, `update_response`, `delete_response`, `batch_delete_responses`, `set_responses_outcome`, `update_tag`, `merge_tags` |
+| `dashboards:read` | `list_dashboards`, `get_dashboard`, `list_charts`, `get_chart`; with `feedbackRecords:read`, `list_chart_fields`, `get_chart_data`, `list_dashboard_filter_fields`, `list_dashboard_filter_values`, `preview_chart`, `list_chart_field_values` (a Dashboard viewer's token reads `get_chart_data` with a `dashboardId`, `list_dashboard_filter_fields` and `list_dashboard_filter_values` on `dashboards:read` alone) |
+| `dashboards:write` | `create_chart`, `update_chart`, `duplicate_chart`, `create_dashboard`, `remove_chart_from_dashboard`, `add_dashboard_block`, `create_dashboard_page`, `update_dashboard_page`, `delete_dashboard_page`; with `dashboards:read` (Charts: Read, since their answers carry each widget's chart, as `get_dashboard` does), `update_dashboard`, `duplicate_dashboard`, `update_dashboard_layout`, `set_dashboard_filters`, `add_chart_to_dashboard`, `update_widget` |
+| `knowledgeGraphs:read` | `list_knowledge_graphs`, `get_knowledge_graph` |
+| `knowledgeGraphs:write` | `create_knowledge_graph`, `update_knowledge_graph`, `get_knowledge_graph_archive_impact`, `archive_knowledge_graph`, `preview_knowledge_graph_assignment_group`, `reassign_knowledge_graph_assignment_group` |
+| `audience:read` | `list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values`, `list_segments`, `list_action_classes` (read-only family: there is no `audience:write`) |
+| `openid` | OpenID Connect subject interoperability |
+| `profile` | User profile claims |
+| `email` | User email claim |
+| `offline_access` | Refresh tokens for MCP clients |
+
+**The rule:** every MCP tool is registered through `registerMcpTool`, which takes the permissions the
+tool needs as a mandatory argument and runs the gate before the handler. A permission comes from the
+registry in `apps/web/modules/mcp/permissions.ts` (`GLOSSARY.md`, "MCP access") and carries a minimum
+access level: read tools declare `read`, every mutating tool declares `write`. Each permission belongs to
+a scope family, and the gate maps it to that family's scope at the declared level — Creatives at `read`
+needs `surveys:read`, Charts at `write` needs `dashboards:write` — so the table above still says which
+scope opens each tool. A tool cannot be registered without a permission: the type refuses an empty list,
+and a list that is empty or names a permission or level the registry does not offer throws at
+registration. The gate refuses a missing scope before the handler runs. The JSON-RPC tool result carries
+a 403 with the permission and scope. It asks OAuth callers to reconnect and API-key callers to use a key
+with that access. The HTTP `insufficient_scope` challenge comes from the transport-level refusal in
+`modules/mcp/auth-oauth.ts` for a token without any MCP scope; `auth-refusal.ts` builds its challenge.
+The same gate then holds an OAuth
+call to the MCP client's **grant** (ADR-0041): each declared permission must be at least the declared
+level in the grant, or the call is refused with a 403 whose detail starts "Not permitted" and names the
+permission and level. The grant is read with the user in `modules/mcp/auth-oauth.ts`, which refuses a
+client without one (that is what makes Revoke immediate), or a token issued under another grant (a
+Revoke followed by a new approval): every access token names its grant in an `mcp_grant` claim (`null` when
+minted while its user had no grant to the client), set when it is minted (`modules/auth/lib/mcp-grant-token-claim.ts`). API keys have no grant and are gated on scopes
+alone. Allow on the consent screen saves the grant; a client registered with `skipConsent` never sees that
+screen, so the same claim contributor gives the client one when it exchanges an authorization code, before
+the token is minted, by the migration's rule: All access, each permission at its scope family's level,
+Tags and Audience at No access. It creates one only when a permission remains after those exclusions (and a
+Dashboard viewer's trimming): scopes that give nothing else mint a token without a grant, which `/api/mcp`
+refuses, and exchanging again with the same scopes gives the same. A sign-in code issued before a Revoke is refused at the exchange
+(`modules/auth/lib/oauth-revocation-marker.ts`), counting a code issued up to `REVOCATION_CLOCK_SKEW_MS` (5 s) after
+the mark as issued before it, because the issuing and the revoking pod each stamp by their own clock; the mark a
+revocation leaves only ever moves forward,
+so two revocations that finish out of order can't lower it. A refresh never creates a grant: the refresh check
+refuses a `skipConsent` client without one, as it refuses a consent without one, and refuses a presented
+refresh token the mark covers whatever grant stands now, under the user's row: a Revoke that missed a token
+rotated meanwhile, then a new approval, can't hand that token's successor the new grant. Every code exchange, for
+every client, names its grant (and a `skipConsent` client's creates it) ordered against a Revoke like every
+other grant write: the claim takes the user's row `FOR KEY SHARE` and re-reads the mark with the code's issue
+time once it has it, because the provider spends the code after the before-hook's check — a Revoke that
+lands in between, and an approval after it, leave the token naming no grant rather than the new one. The
+code is spent by then, so the claim never fails the exchange: it waits at most 2 s for the row
+(`lock_timeout`), and when it can't get the row or read the mark, the token names no grant and `/api/mcp`
+refuses it until the client refreshes. A refresh names the grant the user holds, so a client whose grant
+stands recovers then; a `skipConsent` client whose grant creation failed too has no grant, is refused at
+that refresh, and has to authorize again. Tools that more than one permission
+legitimately reaches pass `{ anyOf: [...] }` instead of a plain list, and a tool whose input decides what
+it reads passes `{ byInput }`; both keep the tool on the same registration path rather than a hand-rolled
+gate.
+
+
+### API-key fallback
+
+API-key MCP access remains supported. Authenticate with a Formbricks API key in a request header:
+
+```http
+Authorization: Bearer fbk_...
+```
+
+or:
+
+```http
+x-api-key: fbk_...
+```
+
+Do not pass credentials in the query string. The MCP route rejects query credential names such as
+`api_key`, `x-api-key`, `access_token`, `token`, and `authorization` case-insensitively.
+
+API key permissions use the same authority checks as the v3 REST API. Knowledge Graphs require separately issued named graph rights or an explicit creation capability; workspace access does not grant graph authority:
+
+| Tool | Minimum Authority |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_knowledge_graphs` | Named graph authority: read on each returned graph |
+| `get_knowledge_graph` | Named graph authority: read on the named graph |
+| `create_knowledge_graph` | Named graph authority: explicit organization graph-creation capability |
+| `update_knowledge_graph` | Named graph authority: manage on the named graph |
+| `get_knowledge_graph_archive_impact` | Named graph authority: manage on the graph |
+| `archive_knowledge_graph` | Named graph authority: manage on the graph and any replacement |
+| `preview_knowledge_graph_assignment_group` | Named graph authority: OAuth current organization owner/manager and manage on the source; API keys cannot reassign |
+| `reassign_knowledge_graph_assignment_group` | Named graph authority: OAuth current organization owner/manager and manage on both graphs; API keys cannot reassign |
+| `list_responses` | `read` |
+| `count_responses` | `read` |
+| `get_response` | `read` |
+| `validate_response` | `write` or `manage` — a dry run, but it resolves the same references the write does |
+| `create_response` | `write` or `manage` |
+| `update_response` | `write` or `manage` |
+| `delete_response` | `manage` |
+| `batch_delete_responses` | `manage` |
+| `set_responses_outcome` | `write` or `manage` |
+| `list_tags`, `update_tag`, `merge_tags` | not available: `/api/v3/tags` is session-only, so the tag tools refuse API keys and answer only OAuth callers |
+| `list_surveys` | `read` |
+| `get_survey` | `read` |
+| `create_survey` | `write` or `manage` |
+| `generate_survey` | `write` or `manage` — saves nothing, but spends the organization's AI budget |
+| `validate_survey` | `read` — a dry run; it validates a create or patch payload without writing |
+| `patch_survey` | `write` or `manage` |
+| `edit_survey_blocks` | `write` or `manage` |
+| `set_survey_block_order` | `write` or `manage` |
+| `archive_survey` | `write` or `manage` |
+| `restore_survey` | `write` or `manage` |
+| `delete_survey` (deprecated) | `write` or `manage` |
+| `get_survey_visibility`, `set_survey_visibility` | not available: visibility needs a signed-in owner or organization owner/manager, so both tools refuse API keys |
+| `get_workspace_custom_css` | `read` |
+| `patch_workspace_custom_css` | `manage` for an API key; an organization owner or manager for an OAuth user — stricter than `surveys:write` |
+| `list_creatives` | `read` |
+| `get_creative` | `read` |
+| `get_creative_stats` | `read` |
+| `create_creative` | `write` or `manage` |
+| `patch_creative` | `write` or `manage` |
+| `delete_creative` | `write` or `manage` |
+| `duplicate_creative` | `write` or `manage` |
+| `archive_creative` | `write` or `manage` |
+| `restore_creative` | `write` or `manage` |
+| `list_workflows` | `read` |
+| `get_workflow` | `read` |
+| `list_workflow_runs` | `read` |
+| `get_workflow_run` | `read` |
+| `test_workflow` | `read` — a dry run; it validates the definition and resolves its trigger references, creating no run |
+| `create_workflow` | `write` or `manage` |
+| `patch_workflow` | `write` or `manage` |
+| `duplicate_workflow` | `write` or `manage` |
+| `delete_workflow` | `write` or `manage` |
+| `enable_workflow` | `write` or `manage` |
+| `disable_workflow` | `write` or `manage` |
+| `archive_workflow` | `write` or `manage` |
+| `unarchive_workflow` | `write` or `manage` |
+| `get_webhook_url` | `write` or `manage` — the Webhook Secret URL is a credential, so reading it needs write access |
+| `regenerate_webhook_url` | `write` or `manage` |
+| `set_sample_payload` | `write` or `manage` |
+| `send_test_request` | `write` or `manage` |
+| `set_expected_response` | `write` or `manage` |
+| `run_test` | `write` or `manage` |
+| `list_feedback_datasets` | `read` |
+| `list_feedback_records` | `read` |
+| `count_feedback_records` | `read` |
+| `get_feedback_record` | `read` |
+| `search_feedback_records` | `read` |
+| `find_similar_feedback_records` | `read` |
+| `create_feedback_record` | `write` or `manage` |
+| `create_feedback_records` | `write` or `manage` |
+| `update_feedback_record` | `write` or `manage` |
+| `delete_feedback_record` | `manage` |
+| `list_chart_fields`, `list_charts`, `get_chart`, `list_dashboards`, `get_dashboard` | `read` |
+| `preview_chart`, `get_chart_data`, `list_chart_field_values` | `read`, and read access to the chart's feedback dataset |
+| `list_dashboard_filter_fields` | `read`; a feedback dataset the caller cannot read through the dashboard is left out of the list, and a Dashboard viewer gets only the keys a chart on the dashboard groups by |
+| `list_dashboard_filter_values` | `read`, and read access to each feedback dataset its charts read |
+| `create_chart`, `duplicate_chart` | `write` or `manage`, and write access to the feedback dataset |
+| `update_chart`, `create_dashboard`, `update_dashboard`, `duplicate_dashboard`, `update_dashboard_layout`, `set_dashboard_filters`, `add_chart_to_dashboard`, `update_widget`, `remove_chart_from_dashboard`, `add_dashboard_block`, `create_dashboard_page`, `update_dashboard_page`, `delete_dashboard_page` | `write` or `manage` |
+| `list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values`, `list_segments`, `list_action_classes` | `read`; all but `list_action_classes` also need the Contacts entitlement |
+
+Synthesized MCP scopes for an API key: every `:read` scope always (`surveys`, `workflows`,
+`feedbackRecords`, `responses`, `dashboards`, `audience`); the matching `:write` scopes when the key has `write` or
+`manage` on any workspace — so every existing write key can manage charts and dashboards. The scope
+gate and the per-workspace access check above are independent — a `:write` tool requires **both** the
+`:write` scope on the token and write/manage on the target workspace.
+
+<Warning>
+  Store fallback MCP API keys as environment variables or client secrets. Do not commit API keys into MCP
+  client config files.
+</Warning>

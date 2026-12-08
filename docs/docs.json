@@ -559,6 +559,23 @@
               "development/technical-handbook/api-v3-schema-generation",
               "development/technical-handbook/creatives",
               "development/technical-handbook/mcp-server",
+              "development/technical-handbook/mcp-protocol",
+              "development/technical-handbook/mcp-authentication",
+              "development/technical-handbook/mcp-access",
+              "development/technical-handbook/mcp-clients",
+              "development/technical-handbook/mcp-architecture",
+              "development/technical-handbook/mcp-limitations",
+              "development/technical-handbook/mcp-knowledge-graphs",
+              "development/technical-handbook/mcp-survey-creation",
+              "development/technical-handbook/mcp-survey-editing",
+              "development/technical-handbook/mcp-creatives",
+              "development/technical-handbook/mcp-workflows",
+              "development/technical-handbook/mcp-responses",
+              "development/technical-handbook/mcp-dashboards",
+              "development/technical-handbook/mcp-audience",
+              "development/technical-handbook/mcp-feedback-reads",
+              "development/technical-handbook/mcp-feedback-writes",
+              "development/technical-handbook/mcp-feedback-search",
               "development/technical-handbook/cube-tenant-isolation",
               "development/technical-handbook/contact-directories-rollout",
               "development/technical-handbook/custom-css-rollout",
@@ -631,6 +648,7 @@
             "pages": [
               "platform/features/integrations/webhooks",
               "platform/mcp/overview",
+              "platform/mcp/access",
               "platform/mcp/setup"
             ]
           }

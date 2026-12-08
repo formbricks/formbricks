@@ -1,0 +1,65 @@
+---
+title: "MCP audience and access settings"
+description: "Developer reference for Formbricks MCP."
+---
+
+### Audience tools
+
+Five read-only, idempotent tools over the v3 Audience list operations (`modules/mcp/tools/audience.ts`), one per
+operation, with no write tools. Each declares its Audience permission at Read — Contacts, Contact attributes
+(keys and values), Segments, Action classes — capped by `audience:read`. The operations own the workspace check
+and the Contacts entitlement (all but action classes), exactly as over REST.
+
+| Tool | REST operation | Permission |
+| ------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------- |
+| `list_contacts` | `GET /api/v3/contacts` | Contacts: Read and Contact attributes: Read (each contact carries its attribute values) |
+| `list_contact_attribute_keys` | `GET /api/v3/contact-attribute-keys` | Contact attributes: Read |
+| `list_contact_attribute_values` | `GET /api/v3/contacts/attribute-values` | Contact attributes: Read |
+| `list_segments` | `GET /api/v3/segments` | Segments: Read and Contact attributes: Read (filters carry literal attribute values) |
+| `list_action_classes` | `GET /api/v3/action-classes` | Action classes: Read |
+
+- **Smaller pages.** `list_contacts` and `list_segments` default to 20 and cap at 50 (the API allows 250): a
+  contact carries every attribute it has, a segment its filter tree. The key and value lists cap at 100.
+- **Filters in the query's own terms.** `list_contacts` takes `filter.attributes: [{ key, operator, values }]`,
+  sent as `filter[attribute.<key>][<operator>]`; the operation types each against the key's `dataType` and answers
+  `invalid_params` for a wrong operator or value. An operator that compares needs `values`; only `isSet` and
+  `isNotSet` take none, so a filter is never dropped silently.
+- **Untrusted text.** Contact attribute values are written by end users and SDK calls. The descriptions tell the
+  agent to treat them as data; nothing on our side acts on them.
+
+
+### Member attribute tools
+
+Two read-only, idempotent tools over the v3 Member attribute operations (`modules/mcp/tools/member-attributes.ts`),
+with no write tools: an agent can answer "what is Anna's Country?" but cannot change anyone's attributes or
+access (ENG-7479). Both declare Member attributes: Read, in the Organization category, capped by the read-only
+`organization:read` family (migrations 20261123130000 and 20261123130001).
+
+| Tool | REST operation | Permission |
+| ---------------------------- | --------------------------------------------------------------- | ----------------------- |
+| `list_member_attribute_keys` | `GET /api/v3/organizations/{organizationId}/member-attribute-keys` | Member attributes: Read |
+| `list_member_attributes` | `GET /api/v3/organizations/{organizationId}/member-attributes` | Member attributes: Read |
+
+- **Owners and Managers only.** The operations ask `organization.manage` of a user (an OAuth token acts as its
+  user) and Access Control read of an API key, then the Access Control + Dashboards plan gate.
+- **Smaller pages.** `list_member_attributes` defaults to 20 and caps at 50 (the API allows 250); `search` finds
+  one person by name or email.
+- **Untrusted text.** Names, labels and values are typed by people or imported from a CSV. The descriptions
+  tell the agent to treat them as data; `member-attributes.test.ts` carries an injection fixture.
+
+
+### Access settings tools
+
+Two read-only, idempotent tools over the dashboard access settings (`modules/mcp/tools/access-settings.ts`),
+with no write tools: an agent can explain who sees which dashboards and records, but cannot change access
+(ENG-7479). Both declare Access settings: Read, in the Organization category, capped by `organization:read`.
+Same access as the Member attribute tools: Owners and Managers, or an API key with Access Control read, on a
+plan with Access Control and Dashboards.
+
+| Tool | REST operation | Permission |
+| ----------------------------- | ----------------------------------------------------------------- | --------------------- |
+| `get_team_dashboard_limits` | `GET /api/v3/teams/{teamId}/dashboard-limits` | Access settings: Read |
+| `get_dashboard_viewer_access` | `GET /api/v3/feedback-datasets/{datasetId}/dashboard-viewer-access` | Access settings: Read |
+
+- **Untrusted text.** Dashboard, workspace and attribute names and embedded-data keys are typed by people. The
+  descriptions tell the agent to treat them as data; `access-settings.test.ts` carries an injection fixture.

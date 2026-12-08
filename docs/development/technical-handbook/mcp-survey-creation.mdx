@@ -1,0 +1,405 @@
+---
+title: "MCP survey reads and creation"
+description: "Developer reference for Formbricks MCP."
+---
+
+### list_surveys
+
+Lists surveys in one workspace. The tool is read-only and idempotent. Archived surveys are left out
+unless `filter.status.in` includes `archived`, which includes them alongside the other statuses selected.
+
+Input:
+
+```json
+{
+  "cursor": "opaque-cursor-from-previous-response",
+  "filter": {
+    "name": {
+      "contains": "feedback"
+    },
+    "status": {
+      "in": ["draft", "inProgress"]
+    },
+    "type": {
+      "in": ["link"]
+    }
+  },
+  "includeTotalCount": true,
+  "limit": 20,
+  "sortBy": "updatedAt",
+  "workspaceId": "clxx1234567890123456789012"
+}
+```
+
+Output:
+
+```json
+{
+  "data": [
+    {
+      "createdAt": "2026-04-21T10:00:00.000Z",
+      "creator": {
+        "name": "Ada Lovelace"
+      },
+      "id": "clsv1234567890123456789012",
+      "name": "Product Feedback",
+      "responseCount": 0,
+      "status": "draft",
+      "type": "link",
+      "updatedAt": "2026-04-21T11:00:00.000Z",
+      "workspaceId": "clxx1234567890123456789012"
+    }
+  ],
+  "meta": {
+    "limit": 20,
+    "nextCursor": null,
+    "totalCount": 1,
+    "workspaceSurveyCount": 3
+  },
+  "requestId": "req_..."
+}
+```
+
+`totalCount` is the number of surveys matching the filters; `workspaceSurveyCount` is every survey in the
+workspace, archived ones included and independent of the filters, so it can be larger. Both are `null`
+when `includeTotalCount` is `false`.
+
+
+### get_survey
+
+Gets one survey by ID. The tool is read-only and idempotent.
+
+An app survey's `targeting` is its segment's filters, which carry literal contact attribute values. Every
+survey tool (`list_surveys`, `get_survey`, `create_survey`, `patch_survey`, and the block tools'
+`detailed` answer) leaves `targeting` out unless the caller holds Segments and Contact attributes at Read,
+as `list_segments` needs. It is left out rather than set to `null`, so a survey sent back to `patch_survey`
+as read keeps its targeting. The REST operations return it as before.
+
+Input:
+
+```json
+{
+  "lang": ["en-US"],
+  "surveyId": "clsv1234567890123456789012"
+}
+```
+
+`lang` is optional. When supplied, it filters translatable survey fields to the requested language
+codes or configured aliases.
+
+
+### create_survey
+
+Creates a block-based link survey using the v3 survey document contract. The tool writes data and is
+not idempotent.
+
+`visibility` is optional and applies only when the survey is created — `patch_survey` does not take it,
+and a later change goes through `set_survey_visibility`. Omitted, the survey follows the rule the create
+always applied: a signed-in user's survey is `restricted` when the organization has survey visibility
+enabled and `workspace` otherwise, while one created with an API key is always `workspace`. Send
+`workspace` for a survey everyone with workspace access can read, or `restricted` for one only its owner
+and the organization's owners and managers can read. `restricted` needs a signed-in user and the
+feature: otherwise the call is refused with 403 `visibility_not_enabled` (feature off) or 422
+`visibility_change_not_allowed` (an API key owns no survey), and nothing is written. A refused
+`restricted` is never created as `workspace` instead.
+
+A block is `{ name, elements[], id? }`; an element is `{ id, type, headline, ... }`. The element
+`type` is one of `fileUpload`, `openText`, `multipleChoiceSingle`, `multipleChoiceMulti`, `nps`,
+`cta`, `rating`, `consent`, `pictureSelection`, `cal`, `date`, `matrix`, `address`, `ranking`,
+`contactInfo`, `csat`, `ces`, `signature`. Element ids are caller-supplied and become immutable once the survey
+leaves draft; block ids are generated when omitted. Translatable fields are keyed by locale code and
+must carry every configured language — the internal `default` key is rejected.
+
+Once a survey has left `draft` (active, paused, completed, or scheduled, which is paused until its
+publish date), its question codes, answer codes, question types and option text in every language are
+locked, and an option, matrix row or column that existed at launch cannot be deleted. The tools refuse
+such an edit with `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`,
+`immutable_option_text` or `immutable_option_deletion`, naming the field. Adding questions and options is
+still allowed, and an agent can unlock a survey by reverting it to `draft`.
+
+Every element except `cta` may carry an optional **question code**, and every choice, matrix row or
+column and picture choice an optional **answer code**: `{ "id": "satisfaction", "code": "q1", ... }`
+and `{ "id": "c1", "code": "1", "label": { ... } }`. A missing code is not an error. A question code
+starts with a lowercase letter, then lowercase letters, digits and `_` (no `__`, no trailing `_`, at
+most 30 characters); an answer code uses the same characters, may start with a digit and is at most 20
+characters. Neither may be an SPSS reserved word (`all`, `and`, `by`, `eq`, `ge`, `gt`, `le`, `lt`,
+`ne`, `not`, `or`, `to`, `with`) or an export column name (`response_id`, `language`, `outcome`, ...).
+Question codes are unique across the survey, its Embedded Data names and the other questions' ids,
+ignoring case; answer codes are unique within their question, with a matrix's rows and columns checked
+separately. A clash is reported as `invalid_params`, and `validate_survey` runs the same check.
+
+The same list is carried on the tool's own `blocks` description, generated from
+`TSurveyElementTypeEnum` so the two cannot drift. The description also states each type's required
+fields: `rating`, `csat` and `ces` need `scale` (`number`, `smiley` or `star`); `rating`'s `range` is
+`3`, `4`, `5`, `6`, `7` or `10`, `csat`'s is always `5`, and `ces`'s is `5` or `7`; a
+`pictureSelection` needs two or more choices. `create_survey` and `validate_survey` report a missing or
+invalid field at its path, such as `blocks.0.elements.0.scale`, so fix the field the error names.
+
+An optional `startLogic` array holds the **rules before the first question**: the survey runs them as
+soon as it loads, before the welcome card and on start-at links. Each rule has the shape of a block's
+`logic` rule, but may only `jumpToBlock` (to a block, or to an ending to screen the respondent out),
+`calculate`, `markLowQuality` and `preselectAnswer`, and may read `hiddenField`, `variable` and `reserved` operands only, since nothing has been
+answered yet. Anything else is refused with the exact path, such as `startLogic.0.actions.1`. On
+`patch_survey`, `null` or `[]` removes them and an omitted `startLogic` is kept; `get_survey` always
+returns the array, `[]` when there are none.
+
+A block rule may also carry a `markLowQuality` action, `{ "id": "<cuid2>", "objective": "markLowQuality" }`
+with no target (ENG-6933). When the rule fires, the respondent sees nothing and the response is marked Low
+quality as a reviewer would mark it. It is allowed in `startLogic` too (ENG-6952), where the flag rides on
+the response's first write, a screen-out's finished response included; `requireAnswer` is refused there.
+
+A `preselectAnswer` action (ENG-7437) opens a later question with an answer already given:
+`{ "id": "<cuid2>", "objective": "preselectAnswer", "target": "<element id>", "value": { "type": "choices", "choiceIds": ["<option id>"] } }`
+for a single select (exactly one option, never `other`) or a multi select, or
+`"value": { "type": "static", "value": "<text>" }` for a free text question. Options go by id, so one action
+works in every survey language. In block rules the question must be in a later block; in `startLogic` it may
+be any of these questions, the first one included. The respondent can change the answer, and the response stores only what their page submits:
+a question on a page they never see stays unanswered.
+
+Input:
+
+```json
+{
+  "blocks": [
+    {
+      "elements": [
+        {
+          "headline": {
+            "de-DE": "Was sollen wir verbessern?",
+            "en-US": "What should we improve?"
+          },
+          "id": "satisfaction",
+          "required": true,
+          "type": "openText"
+        }
+      ],
+      "name": "Main Block"
+    }
+  ],
+  "defaultLanguage": "en-US",
+  "endings": [],
+  "hiddenFields": {
+    "enabled": false
+  },
+  "languages": [
+    {
+      "code": "de-DE",
+      "enabled": true
+    }
+  ],
+  "metadata": {
+    "cx_operation": "enterprise_onboarding",
+    "title": {
+      "de-DE": "Produktfeedback",
+      "en-US": "Product Feedback"
+    }
+  },
+  "name": "Product Feedback Survey",
+  "status": "draft",
+  "variables": [],
+  "welcomeCard": {
+    "enabled": true,
+    "headline": {
+      "de-DE": "Willkommen",
+      "en-US": "Welcome"
+    }
+  },
+  "workspaceId": "clxx1234567890123456789012"
+}
+```
+
+Output is a **concise acknowledgement** by default: `id`, `updatedAt` — which is the next call's
+`expectedUpdatedAt` — `blockCount`, `visibility`, plus a top-level `warnings` array when the server
+processed and altered custom CSS, and the MCP `requestId`. `response_format: "detailed"` returns the
+full survey resource instead: the same shape as `GET /api/v3/surveys/{surveyId}`. REST always returns
+the full resource.
+
+#### Choice ids and the stored answer
+
+A condition names an option by its **id**; the answer a respondent submits stores its **label**. The
+same survey and response, end to end.
+
+`create_survey` (the two blocks that matter, with the rest of the body from the input example above):
+
+```json
+{
+  "blocks": [
+    {
+      "name": "Plan",
+      "elements": [
+        {
+          "id": "plan",
+          "type": "multipleChoiceSingle",
+          "headline": { "en-US": "Which plan are you on?" },
+          "required": false,
+          "choices": [
+            { "id": "clchoice0000000000000001", "label": { "en-US": "Free" } },
+            { "id": "clchoice0000000000000002", "label": { "en-US": "Pro" } }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Pro follow-up",
+      "showIf": {
+        "id": "clshowifgroup00000000001",
+        "connector": "and",
+        "conditions": [
+          {
+            "id": "clshowifcond000000000001",
+            "leftOperand": { "type": "element", "value": "plan" },
+            "operator": "equals",
+            "rightOperand": { "type": "static", "value": "clchoice0000000000000002" }
+          }
+        ]
+      },
+      "elements": [
+        {
+          "id": "renewal",
+          "type": "openText",
+          "headline": { "en-US": "What would keep you on Pro?" },
+          "required": false
+        }
+      ]
+    }
+  ]
+}
+```
+
+`create_response` for a respondent who picked Pro:
+
+```json
+{
+  "data": {
+    "surveyId": "clsv1234567890123456789012",
+    "finished": true,
+    "language": "en-US",
+    "data": { "plan": "Pro" }
+  }
+}
+```
+
+The condition names the id because survey logic, option show-if and copied options compare ids, which
+survive translation and reordering; the answer stores the label because that is what a submitted response
+holds today. ENG-4020 will make the stored answer carry the option's identity, so what the `create_response`
+payload stores for `"plan"` is the part that changes then — the survey document and its condition stay as
+they are.
+
+#### Typed Embedded Data
+
+`create_survey`, `patch_survey` and `validate_survey` take the survey's Embedded Data as typed
+`embeddedFields` (ADR 0028), next to the legacy `variables` and `hiddenFields`, and `get_survey` returns
+both. An entry is `{ storageKey, key, name, source, dataType, defaultValue, locked }`:
+
+- `source: "computed"` is set by logic. Logic operands of type `variable` and calculate actions name its
+  `storageKey` (a cuid2, generated when omitted). Its `dataType` is `string`, `number`, `date` or
+  `boolean`. A `boolean` (true/false) one is set only by a one-step `assign` of `true`, `false` or another
+  `boolean` field, never by an expression.
+- `source: "ingested"` arrives by URL parameter or SDK. Operands of type `hiddenField` name its
+  `storageKey`, which defaults to its name. Only ingested fields can be `locked`.
+- A workspace library field is linked by sending `{ "key": "plan_tier" }` alone: the server fills in the
+  library's definition. A key the library does not have is a `400` at `embeddedFields.<i>.key`.
+
+`embeddedFields` is the complete set, and the legacy pair is derived from it. Either format alone works.
+Sent together, they have to describe the same fields, or the call fails with a `400` naming each path
+where they differ, so an edit made in one format is never silently dropped.
+
+
+### validate_survey
+
+Validates a create or patch payload without writing survey changes. The tool is read-only and
+idempotent; workspace access is still checked when `workspaceId` is present, at `read` level —
+matching the `surveys:read` scope the tool declares.
+
+`valid: true` checks the document and its references, not permissions, entitlements, workspace limits,
+targeting resolution or feature gates. In particular, a create payload asking for
+`visibility: restricted` can validate and still be refused by `create_survey` with 403
+`visibility_not_enabled` or 422 `visibility_change_not_allowed`.
+
+Create validation input:
+
+```json
+{
+  "data": {
+    "blocks": [
+      {
+        "elements": [
+          {
+            "headline": {
+              "en-US": "What should we improve?"
+            },
+            "id": "satisfaction",
+            "required": true,
+            "type": "openText"
+          }
+        ],
+        "name": "Main Block"
+      }
+    ],
+    "defaultLanguage": "en-US",
+    "name": "Product Feedback Survey",
+    "workspaceId": "clxx1234567890123456789012"
+  },
+  "operation": "create"
+}
+```
+
+Patch validation input:
+
+```json
+{
+  "data": {
+    "name": "Updated Product Feedback Survey"
+  },
+  "operation": "patch",
+  "surveyId": "clsv1234567890123456789012"
+}
+```
+
+Validation failures return `200` with `valid: false` and structured `invalid_params`, matching
+`POST /api/v3/surveys/validate`.
+
+Custom CSS validation input — processes CSS alone, for a preview, without saving anything:
+
+```json
+{
+  "data": {
+    "customCss": {
+      "dark": null,
+      "light": "[data-fb-part=\"headline\"] { font-weight: 600; }"
+    }
+  },
+  "operation": "customCss",
+  "scope": "survey",
+  "surveyId": "clsv1234567890123456789012",
+  "workspaceId": "clxx1234567890123456789012"
+}
+```
+
+`scope` is `workspace` or `survey`; `surveyId` is optional, survey scope only, and must belong to
+`workspaceId`. A valid result carries the compiled `customCss` and `warnings` (removed constructs, each with
+a stable `code`, `appearance`, `line`, `column` and `reason`); an invalid one carries `errors` and no compiled
+output. A create or patch payload that includes `customCss` is processed the same way, additively.
+
+
+### generate_survey
+
+Drafts a survey from a plain-language `prompt` with the organization's AI and **saves nothing**: it returns
+the draft as a v3 create body (`payload`), the draft's `language`, and `validation`, which says whether
+`create_survey` would accept the payload as is. The agent reviews the draft and saves it with
+`create_survey`. The input is the `POST /api/v3/surveys/generate` body: `workspaceId`, `prompt` (4 to 1200
+characters), `type` (`link` or `app`), and the optional `language` (preferred) and `surveyLanguage`
+(required) codes.
+
+It declares Surveys: Write, as the REST route needs `readWrite`, because every call runs a model on the
+organization's budget. Both paths go through `generateV3Survey`
+(`apps/web/app/api/v3/surveys/generate/operations.ts`), which charges the same 10-per-minute budget
+(`v3SurveyGenerate`, per user or API key) and checks the organization's AI toggle, the license entitlement
+and the provider configuration. An organization without AI gets the AI error code, never a draft.
+
+```json
+{
+  "prompt": "Ask new users what slowed them down during onboarding",
+  "workspaceId": "clxx1234567890123456789012"
+}
+```

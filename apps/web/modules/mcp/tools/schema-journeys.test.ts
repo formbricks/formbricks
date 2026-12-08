@@ -71,7 +71,7 @@ describe("survey block discoverability (ENG-2180)", () => {
   test("the handbook's element list matches the enum", () => {
     const handbook = path.resolve(
       path.dirname(fileURLToPath(import.meta.url)),
-      "../../../../../docs/development/technical-handbook/mcp-server.mdx"
+      "../../../../../docs/development/technical-handbook/mcp-survey-creation.mdx"
     );
     const prose = fs.readFileSync(handbook, "utf-8").replace(/\n/g, " ");
     const listed = /The element\s+`type` is one of ([^.]+)\./.exec(prose)?.[1] ?? "";
