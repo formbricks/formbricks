@@ -556,6 +556,28 @@ const includesAllClauses = (
   return [...containsEach, writeInEntryClause(key, element.choices.length, predefinedLabels, spend)];
 };
 
+/**
+ * A matrix filter: each row holds its column. A row and a column match by any of their texts, in every
+ * language and earlier ones included (ADR 0069).
+ */
+const matrixClauses = (
+  key: string,
+  element: TFilterElement,
+  value: Record<string, string>,
+  spend: (count: number) => void
+): Prisma.ResponseWhereInput[] => {
+  const matrix = element?.type === "matrix" ? element : undefined;
+  return Object.entries(value).map(([rowLabel, column]) => {
+    const rowKeys = matrix ? storedTextsOf(matrix.rows, rowLabel) : [rowLabel];
+    const columnTexts = matrix ? storedTextsOf(matrix.columns, column) : [column];
+    spend(rowKeys.length * columnTexts.length);
+    const cells = rowKeys.flatMap((rowKey) =>
+      columnTexts.map((text) => ({ data: { path: [key, rowKey], equals: text } }))
+    );
+    return cells.length === 1 ? cells[0] : { OR: cells };
+  });
+};
+
 /** Whether the filter selects Low quality responses, by `outcome` or as one of several `statuses`. */
 export const selectsLowQuality = (filterCriteria: TResponseFilterCriteria | undefined): boolean =>
   Boolean(filterCriteria?.outcome) || Boolean(filterCriteria?.statuses?.includes("lowQuality"));
@@ -1055,20 +1077,9 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
             },
           });
           break;
-        case "matrix": {
-          // A row and a column match by any of their texts, earlier texts included (ADR 0069).
-          const matrix = element?.type === "matrix" ? element : undefined;
-          for (const [rowLabel, column] of Object.entries(val.value)) {
-            const rowKeys = matrix ? storedTextsOf(matrix.rows, rowLabel) : [rowLabel];
-            const columnTexts = matrix ? storedTextsOf(matrix.columns, column) : [column];
-            spend(rowKeys.length * columnTexts.length);
-            const cells = rowKeys.flatMap((rowKey) =>
-              columnTexts.map((text) => ({ data: { path: [key, rowKey], equals: text } }))
-            );
-            data.push(cells.length === 1 ? cells[0] : { OR: cells });
-          }
+        case "matrix":
+          data.push(...matrixClauses(key, element, val.value, spend));
           break;
-        }
         // Text ops for string-typed ingested Embedded Data fields (ENG-1848).
         case "contains":
           data.push({
