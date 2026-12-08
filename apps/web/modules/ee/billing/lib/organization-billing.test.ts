@@ -4164,6 +4164,17 @@ describe("organization-billing", () => {
       expect(mocks.subscriptionsUpdate).not.toHaveBeenCalled();
     });
 
+    test("an unreadable fulfilled record refuses every session", async () => {
+      withFulfilledSetupCheckout({ sessionId: "cs_other", createdAt: "not-a-date" });
+      mocks.checkoutSessionsRetrieve.mockResolvedValue(proSetupCheckout());
+
+      const result = await applySetupCheckoutUpgrade({ organizationId: "org_1", checkoutSessionId: "cs_1" });
+
+      expect(result).toEqual(NO_SETUP_UPGRADE);
+      expect(mocks.customersUpdate).not.toHaveBeenCalled();
+      expect(mocks.subscriptionsUpdate).not.toHaveBeenCalled();
+    });
+
     test("a session whose card was saved more than an hour ago changes nothing", async () => {
       mockHobbySubscriptionForUpgrade();
       const twoHoursAgo = Math.floor(Date.now() / 1000) - 2 * 60 * 60;
