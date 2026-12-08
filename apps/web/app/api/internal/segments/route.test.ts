@@ -278,7 +278,7 @@ beforeEach(() => {
   mocks.resolveSurveyActorContext.mockResolvedValue(memberActor);
   mocks.restoreHiddenSegmentSurveyIds.mockImplementation(async (filters: unknown) => filters);
   mocks.getSegmentInWorkspace.mockResolvedValue(storedSegment());
-  mocks.getPrivateSegmentFilters.mockResolvedValue([]);
+  mocks.getPrivateSegmentFilters.mockResolvedValue(undefined);
   mocks.isPrivateSegmentOfHiddenSurvey.mockResolvedValue(false);
   mocks.createSegment.mockResolvedValue(storedSegment());
   mocks.updateSegment.mockResolvedValue(storedSegment({ title: "Renamed" }));
@@ -520,7 +520,18 @@ describe("POST /api/internal/segments", () => {
     expect((await create(body)).status).toBe(201);
     expect(mocks.createSegment).toHaveBeenCalledWith(
       { ...body, isPrivate: true },
-      // No private segment yet: the stored-tree baseline is empty, and the upsert lands only while it is.
+      // No row this survey may rewrite, so nothing to condition the write on.
+      { expectedDirectoryId: DIRECTORY_ID }
+    );
+  });
+
+  test("conditions the write on an existing private segment's empty tree", async () => {
+    mocks.getPrivateSegmentFilters.mockResolvedValueOnce([]);
+
+    const { isPrivate: _isPrivate, ...body } = createBody({ title: SURVEY_ID, surveyId: SURVEY_ID });
+    expect((await create(body)).status).toBe(201);
+    expect(mocks.createSegment).toHaveBeenCalledWith(
+      { ...body, isPrivate: true },
       { expectedDirectoryId: DIRECTORY_ID, expectedFilters: [] }
     );
   });

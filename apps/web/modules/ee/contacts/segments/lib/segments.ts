@@ -527,8 +527,9 @@ const upsertPrivateSegment = async (
  * ENG-7756: the filters a survey's private segment stores now, for the create that upserts it. Only the
  * references a write adds are checked (`assertNoAddedPrivateSegmentReferences`), so this is its baseline:
  * a tree that already nests a private segment stays saveable. `undefined` when there is no row this survey
- * may rewrite — none yet, or a shared one holding the title (only possible through older bugs), which the
- * create then clashes with, so the caller answers the title error rather than a changed segment.
+ * may rewrite — none yet, a shared one holding the title, or a private one another survey also uses (the
+ * last two only through older bugs) — which the create then clashes with, so the caller answers the title
+ * error rather than a changed segment.
  *
  * Takes a directory: the create that uses it is pinned to that directory (`expectedDirectoryId`), so the
  * row read is the row written. A workspace with none is checked as new instead — the create may follow it

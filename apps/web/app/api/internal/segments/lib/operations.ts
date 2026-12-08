@@ -230,8 +230,9 @@ const requireTargetSurveyWrite = async (
 
 /**
  * ENG-7756: the stored tree a private create is checked and written against, or `undefined` when there is
- * none to use: a shared create is a new row, and a workspace with no directory may follow it into one, so
- * its tree is checked as new (the guard's no-directory case counts every directory of the organization).
+ * none to use: a shared create is a new row, a workspace with no directory may follow it into one (so its
+ * tree is checked as new, against the guard's no-directory case, which counts every directory of the
+ * organization), and a survey with no private row of its own has nothing to condition the write on.
  * The create that gets it is pinned to this directory (`expectedDirectoryId`), so it is the row written.
  */
 const privateCreateBaseline = async (
