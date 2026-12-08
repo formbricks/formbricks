@@ -95,6 +95,8 @@ const loadDuringRedisOutage = async (
       return value;
     }
     if (bytes <= MAX_ENTRY_BYTES) {
+      // Past the coalescing cap, two loads of one workspace can both get here: replace, never double-count.
+      forgetOutageEntry(workspaceId);
       const insertedAt = Date.now();
       for (const [cachedWorkspaceId, cached] of outageEntries) {
         if (cached.expiresAt <= insertedAt) forgetOutageEntry(cachedWorkspaceId);

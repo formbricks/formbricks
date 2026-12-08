@@ -918,6 +918,22 @@ describe("CacheService", () => {
       expect(joinerFn).not.toHaveBeenCalled();
     });
 
+    test("lets a joining caller compute its own value when the fill's value cannot be copied", async () => {
+      const key = "test:uncopyable" as CacheKey;
+      const leader = deferred<{ count: bigint }>();
+      const joinerFn = vi.fn().mockResolvedValue({ count: 1 });
+      mockRedis.get.mockResolvedValue(null);
+
+      const leaderCall = cacheService.withCache(() => leader.promise, key, 60000);
+      const joinerCall = cacheService.withCache(joinerFn, key, 60000);
+      await settle();
+      leader.resolve({ count: 1n });
+
+      await expect(leaderCall).resolves.toEqual({ count: 1n });
+      await expect(joinerCall).resolves.toEqual({ count: 1 });
+      expect(joinerFn).toHaveBeenCalledOnce();
+    });
+
     test("runs the origin once per replica: coalescing is process-local", async () => {
       const otherReplica = new CacheService(mockRedis as unknown as RedisClient);
       const key = "test:two-replicas" as CacheKey;

@@ -404,6 +404,39 @@ describe("getWorkspaceState", () => {
     await Promise.all(held);
   });
 
+  test("counts a workspace's outage state once when two loads past the coalescing cap both store it", async () => {
+    vi.mocked(cache.get).mockResolvedValue({ ok: false, error: { code: "redis_connection_error" } });
+    let finishHeld: ((value: WorkspaceStateData) => void) | undefined;
+    vi.mocked(getWorkspaceStateData).mockReturnValue(
+      new Promise<WorkspaceStateData>((resolve) => {
+        finishHeld = resolve;
+      })
+    );
+    const held = Array.from({ length: 10_000 }, (_, index) => getWorkspaceState(`held-outage-${index}`));
+    await vi.waitFor(() => expect(getWorkspaceStateData).toHaveBeenCalledTimes(10_000), { timeout: 10_000 });
+
+    // Large states, so the 16 MiB outage budget decides which ones stay.
+    vi.mocked(getWorkspaceStateData).mockResolvedValue({
+      ...mockWorkspaceStateData,
+      actionClasses: [{ ...mockActionClasses[0], name: "x".repeat(250_000) }],
+    });
+    const [state] = await Promise.all([getWorkspaceState("loaded-twice"), getWorkspaceState("loaded-twice")]);
+    expect(getWorkspaceStateData).toHaveBeenCalledTimes(10_002);
+
+    // Fill the budget to exactly what fits beside one copy of "loaded-twice": counted twice, it is evicted.
+    const entryBytes = JSON.stringify(state).length * 2;
+    const fillers = Math.floor((16 * 1024 * 1024) / entryBytes) - 1;
+    for (let index = 0; index < fillers; index += 1) {
+      await getWorkspaceState(`outage-filler-${index}`);
+    }
+    const loadsBefore = vi.mocked(getWorkspaceStateData).mock.calls.length;
+    await getWorkspaceState("loaded-twice");
+    expect(getWorkspaceStateData).toHaveBeenCalledTimes(loadsBefore);
+
+    finishHeld?.(mockWorkspaceStateData);
+    await Promise.all(held);
+  });
+
   test("lets a failed healthy load go, so the next miss loads again", async () => {
     vi.mocked(getWorkspaceStateData)
       .mockRejectedValueOnce(new Error("database unavailable"))
