@@ -898,7 +898,7 @@ describe("CacheService", () => {
       expect(fn).toHaveBeenCalledTimes(2);
     });
 
-    test("runs each caller's own origin when the shared fill fails, so no caller gets another's error", async () => {
+    test("shares the fill's failure with joining callers instead of sending them to the origin", async () => {
       const key = "test:failing" as CacheKey;
       const leader = deferred<{ data: string }>();
       const leaderFn = vi.fn(() => leader.promise);
@@ -906,15 +906,33 @@ describe("CacheService", () => {
       mockRedis.get.mockResolvedValue(null);
 
       const leaderCall = cacheService.withCache(leaderFn, key, 60000);
-      const joinerCall = cacheService.withCache(joinerFn, key, 60000);
+      const joinerCalls = Array.from({ length: BURST - 1 }, () =>
+        cacheService.withCache(joinerFn, key, 60000)
+      );
       await settle();
+
+      leader.reject(new Error("database unavailable"));
+
+      await expect(leaderCall).rejects.toThrow("database unavailable");
+      for (const joinerCall of joinerCalls) await expect(joinerCall).rejects.toThrow("database unavailable");
       expect(joinerFn).not.toHaveBeenCalled();
+    });
 
-      leader.reject(new Error("leader's request-specific failure"));
+    test("runs the origin once per replica: coalescing is process-local", async () => {
+      const otherReplica = new CacheService(mockRedis as unknown as RedisClient);
+      const key = "test:two-replicas" as CacheKey;
+      const origin = deferred<{ data: string }>();
+      const fn = vi.fn(() => origin.promise);
+      mockRedis.get.mockResolvedValue(null);
 
-      await expect(leaderCall).rejects.toThrow("leader's request-specific failure");
-      await expect(joinerCall).resolves.toEqual({ data: "joiner's own" });
-      expect(joinerFn).toHaveBeenCalledOnce();
+      const calls = Array.from({ length: BURST }, (_, index) =>
+        (index % 2 === 0 ? cacheService : otherReplica).withCache(fn, key, 60000)
+      );
+      await settle();
+      origin.resolve({ data: "fresh" });
+      await Promise.all(calls);
+
+      expect(fn).toHaveBeenCalledTimes(2);
     });
 
     test("forgets a finished fill, so a later miss runs the origin again", async () => {

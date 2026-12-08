@@ -30,40 +30,36 @@ const outageLoads = new Map<string, Promise<WorkspaceState>>();
 let outageBytes = 0;
 
 /**
- * The cache fills running in this process while Redis is healthy, by workspace (ENG-3762): requests that
- * miss together while one fills wait for it instead of loading the same state again. An entry lives only
- * until its fill settles. Past the cap a miss loads on its own, as before coalescing.
+ * Most loads one process coalesces per map (ENG-3762). An entry lives only until its load settles, so
+ * this takes far more distinct workspaces loading at once than real traffic produces; past it a load
+ * runs on its own, as before coalescing.
  */
-const MAX_HEALTHY_LOADS = 10_000;
+const MAX_COALESCED_LOADS = 10_000;
+
+/** The loads running in this process while Redis is healthy, by workspace (ENG-3762). */
 const healthyLoads = new Map<string, Promise<WorkspaceState>>();
 
-/** Loads the state and writes it to Redis, once per workspace at a time in this process. */
-const loadAndCache = async (
+/**
+ * Runs `load`, or joins the one already running for the workspace in this process, so the requests
+ * that miss together load the state once. Joining requests share its outcome as it is, the same object
+ * or the same error: the load depends on the workspace alone, and the route only reads the state.
+ * Coalescing is process-local, so a workspace's expiry costs one load per replica.
+ */
+const coalesceLoad = async (
+  loads: Map<string, Promise<WorkspaceState>>,
   workspaceId: string,
-  key: string,
   load: () => Promise<WorkspaceState>
 ): Promise<WorkspaceState> => {
-  const pending = healthyLoads.get(workspaceId);
+  const pending = loads.get(workspaceId);
   if (pending) return pending;
+  if (loads.size >= MAX_COALESCED_LOADS) return load();
 
-  const fill = async (): Promise<WorkspaceState> => {
-    const fresh = await load();
-    try {
-      await cache.set(key, fresh, 60 * 1000);
-    } catch (error) {
-      // The data is already fresh, so the request still succeeds without the write.
-      logger.error(loggableError(error), "Workspace state cache write threw");
-    }
-    return fresh;
-  };
-  if (healthyLoads.size >= MAX_HEALTHY_LOADS) return fill();
-
-  const filling = fill();
-  healthyLoads.set(workspaceId, filling);
+  const loading = load();
+  loads.set(workspaceId, loading);
   try {
-    return await filling;
+    return await loading;
   } finally {
-    healthyLoads.delete(workspaceId);
+    loads.delete(workspaceId);
   }
 };
 
@@ -90,10 +86,7 @@ const loadDuringRedisOutage = async (
     }
   }
 
-  const pending = outageLoads.get(workspaceId);
-  if (pending) return pending;
-
-  const refresh = (async () => {
+  return coalesceLoad(outageLoads, workspaceId, async () => {
     const value = await load();
     let bytes: number;
     try {
@@ -119,14 +112,7 @@ const loadDuringRedisOutage = async (
       outageBytes += bytes;
     }
     return value;
-  })();
-
-  outageLoads.set(workspaceId, refresh);
-  try {
-    return await refresh;
-  } finally {
-    outageLoads.delete(workspaceId);
-  }
+  });
 };
 
 /** Fetch workspace state from Redis, with a bounded local fallback during Redis outages. */
@@ -201,5 +187,14 @@ export const getWorkspaceState = async (workspaceId: string): Promise<{ data: TW
     return loadDuringRedisOutage(workspaceId, loadState);
   }
 
-  return loadAndCache(workspaceId, key, loadState);
+  return coalesceLoad(healthyLoads, workspaceId, async () => {
+    const fresh = await loadState();
+    try {
+      await cache.set(key, fresh, 60 * 1000);
+    } catch (error) {
+      // The data is already fresh, so the request still succeeds without the write.
+      logger.error(loggableError(error), "Workspace state cache write threw");
+    }
+    return fresh;
+  });
 };

@@ -7,13 +7,19 @@ import { ZTtlMs, ZTtlMsOptional } from "@/types/service";
 import { REDIS_OPERATION_CLEANUP_DELAY_MS, REDIS_OPERATION_TIMEOUT_MS, withRedisDeadline } from "./deadline";
 import { validateInputs } from "./utils/validation";
 
-/**
- * The value a cache hit would return for `value`: a JSON round trip. A value JSON cannot copy is returned
- * as it is, which only a type-erased caller can produce (`undefined`).
- */
-const copyAsCached = <V>(value: V): V => {
-  const serialized = JSON.stringify(value) as string | undefined;
-  return serialized === undefined ? value : (JSON.parse(serialized) as V);
+/** A running cache fill, and the JSON its joining callers copy the value from, made on the first join. */
+interface TFillInFlight {
+  filling: Promise<unknown>;
+  copy?: Promise<{ ok: true; json: string | undefined } | { ok: false }>;
+}
+
+/** A value as the cache would store it; `undefined` stays `undefined` (only a type-erased caller returns it). */
+const serializeForCopy = (value: unknown): { ok: true; json: string | undefined } | { ok: false } => {
+  try {
+    return { ok: true, json: JSON.stringify(value) };
+  } catch {
+    return { ok: false };
+  }
 };
 
 /** Marker for the nullable cache wire format. */
@@ -38,10 +44,11 @@ export class CacheService {
   /**
    * The cache fills running in this process, by key, one map per wire format (ENG-3762). Coalescing is
    * process-local: each replica still runs at most one fill per key at a time, so a key's expiry costs
-   * one origin call per replica rather than one per concurrent request.
+   * one origin call per replica rather than one per concurrent request. Cross-replica coordination (a
+   * Redis lock) would add a round trip to every miss and a wait on another replica's fill.
    */
-  private readonly fillsInFlight = new Map<CacheKey, Promise<unknown>>();
-  private readonly nullableFillsInFlight = new Map<CacheKey, Promise<unknown>>();
+  private readonly fillsInFlight = new Map<CacheKey, TFillInFlight>();
+  private readonly nullableFillsInFlight = new Map<CacheKey, TFillInFlight>();
 
   constructor(
     private readonly redis: RedisClient,
@@ -357,26 +364,26 @@ export class CacheService {
    * Runs a cache miss's `fill` (the origin call plus the cache write), or joins the one already running
    * for `key` in this process (ENG-3762), so a burst of misses on an expired key reaches the origin once.
    *
-   * - A joining caller gets the value as a cache hit would: a JSON copy, never the object the filling
-   *   caller holds, so no caller can mutate what another one returns.
-   * - When the running fill fails, a joining caller runs its own `fill` instead of sharing the error: the
-   *   error, and anything request-specific in it, belongs to the caller whose function threw.
+   * - A joining caller shares the fill's outcome. It gets the value as a cache hit would: a JSON copy
+   *   (serialised once per fill), never the object the filling caller holds, so no caller can mutate what
+   *   another one returns. When the fill fails, it gets the same error: running its own function instead
+   *   would send the whole burst to an origin that is already failing.
+   * - Every caller of one key must compute the same value, as cache-aside already assumes: a cache hit
+   *   returns one caller's value to all the others. So `fn` holds no request-specific state.
    * - The entry is removed once the fill settles, after the cache write, so a later miss starts afresh.
    */
   private async coalesceFill<V>(
-    fills: Map<CacheKey, Promise<unknown>>,
+    fills: Map<CacheKey, TFillInFlight>,
     key: CacheKey,
     fill: () => Promise<V>
   ): Promise<V> {
     const running = fills.get(key);
     if (running) {
-      try {
-        return copyAsCached((await running) as V);
-      } catch {
-        // The filling caller's error is its own (see above), and a value JSON cannot copy is not shared:
-        // either way this caller computes its value itself.
-        return await fill();
-      }
+      running.copy ??= running.filling.then(serializeForCopy);
+      const copy = await running.copy;
+      // Only a type-erased value JSON cannot represent (a BigInt, a cycle) gets here: compute it alone.
+      if (!copy.ok) return await fill();
+      return (copy.json === undefined ? undefined : JSON.parse(copy.json)) as V;
     }
 
     if (fills.size >= MAX_COALESCED_FILLS) {
@@ -384,13 +391,11 @@ export class CacheService {
     }
 
     const filling = fill();
-    fills.set(key, filling);
+    fills.set(key, { filling });
     try {
       return await filling;
     } finally {
-      if (fills.get(key) === filling) {
-        fills.delete(key);
-      }
+      fills.delete(key);
     }
   }
 
