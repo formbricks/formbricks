@@ -41,8 +41,8 @@ request's body.
 
 A survey has one invite per external reference. A run with a reference that already has an invite gets that invite
 back, unchanged: the step's Embedded Data, contact and expiry are ignored, and **Created** is false. So a second run
-for the same order makes no second invite. Put a [Filter](/workflows/filter) on **Created** to keep it from sending a
-second email.
+for the same order makes no second invite. Put a [Filter](/workflows/filter) on **Created** so that a repeated run
+skips the steps that should run once per occasion, such as the one that delivers the link.
 
 Left empty, every run makes a new invite. When the reference fills in empty or invalid at run time, the step fails
 instead of making an invite without one.

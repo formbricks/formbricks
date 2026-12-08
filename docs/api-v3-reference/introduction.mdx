@@ -224,7 +224,8 @@ Making an invite sends nothing: deliver each `link` yourself.
   Data each are about 16 MB, so send rows that large in smaller batches.
 - **Retries are safe with an external reference.** A survey has at most one invite per `externalReference`. A row
   whose reference already has an invite returns that invite unchanged with `created: false`, and the call answers
-  `200` when no row made a new invite. Use `created` to avoid sending a second message for the same occasion. A row
+  `200` when no row made a new invite. Use `created` to tell a new invite from one made earlier, so that what you do once
+  per occasion, such as delivering the link, happens once. A row
   without a reference always makes a new invite; no `Idempotency-Key` header is read.
 - **Your own ID on the response.** A response carries its invite's ID (`inviteId` on `GET /api/v3/responses/{id}`,
   the `inviteId` filter of the response list, and the webhook body), never the external reference. To get your

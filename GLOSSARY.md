@@ -233,7 +233,7 @@ programming or UI concepts, and no implementation details.
 
 **Last call** — The payload the most recent call to a Webhook Secret URL sent, with its time and IP. Shown in the editor so it can be reviewed and used as the expected payload; it never becomes one on its own. _Avoid_: sample.
 
-**Schedule trigger** — The trigger that starts a run at the times its schedule sets, in the time zone chosen on it: **Every N minutes** (10, 15, 20 or 30), **Every hour** at a chosen minute, or **On days of the week at a time** (all seven days is daily). Its runs are scheduled runs. _Avoid_: cron, timer, recurring trigger, scheduled workflow, a bare "schedule" (a creative has a schedule, and a survey can be scheduled to publish).
+**Schedule trigger** — The trigger that starts a run at the times its schedule sets, in the time zone chosen on it: **Every few minutes** (10, 15, 20 or 30), **Every hour** at a chosen minute, or **On days of the week at a time** (all seven days is daily). Its runs are scheduled runs. _Avoid_: cron, timer, recurring trigger, scheduled workflow, a bare "schedule" (a creative has a schedule, and a survey can be scheduled to publish).
 
 **Firing** — One due time of a Schedule trigger. A firing starts one run or is skipped. _Avoid_: tick (the job that finds due firings, code only), occurrence, execution.
 

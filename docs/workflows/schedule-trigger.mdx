@@ -14,7 +14,7 @@ happens by the clock, such as "every weekday at 08:00, ask our order system for 
 
 <Steps>
   <Step title="Add the trigger">
-    In a new workflow, choose **A schedule**. A new Schedule trigger starts on Mondays at 09:00 in your
+    In a new workflow, choose **Scheduled run**. A new Schedule trigger starts on Mondays at 09:00 in your
     organization's display time zone.
   </Step>
 
@@ -23,7 +23,7 @@ happens by the clock, such as "every weekday at 08:00, ask our order system for 
 
     | Kind                                | Settings                                         | When it runs                                                  |
     | ----------------------------------- | ------------------------------------------------ | ------------------------------------------------------------- |
-    | **Every N minutes**                 | 10, 15, 20 or 30 minutes                         | On the clock: every 15 minutes runs at :00, :15, :30 and :45 of every hour |
+    | **Every few minutes**               | 10, 15, 20 or 30 minutes                         | On the clock: every 15 minutes runs at :00, :15, :30 and :45 of every hour |
     | **Every hour**                      | The minute, 0 to 59                              | At that minute of every hour, around the clock                |
     | **On days of the week at a time**   | One to seven days, and a time on the 24-hour clock | On those days at that time. All seven days runs daily       |
   </Step>
@@ -47,7 +47,7 @@ happens by the clock, such as "every weekday at 08:00, ask our order system for 
   its scheduled time, plus any time it waits for a free slot (see [Limits](/workflows/limits#run-queue)).
 - **Daylight saving.** **On days of the week at a time** runs once on every chosen day. A time the clock skips runs
   later by the length of the gap, so 02:30 runs at 03:30. A time that comes twice runs at the first one only.
-  **Every hour** and **Every N minutes** keep going in real time: 23 hourly runs on the short day and 25 on the long
+  **Every hour** and **Every few minutes** keep going in real time: 23 hourly runs on the short day and 25 on the long
   one.
 - **Time zones offset by 30 or 45 minutes**, such as `Asia/Kolkata`, use the minutes of the local clock.
 - **A time zone the server doesn't know** is refused when the workflow is saved.
