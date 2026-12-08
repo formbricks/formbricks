@@ -60,6 +60,12 @@ const NO_LINKS_CONFIG = {
   ),
 };
 
+/**
+ * The words an HTML fragment renders, with its entities decoded (`5 &lt; 10` → `5 < 10`). The wrapper gives
+ * the shared helper an element to parse, which is how it takes the text-content path.
+ */
+const decodedText = (fragment: string): string => getTextContent(`<p>${fragment}</p>`);
+
 export type TSanitizedTranslationCell = { tooLong: true } | { value: string; issues: TTranslationsIssue[] };
 
 const warning = (code: TTranslationsIssueCode, params?: TTranslationsIssue["params"]) => ({
@@ -118,7 +124,7 @@ const sanitizeRichTextCell = (
   // decoding escaped markup (`&lt;b&gt;`) would store real markup, which changes what the text means and
   // gives the readers that sanitize with another profile (Manage translations) an image or a form to draw.
   if (issues.length === 0 && !isValidHTML(value)) {
-    const decoded = getTextContent(`<p>${value}</p>`);
+    const decoded = decodedText(value);
     if (!isValidHTML(decoded)) value = decoded;
   }
   return { value, issues };
