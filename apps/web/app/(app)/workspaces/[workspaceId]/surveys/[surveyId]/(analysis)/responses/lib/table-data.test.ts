@@ -24,7 +24,10 @@ const blocks = [
 
 const embeddedFields = [embedded("computed", "score"), embedded("ingested", "plan")];
 
-/** A survey that counts how often the mapper reads its blocks and Embedded Data rows. */
+/**
+ * A survey that counts how often the mapper reads its blocks and Embedded Data rows. Getters cannot be
+ * expressed on the parsed `TSurvey` type, hence the cast.
+ */
 const countingSurvey = () => {
   const reads = { blocks: 0, embeddedFields: 0 };
   const survey = {

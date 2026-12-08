@@ -49,8 +49,8 @@ export const ResponseDataView: React.FC<Readonly<ResponseDataViewProps>> = ({
   isOpenedByCreatives,
   outcomeActions,
 }) => {
-  // Rebuilt only when the loaded responses or the survey change, so the table's row model stays put
-  // while a response is opened or the modal moves next/back.
+  // Rebuilt only when the loaded responses, the survey or the locale change. ResponsePage re-renders
+  // this view for unrelated state too (toolbar, filters, counts), and each remap walks every loaded row.
   const data = React.useMemo(
     () => mapResponsesToTableData(responses, survey, locale),
     [responses, survey, locale]
