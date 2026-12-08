@@ -8,7 +8,8 @@ import { getIsSetup, setIsSetup } from "@/lib/common/status";
 import { filterSurveys, getIsDebug, isNowExpired, wrapThrows } from "@/lib/common/utils";
 import { removeCreatives, showCachedCreatives } from "@/lib/creatives/creatives";
 import { resetPageUrlCheck } from "@/lib/survey/no-code-action";
-import { addLiveRegionContainer, closeSurvey, prefetchSurveysScript } from "@/lib/survey/widget";
+import { prefetchSurveysScriptIfEligible, setSurveysScriptPrefetchAllowed } from "@/lib/survey/prefetch";
+import { addLiveRegionContainer, closeSurvey } from "@/lib/survey/widget";
 import { DEFAULT_USER_STATE_NO_USER_ID } from "@/lib/user/state";
 import { sendUpdatesToBackend } from "@/lib/user/update";
 import { startVisitTracking } from "@/lib/visit/visit-tracking";
@@ -425,9 +426,8 @@ export const setup = async (
 
   // Resource hints can fall back to default-src even when script-src-elem allows the renderer.
   // Strict hosts can skip this hint; a triggered survey still loads through the script path.
-  if (configInput.prefetch !== false) {
-    prefetchSurveysScript(configInput.appUrl);
-  }
+  setSurveysScriptPrefetchAllowed(configInput.prefetch !== false);
+  prefetchSurveysScriptIfEligible();
 
   setIsSetup(true);
   logger.debug("Set up complete");
@@ -461,6 +461,8 @@ export const tearDown = (): void => {
     user: DEFAULT_USER_STATE_NO_USER_ID,
     filteredSurveys,
   });
+  // The anonymous visitor can be eligible for surveys the identified user was not.
+  prefetchSurveysScriptIfEligible();
 
   closeSurvey();
   // The next visitor's page-view actions evaluate on the next page check, even on the same URL.

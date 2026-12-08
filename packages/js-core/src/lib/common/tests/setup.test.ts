@@ -10,7 +10,8 @@ import { filterSurveys, getIsDebug, isNowExpired } from "@/lib/common/utils";
 import type * as Utils from "@/lib/common/utils";
 import { removeCreatives, showCachedCreatives } from "@/lib/creatives/creatives";
 import { resetPageUrlCheck } from "@/lib/survey/no-code-action";
-import { addLiveRegionContainer, prefetchSurveysScript } from "@/lib/survey/widget";
+import { prefetchSurveysScriptIfEligible, setSurveysScriptPrefetchAllowed } from "@/lib/survey/prefetch";
+import { addLiveRegionContainer } from "@/lib/survey/widget";
 import { DEFAULT_USER_STATE_NO_USER_ID } from "@/lib/user/state";
 import { sendUpdatesToBackend } from "@/lib/user/update";
 import { startVisitTracking } from "@/lib/visit/visit-tracking";
@@ -94,8 +95,12 @@ vi.mock("@/lib/creatives/creatives", () => ({
 // 9) Mock survey widget
 vi.mock("@/lib/survey/widget", () => ({
   closeSurvey: vi.fn(),
-  prefetchSurveysScript: vi.fn(),
   addLiveRegionContainer: vi.fn(),
+}));
+
+vi.mock("@/lib/survey/prefetch", () => ({
+  prefetchSurveysScriptIfEligible: vi.fn(),
+  setSurveysScriptPrefetchAllowed: vi.fn(),
 }));
 
 interface StatefulConfigMock {
@@ -258,10 +263,10 @@ describe("setup.ts", () => {
     });
 
     test.each([
-      { label: "omitted", options: {}, calls: 1 },
-      { label: "enabled", options: { prefetch: true }, calls: 1 },
-      { label: "disabled", options: { prefetch: false }, calls: 0 },
-    ])("prefetch is $label on fresh and cached setup", async ({ options, calls }) => {
+      { label: "omitted", options: {}, allowed: true },
+      { label: "enabled", options: { prefetch: true }, allowed: true },
+      { label: "disabled", options: { prefetch: false }, allowed: false },
+    ])("prefetch is $label on fresh and cached setup", async ({ options, allowed }) => {
       const cachedConfig: TConfig = {
         workspaceId: "ws_123",
         appUrl: "https://my.url",
@@ -292,14 +297,16 @@ describe("setup.ts", () => {
 
       for (const existing of [undefined, cachedConfig]) {
         setIsSetup(false);
-        vi.mocked(prefetchSurveysScript).mockClear();
+        vi.mocked(setSurveysScriptPrefetchAllowed).mockClear();
+        vi.mocked(prefetchSurveysScriptIfEligible).mockClear();
         mockConfig.get.mockReturnValue(existing);
 
         const result = await setup({ workspaceId: "ws_123", appUrl: "https://my.url", ...options });
 
         expect(result.ok).toBe(true);
-        expect(prefetchSurveysScript).toHaveBeenCalledTimes(calls);
-        if (calls) expect(prefetchSurveysScript).toHaveBeenCalledWith("https://my.url");
+        // ENG-3776: setup records the host's option, then prefetches only if a survey can show.
+        expect(setSurveysScriptPrefetchAllowed).toHaveBeenCalledExactlyOnceWith(allowed);
+        expect(prefetchSurveysScriptIfEligible).toHaveBeenCalledOnce();
       }
     });
 
@@ -1112,6 +1119,12 @@ describe("setup.ts", () => {
       expect(filterSurveys).toHaveBeenCalled();
       // The next visitor's page-view actions evaluate again on the same URL (ENG-3780).
       expect(resetPageUrlCheck).toHaveBeenCalled();
+      // ENG-3776: the anonymous visitor can be eligible for surveys the identified user was not, so
+      // logout re-checks the prefetch against the config it just wrote.
+      expect(prefetchSurveysScriptIfEligible).toHaveBeenCalledOnce();
+      expect(mockConfig.update.mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(prefetchSurveysScriptIfEligible).mock.invocationCallOrder[0]
+      );
     });
   });
 
