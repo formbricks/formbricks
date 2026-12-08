@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { getSurvey } from "@/lib/survey/service";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { deleteResponseFileUrls } from "@/modules/storage/lib/delete-response-files";
 import {
   collectResponseFileUrls,
@@ -152,7 +153,7 @@ export const deleteSurveyResponseFiles = async (
       await deleteResponseFileUrls(chunk, workspaceId);
     } catch (error) {
       logger.error(
-        { error, surveyId, workspaceId, fileCount: chunk.length },
+        { err: loggableError(error), surveyId, workspaceId, fileCount: chunk.length },
         "Failed to delete a survey's response files from storage"
       );
     }

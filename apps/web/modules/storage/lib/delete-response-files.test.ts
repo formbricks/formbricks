@@ -138,8 +138,8 @@ describe("deleteResponseFileUrls", () => {
     expect(mockedDeleteFile).toHaveBeenCalledTimes(2);
   });
 
-  // ENG-2396: a response can carry thousands of file URLs, and each costs a workspace lookup and a
-  // storage call. Starting them all at once turns one delete into a burst against the database pool and
+  // ENG-2396: a response can carry thousands of file URLs, and each costs a storage call plus a lookup
+  // per distinct storage id. Starting them all at once turns one delete into a burst against the database pool and
   // the storage API, so the batch runs a bounded number at a time and still deletes every file.
   test("keeps at most RESPONSE_FILE_DELETE_CONCURRENCY lookups and deletes in flight", async () => {
     const fileCount = RESPONSE_FILE_DELETE_CONCURRENCY * 5;
@@ -154,7 +154,7 @@ describe("deleteResponseFileUrls", () => {
       return value;
     };
     // A distinct storage id per file, so the per-id lookup cache can't hide a lookup either.
-    mockedResolve.mockImplementation((storageId) => track({ id: OWN_WORKSPACE, organizationId: storageId }));
+    mockedResolve.mockImplementation(() => track({ id: OWN_WORKSPACE, organizationId: "org-1" }));
     mockedDeleteFile.mockImplementation(() => track({ ok: true as const, data: undefined }));
     const urls = Array.from({ length: fileCount }, (_, index) => `/storage/legacy-${index}/private/f.png`);
 

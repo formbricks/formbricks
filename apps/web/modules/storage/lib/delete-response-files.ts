@@ -8,10 +8,10 @@ import { deleteFile } from "@/modules/storage/service";
 import { parseStorageFileUrl } from "@/modules/storage/utils";
 
 /**
- * How many files one batch works on at a time: each costs a workspace lookup and a storage delete. A
- * response can carry up to 10,000 answer values (`MAX_RESPONSE_DATA_ENTRIES`), and rows written before
- * that cap carry any number, so starting every file at once would turn one response delete into a burst
- * against the database pool and the storage API (ENG-2396).
+ * How many files one batch works on at a time: each costs a storage delete, plus a workspace lookup for
+ * each distinct storage id. The number of file URLs in a response is not bounded everywhere it is written
+ * (the v2 management API and rows from before the ENG-1652 caps), so starting every file at once could
+ * turn one response delete into a burst against the database pool and the storage API (ENG-2396).
  */
 export const RESPONSE_FILE_DELETE_CONCURRENCY = 10;
 
