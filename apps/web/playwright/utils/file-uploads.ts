@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Page } from "playwright";
 import { logger } from "@formbricks/logger";
-import { SAME_ORIGIN_HEADERS } from "@/playwright/utils/same-origin";
 
 const MOCK_STORAGE_UPLOAD_PATH = "/__playwright__/mock-storage-upload";
 
@@ -183,20 +182,6 @@ export const mockStorageUploads = async (page: Page): Promise<void> => {
       body: route.request().method() === "HEAD" ? "" : fixture.buffer,
     });
   });
-};
-
-export const isWorkspaceStorageConfigured = async (page: Page, workspaceId: string): Promise<boolean> => {
-  const response = await page.context().request.post("/api/v1/management/storage", {
-    // Playwright's request context sends no browser headers; the v1 wrapper refuses the session write.
-    headers: SAME_ORIGIN_HEADERS,
-    data: {
-      fileName: "e2e-storage-check.png",
-      fileType: "image/png",
-      workspaceId,
-    },
-  });
-
-  return response.ok();
 };
 
 export const uploadFileForFileUploadQuestion = async (page: Page) => {
