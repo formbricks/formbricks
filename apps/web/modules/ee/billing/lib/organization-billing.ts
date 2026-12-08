@@ -1921,7 +1921,28 @@ const resumeClaimedSetupCheckout = async (
   return { mode: "immediate", clientSecret: paymentIntent.client_secret, requiresAction: true, targetPlan };
 };
 
-/** Makes the card a setup checkout saved the customer's default, and the replaced subscription's. */
+/**
+ * Whether the customer's default card was saved after `paymentMethod`, e.g. by a later checkout. A retried
+ * session must not put its older card back over it.
+ */
+const hasNewerDefaultCard = async (
+  client: Stripe,
+  customerId: string,
+  paymentMethod: Stripe.PaymentMethod
+): Promise<boolean> => {
+  const customer = await client.customers.retrieve(customerId, {
+    expand: ["invoice_settings.default_payment_method"],
+  });
+  if (!customer || customer.deleted) return false;
+  const defaultCard = customer.invoice_settings?.default_payment_method;
+  if (!defaultCard || typeof defaultCard === "string" || defaultCard.id === paymentMethod.id) return false;
+  return defaultCard.created > paymentMethod.created;
+};
+
+/**
+ * Makes the card a setup checkout saved the customer's default, and the replaced subscription's, unless a
+ * card saved after it is already the default.
+ */
 const attachSetupCheckoutCard = async (
   client: Stripe,
   session: Stripe.Checkout.Session,
@@ -1929,10 +1950,12 @@ const attachSetupCheckoutCard = async (
 ): Promise<void> => {
   const setupIntent =
     session.setup_intent && typeof session.setup_intent !== "string" ? session.setup_intent : null;
-  const paymentMethodId =
-    typeof setupIntent?.payment_method === "string"
-      ? setupIntent.payment_method
-      : setupIntent?.payment_method?.id;
+  const paymentMethod = setupIntent?.payment_method;
+  const paymentMethodId = typeof paymentMethod === "string" ? paymentMethod : paymentMethod?.id;
+
+  if (paymentMethod && typeof paymentMethod !== "string") {
+    if (await hasNewerDefaultCard(client, customerId, paymentMethod)) return;
+  }
 
   if (paymentMethodId) {
     await client.customers.update(customerId, {
