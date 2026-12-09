@@ -405,13 +405,19 @@ describe("writeData", () => {
           setTimeout(() => callback(null, { data: { values: [["Q1", 5, true, { note: "x" }]] } }), 0);
         }
       );
+      sheetsMock.update.mockImplementation(respondAsync(null));
       sheetsMock.append.mockImplementation(respondAsync(null));
 
-      await writeData(authorizedIntegration, "sheet1", ["c", "b", "a"], ["true", "5", "Q1"]);
+      // "Q2" is new, so the header row is rewritten from the cells as read: the object cell must come back
+      // empty rather than as "[object Object]".
+      await writeData(authorizedIntegration, "sheet1", ["c", "b", "a", "d"], ["true", "5", "Q1", "Q2"]);
 
-      expect(sheetsMock.update).not.toHaveBeenCalled();
+      expect(sheetsMock.update).toHaveBeenCalledWith(
+        expect.objectContaining({ requestBody: { values: [["Q1", "5", "true", "", "Q2"]] } }),
+        expect.any(Function)
+      );
       expect(sheetsMock.append).toHaveBeenCalledWith(
-        expect.objectContaining({ requestBody: { values: [["a", "b", "c", ""]] } }),
+        expect.objectContaining({ requestBody: { values: [["a", "b", "c", "", "d"]] } }),
         expect.any(Function)
       );
     });
