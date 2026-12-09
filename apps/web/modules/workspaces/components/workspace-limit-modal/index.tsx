@@ -1,14 +1,11 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { capturePostHogClientEvent, capturePostHogClientEventWhenReady } from "@/lib/posthog/client";
 import { LiteLicenseTip } from "@/modules/ee/license-check/components/lite-license-tip";
-import { Button } from "@/modules/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/modules/ui/components/dialog";
+import { UpsellAction, useUpsellViewed } from "@/modules/upsell/components/upsell-parts";
+import type { TUpsellAction, TUpsellFeature } from "@/modules/upsell/lib/upsell";
 import {
-  type TWorkspaceLimitAction,
   type TWorkspaceLimitOffer,
   getWorkspaceLimitAction,
 } from "@/modules/workspaces/lib/workspace-limit-action";
@@ -27,7 +24,13 @@ interface WorkspaceLimitModalProps {
 }
 
 /** The analytics name of this offer: the workspace limit is a limit, not a feature of the access map. */
-const WORKSPACE_LIMIT_UPSELL = "workspaces";
+const WORKSPACE_LIMIT_UPSELL = "workspaces" satisfies TUpsellFeature;
+
+/** The offered next step. Mounted only when there is one, so a contract reports no impression. */
+const WorkspaceLimitOfferAction = ({ action }: { readonly action: TUpsellAction }) => {
+  useUpsellViewed(WORKSPACE_LIMIT_UPSELL);
+  return <UpsellAction action={action} feature={WORKSPACE_LIMIT_UPSELL} className="w-fit" />;
+};
 
 const WorkspaceLimitUpsell = ({
   workspaceLimit,
@@ -43,43 +46,6 @@ const WorkspaceLimitUpsell = ({
     isOwnerOrManager,
     offer: workspaceLimitOffer,
   });
-  const buttonText: Record<
-    Exclude<TWorkspaceLimitAction["type"], "ask-owner-or-manager" | "none">,
-    string
-  > = {
-    "add-workspace": t("common.add_a_workspace"),
-    "upgrade-to-pro": t("common.upgrade_to_pro"),
-    "get-pro-license": t("common.get_a_pro_license"),
-  };
-  const isOffered = action.type !== "none";
-
-  useEffect(() => {
-    // A contract sees no offer, so nothing was offered to track.
-    if (isOffered)
-      capturePostHogClientEventWhenReady("upgrade_prompt_viewed", { feature: WORKSPACE_LIMIT_UPSELL });
-  }, [isOffered]);
-
-  const renderAction = () => {
-    if (action.type === "none") return null;
-    if (action.type === "ask-owner-or-manager") {
-      return <p className="text-sm text-slate-500">{t("common.ask_an_owner_or_manager_to_upgrade")}</p>;
-    }
-    return (
-      <Button asChild className="w-fit">
-        <Link
-          href={action.href}
-          {...(action.type === "add-workspace" && action.isExternal
-            ? { target: "_blank", rel: "noopener noreferrer" }
-            : {})}
-          onClick={() =>
-            capturePostHogClientEvent("upgrade_cta_clicked", { feature: WORKSPACE_LIMIT_UPSELL })
-          }>
-          {buttonText[action.type]}
-        </Link>
-      </Button>
-    );
-  };
-
   // Adding a workspace and a contract both read "all workspaces are in use"; only the upsell sells a plan.
   const isUpsell = workspaceLimitOffer.type === "upsell";
   const getDescription = () => {
@@ -99,7 +65,7 @@ const WorkspaceLimitUpsell = ({
           : t("common.all_workspaces_on_your_plan_are_used")}
       </DialogTitle>
       <DialogDescription>{getDescription()}</DialogDescription>
-      {renderAction()}
+      {action.type !== "none" && <WorkspaceLimitOfferAction action={action} />}
     </div>
   );
 };

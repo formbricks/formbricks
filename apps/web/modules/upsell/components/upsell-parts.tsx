@@ -5,9 +5,8 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { capturePostHogClientEvent, capturePostHogClientEventWhenReady } from "@/lib/posthog/client";
-import type { TFeature } from "@/modules/entitlements/lib/feature-access-types";
 import { Button } from "@/modules/ui/components/button";
-import type { TUpsellAction } from "../lib/upsell";
+import type { TUpsellAction, TUpsellFeature } from "../lib/upsell";
 
 /** The "Formbricks Pro" label: outlined, never button-like. */
 export const FormbricksProLabel = () => {
@@ -23,11 +22,14 @@ export const FormbricksProLabel = () => {
  * Reports the impression behind `upgrade_cta_clicked`, so the upsell funnel has a denominator. Deferred
  * until PostHog is ready: the layout that initialises the SDK runs its effect after this one.
  */
-export const useUpsellViewed = (feature: TFeature) => {
+export const useUpsellViewed = (feature: TUpsellFeature) => {
   useEffect(() => capturePostHogClientEventWhenReady("upgrade_prompt_viewed", { feature }), [feature]);
 };
 
-/** The one button to the plan page, or for a member who cannot buy, one line asking an owner or manager. */
+/**
+ * The one button to the plan page (or, at the workspace limit, to add a workspace), or for a member who
+ * cannot buy, one line asking an owner or manager.
+ */
 export const UpsellAction = ({
   action,
   feature,
@@ -35,7 +37,7 @@ export const UpsellAction = ({
   className,
 }: {
   readonly action: TUpsellAction;
-  readonly feature: TFeature;
+  readonly feature: TUpsellFeature;
   readonly size?: "default" | "sm";
   readonly className?: string;
 }) => {
@@ -49,10 +51,21 @@ export const UpsellAction = ({
     );
   }
 
+  const label: Record<Exclude<TUpsellAction["type"], "ask-owner-or-manager">, string> = {
+    "upgrade-to-pro": t("common.upgrade_to_pro"),
+    "get-pro-license": t("common.get_a_pro_license"),
+    "add-workspace": t("common.add_a_workspace"),
+  };
+
   return (
     <Button asChild size={size} className={className}>
-      <Link href={action.href} onClick={() => capturePostHogClientEvent("upgrade_cta_clicked", { feature })}>
-        {action.type === "upgrade-to-pro" ? t("common.upgrade_to_pro") : t("common.get_a_pro_license")}
+      <Link
+        href={action.href}
+        {...(action.type === "add-workspace" && action.isExternal
+          ? { target: "_blank", rel: "noopener noreferrer" }
+          : {})}
+        onClick={() => capturePostHogClientEvent("upgrade_cta_clicked", { feature })}>
+        {label[action.type]}
       </Link>
     </Button>
   );

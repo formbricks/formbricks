@@ -50,10 +50,7 @@ export const getWorkspaceLimitOffer = ({
  * The one next step at the workspace limit. Only an Owner or Manager can buy, so everyone else is asked
  * to reach one; a contract has no next step for anyone.
  */
-export type TWorkspaceLimitAction =
-  | TUpsellAction
-  | { type: "add-workspace"; href: string; isExternal: boolean }
-  | { type: "none" };
+export type TWorkspaceLimitAction = TUpsellAction | { type: "none" };
 
 export const getWorkspaceLimitAction = ({
   organizationId,

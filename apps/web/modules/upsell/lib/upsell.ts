@@ -1,4 +1,5 @@
 // Client-safe: shared by UpsellCard and UpsellInline, which render in the browser.
+import type { TFeature } from "@/modules/entitlements/lib/feature-access-types";
 import { getOrganizationBillingPath } from "@/modules/settings/lib/routes";
 
 /**
@@ -10,7 +11,15 @@ import { getOrganizationBillingPath } from "@/modules/settings/lib/routes";
 export type TUpsellAction =
   | { type: "upgrade-to-pro"; href: string }
   | { type: "get-pro-license"; href: string }
-  | { type: "ask-owner-or-manager" };
+  | { type: "ask-owner-or-manager" }
+  // Only at the workspace limit: one more workspace on the plan the organization has (ENG-7576, E11).
+  | { type: "add-workspace"; href: string; isExternal: boolean };
+
+/**
+ * What an upsell is reported as in analytics: a feature of the access map, or the workspace limit, which
+ * is a limit and not a feature.
+ */
+export type TUpsellFeature = TFeature | "workspaces";
 
 export const getUpsellAction = ({
   organizationId,
