@@ -7,7 +7,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import {
-  type TPatchWorkflowInput,
   type TWorkflowDefinition,
   type TWorkflowResource,
   WORKFLOW_SCHEDULE_LIMITS,
@@ -18,6 +17,7 @@ import { trackWorkflowEvent } from "@/modules/ee/workflows/lib/analytics";
 import { WORKFLOW_CLIENT_EVENTS } from "@/modules/ee/workflows/lib/analytics-events";
 import {
   MUTATION_TIMEOUT_MS,
+  type TWorkflowSavePatch,
   archiveWorkflow,
   disableWorkflow,
   enableWorkflow,
@@ -30,6 +30,7 @@ import {
   getWorkflowApiErrorMessage,
   isScheduleLimitRefusal,
   isTriggerSurveyRestrictedRefusal,
+  isWorkflowChangedElsewhere,
 } from "@/modules/ee/workflows/lib/api-error";
 import { WORKFLOW_AUTOSAVE_DELAY_MS } from "@/modules/ee/workflows/lib/constants";
 import { workflowDefinitionToFlowNodes } from "@/modules/ee/workflows/lib/definition-to-flow";
@@ -81,13 +82,13 @@ const buildWorkflowPatch = (state: {
   workflowDescription: string;
   definition: TWorkflowDefinition;
 }):
-  | { patch: TPatchWorkflowInput; trimmedName: string; trimmedDescription: string | null }
+  | { patch: TWorkflowSavePatch; trimmedName: string; trimmedDescription: string | null }
   | { invalid: TInvalidWorkflowDraft } => {
   const trimmedName = state.workflowName.trim();
   if (!trimmedName) return { invalid: { code: "name_required" } };
 
   const trimmedDescription = state.workflowDescription.trim() || null;
-  const patch: TPatchWorkflowInput = { name: trimmedName, description: trimmedDescription };
+  const patch: TWorkflowSavePatch = { name: trimmedName, description: trimmedDescription };
 
   // Only include the definition in the PATCH when the API will accept it. Sending it while the
   // workflow is enabled would return a 422; disable first.
@@ -97,6 +98,12 @@ const buildWorkflowPatch = (state: {
       return { invalid: { code: "definition", detail: parsedDefinition.error.issues[0]?.message } };
     }
     patch.definition = parsedDefinition.data;
+    // A definition is only written over the one this editor last read (ENG-3080): one changed
+    // elsewhere since (another editor, a kit delete moving its Send email steps, ENG-7917) answers 409
+    // instead of being overwritten. Each save hands back the new `updatedAt`, and saves never overlap,
+    // so the editor's own saves never conflict. A name or description alone is sent without it, as
+    // writes that leave the definition alone (a secret header Replace) move `updatedAt` too.
+    patch.updatedAt = state.workflow.updatedAt;
   }
 
   return { patch, trimmedName, trimmedDescription };
@@ -132,6 +139,7 @@ const describeTransitionFailure = (error: unknown, fallback: string, t: TFunctio
  * quoting — a 5xx / no-response is "unreachable" and gets the generic tooltip, so return null there.
  */
 const describeSaveErrorDetail = (error: unknown, t: (key: string) => string): string | null => {
+  if (isWorkflowChangedElsewhere(error)) return t("workspace.workflows.changed_elsewhere");
   if (!(error instanceof V3ApiError) || error.status >= 500) return null;
   const param = error.invalid_params?.[0];
   if (param?.name === "name") return t("workspace.workflows.name_invalid");
@@ -314,7 +322,13 @@ export const useWorkflowBuilder = ({
           detail: describeSaveErrorDetail(error, t),
         });
         trackWorkflowEvent(WORKFLOW_CLIENT_EVENTS.autosaveFailed, { error_kind: errorKind, silent });
-        if (!silent) toast.error(getWorkflowApiErrorMessage(error, t("workspace.workflows.save_failed")));
+        if (!silent) {
+          toast.error(
+            isWorkflowChangedElsewhere(error)
+              ? t("workspace.workflows.changed_elsewhere")
+              : getWorkflowApiErrorMessage(error, t("workspace.workflows.save_failed"))
+          );
+        }
         return false;
       } finally {
         setIsSaving(false);

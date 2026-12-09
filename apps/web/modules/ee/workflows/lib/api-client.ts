@@ -186,9 +186,15 @@ export async function getWorkflowWebhook(
   return body.data;
 }
 
+/**
+ * A PATCH body: the fields to write, and optionally the `updatedAt` last read, which makes the write
+ * conditional on the workflow not having changed since (409 otherwise, ENG-3080).
+ */
+export type TWorkflowSavePatch = TPatchWorkflowInput & { updatedAt?: string };
+
 export async function updateWorkflow(
   workflowId: string,
-  payload: TPatchWorkflowInput
+  payload: TWorkflowSavePatch
 ): Promise<TWorkflowResource> {
   const response = await fetch(`/api/v3/workflows/${workflowId}`, {
     method: "PATCH",

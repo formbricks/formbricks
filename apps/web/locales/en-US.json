@@ -6759,6 +6759,7 @@
       "canvas_direction_to_horizontal": "Arrange left to right",
       "canvas_direction_to_vertical": "Arrange top to bottom",
       "canvas_direction_vertical_done": "Arranged top to bottom.",
+      "changed_elsewhere": "This workflow was changed elsewhere since you opened it. Reload the page to see the latest version.",
       "collapse_panel": "Collapse panel",
       "copy_step": "Copy",
       "create_failed": "Failed to create the workflow. Please try again.",
