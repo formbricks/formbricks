@@ -59,16 +59,19 @@ export const login = async (page: Page, email: string, password: string): Promis
 };
 
 /**
- * Waits until the page shows a licence-gated feature or its upgrade prompt, and stops the test on the
- * prompt: a skip on a local machine whose licence may lack the feature, a failure in CI, whose Enterprise
- * licence must include it — a silent skip there would turn a broken gate into a green run. `upgradePrompt`
- * is the page's own prompt when it isn't the usual "Upgrade to unlock …" heading.
+ * Waits until the page shows a licence-gated feature or the sign that it is unavailable, and stops the
+ * test on that sign: a skip on a local machine whose licence may lack the feature, a failure in CI, whose
+ * Enterprise licence must include it — a silent skip there would turn a broken gate into a green run.
+ * A Hidden page answers "Page not found"; an Upsell shows the "Formbricks Pro" label. `upgradePrompt` is
+ * the page's own sign when it is neither.
  */
 export const requireLicensedFeature = async (
   page: Page,
   feature: Locator,
   name: string,
-  upgradePrompt: Locator = page.getByRole("heading", { name: /^Upgrade to unlock/ })
+  upgradePrompt: Locator = page
+    .getByRole("heading", { name: "Page not found" })
+    .or(page.getByText("Formbricks Pro", { exact: true }))
 ): Promise<void> => {
   await expect(feature.or(upgradePrompt).first()).toBeVisible();
   if (!(await upgradePrompt.isVisible())) return;

@@ -152,14 +152,9 @@ test.describe("Billing on Formbricks Cloud", () => {
       });
       await user.login();
 
-      await test.step("Dashboards are locked and the prompt leads to billing", async () => {
+      await test.step("Dashboards are Hidden: not for sale online, so the address is not found", async () => {
         await page.goto(`/workspaces/${workspaceId}/dashboards`);
-        await expect(page.getByRole("heading", { name: "Upgrade to unlock Dashboards" })).toBeVisible();
-        // The prompt opens billing in a new tab, so the link's target is the hand-off.
-        await expect(page.getByRole("link", { name: "Upgrade plan" })).toHaveAttribute(
-          "href",
-          billingPath(organizationId)
-        );
+        await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
       });
 
       await test.step("The billing page shows the Hobby plan with Pro to upgrade to", async () => {
@@ -301,7 +296,7 @@ test.describe("Billing on Formbricks Cloud", () => {
       return inviteDialog;
     };
     const bulkInvitePaywall = (dialog: ReturnType<Page["getByRole"]>) =>
-      dialog.getByRole("heading", { name: "Unlock bulk invite with a higher plan" });
+      dialog.getByText("Invite your whole team at once from a CSV file.");
 
     await test.step("Paid: bulk invite opens", async () => {
       const dialog = await openBulkInvite(paid.organizationId);
@@ -309,10 +304,10 @@ test.describe("Billing on Formbricks Cloud", () => {
       await expect(bulkInvitePaywall(dialog)).toHaveCount(0);
     });
 
-    await test.step("Trialing: bulk invite shows the upgrade prompt, which leads to billing", async () => {
+    await test.step("Trialing: bulk invite shows the upsell, which leads to billing", async () => {
       const dialog = await openBulkInvite(trialing.organizationId);
       await expect(bulkInvitePaywall(dialog)).toBeVisible();
-      await expect(dialog.getByRole("link", { name: "Upgrade plan" })).toHaveAttribute(
+      await expect(dialog.getByRole("link", { name: "Upgrade to Pro" })).toHaveAttribute(
         "href",
         billingPath(trialing.organizationId)
       );
