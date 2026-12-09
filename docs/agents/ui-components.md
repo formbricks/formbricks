@@ -118,6 +118,7 @@ disagree, the code is right.
 | -------------------------------------- | ----------------------------------------------------------------- |
 | Headings and prose                     | `typography`                                                      |
 | Code snippet, highlighted search match | `code-block`, `highlighted-text`                                  |
+| Email preview in a mail-client frame   | `email-preview-frame`                                             |
 | Chart                                  | `chart`                                                           |
 | Formbricks logo, customer logo         | `logo`, `formbricks-logo`, `client-logo`, `cardless-preview-logo` |
 | Third-party brand marks                | `icons`                                                           |
