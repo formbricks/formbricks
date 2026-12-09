@@ -203,6 +203,7 @@ const getCalBookingsForPipeline = async (
     where: { id: responseId },
     select: { calBookings: true },
   });
+  // oxlint-disable-next-line typescript/no-unsafe-return -- PrismaJson.ResponseCalBookings does not resolve in apps/web until ENG-7897
   return row?.calBookings ?? undefined;
 };
 
