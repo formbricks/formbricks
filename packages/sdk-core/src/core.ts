@@ -14,6 +14,7 @@ import { SDK_CORE_VERSION } from "@/bridge/version";
 import { Config } from "@/lib/common/config";
 import { Logger } from "@/lib/common/logger";
 import { adoptOldSdkData } from "@/lib/common/old-sdk-data";
+import { EmbeddedDataStore } from "@/lib/survey/embedded-data";
 import { closeOpenShows, receiveSurveyCallback, receiveSurveyEnd } from "@/lib/survey/widget";
 
 const LOG_LEVELS: readonly string[] = ["error", "warn", "info", "debug"] satisfies TLogLevel[];
@@ -45,6 +46,7 @@ const start = (message: Record<string, unknown>): void => {
     const oldSdkUser = adoptOldSdkData(message.oldSdkData);
     if (oldSdkUser) config.loadOldSdkUser(oldSdkUser);
   }
+  if (typeof message.memory === "string") EmbeddedDataStore.getInstance().restore(message.memory);
 
   sendToShell({ type: "ready", protocol: PROTOCOL, coreVersion: SDK_CORE_VERSION });
 };

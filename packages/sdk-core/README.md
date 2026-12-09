@@ -47,6 +47,12 @@ core.receive(JSON.stringify({ type: "command", id: "1", name: "setup", args: { w
 // → http.request, storage.save, …, then { type: "command.result", id: "1", ok: true }
 ```
 
+Optional messages, each sent only to a shell that lists its feature in `start.features`:
+
+- `memory` → `memory.save`: what SDK Core keeps in memory only (the Embedded Data bag). The shell keeps the
+  last `value` in memory, never on disk, and passes it as `start.memory` to the next copy it starts in this
+  app run (a new engine, a remounted widget).
+
 A shell calls `receive` from one serial thread and answers on a later turn, never from inside `send`.
 It provides only `setTimeout` and `clearTimeout`; SDK Core assumes nothing else past the JS language
 (the runtime baseline). One SDK Core per JS realm.

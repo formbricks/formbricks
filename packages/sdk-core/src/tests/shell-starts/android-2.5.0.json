@@ -1,7 +1,7 @@
 {
   "type": "start",
   "protocol": 1,
-  "features": [],
+  "features": ["memory"],
   "platform": "android",
   "sdkVersion": "2.5.0",
   "saved": null,

@@ -110,6 +110,11 @@ export interface TStartMessage {
   sdkVersion: string;
   /** What SDK Core last sent in `storage.save`, or `null`. */
   saved: string | null;
+  /**
+   * With the `memory` feature: what the copy before this one last sent in `memory.save`, in this app run.
+   * Absent on the first start.
+   */
+  memory?: string;
   oldSdkData?: TOldSdkData;
   logLevel: TLogLevel;
   debug: boolean;
@@ -137,6 +142,12 @@ export type TToShell =
   // No answer; the shell applies them in order and logs a failed write.
   | { type: "storage.save"; value: string }
   | { type: "storage.remove" }
+  /**
+   * Feature `memory`: what SDK Core keeps in memory only (the Embedded Data bag). The shell keeps the
+   * last value in memory, never on disk, and hands it back as `start.memory` to the next copy it starts.
+   * Opaque to the shell, so the rules about it stay in SDK Core.
+   */
+  | { type: "memory.save"; value: string }
   // `timeoutMs` is a hint: SDK Core owns the timeout with its own timer.
   | {
       type: "http.request";
@@ -174,8 +185,8 @@ export const PROTOCOL_1_MESSAGES: ReadonlySet<string> = new Set<TToShellType>([
   "event",
 ]);
 
-/** Optional message type → the feature a shell lists in `start.features` to receive it. None yet. */
-export const OPTIONAL_MESSAGES: Readonly<Record<string, string>> = {};
+/** Optional message type → the feature a shell lists in `start.features` to receive it. */
+export const OPTIONAL_MESSAGES: Readonly<Record<string, string>> = { "memory.save": "memory" };
 
 /** The SDK Core interface a shell runs. */
 export interface TSdkCore {

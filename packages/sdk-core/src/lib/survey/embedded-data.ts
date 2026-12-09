@@ -1,3 +1,4 @@
+import { sendToShell } from "@/bridge/host";
 import { Logger } from "@/lib/common/logger";
 import { type TTrackProperties } from "@/types/survey";
 
@@ -31,6 +32,7 @@ export type TEmbeddedDataInput = Record<string, string | number | boolean | Date
 export class EmbeddedDataStore {
   private static instance: EmbeddedDataStore | undefined;
   private data = new Map<string, string | number | boolean | Date>();
+  private lastHandedOver: string | null = null;
   // Grabbed once: the Logger is itself a never-replaced singleton, so re-resolving it at every log
   // site buys nothing. Configuration (the debug level) lands on this same instance later.
   private readonly logger = Logger.getInstance();
@@ -76,6 +78,7 @@ export class EmbeddedDataStore {
       this.data.set(key, value);
       set.push(key);
     }
+    this.handOver();
 
     // A success trace, because the bag is otherwise invisible: it lives in memory (nothing in
     // devtools storage) and the API has no getter, so without this line a developer wiring up GTM
@@ -101,6 +104,7 @@ export class EmbeddedDataStore {
     if (args.length === 0) {
       const clearedCount = this.data.size;
       this.data.clear();
+      this.handOver();
       this.logger.debug(`clearEmbeddedData: cleared the whole bag (${String(clearedCount)} keys)`);
       return;
     }
@@ -116,6 +120,7 @@ export class EmbeddedDataStore {
     // Both outcomes get a line — an absent key saying so is exactly the feedback a developer
     // debugging "why is/isn't my key here" needs, and silence was this trace's original sin.
     if (this.data.delete(key)) {
+      this.handOver();
       this.logger.debug(
         `clearEmbeddedData: removed "${key}" — the bag now holds [${[...this.data.keys()].join(", ")}]`
       );
@@ -133,6 +138,36 @@ export class EmbeddedDataStore {
    */
   public getSnapshot(): Record<string, string | number | boolean | Date> {
     return Object.fromEntries(this.data);
+  }
+
+  /**
+   * The bag a copy started before this one handed over (`start.memory`): a shell that restarts SDK Core
+   * (a new engine, a remounted widget) gets the bag back without keeping its own copy of these rules.
+   * A Date arrives as its ISO string, which the renderer takes the same way.
+   */
+  public restore(memory: string): void {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(memory);
+    } catch {
+      return;
+    }
+    const bag = (parsed as { embeddedData?: unknown } | null)?.embeddedData;
+    if (typeof bag !== "object" || bag === null || Array.isArray(bag)) return;
+    for (const [key, value] of Object.entries(bag)) {
+      if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+        this.data.set(key, value);
+      }
+    }
+    this.lastHandedOver = memory;
+    this.logger.debug(`Embedded Data restored: the bag holds [${[...this.data.keys()].join(", ")}]`);
+  }
+
+  /** Sends the bag to a shell that keeps it for the next copy (`memory.save`), when it changed. */
+  private handOver(): void {
+    const value = JSON.stringify({ embeddedData: this.getSnapshot() });
+    if (value === this.lastHandedOver) return;
+    if (sendToShell({ type: "memory.save", value })) this.lastHandedOver = value;
   }
 }
 

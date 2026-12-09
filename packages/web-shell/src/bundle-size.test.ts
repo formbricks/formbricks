@@ -36,8 +36,12 @@ import { buildWebShellFile } from "@/tests/build";
  *
  * Raised to 32,000 by the third review round (31,923 B gz, to the next 100): `setAttributes` takes booleans,
  * a refused command is logged at error, and a setup the 60 s recovery completes wires the page (~25 B).
+ *
+ * Raised to 32,200 by the fourth review round (32,165 B gz, to the next 100): the renderer is prefetched
+ * only once a survey can show (ENG-3776's promise), and the Embedded Data bag is handed to a restarted mobile
+ * copy (`memory.save`, shared code the web build carries but never sends) (~240 B together).
  */
-const WEB_SHELL_MAX_GZIP_BYTES = 32_000;
+const WEB_SHELL_MAX_GZIP_BYTES = 32_200;
 
 describe("bundle size", () => {
   test("web.umd.cjs stays within its budget", async () => {
