@@ -96,6 +96,7 @@ const sanitizeRow = async ({
   const locator = clipEcho(row.locator);
   for (const [code, raw] of row.cells) {
     // An empty cell leaves its text as it is: nothing to sanitize, and nothing to warn about.
+    // `sanitizeTranslationCell` returns early for it too; this check also spares the cell a slice.
     if (raw.trim() === "") {
       cells[code] = { raw: "" };
       continue;

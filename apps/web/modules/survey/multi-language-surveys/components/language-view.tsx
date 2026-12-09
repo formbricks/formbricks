@@ -117,10 +117,8 @@ export const LanguageView = ({
   );
 
   const handleDownloadTranslations = async () => {
-    if (!defaultLanguage) {
-      toast.error(t("workspace.surveys.translations.import.choose_default_language"));
-      return;
-    }
+    // The buttons render only once the survey has a default language.
+    if (!defaultLanguage) return;
     try {
       // Dynamic so the vendored xlsx bundle is fetched only when the user downloads, not with the editor.
       const { writeTranslationsWorkbook } = await import("@/modules/survey/translations-excel/write");
@@ -440,9 +438,7 @@ export const LanguageView = ({
 
       {isMultiLanguageActivated && (
         <div className="space-y-6 rounded-lg border border-slate-300 bg-white p-6">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-semibold text-slate-900">{t("common.survey_languages")}</h3>
-          </div>
+          <h3 className="text-base font-semibold text-slate-900">{t("common.survey_languages")}</h3>
 
           {/* Default language select — only show when no default is set yet */}
           {workspaceLanguages.length > 0 && !defaultLanguage && (

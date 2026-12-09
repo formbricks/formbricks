@@ -6328,7 +6328,6 @@
           "apply_failed": "A fordítások alkalmazása nem sikerült",
           "changes_title": "{count, plural, one {# fordítási módosítás} other {# fordítási módosítás}}",
           "check_title": "Kérjük, mentés előtt ellenőrizze",
-          "choose_default_language": "Kérjük, a fordítások letöltése előtt válasszon alapértelmezett nyelvet.",
           "create_failed": "Egyes fordítások kimaradtak, mert a munkaterület egyik nyelvét nem sikerült létrehozni.",
           "description": "Kérjük, tekintse át, milyen módosításokat eredményez ez a fájl. Az alkalmazás a szerkesztőben érvényesíti a módosításokat; megőrzésükhöz kérjük, mentse a kérdőívet.",
           "download_failed": "A fordítási fájl létrehozása nem sikerült",

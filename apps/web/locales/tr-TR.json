@@ -6328,7 +6328,6 @@
           "apply_failed": "Çeviriler uygulanamadı",
           "changes_title": "{count, plural, one {# çeviri değişikliği} other {# çeviri değişikliği}}",
           "check_title": "Kaydetmeden önce kontrol et",
-          "choose_default_language": "Çevirileri indirmeden önce varsayılan bir dil seç.",
           "create_failed": "Çalışma alanında bir dil oluşturulamadığı için bazı çeviriler atlandı.",
           "description": "Bu dosyanın neleri değiştirdiğini gözden geçir. Uygula düğmesi, değişiklikleri düzenleyiciye aktarır. Değişiklikleri korumak için anketi kaydet.",
           "download_failed": "Çeviri dosyası oluşturulamadı",

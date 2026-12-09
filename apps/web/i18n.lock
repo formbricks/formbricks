@@ -6078,7 +6078,6 @@ checksums:
     workspace/surveys/translations/import/apply_failed: 0d73f1616a02909c461a211a4b2d880b
     workspace/surveys/translations/import/changes_title: e18ed69e9214e5e63deb5292d9717d71
     workspace/surveys/translations/import/check_title: 60744c1f9b8aab8659da215e297bbbdb
-    workspace/surveys/translations/import/choose_default_language: 866c6f9c786c62dfa3e5208ce84b233d
     workspace/surveys/translations/import/create_failed: f8ae8dddf9fa3aaca1b8f00392e3e8e8
     workspace/surveys/translations/import/description: ab506f67922ac002234c4d9b7b7e8c75
     workspace/surveys/translations/import/download_failed: 2676d0b395a7d64f6ff7828cdd22cf64

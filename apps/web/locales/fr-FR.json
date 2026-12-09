@@ -6328,7 +6328,6 @@
           "apply_failed": "Impossible d’appliquer les traductions",
           "changes_title": "{count, plural, one {# modification de traduction} many {# modifications de traduction} other {# modifications de traduction}}",
           "check_title": "À vérifier avant d’enregistrer",
-          "choose_default_language": "Choisis une langue par défaut avant de télécharger les traductions.",
           "create_failed": "Certaines traductions ont été ignorées, car une langue de l’espace de travail n’a pas pu être créée.",
           "description": "Vérifie les modifications apportées par ce fichier. Appliquer les intègre dans l’éditeur ; enregistre l’enquête pour les conserver.",
           "download_failed": "Impossible de créer le fichier de traductions",

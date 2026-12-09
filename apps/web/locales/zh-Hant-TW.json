@@ -6328,7 +6328,6 @@
           "apply_failed": "無法套用翻譯",
           "changes_title": "{count, plural, other {# 項翻譯變更}}",
           "check_title": "儲存前請先檢查",
-          "choose_default_language": "下載翻譯前，請先選擇預設語言。",
           "create_failed": "由於無法建立工作區語言，部分翻譯已略過。",
           "description": "確認此檔案帶來的變更。按下「套用」會將變更套用至編輯器；請儲存問卷以保留變更。",
           "download_failed": "無法建立翻譯檔案",

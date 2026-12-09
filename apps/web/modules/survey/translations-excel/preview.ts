@@ -1,6 +1,7 @@
 import type { Language } from "@formbricks/database/prisma-browser";
 import type { TUnlockedOptionText } from "@formbricks/types/surveys/published-lock";
 import type { TSurvey } from "@formbricks/types/surveys/types";
+import { getTextContent } from "@formbricks/types/surveys/validation";
 import { createRecallTokenPattern, extractCompleteRecallIds } from "@/lib/utils/recall";
 import { isCutToFitCell, toCellText } from "@/modules/survey/excel-export/cell-text";
 import { EXCEL_EXPORT_MAX_CELL_CHARS } from "@/modules/survey/excel-export/limits";
@@ -138,10 +139,14 @@ const checkTranslationRecalls = (
 const skippedCellCode = (
   current: string,
   cell: { raw: string; value?: string },
-  truncatedSuffix: string
+  truncatedSuffix: string,
+  isRichText: boolean
 ): "cell_truncated" | "cell_emptied" | null => {
   if (isCutToFitCell(current) || isCutCell(cell.raw, truncatedSuffix)) return "cell_truncated";
-  if ((cell.value ?? cell.raw).trim() === "") return "cell_emptied";
+  const next = cell.value ?? cell.raw;
+  // Rich text keeps its wrapper (`<p></p>`) when cleaning removes everything inside it.
+  const visible = isRichText ? getTextContent(next) : next.trim();
+  if (visible === "") return "cell_emptied";
   return null;
 };
 
@@ -176,7 +181,7 @@ const buildCellChange = ({
   // The "Other" placeholder's default is the editor's fallback, not a stored source text; the file
   // carries it so the translator sees the words, but it must not become a source edit.
   if (mapping.isDefault && isEchoedSource(text, cell, context.fileFallback)) return null;
-  const skipped = skippedCellCode(current, cell, read.truncatedSuffix);
+  const skipped = skippedCellCode(current, cell, read.truncatedSuffix, text.isRichText);
   if (skipped) {
     pushIssue(issues, {
       code: skipped,

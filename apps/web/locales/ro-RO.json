@@ -6328,7 +6328,6 @@
           "apply_failed": "Nu s-au putut aplica traducerile",
           "changes_title": "{count, plural, one {# modificare a traducerilor} few {# modificări ale traducerilor} other {# de modificări ale traducerilor}}",
           "check_title": "Verifică înainte de salvare",
-          "choose_default_language": "Alege o limbă implicită înainte de a descărca traducerile.",
           "create_failed": "Unele traduceri au fost omise deoarece nu s-a putut crea o limbă în spațiul de lucru.",
           "description": "Verifică ce modificări aduce acest fișier. Aplicarea transferă modificările în editor; salvează sondajul pentru a le păstra.",
           "download_failed": "Nu s-a putut crea fișierul de traduceri",

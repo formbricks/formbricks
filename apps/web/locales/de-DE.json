@@ -6328,7 +6328,6 @@
           "apply_failed": "Die Übersetzungen konnten nicht übernommen werden",
           "changes_title": "{count, plural, one {# Übersetzungsänderung} other {# Übersetzungsänderungen}}",
           "check_title": "Vor dem Speichern prüfen",
-          "choose_default_language": "Wähle eine Standardsprache aus, bevor du Übersetzungen herunterlädst.",
           "create_failed": "Einige Übersetzungen wurden übersprungen, weil eine Sprache im Arbeitsbereich nicht angelegt werden konnte.",
           "description": "Prüfe, was diese Datei ändert. Mit „Übersetzungen übernehmen“ werden die Änderungen in den Editor übernommen. Speichere die Umfrage, um sie beizubehalten.",
           "download_failed": "Die Übersetzungsdatei konnte nicht erstellt werden",

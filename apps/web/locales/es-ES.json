@@ -6328,7 +6328,6 @@
           "apply_failed": "No se han podido aplicar las traducciones",
           "changes_title": "{count, plural, one {# cambio en las traducciones} many {# cambios en las traducciones} other {# cambios en las traducciones}}",
           "check_title": "Revisa antes de guardar",
-          "choose_default_language": "Elige un idioma predeterminado antes de descargar las traducciones.",
           "create_failed": "Se han omitido algunas traducciones porque no se ha podido crear un idioma en el espacio de trabajo.",
           "description": "Revisa los cambios que introduce este archivo. Al pulsar «Aplicar traducciones», los cambios se incorporan al editor; guarda la encuesta para conservarlos.",
           "download_failed": "No se ha podido crear el archivo de traducciones",

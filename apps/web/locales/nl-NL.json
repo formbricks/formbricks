@@ -6328,7 +6328,6 @@
           "apply_failed": "De vertalingen konden niet worden toegepast",
           "changes_title": "{count, plural, one {# wijziging in vertalingen} other {# wijzigingen in vertalingen}}",
           "check_title": "Controleer voordat je opslaat",
-          "choose_default_language": "Kies een standaardtaal voordat je vertalingen downloadt.",
           "create_failed": "Sommige vertalingen zijn overgeslagen omdat een taal voor de werkruimte niet kon worden aangemaakt.",
           "description": "Bekijk wat dit bestand wijzigt. Met ‘Toepassen’ voer je de wijzigingen door in de editor. Sla de enquête op om ze te bewaren.",
           "download_failed": "Het vertaalbestand kon niet worden aangemaakt",

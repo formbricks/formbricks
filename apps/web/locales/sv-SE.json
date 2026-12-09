@@ -6328,7 +6328,6 @@
           "apply_failed": "Det gick inte att tillämpa översättningarna",
           "changes_title": "{count, plural, one {# översättningsändring} other {# översättningsändringar}}",
           "check_title": "Kontrollera innan du sparar",
-          "choose_default_language": "Välj ett standardspråk innan du laddar ner översättningar.",
           "create_failed": "Vissa översättningar hoppades över eftersom ett språk inte kunde skapas i arbetsytan.",
           "description": "Granska vad den här filen ändrar. När du klickar på Tillämpa förs ändringarna in i redigeraren. Spara enkäten för att behålla dem.",
           "download_failed": "Det gick inte att skapa översättningsfilen",

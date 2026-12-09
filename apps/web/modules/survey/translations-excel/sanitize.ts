@@ -69,11 +69,11 @@ const decodedText = (fragment: string): string => getTextContent(`<p>${fragment}
 /** A value with no element as one paragraph the renderer shows, characters rather than entities. */
 const asParagraph = (text: string): string => `<p>${text}</p>`;
 
+/** What an HTML parser takes for the start of a tag, comment or declaration (`<a`, `</`, `<!`, `<?`). */
+const TAG_START = /<[a-z!/?]/i;
 // A character reference the text still spells out (`&copy;`, `&#169;`). Stored as plain text, the two
 // readers disagree on it: the survey's text path shows the reference, Manage translations injects HTML and
 // shows the character. Wrapping the escaped value keeps both showing the reference.
-/** What an HTML parser takes for the start of a tag, comment or declaration (`<a`, `</`, `<!`, `<?`). */
-const TAG_START = /<[a-z!/?]/i;
 const HAS_CHARACTER_REFERENCE = /&(?:[a-zA-Z][a-zA-Z0-9]{1,31}|#\d{1,7}|#[xX][0-9a-fA-F]{1,6});/;
 
 export type TSanitizedTranslationCell = { tooLong: true } | { value: string; issues: TTranslationsIssue[] };

@@ -6328,7 +6328,6 @@
           "apply_failed": "Could not apply the translations",
           "changes_title": "{count, plural, one {# translation change} other {# translation changes}}",
           "check_title": "Check before saving",
-          "choose_default_language": "Choose a default language before downloading translations.",
           "create_failed": "Some translations were skipped because a workspace language could not be created.",
           "description": "Review what this file changes. Apply puts the changes in the editor; save the survey to keep them.",
           "download_failed": "Could not create the translations file",

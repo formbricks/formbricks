@@ -6328,7 +6328,6 @@
           "apply_failed": "无法应用翻译",
           "changes_title": "{count, plural, other {# 处翻译更改}}",
           "check_title": "保存前请检查",
-          "choose_default_language": "请先选择默认语言，再下载翻译。",
           "create_failed": "由于无法创建工作区语言，部分翻译已跳过。",
           "description": "查看此文件会带来哪些更改。点击“应用”会将更改载入编辑器；保存问卷后才能保留这些更改。",
           "download_failed": "无法创建翻译文件",

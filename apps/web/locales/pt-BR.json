@@ -6328,7 +6328,6 @@
           "apply_failed": "Não foi possível aplicar as traduções",
           "changes_title": "{count, plural, one {# alteração de tradução} many {# alterações de tradução} other {# alterações de tradução}}",
           "check_title": "Confira antes de salvar",
-          "choose_default_language": "Escolha um idioma padrão antes de baixar as traduções.",
           "create_failed": "Algumas traduções foram ignoradas porque não foi possível criar um idioma no espaço de trabalho.",
           "description": "Confira o que este arquivo altera. Ao clicar em Aplicar, as alterações são inseridas no editor; salve a pesquisa para mantê-las.",
           "download_failed": "Não foi possível criar o arquivo de traduções",
