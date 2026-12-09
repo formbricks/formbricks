@@ -3,7 +3,11 @@ import { CLOUD_STRIPE_FEATURE_LOOKUP_KEYS } from "@/modules/billing/lib/stripe-c
 import type { TEnterpriseLicenseFeatures } from "@/modules/ee/license-check/types/enterprise-license";
 import { isCloudLicenseUsable } from "./cloud-license";
 import { getOrganizationEntitlementsContext } from "./provider";
-import { type TEntitlementFeature, isEntitlementFeature } from "./types";
+import {
+  type TEntitlementFeature,
+  type TOrganizationEntitlementsContext,
+  isEntitlementFeature,
+} from "./types";
 
 const LICENSE_GUARDED_ENTITLEMENTS: Partial<Record<string, keyof TEnterpriseLicenseFeatures>> = {
   "hide-branding": "removeBranding",
@@ -16,9 +20,12 @@ const LICENSE_GUARDED_ENTITLEMENTS: Partial<Record<string, keyof TEnterpriseLice
   dashboards: "dashboards",
   workflows: "workflows",
   "data-retention": "dataRetention",
+  whitelabel: "whitelabel",
+  creatives: "creatives",
 };
 
-const TRIAL_RESTRICTED_ENTITLEMENT_KEYS = [
+/** Features a Cloud Pro trial does not get (abuse guard); they answer Upsell until the trial converts. */
+export const TRIAL_RESTRICTED_ENTITLEMENT_KEYS = [
   CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.FOLLOW_UPS,
   CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.CUSTOM_LINKS_IN_SURVEYS,
   CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.CUSTOM_REDIRECT_URL,
@@ -41,11 +48,27 @@ export const hasOrganizationEntitlement = async (
   return context.features.includes(featureLookupKey);
 };
 
-export const hasOrganizationEntitlementWithLicenseGuard = async (
-  organizationId: string,
+/** The part of the entitlements context the plan-and-license decision reads. */
+export type TEntitlementDecisionInput = Pick<
+  TOrganizationEntitlementsContext,
+  | "source"
+  | "features"
+  | "licenseActive"
+  | "licenseStatus"
+  | "licenseFeatures"
+  | "licensePlan"
+  | "subscriptionStatus"
+>;
+
+/**
+ * Whether the organization's plan carries the entitlement and may use it now: not during a trial for a
+ * trial-restricted key, only while the Cloud instance license is usable, and only with the matching
+ * license flag when there is a license key. Pure, so the feature-access lookup shares it.
+ */
+export const isEntitlementIncludedWithLicenseGuard = (
+  context: TEntitlementDecisionInput,
   featureLookupKey: string
-): Promise<boolean> => {
-  const context = await getOrganizationEntitlementsContext(organizationId);
+): boolean => {
   if (!isEntitlementFeature(featureLookupKey)) {
     return false;
   }
@@ -77,6 +100,14 @@ export const hasOrganizationEntitlementWithLicenseGuard = async (
   }
 
   return !!context.licenseFeatures?.[mappedLicenseFeature];
+};
+
+export const hasOrganizationEntitlementWithLicenseGuard = async (
+  organizationId: string,
+  featureLookupKey: string
+): Promise<boolean> => {
+  const context = await getOrganizationEntitlementsContext(organizationId);
+  return isEntitlementIncludedWithLicenseGuard(context, featureLookupKey);
 };
 
 export const getOrganizationEntitlementLimits = async (organizationId: string) => {
