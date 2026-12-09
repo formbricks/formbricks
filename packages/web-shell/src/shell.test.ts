@@ -350,9 +350,9 @@ describe("events", () => {
   test("in debug mode a late formbricks_debug subscriber first gets what already happened", async () => {
     window.history.replaceState(null, "", "/?formbricksDebug=true");
     window.formbricksSurveys = createFakeRenderer();
-    // A 6.3+ server: debug mode's `Cache-Control` needs a CORS preflight, which an older server fails
-    // for `/targeting`.
-    const page = await openPage({ workspace: workspaceWith(), hasTargetingList: true });
+    // A server older than 6.3: debug mode sends no header that needs a CORS preflight, so the browser
+    // shows SDK Core the `/targeting` 404 and it falls back to `/environment`.
+    const page = await openPage({ workspace: workspaceWith() });
     await page.setup();
     await page.formbricks.track("checkout");
     await settle();
@@ -376,9 +376,9 @@ describe("logs", () => {
 
   test("debug mode logs SDK Core's lines and the bundled version", async () => {
     window.history.replaceState(null, "", "/?formbricksDebug=true");
-    // A 6.3+ server: debug mode's `Cache-Control` needs a CORS preflight, which an older server fails
-    // for `/targeting`.
-    const page = await openPage({ workspace: workspaceWith(), hasTargetingList: true });
+    // A server older than 6.3: debug mode sends no header that needs a CORS preflight, so the browser
+    // shows SDK Core the `/targeting` 404 and it falls back to `/environment`.
+    const page = await openPage({ workspace: workspaceWith() });
     await page.setup();
 
     expect(console.info).toHaveBeenCalledWith(

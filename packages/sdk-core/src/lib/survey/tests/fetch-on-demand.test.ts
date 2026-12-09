@@ -75,6 +75,22 @@ describe("which list SDK Core reads", () => {
     expect(next.requests(isEnvironmentRequest)).toEqual([]);
   });
 
+  test("a 404 for an unknown workspace doesn't stop a later setup from asking for the Targeting list", async () => {
+    const harness = await createHarness();
+    // A 6.3+ server answers both routes with a 404 for a workspace it doesn't know.
+    harness.route(isEnvironmentRequest, () => ({ status: 404, body: JSON.stringify({ code: "not_found" }) }));
+    harness.start();
+    expect(await harness.run("setup", { ...SETUP, workspaceId: "unknown-workspace" })).toMatchObject({
+      error: { code: "network_error" },
+    });
+
+    harness.serveTargeting({ surveys: [fullSurvey()] });
+    expect(await harness.run("setup", { ...SETUP, force: true })).toMatchObject({ ok: true });
+
+    expect(harness.requests(isTargetingRequest).at(-1)?.url).toContain(`/${WORKSPACE_ID}/targeting`);
+    expect(harness.requests(isEnvironmentRequest)).toHaveLength(1);
+  });
+
   test("any other failure of the Targeting list fails like the environment request did, with no fallback", async () => {
     const harness = await createHarness();
     harness.route(isTargetingRequest, () => ({ status: 403, body: JSON.stringify({ code: "forbidden" }) }));
@@ -102,6 +118,18 @@ describe("showing a survey from the Targeting list", () => {
     const { props } = harness.messages("survey.show")[0];
     expect(props.styling).toEqual(survey.styling);
     expect(props.customCss).toEqual({ survey: survey.customCss });
+  });
+
+  test("in debug mode the fetch skips caches with a query parameter, not a header", async () => {
+    const survey = fullSurvey();
+    const harness = await setUp([survey], { start: { debug: true } });
+
+    await track(harness);
+
+    const [request] = harness.requests(isSurveyRequest());
+    expect(request.headers).toEqual({});
+    expect(request.url).toMatch(/\/surveys\/survey-1\?nocache=\d+$/);
+    expect(shownSurvey(harness)).toEqual(survey);
   });
 });
 

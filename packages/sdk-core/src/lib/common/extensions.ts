@@ -21,6 +21,8 @@ export interface TWebExtensions {
   onWorkspaceFetched?: (state: TWorkspaceState) => TWorkspaceState;
   /** After the 60 s check stored a refreshed workspace state (the old creatives reconcile). */
   onWorkspaceRefreshed?: () => void;
+  /** A survey from the Targeting list was skipped because its fetch failed (a creative's press ends there). */
+  onSurveyFetchFailed?: (surveyId: string) => void;
   /** For every tracked action, before the surveys it triggers (the old creative actions). */
   onActionTracked?: (actionName: string) => void;
   /**

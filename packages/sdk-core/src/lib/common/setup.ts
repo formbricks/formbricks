@@ -12,7 +12,11 @@ import { closeSurvey } from "@/lib/survey/widget";
 import { DEFAULT_USER_STATE_NO_USER_ID, addUserStateExpiryCheckListener } from "@/lib/user/state";
 import { UpdateQueue } from "@/lib/user/update-queue";
 import { getActiveState, placeFetchedState } from "@/lib/workspace/active-state";
-import { addWorkspaceStateExpiryCheckListener, fetchWorkspaceState } from "@/lib/workspace/state";
+import {
+  addWorkspaceStateExpiryCheckListener,
+  fetchWorkspaceState,
+  isWorkspaceStateShape,
+} from "@/lib/workspace/state";
 import { type TConfig, type TConfigInput, type TUserState, type TWorkspaceState } from "@/types/config";
 import {
   type InvalidInputError,
@@ -30,11 +34,12 @@ const hasSurveyList = (state: unknown): boolean =>
 
 /**
  * A broken saved Targeting list is dropped alone (ADR 0073): the `workspace` saved beside it and the
- * user's history stay, and setup reads `workspace` until its next fetch.
+ * user's history stay, and setup reads `workspace` until its next fetch. It is held to the shape a fetched
+ * one must have, since setup and the web build's cached-state hook read its action classes and settings.
  */
 const dropBrokenTargeting = (saved: TConfig | undefined): TConfig | undefined => {
   const targeting = (saved as Partial<TConfig> | undefined)?.targeting;
-  if (!saved || targeting === undefined || hasSurveyList(targeting)) return saved;
+  if (!saved || targeting === undefined || isWorkspaceStateShape(targeting)) return saved;
   const kept = { ...saved, targeting: undefined };
   Config.getInstance().update(kept);
   return kept;

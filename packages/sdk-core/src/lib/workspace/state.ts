@@ -18,8 +18,9 @@ import { type ApiErrorResponse, type Result, err, ok } from "@/types/error";
 let stopWorkspaceExpiryCheck: (() => void) | null = null;
 
 /**
- * Set once `/targeting` answered 404 (a server older than 6.3, or after a downgrade): from then on this
- * run reads `/environment`, until the next start (ADR 0073).
+ * Set once `/targeting` answered 404 and `/environment` then worked (a server older than 6.3, or after a
+ * downgrade): from then on this run reads `/environment`, until the next start (ADR 0073). A 404 from
+ * both is an unknown workspace, which says nothing about the server.
  */
 let isTargetingUnavailable = false;
 
@@ -37,23 +38,22 @@ const requestList = async (
     if (response.ok || response.error.status !== 404) {
       return { response, isTargetingList: true, url: `${appUrl}${targetingListPath(workspaceId)}` };
     }
+  }
+  const response = await api.getWorkspaceState();
+  if (response.ok && !isTargetingUnavailable) {
     isTargetingUnavailable = true;
     Logger.getInstance().debug(
       "The server has no Targeting list: using the environment state until the next start."
     );
   }
-  return {
-    response: await api.getWorkspaceState(),
-    isTargetingList: false,
-    url: `${appUrl}/api/v1/client/${workspaceId}/environment`,
-  };
+  return { response, isTargetingList: false, url: `${appUrl}/api/v1/client/${workspaceId}/environment` };
 };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** The top-level fields SDK Core reads: the expiry, the surveys, the action classes and the settings. */
-const isWorkspaceStateShape = (value: unknown): boolean => {
+export const isWorkspaceStateShape = (value: unknown): boolean => {
   if (!isObject(value) || typeof value.expiresAt !== "string" || !isObject(value.data)) return false;
   const { surveys, actionClasses, settings, workspace } = value.data;
   return (

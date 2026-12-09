@@ -104,14 +104,31 @@ describe("fetching the workspace state", () => {
     expect(await harness.run("setup", SETUP)).toMatchObject({ error: { code } });
   });
 
-  test("in debug mode, asks the server not to answer from a cache", async () => {
+  // A `Cache-Control` header would make a browser send a CORS preflight, which a server older than 6.3
+  // fails for `/targeting`: the browser then hides the 404 and SDK Core could not fall back.
+  test("in debug mode, skips caches with a query parameter, never a header, and still falls back", async () => {
     const debug = await createHarness();
     debug.serve({ workspace: makeWorkspaceState() });
     debug.start({ debug: true });
 
-    await debug.run("setup", SETUP);
+    expect(await debug.run("setup", SETUP)).toMatchObject({ ok: true });
 
-    expect(debug.requests(isEnvironmentRequest)[0].headers).toEqual({ "Cache-Control": "no-cache" });
+    const [targeting, environment] = debug.requests((request) => request.method === "GET");
+    for (const request of [targeting, environment]) {
+      expect(request.headers).toEqual({});
+      expect(request.url).toMatch(/\?sdk=ios&core=[^&]+&nocache=\d+$/);
+    }
+    expect(targeting.url).toContain("/targeting?");
+    expect(environment.url).toContain("/environment?");
+  });
+
+  test("outside debug mode, adds no cache parameter", async () => {
+    const harness = await startFresh();
+    harness.serve({ workspace: makeWorkspaceState() });
+
+    await harness.run("setup", SETUP);
+
+    expect(harness.requests(isEnvironmentRequest)[0].url).not.toContain("nocache");
   });
 });
 

@@ -257,6 +257,12 @@ export const takeCreativeOpener = (surveyId: string): string | undefined => {
   return creativeId;
 };
 
+/** The survey a creative's press opened was skipped: a later ordinary show of it is not that press's. */
+export const forgetCreativeOpener = (surveyId: string): void => {
+  creativeOpeners.delete(surveyId);
+  pendingCreativeClicks.delete(surveyId);
+};
+
 /** A creative opened this survey and it has not shown yet: its show conditions don't apply. */
 export const isOpenedByCreative = (surveyId: string): boolean => creativeOpeners.has(surveyId);
 

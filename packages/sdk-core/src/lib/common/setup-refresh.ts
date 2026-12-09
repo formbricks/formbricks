@@ -8,6 +8,7 @@ import { DEFAULT_USER_STATE_NO_USER_ID } from "@/lib/user/state";
 import { UpdateQueue } from "@/lib/user/update-queue";
 import { getActiveState, placeFetchedState } from "@/lib/workspace/active-state";
 import { fetchWorkspaceState } from "@/lib/workspace/state";
+import type { TConfig } from "@/types/config";
 import { type NetworkError, type Result, err, okVoid } from "@/types/error";
 
 // Setup from a kept saved state: its refresh, and the 60 s recovery check when that refresh fails.
@@ -27,7 +28,17 @@ const refreshWorkspace = async (
 ): Promise<Result<void, NetworkError>> => {
   const logger = Logger.getInstance();
   const config = Config.getInstance();
-  if (!always && !isNowExpired(new Date(getActiveState(config.get()).expiresAt))) return okVoid();
+  if (!always && !isNowExpired(new Date(getActiveState(config.get()).expiresAt))) {
+    // A fresh Targeting list saved without a `workspace` still gets the one older readers need to keep the user.
+    const saved = config.get();
+    if (saved.targeting && !(saved as Partial<TConfig>).workspace) {
+      config.update({
+        ...saved,
+        ...placeFetchedState(null, { state: saved.targeting, isTargetingList: true }),
+      });
+    }
+    return okVoid();
+  }
 
   logger.debug(always ? "Refetching workspace state" : "Workspace state expired. Syncing.");
   const workspaceResponse = await fetchWorkspaceState(target);
