@@ -33,6 +33,8 @@ export interface TShellFaults {
   truncatesSavedTo?: number;
   /** Drops the newest call instead of the oldest when 100 wait. */
   keepsOldestInQueue?: boolean;
+  /** Drops a waiting `setup` like any other call when 100 wait. */
+  dropsSetupInQueue?: boolean;
   /** Runs a copy that answers `ready` with another protocol. */
   acceptsOtherProtocol?: boolean;
   /** Waits for `ready` forever instead of 10 s. */
@@ -344,11 +346,10 @@ export const startReferenceShell = (
           resolve({ error: { code: "dropped", message: "queue full" } });
           return;
         }
-        const dropped = waiting.shift();
-        warnings.push(
-          `Dropped "${dropped?.name ?? ""}": ${QUEUE_LIMIT.toString()} calls already wait for SDK Core`
-        );
-        dropped?.resolve({ error: { code: "dropped", message: "queue full" } });
+        const oldest = faults.dropsSetupInQueue ? 0 : waiting.findIndex((call) => call.name !== "setup");
+        const [dropped] = waiting.splice(Math.max(oldest, 0), 1);
+        warnings.push(`Dropped "${dropped.name}": ${QUEUE_LIMIT.toString()} calls already wait for SDK Core`);
+        dropped.resolve({ error: { code: "dropped", message: "queue full" } });
       }
       waiting.push(pending);
     });

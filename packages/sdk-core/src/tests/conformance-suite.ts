@@ -109,8 +109,9 @@ export const runConformanceSuite = async (
   device.stored = null;
   await track(removed, ARM_CODES.queue);
 
-  // 5. queue: QUEUE_CALLS calls right after start, before ready.
+  // 5. queue: a setup and QUEUE_CALLS tracks right after start, before ready.
   const queue = await start();
+  void queue.setup({ appUrl: APP_ORIGIN, workspaceId: "conformance-workspace" });
   for (let n = 1; n <= QUEUE_CALLS; n += 1) void queue.call("track", { code: queueCode(n) });
   await advanceUntil(() => hasRun(queue, "queue"), RUN_LIMIT_MS);
 

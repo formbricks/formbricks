@@ -121,6 +121,7 @@ describe("a shell that breaks a bridge rule fails the check for it", () => {
     // A cut-off value is no longer valid JSON, so its order can't be read either.
     ["cuts long saved values off", { truncatesSavedTo: 1_000 }, ["storage.order", "storage.saved"]],
     ["drops the newest call instead of the oldest", { keepsOldestInQueue: true }, ["queue.order"]],
+    ["drops a waiting setup", { dropsSetupInQueue: true }, ["queue.order"]],
     ["runs a copy with another protocol", { acceptsOtherProtocol: true }, ["protocol.mismatch"]],
     ["waits for ready forever", { waitsForeverForReady: true }, ["queue.notSetup"]],
   ])("a shell that %s", async (_, faults, expected) => {

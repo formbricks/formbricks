@@ -419,21 +419,26 @@ export const checkSavedAfterRemove = (saved: string | null): TCheckResult => {
 };
 
 // ---------------------------------------------------------------------------------------------------
-// Calls before `ready` (ENG-7623 #7): at most 100 wait in the shell, the oldest are dropped.
+// Calls before `ready` (ENG-7623 #7): at most 100 wait in the shell; the oldest are dropped, never a `setup`.
 // ---------------------------------------------------------------------------------------------------
 
 export const checkQueue = (received: readonly string[]): TCheckResult => {
-  const dropped = QUEUE_CALLS - QUEUE_LIMIT;
-  const expected = Array.from({ length: QUEUE_LIMIT }, (_, index) => queueCode(index + dropped + 1));
+  // The setup takes one of the places, so one more track is dropped.
+  const tracksKept = QUEUE_LIMIT - 1;
+  const dropped = QUEUE_CALLS - tracksKept;
+  const expected = [
+    "setup",
+    ...Array.from({ length: tracksKept }, (_, index) => queueCode(index + dropped + 1)),
+  ];
   if (received.join("\n") === expected.join("\n")) {
     return pass(
       "queue.order",
-      `The last ${QUEUE_LIMIT.toString()} of ${QUEUE_CALLS.toString()} calls made before ready arrived, in order`
+      `The setup and the last ${tracksKept.toString()} of ${QUEUE_CALLS.toString()} tracks made before ready arrived, in order`
     );
   }
   return fail(
     "queue.order",
-    `Expected the last ${QUEUE_LIMIT.toString()} calls (${expected[0]} … ${expected[expected.length - 1]}) in order, once each`,
+    `Expected the setup, then the last ${tracksKept.toString()} tracks (${expected[1]} … ${expected[expected.length - 1]}), in order, once each`,
     { count: received.length, first: received.slice(0, 3), last: received.slice(-3) }
   );
 };

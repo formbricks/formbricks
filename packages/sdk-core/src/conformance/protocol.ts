@@ -30,9 +30,12 @@ export const ARM_CODES = {
 
 export type TArmedMode = keyof typeof ARM_CODES;
 
-/** In the queue run the harness calls `track(queueCode(n))` for n = 1…QUEUE_CALLS before `ready`. */
+/** In the queue run the harness calls `setup`, then `track(queueCode(n))` for n = 1…QUEUE_CALLS, before `ready`. */
 export const QUEUE_CALLS = 105;
-/** The shell keeps at most this many calls before `ready` and drops the oldest (ENG-7623 #7). */
+/**
+ * The shell keeps at most this many calls before `ready` and drops the oldest that isn't a `setup`
+ * (ENG-7623 #7): SDK Core refuses every other call until a setup has run.
+ */
 export const QUEUE_LIMIT = 100;
 export const QUEUE_CODE_PREFIX = "conformance:queue:";
 export const queueCode = (n: number): string => `${QUEUE_CODE_PREFIX}${n.toString()}`;
