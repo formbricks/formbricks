@@ -2,19 +2,15 @@ import { describe, expect, test } from "vitest";
 import {
   PIPED_OTHER_OPTION_ID,
   getOtherTextOfAnswer,
-  getOtherTextPipingIssues,
-  getOtherTextSources,
   getPipedOtherText,
   isPipedOtherOption,
   withPipedOtherAnswer,
   withPipedOtherOption,
 } from "./other-text-piping";
-import { surveyFlowFixture } from "./test-fixtures/survey-flow-fixture";
-import { type TSurvey, ZSurvey } from "./types";
 
 /**
  * Piped "Other" text (ENG-7427): C1 asks which brands the respondent knows, with "Other – please
- * specify". C2 asks about the brands picked, and its "Other" shows the text typed in C1.
+ * specify". C2 carries forward the brands picked in C1, and its "Other" shows the text typed in C1.
  */
 
 const option = (id: string, label: string, de = `${label} (de)`) => ({ id, label: { default: label, de } });
@@ -28,7 +24,7 @@ const brands = (type: string) => ({
 const target = (type: string, extra: Record<string, unknown> = {}) => ({
   id: "c2",
   type,
-  otherTextFrom: "c1",
+  optionsCopiedFrom: "c1",
   choices: [option("acme", "Acme"), option("other", "Other"), option("none", "None")],
   ...extra,
 });
@@ -81,13 +77,20 @@ describe("getPipedOtherText", () => {
     expect(getPipedOtherText(survey, c2, {}, "default")).toBeUndefined();
   });
 
-  test("nothing when the question pipes nothing, has no Other, or names a missing source", () => {
+  test("nothing when the question carries nothing forward, has no Other, or names a missing source", () => {
     const data = { c1: ["", "XYZ brand"] };
-    expect(getPipedOtherText(survey, { ...c2, otherTextFrom: undefined }, data, "default")).toBeUndefined();
+    expect(
+      getPipedOtherText(survey, { ...c2, optionsCopiedFrom: undefined }, data, "default")
+    ).toBeUndefined();
     expect(
       getPipedOtherText(survey, { ...c2, choices: [option("acme", "Acme")] }, data, "default")
     ).toBeUndefined();
-    expect(getPipedOtherText(survey, { ...c2, otherTextFrom: "gone" }, data, "default")).toBeUndefined();
+    expect(getPipedOtherText(survey, { ...c2, optionsCopiedFrom: "gone" }, data, "default")).toBeUndefined();
+  });
+
+  test("nothing from a source that cannot have Other text", () => {
+    const pictures = blocks({ id: "c1", type: "pictureSelection", choices: [option("other", "Other")] }, c2);
+    expect(getPipedOtherText(pictures, c2, { c1: ["XYZ brand"] }, "default")).toBeUndefined();
   });
 });
 
@@ -158,81 +161,5 @@ describe("withPipedOtherAnswer", () => {
     const value = ["Acme", "XYZ brand"];
     expect(withPipedOtherAnswer(multi, value, "XYZ brand", "default")).toBe(value);
     expect(withPipedOtherAnswer(multi, ["XYZ"], undefined, "default")).toEqual(["XYZ"]);
-  });
-});
-
-describe("getOtherTextSources", () => {
-  test("earlier choice questions with an Other option", () => {
-    const survey = [
-      {
-        id: "b1",
-        elements: [
-          brands("multipleChoiceMulti"),
-          { id: "open", type: "openText" },
-          { ...brands("ranking"), id: "noOther", choices: [option("acme", "Acme")] },
-        ],
-      },
-      { id: "b2", elements: [target("multipleChoiceSingle"), { ...brands("ranking"), id: "later" }] },
-    ];
-    expect(getOtherTextSources(survey, "c2").map((element) => element.id)).toEqual(["c1"]);
-  });
-});
-
-describe("getOtherTextPipingIssues", () => {
-  const kinds = (survey: unknown[]) => getOtherTextPipingIssues(survey).map((issue) => issue.kind);
-
-  test("a valid link has no issues", () => {
-    expect(kinds(blocks(brands("multipleChoiceMulti"), target("ranking")))).toEqual([]);
-  });
-
-  test("names every broken link", () => {
-    expect(
-      kinds(blocks(brands("multipleChoiceMulti"), target("ranking", { otherTextFrom: "gone" })))
-    ).toEqual(["missing_source"]);
-    expect(kinds(blocks(brands("multipleChoiceMulti"), target("ranking", { otherTextFrom: "c2" })))).toEqual([
-      "self_source",
-    ]);
-    expect(kinds(blocks(target("ranking"), brands("multipleChoiceMulti")))).toEqual(["later_source"]);
-    expect(kinds(blocks({ id: "c1", type: "openText" }, target("ranking")))).toEqual(["incompatible_source"]);
-    expect(
-      kinds(blocks({ ...brands("multipleChoiceMulti"), choices: [option("a", "A")] }, target("ranking")))
-    ).toEqual(["source_without_other"]);
-    expect(
-      kinds(blocks(brands("multipleChoiceMulti"), target("ranking", { choices: [option("a", "A")] })))
-    ).toEqual(["target_without_other"]);
-  });
-});
-
-describe("ZSurvey", () => {
-  const locate = (survey: TSurvey, elementId: string) => {
-    const blockIdx = survey.blocks.findIndex((block) => block.elements.some((e) => e.id === elementId));
-    const elementIdx = survey.blocks[blockIdx].elements.findIndex((e) => e.id === elementId);
-    return { blockIdx, elementIdx, element: survey.blocks[blockIdx].elements[elementIdx] };
-  };
-
-  const withOther = (element: unknown) => {
-    const record = element as { choices: unknown[] };
-    record.choices.push({ id: "other", code: "99", label: { default: "Other" } });
-  };
-
-  test("keeps a valid otherTextFrom and reports a broken one at its path", () => {
-    const survey = structuredClone(surveyFlowFixture);
-    const services = locate(survey, "services");
-    const rank = locate(survey, "brand_rank");
-    withOther(services.element);
-    withOther(rank.element);
-    (rank.element as Record<string, unknown>).otherTextFrom = "services";
-
-    const parsed = ZSurvey.safeParse(survey);
-    expect(parsed.error?.issues ?? []).toEqual([]);
-    expect(locate(parsed.data!, "brand_rank").element).toMatchObject({ otherTextFrom: "services" });
-
-    (services.element as { choices: { id: string }[] }).choices = (
-      services.element as { choices: { id: string }[] }
-    ).choices.filter((choice) => choice.id !== "other");
-    const issues = ZSurvey.safeParse(survey).error?.issues ?? [];
-    expect(issues.map((issue) => issue.path)).toEqual([
-      ["blocks", rank.blockIdx, "elements", rank.elementIdx, "otherTextFrom"],
-    ]);
   });
 });

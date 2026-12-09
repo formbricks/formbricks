@@ -3,7 +3,6 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVerticalIcon, PlusIcon, TrashIcon } from "lucide-react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   TSurveyElement,
@@ -23,12 +22,10 @@ import {
   type TSetOptionHidden,
 } from "@/modules/survey/editor/components/option-hide-button";
 import { useOptionTextUnlocks } from "@/modules/survey/editor/components/option-text-unlocks-context";
-import { OtherTextRecall } from "@/modules/survey/editor/components/other-text-recall";
 import {
   LOCK_TOOLTIP_DELAY_MS,
   PublishedLockNotice,
 } from "@/modules/survey/editor/components/published-lock-notice";
-import { getOtherTextRecall, opensOtherTextRecall } from "@/modules/survey/editor/lib/other-text-source";
 import { TElementLock } from "@/modules/survey/editor/lib/published-lock";
 import { Button } from "@/modules/ui/components/button";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
@@ -110,159 +107,137 @@ export const ElementOptionChoice = ({
 
   const normalChoice = element.choices?.filter((c) => c.id !== "other" && c.id !== "none") || [];
 
-  // Piped "Other" text (ENG-7427): `@` in the "Other" option picks the earlier question it shows.
-  const otherTextRecall = choice.id === "other" ? getOtherTextRecall(localSurvey, element) : null;
-  const [isOtherTextRecallOpen, setIsOtherTextRecallOpen] = useState(false);
-
   return (
-    <div className="flex w-full flex-col gap-1" ref={setNodeRef} style={style}>
-      <div className="flex w-full items-center gap-2">
-        {/* drag handle */}
-        <div className={cn(isSpecialChoice && "invisible")} {...listeners} {...attributes}>
-          <GripVerticalIcon className="size-4 cursor-move text-slate-400" />
-        </div>
+    <div className="flex w-full items-center gap-2" ref={setNodeRef} style={style}>
+      {/* drag handle */}
+      <div className={cn(isSpecialChoice && "invisible")} {...listeners} {...attributes}>
+        <GripVerticalIcon className="size-4 cursor-move text-slate-400" />
+      </div>
 
-        {/* A Hidden option reads as hidden (ENG-6949): muted, with the Flow tab's Hidden badge. */}
-        <div className={cn("flex w-full gap-x-2", isHidden && "opacity-60")}>
+      {/* A Hidden option reads as hidden (ENG-6949): muted, with the Flow tab's Hidden badge. */}
+      <div className={cn("flex w-full gap-x-2", isHidden && "opacity-60")}>
+        <ElementFormInput
+          key={choice.id}
+          id={`choice-${choiceIdx}`}
+          placeholder={getPlaceholder()}
+          label={""}
+          localSurvey={localSurvey}
+          elementIdx={elementIdx}
+          value={choice.label}
+          updateChoice={updateChoice}
+          isInvalid={
+            isInvalid && !isLabelValidForAllLanguages(element.choices?.[choiceIdx]?.label, surveyLanguages)
+          }
+          className={`${isSpecialChoice ? "border border-dashed" : ""} mt-0`}
+          locale={locale}
+          isStorageConfigured={isStorageConfigured}
+          disabled={isTextLocked}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && choice.id !== "other") {
+              e.preventDefault();
+              const lastChoiceIdx = element.choices?.findLastIndex((c) => c.id !== "other") ?? -1;
+
+              if (choiceIdx === lastChoiceIdx) {
+                addChoiceAndFocus(choiceIdx);
+              } else {
+                focusChoiceInput(choiceIdx + 1);
+              }
+            }
+
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              if (choiceIdx + 1 < (element.choices?.length ?? 0)) {
+                focusChoiceInput(choiceIdx + 1);
+              }
+            }
+
+            if (e.key === "ArrowUp") {
+              e.preventDefault();
+              if (choiceIdx > 0) {
+                focusChoiceInput(choiceIdx - 1);
+              }
+            }
+          }}
+        />
+        {choice.id === "other" && (
           <ElementFormInput
-            key={choice.id}
-            id={`choice-${choiceIdx}`}
-            placeholder={getPlaceholder()}
-            label={""}
+            id="otherOptionPlaceholder"
             localSurvey={localSurvey}
+            placeholder={t("workspace.surveys.edit.please_specify")}
+            label={""}
             elementIdx={elementIdx}
-            value={choice.label}
-            updateChoice={updateChoice}
+            value={
+              element.otherOptionPlaceholder ??
+              createI18nString(t("workspace.surveys.edit.please_specify"), surveyLanguageCodes)
+            }
+            updateElement={updateElement}
             isInvalid={
               isInvalid && !isLabelValidForAllLanguages(element.choices?.[choiceIdx]?.label, surveyLanguages)
             }
-            className={`${isSpecialChoice ? "border border-dashed" : ""} mt-0`}
+            className="border border-dashed"
             locale={locale}
             isStorageConfigured={isStorageConfigured}
-            disabled={isTextLocked}
-            onKeyDown={(e) => {
-              if (choice.id === "other" && opensOtherTextRecall(e.key, otherTextRecall)) {
-                e.preventDefault();
-                setIsOtherTextRecallOpen(true);
-                return;
-              }
-
-              if (e.key === "Enter" && choice.id !== "other") {
-                e.preventDefault();
-                const lastChoiceIdx = element.choices?.findLastIndex((c) => c.id !== "other") ?? -1;
-
-                if (choiceIdx === lastChoiceIdx) {
-                  addChoiceAndFocus(choiceIdx);
-                } else {
-                  focusChoiceInput(choiceIdx + 1);
-                }
-              }
-
-              if (e.key === "ArrowDown") {
-                e.preventDefault();
-                if (choiceIdx + 1 < (element.choices?.length ?? 0)) {
-                  focusChoiceInput(choiceIdx + 1);
-                }
-              }
-
-              if (e.key === "ArrowUp") {
-                e.preventDefault();
-                if (choiceIdx > 0) {
-                  focusChoiceInput(choiceIdx - 1);
-                }
-              }
-            }}
           />
-          {choice.id === "other" && (
-            <ElementFormInput
-              id="otherOptionPlaceholder"
-              localSurvey={localSurvey}
-              placeholder={t("workspace.surveys.edit.please_specify")}
-              label={""}
-              elementIdx={elementIdx}
-              value={
-                element.otherOptionPlaceholder ??
-                createI18nString(t("workspace.surveys.edit.please_specify"), surveyLanguageCodes)
-              }
-              updateElement={updateElement}
-              isInvalid={
-                isInvalid &&
-                !isLabelValidForAllLanguages(element.choices?.[choiceIdx]?.label, surveyLanguages)
-              }
-              className="border border-dashed"
-              locale={locale}
-              isStorageConfigured={isStorageConfigured}
-            />
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          {isHidden && <HiddenOptionBadge />}
-          {isTextLocked && (
-            <PublishedLockNotice
-              kind="optionText"
-              onUnlock={() =>
-                unlockOptionText({
-                  elementId: element.id,
-                  list: "choices",
-                  optionId: choice.id,
-                  language: "default",
-                })
-              }
-            />
-          )}
-          {/* An option added since launch has no lock; keep its row in line with the locked ones. */}
-          {lock.isActive && !isTextLocked && <span aria-hidden="true" className="size-9 shrink-0" />}
-          <CopyIdButton id={choice.id} label={t("workspace.surveys.edit.copy_option_id")} />
-          {onSetOptionHidden && (
-            <OptionHideButton item={choice} listKey="choices" onSetHidden={onSetOptionHidden} />
-          )}
-          {(normalChoice.length > 1 || isSpecialChoice) && (
-            <TooltipRenderer
-              tooltipContent={
-                isDeleteLocked
-                  ? t("workspace.surveys.edit.lock_explanation_option_delete")
-                  : t("workspace.surveys.edit.delete_choice")
-              }
-              delayDuration={isDeleteLocked ? LOCK_TOOLTIP_DELAY_MS : undefined}
-              className={isDeleteLocked ? "max-w-xs text-xs" : undefined}>
-              <Button
-                variant="secondary"
-                size="icon"
-                aria-label="Delete choice"
-                disabled={isDeleteLocked}
-                onClick={(e) => {
-                  e.preventDefault();
-                  deleteChoice(choiceIdx);
-                }}>
-                <TrashIcon />
-              </Button>
-            </TooltipRenderer>
-          )}
-          {!isSpecialChoice && (
-            <TooltipRenderer tooltipContent={t("workspace.surveys.edit.add_choice_below")}>
-              <Button
-                variant="secondary"
-                size="icon"
-                aria-label="Add choice below"
-                onClick={(e) => {
-                  e.preventDefault();
-                  addChoiceAndFocus(choiceIdx);
-                }}>
-                <PlusIcon />
-              </Button>
-            </TooltipRenderer>
-          )}
-        </div>
+        )}
       </div>
-      {otherTextRecall && (
-        <OtherTextRecall
-          localSurvey={localSurvey}
-          recall={otherTextRecall}
-          isMenuOpen={isOtherTextRecallOpen}
-          onMenuOpenChange={setIsOtherTextRecallOpen}
-          onChange={(sourceId) => updateElement(elementIdx, { otherTextFrom: sourceId })}
-        />
-      )}
+      <div className="flex items-center gap-2">
+        {isHidden && <HiddenOptionBadge />}
+        {isTextLocked && (
+          <PublishedLockNotice
+            kind="optionText"
+            onUnlock={() =>
+              unlockOptionText({
+                elementId: element.id,
+                list: "choices",
+                optionId: choice.id,
+                language: "default",
+              })
+            }
+          />
+        )}
+        {/* An option added since launch has no lock; keep its row in line with the locked ones. */}
+        {lock.isActive && !isTextLocked && <span aria-hidden="true" className="size-9 shrink-0" />}
+        <CopyIdButton id={choice.id} label={t("workspace.surveys.edit.copy_option_id")} />
+        {onSetOptionHidden && (
+          <OptionHideButton item={choice} listKey="choices" onSetHidden={onSetOptionHidden} />
+        )}
+        {(normalChoice.length > 1 || isSpecialChoice) && (
+          <TooltipRenderer
+            tooltipContent={
+              isDeleteLocked
+                ? t("workspace.surveys.edit.lock_explanation_option_delete")
+                : t("workspace.surveys.edit.delete_choice")
+            }
+            delayDuration={isDeleteLocked ? LOCK_TOOLTIP_DELAY_MS : undefined}
+            className={isDeleteLocked ? "max-w-xs text-xs" : undefined}>
+            <Button
+              variant="secondary"
+              size="icon"
+              aria-label="Delete choice"
+              disabled={isDeleteLocked}
+              onClick={(e) => {
+                e.preventDefault();
+                deleteChoice(choiceIdx);
+              }}>
+              <TrashIcon />
+            </Button>
+          </TooltipRenderer>
+        )}
+        {!isSpecialChoice && (
+          <TooltipRenderer tooltipContent={t("workspace.surveys.edit.add_choice_below")}>
+            <Button
+              variant="secondary"
+              size="icon"
+              aria-label="Add choice below"
+              onClick={(e) => {
+                e.preventDefault();
+                addChoiceAndFocus(choiceIdx);
+              }}>
+              <PlusIcon />
+            </Button>
+          </TooltipRenderer>
+        )}
+      </div>
     </div>
   );
 };

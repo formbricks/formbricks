@@ -32,7 +32,7 @@ const favourite = {
   type: "multipleChoiceSingle",
   headline: i18n("Which is your favourite?"),
   required: false,
-  otherTextFrom: "c1",
+  optionsCopiedFrom: "c1",
   choices: [option("acme", "Acme"), option("globex", "Globex"), option("other", "Other")],
 };
 

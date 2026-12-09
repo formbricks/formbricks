@@ -1,15 +1,17 @@
 import type { TI18nString } from "../i18n";
 import { OTHER_OPTION_ID } from "./codes";
-import { collectElementPositions, indexPositionsById } from "./element-positions";
+import { getOptionsCopiedFrom } from "./copied-options";
+import { collectElementPositions } from "./element-positions";
 import { findByLocalizedLabel } from "./localized-label";
 
 /**
- * Piped "Other" text (ENG-7427): a question's "Other" option can show the text the respondent typed
- * into the "Other – please specify" of an earlier question, ready to pick, instead of asking for it
- * again. The question names that earlier question in `otherTextFrom`.
+ * Carried-forward Other text (ENG-7427): a question that carries forward the options picked in an
+ * earlier question (`optionsCopiedFrom`) also carries forward the text the respondent typed into that
+ * question's "Other – please specify". It takes the place of the question's own "Other" option, ready
+ * to pick, instead of asking for the text again.
  *
- * - Only the typed text moves. When the source has no Other text, the question shows its ordinary
- *   "Other" with its text box.
+ * - Only the typed text moves. When the source has no Other text, or the question has no "Other"
+ *   option of its own, the question shows its options as authored.
  * - Picking the piped option stores exactly what typing that text into "Other" stores: a label no
  *   option has. Results, export, filters, logic and integrations read it as "Other + text" already.
  * - Single select, multi select and ranking take part, as source and as target. Matrix rows don't
@@ -20,7 +22,12 @@ import { findByLocalizedLabel } from "./localized-label";
 
 type TRecord = Record<string, unknown>;
 type TChoiceLike = { id: string; label?: TI18nString };
-type TElementLike = { id: string; type: string; choices?: readonly TChoiceLike[]; otherTextFrom?: string };
+type TElementLike = {
+  id: string;
+  type: string;
+  choices?: readonly TChoiceLike[];
+  optionsCopiedFrom?: string;
+};
 
 /** The id the piped option is rendered with, so the renderer treats it as an ordinary option. */
 export const PIPED_OTHER_OPTION_ID = "other-piped";
@@ -39,12 +46,6 @@ const isRecord = (value: unknown): value is TRecord =>
 
 /** Whether a question of this type can pipe Other text, as source or as target. */
 export const canPipeOtherText = (type: string): boolean => PIPING_TYPES.has(type);
-
-/** The question an element pipes its Other text from, or `undefined`. Typed for every element type. */
-export const getOtherTextFrom = (element: object | null | undefined): string | undefined => {
-  if (!element || !("otherTextFrom" in element)) return undefined;
-  return typeof element.otherTextFrom === "string" ? element.otherTextFrom : undefined;
-};
 
 const getChoices = (element: unknown): TChoiceLike[] => {
   if (!isRecord(element) || !Array.isArray(element.choices)) return [];
@@ -85,8 +86,8 @@ const flatten = (blocks: readonly unknown[]): TRecord[] =>
   collectElementPositions(blocks).map(({ element }) => element);
 
 /**
- * The text `element`'s Other option shows right now: the Other text of the answer to its
- * `otherTextFrom` question, or `undefined` (show the ordinary "Other" with its text box).
+ * The text `element`'s Other option shows right now: the Other text of the answer to the question it
+ * carries its options forward from, or `undefined` (show the ordinary "Other" with its text box).
  */
 export const getPipedOtherText = (
   blocks: readonly unknown[],
@@ -94,7 +95,7 @@ export const getPipedOtherText = (
   responseData: Record<string, unknown>,
   language: string
 ): string | undefined => {
-  const sourceId = getOtherTextFrom(element);
+  const sourceId = getOptionsCopiedFrom(element);
   if (sourceId === undefined || sourceId === element.id || !hasOtherOption(element)) return undefined;
   const source = flatten(blocks).find((candidate) => candidate.id === sourceId);
   if (!source || !canPipeOtherText(String(source.type))) return undefined;
@@ -155,81 +156,4 @@ export const withPipedOtherAnswer = (
   if (next.every((entry, index) => entry === value[index])) return value;
   // An entry already holding the new text would now appear twice.
   return next.filter((entry, index) => entry === "" || next.indexOf(entry) === index);
-};
-
-/** One problem with a question's `otherTextFrom`, with the exact path from the survey root. */
-export type TOtherTextPipingIssue = {
-  kind:
-    | "missing_source"
-    | "self_source"
-    | "later_source"
-    | "incompatible_source"
-    | "source_without_other"
-    | "target_without_other";
-  path: (string | number)[];
-  sourceId: string;
-  message: string;
-};
-
-/**
- * Every problem with the `otherTextFrom` links of a survey, in document order: the question needs an
- * "Other" option, and its source must exist, sit in an earlier block or above it on its page, be a
- * single select, multi select or ranking, and have an "Other" option. A question whose type cannot
- * pipe Other text is not checked (the schema strips the key there).
- */
-export const getOtherTextPipingIssues = (blocks: readonly unknown[]): TOtherTextPipingIssue[] => {
-  const elements = collectElementPositions(blocks);
-  const byId = indexPositionsById(elements);
-
-  const issues: TOtherTextPipingIssue[] = [];
-  for (const { blockIndex, elementIndex, flatIndex, element } of elements) {
-    const sourceId = element.otherTextFrom;
-    if (typeof sourceId !== "string" || !canPipeOtherText(String(element.type))) continue;
-
-    const path = ["blocks", blockIndex, "elements", elementIndex, "otherTextFrom"];
-    const owner = `question ${String(elementIndex + 1)} of block ${String(blockIndex + 1)}`;
-    const lead = `Other text: ${owner} fills its "Other" option from "${sourceId}"`;
-    const source = byId.get(sourceId);
-    const issue = (kind: TOtherTextPipingIssue["kind"], message: string) =>
-      issues.push({ kind, path, sourceId, message });
-
-    if (!hasOtherOption(element)) {
-      issue("target_without_other", `${lead}, but has no "Other" option to fill`);
-    } else if (!source) {
-      issue("missing_source", `${lead}, which does not exist`);
-    } else if (source.element === element) {
-      issue("self_source", `${lead}, which is the question itself`);
-    } else if (source.flatIndex > flatIndex) {
-      issue(
-        "later_source",
-        `${lead}, which is not above it. Other text can come from earlier blocks and from questions above it on the same page`
-      );
-    } else if (!canPipeOtherText(String(source.element.type))) {
-      issue(
-        "incompatible_source",
-        `${lead}, but Other text can only come from a single select, multi select or ranking`
-      );
-    } else if (!hasOtherOption(source.element)) {
-      issue("source_without_other", `${lead}, which has no "Other" option`);
-    }
-  }
-  return issues;
-};
-
-/**
- * The questions `elementId` can fill its "Other" option from, in survey order: single selects, multi
- * selects and rankings with an "Other" option, in earlier blocks or above it on its page.
- */
-export const getOtherTextSources = <TElement extends object>(
-  blocks: readonly { elements: readonly TElement[] }[],
-  elementId: string
-): TElement[] => {
-  const elements = blocks.flatMap((block) => block.elements);
-  const index = elements.findIndex((element) => "id" in element && element.id === elementId);
-  if (index === -1) return [];
-  return elements
-    .slice(0, index)
-    .filter(
-      (element) => "type" in element && canPipeOtherText(String(element.type)) && hasOtherOption(element)
-    );
 };

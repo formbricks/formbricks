@@ -26,15 +26,13 @@ import {
   LOCK_TOOLTIP_DELAY_MS,
   PublishedLockNotice,
 } from "@/modules/survey/editor/components/published-lock-notice";
-import { getOtherTextFromUpdateOnChoiceDelete } from "@/modules/survey/editor/lib/other-text-source";
 import { NO_ELEMENT_LOCK, TElementLock } from "@/modules/survey/editor/lib/published-lock";
 import {
   ensureSpecialChoicesOrder,
   getShuffleOptionAfterAddingSpecialChoice,
   getShuffleOptionAfterRemovingSpecialChoice,
 } from "@/modules/survey/editor/lib/special-choices";
-import { findElementPipingOtherText, findOptionUse } from "@/modules/survey/editor/lib/utils";
-import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
+import { findOptionUse } from "@/modules/survey/editor/lib/utils";
 import { Button } from "@/modules/ui/components/button";
 import { Label } from "@/modules/ui/components/label";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
@@ -157,23 +155,9 @@ export const MultipleChoiceElementForm = ({
     });
   };
 
-  /**
-   * ENG-7427: deleting "Other" here would leave a later question with no text to show; deleting it on
-   * a question that shows piped text drops that setting with it.
-   */
-  const canDeleteOtherChoice = (): boolean => {
-    const pipingIdx = findElementPipingOtherText(getElementsFromBlocks(localSurvey.blocks), element.id);
-    if (pipingIdx === -1) return true;
-    toast.error(
-      t("workspace.surveys.edit.other_used_for_piped_text_error", { questionIndex: pipingIdx + 1 })
-    );
-    return false;
-  };
-
   const deleteChoice = (choiceIdx: number) => {
     const choiceToDelete = element.choices[choiceIdx].id;
     if (lock.isOptionLocked("choices", choiceToDelete)) return;
-    if (choiceToDelete === "other" && !canDeleteOtherChoice()) return;
 
     if (choiceToDelete !== "other" && choiceToDelete !== "none") {
       const use = findOptionUse(localSurvey, element.id, choiceToDelete);
@@ -199,7 +183,6 @@ export const MultipleChoiceElementForm = ({
     updateElement(elementIdx, {
       choices: newChoices,
       ...(nextShuffleOption && { shuffleOption: nextShuffleOption }),
-      ...getOtherTextFromUpdateOnChoiceDelete(choiceToDelete),
     });
   };
 

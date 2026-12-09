@@ -13,7 +13,6 @@ import {
   findUnknownMatrixIds,
   getMatrixLookup,
 } from "@formbricks/types/surveys/matrix-conditions";
-import { getOtherTextPipingIssues } from "@formbricks/types/surveys/other-text-piping";
 import { getPreselectAnswerValueIssue } from "@formbricks/types/surveys/preselect-answer";
 import { type TOptionListKey, getOptionLists } from "@formbricks/types/surveys/show-if";
 import type { TSurveyEndings, TSurveyHiddenFields, TSurveyVariables } from "@formbricks/types/surveys/types";
@@ -676,21 +675,6 @@ export function getV3SurveyReferenceInvalidParams(input: TReferenceValidationInp
     });
   }
 
-  // ENG-7427: the question `otherTextFrom` names must exist and have an "Other" option, as must the
-  // question itself. A source below the question is an ordering rule, reported with the others below.
-  for (const issue of getOtherTextPipingIssues(input.blocks)) {
-    if (issue.kind === "later_source") continue;
-    const isMissing = issue.kind === "missing_source";
-    issues.push({
-      name: issue.path.join("."),
-      reason: issue.message.replace("Other text: ", ""),
-      code: isMissing ? "dangling_reference" : "invalid_reference",
-      identifier: issue.sourceId,
-      referenceType: "element",
-      ...(isMissing ? { missingId: issue.sourceId } : {}),
-    });
-  }
-
   addRecallReferenceIssues(input.blocks, "blocks", references, issues);
   addRecallReferenceIssues(input.endings, "endings", references, issues);
   addRecallReferenceIssues(input.welcomeCard, "welcomeCard", references, issues);
@@ -739,7 +723,6 @@ export function assertValidV3SurveyReferences(input: TReferenceValidationInput):
  *    show-if earlier blocks only, an element's show-if earlier blocks plus elements above it on the
  *    same block. Both operands of a condition are checked.
  *  - `optionsCopiedFrom` names an element before it (ENG-6938, mirrors `getCopiedOptionsIssues`).
- *  - `otherTextFrom` names an element before it (ENG-7427, mirrors `getOtherTextPipingIssues`).
  *
  * `jumpToBlock` and `logicFallback` deliberately have no ordering rule — jumping backwards is a
  * legitimate survey design, and only cycles are policed.
@@ -1054,21 +1037,6 @@ function getV3SurveyPrecedenceViolations(input: TReferenceValidationInput): TPre
       misorderedIssue(
         issue.path.join("."),
         `optionsCopiedFrom references element '${issue.sourceId}' (${positions.get(issue.sourceId)?.path ?? "?"}), which is not before it; options can only be copied from elements in earlier blocks or above it on the same block`,
-        issue.sourceId,
-        "element"
-      )
-    );
-  }
-
-  // ENG-7427: Other text may come only from a question above (earlier blocks, or above it on its page).
-  for (const issue of getOtherTextPipingIssues(input.blocks)) {
-    if (issue.kind !== "later_source") continue;
-    const [, blockIndex, , elementIndex] = issue.path;
-    const elementId = input.blocks[blockIndex as number]?.elements[elementIndex as number]?.id ?? "";
-    addViolation(violations, `otherTextFrom|${elementId}|${issue.sourceId}`, () =>
-      misorderedIssue(
-        issue.path.join("."),
-        `otherTextFrom references element '${issue.sourceId}' (${positions.get(issue.sourceId)?.path ?? "?"}), which is not before it; Other text can only come from elements in earlier blocks or above it on the same block`,
         issue.sourceId,
         "element"
       )

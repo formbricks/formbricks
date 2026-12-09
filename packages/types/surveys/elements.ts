@@ -240,15 +240,10 @@ export type TMultipleChoiceOptionDisplayType = z.infer<typeof ZMultipleChoiceOpt
  * copies. Copied options keep the source's option ids and answer codes, and each carries an ordinary
  * show-if "picked in the source". Choices copy from choices (single select, multi select, ranking),
  * pictures from pictures. The validator checks the source exists, comes earlier and is compatible.
+ * The text typed into the source's "Other" takes the place of this question's own "Other" option
+ * (ENG-7427, `other-text-piping.ts`).
  */
 export const ZOptionsCopiedFrom = z.string().optional();
-
-/**
- * Piped "Other" text (ENG-7427): the id of an earlier single select, multi select or ranking whose
- * "Other – please specify" text this question's "Other" option shows, ready to pick, when the
- * respondent typed one. See `other-text-piping.ts`; the validator checks the source.
- */
-export const ZOtherTextFrom = z.string().optional();
 
 // Multiple Choice Single Element
 export const ZSurveyMultipleChoiceSingleElement = ZSurveyQuestionElementBase.extend({
@@ -259,7 +254,6 @@ export const ZSurveyMultipleChoiceSingleElement = ZSurveyQuestionElementBase.ext
   }),
   shuffleOption: ZStoredShuffleOption,
   otherOptionPlaceholder: ZI18nString.optional(),
-  otherTextFrom: ZOtherTextFrom,
   displayType: ZMultipleChoiceOptionDisplayType.optional(),
 });
 
@@ -272,7 +266,6 @@ export const ZSurveyMultipleChoiceMultiElement = ZSurveyQuestionElementBase.exte
   }),
   shuffleOption: ZStoredShuffleOption,
   otherOptionPlaceholder: ZI18nString.optional(),
-  otherTextFrom: ZOtherTextFrom,
   validation: ZValidation.optional(),
   displayType: ZMultipleChoiceOptionDisplayType.optional(),
 });
@@ -465,7 +458,6 @@ export const ZSurveyRankingElement = ZSurveyQuestionElementBase.extend({
       error: "Ranking Element can have at most 25 options",
     }),
   otherOptionPlaceholder: ZI18nString.optional(),
-  otherTextFrom: ZOtherTextFrom,
   shuffleOption: ZStoredShuffleOption,
   validation: ZValidation.optional(),
 });

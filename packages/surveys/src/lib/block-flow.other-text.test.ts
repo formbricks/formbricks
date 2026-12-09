@@ -46,7 +46,7 @@ const makeSurvey = (targetType: string) =>
             type: targetType,
             headline: { default: "Favourite" },
             required: false,
-            otherTextFrom: "c1",
+            optionsCopiedFrom: "c1",
             choices: [option("acme", "Acme"), option("other", "Other")],
           },
         ],
