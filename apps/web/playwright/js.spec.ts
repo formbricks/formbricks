@@ -19,7 +19,7 @@ import {
   expectNoCspViolations,
   serveSdkHostPage,
 } from "./utils/sdk-host-page";
-import { type TLegacyQuestions, seedPublishedSurvey } from "./utils/seed";
+import { OPEN_TEXT_PRESET_HEADLINE, type TLegacyQuestions, seedPublishedSurvey } from "./utils/seed";
 
 const trackAction = (key: string) => {
   const sdk = (window as unknown as { formbricks?: { track: (actionKey: string) => Promise<unknown> } })
@@ -241,21 +241,31 @@ for (const sdkScript of SDK_SCRIPTS) {
         expect(surveyCss.ok(), await surveyCss.text()).toBe(true);
       });
 
-      const environmentResponse = page.waitForResponse((response) =>
-        /\/api\/v1\/client\/[^/]+\/environment/.test(response.url())
+      // The old JS Core reads both CSS kinds from `/environment`. The web shell reads the workspace CSS
+      // from the Targeting list and the survey CSS from the survey it fetches to show (ADR 0072).
+      const isWebShell = sdkScript.path === "/js/sdk/web.umd.cjs";
+      const stateResponse = page.waitForResponse((response) =>
+        new RegExp(`/api/v[12]/client/[^/]+/${isWebShell ? "targeting" : "environment"}`).test(response.url())
       );
+      const fetchedSurveyResponse = isWebShell
+        ? page.waitForResponse((response) => response.url().endsWith(`/surveys/${survey.id}`))
+        : undefined;
       await showSurveyOnHostPage(page, hostPage.url, survey.actionKey);
 
       await test.step("the SDK receives compiled custom CSS only, workspace CSS once", async () => {
+        type TSurveyCss = { id: string; customCss?: Record<string, string> };
         // The endpoint wraps the state in its own envelope: `{ data: { data: <state>, expiresAt } }`.
-        const { data } = ((await (await environmentResponse).json()) as { data: unknown }).data as {
+        const { data } = ((await (await stateResponse).json()) as { data: unknown }).data as {
           data: {
             workspace: { customCss?: Record<string, string> };
             project?: { customCss?: unknown };
-            surveys: { id: string; customCss?: Record<string, string> }[];
+            surveys: TSurveyCss[];
           };
         };
-        const surveyCustomCss = data.surveys.find(({ id }) => id === survey.id)?.customCss;
+        const shownSurvey = fetchedSurveyResponse
+          ? ((await (await fetchedSurveyResponse).json()) as { data: TSurveyCss }).data
+          : data.surveys.find(({ id }) => id === survey.id);
+        const surveyCustomCss = shownSurvey?.customCss;
 
         // Compiled `{ light?, dark? }` only — no source, no processor internals — and not repeated in the
         // legacy `project` alias.
@@ -339,6 +349,83 @@ for (const sdkScript of SDK_SCRIPTS) {
     });
   });
 }
+
+// ADR 0072: SDK Core decides from the Targeting list (up to 250 surveys) and fetches a survey only when it
+// shows it, so a live app survey older than the 30 newest that `/environment` carries can still show. The
+// old JS Core still reads `/environment`, so only the web shell is tested here.
+test.describe("Web shell: a live app survey older than the 30 newest (ENG-7907)", () => {
+  const LIVE_APP_SURVEYS = 40;
+  let hostPage: SdkHostPage;
+  let workspaceId = "";
+
+  test.beforeAll(async () => {
+    hostPage = await serveSdkHostPage({
+      appUrl: configuredAppUrl(),
+      getWorkspaceId: () => workspaceId,
+      scriptPath: "/js/sdk/web.umd.cjs",
+    });
+  });
+
+  test.afterAll(async () => {
+    await hostPage.close();
+  });
+
+  test("the oldest of 40 live app surveys shows when its trigger fires", async ({ page, users, request }) => {
+    const user = await users.create({ skipSurveySeed: true });
+    workspaceId = user.workspaceId ?? "";
+    if (!workspaceId) throw new Error("users.create() did not return a workspaceId");
+
+    const now = Date.now();
+    const seedAt = (minutesAgo: number) =>
+      seedPublishedSurvey({
+        workspaceId,
+        userId: user.id,
+        type: "app",
+        data: { createdAt: new Date(now - minutesAgo * 60_000) },
+      });
+    const oldest = await seedAt(LIVE_APP_SURVEYS);
+    await Promise.all(Array.from({ length: LIVE_APP_SURVEYS - 1 }, (_, index) => seedAt(index)));
+    const { actionKey } = oldest;
+    if (!actionKey) throw new Error("seedPublishedSurvey did not return an action key");
+
+    await test.step("/environment carries only the 30 newest, so the oldest is outside its cap", async () => {
+      const environment = await request.get(
+        `/api/v2/client/${workspaceId}/environment?sdk=web-shell&core=0.0.1`
+      );
+      expect(environment.status()).toBe(200);
+      const { data } = (await environment.json()) as { data: { data: { surveys: { id: string }[] } } };
+      const ids = data.data.surveys.map(({ id }) => id);
+      expect(ids).toHaveLength(30);
+      expect(ids).not.toContain(oldest.id);
+    });
+
+    const widget = page.locator("#formbricks-modal-container");
+    const targetingList = page.waitForResponse((response) =>
+      response.url().includes(`/api/v2/client/${workspaceId}/targeting`)
+    );
+    const surveyFetched = page.waitForResponse((response) =>
+      response.url().endsWith(`/api/v2/client/${workspaceId}/surveys/${oldest.id}`)
+    );
+
+    await test.step("the Targeting list carries all 40, the oldest included", async () => {
+      await showSurveyOnHostPage(page, hostPage.url, actionKey);
+      const { data } = (await (await targetingList).json()) as {
+        data: { data: { surveys: { id: string }[] } };
+      };
+      const ids = data.data.surveys.map(({ id }) => id);
+      expect(ids).toHaveLength(LIVE_APP_SURVEYS);
+      expect(ids.at(-1)).toBe(oldest.id);
+    });
+
+    await test.step("its trigger fetches the oldest survey, which shows and records its display", async () => {
+      expect((await surveyFetched).status()).toBe(200);
+      await expect(widget.getByText(OPEN_TEXT_PRESET_HEADLINE)).toBeVisible();
+      await expect
+        .poll(() => prisma.display.count({ where: { surveyId: oldest.id } }), { timeout: 15000 })
+        .toBe(1);
+    });
+  });
+});
 
 // The workspace is injected with `addInitScript`, so the same page can be served at any path and
 // a test can walk through several pages of one visit in one tab.
