@@ -3370,7 +3370,7 @@
       "appearance_use_automatic": "Utiliser la couleur automatique",
       "background_link_surveys_light": "Les arrière-plans s'appliquent aux sondages par lien, qui s'affichent toujours en mode clair.",
       "brand_kit": "Kit de marque par défaut",
-      "brand_kit_settings_description": "Les nouvelles enquêtes créées dans cet espace de travail utilisent le kit de marque sélectionné.",
+      "brand_kit_settings_description": "Les nouveaux questionnaires et les nouvelles étapes « Envoyer un e-mail » utilisent ce kit par défaut.",
       "brand_kits_could_not_be_loaded": "Impossible de charger les kits de marque.",
       "edit_brand_kit": "Modifier {name}",
       "email_customization": "Personnalisation des e-mails",

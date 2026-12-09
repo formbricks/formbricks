@@ -3370,7 +3370,7 @@
       "appearance_use_automatic": "使用自動色彩",
       "background_link_surveys_light": "背景僅適用於連結問卷，且一律以淺色模式顯示。",
       "brand_kit": "預設品牌套件",
-      "brand_kit_settings_description": "在此工作區建立的新問卷會預設使用所選的品牌套件。",
+      "brand_kit_settings_description": "新建立的問卷和「傳送電子郵件」步驟會預設使用這組品牌套件。",
       "brand_kits_could_not_be_loaded": "無法載入品牌套件。",
       "edit_brand_kit": "編輯 {name}",
       "email_customization": "電子郵件自訂化",

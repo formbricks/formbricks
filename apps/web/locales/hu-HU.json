@@ -3370,7 +3370,7 @@
       "appearance_use_automatic": "Automatikus szín használata",
       "background_link_surveys_light": "A hátterek a hivatkozásos felmérésekhez szolgálnak, amelyek minden esetben világos módban jelennek meg.",
       "brand_kit": "Alapértelmezett arculati készlet",
-      "brand_kit_settings_description": "Az ebben a munkaterületben létrehozott új kérdőívek kezdetben a kiválasztott arculati készletet használják.",
+      "brand_kit_settings_description": "Az új kérdőívek és az új E-mail küldése lépések alapértelmezés szerint ezt az arculati készletet használják.",
       "brand_kits_could_not_be_loaded": "Az arculati csomagok betöltése nem sikerült.",
       "edit_brand_kit": "{name} szerkesztése",
       "email_customization": "E-mail személyre szabás",

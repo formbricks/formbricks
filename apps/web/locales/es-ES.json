@@ -3370,7 +3370,7 @@
       "appearance_use_automatic": "Usar color automático",
       "background_link_surveys_light": "Los fondos son para las encuestas por enlace, que siempre se muestran en modo claro.",
       "brand_kit": "Kit de marca predeterminado",
-      "brand_kit_settings_description": "Las nuevas encuestas de este espacio de trabajo se crean con el kit de marca seleccionado.",
+      "brand_kit_settings_description": "Las nuevas encuestas y los nuevos pasos «Enviar correo electrónico» usan este kit de forma predeterminada.",
       "brand_kits_could_not_be_loaded": "No se han podido cargar los kits de marca.",
       "edit_brand_kit": "Editar {name}",
       "email_customization": "Personalización de correo electrónico",

@@ -3370,7 +3370,7 @@
       "appearance_use_automatic": "使用自动颜色",
       "background_link_surveys_light": "背景适用于链接问卷,这类问卷始终以浅色模式显示。",
       "brand_kit": "默认品牌套件",
-      "brand_kit_settings_description": "在此工作区中新建的问卷将默认使用所选品牌套件。",
+      "brand_kit_settings_description": "新建调查问卷和新增“发送邮件”步骤时，会默认使用此品牌套件。",
       "brand_kits_could_not_be_loaded": "无法加载品牌套件。",
       "edit_brand_kit": "编辑 {name}",
       "email_customization": "邮件自定义",

@@ -3370,7 +3370,7 @@
       "appearance_use_automatic": "Usar cor automática",
       "background_link_surveys_light": "Os planos de fundo são para pesquisas por link, que sempre aparecem no modo claro.",
       "brand_kit": "Kit de marca padrão",
-      "brand_kit_settings_description": "Novas pesquisas neste espaço de trabalho começam com o kit de marca selecionado.",
+      "brand_kit_settings_description": "Novas pesquisas e novas etapas de envio de e-mail começam com este kit.",
       "brand_kits_could_not_be_loaded": "Não foi possível carregar os kits de marca.",
       "edit_brand_kit": "Editar {name}",
       "email_customization": "Personalização de e-mail",

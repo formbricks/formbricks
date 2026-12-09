@@ -3370,7 +3370,7 @@
       "appearance_use_automatic": "Automatische Farbe verwenden",
       "background_link_surveys_light": "Hintergründe gelten für Link-Umfragen, die immer im hellen Modus angezeigt werden.",
       "brand_kit": "Standard-Markenset",
-      "brand_kit_settings_description": "Neue Umfragen in diesem Workspace starten mit dem ausgewählten Markenset.",
+      "brand_kit_settings_description": "Neue Umfragen und neue Schritte vom Typ „E-Mail senden“ verwenden anfangs dieses Marken-Kit.",
       "brand_kits_could_not_be_loaded": "Die Brand-Kits konnten nicht geladen werden.",
       "edit_brand_kit": "{name} bearbeiten",
       "email_customization": "E-Mail-Anpassung",

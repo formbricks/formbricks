@@ -3370,7 +3370,7 @@
       "appearance_use_automatic": "Folosește culoarea automată",
       "background_link_surveys_light": "Fundalurile sunt pentru sondajele prin link, care se afișează întotdeauna în modul luminos.",
       "brand_kit": "Kit de brand implicit",
-      "brand_kit_settings_description": "Sondajele noi din acest spațiu de lucru pornesc cu kitul de brand selectat.",
+      "brand_kit_settings_description": "Sondajele noi și pașii noi de trimitere a e-mailurilor pornesc de la acest kit.",
       "brand_kits_could_not_be_loaded": "Nu am putut încărca seturile de brand.",
       "edit_brand_kit": "Editează {name}",
       "email_customization": "Personalizare email",

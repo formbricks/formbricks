@@ -3370,7 +3370,7 @@
       "appearance_use_automatic": "自動カラーを使用",
       "background_link_surveys_light": "背景はリンクアンケート用です。リンクアンケートは常にライトモードで表示されます。",
       "brand_kit": "デフォルトのブランドキット",
-      "brand_kit_settings_description": "このワークスペースで新しく作成するアンケートには、選択したブランドキットが適用されます。",
+      "brand_kit_settings_description": "新しいアンケートや新しい「メールを送信」ステップには、最初からこのキットが適用されます。",
       "brand_kits_could_not_be_loaded": "ブランドキットを読み込めませんでした。",
       "edit_brand_kit": "{name}を編集",
       "email_customization": "メールのカスタマイズ",

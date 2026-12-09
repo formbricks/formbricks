@@ -3370,7 +3370,7 @@
       "appearance_use_automatic": "Use automatic color",
       "background_link_surveys_light": "Backgrounds are for link surveys, which always show in light mode.",
       "brand_kit": "Default brand kit",
-      "brand_kit_settings_description": "New surveys in this workspace start with the selected brand kit.",
+      "brand_kit_settings_description": "New surveys and new Send email steps start with this kit.",
       "brand_kits_could_not_be_loaded": "Couldn't load the brand kits.",
       "edit_brand_kit": "Edit {name}",
       "email_customization": "Email Customization",
