@@ -57,7 +57,7 @@ export const FollowUpsView = ({
   // Workflows cannot reach yet. Everywhere else the entry point is a Workflow — that is what stops
   // the migration debt growing while nothing is removed. A restricted survey keeps the entry point,
   // disabled: its follow-ups would never send.
-  const { isCreationOffered, canCreate, isSending } = getFollowUpsAvailability({
+  const { isCreationOffered, canCreate, isSending, isSunsetAnnounced } = getFollowUpsAvailability({
     isSurveyFollowUpsAllowed,
     isWorkflowsAllowed,
     isRestricted,
@@ -66,17 +66,19 @@ export const FollowUpsView = ({
 
   return (
     <div className="mt-12 space-y-4 p-5">
-      <Alert variant="warning" alertRole="status">
-        <AlertTitle>{t("workspace.surveys.edit.follow_ups_deprecation_title")}</AlertTitle>
-        <AlertDescription>
-          {t("workspace.surveys.edit.follow_ups_deprecation_description", { date: sunsetDate })}
-        </AlertDescription>
-        <AlertButton asChild>
-          <Link href={WORKFLOWS_DOCS_URL} target="_blank" rel="noopener noreferrer">
-            {t("common.learn_more")}
-          </Link>
-        </AlertButton>
-      </Alert>
+      {isSunsetAnnounced && (
+        <Alert variant="warning" alertRole="status">
+          <AlertTitle>{t("workspace.surveys.edit.follow_ups_deprecation_title")}</AlertTitle>
+          <AlertDescription>
+            {t("workspace.surveys.edit.follow_ups_deprecation_description", { date: sunsetDate })}
+          </AlertDescription>
+          <AlertButton asChild>
+            <Link href={WORKFLOWS_DOCS_URL} target="_blank" rel="noopener noreferrer">
+              {t("common.learn_more")}
+            </Link>
+          </AlertButton>
+        </Alert>
+      )}
 
       {/* An entitlement can lapse (a Cloud trial, or a downgrade) while the survey keeps carrying
           its follow-ups. The runtime already refuses to send them, so say so rather than leaving

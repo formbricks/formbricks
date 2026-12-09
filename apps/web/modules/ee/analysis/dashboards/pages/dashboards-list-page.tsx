@@ -1,11 +1,10 @@
-import { ENTERPRISE_LICENSE_REQUEST_FORM_URL, IS_FORMBRICKS_CLOUD } from "@/lib/constants";
+import { notFound } from "next/navigation";
 import { getTranslate } from "@/lingodotdev/server";
 import { AnalysisPageLayout } from "@/modules/ee/analysis/components/analysis-page-layout";
 import { getDashboardsPageAuth } from "@/modules/ee/analysis/lib/dashboards-page-auth";
 import { getFeedbackDataAvailability } from "@/modules/ee/analysis/lib/feedback-data-availability";
 import { getIsDashboardsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { FeedbackDataEmptyState } from "@/modules/ee/unify-feedback/components/feedback-data-empty-state";
-import { UpgradePrompt } from "@/modules/ui/components/upgrade-prompt";
 import { CreateDashboardButton } from "../components/create-dashboard-button";
 import { DashboardsTable } from "../components/dashboards-table";
 
@@ -18,32 +17,9 @@ export const DashboardsListPage = async ({ workspaceId }: Readonly<DashboardsLis
   const { isReadOnly, organizationId, isOwnerOrManager, isDashboardViewer, userId } =
     await getDashboardsPageAuth(workspaceId);
 
-  const isDashboardsAllowed = await getIsDashboardsEnabled(organizationId);
-  if (!isDashboardsAllowed) {
-    return (
-      <AnalysisPageLayout pageTitle={t("common.analysis")} workspaceId={workspaceId}>
-        <div className="flex items-center justify-center">
-          <UpgradePrompt
-            title={t("workspace.analysis.dashboards.upgrade_prompt_title")}
-            description={t("workspace.analysis.dashboards.upgrade_prompt_description")}
-            feature="dashboards"
-            buttons={[
-              {
-                text: IS_FORMBRICKS_CLOUD ? t("common.upgrade_plan") : t("common.request_trial_license"),
-                href: IS_FORMBRICKS_CLOUD
-                  ? `/organizations/${organizationId}/settings/billing`
-                  : ENTERPRISE_LICENSE_REQUEST_FORM_URL,
-              },
-              {
-                text: t("common.learn_more"),
-                href: "https://formbricks.com/docs/unify-feedback/features/dashboards-and-charts",
-              },
-            ]}
-          />
-        </div>
-      </AnalysisPageLayout>
-    );
-  }
+  // Dashboards is never for sale online, so not On is Hidden: not found, with no upgrade prompt
+  // (ADR 0072, ENG-7846). The (analysis) layout answers the same; pages render in parallel with it.
+  if (!(await getIsDashboardsEnabled(organizationId))) notFound();
 
   // A Dashboard viewer sees the workspace's dashboards and nothing about its Feedback Datasets, which
   // they may not read (ADR-0025): no data-source empty states, no Create, no Charts tab.
