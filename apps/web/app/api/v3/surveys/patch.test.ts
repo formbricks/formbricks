@@ -105,6 +105,10 @@ vi.mock("@formbricks/database", () => {
     creative: {
       findFirst: vi.fn(async () => null),
     },
+    // ENG-3944: a patch that sends blocks asks whether a response locks the survey's date orders.
+    response: {
+      findFirst: vi.fn(async () => null),
+    },
     // ENG-1837: the patch reconciles the EmbeddedData rows in the same transaction as the survey
     // write, so the models the reconcile touches have to exist on the client.
     surveyEmbeddedData: {
@@ -440,6 +444,53 @@ describe("patchV3Survey", () => {
         }),
       })
     );
+  });
+
+  describe("date order lock (ENG-3944)", () => {
+    const dateBlock = (format: string) => ({
+      id: "clbk1234567890123456789012",
+      name: "Main Block",
+      elements: [{ id: "birthday", type: "date", headline: { "en-US": "Birthday" }, required: true, format }],
+    });
+    const surveyWithDate = {
+      ...currentSurvey,
+      blocks: ZV3CreateSurveyBody.parse({
+        workspaceId,
+        name: "Product Feedback",
+        defaultLanguage: "en-US",
+        metadata: { title: { "en-US": "Product Feedback" } },
+        blocks: [dateBlock("M-d-y")],
+      }).blocks,
+    };
+
+    test("refuses a new date order once the survey has a response", async () => {
+      vi.mocked(prisma.response.findFirst).mockResolvedValueOnce({ id: "resp_1" } as never);
+
+      const patch = patchV3Survey(
+        surveyWithDate,
+        { blocks: [dateBlock("d-M-y")] },
+        { requestId: "req_date", organizationId: "org_1" }
+      );
+
+      await expect(patch).rejects.toBeInstanceOf(V3SurveyReferenceValidationError);
+      await expect(patch).rejects.toMatchObject({
+        invalidParams: [expect.objectContaining({ code: "immutable_date_format" })],
+      });
+      expect(prisma.response.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { surveyId: surveyWithDate.id } })
+      );
+      expect(prisma.survey.update).not.toHaveBeenCalled();
+    });
+
+    test("does not read responses for a patch without blocks", async () => {
+      await patchV3Survey(
+        surveyWithDate,
+        { name: "Renamed" },
+        { requestId: "req_date", organizationId: "org_1" }
+      );
+
+      expect(prisma.response.findFirst).not.toHaveBeenCalled();
+    });
   });
 
   describe("brand kit (ENG-7670)", () => {
