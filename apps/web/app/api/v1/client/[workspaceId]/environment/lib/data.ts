@@ -14,6 +14,7 @@ import {
 import { PUBLIC_API_SURVEY_NAME_PLACEHOLDER } from "@formbricks/types/js-constants";
 import { isCustomOverlay, resolveOverlayAppearance } from "@formbricks/types/overlay";
 import { type TBaseFilters, buildSurveyInteractionRefreshMap } from "@formbricks/types/segment";
+import { SDK_SURVEY_LIMIT } from "@/lib/constants";
 import { selectPublicSurveyEmbeddedDataLinks } from "@/lib/embedded-data/survey-fields";
 import { getPublicDomain } from "@/lib/getPublicUrl";
 import { toLegacyLanguageCodes } from "@/lib/i18n/utils";
@@ -93,7 +94,7 @@ const appendLegacyLanguageCodes = <
   return [...languages, ...legacyEntries];
 };
 
-/** What the SDKs read of an app survey: the 30 newest, and the older ones a creative opens. */
+/** What the SDKs read of an app survey: the newest ones up to the cap, and the older ones a creative opens. */
 const appSurveySelect = {
   id: true,
   welcomeCard: true,
@@ -245,7 +246,7 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
           orderBy: {
             createdAt: "desc",
           },
-          take: 30, // Limit for performance
+          take: SDK_SURVEY_LIMIT, // Limit for performance
           select: appSurveySelect,
         },
         // ENG-3994: the creatives the SDK shows, newest first; those that can show now come first.
@@ -278,7 +279,7 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
       : [];
 
     // A creative opens its survey as a popup from this payload alone, so every such survey has to be in
-    // it — also one outside the 30 newest, and one with no trigger of its own (it is sent with
+    // it — also one outside the newest sent, and one with no trigger of its own (it is sent with
     // `triggers: []`, which every SDK reads as "never show it by itself").
     const newestSurveyIds = new Set(workspaceData.surveys.map(({ id }) => id));
     const missingSurveyIds = getPopupSurveyIds(creatives).filter((id) => !newestSurveyIds.has(id));

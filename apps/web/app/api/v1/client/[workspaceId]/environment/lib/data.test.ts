@@ -11,6 +11,18 @@ import { resolveRespondentCustomCss } from "@/modules/survey/link/lib/respondent
 import { getWorkspaceStateData } from "./data";
 
 vi.mock("server-only", () => ({}));
+
+// SDK_SURVEY_LIMIT as the instance configured it, unless a test overrides it (ENG-7865).
+const sdkSurveyLimit = vi.hoisted(() => ({ override: undefined as number | undefined }));
+vi.mock("@/lib/constants", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/constants")>();
+  return {
+    ...actual,
+    get SDK_SURVEY_LIMIT() {
+      return sdkSurveyLimit.override ?? actual.SDK_SURVEY_LIMIT;
+    },
+  };
+});
 // Banner words come from the dashboard translator (getTranslate); its session-locale lookup is unused here.
 vi.mock("@/lingodotdev/language", () => ({ getLocale: vi.fn() }));
 
@@ -244,6 +256,36 @@ describe("getWorkspaceStateData", () => {
       expect.objectContaining({ showLanguageSwitch: true, autoSelectLanguage: true })
     );
     expect(result.surveys[0].autoSelectLanguage).toBe(true);
+  });
+
+  describe("live app survey cap (ENG-7865)", () => {
+    const sentSurveyCap = () => {
+      const [{ select }] = vi.mocked(prisma.workspace.findUnique).mock.calls[0] as [
+        { select: { surveys: { take: number } } },
+      ];
+      return select.surveys.take;
+    };
+
+    afterEach(() => {
+      sdkSurveyLimit.override = undefined;
+    });
+
+    test("sends the 30 newest live app surveys when SDK_SURVEY_LIMIT is unset", async () => {
+      mockWorkspaceRow(mockWorkspaceData);
+
+      await getWorkspaceStateData(workspaceId);
+
+      expect(sentSurveyCap()).toBe(30);
+    });
+
+    test("sends as many live app surveys as SDK_SURVEY_LIMIT allows", async () => {
+      sdkSurveyLimit.override = 100;
+      mockWorkspaceRow(mockWorkspaceData);
+
+      await getWorkspaceStateData(workspaceId);
+
+      expect(sentSurveyCap()).toBe(100);
+    });
   });
 
   test("should throw ResourceNotFoundError when workspace is not found", async () => {

@@ -147,6 +147,10 @@ x-environment: &environment
     # Days after a workflow run finished that its content is cleared (the run record stays)
     # WORKFLOW_RUN_DATA_RETENTION_DAYS: 90
 
+    # Deprecated, temporary: live app surveys the SDK's environment endpoint sends per workspace, newest
+    # first (1 to 150). Removed in the minor release where SDKs fetch surveys on demand
+    # SDK_SURVEY_LIMIT: 30
+
     # Set the below if you want to ship JS & CSS files from a complete URL instead of the current domain
     # ASSET_PREFIX_URL:
 

@@ -32,7 +32,11 @@ vi.mock("@/lib/cache", () => ({
     withCache: vi.fn((fn: () => Promise<unknown>) => fn()),
   },
 }));
-vi.mock("@/lib/constants", () => ({ IS_RECAPTCHA_CONFIGURED: false, POSTHOG_KEY: undefined }));
+vi.mock("@/lib/constants", () => ({
+  IS_RECAPTCHA_CONFIGURED: false,
+  POSTHOG_KEY: undefined,
+  SDK_SURVEY_LIMIT: 30,
+}));
 vi.mock("@/lib/posthog", () => ({ capturePostHogEvent: vi.fn() }));
 vi.mock("@/lib/utils/helper", () => ({ getOrganizationIdFromWorkspaceId: vi.fn() }));
 vi.mock("@/lib/utils/validate", () => ({ validateInputs: vi.fn() }));
