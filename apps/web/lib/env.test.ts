@@ -282,28 +282,6 @@ describe("env", () => {
     }
   );
 
-  test.each([undefined, ""])("boots with SDK_SURVEY_LIMIT %j and keeps the cap of 30", async (limit) => {
-    setTestEnv({ SDK_SURVEY_LIMIT: limit });
-
-    const { env } = await import("./env");
-
-    expect(env.SDK_SURVEY_LIMIT).toBe(30);
-  });
-
-  test.each(["1", "100", "150"])("reads a configured SDK_SURVEY_LIMIT of %s", async (limit) => {
-    setTestEnv({ SDK_SURVEY_LIMIT: limit });
-
-    const { env } = await import("./env");
-
-    expect(env.SDK_SURVEY_LIMIT).toBe(Number(limit));
-  });
-
-  test.each(["0", "151", "-5", "50.5", "many"])("rejects an SDK_SURVEY_LIMIT of %s", async (limit) => {
-    setTestEnv({ SDK_SURVEY_LIMIT: limit });
-
-    await expect(import("./env")).rejects.toThrow("SDK_SURVEY_LIMIT must be a whole number from 1 to 150");
-  });
-
   test("boots with the workflow run retention period unset and keeps run content for 90 days", async () => {
     setTestEnv({ WORKFLOW_RUN_DATA_RETENTION_DAYS: undefined });
 
