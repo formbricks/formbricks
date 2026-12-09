@@ -15,6 +15,13 @@ export const CURRENT_CLOUD_CATALOG = "Q4_26" satisfies TCloudBillingCatalog;
 /** What a new organization gets on Free until the billing sync reads its entitlements from Stripe. */
 export const CLOUD_FREE_PLAN_LIMITS = { workspaces: 1, monthlyResponses: 100 } as const;
 
+/**
+ * What the current Pro includes before extra workspaces and extra responses (product decision "Cloud Pro:
+ * price and what it includes"). The billing sync reads the real limits from Stripe; this is for comparing a
+ * legacy plan against Pro before it switches.
+ */
+export const CLOUD_PRO_PLAN_LIMITS = { workspaces: 1, monthlyResponses: 1000 } as const;
+
 type TStripeSnapshot = Pick<TOrganizationStripeBilling, "plan" | "catalog" | "subscriptionStatus">;
 
 export type TLegacyCloudPlan = "hobby" | "pro" | "scale";

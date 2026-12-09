@@ -4,10 +4,9 @@ import * as Sentry from "@sentry/nextjs";
 import { type PaymentIntent, type StripeError, type Stripe as StripeJs, loadStripe } from "@stripe/stripe-js";
 import type { TFunction } from "i18next";
 import { CheckIcon } from "lucide-react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import posthog from "posthog-js";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
 import { Trans, useTranslation } from "react-i18next";
 import formbricks from "@formbricks/js";
@@ -42,19 +41,24 @@ import {
   newBillingIntentKey,
   reportUpgradePaymentIssue,
   retryStripeSetup as requestStripeSetupRetry,
+  startProTrial,
   undoPendingPlanChange,
   waitForBillingPaymentMethod,
   waitForBillingPlan,
 } from "../lib/api-client";
+import type { TBillingPageView } from "../lib/billing-page-view";
 import type { TCloudBillingDisplayPlan, TLegacyCloudPlan } from "../lib/cloud-plan";
+import type { TProPlanShortfall } from "../lib/pro-plan-shortfall";
 import { isResponseOverageBilledAboveLimit } from "../lib/response-pricing-tiers";
 import { runSetupCheckoutUpgrade } from "../lib/setup-checkout-upgrade";
 import type {
   TStripeBillingCatalogDisplay,
   TStripeBillingCatalogDisplayItem,
 } from "../lib/stripe-billing-catalog";
+import { LegacySwitchModal } from "./legacy-switch-modal";
 import { PlanComparisonTable, type TPlanColumn } from "./plan-comparison";
-import { PlanResponseFeature, ResponseOverageNote } from "./response-pricing-tooltip";
+import { PlanResponseFeature } from "./response-pricing-tooltip";
+import { ResponseUsageDetails } from "./response-usage-details";
 import { TrialAlert } from "./trial-alert";
 import { UsageCard } from "./usage-card";
 
@@ -90,7 +94,16 @@ interface PricingTableProps {
   readonly isPlanComparison: boolean;
   readonly usageCycleStart: Date;
   readonly usageCycleEnd: Date;
-  readonly hasBillingRights: boolean;
+  /** Owners and managers: only they see the page's buttons. */
+  readonly canManage: boolean;
+  /** What this organization's Billing shows (ENG-7853): plan picker, trial, legacy warning. */
+  readonly view: TBillingPageView;
+  /** What the legacy plan has that Pro lacks, for the warning before it switches; null when not legacy. */
+  readonly proPlanShortfall: TProPlanShortfall | null;
+  /** Cards about the current plan's add-ons, shown under the plan and usage (ENG-7576: extra workspaces). */
+  readonly planAddOns?: ReactNode;
+  /** How long the Pro trial runs, for "Start a 7-day trial". */
+  readonly proTrialDays: number;
   readonly currentCloudPlan: TDisplayPlan;
   /** The legacy plan behind the display plan: Hobby (shown as Free), old Pro or Scale. */
   readonly currentLegacyPlan: TLegacyCloudPlan | null;
@@ -302,7 +315,11 @@ export const PricingTable = ({
   isPlanComparison,
   usageCycleStart,
   usageCycleEnd,
-  hasBillingRights,
+  canManage,
+  view,
+  proPlanShortfall,
+  planAddOns,
+  proTrialDays,
   currentCloudPlan,
   currentLegacyPlan,
   currentBillingInterval,
@@ -341,6 +358,13 @@ export const PricingTable = ({
   // A Pro trial returning to Hobby switches immediately (server ends the trial now), so it's gated
   // behind a confirmation dialog. Paid plans still schedule the downgrade for period end (no dialog).
   const [isHobbyDowngradeConfirmOpen, setIsHobbyDowngradeConfirmOpen] = useState(false);
+  // The switch off a legacy plan waiting on its warning (what Pro lacks, no way back).
+  const [legacySwitch, setLegacySwitch] = useState<{
+    plan: Exclude<TStandardPlan, "free">;
+    interval: TCloudBillingInterval;
+  } | null>(null);
+  // Set once the server refuses the trial (this email already had one): Pro's button goes back to a purchase.
+  const [isTrialUnavailable, setIsTrialUnavailable] = useState(false);
   const [selectedInterval, setSelectedInterval] = useState<TCloudBillingInterval>(
     currentBillingInterval ?? "monthly"
   );
@@ -349,14 +373,16 @@ export const PricingTable = ({
   const isTrialing = currentSubscriptionStatus === "trialing";
   const hasPaymentMethod = organization.billing.stripe?.hasPaymentMethod === true;
   const existingSubscriptionId = organization.billing.stripe?.subscriptionId ?? null;
-  const canShowSubscriptionButton = hasBillingRights && !!organization.billing.stripeCustomerId;
+  const canShowSubscriptionButton = canManage && !!organization.billing.stripeCustomerId;
   const isTrialingWithoutPayment = isTrialing && !hasPaymentMethod;
   // Trialing with a card on file: selecting a paid plan converts the trial and charges now (so the
   // user unlocks links/follow-ups immediately), behind the confirm modal so they know they're billed.
   const isTrialingWithPayment = isTrialing && hasPaymentMethod;
   // The paid plan being trialed (Pro today) — the trial banner's pay-now CTA targets it.
   const trialedPaidPlan = isTrialing && currentCloudPlan === "pro" ? currentCloudPlan : null;
-  const showPlanSelector = !isStripeSetupIncomplete;
+  const showPlanSelector = view.planPicker && !isStripeSetupIncomplete;
+  // Free starts Pro as a 7-day trial from Pro's own button; a card is needed only when it ends.
+  const isProTrialCta = (plan: TStandardPlan) => plan === "pro" && view.proTrial && !isTrialUnavailable;
   const usageCycleLabel = `${formatDateForDisplay(usageCycleStart, locale, {
     year: "numeric",
     month: "short",
@@ -705,16 +731,16 @@ export const PricingTable = ({
           billingCatalog.free.monthly.unitAmount,
           locale
         ),
-        description: t("workspace.settings.billing.plan_hobby_description"),
+        description: t("workspace.settings.billing.plan_free_description"),
         features: [
-          { type: "text", label: t("workspace.settings.billing.plan_hobby_feature_responses") },
-          { type: "text", label: t("workspace.settings.billing.plan_hobby_feature_workspaces") },
-          { type: "text", label: t("workspace.settings.billing.plan_hobby_feature_surveys") },
-          { type: "text", label: t("workspace.settings.billing.plan_hobby_feature_question_types") },
-          { type: "text", label: t("workspace.settings.billing.plan_hobby_feature_logic") },
-          { type: "text", label: t("workspace.settings.billing.plan_hobby_feature_partial") },
-          { type: "text", label: t("workspace.settings.billing.plan_hobby_feature_file_uploads") },
-          { type: "text", label: t("workspace.settings.billing.plan_hobby_feature_api") },
+          { type: "text", label: t("workspace.settings.billing.plan_free_feature_responses") },
+          { type: "text", label: t("workspace.settings.billing.plan_free_feature_workspaces") },
+          { type: "text", label: t("workspace.settings.billing.plan_free_feature_surveys") },
+          { type: "text", label: t("workspace.settings.billing.plan_free_feature_question_types") },
+          { type: "text", label: t("workspace.settings.billing.plan_free_feature_logic") },
+          { type: "text", label: t("workspace.settings.billing.plan_free_feature_partial") },
+          { type: "text", label: t("workspace.settings.billing.plan_free_feature_file_uploads") },
+          { type: "text", label: t("workspace.settings.billing.plan_free_feature_api") },
         ],
       },
       {
@@ -727,7 +753,7 @@ export const PricingTable = ({
         ),
         description: t("workspace.settings.billing.plan_pro_description"),
         features: [
-          { type: "text", label: t("workspace.settings.billing.plan_feature_everything_in_hobby") },
+          { type: "text", label: t("workspace.settings.billing.plan_feature_everything_in_free") },
           { type: "text", label: t("workspace.settings.billing.plan_pro_feature_smart_tools") },
           { type: "responses", plan: "pro" },
           { type: "text", label: t("workspace.settings.billing.plan_pro_feature_workspaces") },
@@ -921,6 +947,25 @@ export const PricingTable = ({
     }
   };
 
+  // The onboarding trial, started from Billing: Pro for 7 days with no card; it ends on Free unless a plan
+  // is bought. A full reload renders the trial, as after any plan change here.
+  const startTrial = async (interval: TCloudBillingInterval) => {
+    posthog.capture("billing_pricing_cta_clicked", { plan: "pro", interval, cta: "start_pro_trial" });
+    setIsPlanActionPending(`pro-${interval}`);
+    try {
+      await startProTrial(organizationId);
+      globalThis.window.location.reload();
+    } catch (error) {
+      if (getBillingErrorReason(error) === "trial_already_used") {
+        setIsTrialUnavailable(true);
+        toast.error(t("workspace.settings.billing.trial_already_used"));
+      } else {
+        toast.error(t("workspace.settings.billing.failed_to_start_trial"));
+      }
+      setIsPlanActionPending(null);
+    }
+  };
+
   // True for any card-on-file path that bills immediately (goes behind the confirm modal): a tier
   // upgrade, or a trial conversion to any paid plan (ends the trial and charges now).
   const willChargeImmediately = (plan: TStandardPlan, interval: TCloudBillingInterval): boolean => {
@@ -985,19 +1030,8 @@ export const PricingTable = ({
       });
   };
 
-  // Gate any charge-now action behind a confirmation modal; everything else runs as before.
-  const requestPlanAction = (plan: TStandardPlan, interval: TCloudBillingInterval) => {
-    if (plan === "free") {
-      // Returning to Hobby from a Pro trial switches immediately — confirm before ending the trial.
-      // Leaving a legacy or custom plan ends it for good, so it is confirmed too. A standard paid plan
-      // just schedules the downgrade for period end, so it needs no dialog.
-      if (isTrialing || currentPlanLevel === null) {
-        setIsHobbyDowngradeConfirmOpen(true);
-        return;
-      }
-      void handlePlanAction(plan, interval);
-      return;
-    }
+  // A paid plan, past the trial and legacy checks: gate any charge-now action behind a confirmation modal.
+  const requestPaidPlanAction = (plan: Exclude<TStandardPlan, "free">, interval: TCloudBillingInterval) => {
     // The two-option "pay now or keep the trial" modal is only for a trial WITHOUT a card yet. Once
     // a card is on file, "Upgrade now" is a normal full-price confirm (below).
     if (isProTrialContinue(plan, interval) && !hasPaymentMethod) {
@@ -1015,6 +1049,31 @@ export const PricingTable = ({
       return;
     }
     void handlePlanAction(plan, interval);
+  };
+
+  // Gate any charge-now action behind a confirmation modal; everything else runs as before.
+  const requestPlanAction = (plan: TStandardPlan, interval: TCloudBillingInterval) => {
+    if (plan === "free") {
+      // Returning to Free from a Pro trial switches immediately — confirm before ending the trial.
+      // Leaving a legacy or custom plan ends it for good, so it is confirmed too. A standard paid plan
+      // just schedules the downgrade for period end, so it needs no dialog.
+      if (isTrialing || currentPlanLevel === null || currentCloudPlan === "legacy") {
+        setIsHobbyDowngradeConfirmOpen(true);
+        return;
+      }
+      void handlePlanAction(plan, interval);
+      return;
+    }
+    if (isProTrialCta(plan)) {
+      void startTrial(interval);
+      return;
+    }
+    // A legacy plan cannot be bought again: first the warning with what Pro lacks, then the switch.
+    if (view.legacySwitchWarning) {
+      setLegacySwitch({ plan, interval });
+      return;
+    }
+    requestPaidPlanAction(plan, interval);
   };
 
   // Primary action of the trial-continue modal: pay the full price now and convert to paid. Both
@@ -1064,6 +1123,7 @@ export const PricingTable = ({
       currentBillingInterval
     );
 
+    if (isProTrialCta(plan)) return "start_pro_trial";
     if (isCurrentSelection && isTrialingWithoutPayment) return "unlock_all_plan_features";
     if (isTrialingWithoutPayment && plan === "free") return "downgrade_to_hobby";
     // Trial + card: any paid plan converts the trial and charges now (even the trialed plan itself),
@@ -1099,6 +1159,10 @@ export const PricingTable = ({
       currentBillingInterval
     );
 
+    if (isProTrialCta(plan)) {
+      return t("workspace.settings.billing.start_pro_trial", { count: proTrialDays });
+    }
+
     if (isCurrentSelection && isTrialingWithoutPayment) {
       // Clicking this pays the full plan price now and unlocks the features excluded from the trial
       // (follow-ups, custom links) — so it's "unlock all Pro features", not "continue after trial".
@@ -1108,7 +1172,7 @@ export const PricingTable = ({
     }
 
     if (isTrialingWithoutPayment && plan === "free") {
-      return t("workspace.settings.billing.downgrade_to_hobby");
+      return t("workspace.settings.billing.downgrade_to_free");
     }
 
     if (isTrialingWithPayment && plan !== "free") {
@@ -1262,7 +1326,6 @@ export const PricingTable = ({
     );
     const isSecondaryPlanCta = isCancelAtPeriodEndCta || isSwitchAtPeriodEndCtaForCard;
     const isDisabled =
-      !hasBillingRights ||
       // A current-selection button is inert only when genuinely the active plan — during a trial
       // (with or without a card) the trialed plan stays actionable, opening the pay-now-or-keep-trial choice.
       (isCurrentSelection && !isTrialing && !isCancelAtPeriodEndCta) ||
@@ -1295,6 +1358,7 @@ export const PricingTable = ({
       mostPopularLabel: t("workspace.settings.billing.most_popular"),
       currentBadgeLabel: t("workspace.settings.billing.current_plan_badge"),
       pendingBadgeLabel: t("workspace.settings.billing.pending_plan_badge"),
+      showCta: canManage,
       ctaLabel: getCtaLabel(planCard.plan, planCard.interval),
       ctaVariant: isSecondaryPlanCta || planCard.plan !== "pro" ? "secondary" : "default",
       ctaDisabled: isDisabled,
@@ -1349,14 +1413,16 @@ export const PricingTable = ({
               </span>
             </div>
 
-            <Button
-              variant={isSecondaryPlanCta || planCard.plan !== "pro" ? "secondary" : "default"}
-              className="mt-4 w-full"
-              disabled={isDisabled}
-              loading={isPlanActionPending === `${planCard.plan}-${planCard.interval}`}
-              onClick={() => requestPlanAction(planCard.plan, planCard.interval)}>
-              {getCtaLabel(planCard.plan, planCard.interval)}
-            </Button>
+            {canManage && (
+              <Button
+                variant={isSecondaryPlanCta || planCard.plan !== "pro" ? "secondary" : "default"}
+                className="mt-4 w-full"
+                disabled={isDisabled}
+                loading={isPlanActionPending === `${planCard.plan}-${planCard.interval}`}
+                onClick={() => requestPlanAction(planCard.plan, planCard.interval)}>
+                {getCtaLabel(planCard.plan, planCard.interval)}
+              </Button>
+            )}
 
             <div className="mt-8 border-t border-slate-100 pt-6">
               <p className="mb-4 text-sm font-semibold text-slate-900">
@@ -1398,7 +1464,7 @@ export const PricingTable = ({
           // card-backed "You're all set, continues automatically" variant contradicted that model.
           <TrialAlert trialDaysRemaining={trialDaysRemaining} className="max-w-5xl">
             <AlertDescription>{t("workspace.settings.billing.trial_alert_description")}</AlertDescription>
-            {hasBillingRights && trialedPaidPlan && (
+            {canManage && trialedPaidPlan && (
               <AlertButton
                 onClick={() => requestPlanAction(trialedPaidPlan, currentBillingInterval ?? "monthly")}>
                 {t("workspace.settings.billing.unlock_all_plan_features", {
@@ -1423,7 +1489,7 @@ export const PricingTable = ({
                 }),
               })}
             </AlertDescription>
-            {hasBillingRights && (
+            {canManage && (
               <AlertButton onClick={() => void undoPendingChange()} loading={isPlanActionPending === "undo"}>
                 {t("workspace.settings.billing.keep_current_plan")}
               </AlertButton>
@@ -1431,7 +1497,7 @@ export const PricingTable = ({
           </Alert>
         )}
 
-        {isStripeSetupIncomplete && hasBillingRights && (
+        {isStripeSetupIncomplete && canManage && (
           <Alert variant="warning" className="max-w-5xl" alertRole="status">
             <AlertTitle>{t("workspace.settings.billing.stripe_setup_incomplete")}</AlertTitle>
             <AlertDescription>
@@ -1443,7 +1509,7 @@ export const PricingTable = ({
           </Alert>
         )}
 
-        {currentCloudPlan === "custom" && (
+        {currentCloudPlan === "custom" && view.planPicker && (
           <Alert className="max-w-5xl" alertRole="status">
             <AlertTitle>{t("workspace.settings.billing.custom_plan_title")}</AlertTitle>
             <AlertDescription>{t("workspace.settings.billing.custom_plan_description")}</AlertDescription>
@@ -1506,9 +1572,15 @@ export const PricingTable = ({
                 isUnlimited={responsesUnlimitedCheck}
                 unlimitedLabel={t("workspace.settings.billing.unlimited_responses")}
               />
+              {/* Only when Stripe's free tier ends at the plan's limit, so "extra" is what Stripe bills. */}
               {responseOverage &&
                 isResponseOverageBilledAboveLimit(responsesLimit, responseOverage.tiers) && (
-                  <ResponseOverageNote limit={responsesLimit} locale={locale} overage={responseOverage} />
+                  <ResponseUsageDetails
+                    responseCount={responseCount}
+                    includedResponses={responsesLimit}
+                    overage={responseOverage}
+                    locale={locale}
+                  />
                 )}
               <p className="text-sm text-slate-500">
                 {t("workspace.settings.billing.usage_cycle")}: {usageCycleLabel}
@@ -1534,6 +1606,8 @@ export const PricingTable = ({
             />
           </div>
         </SettingsCard>
+
+        {planAddOns}
 
         {showPlanSelector && (
           <SettingsCard
@@ -1579,25 +1653,6 @@ export const PricingTable = ({
               ) : (
                 planCardGrid
               )}
-
-              <div className="mt-4 flex flex-col items-start justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:flex-row sm:items-center">
-                <div>
-                  <h3 className="text-lg font-semibold text-slate-900">
-                    {t("workspace.settings.billing.contact_sales_title")}
-                  </h3>
-                  <p className="mt-1 text-sm leading-6 text-slate-500">
-                    {t("workspace.settings.billing.contact_sales_description")}
-                  </p>
-                </div>
-                <Button variant="default" className="shrink-0" asChild>
-                  <Link
-                    href="https://app.formbricks.com/s/trvp8tzy5uvsps9rc9qi9l9w?delivery=cloud&source=billingView&type=pricingRequest"
-                    target="_blank"
-                    rel="noopener noreferrer">
-                    {t("workspace.settings.billing.contact_sales_cta")}
-                  </Link>
-                </Button>
-              </div>
             </div>
           </SettingsCard>
         )}
@@ -1649,22 +1704,36 @@ export const PricingTable = ({
         />
       )}
 
+      {legacySwitch && proPlanShortfall && (
+        <LegacySwitchModal
+          currentPlanLabel={currentPlanLabel}
+          shortfall={proPlanShortfall}
+          locale={locale}
+          onClose={() => setLegacySwitch(null)}
+          onConfirm={() => {
+            const { plan, interval } = legacySwitch;
+            setLegacySwitch(null);
+            requestPaidPlanAction(plan, interval);
+          }}
+        />
+      )}
+
       {isHobbyDowngradeConfirmOpen && (
         <ConfirmationModal
           open
           setOpen={(value) => {
             if (!value) setIsHobbyDowngradeConfirmOpen(false);
           }}
-          title={t("workspace.settings.billing.confirm_hobby_downgrade_title")}
-          description={t("workspace.settings.billing.confirm_hobby_downgrade_description")}
+          title={t("workspace.settings.billing.confirm_free_downgrade_title")}
+          description={t("workspace.settings.billing.confirm_free_downgrade_description")}
           body={
             isTrialing
-              ? t("workspace.settings.billing.confirm_hobby_downgrade_body", {
+              ? t("workspace.settings.billing.confirm_free_downgrade_body", {
                   plan: currentPlanLabel,
                 })
-              : t("workspace.settings.billing.confirm_hobby_downgrade_ends_current_plan_body")
+              : t("workspace.settings.billing.confirm_free_downgrade_ends_current_plan_body")
           }
-          buttonText={t("workspace.settings.billing.downgrade_to_hobby")}
+          buttonText={t("workspace.settings.billing.downgrade_to_free")}
           buttonVariant="destructive"
           cancelButtonText={t("common.cancel")}
           onConfirm={() => {
