@@ -14,7 +14,6 @@ import {
   getSendEmailBrandKitPicker,
 } from "@/modules/ee/workflows/lib/email-brand-kit";
 import { Badge } from "@/modules/ui/components/badge";
-import { Button } from "@/modules/ui/components/button";
 import {
   Select,
   SelectContent,
@@ -106,14 +105,13 @@ export const WorkflowEmailBrandKitCard = ({
       {renderBody()}
       {/* The kit editor's Email tab, in a new tab, as the survey Styling tab's link (ENG-7918). */}
       {editEmailStyleHref && (
-        <div>
-          <Button asChild variant="secondary" size="sm">
-            <Link href={editEmailStyleHref} target="_blank">
-              <ExternalLinkIcon />
-              {t("common.edit_email_style")}
-            </Link>
-          </Button>
-        </div>
+        <Link
+          href={editEmailStyleHref}
+          target="_blank"
+          className="inline-flex w-fit items-center gap-1 text-xs text-slate-500 underline hover:text-slate-700">
+          {t("common.edit_email_style")}
+          <ExternalLinkIcon className="size-3" aria-hidden="true" />
+        </Link>
       )}
     </InspectorCard>
   );
