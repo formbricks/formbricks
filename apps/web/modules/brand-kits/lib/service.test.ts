@@ -81,6 +81,8 @@ describe("listUsableBrandKitLooks", () => {
         emailLogoUrl: "https://cdn.example.com/aeg.png",
         // Its resolved email Brand, Card and Canvas background: all follow the defaults here.
         emailColors: ["#1e40af", "#ffffff", "#e2e8f0"],
+        // The text on that Brand, which a button link in the step's body shows.
+        emailBrandTextColor: "#ffffff",
         isWorkspaceDefault: false,
       },
       {
@@ -90,6 +92,7 @@ describe("listUsableBrandKitLooks", () => {
         logo: null,
         emailLogoUrl: "https://cdn.example.com/pro-email.png",
         emailColors: ["#0f766e", "#ffffff", "#e2e8f0"],
+        emailBrandTextColor: "#ffffff",
         isWorkspaceDefault: true,
       },
     ]);

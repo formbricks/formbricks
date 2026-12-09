@@ -38,9 +38,15 @@ export type TBrandKitOption = TBrandKitLook & {
   emailLogoUrl?: string | null;
   /**
    * The kit's resolved email Brand, Card background and Canvas background, front to back, exact duplicates
-   * dropped (`getEmailPickerColors`), for the same picker. Set and left out with `emailLogoUrl`.
+   * dropped (`getEmailPickerLook`), for the same picker. Set and left out with `emailLogoUrl`.
    */
   emailColors?: string[];
+  /**
+   * The kit's resolved email Brand text, the text on the Brand fill (`getEmailPickerLook`): a Send email
+   * step's body editor shows a button link in it, on `emailColors[0]` (ENG-7920). Set and left out with
+   * `emailColors`.
+   */
+  emailBrandTextColor?: string;
 };
 
 /** Whether a kit lets its surveys use Survey-level styling ("Allow survey-level styling", ADR-0067). */

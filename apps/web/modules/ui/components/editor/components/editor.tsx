@@ -13,7 +13,16 @@ import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPl
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { HeadingNode, QuoteNode } from "@lexical/rich-text";
 import { TableCellNode, TableNode, TableRowNode } from "@lexical/table";
-import { type Dispatch, type SetStateAction, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  type Dispatch,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { TSurvey, TSurveyRecallItem } from "@formbricks/types/surveys/types";
 import { cn } from "@/lib/cn";
 import { FallbackInput } from "@/modules/survey/components/element-form-input/components/fallback-input";
@@ -28,6 +37,7 @@ import { ButtonLinkNode } from "./button-link-node";
 import { CharacterLimitFooter } from "./character-limit-footer";
 import { ChipClickPlugin } from "./chip-click-plugin";
 import { EditorContentChecker } from "./editor-content-checker";
+import { LinkClickPlugin } from "./link-click-plugin";
 import { LinkEditor } from "./link-editor";
 import { ListTabIndentationPlugin } from "./list-tab-indentation-plugin";
 import { RecallNode } from "./recall-node";
@@ -172,6 +182,11 @@ export const Editor = (props: TextEditorProps) => {
   const [addFallbackFunction, setAddFallbackFunction] = useState<(() => void) | null>(null);
   const [showRecallItemSelect, setShowRecallItemSelect] = useState(false);
   const [showLinkEditor, setShowLinkEditor] = useState(false);
+  // A click on a link opens its popover wherever the toolbar's link button edits links.
+  const isLinkEditingOffered =
+    (props.isExternalUrlsAllowed || props.linkTargets !== undefined) &&
+    !props.excludedToolbarItems?.includes("link");
+  const openLinkEditor = useCallback(() => setShowLinkEditor(true), []);
   const { localSurvey, elementId, selectedLanguageCode, recallSource: givenRecallSource } = props;
   const characterCountId = useId();
   const { characterLimit } = props;
@@ -254,6 +269,8 @@ export const Editor = (props: TextEditorProps) => {
               {props.isExternalUrlsAllowed && <AutoLinkPlugin />}
               {props.focusOnMount && <AutoFocusPlugin />}
               {recallSource && editable && <ChipClickPlugin onChipClick={fallbackPopover.openForChip} />}
+              {/* Never follows a link, read-only too; a click on one opens its popover where links are edited. */}
+              <LinkClickPlugin onLinkClick={isLinkEditingOffered ? openLinkEditor : undefined} />
               {recallSource && (
                 <RecallPlugin
                   recallSource={recallSource}
