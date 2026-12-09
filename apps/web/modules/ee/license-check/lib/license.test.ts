@@ -220,6 +220,46 @@ describe("License Core Logic", () => {
       expect(license).toEqual(expectedActiveLicenseState);
     });
 
+    test("stores the feature set at once when a feature leaves a key that is still active", async () => {
+      const { getEnterpriseLicense } = await import("./license");
+
+      // The stored result is recent and active, with a feature the key no longer includes.
+      mockCache.get.mockImplementation(async (key: string) => {
+        if (key.includes(":previous_result")) {
+          return {
+            ok: true,
+            data: {
+              active: true,
+              features: { ...mockFetchedLicenseDetailsFeatures, workflows: true },
+              lastChecked: new Date().toISOString(),
+            },
+          };
+        }
+        if (key.includes(":status")) {
+          return {
+            ok: true,
+            data: {
+              value: {
+                ...mockFetchedLicenseDetails,
+                features: { ...mockFetchedLicenseDetailsFeatures, workflows: false },
+              },
+            },
+          };
+        }
+        return { ok: true, data: null };
+      });
+
+      await getEnterpriseLicense();
+
+      expect(mockCache.set).toHaveBeenCalledWith(
+        expect.stringContaining(":previous_result"),
+        expect.objectContaining({
+          features: expect.objectContaining({ workflows: false }),
+        }),
+        expect.anything()
+      );
+    });
+
     test("parses data retention as granted when the license server sends it", async () => {
       const { getEnterpriseLicense } = await import("./license");
       const fetch = global.fetch as Mock;

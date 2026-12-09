@@ -82,6 +82,17 @@ const validateConfig = () => {
 // Cache functions with async pattern
 let getPreviousResultPromise: Promise<TPreviousResult> | null = null;
 
+// Whether two feature sets grant the same: a feature removed from a still-active key must reach the stored
+// result at once, or a later failed check would bring it back for the grace period.
+const haveSameFeatures = (
+  a: TEnterpriseLicenseFeatures | null,
+  b: TEnterpriseLicenseFeatures | null
+): boolean => {
+  if (a === null || b === null) return a === b;
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof TEnterpriseLicenseFeatures>;
+  return [...keys].every((key) => a[key] === b[key]);
+};
+
 const getPreviousResult = async (): Promise<TPreviousResult> => {
   if (getPreviousResultPromise) return getPreviousResultPromise;
 
@@ -279,6 +290,7 @@ const computeLicenseState = async (
         previousResult.active !== currentLicenseState.active ||
         previousResult.lastRefusal !== undefined ||
         previousResult.plan !== currentLicenseState.plan ||
+        !haveSameFeatures(previousResult.features, currentLicenseState.features) ||
         currentTime.getTime() - previousResult.lastChecked.getTime() > 60 * 60 * 1000
       ) {
         await setPreviousResult(currentLicenseState);
