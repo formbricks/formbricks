@@ -5,13 +5,12 @@ import { buildSurvey, i18n, renderSurvey } from "./__fixtures__/rendered-survey"
 /**
  * Survey videos are third-party players framed into the customer's page (ENG-7901). Each frame is
  * sandboxed: the players keep scripts and their own origin, and popups that escape the sandbox, but
- * lose top navigation, downloads, modals and pointer lock. The welcome card renders the surveys
+ * lose top navigation, downloads, modals, casting and pointer lock. The welcome card renders the surveys
  * package's media; an element header renders survey-ui's, so both copies are checked here.
  */
 const PLAYER_SANDBOX = [
   "allow-popups",
   "allow-popups-to-escape-sandbox",
-  "allow-presentation",
   "allow-same-origin",
   "allow-scripts",
 ];
