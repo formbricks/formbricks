@@ -4,6 +4,7 @@
  * needs ids, types, codes and how much logic hangs where, not every label in every language.
  */
 import { getTextContent } from "@formbricks/types/surveys/validation";
+import { mapJsonResponseBody } from "./json-response";
 
 type TRecord = Record<string, unknown>;
 
@@ -120,4 +121,24 @@ export function filterSurveyBlocks(
       missing: [...wanted].filter((id) => !present.has(id)),
     },
   };
+}
+
+/** `get_survey`'s `blockIds` filter and `outline` view (ENG-7264 #5); the full resource is passed through. */
+export function projectSurveyResponse(
+  response: Response,
+  input: { blockIds?: readonly string[]; response_format?: string }
+): Promise<Response> {
+  const { blockIds, response_format: responseFormat } = input;
+  if (!blockIds && responseFormat !== "outline") return Promise.resolve(response);
+
+  return mapJsonResponseBody<{ data?: Record<string, unknown>; requestId?: string }>(response, (body) => {
+    if (!body.data) return undefined;
+    const filtered = blockIds ? filterSurveyBlocks(body.data, blockIds) : undefined;
+    const data = filtered?.data ?? body.data;
+    return {
+      ...body,
+      data: responseFormat === "outline" ? surveyOutline(data) : data,
+      ...(filtered ? { blockFilter: filtered.blockFilter } : {}),
+    };
+  });
 }

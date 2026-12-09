@@ -2,7 +2,6 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { skipV3AuditLog } from "@/app/api/v3/lib/audit";
 import { applyV3OperationRateLimit } from "@/app/api/v3/lib/operation-rate-limit";
 import { generateV3Survey } from "@/app/api/v3/surveys/generate/operations";
-import { importV3SurveyText } from "@/app/api/v3/surveys/import-text/operations";
 import {
   archiveV3Survey,
   createV3SurveyResponseFromRawInput,
@@ -33,7 +32,6 @@ import {
   type TMcpEditSurveyBlocksInput,
   type TMcpGenerateSurveyInput,
   type TMcpGetSurveyInput,
-  type TMcpImportSurveyTextInput,
   type TMcpListSurveysInput,
   type TMcpPatchSurveyInput,
   type TMcpSetSurveyBlockOrderInput,
@@ -46,7 +44,6 @@ import {
   ZMcpEditSurveyBlocksInput,
   ZMcpGenerateSurveyInput,
   ZMcpGetSurveyInput,
-  ZMcpImportSurveyTextInput,
   ZMcpListSurveysInput,
   ZMcpPatchSurveyInput,
   ZMcpSetSurveyBlockOrderInput,
@@ -54,10 +51,10 @@ import {
   ZMcpSurveyIdInput,
   ZMcpValidateSurveyInput,
 } from "./schemas";
-import { filterSurveyBlocks, surveyOutline } from "./survey-outline";
+import { registerImportSurveyTextTool } from "./survey-import-text";
+import { projectSurveyResponse } from "./survey-outline";
 import {
   ZMcpGeneratedSurveyOutput,
-  ZMcpImportedSurveyTextOutput,
   ZMcpSurveyLifecycleOutput,
   ZMcpSurveyVisibilityChangeOutput,
   ZMcpSurveyVisibilityStateOutput,
@@ -125,26 +122,6 @@ function conciseSurveyResponse(response: Response, applied: Record<string, unkno
       },
       ...(body.warnings === undefined ? {} : { warnings: body.warnings }),
       requestId: body.requestId,
-    };
-  });
-}
-
-/** `get_survey`'s `blockIds` filter and `outline` view (ENG-7264 #5); the full resource is passed through. */
-function projectSurveyResponse(
-  response: Response,
-  input: Pick<TMcpGetSurveyInput, "blockIds" | "response_format">
-): Promise<Response> {
-  const { blockIds, response_format: responseFormat } = input;
-  if (!blockIds && responseFormat !== "outline") return Promise.resolve(response);
-
-  return mapJsonResponseBody<{ data?: Record<string, unknown>; requestId?: string }>(response, (body) => {
-    if (!body.data) return undefined;
-    const filtered = blockIds ? filterSurveyBlocks(body.data, blockIds) : undefined;
-    const data = filtered?.data ?? body.data;
-    return {
-      ...body,
-      data: responseFormat === "outline" ? surveyOutline(data) : data,
-      ...(filtered ? { blockFilter: filtered.blockFilter } : {}),
     };
   });
 }
@@ -294,48 +271,7 @@ export function registerSurveyTools(server: McpServer): void {
     }
   );
 
-  // Persists nothing, but declares Surveys: Write like generate_survey: each call runs a model on the
-  // organization's AI budget, charged to the same Create-with-AI bucket.
-  registerMcpTool(
-    server,
-    "import_survey_text",
-    {
-      title: "Import survey from text",
-      description: [
-        "Fallback only: use this when you cannot write the survey document yourself. If you can, build the survey",
-        "with create_survey and edit_survey_blocks instead: this spends the organization's AI and is slower.",
-        "Turns a questionnaire written as Markdown or CSV text (questions, their options, routing notes) into a",
-        "survey draft with the import Formbricks' editor uses. Saves nothing: review `payload` and `report` (what",
-        "the text held that the draft could not), then pass `payload` to create_survey. `validation` says whether",
-        "create_survey would accept it as is. Every survey text is copied from your text word for word. Takes up to",
-        "240,000 characters and about a minute; a longer questionnaire may come back with part of it unplanned,",
-        "named in `report`. Shares generate_survey's limit of 10 calls a minute; needs AI enabled for the",
-        "organization.",
-      ].join(" "),
-      inputSchema: ZMcpImportSurveyTextInput,
-      outputSchema: ZMcpImportedSurveyTextOutput,
-      annotations: {
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: false,
-        openWorldHint: true,
-      },
-    },
-    [{ permission: "surveys", level: "write" }],
-    async (input: TMcpImportSurveyTextInput, ctx) => {
-      const authInfo = getMcpToolAuthInfo(ctx);
-      const requestId = getMcpRequestId(authInfo);
-      const response = await importV3SurveyText({
-        body: input,
-        authentication: getMcpAuthentication(authInfo),
-        requestId,
-        instance: MCP_API_ROUTE,
-        signal: ctx.mcpReq?.signal,
-      });
-
-      return await responseToMcpToolResult(response, requestId);
-    }
-  );
+  registerImportSurveyTextTool(server);
 
   registerMcpTool(
     server,

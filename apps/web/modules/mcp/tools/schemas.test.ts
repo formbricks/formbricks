@@ -17,6 +17,7 @@ import * as brandKitSchemas from "./brand-kit-schemas";
 import * as creativeSchemas from "./creative-schemas";
 import * as memberAttributeSchemas from "./member-attribute-schemas";
 import * as surveyAndFeedbackSchemas from "./schemas";
+import { SURVEY_BLOCK_EXAMPLE, SURVEY_SHOW_IF_EXAMPLE } from "./survey-document-description";
 import * as tagSchemas from "./tag-schemas";
 import * as workflowSchemas from "./workflow-schemas";
 import * as workflowTestRequestSchemas from "./workflow-test-request-schemas";
@@ -318,7 +319,7 @@ describe("survey block discoverability (ENG-2180)", () => {
     const parsed = ZV3CreateSurveyBody.safeParse({
       workspaceId: "clxx1234567890123456789012",
       name: "Example",
-      blocks: [surveyAndFeedbackSchemas.SURVEY_BLOCK_EXAMPLE],
+      blocks: [SURVEY_BLOCK_EXAMPLE],
     });
 
     // A worked example that has silently stopped validating is worse than no example at all: it is a
@@ -335,7 +336,7 @@ describe("rules before the first question (ENG-6932)", () => {
     const parsed = ZMcpCreateSurveyInput.safeParse({
       workspaceId: "clxx1234567890123456789012",
       name: "Screener",
-      blocks: [surveyAndFeedbackSchemas.SURVEY_BLOCK_EXAMPLE],
+      blocks: [SURVEY_BLOCK_EXAMPLE],
       startLogic: [{ id: "r1", conditions: {}, actions: [] }],
     });
     const advertised = z.toJSONSchema(ZMcpCreateSurveyInput, { io: "input" }) as {
@@ -386,7 +387,6 @@ describe("show-if discoverability (ENG-6931)", () => {
   test("the blocks description documents show-if, and its example validates on a follow-up element", async () => {
     const { ZV3CreateSurveyBody } = await import("@/app/api/v3/surveys/schemas");
     const description = surveyAndFeedbackSchemas.ZMcpCreateSurveyInput.shape.blocks.description ?? "";
-    const { SURVEY_BLOCK_EXAMPLE, SURVEY_SHOW_IF_EXAMPLE } = surveyAndFeedbackSchemas;
 
     expect(description).toContain("`showIf`");
     expect(description).toContain("Reference rule");
