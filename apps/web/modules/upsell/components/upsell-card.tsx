@@ -12,6 +12,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFeature } from "@/modules/entitlements/lib/feature-access-types";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/modules/ui/components/card";
 import { type TExplainerPlayback, getExplainerPlayback, getUpsellAction } from "../lib/upsell";
 import { FormbricksProLabel, UpsellAction, useUpsellViewed } from "./upsell-parts";
 
@@ -105,53 +106,55 @@ export const UpsellCard = ({
   const action = getUpsellAction({ organizationId, isFormbricksCloud, isOwnerOrManager });
 
   return (
-    <section
-      ref={ref}
-      aria-labelledby={`upsell-card-${feature}-title`}
-      className="mx-auto flex w-full max-w-3xl flex-col gap-6 rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
-      <div className="flex flex-col gap-3">
-        <FormbricksProLabel />
-        <h2 id={`upsell-card-${feature}-title`} className="text-2xl font-semibold text-slate-900">
-          {title}
-        </h2>
-        <p className="text-sm text-slate-600">{description}</p>
-      </div>
+    <section ref={ref} aria-labelledby={`upsell-card-${feature}-title`} className="mx-auto w-full max-w-3xl">
+      <Card className="flex flex-col gap-6 p-8 shadow-sm">
+        <CardHeader className="gap-3 space-y-0 p-0">
+          <FormbricksProLabel />
+          <CardTitle
+            as="h2"
+            id={`upsell-card-${feature}-title`}
+            className="text-2xl leading-8 font-semibold tracking-normal text-slate-900">
+            {title}
+          </CardTitle>
+          <CardDescription className="text-sm text-slate-600">{description}</CardDescription>
+        </CardHeader>
 
-      <div className="flex flex-col gap-6 md:flex-row md:items-start">
-        <div className="flex flex-1 flex-col gap-3">
-          <h3 className="text-sm font-semibold text-slate-900">{t("common.how_it_works")}</h3>
-          <ol className="flex flex-col gap-3">
-            {steps.map((step, index) => (
-              <li key={step} className="flex items-start gap-3 text-sm text-slate-700">
-                <span
-                  aria-hidden="true"
-                  className="flex size-6 shrink-0 items-center justify-center rounded-full border border-slate-300 text-xs font-medium text-slate-700">
-                  {index + 1}
-                </span>
-                <span className="pt-0.5">{step}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-        {explainer && (
-          <div className="flex-1" data-explainer-playback={playback}>
-            <ExplainerPlaybackContext.Provider value={playback}>
-              {explainer}
-            </ExplainerPlaybackContext.Provider>
+        <CardContent className="flex flex-col gap-6 p-0 md:flex-row md:items-start">
+          <div className="flex flex-1 flex-col gap-3">
+            <h3 className="text-sm font-semibold text-slate-900">{t("common.how_it_works")}</h3>
+            <ol className="flex flex-col gap-3">
+              {steps.map((step, index) => (
+                <li key={step} className="flex items-start gap-3 text-sm text-slate-700">
+                  <span
+                    aria-hidden="true"
+                    className="flex size-6 shrink-0 items-center justify-center rounded-full border border-slate-300 text-xs font-medium text-slate-700">
+                    {index + 1}
+                  </span>
+                  <span className="pt-0.5">{step}</span>
+                </li>
+              ))}
+            </ol>
           </div>
-        )}
-      </div>
+          {explainer && (
+            <div className="flex-1" data-explainer-playback={playback}>
+              <ExplainerPlaybackContext.Provider value={playback}>
+                {explainer}
+              </ExplainerPlaybackContext.Provider>
+            </div>
+          )}
+        </CardContent>
 
-      <div className="flex flex-wrap items-center gap-4">
-        <UpsellAction action={action} feature={feature} />
-        <Link
-          href={learnMoreHref}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-sm font-medium text-slate-600 underline-offset-4 hover:text-slate-900 hover:underline">
-          {t("common.learn_more")}
-        </Link>
-      </div>
+        <div className="flex flex-wrap items-center gap-4">
+          <UpsellAction action={action} feature={feature} />
+          <Link
+            href={learnMoreHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-sm font-medium text-slate-600 underline-offset-4 hover:text-slate-900 hover:underline">
+            {t("common.learn_more")}
+          </Link>
+        </div>
+      </Card>
     </section>
   );
 };

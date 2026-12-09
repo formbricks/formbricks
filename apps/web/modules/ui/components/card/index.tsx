@@ -50,17 +50,22 @@ const CardHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDiv
 );
 CardHeader.displayName = "CardHeader";
 
-const CardTitle = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HTMLHeadingElement>>(
-  ({ className, children, ...props }, ref) => {
+interface CardTitleProps extends React.HTMLAttributes<HTMLHeadingElement> {
+  /** The heading level; h3 unless the card is a top-level section of its page. */
+  readonly as?: "h2" | "h3";
+}
+
+const CardTitle = React.forwardRef<HTMLParagraphElement, CardTitleProps>(
+  ({ className, children, as: Heading = "h3", ...props }, ref) => {
     const headingContent = children || <span className="sr-only">Title</span>;
 
     return (
-      <h3
+      <Heading
         ref={ref}
         className={cn("text-2xl leading-none font-semibold tracking-tight", className)}
         {...props}>
         {headingContent}
-      </h3>
+      </Heading>
     );
   }
 );
