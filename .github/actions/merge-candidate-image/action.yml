@@ -1,0 +1,57 @@
+name: Merge candidate image
+description: Assemble the per-architecture candidates into one multi-platform candidate and report its digest
+# Shared by the cloud (ECR) and community (GHCR) workflows. The calling job grants the registry's
+# write scope: id-token: write for ECR, packages: write for GHCR.
+inputs:
+  registry_type:
+    description: "ecr or ghcr"
+    required: true
+  ecr_region:
+    description: "AWS region (ECR only)"
+    required: false
+  aws_role_arn:
+    description: "AWS role (ECR only)"
+    required: false
+  candidate_repository:
+    description: "Repository the candidates were pushed to"
+    required: true
+  candidate_tag:
+    description: "Temporary candidate tag, without the architecture suffix"
+    required: true
+outputs:
+  image:
+    description: "Immutable candidate image reference (repository@digest)"
+    value: ${{ steps.merge.outputs.image }}
+  digest:
+    description: "Digest of the multi-platform candidate"
+    value: ${{ steps.merge.outputs.digest }}
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/image-registry-login
+      with:
+        registry_type: ${{ inputs.registry_type }}
+        ecr_region: ${{ inputs.ecr_region }}
+        aws_role_arn: ${{ inputs.aws_role_arn }}
+    - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+    - name: Assemble multi-platform candidate
+      id: merge
+      shell: bash
+      env:
+        CANDIDATE_REPOSITORY: ${{ inputs.candidate_repository }}
+        CANDIDATE_TAG: ${{ inputs.candidate_tag }}
+      run: |
+        set -euo pipefail
+        image="$CANDIDATE_REPOSITORY:$CANDIDATE_TAG"
+        docker buildx imagetools create --tag "$image" \
+          "$CANDIDATE_REPOSITORY:$CANDIDATE_TAG-amd64" \
+          "$CANDIDATE_REPOSITORY:$CANDIDATE_TAG-arm64"
+        digest="$(docker buildx imagetools inspect --format '{{json .Manifest}}' "$image" | jq -er .digest)"
+        [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+        docker buildx imagetools inspect --raw "$CANDIDATE_REPOSITORY@$digest" | jq -e '
+          [.manifests[] | select(.platform.os == "linux") | .platform.architecture] | sort == ["amd64", "arm64"]
+        '
+        {
+          echo "image=$CANDIDATE_REPOSITORY@$digest"
+          echo "digest=$digest"
+        } >> "$GITHUB_OUTPUT"

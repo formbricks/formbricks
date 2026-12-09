@@ -141,10 +141,9 @@ jobs:
     # the superseded commit is only cosmetic, since the new commit carries its own.
     if: always()
     runs-on: ubuntu-latest
+    # The job only turns the results above into its own conclusion, which Actions records itself.
     permissions:
       contents: read
-      checks: write
-      statuses: write
     steps:
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0

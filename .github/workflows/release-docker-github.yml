@@ -91,7 +91,6 @@ jobs:
       contents: read
       packages: write
     with:
-      registry_type: ghcr
       ghcr_image_name: ${{ github.repository }}
       version: ${{ needs.resolve-version.outputs.VERSION }}
       is_prerelease: ${{ inputs.IS_PRERELEASE }}

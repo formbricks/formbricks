@@ -74,6 +74,12 @@ outputs:
   image_labels:
     description: "Experimental community metadata labels"
     value: ${{ steps.ghcr-meta-experimental.outputs.labels }}
+  candidate_repository:
+    description: "Repository the candidate is pushed to: the one the release tags name"
+    value: ${{ steps.candidate-location.outputs.repository }}
+  candidate_tag:
+    description: "Temporary tag of this run attempt's candidate"
+    value: ${{ steps.candidate-location.outputs.tag }}
 
 runs:
   using: "composite"
@@ -262,4 +268,22 @@ runs:
           echo "release_tags<<FORMBRICKS_TAGS"
           printf '%s\n' "$RELEASE_TAGS"
           echo "FORMBRICKS_TAGS"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Identify candidate repository and tag
+      id: candidate-location
+      shell: bash
+      env:
+        RELEASE_TAGS: ${{ steps.candidate.outputs.release_tags }}
+        CANDIDATE_TAG: blacksmith-candidate-${{ inputs.registry_type }}-${{ github.run_id }}-${{ github.run_attempt }}
+      run: |
+        set -euo pipefail
+        # Use the same repository as the metadata action's intended release tags.
+        first_tag="${RELEASE_TAGS%%$'\n'*}"
+        repository="${first_tag%:*}"
+        test -n "$repository"
+        test "$repository" != "$first_tag"
+        {
+          echo "repository=$repository"
+          echo "tag=$CANDIDATE_TAG"
         } >> "$GITHUB_OUTPUT"

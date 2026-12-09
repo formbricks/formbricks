@@ -37,7 +37,6 @@ jobs:
       contents: read
       packages: write
     with:
-      registry_type: ghcr
       ghcr_image_name: ${{ format('{0}-experimental', github.repository) }}
       experimental_mode: true
       version: ${{ inputs.version_override || '' }}
