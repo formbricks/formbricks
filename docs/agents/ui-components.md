@@ -90,6 +90,7 @@ disagree, the code is right.
 | Date, date range, date with time                                                  | `date-picker`, `date-time-picker`, `calendar`                                                                                  |
 | Time zone (IANA name, searchable, UTC first)                                      | `time-zone-combobox`                                                                                                           |
 | Colour                                                                            | `color-picker`                                                                                                                 |
+| Colour dot, or overlapping dots (decorative), in a summary or a picker option     | `Swatch`, `SwatchGroup` in `modules/brand-kits/components/editor/style-panel.tsx` (not a shared directory)                     |
 | Field that follows an inherited value: hint beside the label, reset once set here | `overridable-field`                                                                                                            |
 | Search box                                                                        | `search-bar`                                                                                                                   |
 | File upload                                                                       | `file-input` (uploads to storage), `file-drop-zone` (drop target only)                                                         |

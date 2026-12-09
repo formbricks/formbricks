@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import type { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { getContrastRatio } from "@/lib/utils/colors";
-import { type TEmailStyleKit, resolveEmailStyle } from "./resolve-email-style";
+import { type TEmailStyleKit, getEmailPickerColors, resolveEmailStyle } from "./resolve-email-style";
 
 vi.mock("@/modules/storage/utils", () => ({
   resolveStorageUrl: (url: string | null | undefined) =>
@@ -235,5 +235,22 @@ describe("resolveEmailStyle: footer and branding", () => {
   test("the Formbricks line follows the organization's setting", () => {
     expect(resolveEmailStyle(kit(), true).showFormbricksBranding).toBe(true);
     expect(resolveEmailStyle(kit(), false).showFormbricksBranding).toBe(false);
+  });
+});
+
+describe("getEmailPickerColors", () => {
+  test("gives the resolved Brand, Card background and Canvas background, front to back", () => {
+    // Brand set for emails; the card and canvas follow the survey style.
+    expect(getEmailPickerColors(kit({ email: { brand: "#7C3AED" } }))).toEqual([
+      "#7c3aed",
+      "#f0fdfa",
+      "#ccfbf1",
+    ]);
+  });
+
+  test("drops an exact duplicate, keeping the color in front", () => {
+    expect(
+      getEmailPickerColors(kit({ email: { cardBackground: "#ffffff", canvasBackground: "#FFFFFF" } }))
+    ).toEqual(["#0f766e", "#ffffff"]);
   });
 });

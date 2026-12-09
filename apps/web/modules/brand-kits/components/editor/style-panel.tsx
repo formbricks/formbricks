@@ -57,3 +57,20 @@ export const Swatch = ({ color }: Readonly<{ color: string }>) => (
     style={{ backgroundColor: color }}
   />
 );
+
+/**
+ * Overlapping `Swatch`es, the first in front (a Send email step's kit picker: the kit's email Brand, Card
+ * and Canvas background). Decorative: the control it sits in carries the name.
+ */
+export const SwatchGroup = ({ colors }: Readonly<{ colors: ReadonlyArray<string> }>) => (
+  <span aria-hidden="true" className="flex shrink-0 items-center -space-x-1.5">
+    {colors.map((color, index) => (
+      <span
+        key={color}
+        className="relative flex rounded-full ring-2 ring-white"
+        style={{ zIndex: colors.length - index }}>
+        <Swatch color={color} />
+      </span>
+    ))}
+  </span>
+);

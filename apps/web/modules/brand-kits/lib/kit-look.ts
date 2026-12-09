@@ -36,6 +36,11 @@ export type TBrandKitOption = TBrandKitLook & {
    * the workspace's kit list; left out where a picker shows no email logo.
    */
   emailLogoUrl?: string | null;
+  /**
+   * The kit's resolved email Brand, Card background and Canvas background, front to back, exact duplicates
+   * dropped (`getEmailPickerColors`), for the same picker. Set and left out with `emailLogoUrl`.
+   */
+  emailColors?: string[];
 };
 
 /** Whether a kit lets its surveys use Survey-level styling ("Allow survey-level styling", ADR-0067). */
