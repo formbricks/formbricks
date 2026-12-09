@@ -94,7 +94,7 @@ type TNewAttributeWrite = { key: string; value: string | number };
 
 /** `email` or `userId` as text, or null when the payload leaves it out. */
 const toOptionalString = (value: string | number | boolean | undefined): string | null =>
-  value === null || value === undefined ? null : String(value);
+  value === undefined ? null : String(value);
 
 /**
  * The attributes to write once the identity rules ran: an email or userId another contact already

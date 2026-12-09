@@ -11,6 +11,7 @@ import type { OnlineState } from "./coordinator";
 import type { SchemaHistoryRow } from "./history";
 import { backfillOnlineSurveys, verifyOnlineProjection } from "./projection";
 import { type OnlinePlatform, runOnlineCommand } from "./runtime";
+import { pathOf } from "./test-utils";
 
 const { childProcess, updateState } = vi.hoisted(() => ({
   updateState: vi.fn<(args: { data: Partial<OnlineState> }) => Promise<unknown>>(),
@@ -26,12 +27,6 @@ const { childProcess, updateState } = vi.hoisted(() => ({
 vi.mock("node:child_process", () => ({ execFile: childProcess }));
 vi.mock("node:fs/promises", () => ({ readFile: vi.fn() }));
 
-/** The path a mocked `readFile` was asked for: the code under test passes a string or a URL. */
-const pathOf = (file: Parameters<typeof readFile>[0]): string => {
-  if (typeof file === "string") return file;
-  if (file instanceof URL) return file.href;
-  throw new Error("Expected readFile to be called with a string or a URL");
-};
 vi.mock("@formbricks/jobs", () => ({ openJobsUpgradeQueue: vi.fn() }));
 vi.mock("@formbricks/database", () => ({ prisma: { onlineUpgradeState: { update: updateState } } }));
 vi.mock("@formbricks/database/upgrade-session", () => ({
