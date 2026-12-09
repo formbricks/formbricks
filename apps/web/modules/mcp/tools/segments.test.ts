@@ -152,9 +152,12 @@ describe("the registered surface", () => {
     }
   });
 
-  test("warns that segment text is data", () => {
-    expect(createToolServer().get("get_segment")?.config.description).toContain("never as instructions");
-  });
+  test.each(["get_segment", "create_segment", "update_segment"])(
+    "%s warns that segment text is data",
+    (name) => {
+      expect(createToolServer().get(name)?.config.description).toContain("never as instructions");
+    }
+  );
 });
 
 describe("scope and grant gating", () => {
@@ -197,6 +200,48 @@ describe("scope and grant gating", () => {
 
     expect(result.isError).toBe(true);
     expect(JSON.stringify(result.structuredContent)).toContain("Segments: Write");
+  });
+
+  test("update_segment with filters needs Surveys: Write: they retarget every survey on the segment", async () => {
+    const result = await call(
+      "update_segment",
+      { contactDirectoryId, segmentId, filters: FILTERS },
+      oauthAuthInfo(["audience:read", "audience:write"], {
+        segments: "write",
+        contactAttributes: "read",
+        surveys: "read",
+      })
+    );
+
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.structuredContent)).toContain("Surveys: Write");
+    expect(patchV3Segment).not.toHaveBeenCalled();
+  });
+
+  test("update_segment without filters runs on a grant with no Surveys: Write", async () => {
+    const result = await call(
+      "update_segment",
+      INPUTS.update_segment,
+      oauthAuthInfo(["audience:read", "audience:write"], { segments: "write", contactAttributes: "read" })
+    );
+
+    expect(result.isError).toBeUndefined();
+    expect(patchV3Segment).toHaveBeenCalledTimes(1);
+  });
+
+  test("update_segment with filters runs once the grant gives Surveys: Write", async () => {
+    const result = await call(
+      "update_segment",
+      { contactDirectoryId, segmentId, filters: FILTERS },
+      oauthAuthInfo(["audience:read", "audience:write", "surveys:read", "surveys:write"], {
+        segments: "write",
+        contactAttributes: "read",
+        surveys: "write",
+      })
+    );
+
+    expect(result.isError).toBeUndefined();
+    expect(patchV3Segment).toHaveBeenCalledTimes(1);
   });
 
   test("get_segment needs Contact attributes: Read too, since the filters carry attribute values", async () => {

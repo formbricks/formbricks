@@ -218,7 +218,15 @@ const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
   bulk_upsert_contacts: ["audience:write"],
   get_segment: ["audience:read"],
   create_segment: ["audience:write", "audience:read"],
-  update_segment: ["audience:write", "audience:read"],
+  // Filters retarget every survey on the segment: they also need Surveys: Write (pinned in its own test).
+  update_segment: {
+    byInput: {
+      viewerWithDashboard: ["audience:write", "audience:read"],
+      viewerNoDashboard: ["audience:write", "audience:read"],
+      otherWithDashboard: ["audience:write", "audience:read"],
+      otherNoDashboard: ["audience:write", "audience:read"],
+    },
+  },
   get_contact_attribute_key: ["audience:read"],
   create_contact_attribute_key: ["audience:write"],
   update_contact_attribute_key: ["audience:write"],
@@ -415,7 +423,14 @@ const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
   bulk_upsert_contacts: ["contacts:write", "contactAttributes:write"],
   get_segment: ["segments:read", "contactAttributes:read"],
   create_segment: ["segments:write", "contactAttributes:read"],
-  update_segment: ["segments:write", "contactAttributes:read"],
+  update_segment: {
+    byInput: {
+      viewerWithDashboard: ["segments:write", "contactAttributes:read"],
+      viewerNoDashboard: ["segments:write", "contactAttributes:read"],
+      otherWithDashboard: ["segments:write", "contactAttributes:read"],
+      otherNoDashboard: ["segments:write", "contactAttributes:read"],
+    },
+  },
   get_contact_attribute_key: ["contactAttributes:read"],
   create_contact_attribute_key: ["contactAttributes:write"],
   update_contact_attribute_key: ["contactAttributes:write"],
@@ -585,6 +600,26 @@ describe("MCP tool permissions", () => {
       }
     }
   );
+
+  // ENG-7746: new filters retarget every survey on the segment, the effect `set_survey_segment` has.
+  test("update_segment needs Surveys: Write only when it sends filters", { timeout: 120_000 }, async () => {
+    const tools = new Map((await loadRegistrations()).map(({ name, permissions }) => [name, permissions]));
+    const updateSegment = tools.get("update_segment") as Extract<TDeclared, { byInput: unknown }>;
+    const address = {
+      contactDirectoryId: "cldir1234567890123456789",
+      segmentId: "clsg1234567890123456789012",
+    };
+    const base = [
+      { permission: "segments", level: "write" },
+      { permission: "contactAttributes", level: "read" },
+    ];
+
+    expect(updateSegment.byInput({ ...address, filters: [] }, NOT_VIEWER)).toEqual([
+      ...base,
+      { permission: "surveys", level: "write" },
+    ]);
+    expect(updateSegment.byInput({ ...address, title: "Renamed" }, NOT_VIEWER)).toEqual(base);
+  });
 
   // A tool declares every permission whose data it returns, not only the one it is named after.
   test.each([

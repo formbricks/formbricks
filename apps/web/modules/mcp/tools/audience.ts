@@ -21,6 +21,7 @@ import {
 } from "./audience-schemas";
 import { registerMcpTool } from "./guard-permissions";
 import { READ_ANNOTATIONS, toolContext } from "./tool-context";
+import { ATTRIBUTE_KEY_TEXT_NOTE, SEGMENT_TEXT_NOTE } from "./user-text-notes";
 
 /**
  * MCP tools over the read-only v3 Audience operations (ENG-7151): contacts, contact attribute keys and
@@ -135,8 +136,10 @@ export function registerAudienceTools(server: McpServer): void {
     "list_contact_attribute_keys",
     {
       title: "List contact attribute keys",
-      description:
+      description: [
         "List a contact directory's contact attribute keys with their data type (string, number or date), for filtering contacts and authoring survey targeting.",
+        ATTRIBUTE_KEY_TEXT_NOTE,
+      ].join(" "),
       inputSchema: ZMcpListContactAttributeKeysInput,
       annotations: READ_ANNOTATIONS,
     },
@@ -200,8 +203,10 @@ export function registerAudienceTools(server: McpServer): void {
     "list_segments",
     {
       title: "List segments",
-      description:
+      description: [
         "List a contact directory's shared segments (saved contact filters) with their filters and the surveys that use them in workspaces you can read, most recently updated first.",
+        SEGMENT_TEXT_NOTE,
+      ].join(" "),
       inputSchema: ZMcpListSegmentsInput,
       annotations: READ_ANNOTATIONS,
     },
