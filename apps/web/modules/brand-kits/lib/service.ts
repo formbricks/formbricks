@@ -1,6 +1,5 @@
 import "server-only";
 import { cache as reactCache } from "react";
-import { createCacheKey } from "@formbricks/cache";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import type { TCustomCssCompiled } from "@formbricks/types/custom-css";
@@ -9,6 +8,7 @@ import { sanitizeThemeStyling } from "@formbricks/types/styling-values";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 import type { TAuthorizationActor } from "@/lib/authorization";
 import { cache } from "@/lib/cache";
+import { getWorkspaceStateCacheKeys } from "@/lib/cache/workspace-state-keys";
 import { toDeliveredCustomCss } from "@/modules/custom-css/lib/delivery";
 import { parseStoredCustomCss } from "@/modules/custom-css/lib/service";
 import { listUsableBrandKits } from "./authorization";
@@ -154,7 +154,7 @@ export const setWorkspaceDefaultBrandKit = async (
   });
 
   try {
-    const result = await cache.del([createCacheKey.workspace.state(workspaceId)]);
+    const result = await cache.del(getWorkspaceStateCacheKeys(workspaceId));
     if (!result.ok)
       logger.warn({ workspaceId }, "Could not invalidate the workspace state after a kit change");
   } catch (error) {

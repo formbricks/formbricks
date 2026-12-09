@@ -12,6 +12,10 @@ describe("@formbricks/cache cacheKeys", () => {
         expect(typeof key).toBe("string");
       });
 
+      test("should create the Targeting list key", () => {
+        expect(createCacheKey.workspace.targeting("ws-123")).toBe("fb:env:ws-123:targeting");
+      });
+
       test("should create environment config key", () => {
         const key = createCacheKey.workspace.config("env-abc");
         expect(key).toBe("fb:env:env-abc:config");

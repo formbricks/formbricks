@@ -23,6 +23,14 @@ export const createCacheKey = {
   // Workspace-related keys
   workspace: {
     state: (workspaceId: string): CacheKey => makeCacheKey("env", workspaceId, "state"),
+    /** The Targeting list SDK Core reads (ADR 0072). Cleared wherever `state` is. */
+    targeting: (workspaceId: string): CacheKey => makeCacheKey("env", workspaceId, "targeting"),
+    /**
+     * One app survey as SDK Core fetches it when it shows (ADR 0072), or the 404 for an id that isn't one.
+     * Never cleared: it expires after 60 s, no later than the CDN copy of the response does.
+     */
+    appSurvey: (workspaceId: string, surveyId: string): CacheKey =>
+      makeCacheKey("env", workspaceId, "survey", surveyId),
     config: (workspaceId: string): CacheKey => makeCacheKey("env", workspaceId, "config"),
     segments: (workspaceId: string): CacheKey => makeCacheKey("env", workspaceId, "segments"),
     languages: (workspaceId: string): CacheKey => makeCacheKey("env", workspaceId, "languages"),
@@ -32,9 +40,6 @@ export const createCacheKey = {
      */
     creativeIds: (workspaceId: string, creativeIdsHash: string): CacheKey =>
       makeCacheKey("env", workspaceId, "creative-ids", creativeIdsHash),
-    /** One app survey as SDK Core fetches it when it shows (ADR 0072), or the 404 for an id that isn't one. */
-    appSurvey: (workspaceId: string, surveyId: string): CacheKey =>
-      makeCacheKey("env", workspaceId, "survey", surveyId),
   },
 
   // Creative counters (ENG-4000): one UTC day's running totals, which the flush job copies to

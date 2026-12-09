@@ -1,8 +1,8 @@
 import "server-only";
-import { createCacheKey } from "@formbricks/cache";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { cache } from "@/lib/cache";
+import { getWorkspaceStateCacheKeys } from "@/lib/cache/workspace-state-keys";
 
 /**
  * Which cached environment states a kit change reaches (ENG-7662). A leaf module, so the custom CSS service
@@ -50,14 +50,14 @@ export async function* brandKitWorkspaceIdBatches(brandKitId: string): AsyncGene
 }
 
 /**
- * Drop the cached environment state of every workspace the kit reaches, a batch at a time, so app surveys
- * show a saved change without waiting for the 60-second cache. Link surveys render per request and need
- * nothing. Best-effort: a failure only delays the change by the cache's TTL.
+ * Drop the cached environment state and Targeting list of every workspace the kit reaches, a batch at a
+ * time, so app surveys show a saved change without waiting for the 60-second cache. Link surveys render
+ * per request and need nothing. Best-effort: a failure only delays the change by the cache's TTL.
  */
 export const invalidateBrandKitCaches = async (brandKitId: string): Promise<void> => {
   try {
     for await (const workspaceIds of brandKitWorkspaceIdBatches(brandKitId)) {
-      const result = await cache.del(workspaceIds.map((id) => createCacheKey.workspace.state(id)));
+      const result = await cache.del(workspaceIds.flatMap(getWorkspaceStateCacheKeys));
       if (!result.ok) {
         logger.warn({ brandKitId }, "Could not invalidate the workspace states after a brand kit change");
       }
