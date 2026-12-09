@@ -301,7 +301,7 @@ export const StylingView = ({
               {emailStyleNotice.editEmailStyleHref && (
                 <AlertButton asChild>
                   <Link href={emailStyleNotice.editEmailStyleHref} target="_blank">
-                    {t("workspace.surveys.edit.edit_email_style")}
+                    {t("common.edit_email_style")}
                   </Link>
                 </AlertButton>
               )}

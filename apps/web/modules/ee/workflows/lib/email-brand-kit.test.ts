@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { TBrandKitOption } from "@/modules/brand-kits/lib/kit-look";
-import { getSendEmailBrandKitPicker } from "./email-brand-kit";
+import { getSendEmailBrandKitEditHref, getSendEmailBrandKitPicker } from "./email-brand-kit";
 
 const option = (id: string, isWorkspaceDefault = false): TBrandKitOption => ({
   id,
@@ -36,5 +36,28 @@ describe("getSendEmailBrandKitPicker (ENG-7915)", () => {
   test("shows nothing to pick while the kits load or when none is offered", () => {
     expect(getSendEmailBrandKitPicker({ usable: undefined, brandKitId: "aeg" })).toBeNull();
     expect(getSendEmailBrandKitPicker({ usable: [], brandKitId: "aeg" })).toBeNull();
+  });
+});
+
+describe("getSendEmailBrandKitEditHref", () => {
+  test("opens the picked kit's editor on its Email tab for someone who can edit kits", () => {
+    expect(
+      getSendEmailBrandKitEditHref({ organizationId: "org1", canEditBrandKits: true, brandKitId: "aeg" })
+    ).toBe("/organizations/org1/brand-kits/aeg?tab=email");
+  });
+
+  test("is not offered to someone who can't edit kits", () => {
+    expect(
+      getSendEmailBrandKitEditHref({ organizationId: "org1", canEditBrandKits: false, brandKitId: "aeg" })
+    ).toBeNull();
+  });
+
+  test("is not offered before a kit is picked or the organization is known", () => {
+    expect(
+      getSendEmailBrandKitEditHref({ organizationId: "org1", canEditBrandKits: true, brandKitId: undefined })
+    ).toBeNull();
+    expect(
+      getSendEmailBrandKitEditHref({ organizationId: null, canEditBrandKits: true, brandKitId: "aeg" })
+    ).toBeNull();
   });
 });

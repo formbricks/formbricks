@@ -8,6 +8,7 @@ import { env } from "@/lib/env";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { getWorkspaceMembers } from "@/lib/workspace/service";
 import { getSession } from "@/modules/auth/lib/session";
+import { canManageBrandKits } from "@/modules/brand-kits/lib/authorization";
 import { getContactDirectoryUploadDestination } from "@/modules/ee/contacts/directories/lib/directory-service";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { workflowBrandKitStore } from "@/modules/ee/workflows/lib/brand-kit-store";
@@ -63,6 +64,8 @@ export const getWorkflowEmailAuthoringContext = async ({
     locale: DEFAULT_LOCALE,
     isContactsEnabled: false,
     contactDirectory: null,
+    organizationId: null,
+    canEditBrandKits: false,
     displayTimeZone: getReportingTimeZone(null),
     httpRequestTimeoutSeconds: Math.round(env.WORKFLOW_HTTP_REQUEST_TIMEOUT_MS / 1000),
   };
@@ -75,23 +78,32 @@ export const getWorkflowEmailAuthoringContext = async ({
   // gate and the runner's send-time backstop check against (`getWorkspaceMemberEmails`), so the
   // picker can never offer an address the runtime would refuse to send to — and stops offering one
   // as soon as that access is revoked (ENG-2186).
+  const userId = session.user.id;
   const [workflow, workspaceMembers, userEmail, locale, organization] = await Promise.all([
     workflowsService.getWorkflowById(workflowId),
     getWorkspaceMembers(workspaceId),
-    getUserEmail(session.user.id),
-    getUserLocale(session.user.id),
-    getOrganizationIdFromWorkspaceId(workspaceId).then(async (organizationId) => ({
-      organizationId,
-      isContactsEnabled: await getIsContactsEnabled(organizationId),
-      // A Create invite step's picked expiry date reads in it.
-      displayTimeZone: (
-        await prisma.organization.findUnique({
+    getUserEmail(userId),
+    getUserLocale(userId),
+    getOrganizationIdFromWorkspaceId(workspaceId).then(async (organizationId) => {
+      const [isContactsEnabled, canEditBrandKits, organizationRow] = await Promise.all([
+        getIsContactsEnabled(organizationId),
+        // The Brand kit card's "Edit email style" link: the check the kit editor page runs.
+        canManageBrandKits({ type: "user", id: userId }, organizationId),
+        prisma.organization.findUnique({
           where: { id: organizationId },
           select: { displayTimeZone: true },
-        })
-      )?.displayTimeZone,
-    })),
+        }),
+      ]);
+      // A Create invite step's picked expiry date reads in the display time zone.
+      return {
+        organizationId,
+        isContactsEnabled,
+        canEditBrandKits,
+        displayTimeZone: organizationRow?.displayTimeZone,
+      };
+    }),
   ]);
+  const { organizationId, canEditBrandKits } = organization;
   const isContactsEnabled = organization.isContactsEnabled;
   const displayTimeZone = getReportingTimeZone(organization.displayTimeZone);
   // The Contact card's footer: where the step looks its contact up (the Contacts page's indicator).
@@ -114,6 +126,8 @@ export const getWorkflowEmailAuthoringContext = async ({
       locale: locale ?? DEFAULT_LOCALE,
       isContactsEnabled,
       contactDirectory,
+      organizationId,
+      canEditBrandKits,
       displayTimeZone,
     };
   }
@@ -136,6 +150,8 @@ export const getWorkflowEmailAuthoringContext = async ({
     locale: locale ?? DEFAULT_LOCALE,
     isContactsEnabled,
     contactDirectory,
+    organizationId,
+    canEditBrandKits,
     displayTimeZone,
   };
 };

@@ -1,13 +1,20 @@
 "use client";
 
+import { ExternalLinkIcon } from "lucide-react";
+import Link from "next/link";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { SwatchGroup } from "@/modules/brand-kits/components/editor/style-panel";
 import { useWorkspaceBrandKits } from "@/modules/brand-kits/hooks/use-workspace-brand-kits";
 import type { TBrandKitOption } from "@/modules/brand-kits/lib/kit-look";
 import { InspectorCard } from "@/modules/ee/workflows/components/inspector/inspector-card";
-import { getSendEmailBrandKitPicker } from "@/modules/ee/workflows/lib/email-brand-kit";
+import { useWorkflowEmailAuthoringContext } from "@/modules/ee/workflows/components/workflow-email-authoring-context";
+import {
+  getSendEmailBrandKitEditHref,
+  getSendEmailBrandKitPicker,
+} from "@/modules/ee/workflows/lib/email-brand-kit";
 import { Badge } from "@/modules/ui/components/badge";
+import { Button } from "@/modules/ui/components/button";
 import {
   Select,
   SelectContent,
@@ -50,6 +57,8 @@ interface WorkflowEmailBrandKitCardProps {
 /**
  * The Send email step's brand kit (ADR 0096, ENG-7915): the kit its email is sent in, picked from the kits
  * usable in the workspace. Shows nothing for a viewer who may use no kit (a reader gets an empty list).
+ * Owners and managers also get "Edit email style", to the picked kit's Email tab (the server-resolved
+ * `canEditBrandKits` of the authoring context).
  */
 export const WorkflowEmailBrandKitCard = ({
   workspaceId,
@@ -59,8 +68,15 @@ export const WorkflowEmailBrandKitCard = ({
 }: Readonly<WorkflowEmailBrandKitCardProps>) => {
   const { t } = useTranslation();
   const labelId = useId();
+  const authoringContext = useWorkflowEmailAuthoringContext();
   const brandKits = useWorkspaceBrandKits({ workspaceId: workspaceId ?? "", enabled: !!workspaceId });
   const picker = getSendEmailBrandKitPicker({ usable: brandKits.data, brandKitId });
+  // Follows the select, also for a step not saved yet on the Workspace default kit.
+  const editEmailStyleHref = getSendEmailBrandKitEditHref({
+    organizationId: authoringContext?.organizationId ?? null,
+    canEditBrandKits: authoringContext?.canEditBrandKits ?? false,
+    brandKitId: picker?.selected.id,
+  });
 
   if (!workspaceId || (brandKits.isSuccess && !picker)) return null;
 
@@ -88,6 +104,17 @@ export const WorkflowEmailBrandKitCard = ({
   return (
     <InspectorCard title={<span id={labelId}>{t("workspace.surveys.edit.brand_kit")}</span>}>
       {renderBody()}
+      {/* The kit editor's Email tab, in a new tab, as the survey Styling tab's link (ENG-7918). */}
+      {editEmailStyleHref && (
+        <div>
+          <Button asChild variant="secondary" size="sm">
+            <Link href={editEmailStyleHref} target="_blank">
+              <ExternalLinkIcon />
+              {t("common.edit_email_style")}
+            </Link>
+          </Button>
+        </div>
+      )}
     </InspectorCard>
   );
 };
