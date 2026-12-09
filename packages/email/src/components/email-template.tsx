@@ -1,10 +1,16 @@
 import { Body, Column, Container, Head, Html, Img, Link, Row, Section, Tailwind, Text } from "react-email";
+import { cn } from "../lib/cn";
 import { TEmailTemplateLegalProps } from "../types/email";
+import { TResolvedEmailStyle } from "../types/email-style";
 import { TFunction } from "../types/translations";
 
 const fbLogoUrl = "https://app.formbricks.com/logo-transparent.png";
 const logoLink = "https://formbricks.com?utm_source=formbricks-app&utm_medium=email&utm_campaign=email_logo";
 const FORCE_LIGHT_COLOR_SCHEME = "only light";
+const FORMBRICKS_FONT_STACK = "'Jost', 'Helvetica Neue', 'Segoe UI', 'Helvetica', 'sans-serif'";
+/** An email style has no font setting: the email reads in the reader's own system font. */
+const SYSTEM_FONT_STACK =
+  "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji'";
 /**
  * Widths are also emitted as `width` HTML attributes, in px, to match the `w-60` / `w-80` classes.
  * Tailwind compiles those classes to `rem`, and Outlook's Word rendering engine supports neither
@@ -22,6 +28,11 @@ interface EmailTemplateProps extends TEmailTemplateLegalProps {
   /** The organization removed its logo: render no logo at all, not even the Formbricks fallback. */
   readonly hideLogo?: boolean;
   readonly t: TFunction;
+  /**
+   * A respondent email's look from its brand kit (ADR 0098). It decides the colors, the font, the logo
+   * (`logoUrl` and `hideLogo` are then ignored) and the footer. Without it the email keeps Formbricks' look.
+   */
+  readonly emailStyle?: TResolvedEmailStyle;
 }
 
 export function EmailTemplate({
@@ -33,8 +44,12 @@ export function EmailTemplate({
   privacyUrl,
   imprintUrl,
   imprintAddress,
+  emailStyle,
 }: EmailTemplateProps): React.JSX.Element {
-  const isDefaultLogo = !logoUrl || logoUrl === fbLogoUrl;
+  // A style resolves the logo itself: its own URL, or none. It never falls back to the Formbricks logo.
+  const shownLogoUrl = emailStyle ? (emailStyle.logoUrl ?? undefined) : logoUrl;
+  const showLogo = emailStyle ? Boolean(emailStyle.logoUrl) : !hideLogo;
+  const isDefaultLogo = !emailStyle && (!logoUrl || logoUrl === fbLogoUrl);
 
   return (
     <Html>
@@ -52,12 +67,21 @@ export function EmailTemplate({
       )}
       <Tailwind>
         <Body
-          className="m-0 h-full w-full justify-center bg-slate-50 p-6 text-center text-sm text-slate-800"
+          // The class order sets the order of the inlined declarations: keep it, so unstyled emails stay byte-equal.
+          className={cn(
+            "m-0 h-full w-full justify-center",
+            !emailStyle && "bg-slate-50",
+            "p-6 text-center text-sm",
+            !emailStyle && "text-slate-800"
+          )}
           style={{
             ...(forceLightMode
               ? { backgroundColor: "#f8fafc", color: "#1e293b", colorScheme: FORCE_LIGHT_COLOR_SCHEME }
               : {}),
-            fontFamily: "'Jost', 'Helvetica Neue', 'Segoe UI', 'Helvetica', 'sans-serif'",
+            ...(emailStyle
+              ? { backgroundColor: emailStyle.canvasBackgroundColor, color: emailStyle.canvasTextColor }
+              : {}),
+            fontFamily: emailStyle ? SYSTEM_FONT_STACK : FORMBRICKS_FONT_STACK,
           }}>
           {/* The logo is centered on the wrapping cell, not on the image itself: Outlook's Word
               rendering engine ignores `margin: auto`, so `mx-auto` alone left-aligns the logo
@@ -65,7 +89,7 @@ export function EmailTemplate({
               only react-email primitive that renders a `<td>` we can put it on (`Section` keeps
               its cell bare). `mx-auto` stays for clients that honor the image's own margins. */}
           {/* Without a logo the body's padding and the card's top margin keep the header spacing. */}
-          {!hideLogo && (
+          {showLogo && (
             <Row>
               <Column align="center" className="text-center">
                 {isDefaultLogo ? (
@@ -83,53 +107,104 @@ export function EmailTemplate({
                     data-testid="logo-image"
                     alt="Logo"
                     className="mx-auto max-h-[100px] w-80 object-contain"
-                    src={logoUrl}
+                    src={shownLogoUrl}
                     width={CUSTOM_LOGO_WIDTH}
                   />
                 )}
               </Column>
             </Row>
           )}
-          <Container className="mx-auto my-8 max-w-xl rounded-md bg-white p-4 text-start">
+          <Container
+            className={cn("mx-auto my-8 max-w-xl rounded-md", !emailStyle && "bg-white", "p-4 text-start")}
+            style={
+              emailStyle
+                ? { backgroundColor: emailStyle.cardBackgroundColor, color: emailStyle.cardTextColor }
+                : undefined
+            }>
             {children}
           </Container>
 
-          <Section className="mt-4 text-center text-sm">
-            <Link
-              className="m-0 text-sm font-normal text-slate-500"
-              href="https://formbricks.com/?utm_source=formbricks-app&utm_medium=email&utm_campaign=email_footer_text"
-              target="_blank"
-              rel="noopener noreferrer">
-              {t("emails.email_template_text_1")}
-            </Link>
-            {imprintAddress && (
-              <Text className="m-0 text-sm font-normal text-slate-500 opacity-50">{imprintAddress}</Text>
-            )}
-            <Text className="m-0 text-sm font-normal text-slate-500 opacity-50">
-              {imprintUrl && (
-                <Link
-                  href={imprintUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-sm text-slate-500">
-                  {t("emails.imprint")}
-                </Link>
-              )}
-              {imprintUrl && privacyUrl && " • "}
-              {privacyUrl && (
-                <Link
-                  href={privacyUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-sm text-slate-500">
-                  {t("emails.privacy_policy")}
-                </Link>
-              )}
-            </Text>
-          </Section>
+          <EmailTemplateFooter
+            t={t}
+            privacyUrl={privacyUrl}
+            imprintUrl={imprintUrl}
+            imprintAddress={imprintAddress}
+            emailStyle={emailStyle}
+          />
         </Body>
       </Tailwind>
     </Html>
+  );
+}
+
+/**
+ * Under a style the footer runs: the kit's footer text, the Formbricks line (unless the organization switched
+ * it off), the legal lines, all in Canvas text with links in Brand. The legal lines lose their 50% opacity
+ * there: it would take Canvas text below the contrast the resolver keeps it at.
+ */
+function EmailTemplateFooter({
+  t,
+  privacyUrl,
+  imprintUrl,
+  imprintAddress,
+  emailStyle,
+}: Pick<EmailTemplateProps, "t" | "privacyUrl" | "imprintUrl" | "imprintAddress" | "emailStyle">) {
+  const canvasText = emailStyle ? { color: emailStyle.canvasTextColor } : undefined;
+  const legalLink = emailStyle ? { color: emailStyle.brandColor } : undefined;
+  const lineClass = cn("m-0 text-sm font-normal", !emailStyle && "text-slate-500 opacity-50");
+  const legalLinkClass = cn("text-sm", !emailStyle && "text-slate-500");
+
+  return (
+    <Section className="mt-4 text-center text-sm">
+      {emailStyle?.footerHtml ? (
+        // Sanitized on the server, its links already styled (brand-kits `resolveEmailStyle`).
+        // nosemgrep: javascript.react.dangerouslysetinnerhtml
+        <div
+          className="mb-2 text-sm"
+          dir="auto"
+          style={canvasText}
+          dangerouslySetInnerHTML={{ __html: emailStyle.footerHtml }}
+        />
+      ) : null}
+      {(emailStyle?.showFormbricksBranding ?? true) && (
+        <Link
+          className={cn("m-0 text-sm font-normal", !emailStyle && "text-slate-500")}
+          style={canvasText}
+          href="https://formbricks.com/?utm_source=formbricks-app&utm_medium=email&utm_campaign=email_footer_text"
+          target="_blank"
+          rel="noopener noreferrer">
+          {t("emails.email_template_text_1")}
+        </Link>
+      )}
+      {imprintAddress && (
+        <Text className={lineClass} style={canvasText}>
+          {imprintAddress}
+        </Text>
+      )}
+      <Text className={lineClass} style={canvasText}>
+        {imprintUrl && (
+          <Link
+            href={imprintUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={legalLinkClass}
+            style={legalLink}>
+            {t("emails.imprint")}
+          </Link>
+        )}
+        {imprintUrl && privacyUrl && " • "}
+        {privacyUrl && (
+          <Link
+            href={privacyUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={legalLinkClass}
+            style={legalLink}>
+            {t("emails.privacy_policy")}
+          </Link>
+        )}
+      </Text>
+    </Section>
   );
 }
 
