@@ -1,8 +1,14 @@
 import { z } from "zod";
 import { ZStorageUrl, isValidIanaTimeZone } from "./common";
 
-export const ZCloudBillingPlan = z.enum(["hobby", "pro", "scale", "custom", "unknown"]);
+// "free" and "pro" are the plans of the current catalog when `catalog` says so; "hobby", "scale" and a Pro
+// without a catalog are legacy plans (GLOSSARY "Legacy plan"). Hobby reads as Free.
+export const ZCloudBillingPlan = z.enum(["free", "hobby", "pro", "scale", "custom", "unknown"]);
 export type TCloudBillingPlan = z.infer<typeof ZCloudBillingPlan>;
+// The Stripe catalog the plan was bought from. Only the current one is sold; a plan from no catalog (or one
+// synced before catalogs existed) is a legacy plan.
+export const ZCloudBillingCatalog = z.enum(["Q4_26"]);
+export type TCloudBillingCatalog = z.infer<typeof ZCloudBillingCatalog>;
 export const ZCloudBillingInterval = z.enum(["monthly", "yearly"]);
 export type TCloudBillingInterval = z.infer<typeof ZCloudBillingInterval>;
 export const ZOrganizationStripeSubscriptionStatus = z.enum([
@@ -19,7 +25,7 @@ export type TOrganizationStripeSubscriptionStatus = z.infer<typeof ZOrganization
 
 export const ZOrganizationStripePendingChange = z.object({
   type: z.literal("plan_change"),
-  targetPlan: z.enum(["hobby", "pro", "scale"]),
+  targetPlan: z.enum(["free", "hobby", "pro", "scale"]),
   targetInterval: ZCloudBillingInterval.nullable(),
   effectiveAt: z.string(),
 });
@@ -27,6 +33,7 @@ export type TOrganizationStripePendingChange = z.infer<typeof ZOrganizationStrip
 
 export const ZOrganizationStripeBilling = z.object({
   plan: ZCloudBillingPlan.optional(),
+  catalog: ZCloudBillingCatalog.nullable().optional(),
   interval: ZCloudBillingInterval.nullable().optional(),
   subscriptionStatus: ZOrganizationStripeSubscriptionStatus.nullable().optional(),
   subscriptionId: z.string().nullable().optional(),
@@ -37,7 +44,7 @@ export const ZOrganizationStripeBilling = z.object({
   lastSyncedEventId: z.string().nullable().optional(),
   trialStart: z.string().nullable().optional(),
   trialEnd: z.string().nullable().optional(),
-  // The trial cancels at its exact end on Stripe, so it ends on Hobby without a charge (ENG-4035).
+  // The trial cancels at its exact end on Stripe, so it ends on Free without a charge (ENG-4035).
   trialEndsOnHobby: z.boolean().optional(),
   pendingChange: ZOrganizationStripePendingChange.nullable().optional(),
   paymentAttemptError: z

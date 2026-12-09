@@ -66,18 +66,17 @@ export const TrialEndingWarningModal = ({
           </div>
 
           <ul className="w-full space-y-1.5 text-left">
-            {[
-              { from: "2,000", to: t("workspace.settings.billing.hobby_confirm_feature_responses") },
-              { from: "3", to: t("workspace.settings.billing.hobby_confirm_feature_workspaces") },
-            ].map((item) => (
-              <li key={item.to} className="flex items-center gap-2 text-sm text-slate-700">
-                <XCircleIcon className="size-3.5 shrink-0 text-primary" />
-                <span>
-                  <span className="text-slate-400 line-through">{item.from}</span>{" "}
-                  <span aria-hidden="true">→</span> {item.to}
-                </span>
-              </li>
-            ))}
+            {[{ from: "1,000", to: t("workspace.settings.billing.hobby_confirm_feature_responses") }].map(
+              (item) => (
+                <li key={item.to} className="flex items-center gap-2 text-sm text-slate-700">
+                  <XCircleIcon className="size-3.5 shrink-0 text-primary" />
+                  <span>
+                    <span className="text-slate-400 line-through">{item.from}</span>{" "}
+                    <span aria-hidden="true">→</span> {item.to}
+                  </span>
+                </li>
+              )
+            )}
             {[
               t("workspace.settings.billing.hobby_confirm_feature_branding"),
               t("workspace.settings.billing.hobby_confirm_feature_contacts"),

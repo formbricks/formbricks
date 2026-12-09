@@ -4,8 +4,8 @@ import { getOnboardingWorkspace } from "@/app/(app)/(onboarding)/lib/onboarding-
 import { redirectIfOnboardingComplete } from "@/app/(app)/(onboarding)/lib/redirect-if-onboarding-complete";
 import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import {
+  PRO_TRIAL_DAYS,
   getOrganizationBillingWithReadThroughSync,
-  getProTrialDays,
 } from "@/modules/ee/billing/lib/organization-billing";
 import { getOrganizationAuth } from "@/modules/organization/lib/utils";
 import { SelectPlanOnboarding } from "./components/select-plan-onboarding";
@@ -46,9 +46,7 @@ const Page = async (props: PlanPageProps) => {
     return redirect(`/organizations/${params.organizationId}/workspaces/new/survey`);
   }
 
-  const trialDays = await getProTrialDays(params.organizationId);
-
-  return <SelectPlanOnboarding organizationId={params.organizationId} trialDays={trialDays} />;
+  return <SelectPlanOnboarding organizationId={params.organizationId} trialDays={PRO_TRIAL_DAYS} />;
 };
 
 export default Page;

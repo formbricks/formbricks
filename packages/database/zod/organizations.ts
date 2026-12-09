@@ -24,7 +24,8 @@ export const ZOrganizationBilling = z.object({
   usageCycleAnchor: z.coerce.date().nullable(),
   stripe: z
     .object({
-      plan: z.enum(["hobby", "pro", "scale", "custom", "unknown"]).optional(),
+      plan: z.enum(["free", "hobby", "pro", "scale", "custom", "unknown"]).optional(),
+      catalog: z.enum(["Q4_26"]).nullable().optional(),
       interval: z.enum(["monthly", "yearly"]).nullable().optional(),
       subscriptionStatus: z
         .enum([
@@ -51,7 +52,7 @@ export const ZOrganizationBilling = z.object({
       pendingChange: z
         .object({
           type: z.literal("plan_change"),
-          targetPlan: z.enum(["hobby", "pro", "scale"]),
+          targetPlan: z.enum(["free", "hobby", "pro", "scale"]),
           targetInterval: z.enum(["monthly", "yearly"]).nullable(),
           effectiveAt: z.string(),
         })

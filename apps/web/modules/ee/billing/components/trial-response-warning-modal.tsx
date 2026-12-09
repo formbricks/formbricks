@@ -7,34 +7,43 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/modules/ui/components/button";
 import { Dialog, DialogContent } from "@/modules/ui/components/dialog";
+import { type TResponseWarning, getResponseWarningCookieName } from "../lib/cloud-plan";
 
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
 interface TrialResponseWarningModalProps {
-  readonly threshold: "200" | "250";
+  readonly warning: TResponseWarning;
   readonly billingHref: string;
   readonly responseCount: number;
 }
 
+// Warns a Free organization at 80% of its included responses and at the limit. Surveys keep collecting
+// responses past the limit; the warning only points to a plan with more.
 export const TrialResponseWarningModal = ({
-  threshold,
+  warning,
   billingHref,
   responseCount,
 }: TrialResponseWarningModalProps) => {
+  const { threshold, limit } = warning;
   const { t } = useTranslation();
   // The server renders this only when the warning is due, so it opens on its first paint.
   const [open, setOpen] = useState(true);
 
   useEffect(() => {
-    document.cookie = `trial_warning_shown_${threshold}=true; path=/; max-age=${COOKIE_MAX_AGE}; SameSite=Lax`;
-    posthog.capture("trial_response_warning_shown", { threshold, response_count: responseCount });
-  }, [threshold, responseCount]);
+    document.cookie = `${getResponseWarningCookieName(threshold)}=true; path=/; max-age=${COOKIE_MAX_AGE}; SameSite=Lax`;
+    posthog.capture("trial_response_warning_shown", {
+      threshold,
+      response_count: responseCount,
+      response_limit: limit,
+    });
+  }, [threshold, responseCount, limit]);
 
   const handleDismiss = () => {
     setOpen(false);
   };
 
-  const isLimitReached = threshold === "250";
+  const isLimitReached = threshold === "limit_reached";
+  const counts = { count: responseCount.toLocaleString(), limit: limit.toLocaleString() };
 
   return (
     <Dialog
@@ -52,13 +61,13 @@ export const TrialResponseWarningModal = ({
             <div className="space-y-1.5">
               <h2 className="text-lg font-semibold text-slate-900">
                 {isLimitReached
-                  ? t("workspace.settings.billing.trial_warning_250_title")
-                  : t("workspace.settings.billing.trial_warning_200_title")}
+                  ? t("workspace.settings.billing.response_warning_limit_reached_title")
+                  : t("workspace.settings.billing.response_warning_80_percent_title")}
               </h2>
               <p className="text-sm text-slate-500">
                 {isLimitReached
-                  ? t("workspace.settings.billing.trial_warning_250_description")
-                  : t("workspace.settings.billing.trial_warning_200_description")}
+                  ? t("workspace.settings.billing.response_warning_limit_reached_description", counts)
+                  : t("workspace.settings.billing.response_warning_80_percent_description", counts)}
               </p>
             </div>
           </div>

@@ -40,7 +40,7 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
   WEBAPP_URL: "https://app.formbricks.com",
 }));
 
-const send = (query = "?targetPlan=scale&targetInterval=monthly") =>
+const send = (query = "?targetPlan=pro&targetInterval=monthly") =>
   sendBillingRequest(GET, "upgrade-charge-preview", { method: "GET", query, intentKey: null });
 
 beforeEach(() => {
@@ -61,7 +61,7 @@ describe("GET /api/internal/organizations/{organizationId}/billing/upgrade-charg
     expect(mocks.previewImmediateUpgradeCharge).toHaveBeenCalledWith({
       organizationId: ORG_ID,
       customerId: "cus_1",
-      targetPlan: "scale",
+      targetPlan: "pro",
       targetInterval: "monthly",
     });
     expect(operationLimits()).toEqual([]);
@@ -85,6 +85,6 @@ describe("GET /api/internal/organizations/{organizationId}/billing/upgrade-charg
   });
 
   test("rejects an unknown query parameter", async () => {
-    expect((await send("?targetPlan=scale&targetInterval=monthly&extra=1")).status).toBe(400);
+    expect((await send("?targetPlan=pro&targetInterval=monthly&extra=1")).status).toBe(400);
   });
 });

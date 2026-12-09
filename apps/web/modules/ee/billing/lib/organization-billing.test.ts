@@ -2,7 +2,6 @@ import Stripe from "stripe";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
 import {
-  DEFAULT_PRO_TRIAL_DAYS,
   addOptimisticBillingFeature,
   applySetupCheckoutUpgrade,
   createPaidPlanCheckoutSession,
@@ -11,7 +10,6 @@ import {
   ensureStripeCustomerForOrganization,
   findOrganizationIdByStripeCustomerId,
   getOrganizationBillingWithReadThroughSync,
-  getProTrialDays,
   previewImmediateUpgradeCharge,
   reconcileCloudStripeSubscriptionsForOrganization,
   setOrganizationPaymentAttemptError,
@@ -75,7 +73,6 @@ const mocks = vi.hoisted(() => ({
   loggerInfo: vi.fn(),
   loggerError: vi.fn(),
   capturePostHogEvent: vi.fn(),
-  getPostHogFeatureFlag: vi.fn(),
   groupIdentifyPostHog: vi.fn(),
 }));
 
@@ -146,15 +143,19 @@ vi.mock("@/lib/posthog", () => ({
   groupIdentifyPostHog: mocks.groupIdentifyPostHog,
 }));
 
-vi.mock("@/lib/posthog/get-feature-flag", () => ({
-  getPostHogFeatureFlag: mocks.getPostHogFeatureFlag,
-}));
-
 vi.mock("./stripe-plan", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./stripe-plan")>();
   return {
     ...actual,
     getCloudPlanFromProduct: mocks.getCloudPlanFromProduct,
+    // Tests set the plan through getCloudPlanFromProduct; a product tagged only with the legacy
+    // `formbricks_plan` is a legacy plan, anything else of Free or Pro is on the current catalog.
+    getCloudPlanIdentityFromProduct: (product: unknown) => {
+      const plan = mocks.getCloudPlanFromProduct(product);
+      const metadata = (product as { metadata?: Record<string, string> } | null)?.metadata;
+      const isLegacyTagged = !!metadata?.formbricks_plan && !metadata.formbricks_catalog;
+      return { plan, catalog: (plan === "free" || plan === "pro") && !isLegacyTagged ? "Q4_26" : null };
+    },
   };
 });
 
@@ -234,7 +235,7 @@ describe("organization-billing", () => {
       data: [
         {
           id: "prod_hobby",
-          metadata: { formbricks_plan: "hobby" },
+          metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "free" },
           active: true,
           default_price: null,
         },
@@ -245,9 +246,9 @@ describe("organization-billing", () => {
       active: true,
       metadata:
         productId === "prod_hobby"
-          ? { formbricks_plan: "hobby" }
+          ? { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "free" }
           : productId === "prod_pro"
-            ? { formbricks_plan: "pro" }
+            ? { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" }
             : productId === "prod_scale"
               ? { formbricks_plan: "scale" }
               : {},
@@ -260,12 +261,17 @@ describe("organization-billing", () => {
           currency: "usd",
           unit_amount: 0,
           metadata: {
-            formbricks_plan: "hobby",
+            formbricks_catalog: "Q4_26",
+            formbricks_catalog_plan: "free",
             formbricks_price_kind: "base",
             formbricks_interval: "monthly",
           },
           recurring: { usage_type: "licensed", interval: "month" },
-          product: { id: "prod_hobby", active: true, metadata: { formbricks_plan: "hobby" } },
+          product: {
+            id: "prod_hobby",
+            active: true,
+            metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "free" },
+          },
         },
         {
           id: "price_pro_monthly",
@@ -273,12 +279,17 @@ describe("organization-billing", () => {
           currency: "usd",
           unit_amount: 8900,
           metadata: {
-            formbricks_plan: "pro",
+            formbricks_catalog: "Q4_26",
+            formbricks_catalog_plan: "pro",
             formbricks_price_kind: "base",
             formbricks_interval: "monthly",
           },
           recurring: { usage_type: "licensed", interval: "month" },
-          product: { id: "prod_pro", active: true, metadata: { formbricks_plan: "pro" } },
+          product: {
+            id: "prod_pro",
+            active: true,
+            metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+          },
         },
         {
           id: "price_pro_yearly",
@@ -286,12 +297,17 @@ describe("organization-billing", () => {
           currency: "usd",
           unit_amount: 89000,
           metadata: {
-            formbricks_plan: "pro",
+            formbricks_catalog: "Q4_26",
+            formbricks_catalog_plan: "pro",
             formbricks_price_kind: "base",
             formbricks_interval: "yearly",
           },
           recurring: { usage_type: "licensed", interval: "year" },
-          product: { id: "prod_pro", active: true, metadata: { formbricks_plan: "pro" } },
+          product: {
+            id: "prod_pro",
+            active: true,
+            metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+          },
         },
         {
           id: "price_pro_responses",
@@ -299,12 +315,17 @@ describe("organization-billing", () => {
           currency: "usd",
           unit_amount: 0,
           metadata: {
-            formbricks_plan: "pro",
+            formbricks_catalog: "Q4_26",
+            formbricks_catalog_plan: "pro",
             formbricks_price_kind: "responses",
             formbricks_interval: "monthly",
           },
           recurring: { usage_type: "metered", interval: "month" },
-          product: { id: "prod_pro", active: true, metadata: { formbricks_plan: "pro" } },
+          product: {
+            id: "prod_pro",
+            active: true,
+            metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+          },
         },
         {
           id: "price_scale_monthly",
@@ -356,12 +377,17 @@ describe("organization-billing", () => {
           currency: "usd",
           unit_amount: 0,
           metadata: {
-            formbricks_plan: "hobby",
+            formbricks_catalog: "Q4_26",
+            formbricks_catalog_plan: "free",
             formbricks_price_kind: "base",
             formbricks_interval: "monthly",
           },
           recurring: { usage_type: "licensed", interval: "month" },
-          product: { id: "prod_hobby", active: true, metadata: { formbricks_plan: "hobby" } },
+          product: {
+            id: "prod_hobby",
+            active: true,
+            metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "free" },
+          },
         },
         price_pro_monthly: {
           id: "price_pro_monthly",
@@ -369,12 +395,17 @@ describe("organization-billing", () => {
           currency: "usd",
           unit_amount: 8900,
           metadata: {
-            formbricks_plan: "pro",
+            formbricks_catalog: "Q4_26",
+            formbricks_catalog_plan: "pro",
             formbricks_price_kind: "base",
             formbricks_interval: "monthly",
           },
           recurring: { usage_type: "licensed", interval: "month" },
-          product: { id: "prod_pro", active: true, metadata: { formbricks_plan: "pro" } },
+          product: {
+            id: "prod_pro",
+            active: true,
+            metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+          },
         },
         price_pro_responses: {
           id: "price_pro_responses",
@@ -382,12 +413,17 @@ describe("organization-billing", () => {
           currency: "usd",
           unit_amount: 0,
           metadata: {
-            formbricks_plan: "pro",
+            formbricks_catalog: "Q4_26",
+            formbricks_catalog_plan: "pro",
             formbricks_price_kind: "responses",
             formbricks_interval: "monthly",
           },
           recurring: { usage_type: "metered", interval: "month" },
-          product: { id: "prod_pro", active: true, metadata: { formbricks_plan: "pro" } },
+          product: {
+            id: "prod_pro",
+            active: true,
+            metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+          },
         },
       };
       const price = pricesById[priceId];
@@ -578,11 +614,16 @@ describe("organization-billing", () => {
                   price: {
                     id: "price_pro_monthly",
                     metadata: {
-                      formbricks_plan: "pro",
+                      formbricks_catalog: "Q4_26",
+                      formbricks_catalog_plan: "pro",
                       formbricks_price_kind: "base",
                       formbricks_interval: "monthly",
                     },
-                    product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
+                    product: {
+                      id: "prod_pro",
+                      metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                      active: true,
+                    },
                     recurring: { usage_type: "licensed", interval: "month" },
                   },
                 },
@@ -632,11 +673,16 @@ describe("organization-billing", () => {
                 price: {
                   id: "price_pro_monthly",
                   metadata: {
-                    formbricks_plan: "pro",
+                    formbricks_catalog: "Q4_26",
+                    formbricks_catalog_plan: "pro",
                     formbricks_price_kind: "base",
                     formbricks_interval: "monthly",
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                    active: true,
+                  },
                   recurring: { usage_type: "licensed", interval: "month" },
                 },
               },
@@ -658,7 +704,7 @@ describe("organization-billing", () => {
     );
   });
 
-  test("syncOrganizationBillingFromStripe stores hobby plan when customer has no active subscription", async () => {
+  test("syncOrganizationBillingFromStripe stores the Free plan of the current catalog when customer has no active subscription", async () => {
     mocks.prismaOrganizationBillingFindUnique.mockResolvedValue({
       stripeCustomerId: "cus_1",
       limits: {
@@ -680,7 +726,8 @@ describe("organization-billing", () => {
       data: expect.objectContaining({
         stripeCustomerId: "cus_1",
         stripe: expect.objectContaining({
-          plan: "hobby",
+          plan: "free",
+          catalog: "Q4_26",
           subscriptionStatus: null,
           subscriptionId: null,
           features: [],
@@ -688,7 +735,7 @@ describe("organization-billing", () => {
         }),
       }),
     });
-    expect(result?.stripe?.plan).toBe("hobby");
+    expect(result?.stripe?.plan).toBe("free");
     expect(result?.stripe?.subscriptionStatus).toBeNull();
   });
 
@@ -698,7 +745,7 @@ describe("organization-billing", () => {
       limits: { workspaces: 3, monthly: { responses: 1500 } },
       usageCycleAnchor: new Date(),
       stripe: {
-        // Snapshot says "pro"; Stripe (no subscription) resolves to "hobby" → plan changed.
+        // Snapshot says "pro"; Stripe (no subscription) resolves to "free" → plan changed.
         plan: "pro",
         lastSyncedEventId: null,
         paymentAttemptError: {
@@ -728,7 +775,7 @@ describe("organization-billing", () => {
       limits: { workspaces: 3, monthly: { responses: 1500 } },
       usageCycleAnchor: new Date(),
       stripe: {
-        plan: "hobby",
+        plan: "free",
         lastSyncedEventId: null,
         paymentAttemptError: {
           type: "failed_invoice",
@@ -762,9 +809,9 @@ describe("organization-billing", () => {
       stripeCustomerId: "cus_1",
       limits: { workspaces: 3, monthly: { responses: 1500 } },
       usageCycleAnchor: new Date(),
-      // No subscription resolves back to "hobby", so this staleness-triggered sync
+      // No subscription resolves back to Free, so this staleness-triggered sync
       // observes no settlement and must not dismiss the unresolved failure.
-      stripe: { plan: "hobby", lastSyncedEventId: null, paymentAttemptError },
+      stripe: { plan: "free", catalog: "Q4_26", lastSyncedEventId: null, paymentAttemptError },
     });
     mocks.subscriptionsList.mockResolvedValue({ data: [] });
     mocks.entitlementsList.mockResolvedValue({ data: [], has_more: false });
@@ -899,7 +946,10 @@ describe("organization-billing", () => {
               {
                 price: {
                   metadata: {},
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" } },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                  },
                   recurring: { usage_type: "licensed", interval: "year" },
                 },
               },
@@ -989,7 +1039,10 @@ describe("organization-billing", () => {
               {
                 price: {
                   metadata: {},
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" } },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                  },
                   recurring: { usage_type: "licensed", interval: "year" },
                 },
               },
@@ -1054,11 +1107,16 @@ describe("organization-billing", () => {
                 price: {
                   id: "price_pro_monthly",
                   metadata: {
-                    formbricks_plan: "pro",
+                    formbricks_catalog: "Q4_26",
+                    formbricks_catalog_plan: "pro",
                     formbricks_price_kind: "base",
                     formbricks_interval: "monthly",
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                    active: true,
+                  },
                   recurring: { usage_type: "licensed", interval: "month" },
                 },
               },
@@ -1068,11 +1126,16 @@ describe("organization-billing", () => {
                 price: {
                   id: "price_pro_responses",
                   metadata: {
-                    formbricks_plan: "pro",
+                    formbricks_catalog: "Q4_26",
+                    formbricks_catalog_plan: "pro",
                     formbricks_price_kind: "responses",
                     formbricks_interval: "monthly",
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                    active: true,
+                  },
                   recurring: { usage_type: "metered", interval: "month" },
                 },
               },
@@ -1101,7 +1164,7 @@ describe("organization-billing", () => {
     const result = await switchOrganizationToCloudPlan({
       organizationId: "org_1",
       customerId: "cus_1",
-      targetPlan: "hobby",
+      targetPlan: "free",
       targetInterval: "monthly",
     });
 
@@ -1109,7 +1172,7 @@ describe("organization-billing", () => {
       mode: "scheduled",
       pendingChange: {
         type: "plan_change",
-        targetPlan: "hobby",
+        targetPlan: "free",
         targetInterval: "monthly",
         effectiveAt: new Date(1742515200 * 1000).toISOString(),
       },
@@ -1136,7 +1199,7 @@ describe("organization-billing", () => {
             items: [{ price: "price_hobby_monthly", quantity: 1 }],
             metadata: {
               organizationId: "org_1",
-              targetPlan: "hobby",
+              targetPlan: "free",
               targetInterval: "monthly",
             },
           },
@@ -1153,7 +1216,7 @@ describe("organization-billing", () => {
           hasPaymentMethod: true,
           pendingChange: {
             type: "plan_change",
-            targetPlan: "hobby",
+            targetPlan: "free",
             targetInterval: "monthly",
             effectiveAt: new Date(1742515200 * 1000).toISOString(),
           },
@@ -1183,11 +1246,16 @@ describe("organization-billing", () => {
                 price: {
                   id: "price_pro_monthly",
                   metadata: {
-                    formbricks_plan: "pro",
+                    formbricks_catalog: "Q4_26",
+                    formbricks_catalog_plan: "pro",
                     formbricks_price_kind: "base",
                     formbricks_interval: "monthly",
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                    active: true,
+                  },
                   recurring: { usage_type: "licensed", interval: "month" },
                 },
               },
@@ -1218,7 +1286,7 @@ describe("organization-billing", () => {
     const result = await switchOrganizationToCloudPlan({
       organizationId: "org_1",
       customerId: "cus_1",
-      targetPlan: "hobby",
+      targetPlan: "free",
       targetInterval: "monthly",
     });
 
@@ -1279,11 +1347,16 @@ describe("organization-billing", () => {
                 price: {
                   id: "price_pro_monthly",
                   metadata: {
-                    formbricks_plan: "pro",
+                    formbricks_catalog: "Q4_26",
+                    formbricks_catalog_plan: "pro",
                     formbricks_price_kind: "base",
                     formbricks_interval: "monthly",
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                    active: true,
+                  },
                   recurring: { usage_type: "licensed", interval: "month" },
                 },
               },
@@ -1308,7 +1381,7 @@ describe("organization-billing", () => {
     const result = await switchOrganizationToCloudPlan({
       organizationId: "org_1",
       customerId: "cus_1",
-      targetPlan: "hobby",
+      targetPlan: "free",
       targetInterval: "monthly",
     });
 
@@ -1351,11 +1424,16 @@ describe("organization-billing", () => {
                 price: {
                   id: "price_pro_monthly",
                   metadata: {
-                    formbricks_plan: "pro",
+                    formbricks_catalog: "Q4_26",
+                    formbricks_catalog_plan: "pro",
                     formbricks_price_kind: "base",
                     formbricks_interval: "monthly",
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                    active: true,
+                  },
                   recurring: { usage_type: "licensed", interval: "month" },
                 },
               },
@@ -1386,7 +1464,7 @@ describe("organization-billing", () => {
       switchOrganizationToCloudPlan({
         organizationId: "org_1",
         customerId: "cus_1",
-        targetPlan: "scale",
+        targetPlan: "pro",
         targetInterval: "monthly",
       })
     ).rejects.toThrow("payment_method_required");
@@ -1416,11 +1494,16 @@ describe("organization-billing", () => {
                 price: {
                   id: "price_pro_monthly",
                   metadata: {
-                    formbricks_plan: "pro",
+                    formbricks_catalog: "Q4_26",
+                    formbricks_catalog_plan: "pro",
                     formbricks_price_kind: "base",
                     formbricks_interval: "monthly",
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                    active: true,
+                  },
                   recurring: { usage_type: "licensed", interval: "month" },
                 },
               },
@@ -1450,7 +1533,7 @@ describe("organization-billing", () => {
     const result = await switchOrganizationToCloudPlan({
       organizationId: "org_1",
       customerId: "cus_1",
-      targetPlan: "hobby",
+      targetPlan: "free",
       targetInterval: "monthly",
     });
 
@@ -1495,11 +1578,16 @@ describe("organization-billing", () => {
                 price: {
                   id: "price_pro_monthly",
                   metadata: {
-                    formbricks_plan: "pro",
+                    formbricks_catalog: "Q4_26",
+                    formbricks_catalog_plan: "pro",
                     formbricks_price_kind: "base",
                     formbricks_interval: "monthly",
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                    active: true,
+                  },
                   recurring: { usage_type: "licensed", interval: "month" },
                 },
               },
@@ -1530,7 +1618,7 @@ describe("organization-billing", () => {
     const result = await switchOrganizationToCloudPlan({
       organizationId: "org_1",
       customerId: "cus_1",
-      targetPlan: "scale",
+      targetPlan: "pro",
       targetInterval: "monthly",
     });
 
@@ -1575,11 +1663,16 @@ describe("organization-billing", () => {
                 price: {
                   id: "price_pro_monthly",
                   metadata: {
-                    formbricks_plan: "pro",
+                    formbricks_catalog: "Q4_26",
+                    formbricks_catalog_plan: "pro",
                     formbricks_price_kind: "base",
                     formbricks_interval: "monthly",
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                    active: true,
+                  },
                   recurring: { usage_type: "licensed", interval: "month" },
                 },
               },
@@ -1648,11 +1741,16 @@ describe("organization-billing", () => {
                 price: {
                   id: "price_pro_monthly",
                   metadata: {
-                    formbricks_plan: "pro",
+                    formbricks_catalog: "Q4_26",
+                    formbricks_catalog_plan: "pro",
                     formbricks_price_kind: "base",
                     formbricks_interval: "monthly",
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                    active: true,
+                  },
                   recurring: { usage_type: "licensed", interval: "month" },
                 },
               },
@@ -1673,7 +1771,7 @@ describe("organization-billing", () => {
         hasPaymentMethod: true,
         pendingChange: {
           type: "plan_change",
-          targetPlan: "hobby",
+          targetPlan: "free",
           targetInterval: "monthly",
           effectiveAt: "2026-08-11T00:00:00.000Z",
         },
@@ -1732,11 +1830,16 @@ describe("organization-billing", () => {
                 price: {
                   id: "price_pro_monthly",
                   metadata: {
-                    formbricks_plan: "pro",
+                    formbricks_catalog: "Q4_26",
+                    formbricks_catalog_plan: "pro",
                     formbricks_price_kind: "base",
                     formbricks_interval: "monthly",
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                    active: true,
+                  },
                   recurring: { usage_type: "licensed", interval: "month" },
                 },
               },
@@ -1757,7 +1860,7 @@ describe("organization-billing", () => {
         hasPaymentMethod: true,
         pendingChange: {
           type: "plan_change",
-          targetPlan: "hobby",
+          targetPlan: "free",
           targetInterval: "monthly",
           effectiveAt: "2026-08-11T00:00:00.000Z",
         },
@@ -1811,11 +1914,16 @@ describe("organization-billing", () => {
                 price: {
                   id: "price_pro_monthly",
                   metadata: {
-                    formbricks_plan: "pro",
+                    formbricks_catalog: "Q4_26",
+                    formbricks_catalog_plan: "pro",
                     formbricks_price_kind: "base",
                     formbricks_interval: "monthly",
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                    active: true,
+                  },
                   recurring: { usage_type: "licensed", interval: "month" },
                 },
               },
@@ -1980,11 +2088,16 @@ describe("organization-billing", () => {
                 price: {
                   id: "price_pro_monthly",
                   metadata: {
-                    formbricks_plan: "pro",
+                    formbricks_catalog: "Q4_26",
+                    formbricks_catalog_plan: "pro",
                     formbricks_price_kind: "base",
                     formbricks_interval: "monthly",
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                    active: true,
+                  },
                   recurring: { usage_type: "licensed", interval: "month" },
                 },
               },
@@ -1998,7 +2111,7 @@ describe("organization-billing", () => {
     const preview = await previewImmediateUpgradeCharge({
       organizationId: "org_1",
       customerId: "cus_1",
-      targetPlan: "scale",
+      targetPlan: "pro",
       targetInterval: "monthly",
     });
 
@@ -2016,7 +2129,7 @@ describe("organization-billing", () => {
     await previewImmediateUpgradeCharge({
       organizationId: "org_1",
       customerId: "cus_1",
-      targetPlan: "scale",
+      targetPlan: "pro",
       targetInterval: "monthly",
     });
 
@@ -2024,8 +2137,12 @@ describe("organization-billing", () => {
     expect(previewArgs.subscription_details).toMatchObject({ trial_end: "now", cancel_at: "" });
   });
 
-  // Shared fixture: an active, paid Pro subscription with a card on file.
-  const setupActiveProSubscription = () => {
+  // Shared fixture: an active Free subscription with a card on file, so Pro is an immediate upgrade.
+  const setupActiveFreeSubscription = () => {
+    mocks.getCloudPlanFromProduct.mockImplementation((product: { id?: string } | string) => {
+      const productId = typeof product === "string" ? product : product.id;
+      return productId === "prod_hobby" ? "free" : "pro";
+    });
     mocks.subscriptionsList.mockResolvedValue({
       data: [
         {
@@ -2038,31 +2155,22 @@ describe("organization-billing", () => {
           items: {
             data: [
               {
-                id: "si_pro_base",
+                id: "si_free_base",
                 current_period_end: 1742515200,
                 price: {
-                  id: "price_pro_monthly",
+                  id: "price_hobby_monthly",
                   metadata: {
-                    formbricks_plan: "pro",
+                    formbricks_catalog: "Q4_26",
+                    formbricks_catalog_plan: "free",
                     formbricks_price_kind: "base",
                     formbricks_interval: "monthly",
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
-                  recurring: { usage_type: "licensed", interval: "month" },
-                },
-              },
-              {
-                id: "si_pro_responses",
-                current_period_end: 1742515200,
-                price: {
-                  id: "price_pro_responses",
-                  metadata: {
-                    formbricks_plan: "pro",
-                    formbricks_price_kind: "responses",
-                    formbricks_interval: "monthly",
+                  product: {
+                    id: "prod_hobby",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "free" },
+                    active: true,
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
-                  recurring: { usage_type: "metered", interval: "month" },
+                  recurring: { usage_type: "licensed", interval: "month" },
                 },
               },
             ],
@@ -2072,16 +2180,12 @@ describe("organization-billing", () => {
     });
     mocks.prismaOrganizationBillingFindUnique.mockResolvedValue({
       stripeCustomerId: "cus_1",
-      limits: {
-        workspaces: 3,
-        monthly: {
-          responses: 1500,
-        },
-      },
+      limits: { workspaces: 1, monthly: { responses: 100 } },
       usageCycleAnchor: new Date(),
       stripe: {
         subscriptionId: "sub_1",
-        plan: "pro",
+        plan: "free",
+        catalog: "Q4_26",
         interval: "monthly",
         hasPaymentMethod: true,
       },
@@ -2089,12 +2193,12 @@ describe("organization-billing", () => {
   };
 
   test("switchOrganizationToCloudPlan uses pending_if_incomplete for immediate upgrades so the plan is granted only once paid", async () => {
-    setupActiveProSubscription();
+    setupActiveFreeSubscription();
 
     await switchOrganizationToCloudPlan({
       organizationId: "org_1",
       customerId: "cus_1",
-      targetPlan: "scale",
+      targetPlan: "pro",
       targetInterval: "monthly",
     });
 
@@ -2108,7 +2212,7 @@ describe("organization-billing", () => {
   });
 
   test("an immediate upgrade Stripe refuses with a card error is refused with the card's reason", async () => {
-    setupActiveProSubscription();
+    setupActiveFreeSubscription();
     mocks.subscriptionsUpdate.mockRejectedValue(
       Object.assign(new Error("Your card has expired."), { type: "StripeCardError", code: "expired_card" })
     );
@@ -2117,7 +2221,7 @@ describe("organization-billing", () => {
       switchOrganizationToCloudPlan({
         organizationId: "org_1",
         customerId: "cus_1",
-        targetPlan: "scale",
+        targetPlan: "pro",
         targetInterval: "monthly",
       })
     ).rejects.toMatchObject({ name: "OperationNotAllowedError", message: "card_expired" });
@@ -2188,7 +2292,7 @@ describe("organization-billing", () => {
         hasPaymentMethod: true,
         pendingChange: {
           type: "plan_change",
-          targetPlan: "hobby",
+          targetPlan: "free",
           targetInterval: "monthly",
           effectiveAt: new Date(1742515200 * 1000).toISOString(),
         },
@@ -2235,11 +2339,16 @@ describe("organization-billing", () => {
                 price: {
                   id: "price_pro_monthly",
                   metadata: {
-                    formbricks_plan: "pro",
+                    formbricks_catalog: "Q4_26",
+                    formbricks_catalog_plan: "pro",
                     formbricks_price_kind: "base",
                     formbricks_interval: "monthly",
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                    active: true,
+                  },
                   recurring: { usage_type: "licensed", interval: "month" },
                 },
               },
@@ -2284,11 +2393,16 @@ describe("organization-billing", () => {
                 price: {
                   id: "price_pro_monthly",
                   metadata: {
-                    formbricks_plan: "pro",
+                    formbricks_catalog: "Q4_26",
+                    formbricks_catalog_plan: "pro",
                     formbricks_price_kind: "base",
                     formbricks_interval: "monthly",
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                    active: true,
+                  },
                   recurring: { usage_type: "licensed", interval: "month" },
                 },
               },
@@ -2298,11 +2412,16 @@ describe("organization-billing", () => {
                 price: {
                   id: "price_pro_responses",
                   metadata: {
-                    formbricks_plan: "pro",
+                    formbricks_catalog: "Q4_26",
+                    formbricks_catalog_plan: "pro",
                     formbricks_price_kind: "responses",
                     formbricks_interval: "monthly",
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                    active: true,
+                  },
                   recurring: { usage_type: "metered", interval: "month" },
                 },
               },
@@ -2333,7 +2452,7 @@ describe("organization-billing", () => {
       switchOrganizationToCloudPlan({
         organizationId: "org_1",
         customerId: "cus_1",
-        targetPlan: "hobby",
+        targetPlan: "free",
         targetInterval: "monthly",
       })
     ).rejects.toThrow("stripe update failed");
@@ -2408,7 +2527,7 @@ describe("organization-billing", () => {
         hasPaymentMethod: true,
         pendingChange: {
           type: "plan_change",
-          targetPlan: "hobby",
+          targetPlan: "free",
           targetInterval: "monthly",
           effectiveAt: new Date(1742515200 * 1000).toISOString(),
         },
@@ -2449,11 +2568,16 @@ describe("organization-billing", () => {
                 price: {
                   id: "price_pro_monthly",
                   metadata: {
-                    formbricks_plan: "pro",
+                    formbricks_catalog: "Q4_26",
+                    formbricks_catalog_plan: "pro",
                     formbricks_price_kind: "base",
                     formbricks_interval: "monthly",
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                    active: true,
+                  },
                   recurring: { usage_type: "licensed", interval: "month" },
                 },
               },
@@ -2463,11 +2587,16 @@ describe("organization-billing", () => {
                 price: {
                   id: "price_pro_responses",
                   metadata: {
-                    formbricks_plan: "pro",
+                    formbricks_catalog: "Q4_26",
+                    formbricks_catalog_plan: "pro",
                     formbricks_price_kind: "responses",
                     formbricks_interval: "monthly",
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                    active: true,
+                  },
                   recurring: { usage_type: "metered", interval: "month" },
                 },
               },
@@ -2498,7 +2627,7 @@ describe("organization-billing", () => {
       switchOrganizationToCloudPlan({
         organizationId: "org_1",
         customerId: "cus_1",
-        targetPlan: "hobby",
+        targetPlan: "free",
         targetInterval: "monthly",
       })
     ).rejects.toThrow("stripe update failed");
@@ -2515,6 +2644,7 @@ describe("organization-billing", () => {
   });
 
   test("switchOrganizationToCloudPlan preserves an existing schedule when an immediate upgrade fails", async () => {
+    mocks.getCloudPlanFromProduct.mockReturnValue("free");
     mocks.subscriptionsList.mockResolvedValue({
       data: [
         {
@@ -2527,31 +2657,22 @@ describe("organization-billing", () => {
           items: {
             data: [
               {
-                id: "si_pro_base",
+                id: "si_free_base",
                 current_period_end: 1742515200,
                 price: {
-                  id: "price_pro_monthly",
+                  id: "price_hobby_monthly",
                   metadata: {
-                    formbricks_plan: "pro",
+                    formbricks_catalog: "Q4_26",
+                    formbricks_catalog_plan: "free",
                     formbricks_price_kind: "base",
                     formbricks_interval: "monthly",
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
-                  recurring: { usage_type: "licensed", interval: "month" },
-                },
-              },
-              {
-                id: "si_pro_responses",
-                current_period_end: 1742515200,
-                price: {
-                  id: "price_pro_responses",
-                  metadata: {
-                    formbricks_plan: "pro",
-                    formbricks_price_kind: "responses",
-                    formbricks_interval: "monthly",
+                  product: {
+                    id: "prod_hobby",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "free" },
+                    active: true,
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
-                  recurring: { usage_type: "metered", interval: "month" },
+                  recurring: { usage_type: "licensed", interval: "month" },
                 },
               },
             ],
@@ -2565,7 +2686,7 @@ describe("organization-billing", () => {
       switchOrganizationToCloudPlan({
         organizationId: "org_1",
         customerId: "cus_1",
-        targetPlan: "scale",
+        targetPlan: "pro",
         targetInterval: "monthly",
       })
     ).rejects.toThrow("stripe update failed");
@@ -2592,11 +2713,16 @@ describe("organization-billing", () => {
                 price: {
                   id: "price_pro_monthly",
                   metadata: {
-                    formbricks_plan: "pro",
+                    formbricks_catalog: "Q4_26",
+                    formbricks_catalog_plan: "pro",
                     formbricks_price_kind: "base",
                     formbricks_interval: "monthly",
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                    active: true,
+                  },
                   recurring: { usage_type: "licensed", interval: "month" },
                 },
               },
@@ -2631,7 +2757,7 @@ describe("organization-billing", () => {
       switchOrganizationToCloudPlan({
         organizationId: "org_1",
         customerId: "cus_1",
-        targetPlan: "hobby",
+        targetPlan: "free",
         targetInterval: "monthly",
       })
     ).rejects.toThrow("current phase has no end date");
@@ -2659,11 +2785,16 @@ describe("organization-billing", () => {
                 price: {
                   id: "price_pro_monthly",
                   metadata: {
-                    formbricks_plan: "pro",
+                    formbricks_catalog: "Q4_26",
+                    formbricks_catalog_plan: "pro",
                     formbricks_price_kind: "base",
                     formbricks_interval: "monthly",
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                    active: true,
+                  },
                   recurring: { usage_type: "licensed", interval: "month" },
                 },
               },
@@ -2715,11 +2846,16 @@ describe("organization-billing", () => {
                 price: {
                   id: "price_pro_monthly",
                   metadata: {
-                    formbricks_plan: "pro",
+                    formbricks_catalog: "Q4_26",
+                    formbricks_catalog_plan: "pro",
                     formbricks_price_kind: "base",
                     formbricks_interval: "monthly",
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                    active: true,
+                  },
                   recurring: { usage_type: "licensed", interval: "month" },
                 },
               },
@@ -2774,11 +2910,16 @@ describe("organization-billing", () => {
                 price: {
                   id: "price_pro_monthly",
                   metadata: {
-                    formbricks_plan: "pro",
+                    formbricks_catalog: "Q4_26",
+                    formbricks_catalog_plan: "pro",
                     formbricks_price_kind: "base",
                     formbricks_interval: "monthly",
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                    active: true,
+                  },
                   recurring: { usage_type: "licensed", interval: "month" },
                 },
               },
@@ -2802,7 +2943,7 @@ describe("organization-billing", () => {
         interval: "monthly",
         pendingChange: {
           type: "plan_change",
-          targetPlan: "hobby",
+          targetPlan: "free",
           targetInterval: "monthly",
           effectiveAt: new Date(1742515200 * 1000).toISOString(),
         },
@@ -2921,11 +3062,15 @@ describe("organization-billing", () => {
                 price: {
                   id: "price_pro_monthly",
                   metadata: {
-                    formbricks_plan: "pro",
+                    formbricks_catalog: "Q4_26",
+                    formbricks_catalog_plan: "pro",
                     formbricks_price_kind: "base",
                     formbricks_interval: "monthly",
                   },
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" } },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                  },
                   recurring: { usage_type: "licensed", interval: "month" },
                 },
               },
@@ -2976,7 +3121,7 @@ describe("organization-billing", () => {
           plan: "pro",
           pendingChange: {
             type: "plan_change",
-            targetPlan: "hobby",
+            targetPlan: "free",
             targetInterval: "monthly",
             effectiveAt: new Date(1742515200 * 1000).toISOString(),
           },
@@ -2986,7 +3131,7 @@ describe("organization-billing", () => {
     });
     expect(result?.stripe?.pendingChange).toEqual({
       type: "plan_change",
-      targetPlan: "hobby",
+      targetPlan: "free",
       targetInterval: "monthly",
       effectiveAt: new Date(1742515200 * 1000).toISOString(),
     });
@@ -3061,7 +3206,10 @@ describe("organization-billing", () => {
               {
                 price: {
                   metadata: {},
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" } },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                  },
                   recurring: { usage_type: "licensed", interval: "month" },
                 },
               },
@@ -3081,11 +3229,11 @@ describe("organization-billing", () => {
     expect(result?.stripe?.features).toEqual(["workspace-limit-5"]);
   });
 
-  test("syncOrganizationBillingFromStripe prefers higher-tier active subscription over hobby", async () => {
+  test("syncOrganizationBillingFromStripe prefers higher-tier active subscription over Free", async () => {
     mocks.getCloudPlanFromProduct.mockImplementation(
-      (product: { metadata?: { formbricks_plan?: string } }) => {
-        if (product.metadata?.formbricks_plan === "hobby") return "hobby";
-        if (product.metadata?.formbricks_plan === "pro") return "pro";
+      (product: { metadata?: { formbricks_catalog_plan?: string } }) => {
+        if (product.metadata?.formbricks_catalog_plan === "free") return "free";
+        if (product.metadata?.formbricks_catalog_plan === "pro") return "pro";
         return "unknown";
       }
     );
@@ -3112,7 +3260,10 @@ describe("organization-billing", () => {
               {
                 price: {
                   metadata: {},
-                  product: { id: "prod_hobby", metadata: { formbricks_plan: "hobby" } },
+                  product: {
+                    id: "prod_hobby",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "free" },
+                  },
                   recurring: { usage_type: "licensed", interval: "month" },
                 },
               },
@@ -3129,7 +3280,10 @@ describe("organization-billing", () => {
               {
                 price: {
                   metadata: {},
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" } },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                  },
                   recurring: { usage_type: "licensed", interval: "month" },
                 },
               },
@@ -3197,7 +3351,7 @@ describe("organization-billing", () => {
     }[] = [
       {
         name: "emits subscription_started on first paid activation",
-        existingStripe: { plan: "hobby", subscriptionStatus: null },
+        existingStripe: { plan: "free", subscriptionStatus: null },
         incoming: { plan: "pro", status: "active" },
         expectedEvent: "subscription_started",
         expectedPlan: "pro",
@@ -3304,7 +3458,7 @@ describe("organization-billing", () => {
 
       const result = await syncOrganizationBillingFromStripe("org_1", { id: "evt_1", created: 1739923300 });
 
-      expect(result?.stripe?.plan).toBe("hobby");
+      expect(result?.stripe?.plan).toBe("free");
       expect(mocks.prismaOrganizationBillingUpdate).toHaveBeenCalled();
       expect(mocks.capturePostHogEvent).not.toHaveBeenCalled();
       expect(mocks.loggerError).toHaveBeenCalledWith(
@@ -3489,7 +3643,7 @@ describe("organization-billing", () => {
     await vi.waitFor(() => expect(mocks.cacheDel).toHaveBeenCalledWith(["billing-cache-key"]));
     expect(mocks.prismaOrganizationBillingUpdate).toHaveBeenCalledWith({
       where: { organizationId: "org_1" },
-      data: expect.objectContaining({ stripe: expect.objectContaining({ plan: "hobby" }) }),
+      data: expect.objectContaining({ stripe: expect.objectContaining({ plan: "free", catalog: "Q4_26" }) }),
     });
     await vi.waitFor(() => expect(mocks.cacheRunRedisOperation).toHaveBeenCalledTimes(1));
     expect(mocks.loggerWarn).not.toHaveBeenCalled();
@@ -3598,7 +3752,8 @@ describe("organization-billing", () => {
       data: expect.objectContaining({
         stripeCustomerId: "cus_new",
         stripe: expect.objectContaining({
-          plan: "hobby",
+          plan: "free",
+          catalog: "Q4_26",
           subscriptionStatus: null,
           subscriptionId: null,
         }),
@@ -3608,9 +3763,9 @@ describe("organization-billing", () => {
 
   test("reconcileCloudStripeSubscriptionsForOrganization cancels hobby when paid subscription is active", async () => {
     mocks.getCloudPlanFromProduct.mockImplementation(
-      (product: { metadata?: { formbricks_plan?: string } }) => {
-        if (product.metadata?.formbricks_plan === "hobby") return "hobby";
-        if (product.metadata?.formbricks_plan === "pro") return "pro";
+      (product: { metadata?: { formbricks_catalog_plan?: string } }) => {
+        if (product.metadata?.formbricks_catalog_plan === "free") return "free";
+        if (product.metadata?.formbricks_catalog_plan === "pro") return "pro";
         return "unknown";
       }
     );
@@ -3636,7 +3791,10 @@ describe("organization-billing", () => {
               {
                 price: {
                   metadata: {},
-                  product: { id: "prod_hobby", metadata: { formbricks_plan: "hobby" } },
+                  product: {
+                    id: "prod_hobby",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "free" },
+                  },
                 },
               },
             ],
@@ -3651,7 +3809,10 @@ describe("organization-billing", () => {
               {
                 price: {
                   metadata: {},
-                  product: { id: "prod_pro", metadata: { formbricks_plan: "pro" } },
+                  product: {
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                  },
                 },
               },
             ],
@@ -3853,27 +4014,6 @@ describe("organization-billing", () => {
     });
   });
 
-  describe("getProTrialDays", () => {
-    test("returns the default trial length when the A/B test flag is not the test variant", async () => {
-      mocks.getPostHogFeatureFlag.mockResolvedValue(false);
-
-      const result = await getProTrialDays("org_1");
-
-      expect(mocks.getPostHogFeatureFlag).toHaveBeenCalledWith("org_1", "a-b_billing_shorten-trial-days", {
-        organizationId: "org_1",
-      });
-      expect(result).toBe(14);
-    });
-
-    test("returns the shortened trial length when the A/B test variant is active", async () => {
-      mocks.getPostHogFeatureFlag.mockResolvedValue("test");
-
-      const result = await getProTrialDays("org_1");
-
-      expect(result).toBe(7);
-    });
-  });
-
   describe("createProTrialSubscription", () => {
     beforeEach(() => {
       mocks.customersRetrieve.mockResolvedValue({
@@ -3883,9 +4023,7 @@ describe("organization-billing", () => {
       });
     });
 
-    // The trial length only reaches Stripe through `trial_end`. Assert on the Stripe call itself:
-    // every other test mocks this function away, so a hardcoded value here would be the A/B test
-    // silently running a 14-day trial for both arms while PostHog reports 7.
+    // The trial length only reaches Stripe through `trial_end`, so assert on the Stripe call itself.
     describe("trial end", () => {
       const nowMs = Date.UTC(2026, 9, 23, 15, 41, 2);
       const nowUnix = Math.floor(nowMs / 1000);
@@ -3898,8 +4036,8 @@ describe("organization-billing", () => {
         vi.useRealTimers();
       });
 
-      test("sends the resolved trial length to Stripe as trial_end", async () => {
-        await createProTrialSubscription("org_1", "cus_1", 7);
+      test("gives every organization a 7-day trial", async () => {
+        await createProTrialSubscription("org_1", "cus_1");
 
         expect(mocks.subscriptionsCreate).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -3911,19 +4049,10 @@ describe("organization-billing", () => {
         );
       });
 
-      test("defaults to the 14-day trial when no trial length is passed", async () => {
-        await createProTrialSubscription("org_1", "cus_1");
-
-        expect(mocks.subscriptionsCreate).toHaveBeenCalledWith(
-          expect.objectContaining({ trial_end: nowUnix + DEFAULT_PRO_TRIAL_DAYS * 86_400 }),
-          { idempotencyKey: "create-pro-trial-org_1" }
-        );
-      });
-
       // ENG-4035: a card on file must not turn the free trial into a paid invoice. The subscription
       // cancels at the exact second the trial ends (any gap is billed), so Stripe never invoices Pro.
       test("cancels the subscription at the exact trial end so expiry never bills Pro", async () => {
-        await createProTrialSubscription("org_1", "cus_1", 7);
+        await createProTrialSubscription("org_1", "cus_1");
 
         const [createArgs] = mocks.subscriptionsCreate.mock.calls[0];
         expect(createArgs).toMatchObject({
@@ -3956,7 +4085,7 @@ describe("organization-billing", () => {
           data: [{ id: "sub_trial", status: "trialing", metadata: { organizationId: "org_1" } }],
         });
 
-        await expect(createProTrialSubscription("org_1", "cus_1", 7)).resolves.toBeUndefined();
+        await expect(createProTrialSubscription("org_1", "cus_1")).resolves.toBeUndefined();
         expect(mocks.subscriptionsList).toHaveBeenCalledWith(
           expect.objectContaining({ customer: "cus_1", status: "trialing" })
         );
@@ -3967,7 +4096,7 @@ describe("organization-billing", () => {
           data: [{ id: "sub_other", status: "trialing", metadata: { organizationId: "org_2" } }],
         });
 
-        await expect(createProTrialSubscription("org_1", "cus_1", 7)).rejects.toBeInstanceOf(
+        await expect(createProTrialSubscription("org_1", "cus_1")).rejects.toBeInstanceOf(
           Stripe.errors.StripeIdempotencyError
         );
       });
@@ -3984,7 +4113,7 @@ describe("organization-billing", () => {
         ],
       });
 
-      await expect(createProTrialSubscription("org_1", "cus_1", 7)).rejects.toThrow("trial_already_used");
+      await expect(createProTrialSubscription("org_1", "cus_1")).rejects.toThrow("trial_already_used");
       expect(mocks.subscriptionsCreate).not.toHaveBeenCalled();
     });
   });
@@ -3995,7 +4124,7 @@ describe("organization-billing", () => {
   const mockHobbySubscriptionForUpgrade = () => {
     mocks.getCloudPlanFromProduct.mockImplementation((product: { id?: string } | string) => {
       const productId = typeof product === "string" ? product : product.id;
-      return productId === "prod_hobby" ? "hobby" : "pro";
+      return productId === "prod_hobby" ? "free" : "pro";
     });
     mocks.subscriptionsList.mockResolvedValue({
       data: [
@@ -4013,11 +4142,16 @@ describe("organization-billing", () => {
                 price: {
                   id: "price_hobby_monthly",
                   metadata: {
-                    formbricks_plan: "hobby",
+                    formbricks_catalog: "Q4_26",
+                    formbricks_catalog_plan: "free",
                     formbricks_price_kind: "base",
                     formbricks_interval: "monthly",
                   },
-                  product: { id: "prod_hobby", metadata: { formbricks_plan: "hobby" }, active: true },
+                  product: {
+                    id: "prod_hobby",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "free" },
+                    active: true,
+                  },
                   recurring: { usage_type: "licensed", interval: "month" },
                 },
               },
@@ -4030,7 +4164,7 @@ describe("organization-billing", () => {
       stripeCustomerId: "cus_1",
       limits: { workspaces: 1, monthly: { responses: 500 } },
       usageCycleAnchor: new Date(),
-      stripe: { subscriptionId: "sub_1", plan: "hobby", interval: "monthly", hasPaymentMethod: false },
+      stripe: { subscriptionId: "sub_1", plan: "free", interval: "monthly", hasPaymentMethod: false },
     });
   };
 
@@ -4101,7 +4235,7 @@ describe("organization-billing", () => {
       status: "complete",
       customer: "cus_1",
       setup_intent: { payment_method: "pm_1" },
-      metadata: { organizationId: "org_1", targetPlan: "hobby", targetInterval: "monthly" },
+      metadata: { organizationId: "org_1", targetPlan: "free", targetInterval: "monthly" },
     });
 
     const result = await applySetupCheckoutUpgrade({ organizationId: "org_1", checkoutSessionId: "cs_1" });
@@ -4415,8 +4549,16 @@ describe("organization-billing", () => {
             price: {
               id: "price_pro_monthly",
               unit_amount: 8900,
-              metadata: { formbricks_plan: "pro", formbricks_price_kind: "base" },
-              product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
+              metadata: {
+                formbricks_catalog: "Q4_26",
+                formbricks_catalog_plan: "pro",
+                formbricks_price_kind: "base",
+              },
+              product: {
+                id: "prod_pro",
+                metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                active: true,
+              },
               recurring: { usage_type: "licensed", interval: "month" },
             },
           },
@@ -4442,8 +4584,16 @@ describe("organization-billing", () => {
             price: {
               id: "price_hobby_monthly",
               unit_amount: 0,
-              metadata: { formbricks_plan: "hobby", formbricks_price_kind: "base" },
-              product: { id: "prod_hobby", metadata: { formbricks_plan: "hobby" }, active: true },
+              metadata: {
+                formbricks_catalog: "Q4_26",
+                formbricks_catalog_plan: "free",
+                formbricks_price_kind: "base",
+              },
+              product: {
+                id: "prod_hobby",
+                metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "free" },
+                active: true,
+              },
               recurring: { usage_type: "licensed", interval: "month" },
             },
           },
@@ -4475,12 +4625,12 @@ describe("organization-billing", () => {
       },
     };
 
-    const switchTo = (targetPlan: "hobby" | "pro" | "scale") =>
+    const switchTo = (targetPlan: "free" | "pro", targetInterval: "monthly" | "yearly" = "monthly") =>
       switchOrganizationToCloudPlan({
         organizationId: "org_1",
         customerId: "cus_1",
         targetPlan,
-        targetInterval: "monthly",
+        targetInterval,
       });
 
     const stripeInvalidRequest = (message: string, code?: string) =>
@@ -4490,7 +4640,7 @@ describe("organization-billing", () => {
       mocks.getCloudPlanFromProduct.mockImplementation((product: { id?: string } | string) => {
         const productId = typeof product === "string" ? product : product.id;
         if (productId === "prod_legacy") return "custom";
-        if (productId === "prod_hobby") return "hobby";
+        if (productId === "prod_hobby") return "free";
         if (productId === "prod_scale") return "scale";
         return "pro";
       });
@@ -4881,11 +5031,16 @@ describe("organization-billing", () => {
                     id: "price_pro_monthly",
                     unit_amount: 8900,
                     metadata: {
-                      formbricks_plan: "pro",
+                      formbricks_catalog: "Q4_26",
+                      formbricks_catalog_plan: "pro",
                       formbricks_price_kind: "base",
                       formbricks_interval: "monthly",
                     },
-                    product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
+                    product: {
+                      id: "prod_pro",
+                      metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                      active: true,
+                    },
                     recurring: { usage_type: "licensed", interval: "month" },
                   },
                 },
@@ -4957,7 +5112,7 @@ describe("organization-billing", () => {
     test("a pending replacement for another plan is canceled, not handed to this checkout", async () => {
       mocks.checkoutSessionsRetrieve.mockResolvedValue({
         ...setupCheckoutSession,
-        metadata: { ...setupCheckoutSession.metadata, targetPlan: "scale" },
+        metadata: { ...setupCheckoutSession.metadata, targetInterval: "yearly" },
       });
       mocks.subscriptionsList.mockImplementation(async (params: { status?: string }) => ({
         data:
@@ -4972,20 +5127,21 @@ describe("organization-billing", () => {
             "invalid_canceled_subscription_fields"
           );
         }
-        return { id, status: "active", latest_invoice: "in_scale" };
+        return { id, status: "active", latest_invoice: "in_pro_yearly" };
       });
-      mocks.invoicesRetrieve.mockResolvedValue({ id: "in_scale", confirmation_secret: null });
+      mocks.invoicesRetrieve.mockResolvedValue({ id: "in_pro_yearly", confirmation_secret: null });
 
       const result = await applySetupCheckoutUpgrade({ organizationId: "org_1", checkoutSessionId: "cs_1" });
 
-      // The stale Pro invoice is voided, and the org's one live subscription (Hobby) moves to Scale.
+      // The stale Pro monthly invoice is voided, and the org's one live subscription (Free) moves to
+      // Pro yearly.
       expect(mocks.subscriptionsCancel).toHaveBeenCalledWith("sub_stale_pro");
       expect(mocks.subscriptionsUpdate).toHaveBeenCalledWith(
         "sub_hobby",
         expect.objectContaining({
           items: expect.arrayContaining([
             { id: "si_hobby", deleted: true },
-            expect.objectContaining({ price: "price_scale_monthly" }),
+            expect.objectContaining({ price: "price_pro_yearly" }),
           ]),
         })
       );
@@ -4994,7 +5150,7 @@ describe("organization-billing", () => {
         mode: "immediate",
         clientSecret: null,
         requiresAction: false,
-        targetPlan: "scale",
+        targetPlan: "pro",
       });
     });
 
@@ -5027,7 +5183,7 @@ describe("organization-billing", () => {
         expect(mocks.subscriptionsCancel).not.toHaveBeenCalled();
       });
 
-      test("another plan cancels the pending replacement and switches the live Hobby", async () => {
+      test("another plan cancels the pending replacement and switches the live Free", async () => {
         mockAbandonedState();
         mocks.subscriptionsUpdate.mockResolvedValue({
           id: "sub_hobby",
@@ -5035,13 +5191,13 @@ describe("organization-billing", () => {
           latest_invoice: null,
         });
 
-        const result = await switchTo("scale");
+        const result = await switchTo("pro", "yearly");
 
         expect(mocks.subscriptionsCancel).toHaveBeenCalledWith("sub_stale_pro");
         expect(mocks.subscriptionsUpdate).toHaveBeenCalledWith(
           "sub_hobby",
           expect.objectContaining({
-            items: expect.arrayContaining([expect.objectContaining({ price: "price_scale_monthly" })]),
+            items: expect.arrayContaining([expect.objectContaining({ price: "price_pro_yearly" })]),
           })
         );
         expect(mocks.subscriptionsCreate).not.toHaveBeenCalled();
@@ -5079,7 +5235,7 @@ describe("organization-billing", () => {
         };
       });
 
-      const result = await switchTo("hobby");
+      const result = await switchTo("free");
 
       expect(result).toMatchObject({ mode: "immediate", pendingChange: null });
       expect(mocks.subscriptionsUpdate).not.toHaveBeenCalled();
@@ -5110,17 +5266,22 @@ describe("organization-billing", () => {
         items: {
           data: [
             {
-              id: "si_pro_base",
+              id: "si_free_base",
               current_period_end: 1742515200,
               price: {
-                id: "price_pro_monthly",
-                unit_amount: 8900,
+                id: "price_hobby_monthly",
+                unit_amount: 0,
                 metadata: {
-                  formbricks_plan: "pro",
+                  formbricks_catalog: "Q4_26",
+                  formbricks_catalog_plan: "free",
                   formbricks_price_kind: "base",
                   formbricks_interval: "monthly",
                 },
-                product: { id: "prod_pro", metadata: { formbricks_plan: "pro" }, active: true },
+                product: {
+                  id: "prod_hobby",
+                  metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "free" },
+                  active: true,
+                },
                 recurring: { usage_type: "licensed", interval: "month" },
               },
             },
@@ -5128,15 +5289,15 @@ describe("organization-billing", () => {
         },
       });
 
-      await switchTo("scale");
+      await switchTo("pro");
 
       expect(mocks.subscriptionsUpdate).toHaveBeenCalledWith(
         "sub_usd",
         expect.objectContaining({
           items: [
-            { id: "si_pro_base", deleted: true },
-            { price: "price_scale_monthly", quantity: 1 },
-            { price: "price_scale_responses" },
+            { id: "si_free_base", deleted: true },
+            { price: "price_pro_monthly", quantity: 1 },
+            { price: "price_pro_responses" },
           ],
           payment_behavior: "pending_if_incomplete",
         })
@@ -5147,21 +5308,31 @@ describe("organization-billing", () => {
   });
 
   describe("automatic tax (VAT)", () => {
-    const planItem = (plan: "pro" | "scale", kind: "base" | "responses") => ({
+    // Free and Pro are on the current catalog; Scale is a legacy plan.
+    const planTags = (plan: "free" | "pro" | "scale") =>
+      plan === "scale"
+        ? { formbricks_plan: plan }
+        : { formbricks_catalog: "Q4_26", formbricks_catalog_plan: plan };
+
+    const planItem = (plan: "free" | "pro" | "scale", kind: "base" | "responses") => ({
       id: `si_${plan}_${kind}`,
       current_period_end: 1742515200,
       price: {
         id: `price_${plan}_${kind === "base" ? "monthly" : "responses"}`,
-        metadata: { formbricks_plan: plan, formbricks_price_kind: kind, formbricks_interval: "monthly" },
-        product: { id: `prod_${plan}`, metadata: { formbricks_plan: plan }, active: true },
+        metadata: { ...planTags(plan), formbricks_price_kind: kind, formbricks_interval: "monthly" },
+        product: { id: `prod_${plan}`, metadata: planTags(plan), active: true },
         recurring: { usage_type: kind === "base" ? "licensed" : "metered", interval: "month" },
       },
     });
 
-    const mockActiveSubscription = (plan: "pro" | "scale", overrides: Record<string, unknown> = {}): void => {
+    const mockActiveSubscription = (
+      plan: "free" | "pro" | "scale",
+      overrides: Record<string, unknown> = {}
+    ): void => {
       mocks.getCloudPlanFromProduct.mockImplementation((product: { id?: string } | string) => {
         const productId = typeof product === "string" ? product : product.id;
-        return productId === "prod_scale" ? "scale" : "pro";
+        if (productId === "prod_scale") return "scale";
+        return productId === "prod_free" ? "free" : "pro";
       });
       mocks.subscriptionsList.mockResolvedValue({
         data: [
@@ -5172,7 +5343,12 @@ describe("organization-billing", () => {
             cancel_at_period_end: false,
             schedule: null,
             automatic_tax: { enabled: false },
-            items: { data: [planItem(plan, "base"), planItem(plan, "responses")] },
+            items: {
+              data:
+                plan === "free"
+                  ? [planItem(plan, "base")]
+                  : [planItem(plan, "base"), planItem(plan, "responses")],
+            },
             ...overrides,
           },
         ],
@@ -5210,13 +5386,13 @@ describe("organization-billing", () => {
     });
 
     test("an upgrade turns tax on before changing items, so the upgrade invoice carries it", async () => {
-      mockActiveSubscription("pro");
+      mockActiveSubscription("free");
       mockCustomerTaxStatus("supported");
 
       await switchOrganizationToCloudPlan({
         organizationId: "org_1",
         customerId: "cus_1",
-        targetPlan: "scale",
+        targetPlan: "pro",
         targetInterval: "monthly",
       });
 
@@ -5229,14 +5405,14 @@ describe("organization-billing", () => {
     });
 
     test("an upgrade is refused before any change when Stripe cannot locate the customer", async () => {
-      mockActiveSubscription("pro", { cancel_at_period_end: true });
+      mockActiveSubscription("free", { cancel_at_period_end: true });
       mockCustomerTaxStatus("unrecognized_location");
 
       await expect(
         switchOrganizationToCloudPlan({
           organizationId: "org_1",
           customerId: "cus_1",
-          targetPlan: "scale",
+          targetPlan: "pro",
           targetInterval: "monthly",
         })
       ).rejects.toThrow("tax_location_required");
@@ -5261,13 +5437,13 @@ describe("organization-billing", () => {
     });
 
     test("a located customer Stripe charges no tax for still gets automatic tax", async () => {
-      mockActiveSubscription("pro");
+      mockActiveSubscription("free");
       mockCustomerTaxStatus("not_collecting");
 
       await switchOrganizationToCloudPlan({
         organizationId: "org_1",
         customerId: "cus_1",
-        targetPlan: "scale",
+        targetPlan: "pro",
         targetInterval: "monthly",
       });
 
@@ -5295,14 +5471,14 @@ describe("organization-billing", () => {
       expect(mocks.subscriptionSchedulesUpdate).not.toHaveBeenCalled();
     });
 
-    test("a scheduled downgrade to Hobby does not need a tax location", async () => {
+    test("a scheduled downgrade to Free does not need a tax location", async () => {
       mockActiveSubscription("pro");
       mockCustomerTaxStatus("unrecognized_location");
 
       await switchOrganizationToCloudPlan({
         organizationId: "org_1",
         customerId: "cus_1",
-        targetPlan: "hobby",
+        targetPlan: "free",
         targetInterval: "monthly",
       });
 
@@ -5313,13 +5489,13 @@ describe("organization-billing", () => {
     });
 
     test("an upgrade does not touch tax that is already on", async () => {
-      mockActiveSubscription("pro", { automatic_tax: { enabled: true } });
+      mockActiveSubscription("free", { automatic_tax: { enabled: true } });
       mockCustomerTaxStatus("supported");
 
       await switchOrganizationToCloudPlan({
         organizationId: "org_1",
         customerId: "cus_1",
-        targetPlan: "scale",
+        targetPlan: "pro",
         targetInterval: "monthly",
       });
 
@@ -5367,13 +5543,13 @@ describe("organization-billing", () => {
         mock.mock.calls.map((call) => call[argIndex]);
 
       test("goes with every write of an immediate upgrade, one key per step", async () => {
-        mockActiveSubscription("pro", { cancel_at_period_end: true });
+        mockActiveSubscription("free", { cancel_at_period_end: true });
         mockCustomerTaxStatus("supported");
 
         await switchOrganizationToCloudPlan({
           organizationId: "org_1",
           customerId: "cus_1",
-          targetPlan: "scale",
+          targetPlan: "pro",
           targetInterval: "monthly",
           idempotencyKey: "intent-1",
         });
@@ -5410,13 +5586,13 @@ describe("organization-billing", () => {
       });
 
       test("leaves every write as it was without one", async () => {
-        mockActiveSubscription("pro", { cancel_at_period_end: true });
+        mockActiveSubscription("free", { cancel_at_period_end: true });
         mockCustomerTaxStatus("supported");
 
         await switchOrganizationToCloudPlan({
           organizationId: "org_1",
           customerId: "cus_1",
-          targetPlan: "scale",
+          targetPlan: "pro",
           targetInterval: "monthly",
         });
 
@@ -5441,19 +5617,180 @@ describe("organization-billing", () => {
     });
 
     test("the upgrade preview includes the tax the upgrade will charge", async () => {
-      mockActiveSubscription("pro");
+      mockActiveSubscription("free");
       mockCustomerTaxStatus("supported");
 
       await previewImmediateUpgradeCharge({
         organizationId: "org_1",
         customerId: "cus_1",
-        targetPlan: "scale",
+        targetPlan: "pro",
         targetInterval: "monthly",
       });
 
       expect(mocks.invoicesCreatePreview).toHaveBeenCalledWith(
         expect.objectContaining({ automatic_tax: { enabled: true } })
       );
+    });
+  });
+
+  describe("legacy plans moving to the current catalog", () => {
+    const legacyItem = (plan: "hobby" | "pro" | "scale", kind: "base" | "responses") => ({
+      id: `si_legacy_${plan}_${kind}`,
+      current_period_end: 1742515200,
+      price: {
+        id: `price_legacy_${plan}_${kind}`,
+        metadata: { formbricks_plan: plan, formbricks_price_kind: kind, formbricks_interval: "monthly" },
+        product: { id: `prod_legacy_${plan}`, metadata: { formbricks_plan: plan }, active: true },
+        recurring: { usage_type: kind === "base" ? "licensed" : "metered", interval: "month" },
+      },
+    });
+
+    const mockLegacySubscription = (plan: "hobby" | "pro" | "scale"): void => {
+      mocks.getCloudPlanFromProduct.mockImplementation(
+        (product: { metadata?: { formbricks_plan?: string; formbricks_catalog_plan?: string } }) =>
+          product.metadata?.formbricks_catalog_plan ?? product.metadata?.formbricks_plan ?? "unknown"
+      );
+      mocks.subscriptionsList.mockResolvedValue({
+        data: [
+          {
+            id: "sub_legacy",
+            status: "active",
+            currency: "usd",
+            billing_cycle_anchor: 1739923200,
+            cancel_at_period_end: false,
+            schedule: null,
+            automatic_tax: { enabled: true },
+            items: {
+              data:
+                plan === "hobby"
+                  ? [legacyItem(plan, "base")]
+                  : [legacyItem(plan, "base"), legacyItem(plan, "responses")],
+            },
+          },
+        ],
+      });
+      mocks.prismaOrganizationBillingFindUnique.mockResolvedValue({
+        stripeCustomerId: "cus_1",
+        limits: { workspaces: 3, monthly: { responses: 2000 } },
+        usageCycleAnchor: new Date(),
+        stripe: {
+          subscriptionId: "sub_legacy",
+          plan,
+          catalog: null,
+          interval: "monthly",
+          hasPaymentMethod: true,
+        },
+      });
+      mocks.customersRetrieve.mockResolvedValue({
+        id: "cus_1",
+        deleted: false,
+        invoice_settings: { default_payment_method: "pm_1" },
+        tax: { automatic_tax: "supported" },
+      });
+    };
+
+    const switchTo = (targetPlan: "free" | "pro") =>
+      switchOrganizationToCloudPlan({
+        organizationId: "org_1",
+        customerId: "cus_1",
+        targetPlan,
+        targetInterval: "monthly",
+      });
+
+    test("old Pro moves to Pro right away", async () => {
+      mockLegacySubscription("pro");
+
+      const result = await switchTo("pro");
+
+      expect(result).toMatchObject({ mode: "immediate", pendingChange: null });
+      expect(mocks.subscriptionsUpdate).toHaveBeenCalledWith(
+        "sub_legacy",
+        expect.objectContaining({
+          items: [
+            { id: "si_legacy_pro_base", deleted: true },
+            { id: "si_legacy_pro_responses", deleted: true },
+            { price: "price_pro_monthly", quantity: 1 },
+            { price: "price_pro_responses" },
+          ],
+        })
+      );
+      expect(mocks.subscriptionSchedulesCreate).not.toHaveBeenCalled();
+    });
+
+    test("Hobby choosing Free keeps its plan", async () => {
+      mockLegacySubscription("hobby");
+
+      const result = await switchTo("free");
+
+      expect(result).toEqual({
+        mode: "immediate",
+        pendingChange: null,
+        clientSecret: null,
+        requiresAction: false,
+      });
+      expect(mocks.subscriptionsUpdate).not.toHaveBeenCalled();
+      expect(mocks.subscriptionSchedulesCreate).not.toHaveBeenCalled();
+    });
+
+    test("Scale moving to Pro waits for the end of the period", async () => {
+      mockLegacySubscription("scale");
+
+      const result = await switchTo("pro");
+
+      expect(result.mode).toBe("scheduled");
+      expect(result.pendingChange).toMatchObject({ targetPlan: "pro", targetInterval: "monthly" });
+      expect(mocks.subscriptionSchedulesCreate).toHaveBeenCalledWith({ from_subscription: "sub_legacy" });
+    });
+
+    test("old Pro moving to Free waits for the end of the period", async () => {
+      mockLegacySubscription("pro");
+
+      const result = await switchTo("free");
+
+      expect(result.mode).toBe("scheduled");
+      expect(result.pendingChange).toMatchObject({ targetPlan: "free" });
+    });
+
+    test("the billing sync records a legacy plan without a catalog", async () => {
+      mockLegacySubscription("scale");
+      mocks.entitlementsList.mockResolvedValue({ data: [], has_more: false });
+
+      const result = await syncOrganizationBillingFromStripe("org_1");
+
+      expect(result?.stripe).toMatchObject({ plan: "scale", catalog: null });
+    });
+
+    test("the billing sync records the catalog of a current plan", async () => {
+      mockLegacySubscription("scale");
+      mocks.subscriptionsList.mockResolvedValue({
+        data: [
+          {
+            id: "sub_pro",
+            status: "active",
+            billing_cycle_anchor: 1739923200,
+            items: {
+              data: [
+                {
+                  price: {
+                    id: "price_pro_monthly",
+                    metadata: { formbricks_price_kind: "base", formbricks_interval: "monthly" },
+                    product: {
+                      id: "prod_pro",
+                      metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                    },
+                    recurring: { usage_type: "licensed", interval: "month" },
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      });
+      mocks.entitlementsList.mockResolvedValue({ data: [], has_more: false });
+
+      const result = await syncOrganizationBillingFromStripe("org_1");
+
+      expect(result?.stripe).toMatchObject({ plan: "pro", catalog: "Q4_26" });
     });
   });
 });

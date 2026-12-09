@@ -9,8 +9,8 @@ export const STRIPE_OBJECT_ID_MAX = 255;
 
 const ZStripeObjectId = z.string().min(1).max(STRIPE_OBJECT_ID_MAX);
 
-/** The paid plans a checkout or an upgrade can target. */
-const ZPaidPlan = z.enum(["pro", "scale"]);
+/** The paid plan a checkout or an upgrade can target: Pro of the current catalog. Legacy plans are not sold. */
+const ZPaidPlan = z.enum(["pro"]);
 
 /** `POST …/billing/checkout-sessions`: the paid plan to buy, for an organization without a subscription. */
 export const ZBillingCheckoutSessionBody = z
@@ -36,9 +36,9 @@ export const ZBillingUpgradeChargePreviewQuery = z
 
 export type TBillingUpgradeChargePreviewQuery = z.infer<typeof ZBillingUpgradeChargePreviewQuery>;
 
-/** `POST …/billing/plan-changes`: Hobby is monthly only; a paid plan takes either interval. */
+/** `POST …/billing/plan-changes`: Free is monthly only; a paid plan takes either interval. */
 export const ZBillingPlanChangeBody = z.discriminatedUnion("targetPlan", [
-  z.object({ targetPlan: z.literal("hobby"), targetInterval: z.literal("monthly") }).strict(),
+  z.object({ targetPlan: z.literal("free"), targetInterval: z.literal("monthly") }).strict(),
   z.object({ targetPlan: ZPaidPlan, targetInterval: ZCloudBillingInterval }).strict(),
 ]);
 
@@ -55,6 +55,6 @@ export const ZBillingSetupCheckoutUpgradeBody = z.object({ checkoutSessionId: ZS
 export type TBillingSetupCheckoutUpgradeBody = z.infer<typeof ZBillingSetupCheckoutUpgradeBody>;
 
 /** `POST …/billing/plan-waits`: the plan to wait for. */
-export const ZBillingPlanWaitBody = z.object({ targetPlan: z.enum(["hobby", "pro", "scale"]) }).strict();
+export const ZBillingPlanWaitBody = z.object({ targetPlan: z.enum(["free", "pro"]) }).strict();
 
 export type TBillingPlanWaitBody = z.infer<typeof ZBillingPlanWaitBody>;

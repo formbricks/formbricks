@@ -1,4 +1,4 @@
-import type { TCloudBillingPlan, TOrganizationStripePendingChange } from "@formbricks/types/organizations";
+import type { TOrganizationStripePendingChange } from "@formbricks/types/organizations";
 
 /** A Stripe-hosted page to send the browser to: the customer portal or a Checkout Session. */
 export type TBillingRedirectResource = { url: string };
@@ -45,7 +45,7 @@ export type TBillingSetupCheckoutUpgradeResource = {
   mode: "immediate" | "scheduled";
   clientSecret: string | null;
   requiresAction: boolean;
-  targetPlan: "pro" | "scale" | null;
+  targetPlan: "pro" | null;
 };
 
 export const serializeSetupCheckoutUpgrade = (
@@ -57,8 +57,8 @@ export const serializeSetupCheckoutUpgrade = (
   targetPlan: result.targetPlan,
 });
 
-/** The plan the synced billing shows once the wait ended; `null` without a Stripe snapshot. */
-export type TBillingPlanWaitResource = { plan: TCloudBillingPlan | null };
+/** The plan of the current catalog the synced billing shows once the wait ended; `null` on any other plan. */
+export type TBillingPlanWaitResource = { plan: "free" | "pro" | null };
 
 /** Whether the synced billing shows a payment method once the wait ended. */
 export type TBillingPaymentMethodWaitResource = { hasPaymentMethod: boolean };

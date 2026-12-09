@@ -57,8 +57,8 @@ const getDefaultOrganizationBilling = (): TOrganizationBilling => ({
   limits: {
     workspaces: IS_FORMBRICKS_CLOUD ? 1 : 3,
     monthly: {
-      responses: IS_FORMBRICKS_CLOUD ? 250 : 1500,
-      // No included workflow runs by default (ENG-1936); the Scale entitlement grants the volume.
+      responses: IS_FORMBRICKS_CLOUD ? 100 : 1500,
+      // Cloud: Free (CLOUD_FREE_PLAN_LIMITS in modules/ee/billing/lib/cloud-plan.ts). No included workflow runs by default.
       workflowRuns: null,
     },
   },

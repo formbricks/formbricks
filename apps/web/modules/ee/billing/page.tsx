@@ -57,6 +57,7 @@ export const PricingPage = async (props: { readonly params: Promise<{ organizati
         isPlanComparison={planComparisonFlag === "test"}
         hasBillingRights={hasBillingRights}
         currentCloudPlan={cloudBillingDisplayContext.currentCloudPlan}
+        currentLegacyPlan={cloudBillingDisplayContext.legacyPlan}
         currentBillingInterval={cloudBillingDisplayContext.currentBillingInterval}
         currentSubscriptionStatus={cloudBillingDisplayContext.currentSubscriptionStatus}
         pendingChange={cloudBillingDisplayContext.pendingChange}

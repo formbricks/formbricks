@@ -70,9 +70,9 @@ describe("intent writes", () => {
     ],
     [
       "a setup checkout",
-      () => createSetupCheckoutSession({ organizationId: ORG, targetPlan: "scale", intentKey: "k-1" }),
+      () => createSetupCheckoutSession({ organizationId: ORG, targetPlan: "pro", intentKey: "k-1" }),
       "setup-checkout-sessions",
-      { targetPlan: "scale" },
+      { targetPlan: "pro" },
     ],
   ])("send %s with the intent's key and no client timeout", async (_name, call, resource, body) => {
     fetchMock.mockResolvedValue(json({ data: { url: "https://stripe.test" } }));
@@ -94,7 +94,7 @@ describe("intent writes", () => {
 
     const result = await changeBillingPlan({
       organizationId: ORG,
-      targetPlan: "scale",
+      targetPlan: "pro",
       targetInterval: "monthly",
       intentKey: "k-1",
     });
@@ -201,10 +201,10 @@ describe("getUpgradeChargePreview", () => {
     fetchMock.mockResolvedValue(json({ data: { amountDue: 8900, currency: "usd" } }));
 
     expect(
-      await getUpgradeChargePreview({ organizationId: ORG, targetPlan: "scale", targetInterval: "yearly" })
+      await getUpgradeChargePreview({ organizationId: ORG, targetPlan: "pro", targetInterval: "yearly" })
     ).toEqual({ amountDue: 8900, currency: "usd" });
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe(`${BASE}/upgrade-charge-preview?targetPlan=scale&targetInterval=yearly`);
+    expect(url).toBe(`${BASE}/upgrade-charge-preview?targetPlan=pro&targetInterval=yearly`);
     expect(init.method).toBe("GET");
   });
 });

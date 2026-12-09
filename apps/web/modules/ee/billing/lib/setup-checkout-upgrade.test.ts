@@ -3,7 +3,7 @@ import { runSetupCheckoutUpgrade } from "./setup-checkout-upgrade";
 
 const finalized = { targetPlan: "pro" as const, requiresAction: false, clientSecret: null };
 const setup = () => ({
-  pendingPlan: "scale" as const,
+  pendingPlan: "pro" as const,
   finalize: vi.fn().mockResolvedValue({ data: finalized }),
   confirm: vi.fn().mockResolvedValue({ applied: true, message: null }),
   waitForPlan: vi.fn().mockResolvedValue(true),
