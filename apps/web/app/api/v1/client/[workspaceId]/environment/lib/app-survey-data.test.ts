@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { resolveRespondentCustomCss } from "@/modules/survey/link/lib/respondent-custom-css";
-import { getAppSurveyData, getWorkspaceStateData } from "./data";
+import { getAppSurveyData } from "./app-survey-data";
+import { getWorkspaceStateData } from "./data";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lingodotdev/language", () => ({ getLocale: vi.fn() }));
@@ -24,8 +25,9 @@ vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
 }));
 // Storage keys become absolute URLs, so the test sees that both paths resolve them.
 vi.mock("@/modules/storage/utils", () => ({
-  resolveStorageUrlsInObject: vi.fn(<T>(obj: T): T =>
-    JSON.parse(JSON.stringify(obj).replaceAll("/storage/", "https://cdn.example.com/storage/"))
+  resolveStorageUrlsInObject: vi.fn(
+    <T>(obj: T): T =>
+      JSON.parse(JSON.stringify(obj).replaceAll("/storage/", "https://cdn.example.com/storage/"))
   ),
 }));
 // Compiles each stored CSS to a marker naming whose it is, so the test sees which CSS reaches which survey.
@@ -42,7 +44,9 @@ vi.mock("@/modules/survey/link/lib/respondent-custom-css", () => ({
     }) => ({
       ...(workspaceCustomCss ? { workspace: { light: "workspace-css" } } : {}),
       surveys: new Map(
-        surveys.filter((survey) => survey.customCss).map((survey) => [survey.id, { light: `${survey.id}-css` }])
+        surveys
+          .filter((survey) => survey.customCss)
+          .map((survey) => [survey.id, { light: `${survey.id}-css` }])
       ),
       kits: new Map(kits.filter((kit) => kit.customCss).map((kit) => [kit.id, { light: `${kit.id}-css` }])),
     })

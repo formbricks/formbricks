@@ -5,8 +5,10 @@ import {
   APP_URL,
   WORKSPACE_ID,
   environmentBody,
+  inMinutes,
   makeSavedData,
   makeSurvey,
+  makeUserState,
   makeWorkspaceState,
 } from "@/tests/fixtures";
 import { createHarness, createSetUpHarness, isEnvironmentRequest, isUserRequest } from "@/tests/harness";
@@ -211,13 +213,29 @@ describe("network", () => {
       type: "http.request",
       id: expect.any(String),
       method: "GET",
-      // ENG-7623 #16: the first request, for the Targeting list (ADR 0072), names the platform and SDK
+      // ENG-7623 #16: the first request, for the Targeting list (ADR 0073), names the platform and SDK
       // Core's version.
       url: expect.stringMatching(
         new RegExp(`^${APP_URL}/api/v2/client/${WORKSPACE_ID}/targeting\\?sdk=ios&core=\\d+\\.\\d+\\.\\d+$`)
       ),
-      headers: { "Content-Type": "application/json" },
+      // No `Content-Type` on a bodiless GET: in a browser it costs a CORS preflight, which a server older
+      // than 6.3 fails for `/targeting`, so SDK Core would never see the 404 it falls back on.
+      headers: {},
       timeoutMs: 10_000,
+    });
+  });
+
+  test("a request with a body names its type", async () => {
+    const harness = await createSetUpHarness({
+      workspace: makeWorkspaceState(),
+      user: makeUserState({ userId: "user-1" }, inMinutes(30)),
+      setupArgs: { userId: "user-1" },
+    });
+    await harness.run("setAttributes", { attributes: { plan: "pro" } });
+
+    expect(harness.requests(isUserRequest).at(-1)).toMatchObject({
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
     });
   });
 

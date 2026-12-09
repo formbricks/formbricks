@@ -36,7 +36,7 @@ describe("setup", () => {
     await page.setup();
 
     expect(page.server.requests).toEqual([
-      // SDK Core asks for the Targeting list first (ADR 0072); this fake server is older than 6.3 and answers
+      // SDK Core asks for the Targeting list first (ADR 0073); this fake server is older than 6.3 and answers
       // 404, so SDK Core falls back to the environment.
       expect.objectContaining({
         method: "GET",

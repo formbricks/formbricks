@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({ cacheDel: vi.fn() }));
 vi.mock("@/lib/cache", () => ({ cache: { del: mocks.cacheDel } }));
 vi.mock("@formbricks/logger", () => ({ logger: { warn: vi.fn() } }));
 
-// The environment state and the Targeting list carry the kit's theme and CSS, so both go (ADR 0072).
+// The environment state and the Targeting list carry the kit's theme and CSS, so both go (ADR 0073).
 const stateKeys = (workspaceId: string) => [
   createCacheKey.workspace.state(workspaceId),
   createCacheKey.workspace.targeting(workspaceId),

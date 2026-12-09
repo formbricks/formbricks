@@ -7,7 +7,7 @@ import { readCachedState } from "@/app/api/v1/client/[workspaceId]/environment/l
 import { IS_RECAPTCHA_CONFIGURED, RECAPTCHA_SITE_KEY } from "@/lib/constants";
 import { type TTargetingSurvey, getTargetingListData } from "./data";
 
-/** The Targeting list's `data`: `/environment`'s, with surveys that carry no content (ADR 0072). */
+/** The Targeting list's `data`: `/environment`'s, with surveys that carry no content (ADR 0073). */
 export interface TTargetingListPayload {
   surveys: TTargetingSurvey[];
   actionClasses: TJsWorkspaceStateActionClass[];

@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/app/lib/api/with-api-logging", () => ({
   withV1ApiWrapper: ({ handler }: { handler: unknown }) => handler,
 }));
-vi.mock("@/app/api/v1/client/[workspaceId]/environment/lib/data", () => ({
+vi.mock("@/app/api/v1/client/[workspaceId]/environment/lib/app-survey-data", () => ({
   getAppSurveyData: mocks.getAppSurveyData,
 }));
 vi.mock("@/lib/utils/resolve-client-id", () => ({ resolveClientApiIds: mocks.resolveClientApiIds }));

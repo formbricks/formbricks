@@ -130,7 +130,7 @@ export const makeSavedData = ({
 }: {
   /** `null` saves none. */
   workspace?: TWorkspaceStateJson | null;
-  /** The Targeting list SDK Core saves beside `workspace` on a 6.3+ server (ADR 0072). */
+  /** The Targeting list SDK Core saves beside `workspace` on a 6.3+ server (ADR 0073). */
   targeting?: TWorkspaceStateJson;
   user?: TUserStateJson;
   workspaceId?: string;

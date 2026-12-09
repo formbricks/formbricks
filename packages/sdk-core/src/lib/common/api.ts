@@ -63,6 +63,19 @@ const requestWithRetries = async (request: Parameters<typeof httpRequest>[0]): P
 };
 
 /**
+ * `Content-Type` only on a request with a body: on a bodiless GET it would make a browser send a CORS
+ * preflight, which a server older than 6.3 fails for `/targeting` (no route, so a 404). The browser then
+ * hides the 404 behind a network error, and SDK Core could not fall back to `/environment` (ADR 0073).
+ */
+const requestHeaders = ({ hasBody, isDebug }: { hasBody: boolean; isDebug: boolean }) => ({
+  ...(hasBody && { "Content-Type": "application/json" }),
+  ...(isDebug && { "Cache-Control": "no-cache" }),
+});
+
+/** The Targeting list's path (ADR 0073), without the `?sdk=&core=` query. */
+export const targetingListPath = (workspaceId: string): string => `/api/v2/client/${workspaceId}/targeting`;
+
+/**
  * One call to the Formbricks server, made by the shell (`http.request`), with SDK Core's retries. The
  * URL is built as a string: `URL` is not in the runtime baseline.
  */
@@ -78,10 +91,7 @@ export const makeRequest = async <T>(
   const response = await requestWithRetries({
     method,
     url,
-    headers: {
-      "Content-Type": "application/json",
-      ...(isDebug && { "Cache-Control": "no-cache" }),
-    },
+    headers: requestHeaders({ hasBody: body !== undefined, isDebug }),
     ...(body !== undefined && { body }),
   });
 
@@ -158,11 +168,11 @@ export class ApiClient {
     );
   }
 
-  /** The Targeting list (ADR 0072), with the same `?sdk=&core=` as the environment request. */
+  /** The Targeting list (ADR 0073), with the same `?sdk=&core=` as the environment request. */
   async getTargetingList(): Promise<Result<TWorkspaceState, ApiErrorResponse>> {
     return makeRequest(
       this.appUrl,
-      `/api/v2/client/${this.workspaceId}/targeting${this.sdkQuery()}`,
+      `${targetingListPath(this.workspaceId)}${this.sdkQuery()}`,
       "GET",
       undefined,
       this.isDebug
@@ -177,7 +187,7 @@ export class ApiClient {
     const response = await httpRequest({
       method: "GET",
       url: `${this.appUrl}/api/v2/client/${this.workspaceId}/surveys/${encodeURIComponent(surveyId)}`,
-      headers: { "Content-Type": "application/json", ...(this.isDebug && { "Cache-Control": "no-cache" }) },
+      headers: requestHeaders({ hasBody: false, isDebug: this.isDebug }),
     });
     if (!response.ok) return err(response.error);
     if (response.status < 200 || response.status >= 300) return err(response.status);

@@ -111,10 +111,7 @@ describe("fetching the workspace state", () => {
 
     await debug.run("setup", SETUP);
 
-    expect(debug.requests(isEnvironmentRequest)[0].headers).toEqual({
-      "Content-Type": "application/json",
-      "Cache-Control": "no-cache",
-    });
+    expect(debug.requests(isEnvironmentRequest)[0].headers).toEqual({ "Cache-Control": "no-cache" });
   });
 });
 

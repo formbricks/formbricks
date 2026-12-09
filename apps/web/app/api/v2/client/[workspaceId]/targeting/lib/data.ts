@@ -8,14 +8,17 @@ import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import type { TJsWorkspaceStateActionClass, TJsWorkspaceStateWorkspaceSetting } from "@formbricks/types/js";
 import {
   MAX_TARGETING_SURVEYS,
-  buildWorkspaceSettings,
   getInteractionRefresh,
   liveAppSurveyWhere,
   segmentHasFilters,
+} from "@/app/api/v1/client/[workspaceId]/environment/lib/app-survey-data";
+import {
+  buildWorkspaceSettings,
   withUpcomingCreatives,
   workspaceSettingsSelect,
 } from "@/app/api/v1/client/[workspaceId]/environment/lib/data";
 import { getPublicDomain } from "@/lib/getPublicUrl";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 import {
   MAX_DELIVERED_CREATIVES,
@@ -29,7 +32,7 @@ import { resolveRespondentCustomCss } from "@/modules/survey/link/lib/respondent
 
 /**
  * What SDK Core reads of a survey to decide whether it shows. No content: the survey itself is fetched
- * from the survey endpoint once it passes (ADR 0072). `segment.filters` is read only to work out
+ * from the survey endpoint once it passes (ADR 0073). `segment.filters` is read only to work out
  * `hasFilters` and the interaction refresh, never sent.
  */
 const targetingSurveySelect = {
@@ -170,11 +173,11 @@ export const getTargetingListData = async (workspaceId: string): Promise<TTarget
     if (error instanceof ResourceNotFoundError) throw error;
 
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      logger.error(error, "Database error in getTargetingListData");
+      logger.error({ err: loggableError(error) }, "Database error in getTargetingListData");
       throw new DatabaseError(`Database error when fetching the Targeting list for ${workspaceId}`);
     }
 
-    logger.error(error, "Unexpected error in getTargetingListData");
+    logger.error({ err: loggableError(error) }, "Unexpected error in getTargetingListData");
     throw error;
   }
 };

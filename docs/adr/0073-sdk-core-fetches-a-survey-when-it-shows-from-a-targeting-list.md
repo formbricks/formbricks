@@ -7,7 +7,7 @@ The environment response carried every live app survey in full, so the server ca
 - **The renderer fetches the survey from a `surveyId`** (the brief's first draft). Rejected: every shell would open its survey view before knowing the fetch worked, `renderSurvey` would turn async with a loading and failure state, and the fetch could only start after the renderer loaded. SDK Core can fetch while the survey's delay runs and simply skip the survey when the fetch fails.
 - **The v3 survey shape for the fetched survey.** Rejected for now: the renderer reads today's shape (translations keyed `default`, nested languages, resolved styling, compiled custom CSS), so it needed an adapter over every string, for a shape that changes again with client v3. The endpoint serves the same survey object `/environment` carries.
 - **A flag on the `/environment` request instead of a new endpoint.** Rejected in favour of a new endpoint that leaves `/environment` untouched for Old SDKs.
-- **The Targeting list in `workspace.data`.** Rejected: the Old JS Core shares the `formbricks-js` key (ADR 0071), never checks a survey for blocks, and would render a survey with no content.
+- **The Targeting list in `workspace.data`.** Rejected: the Old JS Core shares the `formbricks-js` key (ADR 0072), never checks a survey for blocks, and would render a survey with no content.
 
 ## Consequences
 
