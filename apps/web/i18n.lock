@@ -3251,12 +3251,12 @@ checksums:
     workspace/look/generate_theme_btn: 0345bf322c191e70d01fd6607ec5c2f8
     workspace/look/generate_theme_confirmation: f119dbb85fb2bda1c0bcdc581724ef3b
     workspace/look/generate_theme_header: 4df5f30a20cf78e248465915f222fd1b
+    workspace/look/hide_branding_upsell_description: 597103dc20693458ce3bbda77adf3195
     workspace/look/link_preview: 0b40f9a197ae6b3839e9ae694d80e11b
     workspace/look/link_preview_image_alt: 7336500acb121dcf7940cf1fac487c59
     workspace/look/link_preview_shared_link: fa7643d703f96691f2dd858112650f9b
     workspace/look/link_survey_light_only: d5b49bd1a1feb6232f918f8861e07307
     workspace/look/logo_upload_failed: 342624c84a04b891846a5d37e00d2c9f
-    workspace/look/remove_branding_with_a_higher_plan: ee049340ea6fdc454edfdb0c29eb554b
     workspace/look/remove_logo_confirmation: 386603e03a70672ae515fa6c9b8d6ab4
     workspace/look/show_formbricks_branding_in: 80fabfec9b34a13c0445d02b923216ed
     workspace/look/suggest_colors: ddc4543b416ab774007b10a3434343cd
