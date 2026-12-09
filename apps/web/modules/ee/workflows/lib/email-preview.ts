@@ -2,14 +2,11 @@ import "server-only";
 import type { TUserLocale } from "@formbricks/types/user";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { getTranslate } from "@/lingodotdev/server";
-import {
-  getUsableBrandKitEmailSources,
-  getWorkspaceDefaultBrandKitEmailSource,
-} from "@/modules/brand-kits/lib/email-source";
 import { resolveEmailStyle } from "@/modules/brand-kits/lib/resolve-email-style";
 import { getShowFormbricksBrandingInRespondentEmails } from "@/modules/brand-kits/lib/respondent-email-branding";
 import { buildWorkflowEmailHtml } from "@/modules/email/lib/survey-response-email";
 import { toWorkflowEmailPreviewContent } from "./email-preview-content";
+import { getSendEmailStepKits } from "./send-email-kits";
 
 // Line breaks and other control characters (C0, C1, the Unicode line and paragraph separators), stripped
 // from the subject as a send strips them.
@@ -37,14 +34,11 @@ export const renderWorkflowEmailPreview = async ({
   labels: ReadonlyMap<string, string>;
   locale: TUserLocale;
 }): Promise<{ subject: string; html: string }> => {
-  const [usableKits, organizationId, t] = await Promise.all([
-    getUsableBrandKitEmailSources(workspaceId, brandKitId ? [brandKitId] : []),
+  const [[{ kit }], organizationId, t] = await Promise.all([
+    getSendEmailStepKits(workspaceId, [brandKitId]),
     getOrganizationIdFromWorkspaceId(workspaceId),
     getTranslate(locale),
   ]);
-  const kit =
-    (brandKitId ? usableKits.get(brandKitId) : undefined) ??
-    (await getWorkspaceDefaultBrandKitEmailSource(workspaceId));
   const emailStyle = resolveEmailStyle(
     kit,
     await getShowFormbricksBrandingInRespondentEmails(organizationId)

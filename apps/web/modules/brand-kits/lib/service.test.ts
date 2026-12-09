@@ -55,7 +55,7 @@ beforeEach(() => {
       id: PRO_ID,
       styling: { allowStyleOverwrite: false },
       logo: null,
-      email: { logo: { type: "custom", url: "https://cdn.example.com/pro-email.png" } },
+      email: { logo: { type: "custom", url: "https://cdn.example.com/pro-email.png" }, brand: "#0F766E" },
     },
     {
       id: AEG_ID,
@@ -79,6 +79,8 @@ describe("listUsableBrandKitLooks", () => {
         logo: { url: "https://cdn.example.com/aeg.png" },
         // The logo its emails show (a Send email step's kit picker): here it follows the survey logo.
         emailLogoUrl: "https://cdn.example.com/aeg.png",
+        // Its resolved email Brand, Card and Canvas background: all follow the defaults here.
+        emailColors: ["#1e40af", "#ffffff", "#e2e8f0"],
         isWorkspaceDefault: false,
       },
       {
@@ -87,6 +89,7 @@ describe("listUsableBrandKitLooks", () => {
         styling: { allowStyleOverwrite: false },
         logo: null,
         emailLogoUrl: "https://cdn.example.com/pro-email.png",
+        emailColors: ["#0f766e", "#ffffff", "#e2e8f0"],
         isWorkspaceDefault: true,
       },
     ]);

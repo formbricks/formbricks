@@ -111,3 +111,12 @@ export const resolveEmailStyle = (
     showFormbricksBranding,
   };
 };
+
+/**
+ * A kit's main email colors as a kit picker shows them (a Send email step's picker, ENG-7915), front to
+ * back: the resolved Brand, Card background and Canvas background, exact duplicates dropped (1 to 3).
+ */
+export const getEmailPickerColors = (kit: TEmailStyleKit): string[] => {
+  const { brandColor, cardBackgroundColor, canvasBackgroundColor } = resolveEmailStyle(kit, true);
+  return [...new Set([brandColor, cardBackgroundColor, canvasBackgroundColor])];
+};

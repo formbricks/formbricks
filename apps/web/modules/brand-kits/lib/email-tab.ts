@@ -5,6 +5,11 @@ import type { TBrandKitEditorLinkTab } from "./routes";
 /** The kit editor's tabs: Survey (the survey style), Email (the email style), Settings. */
 export type TBrandKitEditorTab = "style" | "email" | "settings";
 
+export type TEmailPanelId = "logo" | "colors" | "footer";
+
+/** The Email tab's panels, all open at first. */
+export const INITIAL_OPEN_EMAIL_PANELS: ReadonlySet<TEmailPanelId> = new Set(["logo", "colors", "footer"]);
+
 const LINK_TABS: Record<TBrandKitEditorLinkTab, TBrandKitEditorTab> = { email: "email" };
 
 /** The tab the editor opens on: the one `?tab=` names (`brandKitEditorPath`), else the first. */

@@ -1,5 +1,5 @@
 import { WorkflowInvalidInputError, type WorkflowInvalidParam } from "../errors";
-import { WORKFLOW_ACTIONS } from "../types/actions/enum";
+import { isSendEmailStep } from "../types/actions/send-email";
 import type { TWorkflowDefinition } from "../types/document";
 import type { WorkflowsTransaction } from "./ports";
 
@@ -34,9 +34,7 @@ const UNAVAILABLE_KIT_REASON = "This brand kit is not available in the workflow'
 const getStoredKits = (stored: TWorkflowDefinition | null | undefined): Map<string, string | undefined> =>
   new Map(
     (stored?.nodes ?? []).flatMap((node) =>
-      node.type === "action" && node.actionType === WORKFLOW_ACTIONS.SEND_EMAIL
-        ? [[node.id, node.config.brandKitId] as const]
-        : []
+      isSendEmailStep(node) ? [[node.id, node.config.brandKitId] as const] : []
     )
   );
 
@@ -63,10 +61,7 @@ export const settleSendEmailBrandKits = async (
     onUnavailable: TUnavailableSendEmailBrandKit;
   }
 ): Promise<TWorkflowDefinition> => {
-  const hasSendEmailStep = definition.nodes.some(
-    (node) => node.type === "action" && node.actionType === WORKFLOW_ACTIONS.SEND_EMAIL
-  );
-  if (!hasSendEmailStep) return definition;
+  if (!definition.nodes.some(isSendEmailStep)) return definition;
 
   const defaultKitId = await store.getWorkspaceDefaultBrandKitId(tx, workspaceId);
   const usable = new Map<string, boolean>();
@@ -84,7 +79,7 @@ export const settleSendEmailBrandKits = async (
   const nodes: TWorkflowDefinition["nodes"] = [];
   let usesDefaultKit = false;
   for (const [index, node] of definition.nodes.entries()) {
-    if (node.type !== "action" || node.actionType !== WORKFLOW_ACTIONS.SEND_EMAIL) {
+    if (!isSendEmailStep(node)) {
       nodes.push(node);
       continue;
     }

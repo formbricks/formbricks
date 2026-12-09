@@ -1,5 +1,5 @@
 /**
- * POST /api/internal/workflows/{workflowId}/email-preview — a Send email step's Preview (ENG-7915): the
+ * POST /api/internal/workflows/{workflowId}/email-previews — a Send email step's Preview (ENG-7915): the
  * step's unsaved subject and body rendered on the server in its brand kit, with placeholders for every
  * Variable and never a run's data. Edit rights on the workflow, the default v3 rate limit.
  *

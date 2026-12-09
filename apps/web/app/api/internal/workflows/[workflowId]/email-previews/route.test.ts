@@ -45,7 +45,7 @@ const KIT_ID = "clkitpicked00000000000001";
 
 const post = (body: unknown) =>
   POST(
-    new NextRequest(`http://localhost/api/internal/workflows/${WORKFLOW_ID}/email-preview`, {
+    new NextRequest(`http://localhost/api/internal/workflows/${WORKFLOW_ID}/email-previews`, {
       method: "POST",
       body: JSON.stringify(body),
       headers: { ...SAME_ORIGIN_HEADERS, "Content-Type": "application/json" },
@@ -74,7 +74,7 @@ beforeEach(() => {
   mocks.getUserLocale.mockResolvedValue("de-DE");
 });
 
-describe("POST /api/internal/workflows/{workflowId}/email-preview", () => {
+describe("POST /api/internal/workflows/{workflowId}/email-previews", () => {
   test("renders the step's subject and body in its kit, in the workflow's workspace and the viewer's language", async () => {
     const response = await post(validBody);
 

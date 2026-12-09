@@ -18,14 +18,9 @@ import {
   type TBrandKitEmailInheritedColors,
 } from "../../email-style";
 import { type TBrandKitUploadTarget, uploadBrandKitImage } from "../../lib/api-client";
-import { getEmailLogoShown, toEmailLogo, toFooterDraft } from "../../lib/email-tab";
+import { type TEmailPanelId, getEmailLogoShown, toEmailLogo, toFooterDraft } from "../../lib/email-tab";
 import { KitLogoField } from "./kit-logo-field";
 import { StylePanel, Swatch } from "./style-panel";
-
-export type TEmailPanelId = "logo" | "colors" | "footer";
-
-/** The Email tab's panels, all open at first. */
-export const INITIAL_OPEN_EMAIL_PANELS: ReadonlySet<TEmailPanelId> = new Set(["logo", "colors", "footer"]);
 
 /** The footer editor's toolbar: bold, italic and links only (no lists, headings, underline or recall). */
 const FOOTER_EXCLUDED_TOOLBAR_ITEMS = [

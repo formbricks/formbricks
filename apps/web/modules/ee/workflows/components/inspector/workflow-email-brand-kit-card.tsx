@@ -2,8 +2,7 @@
 
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { COLOR_DEFAULTS } from "@/lib/styling/constants";
-import { Swatch } from "@/modules/brand-kits/components/editor/style-panel";
+import { SwatchGroup } from "@/modules/brand-kits/components/editor/style-panel";
 import { useWorkspaceBrandKits } from "@/modules/brand-kits/hooks/use-workspace-brand-kits";
 import type { TBrandKitOption } from "@/modules/brand-kits/lib/kit-look";
 import { InspectorCard } from "@/modules/ee/workflows/components/inspector/inspector-card";
@@ -18,7 +17,10 @@ import {
 } from "@/modules/ui/components/select";
 import { Skeleton } from "@/modules/ui/components/skeleton";
 
-/** One kit as the picker lists it: its email logo (small, as in `BrandKitPicker`), Brand, name, "Default". */
+/**
+ * One kit as the picker lists it, in the trigger and the options: its email logo (small, as in
+ * `BrandKitPicker`), its main email colors (Brand, Card and Canvas background), name, "Default".
+ */
 const BrandKitOptionLabel = ({ kit }: Readonly<{ kit: TBrandKitOption }>) => {
   const { t } = useTranslation();
   return (
@@ -27,7 +29,7 @@ const BrandKitOptionLabel = ({ kit }: Readonly<{ kit: TBrandKitOption }>) => {
         // eslint-disable-next-line @next/next/no-img-element -- user-uploaded logos, any host
         <img src={kit.emailLogoUrl} alt="" className="h-4 w-auto max-w-16 object-contain" />
       )}
-      <Swatch color={kit.styling.brandColor?.light ?? COLOR_DEFAULTS.brandColor} />
+      {kit.emailColors && <SwatchGroup colors={kit.emailColors} />}
       <span className="truncate">{kit.name}</span>
       {kit.isWorkspaceDefault && (
         <Badge type="gray" size="tiny" text={t("common.default")} className="shrink-0" />

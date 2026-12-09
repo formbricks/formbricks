@@ -34,7 +34,7 @@ interface WorkflowEmailPreviewDialogProps {
 
 /**
  * A Send email step's Preview (ENG-7915): the step's subject and body in its brand kit, rendered on the server
- * (`POST /api/internal/workflows/{workflowId}/email-preview`) with placeholders for its Variables, never a
+ * (`POST /api/internal/workflows/{workflowId}/email-previews`) with placeholders for its Variables, never a
  * run's data. Renders again ~300 ms after an edit, keeping the email on screen while it does.
  */
 export const WorkflowEmailPreviewDialog = ({

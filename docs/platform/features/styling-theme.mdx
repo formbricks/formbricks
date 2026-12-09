@@ -76,9 +76,9 @@ In the **Settings** tab, **Available in** decides where surveys can pick the kit
 Deleting a kit never leaves a survey without a look, and a workspace that uses a kit can't be removed from its availability:
 
 - **Delete** on a kit nothing uses asks you to confirm. On a kit that surveys or workflows use, that is a Workspace default kit, or that is the Organization default kit, the dialog lists them and first asks which kit they switch to. Pick one and delete: every survey, Send email step and Workspace default kit moves to that kit in one step, and if the deleted kit was the Organization default kit, the kit you picked becomes the Organization default kit. If the kit you picked is available only in selected workspaces, it becomes available in every workspace that moved to it. **Delete** stays disabled until you pick a kit, and when the kit is the only one, create another first.
-- Saving **Selected workspaces** is refused when a workspace you removed has surveys or workflows on the kit or uses it as its default. Nothing is saved, and the **Settings** tab lists what still uses the kit there. Formbricks never changes a survey's or a step's kit on its own.
+- Saving **Selected workspaces** is refused when a workspace you removed has surveys or workflows on the kit or uses it as its default. Nothing is saved, and the **Settings** tab lists what still uses the kit there. Formbricks never moves a survey, or a workflow that uses the kit, to another kit on its own.
 
-A workflow uses a kit when its draft or its live version has a Send email step on the kit. An archived workflow doesn't count: it blocks neither a delete nor a narrowing. Its steps on the kit move with the others, to the kit you picked or, without one, to their workspace's default kit, so a restored workflow never names a kit that is gone.
+A workflow uses a kit when its draft or its live version has a Send email step on the kit. Steps that don't count as use block neither a delete nor a narrowing: those of an archived workflow, of a workflow's older versions, and of a disabled workflow's versions. They move with the kit, to the kit you picked or, without one, to their workspace's default kit, so a restored or re-enabled workflow never names a kit that is gone or no longer available.
 
 ### From Appearance to brand kits
 

@@ -71,7 +71,7 @@ export const EmailPreviewFrame = ({ to, subject, html, loading, error, onRetry }
         srcDoc={previewDocument}
         style={{ height: `${frameHeight}px` }}
         tabIndex={-1}
-        title={t("workspace.surveys.share.send_email.email_preview_tab")}
+        title={t("common.email_preview")}
       />
     );
   };
@@ -87,10 +87,10 @@ export const EmailPreviewFrame = ({ to, subject, html, loading, error, onRetry }
       </div>
       <div>
         <div className="mb-2 border-b border-slate-200 pb-2 text-sm">
-          {t("workspace.surveys.share.send_email.email_to_label")} : {to}
+          {t("common.email_to_label")} : {to}
         </div>
         <div className="border-b border-slate-200 pb-2 text-sm">
-          {t("workspace.surveys.share.send_email.email_subject_label")} : {subject}
+          {t("common.email_subject_label")} : {subject}
         </div>
         <div>{renderEmail()}</div>
       </div>

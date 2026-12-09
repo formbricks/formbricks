@@ -17,13 +17,14 @@ interface EmailPreviewColumnProps {
   userEmail: string;
   draft: TBrandKitEmailDraft;
   preview: {
-    data: TBrandKitEmailPreview | undefined;
     isPending: boolean;
     isError: boolean;
     isFetching: boolean;
     error: unknown;
     refetch: () => unknown;
   };
+  /** The last rendered email, kept through a failed render: its subject stays in the Subject row. */
+  rendered: TBrandKitEmailPreview | undefined;
 }
 
 /**
@@ -36,6 +37,7 @@ export const EmailPreviewColumn = ({
   userEmail,
   draft,
   preview,
+  rendered,
 }: Readonly<EmailPreviewColumnProps>) => {
   const { t } = useTranslation();
   const sendTest = useSendBrandKitTestEmail({ organizationId, brandKitId });
@@ -67,8 +69,8 @@ export const EmailPreviewColumn = ({
       </div>
       <EmailPreviewFrame
         to={userEmail}
-        subject={preview.data?.subject ?? ""}
-        html={preview.data?.html ?? ""}
+        subject={rendered?.subject ?? ""}
+        html={rendered?.html ?? ""}
         loading={preview.isPending}
         error={
           isFailed
