@@ -41,7 +41,7 @@ import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
 import { TElementResponseMappingSurvey, getElementResponseMapping } from "@/lib/responses";
 import { getTranslate } from "@/lingodotdev/server";
 import { VERIFICATION_LINK_TTL_SECONDS, buildVerificationLinks } from "@/modules/auth/lib/verification-links";
-import { getEmailLogo } from "@/modules/ee/whitelabel/email-customization/lib/email-logo";
+import { getTeamEmailLogo } from "@/modules/brand-kits/lib/team-email-logo";
 import { sendSsoRecoveryEmail } from "@/modules/email/lib/account-security-emails";
 import { toEmailDisplayText } from "@/modules/email/lib/email-display-text";
 import type { TEmailRateLimitContext } from "@/modules/email/lib/email-rate-limits";
@@ -318,13 +318,14 @@ export const sendSurveyRetentionNoticeEmail = async ({
   archivedSurveys: TRetentionNoticeArchivedSurvey[];
   responseDeletions: TRetentionNoticeResponseDeletion[];
 }): Promise<boolean> => {
-  const t = await getTranslate(locale);
+  const [t, logo] = await Promise.all([getTranslate(locale), getTeamEmailLogo(organizationId)]);
   const html = await renderSurveyRetentionNoticeEmail({
     organizationName,
     archivedSurveys,
     responseDeletions,
     settingsLink: `${WEBAPP_URL}/organizations/${organizationId}/settings/data-retention/exemptions`,
     t,
+    ...logo,
     ...legalProps,
   });
   return await sendEmail({
@@ -372,7 +373,7 @@ export const sendAttachmentExportReadyEmail = async ({
   expiryDate: string;
   truncated: boolean;
 }): Promise<boolean> => {
-  const t = await getTranslate(locale);
+  const [t, logo] = await Promise.all([getTranslate(locale), getTeamEmailLogo(organizationId)]);
   const html = await renderAttachmentExportReadyEmail({
     surveyName,
     archiveSize,
@@ -384,6 +385,7 @@ export const sendAttachmentExportReadyEmail = async ({
     truncated,
     downloadLink: `${WEBAPP_URL}/attachment-exports/${attachmentExportId}`,
     t,
+    ...logo,
     ...legalProps,
   });
   return await sendEmail({
@@ -420,13 +422,14 @@ export const sendAttachmentExportFailedEmail = async ({
   reason: TAttachmentExportFailureReason;
   maxFiles: string;
 }): Promise<boolean> => {
-  const t = await getTranslate(locale);
+  const [t, logo] = await Promise.all([getTranslate(locale), getTeamEmailLogo(organizationId)]);
   const html = await renderAttachmentExportFailedEmail({
     surveyName,
     reason,
     maxFiles,
     responsesLink: `${WEBAPP_URL}/workspaces/${workspaceId}/surveys/${surveyId}/responses`,
     t,
+    ...logo,
     ...legalProps,
   });
   return await sendEmail({
@@ -445,20 +448,24 @@ export const sendAttachmentExportFailedEmail = async ({
 export const sendMemberRetentionNoticeEmail = async ({
   email,
   locale,
+  organizationId,
   organizationName,
   deactivateDate,
 }: {
   email: string;
   locale: TUserLocale;
+  /** The organization whose policy sends the notice; its default kit gives the logo. */
+  organizationId: string;
   organizationName: string;
   deactivateDate: string;
 }): Promise<boolean> => {
-  const t = await getTranslate(locale);
+  const [t, logo] = await Promise.all([getTranslate(locale), getTeamEmailLogo(organizationId)]);
   const html = await renderMemberRetentionNoticeEmail({
     organizationName,
     deactivateDate,
     loginLink: `${WEBAPP_URL}/auth/login`,
     t,
+    ...logo,
     ...legalProps,
   });
   return await sendEmail({
@@ -481,7 +488,7 @@ export const sendInviteMemberEmail = async (
   const token = createInviteToken(inviteId, email, {
     expiresIn: "7d",
   });
-  const t = await getTranslate();
+  const [t, logo] = await Promise.all([getTranslate(), getTeamEmailLogo(organizationId)]);
 
   const verifyLink = `${WEBAPP_URL}/invite?token=${encodeURIComponent(token)}`;
 
@@ -490,6 +497,7 @@ export const sendInviteMemberEmail = async (
     inviterName: toEmailDisplayText(inviterName, t("common.anonymous")),
     verifyLink,
     t,
+    ...logo,
     ...legalProps,
   });
   return await sendEmail({
@@ -506,16 +514,18 @@ export const sendInviteAcceptedEmail = async (
   inviterName: string,
   inviteeName: string,
   email: string,
-  inviterLocale?: TUserLocale,
-  actorUserId?: string,
-  organizationId?: string
+  inviterLocale: TUserLocale | undefined,
+  actorUserId: string | undefined,
+  /** The organization the invite was for; its default kit gives the logo. */
+  organizationId: string
 ): Promise<void> => {
-  const t = await getTranslate(inviterLocale);
+  const [t, logo] = await Promise.all([getTranslate(inviterLocale), getTeamEmailLogo(organizationId)]);
   // Both names are profile text the invitee or inviter chose, shown in a Formbricks-branded email.
   const html = await renderInviteAcceptedEmail({
     inviteeName: toEmailDisplayText(inviteeName, t("common.anonymous")),
     inviterName: toEmailDisplayText(inviterName, ""),
     t,
+    ...logo,
     ...legalProps,
   });
   await sendEmail({
@@ -562,13 +572,7 @@ export const sendResponseFinishedEmail = async (
     return element;
   });
 
-  // The whitelabel logo is stored as a relative `/storage/...` path, which an email client cannot
-  // resolve — it has no origin to resolve against, so the `<img>` renders broken. Resolve it to an
-  // absolute URL here, exactly like every other email sender does.
-  const logoUrl = organization.whitelabel?.logoUrl
-    ? resolveStorageUrl(organization.whitelabel.logoUrl)
-    : undefined;
-
+  const logo = await getTeamEmailLogo(organization.id);
   const html = await renderResponseFinishedEmail({
     survey,
     responseCount,
@@ -577,8 +581,7 @@ export const sendResponseFinishedEmail = async (
     workspaceId,
     organization,
     elements: elementsWithResolvedUrls,
-    logoUrl,
-    hideLogo: getEmailLogo(organization.whitelabel).hideLogo,
+    ...logo,
     t,
     ...legalProps,
   });
@@ -609,8 +612,6 @@ export const sendEmbedSurveyPreviewEmail = async ({
   workspaceId,
   locale,
   actorUserId,
-  logoUrl,
-  hideLogo = false,
   surveyId,
   organizationId,
 }: Readonly<{
@@ -619,21 +620,19 @@ export const sendEmbedSurveyPreviewEmail = async ({
   workspaceId: string;
   locale: TUserLocale;
   actorUserId: string;
-  logoUrl?: string;
-  /** The organization removed its logo: the email shows none. */
-  hideLogo?: boolean;
   surveyId?: string;
-  organizationId?: string;
+  /**
+   * The survey's organization. A team email (it goes to the requester, never to a respondent): its frame
+   * takes the organization default kit's email logo; the survey card inside keeps the survey's kit.
+   */
+  organizationId: string;
 }>): Promise<boolean> => {
-  const t = await getTranslate(locale);
-  // Resolve relative storage URLs to absolute URLs for email rendering
-  const resolvedLogoUrl = logoUrl ? resolveStorageUrl(logoUrl) : undefined;
+  const [t, logo] = await Promise.all([getTranslate(locale), getTeamEmailLogo(organizationId)]);
   const html = await renderEmbedSurveyPreviewEmail({
     html: innerHtml,
     workspaceId,
-    logoUrl: resolvedLogoUrl,
-    hideLogo,
     t,
+    ...logo,
     ...legalProps,
   });
   return await sendEmail({

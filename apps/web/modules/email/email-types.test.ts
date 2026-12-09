@@ -66,6 +66,9 @@ vi.mock("@/lib/jwt", () => ({
 }));
 vi.mock("@/lib/organization/service", () => ({ getOrganizationByWorkspaceId: async () => ({ id: "org" }) }));
 vi.mock("@/lib/responses", () => ({ getElementResponseMapping: () => [] }));
+vi.mock("@/modules/brand-kits/lib/team-email-logo", () => ({
+  getTeamEmailLogo: async () => ({ logoUrl: undefined, hideLogo: false }),
+}));
 vi.mock("@/modules/email/lib/survey-response-email", () => ({
   buildSurveyResponseEmailHtml: async () => "<p>Body</p>",
 }));
@@ -107,7 +110,10 @@ const response = { id: "response", data: {} } as unknown as TResponse;
 
 const senders: [string, () => Promise<unknown>][] = [
   ["invite", () => sendInviteMemberEmail("invite", email, "Inviter", "Invitee", "organization")],
-  ["invite_accepted", () => sendInviteAcceptedEmail("Inviter", "Invitee", email, locale)],
+  [
+    "invite_accepted",
+    () => sendInviteAcceptedEmail("Inviter", "Invitee", email, locale, undefined, "organization"),
+  ],
   ["email_change_verification", () => sendVerificationNewEmail("user", email, locale)],
   ["email_verification", () => sendVerificationLinkEmail({ email, locale, verifyLink: link })],
   [
@@ -173,6 +179,7 @@ const senders: [string, () => Promise<unknown>][] = [
       sendMemberRetentionNoticeEmail({
         email,
         locale,
+        organizationId: "organization",
         organizationName: "Acme",
         deactivateDate: "Dec 7, 2026",
       }),
@@ -222,6 +229,7 @@ const senders: [string, () => Promise<unknown>][] = [
         workspaceId: "workspace",
         locale,
         actorUserId: "user",
+        organizationId: "organization",
       }),
   ],
   ["customization_preview", () => sendEmailCustomizationPreviewEmail(email, "User", locale, "user")],
@@ -325,7 +333,14 @@ describe("email source attribution", () => {
 
   test("shows only bounded, link-free names in the invite-accepted email", async () => {
     const { renderInviteAcceptedEmail } = await import("@formbricks/email");
-    await sendInviteAcceptedEmail("Inviter https://spam.example", "Win at spam.example", email, locale);
+    await sendInviteAcceptedEmail(
+      "Inviter https://spam.example",
+      "Win at spam.example",
+      email,
+      locale,
+      undefined,
+      "organization"
+    );
     expect(renderInviteAcceptedEmail).toHaveBeenCalledWith(
       expect.objectContaining({ inviterName: "Inviter", inviteeName: "Win at" })
     );
