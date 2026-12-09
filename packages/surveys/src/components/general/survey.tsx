@@ -1731,6 +1731,13 @@ export function Survey({
         reservedFieldValues: reservedValues,
       });
       const { visibleElementIds, optionsNotShown } = pageVisibility;
+      // The page shows its answers as rewritten (options no longer offered dropped, piped Other text
+      // brought up to date); recall on the page reads the same answers, so it never shows the stale one.
+      const pageAnswers = getPageAnswers(responseData, pageVisibility);
+      const pageRecallValues =
+        pageAnswers === responseData
+          ? recallValues
+          : buildEmbeddedLookup(localSurvey, reservedValues, pageAnswers);
       return (
         Boolean(block) && (
           <BlockConditional
@@ -1744,7 +1751,7 @@ export function Survey({
                   parseRecallInformation(
                     element,
                     selectedLanguage,
-                    recallValues,
+                    pageRecallValues,
                     currentVariables,
                     dayFirstLocale
                   ),
@@ -1760,7 +1767,7 @@ export function Survey({
                 );
               }),
             }}
-            value={getPageAnswers(responseData, pageVisibility)}
+            value={pageAnswers}
             onChange={onChange}
             onSubmit={(data, ttc) => onSubmit(block.id, data, ttc)}
             onBack={() => onBack(block.id)}

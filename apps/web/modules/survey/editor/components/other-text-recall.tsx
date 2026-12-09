@@ -1,7 +1,7 @@
 "use client";
 
 import { AtSignIcon, XIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TSurveyElement } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
@@ -39,9 +39,16 @@ export const OtherTextRecall = ({
 }: OtherTextRecallProps) => {
   const { t } = useTranslation();
   const source = recall.sources.find((element) => element.id === recall.sourceId);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // The menu has no focusable trigger and unmounts on close, so hand focus back to this row's button
+  // (the hint, or the chip's remove button once a question is picked) after it re-renders.
+  const restoreFocus = () => {
+    requestAnimationFrame(() => containerRef.current?.querySelector<HTMLButtonElement>("button")?.focus());
+  };
 
   return (
-    <div className="pl-6">
+    <div className="pl-6" ref={containerRef}>
       {recall.sourceId === undefined ? (
         // A button as well as `@`: on a published survey the "Other" label is locked, so `@` can't be typed.
         <button
@@ -81,6 +88,7 @@ export const OtherTextRecall = ({
           localSurvey={localSurvey}
           sources={recall.sources}
           onOpenChange={onMenuOpenChange}
+          onCloseAutoFocus={restoreFocus}
           onSelect={(sourceId) => {
             onChange(sourceId);
             onMenuOpenChange(false);
@@ -95,11 +103,18 @@ interface OtherTextRecallMenuProps {
   readonly localSurvey: TSurvey;
   readonly sources: TSurveyElement[];
   readonly onOpenChange: (open: boolean) => void;
+  readonly onCloseAutoFocus: () => void;
   readonly onSelect: (sourceId: string) => void;
 }
 
 /** The Recall menu's look (search, icon rows), listing only the questions whose "Other" text can fill this one. */
-const OtherTextRecallMenu = ({ localSurvey, sources, onOpenChange, onSelect }: OtherTextRecallMenuProps) => {
+const OtherTextRecallMenu = ({
+  localSurvey,
+  sources,
+  onOpenChange,
+  onCloseAutoFocus,
+  onSelect,
+}: OtherTextRecallMenuProps) => {
   const { t } = useTranslation();
   const [searchValue, setSearchValue] = useState("");
 
@@ -118,7 +133,11 @@ const OtherTextRecallMenu = ({ localSurvey, sources, onOpenChange, onSelect }: O
       <DropdownMenuContent
         className="flex w-96 flex-col gap-2 bg-slate-50 p-3 text-xs text-slate-700"
         align="start"
-        side="bottom">
+        side="bottom"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          onCloseAutoFocus();
+        }}>
         <p className="font-medium">{t("workspace.surveys.edit.other_text_recall_menu_title")}</p>
         <Input
           id="otherTextRecallSearchInput"
@@ -129,6 +148,8 @@ const OtherTextRecallMenu = ({ localSurvey, sources, onOpenChange, onSelect }: O
           autoFocus={true}
           value={searchValue}
           onKeyDown={(e) => {
+            // Keep typed letters in the search field: the menu would otherwise jump to a matching item.
+            e.stopPropagation();
             if (e.key === "ArrowDown") document.getElementById("otherTextRecallItem-0")?.focus();
           }}
         />

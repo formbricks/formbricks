@@ -110,4 +110,30 @@ describe("Piped Other text in the survey renderer", () => {
     expect(screen.queryByLabelText("Initech")).toBeNull();
     expect(screen.getByLabelText("Other")).toBeTruthy();
   });
+
+  test("after going back and editing C1, a question on C2's page that recalls C2 shows the new text", async () => {
+    const why = {
+      id: "why",
+      type: "openText",
+      headline: i18n("Why #recall:c2/fallback:that#?"),
+      required: false,
+      inputType: "text",
+      charLimit: { enabled: false },
+    };
+    renderSurvey(buildSurvey({ blocks: [[brands], [favourite, why]] }));
+
+    fireEvent.click(await screen.findByLabelText("Other"));
+    fireEvent.input(await screen.findByPlaceholderText("Please specify"), { target: { value: "Old" } });
+    fireEvent.click(navButton("common.next"));
+    fireEvent.click(await screen.findByLabelText("Old"));
+    await screen.findByText("Why Old?");
+
+    fireEvent.click(navButton("common.back"));
+    fireEvent.input(await screen.findByDisplayValue("Old"), { target: { value: "New" } });
+    fireEvent.click(navButton("common.next"));
+
+    expect((await screen.findByLabelText<HTMLInputElement>("New")).checked).toBe(true);
+    expect(await screen.findByText("Why New?")).toBeTruthy();
+    expect(screen.queryByText("Why Old?")).toBeNull();
+  });
 });
