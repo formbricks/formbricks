@@ -82,12 +82,30 @@ const getProductMetadata = (product: TStripeProductRef): TMetadata => {
 export const getCloudPlanIdentityFromProduct = (product: TStripeProductRef): TCloudPlanIdentity =>
   getIdentityFromMetadata(getProductMetadata(product)) ?? UNKNOWN_PLAN;
 
-/** A price's own tags first, then its product's (Stripe copies product metadata onto neither). */
+type TPlanTag = "formbricks_catalog" | "formbricks_catalog_plan" | "formbricks_plan";
+const PLAN_TAGS: readonly TPlanTag[] = ["formbricks_catalog", "formbricks_catalog_plan", "formbricks_plan"];
+
+/**
+ * One plan tag of a price: the price's own, else its product's (Stripe copies product metadata onto
+ * neither). Read tag by tag, so a price can override one tag and inherit the rest. The catalog
+ * (`getCatalogPlanFromPrice`) and the plan identity both read tags through this.
+ */
+export const getPricePlanTag = (
+  price: Pick<Stripe.Price, "metadata" | "product">,
+  tag: TPlanTag
+): string | undefined => price.metadata?.[tag] ?? getProductMetadata(price.product)?.[tag];
+
+/** The plan identity of a price, from its tags read through `getPricePlanTag`. */
 export const getCloudPlanIdentityFromPrice = (
   price: Pick<Stripe.Price, "metadata" | "product"> | null | undefined
 ): TCloudPlanIdentity => {
   if (!price) return UNKNOWN_PLAN;
-  return getIdentityFromMetadata(price.metadata) ?? getCloudPlanIdentityFromProduct(price.product);
+  const metadata: Record<string, string> = {};
+  for (const tag of PLAN_TAGS) {
+    const value = getPricePlanTag(price, tag);
+    if (value) metadata[tag] = value;
+  }
+  return getIdentityFromMetadata(metadata) ?? UNKNOWN_PLAN;
 };
 
 export const getCloudPlanFromProduct = (product: TStripeProductRef): TCloudStripePlan =>

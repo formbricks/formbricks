@@ -865,4 +865,23 @@ describe("stripe-billing-catalog", () => {
     },
     TEST_TIMEOUT_MS
   );
+
+  test("resolves a subscription's plan from its prices' own tags, not only its products'", async () => {
+    const { resolveCloudPlanFromSubscription } = await import("./stripe-billing-catalog");
+
+    expect(
+      resolveCloudPlanFromSubscription({
+        items: {
+          data: [
+            {
+              price: {
+                metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                product: "prod_untagged",
+              },
+            },
+          ],
+        },
+      })
+    ).toEqual({ plan: "pro", catalog: "Q4_26" });
+  });
 });

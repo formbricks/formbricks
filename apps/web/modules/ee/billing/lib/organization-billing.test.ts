@@ -1500,8 +1500,21 @@ describe("organization-billing", () => {
     });
 
     test("is not offered on Free", async () => {
-      mocks.getCloudPlanFromProduct.mockReturnValue("free");
-      givenSubscription();
+      const currentCatalogFree = { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "free" };
+      givenSubscription({
+        items: {
+          data: [
+            {
+              ...proBaseItem,
+              price: {
+                ...proBaseItem.price,
+                metadata: { ...currentCatalogFree, formbricks_price_kind: "base" },
+                product: { id: "prod_free", metadata: currentCatalogFree, active: true },
+              },
+            },
+          ],
+        },
+      });
 
       await expect(change(1)).rejects.toThrow("extra_workspaces_not_available");
     });

@@ -112,5 +112,23 @@ describe("stripe-plan", () => {
       } as unknown as Stripe.Price;
       expect(getCloudPlanIdentityFromPrice(legacyPrice)).toEqual({ plan: "scale", catalog: null });
     });
+
+    test("reads each tag from the price, else its product, as the catalog does", () => {
+      // The price overrides only the plan: Pro of the product's catalog.
+      const proOverride = {
+        id: "price_3",
+        metadata: { formbricks_catalog_plan: "pro" },
+        product: q4Product("free"),
+      } as unknown as Stripe.Price;
+      expect(getCloudPlanIdentityFromPrice(proOverride)).toEqual({ plan: "pro", catalog: "Q4_26" });
+
+      // A price tagged on its own, with an unexpanded product.
+      const priceOnly = {
+        id: "price_4",
+        metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+        product: "prod_untagged",
+      } as unknown as Stripe.Price;
+      expect(getCloudPlanIdentityFromPrice(priceOnly)).toEqual({ plan: "pro", catalog: "Q4_26" });
+    });
   });
 });

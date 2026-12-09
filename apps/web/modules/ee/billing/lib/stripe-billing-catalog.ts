@@ -19,7 +19,7 @@ import {
   CURRENT_CLOUD_CATALOG,
   type TCloudPlanIdentity,
   getCloudPlanIdentityFromPrice,
-  getCloudPlanIdentityFromProduct,
+  getPricePlanTag,
 } from "./stripe-plan";
 
 /**
@@ -121,10 +121,8 @@ const getPriceProduct = (price: Stripe.Price): Stripe.Product | Stripe.DeletedPr
   return price.product;
 };
 
-const getCatalogMetadata = (price: Stripe.Price, key: "formbricks_catalog" | "formbricks_catalog_plan") => {
-  const product = getPriceProduct(price);
-  return price.metadata?.[key] ?? (!product || product.deleted ? undefined : product.metadata?.[key]);
-};
+const getCatalogMetadata = (price: Stripe.Price, key: "formbricks_catalog" | "formbricks_catalog_plan") =>
+  getPricePlanTag(price, key);
 
 /**
  * The current catalog's plan a price belongs to, from `formbricks_catalog` and `formbricks_catalog_plan` on
@@ -688,7 +686,7 @@ export const getPendingPlanChangeFromSchedule = (
  */
 export const resolveCloudPlanFromSubscription = (
   subscription: {
-    items: { data: ReadonlyArray<{ price: { product: string | Stripe.Product | Stripe.DeletedProduct } }> };
+    items: { data: ReadonlyArray<{ price: Pick<Stripe.Price, "metadata" | "product"> }> };
   } | null
 ): TCloudPlanIdentity => {
   if (!subscription) return { plan: "free", catalog: CURRENT_CLOUD_CATALOG };
@@ -696,7 +694,7 @@ export const resolveCloudPlanFromSubscription = (
   let resolved: TCloudPlanIdentity = { plan: "unknown", catalog: null };
 
   for (const item of subscription.items.data) {
-    const identity = getCloudPlanIdentityFromProduct(item.price.product);
+    const identity = getCloudPlanIdentityFromPrice(item.price);
     if (CLOUD_PLAN_LEVEL[identity.plan] > CLOUD_PLAN_LEVEL[resolved.plan]) {
       resolved = identity;
     }

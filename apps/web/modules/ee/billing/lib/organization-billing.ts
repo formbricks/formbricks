@@ -39,7 +39,7 @@ import {
   CURRENT_CLOUD_CATALOG,
   type TCloudStripePlan,
   classifyCloudPlanSwitch,
-  getCloudPlanIdentityFromProduct,
+  getCloudPlanIdentityFromPrice,
 } from "./stripe-plan";
 import {
   BILLING_CURRENCY_CONFLICT_ERROR_CODE,
@@ -197,9 +197,7 @@ const hydrateSubscriptionProducts = async <
   TSubscription extends {
     items: {
       data: Array<{
-        price: {
-          product: string | Stripe.Product | Stripe.DeletedProduct;
-        };
+        price: Pick<Stripe.Price, "metadata" | "product">;
       }>;
     };
   },
@@ -369,9 +367,7 @@ const getSubscriptionTopPlanLevel = (
   subscription: {
     items: {
       data: Array<{
-        price: {
-          product: string | Stripe.Product | Stripe.DeletedProduct;
-        };
+        price: Pick<Stripe.Price, "metadata" | "product">;
       }>;
     };
   } | null
@@ -381,7 +377,7 @@ const getSubscriptionTopPlanLevel = (
   let topLevel: number = CLOUD_PLAN_LEVEL.unknown;
 
   for (const item of subscription.items.data) {
-    const { plan } = getCloudPlanIdentityFromProduct(item.price.product);
+    const { plan } = getCloudPlanIdentityFromPrice(item.price);
     topLevel = Math.max(topLevel, CLOUD_PLAN_LEVEL[plan]);
   }
 
