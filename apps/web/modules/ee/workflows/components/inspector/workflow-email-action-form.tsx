@@ -373,19 +373,7 @@ export const WorkflowEmailActionForm = ({
         </div>
       </InspectorCard>
 
-      <InspectorCard
-        title={t("workspace.workflows.email_message_card")}
-        aside={
-          // The unsaved subject and body in the step's kit, with placeholders (ENG-7915).
-          workflow && (
-            <WorkflowEmailPreviewButton
-              workflowId={workflow.id}
-              to={getPreviewRecipient(node.config.to, emailSendToOptions)}
-              config={node.config}
-              recallSource={bodyRecallSource}
-            />
-          )
-        }>
+      <InspectorCard title={t("workspace.workflows.email_message_card")}>
         {/* Subject */}
         <div className="flex flex-col gap-2">
           <WorkflowFieldLabel
@@ -448,6 +436,18 @@ export const WorkflowEmailActionForm = ({
             <WorkflowFieldError id="workflow-email-body-error">{bodyError}</WorkflowFieldError>
           ) : null}
           <EmailBodyHelp bodyRecall={bodyRecall} />
+          {/* The unsaved subject and body in the step's kit, with placeholders (ENG-7915). The wrapper
+            keeps the button its own width in the column. */}
+          {workflow && (
+            <div>
+              <WorkflowEmailPreviewButton
+                workflowId={workflow.id}
+                to={getPreviewRecipient(node.config.to, emailSendToOptions)}
+                config={node.config}
+                recallSource={bodyRecallSource}
+              />
+            </div>
+          )}
         </div>
       </InspectorCard>
 
