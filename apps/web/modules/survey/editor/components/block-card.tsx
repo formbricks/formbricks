@@ -55,7 +55,7 @@ import { areBlockCardPropsEqual } from "@/modules/survey/editor/lib/block-card-m
 import { BLOCK_NAME_MAX_LENGTH } from "@/modules/survey/editor/lib/blocks";
 import { getElementCodeIssues } from "@/modules/survey/editor/lib/element-codes";
 import { setOptionHiddenById } from "@/modules/survey/editor/lib/option-hide-toggle";
-import { getElementLock } from "@/modules/survey/editor/lib/published-lock";
+import { getElementLock, isDateFormatLocked } from "@/modules/survey/editor/lib/published-lock";
 import { formatTextWithSlashes } from "@/modules/survey/editor/lib/utils";
 import { getIssueFieldKey, isInlineIssueField } from "@/modules/survey/editor/lib/validation-issues";
 import { getElementIconMap, getTSurveyElementTypeEnumName } from "@/modules/survey/lib/elements";
@@ -72,6 +72,7 @@ interface BlockCardProps {
   localSurvey: TSurvey;
   /** The survey as last saved. The published lock is read from it, not from the working copy. */
   persistedSurvey: TSurvey;
+  responseCount: number;
   workspace: TWorkspaceWithoutCustomCss;
   block: TSurveyBlock;
   blockIdx: number;
@@ -129,6 +130,7 @@ const useRevealOnRequest = (
 const BlockCardComponent = ({
   localSurvey,
   persistedSurvey,
+  responseCount,
   workspace,
   block,
   blockIdx,
@@ -623,6 +625,11 @@ const BlockCardComponent = ({
                                   updateElement={updateElement}
                                   workspace={workspace}
                                   isFormbricksCloud={isFormbricksCloud}
+                                  isDateFormatLocked={isDateFormatLocked(
+                                    persistedSurvey,
+                                    element.id,
+                                    responseCount
+                                  )}
                                   showIfSettings={
                                     <QuestionShowIfSettings
                                       localSurvey={localSurvey}

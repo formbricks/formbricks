@@ -4,6 +4,7 @@ import { MAX_EARLIER_LABELS_PER_LANGUAGE } from "./earlier-labels";
 import {
   PUBLISHED_SURVEY_LOCKED_ERROR_CODE,
   describePublishedLockViolations,
+  getDateFormatLockViolations,
   getPublishedLockViolations,
   parsePublishedLockErrorMessage,
 } from "./published-lock";
@@ -652,5 +653,50 @@ describe("refusal message", () => {
 
   test("ignores any other error message", () => {
     expect(parsePublishedLockErrorMessage("This survey is archived.")).toBeNull();
+  });
+});
+
+describe("getDateFormatLockViolations", () => {
+  const date = (overrides: Record<string, unknown> = {}): TestElement => ({
+    id: "d1",
+    type: "date",
+    headline: { default: "When?" },
+    required: true,
+    format: "M-d-y",
+    ...overrides,
+  });
+
+  test("a changed order of a stored date question is a violation, whatever the status", () => {
+    const violations = getDateFormatLockViolations(
+      survey("draft", date()),
+      survey("draft", date({ format: "d-M-y" }))
+    );
+    expect(violations).toEqual([
+      expect.objectContaining({
+        kind: "date_format_changed",
+        elementId: "d1",
+        path: ["blocks", 0, "elements", 0, "format"],
+      }),
+    ]);
+  });
+
+  test("the display type, a new date question and a deleted one are free", () => {
+    expect(
+      getDateFormatLockViolations(
+        survey("inProgress", date()),
+        survey("inProgress", date({ displayType: "dropdowns" }), date({ id: "d2", format: "y-M-d" }))
+      )
+    ).toEqual([]);
+    expect(getDateFormatLockViolations(survey("inProgress", date()), survey("inProgress"))).toEqual([]);
+  });
+
+  test("a save that leaves blocks out changes no order", () => {
+    expect(getDateFormatLockViolations(survey("draft", date()), { blocks: undefined } as never)).toEqual([]);
+  });
+
+  test("a question whose type changed is left to the published lock", () => {
+    expect(
+      getDateFormatLockViolations(survey("draft", date()), survey("draft", single({ id: "d1" })))
+    ).toEqual([]);
   });
 });

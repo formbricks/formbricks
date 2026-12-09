@@ -2,6 +2,7 @@ import { type Mock, beforeEach, describe, expect, test, vi } from "vitest";
 import { ApiClient } from "@/lib/common/api";
 import { Config } from "@/lib/common/config";
 import { Logger } from "@/lib/common/logger";
+import { resetPageUrlCheck } from "@/lib/survey/no-code-action";
 import { prefetchSurveysScriptIfEligible } from "@/lib/survey/prefetch";
 import {
   mockAppUrl,
@@ -32,6 +33,10 @@ vi.mock("@/lib/common/logger", () => ({
 vi.mock("@/lib/common/utils", () => ({
   filterSurveys: vi.fn(),
   getIsDebug: vi.fn(),
+}));
+
+vi.mock("@/lib/survey/no-code-action", () => ({
+  resetPageUrlCheck: vi.fn(),
 }));
 
 vi.mock("@/lib/survey/prefetch", () => ({
@@ -174,6 +179,8 @@ describe("sendUpdates", () => {
     if (result.ok) {
       expect(result.data.hasWarnings).toBe(false);
     }
+    // New eligible surveys: the next route change re-evaluates page-view actions on the same URL.
+    expect(resetPageUrlCheck).toHaveBeenCalledTimes(1);
     // ENG-3776: a survey that identify made eligible gets its bundle prefetched before its trigger.
     // The prefetch reads `filteredSurveys` from the config, so it has to run after the config update.
     const configInstance = vi.mocked(Config.getInstance).mock.results[0].value as { update: Mock };
@@ -206,6 +213,7 @@ describe("sendUpdates", () => {
     if (!result.ok) {
       expect(result.error.code).toBe("invalid_request");
     }
+    expect(resetPageUrlCheck).not.toHaveBeenCalled();
     expect(prefetchSurveysScriptIfEligible).not.toHaveBeenCalled();
   });
 

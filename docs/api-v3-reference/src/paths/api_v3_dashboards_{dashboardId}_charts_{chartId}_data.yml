@@ -40,12 +40,16 @@ get:
       description: The chart's rows, narrowed by the dashboard date range and the picks
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/json:
@@ -68,12 +72,16 @@ get:
         read the dashboard.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -90,12 +98,16 @@ get:
         The picks or date range are not valid, the saved chart no longer passes the chart query validator, or a limit is exceeded.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:

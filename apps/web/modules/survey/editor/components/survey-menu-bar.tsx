@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next";
 import formbricks from "@formbricks/js";
 import { TSegment } from "@formbricks/types/segment";
 import {
+  getDateFormatLockViolations,
   getPublishedLockViolations,
   parsePublishedLockErrorMessage,
 } from "@formbricks/types/surveys/published-lock";
@@ -598,7 +599,11 @@ export const SurveyMenuBar = ({
     if (lockDetails === null) return errorMessage;
     // The same comparison the server made, rendered with the editor's translated explanations; the server's
     // own sentence (English, with internal IDs) is the fallback when this one finds nothing.
-    const violations = getPublishedLockViolations(survey, localSurvey, { unlockedOptionTexts });
+    const violations = [
+      ...getPublishedLockViolations(survey, localSurvey, { unlockedOptionTexts }),
+      // ENG-3944: the order of a date question is locked by responses, not by the status.
+      ...(responseCount > 0 ? getDateFormatLockViolations(survey, localSurvey) : []),
+    ];
     return t("workspace.surveys.edit.published_survey_locked", {
       details: violations.length > 0 ? describeLockRefusal(violations, localSurvey, t) : lockDetails,
     });

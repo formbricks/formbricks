@@ -41,7 +41,8 @@ export type TPublishedLockViolationKind =
   | "option_text_emptied"
   | "option_text_reused"
   | "option_text_rename_limit"
-  | "option_deleted";
+  | "option_deleted"
+  | "date_format_changed";
 
 export type TPublishedLockViolation = {
   kind: TPublishedLockViolationKind;
@@ -410,6 +411,38 @@ export const getPublishedLockViolations = (
     for (const list of OPTION_LISTS) {
       violations.push(...checkOptionList(storedElement, nextElement, list, unlocked));
     }
+  }
+
+  return violations;
+};
+
+/**
+ * ENG-3944: once a survey has responses, the order (`format`) of a date question it already stored is locked.
+ * Answers saved before the Dropdowns display type are read in that order, so changing it would show them as
+ * different dates. Unlike the published lock this one keys on responses, not on the status, so it runs on
+ * drafts too; the caller decides whether the survey has any, and only needs to ask when this list is not
+ * empty. The display type stays free: it does not change how a stored answer is read.
+ */
+export const getDateFormatLockViolations = (
+  stored: TPublishedLockNextSurvey,
+  next: TPublishedLockNextSurvey
+): TPublishedLockViolation[] => {
+  // A draft save may leave `blocks` out, which keeps the stored ones: nothing about the order changes.
+  const nextBlocks: unknown = next.blocks;
+  if (!Array.isArray(nextBlocks)) return [];
+  const nextElements = collectElements(nextBlocks);
+  const violations: TPublishedLockViolation[] = [];
+
+  for (const storedElement of collectElements(stored.blocks).values()) {
+    const nextElement = nextElements.get(storedElement.id);
+    if (storedElement.raw.type !== "date" || nextElement?.raw.type !== "date") continue;
+    if (nextElement.raw.format === storedElement.raw.format) continue;
+    violations.push({
+      kind: "date_format_changed",
+      path: ["blocks", nextElement.blockIndex, "elements", nextElement.elementIndex, "format"],
+      elementId: nextElement.id,
+      message: `The order of date question "${nextElement.id}" cannot be changed once the survey has responses: older answers would show as different dates.`,
+    });
   }
 
   return violations;
