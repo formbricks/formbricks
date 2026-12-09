@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   EXPERIENCE_SUITE_CONTACT_URL,
+  LITE_LICENSE_REQUEST_URL,
   PRO_LICENSE_CHECKOUT_URL,
   PRO_LICENSE_PORTAL_URL,
   getRequestFeatureUrl,
@@ -8,7 +9,12 @@ import {
 
 describe("go links", () => {
   test("every fixed outbound link goes through a formbricks.com/go redirect", () => {
-    for (const url of [PRO_LICENSE_CHECKOUT_URL, PRO_LICENSE_PORTAL_URL, EXPERIENCE_SUITE_CONTACT_URL]) {
+    for (const url of [
+      PRO_LICENSE_CHECKOUT_URL,
+      PRO_LICENSE_PORTAL_URL,
+      EXPERIENCE_SUITE_CONTACT_URL,
+      LITE_LICENSE_REQUEST_URL,
+    ]) {
       expect(url.startsWith("https://formbricks.com/go/")).toBe(true);
     }
   });

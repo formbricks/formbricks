@@ -13,6 +13,9 @@ export const PRO_LICENSE_CHECKOUT_URL = `${GO_BASE_URL}/pro-license`;
  */
 export const PRO_LICENSE_PORTAL_URL = `${GO_BASE_URL}/pro-license-portal`;
 
+/** The request form for the free self-hosted Lite license. */
+export const LITE_LICENSE_REQUEST_URL = `${GO_BASE_URL}/lite-license`;
+
 /** "Talk to us" in the Experience Suite band. */
 export const EXPERIENCE_SUITE_CONTACT_URL = `${GO_BASE_URL}/experience-suite`;
 
