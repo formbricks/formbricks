@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeEach, expect, test, vi } from "vitest";
 import { zFeedbackRecordTopicAssignments } from "@formbricks/api-v3-schemas";
 import { prisma } from "@formbricks/database";
+import { logger } from "@formbricks/logger";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { startHubIntegrationReceiver } from "@/integration/hub-receiver";
 import { resetDb } from "@/integration/reset-db";
@@ -252,7 +253,130 @@ test.each(["unmatched", "pending", "failed", "incomplete", "unsupported", "exclu
 test("rejects an invalid Hub assignment response as an upstream fault", async () => {
   const f = await fixture();
   await receiver({ status: "classified", assignments: [{ topic_id: "private-invalid-value" }] });
+  const log = vi.spyOn(logger, "error");
+  try {
+    const response = await getV3FeedbackRecordTopicAssignments(f.params);
+    expect(response.status).toBe(502);
+    expect(await response.text()).not.toContain("private-invalid-value");
+    expect(log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        requestId: f.params.requestId,
+        operation: "taxonomy.assignments.read",
+        hubStatus: 0,
+        errName: "ZodError",
+      }),
+      "Hub topic assignment read failed"
+    );
+    expect(JSON.stringify(log.mock.calls)).not.toContain("private-invalid-value");
+  } finally {
+    log.mockRestore();
+  }
+});
+
+test("authorization dependency failures return a controlled correlated response", async () => {
+  const f = await fixture();
+  const failure = vi
+    .spyOn(prisma.feedbackDirectoryWorkspace, "findMany")
+    .mockRejectedValueOnce(new Error("synthetic-private-database-failure"));
+  try {
+    const response = await getV3FeedbackRecordTopicAssignments(f.params);
+    expect(response).toBeInstanceOf(Response);
+    expect(response.status).toBe(500);
+    expect(response.headers.get("X-Request-Id")).toBe(f.params.requestId);
+    expect(await response.text()).not.toContain("synthetic-private-database-failure");
+  } finally {
+    failure.mockRestore();
+  }
+});
+
+test("uncapped stored assignments survive actual GET without cursor, with legacy provenance", async () => {
+  const f = await fixture();
+  const key = await createApiKey(f.organization.id, f.user.id, {
+    label: "Stored assignments read control",
+    organizationAccess: { accessControl: { read: true, write: true } },
+    workspacePermissions: [{ workspaceId: f.workspace.id, permission: "read" }],
+  });
+  await synchronizeAuthzedIntegrationFixture();
+  const payload = {
+    status: "classified",
+    run_id: randomUUID(),
+    tree_revision: 3,
+    processing_state: "completed",
+    reason: null,
+    assignments: Array.from({ length: 321 }, (_, index) => {
+      const id = randomUUID();
+      return {
+        topic_id: id,
+        path: [{ id, label: `topic ${index} ` + "X".repeat(8193), level: 1, node_type: "leaf" }],
+        provenance: "legacy",
+        evidence: [],
+        source_hash: "a".repeat(64),
+        matched_tree_revision: null,
+        graph_id: null,
+        context_revision: null,
+        provider: null,
+        model: null,
+      };
+    }),
+  };
+  expect(JSON.stringify(payload).length).toBeGreaterThan(2_097_152);
+  const requests = await receiver(payload);
+  const query = new URLSearchParams({ workspaceId: f.workspace.id, datasetId: f.dataset.id });
+  const call = (recordId: string, search = query.toString()) =>
+    GET(
+      new NextRequest(`http://localhost:3000/api/v3/taxonomy/assignments/${recordId}?${search}`, {
+        headers: { "x-api-key": key.actualKey },
+      }),
+      { params: Promise.resolve({ recordId }) }
+    );
+  const response = await call(f.params.recordId);
+  expect(response.status).toBe(200);
+  const decoded = await response.json();
+  expect(decoded.data.assignments).toHaveLength(321);
+  expect(decoded).toEqual({ data: payload });
+  for (const suffix of ["&cursor=more", "&limit=1", "&tenant_id=other"])
+    expect((await call(f.params.recordId, `${query}${suffix}`)).status).toBe(400);
+  expect((await call("not-a-uuid")).status).toBe(400);
+  expect(requests).toHaveLength(1);
+});
+
+test.each(["no_active_taxonomy", "classified"])("honest %s stored state", async (status) => {
+  const f = await fixture();
+  const payload = {
+    status,
+    run_id: status === "classified" ? randomUUID() : null,
+    tree_revision: status === "classified" ? 1 : null,
+    processing_state: status === "classified" ? "completed" : null,
+    reason: null,
+    assignments: [],
+  };
+  await receiver(payload);
   const response = await getV3FeedbackRecordTopicAssignments(f.params);
-  expect(response.status).toBe(502);
-  expect(await response.text()).not.toContain("private-invalid-value");
+  expect(response.status).toBe(200);
+  expect((await response.json()).data).toEqual(payload);
+});
+
+test.each([404, 502, 503])("upstream %s remains generic at actual public HTTP route", async (status) => {
+  const f = await fixture();
+  const key = await createApiKey(f.organization.id, f.user.id, {
+    label: "Upstream response control",
+    organizationAccess: { accessControl: { read: true, write: true } },
+    workspacePermissions: [{ workspaceId: f.workspace.id, permission: "read" }],
+  });
+  await synchronizeAuthzedIntegrationFixture();
+  const hub = await startHubIntegrationReceiver(
+    { status, detail: "private-upstream-record-dataset-secret" },
+    status
+  );
+  cleanups.push(hub.close);
+  const query = new URLSearchParams({ workspaceId: f.workspace.id, datasetId: f.dataset.id });
+  const response = await GET(
+    new NextRequest(`http://localhost:3000/api/v3/taxonomy/assignments/${f.params.recordId}?${query}`, {
+      headers: { "x-api-key": key.actualKey },
+    }),
+    { params: Promise.resolve({ recordId: f.params.recordId }) }
+  );
+  expect(response.status).toBe(status);
+  expect(response.headers.get("content-type")).toContain("application/problem+json");
+  expect(await response.text()).not.toContain("private-upstream-record-dataset-secret");
 });

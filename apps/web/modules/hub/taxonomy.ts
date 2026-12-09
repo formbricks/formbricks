@@ -4,8 +4,10 @@ import {
   type FeedbackRecordTopicAssignmentsZodType,
   zFeedbackRecordTopicAssignments,
 } from "@formbricks/api-v3-schemas";
+import { logger } from "@formbricks/logger";
+import { loggableError } from "@/app/api/v3/lib/loggable-error";
 import { getHubClient } from "./hub-client";
-import { type HubResult, NO_CONFIG_ERROR, createHubResultFromError } from "./utils";
+import { type HubResult, NO_CONFIG_ERROR, createHubResultFromError, getErrorStatus } from "./utils";
 
 const ZAssignmentsEnvelope = z.strictObject({ data: zFeedbackRecordTopicAssignments });
 
@@ -27,6 +29,17 @@ export async function getFeedbackRecordTopicAssignments(
     });
     return { data: ZAssignmentsEnvelope.parse(data).data, error: null };
   } catch (error) {
+    const hubStatus = getErrorStatus(error);
+    const fields = {
+      requestId,
+      tenantId,
+      recordId,
+      operation: "taxonomy.assignments.read",
+      hubStatus,
+      ...loggableError(error),
+    };
+    if (hubStatus === 404) logger.debug(fields, "Hub topic assignments not found");
+    else logger.error(fields, "Hub topic assignment read failed");
     return createHubResultFromError(error);
   }
 }

@@ -74,6 +74,16 @@ test("real OAuth plural reads require the record scope and current assigned-data
       };
     }),
   };
+  const template = payload.assignments[0];
+  payload.assignments = Array.from({ length: 321 }, (_, index) => {
+    const id = randomUUID();
+    return {
+      ...template,
+      topic_id: id,
+      path: [{ id, label: `topic ${index} ` + "X".repeat(8193), level: 1, node_type: "leaf" }],
+    };
+  });
+  expect(JSON.stringify(payload).length).toBeGreaterThan(2_097_152);
   const hub = await startHubIntegrationReceiver({ data: payload });
   const call = async (auth: typeof credential, args: Record<string, unknown> = input) => {
     const result = await callMcpTool(auth, "get_feedback_record_topic_assignments", args);
@@ -87,6 +97,10 @@ test("real OAuth plural reads require the record scope and current assigned-data
     expect(hub.requests).toHaveLength(1);
     expect(hub.requests[0].searchParams.get("tenant_id")).toBe(dataset.id);
     expect(succeeded(await call(credential, { ...input, tenant_id: "another-dataset" }))).toBe(false);
+    expect(hub.requests).toHaveLength(1);
+    for (const extra of [{ cursor: "more" }, { limit: 1 }]) {
+      expect(succeeded(await call(credential, { ...input, ...extra }))).toBe(false);
+    }
     expect(hub.requests).toHaveLength(1);
     const other = await grant(cookie, await registerClient("Unrelated scope"), "surveys:read");
     const deniedScope = await call({ accessToken: other.access_token });
