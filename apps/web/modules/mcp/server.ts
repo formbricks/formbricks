@@ -18,6 +18,7 @@ import { registerMemberAttributeTools } from "./tools/member-attributes";
 import { registerResponseTools } from "./tools/responses";
 import { registerSurveyTools } from "./tools/surveys";
 import { registerTagTools } from "./tools/tags";
+import { registerTaxonomyTools } from "./tools/taxonomy";
 import { registerWorkflowTools } from "./tools/workflows";
 import { registerWorkspaceTools } from "./tools/workspaces";
 
@@ -137,6 +138,7 @@ export const mcpHandler = createMcpHandler((server) => {
   registerResponseTools(server);
   registerTagTools(server);
   registerKnowledgeGraphTools(server);
+  registerTaxonomyTools(server);
   registerCreativeTools(server);
   registerDashboardTools(server);
   registerAudienceTools(server);

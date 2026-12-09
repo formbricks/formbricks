@@ -15,20 +15,4 @@ properties:
         format: uuid
       - type: "null"
   path:
-    type: array
-    description: Currently visible non-root nodes in root-to-leaf order; empty unless classified.
-    items:
-      type: object
-      additionalProperties: false
-      required: [id, label, level, node_type]
-      properties:
-        id:
-          type: string
-          format: uuid
-        label:
-          type: string
-        level:
-          type: integer
-        node_type:
-          type: string
-          enum: [branch, leaf]
+    $ref: FeedbackRecordTaxonomyPath.yml

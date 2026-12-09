@@ -99,6 +99,7 @@ const loadRegistrations = async (): Promise<TRegistration[]> => {
   (await import("./member-attributes")).registerMemberAttributeTools(server);
   (await import("./access-settings")).registerAccessSettingsTools(server);
   (await import("./knowledge-graphs")).registerKnowledgeGraphTools(server);
+  (await import("./taxonomy")).registerTaxonomyTools(server);
   return registrations;
 };
 

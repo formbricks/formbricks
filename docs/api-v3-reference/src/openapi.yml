@@ -424,6 +424,8 @@ security:
   - bearerAuth: []
   - sessionAuth: []
 paths:
+  /api/v3/taxonomy/assignments/{recordId}:
+    $ref: paths/api_v3_taxonomy_assignments_{recordId}.yml
   /api/v3/surveys:
     $ref: paths/api_v3_surveys.yml
   /api/v3/surveys/generate:

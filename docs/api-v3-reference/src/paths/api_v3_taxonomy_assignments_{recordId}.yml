@@ -1,0 +1,85 @@
+get:
+  operationId: getFeedbackRecordTopicAssignmentsV3
+  summary: Read every topic assignment for an answer
+  description: >-
+    Returns all direct assignments, their current ancestor paths and honest processing/provenance
+    metadata on the live dataset tree. Requires read access to the named workspace and its assigned
+    Feedback Dataset, plus Feedback Datasets and Topic labeling. The existing feedback-record detail's
+    single taxonomy path remains a compatibility projection, not a primary topic. Missing and foreign
+    records in the resolved dataset both answer 404. A failed provider call is never successful unmatched.
+  tags: [V3 Taxonomy]
+  parameters:
+    - in: path
+      name: recordId
+      required: true
+      schema: { type: string, format: uuid }
+      description: Feedback record identity.
+    - in: query
+      name: workspaceId
+      required: true
+      schema: { type: string, format: cuid2 }
+      description: Workspace with access to the Feedback Dataset.
+    - in: query
+      name: datasetId
+      required: true
+      schema: { type: string, format: cuid2 }
+      description: Explicit assigned Feedback Dataset identity; the server derives the Hub tenant.
+  responses:
+    "200":
+      description: Current assignments and processing state.
+      headers:
+        X-Request-Id:
+          schema: { type: string }
+          description: Request correlation ID.
+        Cache-Control:
+          schema: { type: string }
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [data]
+            properties:
+              data:
+                $ref: ../components/schemas/FeedbackRecordTopicAssignments.yml
+          example:
+            data:
+              status: pending
+              run_id: 00000000-0000-4000-8000-000000000001
+              tree_revision: 1
+              processing_state: pending
+              reason: null
+              assignments: []
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "404":
+      description: No feedback record with this identity in the authorized dataset.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+    "502":
+      description: The feedback store is unavailable or returned an invalid response.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+    "503":
+      description: The feedback store is not configured on this deployment.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

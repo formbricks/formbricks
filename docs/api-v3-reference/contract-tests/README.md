@@ -22,6 +22,15 @@ its identifiers are not in `fixtures.json` it runs against a generated cuid2 and
 403 — still a real contract check, just a shallower one. To exercise it against real data, add the
 resource in `packages/database/src/scripts/seed-contract-fixtures.ts`.
 
+The `V3 Taxonomy` operations require Hub and are excluded from this app-only job, which has no
+feedback store. Their public route runs with a real workspace API key, PostgreSQL and SpiceDB in
+`apps/web/app/api/v3/taxonomy/lib/assignment-operations.integration.test.ts`; real OAuth/MCP dispatch
+runs in `apps/web/modules/mcp/taxonomy-tools.integration.test.ts`. Both use a loopback Hub receiver
+at the external service boundary and parse successful responses through the generated public
+schema. The Hub's native suite separately covers the tenant-scoped assignment query, current paths,
+plural matches and processing states. These checks do not establish live-provider quality or load
+acceptance.
+
 ## Running it locally
 
 Against a dev stack (`pnpm db:up`, app on `localhost:3000`):

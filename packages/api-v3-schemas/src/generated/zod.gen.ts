@@ -1,31 +1,64 @@
 // GENERATED FILE — do not edit. Source of truth: docs/api-v3-reference/src/ (bundled to openapi.yml).
 // Regenerate with `pnpm api:v3:schemas`; CI verifies freshness with `pnpm api:v3:schemas:check`.
-// Scope: V3 Knowledge Graphs, V3 Creatives, V3 Responses — see packages/api-v3-schemas/scripts/adopted.ts.
+// Scope: V3 Taxonomy, V3 Knowledge Graphs, V3 Creatives, V3 Responses — see packages/api-v3-schemas/scripts/adopted.ts.
 import * as z from "zod";
 
 /**
- * Custom CSS **source** as a caller writes it (ENG-3641). Both keys are required. `light` is base CSS that applies in both appearances; `dark` adds overrides on top of it when the survey renders dark. `null`, an empty string or whitespace means "no CSS" for that field. Source only: compiled output and the processor version are computed by the server on every write, and a request that supplies either is rejected. The combined source is limited to 100 000 UTF-8 bytes for a workspace and 20 000 for a survey; larger CSS is a **422** with error code `source_too_large`.
+ * Currently visible non-root nodes in root-to-leaf order; empty unless classified.
  */
-export const zCustomCssInput = z.strictObject({
-  light: z.string().nullable(),
-  dark: z.string().nullable(),
-});
+export const zFeedbackRecordTaxonomyPath = z.array(
+  z.strictObject({
+    id: z.uuid(),
+    label: z.string(),
+    level: z.int(),
+    node_type: z.enum(["branch", "leaf"]),
+  })
+);
 
-export type CustomCssInputZodType = z.infer<typeof zCustomCssInput>;
+export type FeedbackRecordTaxonomyPathZodType = z.infer<typeof zFeedbackRecordTaxonomyPath>;
 
 /**
- * The pagination half of a v3 list's `meta`, shared by every paginated collection.
- *
- * Deliberately open, and never an endpoint's `meta` by itself: an endpoint composes it with `allOf` and closes the result with `unevaluatedProperties: false`. A base that closed itself could not be extended — inside an `allOf`, `additionalProperties: false` sees a sibling branch's properties as additional and rejects them. An endpoint that adds nothing still wraps it, so no `meta` anywhere is open.
- *
- * Every field here is `required`. A shared envelope that makes its fields optional is how v3's predecessor stopped honouring its own pagination contract without the schema gate noticing (ENG-2622): `meta: {}` — or no `meta` at all — validated cleanly while the endpoint returned nothing.
+ * All direct matches on the live dataset tree. Multiple assignments are equally valid; ancestors are inferred in each current path.
  */
-export const zListPaginationMeta = z.object({
-  limit: z.int().gte(1),
-  nextCursor: z.string().nullable(),
+export const zFeedbackRecordTopicAssignments = z.strictObject({
+  status: z.enum([
+    "classified",
+    "unmatched",
+    "pending",
+    "failed",
+    "incomplete",
+    "unsupported",
+    "excluded",
+    "no_active_taxonomy",
+  ]),
+  run_id: z.uuid().nullable(),
+  tree_revision: z.int().gte(1).nullable(),
+  processing_state: z
+    .enum(["pending", "completed", "failed", "incomplete", "unsupported", "excluded"])
+    .nullable(),
+  reason: z.string().nullable(),
+  assignments: z.array(
+    z.strictObject({
+      topic_id: z.uuid(),
+      path: zFeedbackRecordTaxonomyPath,
+      provenance: z.enum(["legacy", "verified"]),
+      evidence: z.array(
+        z.strictObject({
+          start: z.int().gte(0),
+          end: z.int().gte(1),
+        })
+      ),
+      source_hash: z.string().regex(/^[a-f0-9]{64}$/),
+      matched_tree_revision: z.int().gte(1).nullable(),
+      graph_id: z.string().nullable(),
+      context_revision: z.int().gte(0).nullable(),
+      provider: z.string().nullable(),
+      model: z.string().nullable(),
+    })
+  ),
 });
 
-export type ListPaginationMetaZodType = z.infer<typeof zListPaginationMeta>;
+export type FeedbackRecordTopicAssignmentsZodType = z.infer<typeof zFeedbackRecordTopicAssignments>;
 
 /**
  * Field-level validation error. `name` and `reason` are always intended for humans.
@@ -135,6 +168,30 @@ export const zProblem = z.object({
 });
 
 export type ProblemZodType = z.infer<typeof zProblem>;
+
+/**
+ * Custom CSS **source** as a caller writes it (ENG-3641). Both keys are required. `light` is base CSS that applies in both appearances; `dark` adds overrides on top of it when the survey renders dark. `null`, an empty string or whitespace means "no CSS" for that field. Source only: compiled output and the processor version are computed by the server on every write, and a request that supplies either is rejected. The combined source is limited to 100 000 UTF-8 bytes for a workspace and 20 000 for a survey; larger CSS is a **422** with error code `source_too_large`.
+ */
+export const zCustomCssInput = z.strictObject({
+  light: z.string().nullable(),
+  dark: z.string().nullable(),
+});
+
+export type CustomCssInputZodType = z.infer<typeof zCustomCssInput>;
+
+/**
+ * The pagination half of a v3 list's `meta`, shared by every paginated collection.
+ *
+ * Deliberately open, and never an endpoint's `meta` by itself: an endpoint composes it with `allOf` and closes the result with `unevaluatedProperties: false`. A base that closed itself could not be extended — inside an `allOf`, `additionalProperties: false` sees a sibling branch's properties as additional and rejects them. An endpoint that adds nothing still wraps it, so no `meta` anywhere is open.
+ *
+ * Every field here is `required`. A shared envelope that makes its fields optional is how v3's predecessor stopped honouring its own pagination contract without the schema gate noticing (ENG-2622): `meta: {}` — or no `meta` at all — validated cleanly while the endpoint returned nothing.
+ */
+export const zListPaginationMeta = z.object({
+  limit: z.int().gte(1),
+  nextCursor: z.string().nullable(),
+});
+
+export type ListPaginationMetaZodType = z.infer<typeof zListPaginationMeta>;
 
 /**
  * Canonical locale code accepted by v3 survey APIs, for example `en-US`, `de-DE`, or `zh-Hans-CN`.
@@ -1876,6 +1933,23 @@ export type ResponseIdPathZodType = z.infer<typeof zResponseIdPath>;
 export const zCreativeIdPath = z.cuid2();
 
 export type CreativeIdPathZodType = z.infer<typeof zCreativeIdPath>;
+
+export const zGetFeedbackRecordTopicAssignmentsV3Path = z.object({
+  recordId: z.uuid(),
+});
+
+export type GetFeedbackRecordTopicAssignmentsV3PathZodType = z.infer<
+  typeof zGetFeedbackRecordTopicAssignmentsV3Path
+>;
+
+export const zGetFeedbackRecordTopicAssignmentsV3Query = z.object({
+  workspaceId: z.cuid2(),
+  datasetId: z.cuid2(),
+});
+
+export type GetFeedbackRecordTopicAssignmentsV3QueryZodType = z.infer<
+  typeof zGetFeedbackRecordTopicAssignmentsV3Query
+>;
 
 export const zGetResponsesV3Query = z.object({
   workspaceId: z.cuid2(),
