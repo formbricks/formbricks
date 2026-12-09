@@ -80,7 +80,7 @@ A contract never shows an offer. A feature the contract does not include is hidd
 
 When a module is hidden, the Management API v3 and the MCP server keep answering its calls with a `403` error that says the feature is not included. They don't answer not found.
 
-If a key expires or a feature leaves your key, the feature turns off after a [3-day grace period](/self-hosting/advanced/license-activation). Your data stays, and it comes back with a key that includes the feature. [Creatives](/surveys/creatives/overview#if-your-license-no-longer-includes-creatives) are the one exception: they stay visible read-only so you can wind them down.
+If a key expires, or the license check fails for a while, its features turn off after a [3-day grace period](/self-hosting/advanced/license-activation). If a feature leaves a key that is still active, it turns off at the next license check, with no grace period. Either way your data stays, and the feature comes back with a key that includes it. [Creatives](/surveys/creatives/overview#if-your-license-no-longer-includes-creatives) are the one exception: they stay visible read-only so you can wind them down.
 
 ## Open core licensing
 
@@ -119,6 +119,6 @@ We offer Formbricks white-labeled in some cases. [Email us a description of your
 - [Creatives](/surveys/creatives/overview)
 - [Audit logging](/self-hosting/advanced/enterprise-features/audit-logging), which has its own setup
 
-SAML needs a key that includes SAML. AI stays off until you connect a model. White-label respondent emails do not remove Formbricks branding from invitations to coworkers.
+SAML needs a key that includes both SSO and SAML. AI stays off until you connect a model. White-label respondent emails do not remove Formbricks branding from invitations to coworkers.
 
 Questions? [Send us an email](mailto:hola@formbricks.com).
