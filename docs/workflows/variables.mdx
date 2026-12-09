@@ -1,11 +1,12 @@
 ---
 title: "Variables"
-description: "Use values from the payload, a survey response or an earlier step in later workflow steps."
+description: "Use values from the payload, a survey response, the scheduled time or an earlier step in later workflow steps."
 icon: "at"
 ---
 
 A **Variable** is a value a run can use in a later step: part of the [payload](/workflows/webhook-trigger), an
-answer from the survey response, or the output of an earlier step. Type `@` in a field that accepts Variables to
+answer or Survey info value of the survey response, a scheduled run's [scheduled time](/workflows/schedule-trigger),
+or the output of an earlier step. Type `@` in a field that accepts Variables to
 pick one.
 
 <Note>Workflows are part of the Formbricks [Enterprise Edition](/self-hosting/advanced/license).</Note>
@@ -24,7 +25,8 @@ pick one.
 | ----------------- | -------------------------- | ------------------------------------------------------------------------------ |
 | **Expected payload** | `payload.customer.email`   | The workflow has a [Webhook trigger](/workflows/webhook-trigger).               |
 | **Response**      | `response.<id>`            | The workflow has a **Response completed** trigger.                              |
-| **An earlier step** | `steps.<stepId>.status`, `steps.<stepId>.body.order.id` | The step is an [HTTP request](/workflows/http-request) that runs before this one on the same branch. |
+| **Schedule**      | `schedule.scheduledAt`, `schedule.date` | The workflow has a [Schedule trigger](/workflows/schedule-trigger).  |
+| **An earlier step** | `steps.<stepId>.status`, `steps.<stepId>.body.order.id`, `steps.<stepId>.surveyInviteLink` | The step is an [HTTP request](/workflows/http-request) or a [Create survey invite](/workflows/create-invite) step that runs before this one on the same branch. |
 
 ### Survey Variables
 
@@ -36,10 +38,47 @@ as the survey editor's pickers:
 | **Questions**     | Each question's answer, shown as `code · question`. A question without a code shows its ID.     | `response.<questionId>` |
 | **Passed-in fields** | Embedded Data passed in with the response: by a link, a URL parameter or the SDK.               | `response.<key>`      |
 | **Embedded Data** | Embedded Data the survey computed with Set value rules, such as a score.                        | `response.<key>`      |
-| **Survey info**   | Values Formbricks records with every response, such as the page URL, language, country, device type and UTM parameters. | `response.<name>`, such as `response.url`, `response.language`, `response.utmSource` |
+| **Survey info**   | Values Formbricks records with every response, such as its ID, the page URL, language, country, device type, timings and UTM parameters. | `response.<name>`, such as `response.responseId`, `response.language`, `response.utmSource` |
+
+Survey info includes these values, which are known only once the response is stored:
+
+| In the picker            | Path                                  | What it holds                                                                 |
+| ------------------------ | ------------------------------------- | ----------------------------------------------------------------------------- |
+| **Response ID**          | `response.responseId`                 | The response's ID                                                             |
+| **Response link**        | `response.responseLink`               | A link that opens the response in Formbricks. Workflows only. See below.      |
+| **Survey ID**            | `response.surveyId`                   | The survey's ID                                                               |
+| **Invite ID**            | `response.inviteId`                   | The [survey invite](/surveys/link-surveys/invite-links) the response came from, empty without one |
+| **Contact ID**           | `response.contactId`                  | The response's contact, empty without one. Workflows only, and listed only with the Contacts licence |
+| **Started at**           | `response.startedAt`                  | When the response was created, such as `2026-12-07T08:00:00.000Z`             |
+| **Finished at**          | `response.finishedAt`                 | When the response was last written                                            |
+| **Duration (seconds)**   | `response.durationSeconds`            | A number                                                                      |
+| **Country**              | `response.country`                    | A two-letter code, such as `DE`                                               |
+| **Browser**, **OS**, **Device** | `response.browser`, `response.os`, `response.deviceType` | Read from the respondent's browser                                 |
+| **Opened by creative**   | `response.openedByCreativeId`, `response.openedByCreativeName` | The [creative](/surveys/creatives/measure-performance) whose click opened the survey |
+
+All of them are text except the duration. Things to know:
+
+- **Country can be empty, and can be set by the respondent.** It comes from the link's `country` parameter or the
+  CDN's country header. It is often empty on self-hosted instances without a CDN that sets one, and always empty
+  when the survey anonymizes responses. Where nothing in front of Formbricks sets the header, a respondent can
+  send it themselves.
+- **Finished at is the time of the last write**, which for a completed response is when it was submitted.
+- **Timestamps are in UTC**, the same text the API and the exports give, such as `2026-12-07T08:00:00.000Z`. A
+  scheduled run's `schedule.scheduledAt` carries the offset of its trigger's time zone instead. Both are full
+  timestamps with an offset, so both fit where a step asks for a time.
+- **The response link** is the survey's Responses page with `?responseId=<id>`, built from your Formbricks address.
+  It opens that response, also when it isn't on the first page or the page's filters hide it. Opening it needs a
+  login and access to the survey, so the link is no secret. When the response was deleted, the page says so. In an
+  email it is sent as a clickable address, or behind a text with the link button.
+- **Contact ID** lets a workflow invite the respondent to a second survey: set a
+  [Create survey invite](/workflows/create-invite) step's Contact to it. Without the Contacts licence a run reads it as
+  empty.
+- **The IP address is not a Variable**, and neither is the time spent per question.
 
 When the survey has its own field with the same name as a Survey info value, such as `country`, the picker lists
-only the survey's field.
+only the survey's field, and runs read the survey's field, also when it is empty. So a workflow saved before a
+value was added keeps reading the same value. New fields can't take a Survey info name, such as `inviteId`,
+`contactId` or `responseLink`.
 
 ### Payload and step Variables
 
@@ -51,7 +90,14 @@ step's name. A step set to **Don't wait** offers no Variables. The group lists
 `status` and the values of the step's [expected response body](/workflows/http-request#expected-response-body),
 so fill that card first.
 
-Steps are named by their ID in a path, so renaming a step never breaks a Variable that uses it.
+Each earlier [Create survey invite](/workflows/create-invite#use-the-link-in-later-steps) step has a group named
+**Create survey invite · ** and the step's name, with **Survey invite link**, **Survey invite ID**, **Formbricks Contact ID** and **Contact email** (both only when the
+step has a Contact) and **New invite**.
+
+With a Schedule trigger, the **Schedule** group lists **Scheduled time** and **Scheduled date**.
+
+Steps are named by their ID in a path, so renaming a step never breaks a Variable that uses it. Inserted in a field,
+a step's Variable shows as a chip with the step's name, such as `@link · Ticket invite`.
 
 ## What a Variable can point at
 
@@ -87,6 +133,6 @@ whole value in an HTTP request body.
 ## Checks on Enable
 
 When you select **Enable**, Formbricks checks that every Variable can exist where it is used: a `payload.` path
-needs a Webhook trigger, a `response.` path needs a Response completed trigger, and a `steps.` path needs an
-earlier step on the way to this one. It can't know whether a future payload will contain the key, so use a
+needs a Webhook trigger, a `response.` path needs a Response completed trigger, a `schedule.` path needs a Schedule
+trigger, and a `steps.` path needs an earlier step on the way to this one that gives that output. It can't know whether a future payload will contain the key, so use a
 fallback or an [If/else](/workflows/if-else) with **Is set** when a value is optional.

@@ -106,7 +106,9 @@ describe(RULE, () => {
         encoding: "utf8",
       }
     );
-    expect(`${result.stdout}${result.stderr}`).not.toContain(RULE);
-    expect(result.status).toBe(0);
+    const output = `${result.stdout}${result.stderr}`;
+    expect(output).not.toContain(RULE);
+    // The runner's output names the cause when it exits non-zero for another reason.
+    expect(result.status, output).toBe(0);
   }, 120_000);
 });

@@ -221,7 +221,8 @@ describe("POST /api/v2/client/[workspaceId]/responses — Embedded Data ingest c
     expect(mocks.checkSurveyValidity).toHaveBeenCalledWith(
       expect.anything(),
       workspaceId,
-      expect.objectContaining({ data: { seats: 12 } })
+      expect.objectContaining({ data: { seats: 12 } }),
+      { viaSurveyInvite: false }
     );
   });
 

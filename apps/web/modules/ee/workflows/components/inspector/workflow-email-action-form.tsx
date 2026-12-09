@@ -7,14 +7,11 @@ import { useTranslation } from "react-i18next";
 import {
   type TWorkflowSendEmailActionNode,
   type TWorkflowSendEmailContentField,
-  WORKFLOW_SURVEY_LINK_TOKEN,
-  WORKFLOW_TRIGGERS,
   getBlankSendEmailContentFields,
   getTriggerSurveyId,
   isVariableEmailRecipient,
 } from "@formbricks/workflows";
 import { InspectorCard } from "@/modules/ee/workflows/components/inspector/inspector-card";
-import { useWorkflowEmailSurveyLink } from "@/modules/ee/workflows/components/inspector/use-workflow-email-survey-link";
 import { WorkflowEmailRecipientField } from "@/modules/ee/workflows/components/inspector/workflow-email-recipient-field";
 import { WorkflowEmailResponseDataFields } from "@/modules/ee/workflows/components/inspector/workflow-email-response-data-fields";
 import {
@@ -27,13 +24,18 @@ import { useWorkflowEmailAuthoringContext } from "@/modules/ee/workflows/compone
 import { useWorkflowNodeFieldFocus } from "@/modules/ee/workflows/hooks/use-workflow-node-field-focus";
 import { resolveBoundTriggerSurvey } from "@/modules/ee/workflows/lib/bound-survey";
 import {
+  getStepOutputRecallGroups,
+  getSurveyInfoRecallGroup,
+} from "@/modules/ee/workflows/lib/email-body-recall";
+import {
   fromRecipientSelectValue,
   getRecipientVariableOptions,
   toRecipientSelectValue,
 } from "@/modules/ee/workflows/lib/email-recipient";
-import { followSurveyLinkChip, hasUnplacedSurveyLink } from "@/modules/ee/workflows/lib/email-survey-link";
 import {
   getSendEmailBodyRecall,
+  getWorkflowInviteLinkTargets,
+  isTriggerWithoutSurvey,
   withWorkflowVariableItems,
 } from "@/modules/ee/workflows/lib/variable-picker";
 import { openWorkflowNodeConfigModalAtom, workflowDefinitionAtom } from "@/modules/ee/workflows/state/editor";
@@ -48,7 +50,6 @@ import {
   type TEditorRecallSource,
   createSurveyRecallSource,
 } from "@/modules/ui/components/editor/components/recall-source";
-import type { TEditorTokenChip } from "@/modules/ui/components/editor/lib/token-chips";
 import { Input } from "@/modules/ui/components/input";
 import { Label } from "@/modules/ui/components/label";
 
@@ -97,6 +98,22 @@ const FIELD_INPUT_IDS: Record<Exclude<TWorkflowSendEmailContentField, "body">, s
   subject: "workflow-email-subject",
 };
 
+/** The line under the body that says what @ inserts, when it inserts Variables (ADR 0082). */
+const EmailBodyHelp = ({
+  bodyRecall,
+}: {
+  readonly bodyRecall: ReturnType<typeof getSendEmailBodyRecall>;
+}) => {
+  const { t } = useTranslation();
+  if (bodyRecall === "inviteLinks") {
+    return <p className="text-xs text-slate-500">{t("workspace.workflows.email_body_help_invite_links")}</p>;
+  }
+  if (bodyRecall === "variables") {
+    return <p className="text-xs text-slate-500">{t("workspace.workflows.email_body_help_variables")}</p>;
+  }
+  return null;
+};
+
 export const WorkflowEmailActionForm = ({
   node,
   isEditable,
@@ -109,8 +126,8 @@ export const WorkflowEmailActionForm = ({
   const [firstRender, setFirstRender] = useState(true);
   // Bumped to re-seed the body editor when the body changes outside it.
   const [bodyEditorKey, setBodyEditorKey] = useState(0);
-  // The body the editor shows. One that differs came from outside it (Undo, Redo, the survey link's
-  // Remove), and the editor only reads its text when seeded, so it is re-seeded to show it.
+  // The body the editor shows. One that differs came from outside it (Undo, Redo), and the editor
+  // only reads its text when seeded, so it is re-seeded to show it.
   const [editorBody, setEditorBody] = useState(node.config.body);
   if (node.config.body !== editorBody) {
     setEditorBody(node.config.body);
@@ -146,8 +163,8 @@ export const WorkflowEmailActionForm = ({
     [markTouched]
   );
 
-  // Two writes can land before the next render: Insert link stores the link, then the editor reports
-  // the body with its chip. Each builds on the one before, not on this render's `node`.
+  // Two writes can land before the next render (the editor reports its body while another field
+  // changes). Each builds on the one before, not on this render's `node`.
   const latestNodeRef = useRef(node);
   useEffect(() => {
     latestNodeRef.current = node;
@@ -165,23 +182,16 @@ export const WorkflowEmailActionForm = ({
     // editor on the next render, which reports again, without end.
     if (!isEditable) return;
     setEditorBody(nextBody);
-    const latest = latestNodeRef.current.config;
-    const patch = followSurveyLinkChip(latest, nextBody);
     // Nothing changed (the seed after Undo, a selection change): writing would record an edit and
     // clear Redo.
-    if (patch.body === latest.body && !("surveyLink" in patch)) return;
-    updateConfig(patch);
+    if (nextBody === latestNodeRef.current.config.body) return;
+    updateConfig({ body: nextBody });
   };
 
   const invalidFields = new Set(
     getBlankSendEmailContentFields(node.config).filter((field) => touchedFields[field])
   );
-  // A blank body says so first; a survey link the body doesn't place is the other way it fails.
-  let bodyError: string | null = null;
-  if (invalidFields.has("body")) bodyError = t("workspace.workflows.email_body_required");
-  else if (hasUnplacedSurveyLink(node.config)) {
-    bodyError = t("workspace.workflows.validation_problem_survey_link_not_placed");
-  }
+  const bodyError = invalidFields.has("body") ? t("workspace.workflows.email_body_required") : null;
 
   // Arriving from the validation problems dialog: reveal every missing field on this node (the
   // point of the jump is to answer "which field is wrong") and focus the one it pointed at.
@@ -215,48 +225,46 @@ export const WorkflowEmailActionForm = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [triggerSurveyId]);
 
-  // A Webhook workflow has no survey: its email goes to team members (or, ENG-7182, a Variable) and
-  // its body inserts Variables from the payload and earlier steps (ENG-7113).
-  const isWebhookTrigger = definition?.trigger?.triggerType === WORKFLOW_TRIGGERS.WEBHOOK;
-  const variablePicker = useWorkflowVariablePicker({ nodeId: node.id });
+  // A Webhook or Schedule workflow has no survey: its email goes to team members (or, ENG-7182, a
+  // Variable) and its body inserts Variables from the payload, the schedule and earlier steps (ENG-7113).
+  const hasNoSurvey = isTriggerWithoutSurvey(definition?.trigger);
   const bodyRecall = getSendEmailBodyRecall(definition?.trigger, node.config.to);
+  // A fixed email's @ offers Create invite links only, and says why (ADR 0082).
+  const variablePicker = useWorkflowVariablePicker({
+    nodeId: node.id,
+    restrictTo: bodyRecall === "inviteLinks" ? "inviteLinks" : undefined,
+  });
   const bodyRecallSource: TEditorRecallSource | undefined = useMemo(() => {
-    if (bodyRecall === "variables") return variablePicker.recallSource;
+    if (bodyRecall === "variables" || bodyRecall === "inviteLinks") return variablePicker.recallSource;
     if (bodyRecall === "survey" && survey) {
       // The survey picker as before; Variable tokens written through the API still show as chips.
+      // Earlier steps' outputs (a Create invite link) join it as groups of their own (5.3).
       return withWorkflowVariableItems(
-        createSurveyRecallSource(survey, node.id, DEFAULT_LANGUAGE_CODE),
+        createSurveyRecallSource(survey, node.id, DEFAULT_LANGUAGE_CODE, [
+          ...getSurveyInfoRecallGroup(variablePicker.groups, t),
+          ...getStepOutputRecallGroups(variablePicker.groups, t),
+        ]),
         variablePicker.groups
       );
     }
     return undefined;
-  }, [bodyRecall, survey, node.id, variablePicker.recallSource, variablePicker.groups]);
+  }, [bodyRecall, survey, node.id, variablePicker.recallSource, variablePicker.groups, t]);
 
-  // A body written from outside the editor; the editor re-seeds once it differs from what it shows.
-  const replaceBody = (next: Partial<TWorkflowSendEmailActionNode["config"]>) => updateConfig(next);
-  const surveyLinkControls = useWorkflowEmailSurveyLink({
-    config: node.config,
-    isEditable,
-    onChangeSurveyLink: (surveyLink) => updateConfig({ surveyLink }),
-    onReplaceBody: replaceBody,
-    recallSource: variablePicker.recallSource,
-    variableGroups: variablePicker.groups,
-  });
-
-  // `#survey-link#` shows as a chip with the survey's name and is stored as the bare token.
-  const bodyTokenChips: TEditorTokenChip[] = useMemo(
-    () => [
-      {
-        token: WORKFLOW_SURVEY_LINK_TOKEN,
-        label: t("workspace.workflows.email_survey_link_chip"),
-        description: t("workspace.workflows.email_survey_link_chip_help"),
-      },
-    ],
-    [t]
+  const isVariableRecipient = isVariableEmailRecipient(node.config.to);
+  // The body's link button: each earlier Create invite step's link, behind a text the author types;
+  // the response's link in the app and a web address too, unless the email is fixed (ADR 0082).
+  const bodyLinkTargets = useMemo(
+    () => ({
+      options: getWorkflowInviteLinkTargets(variablePicker.groups, t, {
+        withResponseLink: !isVariableRecipient,
+      }),
+      emptyHint: t("workspace.workflows.email_link_no_invite"),
+    }),
+    [variablePicker.groups, t, isVariableRecipient]
   );
 
   const emailSendToOptions: EmailSendToOption[] = useMemo(() => {
-    if ((!survey && !isWebhookTrigger) || !authoringContext) return [];
+    if ((!survey && !hasNoSurvey) || !authoringContext) return [];
     return buildEmailSendToOptions({
       survey,
       teamMemberDetails: authoringContext.teamMemberDetails,
@@ -264,12 +272,12 @@ export const WorkflowEmailActionForm = ({
       selectedLanguageCode: DEFAULT_LANGUAGE_CODE,
       t,
     });
-  }, [survey, isWebhookTrigger, authoringContext, t]);
+  }, [survey, hasNoSurvey, authoringContext, t]);
 
   // Without a resolvable bound survey there is nothing meaningful to author — the recipient
   // options and recall body both come from the survey. Point the user at the trigger instead of
   // rendering degraded plain inputs (and the seed's placeholder values).
-  if (!survey && !isWebhookTrigger) {
+  if (!survey && !hasNoSurvey) {
     return (
       <div className="flex flex-col gap-3 rounded-md border border-slate-200 bg-slate-50 p-3">
         <p className="text-sm text-slate-600">{t("workspace.workflows.email_needs_survey")}</p>
@@ -291,8 +299,6 @@ export const WorkflowEmailActionForm = ({
     );
   }
 
-  const isVariableRecipient = isVariableEmailRecipient(node.config.to);
-
   return (
     <div className="flex flex-col gap-3">
       <WorkflowStepNameField node={node} isEditable={isEditable} onChange={onChange} />
@@ -305,9 +311,9 @@ export const WorkflowEmailActionForm = ({
         }>
         <WorkflowEmailRecipientField
           options={emailSendToOptions}
-          // A Webhook workflow can also send to an address in the payload (ENG-7169).
-          variableOptions={
-            isWebhookTrigger ? getRecipientVariableOptions(variablePicker.groups, node.config.to) : []
+          // A Webhook or Schedule workflow can also send to an address in a Variable (ENG-7169).
+          variableGroups={
+            hasNoSurvey ? getRecipientVariableOptions(variablePicker.groups, node.config.to) : []
           }
           value={toRecipientSelectValue(node.config.to)}
           isEditable={isEditable}
@@ -400,18 +406,18 @@ export const WorkflowEmailActionForm = ({
             editable={isEditable}
             placeholder={t("workspace.workflows.email_body_placeholder")}
             recallSource={bodyRecallSource}
-            tokenChips={bodyTokenChips}
-            renderTokenChip={surveyLinkControls.renderTokenChip}
-            renderToolbarExtras={surveyLinkControls.renderToolbarExtras}
+            isExternalUrlsAllowed={!isVariableRecipient}
+            linkTargets={bodyLinkTargets}
           />
           {bodyError ? (
             <WorkflowFieldError id="workflow-email-body-error">{bodyError}</WorkflowFieldError>
           ) : null}
+          <EmailBodyHelp bodyRecall={bodyRecall} />
         </div>
       </InspectorCard>
 
-      {/* A Webhook run has no response to attach. */}
-      {isWebhookTrigger ? null : (
+      {/* A Webhook or Schedule run has no response to attach. */}
+      {hasNoSurvey ? null : (
         <WorkflowEmailResponseDataFields node={node} isEditable={isEditable} updateConfig={updateConfig} />
       )}
     </div>
