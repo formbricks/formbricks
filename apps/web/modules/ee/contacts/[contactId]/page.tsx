@@ -12,6 +12,7 @@ import { getContactAuth } from "@/modules/ee/contacts/lib/contact-auth";
 import { getContactInWorkspace } from "@/modules/ee/contacts/lib/contacts";
 import { getPublishedLinkSurveys } from "@/modules/ee/contacts/lib/surveys";
 import { getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
+import { getFeatureAccess } from "@/modules/entitlements/lib/feature-access";
 import { GoBackButton } from "@/modules/ui/components/go-back-button";
 import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper";
 import { PageHeader } from "@/modules/ui/components/page-header";
@@ -28,6 +29,8 @@ export const SingleContactPage = async (props: {
     params.workspaceId,
     params.contactId
   );
+  // A hidden feature's pages are not found (ADR 0072).
+  if ((await getFeatureAccess(organization.id, "contacts")) === "hidden") notFound();
   // ENG-3282: a contact's responses, displays and link pickers only cover surveys the viewer may see.
   const visibleSurveyWhere = await getUserVisibleSurveyWhere(session.user.id, organization.id);
 
