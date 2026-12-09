@@ -1,41 +1,37 @@
 import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
 import { TFollowUpEmailToUser } from "@/modules/survey/editor/types/survey-follow-up";
+import {
+  type FollowUpsTabVisibilityInput,
+  shouldShowFollowUpsTab,
+} from "@/modules/survey/follow-ups/lib/deprecation";
 
+/** The members of the given teams, once per email, read in a single query whatever the team count. */
 export const getTeamMemberDetails = reactCache(async (teamIds: string[]): Promise<TFollowUpEmailToUser[]> => {
   if (teamIds.length === 0) {
     return [];
   }
 
-  const memberDetails: TFollowUpEmailToUser[] = [];
+  const members = await prisma.user.findMany({
+    where: { teamUsers: { some: { teamId: { in: teamIds } } } },
+    select: { email: true, name: true },
+  });
 
-  for (const teamId of teamIds) {
-    const teamMembers = await prisma.teamUser.findMany({
-      where: {
-        teamId,
-      },
-    });
+  const uniqueMembersByEmail = new Map(members.map((member) => [member.email, member]));
+  return Array.from(uniqueMembersByEmail.values(), ({ email, name }) => ({ email, name }));
+});
 
-    const userEmailAndNames = await prisma.user.findMany({
-      where: {
-        id: {
-          in: teamMembers.map((member) => member.userId),
-        },
-      },
-      select: {
-        email: true,
-        name: true,
-      },
-    });
-
-    memberDetails.push(...userEmailAndNames);
+/**
+ * The follow-up email recipient picker's team members, read only when the survey editor shows the
+ * Follow-ups tab. The tab is the picker's only reader, so a hidden tab costs no query.
+ */
+export const getFollowUpTeamMemberDetails = async ({
+  teamIds,
+  ...tabVisibility
+}: FollowUpsTabVisibilityInput & { teamIds: string[] }): Promise<TFollowUpEmailToUser[]> => {
+  if (!shouldShowFollowUpsTab(tabVisibility)) {
+    return [];
   }
 
-  const uniqueMemberDetailsMap = new Map(memberDetails.map((member) => [member.email, member]));
-  const uniqueMemberDetails = Array.from(uniqueMemberDetailsMap.values()).map((member) => ({
-    email: member.email,
-    name: member.name,
-  }));
-
-  return uniqueMemberDetails;
-});
+  return getTeamMemberDetails(teamIds);
+};
