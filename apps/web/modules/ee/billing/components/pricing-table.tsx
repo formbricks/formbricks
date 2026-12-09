@@ -59,6 +59,7 @@ import {
   getPlanChangePayload,
   getPlanChangeSuccessMessage,
   getPlanPeriodLabel,
+  getPlanSwitchTiming,
   isCurrentPlanSelection,
   isSwitchAtPeriodEndCta,
 } from "../lib/plan-picker";
@@ -1009,8 +1010,7 @@ export const PricingTable = ({
       pendingChange?.targetPlan === plan && (plan === "free" || pendingChange.targetInterval === interval);
     if (isPendingSelection) return "pending_plan_cta";
     if (!hasPaymentMethod && plan !== "free") return "upgrade_now";
-    if (currentPlanLevel === null) return "switch_plan_now";
-    return STANDARD_PLAN_LEVEL[plan] > currentPlanLevel ? "upgrade_now" : "switch_at_period_end";
+    return getPlanSwitchTiming({ plan, currentCloudPlan, legacyPlan: currentLegacyPlan });
   };
 
   const getCtaLabel = (plan: TStandardPlan, interval: TCloudBillingInterval) => {
@@ -1068,13 +1068,12 @@ export const PricingTable = ({
       return t("workspace.settings.billing.upgrade_now");
     }
 
-    if (currentPlanLevel === null) {
-      return t("workspace.settings.billing.switch_plan_now");
-    }
-
-    return STANDARD_PLAN_LEVEL[plan] > currentPlanLevel
-      ? t("workspace.settings.billing.upgrade_now")
-      : t("workspace.settings.billing.switch_at_period_end");
+    const switchLabels = {
+      upgrade_now: t("workspace.settings.billing.upgrade_now"),
+      switch_at_period_end: t("workspace.settings.billing.switch_at_period_end"),
+      switch_plan_now: t("workspace.settings.billing.switch_plan_now"),
+    };
+    return switchLabels[getPlanSwitchTiming({ plan, currentCloudPlan, legacyPlan: currentLegacyPlan })];
   };
 
   // List price for the plan/interval being confirmed, straight from the catalog — NOT from the

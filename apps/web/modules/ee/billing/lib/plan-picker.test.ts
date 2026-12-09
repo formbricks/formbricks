@@ -1,0 +1,40 @@
+import { describe, expect, test } from "vitest";
+import { getPlanSwitchTiming } from "./plan-picker";
+
+describe("getPlanSwitchTiming", () => {
+  test("the old Pro switches to Pro now and moves to Free at the period end, as the server does", () => {
+    expect(getPlanSwitchTiming({ plan: "pro", currentCloudPlan: "legacy", legacyPlan: "pro" })).toBe(
+      "switch_plan_now"
+    );
+    expect(getPlanSwitchTiming({ plan: "free", currentCloudPlan: "legacy", legacyPlan: "pro" })).toBe(
+      "switch_at_period_end"
+    );
+  });
+
+  test("Scale moves to Pro or Free at the period end", () => {
+    expect(getPlanSwitchTiming({ plan: "pro", currentCloudPlan: "legacy", legacyPlan: "scale" })).toBe(
+      "switch_at_period_end"
+    );
+    expect(getPlanSwitchTiming({ plan: "free", currentCloudPlan: "legacy", legacyPlan: "scale" })).toBe(
+      "switch_at_period_end"
+    );
+  });
+
+  test("Free upgrades to Pro now, Pro moves to Free at the period end", () => {
+    expect(getPlanSwitchTiming({ plan: "pro", currentCloudPlan: "free", legacyPlan: null })).toBe(
+      "upgrade_now"
+    );
+    expect(getPlanSwitchTiming({ plan: "free", currentCloudPlan: "pro", legacyPlan: null })).toBe(
+      "switch_at_period_end"
+    );
+  });
+
+  test("a custom or unknown plan switches now", () => {
+    expect(getPlanSwitchTiming({ plan: "free", currentCloudPlan: "custom", legacyPlan: null })).toBe(
+      "switch_plan_now"
+    );
+    expect(getPlanSwitchTiming({ plan: "pro", currentCloudPlan: "unknown", legacyPlan: null })).toBe(
+      "switch_plan_now"
+    );
+  });
+});

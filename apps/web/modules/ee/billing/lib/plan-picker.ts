@@ -30,6 +30,28 @@ export const getCurrentPlanLevel = (
   return null;
 };
 
+/**
+ * When a switch to a plan for sale applies, as the server's `classifyCloudPlanSwitch` decides it: a higher
+ * plan now, a lower one at the period end, and a switch off a plan without a level (custom, unknown) now.
+ * The old Pro sits at Pro's level, but switching it to Pro replaces it now, as the server does.
+ */
+export const getPlanSwitchTiming = ({
+  plan,
+  currentCloudPlan,
+  legacyPlan,
+}: {
+  plan: TStandardPlan;
+  currentCloudPlan: TDisplayPlan;
+  legacyPlan: TLegacyCloudPlan | null;
+}): "upgrade_now" | "switch_at_period_end" | "switch_plan_now" => {
+  if (currentCloudPlan === "legacy" && legacyPlan === "pro") {
+    return plan === "free" ? "switch_at_period_end" : "switch_plan_now";
+  }
+  const currentLevel = getCurrentPlanLevel(currentCloudPlan, legacyPlan);
+  if (currentLevel === null) return "switch_plan_now";
+  return STANDARD_PLAN_LEVEL[plan] > currentLevel ? "upgrade_now" : "switch_at_period_end";
+};
+
 // Billing-catalog display item for the org's current plan/interval, or null for plans not in the
 // standard catalog (custom/unknown). Kept out of the component to avoid a nested ternary and hold the
 // component's cognitive complexity down.
