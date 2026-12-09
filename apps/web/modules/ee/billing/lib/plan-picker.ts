@@ -31,6 +31,18 @@ export const getCurrentPlanLevel = (
 };
 
 /**
+ * Whether the subscription bills in another currency than a price it would move to, as the server's
+ * `isSubscriptionCurrencyMismatch` reads it: an unknown currency on either side counts as the same.
+ */
+export const isOtherCurrency = (
+  subscriptionCurrency: string | null | undefined,
+  targetCurrency: string | null | undefined
+): boolean =>
+  !!subscriptionCurrency &&
+  !!targetCurrency &&
+  subscriptionCurrency.toLowerCase() !== targetCurrency.toLowerCase();
+
+/**
  * When a switch to a plan for sale applies, as the server's `classifyCloudPlanSwitch` decides it: a higher
  * plan now, a lower one at the period end, and a switch off a plan without a level (custom, unknown) now.
  * The old Pro sits at Pro's level, but switching it to Pro replaces it now, as the server does. A
@@ -52,11 +64,7 @@ export const getPlanSwitchTiming = ({
   targetCurrency?: string | null;
 }): "upgrade_now" | "switch_at_period_end" | "switch_plan_now" => {
   const currentLevel = getCurrentPlanLevel(currentCloudPlan, legacyPlan);
-  const isCurrencyChange =
-    !!subscriptionCurrency &&
-    !!targetCurrency &&
-    subscriptionCurrency.toLowerCase() !== targetCurrency.toLowerCase();
-  if (isCurrencyChange) {
+  if (isOtherCurrency(subscriptionCurrency, targetCurrency)) {
     return currentLevel !== null && STANDARD_PLAN_LEVEL[plan] > currentLevel
       ? "upgrade_now"
       : "switch_plan_now";

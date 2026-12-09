@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { getPlanSwitchTiming } from "./plan-picker";
+import { getPlanSwitchTiming, isOtherCurrency } from "./plan-picker";
 
 describe("getPlanSwitchTiming", () => {
   test("a plan billed in another currency is replaced now, as the server's currency check does", () => {
@@ -69,5 +69,17 @@ describe("getPlanSwitchTiming", () => {
     expect(getPlanSwitchTiming({ plan: "pro", currentCloudPlan: "unknown", legacyPlan: null })).toBe(
       "switch_plan_now"
     );
+  });
+});
+
+describe("isOtherCurrency", () => {
+  test("a subscription billed in EUR is in another currency than a USD price", () => {
+    expect(isOtherCurrency("eur", "usd")).toBe(true);
+  });
+
+  test("the same currency in any case, or an unknown one, is not", () => {
+    expect(isOtherCurrency("usd", "USD")).toBe(false);
+    expect(isOtherCurrency(null, "usd")).toBe(false);
+    expect(isOtherCurrency("eur", null)).toBe(false);
   });
 });

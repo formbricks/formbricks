@@ -61,6 +61,7 @@ import {
   getPlanPeriodLabel,
   getPlanSwitchTiming,
   isCurrentPlanSelection,
+  isOtherCurrency,
   isSwitchAtPeriodEndCta,
 } from "../lib/plan-picker";
 import type { TProPlanShortfall } from "../lib/pro-plan-shortfall";
@@ -255,8 +256,15 @@ export const PricingTable = ({
   // The paid plan being trialed (Pro today) — the trial banner's pay-now CTA targets it.
   const trialedPaidPlan = isTrialing && currentCloudPlan === "pro" ? currentCloudPlan : null;
   const showPlanSelector = view.planPicker && !isStripeSetupIncomplete;
-  // Free starts Pro as a 7-day trial from Pro's own button; a card is needed only when it ends.
-  const isProTrialCta = (plan: TStandardPlan) => plan === "pro" && view.proTrial && !isTrialUnavailable;
+  // Free starts Pro as a 7-day trial from Pro's own button; a card is needed only when it ends. Not while a
+  // subscription in another currency is live (a legacy Hobby billed in EUR): the server refuses that trial,
+  // so Pro's button is the regular upgrade from the start, not only after a first refusal.
+  const hasOtherCurrencySubscription = isOtherCurrency(
+    subscriptionCurrency,
+    billingCatalog.pro[selectedInterval].currency
+  );
+  const isProTrialCta = (plan: TStandardPlan) =>
+    plan === "pro" && view.proTrial && !isTrialUnavailable && !hasOtherCurrencySubscription;
   const usageCycleLabel = `${formatDateForDisplay(usageCycleStart, locale, {
     year: "numeric",
     month: "short",
