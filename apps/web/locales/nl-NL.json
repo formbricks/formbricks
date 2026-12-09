@@ -5147,7 +5147,7 @@
         "options_used_in_logic_or_show_if_bulk_error": "De volgende opties worden gebruikt in logica of in een voorwaarde 'alleen tonen als': {questionIndexes}. Verwijder ze daar eerst.",
         "other_text_from_unavailable": "Een vraag die dit niet meer kan invullen (verwijderd, naar beneden verplaatst of zonder ‘Anders’)",
         "other_text_recall_chip_prefix": "Toont de tekst die bij ‘Anders’ is ingevuld in",
-        "other_text_recall_hint": "Typ @ in ‘Anders’ om de tekst te tonen die respondenten bij ‘Anders’ in een eerdere vraag hebben ingevuld.",
+        "other_text_recall_hint": "Vul ‘Anders’ in met de tekst die bij ‘Anders’ van een eerdere vraag is ingevoerd (of typ @ in ‘Anders’)",
         "other_text_recall_menu_title": "Vul ‘Anders’ met de tekst die bij ‘Anders’ is ingevuld in",
         "other_text_recall_remove": "Stop met het vullen van ‘Anders’ vanuit deze vraag",
         "other_used_for_piped_text_error": "Vraag {questionIndex} vult de optie ‘Anders’ in met de tekst die hier is ingevoerd. Pas dat eerst aan.",

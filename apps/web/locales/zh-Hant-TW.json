@@ -5147,7 +5147,7 @@
         "options_used_in_logic_or_show_if_bulk_error": "以下選項已用於邏輯或「僅在符合條件時顯示」條件中：{questionIndexes}，請先從中移除。",
         "other_text_from_unavailable": "已無法填入此處的問題（已刪除、移至下方，或沒有「其他」選項）",
         "other_text_recall_chip_prefix": "顯示在此題「其他」欄位中輸入的文字：",
-        "other_text_recall_hint": "在「其他」欄位中輸入 @，即可顯示填答者在先前題目的「其他」欄位中輸入的文字。",
+        "other_text_recall_hint": "將先前題目「其他」欄位中輸入的文字填入此處的「其他」欄位（或在「其他」欄位中輸入 @）",
         "other_text_recall_menu_title": "將以下題目「其他」欄位中輸入的文字填入「其他」：",
         "other_text_recall_remove": "停止使用此題的文字填入「其他」",
         "other_used_for_piped_text_error": "第 {questionIndex} 題的「其他」選項會填入此處輸入的文字。請先變更該設定。",

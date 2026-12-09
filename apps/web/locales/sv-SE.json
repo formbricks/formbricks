@@ -5147,7 +5147,7 @@
         "options_used_in_logic_or_show_if_bulk_error": "Följande alternativ används i logik eller i ett villkor av typen ”visas endast om”: {questionIndexes}. Ta först bort dem därifrån.",
         "other_text_from_unavailable": "En fråga som inte längre kan fylla i det (borttagen, flyttad längre ned eller utan ”Annat”)",
         "other_text_recall_chip_prefix": "Visar texten som skrevs i ”Annat” i",
-        "other_text_recall_hint": "Skriv @ i ”Annat” för att visa texten som de svarande skrev i ”Annat” i en tidigare fråga.",
+        "other_text_recall_hint": "Fyll i ”Annat” med texten som skrevs i fältet ”Annat” i en tidigare fråga (eller skriv @ i ”Annat”) ",
         "other_text_recall_menu_title": "Fyll i ”Annat” med texten som skrevs i ”Annat” i",
         "other_text_recall_remove": "Sluta fylla i ”Annat” med text från den här frågan",
         "other_used_for_piped_text_error": "Fråga {questionIndex} fyller i alternativet ”Annat” med texten som skrivs in här. Ändra det först.",

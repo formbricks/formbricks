@@ -5147,7 +5147,7 @@
         "options_used_in_logic_or_show_if_bulk_error": "Die folgenden Optionen werden in der Logik oder in einer „Nur anzeigen, wenn“-Bedingung verwendet: {questionIndexes}. Entferne sie zuerst dort.",
         "other_text_from_unavailable": "Eine Frage, die dieses Feld nicht mehr ausfüllen kann (gelöscht, nach unten verschoben oder ohne „Sonstiges“)",
         "other_text_recall_chip_prefix": "Zeigt den Text aus „Sonstiges“ in",
-        "other_text_recall_hint": "Tippe @ in „Sonstiges“ ein, um den Text anzuzeigen, den Befragte bei einer früheren Frage unter „Sonstiges“ eingegeben haben.",
+        "other_text_recall_hint": "Fülle „Sonstiges“ mit dem Text aus, der bei einer früheren Frage unter „Sonstiges“ eingegeben wurde (oder gib @ unter „Sonstiges“ ein)",
         "other_text_recall_menu_title": "Fülle „Sonstiges“ mit dem Text aus „Sonstiges“ in",
         "other_text_recall_remove": "„Sonstiges“ nicht mehr mit Text aus dieser Frage füllen",
         "other_used_for_piped_text_error": "Frage {questionIndex} füllt ihre Option „Sonstiges“ mit dem hier eingegebenen Text. Ändere das zuerst.",

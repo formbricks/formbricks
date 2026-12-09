@@ -5147,7 +5147,7 @@
         "options_used_in_logic_or_show_if_bulk_error": "Şu seçenekler mantık kurallarında veya “yalnızca şu durumda göster” koşulunda kullanılıyor: {questionIndexes}. Önce onları oralardan kaldır.",
         "other_text_from_unavailable": "Artık bu alanı dolduramayan bir soru (silinmiş, aşağı taşınmış veya “Diğer” seçeneği olmayan)",
         "other_text_recall_chip_prefix": "“Diğer” alanına yazılan metnin alındığı soru:",
-        "other_text_recall_hint": "Katılımcıların önceki bir sorunun “Diğer” alanına yazdığı metni göstermek için “Diğer” alanına @ yaz.",
+        "other_text_recall_hint": "“Diğer” alanını önceki bir sorunun “Diğer” alanına girilen metinle doldur (veya “Diğer” alanına @ yaz)",
         "other_text_recall_menu_title": "“Diğer” alanını doldurmak için “Diğer” alanındaki metnin alınacağı soru:",
         "other_text_recall_remove": "“Diğer” alanını bu sorudan alınan metinle doldurmayı durdur",
         "other_used_for_piped_text_error": "{questionIndex}. soru, “Diğer” seçeneğini buraya yazılan metinle dolduruyor. Önce bunu değiştir.",

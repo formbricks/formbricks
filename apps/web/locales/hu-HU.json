@@ -5147,7 +5147,7 @@
         "options_used_in_logic_or_show_if_bulk_error": "A következő beállítások logikában vagy „csak akkor jelenik meg, ha” feltételben szerepelnek: {questionIndexes}. Kérjük, először távolítsa el őket onnan.",
         "other_text_from_unavailable": "Olyan kérdés, amely már nem alkalmas a kitöltésére (törölték, lejjebb helyezték, vagy nem tartalmaz „Egyéb” válaszlehetőséget)",
         "other_text_recall_chip_prefix": "Megjeleníti az „Egyéb” mezőbe beírt szöveget ennél a kérdésnél:",
-        "other_text_recall_hint": "Kérjük, írja be a @ jelet az „Egyéb” mezőbe annak a szövegnek a megjelenítéséhez, amelyet a válaszadók egy korábbi kérdés „Egyéb” mezőjébe írtak be.",
+        "other_text_recall_hint": "Kérjük, töltse ki az „Egyéb” mezőt egy korábbi kérdés „Egyéb” mezőjébe beírt szöveggel (vagy írja be a @ jelet az „Egyéb” mezőbe).",
         "other_text_recall_menu_title": "Az „Egyéb” mező kitöltése a következő kérdés „Egyéb” mezőjébe beírt szöveggel:",
         "other_text_recall_remove": "Az „Egyéb” mező ezen kérdésből történő kitöltésének leállítása",
         "other_used_for_piped_text_error": "A(z) {questionIndex}. kérdés „Egyéb” válaszlehetősége az ide beírt szöveggel kerül kitöltésre. Kérjük, először módosítsa ezt a beállítást.",

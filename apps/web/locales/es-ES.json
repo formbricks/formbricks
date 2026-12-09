@@ -5147,7 +5147,7 @@
         "options_used_in_logic_or_show_if_bulk_error": "Las siguientes opciones se usan en la lógica o en una condición de «mostrar solo si»: {questionIndexes}. Quítalas primero de ahí.",
         "other_text_from_unavailable": "Una pregunta que ya no puede rellenarlo (se ha eliminado, se ha movido más abajo o no tiene la opción «Otro»)",
         "other_text_recall_chip_prefix": "Muestra el texto de «Otro» introducido en",
-        "other_text_recall_hint": "Escribe @ en «Otro» para mostrar el texto que las personas encuestadas introdujeron en la opción «Otro» de una pregunta anterior.",
+        "other_text_recall_hint": "Rellena «Otro» con el texto introducido en la opción «Otro» de una pregunta anterior (o escribe @ en «Otro»)",
         "other_text_recall_menu_title": "Rellena «Otro» con el texto introducido en la opción «Otro» de",
         "other_text_recall_remove": "Dejar de rellenar «Otro» con el texto de esta pregunta",
         "other_used_for_piped_text_error": "La pregunta {questionIndex} rellena su opción «Otro» con el texto introducido aquí. Cambia eso primero.",

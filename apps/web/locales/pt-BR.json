@@ -5147,7 +5147,7 @@
         "options_used_in_logic_or_show_if_bulk_error": "As seguintes opções são usadas em uma lógica ou em uma condição “exibir somente se”: {questionIndexes}. Remova-as de lá primeiro.",
         "other_text_from_unavailable": "Uma pergunta que não pode mais preencher esse campo (excluída, movida para baixo ou sem a opção “Outro”)",
         "other_text_recall_chip_prefix": "Mostra o texto digitado em “Outro” na pergunta",
-        "other_text_recall_hint": "Digite @ em “Outro” para mostrar o texto que os respondentes digitaram em “Outro” em uma pergunta anterior.",
+        "other_text_recall_hint": "Preencha “Outro” com o texto digitado em “Outro” de uma pergunta anterior (ou digite @ em “Outro”)",
         "other_text_recall_menu_title": "Preencher “Outro” com o texto digitado em “Outro” na pergunta",
         "other_text_recall_remove": "Parar de preencher “Outro” com o texto desta pergunta",
         "other_used_for_piped_text_error": "A pergunta {questionIndex} preenche a opção “Outro” com o texto digitado aqui. Altere essa configuração primeiro.",

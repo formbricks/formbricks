@@ -1,6 +1,6 @@
 "use client";
 
-import { XIcon } from "lucide-react";
+import { AtSignIcon, XIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TSurveyElement } from "@formbricks/types/surveys/elements";
@@ -27,7 +27,8 @@ interface OtherTextRecallProps {
 
 /**
  * Piped "Other" text (ENG-7427), set the way Recall is: `@` in the "Other" option opens this menu, and
- * the pick shows as a recall chip under the option. Without a pick, a one-line hint says `@` is there.
+ * the pick shows as a recall chip under the option. Without a pick, a one-line hint opens the same menu,
+ * which is the only way in on a published survey, where the option's label is locked.
  */
 export const OtherTextRecall = ({
   localSurvey,
@@ -42,7 +43,14 @@ export const OtherTextRecall = ({
   return (
     <div className="pl-6">
       {recall.sourceId === undefined ? (
-        <p className="text-xs text-slate-500">{t("workspace.surveys.edit.other_text_recall_hint")}</p>
+        // A button as well as `@`: on a published survey the "Other" label is locked, so `@` can't be typed.
+        <button
+          type="button"
+          className="flex items-center gap-1 rounded-sm text-xs text-slate-500 hover:text-slate-700"
+          onClick={() => onMenuOpenChange(true)}>
+          <AtSignIcon className="size-3" />
+          {t("workspace.surveys.edit.other_text_recall_hint")}
+        </button>
       ) : (
         <div className="flex items-center gap-1 text-xs text-slate-500">
           <span>{t("workspace.surveys.edit.other_text_recall_chip_prefix")}</span>

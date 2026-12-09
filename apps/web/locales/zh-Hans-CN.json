@@ -5147,7 +5147,7 @@
         "options_used_in_logic_or_show_if_bulk_error": "以下选项已被用于逻辑或“仅在满足条件时显示”条件中:{questionIndexes}。请先在相应位置将其移除。",
         "other_text_from_unavailable": "无法再填充此内容的问题（已删除、已移至下方或不含“其他”选项）",
         "other_text_recall_chip_prefix": "显示在以下问题的“其他”中输入的文本：",
-        "other_text_recall_hint": "在“其他”中输入 @，即可显示受访者在之前问题的“其他”中输入的文本。",
+        "other_text_recall_hint": "将之前某道题的“其他”中输入的文本填入此处的“其他”（或在“其他”中输入 @）",
         "other_text_recall_menu_title": "用以下问题的“其他”中输入的文本填充“其他”：",
         "other_text_recall_remove": "不再使用此问题中的文本填充“其他”",
         "other_used_for_piped_text_error": "第 {questionIndex} 题的“其他”选项使用了此处填写的文本。请先更改该设置。",
