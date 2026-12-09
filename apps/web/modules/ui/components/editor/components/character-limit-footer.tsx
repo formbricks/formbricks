@@ -38,10 +38,10 @@ export const CharacterLimitFooter = ({ max, countId, onCountChange }: CharacterL
     <div className="flex justify-end rounded-b-md border-t border-slate-200 bg-slate-50 px-2.5 py-1 text-xs">
       <span id={countId} className={cn("tabular-nums", isOverLimit ? "text-error" : "text-slate-500")}>
         {/* Same wording as the AI-create prompt's counter. */}
-        {t("workspace.surveys.ai_create.characters", { count, max })}
+        {t("common.character_count", { count, max })}
       </span>
       <span className="sr-only" aria-live="polite" aria-atomic="true">
-        {isOverLimit ? t("workspace.settings.brand_kits.name_too_long", { max }) : ""}
+        {isOverLimit ? t("common.use_at_most_characters", { max }) : ""}
       </span>
     </div>
   );
