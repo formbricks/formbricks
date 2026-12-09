@@ -330,6 +330,15 @@ describe("refusals on the response calls", () => {
 
     expect(res.status).toBe(200);
     expect((await stored(responseId)).data).toEqual({ agent: "Kim", [Q.rating]: "Fine" });
+
+    // Declared fields match case-insensitively, so another spelling of the name is the same field.
+    const otherCase = await update(fixture, responseId, {
+      inviteToken: invite.token,
+      data: { AGENT: "Mallory" },
+    });
+
+    expect(otherCase.status).toBe(200);
+    expect((await stored(responseId)).data).toEqual({ agent: "Kim", [Q.rating]: "Fine" });
   });
 
   test("a closed survey takes no save through an invite either", async () => {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isKnownWorkflowTimeZone } from "../../schedule/time-zone";
+import { WORKFLOW_TIME_ZONE_MAX_LENGTH, isKnownWorkflowTimeZone } from "../../schedule/time-zone";
 import { ZWorkflowNodeBase } from "../common";
 import { WORKFLOW_TRIGGERS } from "./enum";
 
@@ -66,6 +66,7 @@ export type TWorkflowSchedule = z.infer<typeof ZWorkflowSchedule>;
 
 export const ZWorkflowScheduleTimeZone = z
   .string()
+  .max(WORKFLOW_TIME_ZONE_MAX_LENGTH)
   .refine(isKnownWorkflowTimeZone, { error: "Use a time zone name the server knows, such as Europe/Berlin" })
   .describe("IANA time zone name, such as Europe/Berlin. The schedule follows the clock in this zone.");
 

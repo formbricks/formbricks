@@ -1,4 +1,4 @@
--- Workflows Part 3, survey invites (ENG-7789, ADRs 0068, 0069, 0075). Database change 1 of the spec: the
+-- Workflows Part 3, survey invites (ENG-7789, ADRs 0091, 0092, 0075). Database change 1 of the spec: the
 -- "SurveyInvite" table, its indexes and its unique rule on survey and external reference. Additive only: the
 -- previous release never reads the table. Every statement is guarded, so the file reruns on a database built
 -- with `db:push`.
@@ -52,6 +52,10 @@ CREATE INDEX IF NOT EXISTS "SurveyInvite_contactId_created_at_idx" ON "SurveyInv
 
 -- squawk-ignore require-concurrent-index-creation
 CREATE INDEX IF NOT EXISTS "SurveyInvite_workflowId_idx" ON "SurveyInvite"("workflowId");
+
+-- Deleting a workspace or an organization cascades here; without this index Postgres scans every invite.
+-- squawk-ignore require-concurrent-index-creation
+CREATE INDEX IF NOT EXISTS "SurveyInvite_workspaceId_idx" ON "SurveyInvite"("workspaceId");
 
 -- The table is new and empty: there is nothing to validate.
 DO $$

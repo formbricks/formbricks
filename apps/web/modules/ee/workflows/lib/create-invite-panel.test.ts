@@ -3,6 +3,7 @@ import {
   type TWorkflowCreateInviteActionConfig,
   ZWorkflowCreateInviteActionConfig,
 } from "@formbricks/workflows";
+import { V3ApiError } from "@/modules/api/lib/v3-client";
 import {
   changeLinkParameterKey,
   createLinkParameterRow,
@@ -10,7 +11,9 @@ import {
   getAvailableLinkParameterKeys,
   getCreateInviteEmbeddedRows,
   getCreateInviteSurveyValidationProblems,
+  isInviteSurveyGone,
   setCreateInviteEmbeddedValue,
+  toExpiryDays,
   toInviteSurveyFacts,
 } from "./create-invite-panel";
 
@@ -179,5 +182,36 @@ describe("getCreateInviteSurveyValidationProblems", () => {
         options
       )
     ).toEqual([]);
+  });
+
+  test("a step whose survey is gone (deleted or restricted) is a problem, not Valid", () => {
+    expect(
+      getCreateInviteSurveyValidationProblems(
+        definition(config({ surveyId: "srvgone" })),
+        new Map([["srvgone", null]]),
+        options
+      )
+    ).toEqual([{ code: "step_needs_setup", field: "nodes.0.config" }]);
+  });
+});
+
+describe("isInviteSurveyGone", () => {
+  test("only a 403 or 404 means gone; a network error or a 500 leaves the survey unknown", () => {
+    expect(isInviteSurveyGone(new V3ApiError({ status: 403, detail: "" }))).toBe(true);
+    expect(isInviteSurveyGone(new V3ApiError({ status: 404, detail: "" }))).toBe(true);
+    expect(isInviteSurveyGone(new V3ApiError({ status: 0, detail: "" }))).toBe(false);
+    expect(isInviteSurveyGone(new V3ApiError({ status: 500, detail: "" }))).toBe(false);
+    expect(isInviteSurveyGone(null)).toBe(false);
+  });
+});
+
+describe("toExpiryDays", () => {
+  test("keeps a whole number of days from 1 to 3,650 and gives nothing for an empty field", () => {
+    expect(toExpiryDays("30")).toBe(30);
+    expect(toExpiryDays("2.6")).toBe(3);
+    expect(toExpiryDays("0")).toBe(1);
+    expect(toExpiryDays("99999")).toBe(3650);
+    expect(toExpiryDays("")).toBeNull();
+    expect(toExpiryDays("  ")).toBeNull();
   });
 });

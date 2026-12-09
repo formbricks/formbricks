@@ -246,11 +246,23 @@ export const buildWorkflowSurveyInfoValues = ({
   return values;
 };
 
+/** Every built-in name a run reads under `response.`: the catalog's and the Workflows-only ones. */
+const BUILT_IN_RESPONSE_NAMES: ReadonlySet<string> = new Set([
+  ...RESERVED_FIELD_CATALOG.map((entry) => entry.name),
+  ...Object.keys(WORKFLOW_RESPONSE_VALUES),
+]);
+
 /**
  * What a run reads under `response.<id>` (ADR 0045, 0089): the response's answers and its Embedded
- * Data (computed values win over answers on a shared id, as in survey recall), over the Survey info
- * values ({@link buildWorkflowSurveyInfoValues}). A run, a Test run and "Send test request" all start
+ * Data, its computed values (they win over answers on a shared id, as in survey recall), and the Survey
+ * info values ({@link buildWorkflowSurveyInfoValues}). A run, a Test run and "Send test request" all start
  * from this.
+ *
+ * The browser writes `data` and `variables`, so neither may stand in for a built-in value: computed
+ * values are kept only under the survey's own variable ids, a built-in name the survey doesn't declare is
+ * dropped from both, and the Survey info values go last. A survey's own field with a built-in name still
+ * wins, because the Survey info values leave that name out. Otherwise a respondent could set
+ * `responseLink` (where an email's link leads) or `contactId` (also without the contacts licence).
  */
 export const buildWorkflowResponseRunData = ({
   survey,
@@ -266,9 +278,21 @@ export const buildWorkflowResponseRunData = ({
   webappUrl: string;
   isContactsEnabled: boolean;
 }): NonNullable<TWorkflowRunContext["response"]> => {
+  const declaredKeys = getWorkflowSurveyDeclaredKeys(survey);
+  const declared = new Set(declaredKeys);
+  const isOwnName = (name: string) => declared.has(name) || !BUILT_IN_RESPONSE_NAMES.has(name);
+  const computedKeys = new Set(
+    getSurveyEmbeddedFields(survey)
+      .filter(({ field }) => field.source === "computed")
+      .map(({ link }) => link.storageKey)
+  );
+  const answers = Object.fromEntries(Object.entries(response.data).filter(([name]) => isOwnName(name)));
+  const computed = Object.fromEntries(
+    Object.entries(response.variables).filter(([key]) => computedKeys.has(key))
+  );
   const surveyInfo = buildWorkflowSurveyInfoValues({
     response,
-    declaredKeys: getWorkflowSurveyDeclaredKeys(survey),
+    declaredKeys,
     isContactsEnabled,
     responseLink: buildWorkflowResponseLink({
       webappUrl,
@@ -277,5 +301,5 @@ export const buildWorkflowResponseRunData = ({
       responseId: response.id,
     }),
   });
-  return { data: { ...surveyInfo, ...response.data, ...response.variables } };
+  return { data: { ...answers, ...computed, ...surveyInfo } };
 };

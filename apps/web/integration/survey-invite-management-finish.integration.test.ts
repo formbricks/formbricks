@@ -75,6 +75,19 @@ describe.each(Object.entries(finishers))("the %s Management API", (_version, fin
     expect((await inviteTimestamps(inviteId)).completedAt).toBeInstanceOf(Date);
   });
 
+  test("finishing a revoked invite's response leaves the invite revoked, not completed", async () => {
+    const fixture = await seedInviteSurvey();
+    const { inviteId, responseId } = await seedStartedInvite(fixture);
+    await prisma.surveyInvite.update({ where: { id: inviteId }, data: { revokedAt: new Date() } });
+
+    await finish(fixture, responseId, { finished: true });
+
+    expect((await prisma.response.findUniqueOrThrow({ where: { id: responseId } })).finished).toBe(true);
+    const timestamps = await inviteTimestamps(inviteId);
+    expect(timestamps.completedAt).toBeNull();
+    expect(timestamps.revokedAt).toBeInstanceOf(Date);
+  });
+
   test("an update that leaves the response unfinished leaves the invite started", async () => {
     const fixture = await seedInviteSurvey();
     const { inviteId, responseId } = await seedStartedInvite(fixture);

@@ -43,6 +43,7 @@ properties:
     properties:
       timeZone:
         type: string
+        maxLength: 64
         description: >-
           IANA time zone name, such as `Europe/Berlin`. A name the server doesn't know, or an offset
           such as `+01:00`, is refused when the workflow is saved.

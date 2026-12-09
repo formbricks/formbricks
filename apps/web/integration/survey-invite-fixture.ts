@@ -205,5 +205,5 @@ export const seedInvite = async (
 export const inviteTimestamps = (inviteId: string) =>
   prisma.surveyInvite.findUniqueOrThrow({
     where: { id: inviteId },
-    select: { openedAt: true, startedAt: true, completedAt: true },
+    select: { openedAt: true, startedAt: true, completedAt: true, revokedAt: true },
   });

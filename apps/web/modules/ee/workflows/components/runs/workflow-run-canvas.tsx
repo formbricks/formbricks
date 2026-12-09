@@ -81,7 +81,8 @@ const RunFlow = ({
   selectedStepId,
   onSelectStep,
 }: Readonly<WorkflowRunCanvasProps>) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage ?? i18n.language ?? "en-US";
   const { fitView } = useReactFlow();
   const toRunBadge = useRunBadgeLabel();
   const direction = getCanvasDirection(definition);
@@ -92,7 +93,7 @@ const RunFlow = ({
   );
 
   const derivedNodes = useMemo(() => {
-    const flowNodes = workflowDefinitionToFlowNodes(definition, t, { isDraft: false, direction });
+    const flowNodes = workflowDefinitionToFlowNodes(definition, t, { isDraft: false, direction, locale });
     const edges = workflowDefinitionToFlowEdges(definition);
     return withBranchLegOffsets(flowNodes, edges, direction).map((node) => {
       const badge = badges?.get(node.id);
@@ -111,7 +112,7 @@ const RunFlow = ({
         },
       };
     });
-  }, [definition, t, direction, badges, selectedStepId, toRunBadge]);
+  }, [definition, t, direction, locale, badges, selectedStepId, toRunBadge]);
 
   // Kept in React Flow's own state, like the editor's canvas, so each card keeps the size React Flow
   // measured: rebuilt nodes without it read as unmeasured, and fitting would skip them.

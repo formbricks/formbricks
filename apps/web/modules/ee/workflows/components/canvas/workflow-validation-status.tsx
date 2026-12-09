@@ -128,11 +128,11 @@ const useCreateInviteSurveyProblems = () => {
   const surveys = useCreateInviteSurveys(surveyIds);
 
   return useMemo(() => {
-    const facts = new Map<string, TWorkflowInviteSurveyFacts>();
+    const facts = new Map<string, TWorkflowInviteSurveyFacts | null>();
     for (const [surveyId, survey] of surveys) {
       facts.set(
         surveyId,
-        toInviteSurveyFacts(survey, isRestrictedSurveyPick(isSurveyVisibilityEnabled, survey, []))
+        survey && toInviteSurveyFacts(survey, isRestrictedSurveyPick(isSurveyVisibilityEnabled, survey, []))
       );
     }
     return getCreateInviteSurveyValidationProblems(definition, facts, { isContactsEnabled, now });

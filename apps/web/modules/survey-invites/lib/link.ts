@@ -124,6 +124,8 @@ export const recordSurveyInviteProgress = async (
  * a quota that ends the survey, or a Management API update. Call it in the transaction that finished the
  * response; it writes `completedAt` (and `startedAt`, which a response implies) only when the response is
  * finished and tied to an invite whose `completedAt` is empty, so on any other response it changes nothing.
+ * A revoked invite stays revoked (ADR 0069: revoking is final): its response can still be finished through
+ * the Management API, but the invite's status doesn't turn to completed.
  */
 export const recordSurveyInviteCompletion = async (
   client: Prisma.TransactionClient,
@@ -138,7 +140,8 @@ export const recordSurveyInviteCompletion = async (
     WHERE r."id" = ${responseId}
       AND r."finished"
       AND i."id" = r."inviteId"
-      AND i."completedAt" IS NULL`;
+      AND i."completedAt" IS NULL
+      AND i."revokedAt" IS NULL`;
 };
 
 /** The gate's repair: write the missing `completedAt` (and any earlier timestamp) of a finished invite. */

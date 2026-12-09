@@ -14,13 +14,26 @@ export interface TWallClock {
   second: number;
 }
 
-const formatters = new Map<string, Intl.DateTimeFormat | null>();
+/** The longest time zone name taken. The longest IANA name, America/Argentina/ComodRivadavia, has 32. */
+export const WORKFLOW_TIME_ZONE_MAX_LENGTH = 64;
 
-/** One formatter per zone for the process, including the answer "this runtime does not know it". */
+/**
+ * How many formatters the process keeps. About 600 zone names exist, but `Intl` takes any letter case of
+ * one, so a caller could make the names without end; past this the cache starts over.
+ */
+const MAX_CACHED_FORMATTERS = 1000;
+
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+/**
+ * One formatter per zone for the process. A name the runtime refuses is not kept: any string reaches here
+ * from a request, and a cache of refusals would grow with every new one.
+ */
 const lookupFormatter = (timeZone: string): Intl.DateTimeFormat | null => {
+  if (timeZone.length > WORKFLOW_TIME_ZONE_MAX_LENGTH) return null;
   const cached = formatters.get(timeZone);
-  if (cached !== undefined) return cached;
-  let formatter: Intl.DateTimeFormat | null;
+  if (cached) return cached;
+  let formatter: Intl.DateTimeFormat;
   try {
     formatter = new Intl.DateTimeFormat("en-US", {
       timeZone,
@@ -33,8 +46,9 @@ const lookupFormatter = (timeZone: string): Intl.DateTimeFormat | null => {
       second: "numeric",
     });
   } catch {
-    formatter = null;
+    return null;
   }
+  if (formatters.size >= MAX_CACHED_FORMATTERS) formatters.clear();
   formatters.set(timeZone, formatter);
   return formatter;
 };

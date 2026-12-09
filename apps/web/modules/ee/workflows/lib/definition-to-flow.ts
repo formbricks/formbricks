@@ -72,6 +72,8 @@ interface WorkflowFlowNodeOptions {
   variableRefs?: TVariableRefs;
   /** Choice questions' choice labels, so picked choices (DC11) read by name, never by id. */
   choiceLabels?: TChoiceLabels;
+  /** The user's locale, for what a summary formats beyond its text (a Schedule's weekday names). */
+  locale?: string;
 }
 
 // Client-side counterpart of the dry-run test's checks: flags nodes that can't run as configured.
@@ -83,7 +85,7 @@ const getWorkflowNodeIssue = (
   options: Required<
     Omit<
       WorkflowFlowNodeOptions,
-      "triggerSummary" | "variableLabels" | "variableRefs" | "choiceLabels" | "direction"
+      "triggerSummary" | "variableLabels" | "variableRefs" | "choiceLabels" | "direction" | "locale"
     >
   >,
   isSurveyTrigger: boolean
@@ -222,7 +224,7 @@ export const workflowDefinitionToFlowNodes = (
   const resolvedOptions: Required<
     Omit<
       WorkflowFlowNodeOptions,
-      "triggerSummary" | "variableLabels" | "variableRefs" | "choiceLabels" | "direction"
+      "triggerSummary" | "variableLabels" | "variableRefs" | "choiceLabels" | "direction" | "locale"
     >
   > = {
     hasBoundSurvey: options?.hasBoundSurvey ?? true,
@@ -267,7 +269,7 @@ export const workflowDefinitionToFlowNodes = (
         summary:
           node.type === "trigger" && options?.triggerSummary
             ? options.triggerSummary
-            : registryEntry.summary(node, t, variableLabels),
+            : registryEntry.summary(node, t, variableLabels, options?.locale),
         summaryParts: getSummaryParts(node, t, variableRefs, options?.choiceLabels),
         // The end of the workflow or of a branch: a step with nothing after it. An If/else or a
         // Switch ends in its branches' own `+` instead.

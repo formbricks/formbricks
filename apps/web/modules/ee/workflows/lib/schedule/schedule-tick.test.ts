@@ -303,6 +303,22 @@ describe("runWorkflowScheduleTick", () => {
     expect(db.$transaction).not.toHaveBeenCalled();
   });
 
+  test("a meter call that hasn't answered holds up neither the dispatch nor the next schedule", async () => {
+    db.workflowSchedule.findMany.mockResolvedValue([
+      dueSchedule({ id: "s1", workflowId: "wf_1", nextRunAt: at("2026-12-04T09:00:00.000Z") }),
+      dueSchedule({ id: "s2", workflowId: "wf_2", nextRunAt: at("2026-12-04T09:00:10.000Z") }),
+    ]);
+    // A Stripe call that never settles: awaited, the tick would never return.
+    recordMeter.mockReturnValue(new Promise(() => {}));
+
+    const result = await tick(at("2026-12-04T09:00:30.000Z"));
+
+    expect(result).toMatchObject({ started: 2 });
+    expect(recordMeter).toHaveBeenCalledTimes(2);
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ workflowId: "wf_1" }));
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ workflowId: "wf_2" }));
+  });
+
   test("a run that fails to dispatch still counts as started and is left queued for the reconciler", async () => {
     db.workflowSchedule.findMany.mockResolvedValue([
       dueSchedule({ id: "s1", workflowId: "wf_1", nextRunAt: at("2026-12-04T09:00:00.000Z") }),

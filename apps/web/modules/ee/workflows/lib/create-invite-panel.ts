@@ -6,11 +6,13 @@ import {
   type TWorkflowDefinition,
   type TWorkflowInviteLinkParameter,
   type TWorkflowInviteSurveyFacts,
+  WORKFLOW_CREATE_INVITE_LIMITS,
   WORKFLOW_INVITE_LINK_PARAMETER_KEYS,
   WORKFLOW_INVITE_PREFILL_KEY,
   checkCreateInviteStepSurvey,
 } from "@formbricks/workflows";
 import { DATE_DISPLAY_OPTIONS, formatDateTimeForDisplay } from "@/lib/utils/datetime";
+import { V3ApiError } from "@/modules/api/lib/v3-client";
 
 /**
  * The Create invite panel's logic (spec 5.3), kept out of the component: the survey as the step's checks
@@ -156,6 +158,24 @@ export const changeLinkParameterKey = (
 };
 
 /**
+ * Whether a failed survey read means the survey is gone for this user: deleted, or restricted so v3
+ * answers 403, as it does for whatever the caller can't see. Any other failure (the network, a 500)
+ * leaves the survey unknown, which is never shown as a problem.
+ */
+export const isInviteSurveyGone = (error: unknown): boolean =>
+  error instanceof V3ApiError && (error.status === 403 || error.status === 404);
+
+/** A typed number of days as the step stores it: whole, 1 to 3,650; null when nothing usable was typed. */
+export const toExpiryDays = (typed: string): number | null => {
+  const days = Math.round(Number(typed));
+  if (typed.trim() === "" || !Number.isFinite(days)) return null;
+  return Math.min(
+    WORKFLOW_CREATE_INVITE_LIMITS.maxExpiryDays,
+    Math.max(WORKFLOW_CREATE_INVITE_LIMITS.minExpiryDays, days)
+  );
+};
+
+/**
  * An invite's expiry as run detail shows it: on the clock of the zone the panel picks it in (the
  * organization's display time zone), with that zone named, never the browser's.
  */
@@ -170,18 +190,19 @@ export const formatInviteExpiresAt = (expiresAt: string, locale: string, timeZon
 /**
  * The canvas's Valid badge for Create invite steps: a step whose survey checks fail (a field removed or
  * locked, a link parameter named like a field, an archived survey) is a problem at the step, the same
- * one Enable refuses. A step whose survey hasn't loaded is left out: unknown is never shown as a problem.
- * Each problem opens the step, where the panel names the setting.
+ * one Enable refuses. A survey that is gone ({@link isInviteSurveyGone}) has `null` facts, which the
+ * check reports as missing. A step whose survey hasn't loaded is left out: unknown is never shown as a
+ * problem. Each problem opens the step, where the panel names the setting.
  */
 export const getCreateInviteSurveyValidationProblems = (
   definition: TWorkflowDefinition | null,
-  factsBySurveyId: ReadonlyMap<string, TWorkflowInviteSurveyFacts>,
+  factsBySurveyId: ReadonlyMap<string, TWorkflowInviteSurveyFacts | null>,
   options: { isContactsEnabled: boolean; now: Date }
 ): { code: "step_needs_setup"; field: string }[] =>
   (definition?.nodes ?? []).flatMap((node, index) => {
     if (node.type !== "action" || node.actionType !== "create_invite") return [];
-    const facts = factsBySurveyId.get(node.config.surveyId);
-    if (!facts) return [];
+    if (!factsBySurveyId.has(node.config.surveyId)) return [];
+    const facts = factsBySurveyId.get(node.config.surveyId) ?? null;
     return checkCreateInviteStepSurvey(node, facts, options).length > 0
       ? [{ code: "step_needs_setup" as const, field: `nodes.${index.toString()}.config` }]
       : [];

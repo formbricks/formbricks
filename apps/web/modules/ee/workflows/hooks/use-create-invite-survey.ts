@@ -8,7 +8,7 @@ import {
   rawElementsFromBlocks,
   workflowSurveyQueryOptions,
 } from "@/modules/ee/workflows/hooks/use-trigger-survey-picker";
-import type { TV3InviteSurvey } from "@/modules/ee/workflows/lib/create-invite-panel";
+import { type TV3InviteSurvey, isInviteSurveyGone } from "@/modules/ee/workflows/lib/create-invite-panel";
 
 /** What the Create invite panel reads of a fetched survey. */
 export const selectInviteSurvey = (
@@ -43,22 +43,28 @@ export const useCreateInviteSurvey = (surveyId: string) => {
     survey: query.data?.survey ?? null,
     questionLabels: query.data?.questionLabels ?? {},
     isLoading: query.isLoading,
+    /** The survey was deleted or can't be seen ({@link isInviteSurveyGone}), so the step can't run. */
+    isGone: isInviteSurveyGone(query.error),
   };
 };
 
 /**
  * The surveys of every Create invite step of a definition, from the same cache entries the panel reads,
- * keyed by survey ID. A survey that is loading or can't be read is missing from the map.
+ * keyed by survey ID. A survey that is gone ({@link isInviteSurveyGone}) maps to `null`; one that is
+ * loading or failed for another reason is missing from the map.
  */
-export const useCreateInviteSurveys = (surveyIds: readonly string[]): ReadonlyMap<string, TV3InviteSurvey> =>
-  useQueries({
-    queries: [...new Set(surveyIds)]
-      .filter((surveyId) => surveyId !== "")
-      .map((surveyId) => ({ ...workflowSurveyQueryOptions(surveyId), select: selectInviteSurvey })),
+export const useCreateInviteSurveys = (
+  surveyIds: readonly string[]
+): ReadonlyMap<string, TV3InviteSurvey | null> => {
+  const ids = [...new Set(surveyIds)].filter((surveyId) => surveyId !== "");
+  return useQueries({
+    queries: ids.map((surveyId) => ({ ...workflowSurveyQueryOptions(surveyId), select: selectInviteSurvey })),
     combine: (results) =>
       new Map(
-        results.flatMap((result) =>
-          result.data ? [[result.data.survey.id, result.data.survey] as const] : []
-        )
+        results.flatMap((result, index): [string, TV3InviteSurvey | null][] => {
+          if (result.data) return [[ids[index], result.data.survey]];
+          return isInviteSurveyGone(result.error) ? [[ids[index], null]] : [];
+        })
       ),
   });
+};

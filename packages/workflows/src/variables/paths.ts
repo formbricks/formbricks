@@ -57,6 +57,12 @@ export const WORKFLOW_STEP_OUTPUTS: Record<TWorkflowStepType, Readonly<Record<st
   switch: { status: "value" },
 };
 
+/** The Create survey invite outputs as the refusal names them, from the table so it can't go stale. */
+const CREATE_INVITE_OUTPUT_LIST = (() => {
+  const keys = Object.keys(WORKFLOW_STEP_OUTPUTS.create_invite);
+  return `${keys.slice(0, -1).join(", ")} or ${keys.at(-1)}`;
+})();
+
 /** Every output of any step type, for the grammar, which can't know a step's type from its path. */
 const ANY_STEP_OUTPUT: ReadonlyMap<string, "value" | "json"> = new Map(
   Object.values(WORKFLOW_STEP_OUTPUTS).flatMap((outputs) => Object.entries(outputs))
@@ -130,8 +136,7 @@ export const parseWorkflowVariablePath = (path: string): TParsedWorkflowVariable
   if (source === "steps" && !isStepOutputPath(segments)) {
     return {
       ok: false,
-      error:
-        "A step Variable reads steps.<stepId>.status, steps.<stepId>.body.<path>, or a Create invite step's link, inviteId, contactId or created",
+      error: `A step Variable reads steps.<stepId>.status, steps.<stepId>.body.<path>, or a Create survey invite step's ${CREATE_INVITE_OUTPUT_LIST}`,
     };
   }
 

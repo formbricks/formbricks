@@ -74,6 +74,13 @@ describe("the Schedule trigger in a definition", () => {
     );
   });
 
+  test("refuses a time zone name longer than 64 characters", () => {
+    expect(new Set(saveIssues({ ...weekdays, timeZone: `Europe/${"x".repeat(58)}` }))).toEqual(
+      new Set(["trigger.config.timeZone"])
+    );
+    expect(saveIssues({ ...weekdays, timeZone: "America/Argentina/ComodRivadavia" })).toEqual([]);
+  });
+
   test("refuses an invalid schedule: N, minute, days or time", () => {
     const invalid = [
       { type: "every_n_minutes", minutes: 5 },

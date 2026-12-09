@@ -190,14 +190,18 @@ const fireSchedule = (
   });
 };
 
-/** Bill and queue a new run. Neither may fail the tick: the run row is the durable record. */
+/**
+ * Queue and bill a new run. Neither may fail the tick: the run row is the durable record. The meter event
+ * is not awaited: on Cloud it is a Stripe call that can take as long as the tick's whole time budget, and
+ * awaiting one per firing would fire about one schedule a tick. It logs its own failure and never throws.
+ */
 const startRun = async (
   schedule: TDueSchedule,
   run: { id: string; createdAt: Date },
   dispatch: DispatchWorkflowRun
 ): Promise<void> => {
   const { workflowId, workspaceId } = schedule;
-  await recordWorkflowRunCreatedMeterEvent({
+  void recordWorkflowRunCreatedMeterEvent({
     stripeCustomerId: schedule.workflow.workspace.organization.billing?.stripeCustomerId,
     workflowRunId: run.id,
     createdAt: run.createdAt,

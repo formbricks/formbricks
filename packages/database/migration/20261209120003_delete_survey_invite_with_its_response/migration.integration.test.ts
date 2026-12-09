@@ -17,7 +17,7 @@ const databaseUrl = process.env.ONLINE_UPGRADE_TEST_DATABASE_URL;
 
 const migrationSql = () => readFile(path.join(__dirname, "migration.sql"), "utf8");
 
-// The columns the trigger and the foreign keys read, as 20261204120000 and 20261204120001 create them.
+// The columns the trigger and the foreign keys read, as 20261209120000 and 20261209120001 create them.
 const SCHEMA = `
   CREATE TABLE "SurveyInvite" ("id" text PRIMARY KEY, "contactId" text);
   CREATE TABLE "Response" ("id" text PRIMARY KEY, "finished" boolean NOT NULL DEFAULT false, "inviteId" text);

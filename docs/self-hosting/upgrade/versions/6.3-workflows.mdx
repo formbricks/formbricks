@@ -35,7 +35,8 @@ its response is deleted, and the run status `skipped`. Nothing is backfilled.
 | Custom job consumer (`BULLMQ_WORKER_ENABLED=0`) | Serve the `workflow-runs` queue too, for `workflow-run.process` and `workflow-http-request.deliver`. Unserved, workflow runs stay queued and fail after 24 hours. See [Use a custom external worker](/self-hosting/configuration/job-runner#use-a-custom-external-worker). |
 | Plain Docker or Docker Compose with workflows that call slow targets | A stopping container gets 10 seconds, and an HTTP request step can now wait 30. Set `stop_grace_period: 40s` on the Formbricks service, or a deploy can cut off requests in flight. See [When a web process stops](/self-hosting/configuration/job-runner#when-a-web-process-stops). |
 | Several web processes and a small database connection pool | Each process can now work on 5 workflow jobs at once. Check your pool, or lower `WORKFLOW_RUN_WORKER_CONCURRENCY`. |
-| API v3 or MCP clients that read workflow runs | Handle the new run status `skipped`. See [Changes for API clients](#changes-for-api-clients). |
+| API v3 or MCP clients that read workflows or their runs | Handle the new run status `skipped`, the trigger type `schedule` and the action type `create_invite`. See [Changes for API clients](#changes-for-api-clients). |
+| API clients that create or update surveys | A new field can't be named `contactId`, `responseLink` or `inviteId`. See [Changes for API clients](#changes-for-api-clients). |
 | Everyone else | Nothing. The in-process worker serves the new queue by itself. |
 
 ## During a rolling upgrade
@@ -58,7 +59,10 @@ Servers of 6.2 and 6.3 share the database, Redis and `background-jobs` while the
 - **[Online upgrade mode](/self-hosting/configuration/online-upgrade)** pauses and drains `background-jobs` only.
   `workflow-runs` stays outside it, like the other queues of their own.
 
-**Rolling back:** the repair job of the 6.2 servers puts queued runs back on `background-jobs`.
+**Rolling back:** the repair job of the 6.2 servers puts queued runs back on `background-jobs`. 6.2 can't read a run
+whose status is `skipped`, nor a workflow with a Schedule trigger or a Create survey invite step. After a rollback,
+the Workflows list and those workflows' runs answer with an error on 6.2. Nothing is lost: they read again once you
+upgrade to 6.3.
 
 ## Changes for API clients
 
@@ -66,8 +70,15 @@ Servers of 6.2 and 6.3 share the database, Redis and `background-jobs` while the
   and v2 client and management response calls store `de` as `DE` and drop any other value in `meta.country`. The
   `CF-IPCountry` and `CloudFront-Viewer-Country` headers follow the same rule, so Cloudflare's `XX` (unknown) and
   `T1` (Tor) are no longer stored. Send two-letter codes, and expect them in upper case in exports and webhooks.
-- A workflow run's `status` can be `skipped`: a Schedule trigger's firing that started no run. It is not a step's
-  `skipped` status, which means a step the run's path didn't take.
+- **Breaking:** `contactId`, `responseLink` and `inviteId` become reserved field names, matched in any letter case.
+  Creating or updating a survey refuses a **new** Embedded Data field or hidden field with one of these names, in the
+  app and in the v1, v2 and v3 survey calls, as it does for `country` or `source`. A survey that already declares one
+  keeps it, and its value keeps winning inside that survey.
+- **Breaking:** a workflow run's `status` can be `skipped`: a Schedule trigger's firing that started no run. It is
+  not a step's `skipped` status, which means a step the run's path didn't take. Workflows shipped in 6.2, so a client
+  written for 6.2 that switches on run statuses has to handle it.
+- **Breaking:** a workflow definition can hold the trigger type `schedule` and the action type `create_invite`. A
+  client written for 6.2 that switches on trigger or action types has to handle them.
 - **Added:** `queuedReason` on runs (`organization_concurrency_limit` while a run waits for a free slot),
   `outcomeUnknown` on run steps, `scheduledAt` and `skip` on runs, `nextRunAt` on workflows, and the invites
   operations under `/api/v3/surveys/{surveyId}/invites`.

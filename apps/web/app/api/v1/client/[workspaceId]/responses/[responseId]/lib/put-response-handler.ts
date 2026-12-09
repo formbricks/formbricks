@@ -1,9 +1,10 @@
+import type { TIngestFlag } from "@formbricks/types/embedded-data-ingest";
 import {
   RESPONSE_ALREADY_FINISHED_ERROR_CODE,
   ResourceNotFoundError,
   ResponseAlreadyFinishedError,
 } from "@formbricks/types/errors";
-import { TClientResponseUpdateInput, TResponse } from "@formbricks/types/responses";
+import { TClientResponseUpdateInput, TResponse, TResponseData } from "@formbricks/types/responses";
 import { TResponseNotShown } from "@formbricks/types/surveys/not-shown";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { type ApiErrorResult, handleApiError } from "@/app/lib/api/handle-api-error";
@@ -254,6 +255,20 @@ const getSurveyInviteForUpdate = async (
   };
 };
 
+/**
+ * Drops the fields the invite holds from an update, after the ingest step stored each value under its
+ * field's key, and the flags of the values dropped with them (as on create).
+ */
+const keepSurveyInviteFields = (
+  input: { data?: TResponseData },
+  flags: readonly TIngestFlag[],
+  heldKeys: ReadonlySet<string> | undefined
+): readonly TIngestFlag[] => {
+  if (!heldKeys) return flags;
+  input.data = withoutSurveyInviteFields(input.data, heldKeys);
+  return flags.filter((flag) => !heldKeys.has(flag.key));
+};
+
 export const putResponseHandler = async ({
   req,
   props,
@@ -307,7 +322,6 @@ export const putResponseHandler = async ({
     return inviteCheck;
   }
   const { surveyInvite, heldKeys } = inviteCheck;
-  if (heldKeys) responseUpdateInput.data = withoutSurveyInviteFields(responseUpdateInput.data, heldKeys);
 
   // Mirror the POST endpoint: PIN-protected link surveys require a server-verifiable PIN token.
   // Without this, an unfinished response of a PIN survey could be updated/finalized without the PIN
@@ -335,6 +349,10 @@ export const putResponseHandler = async ({
   // The same step splits a Cal element's booking record out of `data` (the stored answer stays the string
   // "booked"); on an update the details are merged into what is stored, by Question ID.
   const ingestResult = applyIngestContractToResponseInput(survey, responseUpdateInput);
+  // Only after the ingest step: it matches declared fields case-insensitively and stores each value under
+  // its field's key, so `AGENT` for a field the invite holds as `agent` is stripped here and not before.
+  // The flags follow the values they describe, as on create.
+  const ingestFlags = keepSurveyInviteFields(responseUpdateInput, ingestResult.flags, heldKeys);
 
   const notShownResult = await getNotShownForValidation(responseId, responseUpdateInput);
   if ("response" in notShownResult) {
@@ -359,7 +377,7 @@ export const putResponseHandler = async ({
     workspaceId,
     surveyId: survey.id,
     responseInput: responseUpdateInput,
-    ingestFlags: ingestResult.flags,
+    ingestFlags,
     surveyInvite,
   });
   if ("response" in updatedResponseResult) {

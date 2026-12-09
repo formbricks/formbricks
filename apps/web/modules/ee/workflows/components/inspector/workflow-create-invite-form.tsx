@@ -82,9 +82,10 @@ export const WorkflowCreateInviteForm = ({
           isRestrictedSurveyPick(isSurveyVisibilityEnabled, inviteSurvey.survey, [])
         )
       : null;
-  // Before the survey loads nothing is refused but what needs no survey; an unset survey asks for one.
+  // Before the survey loads nothing is refused but what needs no survey; an unset survey asks for one, and
+  // one that is gone is missing, with the other checks that need no survey.
   const problems =
-    facts || config.surveyId === ""
+    facts || config.surveyId === "" || inviteSurvey.isGone
       ? getCreateInviteProblemsBySetting(node, facts, { isContactsEnabled, now: openedAt })
       : new Map<string, TWorkflowCreateInviteProblem>();
   const problemText = (configPath: string): string | null => {

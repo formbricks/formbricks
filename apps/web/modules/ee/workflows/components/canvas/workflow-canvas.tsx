@@ -169,6 +169,7 @@ const WorkflowCanvasContent = ({ isEditable }: Readonly<WorkflowCanvasProps>) =>
             variableRefs,
             choiceLabels,
             direction,
+            locale,
           })
         : [],
     [
@@ -181,6 +182,7 @@ const WorkflowCanvasContent = ({ isEditable }: Readonly<WorkflowCanvasProps>) =>
       variableRefs,
       choiceLabels,
       direction,
+      locale,
     ]
   );
   // While a run is open in the run drawer, the canvas marks its path: the steps and edges off it

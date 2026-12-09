@@ -58,12 +58,17 @@ describe("parseWorkflowVariablePath", () => {
     expect(parseWorkflowVariablePath("steps.http1")).toMatchObject({ ok: false });
   });
 
-  test("a step path also reads a Create invite step's four outputs, each one value with nothing under it", () => {
-    for (const output of ["surveyInviteLink", "surveyInviteId", "contactId", "isNewInvite"]) {
+  test("a step path also reads a Create survey invite step's five outputs, each one value with nothing under it", () => {
+    for (const output of ["surveyInviteLink", "surveyInviteId", "contactId", "contactEmail", "isNewInvite"]) {
       expect(parseWorkflowVariablePath(`steps.invite1.${output}`)).toMatchObject({ ok: true });
       expect(parseWorkflowVariablePath(`steps.invite1.${output}.more`)).toMatchObject({ ok: false });
     }
-    expect(parseWorkflowVariablePath("steps.invite1.token")).toMatchObject({ ok: false });
+    // The refusal names the outputs that exist, so whoever follows it (an MCP agent) gets a working path.
+    const refused = parseWorkflowVariablePath("steps.invite1.link");
+    expect(refused.ok).toBe(false);
+    expect(refused.ok ? "" : refused.error).toContain(
+      "surveyInviteLink, surveyInviteId, contactId, contactEmail or isNewInvite"
+    );
   });
 });
 

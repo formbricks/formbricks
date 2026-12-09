@@ -243,6 +243,17 @@ describe("getNodeRegistryEntry", () => {
     );
   });
 
+  test("schedule trigger card names its days in the user's locale", () => {
+    const node = {
+      id: "trigger",
+      type: "trigger",
+      triggerType: "schedule",
+      config: { timeZone: "Europe/Berlin", schedule: { type: "days_of_week", days: ["mon"], time: "08:00" } },
+    } as unknown as TWorkflowNode;
+
+    expect(getNodeRegistryEntry(node).summary(node, t, undefined, "de-DE")).toContain('"days":"Mo"');
+  });
+
   describe("create-invite card", () => {
     const inviteNode = (config: Record<string, unknown>) =>
       ({

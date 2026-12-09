@@ -43,7 +43,8 @@ export interface TWorkflowNodeRegistryEntry {
   icon: TWorkflowNodeIcon;
   title: (node: TWorkflowNode, t: TFunction) => string;
   /** `labels` names Variables by what users know them as, e.g. a question's headline. */
-  summary: (node: TWorkflowNode, t: TFunction, labels?: TVariableLabels) => string;
+  /** `locale` formats what the language decides beyond the text, such as weekday names. */
+  summary: (node: TWorkflowNode, t: TFunction, labels?: TVariableLabels, locale?: string) => string;
   // Stored erased to `TWorkflowNode`; the inspector narrows by kind before rendering.
   ConfigForm: ComponentType<TWorkflowNodeFormProps<TWorkflowNode>> | null;
 }
@@ -142,9 +143,9 @@ const scheduleTriggerEntry: TWorkflowNodeRegistryEntry = {
   category: "trigger",
   icon: "schedule",
   title: (_node, t) => t("workspace.workflows.schedule_trigger"),
-  summary: (node, t) =>
+  summary: (node, t, _labels, locale) =>
     node.type === "trigger" && node.triggerType === WORKFLOW_TRIGGERS.SCHEDULE
-      ? `${getScheduleSummary(node.config.schedule, t)} · ${node.config.timeZone}`
+      ? `${getScheduleSummary(node.config.schedule, t, locale)} · ${node.config.timeZone}`
       : t("workspace.workflows.schedule_trigger_description"),
   ConfigForm: eraseForm(WorkflowScheduleTriggerForm),
 };

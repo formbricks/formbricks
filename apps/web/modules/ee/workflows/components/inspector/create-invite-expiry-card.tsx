@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { WORKFLOW_CREATE_INVITE_LIMITS } from "@formbricks/workflows";
 import type { TCreateInviteCardProps } from "@/modules/ee/workflows/components/inspector/create-invite-card-props";
 import { InspectorCard } from "@/modules/ee/workflows/components/inspector/inspector-card";
 import { WorkflowVariableInput } from "@/modules/ee/workflows/components/inspector/workflow-variable-input";
+import { toExpiryDays } from "@/modules/ee/workflows/lib/create-invite-panel";
 import { DateTimePicker } from "@/modules/ui/components/date-time-picker";
 import { Input } from "@/modules/ui/components/input";
 import {
@@ -25,6 +27,43 @@ const DAY_MS = 86_400_000;
 const defaultExpiryDate = (): string => new Date(Date.now() + DEFAULT_EXPIRY_DAYS * DAY_MS).toISOString();
 
 /**
+ * The number of days, typed freely and clamped when the field is left: clamping on each keystroke would
+ * turn a cleared field into 1, and typing 30 after it into 130.
+ */
+const ExpiryDaysInput = ({
+  days,
+  disabled,
+  ariaLabel,
+  onCommit,
+}: Readonly<{ days: number; disabled: boolean; ariaLabel: string; onCommit: (days: number) => void }>) => {
+  // What the user is typing, until the field is left; null shows the stored number.
+  const [draft, setDraft] = useState<string | null>(null);
+
+  const commit = () => {
+    const next = draft === null ? null : toExpiryDays(draft);
+    setDraft(null);
+    if (next !== null && next !== days) onCommit(next);
+  };
+
+  return (
+    <Input
+      type="number"
+      min={WORKFLOW_CREATE_INVITE_LIMITS.minExpiryDays}
+      max={WORKFLOW_CREATE_INVITE_LIMITS.maxExpiryDays}
+      value={draft ?? String(days)}
+      disabled={disabled}
+      aria-label={ariaLabel}
+      className="w-24"
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") commit();
+      }}
+    />
+  );
+};
+
+/**
  * The Create invite panel's Expires card: never, after a number of days, or on a date picked in the
  * organization's display time zone (`timeZone`) or read from a Variable.
  */
@@ -42,23 +81,11 @@ export const CreateInviteExpiryCard = ({
 
   const renderAfterDays = (days: number) => (
     <div className="flex items-center gap-2">
-      <Input
-        type="number"
-        min={WORKFLOW_CREATE_INVITE_LIMITS.minExpiryDays}
-        max={WORKFLOW_CREATE_INVITE_LIMITS.maxExpiryDays}
-        value={days}
+      <ExpiryDaysInput
+        days={days}
         disabled={!isEditable}
-        aria-label={t("workspace.workflows.create_invite_expires_days")}
-        className="w-24"
-        onChange={(event) => {
-          const next = Math.round(Number(event.target.value));
-          if (!Number.isFinite(next)) return;
-          const clamped = Math.min(
-            WORKFLOW_CREATE_INVITE_LIMITS.maxExpiryDays,
-            Math.max(WORKFLOW_CREATE_INVITE_LIMITS.minExpiryDays, next)
-          );
-          updateConfig({ expiry: { type: "afterDays", days: clamped } });
-        }}
+        ariaLabel={t("workspace.workflows.create_invite_expires_days")}
+        onCommit={(next) => updateConfig({ expiry: { type: "afterDays", days: next } })}
       />
       <span className="text-sm text-slate-700">
         {t("workspace.workflows.create_invite_expires_days_after")}

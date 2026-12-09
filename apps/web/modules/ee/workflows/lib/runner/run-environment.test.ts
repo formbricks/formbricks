@@ -41,7 +41,7 @@ describe("createInitialRunContext", () => {
 
   test("computed Embedded Data reads under response.<storageKey>, next to the answers", () => {
     const surveyResponse = {
-      survey: surveyWith(),
+      survey: surveyWith([{ storageKey: "score_total", source: "computed" }]),
       response: { ...storedResponse, data: { plan: "gold", q1: "Yes" }, variables: { score_total: 82 } },
     } as unknown as WorkflowRunEnvironment["surveyResponse"];
 
@@ -69,11 +69,11 @@ describe("createInitialRunContext", () => {
     },
     contact: { id: "clcontact00000000000000a" },
   };
-  const surveyWith = (embeddedFields: { storageKey: string }[] = []) => ({
+  const surveyWith = (embeddedFields: { storageKey: string; source?: "ingested" | "computed" }[] = []) => ({
     id: "clsurvey00000000000000a",
     blocks: [{ id: "b1", elements: [{ id: "q1", type: "openText" }] }],
-    embeddedFields: embeddedFields.map(({ storageKey }) => ({
-      field: { name: storageKey, source: "ingested", dataType: "string", defaultValue: null, locked: false },
+    embeddedFields: embeddedFields.map(({ storageKey, source = "ingested" }) => ({
+      field: { name: storageKey, source, dataType: "string", defaultValue: null, locked: false },
       link: { storageKey },
     })),
   });
@@ -104,6 +104,34 @@ describe("createInitialRunContext", () => {
     });
     expect(data).not.toHaveProperty("ipAddress");
     expect(data).not.toHaveProperty("finished");
+  });
+
+  test("what the browser wrote can't stand in for a built-in value or an undeclared computed value", () => {
+    const surveyResponse = {
+      survey: surveyWith([{ storageKey: "score_total", source: "computed" }]),
+      response: {
+        ...storedResponse,
+        data: { q1: "Yes", responseLink: "https://evil.test", contactId: "other-contact" },
+        variables: {
+          score_total: 82,
+          responseLink: "https://evil.test",
+          contactId: "other-contact",
+          responseId: "other-response",
+          extra: "planted",
+        },
+      },
+    } as unknown as WorkflowRunEnvironment["surveyResponse"];
+
+    const data = createInitialRunContext(environment({ surveyResponse })).response?.data;
+
+    expect(data?.responseLink).toBe(
+      "https://app.example.com/workspaces/ws/surveys/clsurvey00000000000000a/responses?responseId=clresponse0000000000000a"
+    );
+    expect(data?.responseId).toBe("clresponse0000000000000a");
+    // Without the contacts licence the run has no contact ID at all, not the browser's.
+    expect(data).not.toHaveProperty("contactId");
+    expect(data).not.toHaveProperty("extra");
+    expect(data?.score_total).toBe(82);
   });
 
   test("without the contacts licence a run reads the contact's ID as empty", () => {

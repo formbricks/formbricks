@@ -362,6 +362,7 @@ model SurveyInvite {
   @@index([surveyId, createdAt, id])
   @@index([contactId, createdAt])
   @@index([workflowId])
+  @@index([workspaceId])
 }
 
 /// What a reviewer decided about a response. One value today; null on `Response.outcome` means none.
