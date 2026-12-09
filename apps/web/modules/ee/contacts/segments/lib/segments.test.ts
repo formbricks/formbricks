@@ -23,7 +23,7 @@ import {
   getWorkspaceContactDirectory,
 } from "@/modules/ee/contacts/lib/contact-directory";
 import { compareValues, evaluateSegment } from "./evaluate-segment";
-import { SegmentSurveysChangedError } from "./segment-errors";
+import { SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE, SegmentSurveysChangedError } from "./segment-errors";
 import {
   ALL_SEGMENT_SURVEY_REFS,
   PrismaSegment,
@@ -1272,6 +1272,30 @@ describe("Segment Service Tests", () => {
           "This survey's targeting segment is also used by other surveys, so it can't be reset here."
         )
       );
+    });
+
+    // ENG-7561: a segment that is not the survey's own holds its id as title, so the create clashes on it.
+    test("refuses, as input, when another segment holds the survey's id as title and the create clashes", async () => {
+      vi.mocked(prisma.segment.findFirst).mockResolvedValue(null);
+      vi.mocked(prisma.segment.create).mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+          code: "P2002",
+          clientVersion: "test",
+        })
+      );
+
+      await expect(resetSegmentInSurvey(surveyId)).rejects.toThrow(
+        new InvalidInputError(SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE)
+      );
+    });
+
+    test("keeps any other failure of that create a database error", async () => {
+      vi.mocked(prisma.segment.findFirst).mockResolvedValue(null);
+      vi.mocked(prisma.segment.create).mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError("Timed out", { code: "P2024", clientVersion: "test" })
+      );
+
+      await expect(resetSegmentInSurvey(surveyId)).rejects.toThrow(DatabaseError);
     });
 
     test("keeps a miss elsewhere in the reset a database error, not the shared-segment refusal", async () => {

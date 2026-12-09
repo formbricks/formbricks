@@ -73,7 +73,7 @@ import {
   SurveyWriteAfterCommitError,
   type TSurveyWriteTransaction,
 } from "@/lib/survey/write-transaction";
-import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
+import { isPrismaKnownRequestError, isUniqueConstraintError } from "@/lib/utils/prisma-error";
 import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
 import { lockBrandKitForUse } from "@/modules/brand-kits/lib/kit-use";
 import {
@@ -95,6 +95,7 @@ import {
   checkReferencedSegmentsForRecursion,
   getAddedSegmentSurveyIds,
 } from "@/modules/ee/contacts/segments/lib/helper";
+import { SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE } from "@/modules/ee/contacts/segments/lib/segment-errors";
 import { privateSegmentKey } from "@/modules/ee/contacts/segments/lib/segment-scope";
 import { deletePrivateSegmentIfUnused } from "@/modules/ee/contacts/segments/lib/segments";
 import {
@@ -1141,25 +1142,39 @@ const planAppSurveySegmentCreation = async (
   const workspaceId = currentSurvey.workspaceId;
   const directoryId = await getWorkspaceContactDirectoryId(workspaceId);
   return afterSurveyRow(async (client) => {
-    await client.survey.update({
-      where: {
-        id: surveyId,
-      },
-      data: {
-        segment: {
-          connectOrCreate: {
-            where: privateSegmentKey(workspaceId, directoryId, surveyId),
-            create: {
-              title: surveyId,
-              isPrivate: true,
-              filters: [],
-              workspaceId,
-              directoryId,
+    try {
+      await client.survey.update({
+        where: {
+          id: surveyId,
+        },
+        data: {
+          segment: {
+            connectOrCreate: {
+              // ENG-7561: only this survey's own private segment is its targeting. A shared segment, or a
+              // private one other surveys use, that holds the title misses here, and the create clashes
+              // on the title instead of linking the survey to a segment someone else controls.
+              where: {
+                ...privateSegmentKey(workspaceId, directoryId, surveyId),
+                isPrivate: true,
+                surveys: { every: { id: surveyId } },
+              },
+              create: {
+                title: surveyId,
+                isPrivate: true,
+                filters: [],
+                workspaceId,
+                directoryId,
+              },
             },
           },
         },
-      },
-    });
+      });
+    } catch (error) {
+      if (isUniqueConstraintError(error)) {
+        throw new InvalidInputError(SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE);
+      }
+      throw error;
+    }
   });
 };
 

@@ -1219,6 +1219,57 @@ describe("copySurveyToOtherWorkspace", () => {
     dateNowSpy.mockRestore();
   });
 
+  test("renames a public segment whose title is the id of a survey of the target (ENG-7561)", async () => {
+    const surveyWithPublicSegment = {
+      ...mockExistingSurveyDetails,
+      segment: { id: "seg_public", title: "Public Segment", isPrivate: false, filters: [] },
+    };
+    resetMocks();
+    vi.mocked(createId).mockReturnValue("new_cuid2_id");
+    vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValue(surveyWithPublicSegment);
+    vi.mocked(doesWorkspaceExist).mockResolvedValue(sourceWorkspaceId);
+    vi.mocked(getWorkspaceWithLanguages)
+      .mockResolvedValueOnce(mockSourceWorkspace)
+      .mockResolvedValueOnce(mockTargetWorkspace);
+    vi.mocked(prisma.survey.create, { partial: true, deep: true }).mockResolvedValue(mockNewSurveyResult);
+    // No segment of that title in the target, but a survey of the target has the title as its id: its save
+    // would take the copy for its own private segment.
+    vi.mocked(prisma.segment.findFirst, { partial: true, deep: true }).mockResolvedValue(null);
+    vi.mocked(prisma.survey.findFirst, { partial: true, deep: true }).mockResolvedValue({
+      id: "Public Segment",
+    });
+    vi.mocked(prisma.actionClass.findMany).mockResolvedValue([]);
+    vi.mocked(getQuotas).mockResolvedValue([]);
+    vi.mocked(getIsQuotasEnabled).mockResolvedValue(true);
+    vi.mocked(getOrganizationByWorkspaceId).mockResolvedValue({
+      billing: {},
+      id: "org_123",
+    } as Awaited<ReturnType<typeof getOrganizationByWorkspaceId>>);
+    const dateNowSpy = vi.spyOn(Date, "now").mockReturnValue(1234567890);
+
+    await copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId);
+    expect(prisma.survey.findFirst).toHaveBeenCalledWith({
+      where: { id: "Public Segment", workspace: { contactDirectoryId: `dir_${targetWorkspaceId}` } },
+      select: { id: true },
+    });
+    expect(prisma.survey.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          segment: {
+            create: {
+              title: `Public Segment-1234567890`,
+              isPrivate: false,
+              filters: [],
+              workspace: { connect: { id: targetWorkspaceId } },
+              directory: { connect: { id: `dir_${targetWorkspaceId}` } },
+            },
+          },
+        }),
+      })
+    );
+    dateNowSpy.mockRestore();
+  });
+
   // Decision 24: a workspace on the segment's directory shares it, so the copy uses the segment itself.
   test("should connect a public segment when the target workspace is on its directory", async () => {
     const surveyWithPublicSegment = {

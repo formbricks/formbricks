@@ -18,10 +18,27 @@ const surveysSharingTitles = (
     : { workspaceId: workspaceId ?? undefined };
 
 /**
+ * Whether a survey whose private segment would share the title's scope has this title as its id: any survey
+ * of the directory, since titles are unique per directory (decision 24), or of the workspace for a segment
+ * without a directory.
+ */
+export const isTitleASurveyId = async (
+  directoryId: string | null,
+  workspaceId: string | null,
+  title: string,
+  client: Prisma.TransactionClient = prisma
+): Promise<boolean> => {
+  const survey = await client.survey.findFirst({
+    where: { id: title, ...surveysSharingTitles(directoryId, workspaceId) },
+    select: { id: true },
+  });
+  return Boolean(survey);
+};
+
+/**
  * ENG-6956: a survey's private targeting segment is stored under the survey's id as its title, and the
  * survey save finds (or connects to) it by that title. A segment a caller titles freely must therefore
- * never take the id of a survey whose private segment would share its title scope: any survey of the
- * directory, since titles are unique per directory (decision 24).
+ * never take the id of a survey whose private segment would share its title scope.
  */
 export const assertTitleIsNotSurveyId = async (
   directoryId: string | null,
@@ -30,11 +47,7 @@ export const assertTitleIsNotSurveyId = async (
   /** The write's transaction, when there is one: every query of a transaction goes through it. */
   client: Prisma.TransactionClient = prisma
 ): Promise<void> => {
-  const survey = await client.survey.findFirst({
-    where: { id: title, ...surveysSharingTitles(directoryId, workspaceId) },
-    select: { id: true },
-  });
-  if (survey) {
+  if (await isTitleASurveyId(directoryId, workspaceId, title, client)) {
     throw new InvalidInputError("A segment cannot be titled with the id of a survey");
   }
 };
