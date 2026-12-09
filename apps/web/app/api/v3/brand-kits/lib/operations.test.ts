@@ -85,6 +85,7 @@ const kit: TBrandKit = {
   isOrganizationDefault: false,
   defaultForWorkspaces: [{ id: workspaceId, name: "Germany" }],
   surveyCount: 3,
+  workflowCount: 0,
   availableWorkspaceIds: [workspaceId],
   customCss: { light: ".a{}", dark: null },
   linkPreviewImageUrl: null,
@@ -105,6 +106,8 @@ const kit: TBrandKit = {
 const usage = {
   surveys: [{ id: "clsrv00000000000000000001", name: "NPS", workspaceId, workspaceName: "Germany" }],
   surveyCount: 1,
+  workflows: [],
+  workflowCount: 0,
   workspaces: [{ id: workspaceId, name: "Germany" }],
   isOrganizationDefault: false,
 };

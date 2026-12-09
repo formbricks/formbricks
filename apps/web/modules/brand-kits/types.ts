@@ -26,6 +26,9 @@ export const BRAND_KIT_LIST_PAGE_MAX = 25;
 /** How many of a kit's surveys the "still in use" answer names; the count covers the rest. */
 export const BRAND_KIT_IN_USE_SURVEYS_LIMIT = 20;
 
+/** How many of a kit's workflows the "still in use" answer names; the count covers the rest. */
+export const BRAND_KIT_IN_USE_WORKFLOWS_LIMIT = 20;
+
 export type TBrandKitAvailability = "all" | "workspaces";
 
 /** Most workspaces one availability save may name. */
@@ -44,6 +47,8 @@ export type TBrandKitWorkspaceRow = {
   defaultBrandKit: { id: string; name: string };
   /** How many of the workspace's surveys use this kit. */
   surveyCount: number;
+  /** How many of the workspace's workflows use this kit (ADR 0096: draft or live version, not archived). */
+  workflowCount: number;
 };
 export type TBrandKitLogoPlacement = "topLeft" | "topCenter" | "topRight" | "card";
 
@@ -60,6 +65,8 @@ export type TBrandKitSummary = {
   /** The workspaces whose Workspace default kit this is, by name. */
   defaultForWorkspaces: { id: string; name: string }[];
   surveyCount: number;
+  /** Workflows whose draft or live version has a Send email step on the kit; archived ones don't count. */
+  workflowCount: number;
 };
 
 /** A kit as the kit editor edits it. CSS is its editable source, never the compiled output. */

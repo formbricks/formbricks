@@ -105,6 +105,7 @@ const KIT = {
   isOrganizationDefault: false,
   defaultForWorkspaces: [{ id: WS_1, name: "Germany" }],
   surveyCount: 21,
+  workflowCount: 0,
   availableWorkspaceIds: [],
   customCss: null,
   linkPreviewImageUrl: null,
@@ -436,6 +437,8 @@ describe("/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}",
         { id: "clsv1111111111111111111111", name: "NPS", workspaceId: WS_1, workspaceName: "Germany" },
       ],
       surveyCount: 21,
+      workflows: [],
+      workflowCount: 0,
       workspaces: [{ id: WS_1, name: "Germany" }],
       isOrganizationDefault: true,
     };
@@ -494,6 +497,8 @@ describe("kit settings (ENG-7666)", () => {
       { id: "clsv1111111111111111111111", name: "CSAT", workspaceId: WS_1, workspaceName: "Austria" },
     ],
     surveyCount: 1,
+    workflows: [],
+    workflowCount: 0,
     workspaces: [],
     isOrganizationDefault: false,
   };
@@ -589,6 +594,7 @@ describe("kit settings (ENG-7666)", () => {
         isAvailable: true,
         defaultBrandKit: { id: KIT_ID, name: "AEG" },
         surveyCount: 14,
+        workflowCount: 0,
       },
     ];
     mocks.getWorkspaces.mockResolvedValue(rows);

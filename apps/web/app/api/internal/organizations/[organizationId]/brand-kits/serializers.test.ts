@@ -12,6 +12,7 @@ const KIT: TBrandKit = {
   isOrganizationDefault: false,
   defaultForWorkspaces: [{ id: "clwsp000000000000000000001", name: "Germany" }],
   surveyCount: 3,
+  workflowCount: 0,
   availableWorkspaceIds: ["clwsp000000000000000000001"],
   customCss: { light: ".x{}", dark: null },
   linkPreviewImageUrl: null,
@@ -61,6 +62,7 @@ describe("brand kit serializers", () => {
       isAvailable: true,
       defaultBrandKit: { id: KIT.id, name: KIT.name },
       surveyCount: 2,
+      workflowCount: 0,
     };
     expect(
       serializeBrandKitWorkspaceRow({

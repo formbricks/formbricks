@@ -278,7 +278,11 @@ export const BrandKitEditor = ({
       toast.success(
         removed > 0
           ? t("workspace.custom_css.saved_with_warnings", { count: removed })
-          : t("workspace.settings.brand_kits.editor.saved", { count: saved.surveyCount })
+          : t("workspace.settings.brand_kits.editor.saved", {
+              total: saved.surveyCount + saved.workflowCount,
+              surveyCount: saved.surveyCount,
+              workflowCount: saved.workflowCount,
+            })
       );
     } catch (error) {
       handleSaveError(error);
@@ -346,10 +350,13 @@ export const BrandKitEditor = ({
             "aria-label": t("workspace.settings.brand_kits.editor.name_label"),
             maxLength: BRAND_KIT_NAME_MAX_LENGTH,
           }}>
-          {kit.surveyCount > 0 && (
+          {kit.surveyCount + kit.workflowCount > 0 && (
             <Alert variant="warning" size="small" className="w-auto" alertRole="status">
               <AlertTitle>
-                {t("workspace.settings.brand_kits.editor.save_applies", { count: kit.surveyCount })}
+                {t("workspace.settings.brand_kits.editor.save_applies", {
+                  surveyCount: kit.surveyCount,
+                  workflowCount: kit.workflowCount,
+                })}
               </AlertTitle>
             </Alert>
           )}
