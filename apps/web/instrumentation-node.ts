@@ -173,10 +173,8 @@ if (enabledFeatures.length > 0) {
 
 // --- Graceful shutdown ---
 // Run before other SIGTERM listeners (logger flush, etc.) so spans are drained first.
-process.prependListener("SIGTERM", async () => {
-  try {
-    await sdk.shutdown();
-  } catch (e) {
+process.prependListener("SIGTERM", () => {
+  sdk.shutdown().catch((e: unknown) => {
     logger.error(e, "Error during OpenTelemetry shutdown");
-  }
+  });
 });

@@ -15,6 +15,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { ActionClass, Language, OrganizationRole } from "@formbricks/database/prisma-browser";
+import { logger } from "@formbricks/logger";
 import { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
 import { TSurveyQuota } from "@formbricks/types/quota";
 import { TSegment } from "@formbricks/types/segment";
@@ -426,7 +427,14 @@ export const SurveyEditor = ({
 
   const [isCautionDialogOpen, setIsCautionDialogOpen] = useState(false);
 
-  useDocumentVisibility(fetchLatestWorkspaceData);
+  // Both reads are settled, so this rejects only on a bug in the state updates; log that one.
+  const refreshOnVisible = useCallback(() => {
+    fetchLatestWorkspaceData().catch((error: unknown) => {
+      logger.error(error, "Failed to refresh the editor's workspace data");
+    });
+  }, [fetchLatestWorkspaceData]);
+
+  useDocumentVisibility(refreshOnVisible);
 
   // Recovery only: `localSurvey` is seeded from `survey` in its `useState` initializer, so this is a
   // no-op unless something ever resets it to null (the `LoadingSkeleton` guard below is the state it

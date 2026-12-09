@@ -95,15 +95,19 @@ export const accountDeletionBeforeDelete: NonNullable<DeleteUserConfig["beforeDe
  * user row is gone and Better Auth's user object carries no locale, so the email uses the default locale.
  */
 const queueAccountDeletedEmail = (user: { id: string; email: string }): void => {
-  setImmediate(async () => {
-    try {
-      const sent = await sendAccountDeletedEmail({ email: user.email, locale: DEFAULT_LOCALE });
-      if (!sent) {
-        logger.warn({ userId: user.id }, "Account deletion email was not sent (mailer reported no delivery)");
-      }
-    } catch (error) {
-      logger.error({ error, userId: user.id }, "Failed to send account deletion email");
-    }
+  setImmediate(() => {
+    sendAccountDeletedEmail({ email: user.email, locale: DEFAULT_LOCALE })
+      .then((sent) => {
+        if (!sent) {
+          logger.warn(
+            { userId: user.id },
+            "Account deletion email was not sent (mailer reported no delivery)"
+          );
+        }
+      })
+      .catch((error: unknown) => {
+        logger.error({ error, userId: user.id }, "Failed to send account deletion email");
+      });
   });
 };
 

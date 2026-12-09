@@ -223,10 +223,10 @@ export default defineConfig(
               // 157: comparisons of a string-valued enum (element types, Prisma error codes) with its
               // string literal, a pattern the codebase uses on purpose.
               "typescript/no-unsafe-enum-comparison": "off",
-              // 243, 227 of them async JSX event handlers (`onClick={async () => …}`), React's convention.
-              // The other 16 pass an async callback to setImmediate/setInterval or a `() => void` prop;
-              // each needs its rejection handled before this is turned on.
-              "typescript/no-misused-promises": "off",
+              // Async JSX event handlers (`onClick={async () => …}`) are React's convention, so they stay
+              // allowed. Any other promise passed where a void callback is expected handles its own
+              // rejection (ENG-7412).
+              "typescript/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
               // 45, mostly `String(input)` on a fetch input in tests; a few React keys built from arrays.
               "typescript/no-base-to-string": "off",
               // 19, nearly all rejecting with an AbortSignal's `reason`, which is passed on as received.

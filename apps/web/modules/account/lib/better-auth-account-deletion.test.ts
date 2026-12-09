@@ -46,7 +46,8 @@ vi.mock("@/modules/email/lib/email-audit-maintenance", () => ({
   activateEmailAuditErasureIntent: vi.fn(),
   requestEmailAuditErasureBeforeUserDeletion: vi.fn(),
 }));
-vi.mock("@/modules/email", () => ({ sendAccountDeletedEmail: vi.fn() }));
+// Async like the real mailer: the queued send chains on the promise it returns.
+vi.mock("@/modules/email", () => ({ sendAccountDeletedEmail: vi.fn(async () => true) }));
 vi.mock("./account-deletion-audit", () => ({ queueAccountDeletionAuditEvent: vi.fn() }));
 vi.mock("@/lib/instance/service", () => ({ markInstanceSetupCompleted: vi.fn() }));
 
