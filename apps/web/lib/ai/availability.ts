@@ -1,4 +1,5 @@
 import type { TAIUnavailableReason } from "@/lib/ai/service";
+import type { TFeatureAccess } from "@/modules/entitlements/lib/feature-access-types";
 import { organizationSettingsPath } from "@/modules/settings/lib/routes";
 
 /**
@@ -7,51 +8,25 @@ import { organizationSettingsPath } from "@/modules/settings/lib/routes";
  */
 type TTranslate = (key: string) => string;
 
-export type TAIUnavailableActionType = "enable_ai" | "upgrade_plan" | "request_license";
-
-export type TAIUnavailableAction = {
-  href: string;
-  type: TAIUnavailableActionType;
-  /** Self-hosted upgrades leave the app for the licence request form; the other targets are in-app. */
-  isExternal: boolean;
-};
-
 /**
- * The deployment facts the upgrade target depends on. `IS_FORMBRICKS_CLOUD` and the licence request
- * URL live in the server-only `lib/constants`, so client components read them from the workspace
- * context (`useDeploymentInfo`) instead, which the server layouts fill in.
+ * What the AI unavailable alert offers: switching AI back on in settings, or the AI smart tools upsell
+ * (GLOSSARY "Upsell"), which itself leads to Billing or the License page.
  */
-export type TDeploymentInfo = {
-  isFormbricksCloud: boolean;
-  enterpriseLicenseRequestFormUrl: string;
-};
+export type TAIUnavailableAction = { type: "enable_ai"; href: string } | { type: "upsell" };
 
 export const getAIUnavailableAction = (
   reason: TAIUnavailableReason | undefined,
   organizationId: string,
-  deployment: TDeploymentInfo
+  aiSmartToolsAccess: TFeatureAccess
 ): TAIUnavailableAction | undefined => {
   if (reason === "not_enabled") {
-    return {
-      href: organizationSettingsPath(organizationId, "general"),
-      type: "enable_ai",
-      isExternal: false,
-    };
+    return { type: "enable_ai", href: organizationSettingsPath(organizationId, "general") };
   }
 
-  if (reason === "not_in_plan") {
-    // Cloud sends people to billing, self-hosted to the enterprise licence request form.
-    return deployment.isFormbricksCloud
-      ? {
-          href: organizationSettingsPath(organizationId, "billing"),
-          type: "upgrade_plan",
-          isExternal: false,
-        }
-      : {
-          href: deployment.enterpriseLicenseRequestFormUrl,
-          type: "request_license",
-          isExternal: true,
-        };
+  // An offer only while AI smart tools are for sale (ADR 0070): a contract without them reads Hidden
+  // and sees no offer.
+  if (reason === "not_in_plan" && aiSmartToolsAccess === "upsell") {
+    return { type: "upsell" };
   }
 
   // `instance_not_configured` is an operator's job and `read_only` a permission the user cannot
@@ -106,15 +81,4 @@ export const getAIUnavailableMessageForErrorCode = (
 ): string | undefined => {
   const reason = getAIUnavailableReasonForErrorCode(errorCode);
   return reason ? getAIUnavailableMessage(reason, t) : undefined;
-};
-
-export const getAIUnavailableActionLabel = (type: TAIUnavailableActionType, t: TTranslate): string => {
-  switch (type) {
-    case "enable_ai":
-      return t("common.ai_unavailable.enable_in_settings");
-    case "upgrade_plan":
-      return t("common.upgrade_plan");
-    case "request_license":
-      return t("common.request_trial_license");
-  }
 };

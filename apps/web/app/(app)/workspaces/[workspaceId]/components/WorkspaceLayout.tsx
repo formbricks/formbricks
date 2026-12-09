@@ -23,6 +23,7 @@ import { getOrganizationWorkspacesLimit } from "@/modules/ee/license-check/lib/u
 import { getFeatureAccessMap } from "@/modules/entitlements/lib/feature-access";
 import { LimitsReachedBanner } from "@/modules/ui/components/limits-reached-banner";
 import { PendingDowngradeBanner } from "@/modules/ui/components/pending-downgrade-banner";
+import { FeatureUpsellProvider } from "@/modules/upsell/components/feature-upsell-context";
 import { TWorkspaceLayoutData } from "@/modules/workspaces/types/workspace-auth";
 
 type TCookieStore = Awaited<ReturnType<typeof cookies>>;
@@ -182,7 +183,18 @@ export const WorkspaceLayout = async ({ layoutData, cookieStore, children }: Wor
                 isAccessControlAllowed={isAccessControlAllowed}
                 membershipRole={membership.role}
               />
-              <div className="flex-1 overflow-y-auto">{children}</div>
+              <div className="flex-1 overflow-y-auto">
+                {/* The upsells on workspace pages (the AI unavailable alert among them) read it. */}
+                <FeatureUpsellProvider
+                  value={{
+                    featureAccess,
+                    organizationId: organization.id,
+                    isFormbricksCloud: IS_FORMBRICKS_CLOUD,
+                    isOwnerOrManager,
+                  }}>
+                  {children}
+                </FeatureUpsellProvider>
+              </div>
             </div>
           </div>
         </ApiQueryClientProvider>

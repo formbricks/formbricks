@@ -2,10 +2,6 @@
 // modal, the survey editor), so this module must not pull in `@/lib/constants` or anything server-only.
 import { LITE_LICENSE_REQUEST_URL } from "@/modules/entitlements/lib/go-links";
 
-// The enterprise license request form the AI unavailable alert still links to on self-hosted.
-export const ENTERPRISE_LICENSE_REQUEST_FORM_URL =
-  "https://app.formbricks.com/s/trvp8tzy5uvsps9rc9qi9l9w?delivery=onpremise&source=ce&type=licenseRequest";
-
 // Which in-app touchpoint sent the request. It lands on the request form as a URL param, which is how
 // requests are attributed on-prem, where product analytics are not available.
 export type TLiteLicenseFeature = "enterprise_settings" | "two_factor_auth" | "workspaces";

@@ -185,7 +185,6 @@ export function CreateChartWithAIDialog({
                 <AIUnavailableAlert
                   title={t("workspace.analysis.charts.ai_chart_generation")}
                   reason={aiUnavailableReason}
-                  feature="ai_chart_generation"
                 />
               )}
 

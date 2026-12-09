@@ -551,7 +551,6 @@ checksums:
     common/replace: 98b2268975b1a737b2e4ad837df96703
     common/report_survey: 147dd05db52e35f5d1f837460fb720f5
     common/request_lite_license: 5bf4ddd64c056c5cf00ecd254f3e1390
-    common/request_trial_license: 560df1240ef621f7c60d3f7d65422ccd
     common/required: 04d7fb6f37ffe0a6ca97d49e2a8b6eb5
     common/resize: 20887e5af5294f08bc72cdedeee6e7a8
     common/response: c7a9d88269d8ff117abcbc0d97f88b2c
@@ -728,7 +727,6 @@ checksums:
     common/update: 079fc039262fd31b10532929685c2d1b
     common/updated: 8aa8ff2dc2977ca4b269e80a513100b4
     common/updated_at: 8fdb85248e591254973403755dcc3724
-    common/upgrade_plan: 81c9e7a593c0e9290f7078ecdc1c6693
     common/upgrade_to_pro: 972773025e763ddf53273df6d37a729a
     common/upload: 4a6c84aa16db0f4e5697f49b45257bc7
     common/upload_failed: d4dd7b6ee4c1572e4136659f74d9632b
