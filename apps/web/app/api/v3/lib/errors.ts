@@ -14,6 +14,7 @@ import {
   problemInternalError,
   problemTooManyRequests,
 } from "@/app/api/v3/lib/response";
+import { loggableError } from "@/lib/utils/loggable-error";
 import {
   EmbeddedKeysNotReadyError,
   RareEmbeddedKeysConflictError,
@@ -71,9 +72,8 @@ type TV3ErrorContext = {
  * message. A surface whose conflict or refusal has something specific and safe to say maps that error
  * itself, above this call, the way the survey mappers do for their own domain errors.
  *
- * The thrown value is logged under the key `err`, not `error`: `@formbricks/logger` registers
- * pino's `stdSerializers.err` for that key only, so any other key logs the enumerable own properties
- * and silently drops `message` and `stack` — which is most of what a 500's log is for.
+ * Logs contain only the error's name and stack frames. Dependency messages and stack headers can
+ * contain respondent text, prompts or database queries, so neither the error nor its message is logged.
  *
  * `ValidationError` and `InvalidInputError` are deliberately absent. Both are 400-ish by `statusCode`,
  * but neither is safe to map centrally: `createSurvey` throws `ValidationError` from work it does
@@ -145,10 +145,10 @@ export function mapV3ThrownError(err: unknown, ctx: TV3ErrorContext): Response {
   }
 
   if (err instanceof DatabaseError) {
-    log.error({ ...context, err, statusCode: 500 }, "V3 database error");
+    log.error({ ...context, ...loggableError(err), statusCode: 500 }, "V3 database error");
     return problemInternalError(requestId, undefined, instance);
   }
 
-  log.error({ ...context, err, statusCode: 500 }, "V3 unexpected error");
+  log.error({ ...context, ...loggableError(err), statusCode: 500 }, "V3 unexpected error");
   return problemInternalError(requestId, undefined, instance);
 }

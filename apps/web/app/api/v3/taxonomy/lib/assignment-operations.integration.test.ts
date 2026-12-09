@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeEach, expect, test, vi } from "vitest";
 import { zFeedbackRecordTopicAssignments } from "@formbricks/api-v3-schemas";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
+import { DatabaseError } from "@formbricks/types/errors";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { startHubIntegrationReceiver } from "@/integration/hub-receiver";
 import { resetDb } from "@/integration/reset-db";
@@ -273,21 +274,41 @@ test("rejects an invalid Hub assignment response as an upstream fault", async ()
   }
 });
 
-test("authorization dependency failures return a controlled correlated response", async () => {
-  const f = await fixture();
-  const failure = vi
-    .spyOn(prisma.feedbackDirectoryWorkspace, "findMany")
-    .mockRejectedValueOnce(new Error("synthetic-private-database-failure"));
-  try {
-    const response = await getV3FeedbackRecordTopicAssignments(f.params);
-    expect(response).toBeInstanceOf(Response);
-    expect(response.status).toBe(500);
-    expect(response.headers.get("X-Request-Id")).toBe(f.params.requestId);
-    expect(await response.text()).not.toContain("synthetic-private-database-failure");
-  } finally {
-    failure.mockRestore();
+test.each(["Error", "DatabaseError"])(
+  "%s dependency failures return a private, correlated response and log",
+  async (kind) => {
+    const f = await fixture();
+    const secret = "synthetic-private-database-failure";
+    const child = logger.withContext({ requestId: f.params.requestId });
+    const log = vi.spyOn(child, "error").mockImplementation(() => {});
+    const contexts = vi.spyOn(logger, "withContext").mockReturnValue(child);
+    const failure = vi
+      .spyOn(prisma.feedbackDirectoryWorkspace, "findMany")
+      .mockRejectedValueOnce(kind === "DatabaseError" ? new DatabaseError(secret) : new Error(secret));
+    try {
+      const response = await getV3FeedbackRecordTopicAssignments(f.params);
+      expect(response).toBeInstanceOf(Response);
+      expect(response.status).toBe(500);
+      expect(response.headers.get("X-Request-Id")).toBe(f.params.requestId);
+      expect(await response.text()).not.toContain(secret);
+      expect(contexts).toHaveBeenCalledWith({ requestId: f.params.requestId });
+      expect(log).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          statusCode: 500,
+          operation: "taxonomy.assignments.read",
+          errName: kind,
+        }),
+        expect.any(String)
+      );
+      expect(log.mock.calls[0][0]).not.toHaveProperty("err");
+      expect(JSON.stringify(log.mock.calls)).not.toContain(secret);
+    } finally {
+      failure.mockRestore();
+      contexts.mockRestore();
+      log.mockRestore();
+    }
   }
-});
+);
 
 test("uncapped stored assignments survive actual GET without cursor, with legacy provenance", async () => {
   const f = await fixture();
