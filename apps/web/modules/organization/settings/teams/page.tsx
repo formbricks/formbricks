@@ -64,12 +64,14 @@ export const TeamsPage = async (props: Readonly<{ params: Promise<{ organization
           isUserManagementDisabledFromUi={!hasUserManagementAccess}
           canManageUsers={hasStandardUserManagementAccess}
         />
-        <TeamsView
-          organizationId={organization.id}
-          membershipRole={currentUserMembership?.role}
-          currentUserId={session.user.id}
-          isAccessControlAllowed={isAccessControlAllowed}
-        />
+        {/* Teams (access roles) are never for sale online: On shows them, otherwise there is no card. */}
+        {isAccessControlAllowed && (
+          <TeamsView
+            organizationId={organization.id}
+            membershipRole={currentUserMembership?.role}
+            currentUserId={session.user.id}
+          />
+        )}
         {showMemberAttributes && <MemberAttributesSection organizationId={organization.id} />}
       </MemberAttributesQueryProvider>
     </PageContentWrapper>

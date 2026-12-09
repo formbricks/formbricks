@@ -44,6 +44,7 @@ import {
 } from "@/modules/ui/components/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
 import { cn } from "@/modules/ui/lib/utils";
+import { useFeatureAccess } from "@/modules/upsell/components/feature-upsell-context";
 import { CONTENT_IMPORT_TAG, registerContentWriteBack } from "../lib/content-write-back";
 import { $insertTextAtCursor } from "../lib/insert-text";
 import { $generateRootNodesFromHtml } from "../lib/root-nodes";
@@ -330,6 +331,8 @@ export const ToolbarPlugin = (
     }
   }, [editor, isLink, props]);
 
+  const customLinksAccess = useFeatureAccess("custom-links-in-surveys");
+
   const extraActions: TEditorToolbarActions = useMemo(
     () => ({ insertText: (text) => editor.update(() => $insertTextAtCursor(text)) }),
     [editor]
@@ -339,7 +342,8 @@ export const ToolbarPlugin = (
   // to properly preserve rich text formatting (bold, italic, links, etc.)
 
   const getLinkItemTooltipText = () => {
-    if (!props.isExternalUrlsAllowed) {
+    // The paywall line only while links are for sale: a contract never reads an upsell.
+    if (!props.isExternalUrlsAllowed && customLinksAccess === "upsell") {
       return t("workspace.surveys.edit.external_urls_paywall_tooltip");
     }
 

@@ -8,10 +8,11 @@ import { resolveDefaultSurveyLanguage } from "@/lib/i18n/default-survey-language
 import { getUserLocale } from "@/lib/user/service";
 import { getTranslate } from "@/lingodotdev/server";
 import { getSurveyBrandKitLook } from "@/modules/brand-kits/lib/service";
-import { getCustomCssPlanAllowed } from "@/modules/custom-css/lib/access";
+import { getFeatureAccessMap } from "@/modules/entitlements/lib/feature-access";
 import { getWorkspaceLanguages } from "@/modules/survey/editor/lib/workspace";
 import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper";
 import { PageHeader } from "@/modules/ui/components/page-header";
+import { FeatureUpsellProvider } from "@/modules/upsell/components/feature-upsell-context";
 import { CreativesHeaderActions } from "./components/creatives-header-actions";
 import { CreativesList } from "./components/creatives-list";
 import { CreativesWindDownNotice } from "./components/creatives-wind-down-notice";
@@ -94,7 +95,7 @@ export const CreativeSummaryPage = async ({ params }: Readonly<{ params: TCreati
  */
 export const CreativeEditorPage = async ({ params }: Readonly<{ params: TCreativeParams }>) => {
   const { workspaceId, creativeId } = await params;
-  const [{ creativesAccess }, authorized] = await Promise.all([
+  const [{ creativesAccess, isOwner, isManager }, authorized] = await Promise.all([
     getCreativesRouteAuth(workspaceId),
     authorizeCreativePage({ workspaceId, creativeId }),
   ]);
@@ -102,15 +103,13 @@ export const CreativeEditorPage = async ({ params }: Readonly<{ params: TCreativ
   if (!canWriteCreatives(creativesAccess)) redirect(getCreativeSummaryPath(workspaceId, creativeId));
   const { workspace, organization, record } = authorized;
 
-  const [actionClasses, isCustomCssPlanAllowed, workspaceLanguages, linkedSurveyBrandKit] = await Promise.all(
-    [
-      getActionClasses(workspaceId),
-      getCustomCssPlanAllowed(organization.id),
-      getWorkspaceLanguages(workspaceId),
-      // The kit of the survey it opens gives its style defaults (ENG-7665).
-      record.survey ? getSurveyBrandKitLook(record.survey.id) : null,
-    ]
-  );
+  const [actionClasses, featureAccess, workspaceLanguages, linkedSurveyBrandKit] = await Promise.all([
+    getActionClasses(workspaceId),
+    getFeatureAccessMap(organization.id),
+    getWorkspaceLanguages(workspaceId),
+    // The kit of the survey it opens gives its style defaults (ENG-7665).
+    record.survey ? getSurveyBrandKitLook(record.survey.id) : null,
+  ]);
 
   // Creative texts are keyed by canonical codes only, as the v3 API takes them (ENG-4003).
   const workspaceLanguageCodes = workspaceLanguages
@@ -118,21 +117,29 @@ export const CreativeEditorPage = async ({ params }: Readonly<{ params: TCreativ
     .filter((code) => zLocaleCode.safeParse(code).success);
 
   return (
-    <CreativeEditor
-      workspaceId={workspaceId}
-      siteName={workspace.name}
-      initialCreative={serializeV3Creative(record, new Date())}
-      // Only the survey it already opens: the picker searches the ones the editor can read (ENG-3868).
-      linkedSurvey={record.survey ? toLinkedSurveyOption(record.survey) : null}
-      actionOptions={actionClasses.map(({ id, name }) => ({ id, name }))}
-      defaultKitStyling={workspace.styling}
-      linkedSurveyBrandKit={linkedSurveyBrandKit}
-      customCss={{
-        planAllowed: isCustomCssPlanAllowed,
-        billingHref: IS_FORMBRICKS_CLOUD ? `/organizations/${organization.id}/settings/billing` : null,
-      }}
-      workspaceLanguageCodes={workspaceLanguageCodes}
-      isReadOnly={authorized.access === "read"}
-    />
+    // The Custom CSS panel's upsell reads the access map from here.
+    <FeatureUpsellProvider
+      value={{
+        featureAccess,
+        organizationId: organization.id,
+        isFormbricksCloud: IS_FORMBRICKS_CLOUD,
+        isOwnerOrManager: isOwner || isManager,
+      }}>
+      <CreativeEditor
+        workspaceId={workspaceId}
+        siteName={workspace.name}
+        initialCreative={serializeV3Creative(record, new Date())}
+        // Only the survey it already opens: the picker searches the ones the editor can read (ENG-3868).
+        linkedSurvey={record.survey ? toLinkedSurveyOption(record.survey) : null}
+        actionOptions={actionClasses.map(({ id, name }) => ({ id, name }))}
+        defaultKitStyling={workspace.styling}
+        linkedSurveyBrandKit={linkedSurveyBrandKit}
+        customCss={{
+          planAllowed: featureAccess["custom-css"] === "on",
+        }}
+        workspaceLanguageCodes={workspaceLanguageCodes}
+        isReadOnly={authorized.access === "read"}
+      />
+    </FeatureUpsellProvider>
   );
 };

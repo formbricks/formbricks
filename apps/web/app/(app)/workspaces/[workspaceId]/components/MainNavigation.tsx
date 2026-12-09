@@ -52,7 +52,6 @@ import {
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
 import { GoBackButton } from "@/modules/ui/components/go-back-button";
-import { ModalButton } from "@/modules/ui/components/upgrade-prompt";
 import { CreateWorkspaceModal } from "@/modules/workspaces/components/create-workspace-modal";
 import { WorkspaceLimitModal } from "@/modules/workspaces/components/workspace-limit-modal";
 
@@ -64,7 +63,6 @@ interface NavigationProps {
   isDevelopment: boolean;
   membershipRole?: TOrganizationRole;
   organizationWorkspacesLimit: number;
-  isLicenseActive: boolean;
   isNoLicense: boolean;
   isAccessControlAllowed: boolean;
   responseCount: number;
@@ -146,7 +144,6 @@ export const MainNavigation = ({
   isFormbricksCloud,
   isDevelopment,
   organizationWorkspacesLimit,
-  isLicenseActive,
   isNoLicense,
   isAccessControlAllowed,
   responseCount,
@@ -373,34 +370,6 @@ export const MainNavigation = ({
     setOpenCreateWorkspaceModal(true);
   };
 
-  const workspaceLimitModalButtons = (): [ModalButton, ModalButton] => {
-    if (isFormbricksCloud) {
-      return [
-        {
-          text: t("workspace.settings.billing.upgrade"),
-          href: `/organizations/${organization.id}/settings/billing`,
-        },
-        {
-          text: t("common.cancel"),
-          onClick: () => setOpenWorkspaceLimitModal(false),
-        },
-      ];
-    }
-
-    return [
-      {
-        text: t("workspace.settings.billing.upgrade"),
-        href: isLicenseActive
-          ? `/organizations/${organization.id}/settings/enterprise`
-          : "https://formbricks.com/upgrade-self-hosted-license?utm_source=formbricks-app&utm_medium=webapp&utm_campaign=upgrade_prompt_nav",
-      },
-      {
-        text: t("common.cancel"),
-        onClick: () => setOpenWorkspaceLimitModal(false),
-      },
-    ];
-  };
-
   const handleSettingsWorkspaceChange = useCallback(
     (id: string) => {
       startTransition(() => {
@@ -452,6 +421,7 @@ export const MainNavigation = ({
 
               {/* Settings sidebar content */}
               <SettingsSidebarContent
+                featureAccess={featureAccess}
                 workspaceId={workspace.id}
                 workspaceName={workspace.name}
                 organizationId={organization.id}
@@ -660,8 +630,10 @@ export const MainNavigation = ({
         <WorkspaceLimitModal
           open={openWorkspaceLimitModal}
           setOpen={setOpenWorkspaceLimitModal}
-          buttons={workspaceLimitModalButtons()}
           workspaceLimit={organizationWorkspacesLimit}
+          organizationId={organization.id}
+          isFormbricksCloud={isFormbricksCloud}
+          isOwnerOrManager={isOwnerOrManager}
           showLiteLicenseTip={!isFormbricksCloud && isNoLicense}
         />
       )}

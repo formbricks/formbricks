@@ -17,6 +17,7 @@ import {
 } from "@/modules/survey/follow-ups/lib/deprecation";
 import { Alert, AlertButton, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
+import { FeatureUpsellInline } from "@/modules/upsell/components/feature-upsell-context";
 
 interface FollowUpsViewProps {
   localSurvey: TSurvey;
@@ -88,6 +89,13 @@ export const FollowUpsView = ({
           <AlertTitle>{t("workspace.surveys.edit.follow_ups_inactive_title")}</AlertTitle>
           <AlertDescription>{t("workspace.surveys.edit.follow_ups_inactive_description")}</AlertDescription>
         </Alert>
+      )}
+      {/* While follow-ups are for sale (Cloud without Pro, a Pro trial included), the way back is Pro. */}
+      {!isSurveyFollowUpsAllowed && surveyFollowUps.length > 0 && (
+        <FeatureUpsellInline
+          feature="follow-ups"
+          description={t("workspace.surveys.edit.follow_ups_upsell_description")}
+        />
       )}
 
       {isRestricted && (

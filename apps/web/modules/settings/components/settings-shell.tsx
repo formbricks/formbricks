@@ -52,6 +52,7 @@ export const SettingsShell = ({ data, children }: Readonly<SettingsShellProps>) 
             organizationName={data.organization.name}
             membershipRole={data.membershipRole}
             isFormbricksCloud={data.isFormbricksCloud}
+            featureAccess={data.featureAccess}
             isFormbricksSurveysConfigured={IS_FORMBRICKS_SURVEYS_CONFIGURED}
             backUrl={data.backUrl}
           />
@@ -64,7 +65,6 @@ export const SettingsShell = ({ data, children }: Readonly<SettingsShellProps>) 
                 isMultiOrgEnabled={data.isMultiOrgEnabled}
                 organizationWorkspacesLimit={data.organizationWorkspacesLimit}
                 isFormbricksCloud={data.isFormbricksCloud}
-                isLicenseActive={active}
                 isNoLicense={status === "no-license"}
                 isOwnerOrManager={data.isOwnerOrManager}
                 isAccessControlAllowed={data.isAccessControlAllowed}

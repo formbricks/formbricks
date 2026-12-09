@@ -11,12 +11,11 @@ import {
 import { getPublicDomain } from "@/lib/getPublicUrl";
 import { getWorkspace } from "@/lib/workspace/service";
 import { getTranslate } from "@/lingodotdev/server";
-import { getCustomCssPlanAllowed } from "@/modules/custom-css/lib/access";
-import { ENTERPRISE_LICENSE_REQUEST_FORM_URL } from "@/modules/ee/license-check/lib/lite-license";
-import { getRemoveBrandingPermission } from "@/modules/ee/license-check/lib/utils";
+import { getFeatureAccessMap } from "@/modules/entitlements/lib/feature-access";
 import { getOrganizationAuth } from "@/modules/organization/lib/utils";
 import { redirectBillingRoleFromRestrictedOrgSettings } from "@/modules/settings/lib/redirect-billing-role";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
+import { FeatureUpsellProvider } from "@/modules/upsell/components/feature-upsell-context";
 import { BrandKitsQueryClientProvider } from "../components/brand-kits-query-client-provider";
 import { BrandKitEditor } from "../components/editor/brand-kit-editor";
 import { assertCanManageBrandKit } from "../lib/authorization";
@@ -56,32 +55,34 @@ export const BrandKitEditorPage = async (
     );
   }
 
-  const [isCustomCssPlanAllowed, isRemoveBrandingAllowed] = await Promise.all([
-    getCustomCssPlanAllowed(organization.id),
-    getRemoveBrandingPermission(organization.id),
-  ]);
-  const billingHref = IS_FORMBRICKS_CLOUD ? `/organizations/${organization.id}/settings/billing` : null;
+  const featureAccess = await getFeatureAccessMap(organization.id);
 
   return (
     <div className="h-screen bg-slate-50">
       <BrandKitsQueryClientProvider>
-        <BrandKitEditor
-          organizationId={organization.id}
-          // Theme values are not validated on every write path, so a stored value that could add CSS
-          // (ENG-2950) is dropped before it reaches the form and its preview, as on the Appearance page.
-          initialKit={{ ...kit, styling: sanitizeThemeStyling(kit.styling) }}
-          previewWorkspace={previewWorkspace}
-          uploadWorkspaceId={uploadWorkspaceId}
-          colors={SURVEY_BG_COLORS}
-          isUnsplashConfigured={!!UNSPLASH_ACCESS_KEY}
-          isStorageConfigured={IS_STORAGE_CONFIGURED}
-          publicDomain={getPublicDomain()}
-          isCustomCssPlanAllowed={isCustomCssPlanAllowed}
-          billingHref={billingHref}
-          isRemoveBrandingAllowed={isRemoveBrandingAllowed}
-          isFormbricksCloud={IS_FORMBRICKS_CLOUD}
-          upgradeHref={billingHref ?? ENTERPRISE_LICENSE_REQUEST_FORM_URL}
-        />
+        {/* Only owners and managers reach the editor, so every upsell here carries its button. */}
+        <FeatureUpsellProvider
+          value={{
+            featureAccess,
+            organizationId: organization.id,
+            isFormbricksCloud: IS_FORMBRICKS_CLOUD,
+            isOwnerOrManager: true,
+          }}>
+          <BrandKitEditor
+            organizationId={organization.id}
+            // Theme values are not validated on every write path, so a stored value that could add CSS
+            // (ENG-2950) is dropped before it reaches the form and its preview, as on the Appearance page.
+            initialKit={{ ...kit, styling: sanitizeThemeStyling(kit.styling) }}
+            previewWorkspace={previewWorkspace}
+            uploadWorkspaceId={uploadWorkspaceId}
+            colors={SURVEY_BG_COLORS}
+            isUnsplashConfigured={!!UNSPLASH_ACCESS_KEY}
+            isStorageConfigured={IS_STORAGE_CONFIGURED}
+            publicDomain={getPublicDomain()}
+            isCustomCssPlanAllowed={featureAccess["custom-css"] === "on"}
+            isRemoveBrandingAllowed={featureAccess["hide-branding"] === "on"}
+          />
+        </FeatureUpsellProvider>
       </BrandKitsQueryClientProvider>
     </div>
   );

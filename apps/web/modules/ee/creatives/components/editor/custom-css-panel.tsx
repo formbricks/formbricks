@@ -27,7 +27,6 @@ import { CustomCssSummary } from "./panel-summaries";
 export interface TCreativeCustomCssConfig {
   /** Cloud: the Scale `custom-css` entitlement. Self-hosted: always true. */
   planAllowed: boolean;
-  billingHref: string | null;
 }
 
 /**
@@ -111,10 +110,10 @@ export const CustomCssPanel = ({
       )}
       <fieldset disabled={disabled} className="min-w-0 disabled:opacity-60">
         {mode === "clear-only" && !hasCss ? (
-          <CustomCssPlanNotice billingHref={config.billingHref} hasSavedCss={false} />
+          <CustomCssPlanNotice hasSavedCss={false} />
         ) : (
           <div className="space-y-3">
-            {mode === "clear-only" && <CustomCssPlanNotice billingHref={config.billingHref} hasSavedCss />}
+            {mode === "clear-only" && <CustomCssPlanNotice hasSavedCss />}
             <label htmlFor={fieldId} className="block text-sm font-medium text-slate-700">
               {fieldLabel}
             </label>

@@ -13,7 +13,6 @@ interface WorkspaceAndOrgSwitchProps {
   isMultiOrgEnabled: boolean;
   organizationWorkspacesLimit: number;
   isFormbricksCloud: boolean;
-  isLicenseActive: boolean;
   isNoLicense: boolean;
   isOwnerOrManager: boolean;
   isAccessControlAllowed: boolean;
@@ -34,7 +33,6 @@ export const WorkspaceAndOrgSwitch = ({
   isMultiOrgEnabled,
   organizationWorkspacesLimit,
   isFormbricksCloud,
-  isLicenseActive,
   isNoLicense,
   isOwnerOrManager,
   isAccessControlAllowed,
@@ -65,7 +63,6 @@ export const WorkspaceAndOrgSwitch = ({
             isOwnerOrManager={isOwnerOrManager}
             organizationWorkspacesLimit={organizationWorkspacesLimit}
             isFormbricksCloud={isFormbricksCloud}
-            isLicenseActive={isLicenseActive}
             isNoLicense={isNoLicense}
             isAccessControlAllowed={isAccessControlAllowed}
             isEnvironmentBreadcrumbVisible={false}

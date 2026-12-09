@@ -9,7 +9,6 @@ interface TopControlBarProps {
   isMultiOrgEnabled: boolean;
   organizationWorkspacesLimit: number;
   isFormbricksCloud: boolean;
-  isLicenseActive: boolean;
   isNoLicense: boolean;
   isOwnerOrManager: boolean;
   isAccessControlAllowed: boolean;
@@ -23,7 +22,6 @@ export const TopControlBar = ({
   isMultiOrgEnabled,
   organizationWorkspacesLimit,
   isFormbricksCloud,
-  isLicenseActive,
   isNoLicense,
   isOwnerOrManager,
   isAccessControlAllowed,
@@ -43,7 +41,6 @@ export const TopControlBar = ({
         isMultiOrgEnabled={isMultiOrgEnabled}
         organizationWorkspacesLimit={organizationWorkspacesLimit}
         isFormbricksCloud={isFormbricksCloud}
-        isLicenseActive={isLicenseActive}
         isNoLicense={isNoLicense}
         isOwnerOrManager={isOwnerOrManager}
         isMembershipPending={isMembershipPending}

@@ -3,12 +3,7 @@ import { AccountSecurity } from "@/app/(app)/workspaces/[workspaceId]/settings/a
 import { DeleteAccount } from "@/app/(app)/workspaces/[workspaceId]/settings/account/profile/components/DeleteAccount";
 import { EditProfileDetailsForm } from "@/app/(app)/workspaces/[workspaceId]/settings/account/profile/components/EditProfileDetailsForm";
 import { SettingsCard } from "@/app/(app)/workspaces/[workspaceId]/settings/components/SettingsCard";
-import {
-  EMAIL_VERIFICATION_DISABLED,
-  ENTERPRISE_LICENSE_REQUEST_FORM_URL,
-  IS_FORMBRICKS_CLOUD,
-  PASSWORD_RESET_DISABLED,
-} from "@/lib/constants";
+import { EMAIL_VERIFICATION_DISABLED, IS_FORMBRICKS_CLOUD, PASSWORD_RESET_DISABLED } from "@/lib/constants";
 import { getOrganizationsWhereUserIsSingleOwner } from "@/lib/organization/service";
 import { getUser } from "@/lib/user/service";
 import { getTwoFactorAccount, hasPendingTwoFactorSetup } from "@/lib/user/two-factor-account";
@@ -16,15 +11,12 @@ import { getTranslate } from "@/lingodotdev/server";
 import { requiresPasswordConfirmationForAccountDeletion } from "@/modules/account/lib/account-deletion-auth";
 import { ApiQueryClientProvider } from "@/modules/api/components/api-query-client-provider";
 import { getSession } from "@/modules/auth/lib/session";
-import { LiteLicenseTip } from "@/modules/ee/license-check/components/lite-license-tip";
-import { getEnterpriseLicense } from "@/modules/ee/license-check/lib/license";
 import { getIsMultiOrgEnabled, getIsTwoFactorAuthEnabled } from "@/modules/ee/license-check/lib/utils";
 import { getSettingsLayoutData } from "@/modules/settings/lib/navigation-data";
-import { getOrganizationBillingPath } from "@/modules/settings/lib/routes";
 import { IdBadge } from "@/modules/ui/components/id-badge";
 import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper";
 import { PageHeader } from "@/modules/ui/components/page-header";
-import { UpgradePrompt } from "@/modules/ui/components/upgrade-prompt";
+import { UpsellInline } from "@/modules/upsell/components/upsell-inline";
 
 const Page = async () => {
   const isTwoFactorAuthEnabled = await getIsTwoFactorAuthEnabled();
@@ -46,19 +38,12 @@ const Page = async () => {
     throw new AuthenticationError(t("common.not_authenticated"));
   }
 
-  // Two-factor upgrade points at the user's organization billing page (org-scoped after the refactor).
+  // The two-factor upsell is made for the user's active organization (its plan page and role).
   const layoutData = await getSettingsLayoutData(session.user.id);
-  const billingUpgradeHref = layoutData
-    ? getOrganizationBillingPath(layoutData.organization.id, IS_FORMBRICKS_CLOUD)
-    : "/";
 
   // The 2FA values all come from `getTwoFactorAccount`, never mixed with `getUser`'s: a change committed
   // between two independent reads could show 2FA off with no setup pending while it is on.
   const canUseTwoFactorAuth = isTwoFactorAuthEnabled || twoFactorAccount.twoFactorEnabled;
-  // Self-hosted without any license key: 2FA is part of the free Lite license, so offer that instead
-  // of the paid upgrade.
-  const showTwoFactorLiteLicenseTip =
-    !canUseTwoFactorAuth && !IS_FORMBRICKS_CLOUD && (await getEnterpriseLicense()).status === "no-license";
 
   let securityContent: React.ReactNode;
   if (canUseTwoFactorAuth) {
@@ -72,31 +57,15 @@ const Page = async () => {
         />
       </ApiQueryClientProvider>
     );
-  } else if (showTwoFactorLiteLicenseTip) {
+  } else if (layoutData?.featureAccess["two-factor"] === "upsell") {
+    // Self-hosted: "Get a Pro license" leads to the License page, which also explains the free Lite license.
     securityContent = (
-      <LiteLicenseTip
-        feature="two_factor_auth"
-        title={t("workspace.settings.profile.two_factor_authentication_lite_license_title")}
-        description={t("common.lite_license_tip_description")}
-      />
-    );
-  } else {
-    securityContent = (
-      <UpgradePrompt
-        title={t("workspace.settings.profile.unlock_two_factor_authentication")}
+      <UpsellInline
+        feature="two-factor"
+        organizationId={layoutData.organization.id}
+        isFormbricksCloud={IS_FORMBRICKS_CLOUD}
+        isOwnerOrManager={layoutData.isOwnerOrManager}
         description={t("workspace.settings.profile.two_factor_authentication_description")}
-        buttons={[
-          {
-            text: IS_FORMBRICKS_CLOUD ? t("common.upgrade_plan") : t("common.request_trial_license"),
-            href: IS_FORMBRICKS_CLOUD ? billingUpgradeHref : ENTERPRISE_LICENSE_REQUEST_FORM_URL,
-          },
-          {
-            text: t("common.learn_more"),
-            href: IS_FORMBRICKS_CLOUD
-              ? billingUpgradeHref
-              : "https://formbricks.com/learn-more-self-hosting-license?utm_source=formbricks-app&utm_medium=webapp&utm_campaign=ee_lock_two_factor",
-          },
-        ]}
       />
     );
   }
@@ -117,12 +86,12 @@ const Page = async () => {
             isPasswordResetEnabled={isPasswordResetEnabled}
           />
         </SettingsCard>
-        {/* 2FA protects password sign-in, so an account without a password has nothing to set here. */}
-        {twoFactorAccount.hasPassword && (
+        {/* 2FA protects password sign-in, so an account without a password has nothing to set here.
+            Without 2FA and with no upsell (two-factor hidden) there is no card either. */}
+        {twoFactorAccount.hasPassword && securityContent && (
           <SettingsCard
             title={t("common.security")}
-            description={t("workspace.settings.profile.security_description")}
-            bodyVariant={showTwoFactorLiteLicenseTip ? "bleed" : "padded"}>
+            description={t("workspace.settings.profile.security_description")}>
             {securityContent}
           </SettingsCard>
         )}

@@ -16,6 +16,7 @@ import { useSurvey } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyI
 import { getAIUnavailableMessage } from "@/lib/ai/availability";
 import type { TAIUnavailableReason } from "@/lib/ai/service";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import type { TFeatureAccess } from "@/modules/entitlements/lib/feature-access-types";
 import { EditPublicSurveyAlertDialog } from "@/modules/survey/components/edit-public-survey-alert-dialog";
 import { useSingleUseId } from "@/modules/survey/hooks/useSingleUseId";
 import { copySurvey } from "@/modules/survey/list/lib/api-client";
@@ -35,10 +36,10 @@ interface SurveyAnalysisCTAProps {
   publicDomain: string;
   responseCount: number;
   segments: TSegment[];
-  isContactsEnabled: boolean;
+  contactsAccess: TFeatureAccess;
+  isOwnerOrManager: boolean;
   isFormbricksCloud: boolean;
   isStorageConfigured: boolean;
-  enterpriseLicenseRequestFormUrl: string;
   aiUnavailableReason: TAIUnavailableReason | null;
 }
 
@@ -54,10 +55,10 @@ export const SurveyAnalysisCTA = ({
   publicDomain,
   responseCount,
   segments,
-  isContactsEnabled,
+  contactsAccess,
+  isOwnerOrManager,
   isFormbricksCloud,
   isStorageConfigured,
-  enterpriseLicenseRequestFormUrl,
   aiUnavailableReason,
 }: Readonly<SurveyAnalysisCTAProps>) => {
   const { t } = useTranslation();
@@ -313,13 +314,13 @@ export const SurveyAnalysisCTA = ({
           user={user}
           modalView={modalState.start ? "start" : "share"}
           segments={segments}
-          isContactsEnabled={isContactsEnabled}
+          contactsAccess={contactsAccess}
+          isOwnerOrManager={isOwnerOrManager}
           isFormbricksCloud={isFormbricksCloud}
           isReadOnly={isReadOnly}
           canManage={canManage}
           isStorageConfigured={isStorageConfigured}
           workspaceCustomScripts={workspace.customHeadScripts}
-          enterpriseLicenseRequestFormUrl={enterpriseLicenseRequestFormUrl}
         />
       )}
       <SuccessMessage />

@@ -69,12 +69,8 @@ export interface BrandKitEditorProps {
   publicDomain: string;
   /** Cloud: Scale (`custom-css`). Self-hosted: always. Removing CSS never needs it. */
   isCustomCssPlanAllowed: boolean;
-  billingHref: string | null;
   /** `getRemoveBrandingPermission`: the kit's favicon and link preview image need it (ENG-7667). */
   isRemoveBrandingAllowed: boolean;
-  isFormbricksCloud: boolean;
-  /** Where the images' upgrade prompt leads: billing on Cloud, the licence request form self-hosted. */
-  upgradeHref: string;
 }
 
 const toAvailabilityDraft = (kit: TBrandKit): TBrandKitAvailabilityInput =>
@@ -101,10 +97,7 @@ export const BrandKitEditor = ({
   isStorageConfigured,
   publicDomain,
   isCustomCssPlanAllowed,
-  billingHref,
   isRemoveBrandingAllowed,
-  isFormbricksCloud,
-  upgradeHref,
 }: Readonly<BrandKitEditorProps>) => {
   const { t } = useTranslation();
   const router = useRouter();
@@ -349,7 +342,6 @@ export const BrandKitEditor = ({
                     setDraft: setCssDraft,
                     validation: cssValidation,
                     mode: cssMode,
-                    billingHref,
                     hasSavedCss: baseline.customCss !== null,
                   }}
                   appearance={appearance}
@@ -368,8 +360,6 @@ export const BrandKitEditor = ({
                     uploadTarget: { organizationId, brandKitId: kit.id },
                     isStorageConfigured,
                     isRemoveBrandingAllowed,
-                    isFormbricksCloud,
-                    upgradeHref,
                     onUploadingChange: setUploading,
                   }}
                 />
