@@ -127,3 +127,9 @@ export const ZWorkflowSendEmailActionNode = ZWorkflowNodeBase.extend({
 });
 
 export type TWorkflowSendEmailActionNode = z.infer<typeof ZWorkflowSendEmailActionNode>;
+
+/** Whether a node of any definition (draft or executable) is a Send email step. */
+export const isSendEmailStep = <TNode extends { type: string }>(
+  node: TNode
+): node is Extract<TNode, { type: "action"; actionType: typeof WORKFLOW_ACTIONS.SEND_EMAIL }> =>
+  node.type === "action" && "actionType" in node && node.actionType === WORKFLOW_ACTIONS.SEND_EMAIL;
