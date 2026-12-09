@@ -5108,6 +5108,7 @@
         "let_people_upload_up_to_25_files_at_the_same_time": "Lass Leute bis zu 25 Dateien gleichzeitig hochladen.",
         "limit_the_maximum_file_size": "Begrenze die maximale Dateigröße für Uploads.",
         "limit_upload_file_size_to_mb": "Upload-Dateigröße auf <fileSizeInput /> MB begrenzen",
+        "link_show_as_button": "Als Button anzeigen",
         "link_survey_description": "Teile einen Link zu einer Umfrageseite oder bette sie in eine Webseite oder E-Mail ein.",
         "link_target": "Verlinkt auf",
         "link_web_address": "Eine Webadresse",

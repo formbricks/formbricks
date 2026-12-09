@@ -3,6 +3,15 @@
   font-size: 14px;
 }
 
+/* A link shown as a button (ENG-7920). The email paints it in its kit's colors; the step's Preview shows them. */
+.editor a[data-button] {
+  text-decoration: none;
+  background-color: #0f172a;
+  color: #ffffff;
+  border-radius: 6px;
+  padding: 2px 10px;
+}
+
 /*
  * List rendering lives in styles-editor-frontend.css, which the survey runtime injects too, so the
  * editor and the respondent view stay in sync. Editor-only list rules would re-introduce the drift.

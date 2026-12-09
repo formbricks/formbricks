@@ -5108,6 +5108,7 @@
         "let_people_upload_up_to_25_files_at_the_same_time": "Deixe as pessoas fazerem upload de até 25 arquivos ao mesmo tempo.",
         "limit_the_maximum_file_size": "Limitar o tamanho máximo de arquivo para uploads.",
         "limit_upload_file_size_to_mb": "Limitar o tamanho do arquivo enviado a <fileSizeInput /> MB",
+        "link_show_as_button": "Mostrar como botão",
         "link_survey_description": "Compartilhe um link para a página da pesquisa ou incorpore-a em uma página da web ou e-mail.",
         "link_target": "Leva a",
         "link_web_address": "Um endereço da web",

@@ -5108,6 +5108,7 @@
         "let_people_upload_up_to_25_files_at_the_same_time": "İnsanların aynı anda 25 dosyaya kadar yüklemesine izin ver.",
         "limit_the_maximum_file_size": "Yüklemeler için maksimum dosya boyutunu sınırla.",
         "limit_upload_file_size_to_mb": "Yükleme dosya boyutunu <fileSizeInput /> MB ile sınırla",
+        "link_show_as_button": "Düğme olarak göster",
         "link_survey_description": "Bir anket sayfasına bağlantı paylaş veya bunu bir web sayfasına ya da e-postaya göm.",
         "link_target": "Bağlantı hedefi",
         "link_web_address": "Bir web adresi",

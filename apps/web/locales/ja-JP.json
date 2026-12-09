@@ -5108,6 +5108,7 @@
         "let_people_upload_up_to_25_files_at_the_same_time": "一度に最大25個のファイルをアップロードできるようにする。",
         "limit_the_maximum_file_size": "アップロードの最大ファイルサイズを制限します。",
         "limit_upload_file_size_to_mb": "アップロードファイルのサイズを<fileSizeInput /> MBに制限します",
+        "link_show_as_button": "ボタンとして表示",
         "link_survey_description": "アンケートページへのリンクを共有するか、ウェブページやメールに埋め込みます。",
         "link_target": "リンク先",
         "link_web_address": "ウェブアドレス",

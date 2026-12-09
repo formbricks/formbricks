@@ -5108,6 +5108,7 @@
         "let_people_upload_up_to_25_files_at_the_same_time": "允許使用者同時上傳最多 25 個檔案。",
         "limit_the_maximum_file_size": "限制上傳檔案的最大大小。",
         "limit_upload_file_size_to_mb": "限制上傳檔案大小為 <fileSizeInput /> MB",
+        "link_show_as_button": "顯示為按鈕",
         "link_survey_description": "分享問卷頁面的連結或將其嵌入網頁或電子郵件中。",
         "link_target": "連結至",
         "link_web_address": "網址",
