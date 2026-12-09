@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vitest";
 import type { TBrandKitOption } from "@/modules/brand-kits/lib/kit-look";
-import { getSendEmailBrandKitEditHref, getSendEmailBrandKitPicker } from "./email-brand-kit";
+import {
+  getSendEmailBrandKitEditHref,
+  getSendEmailBrandKitPicker,
+  getSendEmailButtonColorVars,
+} from "./email-brand-kit";
 
 const option = (id: string, isWorkspaceDefault = false): TBrandKitOption => ({
   id,
@@ -36,6 +40,26 @@ describe("getSendEmailBrandKitPicker (ENG-7915)", () => {
   test("shows nothing to pick while the kits load or when none is offered", () => {
     expect(getSendEmailBrandKitPicker({ usable: undefined, brandKitId: "aeg" })).toBeNull();
     expect(getSendEmailBrandKitPicker({ usable: [], brandKitId: "aeg" })).toBeNull();
+  });
+});
+
+describe("getSendEmailButtonColorVars (ENG-7920)", () => {
+  test("paints the body editor's button links in the step kit's Brand and Brand text", () => {
+    expect(
+      getSendEmailButtonColorVars({
+        ...AEG,
+        emailColors: ["#7c3aed", "#ffffff", "#e2e8f0"],
+        emailBrandTextColor: "#fef08a",
+      })
+    ).toEqual({ "--editor-button-bg": "#7c3aed", "--editor-button-text": "#fef08a" });
+  });
+
+  test("leaves the editor's own button colors while the kits load or without the kit's email colors", () => {
+    expect(getSendEmailButtonColorVars(undefined)).toBeUndefined();
+    expect(getSendEmailButtonColorVars(AEG)).toBeUndefined();
+    expect(getSendEmailButtonColorVars({ ...AEG, emailColors: [], emailBrandTextColor: "#ffffff" })).toBe(
+      undefined
+    );
   });
 });
 

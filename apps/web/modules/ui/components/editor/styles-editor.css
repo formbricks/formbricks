@@ -3,13 +3,27 @@
   font-size: 14px;
 }
 
-/* A link shown as a button (ENG-7920). The email paints it in its kit's colors; the step's Preview shows them. */
+/*
+ * A link shown as a button (ENG-7920), laid out as the email sends it: on a line of its own (text before and
+ * after it in the paragraph lands on the lines around it), as wide as its label, padded like a button. The
+ * email pads it 12px 24px with 16px around it at a larger text size; these are scaled to the editor's 14px.
+ * `display: block` + `width: fit-content` rather than `table` (an anonymous table wrapper around editable
+ * text) or `inline-block` (shares its line): the link stays an inline node to Lexical, only its box breaks
+ * the line, and its text holds the caret as any link's does.
+ * A Send email body paints it in its step kit's Brand and Brand text (`--editor-button-bg`,
+ * `--editor-button-text` on its wrapper); any other editor that loads a stored button shows the dark pill.
+ */
 .editor a[data-button] {
-  text-decoration: none;
-  background-color: #0f172a;
-  color: #ffffff;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 12px 0;
+  padding: 8px 20px;
   border-radius: 6px;
-  padding: 2px 10px;
+  text-decoration: none;
+  background-color: var(--editor-button-bg, #0f172a);
+  color: var(--editor-button-text, #ffffff);
+  line-height: 20px;
 }
 
 /*

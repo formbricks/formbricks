@@ -2,7 +2,7 @@
 
 import { useAtomValue, useSetAtom } from "jotai";
 import { ArrowRightIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   type TWorkflowSendEmailActionNode,
@@ -11,6 +11,7 @@ import {
   getTriggerSurveyId,
   isVariableEmailRecipient,
 } from "@formbricks/workflows";
+import { useWorkspaceBrandKits } from "@/modules/brand-kits/hooks/use-workspace-brand-kits";
 import { InspectorCard } from "@/modules/ee/workflows/components/inspector/inspector-card";
 import { WorkflowEmailBrandKitCard } from "@/modules/ee/workflows/components/inspector/workflow-email-brand-kit-card";
 import { WorkflowEmailPreviewButton } from "@/modules/ee/workflows/components/inspector/workflow-email-preview-dialog";
@@ -29,6 +30,10 @@ import {
   getStepOutputRecallGroups,
   getSurveyInfoRecallGroup,
 } from "@/modules/ee/workflows/lib/email-body-recall";
+import {
+  getSendEmailBrandKitPicker,
+  getSendEmailButtonColorVars,
+} from "@/modules/ee/workflows/lib/email-brand-kit";
 import {
   fromRecipientSelectValue,
   getPreviewRecipient,
@@ -282,6 +287,16 @@ export const WorkflowEmailActionForm = ({
     });
   }, [survey, hasNoSurvey, authoringContext, t]);
 
+  // The body editor shows button links in the step kit's Brand and Brand text, as the email does (ENG-7920).
+  // The same query and pick as the Brand kit card below, so the two never disagree.
+  const brandKits = useWorkspaceBrandKits({
+    workspaceId: workflow?.workspaceId ?? "",
+    enabled: !!workflow?.workspaceId,
+  });
+  const bodyButtonColorVars = getSendEmailButtonColorVars(
+    getSendEmailBrandKitPicker({ usable: brandKits.data, brandKitId: node.config.brandKitId })?.selected
+  );
+
   // The step's brand kit (ADR 0096) does not depend on the survey, so it can be picked before one is set.
   const brandKitCard = (
     <WorkflowEmailBrandKitCard
@@ -403,7 +418,10 @@ export const WorkflowEmailActionForm = ({
         {/* Body (recall editor) */}
         {/* The editor defaults to a 2-line min-height (48px); a 4-line body (24px line-height)
           better matches the amount of content an email body usually holds. */}
-        <div className="flex flex-col gap-2 [--editor-min-height:96px]" ref={bodyWrapperRef}>
+        <div
+          className="flex flex-col gap-2 [--editor-min-height:96px]"
+          ref={bodyWrapperRef}
+          style={bodyButtonColorVars as CSSProperties | undefined}>
           <WorkflowFieldLabel id="workflow-email-body-label" isRequired isInvalid={bodyError !== null}>
             {t("workspace.workflows.email_body_label")}
           </WorkflowFieldLabel>

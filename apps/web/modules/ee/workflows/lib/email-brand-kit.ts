@@ -22,6 +22,20 @@ export const getSendEmailBrandKitPicker = ({
 };
 
 /**
+ * The CSS custom properties (read by `styles-editor.css`) that paint the Send email body editor's button links
+ * in the step kit's resolved Brand and Brand text, as its email sends them (ENG-7920). Undefined while the
+ * kits load or for a kit without its email colors: the editor then shows its own dark button.
+ */
+export const getSendEmailButtonColorVars = (
+  kit: TBrandKitOption | undefined
+): Record<"--editor-button-bg" | "--editor-button-text", string> | undefined => {
+  const brand = kit?.emailColors?.[0];
+  const brandText = kit?.emailBrandTextColor;
+  if (!brand || !brandText) return undefined;
+  return { "--editor-button-bg": brand, "--editor-button-text": brandText };
+};
+
+/**
  * The Brand kit card's "Edit email style" link: the picked kit's editor on its Email tab, as the survey
  * Styling tab's link (ENG-7918). Only for owners and managers, who may open the kit editor; null before a
  * kit is picked (the kits still load) or for anyone else.

@@ -17,7 +17,7 @@ import { listUsableBrandKits } from "./authorization";
 import { DefaultBrandKitOwnerChangedError } from "./kit-errors";
 import { type TBrandKitLook, type TBrandKitOption, brandKitLookSelect } from "./kit-look";
 import { lockBrandKitForUse } from "./kit-use";
-import { getEmailLogoUrl, getEmailPickerColors } from "./resolve-email-style";
+import { getEmailLogoUrl, getEmailPickerLook } from "./resolve-email-style";
 
 /** The look of a survey's brand kit (ADR-0067). Throws `ResourceNotFoundError` for an unknown survey. */
 export const getSurveyBrandKitLook = reactCache(async (surveyId: string): Promise<TBrandKitLook> => {
@@ -77,7 +77,8 @@ export const listUsableBrandKitLooks = async ({
     prisma.workspace.findUnique({ where: { id: workspaceId }, select: { defaultBrandKitId: true } }),
     prisma.brandKit.findMany({
       where: { id: { in: usable.map((kit) => kit.id) } },
-      // The email style too, for the email logo and colors a Send email step's picker shows (ENG-7915).
+      // The email style too, for the email logo and colors a Send email step's picker and body editor show
+      // (ENG-7915, ENG-7920).
       select: { ...brandKitLookSelect, email: true },
     }),
   ]);
@@ -99,7 +100,7 @@ export const listUsableBrandKitLooks = async ({
         logo,
         logoPlacement: look.logoPlacement,
         emailLogoUrl: getEmailLogoUrl(emailKit),
-        emailColors: getEmailPickerColors(emailKit),
+        ...getEmailPickerLook(emailKit),
         isWorkspaceDefault: id === workspace.defaultBrandKitId,
       },
     ];

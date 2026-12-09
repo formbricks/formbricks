@@ -113,10 +113,20 @@ export const resolveEmailStyle = (
 };
 
 /**
- * A kit's main email colors as a kit picker shows them (a Send email step's picker, ENG-7915), front to
- * back: the resolved Brand, Card background and Canvas background, exact duplicates dropped (1 to 3).
+ * A kit's email colors as a Send email step shows them (ENG-7915, ENG-7920), resolved as its emails are:
+ * `emailColors`, what its kit picker shows, front to back: the Brand, Card background and Canvas background,
+ * exact duplicates dropped (1 to 3, Brand always first); `emailBrandTextColor`, the text on the Brand fill,
+ * with which the body editor paints a link shown as a button.
  */
-export const getEmailPickerColors = (kit: TEmailStyleKit): string[] => {
-  const { brandColor, cardBackgroundColor, canvasBackgroundColor } = resolveEmailStyle(kit, true);
-  return [...new Set([brandColor, cardBackgroundColor, canvasBackgroundColor])];
+export const getEmailPickerLook = (
+  kit: TEmailStyleKit
+): { emailColors: string[]; emailBrandTextColor: string } => {
+  const { brandColor, brandTextColor, cardBackgroundColor, canvasBackgroundColor } = resolveEmailStyle(
+    kit,
+    true
+  );
+  return {
+    emailColors: [...new Set([brandColor, cardBackgroundColor, canvasBackgroundColor])],
+    emailBrandTextColor: brandTextColor,
+  };
 };
