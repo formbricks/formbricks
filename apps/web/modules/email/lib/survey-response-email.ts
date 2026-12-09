@@ -38,7 +38,7 @@ import { resolveStorageUrl } from "@/modules/storage/utils";
  * `ul`/`ol`/`li` are on the list because `sanitize-html` drops a disallowed tag but keeps its text:
  * without them the Body editor's list buttons produced items run together on one line, unnumbered.
  */
-const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
+export const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   allowedTags: ["p", "span", "b", "strong", "i", "em", "a", "br", "ul", "ol", "li"],
   allowedAttributes: {
     a: ["href", "rel", "target"],

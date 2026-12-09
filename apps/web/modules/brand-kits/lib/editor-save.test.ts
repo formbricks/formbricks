@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { toBrandKitEmail } from "../email-style";
 import type { TBrandKit } from "../types";
 import { getBrandKitUpdateInput, mergeKitImages, settleDraft } from "./editor-save";
 
@@ -16,6 +17,7 @@ const baseline: TBrandKit = {
   surveyCount: 3,
   customCss: null,
   logoPlacement: "topLeft",
+  email: toBrandKitEmail(null),
   updatedAt: "2026-11-01T10:00:00.000Z",
 };
 

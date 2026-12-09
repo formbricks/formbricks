@@ -26,6 +26,7 @@ const source = {
   faviconUrl: `/storage/${KIT}/public/favicon.ico`,
   linkPreviewImageUrl: null,
   logoPlacement: "topLeft",
+  email: { logo: { type: "custom", url: `/storage/${KIT}/public/email.png` }, brand: "#0f766e" },
   availability: "workspaces",
   workspaces: [{ workspaceId: WS }],
 };
@@ -63,7 +64,7 @@ describe("duplicateBrandKit", () => {
         .mocked(uploadFileStream)
         .mock.calls.map(([key]) => key)
         .sort()
-    ).toEqual([`${COPY}/public/bg.jpg`, `${COPY}/public/favicon.ico`]);
+    ).toEqual([`${COPY}/public/bg.jpg`, `${COPY}/public/email.png`, `${COPY}/public/favicon.ico`]);
     const { data } = tx.brandKit.create.mock.calls[0][0];
     expect(data).toMatchObject({
       id: COPY,
@@ -72,6 +73,7 @@ describe("duplicateBrandKit", () => {
       styling: { background: { bg: `/storage/${COPY}/public/bg.jpg` } },
       // Filed under the workspace, not the kit: shared, not copied.
       logo: { url: `/storage/${WS}/public/logo.png` },
+      email: { logo: { type: "custom", url: `/storage/${COPY}/public/email.png` }, brand: "#0f766e" },
       availability: "workspaces",
       workspaces: { create: [{ workspaceId: WS }] },
     });

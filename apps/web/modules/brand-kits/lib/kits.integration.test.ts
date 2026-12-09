@@ -5,6 +5,7 @@ import { createWorkspace } from "@/modules/workspaces/settings/lib/workspace";
 import { BRAND_KIT_ORGANIZATION_LIMIT } from "../types";
 import {
   BrandKitChangedError,
+  BrandKitImageLocationError,
   BrandKitInUseError,
   BrandKitLimitReachedError,
   BrandKitNameTakenError,
@@ -401,5 +402,71 @@ describe("brand kits CRUD", () => {
     const { previous } = await updateBrandKit({ organizationId, brandKitId: kitId, name: "Second" });
 
     expect(previous.name).toBe("First");
+  });
+
+  test("an email style save merges into the stored one, null follows the survey style again", async () => {
+    const germany = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
+    const kitId = await kitOf(germany.id);
+    const unset = {
+      logo: null,
+      brand: null,
+      brandText: null,
+      cardBackground: null,
+      cardText: null,
+      canvasBackground: null,
+      canvasText: null,
+      footer: null,
+    };
+    expect((await getBrandKit(organizationId, kitId))?.email).toEqual(unset);
+
+    await updateBrandKit({
+      organizationId,
+      brandKitId: kitId,
+      email: { brand: "#0f766e", logo: { type: "none" }, footer: '<p style="color:red"><b>Acme</b></p>' },
+    });
+    const { kit, previous } = await updateBrandKit({
+      organizationId,
+      brandKitId: kitId,
+      email: { brand: null, cardText: "#111111" },
+    });
+
+    // Footer HTML is stored sanitized; only what an owner set is stored.
+    expect(kit.email).toEqual({
+      ...unset,
+      logo: { type: "none" },
+      cardText: "#111111",
+      footer: "<p><b>Acme</b></p>",
+    });
+    expect(previous.email).toMatchObject({ brand: "#0f766e" });
+    expect(
+      (await prisma.brandKit.findUniqueOrThrow({ where: { id: kitId }, select: { email: true } })).email
+    ).toEqual({ logo: { type: "none" }, cardText: "#111111", footer: "<p><b>Acme</b></p>" });
+
+    await updateBrandKit({ organizationId, brandKitId: kitId, email: null });
+    expect(
+      (await prisma.brandKit.findUniqueOrThrow({ where: { id: kitId }, select: { email: true } })).email
+    ).toBeNull();
+  });
+
+  test("an email logo stored outside the organization is refused like the kit's other images", async () => {
+    const germany = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
+    const kitId = await kitOf(germany.id);
+    const other = (await prisma.organization.create({ data: { name: "Other" } })).id;
+    const elsewhere = await createWorkspace(other, { name: "Elsewhere" }, { workspaceLimit: null });
+
+    await expect(
+      updateBrandKit({
+        organizationId,
+        brandKitId: kitId,
+        email: { logo: { type: "custom", url: `/storage/${elsewhere.id}/public/logo.png` } },
+      })
+    ).rejects.toEqual(new BrandKitImageLocationError("email"));
+
+    const { kit } = await updateBrandKit({
+      organizationId,
+      brandKitId: kitId,
+      email: { logo: { type: "custom", url: `/storage/${germany.id}/public/logo.png` } },
+    });
+    expect(kit.email.logo).toEqual({ type: "custom", url: `/storage/${germany.id}/public/logo.png` });
   });
 });

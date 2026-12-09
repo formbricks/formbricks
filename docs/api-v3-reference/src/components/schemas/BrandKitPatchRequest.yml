@@ -1,7 +1,8 @@
 type: object
 description: >-
   Each field left out stays as it is; send at least one field besides `expectedUpdatedAt`. `styling` replaces the whole theme, its lock
-  included. `null` removes the logo, the custom CSS, the favicon or the link preview image.
+  included. `null` removes the logo, the custom CSS, the favicon or the link preview image. `email` is
+  merged into the kit's email style.
 additionalProperties: false
 anyOf:
   - required:
@@ -20,6 +21,8 @@ anyOf:
       - linkPreviewImageUrl
   - required:
       - availability
+  - required:
+      - email
 properties:
   name:
     type: string
@@ -66,6 +69,13 @@ properties:
     description: Same rules as `faviconUrl`.
   availability:
     $ref: ./BrandKitAvailability.yml
+  email:
+    anyOf:
+      - $ref: ./BrandKitEmailPatch.yml
+      - type: "null"
+    description: >-
+      The style of respondent emails sent with the kit, merged field by field. `null` resets every field to
+      follow the survey style.
   expectedUpdatedAt:
     type: string
     format: date-time
