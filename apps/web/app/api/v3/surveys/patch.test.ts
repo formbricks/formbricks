@@ -464,7 +464,7 @@ describe("patchV3Survey", () => {
     };
 
     test("refuses a new date order once the survey has a response", async () => {
-      vi.mocked(prisma.response.findFirst).mockResolvedValueOnce({ id: "resp_1" } as never);
+      vi.mocked(prisma.response.findFirst, { partial: true }).mockResolvedValueOnce({ id: "resp_1" });
 
       const patch = patchV3Survey(
         surveyWithDate,
@@ -480,6 +480,22 @@ describe("patchV3Survey", () => {
         expect.objectContaining({ where: { surveyId: surveyWithDate.id } })
       );
       expect(prisma.survey.update).not.toHaveBeenCalled();
+    });
+
+    test("reads the responses through the caller's transaction", async () => {
+      const txFindFirst = vi.fn(async () => ({ id: "resp_tx" }));
+      const tx = { ...prisma, response: { findFirst: txFindFirst } } as unknown as Prisma.TransactionClient;
+
+      await expect(
+        patchV3Survey(
+          surveyWithDate,
+          { blocks: [dateBlock("d-M-y")] },
+          { requestId: "req_date", organizationId: "org_1", transaction: { tx, afterCommit: vi.fn() } }
+        )
+      ).rejects.toBeInstanceOf(V3SurveyReferenceValidationError);
+
+      expect(txFindFirst).toHaveBeenCalledTimes(1);
+      expect(prisma.response.findFirst).not.toHaveBeenCalled();
     });
 
     test("does not read responses for a patch without blocks", async () => {
