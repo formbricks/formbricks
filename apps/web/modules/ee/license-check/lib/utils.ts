@@ -13,33 +13,25 @@ import { getLicenseFeatures } from "./license";
 
 // These helpers are thin wrappers that read On from the feature-access lookup
 // (`modules/entitlements/lib/feature-access.ts`, ADR 0070). They go call site by call site; new code
-// reads the lookup directly. A few keep today's logic where the feature's own key would change
-// behaviour (whitelabel, 1 GB uploads, brand kits and Creatives on Cloud) until ENG-7847 moves them.
+// reads the lookup directly. Each reads its feature's own key; no old key stands in for a new one (E23).
 
 export const getRemoveBrandingPermission = async (organizationId: string): Promise<boolean> => {
   return isFeatureOn(organizationId, "hide-branding");
 };
 
+// Reads its own `whitelabel` key on Cloud too (E19); hide-branding no longer stands in for it.
 export const getWhiteLabelPermission = async (organizationId: string): Promise<boolean> => {
-  // Cloud has no whitelabel plan yet: it reads hide-branding, as before (ENG-7847).
-  return isFeatureOn(organizationId, IS_FORMBRICKS_CLOUD ? "hide-branding" : "whitelabel");
+  return isFeatureOn(organizationId, "whitelabel");
 };
 
+/**
+ * 1 GB uploads read their own `uploads-1gb` key (E12): the Cloud plan carries it, and self-hosted any
+ * active license grants it, grace period included (the lookup reads the license's cached `active` flag,
+ * not the status string, which already reads "unreachable" or "expired" in grace). The number of
+ * workspaces no longer stands in for it.
+ */
 export const getBiggerUploadFileSizePermission = async (organizationId: string): Promise<boolean> => {
-  if (!IS_FORMBRICKS_CLOUD) {
-    // Any active license grants the bigger upload size, grace period included: the lookup reads the
-    // license's cached `active` flag, not the status string, which already reads "unreachable" or
-    // "expired" in grace and would drop a licensed instance back to the standard 10 MB cap for the
-    // whole window.
-    return isFeatureOn(organizationId, "uploads-1gb");
-  }
-
-  // Cloud keeps today's proxy (more than one workspace) until ENG-7847 reads `uploads-1gb`.
-  const entitlementsContext = await getOrganizationEntitlementsContext(organizationId);
-  const hasPaidCloudCapacity =
-    entitlementsContext.limits.workspaces === null ||
-    (typeof entitlementsContext.limits.workspaces === "number" && entitlementsContext.limits.workspaces > 1);
-  return hasPaidCloudCapacity && isCloudLicenseUsable(entitlementsContext);
+  return isFeatureOn(organizationId, "uploads-1gb");
 };
 
 // Multi-org belongs to the instance, not to one organization, so it stays outside the lookup (E19).
@@ -139,14 +131,13 @@ export const getIsDataRetentionEnabled = async (organizationId: string): Promise
 };
 
 /**
- * Creatives (ENG-6602) stay off on Formbricks Cloud for now, whatever the plan carries: ENG-7847 lets
- * the `creatives` key turn them on there. Self-hosted needs an active licence with `creatives`.
+ * Creatives (ENG-6602): on Formbricks Cloud the plan's `creatives` key turns them on (ENG-7847);
+ * self-hosted needs an active licence with `creatives`.
  *
  * Surfaces act on `getCreativesAccess` (`modules/ee/creatives/lib/access.ts`), which turns this into an
  * access level; only delivery, which serves creatives at `full` access alone, needs nothing more.
  */
 export const getIsCreativesEnabled = async (organizationId: string): Promise<boolean> => {
-  if (IS_FORMBRICKS_CLOUD) return false;
   return isFeatureOn(organizationId, "creatives");
 };
 
@@ -169,12 +160,12 @@ export const getCustomCssPermission = async (organizationId: string): Promise<bo
 };
 
 /**
- * More than one brand kit (ENG-7130, ENG-7662): every plan has one kit; another needs any active licence
- * self-hosted. Cloud still reads its `custom-css` key, as before, until ENG-7847 reads `brand-kits`. Only
- * creating a kit is gated: existing kits stay editable and pickable after a downgrade.
+ * More than one brand kit (ENG-7130, ENG-7662): every plan has one kit; another needs the `brand-kits`
+ * key (E19): the Cloud plan carries it, and self-hosted any active licence grants it. Only creating a kit
+ * is gated: existing kits stay editable and pickable after a downgrade.
  */
 export const getMultipleBrandKitsPermission = async (organizationId: string): Promise<boolean> => {
-  return isFeatureOn(organizationId, IS_FORMBRICKS_CLOUD ? "custom-css" : "brand-kits");
+  return isFeatureOn(organizationId, "brand-kits");
 };
 
 export const getOrganizationWorkspacesLimit = async (organizationId: string): Promise<number> => {

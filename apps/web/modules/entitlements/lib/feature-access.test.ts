@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { TEnterpriseLicenseFeatures } from "@/modules/ee/license-check/types/enterprise-license";
-import { getFeatureAccess, getFeatureAccessMap } from "./feature-access";
+import { FEATURE_ACCESS_RULES, getFeatureAccess, getFeatureAccessMap } from "./feature-access";
 import { FEATURES, type TFeature, type TFeatureAccess } from "./feature-access-types";
 import { getOrganizationEntitlementsContext } from "./provider";
 import type {
@@ -409,4 +409,18 @@ describe("getFeatureAccessMap", () => {
 
     expect(Object.values(map)).not.toContain("upsell");
   });
+});
+
+describe("FEATURE_ACCESS_RULES", () => {
+  // The Workflows, Dashboards and Feedback Data pages answer not found when the feature is not On
+  // (ENG-7846). That holds only while these are never for sale online, so they are On or Hidden.
+  test.each(Object.keys(FEATURE_ACCESS_RULES) as (keyof typeof FEATURE_ACCESS_RULES)[])(
+    "%s never sells Analyze or Act online",
+    (source) => {
+      const forSaleOnline: readonly TFeature[] = FEATURE_ACCESS_RULES[source].forSaleOnline;
+      expect(forSaleOnline).not.toContain("workflows");
+      expect(forSaleOnline).not.toContain("dashboards");
+      expect(forSaleOnline).not.toContain("feedback-directories");
+    }
+  );
 });

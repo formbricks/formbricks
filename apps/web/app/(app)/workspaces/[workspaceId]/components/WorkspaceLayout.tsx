@@ -14,6 +14,7 @@ import { getCreativesAccess } from "@/modules/ee/creatives/lib/access";
 import { isCreativesVisible } from "@/modules/ee/creatives/lib/access-rules";
 import { getPendingDowngradeSchedule } from "@/modules/ee/license-check/lib/license";
 import { getOrganizationWorkspacesLimit } from "@/modules/ee/license-check/lib/utils";
+import { getFeatureAccessMap } from "@/modules/entitlements/lib/feature-access";
 import { LimitsReachedBanner } from "@/modules/ui/components/limits-reached-banner";
 import { PendingDowngradeBanner } from "@/modules/ui/components/pending-downgrade-banner";
 import { TWorkspaceLayoutData } from "@/modules/workspaces/types/workspace-auth";
@@ -84,9 +85,10 @@ export const WorkspaceLayout = async ({ layoutData, cookieStore, children }: Wor
   // Hobby (free) plan only — excludes trial and paid (Pro/Scale) orgs.
   const isHobby = IS_FORMBRICKS_CLOUD && organization.billing?.stripe?.plan === "hobby";
 
-  const [organizationWorkspacesLimit, creativesAccess] = await Promise.all([
+  const [organizationWorkspacesLimit, creativesAccess, featureAccess] = await Promise.all([
     getOrganizationWorkspacesLimit(organization.id),
     getCreativesAccess({ organizationId: organization.id, workspaceId: workspace.id }),
+    getFeatureAccessMap(organization.id),
   ]);
   const isOwnerOrManager = isOwner || isManager;
 
@@ -164,6 +166,7 @@ export const WorkspaceLayout = async ({ layoutData, cookieStore, children }: Wor
               isFormbricksSurveysConfigured={IS_FORMBRICKS_SURVEYS_CONFIGURED}
               trialDaysRemaining={trialDaysRemaining}
               isCreativesVisible={isCreativesVisible(creativesAccess)}
+              featureAccess={featureAccess}
             />
             <div id="mainContent" className="flex flex-1 flex-col overflow-hidden bg-slate-50">
               <TopControlBar

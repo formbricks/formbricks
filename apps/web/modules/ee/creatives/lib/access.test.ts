@@ -46,7 +46,15 @@ describe("getCreativesAccess", () => {
     expect(await getCreativesAccess(target)).toBe("none");
   });
 
-  test("is none on Cloud, even for a workspace that has creatives", async () => {
+  test("is full on Cloud when the plan includes Creatives", async () => {
+    constants.IS_FORMBRICKS_CLOUD = true;
+    vi.mocked(getIsCreativesEnabled).mockResolvedValue(true);
+
+    expect(await getCreativesAccess(target)).toBe("full");
+  });
+
+  // Cloud has no wind-down: a plan without Creatives has them hidden (ENG-7847).
+  test("is none on Cloud without Creatives, even for a workspace that has creatives", async () => {
     constants.IS_FORMBRICKS_CLOUD = true;
     vi.mocked(workspaceHasCreatives).mockResolvedValue(true);
 
