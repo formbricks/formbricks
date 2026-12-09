@@ -55,32 +55,28 @@ export type TV3SurveyTargetingWrite =
       filters: TV3SurveyTargetingFilters;
       /** As for `filters`: the write refuses (409) once the workspace's directory differs. */
       directoryId: string | null;
+      /** As for `segment`: the survey's own private segment it leaves (one in its former directory). */
+      leavesOwnSegmentId: string | null;
     };
 
 /**
- * Refuses filters for a survey on a segment of another contact directory, and answers the workspace's
- * directory, read before the filters are validated against it: the write holds the workspace on that
- * directory or refuses.
+ * The workspace's contact directory, read before the filters are validated against it (the write holds
+ * the workspace on that directory or refuses), and whether the survey's segment is from another one: a
+ * survey whose workspace left the segment's directory keeps that segment, so it reaches nobody (ADR 0063).
  */
-const assertV3SurveySegmentInWorkspaceDirectory = async (
+const readV3SurveySegmentDirectory = async (
   workspaceId: string,
   segmentId: string,
   tx: Prisma.TransactionClient = prisma
-): Promise<string | null> => {
+): Promise<{ directoryId: string | null; segmentInOtherDirectory: boolean }> => {
   const [segment, directoryId] = await Promise.all([
     tx.segment.findUnique({ where: { id: segmentId }, select: { directoryId: true } }),
     getWorkspaceContactDirectoryId(workspaceId),
   ]);
-  if (segment?.directoryId && segment.directoryId !== directoryId) {
-    throw new V3SurveyReferenceValidationError([
-      {
-        name: "targeting.filters",
-        reason:
-          "This survey targets a segment from another contact directory. Reset its targeting in the survey editor before changing filters.",
-      },
-    ]);
-  }
-  return directoryId;
+  return {
+    directoryId,
+    segmentInOtherDirectory: Boolean(segment?.directoryId) && segment?.directoryId !== directoryId,
+  };
 };
 
 /**
@@ -158,18 +154,20 @@ export async function buildV3AppSurveyPatchWrites(params: {
     ]);
   }
 
-  // A survey whose workspace left the segment's contact directory keeps that segment so it reaches
-  // nobody (ADR 0063). Its filters belong to the other directory and must not be rewritten from here.
-  const directoryId = await assertV3SurveySegmentInWorkspaceDirectory(
+  const { directoryId, segmentInOtherDirectory } = await readV3SurveySegmentDirectory(
     currentSurvey.workspaceId,
     segmentId,
     transaction?.tx
   );
+  const ownsSegment = isOwnPrivateSegment(currentSurvey, segmentId);
   // ENG-7269: only the survey's own private segment carries its targeting. A shared segment is the
   // targeting of every survey on it, so it is written through the segment endpoints, which authorize each
   // of those surveys and audit the segment change — never as a side effect of a survey PATCH. Filters
-  // sent to a survey on one move the survey onto a private segment of its own instead (ENG-7746).
-  if (!isOwnPrivateSegment(currentSurvey, segmentId)) {
+  // sent to a survey on one move the survey onto a private segment of its own instead (ENG-7746). So do
+  // filters sent to a survey on a segment of the directory its workspace left: that segment's filters
+  // belong to the other directory and are never rewritten from here; the new segment is the workspace's
+  // directory's.
+  if (segmentInOtherDirectory || !ownsSegment) {
     await chargeV3SurveySegmentWrite(currentSurvey.workspaceId);
     // New filters on a new segment: none of the left segment's references counts as already there.
     await assertV3SurveyTargetingFilterReferences(
@@ -179,7 +177,13 @@ export async function buildV3AppSurveyPatchWrites(params: {
       transaction?.tx,
       []
     );
-    return { kind: "detach", expectedSegmentId: segmentId, filters: nextFilters, directoryId };
+    return {
+      kind: "detach",
+      expectedSegmentId: segmentId,
+      filters: nextFilters,
+      directoryId,
+      leavesOwnSegmentId: ownsSegment ? segmentId : null,
+    };
   }
   // ENG-7269: and no other segment nests it (data from before nesting a private segment was refused).
   await assertV3OwnSegmentNotNestedElsewhere(segmentId, transaction?.tx);

@@ -1863,22 +1863,42 @@ describe("patchV3Survey", () => {
       expect(prisma.surveyEmbeddedData.findMany).not.toHaveBeenCalled();
     });
 
-    test("rejects a filter change on a segment from another contact directory, writing nothing", async () => {
-      // The workspace left the segment's directory; the survey keeps the segment so it reaches nobody.
-      vi.mocked(areV3SurveyTargetingFiltersEqual).mockReturnValue(false);
-      vi.mocked(prisma.segment.findUnique).mockResolvedValue({ directoryId: "dir_old" } as never);
+    test.each([
+      ["its own private segment", { isPrivate: true }, "clsg1234567890123456789012"],
+      ["a shared segment", { isPrivate: false, surveys: [] }, null],
+    ])(
+      "filters on %s of the directory its workspace left detach it into the workspace's directory",
+      async (_label, segment, leftOwn) => {
+        // The workspace left the segment's directory; the survey keeps that segment, so it reaches nobody.
+        vi.mocked(areV3SurveyTargetingFiltersEqual).mockReturnValue(false);
+        vi.mocked(prisma.segment.findUnique).mockResolvedValue({ directoryId: "dir_old" } as never);
+        vi.mocked(detachV3SurveyToOwnSegment).mockResolvedValue("clsgnewown000000000000001");
+        const survey = {
+          ...appCurrentSurvey,
+          segment: { ...(appCurrentSurvey.segment ?? {}), ...segment },
+        } as unknown as TSurvey;
 
-      await expect(
-        patchV3Survey(
-          appCurrentSurvey,
+        await patchV3Survey(
+          survey,
           { targeting: { filters: attributeFilters } },
           { requestId: "req_app_foreign_segment", organizationId: "org_1" }
-        )
-      ).rejects.toThrow(V3SurveyReferenceValidationError);
+        );
 
-      expect(setV3SurveySegmentFilters).not.toHaveBeenCalled();
-      expect(prisma.survey.update).not.toHaveBeenCalled();
-    });
+        // The other directory's segment is never written; the new one is the workspace's directory's.
+        expect(setV3SurveySegmentFilters).not.toHaveBeenCalled();
+        expect(detachV3SurveyToOwnSegment).toHaveBeenCalledWith(prisma, {
+          surveyId: survey.id,
+          workspaceId,
+          directoryId: "dir_1",
+          filters: attributeFilters,
+        });
+        if (leftOwn) {
+          expect(deletePrivateSegmentIfUnused).toHaveBeenCalledWith(leftOwn, workspaceId, prisma);
+        } else {
+          expect(deletePrivateSegmentIfUnused).not.toHaveBeenCalled();
+        }
+      }
+    );
 
     test("answers a survey moved to another segment after the targeting write with 409 (ENG-7269)", async () => {
       vi.mocked(areV3SurveyTargetingFiltersEqual).mockReturnValue(false);

@@ -289,7 +289,10 @@ export async function executeV3SurveyPatch(params: {
     await runSurveyUpdate(tx);
     // The survey's own private segment goes with the survey that left it, unless something still uses or
     // nests it (ENG-6957, ENG-7269), as when the app loads a segment.
-    if (targetingWrite?.kind === "segment" && targetingWrite.leavesOwnSegmentId) {
+    if (
+      (targetingWrite?.kind === "segment" || targetingWrite?.kind === "detach") &&
+      targetingWrite.leavesOwnSegmentId
+    ) {
       await deletePrivateSegmentIfUnused(targetingWrite.leavesOwnSegmentId, currentSurvey.workspaceId, tx);
     }
     // ENG-6934: the quotas' matrix conditions follow a row or column reorder, as the blocks' do.

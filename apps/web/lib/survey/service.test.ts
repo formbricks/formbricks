@@ -34,6 +34,7 @@ import {
   CONTACT_DIRECTORY_MISSING_MESSAGE,
   getWorkspaceContactDirectoryId,
 } from "@/modules/ee/contacts/lib/contact-directory";
+import { lockSegmentFilterAttributeKeys } from "@/modules/ee/contacts/segments/lib/attribute-key-use";
 import { getIsContactsEnabled, getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { handleTriggerUpdates } from "@/modules/survey/lib/trigger-updates";
 import { testInputValidation } from "@/vitestSetup";
@@ -100,6 +101,11 @@ vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
   getWorkspaceContactDirectoryId: vi.fn(async () => mockDirectoryId),
   // Read by the recursion check's batched segment lookup (`getSegmentsByIds`).
   getWorkspaceContactDirectory: vi.fn(async () => ({ id: mockDirectoryId, matchingKey: "email" })),
+}));
+
+// ENG-7746: the keys a save's filters name, held in its transaction; every key exists unless a test says so.
+vi.mock("@/modules/ee/contacts/segments/lib/attribute-key-use", () => ({
+  lockSegmentFilterAttributeKeys: vi.fn(async () => []),
 }));
 
 vi.mock("@/lib/actionClass/service", () => ({
@@ -817,6 +823,59 @@ describe("Tests for updateSurvey", () => {
       expect(prisma.survey.update).not.toHaveBeenCalledWith(
         expect.objectContaining({ data: { segment: expect.anything() } })
       );
+    });
+
+    describe("an own segment's new filters hold the keys they name (ENG-7746)", () => {
+      const planFilters = [
+        {
+          id: "clf01234567890123456789012",
+          connector: null,
+          resource: {
+            id: "clf11234567890123456789012",
+            root: { type: "attribute", contactAttributeKey: "plan" },
+            qualifier: { operator: "equals" },
+            value: "pro",
+          },
+        },
+      ] as unknown as TBaseFilters;
+      const save = () =>
+        updateSurveyInternal(
+          {
+            ...updateSurveyInput,
+            status: "draft",
+            type: "app",
+            segment: { ...OWN_PRIVATE_SEGMENT, filters: planFilters },
+          } as never,
+          true
+        );
+
+      beforeEach(() => {
+        prisma.survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
+        prisma.segment.findUnique.mockResolvedValue({ directoryId: mockDirectoryId } as never);
+        prisma.survey.update.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" } as never);
+      });
+
+      test("holds them in the save's transaction before writing the filters", async () => {
+        await save();
+
+        expect(lockSegmentFilterAttributeKeys).toHaveBeenCalledWith(prisma, {
+          directoryId: mockDirectoryId,
+          filters: planFilters,
+          storedFilters: [],
+        });
+        expect(vi.mocked(lockSegmentFilterAttributeKeys).mock.invocationCallOrder[0]).toBeLessThan(
+          vi.mocked(prisma.segment.updateMany).mock.invocationCallOrder[0]
+        );
+      });
+
+      test("refuses a key deleted since, and writes nothing", async () => {
+        vi.mocked(lockSegmentFilterAttributeKeys).mockResolvedValueOnce([
+          { kind: "attributeKey", value: "plan", path: "filters[0]" },
+        ] as never);
+
+        await expect(save()).rejects.toThrow(InvalidInputError);
+        expect(prisma.segment.updateMany).not.toHaveBeenCalled();
+      });
     });
 
     // A v3 targeting write locks the segment, then the survey: the editor's save takes them in the same
@@ -3046,6 +3105,39 @@ describe("Tests for createSurvey", () => {
         )
       ).rejects.toThrow(InvalidInputError);
       expect(prisma.survey.create).not.toHaveBeenCalled();
+      expect(prisma.segment.create).not.toHaveBeenCalled();
+    });
+
+    test("refuses to seed the private segment with a key deleted since (ENG-7746)", async () => {
+      vi.mocked(getOrganizationByWorkspaceId).mockResolvedValueOnce(mockOrganizationOutput);
+      prisma.survey.create.mockResolvedValueOnce({ ...mockSurveyOutput, type: "app" });
+      vi.mocked(lockSegmentFilterAttributeKeys).mockResolvedValueOnce([
+        { kind: "attributeKey", value: "plan", path: "filters[0]" },
+      ] as never);
+      const filters = [
+        {
+          id: "clf01234567890123456789012",
+          connector: null,
+          resource: {
+            id: "clf11234567890123456789012",
+            root: { type: "attribute", contactAttributeKey: "plan" },
+            qualifier: { operator: "equals" },
+            value: "pro",
+          },
+        },
+      ] as unknown as TBaseFilters;
+
+      await expect(
+        createSurvey(
+          mockWorkspaceId,
+          { ...mockCreateSurveyInput, type: "app" },
+          {
+            creationFacts: WORKSPACE_CREATION_FACTS,
+            targetingActor: OWNER_TARGETING_ACTOR,
+            privateSegmentFilters: filters,
+          }
+        )
+      ).rejects.toThrow(InvalidInputError);
       expect(prisma.segment.create).not.toHaveBeenCalled();
     });
 
