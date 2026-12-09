@@ -154,7 +154,8 @@ test.describe("Survey translations workbook", () => {
 
       const dialog = await uploadTranslations(page, filePath);
       await expect(dialog.getByText("Was können wir besser machen?")).toBeVisible({ timeout: 30000 });
-      await expect(dialog.getByText(/Arabic \(ar-SA\)/).first()).toBeVisible();
+      // The preview names a language as the workbook header does: its English name, then its code.
+      await expect(dialog.getByText(/Arabic \(Saudi Arabia\) \(ar-SA\)/).first()).toBeVisible();
       await dialog.getByTestId("translations-import-apply").click();
       await expect(page.getByText(/translations? applied/)).toBeVisible({ timeout: 30000 });
       await saveDraft(page);
