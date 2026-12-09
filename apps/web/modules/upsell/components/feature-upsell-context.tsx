@@ -26,7 +26,7 @@ export const FeatureUpsellProvider = ({
   children,
 }: {
   readonly value: TFeatureUpsellContext;
-  readonly children: ReactNode;
+  readonly children?: ReactNode;
 }) => <FeatureUpsellContext.Provider value={value}>{children}</FeatureUpsellContext.Provider>;
 
 /**
