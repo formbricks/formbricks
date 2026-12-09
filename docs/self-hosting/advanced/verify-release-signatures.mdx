@@ -85,11 +85,21 @@ identity in it with the one you pass on the command line.
 
   </Step>
   <Step title="Deploy the digest you verified">
-    A tag can be moved, a digest cannot. To run exactly what you verified, use the digest from the result
-    in your Compose file or Helm values:
+    A tag can be moved, a digest cannot. To run exactly what you verified, use the digest from the
+    result. In a Compose file, use it as the image reference:
 
-    ```text
-    ghcr.io/formbricks/formbricks@sha256:<digest-from-the-result>
+    ```yaml
+    image: ghcr.io/formbricks/formbricks@sha256:<digest-from-the-result>
+    ```
+
+    In Helm values, the repository and the digest are separate fields, and the digest takes precedence
+    over the tag:
+
+    ```yaml
+    deployment:
+      image:
+        repository: ghcr.io/formbricks/formbricks
+        digest: sha256:<digest-from-the-result>
     ```
 
   </Step>
