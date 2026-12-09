@@ -3776,6 +3776,7 @@
           "email_card_text": "Card text",
           "email_footer": "Footer",
           "email_footer_text": "Footer text",
+          "email_footer_too_long": "The footer text can be at most {max} characters. Shorten it to save the brand kit.",
           "email_from_survey_style": "From survey style",
           "email_use_survey_style": "Use survey style",
           "favicon": "Favicon",

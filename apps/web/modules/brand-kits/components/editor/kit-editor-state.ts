@@ -1,5 +1,6 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { type TCustomCssDraft, getCustomCssChangeKind } from "@/modules/custom-css/components/lib/draft";
+import { brandKitBackgroundUpload } from "../../lib/api-client";
 import { type TBrandKitEditorDrafts, getBrandKitUpdateInput } from "../../lib/editor-save";
 import type { TBrandKit } from "../../types";
 
@@ -36,3 +37,35 @@ export const usePendingUploads = () => {
   }, []);
   return { isUploading: pending.size > 0, setUploading };
 };
+
+/**
+ * The background card's upload, filed under the kit, not the workspace the editor previews in (decision
+ * 4). The card owns its upload state, so the pending state Save waits on is tracked around the upload.
+ */
+export const useKitBackgroundUpload = ({
+  organizationId,
+  brandKitId,
+  setUploading,
+}: {
+  organizationId: string;
+  brandKitId: string;
+  setUploading: (key: string, isUploading: boolean) => void;
+}) =>
+  useMemo(() => {
+    const upload = brandKitBackgroundUpload({ organizationId, brandKitId });
+    // Uploads of this upload's lifetime still in flight.
+    const inFlight = { count: 0 };
+    return {
+      ...upload,
+      uploadFile: async (file: File) => {
+        inFlight.count += 1;
+        setUploading("background", true);
+        try {
+          return await upload.uploadFile(file);
+        } finally {
+          inFlight.count -= 1;
+          setUploading("background", inFlight.count > 0);
+        }
+      },
+    };
+  }, [organizationId, brandKitId, setUploading]);
