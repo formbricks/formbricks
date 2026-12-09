@@ -1387,8 +1387,13 @@ It declares Surveys: Write, like `generate_survey`, and goes through `importV3Su
 (`apps/web/app/api/v3/surveys/import-text/operations.ts`), which runs `generate_survey`'s checks in its
 order, every one before any AI spend: Create with AI's 10-per-minute bucket (`v3SurveyGenerate`, shared with `generate_survey`), write
 access to the workspace, the organization's AI gate, then a slot in the per-process import pool the editor's
-upload uses (`surveyImportConcurrency`). It has no REST twin: a public import endpoint would be a contract of
-its own, and the editor has its internal upload route.
+upload uses (`surveyImportConcurrency`). Its model calls are traced as `ai_survey_text_import`, apart from
+the editor's imports, to the signed-in user or, for an API key, to `organization:<id>`.
+
+It is an agreed exception to [Adding a tool](#adding-a-tool), which starts from a v3 operation with its REST
+route: it has no REST twin. An API caller has no use for it: it writes the survey document and sends it to
+`POST /api/v3/surveys`, or moves a survey with the Formbricks file export and import. The text import serves
+an agent that cannot write the document, and the editor has its internal upload route.
 
 The text is untrusted. The import copies every survey text from the source word for word and never from
 the model's output, so an instruction hidden in the text can at most mistype or misplace a question, which
@@ -3002,10 +3007,10 @@ query, like `create_feedback_record`.
 - `apps/web/modules/mcp/server.ts`
 - `apps/web/modules/mcp/permissions.ts` (the permission registry: categories, permissions, scope families, access levels)
 - `apps/web/modules/mcp/tools/guard-permissions.ts` (`registerMcpTool`, the permission gate)
-- `apps/web/modules/mcp/tools/surveys.ts`
+- `apps/web/modules/mcp/tools/surveys.ts` (with `survey-import-text.ts` for `import_survey_text` and `survey-outline.ts` for `get_survey`'s outline)
 - `apps/web/modules/mcp/tools/workspaces.ts` (workspace discovery and the workspace custom CSS tools)
 - `apps/web/modules/mcp/tools/feedback-records.ts`
-- `apps/web/modules/mcp/tools/schemas.ts`
+- `apps/web/modules/mcp/tools/schemas.ts` (the survey document text the write tools carry is in `survey-document-description.ts`)
 - `apps/web/modules/mcp/tools/workflows.ts`
 - `apps/web/modules/mcp/tools/workflow-schemas.ts`
 - `apps/web/modules/mcp/tools/creatives.ts`
