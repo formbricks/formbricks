@@ -168,10 +168,35 @@ describe("Segment Service Tests", () => {
 
       await getSegments("workspace-id-mock", visibleSurveyWhere);
 
-      expect(prisma.segment.findMany).toHaveBeenCalledWith({
-        where: { workspaceId: "workspace-id-mock" },
-        select: { ...selectSegment, surveys: { ...selectSegment.surveys, where: visibleSurveyWhere } },
-      });
+      expect(prisma.segment.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          select: { ...selectSegment, surveys: { ...selectSegment.surveys, where: visibleSurveyWhere } },
+        })
+      );
+    });
+
+    // ENG-7556: a private segment is its survey's targeting. Shipping one to a browser whose viewer can't see
+    // that survey leaks its filters (attribute values such as emails), so the query leaves it out.
+    test("leaves out the private segments of surveys hidden from the viewer", async () => {
+      vi.mocked(prisma.segment.findMany).mockResolvedValue([]);
+      const visibleSurveyWhere = { OR: [{ visibility: "workspace" as const }, { ownerId: "user-1" }] };
+
+      await getSegments("workspace-id-mock", visibleSurveyWhere);
+
+      expect(prisma.segment.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            workspaceId: "workspace-id-mock",
+            OR: [
+              { isPrivate: false },
+              {
+                isPrivate: true,
+                AND: [{ surveys: { some: {} } }, { surveys: { every: visibleSurveyWhere } }],
+              },
+            ],
+          },
+        })
+      );
     });
 
     test("should return an empty array if no segments found", async () => {

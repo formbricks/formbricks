@@ -28,6 +28,7 @@ import {
   assertSurveyInteractionSurveyIds,
   assertSurveysInWorkspace,
   checkForRecursiveSegmentFilter,
+  isPrivateSegmentOfHiddenSurvey,
   restoreHiddenSegmentSurveyIds,
 } from "@/modules/ee/contacts/segments/lib/helper";
 import {
@@ -54,16 +55,18 @@ const assertCanWriteSurvey = (userId: string, surveyId: string) =>
 /**
  * ENG-6870: attaching or copying a segment onto a survey targets that survey at whoever the segment's
  * survey-interaction filters match, and the survey's responses then show who they are. So the caller must
- * see every survey those filters read, as if they had written them.
+ * see every survey those filters read, as if they had written them. ENG-7556: a private segment is its
+ * survey's targeting, so it is not found for a caller who can't see that survey. Throws `InvalidInputError`
+ * when a filter reads a survey they can't see, and `ResourceNotFoundError` for a segment that is gone or
+ * private to a hidden survey.
  */
 const assertCanTargetWithSegment = async (userId: string, organizationId: string, segmentId: string) => {
   const segment = await getSegment(segmentId);
-  await assertSegmentSurveyFiltersVisible(
-    segment.filters,
-    segment.workspaceId,
-    await resolveSurveyActorContext({ type: "user", id: userId }, organizationId),
-    segment.id
-  );
+  const actor = await resolveSurveyActorContext({ type: "user", id: userId }, organizationId);
+  if (await isPrivateSegmentOfHiddenSurvey(segment, actor)) {
+    throw new ResourceNotFoundError("segment", segmentId);
+  }
+  await assertSegmentSurveyFiltersVisible(segment.filters, segment.workspaceId, actor, segment.id);
 };
 
 const checkAdvancedTargetingPermission = async (organizationId: string) => {
@@ -184,6 +187,10 @@ export const updateSegmentAction = authenticatedActionClient.inputSchema(ZUpdate
 
     const oldObject = await getSegment(parsedInput.segmentId);
     const actor = await resolveSurveyActorContext({ type: "user", id: ctx.user.id }, organizationId);
+    // ENG-7556: a private segment is its survey's targeting, and the answer carries its filters.
+    if (await isPrivateSegmentOfHiddenSurvey(oldObject, actor)) {
+      throw new ResourceNotFoundError("segment", parsedInput.segmentId);
+    }
     let data = parsedInput.data;
     const { filters } = parsedInput.data;
     if (filters) {
