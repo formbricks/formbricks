@@ -94,12 +94,16 @@ get:
       description: Contact attribute keys retrieved successfully
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/json:
@@ -159,16 +163,21 @@ post:
       description: Contact attribute key created
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Location:
+          required: true
           schema:
             type: string
           description: The new key's URL.
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/json:

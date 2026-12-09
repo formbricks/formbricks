@@ -2,9 +2,17 @@
 
 [Schemathesis](https://schemathesis.readthedocs.io/) drives a running instance against
 [`../openapi.yml`](../openapi.yml) — the committed bundle — and fails when a response violates the
-documented status codes, content type, or schema, or on unexpected 5xx responses. It runs on every PR
-via [`.github/workflows/api-v3-contract-tests.yml`](../../../.github/workflows/api-v3-contract-tests.yml)
+documented status codes, content type, schema or headers, or on unexpected 5xx responses. It runs on
+every PR via [`.github/workflows/api-v3-contract-tests.yml`](../../../.github/workflows/api-v3-contract-tests.yml)
 and is part of the `PR Check Summary` required check.
+
+The header check only fails on a header the spec marks `required: true`; an optional one is validated
+only when it is present, and a header a response does not declare at all is never checked. So a header
+a route always sends is declared `required: true`: `X-Request-Id` and `Cache-Control` (pinned to
+`private, no-store`), `Location` on a 201, and `WWW-Authenticate` on an API-key 401.
+`packages/api-v3-schemas/src/response-headers.contract.test.ts` fails on a declaration that leaves one
+of them optional (ENG-2620). It cannot see a response that omits the declaration: some inline 4xx
+responses still do, although their routes send both headers. Declare them when you touch one.
 
 `api-v3-spec.yml` already lints the source tree and fails on a stale bundle. That proves the
 document is well-formed and current; this proves the running API still matches it.
@@ -39,7 +47,7 @@ SCHEMATHESIS_HOOKS=docs/api-v3-reference/contract-tests/hooks.py \
   run docs/api-v3-reference/openapi.yml \
   --url http://localhost:3000 \
   --phases examples \
-  --checks not_a_server_error,status_code_conformance,content_type_conformance,response_schema_conformance \
+  --checks not_a_server_error,status_code_conformance,content_type_conformance,response_schema_conformance,response_headers_conformance \
   -H "x-api-key: fbk_${SEED_API_KEY}"
 ```
 
