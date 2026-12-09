@@ -3,9 +3,8 @@ import { $findMatchingParent, mergeRegister } from "@lexical/utils";
 import {
   $createRangeSelection,
   $getNearestNodeFromDOMNode,
-  $getSelection,
-  $isRangeSelection,
   $isTextNode,
+  $onUpdate,
   $setSelection,
   CLICK_COMMAND,
   COMMAND_PRIORITY_LOW,
@@ -40,9 +39,9 @@ const $selectLink = (link: LinkNode): void => {
 /**
  * What a click on a link in the editor does. It never follows the link (a new tab included), editable or
  * not. With `onLinkClick` (an editor that edits links), a plain click on a link in an editable editor selects
- * all of it and calls `onLinkClick`, which opens the link popover on it, as a click on a recall chip opens its
- * fallback. A click that ends a drag across text keeps that selection; a click elsewhere keeps the caret
- * where the browser put it. Returns the unregister function.
+ * all of it and, once that selection is committed, calls `onLinkClick`, which opens the link popover on it, as
+ * a click on a recall chip opens its fallback. A click that ends a drag across text keeps that selection; a
+ * click elsewhere keeps the caret where the browser put it. Returns the unregister function.
  */
 export const registerLinkClick = (
   editor: LexicalEditor,
@@ -62,13 +61,17 @@ export const registerLinkClick = (
         if (!anchor) return false;
         event.preventDefault();
         if (!onLinkClick || !editor.isEditable() || !isPlainClick(event)) return false;
-        const selection = $getSelection();
-        if ($isRangeSelection(selection) && !selection.isCollapsed()) return false;
+        // The browser's selection, not the editor's: its `selectionchange` (which the editor reads) is
+        // dispatched later, so the editor may still hold the selection from before this click.
+        const domSelection = anchor.ownerDocument.getSelection();
+        if (domSelection && !domSelection.isCollapsed) return false;
         const node = $getNearestNodeFromDOMNode(anchor);
         const link = node && $findMatchingParent(node, $isLinkNode);
         if (!link) return false;
         $selectLink(link);
-        onLinkClick();
+        // Only once the selection is committed: committing puts it in the page, which focuses the editor in
+        // Chrome. A popover open by then would lose its focus to the editor and close.
+        $onUpdate(onLinkClick);
         // Other click handlers (a recall chip's) still see it.
         return false;
       },
