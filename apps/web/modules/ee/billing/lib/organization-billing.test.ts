@@ -1522,6 +1522,21 @@ describe("organization-billing", () => {
       expect(mocks.subscriptionSchedulesUpdate).not.toHaveBeenCalled();
     });
 
+    test("an addition for a customer without a tax location keeps the scheduled reduction", async () => {
+      givenSubscription({ schedule: "sched_existing", automatic_tax: { enabled: false } }, 2);
+      mocks.customersRetrieve.mockResolvedValue({
+        id: "cus_1",
+        deleted: false,
+        invoice_settings: { default_payment_method: "pm_1" },
+        tax: { automatic_tax: "unrecognized_location" },
+      });
+
+      await expect(change(3, 2)).rejects.toThrow("tax_location_required");
+
+      expect(mocks.subscriptionSchedulesRelease).not.toHaveBeenCalled();
+      expect(mocks.subscriptionsUpdate).not.toHaveBeenCalled();
+    });
+
     test("keeping the current number undoes a lower number scheduled for the renewal", async () => {
       givenSubscription({ schedule: "sched_existing" }, 2);
       mocks.subscriptionSchedulesRetrieve.mockResolvedValue({

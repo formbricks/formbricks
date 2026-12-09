@@ -84,14 +84,18 @@ const addExtraWorkspacesNow = async (input: {
   scheduledQuantity: number | null;
   idempotencyKey?: string;
 }): Promise<void> => {
-  const { organizationId, subscription, scheduledQuantity, idempotencyKey } = input;
+  const { organizationId, subscription, customerId, scheduledQuantity, idempotencyKey } = input;
   if (!stripeClient) return;
+
+  // Checked before the release: a customer without a usable tax location fails here, with the
+  // scheduled reduction still in place.
+  const automaticTax = await getMissingAutomaticTax(subscription, customerId);
 
   // A lower number scheduled for the renewal is dropped: the schedule would undo this addition.
   await releaseSubscriptionSchedule(subscription, idempotencyKey);
 
   try {
-    await updateExtraWorkspaceQuantity(input);
+    await updateExtraWorkspaceQuantity({ ...input, automaticTax });
   } catch (error) {
     // Only a refused card proves the addition did not happen: the subscription still has its old number,
     // so put back the lower number the release dropped. Any other error (a timeout, a lost connection)
@@ -123,15 +127,15 @@ const addExtraWorkspacesNow = async (input: {
 
 const updateExtraWorkspaceQuantity = async (input: {
   subscription: NonNullable<Awaited<ReturnType<typeof resolveCurrentSubscription>>>;
-  customerId: string;
   workspacePriceId: string;
   quantity: number;
+  /** From `getMissingAutomaticTax`, checked before anything was changed. */
+  automaticTax: Awaited<ReturnType<typeof getMissingAutomaticTax>>;
   idempotencyKey?: string;
 }): Promise<void> => {
-  const { subscription, customerId, workspacePriceId, quantity, idempotencyKey } = input;
+  const { subscription, workspacePriceId, quantity, automaticTax, idempotencyKey } = input;
   if (!stripeClient) return;
 
-  const automaticTax = await getMissingAutomaticTax(subscription, customerId);
   if (automaticTax) {
     await stripeClient.subscriptions.update(
       subscription.id,
