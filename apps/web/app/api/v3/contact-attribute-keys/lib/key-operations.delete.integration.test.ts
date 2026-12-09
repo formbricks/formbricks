@@ -1,3 +1,4 @@
+import { createId } from "@paralleldrive/cuid2";
 import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import type { TBaseFilters } from "@formbricks/types/segment";
@@ -211,4 +212,50 @@ describe("a key delete racing a segment write that adds the key", () => {
     },
     60_000
   );
+});
+
+describe("two segment edits that would nest each other", () => {
+  const segmentFilter = (segmentId: string) => ({
+    id: createId(),
+    connector: null,
+    resource: {
+      id: createId(),
+      root: { type: "segment", segmentId },
+      value: segmentId,
+      qualifier: { operator: "userIsIn" },
+    },
+  });
+
+  test("an edit that waited on the nested segment re-checks for a cycle under its locks", async () => {
+    const first = await insertSegment([]);
+    const second = await insertSegment([]);
+    let edit: Promise<Response> | undefined;
+
+    // An edit of `second` nesting `first` holds `second` and commits only once the edit of `first`, whose
+    // pre-check saw `second` without that filter, waits on it.
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "Segment" WHERE "id" = ${second} FOR UPDATE`;
+        await tx.segment.update({
+          where: { id: second },
+          data: { filters: [segmentFilter(first)] as TBaseFilters },
+        });
+        edit = patchV3Segment({
+          contactDirectoryId: layout.directoryD,
+          segmentId: first,
+          body: ZV3PatchSegmentBody.parse({ filters: [segmentFilter(second)] }),
+          ...context(keyAuth("writeB")),
+        });
+        await waitForBlockOn(tx);
+      },
+      { timeout: 25_000, maxWait: 25_000 }
+    );
+
+    const response = await edit!;
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({
+      detail: expect.stringContaining("Recursive segment filter"),
+    });
+    expect((await prisma.segment.findUnique({ where: { id: first } }))?.filters).toEqual([]);
+  });
 });

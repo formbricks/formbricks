@@ -163,7 +163,8 @@ export const assertNoAddedPrivateSegmentReferences = async (
 export const checkReferencedSegmentsForRecursion = async (
   segmentIds: Iterable<string>,
   segmentId: string,
-  workspaceId: string
+  workspaceId: string,
+  client?: Prisma.TransactionClient
 ): Promise<void> => {
   const visited = new Set<string>();
   let level = new Set(segmentIds);
@@ -177,7 +178,7 @@ export const checkReferencedSegmentsForRecursion = async (
     if (toRead.length === 0) return;
     for (const id of toRead) visited.add(id);
 
-    const referencedSegments = await getSegmentsByIds(toRead, workspaceId);
+    const referencedSegments = await getSegmentsByIds(toRead, workspaceId, client);
     const filtersById = new Map(referencedSegments.map((segment) => [segment.id, segment.filters]));
     // A segment named by a filter can be deleted after the filter was saved. Ignore the dangling id, as
     // main did: a survey must stay saveable after one of its targeting segments is deleted.
@@ -195,14 +196,21 @@ export const checkReferencedSegmentsForRecursion = async (
  * Checks if a segment filter contains a recursive reference to itself
  * @param filters - The filters to check for recursive references
  * @param segmentId - The ID of the segment being checked
+ * @param client - The transaction to read the nested segments in; a write re-checks there, under its locks
  * @throws {InvalidInputError} When a recursive segment filter is detected
  */
 export const checkForRecursiveSegmentFilter = async (
   filters: TBaseFilters,
   segmentId: string,
-  workspaceId: string
+  workspaceId: string,
+  client?: Prisma.TransactionClient
 ) => {
-  await checkReferencedSegmentsForRecursion(collectReferencedSegmentIds(filters), segmentId, workspaceId);
+  await checkReferencedSegmentsForRecursion(
+    collectReferencedSegmentIds(filters),
+    segmentId,
+    workspaceId,
+    client
+  );
 };
 
 /**

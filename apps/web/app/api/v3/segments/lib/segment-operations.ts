@@ -12,6 +12,7 @@ import {
   successResponse,
 } from "@/app/api/v3/lib/response";
 import { withWorkspaceDirectory } from "@/modules/ee/contacts/lib/contact-directory";
+import { checkForRecursiveSegmentFilter } from "@/modules/ee/contacts/segments/lib/helper";
 import { SegmentSurveysChangedError } from "@/modules/ee/contacts/segments/lib/segment-errors";
 import {
   TARGETS_UNWRITABLE_SURVEYS_MESSAGE,
@@ -259,6 +260,9 @@ const writeGuardedSegmentUpdate = (
           throw new SegmentTargetsUnwritableSurveysError();
         }
         await lockAddedFilterReferences(tx, data.filters, stored.filters, directoryId);
+        // Again under the locks: an edit of a nested segment that committed after the pre-check, while
+        // this write waited, could close a cycle the pre-check could not see.
+        await checkForRecursiveSegmentFilter(data.filters, stored.id, workspaceId, tx);
       }
       const after = await updateSegment(
         stored.id,

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { Prisma } from "@formbricks/database/prisma";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { MAX_SEGMENT_SURVEY_INTERACTION_IDS_PER_TREE, TBaseFilters } from "@formbricks/types/segment";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
@@ -100,7 +101,7 @@ describe("checkForRecursiveSegmentFilter", () => {
       )
     ).resolves.toBeUndefined();
 
-    expect(getSegmentsByIds).toHaveBeenCalledWith([differentSegmentId], WORKSPACE_ID);
+    expect(getSegmentsByIds).toHaveBeenCalledWith([differentSegmentId], WORKSPACE_ID, undefined);
     expect(getSegmentsByIds).toHaveBeenCalledTimes(1);
   });
 
@@ -126,7 +127,7 @@ describe("checkForRecursiveSegmentFilter", () => {
       )
     ).rejects.toThrow(new InvalidInputError("Recursive segment filter is not allowed"));
 
-    expect(getSegmentsByIds).toHaveBeenCalledWith([nestedSegmentId], WORKSPACE_ID);
+    expect(getSegmentsByIds).toHaveBeenCalledWith([nestedSegmentId], WORKSPACE_ID, undefined);
     expect(getSegmentsByIds).toHaveBeenCalledTimes(1);
   });
 
@@ -151,8 +152,8 @@ describe("checkForRecursiveSegmentFilter", () => {
       )
     ).rejects.toThrow(new InvalidInputError("Recursive segment filter is not allowed"));
 
-    expect(getSegmentsByIds).toHaveBeenNthCalledWith(1, [segmentIdB], WORKSPACE_ID);
-    expect(getSegmentsByIds).toHaveBeenNthCalledWith(2, [segmentIdC], WORKSPACE_ID);
+    expect(getSegmentsByIds).toHaveBeenNthCalledWith(1, [segmentIdB], WORKSPACE_ID, undefined);
+    expect(getSegmentsByIds).toHaveBeenNthCalledWith(2, [segmentIdC], WORKSPACE_ID, undefined);
     expect(getSegmentsByIds).toHaveBeenCalledTimes(2);
   });
 
@@ -172,7 +173,21 @@ describe("checkForRecursiveSegmentFilter", () => {
     );
 
     expect(getSegmentsByIds).toHaveBeenCalledTimes(1);
-    expect(getSegmentsByIds).toHaveBeenCalledWith([first, second], WORKSPACE_ID);
+    expect(getSegmentsByIds).toHaveBeenCalledWith([first, second], WORKSPACE_ID, undefined);
+  });
+
+  test("reads the nested segments through the client it is given", async () => {
+    const tx = {} as Prisma.TransactionClient;
+    vi.mocked(getSegmentsByIds).mockResolvedValue([{ id: "segment-B", filters: [] }]);
+
+    await checkForRecursiveSegmentFilter(
+      [segmentReference("segment-B")] as unknown as TBaseFilters,
+      "segment-123",
+      WORKSPACE_ID,
+      tx
+    );
+
+    expect(getSegmentsByIds).toHaveBeenCalledWith(["segment-B"], WORKSPACE_ID, tx);
   });
 
   test("stops on a cycle among other segments that never reaches the checked one", async () => {
