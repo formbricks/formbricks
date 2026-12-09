@@ -16,8 +16,8 @@ import { HowToSendCard } from "@/modules/survey/editor/components/how-to-send-ca
 import { RecontactOptionsCard } from "@/modules/survey/editor/components/recontact-options-card";
 import { ResponseOptionsCard } from "@/modules/survey/editor/components/response-options-card";
 import { SurveyPlacementCard } from "@/modules/survey/editor/components/survey-placement-card";
-import { TargetingLockedCard } from "@/modules/survey/editor/components/targeting-locked-card";
 import { TargetingNoDirectoryCard } from "@/modules/survey/editor/components/targeting-no-directory-card";
+import { TargetingUpsellCard } from "@/modules/survey/editor/components/targeting-upsell-card";
 import { WhenToSendCard } from "@/modules/survey/editor/components/when-to-send-card";
 import { type TSurveySchedulingConfig } from "@/modules/survey/scheduling/lib/config";
 import type { TSharedSegmentEdit } from "../lib/shared-segment-edit";
@@ -119,7 +119,7 @@ export const SettingsView = ({
               </div>
             </div>
           )}
-          {!isUserTargetingAllowed && <TargetingLockedCard />}
+          {!isUserTargetingAllowed && <TargetingUpsellCard />}
         </div>
       ) : null}
 

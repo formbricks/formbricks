@@ -10,7 +10,7 @@ import { FeatureUpsellInline, useFeatureAccess } from "@/modules/upsell/componen
  * Targeting without Contacts. While Contacts access is "upsell" the card holds the Contacts upsell; when
  * it is hidden there is no card at all (ADR 0070).
  */
-export const TargetingLockedCard = () => {
+export const TargetingUpsellCard = () => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const contactsAccess = useFeatureAccess("contacts");
