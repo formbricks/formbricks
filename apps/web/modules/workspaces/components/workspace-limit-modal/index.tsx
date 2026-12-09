@@ -8,6 +8,7 @@ import type { TUpsellAction, TUpsellFeature } from "@/modules/upsell/lib/upsell"
 import {
   type TWorkspaceLimitOffer,
   getWorkspaceLimitAction,
+  getWorkspaceLimitDescription,
 } from "@/modules/workspaces/lib/workspace-limit-action";
 
 interface WorkspaceLimitModalProps {
@@ -49,11 +50,11 @@ const WorkspaceLimitUpsell = ({
   // Adding a workspace and a contract both read "all workspaces are in use"; only the upsell sells a plan.
   const isUpsell = workspaceLimitOffer.type === "upsell";
   const getDescription = () => {
-    if (workspaceLimitOffer.type === "add-workspace") {
-      return workspaceLimitOffer.isExternal
-        ? t("workspace.settings.enterprise.add_a_workspace_description")
-        : t("common.add_a_workspace_on_billing_description");
+    const description = getWorkspaceLimitDescription(action);
+    if (description === "add-in-license-portal") {
+      return t("workspace.settings.enterprise.add_a_workspace_description");
     }
+    if (description === "add-on-billing") return t("common.add_a_workspace_on_billing_description");
     return t("common.you_have_reached_your_limit_of_workspace_limit", { workspaceLimit });
   };
 

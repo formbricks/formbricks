@@ -68,3 +68,14 @@ export const getWorkspaceLimitAction = ({
   if (upsellAction.type === "ask-owner-or-manager" || offer.type === "upsell") return upsellAction;
   return offer;
 };
+
+/**
+ * Which description the workspace-limit modal shows, from the resolved action rather than the offer: a
+ * member is asked to reach an owner or manager, so they get the limit, not an "add a workspace" line.
+ */
+export const getWorkspaceLimitDescription = (
+  action: TWorkspaceLimitAction
+): "add-on-billing" | "add-in-license-portal" | "limit" => {
+  if (action.type !== "add-workspace") return "limit";
+  return action.isExternal ? "add-in-license-portal" : "add-on-billing";
+};

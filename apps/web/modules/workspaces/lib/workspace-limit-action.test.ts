@@ -1,7 +1,11 @@
 import { describe, expect, test } from "vitest";
 import type { TOrganizationStripeBilling } from "@formbricks/types/organizations";
 import { PRO_LICENSE_PORTAL_URL } from "@/modules/entitlements/lib/go-links";
-import { getWorkspaceLimitAction, getWorkspaceLimitOffer } from "./workspace-limit-action";
+import {
+  getWorkspaceLimitAction,
+  getWorkspaceLimitDescription,
+  getWorkspaceLimitOffer,
+} from "./workspace-limit-action";
 
 const PAID_PRO: Pick<TOrganizationStripeBilling, "plan" | "catalog" | "subscriptionStatus"> = {
   plan: "pro",
@@ -94,5 +98,26 @@ describe("getWorkspaceLimitAction", () => {
     expect(getWorkspaceLimitAction({ ...base, isOwnerOrManager: false, offer: { type: "none" } })).toEqual({
       type: "none",
     });
+  });
+});
+
+describe("getWorkspaceLimitDescription", () => {
+  const addOnBilling = { type: "add-workspace", href: "/billing", isExternal: false } as const;
+
+  test("an owner who can add a workspace is told where", () => {
+    expect(getWorkspaceLimitDescription(addOnBilling)).toBe("add-on-billing");
+    expect(getWorkspaceLimitDescription({ ...addOnBilling, isExternal: true })).toBe("add-in-license-portal");
+  });
+
+  // A member is asked to reach an owner or manager, so telling them to add a workspace would contradict it.
+  test("a member who cannot add one gets the limit", () => {
+    const action = getWorkspaceLimitAction({
+      organizationId: "org-1",
+      isFormbricksCloud: true,
+      isOwnerOrManager: false,
+      offer: addOnBilling,
+    });
+
+    expect(getWorkspaceLimitDescription(action)).toBe("limit");
   });
 });
