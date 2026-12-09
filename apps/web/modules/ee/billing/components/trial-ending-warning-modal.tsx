@@ -15,14 +15,19 @@ interface TrialEndingWarningModalProps {
   readonly billingHref: string;
   /** The trial ends on Hobby on Stripe's side; only then may the copy promise no charge. */
   readonly endsOnHobby: boolean;
+  /** The responses a month the trialed plan includes (a legacy trial keeps its own); null when unlimited. */
+  readonly includedResponses: number | null;
 }
 
 export const TrialEndingWarningModal = ({
   daysRemaining,
   billingHref,
   endsOnHobby,
+  includedResponses,
 }: TrialEndingWarningModalProps) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // The app language, as the billing page formats its numbers; never the browser default.
+  const locale = i18n.resolvedLanguage ?? i18n.language ?? "en-US";
   // The server renders this only when the warning is due, so it opens on its first paint.
   const [open, setOpen] = useState(true);
 
@@ -66,16 +71,17 @@ export const TrialEndingWarningModal = ({
           </div>
 
           <ul className="w-full space-y-1.5 text-left">
-            {[{ from: "1,000", to: t("workspace.settings.billing.free_confirm_feature_responses") }].map(
-              (item) => (
-                <li key={item.to} className="flex items-center gap-2 text-sm text-slate-700">
-                  <XCircleIcon className="size-3.5 shrink-0 text-primary" />
-                  <span>
-                    <span className="text-slate-400 line-through">{item.from}</span>{" "}
-                    <span aria-hidden="true">→</span> {item.to}
-                  </span>
-                </li>
-              )
+            {includedResponses !== null && (
+              <li className="flex items-center gap-2 text-sm text-slate-700">
+                <XCircleIcon className="size-3.5 shrink-0 text-primary" />
+                <span>
+                  <span className="text-slate-400 line-through">
+                    {includedResponses.toLocaleString(locale)}
+                  </span>{" "}
+                  <span aria-hidden="true">→</span>{" "}
+                  {t("workspace.settings.billing.free_confirm_feature_responses")}
+                </span>
+              </li>
             )}
             {[
               t("workspace.settings.billing.free_confirm_feature_branding"),

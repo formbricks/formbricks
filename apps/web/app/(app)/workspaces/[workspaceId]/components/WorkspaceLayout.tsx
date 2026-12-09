@@ -147,6 +147,7 @@ export const WorkspaceLayout = async ({ layoutData, cookieStore, children }: Wor
             daysRemaining={trialEndingDaysRemaining}
             billingHref={billingHref}
             endsOnHobby={organization.billing?.stripe?.trialEndsOnHobby === true}
+            includedResponses={organization.billing.limits.monthly.responses}
           />
         )}
 
