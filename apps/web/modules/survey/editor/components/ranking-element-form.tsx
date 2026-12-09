@@ -19,7 +19,6 @@ import { createI18nString, extractLanguageCodes } from "@/lib/i18n/utils";
 import { ElementFormInput } from "@/modules/survey/components/element-form-input";
 import { ElementOptionChoice } from "@/modules/survey/editor/components/element-option-choice";
 import { type TSetOptionHidden } from "@/modules/survey/editor/components/option-hide-button";
-import { OtherTextSourceSelect } from "@/modules/survey/editor/components/other-text-source-select";
 import { getOtherTextFromUpdateOnChoiceDelete } from "@/modules/survey/editor/lib/other-text-source";
 import { NO_ELEMENT_LOCK, TElementLock } from "@/modules/survey/editor/lib/published-lock";
 import {
@@ -301,12 +300,6 @@ export const RankingElementForm = ({
           </div>
         </div>
       </div>
-      <OtherTextSourceSelect
-        localSurvey={localSurvey}
-        element={element}
-        elementIdx={elementIdx}
-        updateElement={updateElement}
-      />
     </form>
   );
 };

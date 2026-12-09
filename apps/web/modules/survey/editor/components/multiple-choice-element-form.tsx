@@ -22,7 +22,6 @@ import { ElementFormInput } from "@/modules/survey/components/element-form-input
 import { BulkEditOptionsModal } from "@/modules/survey/editor/components/bulk-edit-options-modal";
 import { ElementOptionChoice } from "@/modules/survey/editor/components/element-option-choice";
 import { type TSetOptionHidden } from "@/modules/survey/editor/components/option-hide-button";
-import { OtherTextSourceSelect } from "@/modules/survey/editor/components/other-text-source-select";
 import {
   LOCK_TOOLTIP_DELAY_MS,
   PublishedLockNotice,
@@ -405,13 +404,6 @@ export const MultipleChoiceElementForm = ({
           </div>
         </div>
       </div>
-
-      <OtherTextSourceSelect
-        localSurvey={localSurvey}
-        element={element}
-        elementIdx={elementIdx}
-        updateElement={updateElement}
-      />
 
       <BulkEditOptionsModal
         isOpen={isBulkEditOpen}

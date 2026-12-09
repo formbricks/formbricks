@@ -2,14 +2,13 @@ import { describe, expect, test } from "vitest";
 import type { TSurveyMultipleChoiceElement } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import {
-  NO_OTHER_TEXT_SOURCE,
   getOtherTextFromUpdateOnChoiceDelete,
-  getOtherTextSourcePicker,
-  otherTextFromPickerValue,
+  getOtherTextRecall,
+  opensOtherTextRecall,
 } from "./other-text-source";
 
 /**
- * Piped "Other" text (ENG-7427), the editor's picker: C1 asks which brands the respondent knows, with
+ * Piped "Other" text (ENG-7427), the editor's `@` recall: C1 asks which brands the respondent knows, with
  * "Other – please specify"; C2's "Other" can show the text typed there.
  */
 
@@ -30,47 +29,57 @@ const survey = (...elements: TSurveyMultipleChoiceElement[]) =>
     blocks: elements.map((element) => ({ id: `b-${element.id}`, elements: [element] })),
   }) as unknown as TSurvey;
 
-describe("getOtherTextSourcePicker", () => {
+describe("getOtherTextRecall", () => {
   const c1 = question("c1", ["acme", "other"]);
 
-  test("lists the earlier questions with an Other option, and selects none by default", () => {
+  test("lists the earlier questions with an Other option, with no source by default", () => {
     const c2 = question("c2", ["acme", "other"]);
-    const picker = getOtherTextSourcePicker(survey(c1, question("noOther", ["a", "b"]), c2), c2);
-    expect(picker?.value).toBe(NO_OTHER_TEXT_SOURCE);
-    expect(picker?.sources.map((source) => source.id)).toEqual(["c1"]);
-    expect(picker?.unavailableSourceId).toBeUndefined();
+    const recall = getOtherTextRecall(survey(c1, question("noOther", ["a", "b"]), c2), c2);
+    expect(recall?.sources.map((source) => source.id)).toEqual(["c1"]);
+    expect(recall?.sourceId).toBeUndefined();
+    expect(recall?.isUnavailable).toBe(false);
   });
 
-  test("selects the stored source", () => {
+  test("returns the stored source", () => {
     const c2 = question("c2", ["acme", "other"], { otherTextFrom: "c1" });
-    expect(getOtherTextSourcePicker(survey(c1, c2), c2)).toMatchObject({ value: "c1" });
+    expect(getOtherTextRecall(survey(c1, c2), c2)).toMatchObject({ sourceId: "c1", isUnavailable: false });
   });
 
-  test("keeps a stored source that no longer qualifies selectable, as unavailable", () => {
+  test("flags a stored source that no longer qualifies as unavailable", () => {
     const gone = question("c2", ["acme", "other"], { otherTextFrom: "deleted" });
-    expect(getOtherTextSourcePicker(survey(c1, gone), gone)).toMatchObject({
-      value: "deleted",
-      unavailableSourceId: "deleted",
+    expect(getOtherTextRecall(survey(c1, gone), gone)).toMatchObject({
+      sourceId: "deleted",
+      isUnavailable: true,
     });
 
-    // Still shown when no question qualifies any more, so the author can reset it.
+    // Still returned when no question qualifies any more, so the author can remove it.
     const alone = question("c2", ["acme", "other"], { otherTextFrom: "c1" });
-    expect(getOtherTextSourcePicker(survey(alone), alone)).toMatchObject({ unavailableSourceId: "c1" });
+    expect(getOtherTextRecall(survey(alone), alone)).toMatchObject({ sourceId: "c1", isUnavailable: true });
   });
 
-  test("is hidden without an Other option, or with nothing to pick and nothing stored", () => {
+  test("is null without an Other option, or with nothing to pick and nothing stored", () => {
     const noOther = question("c2", ["acme", "globex"], { otherTextFrom: "c1" });
-    expect(getOtherTextSourcePicker(survey(c1, noOther), noOther)).toBeNull();
+    expect(getOtherTextRecall(survey(c1, noOther), noOther)).toBeNull();
 
     const first = question("c2", ["acme", "other"]);
-    expect(getOtherTextSourcePicker(survey(first, c1), first)).toBeNull();
+    expect(getOtherTextRecall(survey(first, c1), first)).toBeNull();
   });
 });
 
-describe("otherTextFromPickerValue", () => {
-  test("stores the picked source, and clears it for no source", () => {
-    expect(otherTextFromPickerValue("c1")).toBe("c1");
-    expect(otherTextFromPickerValue(NO_OTHER_TEXT_SOURCE)).toBeUndefined();
+describe("opensOtherTextRecall", () => {
+  const c1 = question("c1", ["acme", "other"]);
+  const c2 = question("c2", ["acme", "other"]);
+
+  test("opens on @ when an earlier question can fill Other", () => {
+    expect(opensOtherTextRecall("@", getOtherTextRecall(survey(c1, c2), c2))).toBe(true);
+  });
+
+  test("leaves @ and other keys as typing when there is nothing to pick", () => {
+    expect(opensOtherTextRecall("a", getOtherTextRecall(survey(c1, c2), c2))).toBe(false);
+    expect(opensOtherTextRecall("@", null)).toBe(false);
+
+    const stale = question("c2", ["acme", "other"], { otherTextFrom: "c1" });
+    expect(opensOtherTextRecall("@", getOtherTextRecall(survey(stale), stale))).toBe(false);
   });
 });
 

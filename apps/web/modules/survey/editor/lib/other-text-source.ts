@@ -8,49 +8,46 @@ import { getOtherTextFrom, getOtherTextSources } from "@formbricks/types/surveys
 import type { TSurvey } from "@formbricks/types/surveys/types";
 
 /**
- * Piped "Other" text (ENG-7427) in the editor: the state of the picker that names the earlier
- * question whose "Other – please specify" text fills this question's "Other" option.
+ * Piped "Other" text (ENG-7427) in the editor. The author sets it like Recall: typing `@` in the
+ * "Other" option opens a menu of the earlier questions whose "Other – please specify" text can fill
+ * it, and the pick shows as a recall chip under the option.
  */
 
-/**
- * The picker's value for "no source": Radix Select can't take an empty string, and a question id can't
- * contain a space, so this can't be a question's id.
- */
-export const NO_OTHER_TEXT_SOURCE = "no source";
-
-export type TOtherTextSourcePicker = {
-  /** The selected value: the source's id, or `NO_OTHER_TEXT_SOURCE`. */
-  value: string;
+export type TOtherTextRecall = {
   /** The questions the author can pick, in survey order. */
   sources: TSurveyElement[];
-  /** A stored source that is gone or no longer qualifies, kept selectable so the author sees and resets it. */
-  unavailableSourceId?: string;
+  /** The stored source, if any. */
+  sourceId?: string;
+  /** The stored source is gone or no longer qualifies; the chip stays so the author sees and removes it. */
+  isUnavailable: boolean;
 };
 
 /**
- * The picker for `element`, or `null` when it isn't shown: the question has no "Other" option, or no
- * earlier question could fill it and it names no source.
+ * The recall state for `element`, or `null` when there is nothing to offer: the question has no
+ * "Other" option, or no earlier question could fill it and it names no source.
  */
-export const getOtherTextSourcePicker = (
+export const getOtherTextRecall = (
   survey: TSurvey,
   element: TSurveyMultipleChoiceElement | TSurveyRankingElement
-): TOtherTextSourcePicker | null => {
-  const current = getOtherTextFrom(element);
+): TOtherTextRecall | null => {
+  const sourceId = getOtherTextFrom(element);
   const sources = getOtherTextSources(survey.blocks, element.id);
   const hasOther = element.choices.some((choice) => choice.id === OTHER_OPTION_ID);
-  if (!hasOther || (sources.length === 0 && current === undefined)) return null;
+  if (!hasOther || (sources.length === 0 && sourceId === undefined)) return null;
 
-  const isListed = current === undefined || sources.some((source) => source.id === current);
   return {
-    value: current ?? NO_OTHER_TEXT_SOURCE,
     sources,
-    ...(!isListed && { unavailableSourceId: current }),
+    sourceId,
+    isUnavailable: sourceId !== undefined && !sources.some((source) => source.id === sourceId),
   };
 };
 
-/** The `otherTextFrom` a picked value stores: the source's id, or none. */
-export const otherTextFromPickerValue = (value: string): string | undefined =>
-  value === NO_OTHER_TEXT_SOURCE ? undefined : value;
+/**
+ * Whether a key typed into the "Other" option's label opens the menu: only `@`, and only when there
+ * is a question to pick, so a survey without one keeps `@` as plain text.
+ */
+export const opensOtherTextRecall = (key: string, recall: TOtherTextRecall | null): boolean =>
+  key === "@" && (recall?.sources.length ?? 0) > 0;
 
 /**
  * What deleting a choice changes in the question's own piping: without its "Other" option there is
