@@ -4,7 +4,7 @@ import type { TResponseData } from "@formbricks/types/responses";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 
 /**
- * What the invite page receives when the open call opens its invite (ADR 0070, 0072, 0090): the survey
+ * What the invite page receives when the open call opens its invite (ADR 0093, 0095, 0090): the survey
  * without its PIN and its stored custom CSS source, the compiled CSS, the invite's Embedded Data the
  * browser reads, by storage key, and for an unfinished invite the earlier answers it continues.
  */

@@ -38,7 +38,7 @@ interface InviteSurveyProps {
 }
 
 /**
- * The live invite of an `/i/` page (ADR 0070). The page itself carries no survey and no Embedded Data, so a
+ * The live invite of an `/i/` page (ADR 0093). The page itself carries no survey and no Embedded Data, so a
  * mail scanner or a link preview that fetches it opens nothing. This makes the one call that opens the
  * invite and returns its survey, as the PIN screen gets its survey from the PIN check, then renders it like
  * every survey link, with the token on every save. An unfinished invite is continued from the earlier

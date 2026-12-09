@@ -7,7 +7,7 @@ No licence feature gates the invites API. Making, reading, changing and revoking
 
 This follows the lines that already exist: what a link survey does by itself is free, contacts are licensed, workflows are licensed. An invite is a link feature of a survey until it names a contact or is made by a workflow.
 
-Because nothing gates the invite itself, nothing can lapse for it. Its link opens, is answered and is continued whatever happens to the contacts or the workflows licence. An invite made by a workflow outlives the workflows licence. Only the contact on the response depends on a licence, at the moment the response is created (ADR 0071).
+Because nothing gates the invite itself, nothing can lapse for it. Its link opens, is answered and is continued whatever happens to the contacts or the workflows licence. An invite made by a workflow outlives the workflows licence. Only the contact on the response depends on a licence, at the moment the response is created (ADR 0094).
 
 The create call refuses a contact loudly where the response path drops it quietly, on purpose. On the response path the person stopped would be the respondent, who can't fix a licence. On the create call the caller is the customer, and an invite made without the contact they named would only show up later as responses tied to nobody.
 

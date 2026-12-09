@@ -106,7 +106,7 @@ export const createResponse = async (
 
     const prismaData = buildPrismaResponseData({ ...responseInput, data }, contact, ttc, ingestFlags);
 
-    // A response through an invite link (ADR 0071): decided again under the invite's lock, tied to it,
+    // A response through an invite link (ADR 0094): decided again under the invite's lock, tied to it,
     // and the invite's timestamps written in this same transaction.
     const { surveyInvite } = responseInput;
     if (surveyInvite) {

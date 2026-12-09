@@ -8,7 +8,7 @@ import { type TSurveyInviteAccess, type TSurveyInviteGateSurvey, decideSurveyInv
 import { type TSurveyInviteForLink, lockSurveyInvite, resolveSurveyInviteEmbeddedData } from "./link";
 
 /**
- * A response saved through an invite link (ADR 0071): the checks the save repeats under the invite's row
+ * A response saved through an invite link (ADR 0094): the checks the save repeats under the invite's row
  * lock, and the invite's Embedded Data over what the browser sent. The public response routes call these;
  * what a refusal answers is theirs.
  */
@@ -23,7 +23,7 @@ export class SurveyInviteWriteRefusedError extends Error {
 
 /**
  * A create found the invite's response already there once it held the invite's lock: another tab or a
- * retried create made it first. The route continues that response instead (ADR 0071).
+ * retried create made it first. The route continues that response instead (ADR 0094).
  */
 export class SurveyInviteResponseExistsError extends Error {
   constructor(readonly responseId: string) {
@@ -99,7 +99,7 @@ export const withoutSurveyInviteFields = (
 ): TResponseData | undefined => data && omitKeys(data, heldKeys);
 
 /**
- * The invite's Embedded Data over what the browser sent (ADR 0071, 0072): every field the invite holds takes
+ * The invite's Embedded Data over what the browser sent (ADR 0094, 0095): every field the invite holds takes
  * the invite's value, or none, never the browser's or a link parameter's; every other field keeps what the
  * ingest contract made of the browser's. The flags follow the values they describe.
  */

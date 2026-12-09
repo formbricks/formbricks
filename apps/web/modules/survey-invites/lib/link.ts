@@ -82,7 +82,7 @@ export const lockSurveyInvite = async (
 };
 
 /**
- * The first open (ADR 0070): `openedAt`, once, and the invite's Embedded Data as that same statement left
+ * The first open (ADR 0093): `openedAt`, once, and the invite's Embedded Data as that same statement left
  * it, or null when the invite is gone. Only the open call writes it, never the page request. One statement,
  * so an Embedded Data change (which locks the row and refuses once `openedAt` is set) either commits
  * before it, and its values are the ones returned, or waits and is refused: none slips in between.
@@ -157,7 +157,7 @@ export type TResolvedSurveyInviteEmbeddedData = {
 };
 
 /**
- * The invite's Embedded Data as the survey reads it now (ADR 0072): matched to the survey's fields by name
+ * The invite's Embedded Data as the survey reads it now (ADR 0095): matched to the survey's fields by name
  * as when the invite was made, then through the same ingest contract as a link parameter. A field removed
  * since is skipped; a field locked since keeps its fixed value; a value that no longer fits a changed type
  * is stored as it is and flagged. The invite itself is never rewritten.
@@ -191,7 +191,7 @@ export const resolveSurveyInviteEmbeddedData = (
 /**
  * What continuing an unfinished invite hands the browser (ADR 0090): the response's ID, its answers to
  * the survey's questions as they are now, the time spent per question and its language. Not its
- * Embedded Data, which reaches the browser only under ADR 0072, not what a Set value computed, and no
+ * Embedded Data, which reaches the browser only under ADR 0095, not what a Set value computed, and no
  * position: the survey replays its logic over the answers to find its place. The answer to a question
  * removed since is left out; it stays on the response. Null when the response is gone or finished.
  */

@@ -35,6 +35,7 @@ import { carryOverCodes } from "@formbricks/types/surveys/fill-missing-codes";
 import {
   type TUnlockedOptionText,
   describePublishedLockViolations,
+  getDateFormatLockViolations,
   getPublishedLockViolations,
 } from "@formbricks/types/surveys/published-lock";
 import {
@@ -61,6 +62,7 @@ import {
   getOrganizationByWorkspaceId,
   subscribeOrganizationMembersToSurveyResponses,
 } from "@/lib/organization/service";
+import { hasResponsesLockingDateFormats } from "@/lib/survey/date-format-lock";
 import { fillSurveyBlockCodes } from "@/lib/survey/fill-codes";
 import { isOwnPrivateSegment } from "@/lib/survey/segment-ownership";
 import type { TSurveyCreationFacts } from "@/lib/survey/visibility/creation";
@@ -892,6 +894,37 @@ const assertDefaultLanguageChangeHasNoResponses = async (
   await refuseDefaultLanguageChangeWithResponses(tx, surveyId);
 };
 
+/**
+ * ENG-3944: once the survey has responses, a stored date question keeps its order, in any status. Refused
+ * with the published lock's marker, so the editor's save toast explains it the same way.
+ *
+ * Compares against the blocks as stored under a `FOR UPDATE` lock on the survey row, not the survey read
+ * before the transaction, so a save made from a stale copy cannot restore an order another save changed.
+ * As in {@link assertDefaultLanguageChangeHasNoResponses}, that lock conflicts with the key-share lock a
+ * response insert takes, so no first response can land between this check and the write. Only a save
+ * that carries a date question takes the lock.
+ */
+const assertDateFormatsAreEditable = async (
+  tx: Prisma.TransactionClient,
+  surveyId: string,
+  updatedSurvey: TSurvey
+): Promise<void> => {
+  const sendsDateQuestion = (updatedSurvey.blocks ?? []).some((block) =>
+    block.elements.some((element) => element.type === "date")
+  );
+  if (!sendsDateQuestion) return;
+
+  await tx.$queryRaw`SELECT "id" FROM "Survey" WHERE "id" = ${surveyId} FOR UPDATE`;
+  const stored = await tx.survey.findUnique({ where: { id: surveyId }, select: { id: true, blocks: true } });
+  if (!stored) return;
+  const storedSurvey = stored as unknown as Pick<TSurvey, "id" | "blocks">;
+
+  const violations = getDateFormatLockViolations(storedSurvey, updatedSurvey);
+  if (violations.length > 0 && (await hasResponsesLockingDateFormats(storedSurvey, tx))) {
+    throw new InvalidInputError(describePublishedLockViolations(violations));
+  }
+};
+
 /** Every Embedded Data refusal a save can meet, raised before anything is written. */
 const assertEmbeddedFieldsAreStorable = async (
   embeddedFields: NonNullable<TSurvey["embeddedFields"]>,
@@ -1496,6 +1529,9 @@ export const updateSurveyInternal = async (
         // write lands only on that same revision. Two saves racing on the same read would otherwise each
         // keep only the text both replaced, and answers given with the first save's text would stop
         // matching their option. The losing save is refused, to be reloaded and made again.
+        // Last of the locks above, so it never holds the survey row while waiting on one of their advisory locks.
+        await assertDateFormatsAreEditable(tx, surveyId, updatedSurvey);
+
         await writeSurveyRow(tx, { surveyId, currentSurvey, skipValidation, data });
         await runSegmentWriteIn("afterSurveyRow", segmentWrite, tx);
 

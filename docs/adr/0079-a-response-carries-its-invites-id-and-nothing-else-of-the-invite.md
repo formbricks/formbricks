@@ -1,13 +1,13 @@
 # A response carries its invite's ID and nothing else of the invite
 
-A response that came from a survey invite is tied to it by `inviteId` (ADR 0071). Outside the invites API, that ID is the only fact about the invite that travels with the response. Its external reference, its status, its timestamps and its link stay on the invite.
+A response that came from a survey invite is tied to it by `inviteId` (ADR 0094). Outside the invites API, that ID is the only fact about the invite that travels with the response. Its external reference, its status, its timestamps and its link stay on the invite.
 
 - **The outgoing webhook body** gains `inviteId`, null when the response has no invite.
 - **The v3 responses API** returns `inviteId` on the read of one response, beside the other fields that say where a response came from (`contact`, `displayId`, `singleUseId`). The list takes an `inviteId` filter, as it takes `contactId`. This is how a caller finds an invite's response, because an invite returns no `responseId`.
 - **The v1 and v2 payloads stay as they are**, as they did for the last two fields a response gained.
 - **In the app and in Workflows** the invite's ID is one more Survey info value. The catalog of built-in response values already feeds the response card's metadata, the table's columns, the export, the filters and the @ picker, so one entry reaches all of them. A Response completed run reads the invite's ID and nothing else from the invite.
 
-The external reference does not travel, because Embedded Data already does that job. A caller who wants the order number on the response declares an Embedded Data field and sets it on the invite. The server writes it onto the response (ADR 0071), and from there it is in the webhook's `data`, the API, the table, the export, the filters and the Variables with no new code. The external reference keeps one job: asking twice for the same occasion returns the same invite (ADR 0075).
+The external reference does not travel, because Embedded Data already does that job. A caller who wants the order number on the response declares an Embedded Data field and sets it on the invite. The server writes it onto the response (ADR 0094), and from there it is in the webhook's `data`, the API, the table, the export, the filters and the Variables with no new code. The external reference keeps one job: asking twice for the same occasion returns the same invite (ADR 0075).
 
 The app shows no link, because a link is returned only to callers who can write (ADR 0077), and no status, because a response that exists already says the invite was started or completed.
 

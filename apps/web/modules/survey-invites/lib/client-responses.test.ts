@@ -32,7 +32,7 @@ vi.mock("@/modules/survey-invites/lib/link", () => ({
 }));
 
 /**
- * The public response calls with an `inviteToken` (spec 5.1, ADR 0071): the gate's decision for a create or
+ * The public response calls with an `inviteToken` (spec 5.1, ADR 0094): the gate's decision for a create or
  * an update, and what each refusal answers in the client API's format.
  */
 

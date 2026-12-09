@@ -18,7 +18,7 @@ import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 /**
  * Where a survey uses a field: in a rule, a rule before the first question, a show-if, or recall. Plain
  * code without UI imports, so the survey editor's guards and warnings and the server share it: the
- * server decides from it which of an invite's Embedded Data reaches the browser (ADR 0072), and the
+ * server decides from it which of an invite's Embedded Data reaches the browser (ADR 0095), and the
  * editor warns an author about the same fields.
  */
 
@@ -264,7 +264,7 @@ export const findReservedFieldUse = (survey: TSurvey, name: string): TUse | null
   findFieldUse(survey, "reserved", name);
 
 /**
- * Where the respondent's browser reads an Embedded Data field (ADR 0072): the first of a rule's
+ * Where the respondent's browser reads an Embedded Data field (ADR 0095): the first of a rule's
  * condition or Set value input (`logic`, also a Pre-select answer whose text recalls it), a rule before
  * the first question (`startLogic`), a show-if (`showIf`), and recall in any text the page shows. Only
  * the browser's reads: a quota and a follow-up's recipient are evaluated on the server.
@@ -309,7 +309,7 @@ const findBrowserRecallUse = (survey: TSurvey, storageKey: string): TBrowserFiel
 /**
  * Where the browser reads this field, or null when it never does. Only an ingested field is a value the
  * browser can be sent; a computed field is the browser's own and a reserved one is Survey info. The
- * server sends an invite's value for a field only when this answers (ADR 0072), and the editor's "Public
+ * server sends an invite's value for a field only when this answers (ADR 0095), and the editor's "Public
  * value" warning uses it too, so the two can't disagree.
  */
 export const findBrowserFieldUse = (

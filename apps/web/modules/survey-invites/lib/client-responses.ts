@@ -157,7 +157,7 @@ export const checkSurveyInviteUpdate = async ({
 };
 
 /**
- * The contact an invite's response gets (ADR 0071): the invite's, unless the organization has no contacts
+ * The contact an invite's response gets (ADR 0094): the invite's, unless the organization has no contacts
  * licence right now or the contact has left the workspace's contact directory. Then none: the respondent is
  * never blocked, the response stays tied to the invite, and the invite keeps its contact.
  */
@@ -175,7 +175,7 @@ export const getSurveyInviteResponseContactId = async (
 /**
  * A create for an invite whose unfinished response exists (another tab, or a create the browser sent again):
  * its answers are merged in as an update would merge them, and the call answers with the same response ID
- * (ADR 0071). For the expiry this counts as an update. The values of the fields the invite holds are left
+ * (ADR 0094). For the expiry this counts as an update. The values of the fields the invite holds are left
  * out, as on any update: the response already has the invite's.
  */
 export const continueSurveyInviteResponse = async ({

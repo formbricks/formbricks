@@ -154,7 +154,7 @@ export type TUploadFileConfig = z.infer<typeof ZUploadFileConfig>;
 
 export type TUploadFileAccess = {
   pinAuthToken?: string | null;
-  /** The survey invite whose link the survey runs on (ADR 0071): with it the PIN and single-use link don't apply. */
+  /** The survey invite whose link the survey runs on (ADR 0094): with it the PIN and single-use link don't apply. */
   inviteToken?: string | null;
   singleUseId?: string | null;
   url?: string | null;
@@ -207,7 +207,7 @@ export const ZUploadPrivateFileRequest = z
     pinAuthToken: z.string().nullish(),
     singleUseId: z.string().nullish(),
     url: z.string().nullish(),
-    // An invite link's token (ADR 0071), which stands in for the PIN and the single-use link.
+    // An invite link's token (ADR 0094), which stands in for the PIN and the single-use link.
     inviteToken: ZSurveyInviteToken.nullish(),
   })
   .superRefine((data, ctx) => {

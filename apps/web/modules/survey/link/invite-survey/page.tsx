@@ -28,7 +28,7 @@ export const generateMetadata = async (props: InviteSurveyPageProps): Promise<Me
 };
 
 /**
- * `/i/<token>`, an invite link (spec 5.1, "What a link shows", ADR 0070). The gate decides, and this page
+ * `/i/<token>`, an invite link (spec 5.1, "What a link shows", ADR 0093). The gate decides, and this page
  * request never opens the invite: a live one renders without its survey, which the page's one call to
  * `POST /api/internal/survey-invite-opens` fetches. Row 2 (a draft, archived or app survey) is the layout's
  * 404, so it shows the `/s/` not-found page; row 1 is this segment's own not-found, the invite's "link

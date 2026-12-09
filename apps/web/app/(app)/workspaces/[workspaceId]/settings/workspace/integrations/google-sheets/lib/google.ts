@@ -11,7 +11,7 @@ export const authorize = async (workspaceId: string, apiHost: string): Promise<s
     logger.error({ errorText }, "authorize: Could not fetch google sheet config");
     throw new Error("Could not create response");
   }
-  const resJSON = await res.json();
+  const resJSON: { data: { authUrl: string } } = await res.json();
   const authUrl = resJSON.data.authUrl;
   return authUrl;
 };

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { type TSurveyInviteGateInvite, type TSurveyInviteGateSurvey, decideSurveyInviteAccess } from "./gate";
 
 /**
- * The invite gate (spec 5.1, "One function decides", ADR 0070): the page, the open call and both response
+ * The invite gate (spec 5.1, "One function decides", ADR 0093): the page, the open call and both response
  * calls ask it what an invite link may do right now, so they can't disagree. The first match decides.
  */
 

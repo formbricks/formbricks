@@ -1,0 +1,7 @@
+type: string
+description: >-
+  How respondents pick the date. `calendar` (the default when absent) shows a calendar grid;
+  `dropdowns` shows Day, Month and Year selects in the order `format` gives.
+enum:
+  - calendar
+  - dropdowns

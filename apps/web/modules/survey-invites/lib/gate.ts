@@ -2,7 +2,7 @@ import { type TLinkSurveyAccessFields, isLinkSurveyServable } from "@/modules/su
 import { type TSurveyInviteTimestamps, hasSurveyInviteExpired } from "./status";
 
 /**
- * The invite gate (spec 5.1, "One function decides", ADR 0070, 0071): what an invite link may do right
+ * The invite gate (spec 5.1, "One function decides", ADR 0093, 0094): what an invite link may do right
  * now. The `/i/` page, the call that opens an invite and both public response calls ask it, so they can't
  * disagree; each maps the decision to its own screen or HTTP answer. The API and MCP operations that
  * create a response can't name an invite at all, so they never get here.
@@ -116,7 +116,7 @@ const updateCallRefusal = (
 /**
  * What a completed, revoked or expired invite allows, or null to go on. Only a revoke stops an update: an
  * expiry stops opening and starting, not finishing. A create that continues an unfinished response counts
- * as an update for the expiry (ADR 0071).
+ * as an update for the expiry (ADR 0094).
  */
 const closedInviteDecision = (
   intent: TSurveyInviteGateInput["intent"],

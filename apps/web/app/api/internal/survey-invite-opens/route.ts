@@ -5,7 +5,7 @@ import { ZSurveyInviteOpenBody } from "./schemas";
 
 /**
  * `POST /api/internal/survey-invite-opens`: the invite page's one call, which opens the invite and returns
- * its survey (ADR 0070). Unauthenticated: called from the public `/i/` page, which the survey domain
+ * its survey (ADR 0093). Unauthenticated: called from the public `/i/` page, which the survey domain
  * (`PUBLIC_URL`) serves, so the domain router allows this path there (`app/middleware/route-config.ts`).
  * No rate limit, as `/i/`, `/s/` and `/c/` have none: the token's length is the protection (ADR 0091).
  */

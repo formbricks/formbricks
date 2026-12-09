@@ -91,6 +91,9 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   OnlineUpgradeState: "authentication_or_application",
   Organization: "direct_authorization_resource",
   OrganizationBilling: "authentication_or_application",
+  // Marks a setup Checkout session as finalized, so it upgrades the organization once (ENG-7090). Written
+  // only by the server while finalizing; never read or listed for a user.
+  OrganizationSetupCheckout: "authentication_or_application",
   OutboundEmailAudit: "authentication_or_application",
   OutboundEmailAuditErasureIntent: "authentication_or_application",
   // This is a Prisma model name and a classification label, not a credential or credential value.

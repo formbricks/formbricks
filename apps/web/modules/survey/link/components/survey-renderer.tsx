@@ -49,7 +49,7 @@ interface SurveyRendererProps {
   acceptedLanguages: string[];
   responseCount?: number;
   /**
-   * The token of an `/i/` page's live invite, which the gate already let through (ADR 0070, 0071): the page
+   * The token of an `/i/` page's live invite, which the gate already let through (ADR 0093, 0094): the page
    * renders without the survey, which the invite's open call fetches, and with the token the PIN and email
    * verification don't apply.
    */
@@ -134,7 +134,7 @@ export const renderSurvey = async ({
     return <SurveyCompletedMessage singleUseMessage={survey.singleUse} workspace={workspace} />;
   }
 
-  // Handle email verification flow if enabled. An invite's token stands in for it (ADR 0071).
+  // Handle email verification flow if enabled. An invite's token stands in for it (ADR 0094).
   const { gate: verifyEmailGate, verifiedEmail } = await getVerifyEmailState({
     survey,
     verifyToken: searchParams.verify,
@@ -270,7 +270,7 @@ export const renderSurvey = async ({
 /**
  * Where email verification stands: the screen to show instead of the survey (`fishy` for a tampered
  * verification link, `verify` to ask for the email), or none with the verified address. A preview skips the
- * screen, and an invite's token stands in for verification altogether (ADR 0071).
+ * screen, and an invite's token stands in for verification altogether (ADR 0094).
  */
 async function getVerifyEmailState({
   survey,

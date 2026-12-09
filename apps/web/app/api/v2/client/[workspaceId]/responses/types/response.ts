@@ -13,7 +13,7 @@ export const ZResponseInputV2 = ZResponseInput.omit({ userId: true }).extend({
   markLowQuality: ZResponseMarkLowQuality.optional(),
   // The survey's not-shown record (ENG-6936), as on the v1 client create.
   notShown: ZResponseNotShownInput.optional(),
-  // The survey invite whose link the survey runs on (ADR 0071); see `ZSurveyInviteToken`.
+  // The survey invite whose link the survey runs on (ADR 0094); see `ZSurveyInviteToken`.
   inviteToken: ZSurveyInviteToken.nullish(),
 });
 // `TWithCalBookings` rides beside the parsed input, never in the schema: see `TResponseInput`. So does the

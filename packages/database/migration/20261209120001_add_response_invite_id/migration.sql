@@ -1,4 +1,4 @@
--- Workflows Part 3, survey invites (ENG-7789, ADR 0071). Database change 2 of the spec, first half: the
+-- Workflows Part 3, survey invites (ENG-7789, ADR 0094). Database change 2 of the spec, first half: the
 -- optional "Response"."inviteId" column and its link to the invite. Metadata only: a nullable column with no
 -- default, and a foreign key added NOT VALID, so nothing scans the responses table while this file holds its
 -- lock. No existing row has a value, so there is nothing a validation would find. The previous release never

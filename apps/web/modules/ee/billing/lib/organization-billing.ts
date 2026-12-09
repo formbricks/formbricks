@@ -18,6 +18,7 @@ import { IS_FORMBRICKS_CLOUD, WEBAPP_URL } from "@/lib/constants";
 import { capturePostHogEvent, groupIdentifyPostHog } from "@/lib/posthog";
 import { getPostHogFeatureFlag } from "@/lib/posthog/get-feature-flag";
 import { loggableError } from "@/lib/utils/loggable-error";
+import { isUniqueConstraintError } from "@/lib/utils/prisma-constraint";
 import { BILLING_SYNC_LOCK_TTL_MS, acquireOrganizationBillingLock } from "./billing-lock";
 import { getCardRefusalReason } from "./card-refusal";
 import { buildFreeTrialEndParams, getFreeTrialEndUnix, hasFreeTrialFallback } from "./free-trial-end";
@@ -1818,9 +1819,194 @@ const NO_SETUP_UPGRADE: TSetupCheckoutUpgradeResult = {
   targetPlan: null,
 };
 
+const getStripeCreatedAt = (created: number): Date => new Date(created * 1000);
+
+// Finalization runs as Stripe redirects back, right after the card is saved; a reload after a lost answer
+// or a pending 3DS step comes soon after. Older sessions are not finalized (ENG-7090).
+const SETUP_CHECKOUT_FINALIZE_WINDOW_MS = 60 * 60 * 1000;
+
+/**
+ * When the setup checkout completed. In setup mode Checkout creates the card's PaymentMethod as the
+ * customer submits it, so its creation time is the completion time; a session started long before is
+ * still accepted. Falls back to the session's own creation when the card is not expanded.
+ */
+const getSetupCheckoutCompletedAt = (session: Stripe.Checkout.Session): Date => {
+  const setupIntent = session.setup_intent;
+  const paymentMethod =
+    setupIntent && typeof setupIntent !== "string" && setupIntent.payment_method
+      ? setupIntent.payment_method
+      : null;
+  return getStripeCreatedAt(
+    paymentMethod && typeof paymentMethod !== "string" ? paymentMethod.created : session.created
+  );
+};
+
+/**
+ * Claims a setup checkout for finalization by inserting its row. The primary key makes the claim atomic:
+ * of two finalizes of one session, concurrent or not, only one inserts. False when it is already claimed.
+ */
+const claimSetupCheckout = async (organizationId: string, checkoutSessionId: string): Promise<boolean> => {
+  try {
+    await prisma.organizationSetupCheckout.create({ data: { checkoutSessionId, organizationId } });
+    return true;
+  } catch (error) {
+    if (isUniqueConstraintError(error)) return false;
+    throw error;
+  }
+};
+
+/** Gives a claim back, so a reload can finalize the session again after a failure. */
+const releaseSetupCheckout = async (organizationId: string, checkoutSessionId: string): Promise<void> => {
+  await prisma.organizationSetupCheckout.deleteMany({ where: { checkoutSessionId, organizationId } });
+};
+
+// A PaymentIntent's client secret is "<payment intent id>_secret_<secret>".
+const PAYMENT_INTENT_CLIENT_SECRET_PATTERN = /^(pi_[A-Za-z0-9]+)_secret_[A-Za-z0-9]+$/;
+
+/** States in which the billing page can still show a payment's 3D Secure step. */
+const AWAITING_AUTHENTICATION_STATUSES: ReadonlySet<Stripe.PaymentIntent.Status> = new Set([
+  "requires_action",
+  "requires_confirmation",
+]);
+
+/**
+ * Keeps the claim of a setup checkout whose upgrade payment waits for 3D Secure, and records that payment, so
+ * a reload shows the same step instead of finalizing again. Gives the claim back when the payment can't be
+ * told from the client secret, so a reload can still finalize.
+ */
+const holdSetupCheckoutForAuthentication = async (
+  organizationId: string,
+  checkoutSessionId: string,
+  clientSecret: string | null | undefined
+): Promise<void> => {
+  const pendingPaymentIntentId = clientSecret?.match(PAYMENT_INTENT_CLIENT_SECRET_PATTERN)?.[1];
+  if (!pendingPaymentIntentId) {
+    await releaseSetupCheckout(organizationId, checkoutSessionId);
+    return;
+  }
+  await prisma.organizationSetupCheckout.update({
+    where: { checkoutSessionId },
+    data: { pendingPaymentIntentId },
+  });
+};
+
+/**
+ * Answers a reload of an already claimed setup checkout. Only one whose upgrade payment still waits for
+ * 3D Secure, for this customer, gets that payment's secret back; the card and the plan are not touched again.
+ */
+const resumeClaimedSetupCheckout = async (
+  client: Stripe,
+  claim: { organizationId: string; checkoutSessionId: string; customerId: string },
+  targetPlan: Exclude<TStandardCloudPlan, "hobby">
+): Promise<TSetupCheckoutUpgradeResult> => {
+  const row = await prisma.organizationSetupCheckout.findUnique({
+    where: { checkoutSessionId: claim.checkoutSessionId },
+    select: { organizationId: true, pendingPaymentIntentId: true },
+  });
+  if (row?.organizationId !== claim.organizationId || !row.pendingPaymentIntentId) {
+    return NO_SETUP_UPGRADE;
+  }
+
+  const paymentIntent = await client.paymentIntents.retrieve(row.pendingPaymentIntentId);
+  const paymentCustomerId =
+    typeof paymentIntent.customer === "string" ? paymentIntent.customer : paymentIntent.customer?.id;
+  if (
+    paymentCustomerId !== claim.customerId ||
+    !paymentIntent.client_secret ||
+    !AWAITING_AUTHENTICATION_STATUSES.has(paymentIntent.status)
+  ) {
+    return NO_SETUP_UPGRADE;
+  }
+
+  return { mode: "immediate", clientSecret: paymentIntent.client_secret, requiresAction: true, targetPlan };
+};
+
+/**
+ * Whether the customer's default card was saved after `paymentMethod` (or in the same second), e.g. by a
+ * later checkout. A retried session must not put its older card back over it.
+ */
+const hasNewerDefaultCard = async (
+  client: Stripe,
+  customerId: string,
+  paymentMethod: Stripe.PaymentMethod
+): Promise<boolean> => {
+  const customer = await client.customers.retrieve(customerId, {
+    expand: ["invoice_settings.default_payment_method"],
+  });
+  if (!customer || customer.deleted) return false;
+  const defaultCard = customer.invoice_settings?.default_payment_method;
+  if (!defaultCard || typeof defaultCard === "string" || defaultCard.id === paymentMethod.id) return false;
+  // `created` is in whole seconds: a different default card saved in the same second is kept.
+  return defaultCard.created >= paymentMethod.created;
+};
+
+/**
+ * Makes the card a setup checkout saved the customer's default, and the replaced subscription's, unless a
+ * card saved after it is already the default.
+ */
+const attachSetupCheckoutCard = async (
+  client: Stripe,
+  session: Stripe.Checkout.Session,
+  customerId: string
+): Promise<void> => {
+  const setupIntent =
+    session.setup_intent && typeof session.setup_intent !== "string" ? session.setup_intent : null;
+  const paymentMethod = setupIntent?.payment_method;
+  const paymentMethodId = typeof paymentMethod === "string" ? paymentMethod : paymentMethod?.id;
+
+  if (paymentMethod && typeof paymentMethod !== "string") {
+    if (await hasNewerDefaultCard(client, customerId, paymentMethod)) return;
+  }
+
+  if (paymentMethodId) {
+    await client.customers.update(customerId, {
+      invoice_settings: { default_payment_method: paymentMethodId },
+    });
+    const subscriptionId = session.metadata?.subscriptionId;
+    if (subscriptionId) {
+      // A repeated finalize finds this (legacy) subscription already replaced and canceled; the card is
+      // the customer default either way, and the plan switch then no-ops on the new subscription.
+      await client.subscriptions
+        .update(subscriptionId, { default_payment_method: paymentMethodId })
+        .catch((error: unknown) => {
+          if (!isCanceledSubscriptionUpdateError(error)) throw error;
+        });
+    }
+  }
+};
+
+/** Attaches the card a claimed setup checkout saved, then applies the upgrade it carried. */
+const applyClaimedSetupCheckout = async (
+  client: Stripe,
+  session: Stripe.Checkout.Session,
+  upgrade: {
+    organizationId: string;
+    customerId: string;
+    targetPlan: Exclude<TStandardCloudPlan, "hobby">;
+    targetInterval: TCloudBillingInterval;
+  }
+) => {
+  const { organizationId, customerId, targetPlan, targetInterval } = upgrade;
+  await attachSetupCheckoutCard(client, session, customerId);
+  return await switchOrganizationToCloudPlan({
+    organizationId,
+    customerId,
+    targetPlan,
+    targetInterval,
+    replacesSubscriptionId: session.metadata?.subscriptionId,
+  });
+};
+
 /**
  * Finalizes a completed setup-mode Checkout upgrade: attaches the saved card synchronously (no
  * webhook dependency), applies the upgrade, and returns any client_secret for 3DS completion.
+ *
+ * Each session is fulfilled once (ENG-7090), so replaying an old session cannot re-attach its card or
+ * re-apply its plan change. A session completed more than an hour ago is a no-op. Otherwise the session is
+ * claimed (`OrganizationSetupCheckout`) before anything changes, and a session already claimed is a no-op.
+ * The claim is given back when finalizing fails, so a reload within the hour can finalize again. When the
+ * payment still needs 3DS the claim stays and records that payment: a reload within the hour shows the same
+ * 3DS step and changes nothing else.
  */
 export const applySetupCheckoutUpgrade = async (input: {
   organizationId: string;
@@ -1829,7 +2015,7 @@ export const applySetupCheckoutUpgrade = async (input: {
   if (!stripeClient) return NO_SETUP_UPGRADE;
 
   const session = await stripeClient.checkout.sessions.retrieve(input.checkoutSessionId, {
-    expand: ["setup_intent"],
+    expand: ["setup_intent.payment_method"],
   });
 
   if (session.metadata?.organizationId !== input.organizationId) {
@@ -1846,41 +2032,46 @@ export const applySetupCheckoutUpgrade = async (input: {
   const targetInterval: TCloudBillingInterval =
     session.metadata?.targetInterval === "yearly" ? "yearly" : "monthly";
 
+  if (Date.now() - getSetupCheckoutCompletedAt(session).getTime() > SETUP_CHECKOUT_FINALIZE_WINDOW_MS) {
+    logger.warn(
+      { organizationId: input.organizationId, checkoutSessionId: session.id },
+      "Ignoring finalize of a setup checkout older than the finalize window"
+    );
+    return NO_SETUP_UPGRADE;
+  }
+
   const customerId = typeof session.customer === "string" ? session.customer : session.customer?.id;
   if (!customerId) {
     throw new ResourceNotFoundError("stripeCustomer", input.organizationId);
   }
 
-  const setupIntent =
-    session.setup_intent && typeof session.setup_intent !== "string" ? session.setup_intent : null;
-  const paymentMethodId =
-    typeof setupIntent?.payment_method === "string"
-      ? setupIntent.payment_method
-      : setupIntent?.payment_method?.id;
-
-  if (paymentMethodId) {
-    await stripeClient.customers.update(customerId, {
-      invoice_settings: { default_payment_method: paymentMethodId },
-    });
-    const subscriptionId = session.metadata?.subscriptionId;
-    if (subscriptionId) {
-      // A repeated finalize finds this (legacy) subscription already replaced and canceled; the card is
-      // the customer default either way, and the switch below then no-ops on the new subscription.
-      await stripeClient.subscriptions
-        .update(subscriptionId, { default_payment_method: paymentMethodId })
-        .catch((error: unknown) => {
-          if (!isCanceledSubscriptionUpdateError(error)) throw error;
-        });
-    }
+  const billing = await ensureOrganizationBillingRecord(input.organizationId);
+  if (billing?.stripeCustomerId !== customerId) {
+    throw new OperationNotAllowedError("checkout_session_mismatch");
+  }
+  if (!(await claimSetupCheckout(input.organizationId, session.id))) {
+    return await resumeClaimedSetupCheckout(
+      stripeClient,
+      { organizationId: input.organizationId, checkoutSessionId: session.id, customerId },
+      targetPlan
+    );
   }
 
-  const result = await switchOrganizationToCloudPlan({
-    organizationId: input.organizationId,
-    customerId,
-    targetPlan,
-    targetInterval,
-    replacesSubscriptionId: session.metadata?.subscriptionId,
-  });
+  let result: Awaited<ReturnType<typeof switchOrganizationToCloudPlan>>;
+  try {
+    result = await applyClaimedSetupCheckout(stripeClient, session, {
+      organizationId: input.organizationId,
+      customerId,
+      targetPlan,
+      targetInterval,
+    });
+  } catch (error) {
+    await releaseSetupCheckout(input.organizationId, session.id);
+    throw error;
+  }
+  if (result.requiresAction) {
+    await holdSetupCheckoutForAuthentication(input.organizationId, session.id, result.clientSecret);
+  }
 
   return {
     mode: result.mode,

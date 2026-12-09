@@ -8,7 +8,7 @@ import {
 type TSearchParamsWithKeys = Pick<URLSearchParams, "keys" | "get">;
 
 /**
- * An invite's Embedded Data, from the call that opened it (ADR 0072), in the shape the survey takes its
+ * An invite's Embedded Data, from the call that opened it (ADR 0095), in the shape the survey takes its
  * Embedded Data: text, a number or a list of text (a true/false value is already the text "true" or
  * "false"). A record is an answer's shape, never an Embedded Data value, and is left out.
  */

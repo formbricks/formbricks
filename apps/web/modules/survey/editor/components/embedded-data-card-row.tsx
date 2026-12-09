@@ -38,7 +38,7 @@ interface EmbeddedDataCardRowProps {
   warnings: TEmbeddedFieldWarning[];
   /**
    * Where the respondent's browser reads this field, from `findBrowserFieldUse`, the function the server
-   * uses to decide which of an invite's values it sends (ADR 0072). Shown as the "Public value" icon.
+   * uses to decide which of an invite's values it sends (ADR 0095). Shown as the "Public value" icon.
    */
   browserUse: TBrowserFieldUse | null;
   onEdit: () => void;

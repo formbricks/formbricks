@@ -5,7 +5,7 @@ import type { TSurvey } from "@formbricks/types/surveys/types";
 import { findBrowserFieldUse, getBrowserReadStorageKeys } from "./field-use";
 
 /**
- * Where the browser reads an Embedded Data field (ADR 0072): the server sends an invite's value only for
+ * Where the browser reads an Embedded Data field (ADR 0095): the server sends an invite's value only for
  * these fields, and the editor's "Public value" warning shows on the same ones.
  */
 

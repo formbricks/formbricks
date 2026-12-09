@@ -3,7 +3,7 @@ import { createWorkspaceWithContactDirectory } from "@/integration/contact-direc
 import { issueSurveyInviteToken } from "@/modules/survey-invites/lib/token";
 
 /**
- * A link survey that reads its Embedded Data in each of the ways ADR 0072 tells apart, and invites on it, for
+ * A link survey that reads its Embedded Data in each of the ways ADR 0095 tells apart, and invites on it, for
  * the invite link's integration tests (spec 5.1, Testing Decisions seam 1).
  *
  * Fields: `agent` is read by block 1's rule (logic), `order` is recalled in question 2's headline, `segment`

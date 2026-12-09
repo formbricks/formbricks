@@ -336,7 +336,7 @@ export const POST = withV1ApiWrapper({
     const responseInputData: TClientResponseInput = responseInputValidation.data;
 
     // The survey sends a create to this version only with a userId, which an invite link never has, so a
-    // token here is a hand-made request: the v2 create is where an invite's response is made (ADR 0071).
+    // token here is a hand-made request: the v2 create is where an invite's response is made (ADR 0094).
     if (responseInputData.inviteToken != null) {
       return {
         response: responses.badRequestResponse(

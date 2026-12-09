@@ -46,7 +46,7 @@ export const getStoredResponseNotShown = async (
  * otherwise be overwritten or reopened (ENG-6869). Because the row is locked and unfinished here, a result
  * with `finished: true` is always this update's own false→true transition.
  *
- * A survey invite's response (ADR 0071) takes only a save that carries its invite's token, and nothing once
+ * A survey invite's response (ADR 0094) takes only a save that carries its invite's token, and nothing once
  * the invite is revoked: checked here, under the response's and then the invite's row lock, so a revoke
  * that commits after the route's own check still stops the save. `surveyInvite` is the invite the call's
  * token named, when it carried one. The invite's timestamps are written in this transaction. Throws

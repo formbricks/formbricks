@@ -7,7 +7,7 @@ So a fixed email's body may insert exactly one kind of Variable: the link of a C
 Two rules for the Create invite step whose link goes into a fixed email:
 
 - **Its extra link parameters may use payload Variables and fixed text, but no other step's output.** Parameters are visible in the URL, so an HTTP request's answer in one of them would be mailed to an address the caller picked. Enable refuses it. This is the rule the chip's Embedded Data had.
-- **Its Embedded Data may use any Variable.** The values stay on the invite and reach a browser only where the survey's own page evaluates them (ADR 0072).
+- **Its Embedded Data may use any Variable.** The values stay on the invite and reach a browser only where the survey's own page evaluates them (ADR 0095).
 
 The link can stand in an email body in two ways. Inserted with @, it is sent as a clickable address, as the chip's link was. Or it is the target of a link whose text the author typed, such as "Start the survey", set with the body toolbar's link button. That text is fixed, and the target is the step's link and nothing else: no other Variable can be a link's target, and nothing stands before or after the link in it. So whoever calls a Webhook Secret URL still picks neither the email's wording nor where its link leads. In a fixed email an invite link is the only target the button offers.
 

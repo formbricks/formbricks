@@ -6,10 +6,12 @@
     "close_enlarged_image": "Luk det forstørrede billede",
     "close_survey": "Luk undersøgelse",
     "company_logo": "Firmalogo",
+    "day": "Dag",
     "enlarge_image_of": "Forstør billede af {option}",
     "finish": "Afslut",
     "language_switch": "Sprogskift",
     "language_switch_current": "Sprog: {language}",
+    "month": "Måned",
     "next": "Næste",
     "no_results_found": "Ingen resultater fundet",
     "open_in_new_tab": "Åbn i ny fane",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "De bliver straks omdirigeret",
     "time_remaining_before_the_survey_closes": "Tid tilbage før undersøgelsen lukker",
     "welcome_video": "Velkomstkortvideo",
+    "year": "År",
     "your_feedback_is_stuck": "Din feedback sidder fast :("
   },
   "errors": {

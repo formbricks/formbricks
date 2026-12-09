@@ -6,10 +6,12 @@
     "close_enlarged_image": "Đóng ảnh phóng to",
     "close_survey": "Đóng khảo sát",
     "company_logo": "Logo Công ty",
+    "day": "Ngày",
     "enlarge_image_of": "Phóng to ảnh của {option}",
     "finish": "Hoàn tất",
     "language_switch": "Chuyển đổi ngôn ngữ",
     "language_switch_current": "Ngôn ngữ: {language}",
+    "month": "Tháng",
     "next": "Tiếp theo",
     "no_results_found": "Không tìm thấy kết quả",
     "open_in_new_tab": "Mở trong tab mới",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "Họ sẽ được chuyển hướng ngay lập tức",
     "time_remaining_before_the_survey_closes": "Thời gian còn lại trước khi khảo sát đóng",
     "welcome_video": "Video thẻ chào mừng",
+    "year": "Năm",
     "your_feedback_is_stuck": "Phản hồi của bạn bị kẹt :("
   },
   "errors": {

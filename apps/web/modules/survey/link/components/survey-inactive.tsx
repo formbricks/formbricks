@@ -19,7 +19,7 @@ export const SurveyInactive = async ({
   workspace,
 }: {
   /**
-   * `invite link invalid` and `invite link revoked` are a survey invite's (spec 5.1, ADR 0070): the first
+   * `invite link invalid` and `invite link revoked` are a survey invite's (spec 5.1, ADR 0093): the first
    * for a token that matches no invite, the second for a revoked one. Neither names the survey.
    */
   readonly status:

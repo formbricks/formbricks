@@ -1,4 +1,4 @@
--- Workflows Part 3, survey invites (ENG-7789, ADR 0071). Database change 2 of the spec, second half: the
+-- Workflows Part 3, survey invites (ENG-7789, ADR 0094). Database change 2 of the spec, second half: the
 -- unique index on "Response"."inviteId", which is what makes an invite answerable once. The column comes from
 -- the previous migration, 20261209120001_add_response_invite_id, and holds no value yet.
 --

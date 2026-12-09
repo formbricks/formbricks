@@ -91,7 +91,7 @@ const reviveLinkSurvey = (survey: TLinkSurveyJson): TSurvey => ({
 type TSurveyInviteOpenJson = Omit<TSurveyInviteOpenResource, "survey"> & { survey: TLinkSurveyJson };
 
 /**
- * Open the invite of an `/i/` page (ADR 0070): its survey (without the PIN), the compiled custom CSS, and
+ * Open the invite of an `/i/` page (ADR 0093): its survey (without the PIN), the compiled custom CSS, and
  * the invite's Embedded Data the survey reads. A link that can't be answered right now is a 404, which the
  * page answers by re-rendering.
  */

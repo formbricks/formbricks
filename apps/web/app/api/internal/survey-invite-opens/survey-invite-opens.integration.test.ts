@@ -14,7 +14,7 @@ import { getSurveyInviteLink } from "@/modules/survey/link/lib/invite-link";
 import { POST } from "./route";
 
 /**
- * Opening an invite (spec 5.1, "Opening an invite", ADR 0070, 0072) against real Postgres: the page's own
+ * Opening an invite (spec 5.1, "Opening an invite", ADR 0093, 0095) against real Postgres: the page's own
  * read opens nothing, the open call sets `openedAt` once, the order of checks, and which Embedded Data the
  * open call hands the browser.
  */

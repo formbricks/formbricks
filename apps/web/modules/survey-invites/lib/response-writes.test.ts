@@ -17,8 +17,8 @@ import {
 vi.mock("@/lib/constants", () => ({ ENCRYPTION_KEY: "a".repeat(64) }));
 
 /**
- * The checks a save through an invite link repeats under the invite's row lock (ADR 0071), and the invite's
- * Embedded Data over what the browser sent (ADR 0072).
+ * The checks a save through an invite link repeats under the invite's row lock (ADR 0094), and the invite's
+ * Embedded Data over what the browser sent (ADR 0095).
  */
 
 const survey: TSurveyInviteGateSurvey = {

@@ -21,6 +21,7 @@
         "@formbricks/jobs#build",
         "@formbricks/logger#build",
         "@formbricks/redis-config#build",
+        "@formbricks/sdk-core#build",
         "@formbricks/storage#build",
         "@formbricks/surveys#build"
       ]
@@ -145,6 +146,25 @@
       "dependsOn": ["^build"],
       "outputs": ["dist/**"]
     },
+    "@formbricks/sdk-core#build": {
+      "dependsOn": ["^build"],
+      "outputs": [
+        "dist/**",
+        "$TURBO_ROOT$/apps/web/public/js/sdk/mobile.*",
+        "$TURBO_ROOT$/apps/web/public/js/sdk/mobile-*"
+      ]
+    },
+    "@formbricks/sdk-core#test": {
+      "cache": false,
+      "dependsOn": ["@formbricks/i18n-utils#build"]
+    },
+    "@formbricks/sdk-core#test:coverage": {
+      "cache": false,
+      "dependsOn": ["@formbricks/i18n-utils#build"]
+    },
+    "@formbricks/sdk-core#typecheck": {
+      "dependsOn": ["^typecheck", "@formbricks/i18n-utils#build"]
+    },
     "@formbricks/storage#build": {
       "dependsOn": ["@formbricks/logger#build"],
       "outputs": ["dist/**"]
@@ -217,7 +237,8 @@
         "@formbricks/jobs#build",
         "@formbricks/logger#build",
         "@formbricks/storage#build",
-        "@formbricks/redis-config#build"
+        "@formbricks/redis-config#build",
+        "@formbricks/web-shell#build"
       ],
       "persistent": true
     },
@@ -231,7 +252,8 @@
         "@formbricks/jobs#build",
         "@formbricks/logger#build",
         "@formbricks/storage#build",
-        "@formbricks/redis-config#build"
+        "@formbricks/redis-config#build",
+        "@formbricks/web-shell#build"
       ],
       "persistent": true
     },
@@ -275,6 +297,29 @@
         "@formbricks/surveys#build",
         "@formbricks/redis-config#build"
       ]
+    },
+    "@formbricks/web-shell#build": {
+      "dependsOn": ["^build", "@formbricks/surveys#build"],
+      "outputs": [
+        "dist/**",
+        "$TURBO_ROOT$/apps/web/public/js/sdk/web.*",
+        "$TURBO_ROOT$/apps/web/public/js/sdk/web-debug.*"
+      ]
+    },
+    "@formbricks/web-shell#build:dev": {
+      "dependsOn": ["^build:dev", "@formbricks/sdk-core#build"],
+      "outputs": ["dist/**"]
+    },
+    "@formbricks/web-shell#test": {
+      "cache": false,
+      "dependsOn": ["@formbricks/sdk-core#build"]
+    },
+    "@formbricks/web-shell#test:coverage": {
+      "cache": false,
+      "dependsOn": ["@formbricks/sdk-core#build"]
+    },
+    "@formbricks/web-shell#typecheck": {
+      "dependsOn": ["^typecheck", "@formbricks/sdk-core#build"]
     },
     "@formbricks/workflows#build": {
       "outputs": ["dist/**"]

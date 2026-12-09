@@ -20,7 +20,7 @@ export class SurveyState {
   responseAcc: TResponseUpdate = { finished: false, data: {}, ttc: {}, variables: {} };
   singleUseId: string | null;
   pinAuthToken: string | null;
-  /** The survey invite whose link the survey runs on (ADR 0071); sent with every save. */
+  /** The survey invite whose link the survey runs on (ADR 0094); sent with every save. */
   inviteToken: string | null;
 
   constructor(surveyId: string, options: TSurveyStateOptions = {}) {

@@ -422,7 +422,7 @@ describe("ResponseQueue", () => {
     );
   });
 
-  test("an invite link's token rides on the create and on every update (ADR 0071)", async () => {
+  test("an invite link's token rides on the create and on every update (ADR 0094)", async () => {
     surveyState.inviteToken = "aB3dE5gH7jK9mN1pQ3sT5v";
     apiMock.createResponse.mockResolvedValue({ ok: true, data: { id: "newid" } });
     await queue.sendResponse(responseUpdate);

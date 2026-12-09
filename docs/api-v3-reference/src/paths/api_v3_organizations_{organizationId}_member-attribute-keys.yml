@@ -67,6 +67,7 @@ post:
       description: The created key
       headers:
         Location:
+          required: true
           schema:
             type: string
           description: The key's URL

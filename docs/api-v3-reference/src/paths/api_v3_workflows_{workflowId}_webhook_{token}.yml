@@ -96,6 +96,7 @@ post:
         Identical in every case.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
@@ -107,6 +108,7 @@ post:
       description: The body is over 100 KB.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
@@ -118,6 +120,7 @@ post:
       description: The body is not `application/json`.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID

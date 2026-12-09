@@ -22,7 +22,7 @@ const RootLayout = async ({ children }: { readonly children: React.ReactNode }) 
 
   return (
     <html lang={locale} translate="no">
-      <body className="flex h-dvh flex-col transition-all ease-in-out">
+      <body className="flex h-dvh flex-col bg-white transition-all ease-in-out">
         {/* First in the document so instrumentation-client.ts can start Sentry as early as possible. */}
         <SentryClientConfigScript nonce={nonce} />
         {/* Before any of Next's chunks can run, so it hears one that fails to load or parse (ENG-7616). */}

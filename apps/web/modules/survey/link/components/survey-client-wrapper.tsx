@@ -51,10 +51,10 @@ export interface SurveyClientWrapperProps {
   readonly TERMS_URL?: string;
   readonly IS_FORMBRICKS_CLOUD: boolean;
   readonly pinAuthToken?: string;
-  /** The survey invite's token on an `/i/` page (ADR 0071), which every save carries. */
+  /** The survey invite's token on an `/i/` page (ADR 0094), which every save carries. */
   readonly inviteToken?: string;
   /**
-   * The invite's Embedded Data the browser reads, from the call that opened it (ADR 0072). It wins over
+   * The invite's Embedded Data the browser reads, from the call that opened it (ADR 0095). It wins over
    * a link parameter of the same field. Offline support is off on an invite page.
    */
   readonly inviteEmbeddedData?: TResponseHiddenFieldValue;

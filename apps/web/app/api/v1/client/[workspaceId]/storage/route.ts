@@ -61,7 +61,7 @@ const getUploadSurveyRefusal = (
     pinAuthToken?: string | null;
     singleUseId?: string | null;
     url?: string | null;
-    /** The gate let the call's invite token through: the PIN and single-use link don't apply (ADR 0071). */
+    /** The gate let the call's invite token through: the PIN and single-use link don't apply (ADR 0094). */
     viaSurveyInvite: boolean;
   }
 ): { response: Response } | null => {
@@ -111,7 +111,7 @@ const getUploadSurveyRefusal = (
 };
 
 /**
- * An invite link's upload (ADR 0071), checked as a save through the link would be: the gate's refusal, or
+ * An invite link's upload (ADR 0094), checked as a save through the link would be: the gate's refusal, or
  * null when the call carries no token or the gate let it through.
  */
 const getUploadSurveyInviteRefusal = async (

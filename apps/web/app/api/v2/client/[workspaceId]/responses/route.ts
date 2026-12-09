@@ -254,7 +254,7 @@ const createResponseForRequest = async ({
 type TSurveyInviteCheck = Awaited<ReturnType<typeof checkSurveyInviteCreate>>;
 type TAllowedSurveyInviteCheck = Exclude<TSurveyInviteCheck, { response: Response }>;
 
-/** The gate's decision for a create that carries an invite token (ADR 0071), or null without one. */
+/** The gate's decision for a create that carries an invite token (ADR 0094), or null without one. */
 const getSurveyInviteCheck = async (
   inviteToken: string | undefined,
   survey: TResponseSurvey,
@@ -367,7 +367,7 @@ export const POST = async (request: Request, context: Context): Promise<Response
     request.headers
   );
 
-  // A survey invite's link (ADR 0071). `null` is what the survey sends when there is none.
+  // A survey invite's link (ADR 0094). `null` is what the survey sends when there is none.
   const inviteToken = responseInputData.inviteToken ?? undefined;
 
   try {
@@ -393,7 +393,7 @@ export const POST = async (request: Request, context: Context): Promise<Response
     // The same step splits a Cal element's booking record out of `data` (the stored answer stays the
     // string "booked").
     const ingestResult = applyIngestContractToResponseInput(survey, responseInputData);
-    // An invite's Embedded Data wins over the browser's and the link's (ADR 0072), so validation and quotas
+    // An invite's Embedded Data wins over the browser's and the link's (ADR 0095), so validation and quotas
     // see the invite's values.
     const embedded = applySurveyInviteEmbeddedDataToInput(
       survey,

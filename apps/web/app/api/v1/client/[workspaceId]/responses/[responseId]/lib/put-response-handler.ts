@@ -234,7 +234,7 @@ type TSurveyInviteForUpdateResult =
 
 /**
  * The invite the update's token names, checked by the gate, and the storage keys of the fields it holds,
- * which the browser can't change (ADR 0071); nothing when the update carries no token.
+ * which the browser can't change (ADR 0094); nothing when the update carries no token.
  */
 const getSurveyInviteForUpdate = async (
   responseUpdateInput: TClientResponseUpdateInput,
@@ -314,7 +314,7 @@ export const putResponseHandler = async ({
     };
   }
 
-  // A survey invite's response takes a save only with its invite's token (ADR 0071), and with it the PIN
+  // A survey invite's response takes a save only with its invite's token (ADR 0094), and with it the PIN
   // doesn't apply. The values of the fields the invite holds can't change from the browser. Without a
   // token, an invite's response is refused under its row lock in `updateResponseWithQuotaEvaluation`.
   const inviteCheck = await getSurveyInviteForUpdate(responseUpdateInput, survey, responseId, workspaceId);

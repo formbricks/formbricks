@@ -283,12 +283,16 @@ paths:
           description: Surveys retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -525,17 +529,22 @@ paths:
           description: Survey created successfully
           headers:
             Location:
+              required: true
               schema:
                 type: string
               description: Relative URL of the created survey resource.
               example: /api/v3/surveys/clsv1234567890123456789012
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -640,12 +649,16 @@ paths:
           description: Survey create payload generated successfully. The survey has not been created yet.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -938,12 +951,16 @@ paths:
           description: Validation completed. The survey document may still be invalid.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -1079,12 +1096,16 @@ paths:
           description: Survey retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -1312,12 +1333,16 @@ paths:
           description: Survey updated successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -1366,7 +1391,7 @@ paths:
           description: |-
             Unprocessable Content — the request cannot be processed against stored state. Five cases:
             1. The target survey is archived (soft-deleted) and therefore read-only; restore it before editing. The `invalid_params` entry reports `name: archivedAt` with the reason `This survey is archived. Restore it before editing.`
-            2. The patched document passed schema validation but failed a cross-reference check that requires stored state to detect: an undeclared locale key used in content, a duplicate stable id, an immutable element-id change on a published survey, a change to a question code, answer code, question type or option text of a published survey, or the deletion of an option that existed at launch (`immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text`, `immutable_option_deletion`; reverting the survey to `draft` lifts the lock), a dangling logic/jump reference, an invalid media URL, a `distribution.triggers[].actionClassId` referencing an action class that does not exist in the workspace (discover valid ids via `GET /api/v3/action-classes`), or a `targeting.filters` entry that cannot resolve in the workspace — an unknown contact-attribute key or segment, an unsupported person identifier, or an unknown device value. A survey targeted with a shared segment is refused at `name: targeting.filters` when the patch changes its filters: a shared segment is the targeting of every survey that uses it, so only the app edits it. A patch may not add a filter that nests another survey's own (private) targeting segment, and a survey whose own segment another segment nests can't change its filters. An app survey set to any status but `draft` needs a trigger of its own or a non-archived creative that opens it; with neither it is refused at `name: triggers`. The `invalid_params` array pinpoints each issue (e.g. `code: invalid_reference` with the offending `identifier`). A patch that newly *introduces* a forward reference — a recall of an answer not yet given, a logic condition reading a later block, or a `requireAnswer` target that is not in a later block — is refused with `code: misordered_reference`; a survey that already contains one stays patchable, only newly created violations are rejected. A patch that newly *introduces* a loop in the conditional logic — jumps, fallbacks and next blocks leading back on themselves, so a respondent could never reach an ending — is refused the same way, reported at the `logic` of each block a new looping step leaves ("Cyclic logic detected in block N"). A survey that already loops stays patchable, and blocks that only lead into a loop are fine.
+            2. The patched document passed schema validation but failed a cross-reference check that requires stored state to detect: an undeclared locale key used in content, a duplicate stable id, an immutable element-id change on a published survey, a change to a question code, answer code, question type or option text of a published survey, or the deletion of an option that existed at launch (`immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text`, `immutable_option_deletion`; reverting the survey to `draft` lifts the lock), a change to the order of a date question once the survey has responses (`immutable_date_format`), a dangling logic/jump reference, an invalid media URL, a `distribution.triggers[].actionClassId` referencing an action class that does not exist in the workspace (discover valid ids via `GET /api/v3/action-classes`), or a `targeting.filters` entry that cannot resolve in the workspace — an unknown contact-attribute key or segment, an unsupported person identifier, or an unknown device value. A survey targeted with a shared segment is refused at `name: targeting.filters` when the patch changes its filters: a shared segment is the targeting of every survey that uses it, so only the app edits it. A patch may not add a filter that nests another survey's own (private) targeting segment, and a survey whose own segment another segment nests can't change its filters. An app survey set to any status but `draft` needs a trigger of its own or a non-archived creative that opens it; with neither it is refused at `name: triggers`. The `invalid_params` array pinpoints each issue (e.g. `code: invalid_reference` with the offending `identifier`). A patch that newly *introduces* a forward reference — a recall of an answer not yet given, a logic condition reading a later block, or a `requireAnswer` target that is not in a later block — is refused with `code: misordered_reference`; a survey that already contains one stays patchable, only newly created violations are rejected. A patch that newly *introduces* a loop in the conditional logic — jumps, fallbacks and next blocks leading back on themselves, so a respondent could never reach an ending — is refused the same way, reported at the `logic` of each block a new looping step leaves ("Cyclic logic detected in block N"). A survey that already loops stays patchable, and blocks that only lead into a loop are fine.
 
             3. A server-owned field was echoed back with a different value — `code: read_only_field`, with the submitted value in `identifier`. Sending the value `GET` returned is always a no-op.
 
@@ -1434,12 +1459,16 @@ paths:
           description: Survey deleted successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
         '400':
           $ref: '#/components/responses/V3BadRequest'
@@ -1526,12 +1555,16 @@ paths:
           description: Blocks updated; returns the full survey resource.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -1568,7 +1601,7 @@ paths:
           description: |
             The request is well-formed but could not be applied. `invalid_params[].name` points at the operation that failed — `ops.<i>.…` — including for problems found while validating the resulting document. The one exception is a block the request did not touch: those are reported at `blocks.<i>`, where `<i>` is the block's index in the stored survey — the same index `GET` returns, even when an earlier operation inserted or removed blocks before it — because the problem is in the stored survey rather than in any operation. A `stored_survey_invalid` response uses stored-survey paths throughout for the same reason.
 
-            Common codes: `dangling_reference` (an id that is not on the survey), `duplicate_identifier` (inserting an id that already exists), `missing_required_field` (an inserted block whose `id` is present but empty — omitting `id` entirely is fine, the server generates one), `immutable_identifier` (`block.id` contradicting the op's `id`), `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text` and `immutable_option_deletion` (an op that would change a code, a question type or option text of a published survey, or delete an option that existed at launch), and `stored_survey_invalid` when the stored survey itself fails the document contract. The edit is also refused when it newly *introduces* a loop in the conditional logic — jumps, fallbacks and next blocks leading back on themselves, so a respondent could never reach an ending — reported at the `logic` of each block a new looping step leaves. A survey that already loops stays editable.
+            Common codes: `dangling_reference` (an id that is not on the survey), `duplicate_identifier` (inserting an id that already exists), `missing_required_field` (an inserted block whose `id` is present but empty — omitting `id` entirely is fine, the server generates one), `immutable_identifier` (`block.id` contradicting the op's `id`), `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text` and `immutable_option_deletion` (an op that would change a code, a question type or option text of a published survey, or delete an option that existed at launch), `immutable_date_format` (an op that would change the order of a date question once the survey has responses), and `stored_survey_invalid` when the stored survey itself fails the document contract. The edit is also refused when it newly *introduces* a loop in the conditional logic — jumps, fallbacks and next blocks leading back on themselves, so a respondent could never reach an ending — reported at the `logic` of each block a new looping step leaves. A survey that already loops stays editable.
           content:
             application/problem+json:
               schema:
@@ -1649,12 +1682,16 @@ paths:
           description: Order applied (or already matching); returns the full survey resource.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -1742,12 +1779,16 @@ paths:
           description: Survey archived successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -1823,12 +1864,16 @@ paths:
           description: Survey restored successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -1908,12 +1953,16 @@ paths:
           description: Visibility state retrieved
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -2071,12 +2120,16 @@ paths:
           description: Visibility changed, or already at the requested value
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -2735,12 +2788,16 @@ paths:
           description: Responses retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -2947,17 +3004,22 @@ paths:
           description: Response created successfully
           headers:
             Location:
+              required: true
               schema:
                 type: string
               description: Relative URL of the created response.
               example: /api/v3/responses/clrs1234567890123456789012
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -3082,12 +3144,16 @@ paths:
           description: Count retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -3181,12 +3247,16 @@ paths:
           description: Validation completed. A `200` means the check ran, **not** that the payload is valid — read `valid`.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -3281,12 +3351,16 @@ paths:
           description: Batch processed. `deleted` counts the responses actually removed, which may be fewer than the ids submitted.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -3365,12 +3439,16 @@ paths:
           description: Batch processed. `updated` counts the responses in scope that now carry the requested outcome, which may be fewer than the ids submitted.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -3428,12 +3506,16 @@ paths:
           description: Response retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -3690,12 +3772,16 @@ paths:
           description: Response updated successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -3755,12 +3841,16 @@ paths:
           description: Response deleted successfully. No body.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
         '400':
           $ref: '#/components/responses/V3BadRequest'
@@ -3842,12 +3932,16 @@ paths:
           description: Workflows retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -3946,14 +4040,19 @@ paths:
           description: Workflow created successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
             Location:
+              required: true
               schema:
                 type: string
               example: /api/v3/workflows/clworkflow000000000000000
@@ -4056,12 +4155,16 @@ paths:
           description: Workflow runs retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4115,12 +4218,16 @@ paths:
           description: Workflow run retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4161,12 +4268,16 @@ paths:
           description: Workflow retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4222,12 +4333,16 @@ paths:
           description: Workflow updated successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4248,12 +4363,16 @@ paths:
           description: Conflict — a round-tripped `updatedAt` did not match the stored workflow, so it changed since your read. None of the request's fields were written. A new secret header value it sent can already be stored only when another write landed after this request had begun writing (between its guarded claim of the workflow and its content write). Re-read the workflow and retry.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -4292,12 +4411,16 @@ paths:
           description: Workflow deleted successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
         '400':
           $ref: '#/components/responses/V3BadRequest'
@@ -4337,14 +4460,19 @@ paths:
           description: Workflow duplicated successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
             Location:
+              required: true
               schema:
                 type: string
               example: /api/v3/workflows/clworkflowcopy000000000
@@ -4534,12 +4662,16 @@ paths:
             Validation result. The request succeeded; inspect `data.ok` to see whether the workflow is ready, and `data.problems` for any issues.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4614,12 +4746,16 @@ paths:
           description: The Webhook Secret URL, last call and expected payload.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4663,12 +4799,16 @@ paths:
           description: The new Webhook Secret URL, last call and expected payload.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4766,6 +4906,7 @@ paths:
           description: Unknown workflow, archived workflow, or a wrong or regenerated token. Identical in every case.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
@@ -4777,6 +4918,7 @@ paths:
           description: The body is over 100 KB.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
@@ -4788,6 +4930,7 @@ paths:
           description: The body is not `application/json`.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
@@ -4832,12 +4975,16 @@ paths:
           description: The expected payload and its Variables.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4858,6 +5005,7 @@ paths:
           description: The payload is over 100 KB.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
@@ -4909,12 +5057,16 @@ paths:
           description: The request that was sent and the answer it got.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4935,6 +5087,7 @@ paths:
           description: The workflow has no HTTP request step with this id.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
@@ -4990,12 +5143,16 @@ paths:
           description: The expected response body and its Variables.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5016,6 +5173,7 @@ paths:
           description: The workflow has no HTTP request step with this id.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
@@ -5027,6 +5185,7 @@ paths:
           description: The body is over 100 KB.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
@@ -5070,16 +5229,21 @@ paths:
           description: The finished Test run.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Location:
+              required: true
               schema:
                 type: string
               description: The run's address, `/api/v3/workflows/runs/{runId}`.
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5100,6 +5264,7 @@ paths:
           description: The test payload is over 100 KB.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
@@ -5155,12 +5320,16 @@ paths:
           description: A page of charts
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5211,14 +5380,19 @@ paths:
           description: Chart created
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
             Location:
+              required: true
               schema:
                 type: string
               example: /api/v3/charts/clchart000000000000000001
@@ -5270,12 +5444,16 @@ paths:
           description: Field catalog
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5337,12 +5515,16 @@ paths:
           description: The field's values, in ascending order
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5410,12 +5592,16 @@ paths:
           description: The chart's rows
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5461,12 +5647,16 @@ paths:
           description: The chart
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5517,12 +5707,16 @@ paths:
           description: The updated chart
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5579,12 +5773,16 @@ paths:
           description: 'Conflict (`code: chart_in_use`) — the chart is on at least one dashboard, so nothing was deleted. `details.dashboards` lists them as `{ id, name }`.'
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -5656,12 +5854,16 @@ paths:
           description: The chart's rows
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5717,14 +5919,19 @@ paths:
           description: The copy
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
             Location:
+              required: true
               schema:
                 type: string
               example: /api/v3/charts/clchart000000000000000002
@@ -5799,12 +6006,16 @@ paths:
           description: A page of dashboards
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5853,14 +6064,19 @@ paths:
           description: Dashboard created
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
             Location:
+              required: true
               schema:
                 type: string
               example: /api/v3/dashboards/cldash00000000000000000001
@@ -5911,12 +6127,16 @@ paths:
           description: The dashboard
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5963,12 +6183,16 @@ paths:
           description: The renamed dashboard
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -6031,12 +6255,16 @@ paths:
           description: The saved dashboard
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -6057,12 +6285,16 @@ paths:
           description: 'Conflict — the dashboard changed since your read, the name is already used in the workspace, a chart appears twice on one page, or new widgets would take the dashboard past 250 widgets. Nothing was written. For a changed dashboard, `details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`: read it again and retry.'
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -6139,14 +6371,19 @@ paths:
           description: The copy
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
             Location:
+              required: true
               schema:
                 type: string
               example: /api/v3/dashboards/cldash00000000000000000002
@@ -6199,14 +6436,19 @@ paths:
           description: The new page
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
             Location:
+              required: true
               schema:
                 type: string
               example: /api/v3/dashboards/cldash00000000000000000001/pages/clpage0000000000000000001
@@ -6263,12 +6505,16 @@ paths:
           description: The updated page
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -6355,14 +6601,19 @@ paths:
           description: The new widget
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
             Location:
+              required: true
               schema:
                 type: string
               example: /api/v3/dashboards/cldash00000000000000000001/widgets/clwidget000000000000000001
@@ -6411,12 +6662,16 @@ paths:
           description: The widget
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -6466,12 +6721,16 @@ paths:
           description: The updated widget
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -6571,12 +6830,16 @@ paths:
           description: The chart's rows, narrowed by the dashboard date range and the picks
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -6597,12 +6860,16 @@ paths:
           description: Not Found — the chart is not a widget on this dashboard. Answered only to a caller who may read the dashboard.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -6620,12 +6887,16 @@ paths:
           description: The picks or date range are not valid, the saved chart no longer passes the chart query validator, or a limit is exceeded.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -6716,12 +6987,16 @@ paths:
           description: The filter's values
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -6742,12 +7017,16 @@ paths:
           description: The filter has no value list, the picks or date range are not valid, or a limit is exceeded.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -6830,12 +7109,16 @@ paths:
           description: The dashboard's embedded-data filter fields
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -6921,12 +7204,16 @@ paths:
           description: Creatives retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7083,16 +7370,21 @@ paths:
           description: Creative created
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Location:
+              required: true
               schema:
                 type: string
               description: URL of the new creative.
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7210,12 +7502,16 @@ paths:
           description: The survey's In progress creatives are paused.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7263,12 +7559,16 @@ paths:
           description: Creative retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7419,12 +7719,16 @@ paths:
           description: Creative updated
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7479,6 +7783,7 @@ paths:
           description: Creative deleted
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
@@ -7510,12 +7815,16 @@ paths:
           description: Creative archived
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7554,12 +7863,16 @@ paths:
           description: Creative restored
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7598,16 +7911,21 @@ paths:
           description: Copy created
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Location:
+              required: true
               schema:
                 type: string
               description: URL of the copy.
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7671,12 +7989,16 @@ paths:
           description: Counts retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7809,12 +8131,16 @@ paths:
           description: Action classes retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7940,12 +8266,16 @@ paths:
           description: Contact attribute keys retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -8070,12 +8400,16 @@ paths:
           description: Contacts retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -8152,12 +8486,16 @@ paths:
           description: Values retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -8269,12 +8607,16 @@ paths:
           description: Segments retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -8330,12 +8672,16 @@ paths:
           description: Tags retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -8652,12 +8998,16 @@ paths:
           description: Workspace custom CSS
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -8728,12 +9078,16 @@ paths:
           description: Workspace custom CSS saved (or unchanged)
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -8893,12 +9247,16 @@ paths:
           description: Not Found — the kit was deleted after the request checked it. A kit that is not one of the organization's answers **422** instead.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -8997,9 +9355,22 @@ paths:
           description: The created kit
           headers:
             Location:
+              required: true
               schema:
                 type: string
               description: The kit's URL.
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
           content:
             application/json:
               schema:
@@ -9233,6 +9604,7 @@ paths:
           description: The created key
           headers:
             Location:
+              required: true
               schema:
                 type: string
               description: The key's URL
@@ -9515,12 +9887,16 @@ paths:
           description: 'Conflict (`code: conflict`). A matched member or invite was removed while the batch was being applied, so nothing was saved. Retry the request; the removed email is then reported as `unknown_email`.'
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -9614,12 +9990,16 @@ paths:
           description: 'Conflict — the dataset changed since the `expectedUpdatedAt` sent, so nothing was written. `details.currentUpdatedAt` holds the current one. Retrying with the same `expectedUpdatedAt` fails again: read the access again, reconcile your changes with its conditions, and retry with its `updatedAt`.'
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -11363,6 +11743,12 @@ components:
             validation:
               $ref: '#/components/schemas/SurveyValidation'
       unevaluatedProperties: false
+    SurveyDateDisplayType:
+      type: string
+      description: How respondents pick the date. `calendar` (the default when absent) shows a calendar grid; `dropdowns` shows Day, Month and Year selects in the order `format` gives.
+      enum:
+        - calendar
+        - dropdowns
     SurveyDateElement:
       allOf:
         - $ref: '#/components/schemas/SurveyElementBase'
@@ -11384,6 +11770,8 @@ components:
                 - M-d-y
                 - d-M-y
                 - y-M-d
+            displayType:
+              $ref: '#/components/schemas/SurveyDateDisplayType'
             validation:
               $ref: '#/components/schemas/SurveyValidation'
       unevaluatedProperties: false
@@ -13068,6 +13456,7 @@ components:
             - file_unreadable
             - forbidden_identifier
             - immutable_answer_code
+            - immutable_date_format
             - immutable_identifier
             - immutable_option_deletion
             - immutable_option_text
@@ -13093,6 +13482,8 @@ components:
             `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text` and `immutable_option_deletion` come from the published-survey lock: once a survey has left `draft` (`inProgress`, `paused` or `completed`; a scheduled survey is `paused`), question codes, answer codes, question types and option text in every language are locked, and an option, matrix row or matrix column that existed when the survey was published cannot be deleted. `name` points at the offending field (at the option list for a deletion) and `identifier` is the option id, or the element id when the option is not the subject. Adding questions and options is still allowed. An option text listed in the PATCH body's `unlockedOptionTexts` may change.
 
             `reused_option_text`: on a published survey, an option was given a text that another option of the same list has, or had before it was changed, in that language. Answers are stored as the text the respondent saw, so one answer would match both options. `name` points at the text and `identifier` is the option id.
+
+            `immutable_date_format`: once a survey has responses, in any status, the order (`format`) of a date question it already stored cannot change, because earlier answers are read in that order. `name` points at the question's `format` and `identifier` is the element id. The display type can still change.
 
             `limit_exceeded`: the field is well formed but past a limit the operation states, which `reason` names together with what to change. Chart queries use it for a date range that spans more time buckets than its granularity allows; a survey PATCH uses it for an option text changed more often than a published survey keeps earlier texts for.
 
@@ -23241,12 +23632,16 @@ components:
       description: Bad Request — malformed JSON, invalid query/body/params, duplicate name, or unsupported field.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -23256,17 +23651,22 @@ components:
       description: Not authenticated (no valid session or API key).
       headers:
         WWW-Authenticate:
+          required: true
           schema:
             type: string
           example: Bearer realm="formbricks"
           description: 'Authentication scheme challenge. RFC 9110 §15.5.2 asks a 401 for a challenge "applicable to the target resource", and Bearer is applicable here because these operations accept the API key as `Authorization: Bearer <key>` as well as `x-api-key`. Session-cookie-only operations send no challenge — see `V3UnauthorizedSession`. The MCP endpoints send a richer OAuth challenge carrying `resource_metadata` and `scope`.'
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -23276,12 +23676,16 @@ components:
       description: Forbidden — no workspace access, or resource does not exist (404 not used; avoids existence leak).
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -23291,12 +23695,16 @@ components:
       description: Rate limit exceeded.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
         Retry-After:
           schema:
@@ -23310,12 +23718,16 @@ components:
       description: Internal Server Error.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -23325,12 +23737,16 @@ components:
       description: Not Found — no such brand kit, or a kit of an organization the caller is not in (an API key reaches only its own organization). Both answer the same, so kit ids can't be probed.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -23340,12 +23756,16 @@ components:
       description: 'Conflict — non-archived creatives open this survey (code `survey_has_linked_creatives`). `details.creatives` lists them. Delete them, then retry: pausing or closing a creative keeps it linked. Archived creatives never block: they are unlinked with the survey.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -23365,11 +23785,15 @@ components:
       description: 'Forbidden, one of two codes. `forbidden`: the caller cannot see the survey, **or** sees it but may not change its visibility — workspace members without ownership, team-level managers, and every API key — with the same body as any unreadable survey. `visibility_not_enabled`: the organisation lacks the RBAC / access-control entitlement, or the deployment''s readiness marker for survey visibility is not set; this answer does not depend on the survey.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -23396,11 +23820,15 @@ components:
       description: Conflict — `restricted` was requested while outbound connections depend on the survey. Remove or re-point them, then retry. `details.blockers` matches `blockers[]` from the `GET`.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -23424,11 +23852,15 @@ components:
       description: 'Unprocessable — `restricted` was requested on a survey with no owner (`owner: null`). Restricted means "the owner and the organisation''s administrators"; with no owner it would mean administrators only, which is not a state the product offers. Duplicate the survey to get a restricted copy you own.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -23448,11 +23880,15 @@ components:
             type: integer
           example: 5
         X-Request-Id:
+          required: true
           schema:
             type: string
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -23468,12 +23904,16 @@ components:
       description: Unprocessable Content — semantic validation failed or the requested lifecycle transition is invalid.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -23507,12 +23947,16 @@ components:
       description: Workflow enabled.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/json:
@@ -23527,12 +23971,16 @@ components:
       description: Conflict — an `Idempotency-Key` retry arrived while the original request was still being processed (IETF `draft-ietf-httpapi-idempotency-key-header` semantics). Retry after the original request completes to receive its stored result.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -23542,12 +23990,16 @@ components:
       description: Workflow returned successfully
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/json:
@@ -23562,9 +24014,17 @@ components:
       description: The call was accepted. `runId` is the run it started (202), the run an earlier call with the same `Idempotency-Key` started (200), or null when the workflow is a draft or disabled (202).
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
       content:
         application/json:
           schema:
@@ -23582,12 +24042,16 @@ components:
       description: 'Forbidden. `code: forbidden` when the caller has no access to the workspace, the Feedback Dataset or the resource (which may also not exist; 404 is not used, to avoid leaking existence). `code: dashboards_plan_required` when the caller is authorized but the organization does not have the Dashboards add-on or a license that includes it — checked after authorization, so a caller without access never learns the organization''s plan.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -23597,12 +24061,16 @@ components:
       description: 'Conflict (`code: conflict`) — the request clashes with the current state: a chart or dashboard name already used in the workspace, a chart already on the page, a dashboard already holding its 250 widgets or 50 pages, the last page of a dashboard, a page with no open slot left above its grid''s last row, or a dashboard changed since the `expectedUpdatedAt` the caller sent.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -23612,9 +24080,17 @@ components:
       description: 'Too Many Requests (`code: too_many_requests`). Chart data, preview and field-value lookups share one budget of 600 requests per minute per user or API key, separate from the 100 per minute of the rest of v3, so a dashboard can load every widget''s data. At most 20 of them run at once per user or key; past that the answer is 429 with `Retry-After: 1`. `Retry-After` says when to retry.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
         Retry-After:
           schema:
             type: integer
@@ -23627,12 +24103,16 @@ components:
       description: 'Bad Gateway (`code: bad_gateway`) — the chart query could not be run: the analytics engine was unreachable, refused it, or it ran longer than the one-minute limit and was stopped. The engine''s own error is never returned. Retrying later is safe; a query that timed out needs a narrower date range or grouping.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -23642,12 +24122,16 @@ components:
       description: 'Conflict (`code: conflict`) — the chart''s embedded-data fields were refused before the query ran. Either it uses rarely used fields of more than one group, which cannot be combined in one chart (remove one of them), or its fields are not available to charts yet, because they are new or the dataset''s field list could not be refreshed (retry in a few minutes). `detail` says which, and names no field.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -23657,12 +24141,16 @@ components:
       description: 'Forbidden, one of two codes. `forbidden`: the caller lacks the workspace access the operation needs, or the creative does not exist (404 is not used, so creative ids cannot be probed for existence). `creatives_not_entitled`: Creatives is not available on this instance (Formbricks Cloud, or a self-hosted license that does not include it). It is checked only after the caller''s own access, so it says nothing about a workspace the caller cannot see. A workspace that still has creatives is in wind-down: listing, reading, stats, a PATCH that sets nothing but `status` to `paused` or `completed`, pausing a survey''s creatives (`POST /api/v3/creatives/pause`), and DELETE keep working, and everything else answers this. A workspace without creatives answers it on every operation.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -23697,12 +24185,16 @@ components:
       description: Not authenticated (no valid session).
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -23712,12 +24204,16 @@ components:
       description: 'Conflict — `expectedUpdatedAt` did not match: the resource changed since your read, and nothing was written. `code` is `conflict`; `details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`, so a client can re-read and retry without guessing.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -23727,12 +24223,16 @@ components:
       description: 'Forbidden — the caller may not manage this organization''s brand kits (`code: forbidden`): not an organization owner or manager, or an API key without Access Control read (reads) or write (writes). Creating a second kit on a plan without more kits answers `brand_kits_plan_required`; setting a new favicon or link preview image without a plan that can remove branding answers `brand_kit_images_plan_required`; adding or editing custom CSS without the Scale plan on Formbricks Cloud answers `custom_css_plan_required`.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -23742,12 +24242,16 @@ components:
       description: 'Conflict — `brand_kit_name_taken` (another kit of the organization has the name), `brand_kit_in_use` (a delete while surveys, Workspace default kits or the Organization default kit use the kit) or `brand_kit_availability_in_use` (a narrowing while workspaces it would leave still use it). The in-use codes carry what uses the kit in `details` (`BrandKitUsage`); nothing was changed and nothing is reassigned: move the surveys and defaults first. `brand_kit_changed` (a patch whose `expectedUpdatedAt` is not the kit''s `updatedAt`) carries both timestamps in `details`; nothing was written: re-read the kit and retry.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -23791,12 +24295,16 @@ components:
       description: 'Forbidden. `code: forbidden` when the caller is not an Owner or Manager of the organization (or, for writes, is below the organization''s user-management floor), when an API key belongs to another organization or lacks Access Control read (reads) or write (writes), or when the key named does not exist in the organization (404 is not used, to avoid leaking existence). `code: member_attributes_plan_required` when the caller is authorized but the organization does not have Access Control and Dashboards — checked after authorization, so a caller without access never learns the organization''s plan.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -23806,12 +24314,16 @@ components:
       description: 'Conflict. `code: conflict` when the key changed since the `expectedUpdatedAt` sent (`details.currentUpdatedAt` holds the current one) or, on create, when the organization already has a key with this `key`. `code: member_attribute_key_in_use` when Dashboard Viewer access of a Feedback Dataset matches on the key, so it cannot be deleted: `details.datasets` names up to 20 of them (`id`, `name`) and `details.datasetCount` says how many there are.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -23821,12 +24333,16 @@ components:
       description: 'Forbidden. `code: forbidden` when the caller is not an Owner or Manager of the organization the resource belongs to (or, for writes, is below the organization''s user-management floor), when an API key belongs to another organization or lacks Access Control read (reads) or write (writes), or when the resource does not exist (404 is not used, to avoid leaking existence). `code: dashboard_access_plan_required` when the caller is authorized but the organization does not have Access Control and Dashboards.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:

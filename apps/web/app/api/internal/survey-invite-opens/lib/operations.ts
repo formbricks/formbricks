@@ -15,9 +15,9 @@ import type { TSurveyInviteOpenBody } from "../schemas";
 import { serializeSurveyInviteOpen } from "../serializers";
 
 /**
- * `POST /api/internal/survey-invite-opens`: open an invite (ADR 0070). Runs the gate the `/i/` page ran,
+ * `POST /api/internal/survey-invite-opens`: open an invite (ADR 0093). Runs the gate the `/i/` page ran,
  * again, and when the link is live returns the survey with the invite's Embedded Data the browser reads
- * (ADR 0072) and, for an unfinished invite, the earlier answers to continue (ADR 0090), and sets
+ * (ADR 0095) and, for an unfinished invite, the earlier answers to continue (ADR 0090), and sets
  * `openedAt` if it is empty. So the values leave the server in the request that locks
  * them, and a fetch of the page alone, by a mail scanner or a link preview, opens nothing.
  *
@@ -55,7 +55,7 @@ export async function openSurveyInviteOperation({
     serializeSurveyInviteOpen({
       survey: { ...omitCustomCssSource(survey), pin: null },
       customCss,
-      // Only what the browser reads (ADR 0072): the rest of an invite's values stay on the server.
+      // Only what the browser reads (ADR 0095): the rest of an invite's values stay on the server.
       embeddedData: pickKeys(data, getBrowserReadStorageKeys(survey)),
       continuedResponse,
     }),
