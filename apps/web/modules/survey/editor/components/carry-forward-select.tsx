@@ -11,8 +11,9 @@ import {
   getCarryForwardUpdate,
 } from "@/modules/survey/editor/lib/carry-forward";
 import { getElementPickerLabel } from "@/modules/survey/editor/lib/utils";
+import { InfoTooltip, TruncationTooltip } from "@/modules/ui/components/info-tooltip";
 import { Label } from "@/modules/ui/components/label";
-import { OptionsSwitch } from "@/modules/ui/components/options-switch";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/modules/ui/components/popover";
 import {
   Select,
   SelectContent,
@@ -20,8 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/modules/ui/components/select";
-
-type TCarryForwardMode = "off" | "on";
+import { Switch } from "@/modules/ui/components/switch";
 
 interface CarryForwardSelectProps {
   readonly localSurvey: TSurvey;
@@ -31,9 +31,10 @@ interface CarryForwardSelectProps {
 }
 
 /**
- * Carry forward (ENG-7427): which earlier question's picked options this question offers. Shown when
- * an earlier question has options to carry, or when the question carries already. The tabs turn it on
- * or off; the question to carry from is picked only once it is on.
+ * Carry forward (ENG-7427), one of the options' controls beside "Add option" and "Bulk edit": a
+ * button-sized switch with the label and an (i). Turning it on opens the popover that picks the
+ * earlier question to carry the picked options from; clicking the label opens the same popover. Shown
+ * when an earlier question has options to carry, or when the question carries already.
  */
 export const CarryForwardSelect = ({
   localSurvey,
@@ -42,62 +43,85 @@ export const CarryForwardSelect = ({
   updateElement,
 }: CarryForwardSelectProps) => {
   const { t } = useTranslation();
+  const [isOpen, setIsOpen] = useState(false);
+  // On, with no question picked yet: lives only while the popover is open. Nothing is carried until a
+  // question is chosen, so closing the popover without one switches it off again.
+  const [isPending, setIsPending] = useState(false);
   const sources = getCarryForwardSources(localSurvey, element.id);
   const current = getCarryForwardSource(localSurvey, element);
-  // "On" with no question picked yet lives only here: nothing is carried until a question is chosen.
-  const [mode, setMode] = useState<TCarryForwardMode>(current ? "on" : "off");
   if (sources.length === 0 && !current) return null;
   // A source left without options to carry still shows as the one chosen.
   const listed =
     current && !sources.some((source) => source.id === current.id) ? [...sources, current] : sources;
-  const isOn = mode === "on" || Boolean(current);
 
   const setSource = (sourceId: string | undefined) =>
     updateElement(elementIdx, getCarryForwardUpdate(localSurvey, element, sourceId, createId));
 
-  const handleModeChange = (value: string) => {
-    const nextMode = value as TCarryForwardMode;
-    setMode(nextMode);
-    if (nextMode === "off" && current) setSource(undefined);
+  const handleOpenChange = (open: boolean) => {
+    setIsOpen(open);
+    if (!open) setIsPending(false);
+  };
+
+  const handleCheckedChange = (checked: boolean) => {
+    if (checked) {
+      setIsPending(true);
+      setIsOpen(true);
+      return;
+    }
+    setIsPending(false);
+    setIsOpen(false);
+    if (current) setSource(undefined);
   };
 
   return (
-    <div className="mt-2">
-      <OptionsSwitch
-        options={[
-          { value: "off", label: t("workspace.surveys.edit.carry_forward_off") },
-          { value: "on", label: t("workspace.surveys.edit.carry_forward_on") },
-        ]}
-        currentOption={isOn ? "on" : "off"}
-        handleOptionChange={handleModeChange}
-      />
-      {isOn && (
-        <div className="mt-3">
-          <Label htmlFor={`carry-forward-${element.id}`}>
-            {t("workspace.surveys.edit.carry_forward_source")}
-          </Label>
-          <div className="mt-2">
-            <Select value={current?.id ?? ""} onValueChange={(value: string) => setSource(value)}>
-              <SelectTrigger id={`carry-forward-${element.id}`} className="w-full max-w-md overflow-hidden">
-                <SelectValue placeholder={t("workspace.surveys.edit.carry_forward_select_source")} />
-              </SelectTrigger>
-              <SelectContent>
-                {listed.map((source) => {
-                  const label = getElementPickerLabel(localSurvey, source, t);
-                  return (
-                    <SelectItem key={source.id} value={source.id} title={label}>
-                      {label}
-                    </SelectItem>
-                  );
-                })}
-              </SelectContent>
-            </Select>
-          </div>
-          {current && (
-            <p className="mt-1 text-xs text-slate-500">{t("workspace.surveys.edit.carry_forward_help")}</p>
-          )}
+    <Popover open={isOpen} onOpenChange={handleOpenChange}>
+      <PopoverAnchor asChild>
+        <div className="inline-flex h-8 items-center gap-2 rounded-md border border-primary/5 bg-secondary px-3 text-xs font-medium text-secondary-foreground">
+          <Switch
+            size="sm"
+            checked={Boolean(current) || isPending}
+            onCheckedChange={handleCheckedChange}
+            aria-label={t("workspace.surveys.edit.carry_forward")}
+          />
+          <PopoverTrigger asChild>
+            <button type="button" className="cursor-pointer">
+              {t("workspace.surveys.edit.carry_forward")}
+            </button>
+          </PopoverTrigger>
+          <InfoTooltip label={t("workspace.surveys.edit.carry_forward_help_label")}>
+            {t("workspace.surveys.edit.carry_forward_help")}
+          </InfoTooltip>
         </div>
-      )}
-    </div>
+      </PopoverAnchor>
+      <PopoverContent align="start" className="w-80">
+        <Label htmlFor={`carry-forward-${element.id}`}>
+          {t("workspace.surveys.edit.carry_forward_source")}
+        </Label>
+        <div className="mt-2">
+          <Select
+            value={current?.id ?? ""}
+            onValueChange={(value: string) => {
+              setSource(value);
+              handleOpenChange(false);
+            }}>
+            <SelectTrigger id={`carry-forward-${element.id}`} className="w-full overflow-hidden">
+              <SelectValue placeholder={t("workspace.surveys.edit.carry_forward_select_source")} />
+            </SelectTrigger>
+            <SelectContent className="max-w-md">
+              {listed.map((source) => {
+                const label = getElementPickerLabel(localSurvey, source, t);
+                return (
+                  <SelectItem key={source.id} value={source.id}>
+                    <TruncationTooltip className="block truncate" content={label} side="right">
+                      {label}
+                    </TruncationTooltip>
+                  </SelectItem>
+                );
+              })}
+            </SelectContent>
+          </Select>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 };

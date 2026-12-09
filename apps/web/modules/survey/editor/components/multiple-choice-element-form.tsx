@@ -37,8 +37,8 @@ import {
 import { findOptionUse } from "@/modules/survey/editor/lib/utils";
 import { getElementBadgeText } from "@/modules/survey/lib/element-code-label";
 import { Button } from "@/modules/ui/components/button";
+import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
 import { Label } from "@/modules/ui/components/label";
-import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 interface MultipleChoiceElementFormProps {
   readonly localSurvey: TSurvey;
@@ -282,12 +282,6 @@ export const MultipleChoiceElementForm = ({
 
       <div className="mt-3">
         <Label htmlFor="choices">{t("workspace.surveys.edit.options")}</Label>
-        <CarryForwardSelect
-          localSurvey={localSurvey}
-          element={element}
-          elementIdx={elementIdx}
-          updateElement={updateElement}
-        />
         <div className="mt-2" id="choices">
           <DndContext
             id="multi-choice-choices"
@@ -368,11 +362,10 @@ export const MultipleChoiceElementForm = ({
                   </Button>
                 );
               })}
-              <TooltipRenderer
+              <InfoTooltipRenderer
                 shouldRender={lock.isTypeLocked}
                 delayDuration={LOCK_TOOLTIP_DELAY_MS}
-                tooltipContent={t("workspace.surveys.edit.bulk_edit_locked")}
-                className="max-w-xs text-xs">
+                tooltipContent={t("workspace.surveys.edit.bulk_edit_locked")}>
                 <Button
                   size="sm"
                   variant="secondary"
@@ -381,7 +374,13 @@ export const MultipleChoiceElementForm = ({
                   onClick={() => setIsBulkEditOpen(true)}>
                   {bulkEditButtonLabel}
                 </Button>
-              </TooltipRenderer>
+              </InfoTooltipRenderer>
+              <CarryForwardSelect
+                localSurvey={localSurvey}
+                element={element}
+                elementIdx={elementIdx}
+                updateElement={updateElement}
+              />
             </div>
             <div className="flex items-center gap-1">
               {lock.isTypeLocked && <PublishedLockNotice kind="type" />}
