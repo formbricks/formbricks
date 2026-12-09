@@ -100,3 +100,29 @@ describe("attributeWritesOf", () => {
     );
   });
 });
+
+describe("blank values", () => {
+  test("stores a blank value on a number key as blank text, not as 0", () => {
+    const existing = contact("c-old", { email: "a@x.io", seats: "7" });
+    const plan = planRows(
+      [row({ email: "a@x.io", seats: "" })],
+      "email",
+      new Map([["a@x.io", [existing]]]),
+      new Set(),
+      types
+    );
+    const { rows } = attributeWritesOf(plan, keyIds, types);
+
+    expect(rows.find((r) => r.attributeKeyId === "k-seats")).toMatchObject({
+      value: "",
+      valueNumber: null,
+      valueDate: null,
+    });
+  });
+
+  test("never counts a blank userId as taken, even when another contact holds a blank one", () => {
+    const plan = planRows([row({ email: "new@x.io", userId: "" })], "email", new Map(), new Set([""]), types);
+
+    expect(plan.outcomes).toEqual([{ status: "created", contactId: expect.any(String) }]);
+  });
+});

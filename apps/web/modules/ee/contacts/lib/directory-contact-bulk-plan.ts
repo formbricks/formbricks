@@ -2,7 +2,7 @@ import "server-only";
 import { createId } from "@paralleldrive/cuid2";
 import type { TContactAttributeDataType } from "@formbricks/types/contact-attribute-key";
 import type { TContactDirectoryMatchingKey } from "@/modules/ee/contacts/directories/types";
-import { prepareAttributeColumnsForStorage } from "@/modules/ee/contacts/lib/attribute-storage";
+import { prepareLenientAttributeColumns } from "@/modules/ee/contacts/lib/attribute-storage";
 import { pickContactForRow } from "@/modules/ee/contacts/lib/contact-identity";
 import { getUniqueValueKey } from "@/modules/ee/contacts/types/contact";
 import type { TAttributeKeyUpsert, TAttributeUpsertData } from "./directory-contact-bulk-sql";
@@ -67,7 +67,7 @@ const changesOf = (
   return row.attributes.flatMap((attribute) => {
     const existing = existingByKey.get(attribute.attributeKey.key);
     if (existing === undefined) return [{ attribute }];
-    const stored = prepareAttributeColumnsForStorage(
+    const stored = prepareLenientAttributeColumns(
       attribute.value,
       types.get(attribute.attributeKey.key) ?? "string"
     ).value;
@@ -88,7 +88,10 @@ export const planRows = (
 ): TPlan => {
   const otherKey = getUniqueValueKey(identityKey);
   const takes = (attributes: { attributeKey: { key: string }; value: string }[]) =>
-    attributes.some((attr) => attr.attributeKey.key === otherKey && takenOtherValues.has(attr.value));
+    // A blank email or userId holds nothing, so it is never taken (as `uniqueValuesOf` in the single writes).
+    attributes.some(
+      (attr) => attr.attributeKey.key === otherKey && attr.value !== "" && takenOtherValues.has(attr.value)
+    );
   const plan: TPlan = { outcomes: [], applied: [], creates: [], updates: [] };
 
   for (const row of rows) {
@@ -160,7 +163,7 @@ export const attributeWritesOf = (
     { attributeKey, value }: TRowAttribute,
     existing?: TExistingAttribute
   ): TWrittenValue => {
-    const columns = prepareAttributeColumnsForStorage(value, types.get(attributeKey.key) ?? "string");
+    const columns = prepareLenientAttributeColumns(value, types.get(attributeKey.key) ?? "string");
     return {
       key: attributeKey.key,
       row: {

@@ -1,7 +1,6 @@
 import "server-only";
 import { createId } from "@paralleldrive/cuid2";
 import type { Prisma } from "@formbricks/database/prisma";
-import type { TContactAttributeDataType } from "@formbricks/types/contact-attribute-key";
 import type { TContactDirectoryMatchingKey } from "@/modules/ee/contacts/directories/types";
 import {
   whereAttributeKeysOfDirectory,
@@ -9,7 +8,7 @@ import {
 } from "@/modules/ee/contacts/lib/attribute-key-scope";
 import {
   type TAttributeStorageColumns,
-  prepareAttributeColumnsForStorage,
+  prepareLenientAttributeColumns,
 } from "@/modules/ee/contacts/lib/attribute-storage";
 import {
   type TWorkspaceContactDirectory,
@@ -97,7 +96,9 @@ const refuse = <T>(refusal: TDirectoryContactWriteRefusal): TDirectoryContactWri
  *
  * 1. the directory's row, then the workspace's row (`withWorkspaceDirectory`);
  * 2. these per-value advisory locks;
- * 3. contact rows (`FOR UPDATE`, in id order when there are several);
+ * 3. contact rows (`FOR NO KEY UPDATE`, in id order when there are several): it serializes the
+ *    contact's writers and waits for its delete (`FOR UPDATE`), but not for the `KEY SHARE` an insert
+ *    referencing the contact takes (a display, a response, an SDK attribute), which `FOR UPDATE` would block;
  * 4. the directory's key-cap lock (`countDirectoryAttributeKeysForCap`), last, by a capped bulk upsert
  *    that creates keys.
  *
@@ -137,18 +138,6 @@ const findTakenUniqueKey = async (
   }
   return null;
 };
-
-/**
- * A value's columns in lenient mode: converted to its key's type where it can be. A blank value stays
- * blank text, whatever the type: converting it would store "" on a number key as 0.
- */
-const lenientColumns = (
-  value: TDirectoryContactAttributeValue,
-  dataType: TContactAttributeDataType
-): TAttributeStorageColumns =>
-  typeof value === "string" && value.trim() === ""
-    ? { value, valueNumber: null, valueDate: null }
-    : prepareAttributeColumnsForStorage(value, dataType);
 
 type TResolvedValue = { key: string; attributeKeyId: string; columns: TAttributeStorageColumns };
 
@@ -192,7 +181,7 @@ const resolveValues = async (
       set.push({
         key,
         attributeKeyId: attributeKey.id,
-        columns: lenientColumns(value, attributeKey.dataType),
+        columns: prepareLenientAttributeColumns(value, attributeKey.dataType),
       });
       continue;
     }
@@ -315,7 +304,7 @@ export const updateDirectoryContact = async <T>({
       const [locked] = await tx.$queryRaw<{ updatedAt: Date }[]>`
         SELECT "updated_at" AS "updatedAt" FROM "Contact"
         WHERE "id" = ${contactId} AND "directoryId" = ${directory.id}
-        FOR UPDATE`;
+        FOR NO KEY UPDATE`;
       if (!locked) return refuse<{ before: T; after: T }>({ reason: "contact_not_found" });
       if (expectedUpdatedAt && locked.updatedAt.getTime() !== expectedUpdatedAt.getTime()) {
         return refuse<{ before: T; after: T }>({ reason: "stale", currentUpdatedAt: locked.updatedAt });

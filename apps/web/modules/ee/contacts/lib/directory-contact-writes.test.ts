@@ -118,7 +118,7 @@ describe("updateDirectoryContact", () => {
     await update({ email: "a@x.io" });
 
     const valueLock = statements.findIndex((sql) => sql.includes("pg_advisory_xact_lock"));
-    const rowLock = statements.findIndex((sql) => sql.includes("FOR UPDATE"));
+    const rowLock = statements.findIndex((sql) => sql.includes("FOR NO KEY UPDATE"));
     expect(valueLock).toBeGreaterThanOrEqual(0);
     expect(rowLock).toBeGreaterThan(valueLock);
   });

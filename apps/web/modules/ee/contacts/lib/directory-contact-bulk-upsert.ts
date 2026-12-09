@@ -52,7 +52,7 @@ import { upsertAttributeKeysInBatches, upsertAttributesInBatches } from "./direc
  * can't deadlock with a single-contact write: the creating workspace's directory and workspace rows
  * (`withWorkspaceDirectory`), then the advisory lock of every unique value the batch holds
  * (`lockUniqueValues`, as a create or an update takes them), then the rows of the contacts the batch
- * matches (`FOR UPDATE`, in id order, as an update locks its contact). Locking the values first also
+ * matches (`FOR NO KEY UPDATE`, in id order, as an update locks its contact). Locking the values first also
  * fixes the matched set against the writes that take those locks: a create or an update gives a contact
  * one of the batch's values only while holding its lock, so none appears after the row locks (the SDK's
  * identify and the CSV import take no value locks, as `directory-contact-writes` notes). A capped batch that creates keys then takes the
@@ -169,7 +169,7 @@ const lockMatchedContacts = async (
           AND a."value" = ANY(${identityValues}::text[])
       )
     ORDER BY c."id"
-    FOR UPDATE OF c`;
+    FOR NO KEY UPDATE OF c`;
 };
 
 type TKeyUpserts = ReturnType<typeof keysToUpsert>;
@@ -271,7 +271,7 @@ const readState = async (
   const identityValues = rows.map((row) => valueOf(row, identityKey) ?? "");
   const otherValues = rows.flatMap((row) => {
     const value = valueOf(row, otherKey);
-    return value === undefined ? [] : [value];
+    return value === undefined || value === "" ? [] : [value];
   });
   const keys = Array.from(
     new Set(rows.flatMap((row) => row.attributes.map((attr) => attr.attributeKey.key)))
