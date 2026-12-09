@@ -7,12 +7,13 @@ import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { SettingsCard } from "@/app/(app)/workspaces/[workspaceId]/settings/components/SettingsCard";
 import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import type { TFeatureAccess } from "@/modules/entitlements/lib/feature-access-types";
 import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { AlertDialog } from "@/modules/ui/components/alert-dialog";
 import { Button } from "@/modules/ui/components/button";
 import { Dialog, DialogContent, DialogTitle } from "@/modules/ui/components/dialog";
 import { Skeleton } from "@/modules/ui/components/skeleton";
-import { UpgradePrompt } from "@/modules/ui/components/upgrade-prompt";
+import { UpsellInline } from "@/modules/upsell/components/upsell-inline";
 import {
   useBrandKits,
   useCreateBrandKit,
@@ -28,9 +29,11 @@ import { BrandKitNameDialog } from "./brand-kit-name-dialog";
 
 interface BrandKitsViewProps {
   organizationId: string;
-  /** Scale on Cloud or an Enterprise licence self-hosted: more than one kit. */
-  isMultipleKitsAllowed: boolean;
-  upgradeHref: string;
+  /**
+   * Brand kits access: "on" allows more than one kit, "upsell" offers it when a second kit is asked for,
+   * "hidden" keeps the one kit every plan has without an offer.
+   */
+  brandKitsAccess: TFeatureAccess;
   isFormbricksCloud: boolean;
   /** Whether link surveys show kit favicons (`getRemoveBrandingPermission`); the cards follow it. */
   isRemoveBrandingAllowed: boolean;
@@ -46,8 +49,7 @@ type TOpenDialog =
 
 export const BrandKitsView = ({
   organizationId,
-  isMultipleKitsAllowed,
-  upgradeHref,
+  brandKitsAccess,
   isFormbricksCloud,
   isRemoveBrandingAllowed,
 }: Readonly<BrandKitsViewProps>) => {
@@ -59,12 +61,23 @@ export const BrandKitsView = ({
   const makeOrganizationDefault = useSetOrganizationDefaultBrandKit({ organizationId });
   const [openDialog, setOpenDialog] = useState<TOpenDialog>(null);
 
-  const showUpgrade = () => setOpenDialog({ kind: "upgrade" });
-  const handleNewKit = () =>
+  const isMultipleKitsAllowed = brandKitsAccess === "on";
+  // Every plan has one kit. A second one is offered only while brand kits are for sale.
+  const showUpgrade = () => {
+    if (brandKitsAccess === "upsell") {
+      setOpenDialog({ kind: "upgrade" });
+      return;
+    }
+    toast.error(t("workspace.settings.brand_kits.one_kit_on_your_plan"));
+  };
+  const handleNewKit = () => {
     // Every plan has one kit; the server decides again on create.
-    setOpenDialog(
-      !isMultipleKitsAllowed && (kits?.length ?? 0) > 0 ? { kind: "upgrade" } : { kind: "create" }
-    );
+    if (!isMultipleKitsAllowed && (kits?.length ?? 0) > 0) {
+      showUpgrade();
+      return;
+    }
+    setOpenDialog({ kind: "create" });
+  };
 
   const handleCreate = async (name: string) => {
     try {
@@ -206,19 +219,17 @@ export const BrandKitsView = ({
       {openDialog?.kind === "upgrade" && (
         <Dialog open onOpenChange={(open) => !open && setOpenDialog(null)}>
           <DialogContent>
-            <DialogTitle className="sr-only">{t("workspace.settings.brand_kits.upgrade_title")}</DialogTitle>
-            <UpgradePrompt
-              title={t("workspace.settings.brand_kits.upgrade_title")}
-              description={t("workspace.settings.brand_kits.upgrade_description")}
-              feature="brand-kits"
-              buttons={[
-                {
-                  text: isFormbricksCloud ? t("common.upgrade_plan") : t("common.request_trial_license"),
-                  href: upgradeHref,
-                },
-                { text: t("common.cancel"), onClick: () => setOpenDialog(null) },
-              ]}
-            />
+            <div className="flex flex-col gap-4">
+              <DialogTitle>{t("workspace.settings.brand_kits.upgrade_title")}</DialogTitle>
+              {/* Only owners and managers reach this page, so the upsell always carries its button. */}
+              <UpsellInline
+                feature="brand-kits"
+                organizationId={organizationId}
+                isFormbricksCloud={isFormbricksCloud}
+                isOwnerOrManager
+                description={t("workspace.settings.brand_kits.upsell_description")}
+              />
+            </div>
           </DialogContent>
         </Dialog>
       )}

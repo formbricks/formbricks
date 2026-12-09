@@ -21,7 +21,6 @@ import {
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/modules/ui/components/popover";
-import { ModalButton } from "@/modules/ui/components/upgrade-prompt";
 import { CreateWorkspaceModal } from "@/modules/workspaces/components/create-workspace-modal";
 import { WorkspaceLimitModal } from "@/modules/workspaces/components/workspace-limit-modal";
 import { useWorkspace } from "../context/workspace-context";
@@ -34,7 +33,6 @@ interface WorkspaceBreadcrumbProps {
   // Cloud Pro (ENG-7576): at the workspace limit, lead to Billing › Workspaces to add one.
   readonly addWorkspaceHref?: string;
   readonly isFormbricksCloud: boolean;
-  readonly isLicenseActive: boolean;
   readonly isNoLicense: boolean;
   readonly currentOrganizationId: string;
   readonly isAccessControlAllowed: boolean;
@@ -50,7 +48,6 @@ export const WorkspaceBreadcrumb = ({
   organizationWorkspacesLimit,
   addWorkspaceHref,
   isFormbricksCloud,
-  isLicenseActive,
   isNoLicense,
   currentOrganizationId,
   isAccessControlAllowed,
@@ -113,34 +110,6 @@ export const WorkspaceBreadcrumb = ({
     setOpenCreateWorkspaceModal(true);
   };
 
-  const getLimitModalButtons = (): [ModalButton, ModalButton] => {
-    if (isFormbricksCloud) {
-      return [
-        {
-          text: t("workspace.settings.billing.upgrade"),
-          href: `/organizations/${currentOrganizationId}/settings/billing`,
-        },
-        {
-          text: t("common.cancel"),
-          onClick: () => setOpenLimitModal(false),
-        },
-      ];
-    }
-
-    return [
-      {
-        text: t("workspace.settings.billing.upgrade"),
-        href: isLicenseActive
-          ? `/organizations/${currentOrganizationId}/settings/enterprise`
-          : "https://formbricks.com/upgrade-self-hosted-license?utm_source=formbricks-app&utm_medium=webapp&utm_campaign=upgrade_prompt_breadcrumb",
-      },
-      {
-        text: t("common.cancel"),
-        onClick: () => setOpenLimitModal(false),
-      },
-    ];
-  };
-
   return (
     <BreadcrumbItem isActive={isWorkspaceDropdownOpen}>
       <DropdownMenu onOpenChange={setIsWorkspaceDropdownOpen}>
@@ -199,8 +168,10 @@ export const WorkspaceBreadcrumb = ({
         <WorkspaceLimitModal
           open={openLimitModal}
           setOpen={setOpenLimitModal}
-          buttons={getLimitModalButtons()}
           workspaceLimit={organizationWorkspacesLimit}
+          organizationId={currentOrganizationId}
+          isFormbricksCloud={isFormbricksCloud}
+          isOwnerOrManager={isOwnerOrManager}
           showLiteLicenseTip={!isFormbricksCloud && isNoLicense}
           addWorkspaceHref={addWorkspaceHref}
         />

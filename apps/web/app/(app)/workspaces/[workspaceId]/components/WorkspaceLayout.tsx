@@ -162,7 +162,6 @@ export const WorkspaceLayout = async ({ layoutData, cookieStore, children }: Wor
               membershipRole={membership.role}
               organizationWorkspacesLimit={organizationWorkspacesLimit}
               addWorkspaceHref={addWorkspaceHref}
-              isLicenseActive={active}
               isNoLicense={status === "no-license"}
               isAccessControlAllowed={isAccessControlAllowed}
               responseCount={responseCount}
@@ -178,7 +177,6 @@ export const WorkspaceLayout = async ({ layoutData, cookieStore, children }: Wor
                 organizationWorkspacesLimit={organizationWorkspacesLimit}
                 addWorkspaceHref={addWorkspaceHref}
                 isFormbricksCloud={IS_FORMBRICKS_CLOUD}
-                isLicenseActive={active}
                 isNoLicense={status === "no-license"}
                 isOwnerOrManager={isOwnerOrManager}
                 isAccessControlAllowed={isAccessControlAllowed}

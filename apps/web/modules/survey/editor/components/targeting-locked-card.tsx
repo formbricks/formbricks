@@ -4,23 +4,18 @@ import * as Collapsible from "@radix-ui/react-collapsible";
 import { LockIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useWorkspace } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
-import { UpgradePrompt } from "@/modules/ui/components/upgrade-prompt";
+import { FeatureUpsellInline, useFeatureAccess } from "@/modules/upsell/components/feature-upsell-context";
 
-interface TargetingLockedCardProps {
-  isFormbricksCloud: boolean;
-  enterpriseLicenseRequestFormUrl: string;
-}
-
-export const TargetingLockedCard = ({
-  isFormbricksCloud,
-  enterpriseLicenseRequestFormUrl,
-}: Readonly<TargetingLockedCardProps>) => {
+/**
+ * Targeting without Contacts. While Contacts access is "upsell" the card holds the Contacts upsell; when
+ * it is hidden there is no card at all (ADR 0070).
+ */
+export const TargetingLockedCard = () => {
   const { t } = useTranslation();
-  const { workspace } = useWorkspace();
   const [open, setOpen] = useState(false);
+  const contactsAccess = useFeatureAccess("contacts");
 
-  const organizationBillingPath = `/organizations/${workspace?.organizationId}/settings/billing`;
+  if (contactsAccess !== "upsell") return null;
 
   return (
     <Collapsible.Root
@@ -44,23 +39,10 @@ export const TargetingLockedCard = ({
       </Collapsible.CollapsibleTrigger>
       <Collapsible.CollapsibleContent className="min-w-full overflow-auto">
         <hr className="text-slate-600" />
-        <div className="flex items-center justify-center">
-          <UpgradePrompt
-            title={t("workspace.surveys.edit.unlock_targeting_title")}
-            description={t("workspace.surveys.edit.unlock_targeting_description")}
-            feature="targeting"
-            buttons={[
-              {
-                text: isFormbricksCloud ? t("common.upgrade_plan") : t("common.request_trial_license"),
-                href: isFormbricksCloud ? organizationBillingPath : enterpriseLicenseRequestFormUrl,
-              },
-              {
-                text: t("common.learn_more"),
-                href: isFormbricksCloud
-                  ? organizationBillingPath
-                  : "https://formbricks.com/learn-more-self-hosting-license?utm_source=formbricks-app&utm_medium=webapp&utm_campaign=ee_lock_targeting",
-              },
-            ]}
+        <div className="p-4">
+          <FeatureUpsellInline
+            feature="contacts"
+            description={t("workspace.surveys.edit.targeting_upsell_description")}
           />
         </div>
       </Collapsible.CollapsibleContent>

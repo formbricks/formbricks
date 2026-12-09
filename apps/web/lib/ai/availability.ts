@@ -40,8 +40,7 @@ export const getAIUnavailableAction = (
   }
 
   if (reason === "not_in_plan") {
-    // Same split every other gated feature uses (see the UpgradePrompt call sites): cloud sends
-    // people to billing, self-hosted to the enterprise licence request form.
+    // Cloud sends people to billing, self-hosted to the enterprise licence request form.
     return deployment.isFormbricksCloud
       ? {
           href: organizationSettingsPath(organizationId, "billing"),

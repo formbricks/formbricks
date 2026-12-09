@@ -69,7 +69,6 @@ export interface TKitCustomCssEditor {
   setDraft: (draft: TCustomCssDraft) => void;
   validation: TCustomCssValidationState;
   mode: TCustomCssEditMode;
-  billingHref: string | null;
   hasSavedCss: boolean;
 }
 
@@ -450,13 +449,13 @@ const CustomCssPanelFields = (props: Readonly<StylingPanelsProps>) => {
       validation={customCss.validation}
       mode={customCss.mode}
       notice={
-        customCss.mode === "clear-only" ? (
-          <CustomCssPlanNotice billingHref={customCss.billingHref} hasSavedCss />
+        customCss.mode === "clear-only" && customCss.hasSavedCss ? (
+          <CustomCssPlanNotice hasSavedCss />
         ) : undefined
       }
       lockedContent={
         customCss.mode === "clear-only" && !customCss.hasSavedCss ? (
-          <CustomCssPlanNotice billingHref={customCss.billingHref} hasSavedCss={false} />
+          <CustomCssPlanNotice hasSavedCss={false} />
         ) : undefined
       }
       open

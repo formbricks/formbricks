@@ -11,7 +11,6 @@ interface TopControlBarProps {
   // Cloud Pro (ENG-7576): at the workspace limit, lead to Billing › Workspaces to add one.
   addWorkspaceHref?: string;
   isFormbricksCloud: boolean;
-  isLicenseActive: boolean;
   isNoLicense: boolean;
   isOwnerOrManager: boolean;
   isAccessControlAllowed: boolean;
@@ -26,7 +25,6 @@ export const TopControlBar = ({
   organizationWorkspacesLimit,
   addWorkspaceHref,
   isFormbricksCloud,
-  isLicenseActive,
   isNoLicense,
   isOwnerOrManager,
   isAccessControlAllowed,
@@ -47,7 +45,6 @@ export const TopControlBar = ({
         organizationWorkspacesLimit={organizationWorkspacesLimit}
         addWorkspaceHref={addWorkspaceHref}
         isFormbricksCloud={isFormbricksCloud}
-        isLicenseActive={isLicenseActive}
         isNoLicense={isNoLicense}
         isOwnerOrManager={isOwnerOrManager}
         isMembershipPending={isMembershipPending}

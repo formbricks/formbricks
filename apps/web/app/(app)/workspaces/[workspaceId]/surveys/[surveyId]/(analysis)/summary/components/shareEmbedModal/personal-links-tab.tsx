@@ -27,15 +27,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/modules/ui/components/select";
-import { UpgradePrompt } from "@/modules/ui/components/upgrade-prompt";
+import { UpsellInline } from "@/modules/upsell/components/upsell-inline";
 import { generatePersonalLinks } from "../../lib/api-client";
 
 interface PersonalLinksTabProps {
   readonly surveyId: string;
   readonly segments: TSegment[];
-  readonly isContactsEnabled: boolean;
+  /** Contacts access: "on" shows the form, "upsell" the inline upsell. The modal drops the tab when hidden. */
+  readonly contactsAccess: "on" | "upsell";
   readonly isFormbricksCloud: boolean;
-  readonly enterpriseLicenseRequestFormUrl: string;
+  readonly isOwnerOrManager: boolean;
 }
 
 interface PersonalLinksFormData {
@@ -54,9 +55,9 @@ const getTomorrow = (): Date => {
 export const PersonalLinksTab = ({
   segments,
   surveyId,
-  isContactsEnabled,
+  contactsAccess,
   isFormbricksCloud,
-  enterpriseLicenseRequestFormUrl,
+  isOwnerOrManager,
 }: PersonalLinksTabProps) => {
   const { t, i18n } = useTranslation();
   const { workspace } = useWorkspace();
@@ -148,26 +149,14 @@ export const PersonalLinksTab = ({
     ? t("workspace.surveys.share.personal_links.generating_links")
     : t("workspace.surveys.share.personal_links.generate_and_download_links");
 
-  if (!isContactsEnabled) {
+  if (contactsAccess === "upsell") {
     return (
-      <UpgradePrompt
-        title={t("workspace.surveys.share.personal_links.upgrade_prompt_title")}
-        description={t("workspace.surveys.share.personal_links.upgrade_prompt_description")}
-        feature="personal_links"
-        buttons={[
-          {
-            text: isFormbricksCloud ? t("common.upgrade_plan") : t("common.request_trial_license"),
-            href: isFormbricksCloud
-              ? `/organizations/${workspace?.organizationId}/settings/billing`
-              : enterpriseLicenseRequestFormUrl,
-          },
-          {
-            text: t("common.learn_more"),
-            href: isFormbricksCloud
-              ? `/organizations/${workspace?.organizationId}/settings/billing`
-              : "https://formbricks.com/learn-more-self-hosting-license?utm_source=formbricks-app&utm_medium=webapp&utm_campaign=ee_lock_personal_links",
-          },
-        ]}
+      <UpsellInline
+        feature="contacts"
+        organizationId={workspace?.organizationId ?? ""}
+        isFormbricksCloud={isFormbricksCloud}
+        isOwnerOrManager={isOwnerOrManager}
+        description={t("workspace.surveys.share.personal_links.upsell_description")}
       />
     );
   }

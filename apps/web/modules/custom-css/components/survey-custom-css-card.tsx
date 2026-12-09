@@ -75,17 +75,13 @@ export const SurveyCustomCssCard = ({
       mode={mode}
       savedStatus={config.surveyStatus}
       hasHeadScriptStyles={config.hasHeadScriptStyles}
-      notice={
-        isPlanLocked && hasSavedCss ? (
-          <CustomCssPlanNotice billingHref={config.billingHref} hasSavedCss />
-        ) : undefined
-      }
+      notice={isPlanLocked && hasSavedCss ? <CustomCssPlanNotice hasSavedCss /> : undefined}
       lockedContent={
         // Nothing of its own to show or clear: the inherited CSS still applies, so it stays visible.
         isPlanLocked && !hasSavedCss ? (
           <div className="flex flex-col gap-4 p-6 pt-2">
             {inherited}
-            <CustomCssPlanNotice billingHref={config.billingHref} hasSavedCss={false} />
+            <CustomCssPlanNotice hasSavedCss={false} />
           </div>
         ) : undefined
       }

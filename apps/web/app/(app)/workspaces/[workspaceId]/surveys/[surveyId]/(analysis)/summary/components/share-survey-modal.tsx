@@ -35,6 +35,7 @@ import {
   ShareViaType,
 } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/types/share";
 import { getSurveyUrl } from "@/modules/analysis/utils";
+import type { TFeatureAccess } from "@/modules/entitlements/lib/feature-access-types";
 import { Dialog, DialogContent, DialogTitle } from "@/modules/ui/components/dialog";
 import { ShareView } from "./shareEmbedModal/share-view";
 import { SuccessView } from "./shareEmbedModal/success-view";
@@ -49,13 +50,13 @@ interface ShareSurveyModalProps {
   setOpen: React.Dispatch<React.SetStateAction<boolean>>;
   user: TUser;
   segments: TSegment[];
-  isContactsEnabled: boolean;
+  contactsAccess: TFeatureAccess;
+  isOwnerOrManager: boolean;
   isFormbricksCloud: boolean;
   isReadOnly: boolean;
   canManage: boolean;
   isStorageConfigured: boolean;
   workspaceCustomScripts?: string | null;
-  enterpriseLicenseRequestFormUrl: string;
 }
 
 export const ShareSurveyModal = ({
@@ -66,13 +67,13 @@ export const ShareSurveyModal = ({
   setOpen,
   user,
   segments,
-  isContactsEnabled,
+  contactsAccess,
+  isOwnerOrManager,
   isFormbricksCloud,
   isReadOnly,
   canManage,
   isStorageConfigured,
   workspaceCustomScripts,
-  enterpriseLicenseRequestFormUrl,
 }: Readonly<ShareSurveyModalProps>) => {
   const [surveyUrl, setSurveyUrl] = useState<string>(getSurveyUrl(survey, publicDomain, "default"));
   const [showView, setShowView] = useState<ModalView>(modalView);
@@ -109,9 +110,9 @@ export const ShareSurveyModal = ({
           <PersonalLinksTab
             surveyId={survey.id}
             segments={segments}
-            isContactsEnabled={isContactsEnabled}
+            contactsAccess={contactsAccess === "on" ? "on" : "upsell"}
             isFormbricksCloud={isFormbricksCloud}
-            enterpriseLicenseRequestFormUrl={enterpriseLicenseRequestFormUrl}
+            isOwnerOrManager={isOwnerOrManager}
           />
         ),
         disabled: survey.singleUse?.enabled,
@@ -201,12 +202,16 @@ export const ShareSurveyModal = ({
       },
     ];
 
+    // Personal links need Contacts: no tab at all while Contacts is hidden (ADR 0072).
+    const visibleTabs =
+      contactsAccess === "hidden" ? tabs.filter((tab) => tab.id !== ShareViaType.PERSONAL_LINKS) : tabs;
+
     // Filter out tabs that should not be shown on Formbricks Cloud
     return isFormbricksCloud
-      ? tabs.filter(
+      ? visibleTabs.filter(
           (tab) => tab.id !== ShareSettingsType.PRETTY_URL && tab.id !== ShareSettingsType.CUSTOM_HTML
         )
-      : tabs;
+      : visibleTabs;
   }, [
     t,
     survey,
@@ -216,12 +221,12 @@ export const ShareSurveyModal = ({
     isReadOnly,
     canManage,
     segments,
-    isContactsEnabled,
+    contactsAccess,
+    isOwnerOrManager,
     isFormbricksCloud,
     email,
     isStorageConfigured,
     workspaceCustomScripts,
-    enterpriseLicenseRequestFormUrl,
   ]);
 
   const getDefaultActiveId = useCallback(() => {

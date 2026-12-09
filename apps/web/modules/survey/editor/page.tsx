@@ -4,8 +4,8 @@ import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { type TSurvey } from "@formbricks/types/surveys/types";
 import {
   DEFAULT_LOCALE,
-  ENTERPRISE_LICENSE_REQUEST_FORM_URL,
   IS_FORMBRICKS_CLOUD,
+  IS_RECAPTCHA_CONFIGURED,
   IS_STORAGE_CONFIGURED,
   MAIL_FROM,
   SURVEY_BG_COLORS,
@@ -19,7 +19,6 @@ import { getSurveyBrandKit } from "@/modules/brand-kits/lib/service";
 import { getCustomCssSource } from "@/modules/custom-css/components/lib/draft";
 import { hasStylesInHeadScripts } from "@/modules/custom-css/components/lib/hints";
 import { type TSurveyCustomCssEditorConfig } from "@/modules/custom-css/components/types";
-import { getCustomCssPlanAllowed } from "@/modules/custom-css/lib/access";
 import { getCustomCssHealth, toDeliveredCustomCss } from "@/modules/custom-css/lib/delivery";
 import { parseStoredCustomCss } from "@/modules/custom-css/lib/service";
 import { getContactAttributeKeys } from "@/modules/ee/contacts/lib/contact-attribute-keys";
@@ -34,6 +33,8 @@ import {
   getIsWorkflowsEnabled,
 } from "@/modules/ee/license-check/lib/utils";
 import { getQuotas } from "@/modules/ee/quotas/lib/quotas";
+import { getFeatureAccessMap } from "@/modules/entitlements/lib/feature-access";
+import { getEditorFeatureAccess } from "@/modules/survey/editor/lib/editor-feature-access";
 import { getOtherDirectorySegmentId } from "@/modules/survey/editor/lib/segment-directory";
 import { getTeamMemberDetails } from "@/modules/survey/editor/lib/team";
 import { getUserEmail } from "@/modules/survey/editor/lib/user";
@@ -89,6 +90,8 @@ export const SurveyEditorPage = async (props: {
     workspacePermission,
     workspace,
     organization,
+    isOwner,
+    isManager,
   } = await getSurveyAuth(params.workspaceId, params.surveyId);
 
   const t = await getTranslate();
@@ -143,7 +146,7 @@ export const SurveyEditorPage = async (props: {
     isExternalUrlsAllowed,
     isUserTargetingAllowed,
     isWorkflowsAllowed,
-    isCustomCssPlanAllowed,
+    featureAccess,
     canEditBrandKits,
   ] = await Promise.all([
     getSurveyFollowUpsPermission(workspaceWithTeamIds.organizationId),
@@ -153,7 +156,7 @@ export const SurveyEditorPage = async (props: {
     getIsContactsEnabled(workspaceWithTeamIds.organizationId),
     // Drives the Follow-ups deprecation: the tab only survives where Workflows cannot replace it.
     getIsWorkflowsEnabled(workspaceWithTeamIds.organizationId),
-    getCustomCssPlanAllowed(workspaceWithTeamIds.organizationId),
+    getFeatureAccessMap(workspaceWithTeamIds.organizationId),
     // The Styling tab links owners and managers to the kit's editor.
     canManageBrandKits({ type: "user", id: session.user.id }, workspaceWithTeamIds.organizationId),
   ]);
@@ -190,7 +193,7 @@ export const SurveyEditorPage = async (props: {
     survey,
     workspaceHeadScripts: workspaceWithTeamIds.customHeadScripts,
     organizationId: workspaceWithTeamIds.organizationId,
-    planAllowed: isCustomCssPlanAllowed,
+    planAllowed: featureAccess["custom-css"] === "on",
   });
 
   return (
@@ -225,7 +228,14 @@ export const SurveyEditorPage = async (props: {
       quotas={quotas}
       isExternalUrlsAllowed={isExternalUrlsAllowed}
       publicDomain={publicDomain}
-      enterpriseLicenseRequestFormUrl={ENTERPRISE_LICENSE_REQUEST_FORM_URL}
+      featureUpsell={{
+        featureAccess: getEditorFeatureAccess(featureAccess, {
+          isRecaptchaConfigured: IS_RECAPTCHA_CONFIGURED,
+        }),
+        organizationId: workspaceWithTeamIds.organizationId,
+        isFormbricksCloud: IS_FORMBRICKS_CLOUD,
+        isOwnerOrManager: isOwner || isManager,
+      }}
       surveyVisibilityGate={surveyVisibilityGate}
       visibility={visibility}
       surveyAccess={surveyAccess}
@@ -261,7 +271,6 @@ const getSurveyCustomCssEditorConfig = async (params: {
 
   return {
     planAllowed: params.planAllowed,
-    billingHref: IS_FORMBRICKS_CLOUD ? `/organizations/${params.organizationId}/settings/billing` : null,
     hasHeadScriptStyles:
       !IS_FORMBRICKS_CLOUD &&
       (hasStylesInHeadScripts(params.workspaceHeadScripts) ||
