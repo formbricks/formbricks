@@ -5026,7 +5026,7 @@
         "follow_ups_new": "Nuevo seguimiento",
         "follow_ups_restricted_description": "Haz esta encuesta visible para {workspace} para usar seguimientos.",
         "follow_ups_restricted_title": "Las encuestas restringidas no pueden enviar seguimientos",
-        "follow_ups_upsell_description": "Estos mensajes de seguimiento están en pausa. Vuelve a enviarlos con Formbricks Pro.",
+        "follow_ups_upsell_description": "Envía un correo electrónico después de cada respuesta con Formbricks Pro.",
         "formbricks_sdk_is_not_connected": "El SDK de Formbricks no está conectado",
         "four_points": "4 puntos",
         "heading": "Encabezado",

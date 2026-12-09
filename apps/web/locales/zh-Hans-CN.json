@@ -5026,7 +5026,7 @@
         "follow_ups_new": "新的跟进",
         "follow_ups_restricted_description": "将此问卷设为对 {workspace} 可见，以使用后续跟进功能。",
         "follow_ups_restricted_title": "受限问卷无法发送后续跟进",
-        "follow_ups_upsell_description": "这些后续跟进已暂停。升级至 Formbricks Pro 即可恢复发送。",
+        "follow_ups_upsell_description": "使用 Formbricks Pro，在每次收到答复后发送一封电子邮件。",
         "formbricks_sdk_is_not_connected": "Formbricks SDK 未连接",
         "four_points": "4 分",
         "heading": "标题",

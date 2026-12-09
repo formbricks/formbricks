@@ -5026,7 +5026,7 @@
         "follow_ups_new": "Follow-up nou",
         "follow_ups_restricted_description": "Fă acest sondaj vizibil pentru {workspace} ca să poți folosi follow-up-uri.",
         "follow_ups_restricted_title": "Sondajele cu acces restricționat nu pot trimite follow-up-uri",
-        "follow_ups_upsell_description": "Aceste mesaje de urmărire sunt suspendate. Reia trimiterea lor cu Formbricks Pro.",
+        "follow_ups_upsell_description": "Trimite un e-mail după fiecare răspuns cu Formbricks Pro.",
         "formbricks_sdk_is_not_connected": "SDK Formbricks nu este conectat",
         "four_points": "4 puncte",
         "heading": "Titlu",

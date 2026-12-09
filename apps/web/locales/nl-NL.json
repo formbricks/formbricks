@@ -5026,7 +5026,7 @@
         "follow_ups_new": "Nieuw vervolg",
         "follow_ups_restricted_description": "Maak deze enquête zichtbaar voor {workspace} om follow-ups te gebruiken.",
         "follow_ups_restricted_title": "Beperkte enquêtes kunnen geen follow-ups versturen",
-        "follow_ups_upsell_description": "Deze vervolgberichten zijn gepauzeerd. Verstuur ze weer met Formbricks Pro.",
+        "follow_ups_upsell_description": "Stuur na elke reactie een e-mail met Formbricks Pro.",
         "formbricks_sdk_is_not_connected": "Formbricks SDK is niet verbonden",
         "four_points": "4 punten",
         "heading": "Rubriek",

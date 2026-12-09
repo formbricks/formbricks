@@ -5026,7 +5026,7 @@
         "follow_ups_new": "Novo acompanhamento",
         "follow_ups_restricted_description": "Torna este inquérito visível para {workspace} para usar acompanhamentos.",
         "follow_ups_restricted_title": "Inquéritos restritos não podem enviar acompanhamentos",
-        "follow_ups_upsell_description": "Estas mensagens de acompanhamento estão em pausa. Volta a enviá-las com o Formbricks Pro.",
+        "follow_ups_upsell_description": "Envia um e-mail após cada resposta com o Formbricks Pro.",
         "formbricks_sdk_is_not_connected": "O SDK do Formbricks não está conectado",
         "four_points": "4 pontos",
         "heading": "Cabeçalho",

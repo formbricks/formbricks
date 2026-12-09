@@ -5026,7 +5026,7 @@
         "follow_ups_new": "New follow-up",
         "follow_ups_restricted_description": "Make this survey visible to {workspace} to use follow-ups.",
         "follow_ups_restricted_title": "Restricted surveys can't send follow-ups",
-        "follow_ups_upsell_description": "These follow-ups are paused. Send them again with Formbricks Pro.",
+        "follow_ups_upsell_description": "Send an email after each response with Formbricks Pro.",
         "formbricks_sdk_is_not_connected": "Formbricks SDK is not connected",
         "four_points": "4 points",
         "heading": "Heading",

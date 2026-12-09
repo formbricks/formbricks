@@ -5026,7 +5026,7 @@
         "follow_ups_new": "Neues Follow-up",
         "follow_ups_restricted_description": "Mache diese Umfrage für {workspace} sichtbar, um Follow-ups zu verwenden.",
         "follow_ups_restricted_title": "Eingeschränkte Umfragen können keine Follow-ups versenden",
-        "follow_ups_upsell_description": "Diese Folgenachrichten sind pausiert. Mit Formbricks Pro kannst du sie wieder versenden.",
+        "follow_ups_upsell_description": "Sende mit Formbricks Pro nach jeder Antwort eine E-Mail.",
         "formbricks_sdk_is_not_connected": "Formbricks SDK ist nicht verbunden",
         "four_points": "4 Punkte",
         "heading": "Überschrift",

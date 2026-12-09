@@ -5026,7 +5026,7 @@
         "follow_ups_new": "Ny uppföljning",
         "follow_ups_restricted_description": "Gör den här enkäten synlig för {workspace} för att använda uppföljningar.",
         "follow_ups_restricted_title": "Begränsade enkäter kan inte skicka uppföljningar",
-        "follow_ups_upsell_description": "De här uppföljningarna är pausade. Börja skicka dem igen med Formbricks Pro.",
+        "follow_ups_upsell_description": "Skicka ett mejl efter varje svar med Formbricks Pro.",
         "formbricks_sdk_is_not_connected": "Formbricks SDK är inte anslutet",
         "four_points": "4 poäng",
         "heading": "Rubrik",

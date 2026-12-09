@@ -5026,7 +5026,7 @@
         "follow_ups_new": "Új utókövetés",
         "follow_ups_restricted_description": "Tegye ezt a felmérést láthatóvá a következő munkaterület számára: {workspace}, hogy követő üzeneteket küldhessen.",
         "follow_ups_restricted_title": "A korlátozott felmérések nem küldhetnek követő üzeneteket",
-        "follow_ups_upsell_description": "Ezen utókövető üzenetek küldése jelenleg szünetel. Folytassa küldésüket a Formbricks Pro használatával.",
+        "follow_ups_upsell_description": "A Formbricks Pro használatával minden egyes válasz beérkezését követően e-mailt küldhet.",
         "formbricks_sdk_is_not_connected": "A Formbricks SDK nincs csatlakoztatva",
         "four_points": "4 pont",
         "heading": "Címsor",

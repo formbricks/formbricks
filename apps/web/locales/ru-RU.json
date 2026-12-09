@@ -5026,7 +5026,7 @@
         "follow_ups_new": "Новый фоллоу-ап",
         "follow_ups_restricted_description": "Сделай этот опрос видимым для {workspace}, чтобы использовать продолжения.",
         "follow_ups_restricted_title": "Ограниченные опросы не могут отправлять продолжения",
-        "follow_ups_upsell_description": "Отправка этих последующих сообщений приостановлена. Возобнови её с Formbricks Pro.",
+        "follow_ups_upsell_description": "Отправляй электронное письмо после каждого ответа с Formbricks Pro.",
         "formbricks_sdk_is_not_connected": "Formbricks SDK не подключён",
         "four_points": "4 балла",
         "heading": "Заголовок",

@@ -5026,7 +5026,7 @@
         "follow_ups_new": "新しいフォローアップ",
         "follow_ups_restricted_description": "フォローアップを使用するには、このアンケートを{workspace}に表示するように設定してください。",
         "follow_ups_restricted_title": "制限付きアンケートはフォローアップを送信できません",
-        "follow_ups_upsell_description": "これらのフォローアップは一時停止中です。Formbricks Proで送信を再開できます。",
+        "follow_ups_upsell_description": "Formbricks Proなら、回答が届くたびにメールを送信できます。",
         "formbricks_sdk_is_not_connected": "Formbricks SDKが接続されていません",
         "four_points": "4点",
         "heading": "見出し",

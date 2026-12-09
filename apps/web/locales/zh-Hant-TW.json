@@ -5026,7 +5026,7 @@
         "follow_ups_new": "新增後續追蹤",
         "follow_ups_restricted_description": "將此問卷設為對 {workspace} 可見，以使用後續追蹤功能。",
         "follow_ups_restricted_title": "受限問卷無法傳送後續追蹤",
-        "follow_ups_upsell_description": "這些後續訊息已暫停傳送。升級至 Formbricks Pro 即可恢復傳送。",
+        "follow_ups_upsell_description": "使用 Formbricks Pro，在每次收到回覆後傳送電子郵件。",
         "formbricks_sdk_is_not_connected": "Formbricks SDK 未連線",
         "four_points": "4 分",
         "heading": "標題",

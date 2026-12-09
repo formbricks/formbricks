@@ -5026,7 +5026,7 @@
         "follow_ups_new": "Yeni takip",
         "follow_ups_restricted_description": "Takip anketlerini kullanmak için bu anketi {workspace} için görünür yap.",
         "follow_ups_restricted_title": "Kısıtlı anketler takip anketi gönderemez",
-        "follow_ups_upsell_description": "Bu takip mesajları duraklatıldı. Formbricks Pro ile yeniden gönder.",
+        "follow_ups_upsell_description": "Formbricks Pro ile her yanıttan sonra bir e-posta gönder.",
         "formbricks_sdk_is_not_connected": "Formbricks SDK bağlı değil",
         "four_points": "4 puan",
         "heading": "Başlık",
