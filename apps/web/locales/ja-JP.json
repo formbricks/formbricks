@@ -4092,7 +4092,7 @@
         "your_license": "ご利用中のライセンス"
       },
       "feature_access": {
-        "experience_suite_description": "大規模な組織向けに、フィードバック、ダッシュボード、ワークフロー、エンタープライズ向け管理機能を統合。担当者によるサポートとSLAも付いています。",
+        "experience_suite_description": "大規模な組織向けに、フィードバック、ダッシュボード、ワークフロー、ロール、監査ログ、データ保持を一元化。担当者によるサポートとサービスレベル契約（SLA）も含まれます。",
         "experience_suite_title": "Experience Suite",
         "included": "含まれています",
         "module_list_access": "アクセス",
