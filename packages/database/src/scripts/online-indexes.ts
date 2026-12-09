@@ -52,6 +52,10 @@ export const ONLINE_INDEXES: readonly OnlineIndex[] = [
   // Brand kits (ENG-7660): built after the backfill has filled `brandKitId`.
   { name: "Survey_brandKitId_idx", table: "Survey", columns: ["brandKitId"] },
   { name: "Workspace_defaultBrandKitId_idx", table: "Workspace", columns: ["defaultBrandKitId"] },
+  // Survey invites (ENG-7789, ADR 0094): built concurrently by its own migration,
+  // 20261209120002_add_response_invite_id_unique_index. Listed so an interrupted build, which leaves an
+  // INVALID index that the migration's `IF NOT EXISTS` would skip on a retry, is rebuilt here.
+  { name: "Response_inviteId_key", table: "Response", columns: ["inviteId"], unique: true },
 ];
 
 const quote = (identifier: string): string => `"${identifier.replaceAll('"', '""')}"`;

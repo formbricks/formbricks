@@ -147,6 +147,18 @@ x-environment: &environment
     # Days after a workflow run finished that its content is cleared (the run record stays)
     # WORKFLOW_RUN_DATA_RETENTION_DAYS: 90
 
+    # Workflow runs one web process works on at once on the workflow-runs queue (1 to 50)
+    # WORKFLOW_RUN_WORKER_CONCURRENCY: 5
+
+    # Workflow runs plus "Don't wait" HTTP requests one organization may have in progress at once (1 to 1000)
+    # WORKFLOW_RUN_ORG_CONCURRENCY: 5
+
+    # Time limit of one workflow run in milliseconds, from its first start (10000 to 3600000)
+    # WORKFLOW_RUN_TIME_LIMIT_MS: 300000
+
+    # How long a workflow HTTP request step waits for an answer per try, in milliseconds (1000 to 120000)
+    # WORKFLOW_HTTP_REQUEST_TIMEOUT_MS: 30000
+
     # Set the below if you want to ship JS & CSS files from a complete URL instead of the current domain
     # ASSET_PREFIX_URL:
 

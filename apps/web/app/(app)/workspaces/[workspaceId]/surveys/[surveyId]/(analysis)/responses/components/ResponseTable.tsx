@@ -54,6 +54,10 @@ interface ResponseTableProps {
   outcomeActions: TOutcomeActions;
   /** Creatives open this survey: its table then shows "Opened by creative" by default. */
   isOpenedByCreatives: boolean;
+  /** The response whose card is open on load: the one a response link opened (ADR 0089). */
+  initialResponseId?: string | null;
+  /** Called when the open card is closed or its response deleted. */
+  onResponseClosed?: () => void;
 }
 
 /** The gear's column names: each column's text label, which its rendered header does not give. */
@@ -83,6 +87,8 @@ export const ResponseTable = ({
   outcomeActions,
 
   isOpenedByCreatives,
+  initialResponseId,
+  onResponseClosed,
 }: Readonly<ResponseTableProps>) => {
   const { t } = useTranslation();
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
@@ -265,6 +271,8 @@ export const ResponseTable = ({
       {responses && (
         <ResponseCardModal
           handleRef={responseModalRef}
+          initialResponseId={initialResponseId}
+          onResponseClosed={onResponseClosed}
           survey={survey}
           responses={responses}
           user={user}

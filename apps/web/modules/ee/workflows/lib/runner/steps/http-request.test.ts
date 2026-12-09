@@ -61,6 +61,7 @@ const effects = {
   sendEmail: vi.fn(),
   sendHttpRequest: vi.fn<WorkflowRunEffects["sendHttpRequest"]>(),
   enqueueHttpRequestDelivery: vi.fn<NonNullable<WorkflowRunEffects["enqueueHttpRequestDelivery"]>>(),
+  createSurveyInvite: vi.fn(),
 };
 // A Test run's effects (ADR 0049): nothing would send a "Don't wait" call.
 const testRunEffects = { ...effects, enqueueHttpRequestDelivery: null };

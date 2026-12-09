@@ -133,11 +133,11 @@ describe("buildWebhookDeliveryBody", () => {
       },
     });
 
-    // `outcome` is the one addition (ENG-6780): the fixture predates the column, so the body carries it
-    // as null. Everything else is untouched.
+    // `outcome` (ENG-6780) and `inviteId` (ADR 0079) are the additions: the fixture predates both, so the
+    // body carries each as null. Everything else is untouched.
     expect(JSON.parse(buildWebhookDeliveryBody(data))).toEqual({
       ...JSON.parse(legacyBody),
-      data: { ...JSON.parse(legacyBody).data, outcome: null },
+      data: { ...JSON.parse(legacyBody).data, outcome: null, inviteId: null },
     });
   });
 
@@ -192,6 +192,8 @@ describe("buildWebhookDeliveryBody dataByQuestionCode", () => {
         "endingId",
         "finished",
         "id",
+        // Added on purpose (ADR 0079): the survey invite the response came from, null without one.
+        "inviteId",
         "language",
         "meta",
         "outcome",
@@ -584,4 +586,23 @@ describe("buildWebhookDeliveryBody calBookingsByQuestionId", () => {
 
     expect(body.data).not.toHaveProperty("calBookingsByQuestionId");
   });
+});
+
+// ADR 0079: the only fact about a survey invite that travels with its response.
+describe("buildWebhookDeliveryBody inviteId", () => {
+  test("carries the invite the response came from", () => {
+    const body = JSON.parse(buildWebhookDeliveryBody({ ...data, inviteId: "cmb1wz7pd000ajl08xyz12345" }));
+
+    expect(body.data.inviteId).toBe("cmb1wz7pd000ajl08xyz12345");
+  });
+
+  test.each([null, undefined])(
+    "is null without an invite, also for a job queued before the key (%s)",
+    (inviteId) => {
+      const body = JSON.parse(buildWebhookDeliveryBody({ ...data, inviteId }));
+
+      expect(Object.keys(body.data)).toContain("inviteId");
+      expect(body.data.inviteId).toBeNull();
+    }
+  );
 });

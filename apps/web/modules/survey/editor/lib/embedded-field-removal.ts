@@ -1,13 +1,9 @@
 import { type TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resolver";
 import { type TSurveyQuota } from "@formbricks/types/quota";
 import { type TSurvey } from "@formbricks/types/surveys/types";
-import {
-  findHiddenFieldUse,
-  findVariableUse,
-  isUsedInQuota,
-  isUsedInRecall,
-} from "@/modules/survey/editor/lib/utils";
+import { isUsedInQuota } from "@/modules/survey/editor/lib/utils";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
+import { findHiddenFieldUse, findVariableUse, isUsedInRecall } from "@/modules/survey/lib/field-use";
 
 /**
  * Whether anything in the survey still points at a field, and what.

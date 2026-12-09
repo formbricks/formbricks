@@ -54,6 +54,7 @@ Reserved fields are the auto-captured half of [Embedded Data](/surveys/embedded-
 | `surveyId`        | `string`  | Server          | The survey id                                                                 |
 | `openedByCreativeId` | `string` | Server | The creative whose click opened the survey, once Formbricks has checked that creative opens it |
 | `openedByCreativeName` | `string` | Server | That creative's name when the response was created, shown as **Opened by creative** |
+| `inviteId`        | `string`  | Server          | The [survey invite](/surveys/link-surveys/invite-links) the response came from, shown as **Invite ID**. Empty for every other response |
 
 <Note>
   `locale` and `language` are different questions. `locale` is how the respondent's device is configured;
@@ -124,7 +125,7 @@ The **Anonymize responses** toggle in the survey editor's **Settings** tab, unde
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Not captured**           | `country`, `latitude`, `longitude`, `ipAddress`, `browser`, `os`, `deviceType`                                                                                                            |
 | **Query string stripped**  | `url`, `pageReferrer`, `visitEntryReferrer`                                                                                                                                               |
-| **Captured unchanged**     | `source`, `action`, `pagePath`, all five `utm*`, `screenWidth`, `screenHeight`, `viewportWidth`, `viewportHeight`, `timezone`, `locale`, `visitPagesViewed`, `visitUniquePagesViewed`, `visitTimeOnSite`, `visitUrls`, `language`, `finished`, `durationSeconds`, `startedAt`, `finishedAt`, `responseId`, `surveyId`, `openedByCreativeId`, `openedByCreativeName` |
+| **Captured unchanged**     | `source`, `action`, `pagePath`, all five `utm*`, `screenWidth`, `screenHeight`, `viewportWidth`, `viewportHeight`, `timezone`, `locale`, `visitPagesViewed`, `visitUniquePagesViewed`, `visitTimeOnSite`, `visitUrls`, `language`, `finished`, `durationSeconds`, `startedAt`, `finishedAt`, `responseId`, `surveyId`, `openedByCreativeId`, `openedByCreativeName`, `inviteId` |
 
 A suppressed field resolves as **unset**, never as an empty string or a stale value, so `#recall:country/fallback:unknown#` shows `unknown` and a logic condition on it simply does not match.
 

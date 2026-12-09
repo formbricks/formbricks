@@ -556,17 +556,65 @@ describe("step Variables in If/else summaries", () => {
       ],
     });
 
-  test("the chip shows the field as the picker does, never the step's id", () => {
+  test("the chip names the field and its step, as the chip in a field does, never the step's id", () => {
     const node = workflowDefinitionToFlowNodes(definition(), tWithValues).find((item) => item.id === "if-1");
     const chips = node?.data.summaryParts?.filter((part) => part.kind === "reference");
     expect(chips?.map((part) => (part.kind === "reference" ? part.chip.label : ""))).toEqual([
-      "body.json.club",
+      "body.json.club · Log the visit in the CRM",
     ]);
   });
 
-  test("the plain summary, the card's tooltip, names the step and the field", () => {
+  test("the plain summary, the card's tooltip, names the field and the step", () => {
     const node = workflowDefinitionToFlowNodes(definition(), tWithValues).find((item) => item.id === "if-1");
-    expect(node?.data.summary).toContain("Log the visit in the CRM · body.json.club");
+    expect(node?.data.summary).toContain("body.json.club · Log the visit in the CRM");
     expect(node?.data.summary).not.toContain("steps.crm");
+  });
+
+  test("a Create invite output reads by its name and its step, so a step in between can't hide which", () => {
+    const withInvite = buildDefinition({
+      nodes: [
+        {
+          id: "invite",
+          type: "action",
+          actionType: "create_invite",
+          label: "Order invite",
+          config: {
+            surveyId: "",
+            embeddedData: [],
+            contact: null,
+            onContactNotFound: "reject",
+            externalReference: "",
+            expiry: { type: "never" },
+            linkParameters: [],
+          },
+        },
+        emailNode("email"),
+        {
+          ...ifElseNode("filter-1"),
+          type: "filter",
+          config: {
+            condition: {
+              id: "g",
+              connector: "and",
+              conditions: [
+                { id: "c1", left: { path: "steps.invite.isNewInvite" }, operator: "equals", right: true },
+              ],
+            },
+          },
+        },
+      ],
+      edges: [
+        { id: "e1", source: "trigger-1", target: "invite" },
+        { id: "e2", source: "invite", target: "email" },
+        { id: "e3", source: "email", target: "filter-1" },
+      ],
+    });
+    const node = workflowDefinitionToFlowNodes(withInvite, tWithValues).find(
+      (item) => item.id === "filter-1"
+    );
+    const chips = node?.data.summaryParts?.filter((part) => part.kind === "reference");
+    expect(chips?.map((part) => (part.kind === "reference" ? part.chip.label : ""))).toEqual([
+      "workspace.workflows.create_invite_output_created {} · Order invite",
+    ]);
   });
 });

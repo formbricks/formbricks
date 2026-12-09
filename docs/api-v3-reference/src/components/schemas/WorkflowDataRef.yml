@@ -3,8 +3,15 @@ description: >-
   Reference to a workflow Variable, mirroring `ZWorkflowDataRef`. The path is a dot path whose
   first segment says where the value comes from: `payload.<path>` (Webhook trigger payload),
   `steps.<stepId>.status` or `steps.<stepId>.body.<path>` (an earlier HTTP request's answer) or
-  `response.<questionId>` (a Response completed run's answer). Saving any other path is refused
-  with **400**, as are the segments `__proto__`, `prototype` and `constructor`. Segments may
+  `response.<name>` (on a Response completed run: a question's answer, an Embedded Data field, or a
+  built-in value of the response: `responseId`, `surveyId`, `responseLink`, `contactId`,
+  `startedAt`, `finishedAt`, `durationSeconds`, `country`, `browser`, `os`, `deviceType`,
+  `openedByCreativeId` and `openedByCreativeName`, with the URL, language and other Survey info
+  fields; timestamps are in UTC, the duration is a number, `contactId` needs the contacts licence,
+  and a survey's own field with a built-in name wins), or `schedule.scheduledAt` and
+  `schedule.date` (on a Schedule run: the scheduled time with the trigger zone's offset, and that
+  day's date in the zone). Saving any other path is refused with
+  **400**, as are the segments `__proto__`, `prototype` and `constructor`. Segments may
   contain letters, digits, `_` and `-`. Payload and step-output paths that go into or end at a
   list resolve as missing. A workflow saved before these rules may still return an older path.
 required:

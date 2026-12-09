@@ -1,6 +1,6 @@
-import type { Job } from "bullmq";
+import { DelayedError, type Job, WaitingError } from "bullmq";
 import { logger } from "@formbricks/logger";
-import type { AnyBackgroundJobDefinition, JobHandlerOverrides } from "@/src/contracts";
+import type { AnyBackgroundJobDefinition, JobHandlerOverrides, JobPutBack } from "@/src/contracts";
 import { backgroundJobDefinitions, getBackgroundJobDefinition } from "@/src/definitions";
 
 export const jobProcessors: Record<string, AnyBackgroundJobDefinition> = backgroundJobDefinitions;
@@ -8,7 +8,34 @@ export const jobProcessors: Record<string, AnyBackgroundJobDefinition> = backgro
 export const getJobProcessor = (jobName: string): AnyBackgroundJobDefinition | undefined =>
   getBackgroundJobDefinition(jobName);
 
-export const processJob = async (job: Job, handlerOverrides?: JobHandlerOverrides): Promise<void> => {
+/** What the runtime gives `processJob` besides the job: its lock token and the process's stopping signal. */
+export interface ProcessJobOptions {
+  handlerOverrides?: JobHandlerOverrides;
+  /** The worker's lock token for this job, needed to move it back into the queue. */
+  token?: string;
+  isStopping?: () => boolean;
+  /** Called before a job is put back at the front while the process is stopping, so it takes no more. */
+  onHandOver?: () => Promise<void>;
+}
+
+/**
+ * Moves the job back into its queue without using up an attempt (BullMQ raises `attemptsMade` only
+ * when a job fails), then throws the error BullMQ reads as "moved, don't complete or fail it". Without
+ * a token there is no lock to move it with, so the request is a bug in the caller.
+ */
+const putBack = async (job: Job, request: JobPutBack, options: ProcessJobOptions): Promise<never> => {
+  if (!options.token) throw new Error(`Job ${String(job.id)} cannot be put back without its lock token`);
+  if (request.putBack === "later") {
+    await job.moveToDelayed(Date.now() + Math.max(0, request.delayMs), options.token);
+    throw new DelayedError();
+  }
+  if (options.isStopping?.()) await options.onHandOver?.();
+  await job.moveToWait(options.token);
+  throw new WaitingError();
+};
+
+export const processJob = async (job: Job, options: ProcessJobOptions = {}): Promise<void> => {
+  const { handlerOverrides } = options;
   const definition = getJobProcessor(job.name);
 
   if (!definition) {
@@ -36,11 +63,13 @@ export const processJob = async (job: Job, handlerOverrides?: JobHandlerOverride
   const handler = handlerOverrides?.[job.name] ?? definition.handle;
   const maxAttempts = typeof job.opts.attempts === "number" && job.opts.attempts > 0 ? job.opts.attempts : 1;
 
-  await handler(data, {
+  const outcome = await handler(data, {
     attempt: job.attemptsMade + 1,
     jobId: String(job.id),
     jobName: job.name,
     maxAttempts,
     queueName: job.queueName,
+    isStopping: options.isStopping ?? (() => false),
   });
+  if (outcome) await putBack(job, outcome, options);
 };

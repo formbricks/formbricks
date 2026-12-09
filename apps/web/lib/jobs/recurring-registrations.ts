@@ -19,6 +19,7 @@ import {
   processAuthzedScheduledReconciliationJob,
   processAuthzedSurveyAuditJob,
 } from "@/lib/authzed/scheduled-reconciliation";
+import { toJobHandlerOverride } from "@/lib/jobs/handler-override";
 import { USAGE_TELEMETRY_DAILY_CRON_PATTERN, USAGE_TELEMETRY_TIME_ZONE } from "@/lib/telemetry/constants";
 import { processUsageTelemetryJob } from "@/lib/telemetry/process-usage-telemetry-job";
 import {
@@ -48,6 +49,8 @@ import { processWorkflowHttpRequestDeliveryJob } from "@/modules/ee/workflows/li
 import { processWorkflowRunJob } from "@/modules/ee/workflows/lib/runner/process-workflow-run-job";
 import { processWorkflowRunReconcileJob } from "@/modules/ee/workflows/lib/runner/process-workflow-run-reconcile-job";
 import { WORKFLOW_RUN_RECONCILE_INTERVAL_MS } from "@/modules/ee/workflows/lib/runner/reconcile-constants";
+import { WORKFLOW_SCHEDULE_TICK_INTERVAL_MS } from "@/modules/ee/workflows/lib/schedule/constants";
+import { processWorkflowScheduleTickJob } from "@/modules/ee/workflows/lib/schedule/process-workflow-schedule-tick-job";
 import { processEmailAuditMaintenanceJob } from "@/modules/email/lib/email-audit-maintenance";
 import { processResponsePipelineJob } from "@/modules/response-pipeline/lib/process-response-pipeline-job";
 import { processWebhookDeliveryJob } from "@/modules/response-pipeline/lib/process-webhook-delivery-job";
@@ -63,17 +66,6 @@ import {
   SURVEY_SCHEDULING_TIME_ZONE,
 } from "@/modules/survey/scheduling/lib/constants";
 import { processSurveySchedulingJob } from "@/modules/survey/scheduling/lib/process-survey-scheduling-job";
-
-/**
- * Adapts an app handler to the worker's override signature. The worker validates the payload against
- * the job's schema before dispatching, so this is the single place where that already-checked value is
- * narrowed — rather than one unchecked cast per job.
- */
-const toJobHandlerOverride =
-  <TData>(handler: JobHandler<TData>): NonNullable<JobHandlerOverrides[string]> =>
-  async (data, context) => {
-    await handler(data as TData, context);
-  };
 
 interface RecurringJobRegistration {
   handler: JobHandler<TGlobalScopeJobData>;
@@ -235,6 +227,18 @@ export const RECURRING_JOB_REGISTRATIONS_BY_KEY: Record<TRecurringJobKey, Recurr
     job: recurringJobs.workflowRunRetention,
     schedule: {
       everyMs: WORKFLOW_RUN_RETENTION_INTERVAL_MS,
+      kind: "every",
+    },
+  },
+  // ENG-7795: new in this release, so scheduled only once the release is activated: a server of the
+  // previous release never receives a tick job (spec 5.4, "Rolling upgrade"). Each firing is its own
+  // guarded transaction, so an overlapping or retried tick is harmless.
+  workflowScheduleTick: {
+    requiresReleaseActivation: true,
+    handler: processWorkflowScheduleTickJob,
+    job: recurringJobs.workflowScheduleTick,
+    schedule: {
+      everyMs: WORKFLOW_SCHEDULE_TICK_INTERVAL_MS,
       kind: "every",
     },
   },

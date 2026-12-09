@@ -44,8 +44,8 @@ allOf:
           - "null"
         format: date-time
         description: >-
-          When the next retry attempt is scheduled. `null` when no retry is
-          pending.
+          When a run waiting behind its organization's cap is checked next (see
+          `queuedReason`). `null` when it doesn't wait.
       lastErrorAt:
         type:
           - string

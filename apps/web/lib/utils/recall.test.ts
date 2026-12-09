@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { mergeReservedValues } from "@formbricks/types/embedded-data-resolver";
 import { TResponseData, TResponseVariables } from "@formbricks/types/responses";
 import { TSurvey, TSurveyRecallItem } from "@formbricks/types/surveys/types";
+import { WORKFLOW_VARIABLE_SOURCES } from "@formbricks/workflows";
 import { structuredClone } from "@/lib/pollyfills/structuredClone";
 import {
   createRecallTokenPattern,
@@ -193,6 +194,12 @@ describe("recall utility functions", () => {
         "payload.customer.name": "there",
         "steps.http-1.body.id": "",
       });
+    });
+
+    test("every Variable source of the workflows package is a recall id, so its chips render", () => {
+      for (const source of WORKFLOW_VARIABLE_SOURCES) {
+        expect(extractCompleteRecallIds(`#recall:${source}.a.b/fallback:#`)).toEqual([`${source}.a.b`]);
+      }
     });
 
     test("other dotted ids are not paths, so survey recall reads them as before", () => {

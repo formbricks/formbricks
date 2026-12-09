@@ -12,7 +12,8 @@ application by default, so a standard self-hosted deployment does not need a sep
   Every Formbricks web process starts one worker with a concurrency of one by default. You can tune these
   values with environment variables after you have measured your workload. Each process also starts one
   dedicated worker each for AuthZed projection delivery, the AuthZed audits, the data retention sweep and
-  attachment exports, which need no configuration.
+  attachment exports, which need no configuration, and one worker for workflow runs, which works on five jobs at
+  once by default.
 </Note>
 
 Hub workers are separate: they consume PostgreSQL-backed Hub jobs and must also be included in maintenance.
@@ -24,13 +25,15 @@ The web application creates jobs and consumes them from shared Redis-backed queu
 
 - Queue names: `background-jobs` for every job except these: AuthZed projection delivery runs on
   `authzed-projection`, the AuthZed relationship audits on `authzed-reconciliation`, the data retention
-  sweep on `data-retention`, and attachment exports on `attachment-export`
+  sweep on `data-retention`, attachment exports on `attachment-export`, and workflow runs on `workflow-runs`
 - Redis key prefix: `{formbricks:jobs}`, shared by every queue
 - Worker startup: Next.js server instrumentation
 - Default workers per web process on `background-jobs`: `1`
 - Default concurrent jobs per worker: `1`
 - Workers per web process on `authzed-projection`, `authzed-reconciliation`, `data-retention` and
   `attachment-export`: always `1` each, with a concurrency of `1`
+- Workers per web process on `workflow-runs`: always `1`, with a concurrency of `WORKFLOW_RUN_WORKER_CONCURRENCY`
+  (default `5`). See [Workflow runs queue](#workflow-runs-queue)
 
 ### Dedicated queues
 
@@ -49,7 +52,8 @@ another queue, including `background-jobs`. The two audits share one queue and c
   process builds one at a time, apart from everything else.
 
 None of these workers needs configuration, and `BULLMQ_WORKER_COUNT` and `BULLMQ_WORKER_CONCURRENCY` do not
-change them. A schedule that moves to its own queue is removed from `background-jobs` by the first process that
+change them. Workflow runs have a queue of their own too, with settings of its own: see
+[Workflow runs queue](#workflow-runs-queue). A schedule that moves to its own queue is removed from `background-jobs` by the first process that
 starts on the new version.
 
 ### AuthZed projection queue
@@ -98,7 +102,8 @@ Current workloads on the shared `background-jobs` queue include:
 | Creative counts   | `creative-stats.flush`                           | Copies creative Impressions and Clicks from Redis to the database every minute.            |
 | OAuth clients     | `oauth-client.cleanup`                           | Deletes anonymous MCP client registrations older than 7 days that were never consented to and hold no live token, once a day. |
 | Usage telemetry   | `usage-telemetry.process`                        | Sends the instance's daily usage update.                                                   |
-| Workflows         | `workflow-run.process`, `workflow-run.reconcile` | Executes workflow runs and recovers stalled runs.                                          |
+| Workflows         | `workflow-run.reconcile`, `workflow-run.retention`, `workflows-usage.snapshot` | Recovers stalled runs, deletes run data past its retention, and records workflow usage. |
+| Schedule trigger  | `workflow-schedule.tick`                         | Every minute, starts the runs of workflows with a [Schedule trigger](/workflows/schedule-trigger) that are due. |
 | Attachment exports | `attachment-export.reconcile`                   | Re-dispatches lost exports, fails stuck ones and deletes export ZIPs after 3 months ([versioned buckets](/self-hosting/configuration/file-uploads) need a lifecycle rule). |
 
 <Note>
@@ -116,6 +121,7 @@ These jobs run on [dedicated queues](#dedicated-queues) of their own instead:
 | AuthZed audits    | `authzed-reconciliation.audit`, `authzed-survey.audit` | Audits SpiceDB against the database every six hours, and surveys once a day. |
 | Data retention    | `data-retention.sweep`                                 | Sends retention notices and acts on what is due, nightly (Enterprise).       |
 | Attachment export | `attachment-export.process`                            | Builds one requested attachments ZIP into the bucket and emails the link.    |
+| Workflow runs     | `workflow-run.process`, `workflow-http-request.deliver` | Executes workflow runs, and sends HTTP requests set to "Don't wait". See [Workflow runs queue](#workflow-runs-queue). |
 
 These are current examples rather than a fixed list. Future Formbricks features can use the same Job Runner for
 additional background work.
@@ -178,7 +184,7 @@ all at once**: at the default of one, ten webhooks are delivered one after anoth
 contacted later than it would have been when the pipeline job posted to all of them itself.
 
 Raise `BULLMQ_WORKER_CONCURRENCY` if your workspaces have several webhooks per survey, or receivers that are
-slow to answer — otherwise a burst of deliveries also delays pipeline and workflow jobs behind it. Each
+slow to answer — otherwise a burst of deliveries also delays pipeline jobs behind it. Each
 concurrent slot needs a database connection, so raise the connection pool alongside it.
 
 ## Retry behavior
@@ -207,8 +213,59 @@ GET, which many receivers answer with `405`, and a 405 is then treated as a perm
 
 ## Workflows
 
-Workflows use the shared Job Runner to execute runs and reconcile runs that lost their queue or worker handoff.
-No additional worker process is required.
+Workflows execute runs on their own `workflow-runs` queue and repair runs from `background-jobs`. No additional
+worker process is required.
+
+### Workflow runs queue
+
+A workflow run is one job that walks all its steps, and most of its time is spent waiting on the network. So runs
+and "Don't wait" HTTP requests run on a queue of their own, `workflow-runs`, and slow workflows never hold up
+response processing or webhook deliveries on `background-jobs`. Every web process starts one worker for it.
+
+| Setting                            | Default  | Accepted              | What it does                                                                  |
+| ---------------------------------- | -------- | --------------------- | ----------------------------------------------------------------------------- |
+| `WORKFLOW_RUN_WORKER_CONCURRENCY`  | `5`      | 1 to 50               | Jobs one web process works on at once on `workflow-runs`. The instance's total is this number times its web processes. |
+| `WORKFLOW_RUN_ORG_CONCURRENCY`     | `5`      | 1 to 1,000            | Runs running plus "Don't wait" requests being sent, per organization.         |
+| `WORKFLOW_RUN_TIME_LIMIT_MS`       | `300000` | 10,000 to 3,600,000   | The time limit of one run, from its first start.                              |
+| `WORKFLOW_HTTP_REQUEST_TIMEOUT_MS` | `30000`  | 1,000 to 120,000      | How long an HTTP request step waits per attempt.                              |
+
+All four are optional. A value outside its range stops the web process from starting.
+
+- **Per organization.** A worker that picks up a run counts the organization's runs in progress in PostgreSQL and
+  takes a slot in the same transaction. A run over the limit is put back for a later check, 5 seconds at first and
+  growing to a minute, without using up a retry. It stays **Queued** and run detail says it is waiting for a free
+  slot. There is no cap across the whole instance, and no override per organization.
+- **Time limit.** Before each step a run checks its deadline, its status and whether its server is stopping. A run
+  over the limit fails with "Run time limit reached". An HTTP request in flight is cut off at the deadline.
+- **Database connections.** Each slot uses database connections of its web process. Raise the connection pool
+  with `WORKFLOW_RUN_WORKER_CONCURRENCY`.
+- **Metrics.** With OpenTelemetry metrics enabled, Formbricks records
+  `formbricks_workflow_run_cap_waits_total`, `formbricks_workflow_run_time_limit_failures_total` and
+  `formbricks_workflow_run_interrupted_failures_total`, and for the Schedule trigger
+  `formbricks_workflow_schedule_ticks_total`, `formbricks_workflow_schedule_firings_total` and
+  `formbricks_workflow_schedule_due_lag_seconds`. An alert on `formbricks_workflow_schedule_ticks_total` no longer
+  growing tells you schedules have stopped.
+
+### When a web process stops
+
+On every deploy, scale-down or node replacement, a web process gets a stop window before it is killed. When it
+receives the signal to stop, a run finishes the step it is on, starts no further step, and goes back to the front
+of the queue without using up a retry. Another web process continues it from the stored step results. An HTTP
+request finishes its attempt in flight and makes no further attempt.
+
+A step that is cut off in the middle, because the process died or the step outlasted the stop window, is never run
+again: its email or request may have gone out. The run fails with "The run was interrupted while a step was in
+progress", and the step shows **Outcome unknown**.
+
+| Deployment                      | Stop window by default                                  |
+| ------------------------------- | ------------------------------------------------------- |
+| Helm chart                      | 30 seconds (`deployment.terminationGracePeriodSeconds`) |
+| Plain Docker and Docker Compose | **10 seconds**                                          |
+
+An HTTP request step waits up to 30 seconds per attempt, so with plain Docker a deploy can cut off a request to a
+slow target. Where workflows call slow targets, give the container at least 40 seconds: set
+`stop_grace_period: 40s` on the Formbricks service in `docker-compose.yml`, or stop the container with
+`docker stop --time 40`.
 
 ### Configure action dependencies
 
@@ -229,9 +286,13 @@ See [SMTP Configuration](/self-hosting/configuration/smtp) for the complete setu
 A recurring reconciliation job runs every three minutes to recover workflow runs that lost their queue or
 worker handoff:
 
-- Queued runs older than two minutes are eligible for redispatch.
+- Queued runs older than two minutes are eligible for redispatch. A run waiting for a free slot is left alone
+  until its next check is overdue.
 - Queued runs older than 24 hours are marked as failed instead of being redispatched indefinitely.
-- Running runs with no executor activity for one hour are marked as failed and unfinished steps are skipped.
+- Running runs still running two minutes after their time limit (7 minutes after their start by default) are
+  marked as failed: "The run was interrupted while a step was in progress" when a step began and never finished,
+  otherwise "Run time limit reached".
+- "Don't wait" HTTP requests still sending 10 minutes after they started are marked as failed.
 - Each reconciliation sweep processes at most 250 queued and 250 running candidates. Larger backlogs drain
   over subsequent sweeps.
 
@@ -242,10 +303,12 @@ counts for redispatched, aged-out, and recovered runs.
 
 If workflow runs stay queued after the Job Runner is healthy:
 
-1. Search for `BullMQ job failed` entries where `jobName` is `workflow-run.process` or
-   `workflow-run.reconcile`.
-2. Search for `Workflow run reconciliation acted` and inspect the queued and stuck-running counts.
-3. Open the workflow's **Runs** view to inspect the run status and step-level error.
+1. Search for `BullMQ job failed` entries where `jobName` is `workflow-run.process`,
+   `workflow-http-request.deliver` or `workflow-run.reconcile`.
+2. Check that something serves the `workflow-runs` queue: the `BullMQ runtime started` message shows
+   `workflowRunsConcurrency`. Runs over your organization's limit stay queued on purpose and say so in run detail.
+3. Search for `Workflow run reconciliation acted` and inspect the queued and stuck-running counts.
+4. Open the workflow's **Runs** view to inspect the run status and step-level error.
 
 ## Use a custom external worker
 
@@ -269,7 +332,7 @@ REDIS_URL=redis://redis:6379
   remain queued.
 </Warning>
 
-A custom consumer must serve all five queues, under the same `{formbricks:jobs}` prefix:
+A custom consumer must serve all six queues, under the same `{formbricks:jobs}` prefix:
 
 - `background-jobs`, for every job in the shared table above;
 - `authzed-projection`, for `authzed-projection.deliver`. Undelivered permission revocations make
@@ -277,10 +340,12 @@ A custom consumer must serve all five queues, under the same `{formbricks:jobs}`
 - `authzed-reconciliation`, for `authzed-reconciliation.audit` and `authzed-survey.audit`;
 - `data-retention`, for `data-retention.sweep`;
 - `attachment-export`, for `attachment-export.process`. Unserved, attachment exports stay queued until
-  `attachment-export.reconcile` fails them after three hours.
+  `attachment-export.reconcile` fails them after three hours;
+- `workflow-runs`, for `workflow-run.process` and `workflow-http-request.deliver`, with the concurrency of
+  `WORKFLOW_RUN_WORKER_CONCURRENCY`. Unserved, workflow runs stay queued and fail after 24 hours.
 
-If your consumer was built when everything ran on `background-jobs`, add the other four queues before you
-upgrade.
+If your consumer was built when everything ran on `background-jobs`, add the other five queues before you
+upgrade. See [6.3: Workflows](/self-hosting/upgrade/versions/6.3-workflows).
 
 ## Troubleshoot the Job Runner
 
@@ -288,7 +353,7 @@ Formbricks writes structured logs to stdout and stderr. Search the `msg` field f
 
 | Log message                                                                                        | What to check                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BullMQ runtime started`                                                                           | The worker is connected. Verify its `workerCount`, `workerConcurrency`, `queueName`, and `prefix` fields. `dedicatedQueueNames` lists the queues that get one worker of their own (`authzed-projection`, `authzed-reconciliation`, `data-retention`, `attachment-export`).                                                                                                                                                                                                                                            |
+| `BullMQ runtime started`                                                                           | The worker is connected. Verify its `workerCount`, `workerConcurrency`, `workflowRunsConcurrency`, `queueName`, and `prefix` fields. `dedicatedQueueNames` lists the queues that get one worker of their own (`authzed-projection`, `authzed-reconciliation`, `data-retention`, `attachment-export`).                                                                                                                                                                                                                                            |
 | `BullMQ Redis connection error`                                                                    | Verify `REDIS_URL`, DNS, network access, Redis credentials, and TLS settings.                                                                                                                                                                                                                                                                                                                                                                                          |
 | `BullMQ queue error`                                                                               | The producer queue emitted an error. Review the attached `err` field; usually the same causes as above.                                                                                                                                                                                                                                                                                                                                                                |
 | `Failed to start BullMQ runtime`                                                                   | Review the attached `err` field, then confirm Redis is reachable from the web process.                                                                                                                                                                                                                                                                                                                                                                                 |

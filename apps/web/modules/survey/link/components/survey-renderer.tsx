@@ -15,6 +15,7 @@ import { getPublicDomain } from "@/lib/getPublicUrl";
 import { getCreativeAttribution } from "@/modules/ee/creatives/lib/attribution";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { resolveSurveyLook } from "@/modules/survey/lib/survey-look";
+import { InviteSurvey } from "@/modules/survey/link/components/invite-survey";
 import { PinScreen } from "@/modules/survey/link/components/pin-screen";
 import { SurveyClientWrapper } from "@/modules/survey/link/components/survey-client-wrapper";
 import { SurveyCompletedMessage } from "@/modules/survey/link/components/survey-completed-message";
@@ -47,6 +48,12 @@ interface SurveyRendererProps {
   /** The respondent's languages from the Accept-Language header, most preferred first. */
   acceptedLanguages: string[];
   responseCount?: number;
+  /**
+   * The token of an `/i/` page's live invite, which the gate already let through (ADR 0093, 0094): the page
+   * renders without the survey, which the invite's open call fetches, and with the token the PIN and email
+   * verification don't apply.
+   */
+  inviteToken?: string;
 }
 
 /**
@@ -73,6 +80,7 @@ export const renderSurvey = async ({
   locale,
   acceptedLanguages,
   responseCount,
+  inviteToken,
 }: SurveyRendererProps) => {
   const isEmbed = searchParams.embed === "true";
 
@@ -126,32 +134,26 @@ export const renderSurvey = async ({
     return <SurveyCompletedMessage singleUseMessage={survey.singleUse} workspace={workspace} />;
   }
 
-  // Handle email verification flow if enabled
-  let emailVerificationStatus = "";
-  let verifiedEmail: string | undefined = undefined;
+  // Handle email verification flow if enabled. An invite's token stands in for it (ADR 0094).
+  const { gate: verifyEmailGate, verifiedEmail } = await getVerifyEmailState({
+    survey,
+    verifyToken: searchParams.verify,
+    isPreview,
+    inviteToken,
+  });
 
-  if (survey.isVerifyEmailEnabled) {
-    const token = searchParams.verify;
-
-    if (token) {
-      const emailVerificationDetails = await getEmailVerificationDetails(survey.id, token);
-      emailVerificationStatus = emailVerificationDetails.status;
-      verifiedEmail = emailVerificationDetails.email;
-    }
+  if (verifyEmailGate === "fishy") {
+    return (
+      <VerifyEmail
+        survey={publicSurvey}
+        isErrorComponent={true}
+        languageCode={languageCode}
+        styling={workspace.styling}
+        locale={gateLocale}
+      />
+    );
   }
-
-  if (survey.isVerifyEmailEnabled && emailVerificationStatus !== "verified" && !isPreview) {
-    if (emailVerificationStatus === "fishy") {
-      return (
-        <VerifyEmail
-          survey={publicSurvey}
-          isErrorComponent={true}
-          languageCode={languageCode}
-          styling={workspace.styling}
-          locale={gateLocale}
-        />
-      );
-    }
+  if (verifyEmailGate === "verify") {
     return (
       <VerifyEmail
         singleUseId={linkSuId ?? ""}
@@ -170,13 +172,40 @@ export const renderSurvey = async ({
     allowUrlUserIdLookup && !contactId && hasUserIdSearchParam(searchParams)
       ? getIsContactsEnabled(workspaceContext.organizationId)
       : false,
-    getLinkSurveyPageCustomCss({
-      workspaceCustomCss: workspaceContext.customCss,
-      allowStyleOverwrite: workspace.styling?.allowStyleOverwrite,
-      survey,
-    }),
+    // An invite's survey gets its CSS from the call that opens the invite, as a PIN survey gets it from
+    // the PIN check, so the page renders none for it here.
+    inviteToken
+      ? undefined
+      : getLinkSurveyPageCustomCss({
+          workspaceCustomCss: workspaceContext.customCss,
+          allowStyleOverwrite: workspace.styling?.allowStyleOverwrite,
+          survey,
+        }),
     getOpeningCreativeId(survey, searchParams.creativeId, isPreview),
   ]);
+
+  if (inviteToken) {
+    return (
+      <InviteSurvey
+        inviteToken={inviteToken}
+        workspace={workspace}
+        styling={styling}
+        publicDomain={publicDomain}
+        languageCode={languageCode}
+        isEmbed={isEmbed}
+        isPreview={isPreview}
+        recaptchaSiteKey={RECAPTCHA_SITE_KEY}
+        isSpamProtectionEnabled={isSpamProtectionEnabled}
+        responseCount={responseCount}
+        creativeId={creativeId}
+        IMPRINT_URL={IMPRINT_URL}
+        PRIVACY_URL={PRIVACY_URL}
+        TERMS_URL={TERMS_URL}
+        IS_FORMBRICKS_CLOUD={IS_FORMBRICKS_CLOUD}
+        rendererVersion={APP_RELEASE_VERSION}
+      />
+    );
+  }
 
   // Handle PIN-protected surveys
   if (survey.pin) {
@@ -237,6 +266,29 @@ export const renderSurvey = async ({
     />
   );
 };
+
+/**
+ * Where email verification stands: the screen to show instead of the survey (`fishy` for a tampered
+ * verification link, `verify` to ask for the email), or none with the verified address. A preview skips the
+ * screen, and an invite's token stands in for verification altogether (ADR 0094).
+ */
+async function getVerifyEmailState({
+  survey,
+  verifyToken,
+  isPreview,
+  inviteToken,
+}: {
+  survey: TSurvey;
+  verifyToken: string | undefined;
+  isPreview: boolean;
+  inviteToken: string | undefined;
+}): Promise<{ gate?: "fishy" | "verify"; verifiedEmail?: string }> {
+  if (!survey.isVerifyEmailEnabled || inviteToken) return {};
+
+  const details = verifyToken ? await getEmailVerificationDetails(survey.id, verifyToken) : undefined;
+  if (details?.status === "verified" || isPreview) return { verifiedEmail: details?.email };
+  return { gate: details?.status === "fishy" ? "fishy" : "verify", verifiedEmail: details?.email };
+}
 
 /**
  * The creative whose link Destination opened this page with `?creativeId=` (ENG-4001). Checked here, so

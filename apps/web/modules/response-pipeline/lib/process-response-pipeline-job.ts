@@ -185,26 +185,29 @@ const getWebhooksForPipeline = async (
 };
 
 /**
- * What the survey's Cal.com elements reported, for the webhook body's `calBookingsByQuestionId`. It is read
- * from the row rather than carried on `data.response`, because the column is omitted from every read by
- * default and the pipeline payload comes from many routes: reading it here gives every event the same
- * answer. Skipped, with no query, for a survey without a Cal element.
+ * The two response columns the webhook body carries that `data.response` doesn't: the survey invite the
+ * response came from, for `inviteId` (ADR 0079), and what the survey's Cal.com elements reported, for
+ * `calBookingsByQuestionId`. Both are read from the row rather than carried on `data.response`, because
+ * both columns are omitted from every read by default and the pipeline payload comes from many routes:
+ * reading them here gives every event the same answer. One query; the bookings are left out of it for a
+ * survey without a Cal element.
  */
-const getCalBookingsForPipeline = async (
+const getWebhookResponseColumns = async (
   responseId: string,
   blocks: readonly TSurveyBlock[]
-): Promise<TCalBookingsByQuestionId | undefined> => {
+): Promise<{ inviteId: string | null; calBookings: TCalBookingsByQuestionId | undefined }> => {
   const hasCalElement = getElementsFromBlocks(blocks as TSurveyBlock[]).some(
     (element) => element.type === TSurveyElementTypeEnum.Cal
   );
-  if (!hasCalElement) return undefined;
 
   const row = await prisma.response.findUnique({
     where: { id: responseId },
-    select: { calBookings: true },
+    select: { inviteId: true, ...(hasCalElement && { calBookings: true as const }) },
   });
-  // oxlint-disable-next-line typescript/no-unsafe-return -- PrismaJson.ResponseCalBookings does not resolve in apps/web until ENG-7897
-  return row?.calBookings ?? undefined;
+  return {
+    inviteId: row?.inviteId ?? null,
+    calBookings: (row && "calBookings" in row ? row.calBookings : undefined) ?? undefined,
+  };
 };
 
 /**
@@ -232,7 +235,7 @@ const enqueueWebhookDeliveryJobs = async ({
   }
 
   const questionCodes = getQuestionCodes(survey.blocks);
-  const calBookings = await getCalBookingsForPipeline(data.response.id, survey.blocks);
+  const { inviteId, calBookings } = await getWebhookResponseColumns(data.response.id, survey.blocks);
   const enqueue = await isNewReleaseWorkEnabled();
   const deliver: (...args: Parameters<typeof enqueueWebhookDeliveryJob>) => Promise<unknown> = enqueue
     ? enqueueWebhookDeliveryJob
@@ -281,6 +284,7 @@ const enqueueWebhookDeliveryJobs = async ({
             questionCodes,
           },
           ...(calBookings && Object.keys(calBookings).length > 0 && { calBookings }),
+          inviteId,
         },
         { jobId: createWebhookDeliveryJobId(logContext.jobId, webhook.id) }
       )
