@@ -1,14 +1,15 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { TResolvedEmailStyle } from "@formbricks/email";
 import { ResourceNotFoundError, TooManyRequestsError } from "@formbricks/types/errors";
 import { PRE_LOGIN_BODY_LIMIT_BYTES } from "@/app/api/internal/lib/limits";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { getOrganizationIdFromSurveyId } from "@/lib/utils/helper";
 import { generateSurveySingleUseLinkParams } from "@/lib/utils/single-use-surveys";
+import { getSurveyEmailStyle } from "@/modules/brand-kits/lib/survey-email-style";
 import { applyIPRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { queueAuditEvent } from "@/modules/ee/audit-logs/lib/handler";
-import { getOrganizationEmailLogo } from "@/modules/ee/whitelabel/email-customization/lib/organization";
 import { sendLinkSurveyToVerifiedEmail } from "@/modules/email";
 import {
   getResponseBySingleUseId,
@@ -41,9 +42,7 @@ vi.mock("@/modules/survey/link/lib/single-use-link-metrics", async (importOrigin
 }));
 vi.mock("@/modules/core/rate-limit/helpers", () => ({ applyIPRateLimit: vi.fn(), applyRateLimit: vi.fn() }));
 vi.mock("@/lib/utils/helper", () => ({ getOrganizationIdFromSurveyId: vi.fn() }));
-vi.mock("@/modules/ee/whitelabel/email-customization/lib/organization", () => ({
-  getOrganizationEmailLogo: vi.fn(),
-}));
+vi.mock("@/modules/brand-kits/lib/survey-email-style", () => ({ getSurveyEmailStyle: vi.fn() }));
 vi.mock("@/modules/email", () => ({ sendLinkSurveyToVerifiedEmail: vi.fn() }));
 vi.mock("@/modules/survey/link/lib/data", () => ({
   getResponseBySingleUseId: vi.fn(),
@@ -131,6 +130,19 @@ const notInvited: [string, () => TLink][] = [
   ],
 ];
 
+// The survey's kit email style (ADR 0098), with the organization's respondent-email branding (ADR 0097).
+const emailStyle: TResolvedEmailStyle = {
+  brandColor: "#cc0000",
+  brandTextColor: "#ffffff",
+  cardBackgroundColor: "#fafafa",
+  cardTextColor: "#111111",
+  canvasBackgroundColor: "#e2e8f0",
+  canvasTextColor: "#333333",
+  logoUrl: "https://cdn.example.com/kit-email-logo.png",
+  footerHtml: "<p>AEG Kundenservice</p>",
+  showFormbricksBranding: false,
+};
+
 // The verify-email screen re-renders the page on exactly this answer, so pin it, not just the status.
 const expectSurveyGone = async (response: Response) => {
   expect(response.status).toBe(404);
@@ -142,7 +154,7 @@ beforeEach(() => {
   vi.mocked(applyIPRateLimit).mockResolvedValue({ allowed: true });
   vi.mocked(getOrganizationIdFromSurveyId).mockResolvedValue("org-1");
   vi.mocked(getSurveyOwnerId).mockResolvedValue("owner-1");
-  vi.mocked(getOrganizationEmailLogo).mockResolvedValue({ logoUrl: null, hideLogo: false });
+  vi.mocked(getSurveyEmailStyle).mockResolvedValue(emailStyle);
   vi.mocked(getResponseBySingleUseId).mockReturnValue(async () => null);
   vi.mocked(sendLinkSurveyToVerifiedEmail).mockResolvedValue(true);
   mockSurvey();
@@ -326,33 +338,14 @@ describe("POST /api/internal/link-survey-verification-emails — what a caller c
     expect(emailData).toMatchObject({ suId: undefined, suToken: undefined });
   });
 
-  test("emails the stored survey name and the organization's logo", async () => {
-    vi.mocked(getOrganizationEmailLogo).mockResolvedValueOnce({
-      logoUrl: "/storage/org-logo.png",
-      hideLogo: false,
-    });
-
+  test("emails the stored survey name in the survey's kit email style", async () => {
     await sendEmail();
 
-    expect(sendLinkSurveyToVerifiedEmail).toHaveBeenCalledWith(
-      expect.objectContaining({
-        surveyName: "Stored survey name",
-        logoUrl: "/storage/org-logo.png",
-        hideLogo: false,
-      }),
-      expect.anything()
-    );
-  });
-
-  test("emails no logo when the organization removed it (ENG-545)", async () => {
-    vi.mocked(getOrganizationEmailLogo).mockResolvedValueOnce({ logoUrl: null, hideLogo: true });
-
-    await sendEmail();
-
-    expect(sendLinkSurveyToVerifiedEmail).toHaveBeenCalledWith(
-      expect.objectContaining({ logoUrl: "", hideLogo: true }),
-      expect.anything()
-    );
+    expect(getSurveyEmailStyle).toHaveBeenCalledWith(surveyId, "org-1");
+    const [emailData] = vi.mocked(sendLinkSurveyToVerifiedEmail).mock.calls[0];
+    expect(emailData).toMatchObject({ surveyName: "Stored survey name", emailStyle });
+    expect(emailData).not.toHaveProperty("logoUrl");
+    expect(emailData).not.toHaveProperty("hideLogo");
   });
 });
 

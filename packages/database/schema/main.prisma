@@ -957,6 +957,10 @@ model Organization {
   /// remove-branding licence. Replaces the workspace columns of the same name, kept for one release.
   linkSurveyBranding    Boolean                     @default(true)
   inAppSurveyBranding   Boolean                     @default(true)
+  /// Whether respondent emails (follow-ups, the link-survey verification email, workflow Send email) print
+  /// "This email was sent via Formbricks" (ADR 0097). Hiding it needs the remove-branding licence. Team
+  /// emails keep the line either way.
+  emailBranding         Boolean                     @default(true)
   teams                 Team[]
   apiKeys               ApiKey[]
   feedbackDirectories   FeedbackDirectory[]

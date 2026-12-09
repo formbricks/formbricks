@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { TResolvedEmailStyle } from "@formbricks/email";
 import type { TResponse } from "@formbricks/types/responses";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { applyEmailRateLimits } from "@/modules/email/lib/email-rate-limits";
@@ -28,6 +29,18 @@ import {
   sendSsoRecoveryFactorsRemovedEmail,
   sendTwoFactorChangedEmail,
 } from "./lib/account-security-emails";
+
+const emailStyle: TResolvedEmailStyle = {
+  brandColor: "#cc0000",
+  brandTextColor: "#ffffff",
+  cardBackgroundColor: "#ffffff",
+  cardTextColor: "#111111",
+  canvasBackgroundColor: "#e2e8f0",
+  canvasTextColor: "#333333",
+  logoUrl: null,
+  footerHtml: null,
+  showFormbricksBranding: true,
+};
 
 const { sendEmail, constants } = vi.hoisted(() => ({
   sendEmail: vi.fn(),
@@ -216,7 +229,7 @@ const senders: [string, () => Promise<unknown>][] = [
     "verified_survey_link",
     () =>
       sendLinkSurveyToVerifiedEmail(
-        { email, locale, surveyId: "survey", surveyName: "Survey" },
+        { email, locale, surveyId: "survey", surveyName: "Survey", emailStyle },
         { organizationId: "organization", actorUserId: "creator", externalRecipient: true }
       ),
   ],
@@ -383,6 +396,7 @@ describe("email source attribution", () => {
       survey,
       response,
       attachResponseData: false,
+      emailStyle,
       rateLimit: { organizationId: "organization", actorUserId: "owner", externalRecipient: true },
     });
     expect(sendEmail).toHaveBeenCalledWith(

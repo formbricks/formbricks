@@ -27,17 +27,23 @@ describe("assertBrandingChangeAllowed", () => {
     ["link survey", { linkSurveyBranding: false }, "You are not allowed to remove link survey branding"],
     // Setting a field at all needs the licence, as it always has on update.
     ["in-app, even to true", { inAppSurveyBranding: true }, "You are not allowed to remove in-app branding"],
+    ["email", { emailBranding: false }, "You are not allowed to remove email branding"],
+    ["email, even to true", { emailBranding: true }, "You are not allowed to remove email branding"],
   ])("refuses %s branding without the licence", async (_kind, data, message) => {
     await expect(assertBrandingChangeAllowed(organizationId, data)).rejects.toThrow(
       new OperationNotAllowedError(message)
     );
   });
 
-  test("allows both with the licence", async () => {
+  test("allows every switch with the licence", async () => {
     vi.mocked(getRemoveBrandingPermission).mockResolvedValue(true);
 
     await expect(
-      assertBrandingChangeAllowed(organizationId, { inAppSurveyBranding: false, linkSurveyBranding: false })
+      assertBrandingChangeAllowed(organizationId, {
+        inAppSurveyBranding: false,
+        linkSurveyBranding: false,
+        emailBranding: false,
+      })
     ).resolves.toBeUndefined();
     expect(getRemoveBrandingPermission).toHaveBeenCalledWith(organizationId);
   });

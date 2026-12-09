@@ -1,5 +1,6 @@
 import {
   type TAttachmentExportFailureReason,
+  type TResolvedEmailStyle,
   type TRetentionNoticeArchivedSurvey,
   type TRetentionNoticeResponseDeletion,
   renderAccountDeletedEmail,
@@ -675,12 +676,12 @@ export const sendEmailCustomizationPreviewEmail = async (
   });
 };
 
-// The respondent's request plus what the server reads from the survey and its organization. Never built from
-// client input: the action behind the public verify-email screen sets both (ENG-4043).
+// The respondent's request plus what the server reads from the survey and its kit. Never built from client
+// input: the endpoint behind the public verify-email screen sets both (ENG-4043).
 export type TVerifiedLinkSurveyEmailData = TLinkSurveyEmailData & {
   surveyName: string;
-  logoUrl?: string;
-  hideLogo?: boolean;
+  /** The survey's kit email style (`getSurveyEmailStyle`): the verification email is a respondent email. */
+  emailStyle: TResolvedEmailStyle;
 };
 
 export const sendLinkSurveyToVerifiedEmail = async (
@@ -695,8 +696,6 @@ export const sendLinkSurveyToVerifiedEmail = async (
   const surveyName = toEmailDisplayText(data.surveyName, "");
   const singleUseId = data.suId;
   const singleUseToken = data.suToken;
-  // Resolve relative storage URLs to absolute URLs for email rendering
-  const logoUrl = data.logoUrl ? resolveStorageUrl(data.logoUrl) : "";
   const token = createTokenForLinkSurvey(surveyId, email);
   const t = await getTranslate(data.locale);
   const surveyLink = buildVerifiedLinkSurveyUrl({
@@ -711,8 +710,9 @@ export const sendLinkSurveyToVerifiedEmail = async (
   const html = await renderLinkSurveyEmail({
     surveyName,
     surveyLink,
-    logoUrl,
-    hideLogo: data.hideLogo === true,
+    // The style decides the logo (already an absolute URL) and leaves out the sign-off.
+    logoUrl: "",
+    emailStyle: data.emailStyle,
     t,
     ...legalProps,
   });
