@@ -44,6 +44,7 @@ import { MultipleChoiceElementForm } from "@/modules/survey/editor/components/mu
 import { NPSElementForm } from "@/modules/survey/editor/components/nps-element-form";
 import { OpenElementForm } from "@/modules/survey/editor/components/open-element-form";
 import { type TSetOptionHidden } from "@/modules/survey/editor/components/option-hide-button";
+import { useOptionTextUnlocks } from "@/modules/survey/editor/components/option-text-unlocks-context";
 import { PictureSelectionForm } from "@/modules/survey/editor/components/picture-selection-form";
 import { QuestionTabs } from "@/modules/survey/editor/components/question-tabs";
 import { RankingElementForm } from "@/modules/survey/editor/components/ranking-element-form";
@@ -54,7 +55,7 @@ import { areBlockCardPropsEqual } from "@/modules/survey/editor/lib/block-card-m
 import { BLOCK_NAME_MAX_LENGTH } from "@/modules/survey/editor/lib/blocks";
 import { getElementCodeIssues } from "@/modules/survey/editor/lib/element-codes";
 import { setOptionHiddenById } from "@/modules/survey/editor/lib/option-hide-toggle";
-import { getElementLock } from "@/modules/survey/editor/lib/published-lock";
+import { getElementLock, isDateFormatLocked } from "@/modules/survey/editor/lib/published-lock";
 import { formatTextWithSlashes } from "@/modules/survey/editor/lib/utils";
 import { getIssueFieldKey, isInlineIssueField } from "@/modules/survey/editor/lib/validation-issues";
 import { getElementIconMap, getTSurveyElementTypeEnumName } from "@/modules/survey/lib/elements";
@@ -71,6 +72,7 @@ interface BlockCardProps {
   localSurvey: TSurvey;
   /** The survey as last saved. The published lock is read from it, not from the working copy. */
   persistedSurvey: TSurvey;
+  responseCount: number;
   workspace: TWorkspaceWithoutCustomCss;
   block: TSurveyBlock;
   blockIdx: number;
@@ -128,6 +130,7 @@ const useRevealOnRequest = (
 const BlockCardComponent = ({
   localSurvey,
   persistedSurvey,
+  responseCount,
   workspace,
   block,
   blockIdx,
@@ -166,6 +169,7 @@ const BlockCardComponent = ({
   const { t } = useTranslation();
   const ELEMENTS_ICON_MAP = getElementIconMap(t);
   const issues = useEditorIssues();
+  const { unlockedOptionTexts } = useOptionTextUnlocks();
   const blockNameIssue = issues.find((issue) => issue.targetId === block.id && issue.field === "name");
   const blockNameErrorId = `${block.id}-name-error`;
 
@@ -253,7 +257,7 @@ const BlockCardComponent = ({
     locale,
     isStorageConfigured,
     isExternalUrlsAllowed,
-    lock: getElementLock(persistedSurvey, element.id),
+    lock: getElementLock(persistedSurvey, element.id, unlockedOptionTexts),
     // The Hide quick action on options, rows and columns (ENG-6949). Read only by the forms with options.
     onSetOptionHidden: ((listKey, optionId, hidden) =>
       setLocalSurvey((survey) =>
@@ -564,7 +568,10 @@ const BlockCardComponent = ({
                               <div className="flex items-center gap-x-2">
                                 <EditorCardMenu
                                   survey={localSurvey}
-                                  isTypeLocked={getElementLock(persistedSurvey, element.id).isTypeLocked}
+                                  isTypeLocked={
+                                    getElementLock(persistedSurvey, element.id, unlockedOptionTexts)
+                                      .isTypeLocked
+                                  }
                                   cardIdx={elementIdx}
                                   lastCard={lastElement && elementIndex === lastElementIndex}
                                   blockId={block.id}
@@ -614,10 +621,15 @@ const BlockCardComponent = ({
                                   element={element}
                                   elementIdx={elementIdx}
                                   localSurvey={localSurvey}
-                                  lock={getElementLock(persistedSurvey, element.id)}
+                                  lock={getElementLock(persistedSurvey, element.id, unlockedOptionTexts)}
                                   updateElement={updateElement}
                                   workspace={workspace}
                                   isFormbricksCloud={isFormbricksCloud}
+                                  isDateFormatLocked={isDateFormatLocked(
+                                    persistedSurvey,
+                                    element.id,
+                                    responseCount
+                                  )}
                                   showIfSettings={
                                     <QuestionShowIfSettings
                                       localSurvey={localSurvey}

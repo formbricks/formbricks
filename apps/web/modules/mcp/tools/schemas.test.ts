@@ -12,6 +12,7 @@ import {
 } from "@/app/api/v3/surveys/schemas";
 import { CREATIVE_TEXTS, type TCreativeTextSpec } from "@/modules/ee/creatives/lib/creative-texts";
 import * as audienceSchemas from "./audience-schemas";
+import * as brandKitSchemas from "./brand-kit-schemas";
 import * as creativeSchemas from "./creative-schemas";
 import * as memberAttributeSchemas from "./member-attribute-schemas";
 import * as surveyAndFeedbackSchemas from "./schemas";
@@ -137,6 +138,7 @@ const allExports: [string, unknown][] = Object.entries({
   ...tagSchemas,
   ...audienceSchemas,
   ...memberAttributeSchemas,
+  ...brandKitSchemas,
 });
 
 const allSchemas = allExports.filter((entry): entry is [string, z.ZodType] => entry[1] instanceof z.ZodType);
@@ -159,11 +161,11 @@ const creativeTextMapPaths = (content: string): string[] =>
  * type, per step type (the action union first, then If/else, Filter and Switch), and the definition's own.
  */
 const workflowDefinitionUiPaths = (definition: string): string[] => [
-  `${definition}.nodes[].anyOf|0.oneOf|0.ui`,
-  `${definition}.nodes[].anyOf|0.oneOf|1.ui`,
-  `${definition}.nodes[].anyOf|1.ui`,
-  `${definition}.nodes[].anyOf|2.ui`,
-  `${definition}.nodes[].anyOf|3.ui`,
+  `${definition}.nodes[].oneOf|0.oneOf|0.ui`,
+  `${definition}.nodes[].oneOf|0.oneOf|1.ui`,
+  `${definition}.nodes[].oneOf|1.ui`,
+  `${definition}.nodes[].oneOf|2.ui`,
+  `${definition}.nodes[].oneOf|3.ui`,
   `${definition}.trigger.anyOf|0.oneOf|0.ui`,
   `${definition}.trigger.anyOf|0.oneOf|1.ui`,
   `${definition}.ui`,

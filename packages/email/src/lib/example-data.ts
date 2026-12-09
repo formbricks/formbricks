@@ -34,6 +34,24 @@ export const exampleData = {
     // No props needed
   },
 
+  twoFactorChangedEmail: {
+    change: "enabled" as const,
+    securitySettingsLink: "https://app.formbricks.com/account/settings/profile",
+    passwordResetLink: "https://app.formbricks.com/auth/forgot-password",
+    otherSessionsSignedOut: true,
+  },
+
+  ssoRecoveryEmail: {
+    recoveryLink: "https://app.formbricks.com/api/auth/sso-recovery/sign-in?token=example-recovery-token",
+    providerName: "Google",
+    linkValidityInMinutes: 15,
+  },
+
+  ssoIdentityLinkedEmail: {
+    providerName: "Google",
+    securitySettingsLink: "https://app.formbricks.com/account/settings/profile",
+  },
+
   ssoRecoveryFactorsRemovedEmail: {
     passwordRemoved: true,
     twoFactorRemoved: true,

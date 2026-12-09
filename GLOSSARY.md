@@ -27,6 +27,16 @@ programming or UI concepts, and no implementation details.
 
 **Scope** — The OAuth string an MCP client requests, such as `surveys:write`. It caps what a grant can give that client; it is not the grant itself. _Avoid_ (in UI copy): scope, for anything the user picks.
 
+## Account security
+
+**Second factor** — Proof besides the password that the person signing in owns the account: an authenticator code or a backup code. _Avoid_: MFA, OTP.
+
+**Authenticator code** — The six-digit code an authenticator app shows, which changes every 30 seconds. Each code works once. _Avoid_ (in user-facing text): TOTP, two-factor code.
+
+**Backup code** — One of the single-use codes a user saves when turning on 2FA, for when the authenticator isn't available. _Avoid_: recovery code.
+
+**2FA enrollment** — A user's 2FA setup. It is pending from the password step until the first authenticator code confirms it, then active until turned off. _Avoid_: registration, activation.
+
 ## Survey runtime
 
 **Display** — One showing of a survey to a respondent, whether or not they answer it.
@@ -55,11 +65,13 @@ programming or UI concepts, and no implementation details.
 
 **Copied options** — The options of a question copied from an earlier question, keeping their ids and answer codes, each shown only if it was picked in the source. _Avoid_: carry-forward list, piped options.
 
-**Start logic** — The rules that run before the respondent sees the first block: they can screen out to an ending, jump, or set a value. The editor labels it "Before the first question". _Avoid_: pre-qualification logic, pre-Q1 logic.
+**Start logic** — The rules that run before the respondent sees the first block: they can screen out to an ending, jump, set a value, mark the response Low quality or pre-select an answer. The editor labels it "Before the first question". _Avoid_: pre-qualification logic, pre-Q1 logic.
 
 **Embedded Data** — Values stored on a response that the respondent didn't type: set by rules, links or the SDK.
 
 **Set value** — The rule action that writes a computed Embedded Data field from a fixed value, an answer, another field or an expression. The editor names it "Set value" whether or not the rule has a condition; a rule with none reads "Always". _Avoid_: assign, variable update, calculation, "Set a value".
+
+**Pre-select answer** — The rule action that opens a later single select, multi select or free text question with an answer already given: options picked by id, or a value typed in. The respondent can change it, and the response stores only what their page submits, so a question on a page they never see has no answer. It never writes Embedded Data; that is Set value. _Avoid_: default answer, default value, prefill (that is the URL parameter).
 
 **Expression** — A formula a Set value computes from answers, Embedded Data fields and fixed values, using arithmetic and a fixed list of functions. A rule's conditions never contain one. _Avoid_: formula, script.
 
@@ -133,7 +145,9 @@ programming or UI concepts, and no implementation details.
 
 **Answer code** — The short code of one answer option, or one matrix row or column, such as `1` or `98`. Defaults to 1…n, is unique within its question and is never reused. Scale questions (NPS, rating, CSAT, CES) use their number instead. The editor section that holds them is labelled "Recode". _Avoid_: option code, value.
 
-**Published** — A survey that has left draft: active, paused or completed. From then on its codes, question types and options are locked.
+**Published** — A survey that has left draft: active, paused or completed. From then on its codes and question types are locked, options that existed at launch cannot be deleted, and each option text is locked until an editor unlocks it.
+
+**Earlier text** — Text an option had in one language before it was changed on a published survey. Answers given with it still belong to that option. _Avoid_: alias, old label, label history.
 
 **Standard export** — Today's CSV or Excel file, which the export modal's default settings reproduce unchanged.
 
@@ -141,11 +155,21 @@ programming or UI concepts, and no implementation details.
 
 **Datamap** — The codebook that comes with an Analysis export: one row per column and per answer code, with the question text, type and labels.
 
-**Unmapped value** — An answer that matches no option of its question. An Analysis export keeps it as given and lists it, instead of coding it or counting it as Other.
+**Unmapped value** — An answer that matches neither the text nor an earlier text of any option of its question. An Analysis export keeps it as given and lists it, instead of coding it or counting it as Other.
 
 **Outcome** — The single status of a response. It is empty unless a reviewer or a survey rule sets one; Low quality is the only value for now.
 
 **Low quality** — The outcome of a response that should not count. A reviewer or a survey rule sets it, only a reviewer undoes it, nothing is deleted, and the response drops out of the Analysis export and of Dashboards. _Avoid_: rejected, deleted.
+
+## Brand kits
+
+**Brand kit** — An organization-level look for surveys: a theme, a logo, custom CSS, a favicon and a link preview image, with an "Allow survey-level styling" lock. It is available in all workspaces or in selected ones, and every survey uses exactly one. _Avoid_: theme, look & feel, workspace styling, brand.
+
+**Workspace default kit** — The brand kit a workspace's new surveys start with. Changing it does not move existing surveys. _Avoid_: workspace theme, workspace kit.
+
+**Organization default kit** — The brand kit a new workspace starts with as its Workspace default kit. An organization has at most one; without one, a new workspace gets a fresh kit. _Avoid_: global kit, main kit.
+
+**Survey-level styling** — A survey's own styling, logo and custom CSS, turned on with "Use custom styling for this survey". It applies only while the survey's brand kit allows it; a locked kit ignores it but keeps it. _Avoid_: survey theme, style overwrite, override styling.
 
 ## Survey import and export
 

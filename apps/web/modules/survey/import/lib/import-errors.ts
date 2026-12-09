@@ -128,6 +128,9 @@ export const getSurveyImportFieldProblemHeadline = (code: TV3InvalidParam["code"
     case "immutable_option_text":
     case "immutable_option_deletion":
       return t("workspace.surveys.import.errors.field_problems.immutable_published");
+    // ENG-3944: a date question's order locks with the first response, not on publish.
+    case "immutable_date_format":
+      return t("workspace.surveys.import.errors.field_problems.immutable_date_format");
     case "read_only_field":
       return t("workspace.surveys.import.errors.field_problems.read_only_field");
     case "duplicate_identifier":

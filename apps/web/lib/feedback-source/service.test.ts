@@ -821,8 +821,8 @@ describe("updateFeedbackSourceWithMappings", () => {
   // optional on the input so Prisma leaves it alone, and getFeedbackSourcesBySurveyId filters on
   // "active" — so a source reconciliation flagged `error` was repaired by a re-map and then stayed
   // dark forever, reachable only through the unrelated pause/resume toggle.
-  const seedUpdateTransaction = () => {
-    const tx = setupTransaction();
+  const seedUpdateTransaction = (initialStatus = "active") => {
+    const tx = setupTransaction(initialStatus);
     tx.feedbackSourceFormbricksMapping.deleteMany.mockResolvedValue({ count: 1 });
     tx.feedbackSourceFormbricksMapping.create.mockResolvedValue({});
     tx.feedbackSource.findUniqueOrThrow.mockResolvedValue(mockFeedbackSourceWithMappingsFromDb);
@@ -835,7 +835,8 @@ describe("updateFeedbackSourceWithMappings", () => {
   };
 
   test("returns an errored source to active when a re-map gives it rows again", async () => {
-    const tx = seedUpdateTransaction();
+    // Seeded `error`: from `active` the scoped reset matches nothing, so the transition never ran.
+    const tx = seedUpdateTransaction("error");
 
     await updateFeedbackSourceWithMappings(
       FEEDBACK_SOURCE_ID,
@@ -850,6 +851,7 @@ describe("updateFeedbackSourceWithMappings", () => {
       where: { id: FEEDBACK_SOURCE_ID, workspaceId: ENV_ID, status: "error" },
       data: { status: "active" },
     });
+    expect(persistedStatus()).toBe("active");
   });
 
   test("leaves status alone when the caller set it explicitly", async () => {

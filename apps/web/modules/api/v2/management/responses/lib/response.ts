@@ -3,14 +3,19 @@ import { prisma } from "@formbricks/database";
 import { Prisma, Response } from "@formbricks/database/prisma";
 import { TContactAttributes } from "@formbricks/types/contact-attribute";
 import { Result, err, ok } from "@formbricks/types/error-handlers";
-import { isDisplayOfSurvey } from "@/lib/display/service";
+import { isDisplayLinkableToNewResponse } from "@/lib/display/service";
+import { countResponsesMatching } from "@/lib/response/capped-count";
 import { calculateTtcTotal, clampTtcBuckets, normalizeResponseLanguage } from "@/lib/response/utils";
+import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { getContactByUserId } from "@/modules/api/v2/management/responses/lib/contact";
 import {
   getOrganizationBilling,
   getOrganizationIdFromWorkspaceId,
 } from "@/modules/api/v2/management/responses/lib/organization";
-import { getResponsesQuery } from "@/modules/api/v2/management/responses/lib/utils";
+import {
+  getResponsesCountWhereSql,
+  getResponsesQuery,
+} from "@/modules/api/v2/management/responses/lib/utils";
 import { TGetResponsesFilter, TResponseInput } from "@/modules/api/v2/management/responses/types/responses";
 import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
 import { ApiResponseWithMeta } from "@/modules/api/v2/types/api-success";
@@ -22,22 +27,26 @@ import {
 export const getResponses = async (
   workspaceIds: string[],
   params: TGetResponsesFilter,
-  /** ENG-3282: the API key's visibility clause on the response's survey. */
-  visibleSurveyWhere: Prisma.SurveyWhereInput = {}
+  /** ENG-3282: who is reading, for the visibility rule on the response's survey. */
+  access: TSurveyActorContext
 ): Promise<Result<ApiResponseWithMeta<Response[]>, ApiErrorResponseV2>> => {
   try {
-    const query = getResponsesQuery(workspaceIds, params, visibleSurveyWhere);
-    const whereClause = query.where;
-
-    const [responses, totalCount] = await Promise.all([
-      prisma.response.findMany(query),
-      prisma.response.count({ where: whereClause }),
+    // The page and the count read the same filter: one as a Prisma `where`, the other as SQL, because a
+    // capped count must not be ordered (see `countResponsesMatching`). Never pass the page's `skip` to
+    // the count: the total is for the whole filter.
+    const [responses, total] = await Promise.all([
+      prisma.response.findMany(getResponsesQuery(workspaceIds, params, access)),
+      countResponsesMatching(
+        getResponsesCountWhereSql(workspaceIds, params, access),
+        params.precision ?? "capped"
+      ),
     ]);
 
     return ok({
       data: responses,
       meta: {
-        total: totalCount,
+        total: total.count,
+        totalRelation: total.relation,
         limit: params.limit,
         offset: params.skip,
       },
@@ -116,11 +125,12 @@ export const createResponse = async (
   } = responseInput;
 
   try {
-    // `displayId` is caller-supplied, so it must belong to this survey before it is connected (see
-    // `isDisplayOfSurvey`). Uniform not-found for "does not exist" and "exists but belongs elsewhere": the
-    // two must stay indistinguishable or this endpoint becomes a cross-tenant existence oracle for display
-    // ids — the same reason the historical-response import raises not-found rather than forbidden (#8679).
-    if (displayId && !(await isDisplayOfSurvey(displayId, surveyId, tx))) {
+    // `displayId` is caller-supplied, so it must belong to this survey and be unclaimed before it is
+    // connected (see `isDisplayLinkableToNewResponse`). Uniform not-found for "does not exist", "belongs
+    // elsewhere" and "already linked": they must stay indistinguishable or this endpoint becomes a
+    // cross-tenant existence oracle for display ids — the same reason the historical-response import
+    // raises not-found rather than forbidden (#8679).
+    if (displayId && !(await isDisplayLinkableToNewResponse(displayId, surveyId, tx))) {
       return err({
         type: "not_found",
         details: [{ field: "display", issue: "not found" }],

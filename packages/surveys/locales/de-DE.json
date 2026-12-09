@@ -6,10 +6,12 @@
     "close_enlarged_image": "Vergrößertes Bild schließen",
     "close_survey": "Umfrage schließen",
     "company_logo": "Firmenlogo",
+    "day": "Tag",
     "enlarge_image_of": "Bild von {option} vergrößern",
     "finish": "Fertig",
     "language_switch": "Sprachwechsel",
     "language_switch_current": "Sprache: {language}",
+    "month": "Monat",
     "next": "Weiter",
     "no_results_found": "Keine Ergebnisse gefunden",
     "open_in_new_tab": "In neuem Tab öffnen",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "Sie werden sofort weitergeleitet",
     "time_remaining_before_the_survey_closes": "Verbleibende Zeit bis zum Schließen der Umfrage",
     "welcome_video": "Willkommenskarten-Video",
+    "year": "Jahr",
     "your_feedback_is_stuck": "Ihr Feedback steckt fest :("
   },
   "errors": {

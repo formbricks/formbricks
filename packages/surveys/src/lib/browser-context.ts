@@ -1,4 +1,9 @@
-import { type TResponseUpdate, normalizeCountryCode } from "@formbricks/types/responses";
+import {
+  type TResponseCoordinates,
+  type TResponseUpdate,
+  normalizeCoordinates,
+  normalizeCountryCode,
+} from "@formbricks/types/responses";
 import type { TVisitSnapshot } from "@formbricks/types/show-conditions";
 import { type TVisitUtm, UTM_PARAMS, VISIT_URLS_SEPARATOR, readUtmParams } from "@formbricks/types/visit";
 
@@ -127,14 +132,48 @@ const readVisitContextMeta = (visit: TVisitSnapshot | undefined): TWebSurveyMeta
   });
 };
 
-const readRawCountry = (
+/** The bag's key for `name`, matched case-insensitively like every other bag key. */
+const findBagKey = (name: string, hiddenFieldsRecord: Record<string, unknown> | undefined) =>
+  Object.keys(hiddenFieldsRecord ?? {}).find((key) => key.toLowerCase() === name);
+
+const readUrlParam = (name: string): string | undefined =>
+  readString(() => new URL(window.location.href).searchParams.get(name));
+
+/**
+ * One host-set value by name: from the bag first, then — on a link survey only — from the survey's own
+ * URL.
+ */
+const readRawHostValue = (
+  name: string,
   hiddenFieldsRecord: Record<string, unknown> | undefined,
   isLinkSurvey: boolean
 ): unknown => {
-  const bagKey = Object.keys(hiddenFieldsRecord ?? {}).find((key) => key.toLowerCase() === "country");
+  const bagKey = findBagKey(name, hiddenFieldsRecord);
   if (bagKey !== undefined) return hiddenFieldsRecord?.[bagKey];
+  return isLinkSurvey ? readUrlParam(name) : undefined;
+};
+
+/**
+ * The host's raw latitude/longitude, **from one source**: the bag when it names either coordinate,
+ * else (link surveys only) the URL. Reading each coordinate on its own would let a bag `latitude` and
+ * a URL `longitude` make a pair neither source set.
+ */
+const readRawHostCoordinates = (
+  hiddenFieldsRecord: Record<string, unknown> | undefined,
+  isLinkSurvey: boolean
+): [unknown, unknown] | undefined => {
+  const latitudeKey = findBagKey("latitude", hiddenFieldsRecord);
+  const longitudeKey = findBagKey("longitude", hiddenFieldsRecord);
+  if (latitudeKey !== undefined || longitudeKey !== undefined) {
+    return [
+      latitudeKey === undefined ? undefined : hiddenFieldsRecord?.[latitudeKey],
+      longitudeKey === undefined ? undefined : hiddenFieldsRecord?.[longitudeKey],
+    ];
+  }
   if (!isLinkSurvey) return undefined;
-  return readString(() => new URL(window.location.href).searchParams.get("country"));
+
+  const fromUrl: [unknown, unknown] = [readUrlParam("latitude"), readUrlParam("longitude")];
+  return fromUrl.every((value) => value === undefined) ? undefined : fromUrl;
 };
 
 /**
@@ -166,7 +205,7 @@ export const readExplicitCountry = ({
 }): string | undefined => {
   if (shadowingNames.some((name) => name.toLowerCase() === "country")) return undefined;
 
-  const raw = readRawCountry(hiddenFieldsRecord, isLinkSurvey);
+  const raw = readRawHostValue("country", hiddenFieldsRecord, isLinkSurvey);
   if (raw === undefined || raw === null) return undefined;
 
   const country = normalizeCountryCode(raw);
@@ -176,6 +215,44 @@ export const readExplicitCountry = ({
     );
   }
   return country;
+};
+
+/**
+ * The respondent's latitude and longitude, when the host set them explicitly — the same two inputs, in
+ * the same order, as {@link readExplicitCountry}: `latitude` and `longitude` in the bag, else
+ * `?latitude=` and `?longitude=` on a link survey's own URL. The pair is read from one source only, so a
+ * bag holding just `latitude` is half a pair, not completed from the URL. The ingest routes prefer the
+ * pair over the CDN's estimate.
+ *
+ * Kept only as a whole, valid pair in decimal degrees (`normalizeCoordinates`). Half a pair, or a value
+ * out of range, is dropped with a warning, so the CDN pair still applies and the developer learns why
+ * theirs did not. A survey that declares its own `latitude` or `longitude` field, or a question with
+ * that id, keeps the name, and the pair is then left to the CDN.
+ */
+export const readExplicitLocation = ({
+  hiddenFieldsRecord,
+  isLinkSurvey,
+  shadowingNames,
+}: {
+  hiddenFieldsRecord: Record<string, unknown> | undefined;
+  isLinkSurvey: boolean;
+  shadowingNames: readonly string[];
+}): TResponseCoordinates | undefined => {
+  if (shadowingNames.some((name) => ["latitude", "longitude"].includes(name.toLowerCase()))) return undefined;
+
+  const raw = readRawHostCoordinates(hiddenFieldsRecord, isLinkSurvey);
+  if (raw === undefined) return undefined;
+  const [latitude, longitude] = raw;
+  const isUnset = (value: unknown): boolean => value === undefined || value === null;
+  if (isUnset(latitude) && isUnset(longitude)) return undefined;
+
+  const location = normalizeCoordinates(latitude, longitude);
+  if (location === undefined) {
+    console.warn(
+      `Formbricks: "latitude" and "longitude" must both be set, in decimal degrees (latitude -90 to 90, longitude -180 to 180), so ${JSON.stringify({ latitude, longitude })} was ignored.`
+    );
+  }
+  return location;
 };
 
 const hasUtm = (meta: TWebSurveyMeta): boolean => UTM_PARAMS.some(([, key]) => meta[key] !== undefined);
@@ -235,7 +312,8 @@ const readAttributedPageContextMeta = (visit: TVisitSnapshot | undefined): TWebS
 export const createWebSurveyMetaSnapshot = (
   isWebEnvironment: boolean,
   visit?: TVisitSnapshot,
-  country?: string
+  country?: string,
+  location?: TResponseCoordinates
 ): (() => TWebSurveyMeta) => {
   const snapshot: TWebSurveyMeta = {
     ...(isWebEnvironment ? readAttributedPageContextMeta(visit) : {}),
@@ -243,6 +321,8 @@ export const createWebSurveyMetaSnapshot = (
     ...readVisitContextMeta(visit),
     // From `readExplicitCountry`, frozen with the rest: the host's value at display is the answer.
     ...(country === undefined ? {} : { country }),
+    // From `readExplicitLocation`, likewise: both or neither.
+    ...location,
   };
   return () => snapshot;
 };

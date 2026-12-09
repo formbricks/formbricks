@@ -31,6 +31,7 @@ properties:
       - file_unreadable
       - forbidden_identifier
       - immutable_answer_code
+      - immutable_date_format
       - immutable_identifier
       - immutable_option_deletion
       - immutable_option_text
@@ -45,6 +46,7 @@ properties:
       - qsf_limit_exceeded
       - qsf_not_recognized
       - read_only_field
+      - reused_option_text
       - unsupported_field
       - unsupported_locale
     description: >
@@ -64,12 +66,25 @@ properties:
       option, matrix row or matrix column that existed when the survey was published cannot be deleted.
       `name` points at the offending field (at the option list for a deletion) and `identifier` is the
       option id, or the element id when the option is not the subject. Adding questions and options is
-      still allowed.
+      still allowed. An option text listed in the PATCH body's `unlockedOptionTexts` may change.
+
+
+      `reused_option_text`: on a published survey, an option was given a text that another option of the
+      same list has, or had before it was changed, in that language. Answers are stored as the text the
+      respondent saw, so one answer would match both options. `name` points at the text and `identifier`
+      is the option id.
+
+
+      `immutable_date_format`: once a survey has responses, in any status, the order (`format`) of a
+      date question it already stored cannot change, because earlier answers are read in that order.
+      `name` points at the question's `format` and `identifier` is the element id. The display type
+      can still change.
 
 
       `limit_exceeded`: the field is well formed but past a limit the operation states, which
       `reason` names together with what to change. Chart queries use it for a date range that spans
-      more time buckets than its granularity allows.
+      more time buckets than its granularity allows; a survey PATCH uses it for an option text changed
+      more often than a published survey keeps earlier texts for.
 
 
       `qsf_not_recognized` and `qsf_limit_exceeded` come from the Qualtrics import (an internal,

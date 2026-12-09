@@ -162,7 +162,7 @@ describe("ZV3CreateResponseBody", () => {
     }
   );
 
-  test.each(["country", "userAgent", "ipAddress", "utmSource", "pagePath"])(
+  test.each(["country", "latitude", "longitude", "userAgent", "ipAddress", "utmSource", "pagePath"])(
     "meta.%s is rejected — the route derives it, so a supplied value would be fiction",
     (field) => {
       expect(create({ meta: { [field]: "x" } }).success).toBe(false);

@@ -23,9 +23,11 @@ reconnected.
 
 - **`ENCRYPTION_KEY` must be set when the migration runs.** It refuses to start without the key while there are
   tokens to encrypt. Keep the same key you already use for Notion and the rest of Formbricks.
-- **During a rolling upgrade, pods of the previous version can't use the encrypted tokens.** Their Slack, Google
-  Sheets and Airtable deliveries fail until they are replaced; nothing is disconnected or deleted, and the next
-  response delivers normally once only 6.3 pods serve. Upgrade during a quiet period if a missed delivery matters.
+- **Pods of the previous version can't use the encrypted tokens.** Stop them before 6.3 serves;
+  [Before you upgrade](#before-you-upgrade) requires the same for two-factor authentication. One left running
+  fails its Slack, Google Sheets and Airtable deliveries until it is replaced; nothing is disconnected or deleted,
+  and the next response delivers normally once only 6.3 pods serve. Upgrade during a quiet period if a missed
+  delivery matters.
 
 - **Rolling back is one-way for these integrations.** A version before 6.3 can't read an encrypted token, and the
   upgrade encrypts all of them. If you go back after upgrading, reconnect Slack, Google Sheets and Airtable in each
@@ -37,6 +39,166 @@ reconnected.
   keep `ENCRYPTION_KEY` unchanged unless you plan to reconnect.
 - **A wrong key by mistake is recoverable.** Editing an affected integration's settings keeps the stored token as it
   is, so putting the previous `ENCRYPTION_KEY` back restores the integration without reconnecting.
+
+## Two-factor authentication carries over
+
+Formbricks checks authenticator and backup codes with Better Auth. Some accounts that turned on two-factor
+authentication before Better Auth still have their setup only in the old columns. The 6.3 data migration copies each
+of them into Better Auth, so those users keep their authenticator app and their unused backup codes. Nobody has to set
+two-factor authentication up again, and a backup code that was already used stays used. That holds only because
+the previous version is stopped before the copy runs, as [preparation](/self-hosting/upgrade/prepare) requires: a
+6.2 pod still serving sign-ins during the copy would mark a code used only in the old column, and 6.3 would accept
+it once more. Keep the previous version stopped until the migration has run.
+
+What users notice:
+
+- **New backup codes have 16 characters** (`xxxx-xxxx-xxxx-xxxx`) instead of 10. Codes saved before 6.3 keep working,
+  typed with or without the hyphen.
+- **An authenticator code works once.** Entering the same code again, at sign-in or in the settings, is refused; the
+  next code works.
+- **Turning two-factor authentication on or off signs out every other session** and emails the account's own address.
+  If that sign-out fails, the change still stands: Formbricks retries the sign-out in the background for about 20
+  minutes, and the email doesn't claim the other sessions ended. A successful change alone doesn't prove every
+  other session is gone; the log line `Two-factor change: the sign-out retry could not be scheduled` means no
+  retry runs either.
+- **A setup started on 6.2 and not confirmed before the upgrade has to start over.** The copy carries over only
+  accounts with two-factor authentication on, so a code from that pending setup is refused. The user starts the
+  setup again in their settings and replaces the entry in their authenticator app with the new key. Two-factor
+  authentication that was already on is not affected.
+
+### Before you upgrade
+
+- **Keep `ENCRYPTION_KEY`, `BETTER_AUTH_SECRET` and `NEXTAUTH_SECRET` as they are.** The migration reads the old
+  setups with `ENCRYPTION_KEY` and stores them with `BETTER_AUTH_SECRET` (or `NEXTAUTH_SECRET` when
+  `BETTER_AUTH_SECRET` isn't set). With a different `ENCRYPTION_KEY` it can't read the old setups, and a different
+  `BETTER_AUTH_SECRET` makes every two-factor setup already in Better Auth unreadable.
+- **If there are setups to copy and a key is missing, or `ENCRYPTION_KEY` doesn't read as a 32-byte key, the
+  migration fails.** It writes nothing, and its log names the variable (for example `ENCRYPTION_KEY must read as a
+  32-byte key…`). On Docker Compose
+  and one-click, Formbricks doesn't start. On Kubernetes the migration Job fails, and with a plain `helm upgrade` the
+  new pods may still roll out. Fix the variable, then run the upgrade again: `./formbricks.sh update` or
+  `docker compose up -d`, or on Kubernetes delete the failed Job first
+  (`kubectl delete job -n formbricks formbricks-migration --ignore-not-found`) and run `helm upgrade`.
+- **Preparation needs the same keys.** On a minor upgrade, [preparation](/self-hosting/upgrade/prepare) runs this
+  migration before the new version starts, so it must get the app's own `ENCRYPTION_KEY` and auth secret, not
+  placeholders.
+  - **Docker Compose and one-click:** while you prepare, the Compose file is still your 6.2 one, and its
+    `authzed-ops` service sets `ENCRYPTION_KEY: authzed-ops-unused`. Run preparation in the `formbricks` service
+    instead, which has the app's environment and AuthZed settings. The label keeps a Traefik setup from routing to
+    it:
+
+    ```bash
+    docker compose run --rm --no-deps --label traefik.enable=false \
+      --entrypoint formbricks-authzed-prepare formbricks \
+      --backup-confirmed --writers-stopped
+    ```
+
+    Add `--expected-current-digest` as usual when the permission schema changes. From 6.3 the distributed
+    `authzed-ops` service takes the app's environment and `.env`, so later upgrades use the usual command. The
+    6.3 `./formbricks.sh update` rewrites a 6.2 `authzed-ops` service to that shape, keeping the old file as
+    `docker-compose.yml.before-authzed-ops-environment`. It leaves a service you changed as it is, and puts the
+    old file back when an override would give `authzed-ops` another database URL or other keys than
+    `formbricks`; it checks this whenever it rewrites the file, and says so either way.
+    Then, and on a Compose file you maintain yourself, change only the environment of your `authzed-ops` service
+    as the 6.3 `docker-compose.yml` does: read `.env`, and merge `*app-environment` in place of the
+    `ENCRYPTION_KEY` placeholder. Keep its image pin, mounts and other settings.
+  - **Kubernetes:** use the 6.3 [preparation Job](/self-hosting/upgrade/prepare#helm-and-gitops). It reads
+    `ENCRYPTION_KEY`, `BETTER_AUTH_SECRET` and `NEXTAUTH_SECRET` from the app's Secret. A Job saved from an earlier
+    guide sets `ENCRYPTION_KEY` to a placeholder and has no auth secret.
+- **If preparation stops with `upgrade_database_migration_failed`,** keep the app stopped. Preparation hides the
+  migration's own message; to read it, run the migration alone with the app's environment. On Compose and
+  one-click, run `docker compose run --rm --no-deps formbricks-migrate`. On Kubernetes, apply a copy of the
+  preparation Job under another name, such as `formbricks-v6-migrate-debug`, with `command: ["node"]` and
+  `args: ["/home/nextjs/packages/database/dist/scripts/apply-migrations.js"]`; read
+  `kubectl logs -n formbricks job/formbricks-v6-migrate-debug`, then delete it
+  (`kubectl delete job -n formbricks formbricks-v6-migrate-debug`). Either way, once the keys are right that run
+  applies the migrations, which is safe. Fix the keys the preparation gets, then run preparation again with the
+  same command. On Kubernetes, delete the failed Job first (`kubectl delete job -n formbricks formbricks-v6-prepare`).
+  Running it again is safe even if the copy stopped partway: it skips setups already copied and never
+  overwrites one, so nothing has to be cleaned up first.
+- **Don't run 6.2 web or worker pods beside 6.3, not even during a rolling update.** A 6.2 worker sharing the
+  job queue has no handler for the 6.3 sign-out retry (`two-factor-session-revocation.process`): it completes
+  the job without running it, logged as `Dropping BullMQ job with no registered processor`, and other sessions
+  stay signed in until they expire. Stop every 6.2 replica and worker before 6.3 serves, as
+  [preparation](/self-hosting/upgrade/prepare) already requires for the copy.
+- **Don't run the one-click installer (`./formbricks.sh install`) on an existing instance.** It writes new secrets,
+  and every user with two-factor authentication is locked out. Use `./formbricks.sh update` to upgrade.
+
+### Check that it worked
+
+In a [SQL session](/self-hosting/upgrade/troubleshooting#open-a-sql-session), this lists every account that has
+two-factor authentication on and a setup still waiting to be carried over. No rows means none is waiting now:
+
+```sql
+SELECT u."id", u."email" FROM "User" u
+WHERE u."twoFactorEnabled" AND u."twoFactorSecret" IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM "TwoFactor" t WHERE t."userId" = u."id");
+```
+
+The migration's log says the same. Problems show at the default log level:
+
+- **Some unreadable:** each one is logged as a warning, `Skipped an unreadable legacy two-factor setup`, with its
+  `userId` and a `reason`, followed by a warning summary that counts each reason. Those users can't sign in until
+  it's fixed: their password works, but the two-factor step fails.
+- **All unreadable:** the summary is logged as an error. When any of them failed with `reason` `decrypt`, it says
+  `ENCRYPTION_KEY is probably not the key they were written with.`
+
+When none was unreadable, the summary is an info line, which shows only with `LOG_LEVEL` set to `info` or lower (the
+default in production is `warn`):
+
+```text
+Legacy two-factor copy complete: 3 copied, 0 skipped, 0 unreadable
+```
+
+`skipped` counts setups that changed while the migration ran, for example turned off or copied by a sign-in at the
+same time. When it isn't 0, run the query above: any account it lists still waits to be carried over.
+
+Where to find the log:
+
+- **Docker Compose and one-click:** `./formbricks.sh update` and `docker compose run … formbricks-migrate` print it
+  to your terminal. `docker compose logs formbricks-migrate` has it only when the migration ran under
+  `docker compose up`.
+- **Kubernetes:** `kubectl logs -n formbricks job/formbricks-migration`. By default the chart deletes the Job 300
+  seconds after it finishes, so read your log aggregation after that.
+- **After [preparation](/self-hosting/upgrade/prepare):** preparation hides the migration's output, and the
+  update after it finds the migration already applied, so neither shows this log. To keep it, run the migration on
+  its own just before preparation, with the previous version stopped, as in
+  [Before you upgrade](#before-you-upgrade): `docker compose run --rm --no-deps formbricks-migrate` on Compose and
+  one-click, or the debug Job on Kubernetes. The log names user ids, so keep it where only administrators can read
+  it. Then run preparation as usual: it still runs the permission checks. Without that log, the query above still
+  finds each affected account, but not whether the key or the data is at fault.
+
+### If accounts are unreadable
+
+1. **`reason` is `decrypt`: put the right key back.** Set the `ENCRYPTION_KEY` the instance used before, then
+   recreate the app so it reads the key. On Docker Compose and one-click, run
+   `docker compose up -d --force-recreate formbricks` (with `sudo` on a one-click install) in the installation's
+   `formbricks/` directory: a plain restart (`./formbricks.sh restart`) keeps the old environment. On Kubernetes,
+   deploy the changed Secret through Helm or GitOps, then restart the pods, which read it only when they start:
+   `kubectl rollout restart deployment/formbricks -n formbricks`. Formbricks copies a skipped setup the next time that user signs in, so nobody has to
+   set two-factor authentication up again.
+2. **`reason` is `secret_shape` or `backup_codes_shape` on its own, the key is lost, or a user's setup still
+   fails to read with the original key back: reset two-factor authentication for each affected user.** A stored
+   value that was damaged reports `decrypt` even with the right key, and the key can't recover it. A few `secret_shape` rows among many `decrypt` rows still point to the
+   key: fix the key first. On an instance with only one or two setups, try the old key first anyway: a wrong key
+   occasionally turns an old value into `secret_shape` instead of `decrypt`. The stored setup can't be used, so
+   this turns two-factor authentication off for that one account. Check first that the request really comes from
+   the account's owner. In a SQL session, with the `userId` from the log or the query above:
+
+   ```sql
+   BEGIN;
+   UPDATE "User"
+   SET "twoFactorEnabled" = false, "twoFactorSecret" = NULL, "backupCodes" = NULL
+   WHERE "id" = '<userId>';
+   DELETE FROM "TwoFactor" WHERE "userId" = '<userId>';
+   COMMIT;
+   ```
+
+   To find a user's id from their email, run
+   `SELECT "id" FROM "User" WHERE lower("email") = lower('person@example.com');`. The user then signs in with their
+   password and turns two-factor authentication on again. Formbricks doesn't audit or announce this reset, so record
+   who did it, when and why, and tell the user.
+3. **Or restore the backup** you took before the upgrade. Rolling back to 6.2 always means restoring that backup.
 
 ## SSO accounts sign in with SSO
 
@@ -86,3 +248,20 @@ request:
   `/api/v1/management/responses`, 250 items on the others. Nothing in the response says more rows exist.
 - To read everything, page with `limit` of 250 or less and `skip` (`offset` on surveys) until a page comes back
   shorter than `limit`.
+
+## v2 responses list total
+
+`GET /api/v2/management/responses` used to count every matching response on every page to fill `meta.total`. From
+6.3 the count stops at 10,000:
+
+- Below 10,000 matches, `meta.total` is exact and the new `meta.totalRelation` is `eq`. At 10,000 or more,
+  `meta.total` is 10,000 and `meta.totalRelation` is `gte`.
+- For an exact figure at any size, add `precision=exact` together with `surveyId` or `contactId`; it always
+  reports `eq`. Without one of them, `precision=exact` gets `422 Unprocessable Entity`.
+- To read everything, page with `skip` until a page comes back shorter than `limit`; don't stop at `meta.total`.
+
+## v2 list order
+
+Every v2 list endpoint now breaks ties in its sort by `id` (by workspace and team on workspace teams), in the same
+direction. Rows that share a `createdAt` or `updatedAt`, such as a CSV import, no longer repeat or go missing across
+offset pages.

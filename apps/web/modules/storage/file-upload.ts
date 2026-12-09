@@ -57,6 +57,26 @@ export const handleFileUpload = async (
 ): Promise<{
   error?: FileUploadError;
   url: string;
+}> =>
+  handleSignedFileUpload(file, "/api/v1/management/storage", (fileName, fileType) => ({
+    fileName,
+    fileType,
+    allowedFileExtensions,
+    workspaceId,
+  }));
+
+/**
+ * Upload `file` with a signed URL from `signingEndpoint`, which takes the body `toPayload` builds and
+ * answers `{ data: { signedUrl, presignedFields, fileUrl } }`: the workspace storage route, or a brand
+ * kit's own uploads (images filed under the kit).
+ */
+export const handleSignedFileUpload = async (
+  file: File,
+  signingEndpoint: string,
+  toPayload: (fileName: string, fileType: string) => Record<string, unknown>
+): Promise<{
+  error?: FileUploadError;
+  url: string;
 }> => {
   try {
     if (!(file instanceof File)) {
@@ -79,14 +99,9 @@ export const handleFileUpload = async (
       };
     }
 
-    const payload = {
-      fileName: file.name,
-      fileType: file.type,
-      allowedFileExtensions,
-      workspaceId,
-    };
+    const payload = toPayload(file.name, file.type);
 
-    const response = await fetch("/api/v1/management/storage", {
+    const response = await fetch(signingEndpoint, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

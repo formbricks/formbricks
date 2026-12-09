@@ -8,7 +8,9 @@ info:
   description: |
     **Surveys**: **GET /api/v3/surveys**, **POST /api/v3/surveys**, **POST /api/v3/surveys/generate**, **POST /api/v3/surveys/validate**, **GET /api/v3/surveys/{surveyId}**, **PATCH /api/v3/surveys/{surveyId}**, **PATCH /api/v3/surveys/{surveyId}/blocks**, **PUT /api/v3/surveys/{surveyId}/blocks/order**, and **DELETE /api/v3/surveys/{surveyId}**.
 
-    **Custom CSS**: survey CSS through `customCss` on **POST /api/v3/surveys**, **GET** and **PATCH /api/v3/surveys/{surveyId}**, workspace CSS through **GET** and **PATCH /api/v3/workspaces/{workspaceId}/custom-css**, and previews through `operation: customCss` on **POST /api/v3/surveys/validate**. Writes take and reads return source only; the server compiles it, returns removed constructs as top-level `warnings`, and never accepts compiled output.
+    **Brand kits**: an organization's kits (**GET**, **POST /api/v3/brand-kits**; **GET**, **PATCH**, **DELETE /api/v3/brand-kits/{brandKitId}**) — theme with its lock, logo and its placement, custom CSS, favicon, link preview image, and the workspaces a kit can be picked in. A survey stores its kit (`brandKitId` on **POST /api/v3/surveys** and **GET** / **PATCH /api/v3/surveys/{surveyId}**, which must be available in the survey's workspace). A workspace's default kit is `defaultBrandKitId` on **GET** / **PATCH /api/v3/workspaces/{workspaceId}**; the organization's on **GET** / **PATCH /api/v3/organizations/{organizationId}**. Organization owners and managers, or an API key with Access Control read (reads) or write (writes); a workspace's default needs Manage access to the workspace. A kit in use is never deleted or narrowed away from where it is used (**409** with what uses it).
+
+    **Custom CSS**: survey CSS through `customCss` on **POST /api/v3/surveys**, **GET** and **PATCH /api/v3/surveys/{surveyId}**, a brand kit's CSS through `customCss` on **PATCH /api/v3/brand-kits/{brandKitId}**, the workspace default kit's CSS through the deprecated **GET** and **PATCH /api/v3/workspaces/{workspaceId}/custom-css**, and previews through `operation: customCss` on **POST /api/v3/surveys/validate**. Writes take and reads return source only; the server compiles it, returns removed constructs as top-level `warnings`, and never accepts compiled output.
 
     **Responses**: **GET /api/v3/responses**, **GET /api/v3/responses/count**, **POST /api/v3/responses/validate**, **POST /api/v3/responses/batch-delete**, **POST /api/v3/responses/batch-outcome**, **GET /api/v3/responses/{responseId}**, **POST /api/v3/responses**, **PATCH /api/v3/responses/{responseId}**, and **DELETE /api/v3/responses/{responseId}**.
 
@@ -554,11 +556,13 @@ paths:
         '401':
           $ref: '#/components/responses/V3Unauthorized'
         '403':
-          description: 'Forbidden — no write access, missing external URL permission, missing Contacts entitlement for app-survey targeting, or workspace does not exist (404 not used; avoids existence leak). Survey custom CSS on an organization without the Scale plan (Formbricks Cloud) is refused with `code: custom_css_plan_required`. A create asking for `visibility: restricted` while survey visibility is not enabled for the organization (or the deployment''s readiness marker is unset) is refused with `code: visibility_not_enabled`; nothing is written, and the survey is never silently created as `workspace` instead.'
+          description: 'Forbidden — no write access, missing external URL permission, missing Contacts entitlement for app-survey targeting, or workspace does not exist (404 not used; avoids existence leak). Survey custom CSS on an organization without the Scale plan (Formbricks Cloud) is refused with `code: custom_css_plan_required`. A `brandKitId` not available in the workspace is a 403. A create asking for `visibility: restricted` while survey visibility is not enabled for the organization (or the deployment''s readiness marker is unset) is refused with `code: visibility_not_enabled`; nothing is written, and the survey is never silently created as `workspace` instead.'
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+        '404':
+          $ref: '#/components/responses/V3BrandKitNotFound'
         '422':
           description: |-
             Unprocessable Content — the document passed schema validation but failed a cross-reference check that requires stored state to detect: duplicate stable ids, dangling logic/jump references, undeclared locale keys used in content, invalid media URLs, a `distribution.triggers[].actionClassId` referencing an action class that does not exist in the workspace (discover valid ids via `GET /api/v3/action-classes`), or a `targeting.filters` entry that cannot resolve in the workspace — an unknown contact-attribute key or segment, an unsupported person identifier, an unknown device value, or a nested segment that is another survey's own (private) targeting segment. Also returned when the document passes this endpoint's request schema but is rejected by the stricter validation the survey service applies on write — for example a CTA `buttonUrl` whose scheme the service does not accept. The `invalid_params` array pinpoints each issue (e.g. `code: invalid_reference` with the offending `identifier`).
@@ -1334,13 +1338,15 @@ paths:
         '401':
           $ref: '#/components/responses/V3Unauthorized'
         '403':
-          description: 'Forbidden — no write access, missing external URL permission, missing Contacts entitlement for app-survey targeting, or survey does not exist (404 not used; avoids existence leak). Adding or editing `customCss` on an organization without the Scale plan (Formbricks Cloud) is refused with `code: custom_css_plan_required`; clearing it, or a patch that leaves it unchanged, is not.'
+          description: 'Forbidden — no write access, missing external URL permission, missing Contacts entitlement for app-survey targeting, or survey does not exist (404 not used; avoids existence leak). Adding or editing `customCss` on an organization without the Scale plan (Formbricks Cloud) is refused with `code: custom_css_plan_required`; clearing it, or a patch that leaves it unchanged, is not. A new `brandKitId` not available in the survey''s workspace is a 403.'
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+        '404':
+          $ref: '#/components/responses/V3BrandKitNotFound'
         '409':
-          description: Conflict — a round-tripped `updatedAt` did not match the stored survey, so it changed since your read. Nothing was written. `details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`, so a client can re-read and retry without guessing. Also returned, without `details`, when the patch changes `targeting.filters` and the survey's targeting changed since this request read it; re-read and retry.
+          description: Conflict — a round-tripped `updatedAt` did not match the stored survey, so it changed since your read. Nothing was written. `details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`, so a client can re-read and retry without guessing. Also returned, without `details`, when the patch changes `targeting.filters` and the survey's targeting changed since this request read it, or when it sends back the survey's `brandKitId` and another save moved the survey to another kit since this request read it; re-read and retry.
           content:
             application/problem+json:
               schema:
@@ -1358,7 +1364,7 @@ paths:
           description: |-
             Unprocessable Content — the request cannot be processed against stored state. Five cases:
             1. The target survey is archived (soft-deleted) and therefore read-only; restore it before editing. The `invalid_params` entry reports `name: archivedAt` with the reason `This survey is archived. Restore it before editing.`
-            2. The patched document passed schema validation but failed a cross-reference check that requires stored state to detect: an undeclared locale key used in content, a duplicate stable id, an immutable element-id change on a published survey, a change to a question code, answer code, question type or option text of a published survey, or the deletion of an option that existed at launch (`immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text`, `immutable_option_deletion`; reverting the survey to `draft` lifts the lock), a dangling logic/jump reference, an invalid media URL, a `distribution.triggers[].actionClassId` referencing an action class that does not exist in the workspace (discover valid ids via `GET /api/v3/action-classes`), or a `targeting.filters` entry that cannot resolve in the workspace — an unknown contact-attribute key or segment, an unsupported person identifier, or an unknown device value. A survey targeted with a shared segment is refused at `name: targeting.filters` when the patch changes its filters: a shared segment is the targeting of every survey that uses it, so only the app edits it. A patch may not add a filter that nests another survey's own (private) targeting segment, and a survey whose own segment another segment nests can't change its filters. An app survey set to any status but `draft` needs a trigger of its own or a non-archived creative that opens it; with neither it is refused at `name: triggers`. The `invalid_params` array pinpoints each issue (e.g. `code: invalid_reference` with the offending `identifier`). A patch that newly *introduces* a forward reference — a recall of an answer not yet given, a logic condition reading a later block, or a `requireAnswer` target that is not in a later block — is refused with `code: misordered_reference`; a survey that already contains one stays patchable, only newly created violations are rejected. A patch that newly *introduces* a loop in the conditional logic — jumps, fallbacks and next blocks leading back on themselves, so a respondent could never reach an ending — is refused the same way, reported at the `logic` of each block a new looping step leaves ("Cyclic logic detected in block N"). A survey that already loops stays patchable, and blocks that only lead into a loop are fine.
+            2. The patched document passed schema validation but failed a cross-reference check that requires stored state to detect: an undeclared locale key used in content, a duplicate stable id, an immutable element-id change on a published survey, a change to a question code, answer code, question type or option text of a published survey, or the deletion of an option that existed at launch (`immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text`, `immutable_option_deletion`; reverting the survey to `draft` lifts the lock), a change to the order of a date question once the survey has responses (`immutable_date_format`), a dangling logic/jump reference, an invalid media URL, a `distribution.triggers[].actionClassId` referencing an action class that does not exist in the workspace (discover valid ids via `GET /api/v3/action-classes`), or a `targeting.filters` entry that cannot resolve in the workspace — an unknown contact-attribute key or segment, an unsupported person identifier, or an unknown device value. A survey targeted with a shared segment is refused at `name: targeting.filters` when the patch changes its filters: a shared segment is the targeting of every survey that uses it, so only the app edits it. A patch may not add a filter that nests another survey's own (private) targeting segment, and a survey whose own segment another segment nests can't change its filters. An app survey set to any status but `draft` needs a trigger of its own or a non-archived creative that opens it; with neither it is refused at `name: triggers`. The `invalid_params` array pinpoints each issue (e.g. `code: invalid_reference` with the offending `identifier`). A patch that newly *introduces* a forward reference — a recall of an answer not yet given, a logic condition reading a later block, or a `requireAnswer` target that is not in a later block — is refused with `code: misordered_reference`; a survey that already contains one stays patchable, only newly created violations are rejected. A patch that newly *introduces* a loop in the conditional logic — jumps, fallbacks and next blocks leading back on themselves, so a respondent could never reach an ending — is refused the same way, reported at the `logic` of each block a new looping step leaves ("Cyclic logic detected in block N"). A survey that already loops stays patchable, and blocks that only lead into a loop are fine.
 
             3. A server-owned field was echoed back with a different value — `code: read_only_field`, with the submitted value in `identifier`. Sending the value `GET` returned is always a no-op.
 
@@ -1560,7 +1566,7 @@ paths:
           description: |
             The request is well-formed but could not be applied. `invalid_params[].name` points at the operation that failed — `ops.<i>.…` — including for problems found while validating the resulting document. The one exception is a block the request did not touch: those are reported at `blocks.<i>`, where `<i>` is the block's index in the stored survey — the same index `GET` returns, even when an earlier operation inserted or removed blocks before it — because the problem is in the stored survey rather than in any operation. A `stored_survey_invalid` response uses stored-survey paths throughout for the same reason.
 
-            Common codes: `dangling_reference` (an id that is not on the survey), `duplicate_identifier` (inserting an id that already exists), `missing_required_field` (an inserted block whose `id` is present but empty — omitting `id` entirely is fine, the server generates one), `immutable_identifier` (`block.id` contradicting the op's `id`), `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text` and `immutable_option_deletion` (an op that would change a code, a question type or option text of a published survey, or delete an option that existed at launch), and `stored_survey_invalid` when the stored survey itself fails the document contract. The edit is also refused when it newly *introduces* a loop in the conditional logic — jumps, fallbacks and next blocks leading back on themselves, so a respondent could never reach an ending — reported at the `logic` of each block a new looping step leaves. A survey that already loops stays editable.
+            Common codes: `dangling_reference` (an id that is not on the survey), `duplicate_identifier` (inserting an id that already exists), `missing_required_field` (an inserted block whose `id` is present but empty — omitting `id` entirely is fine, the server generates one), `immutable_identifier` (`block.id` contradicting the op's `id`), `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text` and `immutable_option_deletion` (an op that would change a code, a question type or option text of a published survey, or delete an option that existed at launch), `immutable_date_format` (an op that would change the order of a date question once the survey has responses), and `stored_survey_invalid` when the stored survey itself fails the document contract. The edit is also refused when it newly *introduces* a loop in the conditional logic — jumps, fallbacks and next blocks leading back on themselves, so a respondent could never reach an ending — reported at the `logic` of each block a new looping step leaves. A survey that already loops stays editable.
           content:
             application/problem+json:
               schema:
@@ -8034,11 +8040,112 @@ paths:
           $ref: '#/components/responses/V3InternalServerError'
       security:
         - sessionAuth: []
+  /api/v3/workspaces/{workspaceId}:
+    get:
+      operationId: getWorkspaceV3
+      summary: Get a workspace
+      description: |
+        The workspace's name, organization and Workspace default kit. Requires read access to the workspace.
+      tags:
+        - V3 Workspaces
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceIdPath'
+      responses:
+        '200':
+          description: The workspace
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/WorkspaceResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    patch:
+      operationId: patchWorkspaceV3
+      summary: Set a workspace's default brand kit
+      description: |
+        Sets `defaultBrandKitId`, the kit the workspace's new surveys start with; its existing surveys keep
+        their kit. Requires Manage access to the workspace (**403** otherwise). The kit must be one of the
+        organization's kits available in this workspace: an unknown kit or one of another organization
+        answers **404**, a kit not available in this workspace **403**. With `expectedUpdatedAt`, a workspace
+        changed since your read answers **409** and nothing is written. Audited.
+      tags:
+        - V3 Workspaces
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - defaultBrandKitId
+              properties:
+                defaultBrandKitId:
+                  type: string
+                  format: cuid2
+                expectedUpdatedAt:
+                  type: string
+                  format: date-time
+                  description: 'Optimistic-concurrency precondition: the workspace''s `updatedAt` from your last read. The kit is set only if the workspace hasn''t changed since; otherwise nothing is written and the request answers **409**. Omit it to set the kit on the workspace as it is stored.'
+            example:
+              defaultBrandKitId: clkit000000000000000000001
+      responses:
+        '200':
+          description: The workspace
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/WorkspaceResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          $ref: '#/components/responses/V3BrandKitNotFound'
+        '409':
+          $ref: '#/components/responses/V3DefaultBrandKitStale'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
   /api/v3/workspaces/{workspaceId}/custom-css:
     get:
       operationId: getWorkspaceCustomCssV3
       summary: Read workspace custom CSS
+      deprecated: true
       description: |
+        **Deprecated:** use `customCss` on **GET** / **PATCH /api/v3/brand-kits/{brandKitId}** with the workspace's `defaultBrandKitId` (**GET /api/v3/workspaces/{workspaceId}**). This operation reads and writes the CSS of the workspace's default brand kit, which other workspaces may use too: a change here reaches every workspace and survey using that kit. It keeps working until the next major release.
+
         Returns the workspace's shared survey CSS as editable **source** (light and dark), the one recoverable previous revision, whether the stored CSS is being delivered to respondents (`status`), and whether this caller may change it (`canEdit`, `planAllowed`). Compiled output is never returned here. Requires read access to the workspace. `x-api-key` or a Bearer token.
       tags:
         - V3 Workspaces
@@ -8092,10 +8199,13 @@ paths:
     patch:
       operationId: patchWorkspaceCustomCssV3
       summary: Save or clear workspace custom CSS
+      deprecated: true
       description: |
+        **Deprecated:** use `customCss` on **GET** / **PATCH /api/v3/brand-kits/{brandKitId}** with the workspace's `defaultBrandKitId` (**GET /api/v3/workspaces/{workspaceId}**). This operation reads and writes the CSS of the workspace's default brand kit, which other workspaces may use too: a change here reaches every workspace and survey using that kit. It keeps working until the next major release.
+
         Saves or clears the workspace's shared survey CSS. `customCss` replaces both fields; `null` clears all of it. The source is processed by the same processor every save path uses: constructs it removes come back as top-level `warnings`, and CSS it rejects is a **422** that leaves the saved CSS in effect. The replaced value becomes `previous`, the one recoverable revision — restore it by sending its source back. Unchanged source writes nothing.
 
-        Workspace CSS reaches every survey in the workspace, so writing it is narrower than writing a survey: **organization owners and managers** for signed-in users (session or OAuth), and a **`manage`** grant on this workspace for API keys — a Read & write grant is refused with **403**. On Formbricks Cloud, adding or editing needs the Scale plan (**403** `custom_css_plan_required`); clearing never does. Successful changes refresh the cached configuration the SDKs receive (they pick it up on their next configuration fetch). Saves that add or edit CSS count against a custom CSS budget of 60 per minute per user or API key, shared with custom CSS validation and with survey writes that add or edit custom CSS; beyond it they return **429**. Re-saving the same CSS and clearing it are never counted.
+        Workspace CSS is the CSS of the workspace's default brand kit, which other workspaces may share, so writing it takes what managing a kit takes: **organization owners and managers** for signed-in users (session or OAuth), and **Access Control write** on the organization for API keys — a workspace grant, even `manage`, is refused with **403**. On Formbricks Cloud, adding or editing needs the Scale plan (**403** `custom_css_plan_required`); clearing never does. Successful changes refresh the cached configuration the SDKs receive (they pick it up on their next configuration fetch). Saves that add or edit CSS count against a custom CSS budget of 60 per minute per user or API key, shared with custom CSS validation and with survey writes that add or edit custom CSS; beyond it they return **429**. Re-saving the same CSS and clearing it are never counted.
       tags:
         - V3 Workspaces
       parameters:
@@ -8188,6 +8298,367 @@ paths:
                       line: 3
                       column: 1
                       reason: Unexpected end of input
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/organizations/{organizationId}:
+    get:
+      operationId: getOrganizationV3
+      summary: Get an organization
+      description: |
+        The organization's name and Organization default kit. Organization owners and managers, or an API key
+        of the organization with Access Control read or write; anyone else gets **403**.
+      tags:
+        - V3 Organizations
+      parameters:
+        - $ref: '#/components/parameters/OrganizationIdPath'
+      responses:
+        '200':
+          description: The organization
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/OrganizationResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    patch:
+      operationId: patchOrganizationV3
+      summary: Set the organization's default brand kit
+      description: |
+        Sets `defaultBrandKitId`, the kit new workspaces start with. It does not change where the kit is
+        available. Organization owners and managers only, or an API key of the organization with Access
+        Control write (**403** otherwise). A kit that is not the organization's, unknown or of another
+        organization, answers **422** `invalid_reference` naming `defaultBrandKitId`. With `expectedUpdatedAt`,
+        an organization changed since your read answers **409** and nothing is written. Audited.
+      tags:
+        - V3 Organizations
+      parameters:
+        - $ref: '#/components/parameters/OrganizationIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - defaultBrandKitId
+              properties:
+                defaultBrandKitId:
+                  type: string
+                  format: cuid2
+                expectedUpdatedAt:
+                  type: string
+                  format: date-time
+                  description: 'Optimistic-concurrency precondition: the organization''s `updatedAt` from your last read. The kit is set only if the organization hasn''t changed since; otherwise nothing is written and the request answers **409**. Omit it to set the kit on the organization as it is stored.'
+            example:
+              defaultBrandKitId: clkit000000000000000000001
+      responses:
+        '200':
+          description: The organization
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/OrganizationResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: Not Found — the kit was deleted after the request checked it. A kit that is not one of the organization's answers **422** instead.
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          $ref: '#/components/responses/V3DefaultBrandKitStale'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/brand-kits:
+    get:
+      operationId: getBrandKitsV3
+      summary: List brand kits
+      description: |
+        The organization's brand kits by name, each with where it is a default and how many surveys use it,
+        a page at a time (each kit carries its CSS source, so pages are small). Organization owners and
+        managers, or an API key of the organization with Access Control read or write. An organization the
+        caller can't reach answers **403**.
+      tags:
+        - V3 Brand Kits
+      parameters:
+        - in: query
+          name: organizationId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: The organization whose kits to list. An API key only ever reaches its own.
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 25
+            default: 25
+          description: Kits per page. A value above the maximum is rejected with **400**. A page may hold fewer kits than `limit`; `meta.nextCursor` is the only end-of-list signal.
+        - $ref: '#/components/parameters/CursorQuery'
+      responses:
+        '200':
+          description: The organization's kits
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BrandKitResource'
+                  meta:
+                    $ref: '#/components/schemas/BrandKitListMeta'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3BrandKitsForbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    post:
+      operationId: createBrandKitV3
+      summary: Create a brand kit
+      description: |
+        Creates a kit with Formbricks' default theme, unlocked and available in all workspaces. Every plan
+        has one kit; another needs the Scale plan on Formbricks Cloud or an Enterprise licence (**403**
+        `brand_kits_plan_required`, the same answer the Brand kits page gives). An organization holds at
+        most 100 kits (**422** `brand_kit_limit_reached`, with `count` and `limit` in `details`). Organization owners and
+        managers, or an API key of the organization with Access Control write. Audited.
+      tags:
+        - V3 Brand Kits
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BrandKitCreateRequest'
+      responses:
+        '201':
+          description: The created kit
+          headers:
+            Location:
+              schema:
+                type: string
+              description: The kit's URL.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/BrandKitResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3BrandKitsForbidden'
+        '409':
+          $ref: '#/components/responses/V3BrandKitConflict'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/brand-kits/{brandKitId}:
+    get:
+      operationId: getBrandKitV3
+      summary: Get a brand kit
+      description: |
+        One kit. Organization owners and managers, or an API key of the kit's organization with Access
+        Control read or write. An unknown kit, or one of another organization, is **404**.
+      tags:
+        - V3 Brand Kits
+      parameters:
+        - $ref: '#/components/parameters/BrandKitIdPath'
+      responses:
+        '200':
+          description: The kit
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/BrandKitResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3BrandKitsForbidden'
+        '404':
+          $ref: '#/components/responses/V3BrandKitNotFound'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    patch:
+      operationId: patchBrandKitV3
+      summary: Update a brand kit
+      description: |
+        Changes the kit's name, theme (with the lock, `styling.allowStyleOverwrite`), logo and its placement,
+        custom CSS, favicon, link preview image or availability. Every survey using the kit shows the change
+        at once, and the cached configuration the SDKs receive is refreshed for every workspace it reaches.
+
+        Narrowing the availability while a workspace it would leave still uses the kit — its surveys, or as
+        its Workspace default kit — answers **409** `brand_kit_availability_in_use` with what uses it in
+        `details`, and nothing is saved. A workspace id that is not the organization's is a **422**. Images
+        are uploaded first with the existing upload flow, to a workspace of the kit's organization: a new
+        image stored under another organization's workspace (the logo, favicon, link preview image or styling
+        background) is a **422** `brand_kit_image_location` naming the field. A new favicon or link preview
+        image needs a plan that can remove branding (**403**
+        `brand_kit_images_plan_required`). Custom CSS follows the workspace CSS
+        rules: constructs the processor removes come back as top-level `warnings`.
+
+        Organization owners and managers, or an API key of the kit's organization with Access Control write.
+        Audited.
+      tags:
+        - V3 Brand Kits
+      parameters:
+        - $ref: '#/components/parameters/BrandKitIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BrandKitPatchRequest'
+      responses:
+        '200':
+          description: The saved kit
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/BrandKitResource'
+                  warnings:
+                    $ref: '#/components/schemas/CustomCssWarnings'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3BrandKitsForbidden'
+        '404':
+          $ref: '#/components/responses/V3BrandKitNotFound'
+        '409':
+          $ref: '#/components/responses/V3BrandKitConflict'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    delete:
+      operationId: deleteBrandKitV3
+      summary: Delete a brand kit
+      description: |
+        Deletes a kit nothing uses. While any survey or Workspace default kit uses it, and always for the
+        Organization default kit, it answers **409** `brand_kit_in_use` with what uses it in `details`. There
+        is no reassign option: move the surveys (`PATCH /api/v3/surveys/{surveyId}` with `brandKitId`) and
+        the defaults first. Same access as update. Audited.
+      tags:
+        - V3 Brand Kits
+      parameters:
+        - $ref: '#/components/parameters/BrandKitIdPath'
+      responses:
+        '204':
+          description: The kit was deleted
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3BrandKitsForbidden'
+        '404':
+          $ref: '#/components/responses/V3BrandKitNotFound'
+        '409':
+          $ref: '#/components/responses/V3BrandKitConflict'
         '429':
           $ref: '#/components/responses/V3TooManyRequests'
         '500':
@@ -10181,6 +10652,15 @@ components:
         hidden:
           type: boolean
           description: 'Hidden: the option is never offered, whatever its `showIf` says, and is recorded as not shown. Use it to retire an option on a published survey instead of deleting it (deleting an option that existed at launch is refused): it keeps its id, answer code and earlier answers, and stays in results labelled Hidden.'
+        earlierLabels:
+          type: object
+          readOnly: true
+          description: 'Texts this option had before they were changed on the published survey, per language code (the default language''s included). Answers are stored as the text the respondent saw, so answers given with an earlier text still belong to this option and keep its answer code. Server-owned: a value sent back with a PATCH is accepted and ignored. Absent when the option was never renamed.'
+          additionalProperties:
+            type: array
+            maxItems: 20
+            items:
+              type: string
       additionalProperties: false
     SurveyShuffleOption:
       type: string
@@ -10387,6 +10867,12 @@ components:
             validation:
               $ref: '#/components/schemas/SurveyValidation'
       unevaluatedProperties: false
+    SurveyDateDisplayType:
+      type: string
+      description: How respondents pick the date. `calendar` (the default when absent) shows a calendar grid; `dropdowns` shows Day, Month and Year selects in the order `format` gives.
+      enum:
+        - calendar
+        - dropdowns
     SurveyDateElement:
       allOf:
         - $ref: '#/components/schemas/SurveyElementBase'
@@ -10408,6 +10894,8 @@ components:
                 - M-d-y
                 - d-M-y
                 - y-M-d
+            displayType:
+              $ref: '#/components/schemas/SurveyDateDisplayType'
             validation:
               $ref: '#/components/schemas/SurveyValidation'
       unevaluatedProperties: false
@@ -10914,16 +11402,83 @@ components:
           enum:
             - markLowQuality
       additionalProperties: false
+    SurveyPreselectAnswerAction:
+      type: object
+      description: 'Pre-selects an answer in a later question when the rule fires: the question''s page opens with it already given, and the respondent can change it. The response stores only what the page submits, so a question on a page the respondent never sees (jumped over, or not shown) stores nothing. A question that already has an answer (the respondent came back, or a URL prefill gave it) keeps it. `target` is a `multipleChoiceSingle`, `multipleChoiceMulti` or `openText` element in a later block (any block when used in `startLogic`). For a select question, `value` is `{ type: choices, choiceIds }`: option ids, never labels, so one action works in every survey language; exactly one for a single select, not the `other` option, and `none` only on its own. For a free text question, `value` is `{ type: static, value }`, a number written as text when the question takes a number. It never writes Embedded Data; use `calculate` for that. A value that does not fit the question is rejected with a 422 naming the action''s `value`.'
+      required:
+        - id
+        - objective
+        - target
+        - value
+      properties:
+        id:
+          type: string
+          format: cuid2
+        objective:
+          type: string
+          enum:
+            - preselectAnswer
+        target:
+          type: string
+          minLength: 1
+          description: Target element id.
+        value:
+          oneOf:
+            - type: object
+              description: Options of a single or multi select question, by id.
+              required:
+                - type
+                - choiceIds
+              properties:
+                type:
+                  type: string
+                  enum:
+                    - choices
+                choiceIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+              additionalProperties: false
+            - type: object
+              description: The answer of a free text question.
+              required:
+                - type
+                - value
+              properties:
+                type:
+                  type: string
+                  enum:
+                    - static
+                value:
+                  type: string
+                  minLength: 1
+                  maxLength: 5000
+              additionalProperties: false
+      additionalProperties: false
+      example:
+        id: clact123456789012345678901
+        objective: preselectAnswer
+        target: inquiry_status
+        value:
+          type: choices
+          choiceIds:
+            - open_pending
     SurveyLogicAction:
       oneOf:
         - $ref: '#/components/schemas/SurveyCalculateAction'
         - $ref: '#/components/schemas/SurveyRequireAnswerAction'
         - $ref: '#/components/schemas/SurveyJumpToBlockAction'
         - $ref: '#/components/schemas/SurveyMarkLowQualityAction'
+        - $ref: '#/components/schemas/SurveyPreselectAnswerAction'
       description: |
         Logic action. Keep referenced ids stable: `calculate.variableId` points to a variable id,
         `requireAnswer.target` points to an element id, and `jumpToBlock.target` points to a block id
-        or ending id. `markLowQuality` takes no target: it marks the response Low quality when the rule fires.
+        or ending id. `markLowQuality` takes no target: it marks the response Low quality when the rule fires. `preselectAnswer.target` points to an element id, and its
+        `value.choiceIds` to that element's option ids.
     SurveyBlockLogic:
       type: object
       description: Conditional logic rule evaluated at block level.
@@ -11062,7 +11617,7 @@ components:
       description: |
         Hidden fields, sometimes called embedded data in other survey products. Field ids are stable public identifiers and may be referenced by logic, recall, quotas, integrations, and response data.
 
-        **Naming rule for new field ids** — the same rule the survey editor applies (ENG-2539): a new id must start with a lowercase letter and then contain only lowercase letters, numbers and underscores (`^[a-z][a-z0-9_]*$`), and must not take a reserved name. Reserved are the link-survey system params and internal ids — `userId`, `source`, `suid`, `end`, `start`, `welcomeCard`, `hidden`, `verifiedEmail`, `multiLanguage`, `embed`, `verify`, `suToken`, `lang`, `preview`, `startAt`, `skipPrefilled`, `offlineSupport` (matched case-insensitively) — and the names of auto-captured system fields, which every survey can already read without declaring them: `source`, `url`, `country`, `action`, `browser`, `os`, `deviceType`, `ipAddress`, `finished`, `language`, `locale`, `responseId`, `surveyId`, `durationSeconds`, `startedAt`, `finishedAt`, `pagePath`, `pageReferrer`, `utmSource`, `utmMedium`, `utmCampaign`, `utmTerm`, `utmContent`, `screenWidth`, `screenHeight`, `viewportWidth`, `viewportHeight`, `timezone`, `visitPagesViewed`, `visitUniquePagesViewed`, `visitTimeOnSite`, `visitEntryReferrer`, `visitUrls`, `openedByCreativeId`, `openedByCreativeName`.
+        **Naming rule for new field ids** — the same rule the survey editor applies (ENG-2539): a new id must start with a lowercase letter and then contain only lowercase letters, numbers and underscores (`^[a-z][a-z0-9_]*$`), and must not take a reserved name. Reserved are the link-survey system params and internal ids — `userId`, `source`, `suid`, `end`, `start`, `welcomeCard`, `hidden`, `verifiedEmail`, `multiLanguage`, `embed`, `verify`, `suToken`, `lang`, `preview`, `startAt`, `skipPrefilled`, `offlineSupport` (matched case-insensitively) — and the names of auto-captured system fields, which every survey can already read without declaring them: `source`, `url`, `country`, `latitude`, `longitude`, `action`, `browser`, `os`, `deviceType`, `ipAddress`, `finished`, `language`, `locale`, `responseId`, `surveyId`, `durationSeconds`, `startedAt`, `finishedAt`, `pagePath`, `pageReferrer`, `utmSource`, `utmMedium`, `utmCampaign`, `utmTerm`, `utmContent`, `screenWidth`, `screenHeight`, `viewportWidth`, `viewportHeight`, `timezone`, `visitPagesViewed`, `visitUniquePagesViewed`, `visitTimeOnSite`, `visitEntryReferrer`, `visitUrls`, `openedByCreativeId`, `openedByCreativeName`.
 
         **Ids a survey already declares are grandfathered**: they always load, and re-sending the survey unchanged never fails validation — only *adding* such a name as a new field is refused. Deleting a grandfathered field spends the reprieve: once it is gone from the saved survey, the name can no longer be re-added. Note this means re-creating a survey from an exported document can fail with a 400 when the export declares a name the rule refuses; rename the field in the payload before importing. The `pattern` below describes what stored surveys may hold (the pre-existing lenient charset), not what a new id may look like.
       required:
@@ -11153,7 +11708,7 @@ components:
     SurveyStartLogic:
       type: array
       maxItems: 100
-      description: 'Rules before the first question. The survey runs them as soon as it loads, before the welcome card, and also when a start-at link skips ahead. Each rule has the block-rule shape (`id`, `conditions`, `actions`), but only three actions are allowed: `jumpToBlock`, to a block or to an ending (an ending is a screen-out: the respondent sees only that ending, and a finished response is stored that counts as Completed), `calculate`, to set a computed field, and `markLowQuality`, which marks the response Low quality with its first write (a screen-out''s finished response included). `requireAnswer` and any other action are rejected with a 422 naming `startLogic.<rule>.actions.<action>`. Nothing has been answered yet, so conditions and values may read `hiddenField` (URL parameters), `variable` and `reserved` operands only; an `element` operand is rejected with a 422 naming `startLogic.<rule>.conditions` (or the action''s `value`). A jump to a block or ending that does not exist is a `dangling_reference`. The first jump wins, every `calculate` runs, and with no jump the respondent continues to the first block (or the start-at target). `[]` means the survey has none.'
+      description: 'Rules before the first question. The survey runs them as soon as it loads, before the welcome card, and also when a start-at link skips ahead. Each rule has the block-rule shape (`id`, `conditions`, `actions`), but only four actions are allowed: `jumpToBlock`, to a block or to an ending (an ending is a screen-out: the respondent sees only that ending, and a finished response is stored that counts as Completed), `calculate`, to set a computed field, `markLowQuality`, which marks the response Low quality with its first write (a screen-out''s finished response included), and `preselectAnswer`, which opens any single select, multi select or free text question, the first one included, with an answer already given. `requireAnswer` and any other action are rejected with a 422 naming `startLogic.<rule>.actions.<action>`. Nothing has been answered yet, so conditions and values may read `hiddenField` (URL parameters), `variable` and `reserved` operands only; an `element` operand is rejected with a 422 naming `startLogic.<rule>.conditions` (or the action''s `value`). A jump to a block or ending that does not exist is a `dangling_reference`. The first jump wins, every `calculate` runs, and with no jump the respondent continues to the first block (or the start-at target). `[]` means the survey has none.'
       items:
         $ref: '#/components/schemas/SurveyBlockLogic'
       example:
@@ -11938,6 +12493,10 @@ components:
                 - $ref: '#/components/schemas/CustomCssInput'
                 - type: 'null'
               description: 'The survey''s custom CSS **source** (ENG-3641), `null` when it has none. Compiled output and the processor version are internal and never exposed here. The full resource may be sent back with PATCH: unchanged source is not reprocessed and needs no plan.'
+            brandKitId:
+              type: string
+              format: cuid2
+              description: The survey's brand kit, its look. Sending it back with PATCH unchanged is a no-op.
         - $ref: '#/components/schemas/SurveyVisibilityFields'
     SurveyFullListItem:
       allOf:
@@ -12021,6 +12580,7 @@ components:
             - file_unreadable
             - forbidden_identifier
             - immutable_answer_code
+            - immutable_date_format
             - immutable_identifier
             - immutable_option_deletion
             - immutable_option_text
@@ -12035,6 +12595,7 @@ components:
             - qsf_limit_exceeded
             - qsf_not_recognized
             - read_only_field
+            - reused_option_text
             - unsupported_field
             - unsupported_locale
           description: |
@@ -12042,9 +12603,13 @@ components:
 
             This is the shared error shape every v3 operation returns, so it lists what the API can emit today and nothing more — `INVALID_PARAM_CODES` in `app/api/v3/lib/response.ts` is the registry, and a code absent from it is dropped before the response is built. Categories for operations that do not exist yet are added with the code that emits them, not ahead of it.
 
-            `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text` and `immutable_option_deletion` come from the published-survey lock: once a survey has left `draft` (`inProgress`, `paused` or `completed`; a scheduled survey is `paused`), question codes, answer codes, question types and option text in every language are locked, and an option, matrix row or matrix column that existed when the survey was published cannot be deleted. `name` points at the offending field (at the option list for a deletion) and `identifier` is the option id, or the element id when the option is not the subject. Adding questions and options is still allowed.
+            `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text` and `immutable_option_deletion` come from the published-survey lock: once a survey has left `draft` (`inProgress`, `paused` or `completed`; a scheduled survey is `paused`), question codes, answer codes, question types and option text in every language are locked, and an option, matrix row or matrix column that existed when the survey was published cannot be deleted. `name` points at the offending field (at the option list for a deletion) and `identifier` is the option id, or the element id when the option is not the subject. Adding questions and options is still allowed. An option text listed in the PATCH body's `unlockedOptionTexts` may change.
 
-            `limit_exceeded`: the field is well formed but past a limit the operation states, which `reason` names together with what to change. Chart queries use it for a date range that spans more time buckets than its granularity allows.
+            `reused_option_text`: on a published survey, an option was given a text that another option of the same list has, or had before it was changed, in that language. Answers are stored as the text the respondent saw, so one answer would match both options. `name` points at the text and `identifier` is the option id.
+
+            `immutable_date_format`: once a survey has responses, in any status, the order (`format`) of a date question it already stored cannot change, because earlier answers are read in that order. `name` points at the question's `format` and `identifier` is the element id. The display type can still change.
+
+            `limit_exceeded`: the field is well formed but past a limit the operation states, which `reason` names together with what to change. Chart queries use it for a date range that spans more time buckets than its granularity allows; a survey PATCH uses it for an option text changed more often than a published survey keeps earlier texts for.
 
             `qsf_not_recognized` and `qsf_limit_exceeded` come from the Qualtrics import (an internal, session-only route sharing this shape): the file is not a Qualtrics export it can read, or it is one past an import limit, which `identifier` names.
 
@@ -12114,6 +12679,15 @@ components:
             - ai_smart_tools_disabled
             - bad_gateway
             - bad_request
+            - brand_kit_availability_in_use
+            - brand_kit_changed
+            - brand_kit_image_location
+            - brand_kit_images_plan_required
+            - brand_kit_in_use
+            - brand_kit_limit_reached
+            - brand_kit_name_required
+            - brand_kit_name_taken
+            - brand_kits_plan_required
             - chart_in_use
             - conflict
             - creatives_not_entitled
@@ -12227,7 +12801,7 @@ components:
           type: string
           pattern: ^[a-z][a-z0-9_]*$
           description: |
-            Unique variable name. Must start with a lowercase letter, then lowercase letters, numbers and underscores only — the same rule as new hidden-field ids (this schema is create-only, so no grandfathered name validates against it). Reserved names are refused: `userId`, `source`, `suid`, `end`, `start`, `welcomeCard`, `hidden`, `verifiedEmail`, `multiLanguage`, `embed`, `verify`, `suToken`, `lang`, `preview`, `startAt`, `skipPrefilled`, `offlineSupport`, and the auto-captured system field names `source`, `url`, `country`, `action`, `browser`, `os`, `deviceType`, `ipAddress`, `finished`, `language`, `locale`, `responseId`, `surveyId`, `durationSeconds`, `startedAt`, `finishedAt`, `pagePath`, `pageReferrer`, `utmSource`, `utmMedium`, `utmCampaign`, `utmTerm`, `utmContent`, `screenWidth`, `screenHeight`, `viewportWidth`, `viewportHeight`, `timezone`, `visitPagesViewed`, `visitUniquePagesViewed`, `visitTimeOnSite`, `visitEntryReferrer`, `visitUrls`, `openedByCreativeId`, `openedByCreativeName`.
+            Unique variable name. Must start with a lowercase letter, then lowercase letters, numbers and underscores only — the same rule as new hidden-field ids (this schema is create-only, so no grandfathered name validates against it). Reserved names are refused: `userId`, `source`, `suid`, `end`, `start`, `welcomeCard`, `hidden`, `verifiedEmail`, `multiLanguage`, `embed`, `verify`, `suToken`, `lang`, `preview`, `startAt`, `skipPrefilled`, `offlineSupport`, and the auto-captured system field names `source`, `url`, `country`, `latitude`, `longitude`, `action`, `browser`, `os`, `deviceType`, `ipAddress`, `finished`, `language`, `locale`, `responseId`, `surveyId`, `durationSeconds`, `startedAt`, `finishedAt`, `pagePath`, `pageReferrer`, `utmSource`, `utmMedium`, `utmCampaign`, `utmTerm`, `utmContent`, `screenWidth`, `screenHeight`, `viewportWidth`, `viewportHeight`, `timezone`, `visitPagesViewed`, `visitUniquePagesViewed`, `visitTimeOnSite`, `visitEntryReferrer`, `visitUrls`, `openedByCreativeId`, `openedByCreativeName`.
         type:
           type: string
           enum:
@@ -12251,7 +12825,7 @@ components:
           type: string
           pattern: ^[a-z][a-z0-9_]*$
           description: |
-            Unique variable name. Must start with a lowercase letter, then lowercase letters, numbers and underscores only — the same rule as new hidden-field ids (this schema is create-only, so no grandfathered name validates against it). Reserved names are refused: `userId`, `source`, `suid`, `end`, `start`, `welcomeCard`, `hidden`, `verifiedEmail`, `multiLanguage`, `embed`, `verify`, `suToken`, `lang`, `preview`, `startAt`, `skipPrefilled`, `offlineSupport`, and the auto-captured system field names `source`, `url`, `country`, `action`, `browser`, `os`, `deviceType`, `ipAddress`, `finished`, `language`, `locale`, `responseId`, `surveyId`, `durationSeconds`, `startedAt`, `finishedAt`, `pagePath`, `pageReferrer`, `utmSource`, `utmMedium`, `utmCampaign`, `utmTerm`, `utmContent`, `screenWidth`, `screenHeight`, `viewportWidth`, `viewportHeight`, `timezone`, `visitPagesViewed`, `visitUniquePagesViewed`, `visitTimeOnSite`, `visitEntryReferrer`, `visitUrls`, `openedByCreativeId`, `openedByCreativeName`.
+            Unique variable name. Must start with a lowercase letter, then lowercase letters, numbers and underscores only — the same rule as new hidden-field ids (this schema is create-only, so no grandfathered name validates against it). Reserved names are refused: `userId`, `source`, `suid`, `end`, `start`, `welcomeCard`, `hidden`, `verifiedEmail`, `multiLanguage`, `embed`, `verify`, `suToken`, `lang`, `preview`, `startAt`, `skipPrefilled`, `offlineSupport`, and the auto-captured system field names `source`, `url`, `country`, `latitude`, `longitude`, `action`, `browser`, `os`, `deviceType`, `ipAddress`, `finished`, `language`, `locale`, `responseId`, `surveyId`, `durationSeconds`, `startedAt`, `finishedAt`, `pagePath`, `pageReferrer`, `utmSource`, `utmMedium`, `utmCampaign`, `utmTerm`, `utmContent`, `screenWidth`, `screenHeight`, `viewportWidth`, `viewportHeight`, `timezone`, `visitPagesViewed`, `visitUniquePagesViewed`, `visitTimeOnSite`, `visitEntryReferrer`, `visitUrls`, `openedByCreativeId`, `openedByCreativeName`.
         type:
           type: string
           enum:
@@ -12447,6 +13021,10 @@ components:
             - $ref: '#/components/schemas/CustomCssInput'
             - type: 'null'
           description: Optional survey custom CSS source. Processed by the server; constructs it removes come back as top-level `warnings` on the 201. Adding CSS needs the Scale plan on Formbricks Cloud (403 `custom_css_plan_required`); CSS that cannot be processed is a 422 with `details.errors`. Processing counts against the custom CSS budget of 60 per minute per user or API key, shared with custom CSS validation; beyond it the create is a 429 and nothing is written.
+        brandKitId:
+          type: string
+          format: cuid2
+          description: 'The brand kit the survey starts with. Omitted, it takes the workspace''s default kit. It must be one of the organization''s kits available in the workspace: an unknown kit or one of another organization is a **404**, a kit not available in the workspace a **403**.'
       additionalProperties: false
     CustomCssWarning:
       type: object
@@ -12824,6 +13402,44 @@ components:
             - $ref: '#/components/schemas/CustomCssInput'
             - type: 'null'
           description: 'Survey custom CSS source. Omitted: unchanged. `null`: clears both fields. An object replaces both fields and needs both keys. Change is judged on normalized source, so echoing the value `GET` returned is a no-op that needs no plan. Adding or editing needs the Scale plan on Formbricks Cloud (403 `custom_css_plan_required`); clearing never does. A failed write keeps the saved CSS. Only an addition or edit is processed, so only it counts against the custom CSS budget of 60 per minute per user or API key, shared with custom CSS validation; beyond it the patch is a 429.'
+        unlockedOptionTexts:
+          type: array
+          maxItems: 10000
+          description: 'On a published survey, the option texts the caller deliberately unlocked: each may change to another non-empty text in this request, and the option keeps the replaced text in `earlierLabels`, so earlier answers stay on it. Every other changed option text is still a **422** `immutable_option_text`, whose `reason` names the entry to add. A text that another option of the same list has or had in that language is a **422** `reused_option_text`. Ask the person before you unlock: changing what an option means can make earlier answers misleading. Not stored.'
+          items:
+            type: object
+            required:
+              - elementId
+              - list
+              - optionId
+              - language
+            properties:
+              elementId:
+                type: string
+                minLength: 1
+                maxLength: 128
+                description: The question's id.
+              list:
+                type: string
+                enum:
+                  - choices
+                  - rows
+                  - columns
+                description: Which option list of the question, since a matrix row and column can share an id.
+              optionId:
+                type: string
+                minLength: 1
+                maxLength: 128
+              language:
+                type: string
+                minLength: 1
+                maxLength: 128
+                description: The language code of the text, the default language's included.
+            additionalProperties: false
+        brandKitId:
+          type: string
+          format: cuid2
+          description: 'Moves the survey to this brand kit. It must be one of the organization''s kits available in the survey''s workspace, and the caller needs write access there: an unknown kit or one of another organization is a **404**, a kit not available in the workspace a **403**. Sending the stored kit back is a no-op.'
       additionalProperties: false
     ValidateSurveyPatchRequest:
       type: object
@@ -13193,6 +13809,40 @@ components:
           insert: '#/components/schemas/SurveyBlockInsertOperation'
           remove: '#/components/schemas/SurveyBlockRemoveOperation'
       description: A single block operation.
+    unlockedOptionTexts:
+      type: array
+      maxItems: 10000
+      description: 'On a published survey, the option texts the caller deliberately unlocked: each may change to another non-empty text in this request, and the option keeps the replaced text in `earlierLabels`, so earlier answers stay on it. Every other changed option text is still a **422** `immutable_option_text`, whose `reason` names the entry to add. A text that another option of the same list has or had in that language is a **422** `reused_option_text`. Ask the person before you unlock: changing what an option means can make earlier answers misleading. Not stored.'
+      items:
+        type: object
+        required:
+          - elementId
+          - list
+          - optionId
+          - language
+        properties:
+          elementId:
+            type: string
+            minLength: 1
+            maxLength: 128
+            description: The question's id.
+          list:
+            type: string
+            enum:
+              - choices
+              - rows
+              - columns
+            description: Which option list of the question, since a matrix row and column can share an id.
+          optionId:
+            type: string
+            minLength: 1
+            maxLength: 128
+          language:
+            type: string
+            minLength: 1
+            maxLength: 128
+            description: The language code of the text, the default language's included.
+        additionalProperties: false
     EditSurveyBlocksRequest:
       type: object
       additionalProperties: false
@@ -13212,6 +13862,8 @@ components:
           format: date-time
           description: |
             Optimistic-concurrency precondition: the survey's `updatedAt` from your last read. If the survey changed since, the write is rejected with **409** and the response carries the current value. Omit it to accept last-write-wins.
+        unlockedOptionTexts:
+          $ref: '#/components/schemas/unlockedOptionTexts'
     SetSurveyBlockOrderRequest:
       type: object
       additionalProperties: false
@@ -14334,7 +14986,7 @@ components:
       description: |
         Submission context, on the narrow subset a caller can legitimately supply. A management-API create has no browser behind it, so unlike a client-side submission there is nothing for the server to auto-capture — if these are not sent they are simply absent, which is why the API accepts them at all rather than treating all context as server-derived.
 
-        Deliberately **not** accepted here, because the routes derive them from the request itself and a caller-supplied value would be fiction: `country`, `userAgent` (the browser/OS/device breakdown is nested under it, there is no top-level `device` key) and `ipAddress`. `ipAddress` is additionally never projected by v3 on read, in any view. Nor are `openedByCreativeId` and `openedByCreativeName`: only the client ingest routes stamp them, after checking the creative opened that survey.
+        Deliberately **not** accepted here, because the routes derive them from the request itself and a caller-supplied value would be fiction: `country`, `latitude`, `longitude`, `userAgent` (the browser/OS/device breakdown is nested under it, there is no top-level `device` key) and `ipAddress`. `ipAddress` is additionally never projected by v3 on read, in any view. Nor are `openedByCreativeId` and `openedByCreativeName`: only the client ingest routes stamp them, after checking the creative opened that survey.
 
         The stored `meta` is wider than this input. It also carries a block of browser-runtime context — `pagePath`, `pageReferrer`, the five `utm*` keys, the four screen/viewport dimensions, `timezone` and `locale` — which the SDK captures and which this endpoint does **not** currently accept, so sending one is a 400. That is a gap rather than a decision: an integration replaying a real submission can legitimately carry `utmSource` or `pagePath`, and those are live catalog entries that read back in `embeddedData[]`. Whether v3 create accepts them is open on the write ticket.
 
@@ -18684,7 +19336,7 @@ components:
       additionalProperties: false
     CreativeFontSize:
       type: object
-      description: Font size in px, per device. `phone` applies below 768 px viewport width; `null` there uses the `desktop` value, and `null` on `desktop` uses the workspace Look & Feel.
+      description: Font size in px, per device. `phone` applies below 768 px viewport width; `null` there uses the `desktop` value, and `null` on `desktop` uses the creative's brand kit (see its theme).
       required:
         - desktop
         - phone
@@ -18704,7 +19356,7 @@ components:
       additionalProperties: false
     CreativePadding:
       type: object
-      description: Padding in px, per device. `phone` applies below 768 px viewport width; `null` there uses the `desktop` value, and `null` on `desktop` uses the workspace Look & Feel.
+      description: Padding in px, per device. `phone` applies below 768 px viewport width; `null` there uses the `desktop` value, and `null` on `desktop` uses the creative's brand kit (see its theme).
       required:
         - desktop
         - phone
@@ -18725,7 +19377,7 @@ components:
     FeedbackButtonTheme:
       type: object
       description: |
-        The feedback button's custom styles. With `customStyles` off the button follows the workspace Look & Feel (the survey button) and the values below are kept but not applied. With it on, each value overrides the workspace one; `null` keeps the workspace value. A colour has a `light` value and an optional `dark` one for the visitor's dark appearance. Without a `dark` value: when the background or the text colour is set, both keep their light values in dark appearance so their contrast holds, a background set without a text colour gets readable text (`#0f172a` or `#ffffff`) in each appearance, and a border keeps its light value. Colours left to the workspace follow its dark palette when the visitor's appearance is dark. Sizes and the position apply in both appearances.
+        The feedback button's custom styles. With `customStyles` off the button follows its brand kit (the survey button): the kit of the survey it opens, or the Workspace default kit when it opens a link or has no destination. The values below are then kept but not applied. With it on, each value overrides the kit's; `null` keeps the kit's value. A colour has a `light` value and an optional `dark` one for the visitor's dark appearance. Without a `dark` value: when the background or the text colour is set, both keep their light values in dark appearance so their contrast holds, a background set without a text colour gets readable text (`#0f172a` or `#ffffff`) in each appearance, and a border keeps its light value. Colours left to the kit follow its dark palette when the visitor's appearance is dark. Sizes and the position apply in both appearances.
       required:
         - customStyles
         - backgroundColor
@@ -18779,12 +19431,12 @@ components:
           type:
             - boolean
             - 'null'
-          description: 'Page font: `true` renders in the host page''s font, `false` in the survey font, `null` (or absent) follows the workspace''s Page font setting. Applies only with `customStyles` on.'
+          description: 'Page font: `true` renders in the host page''s font, `false` in the survey font, `null` (or absent) follows the brand kit''s Page font setting. Applies only with `customStyles` on.'
         customCss:
           anyOf:
             - $ref: '#/components/schemas/CustomCssInput'
             - type: 'null'
-          description: The creative's own Custom CSS **source**, `null` (or absent) when it has none. It applies only with `customStyles` on, only to this creative, and is scoped to its element `.fb-creative-button` inside the creative's shadow root; the workspace Custom CSS never reaches a creative. The server processes it on every write that adds or edits it, silently removing `@import`, `@font-face` and external `url()`. Adding or editing it needs the Scale plan on Formbricks Cloud (403 `custom_css_plan_required`); CSS that cannot be processed is a 422 naming `styling.theme.customCss`. Removing it, or sending it back unchanged, needs no plan. Limited to 20 000 UTF-8 bytes.
+          description: The creative's own Custom CSS **source**, `null` (or absent) when it has none. It applies only with `customStyles` on, only to this creative, and is scoped to its element `.fb-creative-button` inside the creative's shadow root; a brand kit's Custom CSS never reaches a creative. The server processes it on every write that adds or edits it, silently removing `@import`, `@font-face` and external `url()`. Adding or editing it needs the Scale plan on Formbricks Cloud (403 `custom_css_plan_required`); CSS that cannot be processed is a 422 naming `styling.theme.customCss`. Removing it, or sending it back unchanged, needs no plan. Limited to 20 000 UTF-8 bytes.
       additionalProperties: false
     FeedbackButtonStyling:
       type: object
@@ -18973,7 +19625,7 @@ components:
     BannerTheme:
       type: object
       description: |
-        The banner's custom styles. With `customStyles` off the banner follows the workspace Look & Feel (the survey card, with the survey button inside) and the values below are kept but not applied. With it on, each value overrides the workspace one; `null` keeps the workspace value. A colour has a `light` value and an optional `dark` one for the visitor's dark appearance. Without a `dark` value: when the background or the text colour is set, both keep their light values in dark appearance so their contrast holds, a background set without a text colour gets readable text (`#0f172a` or `#ffffff`) in each appearance, and a border keeps its light value. Colours left to the workspace follow its dark palette when the visitor's appearance is dark. Sizes and the position apply in both appearances. The banner's button always looks like the survey button.
+        The banner's custom styles. With `customStyles` off the banner follows its brand kit (the survey card, with the survey button inside): the kit of the survey it opens, or the Workspace default kit when it opens a link or has no destination. The values below are then kept but not applied. With it on, each value overrides the kit's; `null` keeps the kit's value. A colour has a `light` value and an optional `dark` one for the visitor's dark appearance. Without a `dark` value: when the background or the text colour is set, both keep their light values in dark appearance so their contrast holds, a background set without a text colour gets readable text (`#0f172a` or `#ffffff`) in each appearance, and a border keeps its light value. Colours left to the kit follow its dark palette when the visitor's appearance is dark. Sizes and the position apply in both appearances. The banner's button always looks like the kit's survey button.
       required:
         - customStyles
         - backgroundColor
@@ -19019,12 +19671,12 @@ components:
           type:
             - boolean
             - 'null'
-          description: 'Page font: `true` renders in the host page''s font, `false` in the survey font, `null` (or absent) follows the workspace''s Page font setting. Applies only with `customStyles` on.'
+          description: 'Page font: `true` renders in the host page''s font, `false` in the survey font, `null` (or absent) follows the brand kit''s Page font setting. Applies only with `customStyles` on.'
         customCss:
           anyOf:
             - $ref: '#/components/schemas/CustomCssInput'
             - type: 'null'
-          description: The creative's own Custom CSS **source**, `null` (or absent) when it has none. It applies only with `customStyles` on, only to this creative, and is scoped to its element `.fb-creative-banner` inside the creative's shadow root; the workspace Custom CSS never reaches a creative. The server processes it on every write that adds or edits it, silently removing `@import`, `@font-face` and external `url()`. Adding or editing it needs the Scale plan on Formbricks Cloud (403 `custom_css_plan_required`); CSS that cannot be processed is a 422 naming `styling.theme.customCss`. Removing it, or sending it back unchanged, needs no plan. Limited to 20 000 UTF-8 bytes.
+          description: The creative's own Custom CSS **source**, `null` (or absent) when it has none. It applies only with `customStyles` on, only to this creative, and is scoped to its element `.fb-creative-banner` inside the creative's shadow root; a brand kit's Custom CSS never reaches a creative. The server processes it on every write that adds or edits it, silently removing `@import`, `@font-face` and external `url()`. Adding or editing it needs the Scale plan on Formbricks Cloud (403 `custom_css_plan_required`); CSS that cannot be processed is a 422 naming `styling.theme.customCss`. Removing it, or sending it back unchanged, needs no plan. Limited to 20 000 UTF-8 bytes.
       additionalProperties: false
     BannerStyling:
       type: object
@@ -19233,7 +19885,7 @@ components:
               $ref: '#/components/schemas/FeedbackButtonContent'
             styling:
               $ref: '#/components/schemas/FeedbackButtonStyling'
-              description: Omit for the right edge at 50 % (centred top to bottom) on every device, with custom styles off (the workspace Look & Feel).
+              description: Omit for the right edge at 50 % (centred top to bottom) on every device, with custom styles off (the brand kit's look; see `FeedbackButtonTheme`).
       unevaluatedProperties: false
       description: Create a feedback button.
     CreateBannerCreativeRequest:
@@ -19251,7 +19903,7 @@ components:
               $ref: '#/components/schemas/BannerContent'
             styling:
               $ref: '#/components/schemas/BannerStyling'
-              description: Omit for the top of the page, in page, on every device, with custom styles off (the workspace Look & Feel).
+              description: Omit for the top of the page, in page, on every device, with custom styles off (the brand kit's look; see `BannerTheme`).
       unevaluatedProperties: false
       description: Create a banner.
     CreateCreativeRequest:
@@ -19744,9 +20396,42 @@ components:
           type: integer
           minimum: 0
           description: Responses currently carrying this tag. `0` when the tag exists but has never been applied.
+    WorkspaceResource:
+      type: object
+      description: A workspace, with its Workspace default kit.
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - organizationId
+        - defaultBrandKitId
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: cuid2
+        name:
+          type: string
+        organizationId:
+          type: string
+          format: cuid2
+        defaultBrandKitId:
+          type: string
+          format: cuid2
+          description: 'The Workspace default kit: the kit the workspace''s new surveys start with. Its existing surveys keep their own kit.'
+        updatedAt:
+          type: string
+          format: date-time
+          description: When the workspace last changed. Send it back as `expectedUpdatedAt` on PATCH to set the kit only if nothing changed since.
+      example:
+        id: clwsp000000000000000000001
+        name: Germany
+        organizationId: clorg000000000000000000001
+        defaultBrandKitId: clkit000000000000000000001
+        updatedAt: '2026-12-01T10:00:00.000Z'
     WorkspaceCustomCssResource:
       type: object
-      description: 'A workspace''s shared survey CSS (ENG-3641): editable source for authorized readers, never compiled output. It applies to every survey in the workspace, beneath each survey''s own CSS.'
+      description: 'The Custom CSS of the workspace''s Workspace default kit (ENG-3641, ADR-0067): editable source for authorized readers, never compiled output. It applies to every survey that uses that kit, in this workspace or another one, beneath each survey''s own CSS. A survey of this workspace that uses another kit gets that kit''s CSS instead.'
       required:
         - workspaceId
         - customCss
@@ -19761,7 +20446,7 @@ components:
           anyOf:
             - $ref: '#/components/schemas/CustomCssInput'
             - type: 'null'
-          description: Current source; `null` when the workspace has no custom CSS.
+          description: Current source; `null` when the kit has no custom CSS.
         previous:
           anyOf:
             - $ref: '#/components/schemas/CustomCssInput'
@@ -19782,7 +20467,7 @@ components:
           description: Present only when `status` is `withheld`.
         canEdit:
           type: boolean
-          description: 'Whether this caller may PATCH it: organization owners and managers for signed-in users, a `manage` grant on this workspace for API keys.'
+          description: 'Whether this caller may PATCH it: organization owners and managers for signed-in users, Access Control write on the workspace''s organization for API keys. A key''s `manage` grant on the workspace is not enough. Whether the plan allows the write is `planAllowed`.'
         planAllowed:
           type: boolean
           description: Whether the organization's plan allows additions and edits (Scale on Formbricks Cloud; every self-hosted plan). Removing CSS is always allowed.
@@ -19798,6 +20483,690 @@ components:
             - type: 'null'
           description: Replaces both fields. `null` clears all workspace CSS. Adding or editing CSS needs the Scale plan on Formbricks Cloud; clearing either field or all CSS never does.
       additionalProperties: false
+    OrganizationResource:
+      type: object
+      description: An organization, with its Organization default kit.
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - defaultBrandKitId
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: cuid2
+        name:
+          type: string
+        defaultBrandKitId:
+          type:
+            - string
+            - 'null'
+          format: cuid2
+          description: 'The Organization default kit: the kit new workspaces start with. `null` while none is set; a new workspace then gets a fresh kit of its own.'
+        updatedAt:
+          type: string
+          format: date-time
+          description: When the organization last changed. Send it back as `expectedUpdatedAt` on PATCH to set the kit only if nothing changed since.
+      example:
+        id: clorg000000000000000000001
+        name: Electrolux
+        defaultBrandKitId: clkit000000000000000000001
+        updatedAt: '2026-12-01T10:00:00.000Z'
+    BrandKitColorUnusedDark:
+      type: object
+      description: 'A theme color whose dark variant no survey reads: the brand color''s dark variant is derived from `light`, and the link-survey footer always renders light.'
+      required:
+        - light
+      additionalProperties: false
+      properties:
+        light:
+          type: string
+          pattern: ^#(?:[A-Fa-f0-9]{3}|[A-Fa-f0-9]{4}|[A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$
+          example: '#0f766e'
+        dark:
+          type:
+            - string
+            - 'null'
+          pattern: ^#(?:[A-Fa-f0-9]{3}|[A-Fa-f0-9]{4}|[A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$
+          deprecated: true
+          description: Deprecated. No survey reads it. Still accepted and stored; a later release removes it.
+    BrandKitColor:
+      type: object
+      description: A theme color for light appearance and, optionally, dark appearance.
+      required:
+        - light
+      additionalProperties: false
+      properties:
+        light:
+          type: string
+          pattern: ^#(?:[A-Fa-f0-9]{3}|[A-Fa-f0-9]{4}|[A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$
+          example: '#0f766e'
+        dark:
+          type:
+            - string
+            - 'null'
+          pattern: ^#(?:[A-Fa-f0-9]{3}|[A-Fa-f0-9]{4}|[A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$
+    BrandKitLogo:
+      type: object
+      description: 'A logo: an uploaded image''s storage path (`/storage/…`) or an http(s) URL, up to 4096 characters, and an optional background color behind it. Upload the file first with the existing upload flow, to a workspace of the kit''s organization; a new storage path of another organization''s workspace is a **422** `brand_kit_image_location`.'
+      additionalProperties: false
+      properties:
+        url:
+          type: string
+          maxLength: 4096
+          example: https://cdn.example.com/aeg-logo.png
+        bgColor:
+          type: string
+          maxLength: 64
+          example: '#ffffff'
+    BrandKitStyling:
+      type: object
+      description: 'A brand kit''s theme: the same values as the Appearance page''s theme. Every key except `allowStyleOverwrite` is optional, and every optional one also takes `null`. Colors are `{ light, dark }` pairs of hex colors (`dark` is used when the survey renders dark). Sizes take a number of pixels or a CSS length string. Strings and numbers are bounded as the Appearance page''s save bounds them, and a key not listed here answers **400** `unsupported_field`, at any depth.'
+      required:
+        - allowStyleOverwrite
+      additionalProperties: false
+      properties:
+        allowStyleOverwrite:
+          type: boolean
+          description: 'The lock. `false` locks the kit: surveys using it ignore their own styling, logo and custom CSS (kept, not deleted). `true` lets a survey override the kit.'
+        brandColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColorUnusedDark'
+            - type: 'null'
+        accentBgColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        accentBgColorSelected:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        footerLinkColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColorUnusedDark'
+            - type: 'null'
+        fontFamily:
+          type:
+            - string
+            - 'null'
+          deprecated: true
+          description: Deprecated. Surveys render in the theme's own fonts; only the email preview reads it. Still accepted and stored; a later release removes it.
+        pageFont:
+          type:
+            - boolean
+            - 'null'
+          description: App surveys render in the host page's font instead of the survey font.
+        buttonBgColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        buttonTextColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        buttonBorderRadius:
+          type:
+            - number
+            - string
+            - 'null'
+        buttonHeight:
+          type:
+            - number
+            - string
+            - 'null'
+        buttonFontSize:
+          type:
+            - number
+            - string
+            - 'null'
+        buttonFontWeight:
+          type:
+            - number
+            - string
+            - 'null'
+        buttonPaddingX:
+          type:
+            - number
+            - string
+            - 'null'
+        buttonPaddingY:
+          type:
+            - number
+            - string
+            - 'null'
+        inputBgColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        inputBorderColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        inputBorderRadius:
+          type:
+            - number
+            - string
+            - 'null'
+        inputHeight:
+          type:
+            - number
+            - string
+            - 'null'
+        inputTextColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        inputFontSize:
+          type:
+            - number
+            - string
+            - 'null'
+        inputPlaceholderOpacity:
+          type:
+            - number
+            - 'null'
+          minimum: 0
+          maximum: 1
+        inputPaddingX:
+          type:
+            - number
+            - string
+            - 'null'
+        inputPaddingY:
+          type:
+            - number
+            - string
+            - 'null'
+        inputShadow:
+          type:
+            - string
+            - 'null'
+        optionBgColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        optionLabelColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        optionBorderColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        optionBorderRadius:
+          type:
+            - number
+            - string
+            - 'null'
+        optionPaddingX:
+          type:
+            - number
+            - string
+            - 'null'
+        optionPaddingY:
+          type:
+            - number
+            - string
+            - 'null'
+        optionFontSize:
+          type:
+            - number
+            - string
+            - 'null'
+        elementHeadlineFontSize:
+          type:
+            - number
+            - string
+            - 'null'
+        elementHeadlineFontWeight:
+          type:
+            - number
+            - string
+            - 'null'
+        elementHeadlineColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        elementDescriptionFontSize:
+          type:
+            - number
+            - string
+            - 'null'
+        elementDescriptionFontWeight:
+          type:
+            - number
+            - string
+            - 'null'
+        elementDescriptionColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        elementUpperLabelFontSize:
+          type:
+            - number
+            - string
+            - 'null'
+        elementUpperLabelColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        elementUpperLabelFontWeight:
+          type:
+            - number
+            - string
+            - 'null'
+        progressTrackHeight:
+          type:
+            - number
+            - string
+            - 'null'
+        progressTrackBgColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        progressIndicatorBgColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        cardBackgroundColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        cardBorderColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        highlightBorderColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        isDarkModeEnabled:
+          type:
+            - boolean
+            - 'null'
+          deprecated: true
+          description: Deprecated. Dark mode follows the host page's appearance (`formbricks.setAppearance`). Still accepted and stored; a later release removes it.
+        roundness:
+          type:
+            - number
+            - string
+            - 'null'
+        cardArrangement:
+          anyOf:
+            - type: object
+              additionalProperties: false
+              required:
+                - linkSurveys
+                - appSurveys
+              properties:
+                linkSurveys:
+                  type: string
+                  enum:
+                    - casual
+                    - straight
+                    - simple
+                    - cardless
+                appSurveys:
+                  type: string
+                  enum:
+                    - casual
+                    - straight
+                    - simple
+            - type: 'null'
+        linkSurveyCardWidth:
+          type:
+            - string
+            - 'null'
+          enum:
+            - narrow
+            - default
+            - wide
+            - null
+        background:
+          anyOf:
+            - type: object
+              additionalProperties: false
+              properties:
+                bg:
+                  type:
+                    - string
+                    - 'null'
+                bgType:
+                  type:
+                    - string
+                    - 'null'
+                  enum:
+                    - animation
+                    - color
+                    - image
+                    - upload
+                    - null
+                brightness:
+                  type:
+                    - number
+                    - 'null'
+            - type: 'null'
+        hideProgressBar:
+          type:
+            - boolean
+            - 'null'
+        isLogoHidden:
+          type:
+            - boolean
+            - 'null'
+        logo:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitLogo'
+            - type: 'null'
+          description: A logo inside the theme, kept for themes copied from workspaces; prefer the kit's own `logo`.
+    BrandKitResourceAvailability:
+      description: 'Where the kit can be picked: every workspace of its organization, later ones included (`all`), or the selected workspaces (`workspaces`). The selection can be empty when every selected workspace was deleted while the kit was still in use (the Organization default kit, or a kit some survey uses); a write must still select at least one workspace (`BrandKitAvailability`).'
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required:
+            - type
+          properties:
+            type:
+              type: string
+              const: all
+        - type: object
+          additionalProperties: false
+          required:
+            - type
+            - workspaceIds
+          properties:
+            type:
+              type: string
+              const: workspaces
+            workspaceIds:
+              type: array
+              maxItems: 500
+              uniqueItems: true
+              items:
+                type: string
+                format: cuid2
+    BrandKitResource:
+      type: object
+      description: 'A brand kit: the look surveys use — theme, logo and where link surveys show it, custom CSS, favicon, link preview image — and where it can be picked. A survey stores its kit; the kit''s lock (`styling.allowStyleOverwrite: false`) makes its surveys ignore their own styling, logo and CSS.'
+      additionalProperties: false
+      required:
+        - id
+        - organizationId
+        - name
+        - styling
+        - logo
+        - logoPlacement
+        - customCss
+        - faviconUrl
+        - linkPreviewImageUrl
+        - availability
+        - isOrganizationDefault
+        - defaultForWorkspaces
+        - surveyCount
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: cuid2
+        organizationId:
+          type: string
+          format: cuid2
+        name:
+          type: string
+          maxLength: 100
+          description: Unique in the organization.
+        styling:
+          $ref: '#/components/schemas/BrandKitStyling'
+        logo:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitLogo'
+            - type: 'null'
+        logoPlacement:
+          type: string
+          enum:
+            - topLeft
+            - topCenter
+            - topRight
+            - card
+          description: Where link surveys show the logo. `card` draws it on the survey card.
+        customCss:
+          anyOf:
+            - $ref: '#/components/schemas/CustomCssInput'
+            - type: 'null'
+          description: The kit's custom CSS **source**, `null` when it has none. Compiled output is never exposed.
+        faviconUrl:
+          type:
+            - string
+            - 'null'
+          description: The favicon of link surveys using the kit. Shown only on plans that can remove branding.
+        linkPreviewImageUrl:
+          type:
+            - string
+            - 'null'
+          description: The image link previews of the kit's link surveys show, unless a survey sets its own. Shown only on plans that can remove branding.
+        availability:
+          $ref: '#/components/schemas/BrandKitResourceAvailability'
+        isOrganizationDefault:
+          type: boolean
+          description: The Organization default kit, the kit new workspaces start with. It can't be deleted.
+        defaultForWorkspaces:
+          type: array
+          description: The workspaces whose Workspace default kit this is, by name.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - name
+            properties:
+              id:
+                type: string
+                format: cuid2
+              name:
+                type: string
+        surveyCount:
+          type: integer
+          minimum: 0
+          description: How many surveys use the kit.
+        updatedAt:
+          type: string
+          format: date-time
+      example:
+        id: clkit000000000000000000001
+        organizationId: clorg000000000000000000001
+        name: AEG
+        styling:
+          allowStyleOverwrite: false
+          brandColor:
+            light: '#cc0000'
+        logo:
+          url: https://cdn.example.com/aeg-logo.png
+        logoPlacement: topLeft
+        customCss: null
+        faviconUrl: null
+        linkPreviewImageUrl: null
+        availability:
+          type: workspaces
+          workspaceIds:
+            - clwsp000000000000000000001
+        isOrganizationDefault: false
+        defaultForWorkspaces:
+          - id: clwsp000000000000000000001
+            name: Germany
+        surveyCount: 40
+        updatedAt: '2026-12-01T10:00:00.000Z'
+    BrandKitListMeta:
+      allOf:
+        - $ref: '#/components/schemas/ListPaginationMeta'
+      unevaluatedProperties: false
+      description: The list `meta` for brand kits — pagination only.
+    BrandKitCreateRequest:
+      type: object
+      description: A new kit takes a name. It starts with Formbricks' default theme, unlocked, available in all workspaces of the organization; change the rest with `PATCH /api/v3/brand-kits/{brandKitId}`.
+      additionalProperties: false
+      required:
+        - organizationId
+        - name
+      properties:
+        organizationId:
+          type: string
+          format: cuid2
+        name:
+          type: string
+          maxLength: 100
+          description: Trimmed; a blank name is a **422** `brand_kit_name_required`, a name over 100 characters a **422** naming `name` (`limit_exceeded`), and it must be unique in the organization (**409** `brand_kit_name_taken`).
+      example:
+        organizationId: clorg000000000000000000001
+        name: AEG
+    BrandKitUsage:
+      type: object
+      description: 'What still uses a kit, in the `details` of a **409** `brand_kit_in_use` or `brand_kit_availability_in_use`: up to 20 of its surveys and how many there are, the workspaces whose Workspace default kit it is, and whether it is the Organization default kit. For a narrowing, only what the removed workspaces use.'
+      additionalProperties: false
+      required:
+        - surveys
+        - surveyCount
+        - workspaces
+        - isOrganizationDefault
+      properties:
+        surveys:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - name
+              - workspaceId
+              - workspaceName
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              workspaceId:
+                type: string
+              workspaceName:
+                type: string
+        surveyCount:
+          type: integer
+          minimum: 0
+        workspaces:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - name
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+        isOrganizationDefault:
+          type: boolean
+    BrandKitAvailability:
+      description: 'Where the kit can be picked: every workspace of its organization, later ones included (`all`), or the selected workspaces (`workspaces`, 1 to 500 of the organization''s workspace ids, each once).'
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required:
+            - type
+          properties:
+            type:
+              type: string
+              const: all
+        - type: object
+          additionalProperties: false
+          required:
+            - type
+            - workspaceIds
+          properties:
+            type:
+              type: string
+              const: workspaces
+            workspaceIds:
+              type: array
+              minItems: 1
+              maxItems: 500
+              uniqueItems: true
+              items:
+                type: string
+                format: cuid2
+    BrandKitPatchRequest:
+      type: object
+      description: Each field left out stays as it is; send at least one field besides `expectedUpdatedAt`. `styling` replaces the whole theme, its lock included. `null` removes the logo, the custom CSS, the favicon or the link preview image.
+      additionalProperties: false
+      anyOf:
+        - required:
+            - name
+        - required:
+            - styling
+        - required:
+            - logo
+        - required:
+            - logoPlacement
+        - required:
+            - customCss
+        - required:
+            - faviconUrl
+        - required:
+            - linkPreviewImageUrl
+        - required:
+            - availability
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          description: 'Trimmed, as on create: blank is a **422** `brand_kit_name_required`, over 100 characters a **422** naming `name` (`limit_exceeded`), taken a **409** `brand_kit_name_taken`.'
+        styling:
+          $ref: '#/components/schemas/BrandKitStyling'
+        logo:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitLogo'
+            - type: 'null'
+        logoPlacement:
+          type: string
+          enum:
+            - topLeft
+            - topCenter
+            - topRight
+            - card
+        customCss:
+          anyOf:
+            - $ref: '#/components/schemas/CustomCssInput'
+            - type: 'null'
+          description: Source only. Adding or editing needs the Scale plan on Formbricks Cloud (**403** `custom_css_plan_required`); clearing never does. CSS that cannot be processed is a **422**. Constructs the processor removes come back as top-level `warnings`.
+        faviconUrl:
+          type:
+            - string
+            - 'null'
+          maxLength: 4096
+          description: A storage path (`/storage/…`) of a workspace of the kit's organization, or an http(s) URL. A new storage path of another organization's workspace is a **422** `brand_kit_image_location` naming the field. Setting a new one needs a plan that can remove branding (**403** `brand_kit_images_plan_required`); keeping or removing one never does.
+        linkPreviewImageUrl:
+          type:
+            - string
+            - 'null'
+          maxLength: 4096
+          description: Same rules as `faviconUrl`.
+        availability:
+          $ref: '#/components/schemas/BrandKitAvailability'
+        expectedUpdatedAt:
+          type: string
+          format: date-time
+          description: 'Optimistic-concurrency precondition: the kit''s `updatedAt` from your last read. The change is applied only if the kit hasn''t changed since; otherwise nothing is written and the request answers **409** `brand_kit_changed`. Omit it to apply the change to the kit as it is stored when the request runs.'
+      example:
+        styling:
+          allowStyleOverwrite: false
+          brandColor:
+            light: '#cc0000'
+        availability:
+          type: workspaces
+          workspaceIds:
+            - clwsp000000000000000000001
     MemberAttributeKeyListItem:
       type: object
       additionalProperties: false
@@ -20806,6 +22175,21 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    V3BrandKitNotFound:
+      description: Not Found — no such brand kit, or a kit of an organization the caller is not in (an API key reaches only its own organization). Both answer the same, so kit ids can't be probed.
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     V3SurveyHasLinkedCreatives:
       description: 'Conflict — non-archived creatives open this survey (code `survey_has_linked_creatives`). `details.creatives` lists them. Delete them, then retry: pausing or closing a creative keeps it linked. Archived creatives never block: they are unlinked with the survey.'
       headers:
@@ -21164,6 +22548,85 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    V3DefaultBrandKitStale:
+      description: 'Conflict — `expectedUpdatedAt` did not match: the resource changed since your read, and nothing was written. `code` is `conflict`; `details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`, so a client can re-read and retry without guessing.'
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    V3BrandKitsForbidden:
+      description: 'Forbidden — the caller may not manage this organization''s brand kits (`code: forbidden`): not an organization owner or manager, or an API key without Access Control read (reads) or write (writes). Creating a second kit on a plan without more kits answers `brand_kits_plan_required`; setting a new favicon or link preview image without a plan that can remove branding answers `brand_kit_images_plan_required`; adding or editing custom CSS without the Scale plan on Formbricks Cloud answers `custom_css_plan_required`.'
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    V3BrandKitConflict:
+      description: 'Conflict — `brand_kit_name_taken` (another kit of the organization has the name), `brand_kit_in_use` (a delete while surveys, Workspace default kits or the Organization default kit use the kit) or `brand_kit_availability_in_use` (a narrowing while workspaces it would leave still use it). The in-use codes carry what uses the kit in `details` (`BrandKitUsage`); nothing was changed and nothing is reassigned: move the surveys and defaults first. `brand_kit_changed` (a patch whose `expectedUpdatedAt` is not the kit''s `updatedAt`) carries both timestamps in `details`; nothing was written: re-read the kit and retry.'
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Problem'
+              - type: object
+                properties:
+                  details:
+                    anyOf:
+                      - $ref: '#/components/schemas/BrandKitUsage'
+                      - type: object
+                        required:
+                          - expectedUpdatedAt
+                          - currentUpdatedAt
+                        properties:
+                          expectedUpdatedAt:
+                            type: string
+                            format: date-time
+                          currentUpdatedAt:
+                            type: string
+                            format: date-time
+          example:
+            title: Conflict
+            status: 409
+            detail: The brand kit is still in use, so it was not deleted
+            code: brand_kit_in_use
+            requestId: req_01j9zq7w3k2m4n5p6r7s8t9v0w
+            details:
+              surveys:
+                - id: clsrv000000000000000000001
+                  name: Kitchen NPS
+                  workspaceId: clwsp000000000000000000001
+                  workspaceName: Germany
+              surveyCount: 40
+              workspaces:
+                - id: clwsp000000000000000000001
+                  name: Germany
+              isOrganizationDefault: false
     V3MemberAttributesForbidden:
       description: 'Forbidden. `code: forbidden` when the caller is not an Owner or Manager of the organization (or, for writes, is below the organization''s user-management floor), when an API key belongs to another organization or lacks Access Control read (reads) or write (writes), or when the key named does not exist in the organization (404 is not used, to avoid leaking existence). `code: member_attributes_plan_required` when the caller is authorized but the organization does not have Access Control and Dashboards — checked after authorization, so a caller without access never learns the organization''s plan.'
       headers:
@@ -21517,6 +22980,14 @@ components:
         type: string
         format: cuid2
       description: Organization identifier. An API key only ever reaches its own organization.
+    BrandKitIdPath:
+      in: path
+      name: brandKitId
+      required: true
+      schema:
+        type: string
+        format: cuid2
+      description: Brand kit identifier.
     MemberAttributeKeyIdPath:
       in: path
       name: keyId

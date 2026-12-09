@@ -11,8 +11,10 @@ import {
 } from "@/lib/constants";
 import { getOrganizationsWhereUserIsSingleOwner } from "@/lib/organization/service";
 import { getUser } from "@/lib/user/service";
+import { getTwoFactorAccount, hasPendingTwoFactorSetup } from "@/lib/user/two-factor-account";
 import { getTranslate } from "@/lingodotdev/server";
 import { requiresPasswordConfirmationForAccountDeletion } from "@/modules/account/lib/account-deletion-auth";
+import { ApiQueryClientProvider } from "@/modules/api/components/api-query-client-provider";
 import { getSession } from "@/modules/auth/lib/session";
 import { LiteLicenseTip } from "@/modules/ee/license-check/components/lite-license-tip";
 import { getEnterpriseLicense } from "@/modules/ee/license-check/lib/license";
@@ -34,8 +36,13 @@ const Page = async () => {
   }
 
   const organizationsWithSingleOwner = await getOrganizationsWhereUserIsSingleOwner(session.user.id);
-  const user = await getUser(session.user.id);
-  if (!user) {
+  // Tells the 2FA switch this is a new server read (see `useTwoFactorStatus`): each render stamps its own.
+  const twoFactorStatusReadAt = Date.now();
+  const [user, twoFactorAccount] = await Promise.all([
+    getUser(session.user.id),
+    getTwoFactorAccount(session.user.id),
+  ]);
+  if (!user || !twoFactorAccount) {
     throw new AuthenticationError(t("common.not_authenticated"));
   }
 
@@ -45,7 +52,9 @@ const Page = async () => {
     ? getOrganizationBillingPath(layoutData.organization.id, IS_FORMBRICKS_CLOUD)
     : "/";
 
-  const canUseTwoFactorAuth = isTwoFactorAuthEnabled || user.twoFactorEnabled;
+  // The 2FA values all come from `getTwoFactorAccount`, never mixed with `getUser`'s: a change committed
+  // between two independent reads could show 2FA off with no setup pending while it is on.
+  const canUseTwoFactorAuth = isTwoFactorAuthEnabled || twoFactorAccount.twoFactorEnabled;
   // Self-hosted without any license key: 2FA is part of the free Lite license, so offer that instead
   // of the paid upgrade.
   const showTwoFactorLiteLicenseTip =
@@ -53,7 +62,16 @@ const Page = async () => {
 
   let securityContent: React.ReactNode;
   if (canUseTwoFactorAuth) {
-    securityContent = <AccountSecurity user={user} />;
+    securityContent = (
+      <ApiQueryClientProvider>
+        <AccountSecurity
+          email={user.email}
+          twoFactorEnabled={twoFactorAccount.twoFactorEnabled}
+          hasPendingTwoFactorSetup={hasPendingTwoFactorSetup(twoFactorAccount)}
+          twoFactorStatusReadAt={twoFactorStatusReadAt}
+        />
+      </ApiQueryClientProvider>
+    );
   } else if (showTwoFactorLiteLicenseTip) {
     securityContent = (
       <LiteLicenseTip
@@ -99,7 +117,8 @@ const Page = async () => {
             isPasswordResetEnabled={isPasswordResetEnabled}
           />
         </SettingsCard>
-        {user.identityProvider === "email" && (
+        {/* 2FA protects password sign-in, so an account without a password has nothing to set here. */}
+        {twoFactorAccount.hasPassword && (
           <SettingsCard
             title={t("common.security")}
             description={t("workspace.settings.profile.security_description")}

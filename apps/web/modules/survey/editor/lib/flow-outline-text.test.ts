@@ -27,6 +27,10 @@ const t = ((key: string, options?: { blockNumber?: number; value?: string; field
   if (key === "workspace.surveys.edit.flow.append_value_to_field") {
     return `append ${options?.value} to ${options?.field}`;
   }
+  if (key === "workspace.surveys.edit.flow.preselect_answer_in") {
+    const { answer, question } = options as { answer?: string; question?: string };
+    return `Pre-select ${answer} in ${question}`;
+  }
   return key.split(".").pop();
 }) as never;
 
@@ -200,6 +204,30 @@ describe("describeAction", () => {
     });
   });
 
+  test("Pre-select answer names its options by label, or its value, and its question (ENG-7437)", () => {
+    const options: TSurveyBlockLogicAction = {
+      id: "a",
+      objective: "preselectAnswer",
+      target: "fav",
+      value: { type: "choices", choiceIds: ["prime", "netflix"] },
+    };
+    const value: TSurveyBlockLogicAction = {
+      id: "b",
+      objective: "preselectAnswer",
+      target: "email",
+      value: { type: "static", value: "a@b.co" },
+    };
+
+    expect(describeAction(options, surveyFlowFixture, t)).toMatchObject({
+      kind: "preselectAnswer",
+      answer: "“Prime Video”, “Netflix”",
+    });
+    expect(toPlainText(describeFirstStepParts([options], surveyFlowFixture, t))).toMatch(
+      /^Pre-select “Prime Video”, “Netflix” in “.+”$/
+    );
+    expect(describeAction(value, surveyFlowFixture, t)).toMatchObject({ answer: "“a@b.co”" });
+  });
+
   test("a Set value step reads as field = formula (ENG-6935)", () => {
     expect(describeAction(action(1, 1), surveyFlowFixture, t).label).toBe(
       "score = round(ifEmpty(@sat_netflix, 0) + ifEmpty(@sat_disney, 0) * 2, 1)"
@@ -342,7 +370,10 @@ describe("describeRuleSummary: the whole sentence, for the tooltip and the row's
     const lowQuality = surveyFlowFixture.blocks
       .flatMap((block) => block.logic ?? [])
       .find((item) => item.id === ids.lowQuality.rule);
-    expect(describeRuleSummary(lowQuality!, surveyFlowFixture, t)).toMatch(/→ mark_as_low_quality$/);
+    // ENG-7437: its Pre-select answer step follows, naming the option by its label.
+    expect(describeRuleSummary(lowQuality!, surveyFlowFixture, t)).toMatch(
+      /→ mark_as_low_quality · Pre-select “Netflix \+ Prime Video” in “.+”$/
+    );
   });
 
   test("a rule without conditions always runs", () => {
@@ -405,6 +436,30 @@ describe("references as chips in rule summaries (ENG-6969 T3)", () => {
     expect(chips(describeConditionGroupParts(gone, surveyFlowFixture, t))).toEqual([
       { kind: "question", label: "gone_q", missing: true },
       { kind: "field", label: "gone_field", missing: true },
+    ]);
+  });
+
+  // The shared fixture's CTA, `learn_more`, has no question code, as every CTA.
+  const ctaClicked: TConditionGroup = {
+    id: "g",
+    connector: "and",
+    conditions: [{ id: "c1", leftOperand: { type: "element", value: "learn_more" }, operator: "isClicked" }],
+  };
+
+  test("a CTA, which has no question code, is named by its headline instead of its ID (ENG-7036)", () => {
+    const parts = describeConditionGroupParts(ctaClicked, surveyFlowFixture, t);
+
+    expect(chips(parts)).toEqual([{ kind: "question", label: "Read about our panel", elementType: "cta" }]);
+    expect(toPlainText(parts)).toBe("“Read about our panel” is_clicked");
+  });
+
+  test("a CTA with an empty headline falls back to its ID, so the chip is never blank", () => {
+    const survey = structuredClone(surveyFlowFixture);
+    const cta = survey.blocks.flatMap((block) => block.elements).find(({ id }) => id === "learn_more")!;
+    cta.headline = { default: "" };
+
+    expect(chips(describeConditionGroupParts(ctaClicked, survey, t))).toEqual([
+      { kind: "question", label: "learn_more", elementType: "cta" },
     ]);
   });
 

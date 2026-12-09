@@ -337,7 +337,12 @@ const SURVEY_BLOCKS_DESCRIPTION = [
   "`requireAnswer` (a later element id), `calculate` (set a computed field) and `markLowQuality`,",
   '`{ "id": "<cuid2>", "objective": "markLowQuality" }` with no target: when the rule fires the response is marked',
   "Low quality, as a reviewer would mark it (it leaves the Analysis export and Dashboards and can be restored);",
-  "the respondent sees nothing and carries on.",
+  "the respondent sees nothing and carries on. `preselectAnswer` opens a later question with an answer already",
+  'given: `{ "id": "<cuid2>", "objective": "preselectAnswer", "target": "<element id>", "value": { "type": "choices",',
+  '"choiceIds": ["<option id>"] } }` for a multipleChoiceSingle (exactly one, never `other`) or multipleChoiceMulti,',
+  '`"value": { "type": "static", "value": "<text>" }` for an openText (a number as text when it takes a number).',
+  "Option ids, not labels, so it works in every language. The respondent can change it; the response stores only",
+  "what they submit, so a question on a page they never see stays unanswered. It never sets a computed field.",
   `Example block: ${JSON.stringify(SURVEY_BLOCK_EXAMPLE)}`,
   SURVEY_LOGIC_DESCRIPTION,
 ].join(" ");
@@ -353,7 +358,9 @@ const START_LOGIC_DESCRIPTION = [
   "Allowed actions: `jumpToBlock` to a block id, or to an ending id to screen the respondent out (they see only",
   "that ending, and a finished response is stored that counts as completed), `calculate` to set a",
   "computed field (variable), and `markLowQuality` with no target, which marks the response Low quality with",
-  "its first write (a screen-out's finished response included), for example for a known-bad panel source.",
+  "its first write (a screen-out's finished response included), for example for a known-bad panel source, and",
+  "`preselectAnswer`, which opens any single select, multi select or free text question, the first one included,",
+  "with an answer already given (same shape as in block rules).",
   "`requireAnswer` and any other action are refused, with the exact path.",
   "Conditions and values may read `hiddenField` (URL parameters), `variable` and `reserved` operands only:",
   "nothing has been answered yet, so an `element` operand is refused. The first jump wins; every calculate",
@@ -482,7 +489,7 @@ export const ZMcpPatchSurveyInput = z
     data: z
       .record(z.string(), z.unknown())
       .describe(
-        `Strict top-level v3 survey patch payload. Omitted top-level fields are preserved; provided objects and arrays replace that whole subtree. \`customCss\` is \`{ light, dark }\` source (both keys) or null to clear; omit it to keep the current CSS. \`startLogic\` replaces every rule before the first question; null or [] removes them. \`embeddedFields\`: ${SURVEY_EMBEDDED_FIELDS_DESCRIPTION} ${SURVEY_BLOCKS_DESCRIPTION} ${START_LOGIC_DESCRIPTION}`
+        `Strict top-level v3 survey patch payload. Omitted top-level fields are preserved; provided objects and arrays replace that whole subtree. \`customCss\` is \`{ light, dark }\` source (both keys) or null to clear; omit it to keep the current CSS. \`startLogic\` replaces every rule before the first question; null or [] removes them. \`unlockedOptionTexts\` lists the option texts of a published survey the user agreed to change ({ elementId, list, optionId, language }); ask them first, since a changed option keeps its earlier answers. \`embeddedFields\`: ${SURVEY_EMBEDDED_FIELDS_DESCRIPTION} ${SURVEY_BLOCKS_DESCRIPTION} ${START_LOGIC_DESCRIPTION}`
       ),
     confirm: ZMcpSurveyWriteConfirm,
     response_format: ZMcpSurveyWriteResponseFormat,

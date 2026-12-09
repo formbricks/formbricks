@@ -230,6 +230,9 @@ export const EXPECTED_ERROR_NAMES = new Set([
   "SurveyLinkedCreativesError",
   // A survey save refused because its segment changed since it was read (409); defined in apps/web's survey service.
   "SurveySegmentChangedError",
+  // A survey save refused because another save changed the survey since it was read (409, ADR 0069);
+  // defined in apps/web's survey service.
+  "SurveyChangedWhileSavingError",
   // A contact read or write for a workspace with no contact directory (403); defined in apps/web's contacts module.
   "ContactDirectoryMissingError",
 ]);
@@ -275,6 +278,15 @@ export const INVITE_TOKEN_INVALID_ERROR_CODE = "invite_token_invalid";
  * invite nor a fresh instance to bootstrap.
  */
 export const SIGNUP_DISABLED_ERROR_CODE = "signup_disabled";
+
+/**
+ * Stable, locale-independent marker used when a password-reset request or a password reset is
+ * rejected because the operator has disabled password resets (`PASSWORD_RESET_DISABLED=1`). Set as
+ * the `code` on the Better Auth APIError the reset gate throws, like the other policy gates' codes, so
+ * a caller can tell this refusal apart without matching the English `message`. Nothing maps it to a
+ * translated message yet.
+ */
+export const PASSWORD_RESET_DISABLED_ERROR_CODE = "password_reset_disabled";
 
 /** Fresh-instance setup requires `SETUP_TOKEN`, and the token supplied was missing or wrong (ENG-7313). */
 export const SETUP_TOKEN_INVALID_ERROR_CODE = "setup_token_invalid";

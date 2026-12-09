@@ -9,6 +9,7 @@ import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
 import { FileDropZone } from "@/modules/ui/components/file-drop-zone";
 import {
+  FEEDBACK_CSV_PARSE_OPTIONS,
   SAMPLE_CSV_CONTENT,
   SAMPLE_CSV_FILE_NAME,
   TFieldMapping,
@@ -133,7 +134,7 @@ export function CsvFeedbackSourceUI({
 
     try {
       const csv = await file.text();
-      const records = parse(csv, { columns: true, relax_column_count: true, skip_empty_lines: true });
+      const records = parse(csv, FEEDBACK_CSV_PARSE_OPTIONS);
 
       const result = createFeedbackCSVDataSchema(t).safeParse(records);
       if (!result.success) {

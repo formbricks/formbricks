@@ -1,8 +1,8 @@
 "use client";
 
 import { arrayMove } from "@dnd-kit/sortable";
-import { VisibilityState, getCoreRowModel, useReactTable } from "@tanstack/react-table";
-import { useEffect, useMemo, useState } from "react";
+import { type Row, VisibilityState, getCoreRowModel, useReactTable } from "@tanstack/react-table";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TSurveyQuota } from "@formbricks/types/quota";
 import { TResponseTableData, TResponseWithQuotas } from "@formbricks/types/responses";
@@ -14,7 +14,10 @@ import {
   type TResponseToolbarState,
 } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/components/ResponseToolbar";
 import { ExportModal } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/components/export-modal";
-import { ResponseCardModal } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/responses/components/ResponseCardModal";
+import {
+  ResponseCardModal,
+  type TResponseCardModalHandle,
+} from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/responses/components/ResponseCardModal";
 import { generateResponseTableColumns } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/responses/components/ResponseTableColumns";
 import { readLocalStorage, writeLocalStorage } from "@/lib/localStorage";
 import { deleteResponse as deleteResponseRequest } from "@/modules/analysis/components/SingleResponseCard/lib/api-client";
@@ -25,6 +28,7 @@ import { SelectedRowSettings } from "@/modules/ui/components/data-table/componen
 import { ListTable } from "@/modules/ui/components/table-toolbar";
 import { useColumnSizing } from "@/modules/ui/components/table-toolbar/hooks/use-table-column-state";
 import { buildColumnSettings } from "@/modules/ui/components/table-toolbar/lib/column-settings";
+import { useViewerTimeZone } from "@/modules/ui/hooks/use-viewer-time-zone";
 import { reconcileColumnOrder, seedReservedColumnVisibility } from "../lib/column-state";
 
 /** Pinned to the left while the table scrolls sideways, in this order. */
@@ -45,8 +49,6 @@ interface ResponseTableProps {
   locale: TUserLocale;
   isQuotasAllowed: boolean;
   quotas: TSurveyQuota[];
-  selectedResponseId: string | null;
-  setSelectedResponseId: (id: string | null) => void;
   toolbar: TResponseToolbarState;
   /** Marking and restoring Low quality, wired to the page's list. */
   outcomeActions: TOutcomeActions;
@@ -77,8 +79,6 @@ export const ResponseTable = ({
   locale,
   isQuotasAllowed,
   quotas,
-  selectedResponseId,
-  setSelectedResponseId,
   toolbar,
   outcomeActions,
 
@@ -87,17 +87,32 @@ export const ResponseTable = ({
   const { t } = useTranslation();
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
   const [rowSelection, setRowSelection] = useState({});
-  const selectedResponse = responses?.find((response) => response.id === selectedResponseId) ?? null;
+  // The modal owns which response is open: a row click re-renders the modal, not this table's cells.
+  const responseModalRef = useRef<TResponseCardModalHandle>(null);
+  const openResponse = useCallback(
+    (row: Row<TResponseTableData>) => responseModalRef.current?.open(row.id),
+    []
+  );
   const [isExpanded, setIsExpanded] = useState<boolean | null>(null);
   // Set while the Export modal is open for a selection of rows.
   const [exportResponseIds, setExportResponseIds] = useState<string[] | null>(null);
   const [columnOrder, setColumnOrder] = useState<string[]>([]);
 
   const showQuotasColumn = isQuotasAllowed && quotas.length > 0;
+  const timeZone = useViewerTimeZone();
   // Generate columns
   const columns = useMemo(
-    () => generateResponseTableColumns(survey, isExpanded ?? false, isReadOnly, locale, t, showQuotasColumn),
-    [survey, isExpanded, isReadOnly, locale, t, showQuotasColumn]
+    () =>
+      generateResponseTableColumns(
+        survey,
+        isExpanded ?? false,
+        isReadOnly,
+        locale,
+        t,
+        showQuotasColumn,
+        timeZone
+      ),
+    [survey, isExpanded, isReadOnly, locale, t, showQuotasColumn, timeZone]
   );
 
   // Save settings to localStorage when they change
@@ -238,7 +253,7 @@ export const ResponseTable = ({
         hasFilters={toolbar.filterState.hasFilters}
         onClearFilters={toolbar.filterState.clearFilters}
         // A row opens that response's card; its checkbox and links keep their own clicks.
-        onRowClick={(row) => setSelectedResponseId(row.id)}
+        onRowClick={openResponse}
         isExpanded={isExpanded ?? false}
         hasNextPage={hasMore && data.length > 0}
         onLoadMore={fetchNextPage}
@@ -247,6 +262,7 @@ export const ResponseTable = ({
 
       {responses && (
         <ResponseCardModal
+          handleRef={responseModalRef}
           survey={survey}
           responses={responses}
           user={user}
@@ -255,15 +271,7 @@ export const ResponseTable = ({
           outcomeActions={outcomeActions}
           updateResponse={updateResponse}
           updateResponseList={updateResponseList}
-          setSelectedResponseId={setSelectedResponseId}
-          selectedResponseId={selectedResponseId}
-          open={selectedResponse !== null}
           locale={locale}
-          setOpen={(open) => {
-            if (!open) {
-              setSelectedResponseId(null);
-            }
-          }}
         />
       )}
       <ExportModal

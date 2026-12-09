@@ -13,7 +13,7 @@ import { transformPrismaSurvey } from "@/modules/survey/lib/utils";
  * a loader that doesn't select it would read as "not archived"; requiring it here makes the public-access
  * gate (`lib/public-access.ts`) refuse such a survey at compile time instead (ENG-4032).
  */
-export type TLinkSurvey = TSurvey & { archivedAt: Date | null };
+export type TLinkSurvey = TSurvey & { archivedAt: Date | null; brandKitId: string };
 
 /**
  * Comprehensive survey data fetcher for link surveys
@@ -34,6 +34,8 @@ export const getSurveyWithMetadata = reactCache(async (surveyId: string): Promis
         createdBy: true,
         status: true,
         archivedAt: true,
+        // The survey's brand kit (ADR-0067), whose look the page renders with.
+        brandKitId: true,
         // The renderer reads `publishOn !== null` to tell a scheduled survey from a paused one (ENG-3935);
         // the return below reads it straight off this row, so dropping it here fails to compile.
         publishOn: true,
@@ -128,14 +130,8 @@ export const getSurveyWithMetadata = reactCache(async (surveyId: string): Promis
             description: true,
             isPrivate: true,
             filters: true,
-            surveys: {
-              select: {
-                id: true,
-              },
-            },
           },
         },
-        followUps: true,
 
         // ENG-1837: the definitions the renderer's recall and logic engines resolve through, and
         // (ENG-2404) what the legacy `variables` / `hiddenFields` keys are derived from.
@@ -147,16 +143,21 @@ export const getSurveyWithMetadata = reactCache(async (surveyId: string): Promis
       throw new ResourceNotFoundError("Survey", surveyId);
     }
 
-    const transformedSurvey = transformPrismaSurvey<TSurvey>(survey);
-
     // This survey object is handed to a client component on the *public* link-survey page, so every
     // field in it ends up in the page payload for anonymous visitors. Follow-up configuration carries
-    // internal recipient addresses, subjects and email bodies, and segment filters carry targeting
-    // rules built from contact attributes — none of which the survey renderer reads. They are selected
-    // above only because `TSurvey` requires the keys, so blank them out before they leave the server.
+    // internal recipient addresses, subjects and email bodies, the segment's surveys name the workspace's
+    // other surveys, and segment filters carry targeting rules built from contact attributes — none of
+    // which the survey renderer reads. Follow-ups and the segment's surveys are not even loaded
+    // (ENG-3774); `TSurvey` requires the keys, so they are filled empty here and the filters blanked below.
+    const transformedSurvey = transformPrismaSurvey<TSurvey>({
+      ...survey,
+      segment: survey.segment ? { ...survey.segment, surveys: [] } : null,
+    });
+
     return {
       ...transformedSurvey,
       archivedAt: survey.archivedAt,
+      brandKitId: survey.brandKitId,
       // `transformPrismaSurvey` is an unchecked generic, so a select without `publishOn` would compile and
       // leave it `undefined`, which the renderer reads as "scheduled" (ENG-3935). Reading it off the row
       // makes that a type error.

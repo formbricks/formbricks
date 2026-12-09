@@ -1,9 +1,7 @@
 import { notFound } from "next/navigation";
 import { type Response } from "@formbricks/database/prisma-browser";
-import type { TRendererCustomCss } from "@formbricks/types/custom-css";
-import { TSurvey, TSurveyStyling } from "@formbricks/types/surveys/types";
+import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
-import { TWorkspaceStyling } from "@formbricks/types/workspace";
 import {
   APP_RELEASE_VERSION,
   IMPRINT_URL,
@@ -16,6 +14,7 @@ import {
 import { getPublicDomain } from "@/lib/getPublicUrl";
 import { getCreativeAttribution } from "@/modules/ee/creatives/lib/attribution";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
+import { resolveSurveyLook } from "@/modules/survey/lib/survey-look";
 import { PinScreen } from "@/modules/survey/link/components/pin-screen";
 import { SurveyClientWrapper } from "@/modules/survey/link/components/survey-client-wrapper";
 import { SurveyCompletedMessage } from "@/modules/survey/link/components/survey-completed-message";
@@ -24,7 +23,10 @@ import { VerifyEmail } from "@/modules/survey/link/components/verify-email-lazy"
 import type { TLinkSurvey } from "@/modules/survey/link/lib/data";
 import { getEmailVerificationDetails } from "@/modules/survey/link/lib/helper";
 import { isLinkSurveyServable } from "@/modules/survey/link/lib/public-access";
-import { getLinkSurveyCustomCss, omitCustomCssSource } from "@/modules/survey/link/lib/respondent-custom-css";
+import {
+  getLinkSurveyPageCustomCss,
+  omitCustomCssSource,
+} from "@/modules/survey/link/lib/respondent-custom-css";
 import { singleSearchParamValue } from "@/modules/survey/link/lib/single-use-link";
 import type { TLinkSurveySearchParams } from "@/modules/survey/link/lib/types";
 import { hasUserIdSearchParam } from "@/modules/survey/link/lib/user-id";
@@ -162,14 +164,17 @@ export const renderSurvey = async ({
     );
   }
 
-  // Compute final styling based on workspace and survey settings
-  const styling = computeStyling(workspace.styling, survey.styling);
+  const { styling } = resolveSurveyLook({ kit: workspace, survey });
   const publicDomain = getPublicDomain();
   const [canReadUserIdFromUrl, customCss, creativeId] = await Promise.all([
     allowUrlUserIdLookup && !contactId && hasUserIdSearchParam(searchParams)
       ? getIsContactsEnabled(workspaceContext.organizationId)
       : false,
-    getRendererCustomCss(survey, workspaceContext),
+    getLinkSurveyPageCustomCss({
+      workspaceCustomCss: workspaceContext.customCss,
+      allowStyleOverwrite: workspace.styling?.allowStyleOverwrite,
+      survey,
+    }),
     getOpeningCreativeId(survey, searchParams.creativeId, isPreview),
   ]);
 
@@ -234,25 +239,6 @@ export const renderSurvey = async ({
 };
 
 /**
- * Workspace + survey CSS, compiled only (ENG-3552). A PIN-protected survey gets none here: it gets it from
- * the PIN check (`POST /api/internal/link-survey-pin-verifications`) once the PIN is right, together with
- * the survey itself.
- */
-async function getRendererCustomCss(
-  survey: TSurvey,
-  workspaceContext: TWorkspaceContextForLinkSurvey
-): Promise<TRendererCustomCss | undefined> {
-  if (survey.pin) {
-    return undefined;
-  }
-  return getLinkSurveyCustomCss({
-    workspaceCustomCss: workspaceContext.customCss,
-    allowStyleOverwrite: workspaceContext.workspace.styling?.allowStyleOverwrite,
-    survey,
-  });
-}
-
-/**
  * The creative whose link Destination opened this page with `?creativeId=` (ENG-4001). Checked here, so
  * the renderer only ever carries a creative of this workspace that opens this survey; a preview records
  * nothing, so it looks nothing up.
@@ -271,18 +257,4 @@ async function getOpeningCreativeId(
     surveyId: survey.id,
   });
   return openedBy?.id;
-}
-
-/**
- * Determines which styling to use based on workspace and survey settings.
- * Returns survey styling if theme overwriting is enabled, otherwise returns workspace styling.
- */
-function computeStyling(
-  workspaceStyling: TWorkspaceStyling,
-  surveyStyling?: TSurveyStyling | null
-): TWorkspaceStyling | TSurveyStyling {
-  if (!workspaceStyling.allowStyleOverwrite) {
-    return workspaceStyling;
-  }
-  return surveyStyling?.overwriteThemeStyling ? surveyStyling : workspaceStyling;
 }

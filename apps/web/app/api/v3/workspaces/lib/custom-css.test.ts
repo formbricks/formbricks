@@ -47,6 +47,7 @@ const context = { workspaceId, organizationId: "org_1" };
 const owner = { user: { id: "user_owner" }, expires: "2099-01-01" } as never;
 const member = { user: { id: "user_member" }, expires: "2099-01-01" } as never;
 const manageKey = { apiKeyId: "key_manage", organizationId: "org_1", workspacePermissions: [] } as never;
+const accessControlKey = { apiKeyId: "key_ac", organizationId: "org_1", workspacePermissions: [] } as never;
 const writeKey = { apiKeyId: "key_write", organizationId: "org_1", workspacePermissions: [] } as never;
 
 const stored = (light: string): TCustomCssStored => ({
@@ -64,9 +65,13 @@ const warning = {
   reason: "@font-face is not supported",
 };
 
-/** Owners/managers hold `organization.manage`; only the manage-level key holds `workspace.manage`. */
+/**
+ * Owners/managers hold `organization.manage`; the Access Control key holds `organization.manage_access`;
+ * the manage-level key holds only `workspace.manage`.
+ */
 const grant = async (actor: { type: string; id: string }, action: string) =>
   (actor.id === "user_owner" && action === "organization.manage") ||
+  (actor.id === "key_ac" && action === "organization.manage_access") ||
   (actor.id === "key_manage" && action === "workspace.manage");
 
 const readJson = async (response: Response) => response.json();
@@ -167,7 +172,7 @@ describe("patchV3WorkspaceCustomCss", () => {
 
   test.each([
     ["an organization owner or manager", owner],
-    ["an API key with manage access", manageKey],
+    ["an API key with Access Control write", accessControlKey],
   ])("%s may save; the warnings come back beside the resource", async (_label, authentication) => {
     vi.mocked(getWorkspaceCustomCssRecord).mockResolvedValue({
       customCss: stored("b{}"),
@@ -181,7 +186,7 @@ describe("patchV3WorkspaceCustomCss", () => {
       workspaceId,
       organizationId: "org_1",
       input: { light: "b{}", dark: null },
-      principal: authentication === owner ? "user_owner" : "key_manage",
+      principal: authentication === owner ? "user_owner" : "key_ac",
     });
     expect(await readJson(response)).toMatchObject({
       data: { customCss: { light: "b{}", dark: null }, previous: { light: "a{}", dark: null } },
@@ -192,6 +197,8 @@ describe("patchV3WorkspaceCustomCss", () => {
   test.each([
     ["a member, or a team's workspace manage grant", member],
     ["an API key with a read & write grant", writeKey],
+    // The CSS is the Workspace default kit's, which other workspaces may share (ADR-0067).
+    ["an API key with manage on this workspace only", manageKey],
   ])("%s is refused before anything is processed", async (_label, authentication) => {
     const response = await patch(authentication, { customCss: { light: "b{}", dark: null } });
 
@@ -201,12 +208,12 @@ describe("patchV3WorkspaceCustomCss", () => {
   });
 
   test("a save is charged to the caller by the service, which spends the budget only when it processes", async () => {
-    await patch(manageKey, { customCss: { light: "b{}", dark: null } });
+    await patch(accessControlKey, { customCss: { light: "b{}", dark: null } });
     await patch(owner, { customCss: null });
 
     expect(updateWorkspaceCustomCss).toHaveBeenNthCalledWith(
       1,
-      expect.objectContaining({ principal: "key_manage" })
+      expect.objectContaining({ principal: "key_ac" })
     );
     expect(updateWorkspaceCustomCss).toHaveBeenNthCalledWith(
       2,
@@ -230,13 +237,13 @@ describe("patchV3WorkspaceCustomCss", () => {
     expect(applyRateLimit).not.toHaveBeenCalled();
   });
 
-  test("an API key's manage grant is checked on this workspace, a user's role on its organization", async () => {
-    await patch(manageKey, { customCss: null });
+  test("an API key's Access Control and a user's role are both checked on the workspace's organization", async () => {
+    await patch(accessControlKey, { customCss: null });
     await patch(owner, { customCss: null });
 
-    expect(can).toHaveBeenCalledWith({ type: "apiKey", id: "key_manage" }, "workspace.manage", {
-      type: "workspace",
-      id: workspaceId,
+    expect(can).toHaveBeenCalledWith({ type: "apiKey", id: "key_ac" }, "organization.manage_access", {
+      type: "organization",
+      id: "org_1",
     });
     expect(can).toHaveBeenCalledWith({ type: "user", id: "user_owner" }, "organization.manage", {
       type: "organization",

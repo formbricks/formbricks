@@ -2,7 +2,6 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { InvalidInputError, OperationNotAllowedError, TooManyRequestsError } from "@formbricks/types/errors";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
-import { STYLE_DEFAULTS } from "@/lib/styling/constants";
 import { WORKSPACE_DELETION_CONFIRMATION_MAX } from "../schemas";
 import { POST as DELETION } from "./deletions/route";
 import * as workspaceRoute from "./route";
@@ -238,23 +237,6 @@ describe("PATCH /api/internal/workspaces/{workspaceId}", () => {
     });
   });
 
-  test("passes a logo write's baseline through, and answers 409 when the workspace changed since", async () => {
-    const logo = { url: "https://example.com/logo.png" };
-    const body = { logo, expectedUpdatedAt: "2026-10-01T10:00:00.000Z" };
-    expect((await patch(body)).status).toBe(200);
-    expect(mocks.updateWorkspace).toHaveBeenCalledWith(WORKSPACE_ID, {
-      logo,
-      expectedUpdatedAt: new Date("2026-10-01T10:00:00.000Z"),
-    });
-
-    const stale = "This workspace was changed somewhere else. Reload the page and try again.";
-    mocks.updateWorkspace.mockRejectedValueOnce(new OperationNotAllowedError(stale));
-    const response = await patch(body);
-
-    expect(response.status).toBe(409);
-    expect((await response.json()).detail).toBe(stale);
-  });
-
   test("answers 409 naming the conflict when the new name is already taken (ENG-7509)", async () => {
     const taken = "A workspace with this name already exists in your organization";
     mocks.updateWorkspace.mockRejectedValueOnce(new InvalidInputError(taken));
@@ -270,7 +252,13 @@ describe("PATCH /api/internal/workspaces/{workspaceId}", () => {
     ["only the baseline", { expectedUpdatedAt: "2026-10-01T10:00:00.000Z" }],
     ["a blank name", { name: "   " }],
     ["a name over 255 characters", { name: "x".repeat(256) }],
-    ["a logo without the baseline", { logo: { url: "https://example.com/logo.png" } }],
+    // ADR-0067: the theme and logo belong to the Workspace default kit, which other workspaces may share.
+    // The kit editor writes them, behind `brandKit.manage`; a workspace manager can't through here.
+    [
+      "a logo, which belongs to the Workspace default kit",
+      { logo: { url: "https://example.com/logo.png" }, expectedUpdatedAt: "2026-10-01T10:00:00.000Z" },
+    ],
+    ["styling, which belongs to the Workspace default kit", { styling: { allowStyleOverwrite: true } }],
     [
       "organizationId, the tenant anchor (ENG-1919)",
       { name: "Moved", organizationId: "clorg22222222222222222222" },
@@ -284,7 +272,6 @@ describe("PATCH /api/internal/workspaces/{workspaceId}", () => {
     ["in-app survey branding, which /branding writes", { inAppSurveyBranding: false }],
     ["link survey branding, which /branding writes", { linkSurveyBranding: false }],
     ["an unknown key in config", { config: { defaultSurveyLangauge: "de-DE" } }],
-    ["an unknown key in styling", { styling: { allowStyleOverwrite: true, brandColour: { light: "#000" } } }],
   ])("answers 400 for %s", async (_label, body) => {
     expect((await patch(body)).status).toBe(400);
     expect(mocks.updateWorkspace).not.toHaveBeenCalled();
@@ -423,7 +410,6 @@ describe("workspace write input limits", () => {
   test.each([
     ["customHeadScripts", { customHeadScripts: "a".repeat(65_537) }],
     ["recontactDays", { recontactDays: 366 }],
-    ["styling.fontFamily", { styling: { ...STYLE_DEFAULTS, fontFamily: "a".repeat(256) } }],
   ])("PATCH answers 400 naming %s past its cap, before any authorization", async (field, body) => {
     const response = await patch(body);
 

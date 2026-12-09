@@ -6,10 +6,12 @@
     "close_enlarged_image": "Zapri povečano sliko",
     "close_survey": "Zapri anketo",
     "company_logo": "Logotip podjetja",
+    "day": "Dan",
     "enlarge_image_of": "Povečaj sliko: {option}",
     "finish": "Končaj",
     "language_switch": "Zamenjava jezika",
     "language_switch_current": "Jezik: {language}",
+    "month": "Mesec",
     "next": "Naprej",
     "no_results_found": "Ni najdenih rezultatov",
     "open_in_new_tab": "Odpri v novem zavihku",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "Preusmerjen bo takoj",
     "time_remaining_before_the_survey_closes": "Preostali čas do zaprtja ankete",
     "welcome_video": "Pozdravni video",
+    "year": "Leto",
     "your_feedback_is_stuck": "Tvoja povratna informacija je obtičala :("
   },
   "errors": {

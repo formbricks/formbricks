@@ -26,9 +26,10 @@ const surveysSharingTitles = (
 export const assertTitleIsNotSurveyId = async (
   directoryId: string | null,
   workspaceId: string | null,
-  title: string
+  title: string,
+  client: Prisma.TransactionClient = prisma
 ): Promise<void> => {
-  const survey = await prisma.survey.findFirst({
+  const survey = await client.survey.findFirst({
     where: { id: title, ...surveysSharingTitles(directoryId, workspaceId) },
     select: { id: true },
   });

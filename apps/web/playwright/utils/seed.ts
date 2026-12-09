@@ -225,3 +225,28 @@ export const seedResponse = async ({
   });
   return response.id;
 };
+
+/**
+ * Declares a hidden field on a seeded survey, the way the editor stores one: an Embedded Data row owned by
+ * the survey, linked to it under `name`. The legacy `hiddenFields` column is only derived from these rows
+ * at load (`getSurveyEmbeddedFields`), so writing that column alone declares nothing.
+ */
+export const seedHiddenField = async ({
+  workspaceId,
+  surveyId,
+  name,
+  order = 0,
+}: {
+  workspaceId: string;
+  surveyId: string;
+  name: string;
+  order?: number;
+}): Promise<void> => {
+  const field = await prisma.embeddedData.create({
+    data: { name, source: "ingested", dataType: "string", workspaceId, surveyId },
+    select: { id: true },
+  });
+  await prisma.surveyEmbeddedData.create({
+    data: { storageKey: name, order, surveyId, workspaceId, embeddedDataId: field.id },
+  });
+};

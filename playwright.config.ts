@@ -19,6 +19,9 @@ const parseWorkers = (raw: string | undefined): number | string | undefined => {
   return raw.endsWith("%") ? raw : Number(raw);
 };
 
+/** Specs that need a Formbricks Cloud server; only the `chromium-cloud` project runs them. */
+const CLOUD_SPECS = "**/billing.spec.ts";
+
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
@@ -64,7 +67,21 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
       testMatch: "**/*.spec.ts",
+      testIgnore: CLOUD_SPECS,
       grepInvert: /@timing/,
+    },
+
+    /* Billing exists only on Formbricks Cloud, and Cloud mode changes signup, workspace limits and
+       banners for every other spec, so these specs run against a second server started with
+       IS_FORMBRICKS_CLOUD=1 (e2e.yml "Run Cloud App"). PLAYWRIGHT_CLOUD_BASE_URL points at it; a local
+       run whose only dev server is already in Cloud mode points it at that one. */
+    {
+      name: "chromium-cloud",
+      use: {
+        ...devices["Desktop Chrome"],
+        baseURL: process.env.PLAYWRIGHT_CLOUD_BASE_URL ?? "http://localhost:3001",
+      },
+      testMatch: CLOUD_SPECS,
     },
 
     /* Latency-comparison tests (@timing) measure sub-100ms differences, so they must not share the

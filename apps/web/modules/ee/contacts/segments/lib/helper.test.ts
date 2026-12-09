@@ -4,6 +4,7 @@ import { MAX_SEGMENT_SURVEY_INTERACTION_IDS_PER_TREE, TBaseFilters } from "@form
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import {
   SEGMENT_FILTERS_READ_HIDDEN_SURVEY_MESSAGE,
+  assertAddedSegmentSurveyFiltersVisible,
   assertAddedSurveyInteractionSurveyIds,
   assertNoAddedPrivateSegmentReferences,
   assertSegmentSurveyFiltersVisible,
@@ -12,6 +13,7 @@ import {
   checkForRecursiveSegmentFilter,
   collectNestedSegmentIds,
   collectSurveyIdsFromSegmentFilters,
+  getAddedSegmentSurveyIds,
   getSurveyIdsReadBySegments,
   isPrivateSegmentOfHiddenSurvey,
   restoreHiddenSegmentSurveyIds,
@@ -22,6 +24,7 @@ import {
   getSegment,
   getSegmentInWorkspace,
   getSegmentsByIds,
+  hasReachablePrivateSegment,
 } from "@/modules/ee/contacts/segments/lib/segments";
 
 /** The batched lookup's arguments, as the code under test builds them. */
@@ -44,6 +47,7 @@ vi.mock("@/modules/ee/contacts/segments/lib/segments", () => ({
   getSegment: vi.fn(),
   getSegmentInWorkspace: vi.fn(),
   getSegmentsByIds: vi.fn(),
+  hasReachablePrivateSegment: vi.fn(),
 }));
 
 describe("checkForRecursiveSegmentFilter", () => {
@@ -85,7 +89,7 @@ describe("checkForRecursiveSegmentFilter", () => {
     const differentSegmentId = "segment-456";
 
     vi.mocked(getSegmentsByIds).mockResolvedValue([
-      { isPrivate: false, id: differentSegmentId, filters: [attributeFilter] as unknown as TBaseFilters },
+      { id: differentSegmentId, filters: [attributeFilter] as unknown as TBaseFilters },
     ]);
 
     await expect(
@@ -107,7 +111,6 @@ describe("checkForRecursiveSegmentFilter", () => {
     vi.mocked(getSegmentsByIds).mockResolvedValueOnce([
       {
         id: nestedSegmentId,
-        isPrivate: false,
         // The reference back to the original segment sits inside a group.
         filters: [
           { id: "group-1", connector: null, resource: [segmentReference(originalSegmentId)] },
@@ -137,7 +140,7 @@ describe("checkForRecursiveSegmentFilter", () => {
       [segmentIdC]: [segmentReference(segmentIdA)] as unknown as TBaseFilters,
     };
     vi.mocked(getSegmentsByIds).mockImplementation(async (ids) =>
-      ids.map((id) => ({ id, isPrivate: false, filters: filtersById[id] }))
+      ids.map((id) => ({ id, filters: filtersById[id] }))
     );
 
     await expect(
@@ -159,7 +162,7 @@ describe("checkForRecursiveSegmentFilter", () => {
     const second = "segment-C";
 
     vi.mocked(getSegmentsByIds).mockImplementation(async (ids) =>
-      ids.map((id) => ({ id, isPrivate: false, filters: [] as unknown as TBaseFilters }))
+      ids.map((id) => ({ id, filters: [] as unknown as TBaseFilters }))
     );
 
     await checkForRecursiveSegmentFilter(
@@ -182,7 +185,7 @@ describe("checkForRecursiveSegmentFilter", () => {
       [segmentB]: [segmentReference(segmentA)] as unknown as TBaseFilters,
     };
     vi.mocked(getSegmentsByIds).mockImplementation(async (ids) =>
-      ids.map((id) => ({ id, isPrivate: false, filters: filtersById[id] }))
+      ids.map((id) => ({ id, filters: filtersById[id] }))
     );
 
     await expect(
@@ -219,7 +222,6 @@ describe("checkForRecursiveSegmentFilter", () => {
         .filter((id) => id === existing)
         .map((id) => ({
           id,
-          isPrivate: false,
           filters: [segmentReference(segmentId)] as unknown as TBaseFilters,
         }))
     );
@@ -639,6 +641,178 @@ describe("segmentFiltersReadHiddenSurvey (ENG-6870)", () => {
   });
 });
 
+describe("edits of a filter holding a hidden survey (ENG-6955)", () => {
+  const workspaceId = "ws1";
+  const hiddenId = "clrestricted00000000000001";
+  const visibleId = "clvisible000000000000000001";
+  const nestedSegmentId = "clnested000000000000000001";
+  const member: TSurveyActorContext = {
+    enforced: true,
+    isOrganizationAdmin: false,
+    kind: "user",
+    userId: "u1",
+  };
+  const owner: TSurveyActorContext = { ...member, isOrganizationAdmin: true, userId: "u0" };
+  const leaf = (id: string, surveyIds: string[], operator = "haveCompleted", amount = 30) =>
+    ({
+      id,
+      connector: null,
+      resource: {
+        id: `${id}-r`,
+        root: { type: "surveyInteraction" },
+        qualifier: { operator },
+        value: { surveyScope: "specific", surveyIds, within: { amount, unit: "days" } },
+      },
+    }) as unknown as TBaseFilters[number];
+  const nested = (segmentId: string) =>
+    ({
+      id: `seg-${segmentId}`,
+      connector: "and",
+      resource: {
+        id: "r2",
+        root: { type: "segment", segmentId },
+        qualifier: { operator: "userIsIn" },
+        value: segmentId,
+      },
+    }) as unknown as TBaseFilters[number];
+  const stored = [leaf("f1", [hiddenId])];
+  const surveyIdsOf = (filters: TBaseFilters) =>
+    filters.map(
+      (filter) => (filter.resource as unknown as { value: { surveyIds: string[] } }).value.surveyIds
+    );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSurveyFindFirst.mockResolvedValue({ id: hiddenId });
+    vi.mocked(getOtherWorkspaceSurveyIds).mockResolvedValue([]);
+  });
+
+  test("an unchanged filter adds nothing and the member passes", async () => {
+    expect(await getAddedSegmentSurveyIds([leaf("f1", [hiddenId])], stored, workspaceId)).toEqual([]);
+    await expect(
+      assertAddedSegmentSurveyFiltersVisible([leaf("f1", [hiddenId])], stored, workspaceId, member)
+    ).resolves.toBeUndefined();
+    expect(mockSurveyFindFirst).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["operator", leaf("f1", [hiddenId], "haveNotCompleted")],
+    ["within", leaf("f1", [hiddenId], "haveCompleted", 7)],
+  ])("a changed %s makes the hidden id count as added and the member is refused", async (_, edited) => {
+    expect(await getAddedSegmentSurveyIds([edited], stored, workspaceId)).toEqual([hiddenId]);
+    await expect(
+      assertAddedSegmentSurveyFiltersVisible([edited], stored, workspaceId, member)
+    ).rejects.toThrow(SEGMENT_FILTERS_READ_HIDDEN_SURVEY_MESSAGE);
+  });
+
+  test("a changed filter is refused even when a sibling filter still reads the same hidden survey", async () => {
+    const twoReaders = [leaf("f1", [hiddenId]), leaf("f2", [hiddenId], "haveSeen")];
+    const edited = [leaf("f1", [hiddenId], "haveNotCompleted"), leaf("f2", [hiddenId], "haveSeen")];
+    expect(await getAddedSegmentSurveyIds(edited, twoReaders, workspaceId)).toEqual([hiddenId]);
+    await expect(
+      assertAddedSegmentSurveyFiltersVisible(edited, twoReaders, workspaceId, member)
+    ).rejects.toThrow(InvalidInputError);
+  });
+
+  test("a changed filter is refused even when a nested segment in the stored tree reads the same survey", async () => {
+    vi.mocked(getSegmentInWorkspace).mockResolvedValue({
+      id: nestedSegmentId,
+      workspaceId,
+      filters: [leaf("n1", [hiddenId])],
+    } as unknown as Awaited<ReturnType<typeof getSegmentInWorkspace>>);
+    const withSegment = [leaf("f1", [hiddenId]), nested(nestedSegmentId)];
+    const edited = [leaf("f1", [hiddenId], "haveNotCompleted"), nested(nestedSegmentId)];
+    expect(await getAddedSegmentSurveyIds(edited, withSegment, workspaceId)).toEqual([hiddenId]);
+    // The same tree, unchanged, adds nothing.
+    expect(await getAddedSegmentSurveyIds(withSegment, withSegment, workspaceId)).toEqual([]);
+  });
+
+  test("a nested segment that is new still counts by set difference", async () => {
+    vi.mocked(getSegmentInWorkspace).mockResolvedValue({
+      id: nestedSegmentId,
+      workspaceId,
+      filters: [leaf("n1", [hiddenId])],
+    } as unknown as Awaited<ReturnType<typeof getSegmentInWorkspace>>);
+    expect(await getAddedSegmentSurveyIds([nested(nestedSegmentId)], [], workspaceId)).toEqual([hiddenId]);
+  });
+
+  test("a duplicated filter id counts the hidden id as added", async () => {
+    const copies = [leaf("f1", [hiddenId]), leaf("f1", [hiddenId])];
+    expect(await getAddedSegmentSurveyIds(copies, stored, workspaceId)).toEqual([hiddenId]);
+    await expect(assertAddedSegmentSurveyFiltersVisible(copies, stored, workspaceId, member)).rejects.toThrow(
+      InvalidInputError
+    );
+  });
+
+  test("adding or removing a visible survey in a filter holding a hidden one counts the hidden one as added", async () => {
+    const mixed = [leaf("f1", [visibleId, hiddenId])];
+    expect(await getAddedSegmentSurveyIds([leaf("f1", [hiddenId])], mixed, workspaceId)).toEqual([hiddenId]);
+    expect(
+      await getAddedSegmentSurveyIds(
+        [leaf("f1", [visibleId, hiddenId])],
+        [leaf("f1", [hiddenId])],
+        workspaceId
+      )
+    ).toEqual([visibleId, hiddenId]);
+  });
+
+  test("an organization owner changes the filter freely", async () => {
+    await expect(
+      assertAddedSegmentSurveyFiltersVisible(
+        [leaf("f1", [hiddenId], "haveNotCompleted", 7)],
+        stored,
+        workspaceId,
+        owner
+      )
+    ).resolves.toBeUndefined();
+  });
+
+  test("restoring refuses a redacted filter whose terms changed, and keeps an unchanged one", async () => {
+    mockSurveyFindMany.mockResolvedValue([]);
+    const where = { visibility: "workspace" as const };
+    await expect(
+      restoreHiddenSegmentSurveyIds([leaf("f1", [], "haveNotCompleted")], stored, workspaceId, where)
+    ).rejects.toThrow(InvalidInputError);
+
+    const restored = await restoreHiddenSegmentSurveyIds([leaf("f1", [])], stored, workspaceId, where);
+    expect(surveyIdsOf(restored)).toEqual([[hiddenId]]);
+  });
+
+  test("restoring refuses reshaping [visible, hidden] into [other visible, hidden]", async () => {
+    mockSurveyFindMany.mockResolvedValue([{ id: visibleId }]);
+    const where = { visibility: "workspace" as const };
+    const storedMixed = [leaf("f1", [visibleId, hiddenId])];
+    await expect(
+      restoreHiddenSegmentSurveyIds([leaf("f1", [])], storedMixed, workspaceId, where)
+    ).rejects.toThrow(InvalidInputError);
+    const restored = await restoreHiddenSegmentSurveyIds(
+      [leaf("f1", [visibleId])],
+      storedMixed,
+      workspaceId,
+      where
+    );
+    expect(surveyIdsOf(restored)).toEqual([[visibleId, hiddenId]]);
+  });
+
+  test("a filter switched to scope any gives the same outcome on both paths: hidden ids dropped, no refusal", async () => {
+    mockSurveyFindMany.mockResolvedValue([]);
+    const anyScope = {
+      ...leaf("f1", []),
+      resource: {
+        ...(leaf("f1", []).resource as object),
+        value: { surveyScope: "any", surveyIds: [], within: { amount: 30, unit: "days" } },
+      },
+    } as unknown as TBaseFilters[number];
+    const restored = await restoreHiddenSegmentSurveyIds([anyScope], stored, workspaceId, {
+      visibility: "workspace",
+    });
+    expect(surveyIdsOf(restored)).toEqual([[]]);
+    await expect(
+      assertAddedSegmentSurveyFiltersVisible([anyScope], stored, workspaceId, member)
+    ).resolves.toBeUndefined();
+  });
+});
+
 describe("survey ids of a shared segment edited from another workspace (decision 24)", () => {
   const workspaceId = "ws-b";
   const ownId = "clown0000000000000000000001";
@@ -685,24 +859,53 @@ describe("survey ids of a shared segment edited from another workspace (decision
     ).rejects.toThrow(InvalidInputError);
   });
 
-  test("a survey of another workspace the editor removed stays removed; a hidden one comes back", async () => {
+  test("a survey of another workspace the editor removed stays removed", async () => {
     mockSurveyFindMany.mockResolvedValue([{ id: ownId }]);
     vi.mocked(getOtherWorkspaceSurveyIds).mockResolvedValue([otherWorkspaceId]);
 
     const restored = await restoreHiddenSegmentSurveyIds(
       tree(interaction("f1", [ownId])),
+      tree(interaction("f1", [ownId, otherWorkspaceId])),
+      workspaceId,
+      { visibility: "workspace" }
+    );
+
+    expect(idsOf(restored)).toEqual([[ownId]]);
+    expect(getOtherWorkspaceSurveyIds).toHaveBeenCalledWith(workspaceId, [ownId, otherWorkspaceId]);
+  });
+
+  test("a hidden survey comes back into an unchanged filter that also names another workspace's survey", async () => {
+    mockSurveyFindMany.mockResolvedValue([{ id: ownId }]);
+    vi.mocked(getOtherWorkspaceSurveyIds).mockResolvedValue([otherWorkspaceId]);
+
+    const restored = await restoreHiddenSegmentSurveyIds(
+      tree(interaction("f1", [ownId, otherWorkspaceId])),
       tree(interaction("f1", [ownId, otherWorkspaceId, hiddenId])),
       workspaceId,
       { visibility: "workspace" }
     );
 
-    expect(idsOf(restored)).toEqual([[ownId, hiddenId]]);
-    expect(getOtherWorkspaceSurveyIds).toHaveBeenCalledWith(workspaceId, [ownId, otherWorkspaceId, hiddenId]);
+    expect(idsOf(restored)).toEqual([[ownId, otherWorkspaceId, hiddenId]]);
+  });
+
+  test("removing another workspace's survey from a filter that holds a hidden one is refused (ENG-6955)", async () => {
+    mockSurveyFindMany.mockResolvedValue([{ id: ownId }]);
+    vi.mocked(getOtherWorkspaceSurveyIds).mockResolvedValue([otherWorkspaceId]);
+
+    await expect(
+      restoreHiddenSegmentSurveyIds(
+        tree(interaction("f1", [ownId])),
+        tree(interaction("f1", [ownId, otherWorkspaceId, hiddenId])),
+        workspaceId,
+        { visibility: "workspace" }
+      )
+    ).rejects.toThrow(InvalidInputError);
   });
 });
 
 describe("assertNoAddedPrivateSegmentReferences (ENG-7269)", () => {
   const WORKSPACE_ID = "clworkspace00000000000001";
+  const DIRECTORY_ID = "cldirectory0000000000001";
   const PRIVATE = "clprivatesegment000000001";
   const SHARED = "clsharedsegment0000000001";
   const segmentReference = (segmentId: string) => ({
@@ -716,27 +919,32 @@ describe("assertNoAddedPrivateSegmentReferences (ENG-7269)", () => {
   });
 
   test("refuses a reference the write adds to a private segment", async () => {
-    vi.mocked(getSegmentsByIds).mockResolvedValue([{ id: PRIVATE, isPrivate: true, filters: [] }]);
+    vi.mocked(hasReachablePrivateSegment).mockResolvedValue(true);
 
     await expect(
-      assertNoAddedPrivateSegmentReferences([segmentReference(PRIVATE)], [], WORKSPACE_ID)
+      assertNoAddedPrivateSegmentReferences([segmentReference(PRIVATE)], [], WORKSPACE_ID, DIRECTORY_ID)
     ).rejects.toThrow(new InvalidInputError("A segment filter can't use a survey's own targeting segment"));
-    expect(getSegmentsByIds).toHaveBeenCalledWith([PRIVATE], WORKSPACE_ID, undefined);
+    expect(hasReachablePrivateSegment).toHaveBeenCalledWith([PRIVATE], WORKSPACE_ID, DIRECTORY_ID, undefined);
   });
 
   test("counts a malformed node the database would count as a nesting", async () => {
-    vi.mocked(getSegmentsByIds).mockResolvedValue([{ id: PRIVATE, isPrivate: true, filters: [] }]);
+    vi.mocked(hasReachablePrivateSegment).mockResolvedValue(true);
 
     await expect(
-      assertNoAddedPrivateSegmentReferences([{ type: "segment", segmentId: PRIVATE }], [], WORKSPACE_ID)
+      assertNoAddedPrivateSegmentReferences(
+        [{ type: "segment", segmentId: PRIVATE }],
+        [],
+        WORKSPACE_ID,
+        DIRECTORY_ID
+      )
     ).rejects.toThrow(InvalidInputError);
   });
 
   test("accepts a reference to a shared segment", async () => {
-    vi.mocked(getSegmentsByIds).mockResolvedValue([{ id: SHARED, isPrivate: false, filters: [] }]);
+    vi.mocked(hasReachablePrivateSegment).mockResolvedValue(false);
 
     await expect(
-      assertNoAddedPrivateSegmentReferences([segmentReference(SHARED)], [], WORKSPACE_ID)
+      assertNoAddedPrivateSegmentReferences([segmentReference(SHARED)], [], WORKSPACE_ID, DIRECTORY_ID)
     ).resolves.toBeUndefined();
   });
 
@@ -744,21 +952,22 @@ describe("assertNoAddedPrivateSegmentReferences (ENG-7269)", () => {
     const stored = [{ id: "group", connector: null, resource: [segmentReference(PRIVATE)] }];
 
     await expect(
-      assertNoAddedPrivateSegmentReferences([segmentReference(PRIVATE)], stored, WORKSPACE_ID)
+      assertNoAddedPrivateSegmentReferences([segmentReference(PRIVATE)], stored, WORKSPACE_ID, DIRECTORY_ID)
     ).resolves.toBeUndefined();
-    expect(getSegmentsByIds).not.toHaveBeenCalled();
+    expect(hasReachablePrivateSegment).not.toHaveBeenCalled();
   });
 
   test("checks only the added references that can be segment ids, in one query", async () => {
-    vi.mocked(getSegmentsByIds).mockResolvedValue([{ id: SHARED, isPrivate: false, filters: [] }]);
+    vi.mocked(hasReachablePrivateSegment).mockResolvedValue(false);
 
     await assertNoAddedPrivateSegmentReferences(
       [segmentReference(PRIVATE), segmentReference(SHARED), segmentReference("not an id")],
       [segmentReference(PRIVATE)],
-      WORKSPACE_ID
+      WORKSPACE_ID,
+      DIRECTORY_ID
     );
-    expect(getSegmentsByIds).toHaveBeenCalledTimes(1);
-    expect(getSegmentsByIds).toHaveBeenCalledWith([SHARED], WORKSPACE_ID, undefined);
+    expect(hasReachablePrivateSegment).toHaveBeenCalledTimes(1);
+    expect(hasReachablePrivateSegment).toHaveBeenCalledWith([SHARED], WORKSPACE_ID, DIRECTORY_ID, undefined);
   });
 });
 

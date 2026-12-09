@@ -1441,6 +1441,106 @@ describe("prepareV3SurveyPatchInput published lock (ENG-6783)", () => {
     expect(params).toEqual([expect.objectContaining({ code, name, referenceType: "element" })]);
   });
 
+  describe("unlocked option texts (ADR 0069)", () => {
+    const renamed = [{ ...apple, label: { "en-US": "Apples", "de-DE": "Äpfel" } }, pear, plum];
+    const unlock = (language: string) => ({
+      elementId: "fruit",
+      list: "choices",
+      optionId: "apple",
+      language,
+    });
+
+    test("lets exactly the unlocked texts change, the default language named by its code", () => {
+      const preparation = prepareV3SurveyPatchInput(storedWith("inProgress"), {
+        blocks: [lockedBlock({ choices: renamed })],
+        unlockedOptionTexts: [unlock("en-US"), unlock("de-DE")],
+      });
+
+      expect(preparation.ok).toBe(true);
+    });
+
+    test("resolves an unlock's language the way a label key resolves, whatever its letter case", () => {
+      const preparation = prepareV3SurveyPatchInput(storedWith("inProgress"), {
+        blocks: [lockedBlock({ choices: renamed })],
+        unlockedOptionTexts: [unlock("EN-us"), unlock("de-de")],
+      });
+
+      expect(preparation.ok).toBe(true);
+    });
+
+    // `default` is the document's internal key, not a language code: it unlocks nothing on the wire.
+    test("unlocks nothing for a language the survey cannot resolve, the internal default key included", () => {
+      const preparation = prepareV3SurveyPatchInput(storedWith("inProgress"), {
+        blocks: [
+          lockedBlock({
+            choices: [{ ...apple, label: { "en-US": "Apples", "de-DE": "Apfel" } }, pear, plum],
+          }),
+        ],
+        unlockedOptionTexts: [unlock("default")],
+      });
+
+      expect(preparation.ok ? null : preparation.validation.invalidParams).toEqual([
+        expect.objectContaining({
+          code: "immutable_option_text",
+          name: "blocks.0.elements.0.choices.0.label.en-US",
+        }),
+      ]);
+    });
+
+    test("still refuses a changed text that was not unlocked, naming it on the wire", () => {
+      const preparation = prepareV3SurveyPatchInput(storedWith("inProgress"), {
+        blocks: [lockedBlock({ choices: renamed })],
+        unlockedOptionTexts: [unlock("de-DE")],
+      });
+
+      expect(preparation.ok ? null : preparation.validation.invalidParams).toEqual([
+        expect.objectContaining({
+          code: "immutable_option_text",
+          name: "blocks.0.elements.0.choices.0.label.en-US",
+          // The entry to add, in the wire's language code, so an agent can ask the person and retry.
+          reason: expect.stringContaining(
+            'add {"elementId":"fruit","list":"choices","optionId":"apple","language":"en-US"} to unlockedOptionTexts'
+          ),
+        }),
+      ]);
+    });
+
+    test("refuses a text another option has or had", () => {
+      const preparation = prepareV3SurveyPatchInput(storedWith("inProgress"), {
+        blocks: [
+          lockedBlock({ choices: [{ ...apple, label: { "en-US": "Pear", "de-DE": "Apfel" } }, pear, plum] }),
+        ],
+        unlockedOptionTexts: [unlock("en-US")],
+      });
+
+      expect(preparation.ok ? null : preparation.validation.invalidParams).toEqual([
+        expect.objectContaining({
+          code: "reused_option_text",
+          name: "blocks.0.elements.0.choices.0.label.en-US",
+        }),
+      ]);
+    });
+
+    test("accepts the earlier texts GET returned and ignores them", () => {
+      const preparation = prepareV3SurveyPatchInput(storedWith("inProgress"), {
+        blocks: [
+          lockedBlock({ choices: [{ ...apple, earlierLabels: { "en-US": ["Invented"] } }, pear, plum] }),
+        ],
+      });
+
+      expect(preparation.ok).toBe(true);
+    });
+
+    test("refuses an unlock with a list options cannot be in", () => {
+      const preparation = prepareV3SurveyPatchInput(storedWith("inProgress"), {
+        blocks: [lockedBlock()],
+        unlockedOptionTexts: [{ ...unlock("en-US"), list: "headline" }],
+      });
+
+      expect(preparation.ok).toBe(false);
+    });
+  });
+
   test.each(["paused", "completed"] as const)("also refuses on a %s survey", (status) => {
     expect(invalidParamsOf(storedWith(status), [lockedBlock({ code: "renamed" })])).toEqual([
       expect.objectContaining({ code: "immutable_question_code" }),
@@ -1485,6 +1585,49 @@ describe("prepareV3SurveyPatchInput published lock (ENG-6783)", () => {
     });
 
     expect(preparation.ok).toBe(true);
+  });
+});
+
+describe("prepareV3SurveyPatchInput date order lock (ENG-3944)", () => {
+  const dateBlock = (format: string) => ({
+    id: "clbk1234567890123456789012",
+    name: "Main Block",
+    elements: [
+      {
+        id: "birthday",
+        type: "date",
+        headline: { "en-US": "Birthday", "de-DE": "Geburtstag" },
+        required: true,
+        code: "birthday",
+        format,
+      },
+    ],
+  });
+
+  const stored: TSurvey = {
+    ...survey,
+    status: "draft",
+    blocks: ZV3CreateSurveyBody.parse({ ...rawCreateBody, blocks: [dateBlock("M-d-y")] }).blocks,
+  };
+
+  test("refuses a new order once the survey has responses, even as a draft", () => {
+    const preparation = prepareV3SurveyPatchInput(
+      stored,
+      { blocks: [dateBlock("d-M-y")] },
+      { hasResponses: true }
+    );
+
+    expect(preparation.ok ? null : preparation.validation.invalidParams).toEqual([
+      expect.objectContaining({
+        code: "immutable_date_format",
+        name: "blocks.0.elements.0.format",
+        identifier: "birthday",
+      }),
+    ]);
+  });
+
+  test("lets a survey without responses change the order", () => {
+    expect(prepareV3SurveyPatchInput(stored, { blocks: [dateBlock("d-M-y")] }).ok).toBe(true);
   });
 });
 
@@ -2354,6 +2497,13 @@ describe("Mark as low quality on the v3 survey document (ENG-6933)", () => {
     expect(rule.id).toBe(SURVEY_FLOW_FIXTURE_IDS.lowQuality.rule);
     expect(rule.actions).toEqual([
       { id: SURVEY_FLOW_FIXTURE_IDS.lowQuality.action, objective: "markLowQuality" },
+      // ENG-7437: the fixture's rule also pre-selects a bundle, which round-trips the same way.
+      {
+        id: SURVEY_FLOW_FIXTURE_IDS.lowQuality.preselectAction,
+        objective: "preselectAnswer",
+        target: "bundle",
+        value: { type: "choices", choiceIds: ["netflix_prime"] },
+      },
     ]);
 
     const preparation = prepareV3SurveyPatchInput(surveyFlowFixture, resource);
@@ -2394,6 +2544,89 @@ describe("Mark as low quality on the v3 survey document (ENG-6933)", () => {
     expect(preparation.ok ? [] : preparation.validation.invalidParams.map((param) => param.name)).toEqual([
       "startLogic.0.actions.0.target",
     ]);
+  });
+});
+
+describe("Pre-select answer on the v3 survey document (ENG-7437)", () => {
+  const {
+    visibility: _visibility,
+    owner: _owner,
+    access: _access,
+    ...resource
+  } = serializeV3SurveyResource(surveyFlowFixture, TEST_VISIBILITY);
+  // The Heavy users block (index 2) comes before "fav", which is in the Overall block (index 4).
+  const rule = { blockIdx: 2, ruleIdx: 1 };
+
+  const withAction = (action: Record<string, unknown>, at: "block" | "start") => {
+    const body = structuredClone(resource) as unknown as {
+      blocks: { logic: { actions: unknown[] }[] }[];
+      startLogic: { actions: unknown[] }[];
+    };
+    if (at === "block") body.blocks[rule.blockIdx].logic[rule.ruleIdx].actions = [action];
+    else body.startLogic[0].actions = [action];
+    return prepareV3SurveyPatchInput(surveyFlowFixture, body);
+  };
+  const preselect = (value: Record<string, unknown>, target = "fav") => ({
+    id: "clact923456789012345678901",
+    objective: "preselectAnswer",
+    target,
+    value,
+  });
+  const invalidNames = (preparation: ReturnType<typeof withAction>) =>
+    preparation.ok ? [] : preparation.validation.invalidParams.map((param) => param.name);
+
+  test("is accepted in a block rule and before the first question, and patches back unchanged", () => {
+    const action = preselect({ type: "choices", choiceIds: ["prime"] });
+
+    for (const at of ["block", "start"] as const) {
+      const preparation = withAction(action, at);
+      expect(invalidNames(preparation)).toEqual([]);
+      if (!preparation.ok) return;
+      const actions =
+        at === "block"
+          ? preparation.document.blocks[rule.blockIdx].logic?.[rule.ruleIdx].actions
+          : preparation.document.startLogic?.[0].actions;
+      expect(actions).toEqual([action]);
+    }
+  });
+
+  test("refuses keys its value has no use for", () => {
+    expect(
+      invalidNames(withAction(preselect({ type: "static", value: "x", label: "y" }, "email"), "block"))
+    ).toEqual(["blocks.2.logic.1.actions.0.value.label"]);
+  });
+
+  test("refuses an answer that doesn't fit the question, naming the action's value", () => {
+    expect(
+      invalidNames(withAction(preselect({ type: "choices", choiceIds: ["netflix", "prime"] }), "block"))
+    ).toEqual(["blocks.2.logic.1.actions.0.value"]);
+    expect(invalidNames(withAction(preselect({ type: "static", value: "lots" }, "hours"), "start"))).toEqual([
+      "startLogic.0.actions.0.value",
+    ]);
+  });
+
+  test("refuses a question in an earlier block and one that doesn't exist, naming the target", () => {
+    expect(
+      invalidNames(withAction(preselect({ type: "choices", choiceIds: ["netflix"] }, "services"), "block"))
+    ).toEqual(["blocks.2.logic.1.actions.0.target"]);
+    expect(invalidNames(withAction(preselect({ type: "static", value: "x" }, "gone"), "block"))).toEqual([
+      "blocks.2.logic.1.actions.0.target",
+    ]);
+  });
+
+  test("reports a question that doesn't exist as a dangling reference in a start rule too", () => {
+    for (const at of ["block", "start"] as const) {
+      const preparation = withAction(preselect({ type: "static", value: "x" }, "gone"), at);
+      const params = preparation.ok ? [] : preparation.validation.invalidParams;
+      expect(params).toEqual([
+        expect.objectContaining({
+          code: "dangling_reference",
+          referenceType: "element",
+          identifier: "gone",
+          missingId: "gone",
+        }),
+      ]);
+    }
   });
 });
 

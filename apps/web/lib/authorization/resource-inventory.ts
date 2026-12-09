@@ -28,6 +28,12 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   AttachmentExport: "parent_derived_or_data_integrity",
   AuthzedProjectionOutbox: "authentication_or_application",
   AuthzedProjectionScopeState: "authentication_or_application",
+  // Projected into SpiceDB as `brand_kit` (ADR-0068): managed by the organisation's owners and managers,
+  // used in the workspaces it is available in. `BrandKitWorkspace` sources its `workspace` edges.
+  BrandKit: "direct_authorization_resource",
+  // Files a kit keeps after their workspace is deleted; read only through the kit (ENG-7667).
+  BrandKitRetainedFile: "parent_derived_or_data_integrity",
+  BrandKitWorkspace: "relationship_or_grant_source",
   Chart: "workspace_inherited_resource",
   Contact: "workspace_inherited_resource",
   ContactAttribute: "parent_derived_or_data_integrity",
@@ -85,6 +91,9 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   OnlineUpgradeState: "authentication_or_application",
   Organization: "direct_authorization_resource",
   OrganizationBilling: "authentication_or_application",
+  // Marks a setup Checkout session as finalized, so it upgrades the organization once (ENG-7090). Written
+  // only by the server while finalizing; never read or listed for a user.
+  OrganizationSetupCheckout: "authentication_or_application",
   OutboundEmailAudit: "authentication_or_application",
   OutboundEmailAuditErasureIntent: "authentication_or_application",
   // This is a Prisma model name and a classification label, not a credential or credential value.
@@ -139,6 +148,8 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
 export const AUDIT_TARGET_AUTHORIZATION_RESOURCE_INVENTORY = {
   actionClass: "workspace_inherited_resource",
   apiKey: "relationship_or_grant_source",
+  // Audits writes to a brand kit, projected into SpiceDB like its Prisma model above (ADR-0068).
+  brandKit: "direct_authorization_resource",
   chart: "workspace_inherited_resource",
   contact: "workspace_inherited_resource",
   contactAttributeKey: "workspace_inherited_resource",

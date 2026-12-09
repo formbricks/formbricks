@@ -179,4 +179,11 @@ properties:
       `custom_css_plan_required`); CSS that cannot be processed is a 422 with `details.errors`.
       Processing counts against the custom CSS budget of 60 per minute per user or API key, shared
       with custom CSS validation; beyond it the create is a 429 and nothing is written.
+  brandKitId:
+    type: string
+    format: cuid2
+    description: >-
+      The brand kit the survey starts with. Omitted, it takes the workspace's default kit. It must be one
+      of the organization's kits available in the workspace: an unknown kit or one of another
+      organization is a **404**, a kit not available in the workspace a **403**.
 additionalProperties: false

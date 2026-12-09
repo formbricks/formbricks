@@ -44,6 +44,14 @@ describe("validateNewDeclaredFieldNames", () => {
       expect(refusedNames({ existing: ["other_field"], incoming: ["country"] })).toEqual(["country"]);
     });
 
+    test("latitude and longitude (ENG-7817): refused as new names, kept where a survey already has them", () => {
+      expect(refusedNames({ existing: [], incoming: ["latitude", "Longitude"] })).toEqual([
+        "latitude",
+        "Longitude",
+      ]);
+      expect(refusedNames({ existing: ["latitude"], incoming: ["latitude"] })).toEqual([]);
+    });
+
     test("a grandfathered survey may still not add a *different* reserved name", () => {
       expect(refusedNames({ existing: ["country"], incoming: ["country", "browser"] })).toEqual(["browser"]);
     });

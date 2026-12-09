@@ -49,28 +49,33 @@ describe("getWorkspaceById", () => {
   test("should return workspace data when found", async () => {
     const workspaceId = "test-workspace-id";
     const mockWorkspace = {
-      id: workspaceId,
-      linkSurveyBranding: true,
-      logo: null,
-      styling: {},
       name: "Test Workspace",
+      customHeadScripts: null,
+      defaultBrandKit: { logo: null, styling: { allowStyleOverwrite: true } },
+      organization: { linkSurveyBranding: true },
     };
 
     vi.mocked(prisma.workspace.findUnique, { partial: true }).mockResolvedValueOnce(mockWorkspace);
 
     const result = await getWorkspaceById(workspaceId);
 
-    expect(result).toEqual(mockWorkspace);
+    // The Workspace default kit's look (ADR-0067) and the organization's branding.
+    expect(result).toEqual({
+      linkSurveyBranding: true,
+      name: "Test Workspace",
+      customHeadScripts: null,
+      logo: null,
+      styling: { allowStyleOverwrite: true },
+    });
     expect(prisma.workspace.findUnique).toHaveBeenCalledWith({
       where: {
         id: workspaceId,
       },
       select: {
         customHeadScripts: true,
-        linkSurveyBranding: true,
-        logo: true,
-        styling: true,
         name: true,
+        defaultBrandKit: { select: { styling: true, logo: true } },
+        organization: { select: { linkSurveyBranding: true } },
       },
     });
   });
@@ -107,6 +112,8 @@ describe("getWorkspaceById", () => {
   });
 });
 
+const KIT_ID = "clbrandkit00000000000000001";
+
 describe("getWorkspaceContextForLinkSurvey", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -117,13 +124,22 @@ describe("getWorkspaceContextForLinkSurvey", () => {
     const mockData = {
       id: mockWorkspaceId,
       name: "Test Workspace",
-      styling: { primaryColor: "#000000" },
-      logo: { url: "https://example.com/logo.png" },
-      linkSurveyBranding: true,
       customHeadScripts: null,
       organizationId: "clh1a2b3c4d5e6f7g8h9k",
       organization: {
         id: "clh1a2b3c4d5e6f7g8h9k",
+        linkSurveyBranding: true,
+        brandKits: [
+          {
+            id: KIT_ID,
+            styling: { primaryColor: "#000000" },
+            logo: { url: "https://example.com/logo.png" },
+            logoPlacement: "topCenter",
+            customCss: null,
+            faviconUrl: "https://example.com/aeg.ico",
+            linkPreviewImageUrl: "https://example.com/aeg-preview.png",
+          },
+        ],
         billing: {
           stripeCustomerId: null,
           limits: {
@@ -135,13 +151,12 @@ describe("getWorkspaceContextForLinkSurvey", () => {
           usageCycleAnchor: new Date("2026-01-01T00:00:00.000Z"),
           stripe: null,
         },
-        whitelabel: null,
       },
     };
 
     vi.mocked(prisma.workspace.findUnique, { partial: true }).mockResolvedValue(mockData);
 
-    const result = await getWorkspaceContextForLinkSurvey(mockWorkspaceId);
+    const result = await getWorkspaceContextForLinkSurvey(mockWorkspaceId, KIT_ID);
 
     expect(result).toEqual({
       workspace: {
@@ -149,6 +164,7 @@ describe("getWorkspaceContextForLinkSurvey", () => {
         name: "Test Workspace",
         styling: { primaryColor: "#000000" },
         logo: { url: "https://example.com/logo.png" },
+        logoPlacement: "topCenter",
         linkSurveyBranding: true,
         customHeadScripts: null,
       },
@@ -162,7 +178,10 @@ describe("getWorkspaceContextForLinkSurvey", () => {
         },
         usageCycleAnchor: new Date("2026-01-01T00:00:00.000Z"),
       },
-      organizationWhitelabel: null,
+      brandKitImages: {
+        faviconUrl: "https://example.com/aeg.ico",
+        linkPreviewImageUrl: "https://example.com/aeg-preview.png",
+      },
     });
 
     expect(prisma.workspace.findUnique).toHaveBeenCalledWith({
@@ -170,15 +189,24 @@ describe("getWorkspaceContextForLinkSurvey", () => {
       select: {
         id: true,
         name: true,
-        styling: true,
-        logo: true,
-        linkSurveyBranding: true,
         customHeadScripts: true,
-        customCss: true,
         organizationId: true,
         organization: {
           select: {
             id: true,
+            linkSurveyBranding: true,
+            brandKits: {
+              where: { id: KIT_ID },
+              select: {
+                id: true,
+                styling: true,
+                logo: true,
+                logoPlacement: true,
+                customCss: true,
+                faviconUrl: true,
+                linkPreviewImageUrl: true,
+              },
+            },
             billing: {
               select: {
                 stripeCustomerId: true,
@@ -187,7 +215,6 @@ describe("getWorkspaceContextForLinkSurvey", () => {
                 stripe: true,
               },
             },
-            whitelabel: true,
           },
         },
       },
@@ -199,8 +226,10 @@ describe("getWorkspaceContextForLinkSurvey", () => {
 
     vi.mocked(prisma.workspace.findUnique).mockResolvedValue(null);
 
-    await expect(getWorkspaceContextForLinkSurvey(mockWorkspaceId)).rejects.toThrow(ResourceNotFoundError);
-    await expect(getWorkspaceContextForLinkSurvey(mockWorkspaceId)).rejects.toThrow("Workspace");
+    await expect(getWorkspaceContextForLinkSurvey(mockWorkspaceId, KIT_ID)).rejects.toThrow(
+      ResourceNotFoundError
+    );
+    await expect(getWorkspaceContextForLinkSurvey(mockWorkspaceId, KIT_ID)).rejects.toThrow("Workspace");
   });
 
   test("should throw ResourceNotFoundError when workspace has no organization", async () => {
@@ -208,9 +237,6 @@ describe("getWorkspaceContextForLinkSurvey", () => {
     const mockData = {
       id: mockWorkspaceId,
       name: "Test Workspace",
-      styling: {},
-      logo: null,
-      linkSurveyBranding: true,
       customHeadScripts: null,
       organizationId: "clh1a2b3c4d5e6f7g8h9p",
       organization: null,
@@ -218,8 +244,28 @@ describe("getWorkspaceContextForLinkSurvey", () => {
 
     vi.mocked(prisma.workspace.findUnique, { partial: true }).mockResolvedValue(mockData);
 
-    await expect(getWorkspaceContextForLinkSurvey(mockWorkspaceId)).rejects.toThrow(ResourceNotFoundError);
-    await expect(getWorkspaceContextForLinkSurvey(mockWorkspaceId)).rejects.toThrow("Organization");
+    await expect(getWorkspaceContextForLinkSurvey(mockWorkspaceId, KIT_ID)).rejects.toThrow(
+      ResourceNotFoundError
+    );
+    await expect(getWorkspaceContextForLinkSurvey(mockWorkspaceId, KIT_ID)).rejects.toThrow("Organization");
+  });
+
+  test("should throw ResourceNotFoundError when the kit is not one of the workspace's organization", async () => {
+    const mockWorkspaceId = "clh1a2b3c4d5e6f7g8h9x";
+    vi.mocked(prisma.workspace.findUnique, { partial: true }).mockResolvedValue({
+      id: mockWorkspaceId,
+      name: "Test Workspace",
+      customHeadScripts: null,
+      organizationId: "clh1a2b3c4d5e6f7g8h9y",
+      organization: {
+        id: "clh1a2b3c4d5e6f7g8h9y",
+        linkSurveyBranding: true,
+        brandKits: [],
+        billing: { stripeCustomerId: null, limits: {}, usageCycleAnchor: null, stripe: null },
+      },
+    } as never);
+
+    await expect(getWorkspaceContextForLinkSurvey(mockWorkspaceId, KIT_ID)).rejects.toThrow("BrandKit");
   });
 
   test("should throw DatabaseError on Prisma error", async () => {
@@ -231,8 +277,8 @@ describe("getWorkspaceContextForLinkSurvey", () => {
 
     vi.mocked(prisma.workspace.findUnique).mockRejectedValue(prismaError);
 
-    await expect(getWorkspaceContextForLinkSurvey(mockWorkspaceId)).rejects.toThrow(DatabaseError);
-    await expect(getWorkspaceContextForLinkSurvey(mockWorkspaceId)).rejects.toThrow("Database error");
+    await expect(getWorkspaceContextForLinkSurvey(mockWorkspaceId, KIT_ID)).rejects.toThrow(DatabaseError);
+    await expect(getWorkspaceContextForLinkSurvey(mockWorkspaceId, KIT_ID)).rejects.toThrow("Database error");
   });
 
   test("should rethrow non-Prisma errors", async () => {
@@ -241,7 +287,7 @@ describe("getWorkspaceContextForLinkSurvey", () => {
 
     vi.mocked(prisma.workspace.findUnique).mockRejectedValue(genericError);
 
-    await expect(getWorkspaceContextForLinkSurvey(mockWorkspaceId)).rejects.toThrow(genericError);
+    await expect(getWorkspaceContextForLinkSurvey(mockWorkspaceId, KIT_ID)).rejects.toThrow(genericError);
   });
 
   test("should handle workspace with minimal data", async () => {
@@ -249,13 +295,21 @@ describe("getWorkspaceContextForLinkSurvey", () => {
     const mockData = {
       id: mockWorkspaceId,
       name: "Minimal Workspace",
-      styling: null,
-      logo: null,
-      linkSurveyBranding: false,
       customHeadScripts: null,
       organizationId: "clh1a2b3c4d5e6f7g8h9u",
       organization: {
         id: "clh1a2b3c4d5e6f7g8h9u",
+        linkSurveyBranding: false,
+        brandKits: [
+          {
+            id: KIT_ID,
+            styling: null,
+            logo: null,
+            customCss: null,
+            faviconUrl: null,
+            linkPreviewImageUrl: null,
+          },
+        ],
         billing: {
           stripeCustomerId: null,
           limits: {
@@ -267,13 +321,12 @@ describe("getWorkspaceContextForLinkSurvey", () => {
           usageCycleAnchor: new Date("2026-01-01T00:00:00.000Z"),
           stripe: null,
         },
-        whitelabel: null,
       },
     };
 
     vi.mocked(prisma.workspace.findUnique, { partial: true }).mockResolvedValue(mockData);
 
-    const result = await getWorkspaceContextForLinkSurvey(mockWorkspaceId);
+    const result = await getWorkspaceContextForLinkSurvey(mockWorkspaceId, KIT_ID);
 
     expect(result).toEqual({
       workspace: {
@@ -294,7 +347,7 @@ describe("getWorkspaceContextForLinkSurvey", () => {
         },
         usageCycleAnchor: new Date("2026-01-01T00:00:00.000Z"),
       },
-      organizationWhitelabel: null,
+      brandKitImages: { faviconUrl: null, linkPreviewImageUrl: null },
     });
   });
   test("keeps the stored custom CSS off the workspace object that client components receive", async () => {
@@ -310,20 +363,26 @@ describe("getWorkspaceContextForLinkSurvey", () => {
     vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
       id: mockWorkspaceId,
       name: "Styled Workspace",
-      styling: null,
-      logo: null,
-      linkSurveyBranding: true,
       customHeadScripts: null,
-      customCss: storedCustomCss,
       organizationId: "clh1a2b3c4d5e6f7g8h9w",
       organization: {
         id: "clh1a2b3c4d5e6f7g8h9w",
+        linkSurveyBranding: true,
+        brandKits: [
+          {
+            id: KIT_ID,
+            styling: null,
+            logo: null,
+            customCss: storedCustomCss,
+            faviconUrl: null,
+            linkPreviewImageUrl: null,
+          },
+        ],
         billing: { stripeCustomerId: null, limits: {}, usageCycleAnchor: null, stripe: null },
-        whitelabel: null,
       },
     } as unknown as Awaited<ReturnType<typeof prisma.workspace.findUnique>>);
 
-    const result = await getWorkspaceContextForLinkSurvey(mockWorkspaceId);
+    const result = await getWorkspaceContextForLinkSurvey(mockWorkspaceId, KIT_ID);
 
     // `workspace` is passed whole to client components (SurveyClientWrapper, SurveyInactive, PinScreen),
     // so the source-carrying stored value must live beside it, never inside it.

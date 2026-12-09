@@ -78,6 +78,15 @@ remote browser service. The runner is an 8 vCPU Blacksmith runner (`blacksmith-8
 PRs run on GitHub's free `ubuntu-24.04` instead and ignore `E2E_RUNNER`. Failure artifacts
 (`playwright-report/`, with traces, screenshots and videos, plus `app.log`) are uploaded from the same job.
 
+The app runs with Cloud's auth settings, so the signed-out journeys (`first-run`, `email-verification`,
+`password-reset` and `invite` specs) can run on every PR: email verification and password reset are on, and a
+MailHog container catches the mail on the SMTP port `.env.example` points at. Specs read the reset and
+verification links from its API (`playwright/utils/mailbox.ts`), because the tokens are stored hashed. Locally,
+`docker-compose.dev.yml` already runs MailHog; set `EMAIL_VERIFICATION_DISABLED=0` and
+`PASSWORD_RESET_DISABLED=0` in `.env` to run those specs. The breached-password check is off
+(`PASSWORD_HIBP_CHECK_DISABLED=1`) so no test calls the external service, and `POSTHOG_KEY` is empty, so every
+A/B flag evaluates to false and onboarding takes the same path on every run.
+
 Two optional repository variables (Settings → Secrets and variables → Actions → Variables) override the
 defaults without a code change:
 

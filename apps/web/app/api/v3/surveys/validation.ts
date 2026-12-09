@@ -400,7 +400,7 @@ export function getV3SurveyMaxRankedInvalidParams(document: TV3SurveyDocument): 
  * ENG-6932: rules before the first question, judged by the same validator the editor and
  * `surveyRefinement` use (D3), since PATCH, the block routes and MCP skip the refinement. A jump to a
  * block or ending that does not exist is a `dangling_reference` on the action's `target`, like a
- * block rule's; the rest (an action other than a jump or Set value, an answer read before anything is
+ * block rule's, and so is a Pre-select answer's question that does not exist; the rest (an action other than a jump or Set value, an answer read before anything is
  * answered, an unknown field) is reported by its reason at the exact path.
  *
  * A document without `embeddedFields` is judged against the stored typed rows, as the reference check
@@ -414,26 +414,45 @@ export function getV3SurveyStartLogicInvalidParams(
   const embeddedFields = getDocumentTypedFields(document, storedEmbeddedFields);
   return validateStartLogic({ ...document, embeddedFields }).map((issue) => {
     const name = issue.path.join(".");
-    const target = getStartLogicJumpTarget(document, issue.path);
-    if (issue.code === "custom" && issue.params?.missingLogicDestination === "jump" && target) {
+    const missing = issue.code === "custom" ? issue.params?.missingLogicDestination : undefined;
+    const target = getStartLogicActionTarget(document, issue.path);
+    if (missing === "jump" && target?.objective === "jumpToBlock") {
       return {
         name,
-        reason: `Jump target '${target}' is not defined in blocks or endings`,
+        reason: `Jump target '${target.id}' is not defined in blocks or endings`,
         code: "dangling_reference",
-        identifier: target,
+        identifier: target.id,
         referenceType: "block",
-        missingId: target,
+        missingId: target.id,
+      };
+    }
+    // ENG-7437: the same report a block rule's Pre-select answer gets for a question that is gone.
+    if (missing === "preselect" && target?.objective === "preselectAnswer") {
+      return {
+        name,
+        reason: `Element id '${target.id}' is not defined in blocks`,
+        code: "dangling_reference",
+        identifier: target.id,
+        referenceType: "element",
+        missingId: target.id,
       };
     }
     return { name, reason: issue.message };
   });
 }
 
-function getStartLogicJumpTarget(document: TV3SurveyDocument, path: PropertyKey[]): string | undefined {
+/** The target of the start-rule action at `path`, for the jump and Pre-select answer actions. */
+function getStartLogicActionTarget(
+  document: TV3SurveyDocument,
+  path: PropertyKey[]
+): { objective: "jumpToBlock" | "preselectAnswer"; id: string } | undefined {
   const [, ruleIdx, , actionIdx] = path;
   if (typeof ruleIdx !== "number" || typeof actionIdx !== "number") return undefined;
   const action = document.startLogic[ruleIdx]?.actions[actionIdx];
-  return action?.objective === "jumpToBlock" ? action.target : undefined;
+  if (action?.objective === "jumpToBlock" || action?.objective === "preselectAnswer") {
+    return { objective: action.objective, id: action.target };
+  }
+  return undefined;
 }
 
 type TV3TypedEmbeddedField = NonNullable<TV3SurveyDocument["embeddedFields"]>[number];

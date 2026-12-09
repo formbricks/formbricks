@@ -550,8 +550,14 @@ model Survey {
   /// [SurveyWorkspaceOverwrites]
   workspaceOverwrites Json?
 
-  /// [SurveyStyling]
+  /// [SurveyStyling] Survey-level styling (GLOSSARY): applies only while the survey's brand kit allows it
+  /// (ADR-0067). A locked kit ignores it without deleting it.
   styling Json?
+
+  /// The survey's brand kit (ADR-0067), required. An insert that leaves it out gets the workspace's
+  /// default kit from the `brand_kit_survey_default` trigger, so the default is DB-generated here.
+  brandKit   BrandKit @relation(fields: [brandKitId], references: [id], onDelete: NoAction)
+  brandKitId String   @default(dbgenerated())
 
   /// [SurveySingleUse]
   singleUse Json? @default("{\"enabled\": false, \"isEncrypted\": true}")
@@ -614,6 +620,8 @@ model Survey {
   @@index([status, publishOn])
   @@index([status, closeOn])
   @@index([archivedAt])
+  // Built concurrently after the migrations (ONLINE_INDEXES in packages/database/src/scripts/online-indexes.ts).
+  @@index([brandKitId])
 }
 
 /// Represents a quota configuration for a survey.
@@ -797,13 +805,16 @@ model Workspace {
   legacyEnvironmentId         String?                      @unique
   organization                Organization                 @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   organizationId              String
-  /// [Styling]
-  styling                     Json                         @default("{\"allowStyleOverwrite\":true}")
+  /// Legacy theme, copied into the workspace's brand kit by ENG-7660 and no longer read or written.
+  /// Dropped in a later release.
+  styling                     Json                         @default("{\"allowStyleOverwrite\":true}") @ignore
   /// [WorkspaceConfig]
   config                      Json                         @default("{}")
   recontactDays               Int                          @default(7)
-  linkSurveyBranding          Boolean                      @default(true) // Determines if the survey branding should be displayed in link surveys
-  inAppSurveyBranding         Boolean                      @default(true) // Determines if the survey branding should be displayed in in-app surveys
+  /// Legacy branding, copied into the organization's columns by 20261204100001 and no longer read or
+  /// written. Dropped in a later release.
+  linkSurveyBranding          Boolean                      @default(true) @ignore
+  inAppSurveyBranding         Boolean                      @default(true) @ignore
   placement                   WidgetPlacement              @default(bottomRight)
   clickOutsideClose           Boolean                      @default(true)
   overlay                     SurveyOverlay                @default(none)
@@ -812,16 +823,16 @@ model Workspace {
   overlayOpacity              Int?
   languages                   Language[]
   embeddedData                EmbeddedData[]
-  /// [Logo]
-  logo                        Json?
+  /// Legacy logo, copied into the workspace's brand kit by ENG-7660. Dropped in a later release.
+  logo                        Json?                        @ignore
   workspaceTeams              WorkspaceTeam[]
   appSetupCompleted           Boolean                      @default(false)
   customHeadScripts           String? // Custom HTML scripts for link surveys (self-hosted only)
-  /// [CustomCssStored] Workspace custom CSS (ENG-2949), written only by the shared save service.
-  customCss                   Json?
-  /// [CustomCssStored] The one recoverable previous workspace CSS revision, source included. Restored by
-  /// submitting its source again through the current processor and authorization checks.
-  customCssPrevious           Json?
+  /// Legacy workspace custom CSS, copied into the workspace's brand kit by ENG-7660. Dropped in a later
+  /// release.
+  customCss                   Json?                        @ignore
+  /// Legacy previous CSS revision, copied into the workspace's brand kit. Dropped in a later release.
+  customCssPrevious           Json?                        @ignore
   feedbackDirectoryWorkspaces FeedbackDirectoryWorkspace[]
   charts                      Chart[]
   dashboards                  Dashboard[]
@@ -830,6 +841,12 @@ model Workspace {
   attachmentExports           AttachmentExport[]
   contactDirectory            ContactDirectory?            @relation(fields: [contactDirectoryId], references: [id], onDelete: SetNull)
   contactDirectoryId          String?
+  /// The Workspace default kit (GLOSSARY): new surveys start with it. Required. An insert that leaves it out
+  /// gets the Organization default kit, or a fresh kit named after the workspace, from the
+  /// `brand_kit_workspace_default` trigger, so the default is DB-generated here.
+  defaultBrandKit             BrandKit                     @relation("WorkspaceDefaultBrandKit", fields: [defaultBrandKitId], references: [id], onDelete: NoAction)
+  defaultBrandKitId           String                       @default(dbgenerated())
+  brandKits                   BrandKitWorkspace[]
 
   surveys              Survey[]
   contacts             Contact[]
@@ -848,6 +865,7 @@ model Workspace {
   @@unique([organizationId, name])
   // Built concurrently after the migrations (ONLINE_INDEXES in packages/database/src/scripts/online-indexes.ts).
   @@index([contactDirectoryId])
+  @@index([defaultBrandKitId])
 }
 
 /// Represents the top-level organizational hierarchy in Formbricks.
@@ -863,18 +881,23 @@ model Workspace {
 /// @property isAISmartToolsEnabled - Controls access to AI smart tools (e.g. translations) that never touch collected data
 /// @property displayTimeZone - Optional IANA time zone used for human-facing response timestamps (exports, integrations) and for the calendar days behind the analytics date filters (survey summary, charts, dashboards); null means UTC
 model Organization {
-  id                    String                 @id @default(cuid())
-  createdAt             DateTime               @default(now()) @map(name: "created_at")
-  updatedAt             DateTime               @updatedAt @map(name: "updated_at")
+  id                    String                      @id @default(cuid())
+  createdAt             DateTime                    @default(now()) @map(name: "created_at")
+  updatedAt             DateTime                    @updatedAt @map(name: "updated_at")
   name                  String
   memberships           Membership[]
   workspaces            Workspace[]
   billing               OrganizationBilling?
+  setupCheckouts        OrganizationSetupCheckout[]
   /// [OrganizationWhitelabel]
-  whitelabel            Json                   @default("{}")
+  whitelabel            Json                        @default("{}")
   invites               Invite[]
-  isAISmartToolsEnabled Boolean                @default(false)
+  isAISmartToolsEnabled Boolean                     @default(false)
   displayTimeZone       String?
+  /// Whether link and in-app surveys show the "Powered by Formbricks" badge. Hiding it needs the
+  /// remove-branding licence. Replaces the workspace columns of the same name, kept for one release.
+  linkSurveyBranding    Boolean                     @default(true)
+  inAppSurveyBranding   Boolean                     @default(true)
   teams                 Team[]
   apiKeys               ApiKey[]
   feedbackDirectories   FeedbackDirectory[]
@@ -885,6 +908,11 @@ model Organization {
   retentionNotices      RetentionNotice[]
   mcpGrants             McpGrantOrganization[]
   memberAttributeKeys   MemberAttributeKey[]
+  brandKits             BrandKit[]
+  /// The Organization default kit (GLOSSARY): new workspaces start with it. null = none, and a new
+  /// workspace then gets a fresh kit.
+  defaultBrandKit       BrandKit?                   @relation("OrganizationDefaultBrandKit", fields: [defaultBrandKitId], references: [id], onDelete: NoAction)
+  defaultBrandKitId     String?                     @unique
 }
 
 /// Stores billing and Stripe synchronization data for an organization.
@@ -905,6 +933,24 @@ model OrganizationBilling {
   stripe           Json?
   createdAt        DateTime     @default(now()) @map(name: "created_at")
   updatedAt        DateTime     @updatedAt @map(name: "updated_at")
+}
+
+/// A setup-mode Stripe Checkout session whose plan upgrade has been finalized (ENG-7090). The primary key
+/// is the claim: finalizing inserts the row before it changes the card or the plan, so a second finalize
+/// of the same session, concurrent or later, finds it taken and changes nothing.
+///
+/// @property checkoutSessionId - The Stripe Checkout session id (cs_...)
+/// @property organizationId - The organization the session upgraded
+model OrganizationSetupCheckout {
+  checkoutSessionId      String       @id @map(name: "checkout_session_id")
+  organizationId         String       @map(name: "organization_id")
+  organization           Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt              DateTime     @default(now()) @map(name: "created_at")
+  /// The upgrade payment still waiting for 3D Secure, so a reload shows that step again instead of
+  /// finalizing the session a second time.
+  pendingPaymentIntentId String?      @map(name: "pending_payment_intent_id")
+
+  @@index([organizationId])
 }
 
 /// The bootstrap marker's only value (ENG-2247). A one-variant enum rather than a boolean on
@@ -1205,6 +1251,9 @@ model TwoFactor {
   failedVerificationCount Int       @default(0)
   /// Better Auth 1.6.23+ two-factor brute-force lockout: set once failedVerificationCount trips the limit.
   lockedUntil             DateTime?
+  /// Formbricks (ENG-7599, ADR 0065): the TOTP time step (Unix time / 30 s) of the last authenticator code
+  /// accepted, claimed in the verify hook so the same code can't be used twice. Not a Better Auth field.
+  lastAcceptedStep        Int?
 
   @@unique([userId])
 }
@@ -2420,4 +2469,75 @@ model OnlineUpgradeState {
   queueResumedAt       DateTime?
   activatedAt          DateTime?
   updatedAt            DateTime  @default(now()) @updatedAt
+}
+
+/// A brand kit (GLOSSARY "Brand kit", ADR-0067): an organization-level look that surveys use. Every
+/// survey stores its kit; a workspace stores its Workspace default kit; an organization may store an
+/// Organization default kit.
+model BrandKit {
+  id                     String                 @id @default(cuid())
+  createdAt              DateTime               @default(now()) @map(name: "created_at")
+  updatedAt              DateTime               @updatedAt @map(name: "updated_at")
+  name                   String
+  organizationId         String
+  organization           Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// [Styling] The theme, in the workspace styling shape. `allowStyleOverwrite` is the kit's
+  /// "Allow survey-level styling" lock: false locks the kit, which then ignores Survey-level styling.
+  styling                Json                   @default("{\"allowStyleOverwrite\":true}")
+  /// [Logo] The kit's logo. null = none.
+  logo                   Json?
+  /// [CustomCssStored] The kit's custom CSS, light and dark, written only by the shared save service.
+  customCss              Json?
+  /// [CustomCssStored] The one recoverable previous CSS revision, source included.
+  customCssPrevious      Json?
+  /// Favicon URL for link surveys (ENG-7667). The upgrade copies the organization's whitelabel favicon.
+  faviconUrl             String?
+  /// Link preview (Open Graph) image URL (ENG-7667). A survey's own preview image wins over it.
+  linkPreviewImageUrl    String?
+  /// Where link surveys show the logo (ENG-7668). Upgraded kits keep today's position, top left.
+  logoPlacement          BrandKitLogoPlacement  @default(topLeft)
+  /// All workspaces, or only the workspaces in `workspaces` (the `McpGrant` pattern).
+  availability           BrandKitAvailability   @default(all)
+  workspaces             BrandKitWorkspace[]
+  surveys                Survey[]
+  defaultForWorkspaces   Workspace[]            @relation("WorkspaceDefaultBrandKit")
+  defaultForOrganization Organization?          @relation("OrganizationDefaultBrandKit")
+  retainedFiles          BrandKitRetainedFile[]
+
+  @@unique([organizationId, name])
+}
+
+enum BrandKitAvailability {
+  all
+  workspaces
+}
+
+enum BrandKitLogoPlacement {
+  topLeft
+  topCenter
+  topRight
+  card
+}
+
+/// A workspace a brand kit with `workspaces` availability is available in.
+model BrandKitWorkspace {
+  brandKitId  String
+  brandKit    BrandKit  @relation(fields: [brandKitId], references: [id], onDelete: Cascade)
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@id([brandKitId, workspaceId])
+  @@index([workspaceId])
+}
+
+/// A public file a deleted workspace left in storage because a kit still showed it. The storage route
+/// serves it for the kit by this key, so it never scans kits per request.
+model BrandKitRetainedFile {
+  /// The object key as the storage route reads it: `{workspace or environment id}/public/{file name}`.
+  storageKey String
+  brandKitId String
+  brandKit   BrandKit @relation(fields: [brandKitId], references: [id], onDelete: Cascade)
+
+  @@id([storageKey, brandKitId])
+  @@index([brandKitId])
 }

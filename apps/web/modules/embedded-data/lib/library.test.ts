@@ -201,6 +201,21 @@ describe("updateSharedEmbeddedData", () => {
     );
   });
 
+  test("keeps a stored key that has since become reserved, so the field stays editable", async () => {
+    const legacyRow = { ...sharedRow, key: "latitude" };
+    vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue(legacyRow);
+    vi.mocked(prisma.embeddedData.update).mockResolvedValue({ ...legacyRow, name: "Lat" });
+
+    const field = await updateSharedEmbeddedData(
+      fieldId,
+      workspaceId,
+      { name: "Lat" },
+      { resolveVisibleSurveyWhere }
+    );
+
+    expect(field.name).toBe("Lat");
+  });
+
   test("a row with no library key is not found here", async () => {
     vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue(null);
 

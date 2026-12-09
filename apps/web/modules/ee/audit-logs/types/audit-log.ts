@@ -48,6 +48,8 @@ export const ZAuditTarget = z.enum([
   // invites' values for them (one bulk write is one event).
   "memberAttributeKey",
   "memberAttributes",
+  // An organization's brand kit (ENG-7662): created, edited and deleted in organization settings.
+  "brandKit",
 ]);
 export const ZAuditAction = z.enum([
   "created",

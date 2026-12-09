@@ -37,6 +37,8 @@ const sonarRules = {
   "sonarjs/no-nested-functions": ["error", { threshold: 4 }],
   // S3358.
   "sonarjs/no-nested-conditional": "error",
+  // S1479. Sonar's default threshold: a switch with more than 30 cases.
+  "sonarjs/max-switch-cases": ["error", 30],
   // S4624.
   "sonarjs/no-nested-template-literals": "error",
   // S7780. eslint-plugin-unicorn's own rule: oxlint's native one skips template literals that hold
@@ -44,9 +46,12 @@ const sonarRules = {
   "unicorn-js/prefer-string-raw": "error",
 };
 
-// Rules that still have a backlog, held only to the staged lines (see above). None today.
-// eslint-disable-next-line no-unused-vars -- the severity each rule here takes, once there is one
-const stagedLinesRules = (severity) => ({});
+// Rules that still have a backlog, held only to the staged lines (see above).
+const stagedLinesRules = (severity) => ({
+  // CODING_STANDARDS.md, Errors (ENG-7688). Repo-specific, not a Sonar rule: it rides this mechanism for
+  // its backlog of raw `{ error }` logs.
+  "formbricks/loggable-error": severity,
+});
 
 const testRules = { "vitest/prefer-to-have-length": "error" };
 
@@ -59,7 +64,7 @@ export const sonarParity = (stagedLinesSeverity = stagedSeverity()) => {
   const staged = stagedLinesSeverity === "off" ? {} : stagedLinesRules(stagedLinesSeverity);
   return compose({
     plugins: ["vitest"],
-    jsPlugins: [jsPlugins.sonarjs, jsPlugins.unicornJs],
+    jsPlugins: [jsPlugins.sonarjs, jsPlugins.unicornJs, jsPlugins.formbricks],
     // In the staged-file run only: sonarjs then encodes each finding's secondary locations (for
     // S3776, every line that adds to the complexity) into its message, so the pre-commit runner can
     // fail a function made too complex by a staged line other than its header.

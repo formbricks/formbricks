@@ -3,66 +3,27 @@ import { oauthProvider } from "@better-auth/oauth-provider";
 import { createId } from "@paralleldrive/cuid2";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
-import { genericOAuth, jwt, twoFactor } from "better-auth/plugins";
-import { after } from "next/server";
+import { genericOAuth, jwt } from "better-auth/plugins";
 import { prisma } from "@formbricks/database";
-import { logger } from "@formbricks/logger";
-import { TooManyRequestsError } from "@formbricks/types/errors";
-import type { TUserLocale } from "@formbricks/types/user";
-import {
-  AUTH_SECRET,
-  AUTH_TRUSTED_ORIGINS,
-  EMAIL_AUTH_ENABLED,
-  EMAIL_VERIFICATION_DISABLED,
-  PASSWORD_RESET_DISABLED,
-  PASSWORD_RESET_TOKEN_LIFETIME_MINUTES,
-  RATE_LIMITING_DISABLED,
-  SESSION_MAX_AGE,
-} from "@/lib/constants";
-import { hashSecret, verifySecret } from "@/lib/crypto";
+import { AUTH_SECRET, AUTH_TRUSTED_ORIGINS, SESSION_MAX_AGE } from "@/lib/constants";
 import { BETTER_AUTH_IP_ADDRESS_CONFIG } from "@/lib/utils/client-ip";
-import {
-  accountDeletionConfig,
-  requireDeletionConfirmationBeforeHandler,
-} from "@/modules/account/lib/better-auth-account-deletion";
-import { ssoDatabaseHooks, ssoLicenseGateBeforeHandler } from "@/modules/ee/sso/lib/better-auth-hooks";
+import { accountDeletionConfig } from "@/modules/account/lib/better-auth-account-deletion";
 import { ssoGenericOAuthConfig, ssoSocialProviders } from "@/modules/ee/sso/lib/better-auth-providers";
 import { ssoRecoverySignInPlugin } from "@/modules/ee/sso/lib/better-auth-recovery-signin";
-import { runAfterAuthHooks } from "./after-auth-hooks";
-import { EMAIL_VERIFICATION_TTL_SECONDS, USE_SECURE_COOKIES } from "./auth-cookies";
-import { runAfterEmailVerificationHooks } from "./better-auth-email-verification";
-import { hibpBreachCheckBeforeHandler } from "./better-auth-hibp";
-import { lastActivePlugin, recordActivityOnSessionUpdate } from "./better-auth-last-active";
-import {
-  auditPasswordReset,
-  auditSignOutOnSessionDelete,
-  betterAuthLogger,
-  signInAuditPlugin,
-} from "./better-auth-observability";
-import { passwordByteLimitBeforeHandler } from "./better-auth-password-bytes";
-import { requirePasswordResetEnabledBeforeHandler } from "./better-auth-password-reset-gate";
-import { PASSWORD_SIGN_IN_PATH } from "./better-auth-paths";
-import { isPasswordSignInRequest } from "./better-auth-request-context";
-import { gateSessionCreate } from "./better-auth-session-create-gate";
-import { signInBudgetBeforeHandler } from "./better-auth-sign-in-budget";
-import { trustDeviceBeforeHandler } from "./better-auth-trust-device-gate";
-import { healCredentialAccountIssuerBeforeHandler } from "./credential-issuer-heal";
-import { restrictDashboardViewerConsentBeforeHandler } from "./dashboard-viewer-oauth-consent";
-import { requireValidMcpGrantOnConsentBeforeHandler } from "./mcp-grant-consent";
-import { revokeOAuthConsentBeforeHandler, revokeOAuthGrantsAfterPasswordReset } from "./mcp-grant-revocation";
+import { USE_SECURE_COOKIES } from "./auth-cookies";
+import { authDatabaseHooks } from "./auth-database-hooks";
+import { AUTH_DISABLED_PATHS } from "./auth-disabled-paths";
+import { emailAndPasswordOptions, emailVerificationOptions } from "./auth-email-options";
+import { createAuthRateLimitOptions } from "./auth-rate-limit";
+import { authAfterHook, authBeforeHook } from "./auth-request-hooks";
+import { lastActivePlugin } from "./better-auth-last-active";
+import { betterAuthLogger, signInAuditPlugin } from "./better-auth-observability";
+import { twoFactorPlugin } from "./better-auth-two-factor";
 import { getMcpOauthProviderOptions } from "./mcp-oauth-provider-options";
-import { snapshotConsentBeforeApprovalHandler } from "./oauth-consent-change";
 import { recordOAuthConsentWrites } from "./oauth-consent-writes";
-import { oauthGrantReadsSessionStoreBeforeHandler } from "./oauth-grant-session-store";
-import { boundOAuthRecordsBeforeHandler } from "./oauth-record-bounds";
-import { refuseCodeIssuedBeforeRevocationBeforeHandler } from "./oauth-revocation-marker";
 import { getAuthBaseUrl, getAuthIssuerUrl, getMcpResourceUrl } from "./oauth-urls";
-import { createTemplateKeyedRateLimitStorage } from "./rate-limit-template-key";
 import { redisSecondaryStorage } from "./secondary-storage";
-import { signupPolicyBeforeHandler } from "./signup-policy";
-import { isInSignupRequest } from "./signup-request-context";
 
 const DAY_IN_SECONDS = 60 * 60 * 24;
 
@@ -98,46 +59,6 @@ const OAUTH_STATE_COOKIE_MAX_AGE_SECONDS = 10 * 60;
 // intent cookie (ENG-2562) needs both, and it is reached FROM this module, so keeping them here and
 // exporting them would close an import cycle. Their derivation is documented there.
 
-/** Resolve a user's locale for transactional emails (Better Auth's callback user omits it). */
-export const getUserLocale = async (userId: string): Promise<TUserLocale> => {
-  const dbUser = await prisma.user.findUnique({ where: { id: userId }, select: { locale: true } });
-  return (dbUser?.locale ?? "en-US") as TUserLocale;
-};
-
-/**
- * Send one Better Auth verification link. Throws on failure — a throw or a falsy mailer return — after
- * logging it; see the `sendVerificationEmail` callback below for why both count and who catches.
- */
-const deliverVerificationEmail = async (user: { id: string; email: string }, url: string): Promise<void> => {
-  const { sendVerificationLinkEmail } = await import("@/modules/email");
-  try {
-    const sent = await sendVerificationLinkEmail({
-      email: user.email,
-      locale: await getUserLocale(user.id),
-      verifyLink: url,
-    });
-    if (!sent) {
-      throw new Error("Verification email was not sent (mailer reported no delivery)");
-    }
-  } catch (error) {
-    // A capped verification email (ENG-3823) must look the same as a sent one: the resend paths
-    // rethrow, so an error here only for unverified accounts would tell anyone which addresses have
-    // one. The limit is logged where it refused.
-    if (error instanceof TooManyRequestsError) {
-      return;
-    }
-    // Domain only — never the address, the token, or the verify URL (all three are sensitive and
-    // the URL grants account access).
-    // `err`, not `error`: pino serializes an Error's message and stack only under `err`, and after
-    // the sign-up response this line is the only record of a failed send.
-    logger.error(
-      { err: error, userId: user.id, emailDomain: user.email.split("@")[1] },
-      "Failed to send verification email"
-    );
-    throw error;
-  }
-};
-
 /**
  * Better Auth server instance (ENG-1054 — NextAuth → Better Auth migration).
  *
@@ -152,10 +73,9 @@ const deliverVerificationEmail = async (user: { id: string; email: string }, url
  * `session.storeSessionInDatabase` is set (the forward-auth proxies need DB sessions); verification
  * stays Redis-only (ephemeral; no Verification Prisma model needed).
  *
- * Known deferral (not blocking): the 2FA-challenge failure audit (`/two-factor/verify-*`) — the user
- * identity lives in the two-factor cookie, not the request body, so it is tracked separately. The
- * credential sign-in + sole-owner-deletion failure audits and the signedIn-success / lastLoginAt /
- * analytics / Sentry / logger wiring are all live in better-auth-observability.ts.
+ * The credential sign-in + sole-owner-deletion failure audits and the signedIn-success / lastLoginAt /
+ * analytics / Sentry / logger wiring are live in better-auth-observability.ts; the failed second-factor
+ * audit at sign-in is in better-auth-two-factor-verify.ts.
  */
 export const auth = betterAuth({
   appName: "Formbricks",
@@ -166,88 +86,9 @@ export const auth = betterAuth({
   // secret — `assertAuthRuntimeConfiguration` in lib/env.ts is what prevents that, by refusing to boot.
   secret: AUTH_SECRET,
   baseURL: getAuthBaseUrl(),
-  // `/update-user` is served over HTTP for nobody (ENG-3189). Better Auth mounts it beside our own
-  // profile surface, and every field it can reach is one Formbricks does not let a client write there:
-  //
-  //  - `name` is the identity provider's for an SSO user — re-read on every sign-in
-  //    (`overrideUserInfo`) and locked in `PATCH /api/internal/users/me` — yet a raw POST landed the write anyway,
-  //    unaudited, until the next sign-in silently reverted it.
-  //  - `image` has no `User` column at all, so the write reached Prisma and threw an unhandled 500 —
-  //    the same hazard `ssoProfileSyncUpdateBefore` and `user.create.before` strip on the SSO paths.
-  //  - `email` the endpoint refuses itself, and our two `additionalFields` are `input: false`.
-  //
-  // So there is nothing left for it to legitimately do, and a 404 at the router is a smaller, more
-  // complete answer than a `hooks.before` gate: profile writes go through `PATCH /api/internal/users/me`, which
-  // owns the SSO name lock, the verified email-change flow, rate limiting, and the audit entry. The
-  // path is HTTP-only — `auth.api.updateUser` stays available to server code (`api/index.mjs` applies
-  // `disabledPaths` in the router alone), which is what the SSO hooks and the service layer use.
-  //
-  // `/request-password-reset` (ENG-3639) for the same reason. It answered after the user lookup, token
-  // write and SMTP send, so its response time told password accounts from everything else, and it
-  // skipped the forgot-password flow's per-account mail limit (ENG-3640). Nothing calls it over HTTP:
-  // the forgot-password route and the profile's password-reset route both use `auth.api.requestPasswordReset`
-  // in-process.
-  //
-  // `/sign-up/email` (ENG-3988) too. Every check a credential sign-up has to pass lives in
-  // the sign-up route (`POST /api/internal/signups`): Turnstile on Cloud, the invite and domain policy, `ZUserEmail`/`ZUserPassword`,
-  // the app-level IP limit, org provisioning and the audit entry. A raw POST skipped all of them and
-  // still created the account. The form, `/setup` included, calls `auth.api.signUpEmail` in-process, so
-  // closing the route leaves the action as the only way in. `signupPolicyBeforeHandler` and the
-  // `user.create.before` backstop stay as defence in depth for any other in-process caller.
-  //
-  // `/send-verification-email` (ENG-3823). Anyone could call it for any address, limited only per IP, and
-  // spend that address's verification-email cap so the user's own resend went nowhere. Nothing calls it
-  // over HTTP: `POST /api/internal/verification-emails` uses `auth.api.sendVerificationEmail` in-process and limits
-  // each account, and the resend on sign-in runs inside `/sign-in/email`.
-  //
-  // The account-security routes (ENG-7268). Each has a stricter in-app counterpart that calls
-  // `auth.api.*` in-process, and a raw POST with a stolen or borrowed session cookie skipped it:
-  //
-  //  - `/two-factor/disable` removed 2FA with the password alone, where `disableTwoFactorAuthAction`
-  //    also asks for a TOTP or backup code; `/two-factor/generate-backup-codes` minted fresh codes the
-  //    same way. `/two-factor/enable`, `/get-totp-uri`, `/send-otp` and `/verify-otp` likewise have no
-  //    caller (the login form needs only `/two-factor/verify-totp` and `/verify-backup-code`, which stay).
-  //  - `/verify-password` answered valid or invalid at Better Auth's default ~100 per 10 s, around the
-  //    5-per-hour limit on account deletion that exists so a stolen session cannot brute-force the password.
-  //  - `/change-password` skipped the HIBP check and `ZUserPassword` (ENG-4042); `/change-email` skipped
-  //    the verified email-change flow.
-  //  - `/link-social` and `/unlink-account` fight `accountLinking.enabled: false` and the verify-before-
-  //    link recovery flow.
-  //  - `/oauth2/create-client`, `/update-client`, `/delete-client`, `/client/rotate-secret` (ENG-3253) and
-  //    `/client/rotate-keys` (added in 1.7.10; upstream refuses it unless `allowClientKeyRotation` is set,
-  //    which we leave off, and it answers 404 here regardless) are the session-authenticated client CRUD.
-  //    No screen calls them, and they skip the redirect allowlist that guards `/oauth2/register` (ENG-3086, ENG-3471): any account could mint a client
-  //    for its own `https` redirect URI, or repoint one with `update-client`, then phish a consent.
-  //    Closed by path rather than with `clientPrivileges`, because the plugin also asserts that hook
-  //    on `/oauth2/register` whenever a session cookie rides along, which would break MCP
-  //    self-registration from a signed-in browser. `/admin/oauth2/*` is `SERVER_ONLY` upstream, so it
-  //    is never routable. Registration stays `/oauth2/register` only.
-  //
-  // Whatever Better Auth adds next is not open by default: `native-endpoints.integration.test.ts`
-  // fails on any declared route that is neither listed here nor on its explicit allow-list (ADR 0017).
-  disabledPaths: [
-    "/token",
-    "/update-user",
-    "/request-password-reset",
-    "/sign-up/email",
-    "/send-verification-email",
-    "/verify-password",
-    "/change-password",
-    "/change-email",
-    "/two-factor/enable",
-    "/two-factor/disable",
-    "/two-factor/generate-backup-codes",
-    "/two-factor/get-totp-uri",
-    "/two-factor/send-otp",
-    "/two-factor/verify-otp",
-    "/link-social",
-    "/unlink-account",
-    "/oauth2/create-client",
-    "/oauth2/update-client",
-    "/oauth2/delete-client",
-    "/oauth2/client/rotate-secret",
-    "/oauth2/client/rotate-keys",
-  ],
+  // Routes served over HTTP for nobody, each with its reason: see auth-disabled-paths.ts. Whatever Better
+  // Auth adds next is not open by default (`native-endpoints.integration.test.ts`, ADR 0017).
+  disabledPaths: AUTH_DISABLED_PATHS,
   trustedOrigins: AUTH_TRUSTED_ORIGINS,
   telemetry: { enabled: false },
 
@@ -264,123 +105,11 @@ export const auth = betterAuth({
   // the security-sensitive Phase 5 work, re-expressed via hooks separately (pending review, D7).
   socialProviders: ssoSocialProviders,
 
-  emailAndPassword: {
-    // EMAIL_AUTH_DISABLED=1 has to switch the credential endpoints off here, not just hide the form on
-    // the login/signup pages (its only other use). Hardcoding `true` left
-    // POST /api/auth/sign-in/email live on an instance the operator had configured as SSO-only, so any
-    // account that still carried a password could sign in around the IdP — and around whatever the IdP
-    // enforces, such as MFA, conditional access, or deprovisioning.
-    enabled: EMAIL_AUTH_ENABLED,
-    // Matches ZUserCurrentPassword (min 8 / max 128; ZUserPassword adds the 72-byte bcrypt limit); the upper+digit composition rule stays enforced
-    // by ZUserPassword at the app layer (deferred policy modernization → design doc §10.6).
-    minPasswordLength: 8,
-    maxPasswordLength: 128,
-    requireEmailVerification: !EMAIL_VERIFICATION_DISABLED, // match current behavior (same gating flag)
-    autoSignIn: false, // match current (no auto-login before verification); also enumeration-safe
-    resetPasswordTokenExpiresIn: PASSWORD_RESET_TOKEN_LIFETIME_MINUTES * 60, // seconds
-    revokeSessionsOnPasswordReset: true, // BA default is false; today we delete all sessions on reset (§10.1)
-    // Keep existing bcrypt (cost 12) so current hashes verify without forcing a reset (design doc D4).
-    password: {
-      hash: (password) => hashSecret(password),
-      verify: ({ password, hash }) => verifySecret(password, hash),
-    },
-    // Reuse Formbricks' mailer. Dynamic import keeps the heavy email/nodemailer graph out of auth.ts's
-    // app-wide static import chain (only loaded when a reset is actually sent).
-    sendResetPassword: async ({ user, url }) => {
-      const { sendPasswordResetLinkEmail } = await import("@/modules/email");
-      // Same falsy-return trap as sendVerificationEmail below (ENG-2091): `sendEmail` returns false
-      // without throwing when SMTP isn't configured, and Better Auth ignores the return value — so a
-      // reset that never went out would leave no trace at all. Throwing makes it attributable. Note
-      // Better Auth's `runInBackgroundOrAwait` catches and logs it rather than rethrowing, so the
-      // forgot-password flow (`processPasswordResetRequest`, which runs after the response) sees no
-      // error either way; the caller's answer cannot depend on it.
-      const sent = await sendPasswordResetLinkEmail({
-        email: user.email,
-        locale: await getUserLocale(user.id),
-        verifyLink: url,
-        linkValidityInMinutes: PASSWORD_RESET_TOKEN_LIFETIME_MINUTES,
-      });
-      if (!sent) {
-        throw new Error("Password reset email was not sent (mailer reported no delivery)");
-      }
-    },
-    // After a successful reset, send the security notification (parity with the retired
-    // completePasswordReset) and audit it. Better Auth already revoked sessions
-    // (revokeSessionsOnPasswordReset above); the OAuth grants it leaves are revoked here (ENG-7364).
-    // All of it is best-effort — never fail the completed reset. The revocation starts first and overlaps
-    // the notification and audit; it is still awaited because a dropped promise would leave 30-day refresh
-    // tokens alive in a serverless runtime, and its transaction carries its own timeout.
-    onPasswordReset: async ({ user }) => {
-      const revocation = revokeOAuthGrantsAfterPasswordReset(user.id);
-      try {
-        const { sendPasswordResetNotifyEmail } = await import("@/modules/email");
-        await sendPasswordResetNotifyEmail({ email: user.email, locale: await getUserLocale(user.id) });
-      } catch (error) {
-        logger.error({ error, userId: user.id }, "Failed to send password-reset notification email");
-      }
-      await auditPasswordReset(user.id);
-      await revocation;
-    },
-  },
+  // Credential sign-in, the password hash and the reset-link email; see auth-email-options.ts.
+  emailAndPassword: emailAndPasswordOptions,
 
-  emailVerification: {
-    // BA sends the verification email on signup (used by the sign-up route's flow). When
-    // EMAIL_VERIFICATION_DISABLED the user still receives it but isn't blocked from signing in —
-    // requireEmailVerification (above) gates that.
-    sendOnSignUp: true,
-    // Resend a fresh verification link when an unverified user tries to sign in with the right password
-    // (the original sign-up link may have expired). Without this flag BA would throw EMAIL_NOT_VERIFIED
-    // without sending anything, leaving no recovery path (ENG-1054). Since ENG-2099 that answer is
-    // rewritten to the wrong-password one (`maskUnverifiedSignInAfterHandler`), so this email is the
-    // only place the user learns they still have to verify.
-    sendOnSignIn: true,
-    // OFF since ENG-2562, and the reason is worth keeping: this used to be `true` "because clicking the
-    // signed link proves email ownership". It does — but it does not prove the clicker chose the
-    // account's PASSWORD, and conflating the two is account pre-hijacking. An attacker registers an
-    // address that has no account yet with a password they pick, Formbricks mails the victim a
-    // verification link, and the victim's click signs the victim into the attacker's account.
-    //
-    // The ENG-1746 UX it existed for (land in the app, not on /auth/login) is preserved for the case it
-    // was actually meant to serve — the same browser that signed up — by
-    // `verificationAutoSignInAfterHandler` in the `hooks.after` chain, which mints the session only
-    // against a sign-up intent cookie. Leaving this `false` is what makes that fail-closed.
-    autoSignInAfterVerification: false,
-    // Shared with the sign-up intent cookie: the cookie has to outlive the link it is paired with, or a
-    // legitimate same-browser sign-up silently loses its session. See auth-cookies.ts.
-    expiresIn: EMAIL_VERIFICATION_TTL_SECONDS,
-    // ENG-2091: a failed send must never present as a successful one. Two ways it can hide:
-    //  1. a THROW — on the sign-up path Better Auth calls this through `runInBackgroundOrAwait`, whose
-    //     catch only logs, so sign-up still resolves 200. (The resend endpoint awaits it directly and
-    //     does propagate, which is why rethrowing below is what makes THAT path truthful.)
-    //  2. a FALSY RETURN — `sendEmail` returns false without throwing when SMTP isn't configured, and
-    //     Better Auth ignores the return value entirely. Silent on every path.
-    // So: treat both as failures and make them attributable — log with the user id, and rethrow so the
-    // path that DOES propagate (resend) fails loudly instead of claiming success.
-    // Deliberately NOT surfaced in the sign-up response: that response must not vary by what happened to
-    // one address, or it becomes an account-existence oracle (ENG-2099). The verification-requested
-    // screen derives its "nothing was sent" state from IS_SMTP_CONFIGURED instead.
-    //
-    // ENG-7094: inside the sign-up route the send runs after the response. Better Auth only sends for
-    // an address it just created, so waiting on SMTP there made a free address answer measurably slower
-    // than a registered one. The sign-up path never surfaced a send failure anyway (see 1. above), and
-    // `deliverVerificationEmail` logs its own, so nothing is lost by not awaiting it.
-    //
-    // ENG-2099: the same holds for the resend on a password sign-in. Better Auth sends only when the
-    // password matched an unverified account, so awaiting SMTP there made that answer slower than the
-    // identical wrong-password one. Better Auth also calls it through `runInBackgroundOrAwait`, so a
-    // failed send never reached that response either.
-    sendVerificationEmail: async ({ user, url }) => {
-      if (isInSignupRequest() || isPasswordSignInRequest()) {
-        after(() => deliverVerificationEmail(user, url).catch(() => undefined));
-        return;
-      }
-      await deliverVerificationEmail(user, url);
-    },
-    // Composed: records the ENG-2562 "this request just verified someone" marker for the auto-sign-in
-    // after-hook, then re-homes the "token" provider's Brevo-on-first-verification side effect. See
-    // better-auth-email-verification.ts for why the marker goes first.
-    afterEmailVerification: runAfterEmailVerificationHooks,
-  },
+  // When verification links go out, and how a failed send is reported; see auth-email-options.ts.
+  emailVerification: emailVerificationOptions,
 
   // Hash verification/reset token identifiers at rest (BA default is plaintext) — matches the
   // SHA-256-at-rest behavior of the current PasswordResetToken flow (design doc §10.1).
@@ -447,142 +176,18 @@ export const auth = betterAuth({
     deleteUser: accountDeletionConfig,
   },
 
-  // SSO sign-up flow — email-verification, identity denormalization, and JIT provisioning
-  // (gate + writes) re-expressed as Better Auth database hooks (design doc §13). Verify-before-link
-  // recovery is the remaining Phase 5c work. The session hook is the isActive gate (reject
-  // deactivated users before a session is created — parity with authOptions, covers every sign-in
-  // path), and records every session renewal as the user's last activity (`User.lastActiveAt`, the data
-  // retention members clock). A completed sign-in is recorded by plugins below, not here: a session
-  // created here may still be withdrawn by the two-factor plugin (ENG-3271) — the `signedIn` audit by
-  // `signInAuditPlugin`, the activity by `lastActivePlugin`. The same create gate refuses a password
-  // sign-in for an account that must use SSO (ENG-2590).
-  databaseHooks: {
-    ...ssoDatabaseHooks,
-    session: {
-      create: {
-        before: gateSessionCreate,
-      },
-      update: {
-        after: recordActivityOnSessionUpdate,
-      },
-      // The `userSignedOut` audit, for `/sign-out` only (see the hook for the other deletions it skips).
-      delete: {
-        after: auditSignOutOnSessionDelete,
-      },
-    },
-  },
+  // SSO provisioning, account deletion and password-reset follow-ups, the session gates; see
+  // auth-database-hooks.ts.
+  databaseHooks: authDatabaseHooks,
 
-  // Request hooks (parity with handleSsoCallback). Each slot is a single middleware, so related
-  // concerns are composed as plain handlers (calling a wrapped middleware would re-run the per-request
-  // context setup). `before`: re-check the SSO/SAML license on every SSO callback (covers existing-user
-  // sign-ins that skip user.create), then require an explicit confirmation factor on POST /delete-user
-  // (closes Better Auth's freshAge password bypass). `after`: turn an SSO "account not linked"
-  // collision into the verify-before-link recovery flow, then emit the failed-login audit (parity with
-  // NextAuth's `logAuthAttempt`). Recovery runs first; if it redirects (throws), the request is an SSO
-  // recovery rather than a credential failure, so skipping the audit is correct.
+  // Request hooks, in the order they run; see auth-request-hooks.ts.
   hooks: {
-    before: createAuthMiddleware(async (ctx) => {
-      // ENG-6885, ENG-7396: bound what a caller can make Better Auth park in Redis (the OAuth state record
-      // an anonymous sign-in writes, the authorization-code record authorize writes) before anything else
-      // runs. See oauth-record-bounds.ts.
-      boundOAuthRecordsBeforeHandler(ctx);
-      // SEC-18: refuse a password sign-in once the account's wrong-password budget is spent. Right after the
-      // record bounds, so a locked account costs no further work. See better-auth-sign-in-budget.ts.
-      await signInBudgetBeforeHandler(ctx);
-      await ssoLicenseGateBeforeHandler(ctx);
-      await requireDeletionConfirmationBeforeHandler(ctx);
-      // ENG-2105: reject password-reset requests at the native Better Auth layer when the operator
-      // has disabled password resets (PASSWORD_RESET_DISABLED=1). See better-auth-password-reset-gate.ts.
-      await requirePasswordResetEnabledBeforeHandler(ctx, PASSWORD_RESET_DISABLED);
-      // ENG-2293: enforce the closed-sign-up policy on Better Auth's native /sign-up/email, which used
-      // to be served beside the sign-up route and bypassed it entirely. The HTTP route is now closed
-      // (`disabledPaths`, ENG-3988), so this guards in-process callers other than the action. Runs
-      // BEFORE the endpoint because a rejection from the create hook would be swallowed into Better
-      // Auth's synthetic duplicate-email 200, a fake success. See signup-policy.ts.
-      // Ordered ahead of the breach check so a sign-up on a closed instance costs no outbound HIBP call.
-      // Path-disjoint from the reset gate above, so their relative order is not load-bearing.
-      await signupPolicyBeforeHandler(ctx);
-      // bcrypt ignores everything past byte 72: refuse such a password on the native password-set path
-      // (`/reset-password`) the way `ZUserPassword` does in the action. See better-auth-password-bytes.ts.
-      passwordByteLimitBeforeHandler(ctx);
-      // Ahead of the breach check: it is cheaper, and a rejected password then costs no outbound HIBP call.
-      // ENG-1587: reject known-breached passwords on set (signup / reset) BEFORE the endpoint runs, so
-      // the reset token isn't consumed on a rejection. Fails open when api.pwnedpasswords.com is
-      // unreachable and honors PASSWORD_HIBP_CHECK_DISABLED. See better-auth-hibp.ts.
-      await hibpBreachCheckBeforeHandler(ctx);
-      // ENG-3258: repair a NULL-issuer credential row before sign-in / reset-request looks it up. Last,
-      // so only a request every gate above let through can write. See credential-issuer-heal.ts.
-      await healCredentialAccountIssuerBeforeHandler(ctx);
-      // SEC-17 / ENG-3990: "trust this device" is off for real: refuse `trustDevice` on the 2FA verify
-      // paths and drop an already-issued `trust_device` cookie at sign-in. Path-disjoint from everything
-      // below (verify / sign-in vs consent). See better-auth-trust-device-gate.ts.
-      const trustDevice = trustDeviceBeforeHandler(ctx);
-      if (trustDevice) return trustDevice;
-      // GHSA-fvxx-76fc-893x: authorize, consent and continue read the session store, not the 5-minute cookie
-      // cache, so a revoked session mints no authorization code. Ahead of the consent hooks below, which read
-      // the session themselves. See oauth-grant-session-store.ts.
-      oauthGrantReadsSessionStoreBeforeHandler(ctx);
-      // ENG-7150: an approval carrying the consent screen's grant must carry a valid one, refused before
-      // the provider writes the consent. See mcp-grant-consent.ts.
-      requireValidMcpGrantOnConsentBeforeHandler(ctx);
-      // ENG-7152: an Allow's consent rows as they are before the provider writes it, so an approval whose
-      // grant can't be saved puts them back and changes nothing. Ahead of the viewer trim, which returns
-      // early. See oauth-consent-change.ts.
-      await snapshotConsentBeforeApprovalHandler(ctx);
-      // ADR-0025 / ENG-6889: a Dashboard viewer grants at most dashboards:read, whatever was requested.
-      // Path-disjoint from the revocation below (consent and update-consent vs delete-consent).
-      const viewerConsent = await restrictDashboardViewerConsentBeforeHandler(ctx);
-      if (viewerConsent) return viewerConsent;
-      // A sign-in code issued before a revocation of its user and client is refused at the exchange, which
-      // would otherwise issue tokens again, and a new grant to a `skipConsent` client. See
-      // oauth-revocation-marker.ts.
-      await refuseCodeIssuedBeforeRevocationBeforeHandler(ctx);
-      // ENG-2499: revoking an app deletes its consent AND revokes its tokens, in one transaction. Returns
-      // a response only for /oauth2/delete-consent, short-circuiting the upstream delete, which would
-      // leave the tokens live. See mcp-grant-revocation.ts.
-      return await revokeOAuthConsentBeforeHandler(ctx);
-    }),
-    after: createAuthMiddleware(runAfterAuthHooks),
+    before: authBeforeHook,
+    after: authAfterHook,
   },
 
-  rateLimit: {
-    // Enable explicitly rather than relying on Better Auth's NODE_ENV==="production" default, so the
-    // brute-force limits also apply in staging / self-host. Respects the operator's RATE_LIMITING_DISABLED
-    // (the same app-level toggle the legacy limiter used); the integration harness sets it to skip limits.
-    enabled: !RATE_LIMITING_DISABLED,
-    // Redis-backed so counters are shared across instances (the in-memory default is per-instance
-    // and resets on deploy — unsuitable for multi-instance prod). Better Auth's own `secondary-storage`
-    // counting, keyed per endpoint template instead of per raw path (ENG-7399): otherwise every distinct
-    // junk path or reset token is a fresh counter, so the limit never trips and each request parks a key
-    // the size of its URL.
-    customStorage: createTemplateKeyedRateLimitStorage({
-      declaredPaths: getDeclaredAuthPaths,
-      increment: redisSecondaryStorage.increment,
-    }),
-    customRules: {
-      [PASSWORD_SIGN_IN_PATH]: { window: 60, max: 5 },
-      "/reset-password": { window: 60, max: 5 },
-      // ENG-2562: verifying must stay generous. (Sending, the amplification vector, is closed over HTTP by
-      // `disabledPaths`; its only way in is `POST /api/internal/verification-emails`, limited per IP and account.)
-      // It is a top-level GET clicked out of a mail client — frequently behind a corporate NAT shared by
-      // many users, and often prefetched by a mail-security scanner before the human clicks. It also
-      // already requires a signed, expiring token, so a tight per-IP cap buys very little and risks
-      // locking a legitimate user out of verifying at all. This is a flood guard, not an authorization
-      // control.
-      "/verify-email": { window: 60, max: 30 },
-      "/oauth2/register": { window: 60, max: 5 },
-      "/oauth2/token": { window: 60, max: 20 },
-      "/oauth2/introspect": { window: 60, max: 60 },
-      "/oauth2/revoke": { window: 60, max: 30 },
-      "/two-factor/*": { window: 60, max: 5 },
-      "/sso-recovery/*": { window: 60, max: 5 }, // brute-force defense on the recovery magic-link sign-in
-      // Account deletion: re-auths the password (credential) / consumes the email token (SSO). Restore
-      // the legacy 5/hour so a stolen session can't brute-force the password against delete-user (BA's
-      // default global limit, ~100/10s, is only a flood guard). The callback gets a modest defensive cap.
-      "/delete-user": { window: 3600, max: 5 },
-      "/delete-user/callback": { window: 60, max: 5 },
-    },
-  },
+  // Brute-force limits, counted in Redis per endpoint template; see auth-rate-limit.ts.
+  rateLimit: createAuthRateLimitOptions(getDeclaredAuthPaths),
 
   advanced: {
     useSecureCookies: USE_SECURE_COOKIES, // "__Secure-" prefix on HTTPS; relaxed on http (local/dev)
@@ -625,18 +230,8 @@ export const auth = betterAuth({
     // so it gets no such guarantee), and for a user with 2FA a correct password alone sets a session
     // that twoFactor()'s after hook then withdraws until the second factor arrives. Ahead of it,
     // oauthProvider() resumed a pending MCP authorization with that session and minted an authorization
-    // code for a password alone (ENG-3933).
-    // TOTP + backup codes, matched to the current otplib setup (6 digits / 30s) and 10 encrypted
-    // backup codes. Trusted-device is off and enforced server-side (`hooks.before`, SEC-17): Better Auth
-    // has no option to disable it, so 2FA is required every login — strict parity. Cutover work (Phase 7): migrate secrets/backup codes out of
-    // User.twoFactorSecret|backupCodes into the twoFactor table, and move the login-time TOTP/
-    // backup challenge out of the credentials authorize into Better Auth's flow.
-    twoFactor({
-      issuer: "Formbricks",
-      skipVerificationOnEnable: false, // require a valid TOTP before 2FA is enabled
-      totpOptions: { digits: 6, period: 30 },
-      backupCodeOptions: { amount: 10, length: 10, storeBackupCodes: "encrypted" },
-    }),
+    // code for a password alone (ENG-3933). Options in better-auth-two-factor.ts.
+    twoFactorPlugin,
     // Options extracted to mcp-oauth-provider-options.ts so the DCR/authorize scope semantics are
     // integration-testable against a throwaway Better Auth instance.
     oauthProvider(getMcpOauthProviderOptions()),

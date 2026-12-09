@@ -231,6 +231,16 @@ describe("workspace custom CSS tools (ENG-3641)", () => {
     expect(tools.get("get_workspace_custom_css")!.config.outputSchema).toBe(ZMcpWorkspaceCustomCssOutput);
   });
 
+  test("both are deprecated in favour of the brand kit tools, warning the CSS may be shared (ENG-7674)", () => {
+    const { tools } = createToolServer();
+    for (const name of ["get_workspace_custom_css", "patch_workspace_custom_css"]) {
+      const description = tools.get(name)!.config.description as string;
+      expect(description, name).toMatch(/^Deprecated: use (get|patch)_brand_kit/);
+      expect(description, name).toContain("default brand kit");
+      expect(description, name).toContain("shared with other workspaces");
+    }
+  });
+
   test("get_workspace_custom_css reads through the v3 operation with surveys:read", async () => {
     vi.mocked(getV3WorkspaceCustomCss).mockResolvedValue(
       successResponse(resource, { requestId: "req_tool" })
