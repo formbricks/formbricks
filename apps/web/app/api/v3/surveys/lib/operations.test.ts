@@ -2107,6 +2107,8 @@ describe("validateV3Survey", () => {
       { name: "" },
       {
         reportedVisibility: expect.objectContaining({ visibility: "workspace" }),
+        // A body without blocks cannot change a date question's order, so responses are not read.
+        hasResponses: false,
       }
     );
     expect(await readJson(response)).toEqual({

@@ -6,10 +6,12 @@
     "close_enlarged_image": "Aizvērt palielināto attēlu",
     "close_survey": "Aizvērt aptauju",
     "company_logo": "Uzņēmuma logotips",
+    "day": "Diena",
     "enlarge_image_of": "Palielināt attēlu: {option}",
     "finish": "Pabeigt",
     "language_switch": "Valodas pārslēgšana",
     "language_switch_current": "Valoda: {language}",
+    "month": "Mēnesis",
     "next": "Tālāk",
     "no_results_found": "Rezultāti nav atrasti",
     "open_in_new_tab": "Atvērt jaunā cilnē",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "Viņi tiks pāradresēti nekavējoties",
     "time_remaining_before_the_survey_closes": "Atlikusis laiks līdz aptaujas aizvēršanai",
     "welcome_video": "Sveiciena kartes video",
+    "year": "Gads",
     "your_feedback_is_stuck": "Tava atsauksme iestrēgusi :("
   },
   "errors": {

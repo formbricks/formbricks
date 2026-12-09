@@ -6,10 +6,12 @@
     "close_enlarged_image": "បិទរូបភាពដែលបានពង្រីក",
     "close_survey": "បិទការស្ទង់មតិ",
     "company_logo": "ឡូហ្គោក្រុមហ៊ុន",
+    "day": "ថ្ងៃ",
     "enlarge_image_of": "ពង្រីករូបភាពរបស់ {option}",
     "finish": "បញ្ចប់",
     "language_switch": "ប្តូរភាសា",
     "language_switch_current": "ភាសា៖ {language}",
+    "month": "ខែ",
     "next": "បន្ទាប់",
     "no_results_found": "រកមិនឃើញលទ្ធផល",
     "open_in_new_tab": "បើកក្នុងផ្ទាំងថ្មី",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "ពួកគេនឹងត្រូវបានបញ្ជូនបន្តភ្លាមៗ",
     "time_remaining_before_the_survey_closes": "ពេលវេលានៅសល់មុនពេលការស្ទង់មតិបិទ",
     "welcome_video": "វីដេអូកាតស្វាគមន៍",
+    "year": "ឆ្នាំ",
     "your_feedback_is_stuck": "មតិកែលម្អរបស់អ្នកជាប់គាំង :("
   },
   "errors": {

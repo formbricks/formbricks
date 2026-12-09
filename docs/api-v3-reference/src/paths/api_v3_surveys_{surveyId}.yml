@@ -436,7 +436,8 @@ patch:
         change to a question code, answer code, question type or option text of a published survey, or
         the deletion of an option that existed at launch (`immutable_question_code`,
         `immutable_answer_code`, `immutable_question_type`, `immutable_option_text`,
-        `immutable_option_deletion`; reverting the survey to `draft` lifts the lock), a
+        `immutable_option_deletion`; reverting the survey to `draft` lifts the lock), a change to the
+        order of a date question once the survey has responses (`immutable_date_format`), a
         dangling logic/jump reference, an invalid media URL, a
         `distribution.triggers[].actionClassId` referencing an action class that does not exist in
         the workspace (discover valid ids via `GET /api/v3/action-classes`), or a `targeting.filters`

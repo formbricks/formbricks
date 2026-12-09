@@ -261,7 +261,7 @@ export const buildFormbricksFileMatch = async ({
       ...getTargetingIssues(survey, draft),
       ...(hasResponses ? getFormbricksFileRemovals(survey.blocks, draft.blocks) : []),
     ],
-    updateRefusal: getUpdateRefusal(survey, draft),
+    updateRefusal: getUpdateRefusal(survey, draft, hasResponses),
   };
 };
 
@@ -271,8 +271,14 @@ export const buildFormbricksFileMatch = async ({
  * draft, and the patch's other document rules. Named as the Update names them, so the preview shows
  * the reasons the Update would give. The triggers are left out: they are resolved only on commit.
  */
-const getUpdateRefusal = (survey: TSurvey, draft: TSurveyImportFileDraft): InvalidParam[] => {
-  const preparation = prepareV3SurveyPatchInput(survey, toUpdatePatch(withoutDistribution(draft), survey));
+const getUpdateRefusal = (
+  survey: TSurvey,
+  draft: TSurveyImportFileDraft,
+  hasResponses: boolean
+): InvalidParam[] => {
+  const preparation = prepareV3SurveyPatchInput(survey, toUpdatePatch(withoutDistribution(draft), survey), {
+    hasResponses,
+  });
   if (preparation.ok) return [];
   const { invalidParams } = preparation.validation;
   // A stored survey the patch cannot read is the survey's problem, named as it is stored.

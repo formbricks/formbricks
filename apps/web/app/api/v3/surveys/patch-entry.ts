@@ -4,6 +4,7 @@ import type { TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resol
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { type TV3SurveyWriteReport } from "@/app/api/v3/lib/custom-css";
 import type { TAuthorizationActor } from "@/lib/authorization";
+import { hasResponsesLockingDateFormats, patchSendsBlocks } from "@/lib/survey/date-format-lock";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { type TSurveyWriteTransaction } from "@/lib/survey/write-transaction";
 import { assertBrandKitUsable } from "@/modules/brand-kits/lib/kit-use-check";
@@ -104,7 +105,13 @@ export async function patchV3Survey(
     throw new V3SurveyEmbeddedFieldsError(resolved.invalidParams);
   }
 
-  const preparation = prepareV3SurveyPatchInput(currentSurvey, resolved.input, { reportedVisibility });
+  const preparation = prepareV3SurveyPatchInput(currentSurvey, resolved.input, {
+    reportedVisibility,
+    // A patch without blocks cannot change a date question's order, so it skips the read.
+    hasResponses:
+      patchSendsBlocks(resolved.input) &&
+      (await hasResponsesLockingDateFormats(currentSurvey, transaction?.tx)),
+  });
   if (!preparation.ok) {
     throw toV3SurveyPreparationError(preparation.origin, preparation.validation.invalidParams);
   }
