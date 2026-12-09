@@ -12,8 +12,9 @@ type TSurveyWithBlocks = {
  * when the survey has a date question, so a save of any other survey costs no extra query. Pass the
  * caller's transaction client when there is one, so the read does not take a second connection.
  *
- * The read happens before the write, so a response landing in between lets one order change through. Like
- * the published lock, this prevents accidents; it is not a security control.
+ * The editor's save (`updateSurveyInternal`) locks the survey row before calling this, so no response can
+ * land before its write. The v3 patch reads before its write without that lock, so a response landing in
+ * between lets one order change through there; like the published lock, that prevents accidents.
  */
 export const hasResponsesLockingDateFormats = async (
   survey: TSurveyWithBlocks,

@@ -897,13 +897,21 @@ const assertDefaultLanguageChangeHasNoResponses = async (
 /**
  * ENG-3944: once the survey has responses, a stored date question keeps its order, in any status. Refused
  * with the published lock's marker, so the editor's save toast explains it the same way.
+ *
+ * Runs in the save's transaction, and only when the save changes an order. As in
+ * {@link assertDefaultLanguageChangeHasNoResponses}, `FOR UPDATE` on the survey row conflicts with the
+ * key-share lock a response insert takes, so no first response can land between this check and the write.
  */
 const assertDateFormatsAreEditable = async (
+  tx: Prisma.TransactionClient,
   currentSurvey: TSurvey,
   updatedSurvey: TSurvey
 ): Promise<void> => {
   const violations = getDateFormatLockViolations(currentSurvey, updatedSurvey);
-  if (violations.length > 0 && (await hasResponsesLockingDateFormats(currentSurvey))) {
+  if (violations.length === 0) return;
+
+  await tx.$queryRaw`SELECT "id" FROM "Survey" WHERE "id" = ${currentSurvey.id} FOR UPDATE`;
+  if (await hasResponsesLockingDateFormats(currentSurvey, tx)) {
     throw new InvalidInputError(describePublishedLockViolations(violations));
   }
 };
@@ -1360,7 +1368,6 @@ export const updateSurveyInternal = async (
     }
 
     assertSurveyIsEditable(currentSurvey, updatedSurvey, options.unlockedOptionTexts);
-    await assertDateFormatsAreEditable(currentSurvey, updatedSurvey);
 
     // ENG-1749: workspaceId and id are the survey's tenant anchors. Always resolve the workspace from
     // the existing survey (never the client payload), and strip workspaceId/id from the update below,
@@ -1472,6 +1479,8 @@ export const updateSurveyInternal = async (
       async (tx) => {
         // First, before anything here locks the survey row (`TSurveySegmentWrite`).
         await runSegmentWriteIn("beforeSurveyRow", segmentWrite, tx);
+
+        await assertDateFormatsAreEditable(tx, currentSurvey, updatedSurvey);
 
         if (languages) {
           await assertDefaultLanguageChangeHasNoResponses(
