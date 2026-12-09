@@ -6353,10 +6353,11 @@
           },
           "flagged_more": "{count, plural, one {# more issue} other {# more issues}} not shown.",
           "issues": {
+            "cell_emptied": "Row {row} ({language}) held only content the survey cannot keep, such as a script or an image, so it was skipped. Add the text in the editor.",
             "cell_too_long": "Row {row} ({language}) has too much text or formatting to import (over {chars, number} characters or {tags, number} tags), so it was skipped. Shorten it or add it in the editor.",
             "cell_truncated": "Row {row} ({language}): the source text was cut in the file, so the cell was skipped.",
             "default_language_changed": "This file is from before {survey} became the default language, so its {survey} cells and source-text changes were not applied. The other translations still apply. Download the file again to get the current layout.",
-            "duplicate_labels": "“{element}”: the translation makes two options identical in {language}, so saving would fail.",
+            "duplicate_labels": "“{element}”: the translation makes two options identical in {language}. Make them different before you publish; a published survey cannot be saved like this.",
             "duplicate_labels_source": "“{element}”: updating the source text would make two options identical in {language}. Untick the source update or edit the options.",
             "format_unsupported": "This file uses translations format {format}, which this Formbricks does not read. It was read using the visible headers; update Formbricks if a column is missing.",
             "formatting_stripped": "Row {row} ({language}): formatting the survey cannot keep was removed.",

@@ -142,6 +142,27 @@ describe("buildTranslationsPreview", () => {
     expect(preview.issues).not.toContainEqual(expect.objectContaining({ code: "translation_locked" }));
   });
 
+  test("reports a filled cell that cleaning left empty instead of dropping it", () => {
+    const read = {
+      ...readOf([
+        row("survey > elements[open] > headline", {
+          en: { raw: "What should we improve?" },
+          de: { raw: "<svg/onload=alert(1)>", value: "" },
+        }),
+      ]),
+      issues: [
+        { code: "formatting_stripped" as const, severity: "warning" as const, row: 2, language: "de" },
+      ],
+    };
+
+    const preview = previewOf(read);
+
+    expect(preview.translationChanges).toEqual([]);
+    expect(preview.issues).toContainEqual(
+      expect.objectContaining({ code: "cell_emptied", row: 2, language: "de" })
+    );
+  });
+
   test("lists a source cell's cleaning notes only while the source update is ticked", () => {
     const read = {
       ...readOf([

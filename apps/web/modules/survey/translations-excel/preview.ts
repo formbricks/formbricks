@@ -130,6 +130,21 @@ const checkTranslationRecalls = (
   return true;
 };
 
+/**
+ * Why a filled cell cannot be applied: a text cut to fit the sheet, or a cell that cleaning left empty
+ * (it held only what the survey cannot keep, such as a script or an image). An empty cell means "leave
+ * it alone", so a cleaned-away cell is reported rather than dropped silently.
+ */
+const skippedCellCode = (
+  current: string,
+  cell: { raw: string; value?: string },
+  truncatedSuffix: string
+): "cell_truncated" | "cell_emptied" | null => {
+  if (isCutToFitCell(current) || isCutCell(cell.raw, truncatedSuffix)) return "cell_truncated";
+  if ((cell.value ?? cell.raw).trim() === "") return "cell_emptied";
+  return null;
+};
+
 /** One cell as a change, or `null` when it changes nothing. Pushes the reason when it is skipped. */
 const buildCellChange = ({
   row,
@@ -161,9 +176,10 @@ const buildCellChange = ({
   // The "Other" placeholder's default is the editor's fallback, not a stored source text; the file
   // carries it so the translator sees the words, but it must not become a source edit.
   if (mapping.isDefault && isEchoedSource(text, cell, context.fileFallback)) return null;
-  if (isCutToFitCell(current) || isCutCell(cell.raw, read.truncatedSuffix)) {
+  const skipped = skippedCellCode(current, cell, read.truncatedSuffix);
+  if (skipped) {
     pushIssue(issues, {
-      code: "cell_truncated",
+      code: skipped,
       row: row.row,
       locator: row.locator,
       language: mapping.isDefault ? "default" : mapping.code,
@@ -172,7 +188,7 @@ const buildCellChange = ({
   }
 
   const next = cell.value ?? cell.raw;
-  if (next.trim() === "" || next === current) return null;
+  if (next === current) return null;
   const defaultValue = text.value?.default ?? context.fallbackDefault;
   const change: TTranslationsPreviewChange = {
     locator: row.locator,

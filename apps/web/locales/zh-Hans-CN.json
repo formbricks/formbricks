@@ -6353,10 +6353,11 @@
           },
           "flagged_more": "{count, plural, other {还有 # 个问题未显示。}}",
           "issues": {
+            "cell_emptied": "第 {row} 行（{language}）仅包含问卷无法保留的内容，例如脚本或图片，因此已跳过。请在编辑器中添加文本。",
             "cell_too_long": "第 {row} 行（{language}）的文本或格式过多，无法导入（超过 {chars, number} 个字符或 {tags, number} 个标签），因此已跳过。请缩短内容，或在编辑器中添加。",
             "cell_truncated": "第 {row} 行（{language}）：文件中的源文本被截断，因此已跳过此单元格。",
             "default_language_changed": "此文件生成于将 {survey} 设为默认语言之前，因此未应用其中的 {survey} 单元格内容及源文本更改。其他翻译仍会应用。请重新下载文件以获取当前布局。",
-            "duplicate_labels": "“{element}”：此翻译导致两个选项在{language}中完全相同，因此无法保存。",
+            "duplicate_labels": "“{element}”：{language}译文中有两个选项的内容相同。请在发布前将它们改为不同的内容；已发布的问卷无法在这种状态下保存。",
             "duplicate_labels_source": "“{element}”：更新源文本会导致两个选项在{language}中完全相同。请取消勾选源文本更新，或编辑这些选项。",
             "format_unsupported": "此文件使用的翻译格式为 {format}，当前版本的 Formbricks 无法读取。已根据可见的表头读取文件；如果有列缺失，请更新 Formbricks。",
             "formatting_stripped": "第 {row} 行（{language}）：已移除问卷无法保留的格式。",

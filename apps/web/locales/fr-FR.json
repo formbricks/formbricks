@@ -6353,10 +6353,11 @@
           },
           "flagged_more": "{count, plural, one {# problème supplémentaire non affiché.} many {# problèmes supplémentaires non affichés.} other {# problèmes supplémentaires non affichés.}}",
           "issues": {
+            "cell_emptied": "La ligne {row} ({language}) contenait uniquement du contenu que le questionnaire ne peut pas conserver, comme un script ou une image. Elle a donc été ignorée. Ajoute le texte dans l’éditeur.",
             "cell_too_long": "La ligne {row} ({language}) contient trop de texte ou de mise en forme pour être importée (plus de {chars, number} caractères ou de {tags, number} balises). Elle a donc été ignorée. Raccourcis-la ou ajoute-la dans l’éditeur.",
             "cell_truncated": "Ligne {row} ({language}) : le texte source a été tronqué dans le fichier, la cellule a donc été ignorée.",
             "default_language_changed": "Ce fichier date d’avant le passage de {survey} comme langue par défaut. Ses cellules en {survey} et les modifications du texte source n’ont donc pas été appliquées. Les autres traductions restent applicables. Télécharge à nouveau le fichier pour obtenir la structure actuelle.",
-            "duplicate_labels": "« {element} » : la traduction rend deux options identiques en {language}, ce qui empêcherait l’enregistrement.",
+            "duplicate_labels": "« {element} » : la traduction rend deux options identiques en {language}. Différencie-les avant de publier ; un questionnaire publié ne peut pas être enregistré dans cet état.",
             "duplicate_labels_source": "« {element} » : la mise à jour du texte source rendrait deux options identiques en {language}. Décoche la mise à jour du texte source ou modifie les options.",
             "format_unsupported": "Ce fichier utilise le format de traduction {format}, que cette version de Formbricks ne prend pas en charge. Il a été lu à partir des en-têtes visibles ; mets à jour Formbricks s’il manque une colonne.",
             "formatting_stripped": "Ligne {row} ({language}) : la mise en forme que l’enquête ne peut pas conserver a été supprimée.",

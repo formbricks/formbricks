@@ -6353,10 +6353,11 @@
           },
           "flagged_more": "{count, plural, one {# incidencia más sin mostrar.} many {# incidencias más sin mostrar.} other {# incidencias más sin mostrar.}}",
           "issues": {
+            "cell_emptied": "La fila {row} ({language}) solo contenía contenido que la encuesta no puede conservar, como un script o una imagen, por lo que se ha omitido. Añade el texto en el editor.",
             "cell_too_long": "La fila {row} ({language}) tiene demasiado texto o formato para importarla (más de {chars, number} caracteres o {tags, number} etiquetas), por lo que se ha omitido. Acórtala o añádela en el editor.",
             "cell_truncated": "Fila {row} ({language}): el texto de origen estaba truncado en el archivo, por lo que se ha omitido la celda.",
             "default_language_changed": "Este archivo es anterior al cambio de idioma predeterminado a {survey}, por lo que no se han aplicado sus celdas en {survey} ni los cambios en el texto original. Las demás traducciones siguen siendo válidas. Vuelve a descargar el archivo para obtener la estructura actual.",
-            "duplicate_labels": "«{element}»: la traducción hace que dos opciones sean idénticas en {language}, por lo que no se podría guardar.",
+            "duplicate_labels": "«{element}»: la traducción hace que dos opciones sean idénticas en {language}. Diferéncialas antes de publicar; una encuesta publicada no se puede guardar así.",
             "duplicate_labels_source": "«{element}»: actualizar el texto original haría que dos opciones fueran idénticas en {language}. Desmarca la actualización del texto original o edita las opciones.",
             "format_unsupported": "Este archivo utiliza el formato de traducción {format}, que esta versión de Formbricks no admite. Se ha leído usando los encabezados visibles; actualiza Formbricks si falta alguna columna.",
             "formatting_stripped": "Fila {row} ({language}): se ha eliminado el formato que la encuesta no puede conservar.",

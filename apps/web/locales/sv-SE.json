@@ -6353,10 +6353,11 @@
           },
           "flagged_more": "{count, plural, one {Ytterligare # problem visas inte.} other {Ytterligare # problem visas inte.}}",
           "issues": {
+            "cell_emptied": "Rad {row} ({language}) innehöll bara innehåll som inte kan sparas i enkäten, till exempel ett skript eller en bild, så raden hoppades över. Lägg till texten i redigeraren.",
             "cell_too_long": "Rad {row} ({language}) har för mycket text eller formatering för att kunna importeras (över {chars, number} tecken eller {tags, number} taggar), så den hoppades över. Korta ner texten eller lägg till den i redigeraren.",
             "cell_truncated": "Rad {row} ({language}): källtexten var avklippt i filen, så cellen hoppades över.",
             "default_language_changed": "Den här filen är från innan {survey} blev standardspråk, så dess celler för {survey} och ändringar i källtexten tillämpades inte. De andra översättningarna tillämpas fortfarande. Ladda ner filen igen för att få den aktuella layouten.",
-            "duplicate_labels": "”{element}”: översättningen gör två alternativ identiska på {language}, så det skulle inte gå att spara.",
+            "duplicate_labels": "”{element}”: översättningen gör två alternativ identiska på {language}. Ändra dem så att de skiljer sig åt innan du publicerar. En publicerad enkät kan inte sparas i det här skicket.",
             "duplicate_labels_source": "”{element}”: om källtexten uppdateras blir två alternativ identiska på {language}. Avmarkera uppdateringen av källtexten eller redigera alternativen.",
             "format_unsupported": "Den här filen använder översättningsformatet {format}, som den här versionen av Formbricks inte kan läsa. Filen lästes in med hjälp av de synliga kolumnrubrikerna. Uppdatera Formbricks om en kolumn saknas.",
             "formatting_stripped": "Rad {row} ({language}): formatering som enkäten inte kan behålla togs bort.",

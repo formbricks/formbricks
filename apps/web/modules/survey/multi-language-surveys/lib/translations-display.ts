@@ -107,6 +107,7 @@ export const getTranslationsIssueGroup = (code: TTranslationsIssue["code"]): TTr
     case "translation_locked":
     case "recall_tokens_changed":
     case "cell_truncated":
+    case "cell_emptied":
     case "cell_too_long":
     case "language_skipped":
     case "language_not_in_workspace":

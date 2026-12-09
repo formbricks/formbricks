@@ -73,6 +73,8 @@ export const getTranslationsIssueLine = (
       });
     case "cell_truncated":
       return t("workspace.surveys.translations.import.issues.cell_truncated", { row, language });
+    case "cell_emptied":
+      return t("workspace.surveys.translations.import.issues.cell_emptied", { row, language });
     case "cell_too_long":
       return t("workspace.surveys.translations.import.issues.cell_too_long", {
         row,

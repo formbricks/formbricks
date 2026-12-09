@@ -6353,10 +6353,11 @@
           },
           "flagged_more": "{count, plural, one {Încă # problemă nu este afișată.} few {Încă # probleme nu sunt afișate.} other {Încă # de probleme nu sunt afișate.}}",
           "issues": {
+            "cell_emptied": "Rândul {row} ({language}) conținea doar conținut pe care sondajul nu îl poate păstra, cum ar fi un script sau o imagine, așa că a fost omis. Adaugă textul în editor.",
             "cell_too_long": "Rândul {row} ({language}) conține prea mult text sau prea multe elemente de formatare pentru a fi importat (peste {chars, number} de caractere sau {tags, number} de etichete), așa că a fost omis. Scurtează conținutul sau adaugă-l în editor.",
             "cell_truncated": "Rândul {row} ({language}): textul sursă a fost trunchiat în fișier, așa că celula a fost omisă.",
             "default_language_changed": "Acest fișier datează dinainte ca {survey} să devină limba implicită, așa că celulele în {survey} și modificările textului-sursă nu au fost aplicate. Celelalte traduceri se aplică în continuare. Descarcă din nou fișierul pentru a obține structura actuală.",
-            "duplicate_labels": "„{element}”: traducerea face ca două opțiuni să fie identice în {language}, așa că salvarea ar eșua.",
+            "duplicate_labels": "„{element}”: traducerea face ca două opțiuni să fie identice în {language}. Modifică-le ca să fie diferite înainte de publicare; un sondaj publicat nu poate fi salvat în această formă.",
             "duplicate_labels_source": "„{element}”: actualizarea textului-sursă ar face ca două opțiuni să fie identice în {language}. Debifează actualizarea textului-sursă sau editează opțiunile.",
             "format_unsupported": "Acest fișier folosește formatul de traducere {format}, pe care această versiune Formbricks nu îl poate citi. Fișierul a fost citit pe baza antetelor vizibile; actualizează Formbricks dacă lipsește vreo coloană.",
             "formatting_stripped": "Rândul {row} ({language}): formatarea pe care sondajul nu o poate păstra a fost eliminată.",

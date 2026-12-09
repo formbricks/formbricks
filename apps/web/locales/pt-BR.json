@@ -6353,10 +6353,11 @@
           },
           "flagged_more": "{count, plural, one {Mais # problema não exibido} many {Mais # problemas não exibidos} other {Mais # problemas não exibidos}}.",
           "issues": {
+            "cell_emptied": "A linha {row} ({language}) continha apenas conteúdo que a pesquisa não pode manter, como um script ou uma imagem, por isso foi ignorada. Adicione o texto no editor.",
             "cell_too_long": "A linha {row} ({language}) tem texto ou formatação demais para importar (mais de {chars, number} caracteres ou {tags, number} tags), por isso foi ignorada. Reduza o conteúdo ou adicione-o no editor.",
             "cell_truncated": "Linha {row} ({language}): o texto original foi cortado no arquivo, então a célula foi ignorada.",
             "default_language_changed": "Este arquivo é anterior à definição de {survey} como idioma padrão, por isso as células em {survey} e as alterações no texto de origem não foram aplicadas. As outras traduções continuam válidas. Baixe o arquivo novamente para obter o layout atual.",
-            "duplicate_labels": "“{element}”: a tradução deixa duas opções idênticas em {language}, o que impediria o salvamento.",
+            "duplicate_labels": "“{element}”: a tradução deixa duas opções idênticas em {language}. Diferencie as opções antes de publicar; uma pesquisa publicada não pode ser salva assim.",
             "duplicate_labels_source": "“{element}”: atualizar o texto de origem deixaria duas opções idênticas em {language}. Desmarque a atualização do texto de origem ou edite as opções.",
             "format_unsupported": "Este arquivo usa o formato de tradução {format}, que esta versão do Formbricks não consegue ler. Ele foi lido usando os cabeçalhos visíveis; atualize o Formbricks se alguma coluna estiver faltando.",
             "formatting_stripped": "Linha {row} ({language}): a formatação que a pesquisa não consegue manter foi removida.",

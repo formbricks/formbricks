@@ -6353,10 +6353,11 @@
           },
           "flagged_more": "{count, plural, one {Mais # problema não apresentado} many {Mais # problemas não apresentados} other {Mais # problemas não apresentados}}.",
           "issues": {
+            "cell_emptied": "A linha {row} ({language}) continha apenas conteúdo que o inquérito não pode manter, como um script ou uma imagem, pelo que foi ignorada. Adiciona o texto no editor.",
             "cell_too_long": "A linha {row} ({language}) tem demasiado texto ou formatação para ser importada (mais de {chars, number} caracteres ou {tags, number} etiquetas), pelo que foi ignorada. Encurta o texto ou adiciona-o no editor.",
             "cell_truncated": "Linha {row} ({language}): o texto de origem foi truncado no ficheiro, pelo que a célula foi ignorada.",
             "default_language_changed": "Este ficheiro é anterior à definição de {survey} como idioma predefinido, pelo que as células em {survey} e as alterações ao texto de origem não foram aplicadas. As restantes traduções continuam a ser aplicadas. Descarrega o ficheiro novamente para obteres a estrutura atual.",
-            "duplicate_labels": "«{element}»: a tradução torna duas opções idênticas em {language}, pelo que não seria possível guardar.",
+            "duplicate_labels": "«{element}»: a tradução torna duas opções idênticas em {language}. Altera-as para que sejam diferentes antes de publicares; um inquérito publicado não pode ser guardado assim.",
             "duplicate_labels_source": "«{element}»: atualizar o texto de origem tornaria duas opções idênticas em {language}. Desmarca a atualização do texto de origem ou edita as opções.",
             "format_unsupported": "Este ficheiro usa o formato de tradução {format}, que esta versão do Formbricks não consegue ler. O ficheiro foi lido com base nos cabeçalhos visíveis; atualiza o Formbricks se faltar alguma coluna.",
             "formatting_stripped": "Linha {row} ({language}): foi removida a formatação que o inquérito não consegue manter.",

@@ -6353,10 +6353,11 @@
           },
           "flagged_more": "{count, plural, one {Nog # probleem wordt niet weergegeven.} other {Nog # problemen worden niet weergegeven.}}",
           "issues": {
+            "cell_emptied": "Rij {row} ({language}) bevatte alleen inhoud die de enquête niet kan behouden, zoals een script of een afbeelding, en is daarom overgeslagen. Voeg de tekst toe in de editor.",
             "cell_too_long": "Rij {row} ({language}) bevat te veel tekst of opmaak om te importeren (meer dan {chars, number} tekens of {tags, number} tags) en is daarom overgeslagen. Kort de tekst in of voeg deze toe in de editor.",
             "cell_truncated": "Rij {row} ({language}): de brontekst is afgekapt in het bestand, dus de cel is overgeslagen.",
             "default_language_changed": "Dit bestand is van voordat {survey} de standaardtaal werd. Daarom zijn de cellen voor {survey} en de wijzigingen in de brontekst niet toegepast. De andere vertalingen worden wel toegepast. Download het bestand opnieuw voor de huidige indeling.",
-            "duplicate_labels": "‘{element}’: door de vertaling worden twee opties identiek in het {language}, waardoor opslaan zou mislukken.",
+            "duplicate_labels": "‘{element}’: door de vertaling zijn twee opties identiek in het {language}. Maak ze verschillend voordat je de enquête publiceert; een gepubliceerde enquête kan zo niet worden opgeslagen.",
             "duplicate_labels_source": "‘{element}’: als je de brontekst bijwerkt, worden twee opties identiek in het {language}. Vink het bijwerken van de brontekst uit of pas de opties aan.",
             "format_unsupported": "Dit bestand gebruikt de vertaalindeling {format}, die deze versie van Formbricks niet kan lezen. Het bestand is ingelezen op basis van de zichtbare kolomkoppen. Werk Formbricks bij als er een kolom ontbreekt.",
             "formatting_stripped": "Rij {row} ({language}): opmaak die de enquête niet kan behouden, is verwijderd.",

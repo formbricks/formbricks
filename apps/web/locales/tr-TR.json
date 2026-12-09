@@ -6353,10 +6353,11 @@
           },
           "flagged_more": "{count, plural, one {# sorun daha gösterilmiyor.} other {# sorun daha gösterilmiyor.}}",
           "issues": {
+            "cell_emptied": "{row}. satır ({language}), yalnızca anketin koruyamayacağı betik veya görsel gibi içerikler barındırdığı için atlandı. Metni düzenleyicide ekle.",
             "cell_too_long": "{row}. satır ({language}), içe aktarılamayacak kadar fazla metin veya biçimlendirme içerdiği için atlandı ({chars, number} karakterden veya {tags, number} etiketten fazla). Metni kısalt veya düzenleyicide ekle.",
             "cell_truncated": "Satır {row} ({language}): Kaynak metin dosyada kesildiği için hücre atlandı.",
             "default_language_changed": "Bu dosya, {survey} varsayılan dil olmadan önce oluşturulmuş. Bu yüzden dosyadaki {survey} hücreleri ve kaynak metin değişiklikleri uygulanmadı. Diğer çeviriler yine de uygulanır. Güncel düzeni almak için dosyayı tekrar indir.",
-            "duplicate_labels": "“{element}”: Çeviri, {language} dilinde iki seçeneği aynı hâle getiriyor. Bu nedenle kaydetme işlemi başarısız olur.",
+            "duplicate_labels": "“{element}”: Çeviri, {language} dilinde iki seçeneği aynı hâle getiriyor. Yayınlamadan önce bunları farklılaştır; yayınlanmış bir anket bu şekilde kaydedilemez.",
             "duplicate_labels_source": "“{element}”: Kaynak metni güncellemek, {language} dilinde iki seçeneği aynı hâle getirir. Kaynak metni güncelleme seçeneğinin işaretini kaldır veya seçenekleri düzenle.",
             "format_unsupported": "Bu dosya, Formbricks'in bu sürümünün okuyamadığı {format} çeviri biçimini kullanıyor. Dosya, görünür sütun başlıkları kullanılarak okundu. Eksik bir sütun varsa Formbricks'i güncelle.",
             "formatting_stripped": "Satır {row} ({language}): Anketin koruyamadığı biçimlendirme kaldırıldı.",

@@ -6353,10 +6353,11 @@
           },
           "flagged_more": "{count, plural, one {További # probléma nincs megjelenítve.} other {További # probléma nincs megjelenítve.}}",
           "issues": {
+            "cell_emptied": "A(z) {row}. sor ({language}) kizárólag olyan tartalmat tartalmazott – például parancsfájlt vagy képet –, amelyet a kérdőív nem tud megőrizni, ezért a sor kimaradt az importálásból. Kérjük, adja hozzá a szöveget a szerkesztőben.",
             "cell_too_long": "A(z) {row}. sor ({language}) túl sok szöveget vagy formázást tartalmaz az importáláshoz (több mint {chars, number} karaktert vagy {tags, number} címkét), ezért kimaradt. Kérjük, rövidítse le, vagy adja hozzá a szerkesztőben.",
             "cell_truncated": "{row}. sor ({language}): a fájlban a forrásszöveg csonkolva szerepelt, ezért a cella kimaradt.",
             "default_language_changed": "Ez a fájl azelőtt készült, hogy a(z) {survey} lett az alapértelmezett nyelv, ezért a(z) {survey} nyelvű cellák és a forrásszöveg módosításai nem kerültek alkalmazásra. A többi fordítás továbbra is érvényesül. Kérjük, töltse le ismét a fájlt az aktuális elrendezés eléréséhez.",
-            "duplicate_labels": "„{element}”: a fordítás miatt két válaszlehetőség azonossá válik a(z) {language} nyelven, ezért a mentés sikertelen lenne.",
+            "duplicate_labels": "„{element}”: a fordítás következtében két válaszlehetőség szövege azonossá válik ezen a nyelven: {language}. Kérjük, a közzététel előtt tegye őket különbözővé; a közzétett kérdőív ebben az állapotban nem menthető.",
             "duplicate_labels_source": "„{element}”: a forrásszöveg frissítése miatt két válaszlehetőség azonossá válna a(z) {language} nyelven. Kérjük, törölje a forrásszöveg frissítésének jelölését, vagy szerkessze a válaszlehetőségeket.",
             "format_unsupported": "Ez a fájl a(z) {format} fordítási formátumot használja, amelyet a Formbricks ezen verziója nem képes beolvasni. A fájl beolvasása a látható oszlopfejlécek alapján történt; amennyiben valamelyik oszlop hiányzik, kérjük, frissítse a Formbricks alkalmazást.",
             "formatting_stripped": "{row}. sor ({language}): a kérdőívben nem megőrizhető formázás eltávolításra került.",

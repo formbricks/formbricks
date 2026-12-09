@@ -6353,10 +6353,11 @@
           },
           "flagged_more": "{count, plural, one {# weiteres Problem wird nicht angezeigt.} other {# weitere Probleme werden nicht angezeigt.}}",
           "issues": {
+            "cell_emptied": "Zeile {row} ({language}) enthielt nur Inhalte, die in der Umfrage nicht übernommen werden können, etwa ein Skript oder ein Bild. Deshalb wurde sie übersprungen. Füge den Text im Editor hinzu.",
             "cell_too_long": "Zeile {row} ({language}) enthält zu viel Text oder zu viele Formatierungen für den Import (mehr als {chars, number} Zeichen oder {tags, number} Tags) und wurde daher übersprungen. Kürze den Inhalt oder füge ihn im Editor hinzu.",
             "cell_truncated": "Zeile {row} ({language}): Der Ausgangstext wurde in der Datei abgeschnitten, daher wurde die Zelle übersprungen.",
             "default_language_changed": "Diese Datei stammt aus der Zeit, bevor {survey} zur Standardsprache wurde. Deshalb wurden ihre Zellen für {survey} und Änderungen am Ausgangstext nicht übernommen. Die anderen Übersetzungen werden weiterhin übernommen. Lade die Datei erneut herunter, um das aktuelle Layout zu erhalten.",
-            "duplicate_labels": "„{element}“: Durch die Übersetzung sind zwei Optionen auf {language} identisch. Das Speichern würde daher fehlschlagen.",
+            "duplicate_labels": "„{element}“: Durch die Übersetzung sind zwei Optionen in {language} identisch. Formuliere sie unterschiedlich, bevor du die Umfrage veröffentlichst. Eine veröffentlichte Umfrage kann so nicht gespeichert werden.",
             "duplicate_labels_source": "„{element}“: Durch die Aktualisierung des Ausgangstextes wären zwei Optionen auf {language} identisch. Deaktiviere die Aktualisierung des Ausgangstextes oder bearbeite die Optionen.",
             "format_unsupported": "Diese Datei verwendet das Übersetzungsformat {format}, das diese Formbricks-Version nicht unterstützt. Die Datei wurde anhand der sichtbaren Spaltenüberschriften eingelesen. Aktualisiere Formbricks, falls eine Spalte fehlt.",
             "formatting_stripped": "Zeile {row} ({language}): Formatierungen, die in der Umfrage nicht beibehalten werden können, wurden entfernt.",

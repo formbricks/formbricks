@@ -6100,10 +6100,11 @@ checksums:
     workspace/surveys/translations/import/errors/too_large: 98572a19725c93b2e3ce45fa8483f1b2
     workspace/surveys/translations/import/errors/unreadable: 6ba369f49c0dc80e0af788659897b789
     workspace/surveys/translations/import/flagged_more: b1b9a9b44bd54fb18e692d914d700f13
+    workspace/surveys/translations/import/issues/cell_emptied: af92a8ba19ad4363eef5b446131f7780
     workspace/surveys/translations/import/issues/cell_too_long: 2137a4576a9c3a276cd40d8af980dac5
     workspace/surveys/translations/import/issues/cell_truncated: 9e8f441d54e42ee43e64fd1da550cf0d
     workspace/surveys/translations/import/issues/default_language_changed: 6c62be12a3505eae1de17b1035677bb5
-    workspace/surveys/translations/import/issues/duplicate_labels: de9da8310cc5577e126826a888564b93
+    workspace/surveys/translations/import/issues/duplicate_labels: eb7a368ec1a1bb22a0e1523bf49a5b93
     workspace/surveys/translations/import/issues/duplicate_labels_source: c879a8528e0fd6744265966598271436
     workspace/surveys/translations/import/issues/format_unsupported: d7eb632f407f74d5bebc00f259cd6532
     workspace/surveys/translations/import/issues/formatting_stripped: 72c783931a9db9823449360a01f9777f

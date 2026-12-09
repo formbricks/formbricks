@@ -81,7 +81,10 @@ export const TranslationsIssueSections = ({
   return (
     <>
       {ISSUE_SECTIONS.map(({ group, title, testId, Icon, iconClassName }) => {
-        const issues = preview.issues.filter(({ code }) => getTranslationsIssueGroup(code) === group);
+        // In file order: the server's read issues come before the preview's, so sort by row.
+        const issues = preview.issues
+          .filter(({ code }) => getTranslationsIssueGroup(code) === group)
+          .sort((a, b) => (a.row ?? 0) - (b.row ?? 0));
         if (issues.length === 0) return null;
         return (
           <section key={group} className="space-y-1" data-testid={testId}>
