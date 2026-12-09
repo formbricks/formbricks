@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ZColor, ZStorageUrl } from "@formbricks/types/common";
+import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 
 /**
  * A brand kit's email style as stored in `BrandKit.email` (ADR 0098). It holds only what an owner set:
@@ -72,6 +73,19 @@ export const toBrandKitEmail = (stored: unknown): TBrandKitEmail => {
     })
   ) as TBrandKitEmail;
 };
+
+/**
+ * What the kit editor's Email tab previews and sends as a test, unsaved: the kit's survey look (its email
+ * fields follow it) and its email style, every field named.
+ */
+export type TBrandKitEmailDraft = {
+  styling: TWorkspaceStyling;
+  logo: TLogo | null;
+  email: TBrandKitEmail;
+};
+
+/** The color each email color field shows while it follows the survey style, as the server resolves it. */
+export type TBrandKitEmailInheritedColors = Record<TBrandKitEmailColorKey, string>;
 
 /** A PATCH of the email style: each field left out stays, `null` follows the survey style again. */
 export type TBrandKitEmailPatch = Partial<TBrandKitEmail>;

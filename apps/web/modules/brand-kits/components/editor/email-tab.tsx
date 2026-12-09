@@ -1,0 +1,213 @@
+"use client";
+
+import { ImageIcon, PaletteIcon, PanelBottomIcon } from "lucide-react";
+import Link from "next/link";
+import { type SetStateAction, useId, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { TLogo } from "@formbricks/types/workspace";
+import { organizationSettingsPath } from "@/modules/settings/lib/routes";
+import { Alert, AlertButton, AlertTitle } from "@/modules/ui/components/alert";
+import { Editor } from "@/modules/ui/components/editor";
+import { OverridableField } from "@/modules/ui/components/overridable-field";
+import { ColorField } from "@/modules/ui/components/styling-fields";
+import {
+  BRAND_KIT_EMAIL_COLOR_KEYS,
+  BRAND_KIT_EMAIL_FOOTER_TEXT_MAX_LENGTH,
+  type TBrandKitEmail,
+  type TBrandKitEmailColorKey,
+  type TBrandKitEmailInheritedColors,
+} from "../../email-style";
+import { type TBrandKitUploadTarget, uploadBrandKitImage } from "../../lib/api-client";
+import { getEmailLogoShown, toEmailLogo, toFooterDraft } from "../../lib/email-tab";
+import { KitLogoField } from "./kit-logo-field";
+import { StylePanel, Swatch } from "./style-panel";
+
+export type TEmailPanelId = "logo" | "colors" | "footer";
+
+/** The Email tab's panels, all open at first. */
+export const INITIAL_OPEN_EMAIL_PANELS: ReadonlySet<TEmailPanelId> = new Set(["logo", "colors", "footer"]);
+
+/** The footer editor's toolbar: bold, italic and links only (no lists, headings, underline or recall). */
+const FOOTER_EXCLUDED_TOOLBAR_ITEMS = [
+  "blockType",
+  "underline",
+  "bulletList",
+  "orderedList",
+  "recall",
+  "editRecall",
+];
+
+interface EmailTabProps {
+  organizationId: string;
+  email: TBrandKitEmail;
+  /** Takes an updater: an upload applies its URL to the email style as it is when the upload finishes. */
+  onEmailChange: (update: (current: TBrandKitEmail) => TBrandKitEmail) => void;
+  /** What each untouched color shows, from the last preview render; empty fields until the first. */
+  inherited: TBrandKitEmailInheritedColors | undefined;
+  /** The kit's survey logo and whether its survey style hides it: what a following email logo shows. */
+  surveyLogo: TLogo | null;
+  isSurveyLogoHidden: boolean;
+  uploadTarget: TBrandKitUploadTarget;
+  isStorageConfigured: boolean;
+  onUploadingChange: (key: string, isUploading: boolean) => void;
+  /** The organization's respondent-email branding setting, said in the Footer panel. */
+  showFormbricksBranding: boolean;
+  onFooterCountChange: (count: number) => void;
+  openPanels: ReadonlySet<TEmailPanelId>;
+  setPanelOpen: (id: TEmailPanelId, open: boolean) => void;
+}
+
+/**
+ * The kit editor's Email tab (ENG-7914): the kit's email style in three panels. Every field follows the
+ * kit's survey style until it is set here, which `OverridableField` says, and hands back with its reset.
+ */
+export const EmailTab = ({
+  organizationId,
+  email,
+  onEmailChange,
+  inherited,
+  surveyLogo,
+  isSurveyLogoHidden,
+  uploadTarget,
+  isStorageConfigured,
+  onUploadingChange,
+  showFormbricksBranding,
+  onFooterCountChange,
+  openPanels,
+  setPanelOpen,
+}: Readonly<EmailTabProps>) => {
+  const { t } = useTranslation();
+  const idPrefix = useId();
+  const footerLabelId = `${idPrefix}-footer`;
+  const fromSurveyStyle = t("workspace.settings.brand_kits.editor.email_from_survey_style");
+  const useSurveyStyle = t("workspace.settings.brand_kits.editor.email_use_survey_style");
+  // The footer editor loads its text once; a reset remounts it empty.
+  const [footerEditorKey, setFooterEditorKey] = useState(0);
+  const [footerFirstRender, setFooterFirstRender] = useState(true);
+
+  const panel = (id: TEmailPanelId) => ({
+    open: openPanels.has(id),
+    onOpenChange: (open: boolean) => setPanelOpen(id, open),
+  });
+  const set = <K extends keyof TBrandKitEmail>(key: K, value: TBrandKitEmail[K]) =>
+    onEmailChange((current) => ({ ...current, [key]: value }));
+
+  const colorLabels: Record<TBrandKitEmailColorKey, string> = {
+    brand: t("workspace.settings.brand_kits.editor.email_brand"),
+    brandText: t("workspace.settings.brand_kits.editor.email_brand_text"),
+    cardBackground: t("workspace.settings.brand_kits.editor.email_card_background"),
+    cardText: t("workspace.settings.brand_kits.editor.email_card_text"),
+    canvasBackground: t("workspace.settings.brand_kits.editor.email_canvas_background"),
+    canvasText: t("workspace.settings.brand_kits.editor.email_canvas_text"),
+  };
+
+  const setLogo = (next: SetStateAction<TLogo | null>) =>
+    onEmailChange((current) => {
+      const shown = getEmailLogoShown(current.logo, surveyLogo, isSurveyLogoHidden);
+      return { ...current, logo: toEmailLogo(typeof next === "function" ? next(shown) : next) };
+    });
+
+  const resetFooter = () => {
+    set("footer", null);
+    setFooterFirstRender(true);
+    setFooterEditorKey((key) => key + 1);
+  };
+
+  return (
+    <>
+      <StylePanel
+        title={t("common.logo")}
+        icon={ImageIcon}
+        summary={email.logo === null ? fromSurveyStyle : undefined}
+        {...panel("logo")}>
+        <OverridableField
+          label={t("common.logo")}
+          hint={fromSurveyStyle}
+          resetLabel={useSurveyStyle}
+          onReset={email.logo === null ? undefined : () => set("logo", null)}>
+          <KitLogoField
+            logo={getEmailLogoShown(email.logo, surveyLogo, isSurveyLogoHidden)}
+            onChange={setLogo}
+            uploadFile={(file) => uploadBrandKitImage(file, uploadTarget)}
+            isStorageConfigured={isStorageConfigured}
+            onUploadingChange={(isUploading) => onUploadingChange("emailLogo", isUploading)}
+            showLabel={false}
+            showBackgroundColor={false}
+          />
+        </OverridableField>
+      </StylePanel>
+
+      <StylePanel
+        title={t("workspace.settings.brand_kits.editor.colors_and_text")}
+        icon={PaletteIcon}
+        summary={BRAND_KIT_EMAIL_COLOR_KEYS.map((key) => {
+          const color = email[key] ?? inherited?.[key];
+          return color ? <Swatch key={key} color={color} /> : null;
+        })}
+        {...panel("colors")}>
+        <div className="grid grid-cols-2 gap-4">
+          {BRAND_KIT_EMAIL_COLOR_KEYS.map((key) => {
+            const id = `${idPrefix}-${key}`;
+            return (
+              <OverridableField
+                key={key}
+                label={colorLabels[key]}
+                htmlFor={id}
+                hint={fromSurveyStyle}
+                resetLabel={useSurveyStyle}
+                onReset={email[key] === null ? undefined : () => set(key, null)}>
+                <ColorField
+                  id={id}
+                  value={email[key]}
+                  placeholderColor={inherited?.[key]}
+                  onChange={(color) => set(key, color)}
+                />
+              </OverridableField>
+            );
+          })}
+        </div>
+      </StylePanel>
+
+      <StylePanel
+        title={t("workspace.settings.brand_kits.editor.email_footer")}
+        icon={PanelBottomIcon}
+        {...panel("footer")}>
+        <OverridableField
+          label={t("workspace.settings.brand_kits.editor.email_footer_text")}
+          hint={fromSurveyStyle}
+          resetLabel={useSurveyStyle}
+          onReset={email.footer === null ? undefined : resetFooter}>
+          {/* The editor's contenteditable takes its accessible name from this id. */}
+          <span id={footerLabelId} className="sr-only">
+            {t("workspace.settings.brand_kits.editor.email_footer_text")}
+          </span>
+          <Editor
+            key={footerEditorKey}
+            id={footerLabelId}
+            disableLists
+            excludedToolbarItems={FOOTER_EXCLUDED_TOOLBAR_ITEMS}
+            isExternalUrlsAllowed
+            getText={() => email.footer ?? ""}
+            setText={(html) => set("footer", toFooterDraft(html))}
+            firstRender={footerFirstRender}
+            setFirstRender={setFooterFirstRender}
+            characterLimit={BRAND_KIT_EMAIL_FOOTER_TEXT_MAX_LENGTH}
+            onCharacterCountChange={onFooterCountChange}
+          />
+        </OverridableField>
+        <Alert variant="info" size="small" alertRole="status">
+          <AlertTitle>
+            {showFormbricksBranding
+              ? t("workspace.settings.brand_kits.editor.email_branding_shown")
+              : t("workspace.settings.brand_kits.editor.email_branding_hidden")}
+          </AlertTitle>
+          <AlertButton asChild>
+            <Link href={organizationSettingsPath(organizationId, "general")}>
+              {t("workspace.look.formbricks_branding")}
+            </Link>
+          </AlertButton>
+        </Alert>
+      </StylePanel>
+    </>
+  );
+};
