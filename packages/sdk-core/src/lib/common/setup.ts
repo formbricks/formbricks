@@ -13,7 +13,7 @@ import { DEFAULT_USER_STATE_NO_USER_ID, addUserStateExpiryCheckListener } from "
 import { UpdateQueue } from "@/lib/user/update-queue";
 import { getActiveState, placeFetchedState } from "@/lib/workspace/active-state";
 import { addWorkspaceStateExpiryCheckListener, fetchWorkspaceState } from "@/lib/workspace/state";
-import { type TConfig, type TConfigInput, type TUserState } from "@/types/config";
+import { type TConfig, type TConfigInput, type TUserState, type TWorkspaceState } from "@/types/config";
 import {
   type InvalidInputError,
   type MissingFieldError,
@@ -25,13 +25,26 @@ import {
   okVoid,
 } from "@/types/error";
 
+const hasSurveyList = (state: unknown): boolean =>
+  Array.isArray((state as Partial<TWorkspaceState> | null | undefined)?.data?.surveys);
+
+/**
+ * A broken saved Targeting list is dropped alone (ADR 0073): the `workspace` saved beside it and the
+ * user's history stay, and setup reads `workspace` until its next fetch.
+ */
+const dropBrokenTargeting = (saved: TConfig | undefined): TConfig | undefined => {
+  const targeting = (saved as Partial<TConfig> | undefined)?.targeting;
+  if (!saved || targeting === undefined || hasSurveyList(targeting)) return saved;
+  const kept = { ...saved, targeting: undefined };
+  Config.getInstance().update(kept);
+  return kept;
+};
+
 /** Whether saved data has the parts setup reads; anything less is a clean start. */
 const isUsableSavedState = (saved: TConfig): boolean => {
   const { workspace, targeting, user } = saved as Partial<TConfig>;
-  const state = targeting ?? workspace;
   return (
-    typeof state?.data === "object" &&
-    Array.isArray(state.data.surveys) &&
+    hasSurveyList(targeting ?? workspace) &&
     typeof user?.data === "object" &&
     Array.isArray(user.data.segments) &&
     Array.isArray(user.data.displays) &&
@@ -263,6 +276,7 @@ const runSetup = async (
     setIsSetup(false);
   }
 
+  existingConfig = dropBrokenTargeting(existingConfig);
   if (existingConfig && keepsSavedState(existingConfig, target)) {
     logger.debug("Configuration fits setup parameters.");
 

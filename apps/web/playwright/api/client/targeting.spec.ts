@@ -4,7 +4,7 @@ import { prisma } from "@formbricks/database";
 import { test } from "../../lib/fixtures";
 
 /**
- * The Targeting list (ADR 0072) against a running server: a workspace with more live app surveys than
+ * The Targeting list (ADR 0073) against a running server: a workspace with more live app surveys than
  * the list holds gets the 250 newest, without content, while `/environment` keeps its 30.
  */
 

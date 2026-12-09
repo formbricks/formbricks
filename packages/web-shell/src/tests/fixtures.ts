@@ -102,7 +102,7 @@ export const makeWorkspaceState = (
 
 export type TWorkspaceState = ReturnType<typeof makeWorkspaceState>;
 
-/** The fields of a survey the Targeting list keeps (ADR 0072): what SDK Core decides with, no content. */
+/** The fields of a survey the Targeting list keeps (ADR 0073): what SDK Core decides with, no content. */
 const TARGETING_FIELDS = [
   "id",
   "triggers",
@@ -162,9 +162,18 @@ export const createFakeServer = ({
   hasTargetingList?: boolean;
 }) => {
   const requests: { method: string; url: string; body?: string }[] = [];
-  const fetch = (input: string, init: { method?: string; body?: string } = {}): Promise<Response> => {
+  const fetch = (
+    input: string,
+    init: { method?: string; body?: string; headers?: Record<string, string> } = {}
+  ): Promise<Response> => {
     const method = init.method ?? "GET";
     requests.push({ method, url: input, body: init.body });
+    // Like a browser on a customer's site: a request that needs a CORS preflight fails as a network error
+    // when the server has no route for it, since the preflight then gets a 404 (a server older than 6.3
+    // has no `/targeting`).
+    if (needsPreflight(init.headers) && !hasRoute(input, method)) {
+      return Promise.reject(new TypeError("Failed to fetch"));
+    }
     if (method === "GET" && input.includes("/environment")) {
       return Promise.resolve(new Response(JSON.stringify({ data: workspace }), { status: 200 }));
     }
@@ -182,5 +191,19 @@ export const createFakeServer = ({
     }
     return Promise.resolve(new Response("{}", { status: 404 }));
   };
+  const hasRoute = (url: string, method: string): boolean =>
+    url.includes("/environment") ||
+    (method === "POST" && url.endsWith("/user")) ||
+    (hasTargetingList && (url.includes("/targeting") || url.includes("/surveys/")));
   return { fetch, requests };
 };
+
+/** Headers a browser sends cross-origin without a preflight; a `Content-Type` only for form-like types. */
+const needsPreflight = (headers: Record<string, string> = {}): boolean =>
+  Object.entries(headers).some(([name, value]) => {
+    const lower = name.toLowerCase();
+    if (lower === "content-type") {
+      return !/^(text\/plain|multipart\/form-data|application\/x-www-form-urlencoded)\b/i.test(value);
+    }
+    return !["accept", "accept-language", "content-language"].includes(lower);
+  });

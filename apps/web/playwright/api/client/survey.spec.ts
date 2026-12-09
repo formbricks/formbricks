@@ -4,7 +4,7 @@ import { seedPublishedSurvey } from "../../utils/seed";
 
 const CACHE_CONTROL = "public, s-maxage=60, max-age=60, stale-while-revalidate=60, stale-if-error=60";
 
-// SDK Core fetches one survey by id when it shows it from the Targeting list (ADR 0072, ENG-7903).
+// SDK Core fetches one survey by id when it shows it from the Targeting list (ADR 0073, ENG-7903).
 test.describe("Client API: one app survey by id", () => {
   test("serves a live app survey as the environment response carries it, and no other survey", async ({
     users,

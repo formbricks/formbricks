@@ -1,7 +1,8 @@
 import { createCacheKey } from "@formbricks/cache";
 import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
-import { getAppSurveyData } from "@/app/api/v1/client/[workspaceId]/environment/lib/data";
+import { getAppSurveyData } from "@/app/api/v1/client/[workspaceId]/environment/lib/app-survey-data";
+import { SDK_PAYLOAD_CACHE_CONTROL } from "@/app/api/v1/client/[workspaceId]/environment/lib/cached-state";
 import { addLegacyProjectOverwrites } from "@/app/lib/api/api-backwards-compat";
 import { responses } from "@/app/lib/api/response";
 import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging";
@@ -13,7 +14,7 @@ export { OPTIONS } from "@/app/api/v1/client/[workspaceId]/environment/route";
 
 /**
  * One live app survey, which SDK Core fetches when it decides to show it from the Targeting list
- * (ADR 0072). The survey object is the one `/environment` carries for it, so the shell and the renderer
+ * (ADR 0073). The survey object is the one `/environment` carries for it, so the shell and the renderer
  * get what they get today. It opens nothing new: `/environment` already serves its newest app surveys
  * in full to anyone with the workspace id.
  */
@@ -52,12 +53,7 @@ export const GET = withV1ApiWrapper({
       }
 
       return {
-        response: responses.successResponse(
-          survey,
-          true,
-          // The environment endpoint's headers: 60 s in the browser and at the CDN, matching Redis.
-          "public, s-maxage=60, max-age=60, stale-while-revalidate=60, stale-if-error=60"
-        ),
+        response: responses.successResponse(survey, true, SDK_PAYLOAD_CACHE_CONTROL),
       };
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));

@@ -10,6 +10,14 @@ import { loggableError } from "@/lib/utils/loggable-error";
  * Entries are keyed by their cache key, so both payloads share one memory bound.
  */
 
+/**
+ * The `Cache-Control` of the SDK payloads (`/environment`, the Targeting list, one survey), in step with
+ * their 60 s Redis cache: 60 s in the browser and at Cloudflare, and 60 s of stale serving while one
+ * revalidates and when the origin errors.
+ */
+export const SDK_PAYLOAD_CACHE_CONTROL =
+  "public, s-maxage=60, max-age=60, stale-while-revalidate=60, stale-if-error=60";
+
 type OutageEntry = { value: unknown; expiresAt: number; bytes: number };
 
 const OUTAGE_TTL_MS = 10_000;

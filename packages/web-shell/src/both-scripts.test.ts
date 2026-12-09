@@ -49,7 +49,7 @@ const USER = makeUserState({ userId: "user-1", contactId: "contact-1", segments:
 
 /**
  * One page load: a fresh window, the fake server behind `fetch`, a fake renderer, and the given storage.
- * `hasTargetingList` makes the server 6.3+ (ADR 0072).
+ * `hasTargetingList` makes the server 6.3+ (ADR 0073).
  */
 const loadPage = (saved: string | null = null, { hasTargetingList = false } = {}) => {
   const dom = new JSDOM("<!doctype html><html><head></head><body></body></html>", {

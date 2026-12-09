@@ -1,12 +1,17 @@
 import { isDebugEnabled } from "@/bridge/host";
 import { startRepeatingTimer } from "@/bridge/timers";
-import { ApiClient } from "@/lib/common/api";
+import { ApiClient, targetingListPath } from "@/lib/common/api";
 import { Config } from "@/lib/common/config";
 import { emitWorkspaceRefreshed } from "@/lib/common/events";
 import { getExtensions } from "@/lib/common/extensions";
 import { Logger } from "@/lib/common/logger";
 import { filterSurveys } from "@/lib/common/utils";
-import { type TFetchedState, getActiveState, placeFetchedState } from "@/lib/workspace/active-state";
+import {
+  type TFetchedState,
+  getActiveState,
+  placeFetchedState,
+  setActiveState,
+} from "@/lib/workspace/active-state";
 import type { TWorkspaceState } from "@/types/config";
 import { type ApiErrorResponse, type Result, err, ok } from "@/types/error";
 
@@ -14,7 +19,7 @@ let stopWorkspaceExpiryCheck: (() => void) | null = null;
 
 /**
  * Set once `/targeting` answered 404 (a server older than 6.3, or after a downgrade): from then on this
- * run reads `/environment`, until the next start (ADR 0072).
+ * run reads `/environment`, until the next start (ADR 0073).
  */
 let isTargetingUnavailable = false;
 
@@ -30,7 +35,7 @@ const requestList = async (
   if (!isTargetingUnavailable) {
     const response = await api.getTargetingList();
     if (response.ok || response.error.status !== 404) {
-      return { response, isTargetingList: true, url: `${appUrl}/api/v2/client/${workspaceId}/targeting` };
+      return { response, isTargetingList: true, url: `${appUrl}${targetingListPath(workspaceId)}` };
     }
     isTargetingUnavailable = true;
     Logger.getInstance().debug(
@@ -63,7 +68,7 @@ const fetchAndPrepareWorkspaceState = async ({
   appUrl: string;
   workspaceId: string;
 }): Promise<Result<TFetchedState, ApiErrorResponse>> => {
-  let url = `${appUrl}/api/v2/client/${workspaceId}/targeting`;
+  let url = `${appUrl}${targetingListPath(workspaceId)}`;
   const api = new ApiClient({ appUrl, workspaceId, isDebug: isDebugEnabled() });
 
   try {
@@ -194,7 +199,7 @@ export const addWorkspaceStateExpiryCheckListener = (): void => {
       };
       appConfig.update({
         ...existingConfig,
-        ...(existingConfig.targeting ? { targeting: extended } : { workspace: extended }),
+        ...setActiveState(existingConfig, extended),
       });
     }
   };

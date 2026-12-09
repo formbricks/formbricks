@@ -350,7 +350,9 @@ describe("events", () => {
   test("in debug mode a late formbricks_debug subscriber first gets what already happened", async () => {
     window.history.replaceState(null, "", "/?formbricksDebug=true");
     window.formbricksSurveys = createFakeRenderer();
-    const page = await openPage({ workspace: workspaceWith() });
+    // A 6.3+ server: debug mode's `Cache-Control` needs a CORS preflight, which an older server fails
+    // for `/targeting`.
+    const page = await openPage({ workspace: workspaceWith(), hasTargetingList: true });
     await page.setup();
     await page.formbricks.track("checkout");
     await settle();
@@ -374,7 +376,9 @@ describe("logs", () => {
 
   test("debug mode logs SDK Core's lines and the bundled version", async () => {
     window.history.replaceState(null, "", "/?formbricksDebug=true");
-    const page = await openPage({ workspace: workspaceWith() });
+    // A 6.3+ server: debug mode's `Cache-Control` needs a CORS preflight, which an older server fails
+    // for `/targeting`.
+    const page = await openPage({ workspace: workspaceWith(), hasTargetingList: true });
     await page.setup();
 
     expect(console.info).toHaveBeenCalledWith(

@@ -121,7 +121,7 @@ const startInBareContext = (code: string) => {
 
   const sent: TToShell[] = [];
   const survey = makeSurvey({ id: "survey-1", questions: [{ id: "q1" }] });
-  // A 6.3+ server: the Targeting list, then the survey in full when it shows (ADR 0072).
+  // A 6.3+ server: the Targeting list, then the survey in full when it shows (ADR 0073).
   const bodyFor = (url: string): string | null => {
     if (url.includes("/targeting")) return environmentBody(makeTargetingList({ surveys: [survey] }));
     if (url.includes("/surveys/survey-1")) return surveyBody(survey);

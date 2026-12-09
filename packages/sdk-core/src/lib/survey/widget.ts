@@ -305,7 +305,7 @@ const scheduleSurvey = (
     });
   };
 
-  // ADR 0072: a survey from the Targeting list has no content, so it is fetched now, while its delay
+  // ADR 0073: a survey from the Targeting list has no content, so it is fetched now, while its delay
   // runs, and shows once both are done. A survey from `/environment` is complete already.
   let fullSurvey: TWorkspaceStateSurvey | null = targeting
     ? null
