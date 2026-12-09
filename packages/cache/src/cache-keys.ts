@@ -32,6 +32,9 @@ export const createCacheKey = {
      */
     creativeIds: (workspaceId: string, creativeIdsHash: string): CacheKey =>
       makeCacheKey("env", workspaceId, "creative-ids", creativeIdsHash),
+    /** One app survey as SDK Core fetches it when it shows (ADR 0072), or the 404 for an id that isn't one. */
+    appSurvey: (workspaceId: string, surveyId: string): CacheKey =>
+      makeCacheKey("env", workspaceId, "survey", surveyId),
   },
 
   // Creative counters (ENG-4000): one UTC day's running totals, which the flush job copies to
