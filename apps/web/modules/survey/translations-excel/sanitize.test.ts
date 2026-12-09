@@ -43,6 +43,16 @@ describe("sanitizeTranslationCell", () => {
     });
   });
 
+  test("keeps escaped markup escaped even where the HTML parser misses the tag", () => {
+    // node-html-parser does not see `<svg/onload=…>` as an element; a browser does.
+    for (const raw of ["&lt;svg/onload=alert(1)&gt;", "&lt;img/src=x/onerror=alert(1)&gt;"]) {
+      const result = rich(raw);
+      if ("tooLong" in result) throw new Error("unexpected tooLong");
+      expect(result.value).not.toMatch(/<(svg|img)/i);
+      expect(getTextContent(result.value)).toBe(raw.replaceAll("&lt;", "<").replaceAll("&gt;", ">"));
+    }
+  });
+
   test("keeps tagless rich text as the characters the respondent should read", () => {
     // Plain words stay plain: the renderer shows them as text, and the entities never reach it.
     expect(rich("5 < 10")).toEqual({ value: "5 < 10", issues: [] });

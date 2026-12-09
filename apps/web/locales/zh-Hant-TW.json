@@ -6377,7 +6377,7 @@
             "locator_missing": "第 {row} 列：定位識別碼儲存格為空白，因此已略過此列。",
             "locator_unknown": "第 {row} 列：此問卷中沒有任何文字對應此定位識別碼，因此已略過此列。",
             "markup_escaped": "第 {row} 列（{language}）：純文字欄位中的 HTML 已顯示為文字。",
-            "recall_dropped": "第 {row} 列（{language}）不再顯示 {recalls}。如果翻譯中應顯示這些帶入內容，請在編輯器中重新加入。",
+            "recall_dropped": "第 {row} 列（{language}）未顯示預設文字中包含的 {recalls}。如果譯文也應顯示這些引用內容，請在編輯器中加入。",
             "recall_tokens_changed": "第 {row} 列（{language}）：有一個回帶標記已變更；已略過此儲存格。",
             "removed_language": "檔案中沒有 {code} 欄；此語言的內容維持不變。",
             "script_stripped": "第 {row} 列（{language}）：已移除指令碼內容。",

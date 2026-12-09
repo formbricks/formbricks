@@ -6377,7 +6377,7 @@
             "locator_missing": "Zeile {row}: Die Locator-Zelle ist leer, daher wurde die Zeile übersprungen.",
             "locator_unknown": "Zeile {row}: Kein Text dieser Umfrage hat diesen Locator, daher wurde die Zeile übersprungen.",
             "markup_escaped": "Zeile {row} ({language}): HTML in einem reinen Textfeld wurde als Text angezeigt.",
-            "recall_dropped": "Zeile {row} ({language}) zeigt {recalls} nicht mehr an. Füge den Rückverweis im Editor wieder hinzu, wenn er in der Übersetzung angezeigt werden soll.",
+            "recall_dropped": "In Zeile {row} ({language}) fehlt {recalls}, obwohl es im Standardtext enthalten ist. Füge den Rückverweis im Editor hinzu, wenn er in der Übersetzung angezeigt werden soll.",
             "recall_tokens_changed": "Zeile {row} ({language}): Ein Recall-Token wurde geändert. Die Zelle wurde übersprungen.",
             "removed_language": "Für {code} gibt es keine Spalte in der Datei. Die Sprache blieb unverändert.",
             "script_stripped": "Zeile {row} ({language}): Skriptinhalte wurden entfernt.",

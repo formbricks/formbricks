@@ -6377,7 +6377,7 @@
             "locator_missing": "Ligne {row} : la cellule de l’identifiant de localisation est vide, la ligne a donc été ignorée.",
             "locator_unknown": "Ligne {row} : aucun texte de ce questionnaire ne correspond à cet identifiant de localisation, la ligne a donc été ignorée.",
             "markup_escaped": "Ligne {row} ({language}) : le code HTML présent dans un champ de texte brut a été affiché sous forme de texte.",
-            "recall_dropped": "La ligne {row} ({language}) n’affiche plus {recalls}. Rétablis le rappel dans l’éditeur si la traduction doit l’afficher.",
+            "recall_dropped": "La ligne {row} ({language}) n’affiche pas {recalls}, contrairement au texte par défaut. Ajoute le rappel dans l’éditeur si la traduction doit l’afficher.",
             "recall_tokens_changed": "Ligne {row} ({language}) : une variable de rappel a été modifiée ; la cellule a été ignorée.",
             "removed_language": "Aucune colonne ne correspond à la langue {code} dans le fichier ; elle est restée inchangée.",
             "script_stripped": "Ligne {row} ({language}) : du contenu de script a été supprimé.",

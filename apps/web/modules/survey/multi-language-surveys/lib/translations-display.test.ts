@@ -117,7 +117,7 @@ describe("getTranslationsIssueLine", () => {
       params: { recalls: "@name" },
     };
     expect(getTranslationsIssueLine(issue, t, name)).toBe(
-      "Row 3 (German (de-DE)) no longer shows @name. Add the recall back in the editor if the translation should show it."
+      "Row 3 (German (de-DE)) does not show @name, which the default text shows. Add the recall in the editor if the translation should show it."
     );
   });
 

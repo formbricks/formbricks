@@ -123,6 +123,46 @@ describe("buildTranslationsPreview", () => {
     );
   });
 
+  test("applies a published option text the editor unlocked before the upload", () => {
+    const persisted = { ...SURVEY, status: "inProgress" } as TSurvey;
+    const preview = previewOf(
+      readOf([
+        row("survey > elements[single] > choices[no] > label", {
+          en: { raw: "No" },
+          de: { raw: "Nö" },
+        }),
+      ]),
+      {
+        persistedSurvey: persisted,
+        unlockedOptionTexts: [{ elementId: "single", list: "choices", optionId: "no", language: "de" }],
+      }
+    );
+
+    expect(preview.translationChanges).toEqual([expect.objectContaining({ language: "de", next: "Nö" })]);
+    expect(preview.issues).not.toContainEqual(expect.objectContaining({ code: "translation_locked" }));
+  });
+
+  test("lists a source cell's cleaning notes only while the source update is ticked", () => {
+    const read = {
+      ...readOf([
+        row("survey > elements[open] > headline", {
+          en: { raw: "<b>What</b> should we build?", value: "What should we build?" },
+          de: { raw: "Was sollen wir verbessern?" },
+        }),
+      ]),
+      issues: [
+        { code: "formatting_stripped" as const, severity: "warning" as const, row: 2, language: "en" },
+      ],
+    };
+
+    expect(previewOf(read).issues).not.toContainEqual(
+      expect.objectContaining({ code: "formatting_stripped" })
+    );
+    expect(previewOf(read, { includeSource: true }).issues).toContainEqual(
+      expect.objectContaining({ code: "formatting_stripped", row: 2 })
+    );
+  });
+
   test("skips a cell that adds a recall the source does not have", () => {
     const preview = previewOf(
       readOf([

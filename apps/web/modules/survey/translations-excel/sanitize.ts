@@ -72,6 +72,8 @@ const asParagraph = (text: string): string => `<p>${text}</p>`;
 // A character reference the text still spells out (`&copy;`, `&#169;`). Stored as plain text, the two
 // readers disagree on it: the survey's text path shows the reference, Manage translations injects HTML and
 // shows the character. Wrapping the escaped value keeps both showing the reference.
+/** What an HTML parser takes for the start of a tag, comment or declaration (`<a`, `</`, `<!`, `<?`). */
+const TAG_START = /<[a-z!/?]/i;
 const HAS_CHARACTER_REFERENCE = /&(?:[a-zA-Z][a-zA-Z0-9]{1,31}|#\d{1,7}|#[xX][0-9a-fA-F]{1,6});/;
 
 export type TSanitizedTranslationCell = { tooLong: true } | { value: string; issues: TTranslationsIssue[] };
@@ -137,7 +139,12 @@ const sanitizeRichTextCell = (
   // (`&lt;b&gt;` as text, not bold) and the removal warnings stay. Empty results stay empty.
   if (!isValidHTML(value) && value.trim() !== "") {
     const decoded = decodedText(value);
-    value = isValidHTML(decoded) || HAS_CHARACTER_REFERENCE.test(decoded) ? asParagraph(value) : decoded;
+    // A `<` a browser would read as the start of a tag stays escaped: node-html-parser misses tags a browser
+    // accepts, such as `<svg/onload=…>`, so `isValidHTML` alone would let those through as live markup.
+    value =
+      TAG_START.test(decoded) || isValidHTML(decoded) || HAS_CHARACTER_REFERENCE.test(decoded)
+        ? asParagraph(value)
+        : decoded;
   }
   return { value, issues };
 };

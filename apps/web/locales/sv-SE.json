@@ -6377,7 +6377,7 @@
             "locator_missing": "Rad {row}: cellen för lokaliseraren är tom, så raden hoppades över.",
             "locator_unknown": "Rad {row}: ingen text i den här enkäten har den här lokaliseraren, så raden hoppades över.",
             "markup_escaped": "Rad {row} ({language}): HTML i ett fält för oformaterad text visades som text.",
-            "recall_dropped": "Rad {row} ({language}) visar inte längre {recalls}. Lägg tillbaka den återanvända informationen i redigeraren om den ska visas i översättningen.",
+            "recall_dropped": "Rad {row} ({language}) visar inte {recalls}, som visas i standardtexten. Lägg till det återanvända innehållet i redigeraren om det ska visas i översättningen.",
             "recall_tokens_changed": "Rad {row} ({language}): en återanropstoken har ändrats, så cellen hoppades över.",
             "removed_language": "{code} har ingen kolumn i filen och lämnades oförändrat.",
             "script_stripped": "Rad {row} ({language}): skriptinnehåll togs bort.",

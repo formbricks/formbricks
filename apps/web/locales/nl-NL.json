@@ -6377,7 +6377,7 @@
             "locator_missing": "Rij {row}: de locatorcel is leeg, dus de rij is overgeslagen.",
             "locator_unknown": "Rij {row}: geen enkele tekst in deze enquête heeft deze locator, dus de rij is overgeslagen.",
             "markup_escaped": "Rij {row} ({language}): HTML in een veld voor platte tekst is als tekst weergegeven.",
-            "recall_dropped": "Rij {row} ({language}) toont {recalls} niet meer. Voeg de verwijzing opnieuw toe in de editor als deze in de vertaling moet staan.",
+            "recall_dropped": "Rij {row} ({language}) toont {recalls} niet, terwijl de standaardtekst dit wel toont. Voeg de verwijzing toe in de editor als deze ook in de vertaling moet staan.",
             "recall_tokens_changed": "Rij {row} ({language}): een verwijzingstoken is gewijzigd; de cel is overgeslagen.",
             "removed_language": "{code} heeft geen kolom in het bestand en is ongewijzigd gebleven.",
             "script_stripped": "Rij {row} ({language}): scriptinhoud is verwijderd.",

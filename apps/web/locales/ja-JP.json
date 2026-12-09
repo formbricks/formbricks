@@ -6377,7 +6377,7 @@
             "locator_missing": "{row}行目：ロケーターのセルが空のため、この行をスキップしました。",
             "locator_unknown": "{row}行目：このロケーターに対応するテキストがアンケートにないため、この行をスキップしました。",
             "markup_escaped": "{row}行目（{language}）：プレーンテキストのフィールド内のHTMLをテキストとして表示しました。",
-            "recall_dropped": "{row}行目（{language}）に{recalls}が表示されなくなっています。翻訳に表示する必要がある場合は、エディターで回答の引用を追加し直してください。",
+            "recall_dropped": "行 {row}（{language}）には、デフォルトのテキストにある呼び出し情報 {recalls} が含まれていません。翻訳にも表示する場合は、エディターで呼び出し情報を追加してください。",
             "recall_tokens_changed": "{row}行目（{language}）：リコールトークンが変更されているため、このセルをスキップしました。",
             "removed_language": "ファイルに{code}の列がないため、変更せずに残しました。",
             "script_stripped": "{row}行目（{language}）：スクリプトの内容を削除しました。",

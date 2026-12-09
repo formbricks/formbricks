@@ -81,6 +81,31 @@ describe("applyTranslationsPreview", () => {
     expect(headlineOf(result.survey)["ar-SA"]).toBe("ما الذي يجب تحسينه؟");
   });
 
+  test("adds a first translation language to a survey that has only its default", () => {
+    const survey = structuredClone(SURVEY);
+    survey.languages = survey.languages.filter(({ default: isDefault }) => isDefault);
+    const fr = languageOf("fr-FR");
+    const preview = previewOf(
+      readOf(
+        [
+          row("survey > elements[open] > headline", {
+            en: { raw: "What should we improve?" },
+            "fr-FR": { raw: "Que devons-nous améliorer ?" },
+          }),
+        ],
+        columns([{ code: "en", isDefault: true, canonical: "en-US" }, { code: "fr-FR" }])
+      ),
+      { localSurvey: survey, persistedSurvey: survey, workspaceLanguages: [fr] }
+    );
+
+    expect(preview.languages.find(({ code }) => code === "fr-FR")?.status).toBe("add-to-survey");
+
+    const result = applyTranslationsPreview({ localSurvey: survey, preview, includeSource: false });
+
+    expect(result.survey.languages.map(({ language }) => language.code)).toEqual(["en", "fr-FR"]);
+    expect(headlineOf(result.survey)["fr-FR"]).toBe("Que devons-nous améliorer ?");
+  });
+
   test("creates a missing workspace language at Apply when the user may manage the workspace", async () => {
     const created = languageOf("ar-SA");
     const createWorkspaceLanguage = vi.fn().mockResolvedValue(created);

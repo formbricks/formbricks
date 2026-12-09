@@ -1,17 +1,20 @@
 import type { Language } from "@formbricks/database/prisma-browser";
-import type { TI18nString } from "@formbricks/types/i18n";
-import type { TSurveyElement } from "@formbricks/types/surveys/elements";
+import type { TUnlockedOptionText } from "@formbricks/types/surveys/published-lock";
 import type { TSurvey } from "@formbricks/types/surveys/types";
-import { findLanguageCodesForDuplicateLabels } from "@formbricks/types/surveys/validation";
-import { addMultiLanguageLabels, extractLanguageCodes } from "@/lib/i18n/utils";
-import { createRecallTokenPattern, extractCompleteRecallIds, getRecallItemLabel } from "@/lib/utils/recall";
+import { createRecallTokenPattern, extractCompleteRecallIds } from "@/lib/utils/recall";
 import { isCutToFitCell, toCellText } from "@/modules/survey/excel-export/cell-text";
 import { EXCEL_EXPORT_MAX_CELL_CHARS } from "@/modules/survey/excel-export/limits";
 import { type TSurveyText, isOtherOptionPlaceholder } from "@/modules/survey/lib/survey-texts";
 import { isTranslationPathLocked } from "@/modules/survey/multi-language-surveys/lib/published-translation-lock";
-import { setTranslationAtPathMutable } from "@/modules/survey/multi-language-surveys/lib/utils";
 import { buildLanguageMappings, languageKeyOf } from "./languages";
 import { indexSurveyTextsByLocator } from "./locator";
+import { validateDuplicateLabels } from "./preview-duplicates";
+import {
+  collapseDefaultLanguageIssues,
+  createRecallNamer,
+  droppedRecallIssue,
+  keepCleanedIssuesOfChanges,
+} from "./preview-issues";
 import {
   type TTranslationsIssue,
   type TTranslationsPreview,
@@ -50,48 +53,6 @@ const recallIssue = (text: string, allowed: ReadonlySet<string>): boolean => {
   return ids.some((id) => !allowed.has(id));
 };
 
-type TLabelledElement = TSurveyElement & {
-  choices?: { label?: TI18nString }[];
-  rows?: { label?: TI18nString }[];
-  columns?: { label?: TI18nString }[];
-};
-
-const labelsOfList = (entries: { label?: TI18nString }[]): TI18nString[] =>
-  entries.map(({ label }) => label).filter((label): label is TI18nString => label !== undefined);
-
-const duplicateIssuesForElement = (
-  element: TLabelledElement,
-  survey: TSurvey,
-  changedLanguages: ReadonlySet<string>
-): TTranslationsIssue[] => {
-  const issues: TTranslationsIssue[] = [];
-  for (const list of ["choices", "rows", "columns"] as const) {
-    const entries = element[list];
-    if (!entries || entries.length === 0) continue;
-    const duplicates = findLanguageCodesForDuplicateLabels(labelsOfList(entries), survey.languages);
-    for (const code of duplicates) {
-      if (!changedLanguages.has(code)) continue;
-      issues.push({
-        code: "duplicate_labels",
-        severity: "warning",
-        language: code,
-        params: { elementId: element.id, list },
-      });
-    }
-  }
-  return issues;
-};
-
-const duplicateLabelsFor = (survey: TSurvey, changedLanguages: ReadonlySet<string>): TTranslationsIssue[] => {
-  const issues: TTranslationsIssue[] = [];
-  for (const block of survey.blocks) {
-    for (const element of block.elements as TLabelledElement[]) {
-      issues.push(...duplicateIssuesForElement(element, survey, changedLanguages));
-    }
-  }
-  return issues;
-};
-
 type TPreviewBuildContext = {
   localSurvey: TSurvey;
   persistedSurvey: TSurvey;
@@ -104,6 +65,10 @@ type TPreviewBuildContext = {
   fallbackDefault: string;
   /** The fallback in the file's locale: what the export wrote into an unset Other placeholder's cell. */
   fileFallback: string;
+  /** The option texts the editor unlocked on a published survey (ADR 0069): an upload may change them too. */
+  unlockedOptionTexts: readonly TUnlockedOptionText[];
+  /** Names a recalled item as the editor does, once per id for the whole preview. */
+  nameRecall: (id: string) => string;
 };
 
 const pushIssue = (
@@ -138,30 +103,6 @@ const isCutCell = (cell: string, truncatedSuffix: string): boolean =>
   truncatedSuffix !== "" && cell.length >= EXCEL_EXPORT_MAX_CELL_CHARS - 1 && cell.endsWith(truncatedSuffix);
 
 /**
- * Recalling less than the source is allowed, but deleting a token is the easy mistake in a spreadsheet and
- * quietly turns the personalization off in that language: name the recalls a translation drops.
- */
-const droppedRecallIssue = (
-  change: TTranslationsPreviewChange,
-  sourceRecalls: ReadonlySet<string>,
-  survey: TSurvey
-): TTranslationsIssue | null => {
-  const kept = new Set(extractCompleteRecallIds(change.next));
-  const dropped = [...sourceRecalls].filter((id) => !kept.has(id));
-  if (dropped.length === 0) return null;
-  return {
-    code: "recall_dropped",
-    severity: "info",
-    row: change.row,
-    locator: change.locator,
-    language: change.language,
-    params: {
-      recalls: dropped.map((id) => `@${getRecallItemLabel(id, survey, "default") ?? id}`).join(", "),
-    },
-  };
-};
-
-/**
  * Whether a translation's recalls let it apply. A translation may only recall what the source it will be read
  * next to recalls: the approved source edit when there is one, the stored source otherwise. Dropping a recall
  * is allowed and noted.
@@ -184,7 +125,7 @@ const checkTranslationRecalls = (
     });
     return false;
   }
-  const dropped = droppedRecallIssue(change, allowedRecalls, context.localSurvey);
+  const dropped = droppedRecallIssue(change, allowedRecalls, context.nameRecall);
   if (dropped) context.issues.push(dropped);
   return true;
 };
@@ -247,7 +188,9 @@ const buildCellChange = ({
     isSource: mapping.isDefault,
   };
 
-  if (isTranslationPathLocked(localSurvey, persistedSurvey, text.path, textKey)) {
+  if (
+    isTranslationPathLocked(localSurvey, persistedSurvey, text.path, textKey, context.unlockedOptionTexts)
+  ) {
     pushIssue(issues, {
       code: "translation_locked",
       row: row.row,
@@ -367,111 +310,6 @@ const finaliseLanguages = (
   };
 };
 
-const addValidationLanguages = (
-  survey: TSurvey,
-  languages: TTranslationsPreviewLanguage[],
-  workspaceId: string
-): void => {
-  for (const language of languages) {
-    if (language.status === "add-to-survey" && language.workspaceLanguage) {
-      survey.languages.push({ enabled: true, default: false, language: language.workspaceLanguage });
-    } else if (language.status === "create-in-workspace") {
-      // A stub with the create's canonical code, so duplicate labels in a language the user is about to
-      // create are checked too. The real language replaces it at Apply.
-      survey.languages.push({
-        enabled: true,
-        default: false,
-        language: {
-          id: `new-${language.canonicalCode}`,
-          code: language.canonicalCode,
-          alias: null,
-          workspaceId,
-          createdAt: new Date(0),
-          updatedAt: new Date(0),
-        },
-      });
-    }
-  }
-};
-
-/** Validate the result the same way the editor's Save does, so a duplicate label is reported in time. */
-const duplicateKey = (issue: TTranslationsIssue): string =>
-  `${String(issue.params?.elementId ?? "")}:${String(issue.params?.list ?? "")}:${issue.language ?? ""}`;
-
-const applyValidationChanges = (survey: TSurvey, changes: TTranslationsPreviewChange[]): void => {
-  for (const change of changes) {
-    setTranslationAtPathMutable(survey, change.path, change.textKey, change.next, change.defaultValue);
-  }
-};
-
-const validateDuplicateLabels = (
-  localSurvey: TSurvey,
-  finalLanguages: TTranslationsPreviewLanguage[],
-  translationChanges: TTranslationsPreviewChange[],
-  sourceChanges: TTranslationsPreviewChange[],
-  issues: TTranslationsIssue[]
-): void => {
-  const changedLanguages = new Set(translationChanges.map(({ textKey }) => textKey));
-  const sourceLanguages = new Set(sourceChanges.map(({ textKey }) => textKey));
-  if (changedLanguages.size === 0 && sourceLanguages.size === 0) return;
-
-  const validationSurvey = structuredClone(localSurvey);
-  addValidationLanguages(validationSurvey, finalLanguages, localSurvey.workspaceId);
-  if (validationSurvey.languages.length > localSurvey.languages.length) {
-    addMultiLanguageLabels(validationSurvey, extractLanguageCodes(validationSurvey.languages));
-  }
-  applyValidationChanges(validationSurvey, translationChanges);
-  issues.push(...duplicateLabelsFor(validationSurvey, changedLanguages));
-
-  // A source edit is only applied when the user ticks its checkbox, but it can create a duplicate in
-  // the default language just like a translation can. Warn only about duplicates it would introduce,
-  // so the message can say that the source update is the cause.
-  if (sourceLanguages.size === 0) return;
-  const baseline = new Set(duplicateLabelsFor(validationSurvey, sourceLanguages).map(duplicateKey));
-  applyValidationChanges(validationSurvey, sourceChanges);
-  for (const issue of duplicateLabelsFor(validationSurvey, sourceLanguages)) {
-    if (baseline.has(duplicateKey(issue))) continue;
-    issues.push({ ...issue, params: { ...issue.params, source: 1 } });
-  }
-};
-
-/** Issues about how a cell was cleaned before it was applied: they only matter for a cell that is applied. */
-const CLEANED_CELL_CODES = new Set<TTranslationsIssue["code"]>([
-  "formatting_stripped",
-  "script_stripped",
-  "link_stripped",
-  "markup_escaped",
-]);
-
-/**
- * Drop the cleaning notes of cells that change nothing (unchanged, skipped, or empty): the preview lists them
- * under the cells it applies, so a note without its change would read as if something had been applied.
- */
-const keepCleanedIssuesOfChanges = (
-  issues: TTranslationsIssue[],
-  changes: readonly TTranslationsPreviewChange[]
-): TTranslationsIssue[] => {
-  const changed = new Set(changes.map(({ row, column }) => `${row}\u0000${column}`));
-  return issues.filter(
-    (issue) =>
-      !CLEANED_CELL_CODES.has(issue.code) ||
-      issue.row === undefined ||
-      changed.has(`${issue.row}\u0000${issue.language ?? ""}`)
-  );
-};
-
-/**
- * When the survey's default language changed since the download, the file's Info sheet, its default column
- * and the column of the new default all disagree with the survey. One message says so; the three it would
- * otherwise show name file internals.
- */
-const collapseDefaultLanguageIssues = (issues: TTranslationsIssue[]): TTranslationsIssue[] =>
-  issues.filter(
-    (issue) =>
-      !(issue.code === "info_mismatch" && issue.params?.field === "default") &&
-      !(issue.code === "language_skipped" && issue.params?.reason === "survey_default")
-  );
-
 /**
  * What the file would change in `localSurvey`: source changes, translation changes, new languages, and
  * every reason a row or column is skipped. Throws `TranslationsPreviewError` when the file is not this
@@ -485,6 +323,7 @@ export const buildTranslationsPreview = ({
   canManageWorkspace,
   fallbackDefault,
   includeSource,
+  unlockedOptionTexts = [],
 }: {
   localSurvey: TSurvey;
   persistedSurvey: TSurvey;
@@ -494,6 +333,8 @@ export const buildTranslationsPreview = ({
   fallbackDefault: string;
   /** Whether the preview's source edits are approved: a translation's recalls are checked against them. */
   includeSource: boolean;
+  /** The option texts the editor unlocked on a published survey (ADR 0069). */
+  unlockedOptionTexts?: readonly TUnlockedOptionText[];
 }): TTranslationsPreview => {
   const issues: TTranslationsIssue[] = [...read.issues];
   const { languages, defaultMatches } = buildLanguageMappings({
@@ -514,6 +355,8 @@ export const buildTranslationsPreview = ({
     defaultMatches,
     fallbackDefault,
     fileFallback: read.fallbackDefault,
+    unlockedOptionTexts,
+    nameRecall: createRecallNamer(localSurvey),
   };
   const { sourceChanges, translationChanges } = buildChanges(context, index, includeSource);
   // A workbook from another survey shares the welcome card, whose Locator has no id to tell surveys apart,
@@ -551,7 +394,11 @@ export const buildTranslationsPreview = ({
     languages: finalised.finalLanguages,
     sourceChanges,
     translationChanges,
-    issues: keepCleanedIssuesOfChanges(finalised.issues, [...sourceChanges, ...translationChanges]),
+    // Source edits are applied only when approved: until then their cleaning notes describe nothing Apply does.
+    issues: keepCleanedIssuesOfChanges(finalised.issues, [
+      ...(includeSource ? sourceChanges : []),
+      ...translationChanges,
+    ]),
     counts,
     hasChanges:
       translationChanges.length > 0 ||

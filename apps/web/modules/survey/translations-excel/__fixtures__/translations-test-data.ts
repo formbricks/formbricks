@@ -1,4 +1,5 @@
 import type { Language } from "@formbricks/database/prisma-browser";
+import type { TUnlockedOptionText } from "@formbricks/types/surveys/published-lock";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { createIcuTranslate } from "@/modules/survey/excel-export/__fixtures__/translate";
 import { EVERY_TEXT_SURVEY } from "@/modules/survey/lib/__fixtures__/every-text-survey";
@@ -71,6 +72,7 @@ export const previewOf = (
     canManageWorkspace = false,
     fallbackDefault = "Please specify",
     includeSource = false,
+    unlockedOptionTexts = [] as TUnlockedOptionText[],
   }: {
     localSurvey?: TSurvey;
     persistedSurvey?: TSurvey;
@@ -78,6 +80,7 @@ export const previewOf = (
     canManageWorkspace?: boolean;
     fallbackDefault?: string;
     includeSource?: boolean;
+    unlockedOptionTexts?: TUnlockedOptionText[];
   } = {}
 ) =>
   buildTranslationsPreview({
@@ -88,4 +91,5 @@ export const previewOf = (
     canManageWorkspace,
     fallbackDefault,
     includeSource,
+    unlockedOptionTexts,
   });

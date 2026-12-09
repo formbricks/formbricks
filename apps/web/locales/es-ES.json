@@ -6377,7 +6377,7 @@
             "locator_missing": "Fila {row}: la celda del localizador está vacía, por lo que se ha omitido la fila.",
             "locator_unknown": "Fila {row}: ningún texto de esta encuesta tiene este localizador, por lo que se ha omitido la fila.",
             "markup_escaped": "Fila {row} ({language}): el HTML de un campo de texto sin formato se ha mostrado como texto.",
-            "recall_dropped": "La fila {row} ({language}) ya no muestra {recalls}. Vuelve a añadir la referencia en el editor si debe aparecer en la traducción.",
+            "recall_dropped": "La fila {row} ({language}) no muestra {recalls}, que sí aparece en el texto predeterminado. Añade la referencia en el editor si debe aparecer en la traducción.",
             "recall_tokens_changed": "Fila {row} ({language}): ha cambiado un token de recuperación de datos; se ha omitido la celda.",
             "removed_language": "{code} no tiene ninguna columna en el archivo; se ha dejado sin cambios.",
             "script_stripped": "Fila {row} ({language}): se ha eliminado el contenido de un script.",

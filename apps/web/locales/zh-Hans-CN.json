@@ -6377,7 +6377,7 @@
             "locator_missing": "第 {row} 行：定位标识单元格为空，因此已跳过该行。",
             "locator_unknown": "第 {row} 行：问卷中没有任何文本使用此定位标识，因此已跳过该行。",
             "markup_escaped": "第 {row} 行（{language}）：纯文本字段中的 HTML 已按文本显示。",
-            "recall_dropped": "第 {row} 行（{language}）不再显示 {recalls}。如果译文应显示这些引用内容，请在编辑器中重新添加。",
+            "recall_dropped": "第 {row} 行（{language}）未显示默认文本中包含的 {recalls}。如果译文需要显示这些引用信息，请在编辑器中添加。",
             "recall_tokens_changed": "第 {row} 行（{language}）：一个回引标记发生了变化；已跳过该单元格。",
             "removed_language": "文件中没有 {code} 对应的列；已保持不变。",
             "script_stripped": "第 {row} 行（{language}）：已移除脚本内容。",

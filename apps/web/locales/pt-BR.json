@@ -6377,7 +6377,7 @@
             "locator_missing": "Linha {row}: a célula do localizador está vazia, então a linha foi ignorada.",
             "locator_unknown": "Linha {row}: nenhum texto desta pesquisa tem este localizador, então a linha foi ignorada.",
             "markup_escaped": "Linha {row} ({language}): o HTML em um campo de texto simples foi exibido como texto.",
-            "recall_dropped": "A linha {row} ({language}) não mostra mais {recalls}. Adicione a referência novamente no editor se ela precisar aparecer na tradução.",
+            "recall_dropped": "A linha {row} ({language}) não exibe {recalls}, que aparece no texto padrão. Adicione a referência no editor se ela também deve aparecer na tradução.",
             "recall_tokens_changed": "Linha {row} ({language}): um token de referência foi alterado; a célula foi ignorada.",
             "removed_language": "{code} não tem uma coluna no arquivo; foi mantido sem alterações.",
             "script_stripped": "Linha {row} ({language}): o conteúdo de script foi removido.",

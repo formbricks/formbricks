@@ -6377,7 +6377,7 @@
             "locator_missing": "Satır {row}: konum belirteci hücresi boş olduğu için satır atlandı.",
             "locator_unknown": "Satır {row}: bu anketteki hiçbir metinde bu konum belirteci bulunmadığı için satır atlandı.",
             "markup_escaped": "Satır {row} ({language}): düz metin alanındaki HTML, metin olarak gösterildi.",
-            "recall_dropped": "{row}. satır ({language}) artık {recalls} öğelerini göstermiyor. Çeviride gösterilmeleri gerekiyorsa bu öğeleri düzenleyicide yeniden ekle.",
+            "recall_dropped": "{row}. satır ({language}), varsayılan metinde yer alan {recalls} öğelerini göstermiyor. Çeviride de görünmesi gerekiyorsa geri çağırma öğesini düzenleyicide ekle.",
             "recall_tokens_changed": "Satır {row} ({language}): bir geri çağırma belirteci değişti; hücre atlandı.",
             "removed_language": "Dosyada {code} için sütun yok; değiştirilmeden bırakıldı.",
             "script_stripped": "Satır {row} ({language}): betik içeriği kaldırıldı.",

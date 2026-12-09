@@ -6377,7 +6377,7 @@
             "locator_missing": "{row}. sor: a helyazonosítót tartalmazó cella üres, ezért a sor kihagyásra került.",
             "locator_unknown": "{row}. sor: a kérdőív egyetlen szövegéhez sem tartozik ez a helyazonosító, ezért a sor kihagyásra került.",
             "markup_escaped": "{row}. sor ({language}): az egyszerű szöveges mezőben található HTML-kód szövegként került megjelenítésre.",
-            "recall_dropped": "A(z) {row}. sor ({language}) már nem jeleníti meg a következő visszahivatkozásokat: {recalls}. Kérjük, adja hozzá ismét a visszahivatkozást a szerkesztőben, amennyiben annak szerepelnie kell a fordításban.",
+            "recall_dropped": "A(z) {row}. sor ({language}) nem jeleníti meg az alapértelmezett szövegben szereplő következő visszahivatkozásokat: {recalls}. Amennyiben a fordításban is meg kívánja jeleníteni a visszahivatkozást, kérjük, adja hozzá a szerkesztőben.",
             "recall_tokens_changed": "{row}. sor ({language}): egy visszahivatkozási token megváltozott; a cella kihagyásra került.",
             "removed_language": "A(z) {code} nyelvhez nem tartozik oszlop a fájlban; a nyelv változatlan maradt.",
             "script_stripped": "{row}. sor ({language}): a szkripttartalom eltávolításra került.",

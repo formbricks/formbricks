@@ -6377,7 +6377,7 @@
             "locator_missing": "Row {row}: the Locator cell is empty, so the row was skipped.",
             "locator_unknown": "Row {row}: no text of this survey has this Locator, so the row was skipped.",
             "markup_escaped": "Row {row} ({language}): HTML in a plain field was shown as text.",
-            "recall_dropped": "Row {row} ({language}) no longer shows {recalls}. Add the recall back in the editor if the translation should show it.",
+            "recall_dropped": "Row {row} ({language}) does not show {recalls}, which the default text shows. Add the recall in the editor if the translation should show it.",
             "recall_tokens_changed": "Row {row} ({language}): a recall token changed; the cell was skipped.",
             "removed_language": "{code} has no column in the file; it was left unchanged.",
             "script_stripped": "Row {row} ({language}): script content was removed.",

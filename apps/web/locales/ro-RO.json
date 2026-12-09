@@ -6377,7 +6377,7 @@
             "locator_missing": "Rândul {row}: celula localizatorului este goală, așa că rândul a fost omis.",
             "locator_unknown": "Rândul {row}: niciun text din acest sondaj nu are acest localizator, așa că rândul a fost omis.",
             "markup_escaped": "Rândul {row} ({language}): codul HTML dintr-un câmp de text simplu a fost afișat ca text.",
-            "recall_dropped": "Rândul {row} ({language}) nu mai afișează {recalls}. Adaugă din nou referința în editor dacă traducerea ar trebui să o afișeze.",
+            "recall_dropped": "Rândul {row} ({language}) nu afișează {recalls}, deși textul implicit include această referință. Adaugă referința în editor dacă ar trebui să apară în traducere.",
             "recall_tokens_changed": "Rândul {row} ({language}): un token de inserare a unui răspuns anterior a fost modificat; celula a fost omisă.",
             "removed_language": "Limba {code} nu are o coloană în fișier; a fost lăsată neschimbată.",
             "script_stripped": "Rândul {row} ({language}): conținutul de tip script a fost eliminat.",
