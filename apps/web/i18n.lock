@@ -4937,6 +4937,7 @@ checksums:
     workspace/surveys/edit/let_people_upload_up_to_25_files_at_the_same_time: 44110eeba2b63049a84d69927846ea3c
     workspace/surveys/edit/limit_the_maximum_file_size: 6ae5944fe490b9acdaaee92b30381ec0
     workspace/surveys/edit/limit_upload_file_size_to_mb: 6f1e25f7488c195d55e1a0cedb6ee587
+    workspace/surveys/edit/link_show_as_button: 978f52cd8630a6af44349f02c55cc08f
     workspace/surveys/edit/link_survey_description: f45569b5e6b78be6bc02bc6a46da948b
     workspace/surveys/edit/link_target: aef9f94fd5634242473a34bf160433da
     workspace/surveys/edit/link_web_address: 8200c20a7a709be2964220050baccc6f

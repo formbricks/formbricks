@@ -5108,6 +5108,7 @@
         "let_people_upload_up_to_25_files_at_the_same_time": "Permitir que as pessoas carreguem até 25 ficheiros ao mesmo tempo.",
         "limit_the_maximum_file_size": "Limitar o tamanho máximo de ficheiro para carregamentos.",
         "limit_upload_file_size_to_mb": "Limitar o tamanho do ficheiro carregado a <fileSizeInput /> MB",
+        "link_show_as_button": "Mostrar como botão",
         "link_survey_description": "Partilha um link para uma página de inquérito ou incorpora-o numa página web ou email.",
         "link_target": "Liga a",
         "link_web_address": "Um endereço Web",
