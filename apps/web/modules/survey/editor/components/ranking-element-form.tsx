@@ -214,15 +214,14 @@ export const RankingElementForm = ({
         )}
       </div>
 
-      <CarryForwardSelect
-        localSurvey={localSurvey}
-        element={element}
-        elementIdx={elementIdx}
-        updateElement={updateElement}
-      />
-
       <div className="mt-3">
         <Label htmlFor="choices">{t("workspace.surveys.edit.options")}</Label>
+        <CarryForwardSelect
+          localSurvey={localSurvey}
+          element={element}
+          elementIdx={elementIdx}
+          updateElement={updateElement}
+        />
         <div className="mt-2" id="choices">
           <DndContext
             id="ranking-choices"
