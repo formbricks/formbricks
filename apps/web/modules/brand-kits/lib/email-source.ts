@@ -6,13 +6,14 @@ import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { sanitizeThemeStyling } from "@formbricks/types/styling-values";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 import { type TBrandKitEmail, toBrandKitEmail } from "../email-style";
+import type { TEmailStyleKit } from "./resolve-email-style";
 
 /**
  * What server code building an email reads of a brand kit (ADR 0098): its survey look, which an email
  * style field left unset follows (theme values that could add CSS dropped, ENG-2950), and the email style
- * with every field named. The email style resolver turns it into the email's props.
+ * with every field named. What `resolveEmailStyle` takes as its kit.
  */
-export type TBrandKitEmailSource = {
+export type TBrandKitEmailSource = TEmailStyleKit & {
   id: string;
   styling: TWorkspaceStyling;
   logo: TLogo | null;

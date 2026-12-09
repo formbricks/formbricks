@@ -66,4 +66,10 @@ describe("getEmailFooterVisibleLength", () => {
   test("counts an entity as the one character it shows", () => {
     expect(getEmailFooterVisibleLength("<p>A &amp; B&nbsp;&#169;&#x41;</p>")).toBe(8);
   });
+
+  // As the footer editor's counter counts (ENG-7913): the JS length of its text, no line breaks.
+  test("counts as the editor does: line breaks don't count, a character outside the BMP counts two", () => {
+    expect(getEmailFooterVisibleLength("<p>Acme</p>\n<p>Inc.<br />\r\nSince</p>")).toBe(13);
+    expect(getEmailFooterVisibleLength("<p>😀 &#128512;&#x1F600;</p>")).toBe("😀 😀😀".length);
+  });
 });

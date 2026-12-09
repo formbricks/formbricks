@@ -95,13 +95,24 @@ export const mergeBrandKitEmail = (
 /** The named entities a sanitized footer can hold; any other `&name;` is plain text. */
 const NAMED_ENTITIES = new Set(["amp", "lt", "gt", "quot", "apos", "nbsp"]);
 
+/** The text an entity stands for; an unknown name or an invalid code point stays as written. */
+const decodeEntity = (entity: string, name: string): string => {
+  if (!name.startsWith("#")) return NAMED_ENTITIES.has(name.toLowerCase()) ? "_" : entity;
+  const codePoint =
+    name[1] === "x" || name[1] === "X" ? Number.parseInt(name.slice(2), 16) : Number(name.slice(1));
+  return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff
+    ? String.fromCodePoint(codePoint)
+    : entity;
+};
+
 /**
- * How many characters of footer HTML a reader sees: tags dropped, each entity one character. What
- * `BRAND_KIT_EMAIL_FOOTER_TEXT_MAX_LENGTH` bounds.
+ * How many characters of footer text a reader sees, counted as the footer editor's counter counts them
+ * (ENG-7913): the JavaScript length of its text, tags dropped, entities decoded, line breaks not counted.
+ * What `BRAND_KIT_EMAIL_FOOTER_TEXT_MAX_LENGTH` bounds, so a footer the editor shows within the limit is
+ * never refused.
  */
 export const getEmailFooterVisibleLength = (html: string): number =>
   html
     .replaceAll(/<[^>]*>/g, "")
-    .replaceAll(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (entity, name: string) =>
-      name.startsWith("#") || NAMED_ENTITIES.has(name.toLowerCase()) ? "_" : entity
-    ).length;
+    .replaceAll(/[\r\n]/g, "")
+    .replaceAll(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, decodeEntity).length;
