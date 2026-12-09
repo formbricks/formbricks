@@ -164,12 +164,19 @@ describe("prepareV3SurveyPatchInput fills copies only for questions new to the s
         blocks: [wide, asSent(blockB), asSent(blockC), ...targets(count)],
       });
 
-    expect(patch(100).ok).toBe(true);
-    const over = patch(101);
+    // The 2 MiB byte budget runs out after a few dozen targets of 100 copies: the write is refused at
+    // the first target past it, and the same write without that target is accepted.
+    const over = patch(120);
     expect(over.ok).toBe(false);
-    expect(!over.ok && over.validation.invalidParams).toEqual([
-      expect.objectContaining({ name: "blocks.103.elements.0.optionsCopiedFrom", code: "limit_exceeded" }),
-    ]);
+    const refused = !over.ok ? over.validation.invalidParams : [];
+    expect(refused).toEqual([expect.objectContaining({ code: "limit_exceeded" })]);
+    const match = /^blocks\.(\d+)\.elements\.0\.optionsCopiedFrom$/.exec(refused[0]?.name ?? "");
+    expect(match).not.toBeNull();
+    // Blocks 0-2 are the stored ones; target k sits at block k + 3.
+    const firstOver = Number(match?.[1]) - 3;
+    expect(firstOver).toBeGreaterThan(0);
+    expect(patch(firstOver).ok).toBe(true);
+    expect(patch(firstOver + 1).ok).toBe(false);
   });
 
   test("a new question copying from a later one is reported at its optionsCopiedFrom", () => {

@@ -17,8 +17,8 @@ import type { InvalidParam } from "@/app/api/v3/lib/response";
 /**
  * What a v3 survey write fills in for the caller from a shorthand (ENG-7264): the copies a new question
  * asks for with `optionsCopiedFrom`, and the row show-ifs a matrix asks for with `rowsShownIf`. One
- * budget per write, shared by both and checked before anything is built: 10,000 filled items and 8
- * million characters of filled text, both bounded before the workspace is authorized.
+ * budget per write, shared by both and checked before anything is built: 10,000 filled items and 2
+ * MiB of filled JSON, both bounded before the workspace is authorized.
  *
  * Runs on the body as sent, before the schema: a requested fill that cannot happen is reported at the
  * shorthand that asked for it, instead of as the missing options the schema would otherwise blame.
@@ -29,7 +29,7 @@ export type TV3SurveyServerFillResult =
 
 const oneInvalidParam = (issue: TCopiedOptionsIssue | TRowsShownIfIssue): InvalidParam => {
   const name = issue.path.join(".");
-  const reason = issue.message.replace("Copied options: ", "");
+  const reason = "reason" in issue ? issue.reason : issue.message;
   if (issue.sourceId === undefined || issue.kind === "invalid_shape") return { name, reason };
   switch (issue.kind) {
     case "missing_source":

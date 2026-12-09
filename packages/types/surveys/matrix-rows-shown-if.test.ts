@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  MAX_SERVER_FILLED_CHARS,
+  MAX_SERVER_FILLED_BYTES,
   MAX_SERVER_FILLED_OPTIONS,
   createServerFillBudget,
 } from "./copied-options-fill";
@@ -150,7 +150,7 @@ describe("rowsShownIf (ENG-7264)", () => {
 
   test("counts every expanded row against the shared budget as it plans", () => {
     const planned = planMatrixRowsShownIf([blockOf(usage, rating())], {
-      budget: { remaining: 1, remainingChars: MAX_SERVER_FILLED_CHARS },
+      budget: { remaining: 1, remainingBytes: MAX_SERVER_FILLED_BYTES },
     });
 
     expect(planned.ok).toBe(false);
@@ -163,12 +163,12 @@ describe("rowsShownIf (ENG-7264)", () => {
 
   test("refuses rows whose show-if text passes the character budget, however few rows they are", () => {
     const planned = planMatrixRowsShownIf([blockOf(usage, rating())], {
-      budget: { remaining: MAX_SERVER_FILLED_OPTIONS, remainingChars: 100 },
+      budget: { remaining: MAX_SERVER_FILLED_OPTIONS, remainingBytes: 100 },
     });
 
     expect(planned.ok).toBe(false);
     expect(!planned.ok && planned.issues[0]).toMatchObject({ kind: "fill_limit" });
-    expect(!planned.ok && planned.issues[0].message).toContain("million characters");
+    expect(!planned.ok && planned.issues[0].message).toContain("2 MiB");
   });
 
   test("charges the column id its rows repeat as it serializes, escape characters included", () => {
@@ -190,7 +190,7 @@ describe("rowsShownIf (ENG-7264)", () => {
     };
 
     const planned = planMatrixRowsShownIf([blockOf(source, follows)], {
-      budget: { remaining: MAX_SERVER_FILLED_OPTIONS, remainingChars: 1_000 },
+      budget: { remaining: MAX_SERVER_FILLED_OPTIONS, remainingBytes: 1_000 },
     });
 
     expect(planned.ok).toBe(false);
@@ -215,7 +215,7 @@ describe("rowsShownIf (ENG-7264)", () => {
     };
 
     const planned = planMatrixRowsShownIf([blockOf(source, follows)], {
-      budget: { remaining: MAX_SERVER_FILLED_OPTIONS, remainingChars: 1_500 },
+      budget: { remaining: MAX_SERVER_FILLED_OPTIONS, remainingBytes: 1_500 },
     });
 
     expect(planned.ok).toBe(false);
@@ -240,7 +240,7 @@ describe("rowsShownIf (ENG-7264)", () => {
     };
 
     const planned = planMatrixRowsShownIf([blockOf(source, follows)], {
-      budget: { remaining: MAX_SERVER_FILLED_OPTIONS, remainingChars: 1_500 },
+      budget: { remaining: MAX_SERVER_FILLED_OPTIONS, remainingBytes: 1_500 },
     });
 
     expect(planned.ok).toBe(false);

@@ -1,9 +1,9 @@
 import {
-  RESERVED_OPTION_IDS,
   type TCopiedOptionsIssue,
   type TPositioned,
   canHaveCopiedOptions,
   collectElements,
+  copiedOptionsIssue,
   copyOptionsFrom,
   getCopiedOptionsIssues,
   getCopyableOptions,
@@ -14,9 +14,8 @@ import {
 /**
  * The copies a write asks the server to write for the caller (ENG-7264), as a plan and a build.
  *
- * A caller sends one line ("copy this question's options") where it used to write every copied option
- * and its "picked in the source" show-if by hand. The reserved `other` / `none` it did send stay, after
- * the copies, as on a copy made in the editor.
+ * A caller sends one line ("copy this question's options") and leaves `choices` out, where it used to
+ * write every copied option and its "picked in the source" show-if by hand.
  *
  * Plan first ({@link planRequestedCopiedOptions}), build after ({@link applyCopiedOptionsPlan}): a
  * write that also fills `rowsShownIf` checks both plans against the one budget in
@@ -32,18 +31,12 @@ const isRecord = (value: unknown): value is TRecord =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 /**
- * Whether a question asks the server to write its copies (ENG-7264): it names a source but sends no
- * option of its own beyond the reserved `other` / `none`. A question that sends any other option has
- * set its options up already, by hand or by an earlier write, and is left exactly as sent: filling
- * runs on every write, so it must never re-copy a question a person has since edited.
+ * Whether a question asks the server to write its copies (ENG-7264): it names a source and leaves
+ * `choices` out. A question that sends any options, the reserved `other` / `none` alone included, has
+ * set them up itself and is stored exactly as sent, as before the server filled copies: filling runs on
+ * every write, so it must never re-copy a question a person has since edited.
  */
-const asksForCopies = (element: TRecord): boolean => {
-  if (element.choices === undefined) return true;
-  if (!Array.isArray(element.choices)) return false;
-  return element.choices.every(
-    (option) => isRecord(option) && typeof option.id === "string" && RESERVED_OPTION_IDS.has(option.id)
-  );
-};
+const asksForCopies = (element: TRecord): boolean => element.choices === undefined;
 
 /**
  * Most options one write may have the server fill in for the caller: copied options here, and the row
@@ -55,37 +48,54 @@ const asksForCopies = (element: TRecord): boolean => {
 export const MAX_SERVER_FILLED_OPTIONS = 10_000;
 
 /**
- * Most copied option text and row show-if text one write may have the server fill in, counted in
- * characters of the serialized JSON it repeats. The item count alone does not bound memory: each copy
- * repeats its source option's label, and each row show-if repeats the source matrix's element id and the
- * column id. A 2 MiB body can carry one very long label or id and then ask for 10,000 repeats of it,
- * which without this bound is gigabytes. Eight million characters is far past a real questionnaire (a
- * 500-option list copied into 20 questions is under 3 million) and, at up to four bytes per UTF-8
- * character plus the objects around them, keeps one authenticated write to a few tens of megabytes; it
- * runs while the body is parsed, before authorization (ENG-7264).
+ * Most bytes of copied options and row show-ifs one write may have the server fill in, counted as the
+ * UTF-8 of the JSON it writes. The item count alone does not bound size: each copy repeats its source
+ * option's label, and each row show-if repeats the source matrix's element id and the column id, so a
+ * long label or id asked for 10,000 times is gigabytes. 2 MiB keeps what the write stores saveable in the
+ * editor: a v3 body (`DEFAULT_REQUEST_BODY_LIMIT_BYTES`, 2 MiB) plus this fill plus 1 MiB for what the
+ * editor adds stays inside its save cap (`SURVEY_SAVE_MAX_BODY_BYTES`, 5 MiB), which
+ * `apps/web/app/api/v3/surveys/server-fill.test.ts` holds. That is still about 5,000 copies, a 250-brand
+ * list copied into 20 questions; it runs while the body is parsed, before authorization (ENG-7264).
  */
-export const MAX_SERVER_FILLED_CHARS = 8_000_000;
+export const MAX_SERVER_FILLED_BYTES = 2 * 1024 * 1024;
 
 /**
- * What is left of {@link MAX_SERVER_FILLED_OPTIONS} and {@link MAX_SERVER_FILLED_CHARS} in one write;
+ * What is left of {@link MAX_SERVER_FILLED_OPTIONS} and {@link MAX_SERVER_FILLED_BYTES} in one write;
  * the fills of one write share both.
  */
-export type TServerFillBudget = { remaining: number; remainingChars: number };
+export type TServerFillBudget = { remaining: number; remainingBytes: number };
 
 export const createServerFillBudget = (): TServerFillBudget => ({
   remaining: MAX_SERVER_FILLED_OPTIONS,
-  remainingChars: MAX_SERVER_FILLED_CHARS,
+  remainingBytes: MAX_SERVER_FILLED_BYTES,
 });
 
 /**
- * Characters of one filled item beyond the text it repeats: the "picked in the source" show-if it
- * carries. Sized for the larger of the two literals (a matrix row show-if, about 270 with empty ids), so
- * the character budget stays an upper bound on what the build writes.
+ * Bytes of one filled item beyond the text it repeats: the "picked in the source" show-if it carries.
+ * Sized for the larger of the two literals (a matrix row show-if, about 270 with empty ids), so the byte
+ * budget stays an upper bound on what the build writes.
  */
-export const FILLED_ITEM_OVERHEAD_CHARS = 320;
+export const FILLED_ITEM_OVERHEAD_BYTES = 320;
 
-/** The character limit as the error messages say it: whole millions. */
-export const formatFilledCharsLimit = (): string => `${String(MAX_SERVER_FILLED_CHARS / 1_000_000)} million`;
+/** The byte limit as the error messages say it. */
+export const formatFilledBytesLimit = (): string => `${String(MAX_SERVER_FILLED_BYTES / (1024 * 1024))} MiB`;
+
+/** UTF-8 length of a value's JSON, without encoding it: what the fill stores for it. */
+export const jsonByteLength = (value: unknown): number => {
+  // `JSON.stringify` returns undefined for undefined, though its type says string.
+  const json = JSON.stringify(value) as string | undefined;
+  if (json === undefined) return 0;
+  let bytes = json.length;
+  for (let index = 0; index < json.length; index++) {
+    const code = json.charCodeAt(index);
+    // A UTF-16 unit below 0x80 is one byte; below 0x800 two; any other three, and a surrogate pair
+    // (two units, four bytes) is counted as two units of two each.
+    if (code >= 0xd800 && code <= 0xdfff) bytes += 1;
+    else if (code >= 0x800) bytes += 2;
+    else if (code >= 0x80) bytes += 1;
+  }
+  return bytes;
+};
 
 export interface TFillCopiedOptionsSettings {
   /**
@@ -143,7 +153,7 @@ const sizeOf = (state: TPlanningState, element: TRecord | undefined): number => 
   // Each copy repeats the option in its show-if too, which names its id a second time: charge that
   // copy of the id as it serializes, so a long or escape-heavy option id cannot ride in uncharged.
   const size = getCopyableOptions(element).reduce(
-    (total, option) => total + JSON.stringify(option).length + JSON.stringify(option.id).length,
+    (total, option) => total + jsonByteLength(option) + jsonByteLength(option.id),
     0
   );
   if (typeof element.id === "string") state.sizes.set(element.id, size);
@@ -169,31 +179,24 @@ const planOneTarget = (target: TPositioned, state: TPlanningState): TPlanTargetR
   const { blockIndex, elementIndex, element } = target;
   const sourceId = getOptionsCopiedFrom(element) as string;
   const path = ["blocks", blockIndex, "elements", elementIndex, "optionsCopiedFrom"];
-  const lead = `Copied options: question ${String(elementIndex + 1)} of block ${String(blockIndex + 1)} copies its options from "${sourceId}"`;
-  const refuse = (message: string): TPlanTargetResult => ({
+  const lead = `question ${String(elementIndex + 1)} of block ${String(blockIndex + 1)} copies its options from "${sourceId}"`;
+  const refuse = (reason: string): TPlanTargetResult => ({
     ok: false,
-    issue: { kind: "fill_limit", path, sourceId, message },
+    issue: copiedOptionsIssue("fill_limit", path, sourceId, reason),
   });
 
   const count = countOf(state, state.byId.get(sourceId));
   if (count === 0) {
-    // A question that sends its own (reserved) options is stored as sent, as before copies were filled:
-    // there is nothing to add. One that sends none has no options at all.
-    if (!Array.isArray(element.choices)) {
-      return {
-        ok: false,
-        issue: { kind: "no_options", path, sourceId, message: `${lead}, which has no options to copy yet` },
-      };
-    }
-    settle(state, element, 0, 0);
-    return { ok: true };
+    return {
+      ok: false,
+      issue: copiedOptionsIssue("no_options", path, sourceId, `${lead}, which has no options to copy yet`),
+    };
   }
-  // The copies and the question's own (reserved) options together are what a later PATCH echoing this
-  // question sends back: past the request's per-array cap, it could not (ENG-7264).
-  const fixedCount = Array.isArray(element.choices) ? element.choices.length : 0;
-  if (count + fixedCount > state.maxChoicesPerElement) {
+  // The copies are what a later PATCH echoing this question sends back: past the request's per-array
+  // cap, it could not (ENG-7264).
+  if (count > state.maxChoicesPerElement) {
     return refuse(
-      `${lead}, but that would give it ${String(count + fixedCount)} options and one question may have at most ${String(state.maxChoicesPerElement)}; write some of these options yourself or split the question`
+      `${lead}, but that would give it ${String(count)} options and one question may have at most ${String(state.maxChoicesPerElement)}; write some of these options yourself or split the question`
     );
   }
   state.budget.remaining -= count;
@@ -205,11 +208,10 @@ const planOneTarget = (target: TPositioned, state: TPlanningState): TPlanTargetR
   // Each copy repeats the source's option text and the source's id (in its "picked in the source"
   // show-if), so a long or escape-heavy id or label is amplified once per copy.
   const size = sizeOf(state, state.byId.get(sourceId));
-  state.budget.remainingChars -=
-    size + count * (JSON.stringify(sourceId).length + FILLED_ITEM_OVERHEAD_CHARS);
-  if (state.budget.remainingChars < 0) {
+  state.budget.remainingBytes -= size + count * (jsonByteLength(sourceId) + FILLED_ITEM_OVERHEAD_BYTES);
+  if (state.budget.remainingBytes < 0) {
     return refuse(
-      `${lead}, but one write may have the server fill in at most ${formatFilledCharsLimit()} characters of copied options; write these options yourself or split the change`
+      `${lead}, but one write may have the server fill in at most ${formatFilledBytesLimit()} of copied options; write these options yourself or split the change`
     );
   }
   // The filled question's options are the source's content (a copy carries it, not the source's own

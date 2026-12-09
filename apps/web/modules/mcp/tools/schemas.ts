@@ -3,6 +3,10 @@ import { SURVEY_STRUCTURE_ID_RULE, ZId } from "@formbricks/types/common";
 import { ZCustomCssScope } from "@formbricks/types/custom-css";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import {
+  MAX_SERVER_FILLED_OPTIONS,
+  formatFilledBytesLimit,
+} from "@formbricks/types/surveys/copied-options-fill";
+import {
   ZSurveyCesElement,
   ZSurveyCsatElement,
   ZSurveyRatingElement,
@@ -26,6 +30,7 @@ import {
   ZV3FeedbackRecordUpdateBodyFields,
 } from "@/app/api/v3/feedbackRecords/lib/schemas";
 import type { TV3FeedbackRecord } from "@/app/api/v3/feedbackRecords/lib/serializers";
+import { V3_REQUEST_ARRAY_MAX_ITEMS } from "@/app/api/v3/lib/array-budget";
 import { lengthBoundedArray } from "@/app/api/v3/lib/bounded-array";
 import { ZV3SurveyEmbeddedField } from "@/app/api/v3/surveys/embedded-fields";
 import { ZV3SurveyGenerateBody } from "@/app/api/v3/surveys/generate/schemas";
@@ -375,11 +380,11 @@ const SURVEY_BLOCKS_DESCRIPTION = [
   '`doesNotIncludeAllOf` with option ids ("was ranked").',
   'Copied options ("only the brands you know"): a single select, multi select or ranking may set',
   "`optionsCopiedFrom` to the id of an earlier choice element (earlier block, or above it in the same block), and",
-  "a picture selection to an earlier picture selection. Leave `choices` out (or send only the fixed `other` /",
-  "`none` options) and the server writes the copies for a question this write adds (create_survey, patch_survey",
-  "and edit_survey_blocks alike); a question already in the survey, or one that sends any other option, is left",
-  "as sent. One write may have the server fill at most 10,000 options in all and 8 million characters of",
-  "copied option text, and one question at most 1,000 options. A copy keeps the",
+  "a picture selection to an earlier picture selection. Leave `choices` out and the server writes the copies for a",
+  "question this write adds (create_survey, patch_survey and edit_survey_blocks alike); a question already in the",
+  "survey, or one that sends any `choices` (the fixed `other` / `none` alone included), is left as sent.",
+  `One write may have the server fill at most ${MAX_SERVER_FILLED_OPTIONS.toLocaleString("en-US")} options in all and ${formatFilledBytesLimit()} of`,
+  `copied options, and one question at most ${V3_REQUEST_ARRAY_MAX_ITEMS.toLocaleString("en-US")} options. A copy keeps the`,
   'source option\'s `id` and `code` and carries the show-if "picked in the source":',
   '`{ "connector": "and", "conditions": [{ "leftOperand": { "type": "element", "value": "<source id>" },',
   '"operator": "includesOneOf", "rightOperand": { "type": "static", "value": ["<same option id>"] } }] }`',

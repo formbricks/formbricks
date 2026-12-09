@@ -204,8 +204,19 @@ export type TCopiedOptionsIssue = {
     | "fill_limit";
   path: (string | number)[];
   sourceId: string;
+  /** What is wrong, for an API caller that names the field itself: no area label in front. */
+  reason: string;
+  /** The same, labelled with the area for a message that stands alone (the editor's validation). */
   message: string;
 };
+
+/** One copied-options issue: its `reason`, and the same text labelled as `message`. */
+export const copiedOptionsIssue = (
+  kind: TCopiedOptionsIssue["kind"],
+  path: (string | number)[],
+  sourceId: string,
+  reason: string
+): TCopiedOptionsIssue => ({ kind, path, sourceId, reason, message: `Copied options: ${reason}` });
 
 /**
  * The key of an element's position in the document, as the server fills cache per-element work: one
@@ -256,29 +267,24 @@ export const getCopiedOptionsIssues = (blocks: readonly unknown[]): TCopiedOptio
 
     const path = ["blocks", blockIndex, "elements", elementIndex, "optionsCopiedFrom"];
     const owner = `question ${String(elementIndex + 1)} of block ${String(blockIndex + 1)}`;
-    const lead = `Copied options: ${owner} copies its options from "${sourceId}"`;
+    const lead = `${owner} copies its options from "${sourceId}"`;
     const source = byId.get(sourceId);
+    const issue = (kind: TCopiedOptionsIssue["kind"], reason: string) =>
+      issues.push(copiedOptionsIssue(kind, path, sourceId, reason));
 
     if (!source) {
-      issues.push({ kind: "missing_source", path, sourceId, message: `${lead}, which does not exist` });
+      issue("missing_source", `${lead}, which does not exist`);
     } else if (source.element === element) {
-      issues.push({ kind: "self_source", path, sourceId, message: `${lead}, which is the question itself` });
+      issue("self_source", `${lead}, which is the question itself`);
     } else if (source.flatIndex > flatIndex) {
-      issues.push({
-        kind: "later_source",
-        path,
-        sourceId,
-        message: `${lead}, which is not above it. Options can be copied from earlier blocks and from questions above it on the same page`,
-      });
+      issue(
+        "later_source",
+        `${lead}, which is not above it. Options can be copied from earlier blocks and from questions above it on the same page`
+      );
     } else if (optionKindOf(String(source.element.type)) === null) {
-      issues.push({ kind: "no_options", path, sourceId, message: `${lead}, which has no options to copy` });
+      issue("no_options", `${lead}, which has no options to copy`);
     } else if (!canCopyOptionsBetween(String(source.element.type), String(element.type))) {
-      issues.push({
-        kind: "incompatible_source",
-        path,
-        sourceId,
-        message: `${lead}, but ${INCOMPATIBLE_REASON[targetKind]}`,
-      });
+      issue("incompatible_source", `${lead}, but ${INCOMPATIBLE_REASON[targetKind]}`);
     }
   }
   return issues;

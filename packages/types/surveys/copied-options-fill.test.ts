@@ -1,10 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { getCopiedOptionIds } from "./copied-options";
 import {
-  MAX_SERVER_FILLED_CHARS,
+  MAX_SERVER_FILLED_BYTES,
   MAX_SERVER_FILLED_OPTIONS,
   type TFillCopiedOptionsSettings,
   applyCopiedOptionsPlan,
+  jsonByteLength,
   planRequestedCopiedOptions,
 } from "./copied-options-fill";
 import { fillMissingCodes } from "./fill-missing-codes";
@@ -78,12 +79,11 @@ describe("filling requested copies (ENG-7264)", () => {
     });
   });
 
-  test("keeps the reserved options the caller sent, after the copies", () => {
+  test("leaves a question that sends only the reserved options exactly as sent", () => {
     const none = { id: "none", label: { default: "None of these" } };
-    const blocks = filled([blockOf(sourceMulti, target({ choices: [none] }))]);
+    const blocks = [blockOf(sourceMulti, target({ choices: [none] }))];
 
-    expect(choicesOf(blocks, 0, 1)?.map((option) => option.id)).toEqual(["acme", "globex", "none"]);
-    expect(choicesOf(blocks, 0, 1)?.[2]).toEqual(none);
+    expect(filled(blocks)).toEqual(blocks);
   });
 
   test("leaves a question that already has options of its own exactly as sent", () => {
@@ -155,8 +155,10 @@ describe("filling requested copies (ENG-7264)", () => {
     const source = { ...sourceMulti, choices: manyOptions };
     const targets = Array.from({ length: 1000 }, (_, index) => target({ id: `t${String(index)}` }));
 
+    // Bytes unbounded, so the item count is what is under test.
     const planned = planRequestedCopiedOptions([blockOf(source, ...targets)], {
       maxChoicesPerElement: MAX_OPTIONS_PER_QUESTION,
+      budget: { remaining: MAX_SERVER_FILLED_OPTIONS, remainingBytes: Number.MAX_SAFE_INTEGER },
     });
 
     expect(planned.ok).toBe(false);
@@ -168,7 +170,7 @@ describe("filling requested copies (ENG-7264)", () => {
   });
 
   test("shares one budget across fills of the same write", () => {
-    const budget = { remaining: 3, remainingChars: MAX_SERVER_FILLED_CHARS };
+    const budget = { remaining: 3, remainingBytes: MAX_SERVER_FILLED_BYTES };
     const blocks = [blockOf(sourceMulti, target(), target({ id: "again" }))];
 
     const result = fill(blocks, { budget });
@@ -179,31 +181,24 @@ describe("filling requested copies (ENG-7264)", () => {
   });
 
   test("refuses a question whose copies would take it past the request's per-array cap", () => {
-    const longSource = {
+    const sourceWith = (length: number) => ({
       ...sourceMulti,
-      choices: Array.from({ length: 999 }, (_, index) => ({
+      choices: Array.from({ length }, (_, index) => ({
         id: `opt${String(index)}`,
         label: { default: "Brand" },
       })),
-    };
-    const reserved = [
-      { id: "other", label: { default: "Other" } },
-      { id: "none", label: { default: "None" } },
-    ];
+    });
 
-    // 999 copies + 2 reserved = 1001: stored fine, but a later PATCH echoing it would exceed the cap.
-    const over = fill([blockOf(longSource, target({ choices: reserved }))]);
+    // A later PATCH echoing the question sends every copy back: past the cap, it could not.
+    const over = fill([blockOf(sourceWith(MAX_OPTIONS_PER_QUESTION + 1), target())]);
     expect(!over.ok && over.issues).toEqual([
       expect.objectContaining({ kind: "fill_limit", path: COPIED_FROM(0, 1) }),
     ]);
     expect(!over.ok && over.issues[0].message).toContain(String(MAX_OPTIONS_PER_QUESTION));
 
-    // 998 copies + 2 reserved = 1000 exactly: allowed.
-    const atCap = fill([
-      blockOf({ ...longSource, choices: longSource.choices.slice(0, 998) }, target({ choices: reserved })),
-    ]);
+    const atCap = fill([blockOf(sourceWith(MAX_OPTIONS_PER_QUESTION), target())]);
     expect(atCap.ok).toBe(true);
-    expect(!atCap.ok || choicesOf(atCap.blocks, 0, 1)?.length).toBe(1000);
+    expect(!atCap.ok || choicesOf(atCap.blocks, 0, 1)?.length).toBe(MAX_OPTIONS_PER_QUESTION);
   });
 
   test("refuses copies whose text passes the character budget, however few options they are", () => {
@@ -211,14 +206,14 @@ describe("filling requested copies (ENG-7264)", () => {
       ...sourceMulti,
       choices: [{ id: "acme", label: { default: "x".repeat(5000) } }],
     };
-    const budget = { remaining: MAX_SERVER_FILLED_OPTIONS, remainingChars: 4000 };
+    const budget = { remaining: MAX_SERVER_FILLED_OPTIONS, remainingBytes: 4000 };
 
     const result = fill([blockOf(huge, target())], { budget });
 
     expect(!result.ok && result.issues).toEqual([
       expect.objectContaining({ kind: "fill_limit", path: COPIED_FROM(0, 1) }),
     ]);
-    expect(!result.ok && result.issues[0].message).toContain("million characters");
+    expect(!result.ok && result.issues[0].message).toContain("2 MiB");
   });
 
   test("counts a duplicated question id once, as the build does, so it cannot undercount the budget", () => {
@@ -239,7 +234,7 @@ describe("filling requested copies (ENG-7264)", () => {
     };
     const duplicate = { ...target({ id: "a", optionsCopiedFrom: "b" }) };
     const follower = (id: string) => target({ id, optionsCopiedFrom: "a" });
-    const budget = { remaining: 8, remainingChars: MAX_SERVER_FILLED_CHARS };
+    const budget = { remaining: 8, remainingBytes: MAX_SERVER_FILLED_BYTES };
 
     const planned = planRequestedCopiedOptions(
       [blockOf(wide, narrow, duplicate, follower("c"), follower("d"))],
@@ -265,7 +260,7 @@ describe("filling requested copies (ENG-7264)", () => {
       type: "multipleChoiceMulti",
       choices: [{ id: controlId, label: { default: "X" } }],
     };
-    const budget = { remaining: 10, remainingChars: 4_000 };
+    const budget = { remaining: 10, remainingBytes: 4_000 };
 
     const planned = planRequestedCopiedOptions([blockOf(source, target())], {
       maxChoicesPerElement: MAX_OPTIONS_PER_QUESTION,
@@ -284,7 +279,7 @@ describe("filling requested copies (ENG-7264)", () => {
       type: "multipleChoiceMulti",
       choices: [{ id: "acme", label: { default: "Acme" } }],
     };
-    const budget = { remaining: 10, remainingChars: 1_500 };
+    const budget = { remaining: 10, remainingBytes: 1_500 };
 
     const planned = planRequestedCopiedOptions(
       [blockOf(source, target({ optionsCopiedFrom: controlSourceId }))],
@@ -306,5 +301,20 @@ describe("filling requested copies (ENG-7264)", () => {
     expect(
       getCopiedOptionIds(element(survey, 0, 0), blocks[5].elements[12] as unknown as TElementRecord).size
     ).toBeGreaterThan(0);
+  });
+});
+
+describe("jsonByteLength", () => {
+  test("counts the UTF-8 of the JSON, as stored", () => {
+    for (const value of [
+      "plain",
+      "naïve",
+      "日本語",
+      "emoji 😀",
+      { label: { default: "Ünïcödé 😀" } },
+      'quo"te\n',
+    ]) {
+      expect(jsonByteLength(value)).toBe(new TextEncoder().encode(JSON.stringify(value)).length);
+    }
   });
 });

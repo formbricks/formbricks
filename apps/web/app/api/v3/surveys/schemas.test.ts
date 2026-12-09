@@ -182,7 +182,6 @@ describe("ZV3CreateSurveyBody", () => {
               headline: { "en-US": "Which one is your favourite?" },
               required: true,
               optionsCopiedFrom: "known",
-              choices: [{ id: "none", label: { "en-US": "None of these" } }],
             },
           ],
         },
@@ -194,7 +193,7 @@ describe("ZV3CreateSurveyBody", () => {
     if (source.type !== "multipleChoiceMulti" || target.type !== "multipleChoiceSingle") {
       throw new Error("unexpected element types");
     }
-    expect(target.choices.map((choice) => choice.id)).toEqual([...source.choices.map((c) => c.id), "none"]);
+    expect(target.choices.map((choice) => choice.id)).toEqual(source.choices.map((c) => c.id));
     expect(target.choices[0].showIf).toMatchObject({
       connector: "and",
       conditions: [
@@ -299,7 +298,7 @@ describe("ZV3CreateSurveyBody", () => {
   );
 
   describe("server-fill budget on create (ENG-7264)", () => {
-    // 100 options copied into each target: 100 targets fill exactly MAX_SERVER_FILLED_OPTIONS.
+    // 100 options copied into each target: the 2 MiB byte budget runs out after a few dozen targets.
     const budgetBody = (targets: number) => ({
       ...validCreateBody,
       blocks: [
@@ -330,19 +329,25 @@ describe("ZV3CreateSurveyBody", () => {
       ],
     });
 
-    test("fills copies up to the budget", () => {
-      expect(MAX_SERVER_FILLED_OPTIONS).toBe(10_000);
-      expect(ZV3CreateSurveyBody.safeParse(budgetBody(100)).success).toBe(true);
-    });
+    const limitPath = (targets: number) => {
+      const result = ZV3CreateSurveyBody.safeParse(budgetBody(targets));
+      if (result.success) return null;
+      expect(result.error.issues).toHaveLength(1);
+      expect(JSON.stringify(result.error.issues[0])).toContain("limit_exceeded");
+      return result.error.issues[0].path.join(".");
+    };
 
-    test("refuses one copy past the budget at the first target over it", () => {
-      const result = ZV3CreateSurveyBody.safeParse(budgetBody(101));
-
-      expect(result.success).toBe(false);
-      expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual([
-        "blocks.101.elements.0.optionsCopiedFrom",
-      ]);
-      expect(JSON.stringify(result.error?.issues[0])).toContain("limit_exceeded");
+    test("fills copies up to the budget and refuses the first target past it", () => {
+      const refusedAt = limitPath(120);
+      const match = /^blocks\.(\d+)\.elements\.0\.optionsCopiedFrom$/.exec(refusedAt ?? "");
+      expect(match).not.toBeNull();
+      const firstOver = Number(match?.[1]);
+      // Every target before it fits: the write with exactly those is accepted.
+      expect(firstOver).toBeGreaterThan(1);
+      expect(limitPath(firstOver - 1)).toBeNull();
+      expect(limitPath(firstOver)).toBe(refusedAt);
+      // The byte budget, not the item count, is what binds here.
+      expect((firstOver - 1) * 100).toBeLessThan(MAX_SERVER_FILLED_OPTIONS);
     });
   });
 

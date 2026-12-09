@@ -1,9 +1,10 @@
 import { type TPositioned, collectElements, positionedElementKey } from "./copied-options";
 import {
-  FILLED_ITEM_OVERHEAD_CHARS,
+  FILLED_ITEM_OVERHEAD_BYTES,
   MAX_SERVER_FILLED_OPTIONS,
   type TServerFillBudget,
-  formatFilledCharsLimit,
+  formatFilledBytesLimit,
+  jsonByteLength,
 } from "./copied-options-fill";
 import type { TConditionGroup } from "./logic";
 
@@ -312,14 +313,14 @@ export const planMatrixRowsShownIf = (
     }
     // Every row's show-if repeats the source matrix's id, the column id and the row's own id, so a
     // long or escape-heavy id is amplified once per row (ENG-7264 security review).
-    const rowIdChars = idsOf(target.element.rows).reduce((total, id) => total + JSON.stringify(id).length, 0);
-    budget.remainingChars -=
+    const rowIdBytes = idsOf(target.element.rows).reduce((total, id) => total + jsonByteLength(id), 0);
+    budget.remainingBytes -=
       rowCount *
-        (JSON.stringify(planned.plan.sourceId).length +
-          JSON.stringify(planned.plan.columnId).length +
-          FILLED_ITEM_OVERHEAD_CHARS) +
-      rowIdChars;
-    if (budget.remainingChars < 0) {
+        (jsonByteLength(planned.plan.sourceId) +
+          jsonByteLength(planned.plan.columnId) +
+          FILLED_ITEM_OVERHEAD_BYTES) +
+      rowIdBytes;
+    if (budget.remainingBytes < 0) {
       return {
         ok: false,
         issues: [
@@ -327,7 +328,7 @@ export const planMatrixRowsShownIf = (
             kind: "fill_limit",
             path: ["blocks", target.blockIndex, "elements", target.elementIndex, "rowsShownIf"],
             sourceId: planned.plan.sourceId,
-            message: `One write may have the server fill in at most ${formatFilledCharsLimit()} characters of row show-ifs; write these row show-ifs yourself or split the change`,
+            message: `One write may have the server fill in at most ${formatFilledBytesLimit()} of row show-ifs; write these row show-ifs yourself or split the change`,
           },
         ],
       };
