@@ -35,7 +35,7 @@ test("SDK bundle is served", async ({ api }) => {
   }
 });
 
-// The web shell (ADR 0071), served beside the old file until 7.0.
+// The web shell (ADR 0072), served beside the old file until 7.0.
 test("Web shell bundle is served", async ({ api }) => {
   const response = await api.get("/js/sdk/web.umd.cjs", { authenticated: false, origin: "publicUrl" });
 

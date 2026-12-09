@@ -92,7 +92,7 @@ const BUNDLE_OUTPUTS: Record<string, string[]> = {
     // The typed-signature font is fetched on demand too, and is a copied artifact for the same reason.
     `${PUBLIC_JS_DIR}/fonts/**`,
   ],
-  // The web shell, `/js/sdk/web.umd.cjs`, with SDK Core's web build inside (ADR 0071), and its debug
+  // The web shell, `/js/sdk/web.umd.cjs`, with SDK Core's web build inside (ADR 0072), and its debug
   // panel `web-debug.js`, which `sdk/web.*` does not match.
   "@formbricks/web-shell#build": [`${PUBLIC_JS_DIR}/sdk/web.*`, `${PUBLIC_JS_DIR}/sdk/web-debug.*`],
   // The manifest and the mobile SDK Core file it names by its SHA-256, `mobile-<sha12>.umd.cjs` (ADR

@@ -166,7 +166,7 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
         openCreativeTab(message.url);
         return;
       default:
-      // A message this shell doesn't know: ignored (ADR 0069).
+      // A message this shell doesn't know: ignored (ADR 0070).
     }
   };
 

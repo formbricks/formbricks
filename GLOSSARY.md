@@ -93,7 +93,7 @@ programming or UI concepts, and no implementation details.
 
 **Renderer** — The part that draws the survey a shell shows.
 
-**Bridge contract** — The fixed set of JSON messages and data shapes between SDK Core and a shell. It only grows by adding (ADR 0069).
+**Bridge contract** — The fixed set of JSON messages and data shapes between SDK Core and a shell. It only grows by adding (ADR 0070).
 
 **Runtime baseline** — What SDK Core may assume from any JS engine: the JS language (`Promise`, `JSON`, `Date`, `Math`, `Intl`) plus `setTimeout` and `clearTimeout`. Everything else goes through the bridge.
 

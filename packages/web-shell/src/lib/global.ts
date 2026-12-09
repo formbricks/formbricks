@@ -1,6 +1,6 @@
 /**
  * Who owns `window.formbricks` when a page loads both the web shell and the old JS Core
- * (`/js/formbricks.umd.cjs`). The web shell wins when it can, and two copies never run together (ADR 0071).
+ * (`/js/formbricks.umd.cjs`). The web shell wins when it can, and two copies never run together (ADR 0072).
  * The old JS Core always assigns `window.formbricks` (its own code and its UMD wrapper both do) and has no
  * way to stop, so:
  *

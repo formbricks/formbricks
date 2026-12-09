@@ -100,7 +100,7 @@ const handleMessage = (message: Record<string, unknown>): void => {
       }
       return;
     default:
-    // Unknown messages are ignored (ADR 0069): a newer shell may send what this SDK Core doesn't know.
+    // Unknown messages are ignored (ADR 0070): a newer shell may send what this SDK Core doesn't know.
   }
 };
 

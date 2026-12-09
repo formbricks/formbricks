@@ -14,7 +14,7 @@ import { receiveVisitEvent } from "@/web/visit";
 
 /**
  * The messages only the web shell sends (`web/messages.ts`). The web build ships inside the web shell's
- * file, so these may change in any PR (ADR 0069); a mobile shell never sends them, and the mobile build
+ * file, so these may change in any PR (ADR 0070); a mobile shell never sends them, and the mobile build
  * answers the commands `unsupported` and ignores the rest.
  */
 

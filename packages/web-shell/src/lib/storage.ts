@@ -5,7 +5,7 @@ import { log } from "@/lib/logger";
  * The web shell saves the workspace unfiltered: the server applies the Old SDK rule only to a request
  * without `?sdk=`. The old JS Core reuses a saved workspace that hasn't expired and fails on a display
  * option it doesn't know, so the web shell saves `workspace.expiresAt` as long past, which makes the old
- * JS Core refetch, and keeps the real expiry in a field only the web shell reads (ADR 0071). SDK Core
+ * JS Core refetch, and keeps the real expiry in a field only the web shell reads (ADR 0072). SDK Core
  * never sees either: the swap happens here, on the way in and out of storage.
  */
 const EXPIRED = "1970-01-01T00:00:00.000Z";
@@ -46,7 +46,7 @@ export const fromStoredValue = (value: string): string =>
 
 /**
  * The saved data, under the key the old JS Core uses, in the same shape, so a site can switch scripts
- * either way and lose nothing (ADR 0071). SDK Core owns the value; the shell only reads it once, at start,
+ * either way and lose nothing (ADR 0072). SDK Core owns the value; the shell only reads it once, at start,
  * and applies `storage.save` / `storage.remove` in order. Blocked storage (a private window, a sandboxed
  * iframe) is read as "nothing saved", and a failed write is logged.
  */

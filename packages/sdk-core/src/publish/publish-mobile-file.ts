@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { Plugin } from "vite";
 
 /**
- * Publishes the mobile build for the server to serve (spec section 5, ADR 0070): the file at
+ * Publishes the mobile build for the server to serve (spec section 5, ADR 0071): the file at
  * `/js/sdk/mobile-<sha12>.umd.cjs` and the manifest at `/js/sdk/mobile.json` that mobile shells read first.
  *
  * Build-time only, never part of SDK Core. Everything in the manifest comes from the built file and

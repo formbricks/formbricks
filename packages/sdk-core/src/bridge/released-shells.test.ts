@@ -6,7 +6,7 @@ import { APP_URL, WORKSPACE_ID, makeSurvey, makeUserState, makeWorkspaceState } 
 import { createHarness } from "@/tests/harness";
 
 /**
- * Compatibility with every released shell (spec "Testing Decisions" 4, ADR 0069). A shell stays in apps
+ * Compatibility with every released shell (spec "Testing Decisions" 4, ADR 0070). A shell stays in apps
  * for years while the server hands it the newest SDK Core, so SDK Core must never send a message the
  * shell didn't list.
  *

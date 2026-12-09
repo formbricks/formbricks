@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 import { getPathMatch } from "next/dist/shared/lib/router/utils/path-match";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
-// How the SDK Core files mobile shells download are served (spec section 5, ADR 0070). The manifest
+// How the SDK Core files mobile shells download are served (spec section 5, ADR 0071). The manifest
 // names the current file and must reach apps within a minute of a deploy, so it is cached for 60 s.
 // The file itself sits under the 30-day `/js/*` rule: its name carries a content hash, so a new file is a
 // new URL.

@@ -1,5 +1,5 @@
 /**
- * The bridge contract (ENG-7623, ADR 0069): the only way SDK Core and a shell talk. Two pipes carry JSON
+ * The bridge contract (ENG-7623, ADR 0070): the only way SDK Core and a shell talk. Two pipes carry JSON
  * strings: the shell calls `sdkCore.receive(json)`, and SDK Core calls `host.send(json)`. A message that
  * needs an answer carries an `id`, and the answer repeats it.
  *

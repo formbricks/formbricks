@@ -33,7 +33,7 @@ import {
 const CREATIVE_NAME = "Site feedback tab";
 const BUTTON_LABEL = "Share feedback";
 
-// Both web SDK scripts until 7.0 (ADR 0071): the old JS Core and the web shell.
+// Both web SDK scripts until 7.0 (ADR 0072): the old JS Core and the web shell.
 for (const sdkScript of SDK_SCRIPTS) {
   test.describe(`Creatives (${sdkScript.name}, ${sdkScript.path})`, () => {
     let hostPage: SdkHostPage;

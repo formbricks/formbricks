@@ -76,7 +76,7 @@ export const configuredAppUrl = (): string => {
 };
 
 /**
- * The two web SDK scripts the server serves until 7.0 (ADR 0071): the old JS Core, and the web shell with
+ * The two web SDK scripts the server serves until 7.0 (ADR 0072): the old JS Core, and the web shell with
  * SDK Core inside. The SDK journeys run against both.
  */
 export const SDK_SCRIPTS = [

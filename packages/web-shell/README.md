@@ -7,19 +7,19 @@ debug panel `dist/index-debug.js`, and copies them to `apps/web/public/js/sdk/we
 
 A site switches to it by changing its script URL from `/js/formbricks.umd.cjs` (the old JS Core, untouched
 until 7.0) to `/js/sdk/web.umd.cjs`. Both share the `formbricks-js` storage key in the same shape
-(ADR 0071), and every `window.formbricks` method, the `init` shim, `on`/`off`, the events and the
+(ADR 0072), and every `window.formbricks` method, the `init` shim, `on`/`off`, the events and the
 `dataLayer` push work as before.
 
 ## What lives where
 
 SDK Core decides (which survey to show and when, setup, sync, saved data). The shell does what needs the
-browser, and talks to SDK Core only through the bridge (ADR 0069):
+browser, and talks to SDK Core only through the bridge (ADR 0070):
 
 | File                        | Does                                                                       |
 | --------------------------- | -------------------------------------------------------------------------- |
 | `src/index.ts`              | Claims `window.formbricks` (`lib/global.ts`) and starts the shell          |
 | `src/shell.ts`              | The `window.formbricks` methods, and the messages to and from SDK Core     |
-| `src/lib/global.ts`         | Who owns `window.formbricks` when both scripts load on one page (ADR 0071) |
+| `src/lib/global.ts`         | Who owns `window.formbricks` when both scripts load on one page (ADR 0072) |
 | `src/lib/storage.ts`        | The `formbricks-js` key                                                    |
 | `src/lib/http.ts`           | The requests SDK Core asks for                                             |
 | `src/lib/renderer.ts`       | The survey renderer script, its prefetch, the nonce and the live region    |

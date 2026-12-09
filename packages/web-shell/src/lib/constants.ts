@@ -1,4 +1,4 @@
-/** The one storage key, shared with the old JS Core until 7.0 (ADR 0071). Never change it. */
+/** The one storage key, shared with the old JS Core until 7.0 (ADR 0072). Never change it. */
 export const STORAGE_KEY = "formbricks-js";
 // sessionStorage: debug mode stays on for the rest of the tab once `?formbricksDebug=true` is seen.
 export const DEBUG_SESSION_STORAGE_KEY = "formbricks-debug";
