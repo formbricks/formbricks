@@ -1539,6 +1539,47 @@ describe("organization-billing", () => {
       expect(mocks.subscriptionsUpdate).not.toHaveBeenCalled();
     });
 
+    test("a failed automatic-tax step puts back the lower number: the quantity write never started", async () => {
+      givenSubscription({ schedule: "sched_existing", automatic_tax: { enabled: false } }, 2);
+      mocks.customersRetrieve.mockResolvedValue({
+        id: "cus_1",
+        deleted: false,
+        invoice_settings: { default_payment_method: "pm_1" },
+        tax: { automatic_tax: "supported" },
+      });
+      mocks.subscriptionSchedulesRetrieve.mockResolvedValue({
+        id: "sched_existing",
+        current_phase: { start_date: 1739923200, end_date: 1742515200 },
+        phases: [
+          {
+            start_date: 1742515200,
+            end_date: 1745193600,
+            items: [
+              { price: "price_pro_monthly", quantity: 1 },
+              { price: "price_pro_workspaces_monthly", quantity: 1 },
+            ],
+          },
+        ],
+      });
+      mocks.subscriptionsUpdate.mockRejectedValueOnce(
+        Object.assign(new Error("Request timed out"), { type: "StripeConnectionError" })
+      );
+
+      await expect(change(3, 2)).rejects.toThrow("Request timed out");
+
+      expect(mocks.subscriptionsUpdate).toHaveBeenCalledTimes(1);
+      expect(mocks.subscriptionsUpdate.mock.calls[0][1]).toEqual({ automatic_tax: { enabled: true } });
+      expect(mocks.subscriptionSchedulesCreate).toHaveBeenCalledWith(
+        { from_subscription: "sub_1" },
+        { idempotencyKey: "extra-workspaces:org_1:key:restore:create-schedule" }
+      );
+      const phases = mocks.subscriptionSchedulesUpdate.mock.calls[0][1].phases;
+      expect(phases[1].items).toEqual([
+        { price: "price_pro_monthly", quantity: 1 },
+        { price: "price_pro_workspaces_monthly", quantity: 1 },
+      ]);
+    });
+
     test("keeping the current number undoes a lower number scheduled for the renewal", async () => {
       givenSubscription({ schedule: "sched_existing" }, 2);
       mocks.subscriptionSchedulesRetrieve.mockResolvedValue({

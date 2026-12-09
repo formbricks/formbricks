@@ -94,21 +94,32 @@ const addExtraWorkspacesNow = async (input: {
   // A lower number scheduled for the renewal is dropped: the schedule would undo this addition.
   await releaseSubscriptionSchedule(subscription, idempotencyKey);
 
+  let quantityWriteStarted = false;
   try {
-    await updateExtraWorkspaceQuantity({ ...input, automaticTax });
+    if (automaticTax) {
+      await stripeClient.subscriptions.update(
+        subscription.id,
+        { automatic_tax: automaticTax },
+        ...intentRequestOptions(idempotencyKey, "prepare-subscription")
+      );
+    }
+    quantityWriteStarted = true;
+    await updateExtraWorkspaceQuantity(input);
   } catch (error) {
-    // Only a refused card proves the addition did not happen: the subscription still has its old number,
-    // so put back the lower number the release dropped. Any other error (a timeout, a lost connection)
-    // leaves the outcome unknown, and rewriting the phase from this pre-addition snapshot could take
-    // away a workspace Stripe already charged for, so the reduction stays dropped and is logged.
+    // The addition did not happen when the quantity write never started, or when the card was refused:
+    // the subscription still has its old number, so put back the lower number the release dropped. Any
+    // other quantity-write error (a timeout, a lost connection) leaves the outcome unknown, and
+    // rewriting the phase from this pre-addition snapshot could take away a workspace Stripe already
+    // charged for, so the reduction stays dropped and is logged.
     const hadScheduledReduction = Boolean(subscription.schedule) && scheduledQuantity !== null;
-    if (hadScheduledReduction && !isCardRefusal(error)) {
+    const additionDidNotHappen = !quantityWriteStarted || isCardRefusal(error);
+    if (hadScheduledReduction && !additionDidNotHappen) {
       logger.warn(
         { ...loggableError(error), organizationId, subscriptionId: subscription.id },
         "Extra-workspace addition failed with an unknown outcome; the scheduled reduction was not put back"
       );
     }
-    if (hadScheduledReduction && scheduledQuantity !== null && isCardRefusal(error)) {
+    if (hadScheduledReduction && scheduledQuantity !== null && additionDidNotHappen) {
       await lowerExtraWorkspacesAtRenewal({
         organizationId,
         subscription: { ...subscription, schedule: null },
@@ -129,20 +140,10 @@ const updateExtraWorkspaceQuantity = async (input: {
   subscription: NonNullable<Awaited<ReturnType<typeof resolveCurrentSubscription>>>;
   workspacePriceId: string;
   quantity: number;
-  /** From `getMissingAutomaticTax`, checked before anything was changed. */
-  automaticTax: Awaited<ReturnType<typeof getMissingAutomaticTax>>;
   idempotencyKey?: string;
 }): Promise<void> => {
-  const { subscription, workspacePriceId, quantity, automaticTax, idempotencyKey } = input;
+  const { subscription, workspacePriceId, quantity, idempotencyKey } = input;
   if (!stripeClient) return;
-
-  if (automaticTax) {
-    await stripeClient.subscriptions.update(
-      subscription.id,
-      { automatic_tax: automaticTax },
-      ...intentRequestOptions(idempotencyKey, "prepare-subscription")
-    );
-  }
 
   const workspaceItem = subscription.items.data.find((item) => isExtraWorkspacePrice(item.price));
   // error_if_incomplete charges the proration synchronously and rolls back on a refused card, so a
