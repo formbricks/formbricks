@@ -1291,12 +1291,13 @@ describe("organization-billing", () => {
         ],
       });
     };
-    const change = (quantity: number, workspacesInUse = 1) =>
+    const change = (quantity: number, workspacesInUse = 1, isContract = false) =>
       changeExtraWorkspaces({
         organizationId: "org_1",
         customerId: "cus_1",
         quantity,
         workspacesInUse,
+        isContract,
         idempotencyKey: "extra-workspaces:org_1:key",
       });
 
@@ -1522,6 +1523,13 @@ describe("organization-billing", () => {
       });
 
       await expect(change(1)).rejects.toThrow("extra_workspaces_not_available");
+    });
+
+    test("is not offered to a contract, whose contract sets the number of workspaces", async () => {
+      givenSubscription();
+
+      await expect(change(1, 1, true)).rejects.toThrow("extra_workspaces_not_available");
+      expect(mocks.subscriptionsUpdate).not.toHaveBeenCalled();
     });
 
     test("is not offered during a Pro trial", async () => {

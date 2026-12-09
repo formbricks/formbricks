@@ -72,6 +72,7 @@ describe("PUT /api/internal/organizations/{organizationId}/billing/extra-workspa
       customerId: "cus_1",
       quantity: 2,
       workspacesInUse: 2,
+      isContract: false,
       idempotencyKey: `extra-workspaces:${ORG_ID}:${INTENT_KEY}`,
     });
     expect(mocks.syncOrganizationBillingFromStripe).toHaveBeenCalledWith(ORG_ID);
@@ -99,27 +100,13 @@ describe("PUT /api/internal/organizations/{organizationId}/billing/extra-workspa
     });
   });
 
-  test("refuses a customer on a contract: the contract sets the number", async () => {
+  test("passes a contract to the billing service, which refuses it: the contract sets the number", async () => {
     extra.getFeatureAccess.mockResolvedValue("on");
 
-    const response = await send();
+    await send();
 
-    expect(response.status).toBe(403);
-    expect((await response.json()).detail).toBe("extra_workspaces_not_available");
     expect(extra.getFeatureAccess).toHaveBeenCalledWith(ORG_ID, "contract");
-    expect(mocks.changeExtraWorkspaces).not.toHaveBeenCalled();
-  });
-
-  test("refuses without a card on file", async () => {
-    mocks.getOrganization.mockResolvedValue(
-      billingOrganization({ plan: "pro", catalog: "Q4_26", hasPaymentMethod: false })
-    );
-
-    const response = await send();
-
-    expect(response.status).toBe(403);
-    expect((await response.json()).detail).toBe("payment_method_required");
-    expect(mocks.changeExtraWorkspaces).not.toHaveBeenCalled();
+    expect(mocks.changeExtraWorkspaces).toHaveBeenCalledWith(expect.objectContaining({ isContract: true }));
   });
 
   test("answers the billing service's refusal with its reason", async () => {

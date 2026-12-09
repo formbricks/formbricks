@@ -48,7 +48,12 @@ import {
   isSubscriptionCurrencyMismatch,
   toBillingCurrencyConflictError,
 } from "./subscription-currency";
-import { getMinimumExtraWorkspaces, getWorkspaceLimit, planExtraWorkspaceChange } from "./workspace-add-on";
+import {
+  canBuyExtraWorkspaces,
+  getMinimumExtraWorkspaces,
+  getWorkspaceLimit,
+  planExtraWorkspaceChange,
+} from "./workspace-add-on";
 
 const BILLING_SYNC_STALE_MS = 5 * 60 * 1000;
 /**
@@ -2493,27 +2498,30 @@ const lowerExtraWorkspacesAtRenewal = async (input: {
  * Sets the number of extra workspaces on a paying Pro subscription of the current catalog (ENG-7576, E6).
  * A higher number is added now and charged pro rata; a lower one applies at the next renewal and never
  * goes below the workspaces in use; the same number keeps it, dropping a lower one scheduled for the
- * renewal. Refuses (`OperationNotAllowedError`) Free, legacy plans, a trial, a pending plan change and a
- * subscription without a card. A contract is refused by the caller, which reads the `contract` feature.
+ * renewal. Refuses (`OperationNotAllowedError`) whoever `canBuyExtraWorkspaces` refuses (Free, legacy
+ * plans, a trial, a contract, whose `contract` feature the caller reads), a pending plan change and a
+ * subscription without a card.
  */
 export const changeExtraWorkspaces = async (input: {
   organizationId: string;
   customerId: string;
   quantity: number;
   workspacesInUse: number;
+  isContract: boolean;
   idempotencyKey?: string;
 }): Promise<TExtraWorkspacesChangeResult> => {
-  const { organizationId, customerId, quantity, workspacesInUse, idempotencyKey } = input;
+  const { organizationId, customerId, quantity, workspacesInUse, isContract, idempotencyKey } = input;
   const subscription = await getRequiredActiveSubscription(organizationId, customerId);
   const { plan, catalog } = resolveCloudPlanFromSubscription(subscription);
   const interval = resolveSubscriptionInterval(subscription);
 
-  if (
-    plan !== "pro" ||
-    catalog !== CURRENT_CLOUD_CATALOG ||
-    subscription.status === "trialing" ||
-    !interval
-  ) {
+  // The same rule the Workspaces card and the workspace-limit modal read, on the live subscription.
+  const canBuy = canBuyExtraWorkspaces({
+    isFormbricksCloud: IS_FORMBRICKS_CLOUD,
+    stripe: { plan, catalog, subscriptionStatus: subscription.status },
+    isContract,
+  });
+  if (!canBuy || !interval) {
     throw new OperationNotAllowedError(EXTRA_WORKSPACES_NOT_AVAILABLE_ERROR_CODE);
   }
 

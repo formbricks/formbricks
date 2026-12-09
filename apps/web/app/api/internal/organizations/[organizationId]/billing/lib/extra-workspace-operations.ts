@@ -1,9 +1,7 @@
 import "server-only";
-import { OperationNotAllowedError } from "@formbricks/types/errors";
 import { successResponse } from "@/app/api/v3/lib/response";
 import { getOrganizationWorkspacesCount } from "@/lib/workspace/service";
 import {
-  EXTRA_WORKSPACES_NOT_AVAILABLE_ERROR_CODE,
   changeExtraWorkspaces,
   syncOrganizationBillingFromStripe,
 } from "@/modules/ee/billing/lib/organization-billing";
@@ -47,20 +45,19 @@ export async function changeExtraWorkspacesOperation({
       const billing = await getBillingCustomerOrRefuse(context);
       if (billing instanceof Response) return billing;
 
-      // A contract sets the number of workspaces itself (ADR 0071): nothing to buy here.
-      if ((await getFeatureAccess(organizationId, "contract")) === "on") {
-        throw new OperationNotAllowedError(EXTRA_WORKSPACES_NOT_AVAILABLE_ERROR_CODE);
-      }
-
-      if (billing.organization.billing.stripe?.hasPaymentMethod !== true) {
-        throw new OperationNotAllowedError("payment_method_required");
-      }
+      // Who may buy (a contract sets the number itself, ADR 0071) and whether a card is on file are both
+      // decided in changeExtraWorkspaces, on the live subscription.
+      const [isContract, workspacesInUse] = await Promise.all([
+        getFeatureAccess(organizationId, "contract").then((access) => access === "on"),
+        getOrganizationWorkspacesCount(organizationId),
+      ]);
 
       const result = await changeExtraWorkspaces({
         organizationId,
         customerId: billing.customerId,
         quantity: body.quantity,
-        workspacesInUse: await getOrganizationWorkspacesCount(organizationId),
+        workspacesInUse,
+        isContract,
         idempotencyKey: stripeIntentKey("extra-workspaces", organizationId, intentKey),
       });
 
