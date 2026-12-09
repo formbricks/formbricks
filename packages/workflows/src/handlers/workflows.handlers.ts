@@ -534,7 +534,7 @@ export const createWorkflowsHandlers = (service: WorkflowsService): WorkflowsHan
         input.definition?.trigger?.triggerType === WORKFLOW_TRIGGERS.WEBHOOK && !loaded.webhookTokenHash;
       const updated = await service.updateWorkflow(scope, {
         ...input,
-        ...(secrets ? { definition: secrets.definition } : {}),
+        ...(secrets ? { definition: secrets.definition, storedDefinition: loaded.definition } : {}),
         ...(guard ? { expectedUpdatedAt: guard } : {}),
         issueWebhookToken,
       });

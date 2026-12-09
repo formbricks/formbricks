@@ -10,13 +10,18 @@ import { getWorkspaceMembers } from "@/lib/workspace/service";
 import { getSession } from "@/modules/auth/lib/session";
 import { getContactDirectoryUploadDestination } from "@/modules/ee/contacts/directories/lib/directory-service";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
+import { workflowBrandKitStore } from "@/modules/ee/workflows/lib/brand-kit-store";
 import { webhookTokenIssuer } from "@/modules/ee/workflows/lib/webhook/token";
 import type { TWorkflowEmailAuthoringContext } from "@/modules/ee/workflows/types/email-authoring-context";
 import { getUserEmail, getUserLocale } from "@/modules/survey/editor/lib/user";
 import { getSurvey } from "@/modules/survey/lib/survey";
 import { canReadSurveyInWorkspace } from "@/modules/survey/lib/survey-auth";
 
-const workflowsService = createWorkflowsService({ prisma, webhookTokens: webhookTokenIssuer });
+const workflowsService = createWorkflowsService({
+  prisma,
+  webhookTokens: webhookTokenIssuer,
+  brandKits: workflowBrandKitStore,
+});
 
 /** Reads the bound survey id from a workflow row's (untrusted JSON) definition trigger, if any. */
 const readTriggerSurveyId = (definition: unknown): string | null => {

@@ -344,3 +344,19 @@ describe("a fixed email may insert an invite link, and nothing else", () => {
     ).toEqual([]);
   });
 });
+
+describe("brand kit (ADR 0096)", () => {
+  test("stores the step's brand kit, and saves a step without one for the server to fill in", () => {
+    const brandKitId = "clxk3p7cd000108l2a1b2c3d4";
+    expect(ZWorkflowSendEmailActionConfig.parse({ ...baseConfig, brandKitId })).toMatchObject({ brandKitId });
+    expect(ZWorkflowSendEmailActionConfig.parse(baseConfig)).not.toHaveProperty("brandKitId");
+  });
+
+  test("refuses a brand kit id that is not an id", () => {
+    const result = ZWorkflowDefinitionInputStrict.safeParse(
+      definitionWith({ ...baseConfig, brandKitId: "../other kit" })
+    );
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(["nodes", 0, "config", "brandKitId"]);
+  });
+});

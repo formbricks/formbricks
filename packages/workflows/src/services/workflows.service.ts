@@ -45,6 +45,7 @@ import type {
   WorkflowWhereInput,
   WorkflowsDb,
 } from "./ports";
+import { type WorkflowBrandKitStore, settleSendEmailBrandKits } from "./send-email-brand-kits";
 import { insertWorkflowSchedule, withScheduleTriggerPayloads } from "./workflow-schedules";
 
 /** Identifies one workflow within its workspace, for composite-key (`id`, `workspaceId`) scoping. */
@@ -58,6 +59,12 @@ export interface WorkflowUpdateInput {
   name?: string;
   description?: string | null;
   definition?: TWorkflowDefinition;
+  /**
+   * The definition `definition` replaces, as the caller read it. A Send email step that keeps its stored
+   * brand kit is not refused when that kit has since become unavailable: it moves to the Workspace default
+   * kit, so an open editor can always save (ADR 0096).
+   */
+  storedDefinition?: TWorkflowDefinition;
   /** Issue a Webhook Secret URL token with this write: the first save of a Webhook trigger. */
   issueWebhookToken?: boolean;
   /**
@@ -299,9 +306,12 @@ const lastCallKey = (workflowId: string) => ({
 export const createWorkflowsService = ({
   prisma,
   webhookTokens,
+  brandKits,
 }: {
   prisma: WorkflowsDb;
   webhookTokens: WebhookTokenIssuer;
+  /** Fills and locks each Send email step's brand kit on every write of a definition (ADR 0096). */
+  brandKits: WorkflowBrandKitStore;
 }): WorkflowsService => ({
   async listWorkflows(input) {
     const cursor = input.cursor ? decodeWorkflowListCursor(input.cursor, input.sortBy) : null;
@@ -334,19 +344,25 @@ export const createWorkflowsService = ({
   },
 
   async createWorkflow(input, { createdBy }) {
-    return prisma.workflow.create({
-      data: {
-        workspaceId: input.workspaceId,
-        name: input.name,
-        description: input.description ?? null,
-        status: "draft",
-        definition: input.definition,
-        createdBy,
-        // The token is created on the first save of a Webhook trigger (ENG-7177).
-        ...(hasWebhookTrigger(input.definition) ? issueWebhookTokenColumns(webhookTokens) : {}),
-      },
-      include: LAST_RUN_INCLUDE,
-    });
+    return prisma.$transaction(async (tx) =>
+      tx.workflow.create({
+        data: {
+          workspaceId: input.workspaceId,
+          name: input.name,
+          description: input.description ?? null,
+          status: "draft",
+          definition: await settleSendEmailBrandKits(tx, brandKits, {
+            workspaceId: input.workspaceId,
+            definition: input.definition,
+            onUnavailable: "refuse",
+          }),
+          createdBy,
+          // The token is created on the first save of a Webhook trigger (ENG-7177).
+          ...(hasWebhookTrigger(input.definition) ? issueWebhookTokenColumns(webhookTokens) : {}),
+        },
+        include: LAST_RUN_INCLUDE,
+      })
+    );
   },
 
   async getWorkflowById(workflowId) {
@@ -357,14 +373,14 @@ export const createWorkflowsService = ({
   },
 
   async updateWorkflow({ workflowId, workspaceId }, data) {
-    try {
-      return await updateWorkflowRow(
-        prisma.workflow,
+    const write = (workflow: WorkflowDelegate, definition: TWorkflowDefinition | undefined) =>
+      updateWorkflowRow(
+        workflow,
         { workflowId, workspaceId },
         {
           ...(data.name !== undefined ? { name: data.name } : {}),
           ...(data.description !== undefined ? { description: data.description } : {}),
-          ...(data.definition !== undefined ? { definition: data.definition } : {}),
+          ...(definition !== undefined ? { definition } : {}),
           ...(data.issueWebhookToken ? issueWebhookTokenColumns(webhookTokens) : {}),
           // Set explicitly so a guarded write with no fields still moves updatedAt on, and past the
           // precondition even within the same millisecond, so the same read cannot win twice.
@@ -373,6 +389,21 @@ export const createWorkflowsService = ({
             : {}),
         },
         data.expectedUpdatedAt
+      );
+    try {
+      const { definition } = data;
+      if (definition === undefined) return await write(prisma.workflow, undefined);
+      // A definition's kits are filled and locked in the write's own transaction (ADR 0096).
+      return await prisma.$transaction(async (tx) =>
+        write(
+          tx.workflow,
+          await settleSendEmailBrandKits(tx, brandKits, {
+            workspaceId,
+            definition,
+            stored: data.storedDefinition,
+            onUnavailable: "refuse",
+          })
+        )
       );
     } catch (error) {
       // Under a precondition the handler has already seen the row, so a miss means it moved on (or was
@@ -390,20 +421,28 @@ export const createWorkflowsService = ({
   },
 
   async duplicateWorkflow(source, { name, createdBy }) {
+    // A copy keeps its steps' kits; one no longer available in the workspace gets the Workspace default
+    // kit instead of failing the copy (ADR 0096).
     const createCopy = (copyName: string): Promise<WorkflowRowWithLastRun> =>
-      prisma.workflow.create({
-        data: {
-          workspaceId: source.workspaceId,
-          name: copyName,
-          description: source.description,
-          status: "draft",
-          definition: source.definition,
-          createdBy,
-          // A copy never shares the source's Secret URL: it gets a token of its own (ADR 0048).
-          ...(hasWebhookTrigger(source.definition) ? issueWebhookTokenColumns(webhookTokens) : {}),
-        },
-        include: LAST_RUN_INCLUDE,
-      });
+      prisma.$transaction(async (tx) =>
+        tx.workflow.create({
+          data: {
+            workspaceId: source.workspaceId,
+            name: copyName,
+            description: source.description,
+            status: "draft",
+            definition: await settleSendEmailBrandKits(tx, brandKits, {
+              workspaceId: source.workspaceId,
+              definition: source.definition,
+              onUnavailable: "replace",
+            }),
+            createdBy,
+            // A copy never shares the source's Secret URL: it gets a token of its own (ADR 0048).
+            ...(hasWebhookTrigger(source.definition) ? issueWebhookTokenColumns(webhookTokens) : {}),
+          },
+          include: LAST_RUN_INCLUDE,
+        })
+      );
 
     // A caller-supplied name is used verbatim (names are not unique; do not rename it).
     if (name !== undefined) {

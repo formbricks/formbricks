@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import type { TResolvedEmailStyle } from "@formbricks/email";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import { type TUserLocale, ZUserLocale } from "@formbricks/types/user";
 import {
@@ -135,7 +136,8 @@ const resolveRecipient = (
 const renderEmailHtml = async (
   config: TWorkflowSendEmailActionConfig,
   context: TWorkflowRunContext,
-  environment: WorkflowRunEnvironment
+  environment: WorkflowRunEnvironment,
+  emailStyle: TResolvedEmailStyle
 ): Promise<string> => {
   // Variables go in HTML-escaped and a Create invite link as a link (ADR 0082), before the body's
   // HTML is cleaned. The response's link is the one built here from the app's address, never a value
@@ -152,11 +154,7 @@ const renderEmailHtml = async (
   const body = renderWorkflowEmailBody(config.body, context, { responseLink });
 
   if (!environment.surveyResponse) {
-    return buildWorkflowEmailHtml({
-      body,
-      logoUrl: environment.logoUrl,
-      hideLogo: environment.hideLogo,
-    });
+    return buildWorkflowEmailHtml({ body, emailStyle });
   }
   const { survey, response } = environment.surveyResponse;
   return buildSurveyResponseEmailHtml({
@@ -166,8 +164,7 @@ const renderEmailHtml = async (
     attachResponseData: config.attachResponseData,
     includeVariables: getIncludeEmbeddedData(config),
     includeHiddenFields: config.includeHiddenFields,
-    logoUrl: environment.logoUrl,
-    hideLogo: environment.hideLogo,
+    emailStyle,
     locale: toResponseLocale(response.language),
     workflowValues: pickWorkflowResponseValues(context.response?.data),
   });
@@ -198,8 +195,12 @@ export const sendEmailStepExecutor: WorkflowStepExecutor<"send_email"> = {
       renderWorkflowSubject(config.subject, context, WORKFLOW_EMAIL_MAX_SUBJECT_LENGTH)
     );
 
+    // The step's brand kit, or the Workspace default kit when it is gone (ADR 0096), loaded with the run.
+    const emailStyle = environment.emailStyles.get(node.id);
+    if (!emailStyle) return failed("No email style was loaded for this step");
+
     try {
-      const html = await renderEmailHtml(config, context, environment);
+      const html = await renderEmailHtml(config, context, environment, emailStyle);
 
       // No `from` — the deployment MAIL_FROM default applies, exactly like survey Follow-Ups.
       // `config.from` is only used to derive the stable Message-ID domain, never as the actual sender.

@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import type { Prisma } from "@formbricks/database/prisma";
 import { AuthorizationError } from "@formbricks/types/errors";
 import { BrandKitNotUsableError } from "./kit-errors";
 import { lockBrandKitForUse } from "./kit-use";
@@ -11,7 +10,7 @@ const WORKSPACE_ID = "clws111111111111111111111";
 
 const tx = { $queryRaw: vi.fn() };
 const lock = () =>
-  lockBrandKitForUse(tx as unknown as Prisma.TransactionClient, {
+  lockBrandKitForUse(tx, {
     brandKitId: KIT_ID,
     workspaceId: WORKSPACE_ID,
   });

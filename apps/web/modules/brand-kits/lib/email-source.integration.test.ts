@@ -7,6 +7,7 @@ import {
   getBrandKitEmailSource,
   getOrganizationDefaultBrandKitEmailSource,
   getSurveyBrandKitEmailSource,
+  getUsableBrandKitEmailSources,
   getWorkspaceDefaultBrandKitEmailSource,
 } from "./email-source";
 
@@ -69,5 +70,37 @@ describe("brand kit email sources", () => {
     await expect(getWorkspaceDefaultBrandKitEmailSource("clwsp00000000000000000000")).rejects.toBeInstanceOf(
       ResourceNotFoundError
     );
+  });
+
+  test("a Send email step's kits read only when available in its workspace (ADR 0096)", async () => {
+    const germany = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
+    const austria = await createWorkspace(organizationId, { name: "Austria" }, { workspaceLimit: null });
+    const everywhere = await prisma.brandKit.create({
+      data: { organizationId, name: "Electrolux", availability: "all" },
+    });
+    const narrowedToAustria = await prisma.brandKit.create({
+      data: {
+        organizationId,
+        name: "AEG",
+        availability: "workspaces",
+        workspaces: { create: { workspaceId: austria.id } },
+      },
+    });
+    const elsewhere = await createWorkspace(
+      (await prisma.organization.create({ data: { name: "Other" } })).id,
+      { name: "Elsewhere" },
+      { workspaceLimit: null }
+    );
+
+    const usable = await getUsableBrandKitEmailSources(germany.id, [
+      germany.defaultBrandKitId!,
+      everywhere.id,
+      narrowedToAustria.id,
+      elsewhere.defaultBrandKitId!,
+      "clkit00000000000000000000",
+    ]);
+
+    expect([...usable.keys()].sort()).toEqual([germany.defaultBrandKitId, everywhere.id].sort());
+    expect(usable.get(germany.defaultBrandKitId!)?.email.footer).toBeNull();
   });
 });
