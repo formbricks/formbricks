@@ -5,17 +5,14 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { capturePostHogClientEvent, capturePostHogClientEventWhenReady } from "@/lib/posthog/client";
+import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
 import type { TUpsellAction, TUpsellFeature } from "../lib/upsell";
 
 /** The "Formbricks Pro" label: outlined, never button-like. */
 export const FormbricksProLabel = () => {
   const { t } = useTranslation();
-  return (
-    <span className="inline-flex w-fit items-center rounded-full border border-slate-300 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-      {t("common.formbricks_pro")}
-    </span>
-  );
+  return <Badge type="outline" size="normal" text={t("common.formbricks_pro")} className="w-fit" />;
 };
 
 /**

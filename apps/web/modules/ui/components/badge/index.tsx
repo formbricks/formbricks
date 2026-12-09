@@ -3,7 +3,7 @@ import { cn } from "@/lib/cn";
 
 interface BadgeProps {
   text: string;
-  type: "warning" | "success" | "error" | "gray" | "info";
+  type: "warning" | "success" | "error" | "gray" | "info" | "outline";
   size: "tiny" | "normal" | "large";
   className?: string;
   role?: string;
@@ -36,6 +36,7 @@ export const Badge: React.FC<BadgeProps> = ({
     error: "bg-red-100",
     gray: "bg-slate-100",
     info: "bg-slate-100",
+    outline: "bg-transparent",
   };
 
   const borderColor = {
@@ -44,6 +45,7 @@ export const Badge: React.FC<BadgeProps> = ({
     error: "border-red-200",
     gray: "border-slate-200",
     info: "border-slate-200",
+    outline: "border-slate-300",
   };
 
   const textColor = {
@@ -52,6 +54,7 @@ export const Badge: React.FC<BadgeProps> = ({
     error: "text-red-800",
     gray: "text-slate-600",
     info: "text-slate-600",
+    outline: "text-slate-700",
   };
 
   const padding = {
