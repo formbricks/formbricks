@@ -3256,7 +3256,7 @@ checksums:
     workspace/look/font_workspace_description: 9cfd621b9f4f5be7cf670dadbbff1a7e
     workspace/look/formbricks_branding: 98dad6e31b03d235725c4d95065e36ff
     workspace/look/formbricks_branding_hidden: fda9ba81f8d7fdaacf8dc1642034e145
-    workspace/look/formbricks_branding_settings_description: 9393bfc589fa0dacb1d25dd182606957
+    workspace/look/formbricks_branding_settings_description: 3390cc644f13dbebfd68cf6308df754e
     workspace/look/formbricks_branding_shown: 6c9861cf8f95e8a68c5c64b2630d96cd
     workspace/look/generate_theme_btn: 0345bf322c191e70d01fd6607ec5c2f8
     workspace/look/generate_theme_confirmation: f119dbb85fb2bda1c0bcdc581724ef3b
@@ -3269,6 +3269,7 @@ checksums:
     workspace/look/remove_branding_with_a_higher_plan: ee049340ea6fdc454edfdb0c29eb554b
     workspace/look/remove_logo_confirmation: 386603e03a70672ae515fa6c9b8d6ab4
     workspace/look/show_formbricks_branding_in: 80fabfec9b34a13c0445d02b923216ed
+    workspace/look/show_formbricks_branding_in_respondent_emails: 435f54637397af0b8f0ce1937886071e
     workspace/look/suggest_colors: ddc4543b416ab774007b10a3434343cd
     workspace/look/suggested_colors_applied_please_save: a440b8e29a327822a94d9bbf8c52e2ed
     workspace/look/survey_overrides: 31b7c8fdb38954d56e75dfa51534c8f1
