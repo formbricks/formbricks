@@ -81,23 +81,10 @@ export const selectSegment = {
 export type PrismaSegment = Prisma.SegmentGetPayload<{ select: typeof selectSegment }>;
 
 /**
- * `selectSegment` for a list `workspaceId` reads: the segment's surveys are only that workspace's, through
- * the viewer's visibility clause. A shared segment can target surveys of every workspace on its directory
- * (decision 24); the names and ids of another workspace's surveys never leave the server.
- */
-export const selectSegmentForWorkspace = (workspaceId: string, visibleSurveyWhere: Prisma.SurveyWhereInput) =>
-  ({
-    ...selectSegment,
-    surveys: {
-      ...selectSegment.surveys,
-      where: { workspaceId, ...andVisibleSurveys(visibleSurveyWhere) },
-    },
-  }) satisfies Prisma.SegmentSelect;
-
-/**
- * The same, for a read through a contact directory (ADR 0070): the segment's surveys are those of the
- * linked workspaces the caller can read, through the viewer's visibility clause. Other workspaces'
- * surveys never leave the server.
+ * `selectSegment` for a read whose segments list the surveys of `workspaceIds` only, through the viewer's
+ * visibility clause: one workspace for the survey editor, or the linked workspaces the caller can read for
+ * a read through a contact directory (ADR 0070). A shared segment can target surveys of every workspace on
+ * its directory (decision 24); the names and ids of the other workspaces' surveys never leave the server.
  */
 export const selectSegmentForWorkspaces = (
   workspaceIds: readonly string[],
@@ -259,8 +246,8 @@ const privateSegmentOfVisibleSurveys = (visibleSurveyWhere: Prisma.SurveyWhereIn
 });
 
 /**
- * Each segment's `surveys` / `activeSurveys` / `inactiveSurveys` are the workspace's own surveys only
- * (`selectSegmentForWorkspace`).
+ * Each segment's `surveys` / `activeSurveys` / `inactiveSurveys` are the surveys of `surveyWorkspaceIds`
+ * only, the workspace's own by default (`selectSegmentForWorkspaces`).
  * @param visibleSurveyWhere ENG-3282: the `Survey` clause each segment's `activeSurveys` /
  *   `inactiveSurveys` are read through. Required, so no page can forget it and ship restricted survey
  *   names and ids to the browser: pass `getUserVisibleSurveyWhere(...)` for anything a viewer sees, and
@@ -270,9 +257,14 @@ const privateSegmentOfVisibleSurveys = (visibleSurveyWhere: Prisma.SurveyWhereIn
 export const getSegments = reactCache(
   async (
     workspaceId: string,
-    visibleSurveyWhere: Prisma.SurveyWhereInput
+    visibleSurveyWhere: Prisma.SurveyWhereInput,
+    /**
+     * The workspaces whose surveys each segment lists; the workspace alone by default. The Segments page
+     * passes every linked workspace the viewer can read, the scope its table reads from the directory.
+     */
+    surveyWorkspaceIds: readonly string[] = [workspaceId]
   ): Promise<TSegmentWithDirectory[]> => {
-    validateInputs([workspaceId, ZId]);
+    validateInputs([workspaceId, ZId], [surveyWorkspaceIds, z.array(ZId)]);
     const isScoped = Object.keys(visibleSurveyWhere).length > 0;
     try {
       const directory = await getWorkspaceContactDirectory(workspaceId);
@@ -287,7 +279,7 @@ export const getSegments = reactCache(
               ],
             }
           : whereSegmentsOfWorkspace(workspaceId, directory.id),
-        select: selectSegmentForWorkspace(workspaceId, visibleSurveyWhere),
+        select: selectSegmentForWorkspaces(surveyWorkspaceIds, visibleSurveyWhere),
       });
 
       if (!segments) {

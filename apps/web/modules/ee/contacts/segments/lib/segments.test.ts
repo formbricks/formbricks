@@ -226,10 +226,13 @@ describe("Segment Service Tests", () => {
         where: workspaceSegmentsWhere,
         select: {
           ...selectSegment,
-          surveys: { ...selectSegment.surveys, where: { workspaceId: "workspace-id-mock" } },
+          surveys: { ...selectSegment.surveys, where: { workspaceId: { in: ["workspace-id-mock"] } } },
         },
       });
-      expect(validateInputs).toHaveBeenCalledWith(["workspace-id-mock", expect.any(Object)]);
+      expect(validateInputs).toHaveBeenCalledWith(
+        ["workspace-id-mock", expect.any(Object)],
+        [["workspace-id-mock"], expect.any(Object)]
+      );
     });
 
     // ENG-3282: segments reach the browser on the survey pages, so their survey references go through the
@@ -246,9 +249,27 @@ describe("Segment Service Tests", () => {
             ...selectSegment,
             surveys: {
               ...selectSegment.surveys,
-              where: { workspaceId: "workspace-id-mock", AND: [visibleSurveyWhere] },
+              where: { workspaceId: { in: ["workspace-id-mock"] }, AND: [visibleSurveyWhere] },
             },
           },
+        })
+      );
+    });
+
+    test("lists the surveys of the workspaces it is given, as the Segments page reads the directory", async () => {
+      vi.mocked(prisma.segment.findMany).mockResolvedValue([]);
+      const visibleSurveyWhere = { OR: [{ visibility: "workspace" as const }, { ownerId: "user-1" }] };
+      const workspaceIds = ["workspace-id-mock", "clws00000000000000000002x"];
+
+      await getSegments("workspace-id-mock", visibleSurveyWhere, workspaceIds);
+
+      expect(prisma.segment.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          select: expect.objectContaining({
+            surveys: expect.objectContaining({
+              where: { workspaceId: { in: workspaceIds }, AND: [visibleSurveyWhere] },
+            }),
+          }),
         })
       );
     });

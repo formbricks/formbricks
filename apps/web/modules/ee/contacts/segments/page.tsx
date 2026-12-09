@@ -3,7 +3,10 @@ import { getTranslate } from "@/lingodotdev/server";
 import { ContactsPageLayout } from "@/modules/ee/contacts/components/contacts-page-layout";
 import { getSharedContactDirectoryName } from "@/modules/ee/contacts/directories/lib/directory-service";
 import { getContactAttributeKeys } from "@/modules/ee/contacts/lib/contact-attribute-keys";
-import { getWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
+import {
+  getUserReadableLinkedWorkspaceIds,
+  getWorkspaceContactDirectory,
+} from "@/modules/ee/contacts/lib/contact-directory";
 import { SegmentTable } from "@/modules/ee/contacts/segments/components/segment-table";
 import { getSegments } from "@/modules/ee/contacts/segments/lib/segments";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
@@ -25,10 +28,15 @@ export const SegmentsPage = async ({
   const contactDirectory = await getWorkspaceContactDirectory(workspace.id);
   const hasContactDirectory = Boolean(contactDirectory);
 
-  const [segments, contactAttributeKeys, sharedDirectoryName] = hasContactDirectory
+  const [segments, contactAttributeKeys, sharedDirectoryName] = contactDirectory
     ? await Promise.all([
-        getUserVisibleSurveyWhere(session.user.id, organization.id).then((where) =>
-          getSegments(workspace.id, where)
+        // The surveys of every linked workspace the viewer can read, the scope the table reads from the
+        // directory, so a segment's direct and indirect surveys come from one list.
+        Promise.all([
+          getUserVisibleSurveyWhere(session.user.id, organization.id),
+          getUserReadableLinkedWorkspaceIds(session.user.id, contactDirectory.id),
+        ]).then(([where, readableWorkspaceIds]) =>
+          getSegments(workspace.id, where, [...new Set([workspace.id, ...readableWorkspaceIds])])
         ),
         getContactAttributeKeys(workspace.id),
         getSharedContactDirectoryName(workspace.id),
