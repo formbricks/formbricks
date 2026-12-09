@@ -24,6 +24,7 @@ export const billingMocks = {
   createSetupCheckoutSession: vi.fn(),
   addOptimisticBillingFeature: vi.fn(),
   applySetupCheckoutUpgrade: vi.fn(),
+  changeExtraWorkspaces: vi.fn(),
   createPaidPlanCheckoutSession: vi.fn(),
   createProTrialSubscription: vi.fn(),
   ensureCloudStripeSetupForOrganization: vi.fn(),
@@ -67,6 +68,8 @@ export const billingModules = {
   organizationBilling: {
     addOptimisticBillingFeature: m.addOptimisticBillingFeature,
     applySetupCheckoutUpgrade: m.applySetupCheckoutUpgrade,
+    changeExtraWorkspaces: m.changeExtraWorkspaces,
+    EXTRA_WORKSPACES_NOT_AVAILABLE_ERROR_CODE: "extra_workspaces_not_available",
     createPaidPlanCheckoutSession: m.createPaidPlanCheckoutSession,
     createProTrialSubscription: m.createProTrialSubscription,
     ensureCloudStripeSetupForOrganization: m.ensureCloudStripeSetupForOrganization,
@@ -109,7 +112,7 @@ export const resetBillingMocks = () => {
 };
 
 type TSendOptions = {
-  method?: "GET" | "POST" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "DELETE";
   query?: string;
   body?: unknown;
   intentKey?: string | null;

@@ -62,3 +62,13 @@ export type TBillingPlanWaitResource = { plan: "free" | "pro" | null };
 
 /** Whether the synced billing shows a payment method once the wait ended. */
 export type TBillingPaymentMethodWaitResource = { hasPaymentMethod: boolean };
+
+/** A new number of extra workspaces: added now, lowered at `effectiveAt` (the next renewal), or kept. */
+export type TBillingExtraWorkspacesResource = {
+  mode: "added" | "scheduled" | "kept";
+  effectiveAt: string | null;
+};
+
+export const serializeExtraWorkspacesChange = (
+  result: TBillingExtraWorkspacesResource
+): TBillingExtraWorkspacesResource => ({ mode: result.mode, effectiveAt: result.effectiveAt });

@@ -12,6 +12,8 @@ interface WorkspaceAndOrgSwitchProps {
   currentWorkspaceName?: string; // Optional: for pages without context
   isMultiOrgEnabled: boolean;
   organizationWorkspacesLimit: number;
+  // Cloud Pro (ENG-7576): at the workspace limit, lead to Billing › Workspaces to add one.
+  addWorkspaceHref?: string;
   isFormbricksCloud: boolean;
   isLicenseActive: boolean;
   isNoLicense: boolean;
@@ -33,6 +35,7 @@ export const WorkspaceAndOrgSwitch = ({
   currentWorkspaceName,
   isMultiOrgEnabled,
   organizationWorkspacesLimit,
+  addWorkspaceHref,
   isFormbricksCloud,
   isLicenseActive,
   isNoLicense,
@@ -64,6 +67,7 @@ export const WorkspaceAndOrgSwitch = ({
             currentOrganizationId={currentOrganizationId}
             isOwnerOrManager={isOwnerOrManager}
             organizationWorkspacesLimit={organizationWorkspacesLimit}
+            addWorkspaceHref={addWorkspaceHref}
             isFormbricksCloud={isFormbricksCloud}
             isLicenseActive={isLicenseActive}
             isNoLicense={isNoLicense}

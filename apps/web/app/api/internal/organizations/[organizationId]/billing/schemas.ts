@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ZCloudBillingInterval } from "@formbricks/types/organizations";
+import { MAX_EXTRA_WORKSPACES } from "@/modules/ee/billing/lib/workspace-add-on";
 
 /**
  * A Stripe object id the billing page hands back (a PaymentIntent's, a Checkout Session's). Stripe's are
@@ -58,3 +59,13 @@ export type TBillingSetupCheckoutUpgradeBody = z.infer<typeof ZBillingSetupCheck
 export const ZBillingPlanWaitBody = z.object({ targetPlan: z.enum(["free", "pro"]) }).strict();
 
 export type TBillingPlanWaitBody = z.infer<typeof ZBillingPlanWaitBody>;
+
+/**
+ * `PUT …/billing/extra-workspaces`: the number of extra workspaces the Pro subscription should carry. Capped,
+ * so one request can't buy an unbounded number.
+ */
+export const ZBillingExtraWorkspacesBody = z
+  .object({ quantity: z.number().int().min(0).max(MAX_EXTRA_WORKSPACES) })
+  .strict();
+
+export type TBillingExtraWorkspacesBody = z.infer<typeof ZBillingExtraWorkspacesBody>;

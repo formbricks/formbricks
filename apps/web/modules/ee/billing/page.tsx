@@ -23,6 +23,7 @@ import { getOrganizationAuth } from "@/modules/organization/lib/utils";
 import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper";
 import { PageHeader } from "@/modules/ui/components/page-header";
 import { PricingTable } from "./components/pricing-table";
+import { WorkspacesBillingCard } from "./components/workspaces-billing-card";
 
 export const PricingPage = async (props: { readonly params: Promise<{ organizationId: string }> }) => {
   const params = await props.params;
@@ -102,6 +103,16 @@ export const PricingPage = async (props: { readonly params: Promise<{ organizati
         trialDaysRemaining={cloudBillingDisplayContext.trialDaysRemaining}
         billingCatalog={billingCatalog}
         stripePublishableKey={env.STRIPE_PUBLISHABLE_KEY ?? null}
+        planAddOns={
+          // Billing › Workspaces (ENG-7576): the workspaces in use and on the plan, and "Add a workspace" on Pro.
+          <WorkspacesBillingCard
+            organizationId={organization.id}
+            billing={organizationWithSyncedBilling.billing}
+            workspaceCount={workspaceCount}
+            billingCatalog={billingCatalog}
+            isOwnerOrManager={canManage}
+          />
+        }
       />
 
       {(view.experienceSuiteBand || view.moduleList) && (
