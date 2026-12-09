@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 const ORIGINAL_ENV = process.env;
 
+// Only what the schema requires, so nothing from the runner's environment or a local `.env` decides a case.
 const setTestEnv = (sdkSurveyLimit: string | undefined) => {
   process.env = {
-    ...ORIGINAL_ENV,
     NODE_ENV: "test",
     DATABASE_URL: "https://example.com/db",
     ENCRYPTION_KEY: "12345678901234567890123456789012",
