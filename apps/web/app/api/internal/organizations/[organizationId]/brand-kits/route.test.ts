@@ -109,6 +109,16 @@ const KIT = {
   customCss: null,
   linkPreviewImageUrl: null,
   logoPlacement: "topLeft",
+  email: {
+    logo: null,
+    brand: null,
+    brandText: null,
+    cardBackground: null,
+    cardText: null,
+    canvasBackground: null,
+    canvasText: null,
+    footer: null,
+  },
   updatedAt: "2026-12-01T00:00:00.000Z",
 };
 
@@ -118,6 +128,7 @@ const {
   customCss: _c,
   linkPreviewImageUrl: _l,
   logoPlacement: _p,
+  email: _e,
   updatedAt: _u,
   ...SUMMARY
 } = KIT;
@@ -266,6 +277,36 @@ describe("/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}",
       isRemoveBrandingAllowed: true,
     });
     expect(lastAudit()).toMatchObject({ action: "updated", targetType: "brandKit", targetId: KIT_ID });
+  });
+
+  test("saves the email style and refuses a footer over its limit with 400 (ENG-7911)", async () => {
+    const email = { ...KIT.email, brand: "#0f766e", footer: "<p><b>AEG</b></p>" };
+    mocks.update.mockResolvedValue({ kit: { ...KIT, email }, previous: {}, customCssWarnings: [] });
+
+    const response = await PATCH(
+      write("PATCH", kitUrl, { email: { brand: "#0f766e", cardText: null, footer: "<p><b>AEG</b></p>" } }),
+      kitContext
+    );
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).data.kit.email).toEqual(email);
+    expect(mocks.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        email: { brand: "#0f766e", cardText: null, footer: "<p><b>AEG</b></p>" },
+      })
+    );
+    expect(lastAudit()).toMatchObject({ newObject: { email } });
+
+    mocks.update.mockClear();
+    const tooLong = await PATCH(
+      write("PATCH", kitUrl, { email: { footer: `<p>${"a".repeat(2001)}</p>` } }),
+      kitContext
+    );
+    expect(tooLong.status).toBe(400);
+    expect((await tooLong.json()).invalid_params).toEqual([
+      expect.objectContaining({ name: "email.footer" }),
+    ]);
+    expect(mocks.update).not.toHaveBeenCalled();
   });
 
   test("saves the kit's logo placement and refuses one it does not know (ENG-7668)", async () => {

@@ -56,8 +56,11 @@ export class BrandKitImagesPlanRequiredError extends Error {
   }
 }
 
-/** A kit's image fields: the logo, favicon, link preview image, and the styling (its background). */
-export type TBrandKitImageField = "logo" | "faviconUrl" | "linkPreviewImageUrl" | "styling";
+/**
+ * A kit's image fields: the logo, favicon, link preview image, the styling (its background) and the
+ * email style (its own logo).
+ */
+export type TBrandKitImageField = "logo" | "faviconUrl" | "linkPreviewImageUrl" | "styling" | "email";
 
 /**
  * A save sets a new stored image outside the kit's own folder (`/storage/{brandKitId}/public/…`) and

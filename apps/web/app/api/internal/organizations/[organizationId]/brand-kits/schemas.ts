@@ -10,6 +10,14 @@ import {
   WORKSPACE_LOGO_BG_COLOR_MAX_LENGTH,
   checkStylingValues,
 } from "@/app/api/internal/workspaces/schemas";
+import {
+  BRAND_KIT_EMAIL_FOOTER_HTML_MAX_LENGTH,
+  BRAND_KIT_EMAIL_FOOTER_TEXT_MAX_LENGTH,
+  ZBrandKitEmailLogo,
+  ZBrandKitEmailStyle,
+  getEmailFooterVisibleLength,
+} from "@/modules/brand-kits/email-style";
+import { sanitizeBrandKitEmailFooter } from "@/modules/brand-kits/lib/email-footer";
 import { BRAND_KIT_LOGO_PLACEMENTS } from "@/modules/brand-kits/lib/logo-placement";
 import {
   BRAND_KIT_AVAILABILITY_MAX_WORKSPACES,
@@ -65,13 +73,55 @@ const ZCssSource = z.string().max(CUSTOM_CSS_MAX_SOURCE_BYTES.workspace).nullabl
 const ZKitImageUrl = ZStorageUrl.max(WHITELABEL_IMAGE_URL_MAX_LENGTH).nullable().optional();
 
 /**
+ * The kit's email style (ADR 0098), merged into the stored one: each field left out stays, `null` follows
+ * the survey style again, and `email: null` resets every field. Colors are hex; an own logo has the same
+ * URL rules and bound as the kit's other images.
+ */
+const ZBrandKitEmailBody = ZBrandKitEmailStyle.extend({
+  logo: z
+    .discriminatedUnion("type", [
+      ZBrandKitEmailLogo.options[0],
+      ZBrandKitEmailLogo.options[1].extend({
+        url: ZBrandKitEmailLogo.options[1].shape.url.max(WHITELABEL_IMAGE_URL_MAX_LENGTH),
+      }),
+      ZBrandKitEmailLogo.options[2],
+    ])
+    .nullish(),
+}).nullish();
+
+/**
+ * The footer is checked as it will be stored, sanitized (`sanitizeBrandKitEmailFooter`): its visible text
+ * and its HTML each within their limit. The raw input is bounded first (`ZBrandKitEmailStyle`).
+ */
+const checkEmailFooter = (footer: string, ctx: z.RefinementCtx): void => {
+  // Already refused by the raw bound, and not worth sanitizing.
+  if (footer.length > BRAND_KIT_EMAIL_FOOTER_HTML_MAX_LENGTH) return;
+  const sanitized = sanitizeBrandKitEmailFooter(footer);
+  if (sanitized === null) return;
+  if (getEmailFooterVisibleLength(sanitized) > BRAND_KIT_EMAIL_FOOTER_TEXT_MAX_LENGTH) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["email", "footer"],
+      message: `The footer text can have at most ${BRAND_KIT_EMAIL_FOOTER_TEXT_MAX_LENGTH} characters.`,
+    });
+  } else if (sanitized.length > BRAND_KIT_EMAIL_FOOTER_HTML_MAX_LENGTH) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["email", "footer"],
+      message: `The footer HTML can have at most ${BRAND_KIT_EMAIL_FOOTER_HTML_MAX_LENGTH} characters once sanitized.`,
+    });
+  }
+};
+
+/**
  * The kit editor's Style tab save (and Rename). Each field left out stays as it is. `styling` is the whole
  * theme, the lock (`allowStyleOverwrite`) included, with no unknown key at any depth and the same bounds on
  * every string and number as the Appearance page's save. `logo: null` removes the logo; `customCss` is
  * source only, `null` removes it. `faviconUrl` and `linkPreviewImageUrl` (ENG-7667): `null` removes one;
  * a new one needs a plan that can remove branding. `logoPlacement` is where link surveys show the logo
  * (ENG-7668). `availability` is the Settings tab's (ENG-7666); its lock is `styling.allowStyleOverwrite`.
- * `expectedUpdatedAt` is the kit's `updatedAt` from the caller's last read: a kit changed since answers 409
+ * `email` is the Email tab's (ENG-7911): footer HTML is sanitized on write to bold, italic, links and line
+ * breaks. `expectedUpdatedAt` is the kit's `updatedAt` from the caller's last read: a kit changed since answers 409
  * `brand_kit_changed` and nothing is written (CODING_STANDARDS "API Design"). The editor always sends it.
  */
 export const ZBrandKitUpdateBody = strictDeep(
@@ -89,18 +139,20 @@ export const ZBrandKitUpdateBody = strictDeep(
     logoPlacement: z.enum(BRAND_KIT_LOGO_PLACEMENTS).optional(),
     faviconUrl: ZKitImageUrl,
     linkPreviewImageUrl: ZKitImageUrl,
+    email: ZBrandKitEmailBody,
     expectedUpdatedAt: z.iso.datetime({ offset: true }).optional(),
   })
 )
   .superRefine((body, ctx) => {
     if (body.styling) checkStylingValues(body.styling, ["styling"], ctx);
+    if (typeof body.email?.footer === "string") checkEmailFooter(body.email.footer, ctx);
   })
   .refine(
     ({ expectedUpdatedAt: _precondition, ...fields }) =>
       Object.values(fields).some((value) => value !== undefined),
     {
       message:
-        "Send at least one of name, styling, logo, customCss, logoPlacement, faviconUrl, linkPreviewImageUrl or availability.",
+        "Send at least one of name, styling, logo, customCss, logoPlacement, faviconUrl, linkPreviewImageUrl, availability or email.",
     }
   );
 

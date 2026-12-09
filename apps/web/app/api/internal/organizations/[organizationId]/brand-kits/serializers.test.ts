@@ -16,6 +16,16 @@ const KIT: TBrandKit = {
   customCss: { light: ".x{}", dark: null },
   linkPreviewImageUrl: null,
   logoPlacement: "topLeft",
+  email: {
+    logo: { type: "custom", url: "/storage/clkit000000000000000000001/public/email.png" },
+    brand: "#0f766e",
+    brandText: null,
+    cardBackground: null,
+    cardText: null,
+    canvasBackground: null,
+    canvasText: null,
+    footer: "<p><b>Acme</b></p>",
+  },
   updatedAt: "2026-12-01T00:00:00.000Z",
 };
 
@@ -27,12 +37,17 @@ describe("brand kit serializers", () => {
     expect(serializeBrandKit(withStray(KIT))).toEqual(KIT);
   });
 
+  test("a kit's email style carries exactly its fields", () => {
+    expect(serializeBrandKit({ ...KIT, email: withStray(KIT.email) }).email).toEqual(KIT.email);
+  });
+
   test("a summary carries exactly the card's fields", () => {
     const {
       availableWorkspaceIds: _a,
       customCss: _c,
       linkPreviewImageUrl: _l,
       logoPlacement: _p,
+      email: _e,
       updatedAt: _u,
       ...summary
     } = KIT;

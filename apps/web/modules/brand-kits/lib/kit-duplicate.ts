@@ -19,7 +19,7 @@ import { brandKitImageKeys } from "./kit-storage";
 
 /**
  * Duplicate a kit: a new kit named "Name (copy)" with the source's styling, logo, logo placement, images,
- * custom CSS and availability. The copy is nobody's default and no survey uses it.
+ * custom CSS, email style and availability. The copy is nobody's default and no survey uses it.
  *
  * A kit's images are filed under the kit (`{brandKitId}/public/…`) and deleted with it, so the copy can't
  * point at the source's files: they are copied under the new kit's id first, and the copy's URLs are
@@ -45,6 +45,7 @@ export const duplicateBrandKit = async ({
       faviconUrl: true,
       linkPreviewImageUrl: true,
       logoPlacement: true,
+      email: true,
       availability: true,
       workspaces: { select: { workspaceId: true } },
     },
@@ -95,6 +96,7 @@ export const duplicateBrandKit = async ({
           faviconUrl: rewrite(source.faviconUrl),
           linkPreviewImageUrl: rewrite(source.linkPreviewImageUrl),
           logoPlacement: source.logoPlacement,
+          email: rewrite(source.email) ?? Prisma.DbNull,
           availability: source.availability,
           workspaces: {
             create: source.workspaces.map(({ workspaceId }) => ({ workspaceId })),

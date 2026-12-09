@@ -11,6 +11,7 @@ import {
   resolveCustomCssWriteOrThrow,
 } from "@/modules/custom-css/lib/service";
 import { toCustomCssSource } from "@/modules/custom-css/lib/source";
+import { type TBrandKitEmailPatch, mergeBrandKitEmail, toBrandKitEmail } from "../email-style";
 import {
   BRAND_KIT_ORGANIZATION_LIMIT,
   type TBrandKit,
@@ -19,6 +20,7 @@ import {
   type TBrandKitSummary,
 } from "../types";
 import { projectBrandKitsAfterCommit } from "./authorization";
+import { sanitizeBrandKitEmailFooter } from "./email-footer";
 import { invalidateBrandKitCaches } from "./kit-cache";
 import {
   BrandKitChangedError,
@@ -84,6 +86,7 @@ const detailSelect = {
   customCss: true,
   linkPreviewImageUrl: true,
   logoPlacement: true,
+  email: true,
   updatedAt: true,
 } as const;
 
@@ -96,6 +99,7 @@ const toDetail = (row: TDetailRow): TBrandKit => ({
   customCss: toCustomCssSource(parseStoredCustomCss(row.customCss)),
   linkPreviewImageUrl: row.linkPreviewImageUrl,
   logoPlacement: row.logoPlacement,
+  email: toBrandKitEmail(row.email),
   updatedAt: row.updatedAt.toISOString(),
 });
 
@@ -230,6 +234,11 @@ export type TBrandKitUpdate = {
   linkPreviewImageUrl?: string | null;
   /** `getRemoveBrandingPermission`: a new favicon or link preview image needs it. */
   isRemoveBrandingAllowed?: boolean;
+  /**
+   * The email style (ENG-7911), merged into the stored one: each field left out stays, `null` follows the
+   * survey style again; `email: null` resets every field. Footer HTML is sanitized here, on write.
+   */
+  email?: TBrandKitEmailPatch | null;
 };
 
 /** The fields of a kit a save can change: the audit records them before and after. */
@@ -243,6 +252,7 @@ const UPDATABLE_FIELDS = [
   "linkPreviewImageUrl",
   "availability",
   "availableWorkspaceIds",
+  "email",
 ] as const satisfies ReadonlyArray<keyof TBrandKit>;
 
 export type TBrandKitUpdatableFields = Pick<TBrandKit, (typeof UPDATABLE_FIELDS)[number]>;
@@ -275,17 +285,18 @@ const assertKitSavable = (
     | "faviconUrl"
     | "linkPreviewImageUrl"
     | "isRemoveBrandingAllowed"
+    | "email"
   >,
   lockedStorageIds: ReadonlySet<string>
 ): void => {
-  const { brandKitId, expectedUpdatedAt, logo, styling, faviconUrl, linkPreviewImageUrl } = update;
+  const { brandKitId, expectedUpdatedAt, logo, styling, faviconUrl, linkPreviewImageUrl, email } = update;
   if (expectedUpdatedAt && before.updatedAt.getTime() !== expectedUpdatedAt.getTime()) {
     throw new BrandKitChangedError(expectedUpdatedAt, before.updatedAt);
   }
   const unplaceable = findUnplaceableKitImageField(
     brandKitId,
     before,
-    { logo, styling, faviconUrl, linkPreviewImageUrl },
+    { logo, styling, faviconUrl, linkPreviewImageUrl, email },
     lockedStorageIds
   );
   if (unplaceable) throw new BrandKitImageLocationError(unplaceable);
@@ -296,6 +307,12 @@ const assertKitSavable = (
     throw new BrandKitImagesPlanRequiredError();
   }
 };
+
+/** An email style patch with its footer HTML sanitized as it is stored (`sanitizeBrandKitEmailFooter`). */
+const toSanitizedEmailPatch = (
+  email: TBrandKitEmailPatch | null | undefined
+): TBrandKitEmailPatch | null | undefined =>
+  typeof email?.footer === "string" ? { ...email, footer: sanitizeBrandKitEmailFooter(email.footer) } : email;
 
 /** The plain fields a save writes; each one left out stays as it is. */
 const toKitFieldsData = (
@@ -339,7 +356,9 @@ export const updateBrandKit = async ({
   faviconUrl,
   linkPreviewImageUrl,
   isRemoveBrandingAllowed = false,
+  email: emailInput,
 }: TBrandKitUpdate): Promise<TBrandKitUpdateResult> => {
+  const email = toSanitizedEmailPatch(emailInput);
   // Processing is charged to `principal` at most once per save: the pass that first sees the input as an
   // edit is charged, so a free first pass (unchanged CSS) that turns into an edit under the lock is
   // charged then, and an edit re-resolved after a concurrent change is not charged twice.
@@ -378,7 +397,7 @@ export const updateBrandKit = async ({
       const lockedStorageIds = await lockKitImageWorkspaces(
         tx,
         organizationId,
-        kitImageStorageIds(brandKitId, { logo, styling, faviconUrl, linkPreviewImageUrl })
+        kitImageStorageIds(brandKitId, { logo, styling, faviconUrl, linkPreviewImageUrl, email })
       );
       const [locked] = await tx.$queryRaw<{ id: string }[]>`
         SELECT "id" FROM "BrandKit"
@@ -397,6 +416,7 @@ export const updateBrandKit = async ({
           faviconUrl,
           linkPreviewImageUrl,
           isRemoveBrandingAllowed,
+          email,
         },
         lockedStorageIds
       );
@@ -420,6 +440,8 @@ export const updateBrandKit = async ({
         data: {
           ...toKitFieldsData({ name, styling, logo, logoPlacement, faviconUrl, linkPreviewImageUrl }),
           ...(availability ? { availability: availability.type } : {}),
+          // Merged into the style read under the lock, so a concurrent save's other fields stay.
+          ...(email === undefined ? {} : { email: mergeBrandKitEmail(before.email, email) ?? Prisma.DbNull }),
           ...(css?.changed
             ? { customCss: toJsonColumn(css.stored), ...(current ? { customCssPrevious: current } : {}) }
             : {}),
@@ -554,7 +576,14 @@ export const deleteBrandKit = async (
       await lockKitAndReplacement(tx, { organizationId, brandKitId, replacementBrandKitId });
       const deleted = await tx.brandKit.findUniqueOrThrow({
         where: { id: brandKitId },
-        select: { name: true, styling: true, logo: true, faviconUrl: true, linkPreviewImageUrl: true },
+        select: {
+          name: true,
+          styling: true,
+          logo: true,
+          faviconUrl: true,
+          linkPreviewImageUrl: true,
+          email: true,
+        },
       });
       let replacement: TBrandKitReplacement | undefined;
       if (replacementBrandKitId) {

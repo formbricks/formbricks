@@ -1,5 +1,6 @@
 import type { TCustomCssInput } from "@formbricks/types/custom-css";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
+import type { TBrandKitEmail } from "./email-style";
 
 /** Longest kit name. The upgrade's and new workspaces' kit names are cut to it too (ENG-7660). */
 export const BRAND_KIT_NAME_MAX_LENGTH = 100;
@@ -68,5 +69,7 @@ export type TBrandKit = TBrandKitSummary & {
   customCss: TCustomCssInput | null;
   linkPreviewImageUrl: string | null;
   logoPlacement: TBrandKitLogoPlacement;
+  /** The email style (ADR 0098), every field named; `null` follows the survey style. */
+  email: TBrandKitEmail;
   updatedAt: string;
 };
