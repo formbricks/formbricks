@@ -103,6 +103,8 @@ programming or UI concepts, and no implementation details.
 
 **Set up** — The state of an SDK that has workspace data it can target with, either just fetched or saved and still valid.
 
+**Targeting list** — A workspace's live app surveys with only what SDK Core needs to decide whether one shows: triggers, display rules, segment and languages, but no content. The survey itself is fetched when it shows. _Avoid_: targeting document, environment state.
+
 **Storage shape** — The one JSON shape every SDK saves, the one the web saved before SDK Core.
 
 **Old SDK data** — The values an Old SDK saved on the device, handed to SDK Core once, at the first start after the update.
