@@ -760,11 +760,13 @@ export const lockSharedSegmentOfDirectory = async (
 };
 
 /**
- * ENG-7746: locks the segments of `directoryId` whose filters directly nest `segmentId` (`FOR NO KEY
- * UPDATE`, in id order), for a filter write of `segmentId` that re-checks the surveys it targets through
- * nesting. The lock conflicts with an attach's `FOR SHARE` on a nesting segment and with an edit of it
- * (`FOR UPDATE`), so a survey attached to a parent either committed before the re-check reads it or waits
- * for the write. Answers the ids locked. A segment nesting it further up (a grandparent) is not locked.
+ * ENG-7746: locks the segments of `directoryId` whose filters directly nest `segmentId` (`FOR UPDATE`, in
+ * id order), for a filter write of `segmentId` that re-checks the surveys it targets through nesting. The
+ * lock conflicts with every way a survey gets attached to a nesting segment: the `KEY SHARE` an app, v1 or
+ * v2 save takes on it through `Survey.segmentId`, the `FOR SHARE` a v3 attach holds, and an edit of it. So
+ * a survey attached to a parent either committed before the re-check reads it or waits for the write.
+ * Answers the ids locked. A segment nesting it further up (a grandparent) is not locked: a v3 attach to one
+ * holds its whole nested subtree `FOR SHARE`, `segmentId` included, so it waits on the write's own lock.
  */
 export const lockSegmentsNestingSegment = async (
   tx: Prisma.TransactionClient,
@@ -777,7 +779,7 @@ export const lockSegmentsNestingSegment = async (
       AND "id" <> ${segmentId}
       AND jsonb_path_exists("filters", ${NESTS_SEGMENT_PATH}::jsonpath, jsonb_build_object('id', ${segmentId}::text))
     ORDER BY "id"
-    FOR NO KEY UPDATE`;
+    FOR UPDATE`;
   return rows.map(({ id }) => id);
 };
 

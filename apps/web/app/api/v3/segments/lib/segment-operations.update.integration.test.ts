@@ -17,6 +17,7 @@ import {
   seed,
   uniqueTitle,
 } from "@/app/api/v3/segments/lib/__fixtures__/segment-operations-integration";
+import { lockV3SurveySegmentTarget } from "@/app/api/v3/surveys/saved-segment-targeting";
 import { outcomeOf } from "@/integration/dashboards-fixture";
 import { waitForBlockOn } from "@/integration/postgres-locks";
 
@@ -199,35 +200,72 @@ describe("updating a segment", () => {
 });
 
 describe("a filter write re-checks surveys attached through nesting under its lock (ENG-7746)", () => {
-  test("waits for an attach of an unwritable survey to a nesting segment, then answers 403", async () => {
+  /** A child the patch rewrites, its parent nesting it, and a survey the API key can't see, so can't write. */
+  const nestingWithRestrictedSurvey = async () => {
     const child = await insertSegment(layout.directoryD, layout.workspaceA, [attributeFilter("plan", "pro")]);
     const parent = await insertSegment(layout.directoryD, layout.workspaceA, [nestedFilter(child)]);
-    // A survey the API key can't see, so can't write: attached to the parent, it makes the child unwritable.
     const restricted = await createSurvey(layout.workspaceA, {
       visibility: "restricted",
       ownerId: layout.owner,
     });
-    let update: Promise<Response> | undefined;
+    return { child, parent, restricted };
+  };
 
-    // The attach, held: the parent `FOR SHARE` (as a survey attach locks its segment), then the link,
-    // uncommitted. The patch's pre-check runs meanwhile and doesn't see the survey.
+  /** Runs `attach` in a transaction held open until the patch of `child` is blocked on it, then commits. */
+  const patchWhileAttaching = async (
+    child: string,
+    attach: (tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0]) => Promise<void>
+  ): Promise<Response> => {
+    let update: Promise<Response> | undefined;
     await prisma.$transaction(
       async (tx) => {
-        await tx.$queryRaw`SELECT "id" FROM "Segment" WHERE "id" = ${parent} FOR SHARE`;
-        await tx.survey.update({ where: { id: restricted }, data: { segmentId: parent } });
+        await attach(tx);
+        // The patch's pre-check runs meanwhile and doesn't see the uncommitted attach.
         update = patch(keyAuth("writeA"), layout.directoryD, child, {
           filters: [attributeFilter("plan", "enterprise")],
         });
-        // The patch locks the child, then waits for the parent (`FOR NO KEY UPDATE`).
         await waitForBlockOn(tx);
       },
       { timeout: 25_000, maxWait: 25_000 }
     );
+    return update as Promise<Response>;
+  };
 
-    const response = await (update as Promise<Response>);
-    expect(response.status).toBe(403);
+  const expectChildUnchanged = async (child: string) => {
     const stored = await prisma.segment.findUniqueOrThrow({ where: { id: child } });
     expect(JSON.stringify(stored.filters)).toContain('"pro"');
+  };
+
+  test("waits for an app or v1 save attaching an unwritable survey to a nesting segment, then answers 403", async () => {
+    const { child, parent, restricted } = await nestingWithRestrictedSurvey();
+
+    // As the app, v1 and v2 attach: only the survey row is written, so the parent is held by the foreign
+    // key's `KEY SHARE` alone. The patch locks the parent `FOR UPDATE`, which waits for it.
+    const response = await patchWhileAttaching(child, async (tx) => {
+      await tx.survey.update({ where: { id: restricted }, data: { segmentId: parent } });
+    });
+
+    expect(response.status).toBe(403);
+    await expectChildUnchanged(child);
+    await prisma.survey.delete({ where: { id: restricted } });
+  });
+
+  test("waits for a v3 attach of an unwritable survey to a nesting segment, then answers 403", async () => {
+    const { child, parent, restricted } = await nestingWithRestrictedSurvey();
+
+    // As a v3 PATCH attaches a saved segment: the parent and its nested subtree `FOR SHARE`, then the link.
+    const response = await patchWhileAttaching(child, async (tx) => {
+      await lockV3SurveySegmentTarget(tx, {
+        workspaceId: layout.workspaceA,
+        segmentId: parent,
+        directoryId: layout.directoryD,
+        actor: { enforced: true, kind: "apiKey" },
+      });
+      await tx.survey.update({ where: { id: restricted }, data: { segmentId: parent } });
+    });
+
+    expect(response.status).toBe(403);
+    await expectChildUnchanged(child);
     await prisma.survey.delete({ where: { id: restricted } });
   });
 });

@@ -120,6 +120,15 @@ const storedFilters = async (segmentId: string) =>
 
 /** An app survey of the workspace with its own private targeting segment, titled with the survey's id. */
 const surveyWithPrivateSegment = async (workspaceId: string) => {
+  // The save holds the keys its filters name (ENG-7746), so the workspace's directory needs `plan`.
+  const directoryId = await getWorkspaceContactDirectoryId(workspaceId);
+  if (directoryId) {
+    await prisma.contactAttributeKey.upsert({
+      where: { directoryId_key: { directoryId, key: "plan" } },
+      create: { key: "plan", name: "plan", dataType: "string", directoryId, workspaceId },
+      update: {},
+    });
+  }
   const survey = await prisma.survey.create({
     data: { name: "Survey", type: "app", status: "inProgress", workspaceId },
     select: { id: true },
@@ -127,7 +136,7 @@ const surveyWithPrivateSegment = async (workspaceId: string) => {
   const segment = await createSegment(
     { workspaceId, title: survey.id, isPrivate: true, filters: attribute("pro"), surveyId: survey.id },
     // No guard checks this fixture's filters; the directory it writes into is the workspace's own.
-    { expectedDirectoryId: await getWorkspaceContactDirectoryId(workspaceId) }
+    { expectedDirectoryId: directoryId }
   );
   return { surveyId: survey.id, segmentId: segment.id };
 };
