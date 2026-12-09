@@ -10,5 +10,7 @@ A brand kit's email style stores only the fields an owner has set; every field l
 ## Consequences
 
 - One resolver turns a kit into an email style; the preview, the test email and every send go through it on the server.
+- A text colour that follows the survey style (Brand text, Card text, Canvas text) is kept only when it is readable on its resolved background; otherwise the email takes black or white. A survey's button has a colour of its own, which can differ from the brand colour, and an owner can set Brand for emails alone, so the survey's text colour is not always readable in the email.
+- The survey embed preview email is not a respondent email: it goes to the member who asked for it, and the copied embed code has no frame. Its frame keeps the Formbricks look, and only the survey card inside wears the survey's kit.
 - The email logo has three states: follow the kit's survey logo, a logo of its own, or none. A respondent email whose logo resolves to nothing shows no logo, never the Formbricks logo.
 - The upgrade leaves every field unset except the logo, which takes the organization's former email logo where one was set, and "none" where the organization had removed it.

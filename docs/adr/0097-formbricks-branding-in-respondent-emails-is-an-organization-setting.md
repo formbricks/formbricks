@@ -5,5 +5,6 @@ Whether respondent emails print "This email was sent via Formbricks" is one swit
 ## Consequences
 
 - Two kits of one organization cannot differ on the line; no story asked for that.
-- Team emails (invites, response notifications, exports, retention notices) are out of the switch's reach and keep the line, the "The Formbricks Team" sign-off and the Formbricks logo fallback. Extending the switch to them is a listed follow-up.
+- Team emails (invites, response notifications, exports, retention notices, the survey embed preview email) are out of the switch's reach and keep the line, the "The Formbricks Team" sign-off and the Formbricks logo where the organization default kit has no email logo to show. A default kit whose email logo is "none" gives a team email no logo, as an organization that removed its email logo has today. Extending the switch to team emails is a listed follow-up.
+- The verification email of a link survey is a respondent email and loses the "The Formbricks Team" sign-off it had.
 - Sign-in and account emails have no organization and always keep the Formbricks look.

@@ -219,9 +219,9 @@ programming or UI concepts, and no implementation details.
 
 **Email style** — The part of a brand kit that sets how respondent emails look: a logo, six colors (Brand, Brand text, Card background, Card text, Canvas background, Canvas text) and footer text. Each field follows the kit's survey style until an owner sets it. _Avoid_: email theme, email template, email branding.
 
-**Respondent email** — An email sent to someone who answers or is invited to answer a survey: a workflow's Send email, a follow-up, the verification email of a link survey, and the survey embed email. It wears its brand kit's email style. _Avoid_: customer email, survey email.
+**Respondent email** — An email sent to someone who answers or is invited to answer a survey: a workflow's Send email, a follow-up and the verification email of a link survey. It wears its brand kit's email style. _Avoid_: customer email, survey email.
 
-**Team email** — An email sent to an organization's members about their work: member invites, invite accepted, response notifications, export notices and retention notices. It shows the organization default kit's email logo and otherwise keeps the Formbricks look. Sign-in and account emails are neither team nor respondent emails. _Avoid_: internal email, notification email.
+**Team email** — An email sent to an organization's members about their work: member invites, invite accepted, response notifications, export notices, retention notices and the survey embed preview email, which goes to the member who asked for it. It shows the organization default kit's email logo and otherwise keeps the Formbricks look. Sign-in and account emails are neither team nor respondent emails. _Avoid_: internal email, notification email.
 
 **Survey-level styling** — A survey's own styling, logo and custom CSS, turned on with "Use custom styling for this survey". It applies only while the survey's brand kit allows it; a locked kit ignores it but keeps it. _Avoid_: survey theme, style overwrite, override styling.
 
