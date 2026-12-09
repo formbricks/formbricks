@@ -10,6 +10,7 @@ import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { resetDb } from "@/integration/reset-db";
 import { updateTeamDetails } from "@/modules/ee/teams/team-list/lib/team";
+import type { TFeature } from "@/modules/entitlements/lib/feature-access-types";
 
 /**
  * Who may make someone a Dashboard viewer (ENG-6901, ADR-0025), through the real internal routes against
@@ -36,8 +37,16 @@ vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
   getAccessControlPermission: vi.fn(async () => entitlement.accessControl),
   getIsDashboardViewerRoleEnabled: vi.fn(async () => entitlement.viewerRole && entitlement.accessControl),
-  getBulkInvitePermission: vi.fn(async () => true),
 }));
+vi.mock("@/modules/entitlements/lib/feature-access", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/modules/entitlements/lib/feature-access")>();
+  return {
+    ...actual,
+    isFeatureOn: vi.fn(async (organizationId: string, feature: TFeature) =>
+      feature === "bulk-invite" ? true : actual.isFeatureOn(organizationId, feature)
+    ),
+  };
+});
 
 const ids = { organization: "", owner: "", manager: "", teamAdmin: "", target: "", team: "", workspace: "" };
 let emailCounter = 0;

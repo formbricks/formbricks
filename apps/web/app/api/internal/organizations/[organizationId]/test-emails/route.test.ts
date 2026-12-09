@@ -12,15 +12,15 @@ const mocks = vi.hoisted(() => ({
   queueAuditEvent: vi.fn(),
   getOrganization: vi.fn(),
   getUser: vi.fn(),
-  getWhiteLabelPermission: vi.fn(),
+  isFeatureOn: vi.fn(),
   sendEmailCustomizationPreviewEmail: vi.fn(),
 }));
 
 vi.mock("@/lib/authorization", () => ({ can: mocks.can }));
 vi.mock("@/lib/organization/service", () => ({ getOrganization: mocks.getOrganization }));
 vi.mock("@/lib/user/service", () => ({ getUser: mocks.getUser }));
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({
-  getWhiteLabelPermission: mocks.getWhiteLabelPermission,
+vi.mock("@/modules/entitlements/lib/feature-access", () => ({
+  isFeatureOn: mocks.isFeatureOn,
 }));
 vi.mock("@/modules/email", () => ({
   sendEmailCustomizationPreviewEmail: mocks.sendEmailCustomizationPreviewEmail,
@@ -66,7 +66,7 @@ beforeEach(() => {
   mocks.applyRateLimit.mockResolvedValue(undefined);
   mocks.getOrganization.mockResolvedValue({ id: ORG_ID, whitelabel: { logoUrl: LOGO_URL } });
   mocks.getUser.mockResolvedValue({ id: USER_ID, email: "ada@example.com", name: "Ada", locale: "de-DE" });
-  mocks.getWhiteLabelPermission.mockResolvedValue(true);
+  mocks.isFeatureOn.mockResolvedValue(true);
   mocks.sendEmailCustomizationPreviewEmail.mockResolvedValue(true);
 });
 
@@ -80,7 +80,7 @@ describe("POST /api/internal/organizations/{organizationId}/test-emails", () => 
       type: "organization",
       id: ORG_ID,
     });
-    expect(mocks.getWhiteLabelPermission).toHaveBeenCalledWith(ORG_ID);
+    expect(mocks.isFeatureOn).toHaveBeenCalledWith(ORG_ID, "whitelabel");
     expect(mocks.sendEmailCustomizationPreviewEmail).toHaveBeenCalledWith(
       "ada@example.com",
       "Ada",
@@ -137,7 +137,7 @@ describe("POST /api/internal/organizations/{organizationId}/test-emails", () => 
   });
 
   test("refuses without the whitelabel licence, with its reason", async () => {
-    mocks.getWhiteLabelPermission.mockResolvedValue(false);
+    mocks.isFeatureOn.mockResolvedValue(false);
     const response = await send();
     expect(response.status).toBe(403);
     expect((await response.json()).detail).toBe("White label is not allowed for this organization");

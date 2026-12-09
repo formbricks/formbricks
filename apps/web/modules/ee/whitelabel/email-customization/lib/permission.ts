@@ -1,7 +1,7 @@
 import "server-only";
 import { OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { getOrganization } from "@/lib/organization/service";
-import { getWhiteLabelPermission } from "@/modules/ee/license-check/lib/utils";
+import { isFeatureOn } from "@/modules/entitlements/lib/feature-access";
 
 export const checkWhiteLabelPermission = async (organizationId: string) => {
   const organization = await getOrganization(organizationId);
@@ -10,7 +10,7 @@ export const checkWhiteLabelPermission = async (organizationId: string) => {
     throw new ResourceNotFoundError("Organization", organizationId);
   }
 
-  const isWhiteLabelAllowed = await getWhiteLabelPermission(organizationId);
+  const isWhiteLabelAllowed = await isFeatureOn(organizationId, "whitelabel");
 
   if (!isWhiteLabelAllowed) {
     throw new OperationNotAllowedError("White label is not allowed for this organization");

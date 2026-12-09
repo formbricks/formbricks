@@ -4,7 +4,7 @@ import { problemForbidden, successResponse } from "@/app/api/v3/lib/response";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { MAX_FILE_UPLOAD_SIZES } from "@/lib/constants";
 import { getOrganization } from "@/lib/organization/service";
-import { getBiggerUploadFileSizePermission } from "@/modules/ee/license-check/lib/utils";
+import { isFeatureOn } from "@/modules/entitlements/lib/feature-access";
 
 const BYTES_PER_MB = 1024 * 1024;
 
@@ -41,7 +41,7 @@ export async function getFileUploadLimitOperation({
   // Authorized for an organization that is gone by now: the same 403 as one the caller can't see.
   if (!organization) return problemForbidden(requestId, undefined, instance);
 
-  const isBiggerUploadAllowed = await getBiggerUploadFileSizePermission(organization.id);
+  const isBiggerUploadAllowed = await isFeatureOn(organization.id, "uploads-1gb");
   const maxFileSizeBytes = isBiggerUploadAllowed ? MAX_FILE_UPLOAD_SIZES.big : MAX_FILE_UPLOAD_SIZES.standard;
   const resource: TFileUploadLimitResource = { maxFileSizeMB: maxFileSizeBytes / BYTES_PER_MB };
   return successResponse(resource, { requestId });

@@ -8,10 +8,6 @@ import type { TEntitlementFeature, TOrganizationEntitlementsContext } from "@/mo
 import { getLicenseFeatures } from "./license";
 import {
   getAccessControlPermission,
-  getBiggerUploadFileSizePermission,
-  getBulkInvitePermission,
-  getCustomCssPermission,
-  getIsAISmartToolsEnabled,
   getIsAuditLogsEnabled,
   getIsContactsEnabled,
   getIsCreativesEnabled,
@@ -26,10 +22,8 @@ import {
   getIsSsoEnabled,
   getIsTwoFactorAuthEnabled,
   getIsWorkflowsEnabled,
-  getMultipleBrandKitsPermission,
   getOrganizationWorkspacesLimit,
   getRemoveBrandingPermission,
-  getWhiteLabelPermission,
 } from "./utils";
 
 vi.mock("@/lib/constants", async (importOriginal) => {
@@ -172,102 +166,12 @@ describe("License Utils", () => {
       expect(await getRemoveBrandingPermission("org_1")).toBe(false);
     });
 
-    test("returns self-hosted whitelabel permission from active license feature", async () => {
-      useSelfHostedLicense({ features: { whitelabel: true } });
-
-      expect(await getWhiteLabelPermission("org_1")).toBe(true);
-    });
-
-    test("does not read whitelabel from the remove-branding flag on self-hosted", async () => {
-      useSelfHostedLicense({ features: { removeBranding: true } });
-
-      expect(await getWhiteLabelPermission("org_1")).toBe(false);
-    });
-
     test("uses cloud hide-branding entitlement for remove-branding", async () => {
       useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.HIDE_BRANDING]);
       expect(await getRemoveBrandingPermission("org_1")).toBe(true);
 
       useCloudPlan([]);
       expect(await getRemoveBrandingPermission("org_1")).toBe(false);
-    });
-
-    // E19: Cloud reads the plan's own `whitelabel` key, with no alias from hide-branding.
-    test("uses the cloud whitelabel entitlement for whitelabel", async () => {
-      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.WHITELABEL]);
-      expect(await getWhiteLabelPermission("org_1")).toBe(true);
-
-      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.HIDE_BRANDING]);
-      expect(await getWhiteLabelPermission("org_1")).toBe(false);
-    });
-  });
-
-  describe("getBulkInvitePermission", () => {
-    test("returns true on self-hosted without a license", async () => {
-      useSelfHostedLicense({ active: false, features: null });
-
-      expect(await getBulkInvitePermission("org_1")).toBe(true);
-    });
-
-    test("uses the cloud bulk-invite entitlement when entitled", async () => {
-      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.BULK_INVITE]);
-
-      expect(await getBulkInvitePermission("org_1")).toBe(true);
-    });
-
-    test("returns false on cloud when the bulk-invite entitlement is missing", async () => {
-      useCloudPlan([]);
-
-      expect(await getBulkInvitePermission("org_1")).toBe(false);
-    });
-
-    test("returns false on cloud during a trial, which does not get bulk invite", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
-      vi.mocked(getOrganizationEntitlementsContext).mockResolvedValue({
-        ...cloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.BULK_INVITE]),
-        subscriptionStatus: "trialing",
-      });
-
-      expect(await getBulkInvitePermission("org_1")).toBe(false);
-    });
-  });
-
-  describe("getCustomCssPermission", () => {
-    test("returns true on self-hosted on every plan, without a license", async () => {
-      useSelfHostedLicense({ active: false, features: null });
-
-      expect(await getCustomCssPermission("org_1")).toBe(true);
-    });
-
-    test("uses the cloud custom-css entitlement", async () => {
-      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.CUSTOM_CSS]);
-
-      expect(await getCustomCssPermission("org_1")).toBe(true);
-    });
-
-    test("returns false on cloud without the custom-css entitlement", async () => {
-      useCloudPlan([]);
-
-      expect(await getCustomCssPermission("org_1")).toBe(false);
-    });
-  });
-
-  describe("getMultipleBrandKitsPermission", () => {
-    test("needs an active Enterprise licence on self-hosted", async () => {
-      useSelfHostedLicense({ active: true });
-      await expect(getMultipleBrandKitsPermission("org_1")).resolves.toBe(true);
-
-      useSelfHostedLicense({ active: false, features: null });
-      await expect(getMultipleBrandKitsPermission("org_1")).resolves.toBe(false);
-    });
-
-    // E19: Cloud reads the plan's own `brand-kits` key, no longer `custom-css`.
-    test("uses the cloud brand-kits entitlement, not custom-css", async () => {
-      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.BRAND_KITS]);
-      await expect(getMultipleBrandKitsPermission("org_1")).resolves.toBe(true);
-
-      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.CUSTOM_CSS]);
-      await expect(getMultipleBrandKitsPermission("org_1")).resolves.toBe(false);
     });
   });
 
@@ -309,26 +213,6 @@ describe("License Utils", () => {
 
       expect(access).toBe(true);
       expect(quotas).toBe(true);
-    });
-
-    test("uses cloud AI smart tools entitlement", async () => {
-      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.AI_SMART_TOOLS]);
-      expect(await getIsAISmartToolsEnabled("org_1")).toBe(true);
-
-      useCloudPlan([]);
-      expect(await getIsAISmartToolsEnabled("org_1")).toBe(false);
-    });
-
-    test("returns self-hosted AI smart tools from license", async () => {
-      useSelfHostedLicense({ features: { aiSmartTools: true } });
-
-      expect(await getIsAISmartToolsEnabled("org_1")).toBe(true);
-    });
-
-    test("returns false for self-hosted AI smart tools when not enabled", async () => {
-      useSelfHostedLicense({ features: { aiSmartTools: false } });
-
-      expect(await getIsAISmartToolsEnabled("org_1")).toBe(false);
     });
 
     test("uses cloud feedback record directories entitlement", async () => {
@@ -431,96 +315,6 @@ describe("License Utils", () => {
       });
 
       expect(await getIsContactsEnabled("org_1")).toBe(true);
-    });
-  });
-
-  describe("getBiggerUploadFileSizePermission", () => {
-    // Same grace-window split as the workspace limit below: the cached license stays active for the
-    // window while the status already reports how the live check went, so "active" is the ordinary
-    // case and the two others are a licensed instance mid-grace.
-    test.each(["active", "unreachable", "expired"] as const)(
-      "keeps the bigger upload size for self-hosted while the license is active and the status is %s",
-      async (licenseStatus) => {
-        vi.mocked(constants).IS_FORMBRICKS_CLOUD = false;
-        vi.mocked(getOrganizationEntitlementsContext).mockResolvedValue({
-          ...defaultEntitlementsContext,
-          source: "self_hosted_license",
-          licenseActive: true,
-          licenseStatus,
-        });
-
-        const result = await getBiggerUploadFileSizePermission("org_1");
-
-        expect(result).toBe(true);
-      }
-    );
-
-    test("returns false for self-hosted once the license is no longer active", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = false;
-      vi.mocked(getOrganizationEntitlementsContext).mockResolvedValue({
-        ...defaultEntitlementsContext,
-        source: "self_hosted_license",
-        // Past the grace window the provider resolves the license as inactive, and the standard
-        // upload cap applies again.
-        licenseActive: false,
-        licenseStatus: "expired",
-      });
-
-      const result = await getBiggerUploadFileSizePermission("org_1");
-
-      expect(result).toBe(false);
-    });
-
-    // E12: Cloud reads the plan's own `uploads-1gb` key; the number of workspaces no longer matters.
-    test("is on on cloud for a one-workspace plan that carries uploads-1gb", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
-      vi.mocked(getOrganizationEntitlementsContext).mockResolvedValue({
-        ...cloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.UPLOADS_1GB]),
-        limits: { ...defaultEntitlementsContext.limits, workspaces: 1 },
-      });
-
-      expect(await getBiggerUploadFileSizePermission("org_1")).toBe(true);
-    });
-
-    test("is off on cloud for a plan without uploads-1gb, however many workspaces it has", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
-      vi.mocked(getOrganizationEntitlementsContext).mockResolvedValue({
-        ...cloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.CUSTOM_CSS]),
-        limits: { ...defaultEntitlementsContext.limits, workspaces: null },
-      });
-
-      expect(await getBiggerUploadFileSizePermission("org_1")).toBe(false);
-    });
-
-    // ENG-7563: a failed license refresh must not shrink paid uploads while the license is in grace.
-    test.each([
-      { licenseActive: true, expected: true },
-      { licenseActive: false, expected: false },
-    ])(
-      "on cloud with the license server unreachable and licenseActive $licenseActive returns $expected",
-      async ({ licenseActive, expected }) => {
-        vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
-        vi.mocked(getOrganizationEntitlementsContext).mockResolvedValue({
-          ...cloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.UPLOADS_1GB]),
-          licenseActive,
-          licenseStatus: "unreachable",
-        });
-
-        expect(await getBiggerUploadFileSizePermission("org_1")).toBe(expected);
-      }
-    );
-
-    test("returns false on cloud when license status is not usable", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
-      vi.mocked(getOrganizationEntitlementsContext).mockResolvedValue({
-        ...cloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.UPLOADS_1GB]),
-        licenseActive: false,
-        licenseStatus: "expired",
-      });
-
-      const result = await getBiggerUploadFileSizePermission("org_1");
-
-      expect(result).toBe(false);
     });
   });
 

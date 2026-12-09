@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { getOrganization } from "@/lib/organization/service";
-import { getWhiteLabelPermission } from "@/modules/ee/license-check/lib/utils";
+import { isFeatureOn } from "@/modules/entitlements/lib/feature-access";
 import { checkWhiteLabelPermission } from "./permission";
 
 vi.mock("@/lib/organization/service", () => ({ getOrganization: vi.fn() }));
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getWhiteLabelPermission: vi.fn() }));
+vi.mock("@/modules/entitlements/lib/feature-access", () => ({ isFeatureOn: vi.fn() }));
 
 describe("checkWhiteLabelPermission", () => {
   beforeEach(() => {
@@ -16,14 +16,14 @@ describe("checkWhiteLabelPermission", () => {
     vi.mocked(getOrganization).mockResolvedValue(null);
 
     await expect(checkWhiteLabelPermission("org-1")).rejects.toThrow(ResourceNotFoundError);
-    expect(getWhiteLabelPermission).not.toHaveBeenCalled();
+    expect(isFeatureOn).not.toHaveBeenCalled();
   });
 
   test("throws when the license does not include the feature", async () => {
     vi.mocked(getOrganization).mockResolvedValue({ id: "org-1" } as Awaited<
       ReturnType<typeof getOrganization>
     >);
-    vi.mocked(getWhiteLabelPermission).mockResolvedValue(false);
+    vi.mocked(isFeatureOn).mockResolvedValue(false);
 
     await expect(checkWhiteLabelPermission("org-1")).rejects.toThrow(
       new OperationNotAllowedError("White label is not allowed for this organization")
@@ -34,9 +34,9 @@ describe("checkWhiteLabelPermission", () => {
     vi.mocked(getOrganization).mockResolvedValue({ id: "org-1" } as Awaited<
       ReturnType<typeof getOrganization>
     >);
-    vi.mocked(getWhiteLabelPermission).mockResolvedValue(true);
+    vi.mocked(isFeatureOn).mockResolvedValue(true);
 
     await expect(checkWhiteLabelPermission("org-1")).resolves.toBeUndefined();
-    expect(getWhiteLabelPermission).toHaveBeenCalledWith("org-1");
+    expect(isFeatureOn).toHaveBeenCalledWith("org-1", "whitelabel");
   });
 });

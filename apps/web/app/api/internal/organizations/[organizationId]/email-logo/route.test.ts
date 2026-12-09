@@ -12,15 +12,15 @@ const mocks = vi.hoisted(() => ({
   applyRateLimit: vi.fn(),
   queueAuditEvent: vi.fn(),
   getOrganization: vi.fn(),
-  getWhiteLabelPermission: vi.fn(),
+  isFeatureOn: vi.fn(),
   updateOrganizationEmailLogoUrl: vi.fn(),
   removeOrganizationEmailLogoUrl: vi.fn(),
 }));
 
 vi.mock("@/lib/authorization", () => ({ can: mocks.can }));
 vi.mock("@/lib/organization/service", () => ({ getOrganization: mocks.getOrganization }));
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({
-  getWhiteLabelPermission: mocks.getWhiteLabelPermission,
+vi.mock("@/modules/entitlements/lib/feature-access", () => ({
+  isFeatureOn: mocks.isFeatureOn,
 }));
 vi.mock("@/modules/ee/whitelabel/email-customization/lib/organization", () => ({
   updateOrganizationEmailLogoUrl: mocks.updateOrganizationEmailLogoUrl,
@@ -76,7 +76,7 @@ beforeEach(() => {
   mocks.can.mockResolvedValue(true);
   mocks.applyRateLimit.mockResolvedValue(undefined);
   mocks.getOrganization.mockResolvedValue({ id: ORG_ID, whitelabel: {} });
-  mocks.getWhiteLabelPermission.mockResolvedValue(true);
+  mocks.isFeatureOn.mockResolvedValue(true);
   mocks.updateOrganizationEmailLogoUrl.mockResolvedValue(true);
   mocks.removeOrganizationEmailLogoUrl.mockResolvedValue(true);
 });
@@ -89,7 +89,7 @@ describe("PUT /api/internal/organizations/{organizationId}/email-logo", () => {
     expect((await response.json()).data).toEqual({ organizationId: ORG_ID, logoUrl: LOGO_URL });
     expect(checkedActions()).toEqual([["organization.manage", { type: "organization", id: ORG_ID }]]);
     expect(operationLimits()).toEqual([[rateLimitConfigs.actions.stateMutation.namespace, ORG_ID]]);
-    expect(mocks.getWhiteLabelPermission).toHaveBeenCalledWith(ORG_ID);
+    expect(mocks.isFeatureOn).toHaveBeenCalledWith(ORG_ID, "whitelabel");
     expect(mocks.updateOrganizationEmailLogoUrl).toHaveBeenCalledWith(ORG_ID, LOGO_URL);
     expect(mocks.queueAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -110,7 +110,7 @@ describe("PUT /api/internal/organizations/{organizationId}/email-logo", () => {
 
     expect(response.status).toBe(403);
     expect(operationLimits()).toEqual([]);
-    expect(mocks.getWhiteLabelPermission).not.toHaveBeenCalled();
+    expect(mocks.isFeatureOn).not.toHaveBeenCalled();
     expect(mocks.updateOrganizationEmailLogoUrl).not.toHaveBeenCalled();
     expect(mocks.queueAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ status: "failure", organizationId: ORG_ID, targetId: ORG_ID })
@@ -118,7 +118,7 @@ describe("PUT /api/internal/organizations/{organizationId}/email-logo", () => {
   });
 
   test("refuses without the whitelabel licence, with its reason", async () => {
-    mocks.getWhiteLabelPermission.mockResolvedValue(false);
+    mocks.isFeatureOn.mockResolvedValue(false);
 
     const response = await put({ logoUrl: LOGO_URL });
 
@@ -147,7 +147,7 @@ describe("PUT /api/internal/organizations/{organizationId}/email-logo", () => {
     const response = await put({ logoUrl: LOGO_URL });
 
     expect(response.status).toBe(429);
-    expect(mocks.getWhiteLabelPermission).not.toHaveBeenCalled();
+    expect(mocks.isFeatureOn).not.toHaveBeenCalled();
     expect(mocks.updateOrganizationEmailLogoUrl).not.toHaveBeenCalled();
   });
 
@@ -188,7 +188,7 @@ describe("DELETE /api/internal/organizations/{organizationId}/email-logo", () =>
     expect(response.status).toBe(204);
     expect(checkedActions()).toEqual([["organization.manage", { type: "organization", id: ORG_ID }]]);
     expect(operationLimits()).toEqual([[rateLimitConfigs.actions.stateMutation.namespace, ORG_ID]]);
-    expect(mocks.getWhiteLabelPermission).toHaveBeenCalledWith(ORG_ID);
+    expect(mocks.isFeatureOn).toHaveBeenCalledWith(ORG_ID, "whitelabel");
     expect(mocks.removeOrganizationEmailLogoUrl).toHaveBeenCalledWith(ORG_ID);
     expect(mocks.queueAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -205,7 +205,7 @@ describe("DELETE /api/internal/organizations/{organizationId}/email-logo", () =>
   });
 
   test("refuses without the whitelabel licence", async () => {
-    mocks.getWhiteLabelPermission.mockResolvedValue(false);
+    mocks.isFeatureOn.mockResolvedValue(false);
     expect((await remove()).status).toBe(403);
     expect(mocks.removeOrganizationEmailLogoUrl).not.toHaveBeenCalled();
   });
