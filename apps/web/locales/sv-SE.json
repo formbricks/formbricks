@@ -5156,7 +5156,6 @@
         "matrix_rows": "Rader",
         "max_file_size": "Max filstorlek",
         "max_file_size_limit_is_mb": "Maximal filstorleksgräns är {maxSize} MB.",
-        "max_file_size_limit_is_mb_upgrade": "Maximal filstorleksgräns är {maxSize} MB. Om du behöver mer kan du <upgradeLink>uppgradera din plan</upgradeLink>.",
         "missing_first": "Saknade först",
         "missing_label": {
           "choice_image_alt_text": "Alternativ text för bilden för alternativ {n}",
@@ -5444,6 +5443,7 @@
         "update_options": "Uppdatera alternativ",
         "upload": "Ladda upp",
         "upload_at_least_2_images": "Ladda upp minst 2 bilder",
+        "uploads_1gb_upsell_description": "Låt de svarande ladda upp filer på upp till 1 GB.",
         "upper_label": "Övre etikett",
         "url_filters": "URL-filter",
         "url_not_supported": "URL stöds inte",

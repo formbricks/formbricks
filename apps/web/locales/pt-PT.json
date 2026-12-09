@@ -5156,7 +5156,6 @@
         "matrix_rows": "Linhas",
         "max_file_size": "Tamanho máximo de ficheiro",
         "max_file_size_limit_is_mb": "O tamanho máximo do ficheiro é {maxSize} MB.",
-        "max_file_size_limit_is_mb_upgrade": "O tamanho máximo do ficheiro é {maxSize} MB. Se precisares de mais, <upgradeLink>atualiza o teu plano</upgradeLink>.",
         "missing_first": "Em falta primeiro",
         "missing_label": {
           "choice_image_alt_text": "Texto alternativo da imagem da opção {n}",
@@ -5444,6 +5443,7 @@
         "update_options": "Atualizar opções",
         "upload": "Carregar",
         "upload_at_least_2_images": "Carrega pelo menos 2 imagens",
+        "uploads_1gb_upsell_description": "Permite que os participantes carreguem ficheiros até 1 GB.",
         "upper_label": "Etiqueta Superior",
         "url_filters": "Filtros de URL",
         "url_not_supported": "URL não suportado",

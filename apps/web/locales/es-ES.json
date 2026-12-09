@@ -5156,7 +5156,6 @@
         "matrix_rows": "Filas",
         "max_file_size": "Tamaño máximo de archivo",
         "max_file_size_limit_is_mb": "El límite de tamaño de archivo es de {maxSize} MB.",
-        "max_file_size_limit_is_mb_upgrade": "El límite de tamaño de archivo es de {maxSize} MB. Si necesitas más, por favor <upgradeLink>actualiza tu plan</upgradeLink>.",
         "missing_first": "Faltantes primero",
         "missing_label": {
           "choice_image_alt_text": "Texto alternativo de la imagen de la opción {n}",
@@ -5444,6 +5443,7 @@
         "update_options": "Actualizar opciones",
         "upload": "Subir",
         "upload_at_least_2_images": "Sube al menos 2 imágenes",
+        "uploads_1gb_upsell_description": "Permite que los encuestados suban archivos de hasta 1 GB.",
         "upper_label": "Etiqueta superior",
         "url_filters": "Filtros de URL",
         "url_not_supported": "URL no compatible",

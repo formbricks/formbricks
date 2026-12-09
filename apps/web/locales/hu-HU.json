@@ -5156,7 +5156,6 @@
         "matrix_rows": "Sorok",
         "max_file_size": "Legnagyobb fájlméret",
         "max_file_size_limit_is_mb": "A maximális fájlméret {maxSize} MB.",
-        "max_file_size_limit_is_mb_upgrade": "A maximális fájlméret {maxSize} MB. Amennyiben többre van szüksége, kérjük, <upgradeLink>frissítse csomagját</upgradeLink>.",
         "missing_first": "Hiányzók először",
         "missing_label": {
           "choice_image_alt_text": "A(z) {n}. választási lehetőség képének alternatív szövege",
@@ -5444,6 +5443,7 @@
         "update_options": "Lehetőségek frissítése",
         "upload": "Feltöltés",
         "upload_at_least_2_images": "Töltsön fel legalább 2 képet",
+        "uploads_1gb_upsell_description": "Tegye lehetővé a válaszadók számára legfeljebb 1 GB méretű fájlok feltöltését.",
         "upper_label": "Felső címke",
         "url_filters": "URL szűrők",
         "url_not_supported": "Az URL nem támogatott",

@@ -5156,7 +5156,6 @@
         "matrix_rows": "Rijen",
         "max_file_size": "Maximale bestandsgrootte",
         "max_file_size_limit_is_mb": "Maximale bestandsgrootte is {maxSize} MB.",
-        "max_file_size_limit_is_mb_upgrade": "Maximale bestandsgrootte is {maxSize} MB. Heb je meer nodig? <upgradeLink>Upgrade je abonnement</upgradeLink>.",
         "missing_first": "Ontbrekende eerst",
         "missing_label": {
           "choice_image_alt_text": "Alt-tekst van afbeelding bij keuze {n}",
@@ -5444,6 +5443,7 @@
         "update_options": "Opties bijwerken",
         "upload": "Uploaden",
         "upload_at_least_2_images": "Upload minimaal 2 afbeeldingen",
+        "uploads_1gb_upsell_description": "Laat respondenten bestanden van maximaal 1 GB uploaden.",
         "upper_label": "Bovenste etiket",
         "url_filters": "URL-filters",
         "url_not_supported": "URL niet ondersteund",

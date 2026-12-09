@@ -4981,7 +4981,6 @@ checksums:
     workspace/surveys/edit/matrix_rows: 8f41f34e6ca28221cf1ebd948af4c151
     workspace/surveys/edit/max_file_size: 3d35a22048f4d22e24da698fb5fb77d7
     workspace/surveys/edit/max_file_size_limit_is_mb: 183aecf2f5bb17cd13cf048a2a725b4a
-    workspace/surveys/edit/max_file_size_limit_is_mb_upgrade: 6bbebb9deb49fd351babcc39cd76b47c
     workspace/surveys/edit/missing_first: a0c8802636ade7bac86a0dacba00b8d4
     workspace/surveys/edit/missing_label/choice_image_alt_text: b3c79212f5df722f5c28e8503cbe2fb7
     workspace/surveys/edit/missing_label/in_question: 851bfe3a4369309e943eeacaa9d736a4
@@ -5263,6 +5262,7 @@ checksums:
     workspace/surveys/edit/update_options: 3499161b010acdefba2d878daa5fb6fa
     workspace/surveys/edit/upload: 4a6c84aa16db0f4e5697f49b45257bc7
     workspace/surveys/edit/upload_at_least_2_images: b627440b77068eff412bd28e5ff459a7
+    workspace/surveys/edit/uploads_1gb_upsell_description: 18bdf876a7a21697f7580f0c9b0431dd
     workspace/surveys/edit/upper_label: 1fa48bce3fade6ffc1a52d9fdddf9e17
     workspace/surveys/edit/url_filters: e524879d2eb74463d7fd06a7e0f53421
     workspace/surveys/edit/url_not_supported: af8a753467c617b596aadef1aaaed664

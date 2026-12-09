@@ -5156,7 +5156,6 @@
         "matrix_rows": "Zeilen",
         "max_file_size": "Maximale Dateigröße",
         "max_file_size_limit_is_mb": "Die maximale Dateigröße beträgt {maxSize} MB.",
-        "max_file_size_limit_is_mb_upgrade": "Die maximale Dateigröße beträgt {maxSize} MB. Wenn du mehr benötigst, <upgradeLink>upgrade deinen Tarif</upgradeLink>.",
         "missing_first": "Fehlende zuerst",
         "missing_label": {
           "choice_image_alt_text": "Bild-Alternativtext von Auswahlmöglichkeit {n}",
@@ -5444,6 +5443,7 @@
         "update_options": "Optionen aktualisieren",
         "upload": "Hochladen",
         "upload_at_least_2_images": "Lade mindestens 2 Bilder hoch",
+        "uploads_1gb_upsell_description": "Ermögliche Teilnehmenden, Dateien mit einer Größe von bis zu 1 GB hochzuladen.",
         "upper_label": "Obere Beschriftung",
         "url_filters": "URL-Filter",
         "url_not_supported": "URL nicht unterstützt",

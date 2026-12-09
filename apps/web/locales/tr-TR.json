@@ -5156,7 +5156,6 @@
         "matrix_rows": "Satırlar",
         "max_file_size": "Maksimum dosya boyutu",
         "max_file_size_limit_is_mb": "Maksimum dosya boyutu sınırı {maxSize} MB.",
-        "max_file_size_limit_is_mb_upgrade": "Maksimum dosya boyutu sınırı {maxSize} MB. Daha fazlasına ihtiyacın varsa, lütfen <upgradeLink>planını yükselt</upgradeLink>.",
         "missing_first": "İlk eksik",
         "missing_label": {
           "choice_image_alt_text": "{n}. seçeneğin görsel alt metni",
@@ -5444,6 +5443,7 @@
         "update_options": "Seçenekleri güncelle",
         "upload": "Yükle",
         "upload_at_least_2_images": "En az 2 görsel yükle",
+        "uploads_1gb_upsell_description": "Katılımcıların 1 GB'a kadar dosya yüklemesine izin ver.",
         "upper_label": "Üst Etiket",
         "url_filters": "URL Filtreleri",
         "url_not_supported": "URL desteklenmiyor",

@@ -5156,7 +5156,6 @@
         "matrix_rows": "Строки",
         "max_file_size": "Максимальный размер файла",
         "max_file_size_limit_is_mb": "Максимальный размер файла — {maxSize} МБ.",
-        "max_file_size_limit_is_mb_upgrade": "Максимальный размер файла — {maxSize} МБ. Если вам нужно больше, <upgradeLink>обновите свой тариф</upgradeLink>.",
         "missing_first": "Сначала отсутствующие",
         "missing_label": {
           "choice_image_alt_text": "Альтернативный текст изображения для варианта {n}",
@@ -5444,6 +5443,7 @@
         "update_options": "Обновить параметры",
         "upload": "Загрузить",
         "upload_at_least_2_images": "Загрузите как минимум 2 изображения",
+        "uploads_1gb_upsell_description": "Разреши респондентам загружать файлы размером до 1 ГБ.",
         "upper_label": "Верхняя метка",
         "url_filters": "Фильтры URL",
         "url_not_supported": "URL не поддерживается",

@@ -5156,7 +5156,6 @@
         "matrix_rows": "Rânduri",
         "max_file_size": "Dimensiune maximă fișier",
         "max_file_size_limit_is_mb": "Limita maximă a dimensiunii fișierului este {maxSize} MB.",
-        "max_file_size_limit_is_mb_upgrade": "Limita maximă a dimensiunii fișierului este {maxSize} MB. Dacă ai nevoie de mai mult, te rugăm să <upgradeLink>îți actualizezi planul</upgradeLink>.",
         "missing_first": "Lipsă întâi",
         "missing_label": {
           "choice_image_alt_text": "Text alternativ al imaginii pentru opțiunea {n}",
@@ -5444,6 +5443,7 @@
         "update_options": "Actualizați opțiunile",
         "upload": "Încărcați",
         "upload_at_least_2_images": "Încărcați cel puțin 2 imagini",
+        "uploads_1gb_upsell_description": "Permite-le respondenților să încarce fișiere de până la 1 GB.",
         "upper_label": "Etichetă superioară",
         "url_filters": "Filtre URL",
         "url_not_supported": "URL nesuportat",

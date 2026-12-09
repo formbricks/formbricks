@@ -5156,7 +5156,6 @@
         "matrix_rows": "Rows",
         "max_file_size": "Max file size",
         "max_file_size_limit_is_mb": "Max file size limit is {maxSize} MB.",
-        "max_file_size_limit_is_mb_upgrade": "Max file size limit is {maxSize} MB. If you need more, please <upgradeLink>upgrade your plan</upgradeLink>.",
         "missing_first": "Missing first",
         "missing_label": {
           "choice_image_alt_text": "Image alt text of choice {n}",
@@ -5444,6 +5443,7 @@
         "update_options": "Update options",
         "upload": "Upload",
         "upload_at_least_2_images": "Upload at least 2 images",
+        "uploads_1gb_upsell_description": "Let respondents upload files of up to 1 GB.",
         "upper_label": "Upper Label",
         "url_filters": "URL Filters",
         "url_not_supported": "URL not supported",

@@ -5156,7 +5156,6 @@
         "matrix_rows": "行",
         "max_file_size": "最大ファイルサイズ",
         "max_file_size_limit_is_mb": "ファイルサイズの上限は{maxSize} MBです。",
-        "max_file_size_limit_is_mb_upgrade": "ファイルサイズの上限は{maxSize} MBです。さらに必要な場合は、<upgradeLink>プランをアップグレード</upgradeLink>してください。",
         "missing_first": "未翻訳を優先",
         "missing_label": {
           "choice_image_alt_text": "選択肢{n}の画像の代替テキスト",
@@ -5444,6 +5443,7 @@
         "update_options": "オプションを更新",
         "upload": "アップロード",
         "upload_at_least_2_images": "少なくとも2枚の画像をアップロードしてください",
+        "uploads_1gb_upsell_description": "回答者が最大1 GBのファイルをアップロードできるようにしましょう。",
         "upper_label": "上限ラベル",
         "url_filters": "URLフィルター",
         "url_not_supported": "URLはサポートされていません",

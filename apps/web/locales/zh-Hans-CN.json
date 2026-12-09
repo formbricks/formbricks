@@ -5156,7 +5156,6 @@
         "matrix_rows": "行",
         "max_file_size": "最大文件大小",
         "max_file_size_limit_is_mb": "文件大小上限为 {maxSize} MB。",
-        "max_file_size_limit_is_mb_upgrade": "文件大小上限为 {maxSize} MB。如需更大空间，请<upgradeLink>升级您的套餐</upgradeLink>。",
         "missing_first": "缺失优先",
         "missing_label": {
           "choice_image_alt_text": "选项 {n} 的图片替代文本",
@@ -5444,6 +5443,7 @@
         "update_options": "更新选项",
         "upload": "上传",
         "upload_at_least_2_images": "至少 上传 2 张 图片",
+        "uploads_1gb_upsell_description": "让受访者上传最大 1 GB 的文件。",
         "upper_label": "上限标签",
         "url_filters": "URL 过滤器",
         "url_not_supported": "URL 不支持",

@@ -5156,7 +5156,6 @@
         "matrix_rows": "列",
         "max_file_size": "最大檔案大小",
         "max_file_size_limit_is_mb": "檔案大小上限為 {maxSize} MB。",
-        "max_file_size_limit_is_mb_upgrade": "檔案大小上限為 {maxSize} MB。如需更大容量，請<upgradeLink>升級您的方案</upgradeLink>。",
         "missing_first": "缺少的優先",
         "missing_label": {
           "choice_image_alt_text": "選項 {n} 的圖片替代文字",
@@ -5444,6 +5443,7 @@
         "update_options": "更新選項",
         "upload": "上傳",
         "upload_at_least_2_images": "上傳至少 2 張圖片",
+        "uploads_1gb_upsell_description": "讓填答者上傳最大 1 GB 的檔案。",
         "upper_label": "上標籤",
         "url_filters": "網址篩選器",
         "url_not_supported": "不支援網址",

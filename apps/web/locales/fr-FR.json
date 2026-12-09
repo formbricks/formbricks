@@ -5156,7 +5156,6 @@
         "matrix_rows": "Lignes",
         "max_file_size": "Taille maximale du fichier",
         "max_file_size_limit_is_mb": "La taille maximale du fichier est de {maxSize} Mo.",
-        "max_file_size_limit_is_mb_upgrade": "La taille maximale du fichier est de {maxSize} Mo. Si tu as besoin de plus, <upgradeLink>améliore ton forfait</upgradeLink>.",
         "missing_first": "Manquantes en premier",
         "missing_label": {
           "choice_image_alt_text": "Texte alternatif de l'image du choix {n}",
@@ -5444,6 +5443,7 @@
         "update_options": "Mettre à jour les options",
         "upload": "Télécharger",
         "upload_at_least_2_images": "Téléchargez au moins 2 images",
+        "uploads_1gb_upsell_description": "Permets aux personnes interrogées d’importer des fichiers allant jusqu’à 1 Go.",
         "upper_label": "Étiquette supérieure",
         "url_filters": "Filtres d'URL",
         "url_not_supported": "URL non supportée",
