@@ -20,10 +20,21 @@
   margin: 12px 0;
   padding: 8px 20px;
   border-radius: 6px;
-  text-decoration: none;
   background-color: var(--editor-button-bg, #0f172a);
   color: var(--editor-button-text, #ffffff);
   line-height: 20px;
+}
+
+/*
+ * A button's label is never underlined, as the email sends it (`text-decoration:none`, and no underline
+ * inside it). `!important` and the higher specificity beat the theme's `.fb-editor-link` and
+ * `.fb-editor-text-underline` (styles-editor-frontend.css, both `!important`); the anchor's own decoration
+ * would otherwise paint across its spans whatever they set.
+ */
+.editor a[data-button],
+.editor a[data-button]:hover,
+.editor a[data-button] * {
+  text-decoration: none !important;
 }
 
 /*
