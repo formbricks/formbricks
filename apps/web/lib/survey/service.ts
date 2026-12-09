@@ -1593,7 +1593,7 @@ export const updateSurveyInternal = async (
       workspaceId: updatedSurvey.workspaceId,
     });
   } catch (error) {
-    logger.error(error, "Error updating survey");
+    logger.error(loggableError(error), "Error updating survey");
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       throw new DatabaseError(error.message);
     }

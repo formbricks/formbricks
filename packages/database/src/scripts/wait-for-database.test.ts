@@ -173,6 +173,37 @@ describe("waitForDatabase", () => {
     expect(logs.join("\n")).not.toContain("admin");
     expect(logs.join("\n")).not.toContain("super-secret");
   });
+
+  test("keeps the connection error out of a timeout reached during an attempt", async () => {
+    let currentTimeMs = 0;
+
+    const error: unknown = await waitForDatabase(
+      {
+        connectionTimeoutSeconds: 10,
+        endpoint: { host: "database", port: 5432 },
+        intervalSeconds: 5,
+        timeoutSeconds: 10,
+      },
+      {
+        // The attempt itself runs into the deadline, so the timeout is thrown from inside the catch.
+        checkConnection: () => {
+          currentTimeMs += 10_000;
+          return Promise.reject(
+            Object.assign(new Error("postgresql://admin:super-secret@database/formbricks"), {
+              code: "ECONNREFUSED",
+            })
+          );
+        },
+        log: vi.fn(),
+        now: () => currentTimeMs,
+        sleep: () => Promise.resolve(),
+      }
+    ).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toContain("last error code: ECONNREFUSED");
+    expect(error).not.toHaveProperty("cause");
+  });
 });
 
 describe("checkDatabaseTcpConnection", () => {
