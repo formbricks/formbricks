@@ -295,7 +295,7 @@ export function registerWorkflowTools(server: McpServer): void {
         "Dry-run a Formbricks workflow using the v3 Workflows API contract:",
         "validate its live definition would execute, resolve the trigger's survey + ending cards, confirm every literal send_email recipient is an organization member,",
         "and check every create_invite step's survey, fields, questions, expiry and contacts licence.",
-        "A send_email body places a create_invite step's link with #recall:steps.<stepId>.link/fallback:#, as text (sent as a clickable address) or as a link's whole href (sent behind the link's text); a send_email whose recipient is a Variable may insert that link and nothing else.",
+        "A send_email body places a create_invite step's link with #recall:steps.<stepId>.surveyInviteLink/fallback:#, as text (sent as a clickable address) or as a link's whole href (sent behind the link's text); a send_email whose recipient is a Variable may insert that link and nothing else.",
         "No run is persisted and no side effects occur; the response reports { ok, problems }.",
       ].join(" "),
       annotations: {

@@ -123,6 +123,16 @@ export const renderWorkflowHeaderValue = (template: string, context: TWorkflowRu
   renderWorkflowText(template, context).replaceAll(LINE_BREAKS, "");
 
 /**
+ * An email subject: Variables filled in as plain text, line breaks stripped so the subject stays one
+ * header line, and cut at `maxLength` (RFC 5322's 998), since a filled-in value can make it longer.
+ */
+export const renderWorkflowSubject = (
+  template: string,
+  context: TWorkflowRunContext,
+  maxLength: number
+): string => renderWorkflowHeaderValue(template, context).slice(0, maxLength);
+
+/**
  * Text whose whole value is one Variable keeps the Variable's type (a missing one becomes the fallback
  * text, else `null`); any other text is filled in as text. A JSON body's strings and a Create invite
  * step's Embedded Data values both go in this way.

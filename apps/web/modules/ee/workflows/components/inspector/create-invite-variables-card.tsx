@@ -2,6 +2,7 @@
 
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
+import type { TWorkflowCreateInviteActionNode } from "@formbricks/workflows";
 import { InspectorCard } from "@/modules/ee/workflows/components/inspector/inspector-card";
 import { getCreateInviteVariables } from "@/modules/ee/workflows/lib/variable-picker";
 import { InfoTooltip } from "@/modules/ui/components/info-tooltip";
@@ -11,7 +12,7 @@ const getOutputHelp = (path: string, t: TFunction): string | null => {
   switch (path.split(".").pop()) {
     case "contactId":
       return t("workspace.workflows.create_invite_output_contact_id_help");
-    case "created":
+    case "isNewInvite":
       return t("workspace.workflows.create_invite_output_created_help");
     default:
       return null;
@@ -22,14 +23,14 @@ const getOutputHelp = (path: string, t: TFunction): string | null => {
  * What later steps get from a Create invite step: each Variable as the chip it becomes when inserted with
  * `@`, drawn with the recall chip's classes (`recall-node.tsx`) but static, so it reads at full contrast.
  */
-export const CreateInviteVariablesCard = ({ nodeId }: Readonly<{ nodeId: string }>) => {
+export const CreateInviteVariablesCard = ({ node }: Readonly<{ node: TWorkflowCreateInviteActionNode }>) => {
   const { t } = useTranslation();
   return (
     <InspectorCard
       title={t("workspace.workflows.create_invite_variables")}
       description={t("workspace.workflows.create_invite_variables_description")}
       bodyClassName="gap-0 p-0">
-      {getCreateInviteVariables(nodeId, t).map((variable) => {
+      {getCreateInviteVariables(node, t).map((variable) => {
         const help = getOutputHelp(variable.path, t);
         return (
           <div

@@ -138,9 +138,10 @@ const checkFixedContent = (
 };
 
 /**
- * A link's target that holds a Variable is a Create invite step's link and nothing else (ADR 0082): a
- * payload value as a target would let whoever calls a Webhook Secret URL choose where the email's link
- * leads. Whether that step exists and runs before the email is the Variable check's.
+ * A link's target that holds a Variable is a Create invite step's link or the response's link in the
+ * app, and nothing else (ADR 0082): a payload value as a target would let whoever calls a Webhook Secret
+ * URL choose where the email's link leads. Whether that step exists and runs before the email, or the
+ * run has a response, is the Variable check's.
  */
 const checkLinkTargets = (
   node: TWorkflowSendEmailActionNode,
@@ -150,7 +151,7 @@ const checkLinkTargets = (
     const { kind } = getWorkflowEmailLinkTargetKind(target.value);
     if (kind === "otherVariable") {
       context.addIssue(
-        `send_email node ${node.id} has a link whose target is a Variable: only a Create invite step's link can be a link's target`,
+        `send_email node ${node.id} has a link whose target is a Variable: only a Create survey invite step's link or the response's link can be a link's target`,
         ["config", "body"]
       );
     } else if (kind === "inviteLinkWithText") {
@@ -172,6 +173,7 @@ const checkSendEmail = (
     context.addIssue(`send_email node ${node.id} is missing ${field}`, ["config", field]);
   }
   checkTextVariables(node.config.body, context, ["config", "body"]);
+  checkTextVariables(node.config.subject, context, ["config", "subject"]);
 
   const { to } = node.config;
   if (isVariableEmailRecipient(to)) {

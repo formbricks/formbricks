@@ -5,6 +5,7 @@ import {
   buildWorkflowQueryString,
   renderWorkflowHeaderValue,
   renderWorkflowJsonBody,
+  renderWorkflowSubject,
   renderWorkflowText,
 } from "./insert";
 
@@ -122,5 +123,14 @@ describe("renderWorkflowJsonBody", () => {
     expect(() => renderWorkflowJsonBody(`{"a": ${token("payload.count")}}`, context)).toThrow(
       WorkflowTemplateError
     );
+  });
+});
+
+describe("renderWorkflowSubject", () => {
+  test("fills Variables in as one line of plain text, cut at the limit", () => {
+    expect(
+      renderWorkflowSubject(`Hi ${token("payload.name")} ${token("payload.header")}`, context, 998)
+    ).toBe("Hi Ana xX-Injected: 1");
+    expect(renderWorkflowSubject(`Hi ${token("payload.name")}`, context, 4)).toBe("Hi A");
   });
 });

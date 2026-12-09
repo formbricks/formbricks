@@ -112,7 +112,7 @@ const fail = (error: string): WorkflowStepOutcome => ({
 /**
  * Runs a Create invite step (ADR 0080, spec 5.3): fills its settings from the run, runs the invites API's
  * create operation with one row (`source: workflow`, this workflow's ID), and gives later steps
- * `steps.<id>.link` (with the step's link parameters), `inviteId`, `contactId` and `created`. It sends
+ * `steps.<id>.surveyInviteLink` (with the step's link parameters), `surveyInviteId`, `contactId` and `isNewInvite`. It sends
  * nothing and writes no audit event.
  *
  * Any refusal fails the step for good and so the run (`failsForGood`), and a step cut off in the middle is
@@ -182,9 +182,9 @@ export const createInviteStepExecutor: WorkflowStepExecutor<"create_invite"> = {
       error: null,
       output,
       variables: {
-        link,
-        created,
-        ...(inviteId === null ? {} : { inviteId }),
+        surveyInviteLink: link,
+        isNewInvite: created,
+        ...(inviteId === null ? {} : { surveyInviteId: inviteId }),
         ...(outcome.contactId === null ? {} : { contactId: outcome.contactId }),
       },
     };
@@ -193,11 +193,13 @@ export const createInviteStepExecutor: WorkflowStepExecutor<"create_invite"> = {
   variablesFromOutput: (output) => {
     const link = typeof output.link === "string" ? output.link : null;
     let linkVariable = {};
-    if (link !== null) linkVariable = link.includes(WORKFLOW_SECRET_MASK) ? { maskedLink: link } : { link };
+    if (link !== null) {
+      linkVariable = link.includes(WORKFLOW_SECRET_MASK) ? { maskedLink: link } : { surveyInviteLink: link };
+    }
     return {
-      ...(typeof output.inviteId === "string" ? { inviteId: output.inviteId } : {}),
+      ...(typeof output.inviteId === "string" ? { surveyInviteId: output.inviteId } : {}),
       ...(typeof output.contactId === "string" ? { contactId: output.contactId } : {}),
-      ...(typeof output.created === "boolean" ? { created: output.created } : {}),
+      ...(typeof output.created === "boolean" ? { isNewInvite: output.created } : {}),
       ...linkVariable,
     };
   },

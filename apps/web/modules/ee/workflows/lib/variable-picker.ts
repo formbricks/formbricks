@@ -15,6 +15,7 @@ import {
   type TWorkflowWebhookTriggerNode,
   WORKFLOW_CREATE_INVITE_OUTPUTS,
   WORKFLOW_LIMITS,
+  WORKFLOW_RESPONSE_LINK_PATH,
   WORKFLOW_TRIGGERS,
   detectWebhookVariables,
   getWorkflowInviteLinkStepId,
@@ -195,19 +196,26 @@ const getHttpRequestVariables: TWorkflowStepVariableProvider<"http_request">["ge
 };
 
 const CREATE_INVITE_TYPE_HINTS: Record<TWorkflowCreateInviteOutput, TWorkflowVariableTypeHint> = {
-  link: "text",
-  inviteId: "text",
+  surveyInviteLink: "text",
+  surveyInviteId: "text",
   contactId: "text",
-  created: "boolean",
+  isNewInvite: "boolean",
 };
 
 /**
- * A Create invite step's four outputs as `steps.<id>.<output>` Variables, named Link, Invite ID,
- * Contact ID and Created (by their key without `t`). The picker and the panel's Variables card list them.
+ * A Create survey invite step's outputs as `steps.<id>.<output>` Variables, named Survey invite link,
+ * Survey invite ID, Formbricks Contact ID and New invite (by their key without `t`). The contact's ID
+ * only when the step names a contact: without one it is always empty. The picker, the Send to field
+ * and the panel's Variables card list them.
  */
-export const getCreateInviteVariables = (stepId: string, t?: TFunction): TWorkflowVariableOption[] =>
-  WORKFLOW_CREATE_INVITE_OUTPUTS.map((output) => ({
-    path: `steps.${stepId}.${output}`,
+export const getCreateInviteVariables = (
+  node: Pick<TWorkflowStepNodeOfType<"create_invite">, "id" | "config">,
+  t?: TFunction
+): TWorkflowVariableOption[] =>
+  WORKFLOW_CREATE_INVITE_OUTPUTS.filter(
+    (output) => output !== "contactId" || node.config.contact !== null
+  ).map((output) => ({
+    path: `steps.${node.id}.${output}`,
     label: t ? getCreateInviteOutputLabel(output, t) : output,
     typeHint: CREATE_INVITE_TYPE_HINTS[output],
     isPickable: true,
@@ -228,10 +236,10 @@ export const WORKFLOW_STEP_VARIABLE_PROVIDERS: TWorkflowStepVariableProviders = 
     getTypeLabel: (t) => t("workspace.workflows.http_request"),
     getVariables: getHttpRequestVariables,
   },
-  // "Create invite · <step name>": Link, Invite ID, Contact ID and Created (ADR 0080).
+  // "Create survey invite · <step name>": its four outputs (ADR 0080), Formbricks Contact ID only with a contact.
   create_invite: {
     getTypeLabel: (t) => t("workspace.workflows.create_invite"),
-    getVariables: (node, { t }) => getCreateInviteVariables(node.id, t),
+    getVariables: (node, { t }) => getCreateInviteVariables(node, t),
   },
 };
 
@@ -599,9 +607,10 @@ export const toWorkflowVariableToken = (path: string): string => `#recall:${path
  */
 export const getWorkflowInviteLinkTargets = (
   groups: readonly TWorkflowVariableGroup[],
-  t: TFunction
-): { url: string; label: string }[] =>
-  getInviteLinkVariableGroups(groups).flatMap((group) => {
+  t: TFunction,
+  { withResponseLink = false }: Readonly<{ withResponseLink?: boolean }> = {}
+): { url: string; label: string }[] => {
+  const inviteLinks = getInviteLinkVariableGroups(groups).flatMap((group) => {
     if (group.kind !== "step") return [];
     const groupLabel = getWorkflowStepGroupLabel(group, t);
     return group.options.map((option) => ({
@@ -609,6 +618,15 @@ export const getWorkflowInviteLinkTargets = (
       label: `${groupLabel} · ${t("workspace.workflows.create_invite_output_link")}`,
     }));
   });
+  if (!withResponseLink) return inviteLinks;
+  // The response's link in the app, which the server builds (ADR 0089): offered where the run has one.
+  const responseLink = groups
+    .flatMap((group) => (group.kind === "response" ? group.options : []))
+    .find((option) => option.path === WORKFLOW_RESPONSE_LINK_PATH);
+  return responseLink
+    ? [...inviteLinks, { url: toWorkflowVariableToken(responseLink.path), label: responseLink.label }]
+    : inviteLinks;
+};
 
 /**
  * Which `@` picker a Send email body gets:

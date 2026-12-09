@@ -26,7 +26,7 @@ pick one.
 | **Expected payload** | `payload.customer.email`   | The workflow has a [Webhook trigger](/workflows/webhook-trigger).               |
 | **Response**      | `response.<id>`            | The workflow has a **Response completed** trigger.                              |
 | **Schedule**      | `schedule.scheduledAt`, `schedule.date` | The workflow has a [Schedule trigger](/workflows/schedule-trigger).  |
-| **An earlier step** | `steps.<stepId>.status`, `steps.<stepId>.body.order.id`, `steps.<stepId>.link` | The step is an [HTTP request](/workflows/http-request) or a [Create invite](/workflows/create-invite) step that runs before this one on the same branch. |
+| **An earlier step** | `steps.<stepId>.status`, `steps.<stepId>.body.order.id`, `steps.<stepId>.surveyInviteLink` | The step is an [HTTP request](/workflows/http-request) or a [Create survey invite](/workflows/create-invite) step that runs before this one on the same branch. |
 
 ### Survey Variables
 
@@ -68,9 +68,10 @@ All of them are text except the duration. Things to know:
   timestamps with an offset, so both fit where a step asks for a time.
 - **The response link** is the survey's Responses page with `?responseId=<id>`, built from your Formbricks address.
   It opens that response, also when it isn't on the first page or the page's filters hide it. Opening it needs a
-  login and access to the survey, so the link is no secret. When the response was deleted, the page says so.
+  login and access to the survey, so the link is no secret. When the response was deleted, the page says so. In an
+  email it is sent as a clickable address, or behind a text with the link button.
 - **Contact ID** lets a workflow invite the respondent to a second survey: set a
-  [Create invite](/workflows/create-invite) step's Contact to it. Without the Contacts licence a run reads it as
+  [Create survey invite](/workflows/create-invite) step's Contact to it. Without the Contacts licence a run reads it as
   empty.
 - **The IP address is not a Variable**, and neither is the time spent per question.
 
@@ -89,8 +90,8 @@ step's name. A step set to **Don't wait** offers no Variables. The group lists
 `status` and the values of the step's [expected response body](/workflows/http-request#expected-response-body),
 so fill that card first.
 
-Each earlier [Create invite](/workflows/create-invite#use-the-link-in-later-steps) step has a group named
-**Create invite · ** and the step's name, with **Link**, **Invite ID**, **Contact ID** and **Created**.
+Each earlier [Create survey invite](/workflows/create-invite#use-the-link-in-later-steps) step has a group named
+**Create survey invite · ** and the step's name, with **Survey invite link**, **Survey invite ID**, **Formbricks Contact ID** (only when the step has a Contact) and **New invite**.
 
 With a Schedule trigger, the **Schedule** group lists **Scheduled time** and **Scheduled date**.
 

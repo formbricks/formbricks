@@ -9,18 +9,25 @@ import { parseWorkflowVariablePath } from "./paths";
 
 /**
  * A Create invite step's link in a Send email body (ADR 0082). It goes in two ways: inserted with @, as
- * the token `#recall:steps.<stepId>.link/fallback:#` in the text, sent as a clickable address; or as
- * the target of a link the author wrote, `<a href="#recall:steps.<stepId>.link/fallback:#">Start the
+ * the token `#recall:steps.<stepId>.surveyInviteLink/fallback:#` in the text, sent as a clickable address; or as
+ * the target of a link the author wrote, `<a href="#recall:steps.<stepId>.surveyInviteLink/fallback:#">Start the
  * survey</a>`, sent with the author's text. A link's target that holds a Variable is the step's link
  * and nothing else: nothing stands before or after it, and no other Variable can be a target.
+ *
+ * The one other Variable that goes in the same two ways is a Response completed run's
+ * `response.responseLink`: the server builds it from the app's address, and the runner sends the link
+ * it built, never a survey field of that name.
  */
 
-/** The step whose link a Variable path names (`steps.<stepId>.link`), or null for any other path. */
+/** The path of the link to the response in the app (ADR 0089), the other Variable a link may target. */
+export const WORKFLOW_RESPONSE_LINK_PATH = "response.responseLink";
+
+/** The step whose link a Variable path names (`steps.<stepId>.surveyInviteLink`), or null for any other path. */
 export const getWorkflowInviteLinkStepId = (path: string): string | null => {
   const parsed = parseWorkflowVariablePath(path);
   if (!parsed.ok || parsed.source !== "steps") return null;
   const [stepId, output, ...rest] = parsed.segments;
-  return output === "link" && rest.length === 0 ? stepId : null;
+  return output === "surveyInviteLink" && rest.length === 0 ? stepId : null;
 };
 
 /** The value of one link's target (`href`) in a body, where it stands in the body, unquoted. */
@@ -67,6 +74,8 @@ export type TWorkflowEmailLinkTargetKind =
   | { kind: "address" }
   /** Exactly one Create invite step's link and nothing else. */
   | { kind: "inviteLink"; stepId: string }
+  /** Exactly `response.responseLink` and nothing else. */
+  | { kind: "responseLink" }
   /** The step's link with text before or after it. */
   | { kind: "inviteLinkWithText" }
   /** Another Variable, or a survey answer. */
@@ -76,6 +85,15 @@ export type TWorkflowEmailLinkTargetKind =
 export const getWorkflowEmailLinkTargetKind = (value: string): TWorkflowEmailLinkTargetKind => {
   if (!value.includes(RECALL_TOKEN_START)) return { kind: "address" };
   const tokens = findWorkflowRecallTokens(value);
+  const [first] = tokens;
+  if (
+    tokens.length === 1 &&
+    first.path === WORKFLOW_RESPONSE_LINK_PATH &&
+    first.start === 0 &&
+    first.end === value.length
+  ) {
+    return { kind: "responseLink" };
+  }
   const recallCount = value.split(RECALL_TOKEN_START).length - 1;
   const stepIds = tokens.map((token) => getWorkflowInviteLinkStepId(token.path));
   // A survey answer (bare question id) is a recall token findWorkflowRecallTokens doesn't return.
@@ -111,14 +129,23 @@ export const getWorkflowEmailInviteLinkStepIds = (body: string): Set<string> =>
  * recall already expands, so answers keep recall's formatting (dates, lists joined with ", ").
  *
  * A Create invite step's link inserted in the text becomes a link to itself, and a link's target that
- * is exactly that link is replaced by it, the author's text kept. Both are filled before the body's
+ * is exactly that link is replaced by it, the author's text kept. `responseLink`, the link the runner
+ * built, goes in for `response.responseLink` the same two ways; without it the token is survey recall. Both are filled before the body's
  * HTML is cleaned, which keeps an http(s) target.
  */
-export const renderWorkflowEmailBody = (template: string, context: TWorkflowRunContext): string => {
+export const renderWorkflowEmailBody = (
+  template: string,
+  context: TWorkflowRunContext,
+  { responseLink }: Readonly<{ responseLink?: string }> = {}
+): string => {
   const targets = findWorkflowEmailLinkTargets(template);
   const isInTarget = (position: number) =>
     targets.some((target) => position >= target.start && position < target.end);
   return replaceWorkflowRecallTokens(template, (token) => {
+    if (token.path === WORKFLOW_RESPONSE_LINK_PATH && responseLink !== undefined) {
+      const link = escapeWorkflowHtml(responseLink);
+      return isInTarget(token.start) ? link : `<a href="${link}">${link}</a>`;
+    }
     const [source, questionId] = token.path.split(".");
     if (source === "response") {
       return `${RECALL_TOKEN_START}${questionId}/fallback:${token.rawFallback}#`;

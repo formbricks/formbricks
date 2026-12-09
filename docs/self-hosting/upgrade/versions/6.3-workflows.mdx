@@ -21,7 +21,7 @@ or Docker Compose, or have API clients that set or read a response's country.
 - **An HTTP request step waits up to 30 seconds per attempt,** set by `WORKFLOW_HTTP_REQUEST_TIMEOUT_MS`.
 - **The [Schedule trigger](/workflows/schedule-trigger)** starts workflows by the clock, through a new recurring job,
   `workflow-schedule.tick`, on `background-jobs`.
-- **[Survey invites](/surveys/link-surveys/invite-links)** and the [Create invite](/workflows/create-invite) step.
+- **[Survey invites](/surveys/link-surveys/invite-links)** and the [Create survey invite](/workflows/create-invite) step.
   Invite links are served on `/i/`, beside `/s/` and `/c/`.
 
 The database migrations add the `SurveyInvite` and `WorkflowSchedule` tables, an optional `inviteId` column on
@@ -51,7 +51,7 @@ Servers of 6.2 and 6.3 share the database, Redis and `background-jobs` while the
   deletes its invite, because the database does it.
 - **Start making invites once every server runs 6.3.** A 6.2 server doesn't know the invite routes, so a request that
   lands there finds nothing.
-- **Enable workflows with a Create invite step or a Schedule trigger after the upgrade.** A 6.2 server fails a run
+- **Enable workflows with a Create survey invite step or a Schedule trigger after the upgrade.** A 6.2 server fails a run
   that reaches a step it doesn't know. Schedules start only once the upgrade has finished.
 - **The Workflows list on a 6.2 server** can answer with an error once a workflow uses a trigger that 6.2 doesn't
   know. It works again when the upgrade ends.

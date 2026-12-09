@@ -59,7 +59,7 @@ describe("parseWorkflowVariablePath", () => {
   });
 
   test("a step path also reads a Create invite step's four outputs, each one value with nothing under it", () => {
-    for (const output of ["link", "inviteId", "contactId", "created"]) {
+    for (const output of ["surveyInviteLink", "surveyInviteId", "contactId", "isNewInvite"]) {
       expect(parseWorkflowVariablePath(`steps.invite1.${output}`)).toMatchObject({ ok: true });
       expect(parseWorkflowVariablePath(`steps.invite1.${output}.more`)).toMatchObject({ ok: false });
     }
@@ -98,8 +98,8 @@ describe("getWorkflowStepOutputProblem", () => {
   test("each step type gives its own outputs", () => {
     expect(getWorkflowStepOutputProblem("http_request", ["status"])).toBeNull();
     expect(getWorkflowStepOutputProblem("http_request", ["body", "id"])).toBeNull();
-    expect(getWorkflowStepOutputProblem("create_invite", ["link"])).toBeNull();
-    expect(getWorkflowStepOutputProblem("create_invite", ["created"])).toBeNull();
+    expect(getWorkflowStepOutputProblem("create_invite", ["surveyInviteLink"])).toBeNull();
+    expect(getWorkflowStepOutputProblem("create_invite", ["isNewInvite"])).toBeNull();
   });
 
   test("an output of another step type is refused, naming it", () => {

@@ -4386,7 +4386,7 @@ paths:
         reachable from the trigger, only Scope 1 node types are present, the referenced survey
         and ending cards still exist, a Webhook trigger has its expected payload, and every `send_email` action addressing a *literal* email address
         targets someone who can access this workspace (an element-id `to` resolves to the respondent's own
-        address and is exempt), a link whose target holds a Variable targets a Create invite step's link and nothing else, a step with a Variable recipient has a fixed subject and a body that inserts nothing but Create invite links (whose link parameters then take no step's output), and every stored secret header value of an HTTP request step was set for the origin its URL now has (a step moved to another host needs its secret values set again) — and then snapshots an immutable workflow version. Runs
+        address and is exempt), a link whose target holds a Variable targets a Create survey invite step's link and nothing else, a step with a Variable recipient has a fixed subject and a body that inserts nothing but Create survey invite links (whose link parameters then take no step's output), and every stored secret header value of an HTTP request step was set for the origin its URL now has (a step moved to another host needs its secret values set again) — and then snapshots an immutable workflow version. Runs
         reference that snapshot via `workflowVersionId`, so later draft edits never change what an
         enabled workflow executes. Validation failures return **422** with code
         `workflow_not_executable` and structured `invalid_params`; calling enable in a state other
@@ -14648,7 +14648,7 @@ components:
             - string
             - 'null'
           format: cuid2
-          description: The workflow whose Create invite step made it. Emptied when the workflow is deleted.
+          description: The workflow whose Create survey invite step made it. Emptied when the workflow is deleted.
         createdAt:
           type: string
           format: date-time
@@ -16623,7 +16623,7 @@ components:
           type: string
           maxLength: 998
           description: |
-            Email subject. Used verbatim (recall tokens are not expanded in the subject), the same as Follow-ups. Capped at RFC 5322's maximum line length.
+            Email subject. Variables (`#recall:payload.order.id/fallback:#`) are filled in as plain text when the step runs, line breaks stripped; a survey answer's bare-id token is sent as written. Capped at RFC 5322's maximum line length, before and after the Variables are filled in.
         body:
           type: string
           maxLength: 100000
@@ -16632,7 +16632,7 @@ components:
             are expanded against the response, the result is sanitized to a narrow HTML allowlist,
             and it is wrapped in the branded Follow-ups email template — identical rendering to survey Follow-ups.
 
-            A Create invite step's link (`#recall:steps.<stepId>.link/fallback:#`) is sent as a clickable address. As a link's whole target (`<a href="#recall:steps.<stepId>.link/fallback:#">Start the survey</a>`) it is sent behind the author's text. Enabling refuses a link whose target holds any other Variable, text around the Variable, or a step that is not a Create invite step running before this one. When `to` is a Variable, the body may insert a Create invite link and nothing else.
+            A Create survey invite step's link (`#recall:steps.<stepId>.surveyInviteLink/fallback:#`) is sent as a clickable address. As a link's whole target (`<a href="#recall:steps.<stepId>.surveyInviteLink/fallback:#">Start the survey</a>`) it is sent behind the author's text. Enabling refuses a link whose target holds any other Variable, text around the Variable, or a step that is not a Create survey invite step running before this one. When `to` is a Variable, the body may insert a Create survey invite link and nothing else.
         attachResponseData:
           type: boolean
         includeEmbeddedData:
@@ -16817,7 +16817,7 @@ components:
     WorkflowCreateInviteActionConfig:
       type: object
       description: |-
-        Create invite action. Runs the invites API's create operation with one row, so every rule of `POST /surveys/{surveyId}/invites` holds. Text settings take Variables (`#recall:<path>/fallback:<text>#`), filled in when the step runs. Only `surveyId` is required.
+        Create survey invite action. Runs the invites API's create operation with one row, so every rule of `POST /surveys/{surveyId}/invites` holds. Text settings take Variables (`#recall:<path>/fallback:<text>#`), filled in when the step runs. Only `surveyId` is required.
 
         Enabling (**422** `workflow_not_executable`) needs a survey of this workspace that is a link survey, not archived and visible to the whole workspace; Embedded Data rows for fields the survey declares and an invite can set (not locked, reserved or computed); prefills of questions the survey has; a picked expiry date that has not passed; the contacts licence when a contact is set; and Variables that exist at this step. A draft, paused or completed survey doesn't stop enabling.
 
@@ -16878,7 +16878,7 @@ components:
         externalReference:
           type: string
           default: ''
-          description: 'Your own ID for the occasion, text that may insert Variables, at most 2 KB before they are filled in. A survey has one invite per external reference: a run with the same one gets the existing invite back unchanged, with `created` false. Empty: every run makes a new invite.'
+          description: 'Your own ID for the occasion, text that may insert Variables, at most 2 KB before they are filled in. A survey has one invite per external reference: a run with the same one gets the existing invite back unchanged, with `steps.<id>.isNewInvite` false. Empty: every run makes a new invite.'
         expiry:
           description: When the invite link stops opening. An external reference that already has an invite keeps its own.
           default:
@@ -16986,7 +16986,7 @@ components:
       additionalProperties: false
     WorkflowCreateInviteActionNode:
       type: object
-      description: 'Create invite action node: makes one survey invite (`source: workflow`, with this workflow''s ID) and gives later steps `steps.<id>.link`, `steps.<id>.inviteId`, `steps.<id>.contactId` and `steps.<id>.created`. It sends nothing; a later Send email or HTTP request step delivers the link. A run never stores the link: wherever a step records it, its token is shown as `••••••`.'
+      description: 'Create survey invite action node: makes one survey invite (`source: workflow`, with this workflow''s ID) and gives later steps `steps.<id>.surveyInviteLink`, `steps.<id>.surveyInviteId`, `steps.<id>.contactId` and `steps.<id>.isNewInvite`. It sends nothing; a later Send email or HTTP request step delivers the link. A run never stores the link: wherever a step records it, its token is shown as `••••••`.'
       required:
         - id
         - type
@@ -17916,7 +17916,7 @@ components:
       additionalProperties: false
     WorkflowRunCreateInviteDetail:
       type: object
-      description: 'A Create invite step''s result. A run never keeps an invite link: `link` shows its token as `••••••`, for every reader alike. To get the link, read the invite through the invites API by its ID, where write access decides. In a Test run (`isDryRun`) no invite was made: `link` is the placeholder later steps got.'
+      description: 'A Create survey invite step''s result. A run never keeps an invite link: `link` shows its token as `••••••`, for every reader alike. To get the link, read the invite through the invites API by its ID, where write access decides. In a Test run (`isDryRun`) no invite was made: `link` is the placeholder later steps got.'
       required:
         - kind
         - surveyId

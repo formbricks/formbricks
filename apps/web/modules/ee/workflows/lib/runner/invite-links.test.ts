@@ -16,9 +16,13 @@ const LINK_A = `https://surveys.example.com/i/${TOKEN_A}?lang=de`;
 const context = {
   payload: { customer: "cus_8412" },
   steps: {
-    invite: { link: LINK_A, inviteId: "inv_a", created: true },
-    other: { link: `https://surveys.example.com/i/${TOKEN_B}`, inviteId: "inv_b", created: false },
-    test: { link: "https://surveys.example.com/i/TEST-RUN?lang=de", created: true },
+    invite: { surveyInviteLink: LINK_A, surveyInviteId: "inv_a", isNewInvite: true },
+    other: {
+      surveyInviteLink: `https://surveys.example.com/i/${TOKEN_B}`,
+      surveyInviteId: "inv_b",
+      isNewInvite: false,
+    },
+    test: { surveyInviteLink: "https://surveys.example.com/i/TEST-RUN?lang=de", isNewInvite: true },
     call: { status: 200, body: { link: "not an invite" } },
   },
 };
@@ -103,8 +107,8 @@ describe("restoreInviteLinks", () => {
   const resumed = () => ({
     steps: {
       invite: {
-        inviteId: "inv_a",
-        created: true,
+        surveyInviteId: "inv_a",
+        isNewInvite: true,
         maskedLink: "https://surveys.example.com/i/••••••?lang=de",
       },
     },
@@ -115,25 +119,33 @@ describe("restoreInviteLinks", () => {
     const readTokens = vi.fn().mockResolvedValue(new Map([["inv_a", TOKEN_A]]));
 
     const missing = await restoreInviteLinks(
-      { body: "#recall:steps.invite.link/fallback:#" },
+      { body: "#recall:steps.invite.surveyInviteLink/fallback:#" },
       run,
       readTokens
     );
 
     expect(missing).toEqual([]);
     expect(readTokens).toHaveBeenCalledWith(["inv_a"]);
-    expect((run.steps.invite as Record<string, unknown>).link).toBe(LINK_A);
+    expect((run.steps.invite as Record<string, unknown>).surveyInviteLink).toBe(LINK_A);
   });
 
   test("names the step whose invite was deleted, and reads nothing for a step that doesn't use the link", async () => {
     const readTokens = vi.fn().mockResolvedValue(new Map());
     expect(
-      await restoreInviteLinks({ url: "#recall:steps.invite.link/fallback:#" }, resumed(), readTokens)
+      await restoreInviteLinks(
+        { url: "#recall:steps.invite.surveyInviteLink/fallback:#" },
+        resumed(),
+        readTokens
+      )
     ).toEqual(["invite"]);
 
     readTokens.mockClear();
     expect(
-      await restoreInviteLinks({ url: "#recall:steps.invite.inviteId/fallback:#" }, resumed(), readTokens)
+      await restoreInviteLinks(
+        { url: "#recall:steps.invite.surveyInviteId/fallback:#" },
+        resumed(),
+        readTokens
+      )
     ).toEqual([]);
     expect(readTokens).not.toHaveBeenCalled();
   });

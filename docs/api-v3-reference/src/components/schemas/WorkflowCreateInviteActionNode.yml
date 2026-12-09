@@ -1,8 +1,8 @@
 type: object
 description: >-
-  Create invite action node: makes one survey invite (`source: workflow`, with this workflow's ID) and
-  gives later steps `steps.<id>.link`, `steps.<id>.inviteId`, `steps.<id>.contactId` and
-  `steps.<id>.created`. It sends nothing; a later Send email or HTTP request step delivers the link. A run
+  Create survey invite action node: makes one survey invite (`source: workflow`, with this workflow's ID) and
+  gives later steps `steps.<id>.surveyInviteLink`, `steps.<id>.surveyInviteId`, `steps.<id>.contactId` and
+  `steps.<id>.isNewInvite`. It sends nothing; a later Send email or HTTP request step delivers the link. A run
   never stores the link: wherever a step records it, its token is shown as `••••••`.
 required:
   - id

@@ -11,7 +11,9 @@ const {
   mockCanReadSurveyInWorkspace,
   mockGetIsContactsEnabled,
   mockGetOrganizationIdFromWorkspaceId,
+  mockGetContactDirectoryUploadDestination,
 } = vi.hoisted(() => ({
+  mockGetContactDirectoryUploadDestination: vi.fn(),
   mockGetIsContactsEnabled: vi.fn(),
   mockGetOrganizationIdFromWorkspaceId: vi.fn(),
   mockGetSession: vi.fn(),
@@ -41,6 +43,9 @@ vi.mock("@/modules/survey/editor/lib/user", () => ({
 }));
 vi.mock("@/modules/survey/lib/survey", () => ({ getSurvey: mockGetSurvey }));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsContactsEnabled: mockGetIsContactsEnabled }));
+vi.mock("@/modules/ee/contacts/directories/lib/directory-service", () => ({
+  getContactDirectoryUploadDestination: mockGetContactDirectoryUploadDestination,
+}));
 vi.mock("@/lib/utils/helper", () => ({
   getOrganizationIdFromWorkspaceId: mockGetOrganizationIdFromWorkspaceId,
 }));
@@ -80,6 +85,7 @@ describe("getWorkflowEmailAuthoringContext", () => {
     mockCanReadSurveyInWorkspace.mockResolvedValue(true);
     mockGetOrganizationIdFromWorkspaceId.mockResolvedValue("org1");
     mockGetIsContactsEnabled.mockResolvedValue(false);
+    mockGetContactDirectoryUploadDestination.mockResolvedValue(null);
   });
 
   test("says whether the organization has the contacts licence, for the @ picker's Contact ID", async () => {
@@ -91,6 +97,31 @@ describe("getWorkflowEmailAuthoringContext", () => {
     expect(ctx.isContactsEnabled).toBe(true);
     // A Create invite step's picked expiry date reads in the organization's display time zone.
     expect(ctx.displayTimeZone).toBe("Europe/Berlin");
+  });
+
+  test("names the workspace's contact directory for the Contact card, linking owners and managers to it", async () => {
+    mockGetIsContactsEnabled.mockResolvedValue(true);
+    mockGetContactDirectoryUploadDestination.mockResolvedValue({ name: "Customers", workspaceNames: ["A"] });
+
+    const member = await getWorkflowEmailAuthoringContext({ workflowId: "wf1", workspaceId: WORKSPACE_ID });
+    expect(member.contactDirectory).toEqual({ name: "Customers", settingsHref: null });
+
+    const manager = await getWorkflowEmailAuthoringContext({
+      workflowId: "wf1",
+      workspaceId: WORKSPACE_ID,
+      isOwnerOrManager: true,
+    });
+    expect(manager.contactDirectory).toEqual({
+      name: "Customers",
+      settingsHref: "/organizations/org1/settings/contact-directories",
+    });
+
+    mockGetIsContactsEnabled.mockResolvedValue(false);
+    const unlicensed = await getWorkflowEmailAuthoringContext({
+      workflowId: "wf1",
+      workspaceId: WORKSPACE_ID,
+    });
+    expect(unlicensed.contactDirectory).toBeNull();
   });
 
   test("says how long a waiting HTTP request step waits, from the configured timeout", async () => {

@@ -4,7 +4,7 @@ import { isSurveyInviteTokenShape } from "@/modules/survey-invites/lib/token";
 
 /**
  * A run never stores an invite link (ADR 0081). A Create invite step's link lives in the run's memory
- * only, as `steps.<id>.link`; whatever a step records (its output, its error, a request it saves for a
+ * only, as `steps.<id>.surveyInviteLink`; whatever a step records (its output, its error, a request it saves for a
  * "Don't wait" job) has every invite token of the run replaced by `••••••`, the mask secret header values
  * use. A record that a job sends later keeps, in order, the invites whose tokens it masked, so the job can
  * put each link back from its invite.
@@ -28,18 +28,18 @@ export const getInviteLinkToken = (link: string): string | null => {
   return token && isSurveyInviteTokenShape(token) ? token : null;
 };
 
-/** The invite links the run holds so far: the outputs of its Create invite steps (`link` and `inviteId`). */
+/** The invite links the run holds so far: the outputs of its Create invite steps (`surveyInviteLink` and `surveyInviteId`). */
 export const collectRunInviteTokens = (context: TWorkflowRunContext): TRunInviteToken[] =>
   Object.entries(context.steps).flatMap(([stepId, variables]) => {
     if (
       !isRecord(variables) ||
-      typeof variables.link !== "string" ||
-      typeof variables.inviteId !== "string"
+      typeof variables.surveyInviteLink !== "string" ||
+      typeof variables.surveyInviteId !== "string"
     ) {
       return [];
     }
-    const token = getInviteLinkToken(variables.link);
-    return token ? [{ stepId, inviteId: variables.inviteId, token }] : [];
+    const token = getInviteLinkToken(variables.surveyInviteLink);
+    return token ? [{ stepId, inviteId: variables.surveyInviteId, token }] : [];
   });
 
 /** Every string in `value` mapped through `map`, object keys included, in document order. */
@@ -97,7 +97,7 @@ export const putBackInviteTokens = <T>(value: T, tokensInOrder: readonly string[
   return mismatch || next !== tokensInOrder.length ? null : restored;
 };
 
-const STEP_LINK_REFERENCE = /steps\.([A-Za-z0-9_-]+)\.link(?![A-Za-z0-9_-])/g;
+const STEP_LINK_REFERENCE = /steps\.([A-Za-z0-9_-]+)\.surveyInviteLink(?![A-Za-z0-9_-])/g;
 
 /**
  * The Create invite steps whose link these settings insert but the run doesn't hold: steps taken from
@@ -110,7 +110,9 @@ const findLinksToRestore = (config: unknown, context: TWorkflowRunContext): stri
   return [...referenced].filter((stepId) => {
     const variables = context.steps[stepId];
     return (
-      isRecord(variables) && typeof variables.inviteId === "string" && typeof variables.link !== "string"
+      isRecord(variables) &&
+      typeof variables.surveyInviteId === "string" &&
+      typeof variables.surveyInviteLink !== "string"
     );
   });
 };
@@ -129,15 +131,15 @@ export const restoreInviteLinks = async (
   const stepIds = findLinksToRestore(config, context);
   if (stepIds.length === 0) return [];
   const steps = stepIds.map((stepId) => ({ stepId, variables: context.steps[stepId] }));
-  const tokens = await readTokens(steps.map(({ variables }) => variables.inviteId as string));
+  const tokens = await readTokens(steps.map(({ variables }) => variables.surveyInviteId as string));
   const missing: string[] = [];
   for (const { stepId, variables } of steps) {
-    const token = tokens.get(variables.inviteId as string);
+    const token = tokens.get(variables.surveyInviteId as string);
     if (token === undefined || typeof variables.maskedLink !== "string") {
       missing.push(stepId);
       continue;
     }
-    variables.link = variables.maskedLink.replace(WORKFLOW_SECRET_MASK, token);
+    variables.surveyInviteLink = variables.maskedLink.replace(WORKFLOW_SECRET_MASK, token);
   }
   return missing;
 };

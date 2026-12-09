@@ -1057,7 +1057,7 @@ describe("workflowValidationProblemsAtom", () => {
     email.config = {
       ...email.config,
       to: { type: "variable", ref: "response.q1" },
-      body: "<p>#recall:steps.invite-1.link/fallback:#</p>",
+      body: "<p>#recall:steps.invite-1.surveyInviteLink/fallback:#</p>",
     } as unknown as typeof email.config;
     hydrate(
       store,

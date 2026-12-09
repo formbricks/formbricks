@@ -54,6 +54,26 @@ describe("send_email recipient", () => {
   });
 });
 
+describe("a Response completed email", () => {
+  test("may put the response's link behind a text", () => {
+    expect(
+      executableIssues({
+        ...baseConfig,
+        body: '<p><a href="#recall:response.responseLink/fallback:#">Open the response</a></p>',
+      })
+    ).toEqual([]);
+  });
+
+  test("may insert Variables in its subject, each one the email can see", () => {
+    expect(
+      executableIssues({ ...baseConfig, subject: "Feedback #recall:response.responseId/fallback:#" })
+    ).toEqual([]);
+    expect(
+      executableIssues({ ...baseConfig, subject: "Order #recall:payload.order/fallback:#" })
+    ).toHaveLength(1);
+  });
+});
+
 describe("Embedded Data option names", () => {
   test("accepts includeEmbeddedData and the deprecated includeVariables, stored as written", () => {
     expect(ZWorkflowSendEmailActionConfig.parse({ ...baseConfig, includeEmbeddedData: true })).toMatchObject({
@@ -210,7 +230,7 @@ const enableMessages = (definition: unknown): string[] =>
   enableIssues(definition).map((problem) => problem.message);
 
 const payloadRecipient = { type: "variable", ref: "payload.customer.email" };
-const linkToken = "#recall:steps.invite.link/fallback:#";
+const linkToken = "#recall:steps.invite.surveyInviteLink/fallback:#";
 
 describe("an invite link as a link's target", () => {
   test("a link whose target is an earlier Create invite step's link is accepted", () => {
@@ -234,14 +254,14 @@ describe("an invite link as a link's target", () => {
       inviteDefinition({ email: { body: '<p><a href="#recall:payload.redirect/fallback:#">Open</a></p>' } })
     );
     expect(problems.map((problem) => problem.path)).toEqual(["nodes.2.config.body"]);
-    expect(problems[0].message).toMatch(/only a Create invite step's link/i);
+    expect(problems[0].message).toMatch(/only a Create survey invite step's link or the response's link/i);
   });
 
   test("a step output that is not an invite link, or a survey answer, is refused as a target", () => {
     for (const target of ["#recall:steps.http.status/fallback:#", "#recall:q1/fallback:#"]) {
       expect(
         enableMessages(inviteDefinition({ email: { body: `<p><a href='${target}'>x</a></p>` } }))
-      ).toEqual([expect.stringMatching(/only a Create invite step's link/i)]);
+      ).toEqual([expect.stringMatching(/only a Create survey invite step's link or the response's link/i)]);
     }
   });
 
@@ -256,7 +276,9 @@ describe("an invite link as a link's target", () => {
   test("a target naming a step that doesn't exist, or one that runs after the email, is refused", () => {
     expect(
       enableMessages(
-        inviteDefinition({ email: { body: '<p><a href="#recall:steps.gone.link/fallback:#">x</a></p>' } })
+        inviteDefinition({
+          email: { body: '<p><a href="#recall:steps.gone.surveyInviteLink/fallback:#">x</a></p>' },
+        })
       )
     ).toEqual([expect.stringMatching(/never runs before this step/)]);
 

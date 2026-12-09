@@ -6480,6 +6480,7 @@ checksums:
     workspace/workflows/create_invite_contact_anyway_off: 7d1ca8f15f7c0c052285b22227e90ef9
     workspace/workflows/create_invite_contact_anyway_on: cbe627f75b1b7fa19031b6974de006b1
     workspace/workflows/create_invite_contact_description: ba69a8df253feb3d1b8c69b0ef6e2fdc
+    workspace/workflows/create_invite_contact_directory: 36a1ee0c74c47574927111273d0db1e6
     workspace/workflows/create_invite_contact_id: 76d8c4635732192cacd9f9e5a82a738d
     workspace/workflows/create_invite_contact_none: a0545c8ee9a4f83f1f991c0af54abb29
     workspace/workflows/create_invite_contact_not_licensed: ec9fe05c9448154ae5f2920bca5bc7fa
@@ -6571,7 +6572,7 @@ checksums:
     workspace/workflows/email_addresses_card: d56bb20869dd57b64486a53922201f94
     workspace/workflows/email_attach_response_data_description: 7d312092941888d63361690ee8706102
     workspace/workflows/email_attach_response_data_label: 32eff1a88e1a044fc22b0bff54f3c683
-    workspace/workflows/email_body_help_invite_links: 28201fc1f281e12ac12990f51d1a2124
+    workspace/workflows/email_body_help_invite_links: 466c5834530c8071d4c3a53c7d892c2d
     workspace/workflows/email_body_help_variables: bfc32f81251b9a7e4a08414c5ab3fca0
     workspace/workflows/email_body_label: e88eb1ea71f5ef886aa43ea6ba292d87
     workspace/workflows/email_body_placeholder: 5d75f0b732254eff49d0e8c5c40de7cd
@@ -6579,7 +6580,7 @@ checksums:
     workspace/workflows/email_from_label: 3d84daca8c92c8609deeab4b294b4afb
     workspace/workflows/email_include_embedded_data_description: 66718b6c27750ed227e54f3b8867aef6
     workspace/workflows/email_include_variables_label: 0b648c1972f7fbed137823fcde4bd632
-    workspace/workflows/email_link_no_invite: 785f1188a1ad3d4b55451b2cb5f63f66
+    workspace/workflows/email_link_no_invite: 71f76bc08d39fa6a7bb6dc4f41e65759
     workspace/workflows/email_message_card: f2f72126bd244cfc534eab395e054362
     workspace/workflows/email_needs_survey: 3f1c21aa56fcafd73b7b5cec1e237bbd
     workspace/workflows/email_reply_to_description: 311428635d38c7ba848420005cb1750c
@@ -6949,8 +6950,8 @@ checksums:
     workspace/workflows/upgrade_prompt_title: 5546aa81302c33f2b53857b9c62c16e2
     workspace/workflows/validation_failed: fbba0e27eca222e81a86d3036919d11a
     workspace/workflows/validation_problem_create_invite_fixed_email_link_parameter: d4413029b89f2d383b400a2ffa2f79b6
-    workspace/workflows/validation_problem_email_body_not_fixed: 80db74b281f482c5512c9c6cb01e3e9e
-    workspace/workflows/validation_problem_email_link_target_invalid: 71bec4e1138d40dfb39fe5eaba8084dc
+    workspace/workflows/validation_problem_email_body_not_fixed: 39ff4d2b60bcc04f58b315b7ce27aa1c
+    workspace/workflows/validation_problem_email_link_target_invalid: 808a13892b1c63d435dcde9b0f18eff9
     workspace/workflows/validation_problem_fix_label: fe748ab52e0ad49e8a96247ec5814bb2
     workspace/workflows/validation_problem_flow_invalid: 36fedde58037952317f70216db10de41
     workspace/workflows/validation_problem_generic: a58601a8dd434a0ee3f8cdd4aca86213
@@ -6973,7 +6974,7 @@ checksums:
     workspace/workflows/variable_not_supported: 1d2d368337e3194d8bdc09abd8b27cb3
     workspace/workflows/variable_not_supported_yet: 4fa3052bd4c8052abe963d34815c0602
     workspace/workflows/variable_picker_example: 87b90bd7ee4f8f515e149ffa3ef66e02
-    workspace/workflows/variable_picker_invite_links_only: c15c21634d50c003cd5632fa5c83d602
+    workspace/workflows/variable_picker_invite_links_only: ecdd50b8c4b409afeef6bd97bfc2229d
     workspace/workflows/variable_picker_label: 2e1e9db24e58d5d1114b506c1fbb0d02
     workspace/workflows/variable_picker_list_not_supported: 0c1f1b386d66b0ec73ebdeeb96a8e1dd
     workspace/workflows/variable_picker_no_results: 68c7e6a827b7273bf0a2f90ce729f0b2

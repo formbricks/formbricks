@@ -386,7 +386,7 @@ export const toVariableComboboxGroups = (
     .filter((group) => group.options.length > 0);
 
 /**
- * A yes/no Variable's values (Create invite's `created`, a payload boolean): True and False to pick
+ * A yes/no Variable's values (Create invite's `isNewInvite`, a payload boolean): True and False to pick
  * instead of text to type, stored as a boolean, ahead of the Variables it can also be compared with.
  * The group has no heading, as a lone entry above the others.
  */

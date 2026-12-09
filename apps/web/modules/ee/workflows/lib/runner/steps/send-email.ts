@@ -6,10 +6,12 @@ import { type TUserLocale, ZUserLocale } from "@formbricks/types/user";
 import {
   type TWorkflowRunContext,
   type TWorkflowSendEmailActionConfig,
+  WORKFLOW_EMAIL_MAX_SUBJECT_LENGTH,
   getIncludeEmbeddedData,
   isLiteralEmailRecipient,
   isVariableEmailRecipient,
   renderWorkflowEmailBody,
+  renderWorkflowSubject,
   resolveWorkflowVariable,
 } from "@formbricks/workflows";
 import { normalizeEmailForComparison } from "@/lib/utils/email";
@@ -18,7 +20,7 @@ import {
   buildWorkflowEmailHtml,
   resolveResponseRecipient,
 } from "@/modules/email/lib/survey-response-email";
-import { pickWorkflowResponseValues } from "../../response-variables";
+import { buildWorkflowResponseLink, pickWorkflowResponseValues } from "../../response-variables";
 import type { WorkflowRunEnvironment } from "../run-environment";
 import type { WorkflowStepExecutor, WorkflowStepOutcome } from "./types";
 
@@ -136,8 +138,18 @@ const renderEmailHtml = async (
   environment: WorkflowRunEnvironment
 ): Promise<string> => {
   // Variables go in HTML-escaped and a Create invite link as a link (ADR 0082), before the body's
-  // HTML is cleaned.
-  const body = renderWorkflowEmailBody(config.body, context);
+  // HTML is cleaned. The response's link is the one built here from the app's address, never a value
+  // of the run's data, where a survey field of the same name could stand in for it.
+  const surveyResponse = environment.surveyResponse;
+  const responseLink = surveyResponse
+    ? buildWorkflowResponseLink({
+        webappUrl: environment.webappUrl,
+        workspaceId: environment.workspaceId,
+        surveyId: surveyResponse.response.surveyId,
+        responseId: surveyResponse.response.id,
+      })
+    : undefined;
+  const body = renderWorkflowEmailBody(config.body, context, { responseLink });
 
   if (!environment.surveyResponse) {
     return buildWorkflowEmailHtml({
@@ -166,7 +178,7 @@ const renderEmailHtml = async (
  * literal email, or a question/hidden-field id of the response), renders the branded HTML (the body
  * with its Variables and Create invite links filled in, plus optional response-data blocks, or the
  * fixed body of a run without a response), and sends HTML-only through the effects port. The subject
- * is sanitized (control chars stripped) and a stable RFC `Message-ID` is recorded on both the sent
+ * has its Variables filled in as text and is sanitized (control chars stripped) and a stable RFC `Message-ID` is recorded on both the sent
  * header and the step output, with the recipient, so run detail shows who got it (ENG-7117). No body
  * is recorded, so no invite link is stored (ADR 0081).
  */
@@ -181,7 +193,10 @@ export const sendEmailStepExecutor: WorkflowStepExecutor<"send_email"> = {
 
     const sentTo = { recipient: recipient.email };
     const messageId = buildMessageId(environment.runId, node.id, config.from);
-    const subject = stripControlChars(config.subject);
+    // Variables go in as plain text (a survey answer's bare-id token stays as written).
+    const subject = stripControlChars(
+      renderWorkflowSubject(config.subject, context, WORKFLOW_EMAIL_MAX_SUBJECT_LENGTH)
+    );
 
     try {
       const html = await renderEmailHtml(config, context, environment);

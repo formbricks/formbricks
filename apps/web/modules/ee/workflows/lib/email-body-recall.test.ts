@@ -19,7 +19,7 @@ describe("getStepOutputRecallGroups", () => {
         stepLabel: "Invite the customer",
         options: [
           {
-            path: "steps.invite.link",
+            path: "steps.invite.surveyInviteLink",
             label: "link",
             chipLabel: "link · Invite the customer",
             typeHint: "text",
@@ -33,7 +33,9 @@ describe("getStepOutputRecallGroups", () => {
     expect(getStepOutputRecallGroups(groups, t)).toEqual([
       {
         label: "Create invite · Invite the customer",
-        options: [{ id: "steps.invite.link", label: "link · Invite the customer", type: "variable" }],
+        options: [
+          { id: "steps.invite.surveyInviteLink", label: "link · Invite the customer", type: "variable" },
+        ],
       },
     ]);
   });

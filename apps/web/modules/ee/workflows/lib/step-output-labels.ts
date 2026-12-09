@@ -7,18 +7,18 @@ import {
 
 /**
  * A Create invite output's name as every surface shows it: the @ picker, a Variable's chip in a field
- * and on the canvas, and the step panel's Variables card (spec 5.3: Link, Invite ID, Contact ID, Created).
+ * and on the canvas, and the step panel's Variables card (Survey invite link, Survey invite ID, Formbricks Contact ID, New invite).
  * A switch of literal keys, so the translation scan sees each one.
  */
 export const getCreateInviteOutputLabel = (output: TWorkflowCreateInviteOutput, t: TFunction): string => {
   switch (output) {
-    case "link":
+    case "surveyInviteLink":
       return t("workspace.workflows.create_invite_output_link");
-    case "inviteId":
+    case "surveyInviteId":
       return t("workspace.workflows.create_invite_output_invite_id");
     case "contactId":
       return t("workspace.workflows.create_invite_output_contact_id");
-    case "created":
+    case "isNewInvite":
       return t("workspace.workflows.create_invite_output_created");
   }
 };

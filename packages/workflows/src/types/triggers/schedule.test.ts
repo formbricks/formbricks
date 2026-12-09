@@ -151,7 +151,7 @@ describe("what a Schedule workflow's steps can read", () => {
         linkParameters: [{ key: "source", value: "week-#recall:schedule.date/fallback:#" }],
       },
     };
-    const email = emailStep("<p>#recall:steps.invite.link/fallback:#</p>", {
+    const email = emailStep("<p>#recall:steps.invite.surveyInviteLink/fallback:#</p>", {
       type: "variable",
       ref: "steps.http.body.email",
     });

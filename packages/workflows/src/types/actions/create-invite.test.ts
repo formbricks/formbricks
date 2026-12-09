@@ -179,10 +179,10 @@ describe("create_invite definition (saving)", () => {
 describe("create_invite Variables (enabling)", () => {
   test("a later step reads the step's link, invite ID, contact ID and created", () => {
     const body = JSON.stringify({
-      link: "#recall:steps.invite.link/fallback:#",
-      id: "#recall:steps.invite.inviteId/fallback:#",
+      link: "#recall:steps.invite.surveyInviteLink/fallback:#",
+      id: "#recall:steps.invite.surveyInviteId/fallback:#",
       contact: "#recall:steps.invite.contactId/fallback:#",
-      created: "#recall:steps.invite.created/fallback:#",
+      created: "#recall:steps.invite.isNewInvite/fallback:#",
     });
     expect(
       issues(ZWorkflowEnableDefinition.safeParse(definition(inviteConfig(), [httpAfter(body)])))
@@ -193,7 +193,7 @@ describe("create_invite Variables (enabling)", () => {
     const body = JSON.stringify({ x: "#recall:steps.invite.body.id/fallback:#" });
     expect(
       issues(ZWorkflowEnableDefinition.safeParse(definition(inviteConfig(), [httpAfter(body)]))).join()
-    ).toMatch(/create_invite step gives link, inviteId, contactId, created, not body/);
+    ).toMatch(/create_invite step gives surveyInviteLink, surveyInviteId, contactId, isNewInvite, not body/);
   });
 
   test("a setting can't read a step that never runs before it, or a source the trigger lacks", () => {

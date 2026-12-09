@@ -597,7 +597,7 @@ describe("step Variables in If/else summaries", () => {
               id: "g",
               connector: "and",
               conditions: [
-                { id: "c1", left: { path: "steps.invite.created" }, operator: "equals", right: true },
+                { id: "c1", left: { path: "steps.invite.isNewInvite" }, operator: "equals", right: true },
               ],
             },
           },

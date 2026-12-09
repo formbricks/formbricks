@@ -95,7 +95,7 @@ properties:
       - string
       - "null"
     format: cuid2
-    description: The workflow whose Create invite step made it. Emptied when the workflow is deleted.
+    description: The workflow whose Create survey invite step made it. Emptied when the workflow is deleted.
   createdAt:
     type: string
     format: date-time

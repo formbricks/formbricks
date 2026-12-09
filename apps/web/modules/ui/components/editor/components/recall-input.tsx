@@ -120,7 +120,7 @@ export const RecallInput = ({
   return (
     <div className={cn("relative", className)}>
       <LexicalComposer initialConfig={initialConfig}>
-        <div className="relative">
+        <div className="group relative">
           <PlainTextPlugin
             contentEditable={
               <ContentEditable
@@ -142,9 +142,11 @@ export const RecallInput = ({
             ErrorBoundary={LexicalErrorBoundary}
           />
           {recallItems.length > 0 && editable ? (
+            // Shown on hover or focus only, on white: in a narrow field, text scrolled under it would
+            // otherwise read as covered by it.
             <button
               type="button"
-              className="absolute top-1/2 right-2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+              className="absolute top-1/2 right-2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md bg-white text-slate-500 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-slate-100 hover:text-slate-700 focus-visible:opacity-100"
               aria-label={t("workspace.surveys.edit.edit_recall")}
               title={t("workspace.surveys.edit.edit_recall")}
               onClick={() => setShowFallbackInput(true)}>

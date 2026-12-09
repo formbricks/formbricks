@@ -45,7 +45,12 @@ const SEGMENT_PATTERN = new RegExp(`^${WORKFLOW_PATH_SEGMENT_PATTERN_SOURCE}$`);
 export const WORKFLOW_STEP_OUTPUTS: Record<TWorkflowStepType, Readonly<Record<string, "value" | "json">>> = {
   send_email: { status: "value" },
   http_request: { status: "value", body: "json" },
-  create_invite: { link: "value", inviteId: "value", contactId: "value", created: "value" },
+  create_invite: {
+    surveyInviteLink: "value",
+    surveyInviteId: "value",
+    contactId: "value",
+    isNewInvite: "value",
+  },
   if_else: { status: "value" },
   filter: { status: "value" },
   switch: { status: "value" },

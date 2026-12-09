@@ -127,10 +127,10 @@ describe("createInviteStepExecutor", () => {
     expect(outcome.status).toBe("succeeded");
     // A value that fills in empty leaves its parameter off.
     expect(outcome.variables).toEqual({
-      link: `${DOMAIN}/i/${TOKEN}?lang=de`,
-      inviteId: "inv_1",
+      surveyInviteLink: `${DOMAIN}/i/${TOKEN}?lang=de`,
+      surveyInviteId: "inv_1",
       contactId: "ct_1",
-      created: true,
+      isNewInvite: true,
     });
   });
 
@@ -150,21 +150,21 @@ describe("createInviteStepExecutor", () => {
     });
     // A retried job resumes without the link; the runner rebuilds it from the invite.
     expect(createInviteStepExecutor.variablesFromOutput?.(output)).toEqual({
-      inviteId: "inv_1",
+      surveyInviteId: "inv_1",
       contactId: "ct_1",
-      created: true,
+      isNewInvite: true,
       maskedLink: `${DOMAIN}/i/••••••?lang=de`,
     });
     // An output without a link (a step that failed before making one) hands on no link at all.
     expect(createInviteStepExecutor.variablesFromOutput?.({ inviteId: "inv_1" })).toStrictEqual({
-      inviteId: "inv_1",
+      surveyInviteId: "inv_1",
     });
   });
 
-  test("an external reference that already had an invite hands on created false, and no contact ID when it has none", async () => {
+  test("an external reference that already had an invite hands on isNewInvite false, and no contact ID when it has none", async () => {
     createSurveyInvite.mockResolvedValue(created({ created: false, contactId: null }));
     const { variables } = await run();
-    expect(variables).toMatchObject({ created: false });
+    expect(variables).toMatchObject({ isNewInvite: false });
     expect(variables).not.toHaveProperty("contactId");
   });
 
@@ -178,7 +178,11 @@ describe("createInviteStepExecutor", () => {
     });
     const { status, output, variables } = await run();
     expect(status).toBe("succeeded");
-    expect(variables).toEqual({ link: `${DOMAIN}/i/TEST-RUN?lang=de`, created: true, contactId: "ct_1" });
+    expect(variables).toEqual({
+      surveyInviteLink: `${DOMAIN}/i/TEST-RUN?lang=de`,
+      isNewInvite: true,
+      contactId: "ct_1",
+    });
     expect(output).toMatchObject({ inviteId: null, link: `${DOMAIN}/i/TEST-RUN?lang=de` });
   });
 

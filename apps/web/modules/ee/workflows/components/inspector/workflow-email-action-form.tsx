@@ -252,13 +252,15 @@ export const WorkflowEmailActionForm = ({
 
   const isVariableRecipient = isVariableEmailRecipient(node.config.to);
   // The body's link button: each earlier Create invite step's link, behind a text the author types;
-  // a web address too, unless the email is fixed (ADR 0082).
+  // the response's link in the app and a web address too, unless the email is fixed (ADR 0082).
   const bodyLinkTargets = useMemo(
     () => ({
-      options: getWorkflowInviteLinkTargets(variablePicker.groups, t),
+      options: getWorkflowInviteLinkTargets(variablePicker.groups, t, {
+        withResponseLink: !isVariableRecipient,
+      }),
       emptyHint: t("workspace.workflows.email_link_no_invite"),
     }),
-    [variablePicker.groups, t]
+    [variablePicker.groups, t, isVariableRecipient]
   );
 
   const emailSendToOptions: EmailSendToOption[] = useMemo(() => {
@@ -310,7 +312,7 @@ export const WorkflowEmailActionForm = ({
         <WorkflowEmailRecipientField
           options={emailSendToOptions}
           // A Webhook or Schedule workflow can also send to an address in a Variable (ENG-7169).
-          variableOptions={
+          variableGroups={
             hasNoSurvey ? getRecipientVariableOptions(variablePicker.groups, node.config.to) : []
           }
           value={toRecipientSelectValue(node.config.to)}

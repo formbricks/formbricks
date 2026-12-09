@@ -14,7 +14,7 @@ const MASKED_LINK = "https://surveys.example.com/i/••••••?lang=de";
 
 const execution = (
   steps: Record<string, unknown>,
-  config: unknown = { url: "#recall:steps.invite.link/fallback:#" }
+  config: unknown = { url: "#recall:steps.invite.surveyInviteLink/fallback:#" }
 ) =>
   ({
     node: { id: "call", type: "action", actionType: "http_request", config },
@@ -27,7 +27,7 @@ const execution = (
 const echoingExecutor = (status: WorkflowStepOutcome["status"] = "succeeded") =>
   ({
     execute: vi.fn(async (run: WorkflowStepExecution<"http_request">) => {
-      const link = (run.context.steps.invite as { link?: string }).link ?? "none";
+      const link = (run.context.steps.invite as { surveyInviteLink?: string }).surveyInviteLink ?? "none";
       await run.saveOutput({ request: { url: link } });
       return { status, output: { sent: link }, error: status === "failed" ? `failed for ${link}` : null };
     }),
@@ -39,7 +39,7 @@ beforeEach(() => {
 
 describe("executeStepWithInviteLinks", () => {
   test("masks the run's invite links in what the step saves, its output and its error, noting the masked invites", async () => {
-    const run = execution({ invite: { link: LINK, inviteId: "inv_1", created: true } });
+    const run = execution({ invite: { surveyInviteLink: LINK, surveyInviteId: "inv_1", isNewInvite: true } });
 
     const outcome = await executeStepWithInviteLinks(echoingExecutor("failed"), run);
 
@@ -52,7 +52,7 @@ describe("executeStepWithInviteLinks", () => {
   });
 
   test("keeps a null error null", async () => {
-    const run = execution({ invite: { link: LINK, inviteId: "inv_1", created: true } });
+    const run = execution({ invite: { surveyInviteLink: LINK, surveyInviteId: "inv_1", isNewInvite: true } });
 
     const outcome = await executeStepWithInviteLinks(echoingExecutor("succeeded"), run);
 
@@ -77,14 +77,18 @@ describe("executeStepWithInviteLinks", () => {
 
   test("rebuilds a link a retried job holds only masked from its invite in the run's workspace, before the step runs", async () => {
     getSurveyInviteTokens.mockResolvedValue(new Map([["inv_1", TOKEN]]));
-    const run = execution({ invite: { maskedLink: MASKED_LINK, inviteId: "inv_1", created: true } });
+    const run = execution({
+      invite: { maskedLink: MASKED_LINK, surveyInviteId: "inv_1", isNewInvite: true },
+    });
     const executor = echoingExecutor();
 
     await executeStepWithInviteLinks(executor, run);
 
     expect(getSurveyInviteTokens).toHaveBeenCalledWith("ws_1", ["inv_1"]);
     // The step itself got the real link; what it recorded is masked again.
-    expect(vi.mocked(executor.execute).mock.calls[0][0].context.steps.invite).toMatchObject({ link: LINK });
+    expect(vi.mocked(executor.execute).mock.calls[0][0].context.steps.invite).toMatchObject({
+      surveyInviteLink: LINK,
+    });
     expect(run.saveOutput).toHaveBeenCalledWith({
       request: { url: MASKED_LINK },
       maskedInviteIds: ["inv_1"],
@@ -93,7 +97,9 @@ describe("executeStepWithInviteLinks", () => {
 
   test("fails the step for good, without running it, when the invite whose link it uses was deleted", async () => {
     getSurveyInviteTokens.mockResolvedValue(new Map());
-    const run = execution({ invite: { maskedLink: MASKED_LINK, inviteId: "inv_1", created: true } });
+    const run = execution({
+      invite: { maskedLink: MASKED_LINK, surveyInviteId: "inv_1", isNewInvite: true },
+    });
     const executor = echoingExecutor();
 
     const outcome = await executeStepWithInviteLinks(executor, run);

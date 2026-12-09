@@ -11,6 +11,7 @@ import {
   WORKFLOW_STEP_VARIABLE_PROVIDERS,
   buildWorkflowVariableGroups,
   filterWorkflowVariableGroups,
+  getCreateInviteVariables,
   getHighlightedWorkflowVariable,
   getInviteLinkVariableGroups,
   getSendEmailBodyRecall,
@@ -790,11 +791,17 @@ describe("a Create invite step's link in an email", () => {
   });
 
   test("its chip names the output and the step, or the step type when the step has no name", () => {
-    expect(getWorkflowVariableLabel(groups, "steps.invite.link")).toBe("Link · Invite the customer");
-    expect(getWorkflowVariableLabel(groups, "steps.second.link")).toBe("Link · Create invite");
-    expect(getWorkflowVariableLabel(groups, "steps.invite.created")).toBe("Created · Invite the customer");
-    expect(getWorkflowVariableRecallItems("<p>#recall:steps.invite.link/fallback:#</p>", groups)).toEqual([
-      { id: "steps.invite.link", label: "Link · Invite the customer", type: "variable" },
+    expect(getWorkflowVariableLabel(groups, "steps.invite.surveyInviteLink")).toBe(
+      "Link · Invite the customer"
+    );
+    expect(getWorkflowVariableLabel(groups, "steps.second.surveyInviteLink")).toBe("Link · Create invite");
+    expect(getWorkflowVariableLabel(groups, "steps.invite.isNewInvite")).toBe(
+      "Created · Invite the customer"
+    );
+    expect(
+      getWorkflowVariableRecallItems("<p>#recall:steps.invite.surveyInviteLink/fallback:#</p>", groups)
+    ).toEqual([
+      { id: "steps.invite.surveyInviteLink", label: "Link · Invite the customer", type: "variable" },
     ]);
   });
 
@@ -805,8 +812,8 @@ describe("a Create invite step's link in an email", () => {
         group.options.map((option) => option.path),
       ])
     ).toEqual([
-      ["step", ["steps.invite.link"]],
-      ["step", ["steps.second.link"]],
+      ["step", ["steps.invite.surveyInviteLink"]],
+      ["step", ["steps.second.surveyInviteLink"]],
     ]);
   });
 
@@ -821,9 +828,53 @@ describe("a Create invite step's link in an email", () => {
         "workspace.workflows.create_invite_output_link": "Link",
       })[key] ?? key) as never;
     expect(getWorkflowInviteLinkTargets(groups, labelT)).toEqual([
-      { url: "#recall:steps.invite.link/fallback:#", label: "Create invite · Invite the customer · Link" },
-      { url: "#recall:steps.second.link/fallback:#", label: "Create invite · Link" },
+      {
+        url: "#recall:steps.invite.surveyInviteLink/fallback:#",
+        label: "Create invite · Invite the customer · Link",
+      },
+      { url: "#recall:steps.second.surveyInviteLink/fallback:#", label: "Create invite · Link" },
     ]);
+  });
+
+  test("an email that isn't fixed may also link to the response, where the run has one", () => {
+    const responseLink = {
+      path: "response.responseLink",
+      label: "Response link",
+      typeHint: "text" as const,
+      isPickable: true,
+    };
+    const withResponse = [
+      ...groups,
+      { kind: "response" as const, section: "surveyInfo" as const, options: [responseLink] },
+    ];
+    expect(getWorkflowInviteLinkTargets(withResponse, t, { withResponseLink: true }).at(-1)).toEqual({
+      url: "#recall:response.responseLink/fallback:#",
+      label: "Response link",
+    });
+    expect(getWorkflowInviteLinkTargets(withResponse, t)).toHaveLength(2);
+    expect(getWorkflowInviteLinkTargets(groups, t, { withResponseLink: true })).toHaveLength(2);
+  });
+
+  test("Formbricks Contact ID is listed only when the step names a contact (#10349 review)", () => {
+    const stepPaths = groups.flatMap((group) =>
+      group.kind === "step" && group.stepId === "invite" ? group.options.map((option) => option.path) : []
+    );
+    expect(stepPaths).toEqual([
+      "steps.invite.surveyInviteLink",
+      "steps.invite.surveyInviteId",
+      "steps.invite.isNewInvite",
+    ]);
+    const invite = inviteNode("invite");
+    const withContact = {
+      ...invite,
+      config: {
+        ...invite.config,
+        contact: { by: "email" as const, value: "#recall:payload.customer.email/fallback:#" },
+      },
+    };
+    expect(getCreateInviteVariables(withContact).map((option) => option.path)).toContain(
+      "steps.invite.contactId"
+    );
   });
 });
 describe("withWorkflowVariableItems", () => {

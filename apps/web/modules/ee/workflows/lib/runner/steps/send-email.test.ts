@@ -37,7 +37,7 @@ const node = (
     from: "noreply@example.com",
     replyTo: [],
     subject: "How was your call?",
-    body: '<p>Thanks for calling. <a href="#recall:steps.invite.link/fallback:#">Start the survey</a></p>',
+    body: '<p>Thanks for calling. <a href="#recall:steps.invite.surveyInviteLink/fallback:#">Start the survey</a></p>',
     attachResponseData: false,
     ...config,
   },
@@ -45,7 +45,7 @@ const node = (
 
 const webhookContext = (customer: Record<string, unknown>): TWorkflowRunContext => ({
   payload: { customer, call: { id: "K-771" } },
-  steps: { invite: { link: inviteLink, inviteId: "inv_1", created: true } },
+  steps: { invite: { surveyInviteLink: inviteLink, surveyInviteId: "inv_1", isNewInvite: true } },
 });
 
 const environment = (overrides: Partial<WorkflowRunEnvironment> = {}): WorkflowRunEnvironment => ({
@@ -152,7 +152,7 @@ describe("send_email to an address from the payload (ENG-7180)", () => {
 
   test("an invite link inserted with @ is sent as a clickable address", async () => {
     await run(
-      node({ body: "<p>Your survey: #recall:steps.invite.link/fallback:#</p>" }),
+      node({ body: "<p>Your survey: #recall:steps.invite.surveyInviteLink/fallback:#</p>" }),
       webhookContext({ email: "lena@example.com" })
     );
 
@@ -207,5 +207,36 @@ describe("send_email with a survey response", () => {
     expect(buildResponseHtml).toHaveBeenCalledWith(
       expect.objectContaining({ workflowValues: { responseLink } })
     );
+  });
+
+  test("puts the response's link in as a link, the one built from the app's address, never a survey field's", async () => {
+    const built =
+      "https://surveys.example.com/workspaces/ws_1/surveys/survey_1/responses?responseId=response_1";
+    await run(
+      node({
+        to: "team@example.com",
+        body: '<p><a href="#recall:response.responseLink/fallback:#">Open it</a></p>',
+      }),
+      { steps: {}, response: { data: { responseLink: "https://evil.example.com" } } },
+      environment({ surveyResponse: { survey, response: { ...response, surveyId: "survey_1" } } })
+    );
+
+    expect(buildResponseHtml).toHaveBeenCalledWith(
+      expect.objectContaining({ body: `<p><a href="${built}">Open it</a></p>` })
+    );
+  });
+
+  test("fills the subject's Variables in as text (#10349 review)", async () => {
+    await run(
+      node({
+        to: "team@example.com",
+        subject: "Feedback #recall:response.q1/fallback:none#",
+        body: "<p>Hi</p>",
+      }),
+      { steps: {}, response: { data: { q1: "yes" } } },
+      environment({ surveyResponse: { survey, response } })
+    );
+
+    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ subject: "Feedback yes" }));
   });
 });

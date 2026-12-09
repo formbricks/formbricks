@@ -1,22 +1,19 @@
 "use client";
 
 import type { TFunction } from "i18next";
-import { CalendarClockIcon, type LucideIcon, VariableIcon, WebhookIcon } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { WEBHOOK_VARIABLE_MAX_PATHS } from "@formbricks/workflows";
 import {
-  getResponseOptionIcon,
-  getResponseSectionLabel,
+  getWorkflowVariableGroupLabel,
+  getWorkflowVariableOptionIcon,
 } from "@/modules/ee/workflows/components/variable-picker/response-option-display";
 import {
   type TWorkflowVariableGroup,
-  type TWorkflowVariableListGroup,
   type TWorkflowVariableOption,
   type TWorkflowVariableTypeHint,
   filterWorkflowVariableGroups,
   getHighlightedWorkflowVariable,
-  getWorkflowStepGroupLabel,
 } from "@/modules/ee/workflows/lib/variable-picker";
 import {
   DropdownMenu,
@@ -64,25 +61,6 @@ export const getTypeHintLabel = (hint: TWorkflowVariableTypeHint, t: TFunction):
     case "empty":
       return t("workspace.workflows.variable_type_empty");
   }
-};
-
-const getGroupLabel = (group: TWorkflowVariableListGroup, t: TFunction): string => {
-  switch (group.kind) {
-    case "payload":
-      return t("workspace.workflows.variable_group_payload");
-    case "schedule":
-      return t("workspace.workflows.schedule_trigger");
-    case "response":
-      return getResponseSectionLabel(group.section, t);
-    case "step":
-      return getWorkflowStepGroupLabel(group, t);
-  }
-};
-
-const getOptionIcon = (group: TWorkflowVariableListGroup, option: TWorkflowVariableOption): LucideIcon => {
-  if (group.kind === "payload") return WebhookIcon;
-  if (group.kind === "schedule") return CalendarClockIcon;
-  return getResponseOptionIcon(option.iconKey) ?? VariableIcon;
 };
 
 /**
@@ -185,10 +163,10 @@ export const WorkflowVariablePicker = ({
             return (
               <DropdownMenuGroup key={headingId} aria-labelledby={headingId}>
                 <p id={headingId} className="px-2 pt-2 pb-1 text-xs font-medium text-slate-500">
-                  {getGroupLabel(group, t)}
+                  {getWorkflowVariableGroupLabel(group, t)}
                 </p>
                 {group.options.map((option) => {
-                  const Icon = getOptionIcon(group, option);
+                  const Icon = getWorkflowVariableOptionIcon(group, option);
                   const { index } = option;
                   return (
                     <DropdownMenuItem

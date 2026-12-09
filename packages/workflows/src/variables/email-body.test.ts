@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vitest";
 import type { TWorkflowRunContext } from "./context";
-import { findWorkflowEmailLinkTargets, renderWorkflowEmailBody } from "./email-body";
+import {
+  findWorkflowEmailLinkTargets,
+  getWorkflowEmailLinkTargetKind,
+  renderWorkflowEmailBody,
+} from "./email-body";
 
 const INVITE_LINK = "https://forms.example.com/i/AbCdEfGhIjKlMnOpQrStUv?lang=de&source=crm";
 const INVITE_LINK_HTML = "https://forms.example.com/i/AbCdEfGhIjKlMnOpQrStUv?lang=de&amp;source=crm";
@@ -8,11 +12,13 @@ const INVITE_LINK_HTML = "https://forms.example.com/i/AbCdEfGhIjKlMnOpQrStUv?lan
 const context: TWorkflowRunContext = {
   payload: { html: "<b>bold</b>", redirect: "https://evil.example.com" },
   response: { data: { q1: "Yes" } },
-  steps: { invite: { link: INVITE_LINK, inviteId: "inv1", contactId: null, created: true } },
+  steps: {
+    invite: { surveyInviteLink: INVITE_LINK, surveyInviteId: "inv1", contactId: null, isNewInvite: true },
+  },
 };
 
 const token = (path: string, fallback = "") => `#recall:${path}/fallback:${fallback}#`;
-const linkToken = token("steps.invite.link");
+const linkToken = token("steps.invite.surveyInviteLink");
 
 describe("renderWorkflowEmailBody", () => {
   test("escapes inserted values as HTML and hands response tokens to survey recall", () => {
@@ -57,8 +63,27 @@ describe("renderWorkflowEmailBody", () => {
     );
   });
 
+  test("the response's link goes in as a link, from the link the runner built and never the run's data", () => {
+    const responseLink = "https://app.example.com/workspaces/w1/surveys/s1/responses?responseId=r1&x=1";
+    const responseLinkHtml =
+      "https://app.example.com/workspaces/w1/surveys/s1/responses?responseId=r1&amp;x=1";
+    const withForgedField: TWorkflowRunContext = {
+      ...context,
+      response: { data: { responseLink: "https://evil.example.com" } },
+    };
+    const linkToResponse = token("response.responseLink");
+    expect(renderWorkflowEmailBody(`<p>${linkToResponse}</p>`, withForgedField, { responseLink })).toBe(
+      `<p><a href="${responseLinkHtml}">${responseLinkHtml}</a></p>`
+    );
+    expect(
+      renderWorkflowEmailBody(`<a href="${linkToResponse}">Open it</a>`, withForgedField, { responseLink })
+    ).toBe(`<a href="${responseLinkHtml}">Open it</a>`);
+  });
+
   test("a link that isn't there renders nothing, not an empty link", () => {
-    expect(renderWorkflowEmailBody(`<p>${token("steps.gone.link")}</p>`, context)).toBe("<p></p>");
+    expect(renderWorkflowEmailBody(`<p>${token("steps.gone.surveyInviteLink")}</p>`, context)).toBe(
+      "<p></p>"
+    );
   });
 });
 
@@ -72,5 +97,14 @@ describe("findWorkflowEmailLinkTargets", () => {
 
   test("an anchor without its closing bracket ends the scan", () => {
     expect(findWorkflowEmailLinkTargets(`<a href="x"${"<a ".repeat(1000)}`)).toEqual([]);
+  });
+});
+
+describe("getWorkflowEmailLinkTargetKind", () => {
+  test("the response's link alone is a target; with text around it, it is another Variable", () => {
+    expect(getWorkflowEmailLinkTargetKind(token("response.responseLink"))).toEqual({ kind: "responseLink" });
+    expect(getWorkflowEmailLinkTargetKind(`${token("response.responseLink")}&x=1`)).toEqual({
+      kind: "otherVariable",
+    });
   });
 });

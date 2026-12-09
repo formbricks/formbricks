@@ -13,9 +13,10 @@ import { WORKFLOW_ACTIONS } from "./enum";
  *    element-id `to` resolves to the respondent's own address and is never allowlist-checked.
  *  - `body`: HTML with recall tokens (`#recall:[elementId]/fallback:x#`) expanded against the response,
  *    then sanitized to a narrow allowlist and wrapped in the branded Follow-ups email template. A
- *    Create invite step's link (`#recall:steps.<stepId>.link/fallback:#`) is sent as a clickable
+ *    Create invite step's link (`#recall:steps.<stepId>.surveyInviteLink/fallback:#`) is sent as a clickable
  *    address, or, as a link's whole target (`<a href="#recall:…">text</a>`), behind the author's text.
- *  - `subject`: used verbatim (recall is not applied to the subject).
+ *  - `subject`: plain text. Variables (`#recall:payload.order.id/fallback:#`) are filled in as text, line
+ *    breaks stripped; a survey answer's bare-id token is left as written.
  *  - `from`: vestigial seed value, NOT the actual sender. Emails always send from the deployment
  *    `MAIL_FROM` (parity with Follow-ups); `from` is only used to derive the stable Message-ID domain.
  *
@@ -29,7 +30,8 @@ import { WORKFLOW_ACTIONS } from "./enum";
 // Gmail clips a message past ~102KB, so a body larger than this cannot render intact anyway.
 const MAX_BODY_LENGTH = 100_000;
 // RFC 5322's maximum line length, and ~13x what a client will actually display.
-const MAX_SUBJECT_LENGTH = 998;
+export const WORKFLOW_EMAIL_MAX_SUBJECT_LENGTH = 998;
+const MAX_SUBJECT_LENGTH = WORKFLOW_EMAIL_MAX_SUBJECT_LENGTH;
 
 /**
  * A recipient read from a Variable when the step runs (ENG-7169), such as the customer's address in a
@@ -48,7 +50,7 @@ export const ZWorkflowVariableEmailRecipient = z
     ),
   })
   .describe(
-    "Recipient read from a Variable when the step runs. The step's subject and body must then be fixed: no Variables and no attached response data. The body may insert a Create invite step's link (steps.<stepId>.link) and nothing else."
+    "Recipient read from a Variable when the step runs. The step's subject and body must then be fixed: no Variables and no attached response data. The body may insert a Create invite step's link (steps.<stepId>.surveyInviteLink) and nothing else."
   );
 export type TWorkflowVariableEmailRecipient = z.infer<typeof ZWorkflowVariableEmailRecipient>;
 

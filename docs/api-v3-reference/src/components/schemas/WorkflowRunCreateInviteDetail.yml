@@ -1,6 +1,6 @@
 type: object
 description: >-
-  A Create invite step's result. A run never keeps an invite link: `link` shows its token as `••••••`,
+  A Create survey invite step's result. A run never keeps an invite link: `link` shows its token as `••••••`,
   for every reader alike. To get the link, read the invite through the invites API by its ID, where
   write access decides. In a Test run (`isDryRun`) no invite was made: `link` is the placeholder later
   steps got.

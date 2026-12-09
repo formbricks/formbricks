@@ -25,6 +25,7 @@ const contextWithSurvey = (surveyId: string | null): TWorkflowEmailAuthoringCont
   mailFrom: "noreply@example.com",
   locale: "en-US",
   isContactsEnabled: false,
+  contactDirectory: null,
   displayTimeZone: "UTC",
   httpRequestTimeoutSeconds: 30,
 });

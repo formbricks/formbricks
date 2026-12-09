@@ -19,7 +19,7 @@ import { $insertLinkAtCursor } from "./insert-link";
 import { $generateRootNodesFromHtml } from "./root-nodes";
 
 // A workflow email's Create invite link as a link's target (ADR 0082): a Variable, not a web address.
-const INVITE_TARGET = "#recall:steps.invite.link/fallback:#";
+const INVITE_TARGET = "#recall:steps.invite.surveyInviteLink/fallback:#";
 
 const createEditorWith = (seed: (editor: LexicalEditor) => void): LexicalEditor => {
   const editor = createEditor({

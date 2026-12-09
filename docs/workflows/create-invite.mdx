@@ -1,19 +1,19 @@
 ---
-title: "Create invite"
+title: "Create survey invite"
 description: "Make a survey invite in a workflow run and pass its link to Send email, an HTTP request or both."
 icon: "ticket"
 ---
 
-The **Create invite** action makes a [survey invite](/surveys/link-surveys/invite-links) each time a run reaches it,
+The **Create survey invite** action makes a [survey invite](/surveys/link-surveys/invite-links) each time a run reaches it,
 and gives later steps the invite's link as a [Variable](/workflows/variables). It is the only step that makes a
 survey link. It sends nothing: a later [Send email](/workflows/send-email) or [HTTP request](/workflows/http-request)
 step delivers the link, or both, and the respondent can still answer only once.
 
 For example, a help desk calls a workflow's [Webhook Secret URL](/workflows/webhook-trigger) when a ticket closes.
-A Create invite step makes an invite with the ticket ID and the agent's name as Embedded Data, and a Send email step
+A Create survey invite step makes an invite with the ticket ID and the agent's name as Embedded Data, and a Send email step
 sends its link to the customer.
 
-`Webhook trigger` → `Create invite` → `Filter: Created is true` → `Send email to payload.customer.email`
+`Webhook trigger` → `Create survey invite` → `Filter: New invite is true` → `Send email to payload.customer.email`
 
 <Note>
   Workflows are part of the Formbricks [Enterprise Edition](/self-hosting/advanced/license). A Contact on the step
@@ -40,8 +40,8 @@ request's body.
 ### External reference
 
 A survey has one invite per external reference. A run with a reference that already has an invite gets that invite
-back, unchanged: the step's Embedded Data, contact and expiry are ignored, and **Created** is false. So a second run
-for the same order makes no second invite. Put a [Filter](/workflows/filter) on **Created** so that a repeated run
+back, unchanged: the step's Embedded Data, contact and expiry are ignored, and **New invite** is false. So a second run
+for the same order makes no second invite. Put a [Filter](/workflows/filter) on **New invite** so that a repeated run
 skips the steps that should run once per occasion, such as the one that delivers the link.
 
 Left empty, every run makes a new invite. When the reference fills in empty or invalid at run time, the step fails
@@ -78,16 +78,16 @@ different parameters get the same invite with different query strings.
 
 ## Use the link in later steps
 
-The step gives later steps four Variables. In the `@` picker they are under **Create invite ·** and the step's name.
+The step gives later steps four Variables. In the `@` picker they are under **Create survey invite ·** and the step's name.
 
-| Variable                     | Path                       | What it holds                                                     |
-| ---------------------------- | -------------------------- | ----------------------------------------------------------------- |
-| **Link**                     | `steps.<stepId>.link`      | The invite link with the step's extra link parameters             |
-| **Invite ID**                | `steps.<stepId>.inviteId`  | The invite's ID                                                   |
-| **Contact ID**               | `steps.<stepId>.contactId` | The invite's contact, empty when it has none                      |
-| **Created**                  | `steps.<stepId>.created`   | False when the external reference already had an invite           |
+| Variable                  | Path                              | What it holds                                                                   |
+| ------------------------- | --------------------------------- | ------------------------------------------------------------------------------- |
+| **Survey invite link**    | `steps.<stepId>.surveyInviteLink` | The invite link with the step's extra link parameters                           |
+| **Survey invite ID**      | `steps.<stepId>.surveyInviteId`   | The invite's ID                                                                 |
+| **Formbricks Contact ID** | `steps.<stepId>.contactId`        | The invite's contact. Listed only when the step has a Contact; empty without a match |
+| **New invite**            | `steps.<stepId>.isNewInvite`      | False when the external reference already had an invite                         |
 
-- **In an email**, insert the Link with `@`, where it is sent as a clickable address, or select text in the body and
+- **In an email**, insert the Survey invite link with `@`, where it is sent as a clickable address, or select text in the body and
   choose the step's link with the toolbar's link button. See [Send email](/workflows/send-email#send-a-survey-invite).
 - **In an HTTP request**, insert it in the body, for example to have your marketing or SMS tool send it.
 - To invite the respondent of one survey to another, set the Contact to `@response.contactId` in a
@@ -174,8 +174,8 @@ real invite for that order. It runs every check the real step runs, looks the co
 | Finished link                            | 2 KB                          |
 | Expiry after a number of days            | 1 to 3,650                    |
 
-There is no limit on Create invite steps beyond the 25 steps a workflow may have. Each run makes one invite per
-Create invite step it reaches.
+There is no limit on Create survey invite steps beyond the 25 steps a workflow may have. Each run makes one invite per
+Create survey invite step it reaches.
 
 ## Next steps
 

@@ -1,6 +1,6 @@
 type: object
 description: >-
-  Create invite action. Runs the invites API's create operation with one row, so every rule of
+  Create survey invite action. Runs the invites API's create operation with one row, so every rule of
   `POST /surveys/{surveyId}/invites` holds. Text settings take Variables
   (`#recall:<path>/fallback:<text>#`), filled in when the step runs. Only `surveyId` is required.
 
@@ -88,7 +88,7 @@ properties:
     description: >-
       Your own ID for the occasion, text that may insert Variables, at most 2 KB before they are filled
       in. A survey has one invite per external reference: a run with the same one gets the existing
-      invite back unchanged, with `created` false. Empty: every run makes a new invite.
+      invite back unchanged, with `steps.<id>.isNewInvite` false. Empty: every run makes a new invite.
   expiry:
     description: When the invite link stops opening. An external reference that already has an invite keeps its own.
     default:

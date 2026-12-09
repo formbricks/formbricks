@@ -12,11 +12,11 @@ sends nothing. You deliver the link yourself, by your own email or SMS tool, or 
 Invites are made in two ways:
 
 - **The Invites API**, from your own system: 1 to 1,000 invites per call. See [Make invites through the API](#make-invites-through-the-api).
-- **The [Create invite](/workflows/create-invite) step** of a workflow, which makes one invite per run and gives
+- **The [Create survey invite](/workflows/create-invite) step** of a workflow, which makes one invite per run and gives
   later steps its link.
 
 <Note>
-  Invites need no licence of their own. An invite with a contact needs the Contacts licence, and the Create invite
+  Invites need no licence of their own. An invite with a contact needs the Contacts licence, and the Create survey invite
   step needs Workflows, which are part of the [Enterprise Edition](/self-hosting/advanced/license).
 </Note>
 
@@ -228,7 +228,7 @@ To erase one person's data: delete the response if the invite has one, otherwise
 - **Through the API, only callers who can write get the link.** A read-only API key gets every invite with
   `link: null`, so a reporting tool can't answer in an invitee's place.
 - **Workflow runs never keep the link.** Run detail shows it as `https://<your Formbricks domain>/i/••••••`. See
-  [Create invite](/workflows/create-invite#a-run-never-keeps-the-link).
+  [Create survey invite](/workflows/create-invite#a-run-never-keeps-the-link).
 - **The response keeps the address it was opened on**, token included, as for every survey link. Whoever can read
   an unfinished response, its export or its webhook body can open the link.
 - **Formbricks' own logs never contain the token.**

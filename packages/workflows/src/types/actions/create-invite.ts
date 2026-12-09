@@ -4,8 +4,8 @@ import { WORKFLOW_ACTIONS } from "./enum";
 
 /**
  * Create invite action (ADR 0080, spec 5.3): makes one survey invite through the invites API's create
- * operation and gives later steps `steps.<id>.link`, `inviteId`, `contactId` and `created`. It sends
- * nothing. Only the survey is required; it is picked from a list and never a Variable, so a payload can
+ * operation and gives later steps `steps.<id>.surveyInviteLink`, `surveyInviteId`, `contactId` and `isNewInvite`.
+ * It sends nothing. Only the survey is required; it is picked from a list and never a Variable, so a payload can
  * steer the invite's values but never which survey it opens.
  *
  * Text settings take Variables as recall tokens (`#recall:payload.order.id/fallback:#`), filled in when
@@ -51,7 +51,13 @@ export type TWorkflowInviteLinkParameterKey = (typeof WORKFLOW_INVITE_LINK_PARAM
 export const WORKFLOW_INVITE_PREFILL_KEY = "prefill";
 
 /** The outputs later steps read as `steps.<id>.<output>`. */
-export const WORKFLOW_CREATE_INVITE_OUTPUTS = ["link", "inviteId", "contactId", "created"] as const;
+/** Named for the survey invite, so an agent reading `steps.<id>.surveyInviteLink` can't take it for a member invite. */
+export const WORKFLOW_CREATE_INVITE_OUTPUTS = [
+  "surveyInviteLink",
+  "surveyInviteId",
+  "contactId",
+  "isNewInvite",
+] as const;
 export type TWorkflowCreateInviteOutput = (typeof WORKFLOW_CREATE_INVITE_OUTPUTS)[number];
 
 const utf8Bytes = (value: string): number => new TextEncoder().encode(value).length;
