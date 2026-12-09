@@ -5108,6 +5108,7 @@
         "let_people_upload_up_to_25_files_at_the_same_time": "Lehetővé tétel a személyek számára, hogy egyszerre legfeljebb 25 fájlt töltsenek fel.",
         "limit_the_maximum_file_size": "A legnagyobb fájlméret korlátozása a feltöltéseknél.",
         "limit_upload_file_size_to_mb": "Feltöltési fájlméret korlátozása <fileSizeInput /> MB méretűre",
+        "link_show_as_button": "Megjelenítés gombként",
         "link_survey_description": "Egy kérdőív oldalára mutató hivatkozás megosztása vagy a kérdőív beágyazása egy weboldalba vagy e-mailbe.",
         "link_target": "Hivatkozás célja",
         "link_web_address": "Webcím",

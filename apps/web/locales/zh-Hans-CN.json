@@ -5108,6 +5108,7 @@
         "let_people_upload_up_to_25_files_at_the_same_time": "允许 人们 同时 上传 最多 25 个 文件",
         "limit_the_maximum_file_size": "限制上传文件的最大大小。",
         "limit_upload_file_size_to_mb": "限制上传文件大小为 <fileSizeInput /> MB",
+        "link_show_as_button": "显示为按钮",
         "link_survey_description": "分享 问卷 页面 链接 或 将其 嵌入 网页 或 电子邮件 中。",
         "link_target": "链接到",
         "link_web_address": "网页地址",
