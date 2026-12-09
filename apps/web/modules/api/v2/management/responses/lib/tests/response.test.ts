@@ -13,11 +13,16 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { err, ok } from "@formbricks/types/error-handlers";
 import { MAX_RESPONSE_TTC } from "@formbricks/types/responses";
+import { countResponsesMatching } from "@/lib/response/capped-count";
 import { getContactByUserId } from "@/modules/api/v2/management/responses/lib/contact";
 import {
   getOrganizationBilling,
   getOrganizationIdFromWorkspaceId,
 } from "@/modules/api/v2/management/responses/lib/organization";
+import {
+  getResponsesCountWhereSql,
+  getResponsesQuery,
+} from "@/modules/api/v2/management/responses/lib/utils";
 import type { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
 import {
   evaluateResponseQuotas,
@@ -45,6 +50,8 @@ vi.mock("@/modules/ee/quotas/lib/evaluation-service", () => ({
   loadQuotaEvaluationContext: vi.fn(),
 }));
 
+vi.mock("@/lib/response/capped-count", () => ({ countResponsesMatching: vi.fn() }));
+
 vi.mock("@formbricks/database", () => ({
   prisma: {
     $transaction: vi.fn(),
@@ -69,13 +76,20 @@ vi.mock("@/lib/constants", async () => {
   };
 });
 
+// The row `getDisplayForResponseValidation` selects.
+const displayRow = (overrides: { surveyId?: string; response?: { id: string } | null } = {}) => ({
+  surveyId: responseInput.surveyId,
+  contactId: null,
+  response: null,
+  survey: { workspaceId },
+  ...overrides,
+});
+
 describe("Response Lib", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // Default: the display named by the fixtures belongs to the survey under test.
-    vi.mocked(prisma.display.findUnique).mockResolvedValue({
-      surveyId: responseInput.surveyId,
-    } as never);
+    // Default: the display named by the fixtures belongs to the survey under test and is unclaimed.
+    vi.mocked(prisma.display.findUnique).mockResolvedValue(displayRow() as never);
   });
 
   describe("createResponse", () => {
@@ -93,13 +107,29 @@ describe("Response Lib", () => {
     // Regression: displayId was connected with no ownership check, and Display<->Response is 1:1, so
     // naming another workspace's display moved it onto this response and corrupted that tenant's counts.
     test("reject a displayId that belongs to a different survey", async () => {
-      vi.mocked(prisma.display.findUnique).mockResolvedValue({
-        surveyId: "someothersurveyid00000000",
-      } as never);
+      vi.mocked(prisma.display.findUnique).mockResolvedValue(
+        displayRow({ surveyId: "someothersurveyid00000000" }) as never
+      );
 
       const result = await createResponse(responseInput, resolvedContext);
 
       expect(result.ok).toBe(false);
+      expect(prisma.response.create).not.toHaveBeenCalled();
+    });
+
+    // ENG-2241: Display<->Response is 1:1, so connecting a display another response of the same survey
+    // already claims silently moved it off that response instead of answering not-found.
+    test("reject a displayId already linked to another response", async () => {
+      vi.mocked(prisma.display.findUnique).mockResolvedValue(
+        displayRow({ response: { id: "clqnfg59i000208i426pb4wcv" } }) as never
+      );
+
+      const result = await createResponse(responseInput, resolvedContext);
+
+      expect(result).toEqual({
+        ok: false,
+        error: { type: "not_found", details: [{ field: "display", issue: "not found" }] },
+      });
       expect(prisma.response.create).not.toHaveBeenCalled();
     });
 
@@ -115,24 +145,27 @@ describe("Response Lib", () => {
     // The anti-enumeration property, not just the rejection: a foreign display and a nonexistent one
     // must be indistinguishable, or the endpoint confirms which display ids are real. Asserted as one
     // test comparing the two errors so a future edit cannot make only one of them more specific.
-    test("report a foreign and a nonexistent displayId identically", async () => {
-      vi.mocked(prisma.display.findUnique).mockResolvedValue({
-        surveyId: "someothersurveyid00000000",
-      } as never);
+    test("report a foreign, a linked and a nonexistent displayId identically", async () => {
+      vi.mocked(prisma.display.findUnique).mockResolvedValue(
+        displayRow({ surveyId: "someothersurveyid00000000" }) as never
+      );
       const foreign = await createResponse(responseInput, resolvedContext);
+
+      vi.mocked(prisma.display.findUnique).mockResolvedValue(
+        displayRow({ response: { id: "clqnfg59i000208i426pb4wcv" } }) as never
+      );
+      const linked = await createResponse(responseInput, resolvedContext);
 
       vi.mocked(prisma.display.findUnique).mockResolvedValue(null);
       const missing = await createResponse(responseInput, resolvedContext);
 
-      expect(foreign.ok).toBe(false);
-      expect(missing.ok).toBe(false);
-      if (!foreign.ok && !missing.ok) {
-        expect(foreign.error).toEqual({
-          type: "not_found",
-          details: [{ field: "display", issue: "not found" }],
-        });
-        expect(missing.error).toEqual(foreign.error);
-      }
+      const notFound = {
+        ok: false,
+        error: { type: "not_found", details: [{ field: "display", issue: "not found" }] },
+      };
+      expect(foreign).toEqual(notFound);
+      expect(linked).toEqual(notFound);
+      expect(missing).toEqual(notFound);
     });
 
     test.each([
@@ -342,52 +375,68 @@ describe("Response Lib", () => {
   });
 
   describe("getResponses", () => {
-    test("return responses with meta information", async () => {
-      vi.mocked(prisma.response.findMany).mockResolvedValue([response]);
-      vi.mocked(prisma.response.count).mockResolvedValue(1);
+    const API_KEY = { enforced: true, kind: "apiKey" } as const;
 
-      const result = await getResponses([workspaceId], responseFilter);
-      expect(prisma.response.findMany).toHaveBeenCalled();
-      expect(prisma.response.count).toHaveBeenCalled();
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual({
+    test("pages with the Prisma filter and counts the same filter as SQL, without the offset", async () => {
+      vi.mocked(prisma.response.findMany).mockResolvedValue([response]);
+      vi.mocked(countResponsesMatching).mockResolvedValue({ count: 1, relation: "eq" });
+      const params = { ...responseFilter, skip: 20 };
+
+      const result = await getResponses([workspaceId], params, API_KEY);
+
+      expect(prisma.response.findMany).toHaveBeenCalledWith(
+        getResponsesQuery([workspaceId], params, API_KEY)
+      );
+      expect(countResponsesMatching).toHaveBeenCalledWith(
+        getResponsesCountWhereSql([workspaceId], params, API_KEY),
+        "capped"
+      );
+      expect(result).toEqual({
+        ok: true,
+        data: {
           data: [response],
-          meta: {
-            total: 1,
-            limit: responseFilter.limit,
-            offset: responseFilter.skip,
-          },
-        });
-      }
+          meta: { total: 1, totalRelation: "eq", limit: responseFilter.limit, offset: 20 },
+        },
+      });
     });
 
-    test("return an internal_server_error error if prisma findMany fails", async () => {
-      vi.mocked(prisma.response.findMany).mockRejectedValue(new Error("Internal server error"));
-      vi.mocked(prisma.response.count).mockResolvedValue(0);
-
-      const result = await getResponses([workspaceId], responseFilter);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
-          type: "internal_server_error",
-          details: [{ field: "responses", issue: "Internal server error" }],
-        });
-      }
-    });
-
-    test("return an internal_server_error error if prisma count fails", async () => {
+    test("passes the precision through and reports the count's relation", async () => {
       vi.mocked(prisma.response.findMany).mockResolvedValue([response]);
-      vi.mocked(prisma.response.count).mockRejectedValue(new Error("Internal server error"));
+      vi.mocked(countResponsesMatching).mockResolvedValue({ count: 10_000, relation: "gte" });
 
-      const result = await getResponses([workspaceId], responseFilter);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
+      const result = await getResponses(
+        [workspaceId],
+        { ...responseFilter, surveyId: response.surveyId, precision: "exact" },
+        API_KEY
+      );
+
+      expect(vi.mocked(countResponsesMatching).mock.calls[0][1]).toBe("exact");
+      expect(result.ok && result.data.meta).toMatchObject({ total: 10_000, totalRelation: "gte" });
+    });
+
+    test.each([
+      [
+        "findMany",
+        () => vi.mocked(prisma.response.findMany).mockRejectedValue(new Error("Internal server error")),
+      ],
+      [
+        "the count",
+        () => vi.mocked(countResponsesMatching).mockRejectedValue(new Error("Internal server error")),
+      ],
+    ])("returns an internal_server_error when %s fails", async (_label, fail) => {
+      vi.mocked(prisma.response.findMany).mockResolvedValue([response]);
+      vi.mocked(countResponsesMatching).mockResolvedValue({ count: 0, relation: "eq" });
+      fail();
+
+      const result = await getResponses([workspaceId], responseFilter, API_KEY);
+
+      expect(result).toEqual({
+        ok: false,
+        error: {
           type: "internal_server_error",
           details: [{ field: "responses", issue: "Internal server error" }],
-        });
-      }
+        },
+      });
     });
   });
 });

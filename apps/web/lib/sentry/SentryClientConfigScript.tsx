@@ -27,6 +27,8 @@ export const SentryClientConfigScript = ({ nonce }: { readonly nonce?: string })
   // double-escaping the backslash, so the replacement reads as it lands.
   const serializedConfig = JSON.stringify(config).replaceAll("<", String.raw`\u003c`);
 
+  // Server env values as JSON with `<` escaped, run only with the request's nonce.
+  // nosemgrep: javascript.react.dangerouslysetinnerhtml
   return (
     <script
       id="sentry-client-config"

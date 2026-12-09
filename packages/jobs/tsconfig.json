@@ -11,5 +11,5 @@
   },
   "exclude": ["node_modules"],
   "extends": "@formbricks/config-typescript/js-library.json",
-  "include": ["src", "package.json"]
+  "include": ["src", "test", "package.json"]
 }

@@ -40,6 +40,8 @@ Reserved fields are the auto-captured half of [Embedded Data](/surveys/embedded-
 | `visitUrls`              | `string`  | Browser (website) | The paths taken in this visit, in order, joined by ` · ` (the first page and the last 49 steps). Lowercase, without a trailing slash |
 | `language`        | `string`  | Browser, Server | The language the respondent is **answering in**                               |
 | `country`         | `string`  | Server          | Two-letter code you set, else the CDN request header. No GeoIP lookup         |
+| `latitude`        | `number`  | Server          | Decimal degrees you set, else the CDN request header. No GeoIP lookup         |
+| `longitude`       | `number`  | Server          | Decimal degrees you set, else the CDN request header. No GeoIP lookup         |
 | `browser`         | `string`  | Server          | Parsed from the `user-agent` request header                                   |
 | `os`              | `string`  | Server          | Parsed from the `user-agent` request header                                   |
 | `deviceType`      | `string`  | Server          | Parsed from the `user-agent` request header                                   |
@@ -68,6 +70,17 @@ Reserved fields are the auto-captured half of [Embedded Data](/surveys/embedded-
   (Cloudflare) or `CloudFront-Viewer-Country` (AWS CloudFront) request header, and with neither `country`
   stays empty. A value you set wins over the CDN's, and a respondent can edit a URL, so treat `country` as
   analytics rather than proof of location. See [CDN](/self-hosting/configuration/cdn#respondent-country).
+</Note>
+
+<Note>
+  **Where `latitude` and `longitude` come from.** The same way as `country`, as one pair in decimal degrees. A
+  pair you set yourself comes first: `?latitude=38.9&longitude=-77.04` on a link survey's URL, or both passed to
+  `setEmbeddedData` or `track({ hiddenFields })` for an app survey. Both must be set and in range (latitude -90
+  to 90, longitude -180 to 180); anything else is ignored with a console warning. Without one, Formbricks reads
+  `CF-IPLatitude`/`CF-IPLongitude` (Cloudflare, with the **Add visitor location headers** Managed Transform on)
+  or `CloudFront-Viewer-Latitude`/`-Longitude` (AWS CloudFront), and with neither both stay empty. A CDN's pair
+  is an estimate from the IP address, roughly city-level, never GPS. See
+  [CDN](/self-hosting/configuration/cdn#respondent-location).
 </Note>
 
 <Note>
@@ -109,7 +122,7 @@ The **Anonymize responses** toggle in the survey editor's **Settings** tab, unde
 
 | With the toggle on         | Fields                                                                                                                                                                                    |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Not captured**           | `country`, `ipAddress`, `browser`, `os`, `deviceType`                                                                                                                                     |
+| **Not captured**           | `country`, `latitude`, `longitude`, `ipAddress`, `browser`, `os`, `deviceType`                                                                                                            |
 | **Query string stripped**  | `url`, `pageReferrer`, `visitEntryReferrer`                                                                                                                                               |
 | **Captured unchanged**     | `source`, `action`, `pagePath`, all five `utm*`, `screenWidth`, `screenHeight`, `viewportWidth`, `viewportHeight`, `timezone`, `locale`, `visitPagesViewed`, `visitUniquePagesViewed`, `visitTimeOnSite`, `visitUrls`, `language`, `finished`, `durationSeconds`, `startedAt`, `finishedAt`, `responseId`, `surveyId`, `openedByCreativeId`, `openedByCreativeName` |
 
@@ -121,7 +134,7 @@ Turning the toggle on also disables **Capture IP address** for that survey, beca
 
 <Warning>
   **"Anonymize" here means "no direct identifiers", not "not re-identifiable".** The toggle removes the IP
-  address, the country and the parsed device details, and strips query strings from captured URLs. It does
+  address, the country and location, and the parsed device details, and strips query strings from captured URLs. It does
   **not** coarsen the fields it keeps, and `screenWidth` + `screenHeight` + `viewportWidth` +
   `viewportHeight` + `timezone` + `locale` taken together are a browser fingerprint that can narrow a
   respondent down further than `browser: "Chrome"` ever could. Those fields are kept because they are what

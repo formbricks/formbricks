@@ -1,22 +1,88 @@
 ---
-title: "Styling Theme"
-description: "Keep the survey styling consistent over all surveys with a Styling Theme. Customize colors, fonts, buttons, inputs, and more to match your brand."
+title: "Brand kits and styling"
+description: "Brand kits keep the look of your surveys consistent: a theme, a logo, custom CSS, a favicon and a link preview image, shared by the workspaces and surveys of an organization."
 icon: "palette"
 ---
 
 <Note>
-  **Self-Hosting Requirements**: Uploading custom background images and brand logos requires file upload
-  storage to be configured. If you're self-hosting Formbricks, make sure to [configure file
-  uploads](/self-hosting/configuration/file-uploads) before using these features.
+  **Self-Hosting Requirements**: Uploading custom background images, logos, favicons and link preview images
+  requires file upload storage to be configured. If you're self-hosting Formbricks, make sure to [configure
+  file uploads](/self-hosting/configuration/file-uploads) before using these features.
 </Note>
 
-Keep the survey styling consistent over all surveys with a Styling Theme. Customize colors, fonts, buttons, inputs, and other styling options to match your brand's aesthetic.
+A **brand kit** is the look of your surveys: a theme (colors, fonts, buttons, inputs, card and background), a logo, [custom CSS](/surveys/general-features/custom-css), a favicon and a link preview image. Brand kits belong to the organization, so several workspaces can share one, and one workspace can use several. Every survey uses exactly one brand kit.
 
-## Configuration
+<iframe
+  className="w-full aspect-video rounded-xl"
+  src="https://www.youtube-nocookie.com/embed/dOXbpPnq5mY?rel=0"
+  title="Dark Mode in Formbricks: In-App Surveys That Match Your Product"
+  frameBorder="0"
+  allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+  allowFullScreen
+></iframe>
 
-In the left sidebar, open **Settings → Workspace → Appearance**:
+## Where brand kits live
 
-![The Appearance settings, with the theme editor and a live preview](/images/platform/features/styling-theme/appearance.webp)
+Open **Organization settings → Brand kits**. Only organization owners and managers see this page; they create, edit and delete kits. Everyone else meets kits in two places:
+
+- **Settings → Workspace → Appearance** shows the workspace's [Workspace default kit](#workspace-default-kit). People who can manage the workspace can pick another one.
+- The survey editor's **Styling** tab, where people who can edit a survey pick its kit. See [Custom Styling](/surveys/general-features/overwrite-styling).
+
+Each kit's card shows its look, the workspaces it is the default of, and how many surveys use it.
+
+### Create a brand kit
+
+Choose **New brand kit** and give it a name. A new kit starts with Formbricks' default styling and is available in all workspaces.
+
+<Note>
+  Every plan has one brand kit. To create more, you need the **Scale** plan on Formbricks Cloud, or an
+  Enterprise [license](/self-hosting/advanced/license) when self-hosting. Kits you already have (including
+  the ones the upgrade to brand kits created) stay usable and editable on every plan.
+</Note>
+
+### Edit a brand kit
+
+Choose **Edit** in a kit's menu. The editor has two tabs, and a live preview of a link survey, an app survey and a shared link:
+
+- **Survey Style**: **Logo and images**, **Colors and text**, **Card**, **Background** and **Custom CSS**. The sections below describe each setting.
+- **Settings**: the workspaces the kit is available in, and the [lock](#allow-survey-level-styling).
+
+The header shows how many surveys a save changes. **Save** applies the kit to every survey that uses it.
+
+### Workspace default kit
+
+Every workspace has one Workspace default kit. New surveys in the workspace start with it, and creatives without a destination survey use it. Changing it doesn't move existing surveys: each keeps the kit it has.
+
+Change it under **Default brand kit** on the workspace's **Appearance** page. Existing surveys keep their current brand kits, so update them one by one if they should switch too. A kit can only be the default of a workspace it is available in.
+
+### Organization default kit
+
+The Organization default kit is the kit a new workspace starts with as its Workspace default kit. Set it with **Set as organization default** in a kit's menu on the **Brand kits** page and confirm; the card then shows **Organization default**.
+
+An organization has at most one. Without one, each new workspace gets a fresh kit named after it, with Formbricks' default styling, and the **Brand kits** page asks you to choose one.
+
+### Availability
+
+In the **Settings** tab, **Available in** decides where surveys can pick the kit: **All workspaces** (including workspaces created later) or **Selected workspaces**.
+
+### Allow survey-level styling
+
+**Allow survey-level styling**, under **Survey overrides** in the **Settings** tab, is the kit's lock. When it is on, editors can give a single survey its own styling, logo and CSS. When it is off, the kit is locked: every survey using it looks exactly like the kit, even surveys that already have their own styles. Nothing is deleted; their own styles apply again once the kit allows them. See [Custom Styling](/surveys/general-features/overwrite-styling).
+
+### Delete a kit or remove workspaces
+
+Deleting a kit never leaves a survey without a look, and a workspace that uses a kit can't be removed from its availability:
+
+- **Delete** on a kit nothing uses asks you to confirm. On a kit that surveys use, that is a Workspace default kit, or that is the Organization default kit, the dialog first asks which kit its surveys and workspaces switch to. Pick one and delete: every survey and Workspace default kit moves to that kit in one step, and if the deleted kit was the Organization default kit, the kit you picked becomes the Organization default kit. If the kit you picked is available only in selected workspaces, it becomes available in every workspace that moved to it. **Delete** stays disabled until you pick a kit, and when the kit is the only one, create another first.
+- Saving **Selected workspaces** is refused when a workspace you removed has surveys on the kit or uses it as its default. Nothing is saved, and the **Settings** tab lists those surveys and workspaces. Formbricks never changes a survey's kit on its own.
+
+### From Appearance to brand kits
+
+Before brand kits, each workspace had its own theme, logo and custom CSS in **Appearance**. The upgrade turned each of them into a brand kit named after the workspace, available only in that workspace and set as its Workspace default kit. Every survey got its workspace's kit, so it looks as before. The kit's lock is the workspace's old **Allow survey-level styling** setting. Each organization got its oldest workspace's kit as its Organization default kit. The organization's favicon moved into each of its kits.
+
+## Theme
+
+The rest of this page describes the theme settings in a kit's **Style** tab.
 
 ### Light And Dark
 
@@ -129,14 +195,35 @@ Customize your survey with your brand's logo.
 
 <Note>Brand logos are only visible on Link Survey pages.</Note>
 
-1. In **Settings → Workspace → Appearance**, scroll down to **Logo**.
+1. Edit the brand kit and open **Logo and images** in the **Style** tab.
 2. Upload your logo. Logos must be 5 MB or less.
 3. Optionally turn on **Add background color** — useful for a transparent logo that needs a solid backdrop.
-4. Choose **Save**. The logo only takes effect once saved.
+4. Under **Logo placement on link surveys**, choose **Top left**, **Top center**, **Top right** or **On the card**.
+5. Choose **Save**. The logo only takes effect once saved.
 
 ![The Logo section with a logo uploaded](/images/platform/features/styling-theme/logo.webp)
 
-<Note>The logo settings apply across all Link Survey pages.</Note>
+<Note>The logo applies to the link survey pages of every survey that uses the kit.</Note>
+
+## Favicon and link preview image
+
+A brand kit can also set what link surveys show outside the page:
+
+- **Favicon**: the icon in the browser tab. PNG, JPG, WebP or ICO, 100 KB or less; square images work best.
+- **Link preview image**: the image shown when a survey link is shared, for example on WhatsApp or Slack. Landscape, 1200 × 630 px works best. A survey with its own link preview image keeps it. Without an image, links show a card in the kit's brand color.
+
+Set both in **Logo and images** in the kit's **Style** tab. The **Link preview** button above the preview shows how a shared link looks.
+
+The logo, favicon and link preview image you upload in a kit belong to the kit: deleting a workspace leaves them, and deleting the kit removes them. The Brand kits page shows a kit's favicon only where link surveys show it.
+
+<Note>
+  The favicon and link preview image need a plan that can [hide Formbricks branding](#hide-formbricks-branding):
+  on Formbricks Cloud and when self-hosted with an Enterprise [license](/self-hosting/advanced/license). Without
+  it, link surveys show Formbricks' favicon and the brand-color card, and the editor offers an upgrade. Images
+  already saved are kept, not shown, and can still be removed.
+</Note>
+
+The favicon used to be one setting for the whole organization, under **Organization settings → Domain**, on self-hosted instances only. It now belongs to each brand kit, and the upgrade copied the organization's favicon into each of its kits.
 
 ## Font
 
@@ -145,17 +232,13 @@ Customize your survey with your brand's logo.
 - **Page font:** the font of the website they show on, so they look like part of your site.
 - **Survey font:** the survey's own font.
 
-Link surveys always use the survey font. Formbricks never loads a font from another site. New workspaces start with **Page font**; existing workspaces keep the survey font until you change it. An app survey with its own styling can choose its own font, and so can a creative with custom styles.
+Link surveys always use the survey font. Formbricks never loads a font from another site. New brand kits start with **Page font**; kits created by the upgrade keep the survey font their workspace had until you change it. An app survey with its own styling can choose its own font, and so can a creative with custom styles.
 
-Creatives also take their look from this theme: a feedback button looks like the survey button, and a banner like the survey card with the survey button inside.
+Creatives also take their look from a brand kit: the kit of their destination survey, or the Workspace default kit. A feedback button looks like the survey button, and a banner like the survey card with the survey button inside.
 
 ## Overwrite Styling Theme
 
-You can let individual surveys replace the theme with their own styling. Turn on **Allow survey-level styling** under **Survey overrides**, at the bottom of the **Theme** card:
-
-![The Survey overrides section with the Allow survey-level styling toggle](/images/platform/features/styling-theme/allow-survey-level-styling.webp)
-
-In the survey editor, a **Styling** tab will appear where you can overwrite the default styling theme. When the toggle is off, every survey uses the theme, including surveys that already have custom styles. See the [Custom Styling](/surveys/general-features/overwrite-styling) guide for details.
+You can let individual surveys replace the kit's theme with their own styling. Turn on **Allow survey-level styling** under **Survey overrides** in the kit's **Settings** tab. When it is off, every survey using the kit looks like the kit, including surveys that already have custom styles. See [Allow survey-level styling](#allow-survey-level-styling) and the [Custom Styling](/surveys/general-features/overwrite-styling) guide.
 
 ## CSS Variables Reference
 
@@ -163,12 +246,21 @@ Under the hood, every styling property maps to a CSS variable prefixed with `--f
 
 See the full [CSS Variables Reference](/surveys/general-features/overwrite-styling#overwrite-css-styles-for-app-&-website-surveys) in the Custom Styling guide.
 
-To go beyond the theme editor, add [Custom CSS](/surveys/general-features/custom-css) for the whole workspace in **Appearance**, or for a single survey in its **Styling** tab.
+To go beyond the theme editor, add [Custom CSS](/surveys/general-features/custom-css) to a brand kit in its **Style** tab, or to a single survey in its **Styling** tab.
 
 ## Hide Formbricks branding
 
 With a plan or self-hosted [license](/self-hosting/advanced/license) that includes branding removal:
 
-1. Open **Settings → Workspace → Appearance**.
+1. Open **Organization settings → General**. Owners and managers can change it.
 2. Under **Formbricks Branding**, turn off **Show Formbricks Branding** separately for Link Surveys and App Surveys.
 3. The changes save automatically. Open a survey of each type to check the footer.
+
+Branding is an organization setting: it applies to the surveys of every workspace, and it is not part of a brand
+kit. The same plan also lets brand kits set their own [favicon and link preview image](#favicon-and-link-preview-image).
+
+## API and MCP
+
+The [Management API v3](/api-v3-reference/introduction) manages brand kits under `/brand-kits`, and sets the Workspace default kit and the Organization default kit with `defaultBrandKitId` on `PATCH /workspaces/{workspaceId}` and `PATCH /organizations/{organizationId}`. A survey's kit is its `brandKitId`. Brand kits are managed by organization owners and managers, and by API keys with organization access. `DELETE /brand-kits/{brandKitId}` still refuses a kit that surveys or workspaces use, and answers with what uses it: switch them to another kit first, as the dialog does for you.
+
+A few theme fields are deprecated because surveys don't use them: `isDarkModeEnabled`, `fontFamily`, the `dark` value of `brandColor` and `footerLinkColor`, and a survey's `workspaceOverwrites.brandColor` and `workspaceOverwrites.highlightBorderColor`. Requests that send them still succeed, and the values are stored. They are removed in a later major release.

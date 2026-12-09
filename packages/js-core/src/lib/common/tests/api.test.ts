@@ -25,11 +25,11 @@ describe("api.ts", () => {
 
       const result = await makeRequest<{ test: string }>("https://example.com", "/api/test", "GET");
 
+      // No Content-Type without a body: it is not CORS-safelisted, so sending it would cost every
+      // cross-origin GET an OPTIONS preflight (ENG-3775).
       expect(mockFetch).toHaveBeenCalledWith("https://example.com/api/test", {
         method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: {},
       });
       expect(result.ok).toBe(true);
       if (result.ok) {
@@ -163,7 +163,6 @@ describe("api.ts", () => {
       expect(mockFetch).toHaveBeenCalledWith("https://example.com/api/test", {
         method: "GET",
         headers: {
-          "Content-Type": "application/json",
           "Cache-Control": "no-cache",
         },
       });
@@ -283,9 +282,7 @@ describe("api.ts", () => {
 
       expect(mockFetch).toHaveBeenCalledWith("https://example.com/api/v1/client/env123/environment", {
         method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: {},
       });
 
       expect(result.ok).toBe(true);

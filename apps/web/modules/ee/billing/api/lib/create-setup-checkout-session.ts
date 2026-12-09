@@ -1,7 +1,6 @@
-import Stripe from "stripe";
 import type { TCloudBillingInterval } from "@formbricks/types/organizations";
 import { STRIPE_API_VERSION } from "@/lib/constants";
-import { env } from "@/lib/env";
+import { getStripeClient } from "./stripe-client";
 
 // Stripe API version 2026-09-30.endive removed `payment_method_types` from Checkout Session creation
 // and replaced it with `allowed_payment_method_types`.
@@ -41,11 +40,7 @@ export const createSetupCheckoutSession = async (
   /** The caller's intent: a retry with the same key gets the same Checkout Session back. */
   idempotencyKey?: string
 ): Promise<string> => {
-  if (!env.STRIPE_SECRET_KEY) throw new Error("Stripe is not enabled; STRIPE_SECRET_KEY is not set.");
-
-  const stripe = new Stripe(env.STRIPE_SECRET_KEY, {
-    apiVersion: STRIPE_API_VERSION,
-  });
+  const stripe = getStripeClient();
 
   const subscription = await stripe.subscriptions.retrieve(subscriptionId);
   const currency = subscription.currency ?? "usd";

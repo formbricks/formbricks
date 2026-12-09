@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ZId } from "@formbricks/types/common";
 import { findMatchingLocale, getAcceptedLanguages } from "@/lib/utils/locale";
-import { getResponseCountBySurveyId } from "@/modules/survey/lib/response";
 import { SurveyInactive } from "@/modules/survey/link/components/survey-inactive";
 import { renderSurvey } from "@/modules/survey/link/components/survey-renderer";
 import { getResponseBySingleUseId } from "@/modules/survey/link/lib/data";
+import { getLinkSurveyResponseCount } from "@/modules/survey/link/lib/response-count";
 import { getServableLinkSurvey } from "@/modules/survey/link/lib/servable-survey";
 import { getLinkSurveySingleUseAccess } from "@/modules/survey/link/lib/single-use-link";
 import type { TLinkSurveySearchParams } from "@/modules/survey/link/lib/types";
@@ -86,27 +86,24 @@ export const LinkSurveyPage = async (props: LinkSurveyPageProps) => {
   });
   if (!singleUse.allowed) {
     // Need to fetch workspace for error page - fetch environmentContext for it
-    const environmentContext = await getWorkspaceContextForLinkSurvey(survey.workspaceId);
+    const environmentContext = await getWorkspaceContextForLinkSurvey(survey.workspaceId, survey.brandKitId);
     return <SurveyInactive status="link invalid" workspace={environmentContext.workspace} />;
   }
   const { singleUseId } = singleUse;
 
   // Stage 2: Parallel fetch of all remaining data
-  const [workspaceContext, locale, acceptedLanguages, singleUseResponse] = await Promise.all([
-    getWorkspaceContextForLinkSurvey(survey.workspaceId),
+  const [workspaceContext, locale, acceptedLanguages, singleUseResponse, responseCount] = await Promise.all([
+    getWorkspaceContextForLinkSurvey(survey.workspaceId, survey.brandKitId),
     findMatchingLocale(),
     getAcceptedLanguages(),
     // Only fetch single-use response if we have a validated ID
     singleUseId ? getResponseBySingleUseId(survey.id, singleUseId)() : Promise.resolve(undefined),
+    // Only when the welcome card shows it; cached for a minute (ENG-3774)
+    survey.welcomeCard.showResponseCount ? getLinkSurveyResponseCount(survey.id) : Promise.resolve(undefined),
   ]);
 
   const singleUseResponseSummary = singleUseResponse
     ? { id: singleUseResponse.id, finished: singleUseResponse.finished }
-    : undefined;
-
-  // Fetch responseCount only if needed (depends on survey config)
-  const responseCount = survey.welcomeCard.showResponseCount
-    ? await getResponseCountBySurveyId(survey.id)
     : undefined;
 
   // Pass all pre-fetched data to renderer

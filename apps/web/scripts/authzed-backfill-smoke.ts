@@ -59,6 +59,7 @@ const writeResult = (result: object): void => {
 const emptySource: TAuthzedOrganizationSource = {
   apiKeyIds: [],
   apiKeyWorkspaceGrants: [],
+  brandKitIds: [],
   dashboardIds: [],
   dashboardPageIds: [],
   expectedRelationships: [],
@@ -197,6 +198,7 @@ const run = async (): Promise<void> => {
         apply: {
           deleteFeedbackDirectoryAssignmentResources: record,
           reconcileApiKeys: record,
+          reconcileBrandKits: record,
           reconcileDashboards: record,
           reconcileFeedbackDirectories: record,
           reconcileMcpGrants: record,

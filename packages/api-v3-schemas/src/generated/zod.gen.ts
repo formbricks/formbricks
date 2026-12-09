@@ -48,6 +48,7 @@ export const zInvalidParam = z.strictObject({
       "file_unreadable",
       "forbidden_identifier",
       "immutable_answer_code",
+      "immutable_date_format",
       "immutable_identifier",
       "immutable_option_deletion",
       "immutable_option_text",
@@ -62,6 +63,7 @@ export const zInvalidParam = z.strictObject({
       "qsf_limit_exceeded",
       "qsf_not_recognized",
       "read_only_field",
+      "reused_option_text",
       "unsupported_field",
       "unsupported_locale",
     ])
@@ -100,6 +102,15 @@ export const zProblem = z.object({
       "ai_smart_tools_disabled",
       "bad_gateway",
       "bad_request",
+      "brand_kit_availability_in_use",
+      "brand_kit_changed",
+      "brand_kit_image_location",
+      "brand_kit_images_plan_required",
+      "brand_kit_in_use",
+      "brand_kit_limit_reached",
+      "brand_kit_name_required",
+      "brand_kit_name_taken",
+      "brand_kits_plan_required",
       "chart_in_use",
       "conflict",
       "creatives_not_entitled",
@@ -678,7 +689,7 @@ export type ResponseTtcMapZodType = z.infer<typeof zResponseTtcMap>;
 /**
  * Submission context, on the narrow subset a caller can legitimately supply. A management-API create has no browser behind it, so unlike a client-side submission there is nothing for the server to auto-capture — if these are not sent they are simply absent, which is why the API accepts them at all rather than treating all context as server-derived.
  *
- * Deliberately **not** accepted here, because the routes derive them from the request itself and a caller-supplied value would be fiction: `country`, `userAgent` (the browser/OS/device breakdown is nested under it, there is no top-level `device` key) and `ipAddress`. `ipAddress` is additionally never projected by v3 on read, in any view. Nor are `openedByCreativeId` and `openedByCreativeName`: only the client ingest routes stamp them, after checking the creative opened that survey.
+ * Deliberately **not** accepted here, because the routes derive them from the request itself and a caller-supplied value would be fiction: `country`, `latitude`, `longitude`, `userAgent` (the browser/OS/device breakdown is nested under it, there is no top-level `device` key) and `ipAddress`. `ipAddress` is additionally never projected by v3 on read, in any view. Nor are `openedByCreativeId` and `openedByCreativeName`: only the client ingest routes stamp them, after checking the creative opened that survey.
  *
  * The stored `meta` is wider than this input. It also carries a block of browser-runtime context — `pagePath`, `pageReferrer`, the five `utm*` keys, the four screen/viewport dimensions, `timezone` and `locale` — which the SDK captures and which this endpoint does **not** currently accept, so sending one is a 400. That is a gap rather than a decision: an integration replaying a real submission can legitimately carry `utmSource` or `pagePath`, and those are live catalog entries that read back in `embeddedData[]`. Whether v3 create accepts them is open on the write ticket.
  *
@@ -1175,7 +1186,7 @@ export const zCreativeColor = z.strictObject({
 export type CreativeColorZodType = z.infer<typeof zCreativeColor>;
 
 /**
- * Font size in px, per device. `phone` applies below 768 px viewport width; `null` there uses the `desktop` value, and `null` on `desktop` uses the workspace Look & Feel.
+ * Font size in px, per device. `phone` applies below 768 px viewport width; `null` there uses the `desktop` value, and `null` on `desktop` uses the creative's brand kit (see its theme).
  */
 export const zCreativeFontSize = z.strictObject({
   desktop: z.int().gte(8).lte(72).nullable(),
@@ -1185,7 +1196,7 @@ export const zCreativeFontSize = z.strictObject({
 export type CreativeFontSizeZodType = z.infer<typeof zCreativeFontSize>;
 
 /**
- * Padding in px, per device. `phone` applies below 768 px viewport width; `null` there uses the `desktop` value, and `null` on `desktop` uses the workspace Look & Feel.
+ * Padding in px, per device. `phone` applies below 768 px viewport width; `null` there uses the `desktop` value, and `null` on `desktop` uses the creative's brand kit (see its theme).
  */
 export const zCreativePadding = z.strictObject({
   desktop: z.int().gte(0).lte(64).nullable(),
@@ -1195,7 +1206,7 @@ export const zCreativePadding = z.strictObject({
 export type CreativePaddingZodType = z.infer<typeof zCreativePadding>;
 
 /**
- * The feedback button's custom styles. With `customStyles` off the button follows the workspace Look & Feel (the survey button) and the values below are kept but not applied. With it on, each value overrides the workspace one; `null` keeps the workspace value. A colour has a `light` value and an optional `dark` one for the visitor's dark appearance. Without a `dark` value: when the background or the text colour is set, both keep their light values in dark appearance so their contrast holds, a background set without a text colour gets readable text (`#0f172a` or `#ffffff`) in each appearance, and a border keeps its light value. Colours left to the workspace follow its dark palette when the visitor's appearance is dark. Sizes and the position apply in both appearances.
+ * The feedback button's custom styles. With `customStyles` off the button follows its brand kit (the survey button): the kit of the survey it opens, or the Workspace default kit when it opens a link or has no destination. The values below are then kept but not applied. With it on, each value overrides the kit's; `null` keeps the kit's value. A colour has a `light` value and an optional `dark` one for the visitor's dark appearance. Without a `dark` value: when the background or the text colour is set, both keep their light values in dark appearance so their contrast holds, a background set without a text colour gets readable text (`#0f172a` or `#ffffff`) in each appearance, and a border keeps its light value. Colours left to the kit follow its dark palette when the visitor's appearance is dark. Sizes and the position apply in both appearances.
  *
  */
 export const zFeedbackButtonTheme = z.strictObject({
@@ -1341,7 +1352,7 @@ export const zBannerPlacement = z.discriminatedUnion("placement", [
 export type BannerPlacementZodType = z.infer<typeof zBannerPlacement>;
 
 /**
- * The banner's custom styles. With `customStyles` off the banner follows the workspace Look & Feel (the survey card, with the survey button inside) and the values below are kept but not applied. With it on, each value overrides the workspace one; `null` keeps the workspace value. A colour has a `light` value and an optional `dark` one for the visitor's dark appearance. Without a `dark` value: when the background or the text colour is set, both keep their light values in dark appearance so their contrast holds, a background set without a text colour gets readable text (`#0f172a` or `#ffffff`) in each appearance, and a border keeps its light value. Colours left to the workspace follow its dark palette when the visitor's appearance is dark. Sizes and the position apply in both appearances. The banner's button always looks like the survey button.
+ * The banner's custom styles. With `customStyles` off the banner follows its brand kit (the survey card, with the survey button inside): the kit of the survey it opens, or the Workspace default kit when it opens a link or has no destination. The values below are then kept but not applied. With it on, each value overrides the kit's; `null` keeps the kit's value. A colour has a `light` value and an optional `dark` one for the visitor's dark appearance. Without a `dark` value: when the background or the text colour is set, both keep their light values in dark appearance so their contrast holds, a background set without a text colour gets readable text (`#0f172a` or `#ffffff`) in each appearance, and a border keeps its light value. Colours left to the kit follow its dark palette when the visitor's appearance is dark. Sizes and the position apply in both appearances. The banner's button always looks like the kit's survey button.
  *
  */
 export const zBannerTheme = z.strictObject({

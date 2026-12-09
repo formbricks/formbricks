@@ -6,6 +6,7 @@ import { auth } from "@/modules/auth/lib/auth";
 import type { TVerificationRequestPurpose } from "@/modules/auth/lib/verification-links";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
+import { getSsoProviderDisplayNameFromId } from "@/modules/ee/sso/lib/provider-display-name";
 import {
   type TSsoRecoveryIntent,
   getSsoRecoveryPairedTtlSeconds,
@@ -62,6 +63,12 @@ const sendSsoRecoveryEmail = async ({
   // take the full TTL no matter how close that ceiling is. Deriving the number twice would also let a
   // clock tick between the two, so it is derived once and passed to both.
   const pairedTtlSeconds = getSsoRecoveryPairedTtlSeconds(ssoRecoveryResend.intent);
+  if (pairedTtlSeconds <= 0) {
+    // The recovery reached its ceiling after the route read it: a link now would be dead on arrival. The
+    // caller has its answer already; the user starts recovery again from the login page.
+    logger.warn({ userId: user.id }, "SSO recovery expired before its resend: no link sent");
+    return;
+  }
   const purpose: TVerificationRequestPurpose = "sso_recovery";
 
   // SSO recovery keeps the app-minted JWT and the recovery magic link (routed to Better Auth's
@@ -75,6 +82,7 @@ const sendSsoRecoveryEmail = async ({
     linkTtlSeconds: pairedTtlSeconds,
     // The same recovery the first link was bound to (ENG-7310).
     ssoRecoveryStateId: ssoRecoveryResend.stateId,
+    ssoRecoveryProviderName: getSsoProviderDisplayNameFromId(ssoRecoveryResend.intent.provider),
   });
 
   // Best-effort: the mail has gone out, so a failure here costs the pairing, not the resend.

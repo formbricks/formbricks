@@ -11,6 +11,8 @@ import { BlockCard, type TRevealRequest } from "@/modules/survey/editor/componen
 interface BlocksDroppableProps {
   localSurvey: TSurvey;
   persistedSurvey: TSurvey;
+  /** Responses the survey already has: a saved date question's order locks once there are any. */
+  responseCount: number;
   setLocalSurvey: Dispatch<SetStateAction<TSurvey>>;
   workspace: TWorkspaceWithoutCustomCss;
   moveElement: (elementIdx: number, up: boolean) => void;
@@ -51,6 +53,7 @@ export const BlocksDroppable = ({
   revealRequest,
   localSurvey,
   persistedSurvey,
+  responseCount,
   setLocalSurvey,
   moveElement,
   workspace,
@@ -93,6 +96,7 @@ export const BlocksDroppable = ({
               key={block.id}
               localSurvey={localSurvey}
               persistedSurvey={persistedSurvey}
+              responseCount={responseCount}
               setLocalSurvey={setLocalSurvey}
               workspace={workspace}
               block={block}

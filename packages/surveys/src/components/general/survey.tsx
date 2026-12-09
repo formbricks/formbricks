@@ -28,6 +28,7 @@ import { TSurveyElement } from "@formbricks/types/surveys/elements";
 import { getNotShownElementIds } from "@formbricks/types/surveys/not-shown";
 import { dropAnswers, withOptionsShown } from "@formbricks/types/surveys/show-if";
 import { BlockConditional } from "@/components/general/block-conditional";
+import { CardLogo } from "@/components/general/card-logo";
 import { EndingCard } from "@/components/general/ending-card";
 import { ErrorComponent } from "@/components/general/error-component";
 import { FormbricksBranding } from "@/components/general/formbricks-branding";
@@ -48,7 +49,12 @@ import { CardlessSurveyLayout } from "@/components/wrappers/cardless-survey-layo
 import { StackedCardsContainer } from "@/components/wrappers/stacked-cards-container";
 import { ApiClient } from "@/lib/api-client";
 import { advanceFromBlock, enterBlock, getPageAnswers, getPageVisibility } from "@/lib/block-flow";
-import { type TWebSurveyMeta, createWebSurveyMetaSnapshot, readExplicitCountry } from "@/lib/browser-context";
+import {
+  type TWebSurveyMeta,
+  createWebSurveyMetaSnapshot,
+  readExplicitCountry,
+  readExplicitLocation,
+} from "@/lib/browser-context";
 import { getCardStartsWithMedia } from "@/lib/card-header";
 import { type TFinishOnLoad, getFinishOnLoadToSend, prepareResponseCreate } from "@/lib/finish-on-load";
 import { getLocalizedValue } from "@/lib/i18n";
@@ -263,6 +269,7 @@ export function Survey({
   offlineSupport = false,
   onOfflineStatusChange,
   showCardlessPreviewLogoSlot = false,
+  cardLogo,
 }: Readonly<SurveyContainerProps>) {
   const { t } = useTranslation();
   const workspaceId = workspaceIdProp ?? environmentId;
@@ -315,17 +322,19 @@ export function Survey({
    */
   const webSurveyMetaRef = useRef<(() => TWebSurveyMeta) | null>(null);
   webSurveyMetaRef.current ??= (() => {
+    const hostValueSources = {
+      hiddenFieldsRecord,
+      isLinkSurvey: survey.type === "link",
+      shadowingNames: listShadowingNames(
+        getSurveyEmbeddedFields(survey),
+        getElementsFromSurveyBlocks(survey.blocks).map((element) => element.id)
+      ),
+    };
     const snapshot = createWebSurveyMetaSnapshot(
       isWebEnvironment,
       visit,
-      readExplicitCountry({
-        hiddenFieldsRecord,
-        isLinkSurvey: survey.type === "link",
-        shadowingNames: listShadowingNames(
-          getSurveyEmbeddedFields(survey),
-          getElementsFromSurveyBlocks(survey.blocks).map((element) => element.id)
-        ),
-      })
+      readExplicitCountry(hostValueSources),
+      readExplicitLocation(hostValueSources)
     );
     // The editor preview's Test values can stand in for the page address (`previewPageUrl`); a live
     // survey always reports the page it is shown on.
@@ -1857,6 +1866,7 @@ export function Survey({
           )}>
           <div className={cn("relative")}>
             {renderCardTopBar(isLanguageSwitchVisible, isCloseButtonVisible, isCloseButtonBesideContent)}
+            {offset === 0 && !isCardless && cardLogo?.url ? <CardLogo logo={cardLogo} /> : null}
             <div
               ref={contentRef}
               className={cn(

@@ -81,6 +81,16 @@ read/write/manage through `FeedbackDirectoryWorkspace` and their existing permis
 workspace. The `feedbackDirectoryAssignment` resource therefore requires both the directory ID and a
 `workspaceId`; directory-wide gateway operations use the aggregate `feedbackDirectory` resource.
 
+Brand kits (ADR-0068) use `brandKit` as their application resource, projected as `brand_kit`.
+`brandKit.manage` (create, edit, set availability, delete) belongs to organization owners and managers
+and is decided on the kit's organization. `brandKit.manage` admits users only: an API key reaches its
+organization's kits through organization access instead, `organization.read_access` (Access Control read)
+to list and read them and `organization.manage_access` (Access Control write) to manage them (see
+`app/api/v3/brand-kits/lib/access.ts`). Using a kit in a workspace is asked
+by `assertCanUseBrandKit` in `modules/brand-kits/lib/authorization.ts`: `workspace.write` on that
+workspace, and the kit's `available_in` for that workspace (or, for a kit available in all workspaces,
+its organization).
+
 The downstream SpiceDB schema names these definitions `feedback_directory` and
 `feedback_directory_assignment`. Product code must continue using the camel-case application names and
 must not depend on that downstream naming convention.
@@ -185,7 +195,7 @@ short-circuited to the legacy evaluator and scheduled no comparison — those
 decisions were correct and invisible at the same time. The surface is opened at
 the choke points routes already funnel through (`getWorkspaceAuth`,
 `workspaceIdLayoutChecks`, `getWorkspaceLayoutData`) rather than at one boundary,
-because Next gives no RSC equivalent of the action-client wrapper.
+because Next gives no RSC equivalent of the API wrapper.
 
 ENG-2444 then fixed how long that surface lasts. `AsyncLocalStorage` closes when
 the awaited callback returns, so the surface used to end with the choke-point
@@ -269,8 +279,9 @@ These read a role but do not decide access, so they stay as they are:
   workspace discovery therefore performs one `LookupResources(workspace, read)` operation per list call,
   regardless of list size. Generic Phase 2 list authorization remains ENG-1713.
 
-New authorization-sensitive code must use `can` or `assertCan`; it must not add
-callers to the deprecated action-client adapter or reintroduce a role-name gate.
+New authorization-sensitive code must use `can` or `assertCan`; it must not
+reintroduce a role-name gate. (The action-client adapter went with the last
+server actions, ENG-1825.)
 
 ## Resource coverage inventory
 

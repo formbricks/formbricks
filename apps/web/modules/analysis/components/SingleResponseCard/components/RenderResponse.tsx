@@ -2,6 +2,7 @@ import { CheckCheckIcon, MousePointerClickIcon, PhoneIcon } from "lucide-react";
 import React from "react";
 import { TResponseDataValue } from "@formbricks/types/responses";
 import { TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import { matrixRowKeysOf } from "@formbricks/types/surveys/localized-label";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { cn } from "@/lib/cn";
@@ -58,15 +59,18 @@ const renderMatrixResponse = (
   language: string | null
 ) => {
   if (typeof responseData !== "object" || Array.isArray(responseData)) return null;
+  const languageCode = getLanguageCode(survey.languages, language);
+  // The answer may be stored under a text the row had before it was renamed (ADR 0069).
+  const rowKeys = matrixRowKeysOf(element.rows, responseData, languageCode);
   return (
     <>
       {element.rows.map((row) => {
-        const languagCode = getLanguageCode(survey.languages, language);
-        const rowValueInSelectedLanguage = getLocalizedValue(row.label, languagCode);
-        if (!responseData[rowValueInSelectedLanguage]) return null;
+        const rowValueInSelectedLanguage = getLocalizedValue(row.label, languageCode);
+        const rowKey = rowKeys.get(row);
+        if (rowKey === undefined || !responseData[rowKey]) return null;
         return (
-          <p key={rowValueInSelectedLanguage} className="ph-no-capture my-1 font-normal text-slate-700">
-            {rowValueInSelectedLanguage}:{processResponseData(responseData[rowValueInSelectedLanguage])}
+          <p key={row.id} className="ph-no-capture my-1 font-normal text-slate-700">
+            {rowValueInSelectedLanguage}:{processResponseData(responseData[rowKey])}
           </p>
         );
       })}

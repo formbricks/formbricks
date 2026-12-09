@@ -5,18 +5,18 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
-import { updateWorkspaceBranding } from "@/modules/ee/whitelabel/remove-branding/lib/api-client";
+import { updateOrganizationBranding } from "@/modules/ee/whitelabel/remove-branding/lib/api-client";
 import { Label } from "@/modules/ui/components/label";
 import { Switch } from "@/modules/ui/components/switch";
 
 interface EditBrandingProps {
   readonly type: "linkSurvey" | "appSurvey";
   readonly isEnabled: boolean;
-  readonly workspaceId: string;
+  readonly organizationId: string;
   readonly isReadOnly?: boolean;
 }
 
-export const EditBranding = ({ type, isEnabled, workspaceId, isReadOnly }: EditBrandingProps) => {
+export const EditBranding = ({ type, isEnabled, organizationId, isReadOnly }: EditBrandingProps) => {
   const { t } = useTranslation();
   const router = useRouter();
   const [isBrandingEnabled, setIsBrandingEnabled] = useState(isEnabled);
@@ -28,8 +28,8 @@ export const EditBranding = ({ type, isEnabled, workspaceId, isReadOnly }: EditB
     setIsBrandingEnabled(newBrandingState);
 
     try {
-      await updateWorkspaceBranding({
-        workspaceId,
+      await updateOrganizationBranding({
+        organizationId,
         body:
           type === "linkSurvey"
             ? { linkSurveyBranding: newBrandingState }

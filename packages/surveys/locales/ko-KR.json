@@ -6,10 +6,12 @@
     "close_enlarged_image": "확대된 이미지 닫기",
     "close_survey": "설문조사 닫기",
     "company_logo": "회사 로고",
+    "day": "일",
     "enlarge_image_of": "{option} 이미지 확대",
     "finish": "완료",
     "language_switch": "언어 전환",
     "language_switch_current": "언어: {language}",
+    "month": "월",
     "next": "다음",
     "no_results_found": "검색 결과가 없습니다",
     "open_in_new_tab": "새 탭에서 열기",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "바로 다른 페이지로 이동돼요",
     "time_remaining_before_the_survey_closes": "설문조사가 닫히기까지 남은 시간",
     "welcome_video": "웰컴 카드 동영상",
+    "year": "년",
     "your_feedback_is_stuck": "피드백이 멈췄어요 :("
   },
   "errors": {

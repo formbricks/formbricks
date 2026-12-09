@@ -64,6 +64,9 @@ describe("ApiClient", () => {
         expect(result.data.id).toEqual("response123");
       }
       expect(vi.mocked(globalThis.fetch).mock.calls[0][0]).toContain("/api/v2/");
+      expect(vi.mocked(globalThis.fetch).mock.calls[0][1]?.headers).toEqual({
+        "Content-Type": "application/json",
+      });
     });
 
     test("creates a response (v1) if userId is present", async () => {
@@ -112,6 +115,8 @@ describe("ApiClient", () => {
       expect(vi.mocked(globalThis.fetch).mock.calls[0][0]).toContain(
         "/api/v1/client/ws-test/displays/display123/response"
       );
+      // A body-less GET sends no Content-Type, so the browser needs no CORS preflight (ENG-3775).
+      expect(vi.mocked(globalThis.fetch).mock.calls[0][1]?.headers).toEqual({});
     });
 
     test("returns an error if the display lookup fails", async () => {

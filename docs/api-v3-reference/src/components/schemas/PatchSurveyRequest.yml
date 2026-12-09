@@ -194,4 +194,52 @@ properties:
       Cloud (403 `custom_css_plan_required`); clearing never does. A failed write keeps the saved CSS.
       Only an addition or edit is processed, so only it counts against the custom CSS budget of 60 per
       minute per user or API key, shared with custom CSS validation; beyond it the patch is a 429.
+  unlockedOptionTexts:
+    type: array
+    maxItems: 10000
+    description: >-
+      On a published survey, the option texts the caller deliberately unlocked: each may change to
+      another non-empty text in this request, and the option keeps the replaced text in
+      `earlierLabels`, so earlier answers stay on it. Every other changed option text is still a
+      **422** `immutable_option_text`, whose `reason` names the entry to add. A text that another option
+      of the same list has or had in that language is a **422** `reused_option_text`. Ask the person
+      before you unlock: changing what an option means can make earlier answers misleading. Not stored.
+    items:
+      type: object
+      required:
+        - elementId
+        - list
+        - optionId
+        - language
+      properties:
+        elementId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: The question's id.
+        list:
+          type: string
+          enum:
+            - choices
+            - rows
+            - columns
+          description: Which option list of the question, since a matrix row and column can share an id.
+        optionId:
+          type: string
+          minLength: 1
+          maxLength: 128
+        language:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: The language code of the text, the default language's included.
+      additionalProperties: false
+  brandKitId:
+    type: string
+    format: cuid2
+    description: >-
+      Moves the survey to this brand kit. It must be one of the organization's kits available in the
+      survey's workspace, and the caller needs write access there: an unknown kit or one of another
+      organization is a **404**, a kit not available in the workspace a **403**. Sending the stored kit
+      back is a no-op.
 additionalProperties: false

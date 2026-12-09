@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
-import { TooManyRequestsError } from "@formbricks/types/errors";
+import { AuthorizationError, ResourceNotFoundError, TooManyRequestsError } from "@formbricks/types/errors";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import {
   type TV3SurveyWriteReport,
@@ -15,6 +15,7 @@ import { createSurvey, getSurveyWithCustomCss } from "@/lib/survey/service";
 import { resolveSurveyCreationFacts } from "@/lib/survey/visibility/creation";
 import { assertWorkspaceSurveyLimit } from "@/lib/survey/visibility/limit";
 import { SurveyWriteAfterCommitError } from "@/lib/survey/write-transaction";
+import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { getCustomCssPlanAllowed } from "@/modules/custom-css/lib/access";
@@ -23,7 +24,7 @@ import { getExternalUrlsPermission } from "@/modules/survey/lib/permission";
 import { V3SurveyCreatePermissionError, V3SurveyInputValidationError, createV3Survey } from "./create";
 import { prepareV3SurveyCreateInput } from "./prepare";
 import { V3SurveyReferenceValidationError } from "./reference-validation";
-import { ZV3CreateSurveyBody } from "./schemas";
+import { ZV3CreateSurveyBody, ZV3CreateSurveyDocumentInput } from "./schemas";
 import { resolveV3ContactsEntitlement } from "./targeting";
 
 vi.mock("server-only", () => ({}));
@@ -43,6 +44,7 @@ vi.mock("@/modules/custom-css/lib/access", () => ({
   getCustomCssPlanAllowed: vi.fn(),
 }));
 vi.mock("@/lib/cache", () => ({ cache: { del: vi.fn() } }));
+vi.mock("@/modules/brand-kits/lib/authorization", () => ({ assertCanUseBrandKit: vi.fn() }));
 vi.mock("@/modules/core/rate-limit/helpers", () => ({ applyRateLimit: vi.fn() }));
 
 vi.mock("@formbricks/database", () => ({
@@ -203,6 +205,58 @@ describe("createV3Survey", () => {
     });
     vi.mocked(getSurveyWithCustomCss).mockResolvedValue(createdSurvey);
     vi.mocked(resolveSurveyCreationFacts).mockResolvedValue(WORKSPACE_FACTS);
+  });
+
+  describe("brand kit (ENG-7670)", () => {
+    const session = {
+      user: { id: "user_1", email: "user@example.com", name: "User" },
+      expires: "2026-05-01",
+    };
+    const brandKitId = "clkit00000000000000000002";
+
+    test("starts the survey with a kit usable in the workspace", async () => {
+      await createV3Survey({ ...createBody, brandKitId }, session, "req_1", "org_1");
+
+      expect(assertCanUseBrandKit).toHaveBeenCalledWith({
+        actor: { type: "user", id: "user_1" },
+        brandKitId,
+        workspaceId,
+      });
+      expect(createSurvey).toHaveBeenCalledWith(
+        workspaceId,
+        expect.anything(),
+        expect.objectContaining({ brandKitId })
+      );
+    });
+
+    // ENG-7661: a kit answers 403/404 as other resources do, not 422.
+    test.each([
+      ["not available in the workspace", new AuthorizationError("not available"), "not_available"],
+      ["unknown or of another organization", new ResourceNotFoundError("BrandKit", brandKitId), "not_found"],
+    ])("a kit %s is refused as not usable, and nothing is created", async (_case, error, reason) => {
+      vi.mocked(assertCanUseBrandKit).mockRejectedValue(error);
+
+      await expect(
+        createV3Survey({ ...createBody, brandKitId }, session, "req_1", "org_1")
+      ).rejects.toMatchObject({ name: "BrandKitNotUsableError", reason, brandKitId });
+      expect(createSurvey).not.toHaveBeenCalled();
+    });
+
+    test("without a kit the survey takes the Workspace default kit", async () => {
+      await createV3Survey(createBody, session, "req_1", "org_1");
+
+      expect(assertCanUseBrandKit).not.toHaveBeenCalled();
+      expect(vi.mocked(createSurvey).mock.calls[0]?.[2]).not.toHaveProperty("brandKitId");
+    });
+
+    test("a Formbricks file's survey document refuses brandKitId", () => {
+      const { workspaceId: _workspaceId, metadata: _metadata, ...document } = rawCreateBody;
+      expect(ZV3CreateSurveyDocumentInput.safeParse(document).success).toBe(true);
+
+      const parsed = ZV3CreateSurveyDocumentInput.safeParse({ ...document, brandKitId });
+
+      expect(parsed.success).toBe(false);
+    });
   });
 
   test("maps the public v3 body to the internal create payload", async () => {

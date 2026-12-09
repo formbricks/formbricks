@@ -10,7 +10,7 @@ const BASE_PATH = "/api/internal/workspaces";
 
 const workspacePath = (workspaceId: string) => `${BASE_PATH}/${encodeURIComponent(workspaceId)}`;
 
-/** What a settings form sends: only the fields it changes. `expectedUpdatedAt` may be a `Date`. */
+/** What a settings form sends: only the fields it changes. */
 export type TWorkspaceSettingsPatch = z.input<typeof ZWorkspacePatchBody>;
 
 /** Change workspace settings; the server merges a partial `config` onto the stored one. */

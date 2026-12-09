@@ -130,7 +130,25 @@ describe("getCodeClashLabel", () => {
 
   test("names the question and its block", () => {
     const issue = issues.find((candidate) => candidate.kind === "duplicate_question_code")!;
-    expect(getCodeClashLabel(survey, issue, t)).toBe("Rate these in Intro");
+    expect(getCodeClashLabel(survey, issue, t)).toBe("“Rate these” in Intro");
+  });
+
+  test("names a question without text by its type, not its ID", () => {
+    const untitled = {
+      blocks: [
+        { id: "b1", name: "Block 1", elements: [{ id: "z", type: "openText", code: "q1" }] },
+        {
+          id: "b3",
+          name: "Block 3",
+          elements: [
+            { id: "ciaxsa2hcnhtb16r9z2i4rmw", type: "multipleChoiceMulti", code: "q3", headline: {} },
+            { id: "y", type: "openText", code: "q3", headline: { default: "Why?" } },
+          ],
+        },
+      ],
+    } as unknown as TSurvey;
+    const [issue] = validateSurveyCodes({ blocks: untitled.blocks });
+    expect(getCodeClashLabel(untitled, issue, t)).toBe("an untitled Multi-Select in Block 3");
   });
 
   test("names the answer by its label", () => {
@@ -149,7 +167,17 @@ describe("describeCodeIssueAtPath", () => {
       element("b", "q1"),
     ]);
     expect(describeCodeIssueAtPath(survey, ["blocks", 0, "elements", 1, "code"], t)).toBe(
-      "q1 is already used by How are you? in Block 1"
+      "q1 is already used by “How are you?” in Block 1"
+    );
+  });
+
+  test("names a clashing question without a headline by its type, not its ID", () => {
+    const survey = surveyOf([
+      { ...element("ciaxsa2hcnhtb16r9z2i4rmw", "q1"), type: "multipleChoiceMulti", headline: {} },
+      { ...element("b", "q1"), headline: { default: "How are you?" } },
+    ]);
+    expect(describeCodeIssueAtPath(survey, ["blocks", 0, "elements", 1, "code"], t)).toBe(
+      "q1 is already used by an untitled Multi-Select in Block 1"
     );
   });
 
@@ -169,11 +197,15 @@ describe("describeQuestionCodeClash", () => {
   ]);
 
   test("names the question whose code it is, as the Recode section does, whatever the case typed", () => {
-    expect(describeQuestionCodeClash(survey, "Q1", t)).toBe("q1 is already used by How are you? in Block 1");
+    expect(describeQuestionCodeClash(survey, "Q1", t)).toBe(
+      "q1 is already used by “How are you?” in Block 1"
+    );
   });
 
-  test("falls back to the question's ID without a headline, and says nothing for a free name", () => {
-    expect(describeQuestionCodeClash(survey, "q2", t)).toBe("q2 is already used by b in Block 1");
+  test("names a question without a headline by its type, and says nothing for a free name", () => {
+    expect(describeQuestionCodeClash(survey, "q2", t)).toBe(
+      "q2 is already used by an untitled Single-Select in Block 1"
+    );
     expect(describeQuestionCodeClash(survey, "region", t)).toBeUndefined();
   });
 });
@@ -192,5 +224,47 @@ describe("describeLockRefusal", () => {
     expect(message).toBe(`How are you?, Why?: ${en.workspace.surveys.edit.lock_explanation_code}`);
     // No internal IDs reach the author.
     expect(message).not.toContain("blocks");
+  });
+
+  test("a reused text and the option that has or had it are named: the one place an earlier text shows in the editor (ADR 0069)", () => {
+    const options = (second: Record<string, unknown>) => [
+      {
+        ...element("a", "q1"),
+        headline: { default: "Fruit?" },
+        choices: [
+          { id: "apple", code: "1", label: { default: "Apple" }, earlierLabels: { default: ["Pear"] } },
+          second,
+        ],
+      },
+    ];
+    const stored = surveyOf(options({ id: "banana", code: "2", label: { default: "Banana" } }));
+    const next = surveyOf(options({ id: "banana", code: "2", label: { default: "Pear" } }));
+
+    const violations = getPublishedLockViolations(stored, next, {
+      unlockedOptionTexts: [{ elementId: "a", list: "choices", optionId: "banana", language: "default" }],
+    });
+
+    expect(describeLockRefusal(violations, next, t)).toBe(
+      "Fruit?: “Pear” is or was the text of the option “Apple” in this question. Answers given with it would match both options, so choose a different text."
+    );
+  });
+  test("an unlocked text left empty asks for the text, not for another unlock", () => {
+    const options = (label: Record<string, string>) => [
+      {
+        ...element("a", "q1"),
+        headline: { default: "Fruit?" },
+        choices: [{ id: "apple", code: "1", label }],
+      },
+    ];
+    const stored = surveyOf(options({ default: "Apple", de: "Apfel" }));
+    const next = surveyOf(options({ default: "Apple", de: "" }));
+
+    const violations = getPublishedLockViolations(stored, next, {
+      unlockedOptionTexts: [{ elementId: "a", list: "choices", optionId: "apple", language: "de" }],
+    });
+
+    expect(describeLockRefusal(violations, next, t)).toBe(
+      `Fruit?: ${en.workspace.surveys.edit.lock_explanation_option_text_emptied}`
+    );
   });
 });

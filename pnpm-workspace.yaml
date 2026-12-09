@@ -118,11 +118,12 @@ catalog:
 # Security overrides for transitive dependencies that still fail audit without a pin.
 # Remove each override once its upstream dependency chain adopts a patched version.
 #
-# Every entry below was re-verified on 2026-12-03 by resolving the workspace with the
-# override dropped (`pnpm install --lockfile-only`, once per override against the committed
-# lockfile): the natural resolution is a version the advisory covers, so each one is still
-# load-bearing. That says the pin is needed, not that it is high enough: `pnpm audit` still
-# reports findings (ws, fast-xml-parser) that these checks do not cover. The one exception is
+# Every entry below was re-verified on 2026-12-03 (the `dompurify` and `ws@7` entries on
+# 2026-12-04) by resolving the workspace with the override dropped (`pnpm install
+# --lockfile-only`, once per override against the committed lockfile): the natural resolution
+# is a version the advisory covers, so each one is still load-bearing. That says the pin is
+# needed, not that it is high enough: `pnpm audit` is the check for that, and it reports
+# nothing on this lockfile as of 2026-12-04. The one exception is
 # `browserslist`, which is redundant but kept because dropping it adds six lockfile entries
 # (browserslist, caniuse-lite, electron-to-chromium, node-releases, update-browserslist-db,
 # baseline-browser-mapping) for no gain.
@@ -204,11 +205,19 @@ overrides:
   # GHSA-g3hv-75wg-m249 (ENG-6986): 7.0.0-11.0.0 also vulnerable, patched in 11.0.1, so this moves to 11.0.8 (11.0.9 is still inside the release cooldown)
   # (same `minimatch`/`Minimatch` exports and engines as 10). load-bearing: archiver>readdir-glob@3 (runtime,
   # apps/web, ^10.0.0) and eslint-plugin-sonarjs (dev).
-  minimatch@10: 11.0.8
+  # ENG-7824 / GHSA-3924-r96c-gp9w (Dependabot #1050): a `__proto__` key in minimatch's options poisons the shared
+  # matcher cache for every later caller of the same pattern; covers 11.0.6-11.0.9 (11.0.8 included) and is patched
+  # in 11.0.10, the lowest version that closes it and every advisory above (raises the pin from 11.0.8).
+  minimatch@10: 11.0.10
   # GHSA-g3hv-75wg-m249 (#986) + ENG-7706 / GHSA-c859-jr93-m5j4 (Dependabot #1024): minimatch 7.x-11.0.7 is vulnerable and
   # the 9.x line has no patch, so the 9.x copy moves to 11.0.8 as well (same exports as above; node `20 || >=22`).
   # load-bearing: @trivago/prettier-plugin-sort-imports and @vue/language-core (both dev) resolve 9.0.9.
-  minimatch@9: 11.0.8
+  # ENG-7824 / GHSA-3924-r96c-gp9w (Dependabot #1050): raised from 11.0.8 to 11.0.10 with the 10.x entry above.
+  minimatch@9: 11.0.10
+  # ENG-7824 / GHSA-3924-r96c-gp9w (Dependabot #1050): the same cache-poisoning advisory covers 11.0.6-11.0.9;
+  # patched in 11.0.10 (same major, so no API change). Scoped to 11 so 3.x/5.x copies stay with their consumers.
+  # load-bearing: glob 14.0.6 (the glob@10/@13 overrides and the workspace catalog) asks for ^11 and resolves 11.0.9.
+  minimatch@11: 11.0.10
   # GHSA-r28c-9q8g-f849 and GHSA-fxqj-rqcc-2cmp: postcss path traversal and parser
   # denial-of-service findings are patched in 8.5.23.
   # load-bearing: next pins 8.4.31 and @tailwindcss/postcss pins 8.5.15.
@@ -221,8 +230,15 @@ overrides:
   # tag inside a stop node rescans the rest of the input from every "<" (quadratic CPU); <=5.11.2 is
   # vulnerable and 5.12.0 is the lowest patched version (raises the floor from 5.7.2). @aws-sdk/xml-builder
   # sets no stopNodes, so it is not reachable, but the pin keeps the tree clean.
+  # GHSA-7cfw-w2rf-f3jc (CVE-2026-141469): <=5.12.0 scans XMLValidator attributes in quadratic time; patched in
+  # 5.12.1. Neither @aws-sdk/xml-builder nor openapi-sampler (dev) calls XMLValidator, so it is not reachable.
   # load-bearing: @aws-sdk/xml-builder pins 5.4.1 / 5.5.8, both <5.7.0 and vulnerable.
-  fast-xml-parser: 5.12.0
+  fast-xml-parser: 5.12.1
+  # GHSA-qm7q-q8h9-jg8q (CVE-2026-140391) and GHSA-hrxw-jjj6-2g2j (CVE-2026-144292): the SAFE_FOR_TEMPLATES option can
+  # be bypassed when sanitized output is reparsed; patched in 3.4.18 and 3.5.0. We never set SAFE_FOR_TEMPLATES, so
+  # it is not reachable in our own code. 3.5.0 is the lowest version carrying both fixes.
+  # load-bearing: isomorphic-dompurify (^3.4.0), posthog-js and redoc resolve 3.4.17.
+  dompurify: 3.5.0
   # GHSA-9ggv-8w38-r7pm: @boxyhq/saml-jackson still resolves typeorm 0.3.28; patched in 0.3.29.
   # ENG-1990 / GHSA-2rp8-mm9q-fp49: typeorm <0.3.31 migration:generate template-literal code injection;
   # patched in 0.3.31.
@@ -233,8 +249,19 @@ overrides:
   # is left in the tree and 11.x resolves the patched 11.1.1 on its own.
   uuid@8: 11.1.1
   # ENG-1111 / GHSA-58qx-3vcg-4xpx: ws is patched in 8.20.1+. GHSA-96hv-2xvq-fx4p raises that to 8.21.0.
+  # GHSA-37g9-w4hg-h9qr (CVE-2026-140009): unbounded automatic pong responses exhaust memory; patched in
+  # 8.23.0 (7.5.14 on the 7.x line). Not exercised at runtime: ws is reached through socket.io in react-email's
+  # `email dev` preview CLI (react-email is a runtime dependency of packages/email, so ws is installed, but only
+  # that CLI uses it), storybook, happy-dom and @redocly/cli; no production process opens a WebSocket.
   # load-bearing: socket.io-adapter resolves 8.17.1 and engine.io resolves 8.18.3.
-  ws@8: 8.21.0
+  ws@8: 8.23.0
+  # load-bearing: simple-websocket (via @redocly/cli) resolves 7.5.11.
+  ws@7: 7.5.14
+  # ENG-7821 / GHSA-c8pq-854x-25q2 (CVE-2026-144306, Dependabot #1053): Engine.IO buffers a chunked polling POST
+  # without bound, so many tiny chunks exhaust memory; covers <6.6.13 and is patched in 6.6.13, the lowest fixed
+  # version (inside socket.io's `~6.6.0`). Like ws above, only react-email's `email dev` preview server runs it.
+  # load-bearing: socket.io 4.8.2 (via react-email in @formbricks/email) resolves 6.6.12.
+  engine.io: 6.6.13
   # Dependabot security batch (transitive-only; direct deps vite/ua-parser-js bumped in package.json).
   # ENG-1355 / GHSA-8988-4f7v-96qf (<2.8.0). Raised to 2.11.0 with ENG-7229 because sdk-node 0.222.0 pins core
   # 2.11.0 exactly; 2.8.0 would downgrade it. load-bearing: the 0.208.0/0.211.0/0.212.0 exporter lines resolve 2.2.0–2.7.1.
@@ -284,16 +311,12 @@ overrides:
   # detection in its recursive record-merge routine, so two recursive object graphs sharing a
   # property path exhaust the call stack (DoS); patched in 8.0.0. Pinned to 8.0.1 (lowest patched
   # release, past the `minimumReleaseAge` cooldown as of 2026-08-19). This is a cross-major coercion
-  # of two consumers, both of which declare a 7.x dependency — verified safe: @prisma/config only
-  # merges developer-authored prisma.config.ts contents at CLI time, and next-safe-action merges
-  # middleware context (plain objects, 2-3 levels, no Map/Set) via `deepmerge`, so none of 8.0.0's
-  # breaking changes apply: the deepmergeInto mutation fix and the renamed mergeInfo/
-  # DeepMergeIntoUtils types are out of scope, the mergeMaps collision change needs a Map, and the
+  # of a consumer that declares a 7.x dependency — verified safe: @prisma/config only merges
+  # developer-authored prisma.config.ts contents at CLI time, so none of 8.0.0's breaking changes
+  # apply: the deepmergeInto mutation fix and the renamed mergeInfo/DeepMergeIntoUtils types are
+  # out of scope, the mergeMaps collision change needs a Map, and the
   # new maxDepth defaults to 1000. `prisma generate` / `prisma migrate` still resolve config
   # correctly under 8.0.1.
-  # load-bearing (runtime): apps/web > next-safe-action (direct, ^7.1.5) merges server-action
-  # middleware ctx (ActionClientCtx — ipAddress/oldObject/newObject can carry request-derived data)
-  # on every invocation.
   # load-bearing (dev-only, Prisma CLI): apps/web > @better-auth/oauth-provider > better-auth >
   # @better-auth/prisma-adapter > @prisma/client > prisma > @prisma/config resolves 7.1.5.
   deepmerge-ts@7: 8.0.1

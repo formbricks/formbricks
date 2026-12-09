@@ -42,6 +42,11 @@ import {
 } from "@/modules/survey/editor/lib/always-skipped-jump";
 import { isAutoBlockName } from "@/modules/survey/editor/lib/blocks";
 import {
+  getFlowElementCodeBadge,
+  getFlowElementName,
+  getHeadlineText,
+} from "@/modules/survey/editor/lib/flow-element-name";
+import {
   expandBlock,
   getBlockToggle,
   getRuleToReveal,
@@ -64,7 +69,6 @@ import {
   describeRuleSummary,
   getActionPlainText,
   getEndingLabel,
-  getHeadlineText,
   summarizeRuleActions,
 } from "@/modules/survey/editor/lib/flow-outline-text";
 import { blockOwnsTarget } from "@/modules/survey/editor/lib/issue-summary";
@@ -438,7 +442,7 @@ export const FlowView = ({
     const elements = localSurvey.blocks.flatMap((block) => block.elements);
     const questions = skipped.skippedElementIds.map((id) => {
       const element = elements.find((candidate) => candidate.id === id);
-      return element ? getElementBadgeText(element) : id;
+      return element ? getFlowElementName(element, localSurvey) : id;
     });
     return t("workspace.surveys.edit.flow.jump_target_always_skipped", {
       block:
@@ -553,6 +557,7 @@ export const FlowView = ({
             const showIfIssues = issues.filter(
               (issue) => issue.tab === "flow" && issue.targetId === element.id
             );
+            const codeBadge = getFlowElementCodeBadge(element);
             return (
               <li
                 key={element.id}
@@ -572,9 +577,11 @@ export const FlowView = ({
                   <span className="truncate">
                     {getHeadlineText(element.headline, localSurvey) || getElementBadgeText(element)}
                   </span>
-                  <span className="shrink-0 rounded-sm bg-slate-100 px-1 font-mono text-[11px] text-slate-500">
-                    {getElementBadgeText(element)}
-                  </span>
+                  {codeBadge && (
+                    <span className="shrink-0 rounded-sm bg-slate-100 px-1 font-mono text-[11px] text-slate-500">
+                      {codeBadge}
+                    </span>
+                  )}
                 </div>
                 <div className="flex min-w-0">
                   {renderQuestionShowIfCell(questionCell, target, `element:${element.id}`)}

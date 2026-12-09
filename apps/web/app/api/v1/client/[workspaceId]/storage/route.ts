@@ -22,8 +22,8 @@ export const OPTIONS = async (): Promise<Response> => {
   return responses.successResponse(
     {},
     true,
-    // Cache CORS preflight responses for 1 hour (conservative approach)
-    // Balances performance gains with flexibility for CORS policy changes
+    // HTTP caching of this OPTIONS response (1 h in the browser and at Cloudflare). Browsers cache
+    // the preflight result itself through Access-Control-Max-Age, which the CORS headers set.
     "public, s-maxage=3600, max-age=3600"
   );
 };

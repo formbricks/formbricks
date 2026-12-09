@@ -34,6 +34,8 @@ export const RESERVED_FIELD_NAMES: ReadonlySet<string> = new Set([
   "source",
   "url",
   "country",
+  "latitude",
+  "longitude",
   "action",
   "browser",
   "os",

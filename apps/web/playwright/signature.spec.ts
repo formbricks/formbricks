@@ -15,7 +15,8 @@ import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { type UsersFixture } from "./fixtures/users";
 import { test } from "./lib/fixtures";
 import { clickUntilVisible } from "./utils/click-until";
-import { seedPublishedSurvey } from "./utils/seed";
+import { seedPublishedSurvey, seedResponse } from "./utils/seed";
+import { seedSignaturePng } from "./utils/signature-storage";
 
 /**
  * **Signature element, end to end (ENG-6810).**
@@ -27,7 +28,10 @@ import { seedPublishedSurvey } from "./utils/seed";
  * deleting the response takes the PNG with it.
  *
  * Surveys are seeded through Prisma, and respondents run in their own browser contexts so the owner's
- * session cookie never reaches them.
+ * session cookie never reaches them. A response the test only needs to exist (a skipped one, or a signed
+ * one the owner deletes or keeps) is seeded too: its PNG goes into storage through the same presigned
+ * upload the bundle uses (`utils/signature-storage.ts`), so only the journeys about drawing, typing and
+ * the exported image itself run a respondent.
  *
  * Storage is real here, not the mock the survey-builder specs install: deleting the response has to
  * make the object disappear, and the private URL has to demand the session. CI runs RustFS for this
@@ -402,22 +406,17 @@ test.describe("Signature element @slow", () => {
     const owner = await users.create({ skipSurveySeed: true });
     const seeded = await seedSignatureSurvey(owner, { name: "Owner view", required: false });
 
-    // Two respondents: one signs, one passes over the optional element.
+    // Two respondents: one signs in the browser, one (seeded) passed over the optional element.
     const answer = await submitDrawnSignature(browser, baseURL, seeded);
     expect(answer).toMatch(SIGNATURE_URL_PATTERN(seeded.workspaceId, seeded.surveyId, seeded.signatureId));
 
-    const skipper = await openAsRespondent(browser, baseURL);
-    try {
-      await skipper.page.goto(`/s/${seeded.surveyId}`);
-      await expect(signaturePad(signatureCard(skipper.page, seeded.signatureId))).toBeVisible();
-      await skipper.page.getByRole("button", { name: "Next", exact: true }).click();
-      await expect.poll(() => prisma.response.count({ where: { surveyId: seeded.surveyId } })).toBe(2);
-      await skipper.page.getByRole("button", { name: "Finish" }).click();
-      await expect(skipper.page.getByText("Thank you!")).toBeVisible({ timeout: 60_000 });
-    } finally {
-      await skipper.context.close();
-    }
-    await expect.poll(() => prisma.response.count({ where: { surveyId: seeded.surveyId } })).toBe(2);
+    // The second respondent reached the optional element and left it empty: the "" answer the
+    // summary counts as skipped.
+    await seedResponse({
+      surveyId: seeded.surveyId,
+      data: { [seeded.signatureId]: "" },
+      extra: { ttc: { [seeded.signatureId]: 1200 } },
+    });
 
     await owner.login();
     const base = `/workspaces/${seeded.workspaceId}/surveys/${seeded.surveyId}`;
@@ -431,14 +430,20 @@ test.describe("Signature element @slow", () => {
 
     await test.step("the Summary counts signed and skipped and lists the signature", async () => {
       await page.goto(`${base}/summary`);
-      const summary = page.locator("div.rounded-xl").filter({ hasText: seeded.headline }).first();
+      // The element's card: the innermost box holding both its heading and its signature list.
+      const summary = page
+        .locator("div")
+        .filter({ has: page.getByRole("heading", { name: seeded.headline, exact: true }) })
+        .filter({ has: page.getByTestId("signature-summary-list") })
+        .last();
       await expect(summary.getByText("Signed", { exact: true })).toBeVisible();
       await expect(summary.getByText("Skipped", { exact: true })).toBeVisible();
       await expect(summary.getByText("1 response", { exact: true })).toHaveCount(2);
 
-      const thumbnails = summary.locator(
-        '[data-testid="signature-summary-list"] li button[aria-label="Open response details"]'
-      );
+      const thumbnails = summary
+        .getByTestId("signature-summary-list")
+        .getByRole("listitem")
+        .getByRole("button", { name: "Open response details" });
       await expect(thumbnails).toHaveCount(1);
       await attachShot(page, testInfo, "summary");
       await clickUntilVisible(thumbnails, page.getByTestId("signature-response"));
@@ -449,7 +454,7 @@ test.describe("Signature element @slow", () => {
       await page.goto(`${base}/responses`);
       const table = page.getByTestId("response-table").locator("table");
       await expect(table).toBeVisible();
-      const thumbnail = table.locator('[data-testid="signature-response-thumbnail"]');
+      const thumbnail = table.getByTestId("signature-response-thumbnail");
       await expect(thumbnail).toHaveCount(1);
       const image = thumbnail.getByRole("img", { name: "Signature" });
       await expect(image).toBeVisible();
@@ -460,10 +465,11 @@ test.describe("Signature element @slow", () => {
 
     await test.step("the response card shows the image and downloads the same PNG", async () => {
       const card = page.getByTestId("signature-response");
-      await clickUntilVisible(
-        page.locator('[data-testid="signature-response-thumbnail"]').locator("xpath=ancestor::tr"),
-        card
-      );
+      const signedRow = page
+        .getByTestId("response-table")
+        .getByRole("row")
+        .filter({ has: page.getByTestId("signature-response-thumbnail") });
+      await clickUntilVisible(signedRow, card);
       await expect(card.getByRole("img", { name: "Signature" })).toBeVisible();
       await attachShot(page, testInfo, "response-card");
 
@@ -498,17 +504,23 @@ test.describe("Signature element @slow", () => {
     });
   });
 
-  test("deleting a response deletes its PNG and leaves other signatures alone", async ({
-    page,
-    browser,
-    baseURL,
-    users,
-  }) => {
+  test("deleting a response deletes its PNG and leaves other signatures alone", async ({ page, users }) => {
     const owner = await users.create({ skipSurveySeed: true });
     const doomed = await seedSignatureSurvey(owner, { name: "Delete me", required: false });
     const bystander = await seedSignatureSurvey(owner, { name: "Keep me", required: false });
-    const doomedUrl = await submitDrawnSignature(browser, baseURL, doomed);
-    const bystanderUrl = await submitDrawnSignature(browser, baseURL, bystander);
+    // Two signed responses, each with its PNG in storage, are only this test's precondition.
+    const seedSigned = async (seeded: SeededSurvey): Promise<string> => {
+      const url = await seedSignaturePng(page.request, {
+        workspaceId: seeded.workspaceId,
+        surveyId: seeded.surveyId,
+        elementId: seeded.signatureId,
+      });
+      expect(url).toMatch(SIGNATURE_URL_PATTERN(seeded.workspaceId, seeded.surveyId, seeded.signatureId));
+      await seedResponse({ surveyId: seeded.surveyId, data: { [seeded.signatureId]: url } });
+      return url;
+    };
+    const doomedUrl = await seedSigned(doomed);
+    const bystanderUrl = await seedSigned(bystander);
 
     await owner.login();
     const request = page.context().request;
@@ -523,10 +535,11 @@ test.describe("Signature element @slow", () => {
 
     await test.step("deleting the response in the owner UI removes its PNG", async () => {
       await page.goto(`/workspaces/${doomed.workspaceId}/surveys/${doomed.surveyId}/responses`);
-      const thumbnail = page.locator('[data-testid="signature-response-thumbnail"]');
+      const thumbnail = page.getByTestId("signature-response-thumbnail");
       await expect(thumbnail).toHaveCount(1);
       const deleteResponse = page.getByRole("button", { name: "Delete response" });
-      await clickUntilVisible(thumbnail.locator("xpath=ancestor::tr"), deleteResponse);
+      const signedRow = page.getByRole("row").filter({ has: thumbnail });
+      await clickUntilVisible(signedRow, deleteResponse);
       await deleteResponse.click();
       await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
       await expect(thumbnail).toHaveCount(0);

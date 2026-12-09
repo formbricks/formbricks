@@ -1,0 +1,20 @@
+type: object
+description: >-
+  A theme color whose dark variant no survey reads: the brand color's dark variant is derived from
+  `light`, and the link-survey footer always renders light.
+required:
+  - light
+additionalProperties: false
+properties:
+  light:
+    type: string
+    pattern: "^#(?:[A-Fa-f0-9]{3}|[A-Fa-f0-9]{4}|[A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$"
+    example: "#0f766e"
+  dark:
+    type:
+      - string
+      - "null"
+    pattern: "^#(?:[A-Fa-f0-9]{3}|[A-Fa-f0-9]{4}|[A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$"
+    deprecated: true
+    description: >-
+      Deprecated. No survey reads it. Still accepted and stored; a later release removes it.

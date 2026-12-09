@@ -6,10 +6,12 @@
     "close_enlarged_image": "Uždaryti padidintą vaizdą",
     "close_survey": "Uždaryti apklausą",
     "company_logo": "Įmonės logotipas",
+    "day": "Diena",
     "enlarge_image_of": "Padidinti vaizdą: {option}",
     "finish": "Baigti",
     "language_switch": "Kalbos keitiklis",
     "language_switch_current": "Kalba: {language}",
+    "month": "Mėnuo",
     "next": "Toliau",
     "no_results_found": "Rezultatų nerasta",
     "open_in_new_tab": "Atidaryti naujame skirtuke",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "Jie bus nukreipiami iš karto",
     "time_remaining_before_the_survey_closes": "Likęs laikas iki apklausos uždarymo",
     "welcome_video": "Pasisveikinimo kortelės vaizdo įrašas",
+    "year": "Metai",
     "your_feedback_is_stuck": "Jūsų atsiliepimai įstrigo :("
   },
   "errors": {

@@ -11,6 +11,23 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 type Paginator<T> = AsyncGenerator<T, undefined, unknown>;
+
+// A real async generator, so each mock is a Paginator by type rather than through an `unknown` cast.
+// eslint-disable-next-line typescript/require-await -- a Paginator is async by contract; the pages are fixtures
+async function* listingPages(
+  ...pages: Pick<ListObjectsV2CommandOutput, "Contents">[]
+): Paginator<ListObjectsV2CommandOutput> {
+  for (const page of pages) {
+    yield { $metadata: {}, ...page };
+  }
+  return undefined;
+}
+
+// eslint-disable-next-line require-yield, typescript/require-await -- the listing fails before it yields a page
+async function* failingListing(error: Error): Paginator<ListObjectsV2CommandOutput> {
+  throw error;
+}
+
 const mockLogger = vi.hoisted(() => ({
   debug: vi.fn(),
   error: vi.fn(),
@@ -1002,13 +1019,9 @@ describe("service.ts", () => {
         createS3Client: vi.fn(() => mockS3Client),
       }));
 
-      const mockPaginator = {
-        *[Symbol.asyncIterator]() {
-          yield {
-            Contents: [{ Key: "uploads/ok-1.txt" }, { Key: "uploads/ok-2.txt" }, { Key: "uploads/fail.txt" }],
-          };
-        },
-      } as unknown as Paginator<ListObjectsV2CommandOutput>;
+      const mockPaginator = listingPages({
+        Contents: [{ Key: "uploads/ok-1.txt" }, { Key: "uploads/ok-2.txt" }, { Key: "uploads/fail.txt" }],
+      });
 
       mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
 
@@ -1028,6 +1041,40 @@ describe("service.ts", () => {
       );
     });
 
+    test("keeps the files named in `keep` and deletes the rest of the prefix", async () => {
+      vi.doMock("./constants", () => ({ ...mockConstants }));
+      const mockS3Client = { send: vi.fn().mockResolvedValue({}) };
+      vi.doMock("./client", () => ({ createS3Client: vi.fn(() => mockS3Client) }));
+      const mockPaginator = listingPages(
+        { Contents: [{ Key: "ws/public/logo.png" }, { Key: "ws/public/other.png" }] },
+        { Contents: [{ Key: "ws/private/answer.pdf" }] }
+      );
+      mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
+
+      const { deleteFilesByPrefix } = await import("./service");
+      const result = await deleteFilesByPrefix("ws/", { keep: new Set(["ws/public/logo.png"]) });
+
+      expect(result.ok).toBe(true);
+      expect(mockDeleteObjectsCommand).toHaveBeenCalledWith({
+        Bucket: mockConstants.S3_BUCKET_NAME,
+        Delete: { Objects: [{ Key: "ws/public/other.png" }, { Key: "ws/private/answer.pdf" }] },
+      });
+    });
+
+    test("deletes nothing when every file under the prefix is kept", async () => {
+      vi.doMock("./constants", () => ({ ...mockConstants }));
+      const mockS3Client = { send: vi.fn() };
+      vi.doMock("./client", () => ({ createS3Client: vi.fn(() => mockS3Client) }));
+      const mockPaginator = listingPages({ Contents: [{ Key: "ws/public/logo.png" }] });
+      mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
+
+      const { deleteFilesByPrefix } = await import("./service");
+      const result = await deleteFilesByPrefix("ws/", { keep: new Set(["ws/public/logo.png"]) });
+
+      expect(result.ok).toBe(true);
+      expect(mockS3Client.send).not.toHaveBeenCalled();
+    });
+
     test("should delete multiple files with given prefix", async () => {
       vi.doMock("./constants", () => ({
         ...mockConstants,
@@ -1042,17 +1089,13 @@ describe("service.ts", () => {
       }));
 
       // Mock paginator to return pages with files
-      const mockPaginator = {
-        *[Symbol.asyncIterator]() {
-          yield {
-            Contents: [
-              { Key: "uploads/images/file1.jpg" },
-              { Key: "uploads/images/file2.png" },
-              { Key: "uploads/images/subfolder/file3.gif" },
-            ],
-          };
-        },
-      } as unknown as Paginator<ListObjectsV2CommandOutput>;
+      const mockPaginator = listingPages({
+        Contents: [
+          { Key: "uploads/images/file1.jpg" },
+          { Key: "uploads/images/file2.png" },
+          { Key: "uploads/images/subfolder/file3.gif" },
+        ],
+      });
 
       mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
 
@@ -1102,13 +1145,9 @@ describe("service.ts", () => {
       }));
 
       // Mock paginator to return empty pages
-      const mockPaginator = {
-        *[Symbol.asyncIterator]() {
-          yield {
-            Contents: undefined, // No files found
-          };
-        },
-      } as unknown as Paginator<ListObjectsV2CommandOutput>;
+      const mockPaginator = listingPages({
+        Contents: undefined, // No files found
+      });
 
       mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
 
@@ -1149,13 +1188,9 @@ describe("service.ts", () => {
       }));
 
       // Mock paginator to return empty array
-      const mockPaginator = {
-        *[Symbol.asyncIterator]() {
-          yield {
-            Contents: [], // Empty array
-          };
-        },
-      } as unknown as Paginator<ListObjectsV2CommandOutput>;
+      const mockPaginator = listingPages({
+        Contents: [], // Empty array
+      });
 
       mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
 
@@ -1196,13 +1231,9 @@ describe("service.ts", () => {
       }));
 
       // Mock paginator to return a single file
-      const mockPaginator = {
-        *[Symbol.asyncIterator]() {
-          yield {
-            Contents: [{ Key: "surveys/123/responses/response1.json" }],
-          };
-        },
-      } as unknown as Paginator<ListObjectsV2CommandOutput>;
+      const mockPaginator = listingPages({
+        Contents: [{ Key: "surveys/123/responses/response1.json" }],
+      });
 
       mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
 
@@ -1262,13 +1293,9 @@ describe("service.ts", () => {
       }));
 
       // Mock paginator to return files
-      const mockPaginator = {
-        *[Symbol.asyncIterator]() {
-          yield {
-            Contents: [{ Key: "test-file.txt" }],
-          };
-        },
-      } as unknown as Paginator<ListObjectsV2CommandOutput>;
+      const mockPaginator = listingPages({
+        Contents: [{ Key: "test-file.txt" }],
+      });
 
       mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
 
@@ -1312,18 +1339,16 @@ describe("service.ts", () => {
       }));
 
       // Mock paginator to return multiple pages
-      const mockPaginator = {
-        *[Symbol.asyncIterator]() {
-          // First page
-          yield {
-            Contents: [{ Key: "page1/file1.jpg" }, { Key: "page1/file2.png" }],
-          };
-          // Second page
-          yield {
-            Contents: [{ Key: "page2/file3.gif" }, { Key: "page2/file4.pdf" }],
-          };
+      const mockPaginator = listingPages(
+        // First page
+        {
+          Contents: [{ Key: "page1/file1.jpg" }, { Key: "page1/file2.png" }],
         },
-      } as unknown as Paginator<ListObjectsV2CommandOutput>;
+        // Second page
+        {
+          Contents: [{ Key: "page2/file3.gif" }, { Key: "page2/file4.pdf" }],
+        }
+      );
 
       mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
 
@@ -1377,13 +1402,9 @@ describe("service.ts", () => {
       }));
 
       // Mock paginator to return large file set
-      const mockPaginator = {
-        *[Symbol.asyncIterator]() {
-          yield {
-            Contents: files,
-          };
-        },
-      } as unknown as Paginator<ListObjectsV2CommandOutput>;
+      const mockPaginator = listingPages({
+        Contents: files,
+      });
 
       mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
 
@@ -1467,18 +1488,16 @@ describe("service.ts", () => {
       }));
 
       // Mock paginator to return mixed pages (one with files, one empty)
-      const mockPaginator = {
-        *[Symbol.asyncIterator]() {
-          // First page with files
-          yield {
-            Contents: [{ Key: "file1.txt" }],
-          };
-          // Second page empty
-          yield {
-            Contents: [], // Empty page
-          };
+      const mockPaginator = listingPages(
+        // First page with files
+        {
+          Contents: [{ Key: "file1.txt" }],
         },
-      } as unknown as Paginator<ListObjectsV2CommandOutput>;
+        // Second page empty
+        {
+          Contents: [], // Empty page
+        }
+      );
 
       mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
 
@@ -1519,18 +1538,14 @@ describe("service.ts", () => {
       }));
 
       // Mock paginator to return mixed valid and invalid keys
-      const mockPaginator = {
-        *[Symbol.asyncIterator]() {
-          yield {
-            Contents: [
-              { Key: "valid-file.txt" },
-              { Key: undefined }, // Invalid key
-              { Key: "another-valid-file.pdf" },
-              {}, // Object without Key property
-            ],
-          };
-        },
-      } as unknown as Paginator<ListObjectsV2CommandOutput>;
+      const mockPaginator = listingPages({
+        Contents: [
+          { Key: "valid-file.txt" },
+          { Key: undefined }, // Invalid key
+          { Key: "another-valid-file.pdf" },
+          {}, // Object without Key property
+        ],
+      });
 
       mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
 
@@ -1615,20 +1630,11 @@ describe("service.ts", () => {
           Errors: [{ Key: KEY, Code: "AccessDenied", Message: `Access denied: ${KEY}` }],
         })
       );
-      mockPaginateListObjectsV2.mockReturnValueOnce({
-        *[Symbol.asyncIterator]() {
-          yield { Contents: [{ Key: KEY }] };
-        },
-      } as unknown as Paginator<ListObjectsV2CommandOutput>);
+      mockPaginateListObjectsV2.mockReturnValueOnce(listingPages({ Contents: [{ Key: KEY }] }));
       const { deleteFilesByPrefix } = await import("./service");
       await deleteFilesByPrefix("ws1/private/");
 
-      mockPaginateListObjectsV2.mockReturnValueOnce({
-        // eslint-disable-next-line require-yield -- the listing fails before it yields a page
-        *[Symbol.asyncIterator]() {
-          throw providerError();
-        },
-      } as unknown as Paginator<ListObjectsV2CommandOutput>);
+      mockPaginateListObjectsV2.mockReturnValueOnce(failingListing(providerError()));
       await deleteFilesByPrefix("ws1/private/");
 
       expect(mockLogger.error).toHaveBeenCalledWith(

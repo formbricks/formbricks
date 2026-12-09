@@ -1,6 +1,6 @@
 ---
 title: "Custom CSS"
-description: "Style every survey in a workspace, or a single survey, with your own CSS: stable hooks, dark mode rules, limits and a migration guide."
+description: "Style every survey that uses a brand kit, or a single survey, with your own CSS: stable hooks, dark mode rules, limits and a migration guide."
 icon: "code"
 ---
 
@@ -17,16 +17,27 @@ Custom CSS lets you style surveys beyond what the theme editor offers: a pill-sh
   in the theme editor. Use Custom CSS for what the theme editor cannot do.
 </Tip>
 
+<iframe
+  className="w-full aspect-video rounded-xl"
+  src="https://www.youtube-nocookie.com/embed/dOXbpPnq5mY?rel=0"
+  title="Dark Mode in Formbricks: In-App Surveys That Match Your Product"
+  frameBorder="0"
+  allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+  allowFullScreen
+></iframe>
+
 ## Where To Add CSS
 
-There are two places, and they add up: survey CSS is applied on top of workspace CSS, never instead of it.
+There are two places, and they add up: survey CSS is applied on top of the brand kit's CSS, never instead of it.
 
 | Level | Where | Applies to | Who can edit |
 | --- | --- | --- | --- |
-| Workspace | **Settings → Workspace → Appearance**, card **Custom CSS** | Every survey in the workspace | Organization owners and managers |
+| Brand kit | **Organization settings → Brand kits**, edit a kit, **Style** tab, panel **Custom CSS** | Every survey that uses the kit | Organization owners and managers |
 | Survey | Survey editor → **Styling** tab, card **Custom CSS** | This survey only | Anyone who can edit the survey |
 
-Survey CSS follows the survey's other style overrides. It applies only while the workspace allows them (**Allow survey-level styling** in **Appearance**) and the survey uses them (**Use custom styling for this survey** in its **Styling** tab). With either one off, respondents get the workspace CSS only, and the survey's **Custom CSS** card is greyed out like the other styling cards. Nothing is deleted: the survey's CSS applies again once both are on. The API and MCP tools can set survey CSS either way.
+Before [brand kits](/platform/features/styling-theme), the first level was the workspace's Custom CSS in **Appearance**. The upgrade moved each workspace's CSS into the brand kit it created for that workspace, so every survey keeps its CSS.
+
+Survey CSS follows the survey's other style overrides ([Survey-level styling](/surveys/general-features/overwrite-styling)). It applies only while the survey's brand kit allows them (**Allow survey-level styling** in the kit's **Settings** tab) and the survey uses them (**Use custom styling for this survey** in its **Styling** tab). With either one off, respondents get the kit's CSS only, and the survey's **Custom CSS** card is greyed out like the other styling cards. Nothing is deleted: the survey's CSS applies again once both are on. The API and MCP tools can set survey CSS either way.
 
 Each level has two fields, switched with the **Light / Dark** toggle at the top of the styling editor:
 
@@ -35,7 +46,7 @@ Each level has two fields, switched with the **Light / Dark** toggle at the top 
 
 <Steps>
   <Step title="Open the Custom CSS card">
-    In the workspace **Appearance** settings or in a survey's **Styling** tab.
+    In a brand kit's **Style** tab or in a survey's **Styling** tab.
   </Step>
   <Step title="Pick the field">
     Select **Light** to edit the base CSS or **Dark** to edit the dark CSS.
@@ -44,7 +55,7 @@ Each level has two fields, switched with the **Light / Dark** toggle at the top 
     Type into the field, or use **Upload .css** to load a `.css` file. The upload replaces the content of the field that is currently selected; the other field is not touched, and undo brings the replaced CSS back. Type `[` or `--fb` to get suggestions for the [stable hooks](#stable-hooks), [states](#states) and [variables](#variables). Tab indents; press Esc, then Tab, to leave the field.
   </Step>
   <Step title="Check the preview, then save">
-    The preview updates shortly after you stop typing. Lines with an error get a red line number, and lines with a removed rule an amber one; the list under the field says what Formbricks removed or rejected, and why. Survey CSS is saved with the survey. Workspace CSS is saved with the **Save** button of the **Appearance** page, together with the theme, and changes every survey in the workspace. **Restore previous version** loads the workspace CSS from before the last save.
+    The preview updates shortly after you stop typing. Lines with an error get a red line number, and lines with a removed rule an amber one; the list under the field says what Formbricks removed or rejected, and why. Survey CSS is saved with the survey. Brand kit CSS is saved with the kit's **Save** button, together with the rest of the kit, and changes every survey that uses the kit. **Restore previous version** loads the kit's CSS from before the last save.
   </Step>
 </Steps>
 
@@ -97,9 +108,9 @@ The sources apply in this order. Where two style the same thing, the later one w
 | Order | Source | Applies |
 | --- | --- | --- |
 | 1 | Built-in survey styles | Always |
-| 2 | Theme editor (workspace theme, or the survey's own styles) | Always |
-| 3 | Workspace base CSS | Always |
-| 4 | Workspace dark CSS | Dark mode only |
+| 2 | Theme editor (the brand kit's theme, or the survey's own styles) | Always |
+| 3 | Brand kit base CSS | Always |
+| 4 | Brand kit dark CSS | Dark mode only |
 | 5 | Survey base CSS | While the survey's style overrides apply |
 | 6 | Survey dark CSS | Dark mode only, while the survey's style overrides apply |
 
@@ -107,7 +118,7 @@ Inside one field the normal cascade applies: the more specific selector wins, th
 
 Two consequences worth knowing:
 
-- In dark mode, survey base CSS wins over workspace dark CSS. If a survey's base CSS sets colors, give that survey its own dark CSS too.
+- In dark mode, survey base CSS wins over brand kit dark CSS. If a survey's base CSS sets colors, give that survey its own dark CSS too.
 - When your CSS sets a property, the theme editor can no longer change it. If changing a color in the theme editor seems to do nothing, check your Custom CSS.
 
 ## Stable Hooks
@@ -444,7 +455,7 @@ Define `@keyframes` in the same field as the rules that use them.
 
 ### Limits
 
-| Limit | Workspace | Survey |
+| Limit | Brand kit | Survey |
 | --- | --- | --- |
 | Base CSS and dark CSS together | 100,000 bytes | 20,000 bytes |
 | Processed output | 100,000 bytes | 20,000 bytes |
@@ -482,7 +493,14 @@ Link surveys and website & app surveys get your CSS as soon as it is saved. **Mo
 
 ## API
 
-The [Management API v3](/api-v3-reference/introduction) reads and writes Custom CSS too: `customCss` on surveys, and the workspace's Custom CSS under `/workspaces/{workspaceId}/custom-css`. Both use the same checks, warnings and limits as the editor.
+The [Management API v3](/api-v3-reference/introduction) reads and writes Custom CSS too: `customCss` on surveys, and `customCss` on brand kits under `/brand-kits/{brandKitId}`. Both use the same checks, warnings and limits as the editor.
+
+<Warning>
+  `GET` and `PATCH /workspaces/{workspaceId}/custom-css` and the MCP tools `get_workspace_custom_css` and
+  `patch_workspace_custom_css` are deprecated. They still work and now read and write the CSS of the workspace's
+  Workspace default kit, which can be shared with other workspaces. Use the brand kit endpoints instead; the old
+  ones are removed in a later major release.
+</Warning>
 
 ## Troubleshooting
 
@@ -495,7 +513,7 @@ The [Management API v3](/api-v3-reference/introduction) reads and writes Custom 
 **Dark mode looks wrong**
 
 - Base CSS also applies in dark mode. Add the dark colors to **Dark CSS**.
-- In dark mode, survey base CSS beats workspace dark CSS. Add survey dark CSS.
+- In dark mode, survey base CSS beats brand kit dark CSS. Add survey dark CSS.
 
 **Respondents still see the old styling**
 

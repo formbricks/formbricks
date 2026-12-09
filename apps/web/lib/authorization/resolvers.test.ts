@@ -6,6 +6,7 @@ import {
   getApiKeyAuthById,
   getApiKeyOrganizationId,
   getAuthorizationOrganizationId,
+  getBrandKitOrganizationId,
   getDashboardAuthorizationWorkspaceScope,
   getDashboardWorkspaceId,
   getFeedbackDirectoryAssignmentAuthorizationScope,
@@ -29,6 +30,7 @@ vi.mock("@formbricks/database", () => ({
     feedbackDirectoryWorkspace: { findUnique: vi.fn() },
     team: { findUnique: vi.fn() },
     apiKey: { findUnique: vi.fn() },
+    brandKit: { findUnique: vi.fn() },
     organization: { findUnique: vi.fn() },
     user: { findUnique: vi.fn() },
     workspace: { findMany: vi.fn(), findUnique: vi.fn() },
@@ -73,6 +75,12 @@ describe("parent-id resolvers", () => {
       model: prisma.workspace.findUnique,
       row: { organizationId: "o4" },
       value: "o4",
+    },
+    {
+      fn: getBrandKitOrganizationId,
+      model: prisma.brandKit.findUnique,
+      row: { organizationId: "o5" },
+      value: "o5",
     },
   ];
 

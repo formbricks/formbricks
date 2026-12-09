@@ -6,10 +6,12 @@
     "close_enlarged_image": "Vergrote afbeelding sluiten",
     "close_survey": "Enquête sluiten",
     "company_logo": "Bedrijfslogo",
+    "day": "Dag",
     "enlarge_image_of": "Afbeelding van {option} vergroten",
     "finish": "Voltooien",
     "language_switch": "Taalkeuze",
     "language_switch_current": "Taal: {language}",
+    "month": "Maand",
     "next": "Volgende",
     "no_results_found": "Geen resultaten gevonden",
     "open_in_new_tab": "Openen in nieuw tabblad",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "Ze worden onmiddellijk doorgestuurd",
     "time_remaining_before_the_survey_closes": "Resterende tijd voordat de enquête sluit",
     "welcome_video": "Video van de welkomstkaart",
+    "year": "Jaar",
     "your_feedback_is_stuck": "Je feedback zit vast :("
   },
   "errors": {

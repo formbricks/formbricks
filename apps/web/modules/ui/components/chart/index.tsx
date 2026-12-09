@@ -297,6 +297,9 @@ const ChartStyle = ({ id, config }: Readonly<{ id: string; config: ChartConfig }
     return null;
   }
 
+  // Colours are fixed palette constants and keys are Cube result column names (measure keys must be in the
+  // result rows), so no user text reaches this CSS. The <style> carries the request's nonce.
+  // nosemgrep: javascript.react.dangerouslysetinnerhtml
   return (
     <style
       nonce={nonce}
