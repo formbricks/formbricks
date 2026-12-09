@@ -153,6 +153,10 @@ vi.mock("@/modules/brand-kits/lib/email-source", () => ({
     },
   })),
 }));
+// The organization's respondent-email branding setting (ADR 0097), read from the database: shown.
+vi.mock("@/modules/brand-kits/lib/respondent-email-branding", () => ({
+  getShowFormbricksBrandingInRespondentEmails: vi.fn(async () => true),
+}));
 // The run reads the contacts licence for `response.contactId`; this file's database is mocked, so the
 // licence check would reach for it in the background and reject unhandled.
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
