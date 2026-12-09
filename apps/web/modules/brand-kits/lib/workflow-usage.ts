@@ -214,15 +214,19 @@ export const moveWorkflowSteps = async (
         AND ${hasStepOn(Prisma.sql`w."definition"`, brandKitId)}
       RETURNING w."id", w."workspaceId"
     `,
+    // Versions are reached through their workflows (`Workflow(workspaceId, status)`, then
+    // `WorkflowVersion(workflowId, …)`): no index on versions starts with `workspaceId`.
     tx.$queryRaw<{ id: string; workspaceId: string }[]>`
       UPDATE "WorkflowVersion" v
       SET "definition" = jsonb_set(
             v."definition", '{nodes}', ${rewrittenNodes(Prisma.sql`v."definition"`, brandKitId, toKitId)}
           )
-      FROM "Workspace" ws
-      WHERE ws."id" = v."workspaceId"
+      FROM "Workflow" w
+      JOIN "Workspace" ws ON ws."id" = w."workspaceId"
+      WHERE v."workflowId" = w."id"
+        AND v."workspaceId" = w."workspaceId"
         AND ws."organizationId" = ${organizationId}
-        ${inWorkspaces(Prisma.sql`v."workspaceId"`, workspaceIds)}
+        ${inWorkspaces(Prisma.sql`w."workspaceId"`, workspaceIds)}
         AND ${hasStepOn(Prisma.sql`v."definition"`, brandKitId)}
       RETURNING v."workflowId" AS "id", v."workspaceId"
     `,
