@@ -350,7 +350,7 @@ export const SettingsSidebarContent = ({
     },
     {
       id: "org-teams",
-      label: t("common.teams"),
+      label: t("common.members"),
       href: organizationSettingsPath(organizationId, "teams"),
       icon: <UsersIcon className={iconClassName} />,
       disabled: isBilling,
