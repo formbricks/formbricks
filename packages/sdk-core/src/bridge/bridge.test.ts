@@ -211,9 +211,10 @@ describe("network", () => {
       type: "http.request",
       id: expect.any(String),
       method: "GET",
-      // ENG-7623 #16: the environment request names the platform and SDK Core's version.
+      // ENG-7623 #16: the first request, for the Targeting list (ADR 0072), names the platform and SDK
+      // Core's version.
       url: expect.stringMatching(
-        new RegExp(`^${APP_URL}/api/v1/client/${WORKSPACE_ID}/environment\\?sdk=ios&core=\\d+\\.\\d+\\.\\d+$`)
+        new RegExp(`^${APP_URL}/api/v2/client/${WORKSPACE_ID}/targeting\\?sdk=ios&core=\\d+\\.\\d+\\.\\d+$`)
       ),
       headers: { "Content-Type": "application/json" },
       timeoutMs: 10_000,
@@ -229,12 +230,15 @@ describe("network", () => {
     await harness.advance(10_000);
     // ENG-7620 #3: a timeout is tried again (1 s later), so the setup isn't answered yet.
     expect(harness.resultOf(setupId)).toBeUndefined();
-    expect(harness.requests()).toHaveLength(1);
+    expect(harness.requests(isEnvironmentRequest)).toHaveLength(1);
     await harness.advance(1_000);
-    expect(harness.requests()).toHaveLength(2);
+    expect(harness.requests(isEnvironmentRequest)).toHaveLength(2);
 
     const savedCount = harness.messages("storage.save").length;
-    harness.respond(harness.requests()[0].id, { status: 200, body: environmentBody(makeWorkspaceState()) });
+    harness.respond(harness.requests(isEnvironmentRequest)[0].id, {
+      status: 200,
+      body: environmentBody(makeWorkspaceState()),
+    });
     await harness.settle();
     expect(harness.messages("storage.save")).toHaveLength(savedCount);
 

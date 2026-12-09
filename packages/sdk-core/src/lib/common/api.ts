@@ -4,7 +4,8 @@ import { startTimer } from "@/bridge/timers";
 import { SDK_CORE_VERSION } from "@/bridge/version";
 import { Logger } from "@/lib/common/logger";
 import { type ApiSuccessResponse, type CreateOrUpdateUserResponse } from "@/types/api";
-import { type TWorkspaceState } from "@/types/config";
+import { type TWorkspaceState, type TWorkspaceStateSurvey } from "@/types/config";
+import { type TDebugFetchError } from "@/types/debug";
 import { type ApiErrorResponse, type Result, err, ok } from "@/types/error";
 
 const NETWORK_ERROR: ApiErrorResponse = {
@@ -157,15 +158,52 @@ export class ApiClient {
     );
   }
 
+  /** The Targeting list (ADR 0072), with the same `?sdk=&core=` as the environment request. */
+  async getTargetingList(): Promise<Result<TWorkspaceState, ApiErrorResponse>> {
+    return makeRequest(
+      this.appUrl,
+      `/api/v2/client/${this.workspaceId}/targeting${this.sdkQuery()}`,
+      "GET",
+      undefined,
+      this.isDebug
+    );
+  }
+
+  /**
+   * One survey in full, when it shows. One try, no retries: a survey whose fetch fails is skipped, and
+   * waiting out retries would hold it long past its delay.
+   */
+  async getSurvey(surveyId: string): Promise<Result<TWorkspaceStateSurvey, TDebugFetchError>> {
+    const response = await httpRequest({
+      method: "GET",
+      url: `${this.appUrl}/api/v2/client/${this.workspaceId}/surveys/${encodeURIComponent(surveyId)}`,
+      headers: { "Content-Type": "application/json", ...(this.isDebug && { "Cache-Control": "no-cache" }) },
+    });
+    if (!response.ok) return err(response.error);
+    if (response.status < 200 || response.status >= 300) return err(response.status);
+    try {
+      const json: unknown = JSON.parse(response.body);
+      const survey = isObject(json) ? json.data : undefined;
+      if (isObject(survey) && survey.id === surveyId) return ok(survey as unknown as TWorkspaceStateSurvey);
+    } catch {
+      // A body that isn't JSON is an invalid response, like one without the survey.
+    }
+    return err("invalidResponse");
+  }
+
+  private sdkQuery(): string {
+    const platform = getStartInfo()?.platform ?? "web-shell";
+    return `?sdk=${encodeURIComponent(platform)}&core=${encodeURIComponent(SDK_CORE_VERSION)}`;
+  }
+
   /**
    * The environment request names the shell's platform and this SDK Core's version (ENG-7623 #16), for
    * diagnostics and the server's Old SDK rule. Not a public API.
    */
   async getWorkspaceState(): Promise<Result<TWorkspaceState, ApiErrorResponse>> {
-    const platform = getStartInfo()?.platform ?? "web-shell";
     return makeRequest(
       this.appUrl,
-      `/api/v1/client/${this.workspaceId}/environment?sdk=${encodeURIComponent(platform)}&core=${encodeURIComponent(SDK_CORE_VERSION)}`,
+      `/api/v1/client/${this.workspaceId}/environment${this.sdkQuery()}`,
       "GET",
       undefined,
       this.isDebug
