@@ -4,7 +4,6 @@ import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { resetDb } from "@/integration/reset-db";
 import { createWorkspace } from "@/modules/workspaces/settings/lib/workspace";
 import {
-  getBrandKitEmailSource,
   getOrganizationDefaultBrandKitEmailSource,
   getSurveyBrandKitEmailSource,
   getUsableBrandKitEmailSources,
@@ -55,14 +54,12 @@ describe("brand kit email sources", () => {
         footer: null,
       },
     };
-    expect(await getBrandKitEmailSource(kitId)).toEqual(expected);
     expect(await getSurveyBrandKitEmailSource(survey.id)).toEqual(expected);
     expect(await getWorkspaceDefaultBrandKitEmailSource(germany.id)).toEqual(expected);
     expect(await getOrganizationDefaultBrandKitEmailSource(organizationId)).toEqual(expected);
   });
 
-  test("an unknown kit, or an organization without a default kit, reads as null; an unknown survey or workspace throws", async () => {
-    expect(await getBrandKitEmailSource("clkit00000000000000000000")).toBeNull();
+  test("an organization without a default kit reads as null; an unknown survey or workspace throws", async () => {
     expect(await getOrganizationDefaultBrandKitEmailSource(organizationId)).toBeNull();
     await expect(getSurveyBrandKitEmailSource("clsrv00000000000000000000")).rejects.toBeInstanceOf(
       ResourceNotFoundError

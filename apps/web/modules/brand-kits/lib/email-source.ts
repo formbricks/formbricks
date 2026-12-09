@@ -32,15 +32,6 @@ export const toBrandKitEmailSource = (row: TEmailSourceRow): TBrandKitEmailSourc
   email: toBrandKitEmail(row.email),
 });
 
-/** A kit's email source by id (a Send email step's kit); `null` for an unknown kit. */
-export const getBrandKitEmailSource = async (brandKitId: string): Promise<TBrandKitEmailSource | null> => {
-  const row = await prisma.brandKit.findUnique({
-    where: { id: brandKitId },
-    select: brandKitEmailSourceSelect,
-  });
-  return row ? toBrandKitEmailSource(row) : null;
-};
-
 /**
  * The email sources of the kits a workflow run's Send email steps name, by id (ADR 0096): only the kits of
  * the workspace's organization that are available in the workspace. A kit that is gone, of another
