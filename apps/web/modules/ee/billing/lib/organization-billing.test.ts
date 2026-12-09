@@ -1619,6 +1619,54 @@ describe("organization-billing", () => {
         { price: "price_pro_workspaces_yearly", quantity: 2 },
       ]);
     });
+
+    test("a switch between monthly and yearly Pro keeps a lower number scheduled for the renewal", async () => {
+      givenSubscription({ schedule: "sched_existing" }, 2);
+      mocks.subscriptionSchedulesRetrieve.mockResolvedValue({
+        id: "sched_existing",
+        current_phase: { start_date: 1739923200, end_date: 1742515200 },
+        phases: [
+          {
+            start_date: 1739923200,
+            end_date: 1742515200,
+            items: [
+              { price: "price_pro_monthly", quantity: 1 },
+              { price: "price_pro_workspaces_monthly", quantity: 2 },
+            ],
+          },
+          {
+            start_date: 1742515200,
+            end_date: 1745193600,
+            items: [
+              { price: "price_pro_monthly", quantity: 1 },
+              { price: "price_pro_workspaces_monthly", quantity: 1 },
+            ],
+          },
+        ],
+      });
+      mocks.customersRetrieve.mockResolvedValue({
+        id: "cus_1",
+        deleted: false,
+        invoice_settings: { default_payment_method: "pm_1" },
+        currency: "usd",
+      });
+      mocks.prismaOrganizationBillingFindUnique.mockResolvedValue({
+        stripeCustomerId: "cus_1",
+        limits: { workspaces: 3, monthly: { responses: 1000 } },
+        usageCycleAnchor: new Date(),
+        stripe: { plan: "pro", catalog: "Q4_26", interval: "monthly", hasPaymentMethod: true },
+      });
+
+      await switchOrganizationToCloudPlan({
+        organizationId: "org_1",
+        customerId: "cus_1",
+        targetPlan: "pro",
+        targetInterval: "yearly",
+      });
+
+      const phases = mocks.subscriptionSchedulesUpdate.mock.calls[0][1].phases;
+      expect(phases[1].items).toContainEqual({ price: "price_pro_workspaces_yearly", quantity: 1 });
+    });
   });
 
   test("createPaidPlanCheckoutSession rejects mixed-interval yearly checkout", async () => {

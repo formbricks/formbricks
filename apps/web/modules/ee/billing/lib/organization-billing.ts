@@ -896,9 +896,12 @@ const getScheduleItemsForPlanChange = async (
 ) => {
   const currentItems = mapSubscriptionItemsToScheduleItems(subscription.items.data);
   const targetCatalogItem = await getCatalogItemForPlan(targetPlan, targetInterval);
-  // A switch between monthly and yearly Pro keeps the extra workspaces, at the target interval's price.
-  // Free has none, so a move to Free drops them.
-  const extraWorkspaces = getExtraWorkspaceQuantity(subscription.items.data);
+  // A switch between monthly and yearly Pro keeps the extra workspaces, at the target interval's price,
+  // and the number the renewal moves to when a schedule already lowers it (not a pending plan change) (that phase is replaced
+  // here). Free has none, so a move to Free drops them.
+  const nextPhase = targetPlan === "free" ? null : await getNextSchedulePhase(subscription);
+  const loweredPhase = nextPhase && !resolvePendingPlanChange(subscription, nextPhase) ? nextPhase : null;
+  const extraWorkspaces = getExtraWorkspaceQuantity(loweredPhase?.items ?? subscription.items.data);
   const targetItems = mapSubscriptionItemsToScheduleItems([
     { price: targetCatalogItem.basePrice, quantity: 1 },
     ...(targetCatalogItem.responsePrice ? [{ price: targetCatalogItem.responsePrice }] : []),
