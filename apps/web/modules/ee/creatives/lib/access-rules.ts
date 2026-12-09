@@ -3,10 +3,11 @@
  * decides the level; these rules are pure so the API v3 routes, the MCP tools and the client UI all read
  * the same definition.
  *
- * - `full`: the instance's licence includes Creatives. Everything is allowed.
+ * - `full`: the organization has Creatives (the Cloud plan's `creatives` key, or a self-hosted licence
+ *   that includes them). Everything is allowed.
  * - `windDown`: self-hosted, the licence doesn't include Creatives, and the workspace still has creatives.
  *   They are read-only and hidden from sites; authors may still take them down (pause, close, delete).
- * - `none`: Creatives doesn't exist for the workspace (Cloud, or nothing to wind down). Every surface is
+ * - `none`: Creatives doesn't exist for the workspace (Cloud without Creatives, or nothing to wind down). Every surface is
  *   hidden or answers 403/404.
  */
 export type TCreativesAccess = "full" | "windDown" | "none";

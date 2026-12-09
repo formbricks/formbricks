@@ -12,7 +12,7 @@ const resolveCreativesAccess = reactCache(
   async (workspaceId: string, knownOrganizationId: string | undefined): Promise<TCreativesAccess> => {
     const organizationId = knownOrganizationId ?? (await getOrganizationIdFromWorkspaceId(workspaceId));
     if (await getIsCreativesEnabled(organizationId)) return "full";
-    // Cloud has never offered Creatives, so there is nothing there to wind down.
+    // The wind-down is self-hosted only (E18, ENG-7847): a Cloud plan without Creatives has them hidden.
     if (IS_FORMBRICKS_CLOUD) return "none";
     return (await workspaceHasCreatives(workspaceId)) ? "windDown" : "none";
   }
@@ -22,10 +22,11 @@ const resolveCreativesAccess = reactCache(
  * The one place the Creatives access level of a workspace is decided (ENG-6602); every surface (sidebar,
  * pages, API v3, MCP, survey-side UI) acts on its answer through the rules in `access-rules.ts`:
  *
- * - `full` when the licence includes Creatives (`getIsCreativesEnabled`);
+ * - `full` when the organization has Creatives (`getIsCreativesEnabled`): the Cloud plan's `creatives`
+ *   key, or a self-hosted licence that includes them;
  * - `windDown` when it doesn't, on a self-hosted instance whose workspace still has a creative (archived
  *   ones count, so their authors can still delete them);
- * - `none` otherwise: always on Cloud, and self-hosted without a licence and without creatives.
+ * - `none` otherwise: on Cloud without Creatives, and self-hosted without a licence and without creatives.
  *
  * Pass the organization id when it is at hand; otherwise it is looked up from the workspace. Costs one
  * licence read (cached in process) plus, only when the licence is off on a self-hosted instance, one

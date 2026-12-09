@@ -192,12 +192,12 @@ describe("License Utils", () => {
       expect(await getRemoveBrandingPermission("org_1")).toBe(false);
     });
 
-    test("uses cloud hide-branding entitlement for whitelabel", async () => {
-      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.HIDE_BRANDING]);
+    // E19: Cloud reads the plan's own `whitelabel` key, with no alias from hide-branding.
+    test("uses the cloud whitelabel entitlement for whitelabel", async () => {
+      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.WHITELABEL]);
       expect(await getWhiteLabelPermission("org_1")).toBe(true);
 
-      // The whitelabel key alone does not turn it on until ENG-7847.
-      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.WHITELABEL]);
+      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.HIDE_BRANDING]);
       expect(await getWhiteLabelPermission("org_1")).toBe(false);
     });
   });
@@ -261,12 +261,12 @@ describe("License Utils", () => {
       await expect(getMultipleBrandKitsPermission("org_1")).resolves.toBe(false);
     });
 
-    test("needs the Scale plan on cloud, read from its custom-css entitlement", async () => {
-      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.CUSTOM_CSS]);
+    // E19: Cloud reads the plan's own `brand-kits` key, no longer `custom-css`.
+    test("uses the cloud brand-kits entitlement, not custom-css", async () => {
+      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.BRAND_KITS]);
       await expect(getMultipleBrandKitsPermission("org_1")).resolves.toBe(true);
 
-      // The brand-kits key alone does not turn it on until ENG-7847.
-      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.BRAND_KITS]);
+      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.CUSTOM_CSS]);
       await expect(getMultipleBrandKitsPermission("org_1")).resolves.toBe(false);
     });
   });
@@ -471,30 +471,25 @@ describe("License Utils", () => {
       expect(result).toBe(false);
     });
 
-    test("returns true on cloud when paid capacity and active/no-license status", async () => {
+    // E12: Cloud reads the plan's own `uploads-1gb` key; the number of workspaces no longer matters.
+    test("is on on cloud for a one-workspace plan that carries uploads-1gb", async () => {
       vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
       vi.mocked(getOrganizationEntitlementsContext).mockResolvedValue({
-        ...defaultEntitlementsContext,
-        licenseStatus: "active",
-        limits: { ...defaultEntitlementsContext.limits, workspaces: 10 },
-      });
-
-      const result = await getBiggerUploadFileSizePermission("org_1");
-
-      expect(result).toBe(true);
-    });
-
-    test("returns false on cloud for hobby-level capacity", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
-      vi.mocked(getOrganizationEntitlementsContext).mockResolvedValue({
-        ...defaultEntitlementsContext,
-        licenseStatus: "active",
+        ...cloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.UPLOADS_1GB]),
         limits: { ...defaultEntitlementsContext.limits, workspaces: 1 },
       });
 
-      const result = await getBiggerUploadFileSizePermission("org_1");
+      expect(await getBiggerUploadFileSizePermission("org_1")).toBe(true);
+    });
 
-      expect(result).toBe(false);
+    test("is off on cloud for a plan without uploads-1gb, however many workspaces it has", async () => {
+      vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
+      vi.mocked(getOrganizationEntitlementsContext).mockResolvedValue({
+        ...cloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.CUSTOM_CSS]),
+        limits: { ...defaultEntitlementsContext.limits, workspaces: null },
+      });
+
+      expect(await getBiggerUploadFileSizePermission("org_1")).toBe(false);
     });
 
     // ENG-7563: a failed license refresh must not shrink paid uploads while the license is in grace.
@@ -506,10 +501,9 @@ describe("License Utils", () => {
       async ({ licenseActive, expected }) => {
         vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
         vi.mocked(getOrganizationEntitlementsContext).mockResolvedValue({
-          ...defaultEntitlementsContext,
+          ...cloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.UPLOADS_1GB]),
           licenseActive,
           licenseStatus: "unreachable",
-          limits: { ...defaultEntitlementsContext.limits, workspaces: 10 },
         });
 
         expect(await getBiggerUploadFileSizePermission("org_1")).toBe(expected);
@@ -519,9 +513,9 @@ describe("License Utils", () => {
     test("returns false on cloud when license status is not usable", async () => {
       vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
       vi.mocked(getOrganizationEntitlementsContext).mockResolvedValue({
-        ...defaultEntitlementsContext,
+        ...cloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.UPLOADS_1GB]),
+        licenseActive: false,
         licenseStatus: "expired",
-        limits: { ...defaultEntitlementsContext.limits, workspaces: 10 },
       });
 
       const result = await getBiggerUploadFileSizePermission("org_1");
@@ -617,10 +611,16 @@ describe("License Utils", () => {
     });
   });
 
-  // Creatives are self-hosted only (ENG-6602) until ENG-7847: Cloud stays off whatever the plan carries.
   describe("getIsCreativesEnabled", () => {
-    test("is off on Cloud, even with a plan and a licence that include Creatives", async () => {
+    // A Cloud plan with the `creatives` key can use Creatives (ENG-7847); the hard-coded off is gone.
+    test("is on on Cloud for a plan that carries creatives", async () => {
       useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.CREATIVES]);
+
+      expect(await getIsCreativesEnabled("org_1")).toBe(true);
+    });
+
+    test("is off on Cloud for a plan without creatives", async () => {
+      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.CUSTOM_CSS]);
 
       expect(await getIsCreativesEnabled("org_1")).toBe(false);
     });
