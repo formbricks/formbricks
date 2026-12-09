@@ -61,7 +61,7 @@ export const getIsAuditLogsEnabled = async (): Promise<boolean> => {
   // time the licence starts withholding it (missing, lapsed past grace, or without audit logs).
   if (!isLicensed && !isAuditLogWithheldByLicense) {
     logger.warn(
-      "AUDIT_LOG_ENABLED is set, but the Enterprise license is not active or does not include audit logs: no audit events are written"
+      "AUDIT_LOG_ENABLED is set, but the license is not active or does not include audit logs: no audit events are written"
     );
   }
   isAuditLogWithheldByLicense = !isLicensed;
