@@ -183,7 +183,8 @@ export const startReferenceShell = (
     storageBuffer.push(apply);
     if (storageBuffer.length === 1) {
       setTimeout(() => {
-        const buffered = storageBuffer.reverse();
+        const buffered = storageBuffer;
+        buffered.reverse();
         storageBuffer = [];
         for (const pending of buffered) pending();
       }, 0);

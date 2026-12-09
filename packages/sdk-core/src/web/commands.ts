@@ -23,10 +23,10 @@ type TCommandHandler = (args: Record<string, unknown>) => Promise<Result<void, u
 const invalid = (message: string): Promise<Result<void, unknown>> =>
   Promise.resolve(err({ code: "invalid_input", message }));
 
-const NO_CODE_KINDS: readonly string[] = ["click", "exitIntent", "fiftyPercentScroll"];
+const NO_CODE_KINDS: ReadonlySet<string> = new Set(["click", "exitIntent", "fiftyPercentScroll"]);
 
 const toNoCodeEvent = (args: Record<string, unknown>): TWebCommandArgs["noCodeAction"] | null => {
-  if (typeof args.kind !== "string" || !NO_CODE_KINDS.includes(args.kind)) return null;
+  if (typeof args.kind !== "string" || !NO_CODE_KINDS.has(args.kind)) return null;
   if (args.kind !== "click") return { kind: args.kind as "exitIntent" | "fiftyPercentScroll" };
   const names = Array.isArray(args.actionNames) ? args.actionNames : [];
   return { kind: "click", actionNames: names.filter((name): name is string => typeof name === "string") };

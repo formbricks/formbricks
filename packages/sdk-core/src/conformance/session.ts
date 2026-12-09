@@ -72,9 +72,11 @@ export const createSession = (timers: TTimers, sendJson: (json: string) => void)
     });
 
   const waitUntil = async (condition: () => boolean, maxMs: number): Promise<boolean> => {
-    for (let waited = 0; !condition(); waited += POLL_MS) {
+    let waited = 0;
+    while (!condition()) {
       if (waited >= maxMs || stopped) return condition();
       await delay(POLL_MS);
+      waited += POLL_MS;
     }
     return true;
   };

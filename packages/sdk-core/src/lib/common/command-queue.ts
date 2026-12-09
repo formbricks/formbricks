@@ -24,7 +24,7 @@ interface InternalQueueItem {
 }
 
 export class CommandQueue {
-  private queue: InternalQueueItem[] = [];
+  private readonly queue: InternalQueueItem[] = [];
   private running = false;
   private resolvePromise: (() => void) | null = null;
   private commandPromise: Promise<void> | null = null;

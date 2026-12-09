@@ -56,7 +56,7 @@ export const ECHO_STATUS = 201;
  * literal for engines before ES2019, so it catches a shell that pastes JSON into script source),
  * non-Latin letters and an emoji (a surrogate pair).
  */
-export const TRICKY_TEXT = 'quote " backslash \\ newline \n separator   umlaut ü check ✓ emoji 😀';
+export const TRICKY_TEXT = 'quote " backslash \\ newline \n separator \u2028 umlaut ü check ✓ emoji 😀';
 
 /** Sizes real saved data reaches, so a shell that cuts long values off fails. */
 const SAVED_PADDING = "x".repeat(32_000);

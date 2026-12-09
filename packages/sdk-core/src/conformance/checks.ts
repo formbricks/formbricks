@@ -146,7 +146,11 @@ const describeAnswer = (answer: THttpAnswer): Record<string, unknown> => {
   }
 };
 
-const joinUrl = (base: string, path: string): string => `${base.replace(/\/+$/, "")}${path}`;
+const joinUrl = (base: string, path: string): string => {
+  let trimmed = base;
+  while (trimmed.endsWith("/")) trimmed = trimmed.slice(0, -1);
+  return `${trimmed}${path}`;
+};
 
 const ECHO_BODY = JSON.stringify({ text: TRICKY_TEXT });
 

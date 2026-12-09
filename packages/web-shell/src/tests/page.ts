@@ -17,8 +17,7 @@ export interface TFakeRenderer extends TSurveyRenderer {
 
 /** Stands in for `/js/surveys.umd.cjs` once loaded: it mounts the container like the real one. */
 export const createFakeRenderer = (): TFakeRenderer => ({
-  renderSurvey: vi.fn((props: Record<string, unknown>) => {
-    void props;
+  renderSurvey: vi.fn((_props: Record<string, unknown>) => {
     const container = document.createElement("div");
     container.id = "formbricks-modal-container";
     document.body.appendChild(container);

@@ -25,9 +25,11 @@ const RUN_LIMIT_MS = 120_000;
 const RESTART_MS = 1_000;
 
 const advanceUntil = async (condition: () => boolean, maxMs: number): Promise<boolean> => {
-  for (let elapsed = 0; !condition(); elapsed += STEP_MS) {
+  let elapsed = 0;
+  while (!condition()) {
     if (elapsed >= maxMs) return false;
     await vi.advanceTimersByTimeAsync(STEP_MS);
+    elapsed += STEP_MS;
   }
   return true;
 };

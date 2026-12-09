@@ -57,8 +57,7 @@ const toAttributes = (
  * nothing, so it answers at once.
  */
 const afterUserUpdates = async (result: TCommandResult): Promise<TCommandResult> => {
-  if (!result.ok) return result;
-  await UpdateQueue.getInstance().whenSettled();
+  if (result.ok) await UpdateQueue.getInstance().whenSettled();
   return result;
 };
 

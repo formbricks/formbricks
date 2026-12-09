@@ -31,7 +31,7 @@ export type TEmbeddedDataInput = Record<string, string | number | boolean | Date
  */
 export class EmbeddedDataStore {
   private static instance: EmbeddedDataStore | undefined;
-  private data = new Map<string, string | number | boolean | Date>();
+  private readonly data = new Map<string, string | number | boolean | Date>();
   private lastHandedOver: string | null = null;
   // Grabbed once: the Logger is itself a never-replaced singleton, so re-resolving it at every log
   // site buys nothing. Configuration (the debug level) lands on this same instance later.

@@ -323,7 +323,7 @@ export const handleErrorOnFirstSetup = (
   const initialErrorConfig: Partial<TConfig> = {
     status: {
       value: "error",
-      expiresAt: new Date(new Date().getTime() + 10 * 60000), // 10 minutes in the future
+      expiresAt: new Date(Date.now() + 10 * 60000), // 10 minutes in the future
     },
     // Untied Old SDK data stays for the next start: the shell writes its migration marker on this save.
     ...(oldSdkUser ? { user: oldSdkUser } : {}),

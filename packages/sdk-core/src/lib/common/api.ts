@@ -121,9 +121,9 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 export class ApiClient {
-  private appUrl: string;
-  private workspaceId: string;
-  private isDebug: boolean;
+  private readonly appUrl: string;
+  private readonly workspaceId: string;
+  private readonly isDebug: boolean;
 
   constructor({
     appUrl,
