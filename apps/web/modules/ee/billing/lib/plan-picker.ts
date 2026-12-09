@@ -33,21 +33,37 @@ export const getCurrentPlanLevel = (
 /**
  * When a switch to a plan for sale applies, as the server's `classifyCloudPlanSwitch` decides it: a higher
  * plan now, a lower one at the period end, and a switch off a plan without a level (custom, unknown) now.
- * The old Pro sits at Pro's level, but switching it to Pro replaces it now, as the server does.
+ * The old Pro sits at Pro's level, but switching it to Pro replaces it now, as the server does. A
+ * subscription in another currency than the target price (a legacy plan billed in EUR) is replaced now
+ * whatever the direction, as `isSubscriptionCurrencyMismatch` makes the server do; an unknown currency
+ * counts as matching, as it does there.
  */
 export const getPlanSwitchTiming = ({
   plan,
   currentCloudPlan,
   legacyPlan,
+  subscriptionCurrency = null,
+  targetCurrency = null,
 }: {
   plan: TStandardPlan;
   currentCloudPlan: TDisplayPlan;
   legacyPlan: TLegacyCloudPlan | null;
+  subscriptionCurrency?: string | null;
+  targetCurrency?: string | null;
 }): "upgrade_now" | "switch_at_period_end" | "switch_plan_now" => {
+  const currentLevel = getCurrentPlanLevel(currentCloudPlan, legacyPlan);
+  const isCurrencyChange =
+    !!subscriptionCurrency &&
+    !!targetCurrency &&
+    subscriptionCurrency.toLowerCase() !== targetCurrency.toLowerCase();
+  if (isCurrencyChange) {
+    return currentLevel !== null && STANDARD_PLAN_LEVEL[plan] > currentLevel
+      ? "upgrade_now"
+      : "switch_plan_now";
+  }
   if (currentCloudPlan === "legacy" && legacyPlan === "pro") {
     return plan === "free" ? "switch_at_period_end" : "switch_plan_now";
   }
-  const currentLevel = getCurrentPlanLevel(currentCloudPlan, legacyPlan);
   if (currentLevel === null) return "switch_plan_now";
   return STANDARD_PLAN_LEVEL[plan] > currentLevel ? "upgrade_now" : "switch_at_period_end";
 };

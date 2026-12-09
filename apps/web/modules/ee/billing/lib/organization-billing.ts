@@ -2408,6 +2408,7 @@ export const syncOrganizationBillingFromStripe = async (
       interval: billingInterval,
       subscriptionStatus,
       subscriptionId: subscription?.id ?? null,
+      currency: subscription?.currency ?? null,
       hasPaymentMethod,
       features: featureLookupKeys,
       pendingChange,

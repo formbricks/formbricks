@@ -46,6 +46,9 @@ export const ZOrganizationStripeBilling = z.object({
   interval: ZCloudBillingInterval.nullable().optional(),
   subscriptionStatus: ZOrganizationStripeSubscriptionStatus.nullable().optional(),
   subscriptionId: z.string().nullable().optional(),
+  // The subscription's currency (lowercase ISO code): a legacy plan billed in EUR can't move onto the USD
+  // catalog by an item swap or schedule, so the Billing page shows such a switch as immediate.
+  currency: z.string().nullable().optional(),
   hasPaymentMethod: z.boolean().optional(),
   features: z.array(z.string()).optional(),
   lastStripeEventCreatedAt: z.string().nullable().optional(),

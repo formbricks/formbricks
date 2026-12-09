@@ -236,6 +236,17 @@ export const PricingTable = ({
   const isTrialing = currentSubscriptionStatus === "trialing";
   const hasPaymentMethod = organization.billing.stripe?.hasPaymentMethod === true;
   const existingSubscriptionId = organization.billing.stripe?.subscriptionId ?? null;
+  const subscriptionCurrency = organization.billing.stripe?.currency ?? null;
+  // When a switch applies, with the target price's currency: a subscription in another one is replaced now.
+  const getSwitchTiming = (plan: TStandardPlan, interval: TCloudBillingInterval) =>
+    getPlanSwitchTiming({
+      plan,
+      currentCloudPlan,
+      legacyPlan: currentLegacyPlan,
+      subscriptionCurrency,
+      targetCurrency:
+        plan === "free" ? billingCatalog.free.monthly.currency : billingCatalog.pro[interval].currency,
+    });
   const canShowSubscriptionButton = canManage && !!organization.billing.stripeCustomerId;
   const isTrialingWithoutPayment = isTrialing && !hasPaymentMethod;
   // Trialing with a card on file: selecting a paid plan converts the trial and charges now (so the
@@ -1016,7 +1027,7 @@ export const PricingTable = ({
       pendingChange?.targetPlan === plan && (plan === "free" || pendingChange.targetInterval === interval);
     if (isPendingSelection) return "pending_plan_cta";
     if (!hasPaymentMethod && plan !== "free") return "upgrade_now";
-    return getPlanSwitchTiming({ plan, currentCloudPlan, legacyPlan: currentLegacyPlan });
+    return getSwitchTiming(plan, interval);
   };
 
   const getCtaLabel = (plan: TStandardPlan, interval: TCloudBillingInterval) => {
@@ -1079,7 +1090,7 @@ export const PricingTable = ({
       switch_at_period_end: t("workspace.settings.billing.switch_at_period_end"),
       switch_plan_now: t("workspace.settings.billing.switch_plan_now"),
     };
-    return switchLabels[getPlanSwitchTiming({ plan, currentCloudPlan, legacyPlan: currentLegacyPlan })];
+    return switchLabels[getSwitchTiming(plan, interval)];
   };
 
   // List price for the plan/interval being confirmed, straight from the catalog — NOT from the
