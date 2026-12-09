@@ -90,8 +90,9 @@ export const FollowUpsView = ({
           <AlertDescription>{t("workspace.surveys.edit.follow_ups_inactive_description")}</AlertDescription>
         </Alert>
       )}
-      {/* While follow-ups are for sale (Cloud without Pro, a Pro trial included), the way back is Pro. */}
-      {!isSurveyFollowUpsAllowed && surveyFollowUps.length > 0 && (
+      {/* While follow-ups are for sale (Cloud without Pro, a Pro trial included), the way to them is
+          Pro, whether or not the survey has follow-ups yet. It renders only for "upsell". */}
+      {!isSurveyFollowUpsAllowed && (
         <FeatureUpsellInline
           feature="follow-ups"
           description={t("workspace.surveys.edit.follow_ups_upsell_description")}

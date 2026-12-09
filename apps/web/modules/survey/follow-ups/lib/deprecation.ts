@@ -1,4 +1,5 @@
 import { formatDateForDisplay } from "@/lib/utils/datetime";
+import type { TFeatureAccess } from "@/modules/entitlements/lib/feature-access-types";
 
 /**
  * Survey Follow-ups are deprecated in favour of Workflows, which cover the same
@@ -40,6 +41,8 @@ interface FollowUpsTabVisibilityInput {
   followUpCount: number;
   isSurveyFollowUpsAllowed: boolean;
   isWorkflowsAllowed: boolean;
+  /** The organization's follow-ups access; "upsell" while they are for sale (ADR 0070). */
+  followUpsAccess: TFeatureAccess;
 }
 
 /**
@@ -56,9 +59,11 @@ interface FollowUpsTabVisibilityInput {
  * deployment would leave it with no path forward at all, so it keeps the tab until the packaging
  * question is settled.
  *
- * Everyone else — Workflows available, or follow-ups not entitled anyway — no longer sees it. That
- * is what stops new follow-ups being created, and it retires the upsell that used to sell a
- * deprecated feature to organizations that never had it.
+ * While follow-ups are for sale (Cloud Free, or a Cloud Pro trial, which excludes them), the tab shows
+ * their upsell, existing follow-ups or not: Pro is the way to them.
+ *
+ * Everyone else — Workflows available, or follow-ups Hidden — no longer sees it. That is what stops
+ * new follow-ups being created.
  *
  * Callers pass the *persisted* count rather than the editor's working copy on purpose: the working
  * copy soft-deletes with a `deleted` flag, so counting it would pull the tab out from under someone
@@ -68,8 +73,9 @@ export const shouldShowFollowUpsTab = ({
   followUpCount,
   isSurveyFollowUpsAllowed,
   isWorkflowsAllowed,
+  followUpsAccess,
 }: FollowUpsTabVisibilityInput): boolean => {
-  if (followUpCount > 0) {
+  if (followUpCount > 0 || followUpsAccess === "upsell") {
     return true;
   }
 
