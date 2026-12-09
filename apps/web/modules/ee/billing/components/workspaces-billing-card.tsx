@@ -37,6 +37,7 @@ export const WorkspacesBillingCard = async ({
       isFormbricksCloud: IS_FORMBRICKS_CLOUD,
       stripe: billing.stripe,
       isContract,
+      hasPendingPlanChange: Boolean(billing.stripe?.pendingChange),
     }),
     hasPaymentMethod: billing.stripe?.hasPaymentMethod === true,
     isOwnerOrManager,

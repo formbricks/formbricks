@@ -82,6 +82,17 @@ describe("canBuyExtraWorkspaces", () => {
     expect(canBuyExtraWorkspaces({ isFormbricksCloud: true, stripe: pro, isContract: false })).toBe(true);
   });
 
+  test("a paying Pro organization with a plan change pending cannot until it applies", () => {
+    expect(
+      canBuyExtraWorkspaces({
+        isFormbricksCloud: true,
+        stripe: pro,
+        isContract: false,
+        hasPendingPlanChange: true,
+      })
+    ).toBe(false);
+  });
+
   test("Free cannot", () => {
     expect(
       canBuyExtraWorkspaces({
