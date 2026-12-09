@@ -33,7 +33,8 @@ import { resolveStorageUrlsInObject } from "@/modules/storage/utils";
 import { resolveSurveyLook } from "@/modules/survey/lib/survey-look";
 import { transformPrismaSurvey } from "@/modules/survey/lib/utils";
 import { resolveRespondentCustomCss } from "@/modules/survey/link/lib/respondent-custom-css";
-import { appSurveySelect, appendLegacyLanguageCodes } from "./app-survey-select";
+import { appSurveySelect } from "./app-survey-select";
+import { appendLegacyLanguageCodes } from "./legacy-language-codes";
 
 /**
  * Optimized data fetcher for environment state
