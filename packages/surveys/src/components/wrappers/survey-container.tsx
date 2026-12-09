@@ -432,7 +432,7 @@ export function SurveyContainer({
         <div
           className={cn("relative h-full w-full transition-all duration-500 ease-in-out", backdrop.className)}
           style={backdrop.style}>
-          <dialog
+          <dialog // NOSONAR(typescript:S6822) - the redundant role="dialog" stays for old Flutter SDKs, see below
             // Shown with `open` rather than showModal(): showModal() would move the card into the top
             // layer and make the whole host page inert, which a survey without an overlay must not do.
             // The overlay case keeps its own focus trap and backdrop, as before.
