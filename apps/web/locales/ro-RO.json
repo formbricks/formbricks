@@ -5404,7 +5404,7 @@
         "ten_points": "10 puncte",
         "test_values": "Valori de test",
         "test_values_apply": "Repornește cu aceste valori",
-        "test_values_description": "Valori pentru câmpurile transmise (parametri URL), ca să poți testa regulile de dinaintea primei întrebări în această previzualizare.",
+        "test_values_description": "Valorile câmpurilor transmise (prin parametrii URL sau SDK) și, când o regulă îl citește, URL-ul paginii, ca să poți testa regulile înainte de prima întrebare din această previzualizare.",
         "the_survey_will_be_shown_multiple_times_until_they_respond": "Afișează de cel mult numărul specificat de ori sau până când răspund (oricare dintre acestea survine prima).",
         "the_survey_will_be_shown_once_even_if_person_doesnt_respond": "Afișează o singură dată, chiar dacă persoana nu răspunde.",
         "then": "Atunci",
@@ -5798,10 +5798,10 @@
         },
         "facts": {
           "blocks": "{count, plural, one {# bloc} few {# blocuri} other {# de blocuri}}",
-          "embedded_data_fields": "{count, plural, one {# câmp de date încorporate} few {# câmpuri de date încorporate} other {# de câmpuri de date încorporate}}",
           "label": "Rezumatul importului",
           "logic_not_imported": "{count, plural, one {# regulă de logică neimportată} few {# reguli de logică neimportate} other {# de reguli de logică neimportate}}",
           "logic_to_check": "{count, plural, one {# regulă de logică de verificat} few {# reguli de logică de verificat} other {# de reguli de logică de verificat}}",
+          "passed_in_fields": "{count, plural, one {# câmp transmis} few {# câmpuri transmise} other {# de câmpuri transmise}}",
           "questions": "{count, plural, one {# întrebare} few {# întrebări} other {# de întrebări}}"
         },
         "issues": {

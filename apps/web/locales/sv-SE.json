@@ -5404,7 +5404,7 @@
         "ten_points": "10 poäng",
         "test_values": "Testvärden",
         "test_values_apply": "Starta om med de här värdena",
-        "test_values_description": "Värden för överförda fält (URL-parametrar), så att du kan testa reglerna före den första frågan i den här förhandsvisningen.",
+        "test_values_description": "Värden för fält som skickas in (via URL-parametrar eller SDK:t) och, när en regel läser den, sidans URL, så att du kan testa reglerna före den första frågan i den här förhandsvisningen.",
         "the_survey_will_be_shown_multiple_times_until_they_respond": "Visa högst det angivna antalet gånger, eller tills de svarar (det som kommer först).",
         "the_survey_will_be_shown_once_even_if_person_doesnt_respond": "Visa en enda gång, även om de inte svarar.",
         "then": "Sedan",
@@ -5798,10 +5798,10 @@
         },
         "facts": {
           "blocks": "{count, plural, one {# block} other {# block}}",
-          "embedded_data_fields": "{count, plural, one {# fält för inbäddade data} other {# fält för inbäddade data}}",
           "label": "Sammanfattning av importen",
           "logic_not_imported": "{count, plural, one {# logikregel importerades inte} other {# logikregler importerades inte}}",
           "logic_to_check": "{count, plural, one {# logikregel att kontrollera} other {# logikregler att kontrollera}}",
+          "passed_in_fields": "{count, plural, one {# fält som skickas in} other {# fält som skickas in}}",
           "questions": "{count, plural, one {# fråga} other {# frågor}}"
         },
         "issues": {

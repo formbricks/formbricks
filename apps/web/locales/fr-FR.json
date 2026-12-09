@@ -5404,7 +5404,7 @@
         "ten_points": "10 points",
         "test_values": "Valeurs de test",
         "test_values_apply": "Redémarrer avec ces valeurs",
-        "test_values_description": "Valeurs des champs transmis (paramètres d’URL), pour que tu puisses tester les règles avant la première question dans cet aperçu.",
+        "test_values_description": "Valeurs des champs transmis (via les paramètres d’URL ou le SDK) et, lorsqu’une règle la consulte, URL de la page, pour que tu puisses tester les règles avant la première question dans cet aperçu.",
         "the_survey_will_be_shown_multiple_times_until_they_respond": "Afficher au maximum le nombre de fois spécifié, ou jusqu'à ce qu'ils répondent (selon la première éventualité).",
         "the_survey_will_be_shown_once_even_if_person_doesnt_respond": "Afficher une seule fois, même si la personne ne répond pas.",
         "then": "Alors",
@@ -5798,10 +5798,10 @@
         },
         "facts": {
           "blocks": "{count, plural, one {# bloc} many {# de blocs} other {# blocs}}",
-          "embedded_data_fields": "{count, plural, one {# champ de données intégrées} many {# champs de données intégrées} other {# champs de données intégrées}}",
           "label": "Résumé de l'importation",
           "logic_not_imported": "{count, plural, one {# règle de logique non importée} many {# de règles de logique non importées} other {# règles de logique non importées}}",
           "logic_to_check": "{count, plural, one {# règle de logique à vérifier} many {# de règles de logique à vérifier} other {# règles de logique à vérifier}}",
+          "passed_in_fields": "{count, plural, one {# champ transmis} many {# champs transmis} other {# champs transmis}}",
           "questions": "{count, plural, one {# question} many {# de questions} other {# questions}}"
         },
         "issues": {

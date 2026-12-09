@@ -5404,7 +5404,7 @@
         "ten_points": "10 puntos",
         "test_values": "Valores de prueba",
         "test_values_apply": "Reiniciar con estos valores",
-        "test_values_description": "Valores de los campos recibidos (parámetros de la URL) para que puedas probar las reglas anteriores a la primera pregunta en esta vista previa.",
+        "test_values_description": "Valores de los campos recibidos (a través de los parámetros de la URL o del SDK) y, cuando una regla la utiliza, la URL de la página, para que puedas probar las reglas antes de la primera pregunta en esta vista previa.",
         "the_survey_will_be_shown_multiple_times_until_they_respond": "Mostrar como máximo el número de veces especificado, o hasta que respondan (lo que ocurra primero).",
         "the_survey_will_be_shown_once_even_if_person_doesnt_respond": "Mostrar una sola vez, incluso si no responden.",
         "then": "Entonces",
@@ -5798,10 +5798,10 @@
         },
         "facts": {
           "blocks": "{count, plural, one {# bloque} other {# bloques}}",
-          "embedded_data_fields": "{count, plural, one {# campo de datos integrados} many {# campos de datos integrados} other {# campos de datos integrados}}",
           "label": "Resumen de la importación",
           "logic_not_imported": "{count, plural, one {# regla de lógica no importada} other {# reglas de lógica no importadas}}",
           "logic_to_check": "{count, plural, one {# regla de lógica por revisar} other {# reglas de lógica por revisar}}",
+          "passed_in_fields": "{count, plural, one {# campo recibido} many {# campos recibidos} other {# campos recibidos}}",
           "questions": "{count, plural, one {# pregunta} other {# preguntas}}"
         },
         "issues": {

@@ -5404,7 +5404,7 @@
         "ten_points": "10 分",
         "test_values": "測試值",
         "test_values_apply": "使用這些值重新開始",
-        "test_values_description": "設定傳入欄位（網址參數）的值，讓你在這次預覽中測試第一題之前的規則。",
+        "test_values_description": "設定傳入欄位的值（來自網址參數或 SDK），以及規則會讀取的頁面網址，讓你能在這次預覽顯示第一道問題前測試規則。",
         "the_survey_will_be_shown_multiple_times_until_they_respond": "最多顯示指定次數，或直到他們回應（以先達成者為準）。",
         "the_survey_will_be_shown_once_even_if_person_doesnt_respond": "僅顯示一次，即使他們未回應。",
         "then": "則",
@@ -5798,10 +5798,10 @@
         },
         "facts": {
           "blocks": "{count, plural, other {# 個區塊}}",
-          "embedded_data_fields": "{count, plural, other {# 個嵌入式資料欄位}}",
           "label": "匯入摘要",
           "logic_not_imported": "{count, plural, other {# 條邏輯規則未匯入}}",
           "logic_to_check": "{count, plural, other {# 個邏輯規則待檢查}}",
+          "passed_in_fields": "{count, plural, other {# 個傳入欄位}}",
           "questions": "{count, plural, other {# 道題目}}"
         },
         "issues": {

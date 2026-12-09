@@ -5404,7 +5404,7 @@
         "ten_points": "10点",
         "test_values": "テスト値",
         "test_values_apply": "この値で再スタート",
-        "test_values_description": "このプレビューで最初の質問より前に実行されるルールを試すための、受け渡しフィールド（URLパラメータ）の値です。",
+        "test_values_description": "URLパラメーターやSDKから渡されるフィールドの値と、ルールで参照される場合はページURLを設定できます。このプレビューでは、最初の質問の前にルールを試せます。",
         "the_survey_will_be_shown_multiple_times_until_they_respond": "指定された回数まで、または回答があるまで表示します（どちらか先に達した方）。",
         "the_survey_will_be_shown_once_even_if_person_doesnt_respond": "回答がなくても1回だけ表示します。",
         "then": "その場合",
@@ -5798,10 +5798,10 @@
         },
         "facts": {
           "blocks": "{count, plural, other {#個のブロック}}",
-          "embedded_data_fields": "{count, plural, other {# 個の埋め込みデータフィールド}}",
           "label": "インポートの概要",
           "logic_not_imported": "{count, plural, other {#件のロジックルールが未インポート}}",
           "logic_to_check": "{count, plural, other {確認が必要なロジックルール: #件}}",
+          "passed_in_fields": "{count, plural, other {渡されるフィールド # 個}}",
           "questions": "{count, plural, other {#個の質問}}"
         },
         "issues": {

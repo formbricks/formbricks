@@ -5404,7 +5404,7 @@
         "ten_points": "10 分",
         "test_values": "测试值",
         "test_values_apply": "使用这些值重新开始",
-        "test_values_description": "设置传入字段（URL 参数）的值，以便在此次预览中测试第一个问题之前的规则。",
+        "test_values_description": "设置传入字段的值（来自 URL 参数或 SDK），以及页面 URL（如果规则会读取它），这样你就能在此预览的第一个问题出现前测试规则。",
         "the_survey_will_be_shown_multiple_times_until_they_respond": "最多显示指定次数，或直到他们回应（以先到者为准）。",
         "the_survey_will_be_shown_once_even_if_person_doesnt_respond": "仅显示一次，即使他们未回应。",
         "then": "则",
@@ -5798,10 +5798,10 @@
         },
         "facts": {
           "blocks": "{count, plural, other {# 个区块}}",
-          "embedded_data_fields": "{count, plural, other {# 个嵌入数据字段}}",
           "label": "导入摘要",
           "logic_not_imported": "{count, plural, other {# 条逻辑规则未导入}}",
           "logic_to_check": "{count, plural, other {# 条逻辑规则待检查}}",
+          "passed_in_fields": "{count, plural, other {# 个传入字段}}",
           "questions": "{count, plural, other {# 道题目}}"
         },
         "issues": {

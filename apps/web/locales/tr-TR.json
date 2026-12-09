@@ -5404,7 +5404,7 @@
         "ten_points": "10 puan",
         "test_values": "Test değerleri",
         "test_values_apply": "Bu değerlerle yeniden başlat",
-        "test_values_description": "Bu önizlemede ilk sorudan önceki kuralları deneyebilmen için dışarıdan aktarılan alanların (URL parametrelerinin) değerleri.",
+        "test_values_description": "Bu önizlemede ilk sorudan önce kuralları deneyebilmen için dışarıdan (URL parametreleri veya SDK aracılığıyla) aktarılan alanların değerleri ve bir kural tarafından okunduğunda sayfanın URL'si.",
         "the_survey_will_be_shown_multiple_times_until_they_respond": "Belirtilen sayıda en fazla göster veya yanıt verene kadar göster (hangisi önce gelirse).",
         "the_survey_will_be_shown_once_even_if_person_doesnt_respond": "Yanıt vermeseler bile tek seferlik göster.",
         "then": "Sonra",
@@ -5798,10 +5798,10 @@
         },
         "facts": {
           "blocks": "{count, plural, one {# blok} other {# blok}}",
-          "embedded_data_fields": "{count, plural, one {# Gömülü Veri alanı} other {# Gömülü Veri alanı}}",
           "label": "İçe aktarma özeti",
           "logic_not_imported": "{count, plural, one {# mantık kuralı içe aktarılmadı} other {# mantık kuralı içe aktarılmadı}}",
           "logic_to_check": "{count, plural, one {# mantık kuralı kontrol edilecek} other {# mantık kuralı kontrol edilecek}}",
+          "passed_in_fields": "{count, plural, one {Dışarıdan aktarılan # alan} other {Dışarıdan aktarılan # alan}}",
           "questions": "{count, plural, one {# soru} other {# soru}}"
         },
         "issues": {

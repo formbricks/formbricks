@@ -5404,7 +5404,7 @@
         "ten_points": "10 punten",
         "test_values": "Testwaarden",
         "test_values_apply": "Opnieuw starten met deze waarden",
-        "test_values_description": "Waarden voor meegegeven velden (URL-parameters), zodat je in dit voorbeeld de regels vóór de eerste vraag kunt uitproberen.",
+        "test_values_description": "Waarden voor meegegeven velden (via URL-parameters of de SDK) en, als een regel die uitleest, de pagina-URL, zodat je de regels vóór de eerste vraag in deze voorvertoning kunt uitproberen.",
         "the_survey_will_be_shown_multiple_times_until_they_respond": "Toon maximaal het opgegeven aantal keren, of totdat ze reageren (wat het eerst komt).",
         "the_survey_will_be_shown_once_even_if_person_doesnt_respond": "Toon één keer, zelfs als ze niet reageren.",
         "then": "Dan",
@@ -5798,10 +5798,10 @@
         },
         "facts": {
           "blocks": "{count, plural, one {# blok} other {# blokken}}",
-          "embedded_data_fields": "{count, plural, one {# veld met ingesloten gegevens} other {# velden met ingesloten gegevens}}",
           "label": "Importoverzicht",
           "logic_not_imported": "{count, plural, one {# logicaregel niet geïmporteerd} other {# logicaregels niet geïmporteerd}}",
           "logic_to_check": "{count, plural, one {# logicaregel om te controleren} other {# logicaregels om te controleren}}",
+          "passed_in_fields": "{count, plural, one {# meegegeven veld} other {# meegegeven velden}}",
           "questions": "{count, plural, one {# vraag} other {# vragen}}"
         },
         "issues": {

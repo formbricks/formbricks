@@ -5404,7 +5404,7 @@
         "ten_points": "10 pont",
         "test_values": "Tesztértékek",
         "test_values_apply": "Újraindítás ezekkel az értékekkel",
-        "test_values_description": "Az átadott mezők (URL-paraméterek) értékei, amelyek segítségével ebben az előnézetben kipróbálhatja az első kérdés előtt lefutó szabályokat.",
+        "test_values_description": "Az átadott mezők értékei (URL-paraméterekből vagy az SDK-ból), valamint az oldal URL-címe, amennyiben valamely szabály beolvassa azt; ezek megadásával Ön az előnézet első kérdése előtt kipróbálhatja a szabályokat.",
         "the_survey_will_be_shown_multiple_times_until_they_respond": "Megjelenítés legfeljebb a megadott számú alkalommal vagy amíg válaszolnak (amelyik előbb bekövetkezik).",
         "the_survey_will_be_shown_once_even_if_person_doesnt_respond": "Megjelenítés egyetlen alkalommal, még akkor is, ha nem válaszolnak.",
         "then": "Akkor",
@@ -5798,10 +5798,10 @@
         },
         "facts": {
           "blocks": "{count, plural, one {# blokk} other {# blokk}}",
-          "embedded_data_fields": "{count, plural, one {# beágyazott adatmező} other {# beágyazott adatmező}}",
           "label": "Importálási összegzés",
           "logic_not_imported": "{count, plural, one {# nem importált logikai szabály} other {# nem importált logikai szabály}}",
           "logic_to_check": "{count, plural, one {# ellenőrizendő logikai szabály} other {# ellenőrizendő logikai szabály}}",
+          "passed_in_fields": "{count, plural, one {# átadott mező} other {# átadott mező}}",
           "questions": "{count, plural, one {# kérdés} other {# kérdés}}"
         },
         "issues": {

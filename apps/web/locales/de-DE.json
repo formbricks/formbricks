@@ -5404,7 +5404,7 @@
         "ten_points": "10 Punkte",
         "test_values": "Testwerte",
         "test_values_apply": "Mit diesen Werten neu starten",
-        "test_values_description": "Werte für übergebene Felder (URL-Parameter), damit du in dieser Vorschau die Regeln vor der ersten Frage testen kannst.",
+        "test_values_description": "Werte für übergebene Felder (aus URL-Parametern oder dem SDK) und, wenn eine Regel darauf zugreift, die Seiten-URL. So kannst du die Regeln in dieser Vorschau vor der ersten Frage testen.",
         "the_survey_will_be_shown_multiple_times_until_they_respond": "Zeige maximal die angegebene Anzahl an Malen, oder bis sie antworten (je nachdem, was zuerst eintritt).",
         "the_survey_will_be_shown_once_even_if_person_doesnt_respond": "Zeige ein einziges Mal, auch wenn sie nicht antworten.",
         "then": "Dann",
@@ -5798,10 +5798,10 @@
         },
         "facts": {
           "blocks": "{count, plural, one {# Block} other {# Blöcke}}",
-          "embedded_data_fields": "{count, plural, one {# Feld für eingebettete Daten} other {# Felder für eingebettete Daten}}",
           "label": "Importzusammenfassung",
           "logic_not_imported": "{count, plural, one {# Logikregel nicht importiert} other {# Logikregeln nicht importiert}}",
           "logic_to_check": "{count, plural, one {# Logikregel zu prüfen} other {# Logikregeln zu prüfen}}",
+          "passed_in_fields": "{count, plural, one {# übergebenes Feld} other {# übergebene Felder}}",
           "questions": "{count, plural, one {# Frage} other {# Fragen}}"
         },
         "issues": {

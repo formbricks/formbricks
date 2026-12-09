@@ -5404,7 +5404,7 @@
         "ten_points": "10 points",
         "test_values": "Test values",
         "test_values_apply": "Restart with these values",
-        "test_values_description": "Values for passed-in fields (URL parameters), so you can try the rules before the first question in this preview.",
+        "test_values_description": "Values for passed-in fields (from URL parameters or the SDK) and, when a rule reads it, the page URL, so you can try the rules before the first question in this preview.",
         "the_survey_will_be_shown_multiple_times_until_they_respond": "Show at most the specified number of times, or until they respond (whichever comes first).",
         "the_survey_will_be_shown_once_even_if_person_doesnt_respond": "Show a single time, even if they do not respond.",
         "then": "Then",
@@ -5798,10 +5798,10 @@
         },
         "facts": {
           "blocks": "{count, plural, one {# block} other {# blocks}}",
-          "embedded_data_fields": "{count, plural, one {# Embedded Data field} other {# Embedded Data fields}}",
           "label": "Import summary",
           "logic_not_imported": "{count, plural, one {# logic rule not imported} other {# logic rules not imported}}",
           "logic_to_check": "{count, plural, one {# logic rule to check} other {# logic rules to check}}",
+          "passed_in_fields": "{count, plural, one {# passed-in field} other {# passed-in fields}}",
           "questions": "{count, plural, one {# question} other {# questions}}"
         },
         "issues": {
