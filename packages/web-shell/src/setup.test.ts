@@ -89,6 +89,16 @@ describe("setup", () => {
     expect([...prefetches].map((link) => link.href)).toEqual([`${APP_URL}/js/surveys.umd.cjs?v=dev`]);
   });
 
+  test("never prefetches the renderer for a visitor no survey can show to", async () => {
+    const page = await openPage({ workspace: makeWorkspaceState([]) });
+
+    await page.setup();
+    await settle();
+
+    expect(document.querySelector("#formbricks-live-region")).not.toBeNull();
+    expect(document.querySelectorAll('link[rel="prefetch"]')).toHaveLength(0);
+  });
+
   test("prefetch: false skips the prefetch, for a CSP that blocks it", async () => {
     const page = await openPage({ workspace: workspaceWith() });
 

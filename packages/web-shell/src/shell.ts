@@ -80,6 +80,8 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
   let nextCommandId = 0;
   // Set by a setup SDK Core refused: its 60 s recovery can still complete it, and announces that.
   let wirePageOnSetup: (() => void) | null = null;
+  // Where to warm the renderer from once a survey can show; null with `prefetch: false` or before setup.
+  let prefetchFrom: string | null = null;
 
   // Messages for SDK Core, delivered in order on a later turn, so `receive` never runs from inside `send`
   // (a host `on()` handler that calls a method, for one, runs inside `send`).
@@ -147,6 +149,9 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
       // The web build's own messages (`@formbricks/sdk-core` `web/messages.ts`).
       case "web.storage.save":
         writeWebStorage(message.area, message.key, message.value);
+        return;
+      case "surveys.eligible":
+        if (prefetchFrom) prefetchRenderer(prefetchFrom);
         return;
       case "noCode.clickActions":
         setClickActions(message.actions);
@@ -234,9 +239,8 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
 
   const checkPageUrl = (): Promise<void> => runAndForget("checkPageUrl", { url: window.location.href });
 
-  const wirePage = (config: TSetupConfig, appUrl: string | undefined): void => {
+  const wirePage = (): void => {
     addLiveRegion();
-    if (config.prefetch !== false && appUrl) prefetchRenderer(appUrl);
     addPageListeners({
       onPageChange: () => void checkPageUrl(),
       onNoCodeEvent: (event) => void runAndForget("noCodeAction", event),
@@ -248,6 +252,8 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
 
   const setup = async (config: TSetupConfig): Promise<void> => {
     if (config.appearance !== undefined) setCreativeAppearance(config.appearance);
+    // Read before setup runs: SDK Core says a survey can show while it sets up.
+    prefetchFrom = config.prefetch === false ? null : (config.appUrl ?? config.apiHost ?? null);
     wirePageOnSetup = null;
     const result = await run("setup", config);
     const appUrl = config.appUrl ?? config.apiHost;
@@ -256,10 +262,10 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
     if (!("ok" in result)) {
       // A failed refresh of saved state leaves SDK Core retrying every 60 s; when that works, the page
       // gets what an ok answer would have given it.
-      wirePageOnSetup = () => wirePage(config, appUrl);
+      wirePageOnSetup = wirePage;
       return;
     }
-    wirePage(config, appUrl);
+    wirePage();
   };
 
   return {

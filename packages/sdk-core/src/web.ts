@@ -5,11 +5,12 @@
  */
 import type { THost, TSdkCore } from "@/bridge/types";
 import { createSdkCore as createSharedSdkCore } from "@/core";
+import { Config } from "@/lib/common/config";
 import { registerExtensions } from "@/lib/common/extensions";
 import { receiveWebMessage } from "@/web/commands";
 import { settleCreativeShow, watchCreativeShow } from "@/web/creatives";
 import { webExtensions } from "@/web/extensions";
-import { connectWebHost } from "@/web/host";
+import { connectWebHost, sendWebMessage } from "@/web/host";
 
 registerExtensions(webExtensions);
 
@@ -27,12 +28,24 @@ const parse = (json: string): Record<string, unknown> | null => {
  * shell's answer about it coming back are watched here, since only the shell knows whether it showed.
  */
 const watchOutgoing = (json: string): void => {
+  if (json.includes('"storage.save"')) announceEligibleSurveys();
   if (!json.includes('"survey.show"')) return;
   const message = parse(json);
   const survey = (message?.props as { survey?: { id?: unknown } } | undefined)?.survey;
   if (message?.type === "survey.show" && typeof message.id === "string" && typeof survey?.id === "string") {
     watchCreativeShow(message.id, survey.id);
   }
+};
+
+/**
+ * Every config SDK Core keeps is saved. When it leaves a survey that can show to this visitor, the shell
+ * warms the renderer cache, so visitors with none never download it (ENG-3776). Watched here so the code
+ * both builds share stays the same.
+ */
+const announceEligibleSurveys = (): void => {
+  // A config saved before setup completes it may hold no survey list yet.
+  const surveys = Config.getInstance().peek()?.filteredSurveys as unknown;
+  if (Array.isArray(surveys) && surveys.length > 0) sendWebMessage({ type: "surveys.eligible" });
 };
 
 const watchIncoming = (json: string): void => {

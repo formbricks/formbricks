@@ -65,6 +65,11 @@ export type TWebToCore =
 /** Web build → shell. None needs an answer. */
 export type TWebToShell =
   | { type: "web.storage.save"; area: TWebStorageArea; key: string; value: string }
+  /**
+   * A survey can show to this visitor: the shell warms the renderer cache, so visitors with none never
+   * download it (ENG-3776). Sent on every config update that leaves one.
+   */
+  | { type: "surveys.eligible" }
   /** The click actions' element selectors, sent whenever the workspace state changes. */
   | { type: "noCode.clickActions"; actions: TClickAction[] }
   /** What the page shows, newest first; an empty list takes every creative off the page. */
