@@ -30,8 +30,10 @@ To report a vulnerability, follow the
   check where they come from.
 - **Secrets.** Secrets are read from environment variables, and the app does not start when a required
   one is missing. API keys are stored as hashes only. Integration credentials and workflow secret headers
-  are encrypted with AES-256-GCM when they are written; a value written by an older version can still be
-  in AES-256-CBC until it is written again. Second-factor secrets are stored encrypted too.
+  are encrypted with AES-256-GCM when they are written. A value written by an older version can still be
+  in AES-256-CBC, and a Slack, Google Sheets or Airtable token written by an older version can still be
+  unencrypted, until it is written again. Second-factor secrets are stored encrypted too. Webhook signing
+  secrets are not encrypted by the app: they are stored as they are.
 - **Security fixes.** High and Critical vulnerabilities are fixed on every maintained version. See the
   [release and maintenance policy](/self-hosting/advanced/release-maintenance-policy) for which releases
   receive security fixes, and for how long.
@@ -42,7 +44,7 @@ To report a vulnerability, follow the
 
 - **Protection from the operator.** There is no instance-admin role inside the app. Whoever runs the
   server, the database, Redis, SpiceDB or the object storage can read all data.
-- **Encryption of all data at rest.** Formbricks encrypts the secrets listed above. Survey responses,
+- **Encryption of all data at rest.** Formbricks encrypts only the secrets named above as encrypted. Survey responses,
   contacts and uploaded files are stored as they are. Encrypting the database and the storage is up to
   the operator.
 - **Separate infrastructure per tenant.** Tenants on one instance share the database, Redis, object
@@ -140,7 +142,7 @@ The table uses the OWASP Top 10 of 2021.
 | Weakness | Countermeasure | Where |
 | --- | --- | --- |
 | A01 Broken access control | SpiceDB answers every access decision and fails closed. Most API routes declare their authentication in one wrapper. Ids from the caller are loaded with tenant-scoped queries. | [ADR-0018](https://github.com/formbricks/formbricks/blob/main/docs/adr/0018-spicedb-is-the-only-authorization-evaluator.md), [ADR-0010](https://github.com/formbricks/formbricks/blob/main/docs/adr/0010-workspace-level-authorization.md), "Database & Prisma Performance" in [`CODING_STANDARDS.md`](https://github.com/formbricks/formbricks/blob/main/CODING_STANDARDS.md) |
-| A02 Cryptographic failures | Passwords are hashed with bcrypt. An API key is stored as a bcrypt hash plus a SHA-256 hash used to look it up; keys created in the older format are stored as a SHA-256 hash only. Secrets are encrypted with AES-256-GCM when they are written; a value written by an older version can still be in AES-256-CBC until it is written again. The app sends an HSTS header. Encryption of the database and the storage is left to the operator. | [`apps/web/lib/crypto.ts`](https://github.com/formbricks/formbricks/blob/main/apps/web/lib/crypto.ts), [`apps/web/next.config.mjs`](https://github.com/formbricks/formbricks/blob/main/apps/web/next.config.mjs) |
+| A02 Cryptographic failures | Passwords are hashed with bcrypt. An API key is stored as a bcrypt hash plus a SHA-256 hash used to look it up; keys created in the older format are stored as a SHA-256 hash only. Integration credentials and workflow secret headers are encrypted with AES-256-GCM when they are written; a value written by an older version can still be in AES-256-CBC, or for Slack, Google Sheets and Airtable tokens unencrypted, until it is written again. Second-factor secrets are stored encrypted. Not addressed: webhook signing secrets are stored unencrypted. The app sends an HSTS header. Encryption of the database and the storage is left to the operator. | [`apps/web/lib/crypto.ts`](https://github.com/formbricks/formbricks/blob/main/apps/web/lib/crypto.ts), [`apps/web/next.config.mjs`](https://github.com/formbricks/formbricks/blob/main/apps/web/next.config.mjs) |
 | A03 Injection | Database access goes through Prisma, which sends values as query parameters. The coding standards require request schemas that reject unknown fields. Pages get a Content Security Policy with a nonce for each request. Patterns from users run in a linear-time regex engine. Exported spreadsheet cells cannot run as formulas. | [`apps/web/lib/csp`](https://github.com/formbricks/formbricks/tree/main/apps/web/lib/csp), "API Design", "Security" and "File Uploads and Downloads" in [`CODING_STANDARDS.md`](https://github.com/formbricks/formbricks/blob/main/CODING_STANDARDS.md) |
 | A04 Insecure design | A written threat model. Architecture decision records. A review gate for every change. Hard caps on every dimension of user input. A written prompt-injection assessment for each AI feature. | [Threat model](https://github.com/formbricks/formbricks/blob/main/.oss-scanner/threat_model.md), "The Review Gate" and "Input Limits" in [`CODING_STANDARDS.md`](https://github.com/formbricks/formbricks/blob/main/CODING_STANDARDS.md), [Code that calls an AI model](/development/technical-handbook/ai-code) |
 | A05 Security misconfiguration | Environment variables are validated at startup. Security headers are set by the app. Webhook targets inside private networks are refused unless the operator opts in. The images that the Compose files and Helm chart reference are scanned daily. | [`apps/web/lib/env.ts`](https://github.com/formbricks/formbricks/blob/main/apps/web/lib/env.ts), [`apps/web/next.config.mjs`](https://github.com/formbricks/formbricks/blob/main/apps/web/next.config.mjs), [`container-security.yml`](https://github.com/formbricks/formbricks/blob/main/.github/workflows/container-security.yml) |

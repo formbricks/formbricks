@@ -86,10 +86,11 @@ identity in it with the one you pass on the command line.
   </Step>
   <Step title="Deploy the digest you verified">
     A tag can be moved, a digest cannot. To run exactly what you verified, use the digest from the
-    result. In a Compose file, use it as the image reference:
+    result. Copy the whole `docker-manifest-digest` value, including `sha256:`. In a Compose file, use it
+    as the image reference:
 
     ```yaml
-    image: ghcr.io/formbricks/formbricks@sha256:<digest-from-the-result>
+    image: ghcr.io/formbricks/formbricks@<digest-from-the-result>
     ```
 
     In Helm values, the repository and the digest are separate fields, and the digest takes precedence
@@ -99,7 +100,7 @@ identity in it with the one you pass on the command line.
     deployment:
       image:
         repository: ghcr.io/formbricks/formbricks
-        digest: sha256:<digest-from-the-result>
+        digest: <digest-from-the-result>
     ```
 
   </Step>
