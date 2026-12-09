@@ -10,6 +10,21 @@ import rootConfig from "../oxlint.config";
  * repo tunes and one of the rules `base.mjs` turns off as clashing with a repo convention.
  */
 
+// `no-shadow` left the backlog for every workspace but apps/web, which keeps it off until ENG-7407.
+const shadowSeverityByTier: Record<string, "error" | undefined> = {
+  library: "error",
+  react: "error",
+  "react-hooks": "error",
+  next: undefined,
+  tooling: "error",
+};
+
+const shadowFixture = `export const f = (value: number) => {
+  const inner = (value: number) => value + 1;
+  return inner(value);
+};
+`;
+
 const dirOf = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 // One workspace per tier, plus the repo-tooling config.
@@ -72,6 +87,7 @@ describe("every tier runs oxlint's correctness and suspicious categories", () =>
           ),
           ...conventionFixtures,
           ...controlFixtures,
+          "shadow.ts": shadowFixture,
         }),
       ])
     );
@@ -84,6 +100,12 @@ describe("every tier runs oxlint's correctness and suspicious categories", () =>
       expect(diagnostics, JSON.stringify(diagnostics)).toContainEqual(
         expect.objectContaining({ ruleId: rule, severity: "error" })
       );
+    });
+
+    test("no-shadow reports as an error everywhere but apps/web", () => {
+      const diagnostics = results[tier]["shadow.ts"];
+      const shadow = diagnostics.find((diagnostic) => diagnostic.ruleId === "no-shadow");
+      expect(shadow?.severity, JSON.stringify(diagnostics)).toBe(shadowSeverityByTier[tier]);
     });
 
     test("vitest rules run on the non-test-named fixture: a third `expect` argument reports", () => {
