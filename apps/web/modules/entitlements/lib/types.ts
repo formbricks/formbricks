@@ -2,6 +2,7 @@ import type { TOrganizationStripeSubscriptionStatus } from "@formbricks/types/or
 import { CLOUD_STRIPE_FEATURE_LOOKUP_KEYS } from "@/modules/billing/lib/stripe-catalog";
 import type {
   TEnterpriseLicenseFeatures,
+  TLicensePlan,
   TLicenseStatus,
 } from "@/modules/ee/license-check/types/enterprise-license";
 
@@ -44,6 +45,9 @@ export type TOrganizationEntitlementsContext = {
   licenseActive: boolean;
   licenseStatus: TLicenseStatus;
   licenseFeatures: TEnterpriseLicenseFeatures | null;
+  // The self-serve plan the license key is marked with (ADR 0071); null when it carries none. An active
+  // self-hosted key without one is a contract. Cloud reads its contract marker from Stripe instead.
+  licensePlan: TLicensePlan | null;
   stripeCustomerId: string | null;
   subscriptionStatus: TOrganizationStripeSubscriptionStatus | null;
   usageCycleAnchor: Date | null;

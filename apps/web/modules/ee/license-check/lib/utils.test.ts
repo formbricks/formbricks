@@ -3,10 +3,9 @@ import { logger } from "@formbricks/logger";
 import * as constants from "@/lib/constants";
 import { CLOUD_STRIPE_FEATURE_LOOKUP_KEYS } from "@/modules/billing/lib/stripe-catalog";
 import type { TEnterpriseLicenseFeatures } from "@/modules/ee/license-check/types/enterprise-license";
-import { hasOrganizationEntitlementWithLicenseGuard } from "@/modules/entitlements/lib/checks";
 import { getOrganizationEntitlementsContext } from "@/modules/entitlements/lib/provider";
-import type { TOrganizationEntitlementsContext } from "@/modules/entitlements/lib/types";
-import { getEnterpriseLicense, getLicenseFeatures } from "./license";
+import type { TEntitlementFeature, TOrganizationEntitlementsContext } from "@/modules/entitlements/lib/types";
+import { getLicenseFeatures } from "./license";
 import {
   getAccessControlPermission,
   getBiggerUploadFileSizePermission,
@@ -47,16 +46,13 @@ vi.mock("@formbricks/logger", () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-vi.mock("@/modules/entitlements/lib/checks", () => ({
-  hasOrganizationEntitlementWithLicenseGuard: vi.fn(),
-}));
+vi.mock("server-only", () => ({}));
 
 vi.mock("@/modules/entitlements/lib/provider", () => ({
   getOrganizationEntitlementsContext: vi.fn(),
 }));
 
 vi.mock("./license", () => ({
-  getEnterpriseLicense: vi.fn(),
   getLicenseFeatures: vi.fn(),
 }));
 
@@ -81,15 +77,6 @@ const defaultFeatures: TEnterpriseLicenseFeatures = {
   creatives: false,
 };
 
-const defaultLicense = {
-  active: true,
-  features: defaultFeatures,
-  lastChecked: new Date(),
-  isPendingDowngrade: false,
-  fallbackLevel: "live" as const,
-  status: "active" as const,
-};
-
 const defaultEntitlementsContext: TOrganizationEntitlementsContext = {
   organizationId: "org_1",
   source: "cloud_stripe",
@@ -102,9 +89,62 @@ const defaultEntitlementsContext: TOrganizationEntitlementsContext = {
   licenseActive: true,
   licenseStatus: "active",
   licenseFeatures: defaultFeatures,
+  licensePlan: null,
   stripeCustomerId: "cus_123",
   subscriptionStatus: null,
   usageCycleAnchor: new Date(),
+};
+
+// A Cloud organization whose Stripe plan carries `features`, under a usable instance license that
+// grants every flag, so only the plan decides.
+const cloudPlan = (features: TEntitlementFeature[]): TOrganizationEntitlementsContext => ({
+  ...defaultEntitlementsContext,
+  source: "cloud_stripe",
+  features,
+  licenseActive: true,
+  licenseStatus: "active",
+  licenseFeatures: {
+    ...defaultFeatures,
+    contacts: true,
+    whitelabel: true,
+    removeBranding: true,
+    spamProtection: true,
+    aiSmartTools: true,
+    accessControl: true,
+    quotas: true,
+    feedbackDirectories: true,
+    dashboards: true,
+    workflows: true,
+    dataRetention: true,
+    creatives: true,
+  },
+});
+
+// A self-hosted instance on a license key with `features` (none: Community Edition).
+const selfHostedLicense = ({
+  active = true,
+  features = {},
+}: {
+  active?: boolean;
+  features?: Partial<TEnterpriseLicenseFeatures> | null;
+} = {}): TOrganizationEntitlementsContext => ({
+  ...defaultEntitlementsContext,
+  source: "self_hosted_license",
+  features: [],
+  stripeCustomerId: null,
+  licenseActive: active,
+  licenseStatus: features === null ? "no-license" : active ? "active" : "expired",
+  licenseFeatures: features === null ? null : { ...defaultFeatures, ...features },
+});
+
+const useCloudPlan = (features: TEntitlementFeature[]) => {
+  vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
+  vi.mocked(getOrganizationEntitlementsContext).mockResolvedValue(cloudPlan(features));
+};
+
+const useSelfHostedLicense = (license?: Parameters<typeof selfHostedLicense>[0]) => {
+  vi.mocked(constants).IS_FORMBRICKS_CLOUD = false;
+  vi.mocked(getOrganizationEntitlementsContext).mockResolvedValue(selfHostedLicense(license));
 };
 
 describe("License Utils", () => {
@@ -115,188 +155,152 @@ describe("License Utils", () => {
     vi.mocked(constants).IS_RECAPTCHA_CONFIGURED = true;
     vi.mocked(constants).AUDIT_LOG_ENABLED = true;
 
-    vi.mocked(getEnterpriseLicense).mockResolvedValue(defaultLicense);
     vi.mocked(getLicenseFeatures).mockResolvedValue(defaultFeatures);
-    vi.mocked(hasOrganizationEntitlementWithLicenseGuard).mockResolvedValue(false);
     vi.mocked(getOrganizationEntitlementsContext).mockResolvedValue(defaultEntitlementsContext);
   });
 
   describe("branding permissions", () => {
     test("returns self-hosted remove-branding permission from active license feature", async () => {
-      vi.mocked(getEnterpriseLicense).mockResolvedValue({
-        ...defaultLicense,
-        features: { ...defaultFeatures, removeBranding: true },
-      });
+      useSelfHostedLicense({ features: { removeBranding: true } });
 
-      const result = await getRemoveBrandingPermission("org_1");
+      expect(await getRemoveBrandingPermission("org_1")).toBe(true);
+    });
 
-      expect(result).toBe(true);
+    test("does not read remove-branding from the whitelabel flag on self-hosted", async () => {
+      useSelfHostedLicense({ features: { whitelabel: true } });
+
+      expect(await getRemoveBrandingPermission("org_1")).toBe(false);
     });
 
     test("returns self-hosted whitelabel permission from active license feature", async () => {
-      vi.mocked(getEnterpriseLicense).mockResolvedValue({
-        ...defaultLicense,
-        features: { ...defaultFeatures, whitelabel: true },
-      });
+      useSelfHostedLicense({ features: { whitelabel: true } });
 
-      const result = await getWhiteLabelPermission("org_1");
+      expect(await getWhiteLabelPermission("org_1")).toBe(true);
+    });
 
-      expect(result).toBe(true);
+    test("does not read whitelabel from the remove-branding flag on self-hosted", async () => {
+      useSelfHostedLicense({ features: { removeBranding: true } });
+
+      expect(await getWhiteLabelPermission("org_1")).toBe(false);
     });
 
     test("uses cloud hide-branding entitlement for remove-branding", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
-      vi.mocked(hasOrganizationEntitlementWithLicenseGuard).mockResolvedValueOnce(true);
+      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.HIDE_BRANDING]);
+      expect(await getRemoveBrandingPermission("org_1")).toBe(true);
 
-      const result = await getRemoveBrandingPermission("org_1");
-
-      expect(result).toBe(true);
-      expect(hasOrganizationEntitlementWithLicenseGuard).toHaveBeenCalledWith(
-        "org_1",
-        CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.HIDE_BRANDING
-      );
+      useCloudPlan([]);
+      expect(await getRemoveBrandingPermission("org_1")).toBe(false);
     });
 
     test("uses cloud hide-branding entitlement for whitelabel", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
-      vi.mocked(hasOrganizationEntitlementWithLicenseGuard).mockResolvedValueOnce(true);
+      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.HIDE_BRANDING]);
+      expect(await getWhiteLabelPermission("org_1")).toBe(true);
 
-      const result = await getWhiteLabelPermission("org_1");
-
-      expect(result).toBe(true);
-      expect(hasOrganizationEntitlementWithLicenseGuard).toHaveBeenCalledWith(
-        "org_1",
-        CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.HIDE_BRANDING
-      );
+      // The whitelabel key alone does not turn it on until ENG-7847.
+      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.WHITELABEL]);
+      expect(await getWhiteLabelPermission("org_1")).toBe(false);
     });
   });
 
   describe("getBulkInvitePermission", () => {
-    test("returns true on self-hosted without checking entitlements", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = false;
+    test("returns true on self-hosted without a license", async () => {
+      useSelfHostedLicense({ active: false, features: null });
 
-      const result = await getBulkInvitePermission("org_1");
-
-      expect(result).toBe(true);
-      expect(hasOrganizationEntitlementWithLicenseGuard).not.toHaveBeenCalled();
+      expect(await getBulkInvitePermission("org_1")).toBe(true);
     });
 
     test("uses the cloud bulk-invite entitlement when entitled", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
-      vi.mocked(hasOrganizationEntitlementWithLicenseGuard).mockResolvedValueOnce(true);
+      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.BULK_INVITE]);
 
-      const result = await getBulkInvitePermission("org_1");
-
-      expect(result).toBe(true);
-      expect(hasOrganizationEntitlementWithLicenseGuard).toHaveBeenCalledWith(
-        "org_1",
-        CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.BULK_INVITE
-      );
+      expect(await getBulkInvitePermission("org_1")).toBe(true);
     });
 
     test("returns false on cloud when the bulk-invite entitlement is missing", async () => {
+      useCloudPlan([]);
+
+      expect(await getBulkInvitePermission("org_1")).toBe(false);
+    });
+
+    test("returns false on cloud during a trial, which does not get bulk invite", async () => {
       vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
-      vi.mocked(hasOrganizationEntitlementWithLicenseGuard).mockResolvedValueOnce(false);
+      vi.mocked(getOrganizationEntitlementsContext).mockResolvedValue({
+        ...cloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.BULK_INVITE]),
+        subscriptionStatus: "trialing",
+      });
 
-      const result = await getBulkInvitePermission("org_1");
-
-      expect(result).toBe(false);
+      expect(await getBulkInvitePermission("org_1")).toBe(false);
     });
   });
 
   describe("getCustomCssPermission", () => {
-    test("returns true on self-hosted on every plan, without a license or an entitlement check", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = false;
+    test("returns true on self-hosted on every plan, without a license", async () => {
+      useSelfHostedLicense({ active: false, features: null });
 
-      await expect(getCustomCssPermission("org_1")).resolves.toBe(true);
-      expect(hasOrganizationEntitlementWithLicenseGuard).not.toHaveBeenCalled();
-      expect(getEnterpriseLicense).not.toHaveBeenCalled();
+      expect(await getCustomCssPermission("org_1")).toBe(true);
     });
 
     test("uses the cloud custom-css entitlement", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
-      vi.mocked(hasOrganizationEntitlementWithLicenseGuard).mockResolvedValueOnce(true);
+      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.CUSTOM_CSS]);
 
-      await expect(getCustomCssPermission("org_1")).resolves.toBe(true);
-      expect(hasOrganizationEntitlementWithLicenseGuard).toHaveBeenCalledWith("org_1", "custom-css");
+      expect(await getCustomCssPermission("org_1")).toBe(true);
     });
 
     test("returns false on cloud without the custom-css entitlement", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
-      vi.mocked(hasOrganizationEntitlementWithLicenseGuard).mockResolvedValueOnce(false);
+      useCloudPlan([]);
 
-      await expect(getCustomCssPermission("org_1")).resolves.toBe(false);
+      expect(await getCustomCssPermission("org_1")).toBe(false);
     });
   });
 
   describe("getMultipleBrandKitsPermission", () => {
     test("needs an active Enterprise licence on self-hosted", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = false;
-      vi.mocked(getOrganizationEntitlementsContext).mockResolvedValueOnce({
-        ...defaultEntitlementsContext,
-        source: "self_hosted_license",
-        licenseActive: true,
-        licenseStatus: "active",
-      });
+      useSelfHostedLicense({ active: true });
       await expect(getMultipleBrandKitsPermission("org_1")).resolves.toBe(true);
 
-      vi.mocked(getOrganizationEntitlementsContext).mockResolvedValueOnce({
-        ...defaultEntitlementsContext,
-        source: "self_hosted_license",
-        licenseActive: false,
-        licenseStatus: "no-license",
-      });
+      useSelfHostedLicense({ active: false, features: null });
       await expect(getMultipleBrandKitsPermission("org_1")).resolves.toBe(false);
     });
 
     test("needs the Scale plan on cloud, read from its custom-css entitlement", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
-      vi.mocked(hasOrganizationEntitlementWithLicenseGuard).mockResolvedValueOnce(true);
+      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.CUSTOM_CSS]);
       await expect(getMultipleBrandKitsPermission("org_1")).resolves.toBe(true);
-      expect(hasOrganizationEntitlementWithLicenseGuard).toHaveBeenCalledWith("org_1", "custom-css");
 
-      vi.mocked(hasOrganizationEntitlementWithLicenseGuard).mockResolvedValueOnce(false);
+      // The brand-kits key alone does not turn it on until ENG-7847.
+      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.BRAND_KITS]);
       await expect(getMultipleBrandKitsPermission("org_1")).resolves.toBe(false);
     });
   });
 
   describe("custom plan guarded permissions", () => {
     test("uses cloud RBAC entitlement for access control", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
-      vi.mocked(hasOrganizationEntitlementWithLicenseGuard).mockResolvedValueOnce(true);
+      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.RBAC]);
+      expect(await getAccessControlPermission("org_1")).toBe(true);
 
-      const result = await getAccessControlPermission("org_1");
-
-      expect(result).toBe(true);
-      expect(hasOrganizationEntitlementWithLicenseGuard).toHaveBeenCalledWith(
-        "org_1",
-        CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.RBAC
-      );
+      useCloudPlan([]);
+      expect(await getAccessControlPermission("org_1")).toBe(false);
     });
 
     test("uses cloud quota entitlement", async () => {
+      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.QUOTA_MANAGEMENT]);
+      expect(await getIsQuotasEnabled("org_1")).toBe(true);
+
+      useCloudPlan([]);
+      expect(await getIsQuotasEnabled("org_1")).toBe(false);
+    });
+
+    test("needs the instance license flag on cloud too, when there is a license", async () => {
       vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
-      vi.mocked(hasOrganizationEntitlementWithLicenseGuard).mockResolvedValueOnce(true);
+      const plan = cloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.QUOTA_MANAGEMENT]);
+      vi.mocked(getOrganizationEntitlementsContext).mockResolvedValue({
+        ...plan,
+        licenseFeatures: { ...defaultFeatures, quotas: false },
+      });
 
-      const result = await getIsQuotasEnabled("org_1");
-
-      expect(result).toBe(true);
-      expect(hasOrganizationEntitlementWithLicenseGuard).toHaveBeenCalledWith(
-        "org_1",
-        CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.QUOTA_MANAGEMENT
-      );
+      expect(await getIsQuotasEnabled("org_1")).toBe(false);
     });
 
     test("returns self-hosted custom feature from license", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = false;
-      vi.mocked(getEnterpriseLicense).mockResolvedValue({
-        ...defaultLicense,
-        features: {
-          ...defaultFeatures,
-          accessControl: true,
-          quotas: true,
-        },
-      });
+      useSelfHostedLicense({ features: { accessControl: true, quotas: true } });
 
       const [access, quotas] = await Promise.all([
         getAccessControlPermission("org_1"),
@@ -308,93 +312,51 @@ describe("License Utils", () => {
     });
 
     test("uses cloud AI smart tools entitlement", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
-      vi.mocked(hasOrganizationEntitlementWithLicenseGuard).mockResolvedValueOnce(true);
+      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.AI_SMART_TOOLS]);
+      expect(await getIsAISmartToolsEnabled("org_1")).toBe(true);
 
-      const result = await getIsAISmartToolsEnabled("org_1");
-
-      expect(result).toBe(true);
-      expect(hasOrganizationEntitlementWithLicenseGuard).toHaveBeenCalledWith(
-        "org_1",
-        CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.AI_SMART_TOOLS
-      );
+      useCloudPlan([]);
+      expect(await getIsAISmartToolsEnabled("org_1")).toBe(false);
     });
 
     test("returns self-hosted AI smart tools from license", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = false;
-      vi.mocked(getEnterpriseLicense).mockResolvedValue({
-        ...defaultLicense,
-        features: { ...defaultFeatures, aiSmartTools: true },
-      });
+      useSelfHostedLicense({ features: { aiSmartTools: true } });
 
-      const result = await getIsAISmartToolsEnabled("org_1");
-      expect(result).toBe(true);
+      expect(await getIsAISmartToolsEnabled("org_1")).toBe(true);
     });
 
     test("returns false for self-hosted AI smart tools when not enabled", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = false;
-      vi.mocked(getEnterpriseLicense).mockResolvedValue({
-        ...defaultLicense,
-        features: { ...defaultFeatures, aiSmartTools: false },
-      });
+      useSelfHostedLicense({ features: { aiSmartTools: false } });
 
-      const result = await getIsAISmartToolsEnabled("org_1");
-      expect(result).toBe(false);
+      expect(await getIsAISmartToolsEnabled("org_1")).toBe(false);
     });
 
     test("uses cloud feedback record directories entitlement", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
-      vi.mocked(hasOrganizationEntitlementWithLicenseGuard).mockResolvedValueOnce(true);
+      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.FEEDBACK_DIRECTORIES]);
+      expect(await getIsFeedbackDirectoriesEnabled("org_1")).toBe(true);
 
-      const result = await getIsFeedbackDirectoriesEnabled("org_1");
-
-      expect(result).toBe(true);
-      expect(hasOrganizationEntitlementWithLicenseGuard).toHaveBeenCalledWith(
-        "org_1",
-        CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.FEEDBACK_DIRECTORIES
-      );
-      expect(getEnterpriseLicense).not.toHaveBeenCalled();
+      useCloudPlan([]);
+      expect(await getIsFeedbackDirectoriesEnabled("org_1")).toBe(false);
     });
 
     test("uses cloud dashboards entitlement", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
-      vi.mocked(hasOrganizationEntitlementWithLicenseGuard).mockResolvedValueOnce(true);
+      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.DASHBOARDS]);
+      expect(await getIsDashboardsEnabled("org_1")).toBe(true);
 
-      const result = await getIsDashboardsEnabled("org_1");
-
-      expect(result).toBe(true);
-      expect(hasOrganizationEntitlementWithLicenseGuard).toHaveBeenCalledWith(
-        "org_1",
-        CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.DASHBOARDS
-      );
-      expect(getEnterpriseLicense).not.toHaveBeenCalled();
+      useCloudPlan([]);
+      expect(await getIsDashboardsEnabled("org_1")).toBe(false);
     });
 
     test("uses cloud workflows entitlement", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
-      vi.mocked(hasOrganizationEntitlementWithLicenseGuard).mockResolvedValueOnce(true);
+      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.WORKFLOWS]);
+      expect(await getIsWorkflowsEnabled("org_1")).toBe(true);
 
-      const result = await getIsWorkflowsEnabled("org_1");
-
-      expect(result).toBe(true);
-      expect(hasOrganizationEntitlementWithLicenseGuard).toHaveBeenCalledWith(
-        "org_1",
-        CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.WORKFLOWS
-      );
-      expect(getEnterpriseLicense).not.toHaveBeenCalled();
+      useCloudPlan([]);
+      expect(await getIsWorkflowsEnabled("org_1")).toBe(false);
     });
 
     test("returns self-hosted FRD / dashboards / workflows from license", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = false;
-      vi.mocked(getEnterpriseLicense).mockResolvedValue({
-        ...defaultLicense,
-        features: {
-          ...defaultFeatures,
-          feedbackDirectories: true,
-          dashboards: true,
-          workflows: true,
-        },
-      });
+      useSelfHostedLicense({ features: { feedbackDirectories: true, dashboards: true, workflows: true } });
 
       const [frd, dashboards, workflows] = await Promise.all([
         getIsFeedbackDirectoriesEnabled("org_1"),
@@ -405,7 +367,6 @@ describe("License Utils", () => {
       expect(frd).toBe(true);
       expect(dashboards).toBe(true);
       expect(workflows).toBe(true);
-      expect(hasOrganizationEntitlementWithLicenseGuard).not.toHaveBeenCalled();
     });
 
     test.each([
@@ -416,22 +377,14 @@ describe("License Utils", () => {
     ])(
       "offers the Dashboard viewer role only with Access Control (%s) and Dashboards (%s) both entitled",
       async (accessControl, dashboards, expected) => {
-        vi.mocked(constants).IS_FORMBRICKS_CLOUD = false;
-        vi.mocked(getEnterpriseLicense).mockResolvedValue({
-          ...defaultLicense,
-          features: { ...defaultFeatures, accessControl, dashboards },
-        });
+        useSelfHostedLicense({ features: { accessControl, dashboards } });
 
         await expect(getIsDashboardViewerRoleEnabled("org_1")).resolves.toBe(expected);
       }
     );
 
     test("returns false for self-hosted FRD / dashboards / workflows when not enabled", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = false;
-      vi.mocked(getEnterpriseLicense).mockResolvedValue({
-        ...defaultLicense,
-        features: defaultFeatures,
-      });
+      useSelfHostedLicense({ features: {} });
 
       const [frd, dashboards, workflows] = await Promise.all([
         getIsFeedbackDirectoriesEnabled("org_1"),
@@ -442,53 +395,42 @@ describe("License Utils", () => {
       expect(frd).toBe(false);
       expect(dashboards).toBe(false);
       expect(workflows).toBe(false);
-      expect(hasOrganizationEntitlementWithLicenseGuard).not.toHaveBeenCalled();
     });
 
     test("uses the cloud data retention entitlement", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
-      vi.mocked(hasOrganizationEntitlementWithLicenseGuard).mockResolvedValueOnce(true);
+      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.DATA_RETENTION]);
+      expect(await getIsDataRetentionEnabled("org_1")).toBe(true);
 
-      const result = await getIsDataRetentionEnabled("org_1");
-
-      expect(result).toBe(true);
-      expect(hasOrganizationEntitlementWithLicenseGuard).toHaveBeenCalledWith(
-        "org_1",
-        CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.DATA_RETENTION
-      );
-      expect(getEnterpriseLicense).not.toHaveBeenCalled();
+      useCloudPlan([]);
+      expect(await getIsDataRetentionEnabled("org_1")).toBe(false);
     });
 
     test("returns self-hosted data retention from the license", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = false;
-      vi.mocked(getEnterpriseLicense).mockResolvedValue({
-        ...defaultLicense,
-        features: { ...defaultFeatures, dataRetention: true },
-      });
+      useSelfHostedLicense({ features: { dataRetention: true } });
 
       expect(await getIsDataRetentionEnabled("org_1")).toBe(true);
-      expect(hasOrganizationEntitlementWithLicenseGuard).not.toHaveBeenCalled();
     });
 
     test("returns false for self-hosted data retention when the license doesn't grant it", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = false;
-      vi.mocked(getEnterpriseLicense).mockResolvedValue({
-        ...defaultLicense,
-        features: defaultFeatures,
-      });
+      useSelfHostedLicense({ features: {} });
 
       expect(await getIsDataRetentionEnabled("org_1")).toBe(false);
     });
 
     test("returns false for self-hosted data retention when the license is inactive", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = false;
-      vi.mocked(getEnterpriseLicense).mockResolvedValue({
-        ...defaultLicense,
-        active: false,
-        features: { ...defaultFeatures, dataRetention: true },
-      });
+      useSelfHostedLicense({ active: false, features: { dataRetention: true } });
 
       expect(await getIsDataRetentionEnabled("org_1")).toBe(false);
+    });
+
+    test("keeps self-hosted license features through the grace period", async () => {
+      vi.mocked(constants).IS_FORMBRICKS_CLOUD = false;
+      vi.mocked(getOrganizationEntitlementsContext).mockResolvedValue({
+        ...selfHostedLicense({ features: { contacts: true } }),
+        licenseStatus: "unreachable",
+      });
+
+      expect(await getIsContactsEnabled("org_1")).toBe(true);
     });
   });
 
@@ -589,30 +531,47 @@ describe("License Utils", () => {
   });
 
   describe("flag-only permissions", () => {
-    test("returns multi-org, contacts, 2fa and sso from license features", async () => {
+    test("returns multi-org, 2fa and sso from license features", async () => {
       vi.mocked(getLicenseFeatures).mockResolvedValue({
         ...defaultFeatures,
         isMultiOrgEnabled: true,
-        contacts: true,
         twoFactorAuth: true,
         sso: true,
       });
 
-      const [multiOrg, contacts, twoFactor, sso] = await Promise.all([
+      const [multiOrg, twoFactor, sso] = await Promise.all([
         getIsMultiOrgEnabled(),
-        getIsContactsEnabled("org_1"),
         getIsTwoFactorAuthEnabled(),
         getIsSsoEnabled(),
       ]);
 
       expect(multiOrg).toBe(true);
-      expect(contacts).toBe(false);
       expect(twoFactor).toBe(true);
       expect(sso).toBe(true);
     });
 
+    test("reads 2fa and sso from the instance license on cloud too", async () => {
+      vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
+      vi.mocked(getLicenseFeatures).mockResolvedValue({ ...defaultFeatures, twoFactorAuth: true, sso: true });
+
+      expect(await getIsTwoFactorAuthEnabled()).toBe(true);
+      expect(await getIsSsoEnabled()).toBe(true);
+    });
+
+    test("returns contacts from the organization's license, not the instance flag alone", async () => {
+      vi.mocked(getLicenseFeatures).mockResolvedValue({ ...defaultFeatures, contacts: true });
+      useSelfHostedLicense({ features: { contacts: false } });
+
+      expect(await getIsContactsEnabled("org_1")).toBe(false);
+
+      useSelfHostedLicense({ features: { contacts: true } });
+
+      expect(await getIsContactsEnabled("org_1")).toBe(true);
+    });
+
     test("returns false when features are unavailable", async () => {
       vi.mocked(getLicenseFeatures).mockResolvedValue(null);
+      useSelfHostedLicense({ active: false, features: null });
 
       const [multiOrg, contacts, twoFactor, sso] = await Promise.all([
         getIsMultiOrgEnabled(),
@@ -629,8 +588,9 @@ describe("License Utils", () => {
   });
 
   describe("getIsSamlSsoEnabled", () => {
-    test("returns false on cloud", async () => {
+    test("returns false on cloud, even with a license that includes SAML", async () => {
       vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
+      vi.mocked(getLicenseFeatures).mockResolvedValue({ ...defaultFeatures, sso: true, saml: true });
 
       const result = await getIsSamlSsoEnabled();
 
@@ -649,51 +609,42 @@ describe("License Utils", () => {
 
       expect(result).toBe(true);
     });
+
+    test("returns false in self-hosted when saml comes without sso", async () => {
+      vi.mocked(getLicenseFeatures).mockResolvedValue({ ...defaultFeatures, sso: false, saml: true });
+
+      expect(await getIsSamlSsoEnabled()).toBe(false);
+    });
   });
 
-  // Creatives are self-hosted only (ENG-6602): no Cloud plan includes them, so there is no Stripe path.
+  // Creatives are self-hosted only (ENG-6602) until ENG-7847: Cloud stays off whatever the plan carries.
   describe("getIsCreativesEnabled", () => {
-    const licenseWithCreatives = {
-      ...defaultLicense,
-      features: { ...defaultFeatures, creatives: true },
-    };
-
-    test("is off on Cloud, even with a licence that includes Creatives", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
-      vi.mocked(getEnterpriseLicense).mockResolvedValue(licenseWithCreatives);
-      vi.mocked(hasOrganizationEntitlementWithLicenseGuard).mockResolvedValue(true);
+    test("is off on Cloud, even with a plan and a licence that include Creatives", async () => {
+      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.CREATIVES]);
 
       expect(await getIsCreativesEnabled("org_1")).toBe(false);
-      expect(hasOrganizationEntitlementWithLicenseGuard).not.toHaveBeenCalled();
     });
 
     test("is off without a licence", async () => {
-      vi.mocked(getEnterpriseLicense).mockResolvedValue({
-        ...defaultLicense,
-        active: false,
-        features: null,
-        status: "no-license",
-      });
+      useSelfHostedLicense({ active: false, features: null });
 
       expect(await getIsCreativesEnabled("org_1")).toBe(false);
     });
 
     test("is off with an active licence that doesn't include Creatives", async () => {
+      useSelfHostedLicense({ features: {} });
+
       expect(await getIsCreativesEnabled("org_1")).toBe(false);
     });
 
     test("is off with an inactive licence, even one that includes Creatives", async () => {
-      vi.mocked(getEnterpriseLicense).mockResolvedValue({
-        ...licenseWithCreatives,
-        active: false,
-        status: "expired",
-      });
+      useSelfHostedLicense({ active: false, features: { creatives: true } });
 
       expect(await getIsCreativesEnabled("org_1")).toBe(false);
     });
 
     test("is on with an active self-hosted licence that includes Creatives", async () => {
-      vi.mocked(getEnterpriseLicense).mockResolvedValue(licenseWithCreatives);
+      useSelfHostedLicense({ features: { creatives: true } });
 
       expect(await getIsCreativesEnabled("org_1")).toBe(true);
     });
@@ -702,32 +653,24 @@ describe("License Utils", () => {
   describe("getIsSpamProtectionEnabled", () => {
     test("returns false when recaptcha is not configured", async () => {
       vi.mocked(constants).IS_RECAPTCHA_CONFIGURED = false;
+      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.SPAM_PROTECTION]);
 
       const result = await getIsSpamProtectionEnabled("org_1");
 
       expect(result).toBe(false);
-      expect(hasOrganizationEntitlementWithLicenseGuard).not.toHaveBeenCalled();
+      expect(getOrganizationEntitlementsContext).not.toHaveBeenCalled();
     });
 
     test("uses cloud spam-protection entitlement when configured", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
-      vi.mocked(hasOrganizationEntitlementWithLicenseGuard).mockResolvedValueOnce(true);
+      useCloudPlan([CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.SPAM_PROTECTION]);
+      expect(await getIsSpamProtectionEnabled("org_1")).toBe(true);
 
-      const result = await getIsSpamProtectionEnabled("org_1");
-
-      expect(result).toBe(true);
-      expect(hasOrganizationEntitlementWithLicenseGuard).toHaveBeenCalledWith(
-        "org_1",
-        CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.SPAM_PROTECTION
-      );
+      useCloudPlan([]);
+      expect(await getIsSpamProtectionEnabled("org_1")).toBe(false);
     });
 
     test("returns self-hosted spam-protection feature from active license", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = false;
-      vi.mocked(getEnterpriseLicense).mockResolvedValue({
-        ...defaultLicense,
-        features: { ...defaultFeatures, spamProtection: true },
-      });
+      useSelfHostedLicense({ features: { spamProtection: true } });
 
       const result = await getIsSpamProtectionEnabled("org_1");
 
@@ -804,6 +747,7 @@ describe("License Utils", () => {
         source: "self_hosted_license",
         licenseStatus: "active",
         licenseFeatures: { ...defaultFeatures, workspaces: null },
+        licensePlan: null,
         limits: { ...defaultEntitlementsContext.limits, workspaces: null },
       });
 
@@ -823,6 +767,7 @@ describe("License Utils", () => {
         licenseActive: false,
         licenseStatus: "expired" as const,
         licenseFeatures: { ...defaultFeatures, workspaces: null },
+        licensePlan: null,
       },
       {
         // Still active, but the check returned no features, so there is no allowance to read.
@@ -830,12 +775,14 @@ describe("License Utils", () => {
         licenseActive: true,
         licenseStatus: "active" as const,
         licenseFeatures: null,
+        licensePlan: null,
       },
       {
         case: "no license key at all",
         licenseActive: false,
         licenseStatus: "no-license" as const,
         licenseFeatures: null,
+        licensePlan: null,
       },
     ])(
       "returns the community limit for self-hosted with $case",
@@ -870,6 +817,7 @@ describe("License Utils", () => {
           licenseActive: true,
           licenseStatus,
           licenseFeatures: { ...defaultFeatures, workspaces: 5 },
+          licensePlan: null,
           limits: { ...defaultEntitlementsContext.limits, workspaces: 5 },
         });
 

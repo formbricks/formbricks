@@ -285,6 +285,56 @@ describe("License Core Logic", () => {
       expect(license.features?.creatives).toBe(expected);
     });
 
+    // ADR 0071: the license server marks a self-serve key with `plan: lite | pro`. A key without it, or
+    // with a value this app does not know, carries no plan, which the feature-access lookup reads as a
+    // contract. An unknown value must not fail validation and take the license down with it.
+    test.each([
+      ["sends plan: lite", "lite", "lite"],
+      ["sends plan: pro", "pro", "pro"],
+      ["omits the plan", undefined, undefined],
+      ["sends an unknown plan", "enterprise", undefined],
+    ])("reads the license plan when the license server %s", async (_case, plan, expected) => {
+      const { getEnterpriseLicense } = await import("./license");
+      const fetch = global.fetch as Mock;
+
+      fetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          data: plan === undefined ? mockFetchedLicenseDetails : { ...mockFetchedLicenseDetails, plan },
+        }),
+      });
+
+      const license = await getEnterpriseLicense();
+
+      expect(license.active).toBe(true);
+      expect(license.plan).toBe(expected);
+    });
+
+    test("keeps the license plan through the grace period", async () => {
+      const { getEnterpriseLicense } = await import("./license");
+      const fetch = global.fetch as Mock;
+
+      mockCache.get.mockImplementation(async (key: string) => {
+        if (key.includes(":previous_result")) {
+          return {
+            ok: true,
+            data: {
+              active: true,
+              features: { removeBranding: true, workspaces: 5 },
+              lastChecked: new Date(Date.now() - 24 * 60 * 60 * 1000),
+              plan: "lite",
+            },
+          };
+        }
+        return { ok: true, data: null };
+      });
+      fetch.mockResolvedValueOnce({ ok: false, status: 500 });
+
+      const license = await getEnterpriseLicense();
+
+      expect(license).toMatchObject({ active: true, fallbackLevel: "grace", plan: "lite" });
+    });
+
     // Tripwire for the `NODE_ENV: "test"` key in the `@/lib/env` mock at the top of this file.
     // license.ts skips its in-memory cache only while env.NODE_ENV is "test"; drop the key and the
     // cache goes live, letting license state bleed between tests in this file. Without this test

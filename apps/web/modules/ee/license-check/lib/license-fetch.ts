@@ -7,7 +7,10 @@ import { E2E_TESTING } from "@/lib/constants";
 import { env } from "@/lib/env";
 import { getInstanceId } from "@/lib/instance";
 import { type TProxiedRequestInit, proxyDispatcher } from "@/lib/proxy-dispatcher";
-import type { TEnterpriseLicenseDetails } from "@/modules/ee/license-check/types/enterprise-license";
+import {
+  type TEnterpriseLicenseDetails,
+  ZLicensePlan,
+} from "@/modules/ee/license-check/types/enterprise-license";
 import { CONFIG, LicenseApiError, getCacheKeys } from "./license-config";
 
 // Fetching the license from the license server: the HTTP check with its retries, and the Redis-cached,
@@ -46,6 +49,9 @@ const LicenseFeaturesSchema = z.object({
 const LicenseDetailsSchema = z.object({
   status: z.enum(["active", "expired"]),
   features: LicenseFeaturesSchema,
+  // ADR 0071: `lite` or `pro` marks a self-serve key. A missing or unknown value reads as no plan (a
+  // contract) instead of failing validation and taking the license down with it.
+  plan: ZLicensePlan.optional().catch(undefined),
 });
 
 const LICENSE_FETCH_LOCK_TTL_MS = 90 * 1000; // 90s lock so only one process fetches when cache is cold

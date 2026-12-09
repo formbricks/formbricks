@@ -120,6 +120,7 @@ describe("getSelfHostedOrganizationEntitlementsContext", () => {
       licenseActive: false,
       licenseStatus: "no-license",
       licenseFeatures: null,
+      licensePlan: null,
       stripeCustomerId: null,
       subscriptionStatus: null,
       usageCycleAnchor: null,
@@ -262,5 +263,19 @@ describe("getSelfHostedOrganizationEntitlementsContext", () => {
     const result = await getSelfHostedOrganizationEntitlementsContext("org1");
 
     expect(result.features).toEqual([]);
+  });
+
+  // ADR 0071: the plan rides along so the feature-access lookup can tell a contract key from Lite or Pro.
+  test.each([
+    ["lite", "lite"],
+    ["pro", "pro"],
+    [undefined, null],
+  ] as const)("carries the license plan %s through as %s", async (plan, expected) => {
+    mockGetOrg.mockResolvedValue(organization);
+    mockGetLicense.mockResolvedValue({ ...activeLicense(), plan });
+
+    const result = await getSelfHostedOrganizationEntitlementsContext("org1");
+
+    expect(result.licensePlan).toBe(expected);
   });
 });

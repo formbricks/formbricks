@@ -75,6 +75,7 @@ export const getSelfHostedOrganizationEntitlementsContext = async (
     licenseActive: license.active,
     licenseStatus: license.status,
     licenseFeatures: license.features,
+    licensePlan: license.plan ?? null,
     stripeCustomerId: null,
     subscriptionStatus: null,
     usageCycleAnchor: null,
