@@ -46,6 +46,7 @@ const editorField = (page: Page, labelText: string) => {
   return {
     input: container.locator(".editor-input").first(),
     bulletListButton: container.getByRole("button", { name: "Bulleted list", exact: true }),
+    insertLinkButton: container.getByRole("button", { name: "Insert link", exact: true }),
   };
 };
 
@@ -132,6 +133,39 @@ test.describe("Survey editor rich text editor Tab behavior", () => {
       await noteInput.press("Tab");
       await expect(noteInput).not.toBeFocused();
       await expect.poll(() => noteInput.evaluate((el) => el.contains(document.activeElement))).toBe(false);
+    });
+
+    // A real browser, not jsdom: putting the clicked link's selection in the page focuses the editor in
+    // Chrome, which closed a popover opened before it (ENG-7920). jsdom moves no focus there.
+    await test.step("A click on a link opens its popover, which keeps focus, and follows nothing", async () => {
+      const { input, insertLinkButton } = editorField(page, "Welcome message");
+      const url = "https://example.com/guide";
+
+      await clearEditor(input);
+      await input.pressSequentially("Read the guide", { delay: 50 });
+      await input.press("ControlOrMeta+a");
+      await insertLinkButton.click();
+      const urlInput = page.getByPlaceholder("https://example.com");
+      await urlInput.fill(url);
+      await urlInput.press("Enter");
+      const link = input.locator(`a[href="${url}"]`);
+      await expect(link).toHaveText("Read the guide");
+
+      // Close the popover and put the caret outside the link, then click the link once.
+      await input.press("End");
+      await expect(urlInput).toBeHidden();
+      const pageUrl = page.url();
+      await link.click();
+
+      await expect(urlInput).toBeFocused();
+      await expect(urlInput).toHaveValue(url);
+      // Still open after the editor's own update: the regression closed it a few milliseconds later.
+      await page.waitForTimeout(500);
+      await expect(urlInput).toBeFocused();
+      expect(page.url()).toBe(pageUrl);
+      expect(page.context().pages()).toHaveLength(1);
+      await urlInput.press("Escape");
+      await expect(urlInput).toBeHidden();
     });
   });
 });

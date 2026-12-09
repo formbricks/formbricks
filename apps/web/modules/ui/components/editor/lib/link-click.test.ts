@@ -65,18 +65,45 @@ describe("registerLinkClick", () => {
     const event = click(boldWord as Element);
 
     expect(event.defaultPrevented).toBe(true);
-    expect(onLinkClick).toHaveBeenCalledTimes(1);
     expect(await selectedText(editor)).toBe("the full report");
+    expect(onLinkClick).toHaveBeenCalledTimes(1);
   });
 
-  test("a click on a link shown as a button does the same", async () => {
+  test("the popover opens only once the selection is in the page, so the editor cannot take its focus back", async () => {
     const { editor, root } = mountEditor('<p>Hi <a data-button href="https://example.com">Start</a></p>');
-    const onLinkClick = vi.fn();
+    // Putting the selection in the page focuses the editor in Chrome: a popover opened before would close.
+    const pageSelectionWhenOpened: string[] = [];
+    const onLinkClick = vi.fn(() => pageSelectionWhenOpened.push(String(document.getSelection())));
     registerLinkClick(editor, { onLinkClick });
 
     expect(click(anchorIn(root)).defaultPrevented).toBe(true);
-    expect(onLinkClick).toHaveBeenCalledTimes(1);
+    expect(onLinkClick).not.toHaveBeenCalled();
+
     expect(await selectedText(editor)).toBe("Start");
+    expect(pageSelectionWhenOpened).toEqual(["Start"]);
+  });
+
+  test("opens on a caret the browser placed but the editor has not read yet", async () => {
+    // A quick click: the editor still holds the earlier selection across "Hi", the browser has a caret.
+    const { editor, root } = mountEditor('<p>Hi <a href="https://example.com">Start</a></p>');
+    const onLinkClick = vi.fn();
+    registerLinkClick(editor, { onLinkClick });
+    editor.update(
+      () => {
+        const [hi] = $getRoot().getAllTextNodes();
+        const selection = $createRangeSelection();
+        selection.anchor.set(hi.getKey(), 0, "text");
+        selection.focus.set(hi.getKey(), 2, "text");
+        $setSelection(selection);
+      },
+      { discrete: true }
+    );
+    document.getSelection()?.collapse(anchorIn(root).firstChild?.firstChild ?? null, 1);
+
+    click(anchorIn(root));
+
+    expect(await selectedText(editor)).toBe("Start");
+    expect(onLinkClick).toHaveBeenCalledTimes(1);
   });
 
   test("what the popover then saves edits that link: its target, and button or link", () => {
