@@ -49,6 +49,8 @@ const LEGACY_PLAN_METADATA_TO_PLAN: Record<string, TCloudStripePlan> = {
 };
 
 type TMetadata = Stripe.Metadata | null | undefined;
+/** A price's `product` as Stripe returns it: an id, the expanded product, or a deleted one. */
+type TStripeProductRef = string | Stripe.Product | Stripe.DeletedProduct | null | undefined;
 
 const getIdentityFromMetadata = (metadata: TMetadata): TCloudPlanIdentity | null => {
   const catalog = metadata?.formbricks_catalog;
@@ -69,9 +71,7 @@ const getIdentityFromMetadata = (metadata: TMetadata): TCloudPlanIdentity | null
   return null;
 };
 
-const getProductMetadata = (
-  product: string | Stripe.Product | Stripe.DeletedProduct | null | undefined
-): TMetadata => {
+const getProductMetadata = (product: TStripeProductRef): TMetadata => {
   if (!product || typeof product === "string" || product.deleted) {
     return null;
   }
@@ -79,9 +79,8 @@ const getProductMetadata = (
   return product.metadata;
 };
 
-export const getCloudPlanIdentityFromProduct = (
-  product: string | Stripe.Product | Stripe.DeletedProduct | null | undefined
-): TCloudPlanIdentity => getIdentityFromMetadata(getProductMetadata(product)) ?? UNKNOWN_PLAN;
+export const getCloudPlanIdentityFromProduct = (product: TStripeProductRef): TCloudPlanIdentity =>
+  getIdentityFromMetadata(getProductMetadata(product)) ?? UNKNOWN_PLAN;
 
 /** A price's own tags first, then its product's (Stripe copies product metadata onto neither). */
 export const getCloudPlanIdentityFromPrice = (
@@ -91,9 +90,8 @@ export const getCloudPlanIdentityFromPrice = (
   return getIdentityFromMetadata(price.metadata) ?? getCloudPlanIdentityFromProduct(price.product);
 };
 
-export const getCloudPlanFromProduct = (
-  product: string | Stripe.Product | Stripe.DeletedProduct | null | undefined
-): TCloudStripePlan => getCloudPlanIdentityFromProduct(product).plan;
+export const getCloudPlanFromProduct = (product: TStripeProductRef): TCloudStripePlan =>
+  getCloudPlanIdentityFromProduct(product).plan;
 
 const isLegacyCloudPlanIdentity = ({ plan, catalog }: TCloudPlanIdentity): boolean =>
   catalog !== CURRENT_CLOUD_CATALOG && (plan === "hobby" || plan === "pro" || plan === "scale");
