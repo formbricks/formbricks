@@ -18,6 +18,8 @@ export interface TPlanColumn {
   mostPopularLabel: string;
   currentBadgeLabel: string;
   pendingBadgeLabel: string;
+  /** Owners and managers see the plan buttons; everyone else reads the plans without them. */
+  showCta: boolean;
   ctaLabel: string;
   ctaVariant: "default" | "secondary";
   ctaDisabled: boolean;
@@ -264,14 +266,16 @@ export const PlanComparisonTable = ({ columns }: Readonly<{ columns: TPlanColumn
                 </span>
                 <span className="pb-1 text-sm text-slate-500">{col.periodLabel}</span>
               </div>
-              <Button
-                variant={col.ctaVariant}
-                className="mt-4 w-full"
-                disabled={col.ctaDisabled}
-                loading={col.ctaLoading}
-                onClick={col.onCtaClick}>
-                {col.ctaLabel}
-              </Button>
+              {col.showCta && (
+                <Button
+                  variant={col.ctaVariant}
+                  className="mt-4 w-full"
+                  disabled={col.ctaDisabled}
+                  loading={col.ctaLoading}
+                  onClick={col.onCtaClick}>
+                  {col.ctaLabel}
+                </Button>
+              )}
             </div>
           ))}
         </div>

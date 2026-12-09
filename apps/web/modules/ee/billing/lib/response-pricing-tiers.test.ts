@@ -2,6 +2,8 @@ import type Stripe from "stripe";
 import { describe, expect, test } from "vitest";
 import {
   type TResponsePricingTier,
+  getExtraResponses,
+  getPricePerThousandExtraResponses,
   isResponseOverageBilledAboveLimit,
   mapStripeTiersToResponsePricingTiers,
 } from "./response-pricing-tiers";
@@ -89,5 +91,41 @@ describe("isResponseOverageBilledAboveLimit", () => {
 
   test("is false when there are no tiers", () => {
     expect(isResponseOverageBilledAboveLimit(5_000, [])).toBe(false);
+  });
+});
+
+describe("getExtraResponses", () => {
+  test("counts the responses above what the plan includes this period", () => {
+    expect(getExtraResponses(1250, 1000)).toBe(250);
+  });
+
+  test("is zero within the included responses, and when responses are unlimited", () => {
+    expect(getExtraResponses(400, 1000)).toBe(0);
+    expect(getExtraResponses(1000, 1000)).toBe(0);
+    expect(getExtraResponses(9000, null)).toBe(0);
+  });
+});
+
+describe("getPricePerThousandExtraResponses", () => {
+  test("Pro: 1,000 included, then 4.9 cents a response reads as $49 per 1,000", () => {
+    const tiers: TResponsePricingTier[] = [
+      { firstUnit: 0, lastUnit: 1000, perUnitCents: 0 },
+      { firstUnit: 1001, lastUnit: null, perUnitCents: 4.9 },
+    ];
+    expect(getPricePerThousandExtraResponses(tiers)).toBe(4900);
+  });
+
+  test("graduated rates: the first rate after the included responses applies to the next 1,000", () => {
+    const tiers: TResponsePricingTier[] = [
+      { firstUnit: 0, lastUnit: 5000, perUnitCents: 0 },
+      { firstUnit: 5001, lastUnit: 10000, perUnitCents: 8 },
+      { firstUnit: 10001, lastUnit: null, perUnitCents: 6 },
+    ];
+    expect(getPricePerThousandExtraResponses(tiers)).toBe(8000);
+  });
+
+  test("no rate when nothing is billed per response", () => {
+    expect(getPricePerThousandExtraResponses([{ firstUnit: 0, lastUnit: null, perUnitCents: 0 }])).toBeNull();
+    expect(getPricePerThousandExtraResponses([])).toBeNull();
   });
 });
