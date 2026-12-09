@@ -1495,6 +1495,33 @@ describe("organization-billing", () => {
       ]);
     });
 
+    test("an addition with an unknown outcome leaves the scheduled reduction dropped", async () => {
+      givenSubscription({ schedule: "sched_existing" }, 2);
+      mocks.subscriptionSchedulesRetrieve.mockResolvedValue({
+        id: "sched_existing",
+        current_phase: { start_date: 1739923200, end_date: 1742515200 },
+        phases: [
+          {
+            start_date: 1742515200,
+            end_date: 1745193600,
+            items: [
+              { price: "price_pro_monthly", quantity: 1 },
+              { price: "price_pro_workspaces_monthly", quantity: 1 },
+            ],
+          },
+        ],
+      });
+      mocks.subscriptionsUpdate.mockRejectedValue(
+        Object.assign(new Error("Request timed out"), { type: "StripeConnectionError" })
+      );
+
+      await expect(change(3, 2)).rejects.toThrow("Request timed out");
+
+      expect(mocks.subscriptionSchedulesRelease).toHaveBeenCalled();
+      expect(mocks.subscriptionSchedulesCreate).not.toHaveBeenCalled();
+      expect(mocks.subscriptionSchedulesUpdate).not.toHaveBeenCalled();
+    });
+
     test("keeping the current number undoes a lower number scheduled for the renewal", async () => {
       givenSubscription({ schedule: "sched_existing" }, 2);
       mocks.subscriptionSchedulesRetrieve.mockResolvedValue({

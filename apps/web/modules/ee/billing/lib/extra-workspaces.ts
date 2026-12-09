@@ -2,6 +2,8 @@ import "server-only";
 import { logger } from "@formbricks/logger";
 import { OperationNotAllowedError } from "@formbricks/types/errors";
 import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
+import { loggableError } from "@/lib/utils/loggable-error";
+import type { TCardRefusalReason } from "./card-refusal";
 import {
   getCurrentSchedulePhase,
   getMissingAutomaticTax,
@@ -60,6 +62,17 @@ const releaseSubscriptionSchedule = async (
   );
 };
 
+const CARD_REFUSAL_REASONS: ReadonlySet<string> = new Set<TCardRefusalReason>([
+  "card_authentication_required",
+  "card_declined",
+  "card_insufficient_funds",
+  "card_expired",
+]);
+
+/** A refused card, as `toCardRefusalError` reports it: the one failure where Stripe changed nothing. */
+const isCardRefusal = (error: unknown): boolean =>
+  error instanceof OperationNotAllowedError && CARD_REFUSAL_REASONS.has(error.message);
+
 /** Adds extra workspaces now: Stripe charges the rest of the current period pro rata, then every invoice. */
 const addExtraWorkspacesNow = async (input: {
   organizationId: string;
@@ -80,9 +93,18 @@ const addExtraWorkspacesNow = async (input: {
   try {
     await updateExtraWorkspaceQuantity(input);
   } catch (error) {
-    // The addition failed (a refused card), so the subscription still has its old number: put back the
-    // lower number the release dropped, or it would silently stay at the old one after the renewal.
-    if (subscription.schedule && scheduledQuantity !== null) {
+    // Only a refused card proves the addition did not happen: the subscription still has its old number,
+    // so put back the lower number the release dropped. Any other error (a timeout, a lost connection)
+    // leaves the outcome unknown, and rewriting the phase from this pre-addition snapshot could take
+    // away a workspace Stripe already charged for, so the reduction stays dropped and is logged.
+    const hadScheduledReduction = Boolean(subscription.schedule) && scheduledQuantity !== null;
+    if (hadScheduledReduction && !isCardRefusal(error)) {
+      logger.warn(
+        { ...loggableError(error), organizationId, subscriptionId: subscription.id },
+        "Extra-workspace addition failed with an unknown outcome; the scheduled reduction was not put back"
+      );
+    }
+    if (hadScheduledReduction && scheduledQuantity !== null && isCardRefusal(error)) {
       await lowerExtraWorkspacesAtRenewal({
         organizationId,
         subscription: { ...subscription, schedule: null },
