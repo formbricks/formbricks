@@ -21,10 +21,8 @@ import {
 } from "@/modules/brand-kits/lib/kits";
 import { withPrecondition } from "@/modules/brand-kits/lib/precondition";
 import { BRAND_KIT_IMAGE_MAX_SIZE_MB } from "@/modules/brand-kits/types";
-import {
-  getMultipleBrandKitsPermission,
-  getRemoveBrandingPermission,
-} from "@/modules/ee/license-check/lib/utils";
+import { getRemoveBrandingPermission } from "@/modules/ee/license-check/lib/utils";
+import { isFeatureOn } from "@/modules/entitlements/lib/feature-access";
 import { getSignedUrlForUpload } from "@/modules/storage/service";
 import type {
   TBrandKitCreateBody,
@@ -62,7 +60,7 @@ export async function listBrandKitsOperation(context: TRequestContext): Promise<
   return successResponse(kits.map(serializeBrandKitSummary), { requestId: context.requestId });
 }
 
-/** A new kit. Every plan has one; another needs the plan (`getMultipleBrandKitsPermission`). */
+/** A new kit. Every plan has one; another needs the plan (the `brand-kits` feature). */
 export async function createBrandKitOperation({
   body,
   auditLog,
@@ -80,7 +78,7 @@ export async function createBrandKitOperation({
     created = await createBrandKit({
       organizationId: access.organizationId,
       name: body.name,
-      isMultipleKitsAllowed: await getMultipleBrandKitsPermission(access.organizationId),
+      isMultipleKitsAllowed: await isFeatureOn(access.organizationId, "brand-kits"),
     });
   } catch (error) {
     return toProblem(error, context.requestId, context.instance);
@@ -117,7 +115,7 @@ export async function duplicateBrandKitOperation({
     created = await duplicateBrandKit({
       organizationId: access.organizationId,
       brandKitId,
-      isMultipleKitsAllowed: await getMultipleBrandKitsPermission(access.organizationId),
+      isMultipleKitsAllowed: await isFeatureOn(access.organizationId, "brand-kits"),
     });
   } catch (error) {
     return toProblem(error, context.requestId, context.instance);

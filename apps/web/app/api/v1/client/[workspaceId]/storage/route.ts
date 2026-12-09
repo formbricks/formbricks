@@ -12,7 +12,7 @@ import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
-import { getBiggerUploadFileSizePermission } from "@/modules/ee/license-check/lib/utils";
+import { isFeatureOn } from "@/modules/entitlements/lib/feature-access";
 import { getSignedUrlForUpload } from "@/modules/storage/service";
 import { getSurveyUploadElementMaxFileSize } from "@/modules/storage/survey-upload-elements";
 import { getErrorResponseFromStorageError, validateSurveyAllowsUpload } from "@/modules/storage/utils";
@@ -102,7 +102,7 @@ const getUploadSurveyRefusal = (
 
 /** The largest file this element takes: the plan's limit, or the element's own when lower. */
 const getMaxFileUploadSize = async (organizationId: string, survey: TSurvey, elementId: string) => {
-  const isBiggerFileUploadAllowed = await getBiggerUploadFileSizePermission(organizationId);
+  const isBiggerFileUploadAllowed = await isFeatureOn(organizationId, "uploads-1gb");
   const generalMaxFileUploadSize = isBiggerFileUploadAllowed
     ? MAX_FILE_UPLOAD_SIZES.big
     : MAX_FILE_UPLOAD_SIZES.standard;

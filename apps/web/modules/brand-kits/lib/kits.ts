@@ -148,7 +148,7 @@ const toName = (name: string): string => {
 /**
  * Create a kit, available in all workspaces (decision ENG-7128) with Formbricks' default theme and the
  * organization's whitelabel favicon, as a workspace's fresh kit gets. Every plan has one kit: when the
- * organization already has one, another needs `isMultipleKitsAllowed` (`getMultipleBrandKitsPermission`).
+ * organization already has one, another needs `isMultipleKitsAllowed` (the `brand-kits` feature).
  * An organization holds at most `BRAND_KIT_ORGANIZATION_LIMIT` kits (`BrandKitLimitReachedError`). The
  * organization row is locked so two creates can't both be the first kit, or both pass the limit.
  */

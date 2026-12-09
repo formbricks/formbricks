@@ -9,11 +9,11 @@ const mocks = vi.hoisted(() => ({
   getOrganization: vi.fn(),
   resolveWorkspace: vi.fn(),
   queueAuditEvent: vi.fn(),
-  getBiggerUploadFileSizePermission: vi.fn(),
+  isFeatureOn: vi.fn(),
 }));
 
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({
-  getBiggerUploadFileSizePermission: mocks.getBiggerUploadFileSizePermission,
+vi.mock("@/modules/entitlements/lib/feature-access", () => ({
+  isFeatureOn: mocks.isFeatureOn,
 }));
 vi.mock("@/lib/authorization", () => ({ assertCan: mocks.assertCan, can: vi.fn() }));
 vi.mock("@/app/api/v3/lib/workspace-context", () => ({ resolveV3WorkspaceContext: mocks.resolveWorkspace }));
@@ -56,7 +56,7 @@ beforeEach(() => {
   }));
   mocks.assertCan.mockResolvedValue(undefined);
   mocks.getOrganization.mockResolvedValue(organization(3));
-  mocks.getBiggerUploadFileSizePermission.mockResolvedValue(true);
+  mocks.isFeatureOn.mockResolvedValue(true);
 });
 
 describe("GET /api/internal/workspaces/{workspaceId}/file-upload-limit", () => {
@@ -81,10 +81,10 @@ describe("GET /api/internal/workspaces/{workspaceId}/file-upload-limit", () => {
     "caps an organization %s to the right size",
     async (_label, isBiggerUploadOn, workspaces, maxFileSizeMB) => {
       mocks.getOrganization.mockResolvedValue(organization(workspaces));
-      mocks.getBiggerUploadFileSizePermission.mockResolvedValue(isBiggerUploadOn);
+      mocks.isFeatureOn.mockResolvedValue(isBiggerUploadOn);
 
       expect((await (await get()).json()).data).toEqual({ maxFileSizeMB });
-      expect(mocks.getBiggerUploadFileSizePermission).toHaveBeenCalledWith(ORG_ID);
+      expect(mocks.isFeatureOn).toHaveBeenCalledWith(ORG_ID, "uploads-1gb");
     }
   );
 

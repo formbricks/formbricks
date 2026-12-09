@@ -23,10 +23,8 @@ import {
   updateBrandKit,
 } from "@/modules/brand-kits/lib/kits";
 import type { TBrandKit } from "@/modules/brand-kits/types";
-import {
-  getMultipleBrandKitsPermission,
-  getRemoveBrandingPermission,
-} from "@/modules/ee/license-check/lib/utils";
+import { getRemoveBrandingPermission } from "@/modules/ee/license-check/lib/utils";
+import { isFeatureOn } from "@/modules/entitlements/lib/feature-access";
 import {
   createV3BrandKit,
   deleteV3BrandKit,
@@ -52,9 +50,9 @@ vi.mock("@/modules/brand-kits/lib/kits", () => ({
   updateBrandKit: vi.fn(),
 }));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({
-  getMultipleBrandKitsPermission: vi.fn(),
   getRemoveBrandingPermission: vi.fn(),
 }));
+vi.mock("@/modules/entitlements/lib/feature-access", () => ({ isFeatureOn: vi.fn() }));
 vi.mock("@formbricks/logger", () => ({
   logger: { withContext: vi.fn(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() })) },
 }));
@@ -276,7 +274,7 @@ describe("list and create", () => {
   });
 
   test("creates a kit and answers 201 with its location", async () => {
-    vi.mocked(getMultipleBrandKitsPermission).mockResolvedValue(true);
+    vi.mocked(isFeatureOn).mockResolvedValue(true);
     vi.mocked(createBrandKit).mockResolvedValue({ id: brandKitId });
     const log = auditLog();
 
@@ -294,7 +292,7 @@ describe("list and create", () => {
   });
 
   test("a second kit without the plan answers the UI's plan error", async () => {
-    vi.mocked(getMultipleBrandKitsPermission).mockResolvedValue(false);
+    vi.mocked(isFeatureOn).mockResolvedValue(false);
     vi.mocked(createBrandKit).mockRejectedValue(new BrandKitsPlanRequiredError());
 
     const response = await createV3BrandKit({
