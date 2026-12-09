@@ -417,7 +417,10 @@ describe("patchV3Survey", () => {
           data: expect.objectContaining({ brandKit: { connect: { id: aegKitId } } }),
         })
       );
-      expect(cache.del).toHaveBeenCalledWith([`fb:env:${workspaceId}:state`]);
+      expect(cache.del).toHaveBeenCalledWith([
+        `fb:env:${workspaceId}:state`,
+        `fb:env:${workspaceId}:targeting`,
+      ]);
     });
 
     // ENG-7661: a kit answers 403/404 as other resources do, not 422.
@@ -1987,7 +1990,10 @@ describe("patchV3Survey", () => {
         },
       });
       expect(report.customCssWarnings).toEqual([]);
-      expect(cache.del).toHaveBeenCalledWith([`fb:env:${workspaceId}:state`]);
+      expect(cache.del).toHaveBeenCalledWith([
+        `fb:env:${workspaceId}:state`,
+        `fb:env:${workspaceId}:targeting`,
+      ]);
     });
 
     test("clearing is allowed without the plan", async () => {

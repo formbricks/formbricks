@@ -63,6 +63,7 @@ export type TTargetingSurvey = Omit<TTargetingSurveyRow, "segment" | "displayPer
 export interface TTargetingListData {
   workspace: {
     id: string;
+    organizationId: string;
     appSetupCompleted: boolean;
     workspaceSettings: TJsWorkspaceStateWorkspaceSetting;
   };
@@ -154,6 +155,7 @@ export const getTargetingListData = async (workspaceId: string): Promise<TTarget
     return {
       workspace: {
         id: workspaceData.id,
+        organizationId: workspaceData.organizationId,
         appSetupCompleted: workspaceData.appSetupCompleted,
         workspaceSettings: buildWorkspaceSettings(workspaceData, customCss.workspace),
       },

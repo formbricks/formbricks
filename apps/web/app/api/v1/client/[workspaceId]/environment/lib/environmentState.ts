@@ -24,7 +24,12 @@ export const getWorkspaceState = async (workspaceId: string): Promise<{ data: TW
 
     // A one-time setup flag that can tolerate TTL-based cache expiration
     if (!workspace.appSetupCompleted) {
-      await markAppSetupCompleted({ workspaceId, numSurveys: surveys.length, actionClasses });
+      await markAppSetupCompleted({
+        workspaceId,
+        organizationId: workspace.organizationId,
+        numSurveys: surveys.length,
+        actionClasses,
+      });
     }
 
     // The legacy `project` alias below would otherwise repeat the workspace custom CSS (up to 100 KB)

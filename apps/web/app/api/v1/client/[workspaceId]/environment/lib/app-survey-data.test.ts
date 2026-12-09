@@ -1,20 +1,11 @@
+import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { prisma } from "@formbricks/database";
 import { resolveRespondentCustomCss } from "@/modules/survey/link/lib/respondent-custom-css";
 import { getAppSurveyData } from "./app-survey-data";
 import { getWorkspaceStateData } from "./data";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lingodotdev/language", () => ({ getLocale: vi.fn() }));
-
-vi.mock("@formbricks/database", () => ({
-  prisma: {
-    workspace: { findUnique: vi.fn() },
-    survey: { findMany: vi.fn() },
-    creative: { findMany: vi.fn(async () => []) },
-    segment: { findMany: vi.fn(async () => []) },
-  },
-}));
 
 vi.mock("@formbricks/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn() } }));
 vi.mock("@/lib/getPublicUrl", () => ({ getPublicDomain: () => "https://surveys.example.com" }));
@@ -166,11 +157,11 @@ type TFindUniqueArgs = { select: { surveys: { where: { id?: string } } } };
 
 /** Serves the workspace with the surveys its query asks for, the way the database would. */
 const serveWorkspace = (surveys: Record<string, unknown>[]) => {
-  vi.mocked(prisma.workspace.findUnique).mockImplementation((async (args: TFindUniqueArgs) => {
+  prisma.workspace.findUnique.mockImplementation((async (args: TFindUniqueArgs) => {
     const { id } = args.select.surveys.where;
     return { ...workspaceRow, surveys: id ? surveys.filter((survey) => survey.id === id) : surveys };
   }) as never);
-  vi.mocked(prisma.survey.findMany).mockResolvedValue(
+  prisma.survey.findMany.mockResolvedValue(
     surveys.map((survey) => ({ id: survey.id, segment: survey.segment })) as never
   );
 };
@@ -178,6 +169,8 @@ const serveWorkspace = (surveys: Record<string, unknown>[]) => {
 describe("getAppSurveyData", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    prisma.segment.findMany.mockResolvedValue([]);
+    prisma.creative.findMany.mockResolvedValue([]);
   });
 
   test("builds the survey exactly as the environment response carries it", async () => {
@@ -208,6 +201,28 @@ describe("getAppSurveyData", () => {
     ]);
   });
 
+  // The workspace CSS SDK Core holds comes from a Targeting list that can predate a default-kit change.
+  test("carries the CSS of a survey's default kit, which /environment leaves to the workspace CSS", async () => {
+    const onDefaultKit = surveyRow(surveyId, {
+      brandKit: { id: "kit-default", styling: kitStyling, customCss: { stored: true } },
+    });
+    serveWorkspace([onDefaultKit]);
+
+    const environment = await getWorkspaceStateData(workspaceId);
+    const survey = await getAppSurveyData(workspaceId, surveyId);
+
+    expect(environment.surveys[0]).not.toHaveProperty("brandKitCustomCss");
+    expect(survey).toMatchObject({ brandKitCustomCss: { light: "kit-default-css" } });
+  });
+
+  test("sends null for a default kit without CSS, so no other kit's CSS shows", async () => {
+    serveWorkspace([surveyRow(surveyId)]);
+
+    const survey = await getAppSurveyData(workspaceId, surveyId);
+
+    expect(survey).toHaveProperty("brandKitCustomCss", null);
+  });
+
   test("asks only for an in-progress app survey of the workspace", async () => {
     serveWorkspace([targetSurvey]);
 
@@ -232,7 +247,7 @@ describe("getAppSurveyData", () => {
   });
 
   test("returns null for an unknown workspace", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue(null);
+    prisma.workspace.findUnique.mockResolvedValue(null);
 
     expect(await getAppSurveyData(workspaceId, surveyId)).toBeNull();
   });
