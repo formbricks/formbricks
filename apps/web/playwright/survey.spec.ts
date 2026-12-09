@@ -1118,3 +1118,79 @@ test.describe("Publishing a survey with errors", () => {
     });
   });
 });
+
+test.describe("Renaming an option on a live survey (ADR 0069)", () => {
+  // A live survey with responses shows the caution alert in the menu bar (and an instance without file
+  // storage a second alert), which at the default width wrap Save out of reach.
+  test.use({ viewport: { width: 1920, height: 1080 } });
+
+  test("an editor unlocks an option's text, renames it, and earlier answers still count on it", async ({
+    page,
+    users,
+  }) => {
+    const user = await users.create();
+    await user.login();
+    const workspaceId = user.workspaceId!;
+    const headline = "Which fruit do you like?";
+    const survey = await seedPublishedSurvey({
+      workspaceId,
+      userId: user.id,
+      elements: [
+        {
+          id: "fruit",
+          type: "multipleChoiceSingle",
+          headline: { default: headline },
+          required: true,
+          shuffleOption: "none",
+          choices: [
+            { id: "apple", label: { default: "Apple" } },
+            // ADR 0069: Banana was once called Pear, so Pear is not free for another option.
+            { id: "banana", label: { default: "Banana" }, earlierLabels: { default: ["Pear"] } },
+          ],
+        },
+      ] as never,
+    });
+    await seedResponse({ surveyId: survey.id, data: { fruit: "Apple" } });
+
+    const firstOption = page.locator("#choice-0");
+
+    await test.step("the option's text is locked until the editor confirms the unlock", async () => {
+      await page.goto(`/workspaces/${workspaceId}/surveys/${survey.id}/edit`);
+      await page.getByText(headline).first().click();
+      await expect(firstOption).toBeDisabled();
+
+      await page.getByTestId("published-lock-optionText").first().click();
+      await expect(page.getByText("Unlock this text?")).toBeVisible();
+      await page.getByRole("button", { name: "Unlock", exact: true }).click();
+      await expect(firstOption).toBeEnabled();
+    });
+
+    await test.step("a text another option had is refused on the option's own input", async () => {
+      await firstOption.clear();
+      await firstOption.pressSequentially("Pear");
+      await expect(page.locator("#survey-preview").getByText("Pear", { exact: true })).toBeVisible();
+      await page.locator("[data-save-button]").click();
+      await expect(page.getByRole("button", { name: "1 error found" })).toBeVisible();
+      await expect(
+        page.getByText("“Pear” is or was the text of the option “Banana” in this question.", { exact: false })
+      ).toBeVisible();
+      await expect(page.getByRole("region", { name: /^Something went wrong/ })).toHaveCount(0);
+    });
+
+    await test.step("the renamed text saves", async () => {
+      await firstOption.clear();
+      await firstOption.pressSequentially("Green apple");
+      // The option input hands its text to the editor after a short debounce; the preview shows it then.
+      await expect(page.locator("#survey-preview").getByText("Green apple", { exact: true })).toBeVisible();
+      await page.locator("[data-save-button]").click();
+      await expect(page.getByText("Changes saved")).toBeVisible();
+    });
+
+    await test.step("the earlier answer still counts on the renamed option", async () => {
+      await page.goto(`/workspaces/${workspaceId}/surveys/${survey.id}/summary`);
+      await expect(page.getByText("Green apple", { exact: true })).toBeVisible();
+      await expect(page.getByText("1 selection", { exact: true }).first()).toBeVisible();
+      await expect(page.getByText("100%")).toBeVisible();
+    });
+  });
+});

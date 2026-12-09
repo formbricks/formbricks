@@ -47,12 +47,14 @@ describe("logIngestResult", () => {
     expect(warnSpy.mock.calls[0][0]).toContain("is not an ingested Embedded Data field");
   });
 
-  test("mutes `country` as an unknown key — the renderer takes it for the response's meta", () => {
+  test("mutes `country`, `latitude` and `longitude` as unknown keys — the renderer takes them for the response's meta", () => {
     logIngestResult({
       data: {},
       dropped: [
         { key: "country", reason: "unknown_key" },
         { key: "Country", reason: "unknown_key" },
+        { key: "latitude", reason: "unknown_key" },
+        { key: "Longitude", reason: "unknown_key" },
       ],
       flags: [],
     });

@@ -82,7 +82,11 @@ Notes:
   all errors in `pnpm lint` and CI. An exception takes an inline disable with its reason, or, for an
   applied data migration, a per-file override in `packages/database/oxlint.config.ts`. A rule added with a
   backlog can start in `stagedLinesRules`: `scripts/lint-staged-oxlint.mjs` then fails the commit on it
-  only inside the staged lines (`STAGED_LINES_RULE_IDS`, empty today), as Sonar judges a PR's new code.
+  only inside the staged lines (`STAGED_LINES_RULE_IDS`), as Sonar judges a PR's new code. A backlog rule
+  for one workspace's folders is listed in `WORKSPACE_STAGED_LINES_RULE_IDS` and turned on in that
+  workspace's config at `stagedSeverity()`, as `formbricks/shared-ui-control` is in `apps/web`. A disable
+  comment for a staged-lines rule is reported as unused by `pnpm lint`, where the rule is off; exempt the
+  file in the config instead.
   Every rule except the vitest one skips test files, as Sonar does. The type-aware ones
   join only the tiers that compose `sonarParityTyped()` (not the `next` tier yet).
   `jsx-a11y/no-aria-hidden-on-focusable` (`a11yParity`) is an error in every tier that loads jsx-a11y.

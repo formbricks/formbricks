@@ -1,6 +1,7 @@
 import { TFunction } from "i18next";
 import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { TCodeIssue } from "@formbricks/types/surveys/codes";
+import { MAX_EARLIER_LABELS_PER_LANGUAGE } from "@formbricks/types/surveys/earlier-labels";
 import { TSurveyElement } from "@formbricks/types/surveys/elements";
 import {
   TPublishedLockViolation,
@@ -170,12 +171,24 @@ export const describeLockRefusal = (
   survey: TSurvey,
   t: TFunction
 ): string => {
-  const explanation: Record<TPublishedLockViolationKind, string> = {
-    question_code_changed: t("workspace.surveys.edit.lock_explanation_code"),
-    answer_code_changed: t("workspace.surveys.edit.lock_explanation_code"),
-    question_type_changed: t("workspace.surveys.edit.lock_explanation_type"),
-    option_text_changed: t("workspace.surveys.edit.lock_explanation_option_text"),
-    option_deleted: t("workspace.surveys.edit.lock_explanation_option_delete"),
+  const explanation: Record<TPublishedLockViolationKind, (violation: TPublishedLockViolation) => string> = {
+    question_code_changed: () => t("workspace.surveys.edit.lock_explanation_code"),
+    answer_code_changed: () => t("workspace.surveys.edit.lock_explanation_code"),
+    question_type_changed: () => t("workspace.surveys.edit.lock_explanation_type"),
+    option_text_changed: () => t("workspace.surveys.edit.lock_explanation_option_text"),
+    option_text_emptied: () => t("workspace.surveys.edit.lock_explanation_option_text_emptied"),
+    // ADR 0069: the one place the editor shows an earlier text.
+    option_text_reused: (violation) =>
+      t("workspace.surveys.edit.lock_explanation_option_text_reused", {
+        text: violation.text ?? "",
+        option: violation.otherOptionText ?? "",
+      }),
+    option_text_rename_limit: () =>
+      t("workspace.surveys.edit.lock_explanation_option_text_rename_limit", {
+        max: MAX_EARLIER_LABELS_PER_LANGUAGE,
+      }),
+    option_deleted: () => t("workspace.surveys.edit.lock_explanation_option_delete"),
+    date_format_changed: () => t("workspace.surveys.edit.date_order_locked_with_responses"),
   };
   const questionName = (elementId: string): string => {
     for (const block of survey.blocks) {
@@ -189,7 +202,7 @@ export const describeLockRefusal = (
 
   const namesByExplanation = new Map<string, Set<string>>();
   for (const violation of violations) {
-    const text = explanation[violation.kind];
+    const text = explanation[violation.kind](violation);
     const names = namesByExplanation.get(text) ?? new Set<string>();
     names.add(questionName(violation.elementId));
     namesByExplanation.set(text, names);

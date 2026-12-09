@@ -138,6 +138,7 @@ export const INVALID_PARAM_CODES = [
   "file_unreadable",
   "forbidden_identifier",
   "immutable_answer_code",
+  "immutable_date_format",
   "immutable_identifier",
   "immutable_option_deletion",
   "immutable_option_text",
@@ -152,6 +153,7 @@ export const INVALID_PARAM_CODES = [
   "qsf_limit_exceeded",
   "qsf_not_recognized",
   "read_only_field",
+  "reused_option_text",
   "unsupported_field",
   "unsupported_locale",
 ] as const;

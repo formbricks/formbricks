@@ -2148,6 +2148,8 @@ describe("validateV3Survey", () => {
       { name: "" },
       {
         reportedVisibility: expect.objectContaining({ visibility: "workspace" }),
+        // A body without blocks cannot change a date question's order, so responses are not read.
+        hasResponses: false,
       }
     );
     expect(await readJson(response)).toEqual({
@@ -2282,6 +2284,15 @@ describe("editV3SurveyBlocksResponse", () => {
       oldObject: serializedWithBlocks,
       newObject: serializedUpdatedSurvey,
     });
+  });
+
+  test("hands the option texts it unlocked to the patch (ADR 0069)", async () => {
+    const unlockedOptionTexts = [{ elementId: "q1", list: "choices", optionId: "c1", language: "en" }];
+
+    const response = await call({ ops: [{ op: "remove", id: "blk_b" }], unlockedOptionTexts });
+
+    expect(response.status).toBe(200);
+    expect(vi.mocked(patchV3Survey).mock.calls[0][1]).toMatchObject({ unlockedOptionTexts });
   });
 
   test("generates an id for an inserted block that omits one, like create does", async () => {

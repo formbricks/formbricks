@@ -542,7 +542,12 @@ const getMatrixRowAnswerValue = (
   const rowIndex = resolveMatrixRowIndex(currentElement, meta);
   if (rowIndex === undefined) return undefined;
 
-  const row = findMatrixRowKey(currentElement.rows[rowIndex].label, responseValue, selectedLanguage);
+  const row = findMatrixRowKey(
+    currentElement.rows[rowIndex].label,
+    responseValue,
+    selectedLanguage,
+    currentElement.rows[rowIndex].earlierLabels
+  );
 
   const rowValue = row === undefined ? undefined : responseValue[row];
   if (rowValue === "") return "";

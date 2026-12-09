@@ -1,3 +1,4 @@
+import { type TUnlockedOptionText, isSameUnlockedOptionText } from "@formbricks/types/surveys/published-lock";
 import type { TOptionListKey } from "./element-codes";
 
 /**
@@ -8,6 +9,9 @@ import type { TOptionListKey } from "./element-codes";
  * option id. A field is locked when the PERSISTED survey has left draft and already holds the thing,
  * so a question or option added since the last save stays editable, and a code or translation that
  * was never set can still be set. The client's `isDraft` flag is not read.
+ *
+ * An option text the editor unlocked (ADR 0069) is open; the save sends the same list, which is what
+ * lets the server accept the change.
  */
 
 type TRecord = Record<string, unknown>;
@@ -24,7 +28,7 @@ export type TElementLock = {
   isTypeLocked: boolean;
   /** The option existed at launch: it cannot be deleted. */
   isOptionLocked: (list: TOptionListKey, optionId: string) => boolean;
-  /** The option's text in this language existed at launch and is not empty. */
+  /** The option's text in this language existed at launch, is not empty and was not unlocked. */
   isOptionTextLocked: (list: TOptionListKey, optionId: string, languageCode: string) => boolean;
   isAnswerCodeLocked: (list: TOptionListKey, optionId: string) => boolean;
 };
@@ -62,7 +66,8 @@ export const NO_ELEMENT_LOCK: TElementLock = NOTHING_LOCKED;
 
 export const getElementLock = (
   persisted: TPersistedSurveyForLock | null | undefined,
-  elementId: string
+  elementId: string,
+  unlockedOptionTexts: readonly TUnlockedOptionText[] = []
 ): TElementLock => {
   if (!persisted || persisted.status === "draft") return NOTHING_LOCKED;
 
@@ -75,6 +80,10 @@ export const getElementLock = (
     isTypeLocked: true,
     isOptionLocked: (list, optionId) => findStoredOption(stored, list, optionId) !== undefined,
     isOptionTextLocked: (list, optionId, languageCode) => {
+      const isUnlocked = unlockedOptionTexts.some((unlocked) =>
+        isSameUnlockedOptionText(unlocked, { elementId, list, optionId, language: languageCode })
+      );
+      if (isUnlocked) return false;
       const label = findStoredOption(stored, list, optionId)?.label;
       if (!isRecord(label)) return false;
       const text = label[languageCode];
@@ -83,4 +92,20 @@ export const getElementLock = (
     isAnswerCodeLocked: (list, optionId) =>
       typeof findStoredOption(stored, list, optionId)?.code === "string",
   };
+};
+
+/**
+ * Whether a date question's `format` may no longer change. Answers stored before ISO dates are read
+ * back by `format` (`lib/utils/date-display.ts`), so a new order would show "03-04-2020" as another
+ * day. The lock holds once the survey has responses and the saved survey already has the question;
+ * one added since the last save has no answers yet and stays editable.
+ */
+export const isDateFormatLocked = (
+  persisted: TPersistedSurveyForLock | null | undefined,
+  elementId: string,
+  responseCount: number
+): boolean => {
+  if (!persisted || responseCount === 0) return false;
+  // As on the server: a question converted to a date keeps its id but has no date answers to protect.
+  return findStoredElement(persisted, elementId)?.type === "date";
 };

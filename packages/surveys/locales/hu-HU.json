@@ -6,10 +6,12 @@
     "close_enlarged_image": "A nagyított kép bezárása",
     "close_survey": "Kérdőív lezárása",
     "company_logo": "Vállalat logója",
+    "day": "Nap",
     "enlarge_image_of": "{option} képének nagyítása",
     "finish": "Befejezés",
     "language_switch": "Nyelvválasztó",
     "language_switch_current": "Nyelv: {language}",
+    "month": "Hónap",
     "next": "Következő",
     "no_results_found": "Nincsenek találatok",
     "open_in_new_tab": "Megnyitás új lapon",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "Azonnal át lesznek irányítva",
     "time_remaining_before_the_survey_closes": "A kérdőív lezárásáig hátralévő idő",
     "welcome_video": "Üdvözlő kártya videó",
+    "year": "Év",
     "your_feedback_is_stuck": "A visszajelzése elakadt :("
   },
   "errors": {

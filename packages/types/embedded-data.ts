@@ -167,6 +167,9 @@ export const getEmbeddedFieldDefinitionIssues = (field: {
  * local field has `surveyId` set and `key` null, and a shared field the other way round. Use
  * {@link isLocalEmbeddedData} rather than re-deriving it at each call site.
  */
+/** What `ZEmbeddedData` says about a library key on one of the reserved lists. */
+export const RESERVED_EMBEDDED_DATA_KEY_MESSAGE = "Key is reserved";
+
 export const ZEmbeddedData = z
   .object({
     id: z.cuid2(),
@@ -191,7 +194,7 @@ export const ZEmbeddedData = z
       .refine((key) => {
         const normalizedKey = key.toLowerCase();
         return !RESERVED_DECLARED_FIELD_NAMES.has(normalizedKey) && !RESERVED_FIELD_NAMES.has(normalizedKey);
-      }, "Key is reserved")
+      }, RESERVED_EMBEDDED_DATA_KEY_MESSAGE)
       .nullable(),
     name: ZEmbeddedDataName,
     description: z.string().nullable(),
@@ -236,6 +239,32 @@ export const ZEmbeddedData = z
   });
 
 export type TEmbeddedData = z.infer<typeof ZEmbeddedData>;
+
+/**
+ * `ZEmbeddedData`'s issues for a prospective row, **grandfathering a key the row already has**.
+ *
+ * A library key is immutable, and the reserved lists grow: `latitude` and `longitude` joined them with
+ * ENG-7817, after a workspace could already hold a library field under either key. Without this, every
+ * later edit of such a field — even a rename — would be refused with "Key is reserved", and nothing the
+ * author could change would fix it. So on an existing row (`storedKey`), the reserved-key complaint is
+ * dropped while the key is the one stored. A new key, a create and a promotion pass `null` and keep the
+ * full rule.
+ */
+export const getEmbeddedDataRowIssues = (
+  candidate: unknown,
+  storedKey: string | null = null
+): z.core.$ZodIssue[] => {
+  const parsed = ZEmbeddedData.safeParse(candidate);
+  if (parsed.success) return [];
+
+  const candidateKey: unknown =
+    typeof candidate === "object" && candidate !== null && "key" in candidate ? candidate.key : null;
+  const isGrandfathered = storedKey !== null && candidateKey === storedKey;
+  return parsed.error.issues.filter(
+    (issue) =>
+      !(isGrandfathered && issue.path[0] === "key" && issue.message === RESERVED_EMBEDDED_DATA_KEY_MESSAGE)
+  );
+};
 
 /**
  * True when the field is used by a single survey rather than being part of the workspace library.

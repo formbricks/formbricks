@@ -2233,6 +2233,68 @@ describe("Matrix question type tests", () => {
     ).toBe(50);
   });
 
+  // The schema lets two rows (or columns) share an id: each keeps its own count.
+  test("getQuestionSummary counts rows and columns that share an id separately", async () => {
+    const question = {
+      id: "matrix-q1",
+      type: TSurveyElementTypeEnum.Matrix,
+      headline: { default: "Rate these aspects" },
+      required: true,
+      rows: [
+        { id: "x", label: { default: "A" } },
+        { id: "x", label: { default: "B" } },
+      ],
+      columns: [
+        { id: "y", label: { default: "Yes" } },
+        { id: "y", label: { default: "No" } },
+      ],
+    };
+    const survey = {
+      id: "survey-1",
+      blocks: [{ id: "block1", name: "Block 1", elements: [question] }],
+      questions: [],
+      languages: [],
+      welcomeCard: { enabled: false },
+    } as unknown as TSurvey;
+    const responses: TSummaryResponse[] = [
+      {
+        id: "response-1",
+        data: { "matrix-q1": { A: "Yes", B: "No" } },
+        updatedAt: new Date(),
+        contact: null,
+        contactAttributes: {},
+        language: null,
+        ttc: {},
+        finished: true,
+      },
+    ];
+    const dropOff = [
+      { elementId: "matrix-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
+    ] as unknown as TSurveySummary["dropOff"];
+
+    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+
+    const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Matrix);
+    expect(entry.data.map((row) => [row.rowLabel, row.totalResponsesForRow, row.columnPercentages])).toEqual([
+      [
+        "A",
+        1,
+        [
+          { column: "Yes", percentage: 100 },
+          { column: "No", percentage: 0 },
+        ],
+      ],
+      [
+        "B",
+        1,
+        [
+          { column: "Yes", percentage: 0 },
+          { column: "No", percentage: 100 },
+        ],
+      ],
+    ]);
+  });
+
   test("getQuestionSummary correctly processes Matrix question with non-default language responses", async () => {
     const question = {
       id: "matrix-q1",
@@ -5575,4 +5637,169 @@ describe("option bases (ENG-6937)", () => {
       });
     }
   );
+});
+
+describe("earlier texts and unmapped values (ADR 0069)", () => {
+  const fruitChoices = [
+    {
+      id: "c1",
+      label: { default: "Apple", de: "Apfel", fr: "Pomme" },
+      earlierLabels: { default: ["Pear"] },
+    },
+    { id: "c2", label: { default: "Banana", de: "Banane", fr: "Banane" } },
+  ];
+
+  const surveyWith = (element: Record<string, unknown>) =>
+    ({
+      ...mockBaseSurvey,
+      blocks: [{ id: "block1", name: "Block 1", elements: [element] }],
+      languages: [
+        { language: { code: "en" }, default: true },
+        { language: { code: "de" }, default: false },
+        { language: { code: "fr" }, default: false },
+      ],
+    }) as unknown as TSurvey;
+
+  const answers = (elementId: string, ...given: [unknown, string | null][]): TSummaryResponse[] =>
+    given.map(([value, language], index) => ({
+      id: `response-${index}`,
+      data: { [elementId]: value } as TSummaryResponse["data"],
+      updatedAt: new Date(),
+      contact: null,
+      contactAttributes: {},
+      language,
+      ttc: {},
+      finished: true,
+    }));
+
+  const summarize = async (survey: TSurvey, responses: TSummaryResponse[]) =>
+    (await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, []))[0];
+
+  test("counts an answer given before a rename, or in another language, on its option; the rest are unmapped", async () => {
+    const survey = surveyWith({
+      id: "fruit",
+      type: TSurveyElementTypeEnum.MultipleChoiceSingle,
+      headline: { default: "Fruit?" },
+      required: true,
+      choices: fruitChoices,
+    });
+
+    const entry = asSummaryOf(
+      await summarize(
+        survey,
+        answers("fruit", ["Pear", null], ["Pomme", "de"], ["Banana", null], ["Kiwi", null])
+      ),
+      TSurveyElementTypeEnum.MultipleChoiceSingle
+    );
+
+    expect(entry.choices.map(({ value, count, percentage }) => ({ value, count, percentage }))).toEqual([
+      { value: "Apple", count: 2, percentage: 50 },
+      { value: "Banana", count: 1, percentage: 25 },
+    ]);
+    expect(entry.responseCount).toBe(4);
+    expect(entry.unmappedCount).toBe(1);
+  });
+
+  test("an unmatched answer on a question with an Other option is an Other answer, not an unmapped one", async () => {
+    const survey = surveyWith({
+      id: "fruit",
+      type: TSurveyElementTypeEnum.MultipleChoiceMulti,
+      headline: { default: "Fruit?" },
+      required: true,
+      choices: [...fruitChoices, { id: "other", label: { default: "Other" } }],
+    });
+
+    const entry = asSummaryOf(
+      await summarize(survey, answers("fruit", [["Pear", "Kiwi"], null])),
+      TSurveyElementTypeEnum.MultipleChoiceMulti
+    );
+
+    expect(entry.choices.map(({ value, count }) => ({ value, count }))).toEqual([
+      { value: "Apple", count: 1 },
+      { value: "Banana", count: 0 },
+      { value: "Other", count: 1 },
+    ]);
+    expect(entry.unmappedCount).toBeUndefined();
+  });
+
+  test("ranks an option by its earlier text and counts an unmatched entry as unmapped", async () => {
+    const survey = surveyWith({
+      id: "rank",
+      type: TSurveyElementTypeEnum.Ranking,
+      headline: { default: "Rank" },
+      required: true,
+      choices: fruitChoices,
+    });
+
+    const entry = asSummaryOf(
+      await summarize(survey, answers("rank", [["Pear", "Kiwi", "Banane"], "fr"])),
+      TSurveyElementTypeEnum.Ranking
+    );
+
+    expect(entry.choices.map(({ value, count, avgRanking }) => ({ value, count, avgRanking }))).toEqual([
+      { value: "Apple", count: 1, avgRanking: 1 },
+      { value: "Banana", count: 1, avgRanking: 3 },
+    ]);
+    expect(entry.unmappedCount).toBe(1);
+  });
+
+  test("reads matrix rows and columns by their earlier texts and counts each unmatched cell", async () => {
+    const survey = surveyWith({
+      id: "grid",
+      type: TSurveyElementTypeEnum.Matrix,
+      headline: { default: "Rate" },
+      required: true,
+      rows: [
+        { id: "r1", label: { default: "Price" }, earlierLabels: { default: ["Cost"] } },
+        { id: "r2", label: { default: "Speed" } },
+      ],
+      columns: [
+        { id: "k1", label: { default: "Fair" }, earlierLabels: { default: ["OK"] } },
+        { id: "k2", label: { default: "Good" } },
+      ],
+    });
+
+    const entry = asSummaryOf(
+      await summarize(survey, answers("grid", [{ Cost: "OK", Speed: "Meh", Extra: "Good" }, null])),
+      TSurveyElementTypeEnum.Matrix
+    );
+
+    expect(
+      entry.data.map(({ rowLabel, totalResponsesForRow }) => ({ rowLabel, totalResponsesForRow }))
+    ).toEqual([
+      { rowLabel: "Price", totalResponsesForRow: 1 },
+      { rowLabel: "Speed", totalResponsesForRow: 0 },
+    ]);
+    expect(entry.data[0].columnPercentages).toEqual([
+      { column: "Fair", percentage: 100 },
+      { column: "Good", percentage: 0 },
+    ]);
+    expect(entry.unmappedCount).toBe(2);
+  });
+
+  test("counts a matrix cell once, for the row its key names in the response language", async () => {
+    const survey = surveyWith({
+      id: "grid",
+      type: TSurveyElementTypeEnum.Matrix,
+      headline: { default: "Rate" },
+      required: true,
+      rows: [
+        { id: "r1", label: { default: "A", de: "B" } },
+        { id: "r2", label: { default: "B", de: "A" } },
+      ],
+      columns: [{ id: "k1", label: { default: "Good", de: "Gut" } }],
+    });
+
+    const entry = asSummaryOf(
+      await summarize(survey, answers("grid", [{ B: "Good" }, null])),
+      TSurveyElementTypeEnum.Matrix
+    );
+
+    expect(
+      entry.data.map(({ rowLabel, totalResponsesForRow }) => ({ rowLabel, totalResponsesForRow }))
+    ).toEqual([
+      { rowLabel: "A", totalResponsesForRow: 0 },
+      { rowLabel: "B", totalResponsesForRow: 1 },
+    ]);
+  });
 });

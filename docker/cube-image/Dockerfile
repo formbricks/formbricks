@@ -41,7 +41,7 @@ RUN set -eu; \
   rm /tmp/native.tar.gz; \
   find node_modules -type f -name '*.map' -delete
 
-FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:205ca5a5517c7c6177471aa27774daa918e87e291796688877eded3b01e3f8b6
 
 LABEL org.opencontainers.image.source="https://github.com/formbricks/formbricks" \
   org.opencontainers.image.description="Cube API server for Formbricks analytics, on a distroless Node runtime"

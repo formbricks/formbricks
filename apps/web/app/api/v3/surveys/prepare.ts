@@ -1,7 +1,10 @@
 import { isDeepStrictEqual } from "node:util";
+import { normalizeLanguageCode } from "@formbricks/i18n-utils/canonical";
 import {
   type TPublishedLockViolation,
   type TPublishedLockViolationKind,
+  type TUnlockedOptionText,
+  getDateFormatLockViolations,
   getPublishedLockViolations,
 } from "@formbricks/types/surveys/published-lock";
 import type { TSurvey as TInternalSurvey } from "@formbricks/types/surveys/types";
@@ -9,7 +12,11 @@ import type { InvalidParam } from "@/app/api/v3/lib/response";
 import { toCustomCssSource } from "@/modules/custom-css/lib/source";
 import { surveyToV3Distribution, surveyToV3Targeting } from "./distribution";
 import { settleV3EmbeddedFieldFormats, toV3SurveyEmbeddedFields } from "./embedded-fields";
-import { getV3SurveyDefaultLanguage, getV3SurveyLanguages } from "./language";
+import {
+  getV3SurveyDefaultLanguage,
+  getV3SurveyLanguages,
+  normalizeV3SurveyWriteLanguageCode,
+} from "./language";
 import { type TV3SurveyLanguageRequest, deriveV3SurveyLanguageRequests } from "./languages";
 import {
   DEFAULT_V3_SURVEY_LANGUAGE,
@@ -315,7 +322,11 @@ const PUBLISHED_LOCK_INVALID_PARAM_CODES = {
   answer_code_changed: "immutable_answer_code",
   question_type_changed: "immutable_question_type",
   option_text_changed: "immutable_option_text",
+  option_text_emptied: "immutable_option_text",
+  option_text_reused: "reused_option_text",
+  option_text_rename_limit: "limit_exceeded",
   option_deleted: "immutable_option_deletion",
+  date_format_changed: "immutable_date_format",
 } as const satisfies Record<TPublishedLockViolationKind, InvalidParam["code"]>;
 
 /**
@@ -325,16 +336,44 @@ const PUBLISHED_LOCK_INVALID_PARAM_CODES = {
  */
 export function getPublishedLockIssues(
   currentDocument: TV3SurveyDocument,
-  patchedDocument: TV3SurveyDocument
+  patchedDocument: TV3SurveyDocument,
+  unlockedOptionTexts: readonly TUnlockedOptionText[] = [],
+  allowedLanguageCodes?: readonly string[],
+  { hasResponses = false }: Readonly<{ hasResponses?: boolean }> = {}
 ): InvalidParam[] {
-  return getPublishedLockViolations(currentDocument, patchedDocument).map(
+  // ADR 0069: the wire names the default language by its code; the document keys its text `default`,
+  // and every other language by the code the survey stores, which a label key resolves to the same way.
+  const isDefaultLanguage = (language: string) =>
+    normalizeLanguageCode(language)?.toLowerCase() ===
+    normalizeLanguageCode(currentDocument.defaultLanguage)?.toLowerCase();
+  // A language the survey cannot resolve unlocks nothing, so the lock refuses the change and names the
+  // entry to send. Never the raw value: `default` is the document's internal key, not a language code.
+  const unlocked = unlockedOptionTexts.flatMap((entry) => {
+    const language = isDefaultLanguage(entry.language)
+      ? "default"
+      : normalizeV3SurveyWriteLanguageCode(entry.language, allowedLanguageCodes);
+    return language ? [{ ...entry, language }] : [];
+  });
+  // The document keys the default language's text as `default`; the wire speaks its language code.
+  const wireLanguage = (language: string) =>
+    language === "default" ? currentDocument.defaultLanguage : language;
+  // A refused option text names the entry that unlocks it, so an agent can ask the person and retry.
+  const reasonOf = ({ message, unlock }: TPublishedLockViolation) =>
+    unlock
+      ? `${message} If the person agrees to change it, add ${JSON.stringify({ ...unlock, language: wireLanguage(unlock.language) })} to unlockedOptionTexts.`
+      : message;
+  // ENG-3944: a date question's order is locked by responses, not by the status.
+  const violations = [
+    ...getPublishedLockViolations(currentDocument, patchedDocument, { unlockedOptionTexts: unlocked }),
+    ...(hasResponses ? getDateFormatLockViolations(currentDocument, patchedDocument) : []),
+  ];
+  return violations.map(
     (violation: TPublishedLockViolation): InvalidParam => ({
-      // The document keys the default language's text as `default`; the wire speaks its language code.
       name: (violation.languageCode === "default"
-        ? [...violation.path.slice(0, -1), currentDocument.defaultLanguage]
+        ? [...violation.path.slice(0, -1), wireLanguage("default")]
         : violation.path
       ).join("."),
-      reason: violation.message,
+      reason: reasonOf(violation),
       code: PUBLISHED_LOCK_INVALID_PARAM_CODES[violation.kind],
       identifier: violation.optionId ?? violation.elementId,
       referenceType: "element",
@@ -647,7 +686,11 @@ function dropEchoedVisibilityFields(input: unknown, reported?: TV3SurveyReported
 export function prepareV3SurveyPatchInput(
   survey: TInternalSurvey,
   rawInput: unknown,
-  options: Readonly<{ reportedVisibility?: TV3SurveyReportedVisibility }> = {}
+  options: Readonly<{
+    reportedVisibility?: TV3SurveyReportedVisibility;
+    /** Whether the survey has responses: they lock the order of its date questions (ENG-3944). */
+    hasResponses?: boolean;
+  }> = {}
 ): TV3SurveyPrepareResult<TV3SurveyDocument> {
   const input = dropEchoedVisibilityFields(rawInput, options.reportedVisibility);
   const allowedLanguageCodes = getV3SurveyPatchAllowedLanguageCodes(survey);
@@ -676,7 +719,7 @@ export function prepareV3SurveyPatchInput(
 
   // The patch alone decides which legacy keys were sent: the merge below fills the rest from the
   // stored survey, which says nothing about whether this request agrees with itself.
-  const { brandKitId, ...patchBody } = parsedPatch.data;
+  const { brandKitId, unlockedOptionTexts, ...patchBody } = parsedPatch.data;
   const settledPatch = settleDocumentEmbeddedFields(patchBody, {
     variables: patchBody.variables !== undefined,
     hiddenFields: patchBody.hiddenFields !== undefined,
@@ -691,7 +734,13 @@ export function prepareV3SurveyPatchInput(
     return invalidPreparation(immutableElementIdIssues);
   }
 
-  const publishedLockIssues = getPublishedLockIssues(currentDocument.document, patchedDocument);
+  const publishedLockIssues = getPublishedLockIssues(
+    currentDocument.document,
+    patchedDocument,
+    unlockedOptionTexts,
+    allowedLanguageCodes,
+    { hasResponses: options.hasResponses }
+  );
   if (publishedLockIssues.length > 0) {
     return invalidPreparation(publishedLockIssues);
   }

@@ -77,6 +77,7 @@ const UNIQUE_INDEX_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   OnlineUpgradeState_pkey: ["release"],
   OrganizationBilling_pkey: ["organization_id"],
   OrganizationBilling_stripe_customer_id_key: ["stripe_customer_id"],
+  OrganizationSetupCheckout_pkey: ["checkout_session_id"],
   PasswordResetToken_token_hash_key: ["token_hash"],
   ResponseQuotaLink_pkey: ["responseId", "quotaId"],
   // Partial (`WHERE "revokedAt" IS NULL`): the `active` suffix names the predicate, not a column.

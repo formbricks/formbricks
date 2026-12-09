@@ -6,10 +6,12 @@
     "close_enlarged_image": "Büyütülmüş görseli kapat",
     "close_survey": "Anketi kapat",
     "company_logo": "Şirket Logosu",
+    "day": "Gün",
     "enlarge_image_of": "{option} görselini büyüt",
     "finish": "Bitir",
     "language_switch": "Dil değiştirme",
     "language_switch_current": "Dil: {language}",
+    "month": "Ay",
     "next": "Sonraki",
     "no_results_found": "Sonuç bulunamadı",
     "open_in_new_tab": "Yeni sekmede aç",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "Hemen yönlendirilecekler",
     "time_remaining_before_the_survey_closes": "Anketin kapanmasına kalan süre",
     "welcome_video": "Karşılama Kartı videosu",
+    "year": "Yıl",
     "your_feedback_is_stuck": "Geri bildiriminiz takıldı :("
   },
   "errors": {

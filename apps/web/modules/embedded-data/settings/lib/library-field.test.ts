@@ -145,6 +145,13 @@ describe("describeRowIssues", () => {
     ]);
   });
 
+  test("editing a field keeps its stored key valid even after that name became reserved", () => {
+    expect(describeRowIssues(candidate({ key: "latitude" }), draftColumns, "latitude")).toEqual([]);
+    expect(describeRowIssues(candidate({ key: "latitude" }), draftColumns)).toEqual([
+      { message: "Key is reserved", path: ["key"] },
+    ]);
+  });
+
   // A column the form does not render has nowhere to put its message, and a form that refuses to
   // submit with nothing on screen is worse than one that says it on the name.
   test("falls back to the name for a column no control carries", () => {

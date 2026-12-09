@@ -339,7 +339,7 @@ describe("POST /api/v2/client/[workspaceId]/responses — opened by creative (EN
   });
 });
 
-describe("POST /api/v2/client/[workspaceId]/responses — country", () => {
+describe("POST /api/v2/client/[workspaceId]/responses — country and location", () => {
   const persistedMeta = () => mocks.createResponseWithQuotaEvaluation.mock.calls[0][0].meta;
 
   beforeEach(() => {
@@ -380,6 +380,29 @@ describe("POST /api/v2/client/[workspaceId]/responses — country", () => {
     await postRawBody({ q1: "answer" }, { meta: { country: "DE" } });
 
     expect(persistedMeta()).not.toHaveProperty("country");
+  });
+
+  test("stores a latitude/longitude pair the client set, with no CDN header in front", async () => {
+    const result = await postRawBody({ q1: "answer" }, { meta: { latitude: 38.9, longitude: -77.04 } });
+
+    expect(result.status).toBe(200);
+    expect(persistedMeta()).toEqual(expect.objectContaining({ latitude: 38.9, longitude: -77.04 }));
+  });
+
+  test("drops half a pair rather than storing a location from two sources", async () => {
+    await postRawBody({ q1: "answer" }, { meta: { latitude: 38.9 } });
+
+    expect(persistedMeta()).not.toHaveProperty("latitude");
+    expect(persistedMeta()).not.toHaveProperty("longitude");
+  });
+
+  test("drops even an explicit location when the survey anonymizes responses", async () => {
+    mocks.getSurvey.mockResolvedValue({ ...getSurveyWithFields([]), isAnonymizeResponsesEnabled: true });
+
+    await postRawBody({ q1: "answer" }, { meta: { latitude: 38.9, longitude: -77.04 } });
+
+    expect(persistedMeta()).not.toHaveProperty("latitude");
+    expect(persistedMeta()).not.toHaveProperty("longitude");
   });
 });
 

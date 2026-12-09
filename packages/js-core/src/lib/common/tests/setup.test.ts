@@ -9,6 +9,7 @@ import { setIsSetup } from "@/lib/common/status";
 import { filterSurveys, getIsDebug, isNowExpired } from "@/lib/common/utils";
 import type * as Utils from "@/lib/common/utils";
 import { removeCreatives, showCachedCreatives } from "@/lib/creatives/creatives";
+import { resetPageUrlCheck } from "@/lib/survey/no-code-action";
 import { prefetchSurveysScriptIfEligible, setSurveysScriptPrefetchAllowed } from "@/lib/survey/prefetch";
 import { addLiveRegionContainer } from "@/lib/survey/widget";
 import { DEFAULT_USER_STATE_NO_USER_ID } from "@/lib/user/state";
@@ -82,6 +83,7 @@ vi.mock("@/lib/user/update", () => ({
 // 8) Mock checkPageUrl
 vi.mock("@/lib/survey/no-code-action", () => ({
   checkPageUrl: vi.fn(),
+  resetPageUrlCheck: vi.fn(),
 }));
 
 // Creatives draw into the page; here only when setup asks for it matters.
@@ -1115,6 +1117,8 @@ describe("setup.ts", () => {
         })
       );
       expect(filterSurveys).toHaveBeenCalled();
+      // The next visitor's page-view actions evaluate again on the same URL (ENG-3780).
+      expect(resetPageUrlCheck).toHaveBeenCalled();
       // ENG-3776: the anonymous visitor can be eligible for surveys the identified user was not, so
       // logout re-checks the prefetch against the config it just wrote.
       expect(prefetchSurveysScriptIfEligible).toHaveBeenCalledOnce();
