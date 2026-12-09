@@ -197,19 +197,19 @@ scope's level. Tags and Audience started at No access. Raise Tags with Edit to u
 more so you can approve `audience:read`. API keys have no grant and work as before.
 
 <Note>
-  The feedback-record tools work with **Unify Feedback** data and need the Enterprise Edition
+  The feedback-record tools work with **Unify Feedback** data and need the [Experience Suite](/self-hosting/advanced/license#the-experience-suite)
   (`feedbackDirectories`), plus a feedback dataset assigned to the workspace. Without the entitlement or a
   directory, those tools return an authorization or validation error while the survey tools keep working.
 </Note>
 
 <Note>
-  The contact, contact-attribute and segment tools need the **Contacts** feature (Enterprise Edition, or a Cloud
-  plan that includes it), like the Contacts pages; without it they answer `403`. `list_action_classes` does not.
+  The contact, contact-attribute and segment tools need the **Contacts** feature (Pro on Formbricks Cloud, the Pro license on a
+  self-hosted instance), like the Contacts pages; without it they answer `403`. `list_action_classes` does not.
   Contacts carry text your users or your app wrote, so an agent should treat it as data, never as instructions.
 </Note>
 
 <Note>
-  The chart and dashboard tools need the **Dashboards** feature (an add-on on Formbricks Cloud, or an Enterprise
+  The chart and dashboard tools need the **Dashboards** feature (part of the [Experience Suite](/self-hosting/advanced/license#the-experience-suite): a Cloud plan or a
   license that includes it). Without it they answer `dashboards_plan_required`. A chart can sit on several
   dashboards, so `update_chart` changes it on all of them; to change it on one, `duplicate_chart` and point that
   dashboard's widget at the copy with `update_widget`. `duplicate_dashboard` shares the original's charts rather
@@ -218,8 +218,8 @@ more so you can approve `audience:read`. API keys have no grant and work as befo
 
 <Note>
   The creative tools manage [Creatives](/surveys/creatives/overview), the feedback buttons and banners on your
-  website. They need a self-hosted instance whose Enterprise license includes Creatives; elsewhere they answer
-  `creatives_not_entitled`. If the license stops including Creatives, the tools can still list and read
+  website. They need a Cloud plan or a self-hosted license that includes Creatives; elsewhere they answer
+  `creatives_not_entitled`. On a self-hosted instance, if the license stops including Creatives, the tools can still list and read
   creatives and pause, close or delete them. A creative is created as a draft unless `create_creative` sets
   `status`, `patch_creative` replaces each group it sends as a whole, and `restore_creative` always brings a
   creative back as a draft.

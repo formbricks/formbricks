@@ -115,6 +115,7 @@ export const WorkspacesCard = ({ organizationId, model, workspacePrice, interval
       aria-label={t("workspace.settings.billing.extra_workspaces.title")}
       className="scroll-mt-4">
       <SettingsCard
+        className="max-w-5xl"
         title={t("workspace.settings.billing.extra_workspaces.title")}
         description={t("workspace.settings.billing.extra_workspaces.description")}>
         <div className="flex flex-col gap-4 pb-4">

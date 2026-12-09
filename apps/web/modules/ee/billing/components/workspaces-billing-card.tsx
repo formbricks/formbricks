@@ -1,7 +1,7 @@
 import "server-only";
 import type { TOrganizationBilling } from "@formbricks/types/organizations";
 import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
-import { getFeatureAccess } from "@/modules/entitlements/lib/feature-access";
+import { getFeatureAccessMap } from "@/modules/entitlements/lib/feature-access";
 import type { TStripeBillingCatalogDisplay } from "../lib/stripe-billing-catalog";
 import { canBuyExtraWorkspaces, getWorkspacesCardModel } from "../lib/workspace-add-on";
 import { WorkspacesCard } from "./workspaces-card";
@@ -24,7 +24,8 @@ export const WorkspacesBillingCard = async ({
   readonly billingCatalog: TStripeBillingCatalogDisplay;
   readonly isOwnerOrManager: boolean;
 }) => {
-  const isContract = (await getFeatureAccess(organizationId, "contract")) === "on";
+  // Worked out once per request (E22): the billing page reads the same map.
+  const isContract = (await getFeatureAccessMap(organizationId)).contract === "on";
   const interval = billing.stripe?.interval === "yearly" ? "yearly" : "monthly";
   const workspacePrice = billingCatalog.pro[interval].workspacePrice;
 
