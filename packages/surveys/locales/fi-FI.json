@@ -6,10 +6,12 @@
     "close_enlarged_image": "Sulje suurennettu kuva",
     "close_survey": "Sulje kysely",
     "company_logo": "Yrityksen logo",
+    "day": "Päivä",
     "enlarge_image_of": "Suurenna kuva: {option}",
     "finish": "Valmis",
     "language_switch": "Kielivalinta",
     "language_switch_current": "Kieli: {language}",
+    "month": "Kuukausi",
     "next": "Seuraava",
     "no_results_found": "Tuloksia ei löytynyt",
     "open_in_new_tab": "Avaa uudessa välilehdessä",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "Heidät ohjataan välittömästi eteenpäin",
     "time_remaining_before_the_survey_closes": "Aikaa jäljellä ennen kyselyn sulkeutumista",
     "welcome_video": "Tervetulokortin video",
+    "year": "Vuosi",
     "your_feedback_is_stuck": "Palautteesi on jumissa :("
   },
   "errors": {

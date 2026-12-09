@@ -36,7 +36,7 @@ export const formatSurveyFollowUpsSunsetDate = (locale: string): string =>
 /** Docs page that explains the replacement. */
 export { WORKFLOWS_DOCS_URL } from "@/modules/ee/workflows/lib/docs";
 
-interface FollowUpsTabVisibilityInput {
+export interface FollowUpsTabVisibilityInput {
   /** Follow-ups persisted on the survey — deliberately the server count, see below. */
   followUpCount: number;
   isSurveyFollowUpsAllowed: boolean;

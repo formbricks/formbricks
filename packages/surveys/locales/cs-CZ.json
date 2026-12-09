@@ -6,10 +6,12 @@
     "close_enlarged_image": "Zavřít zvětšený obrázek",
     "close_survey": "Zavřít průzkum",
     "company_logo": "Logo společnosti",
+    "day": "Den",
     "enlarge_image_of": "Zvětšit obrázek: {option}",
     "finish": "Dokončit",
     "language_switch": "Přepínač jazyka",
     "language_switch_current": "Jazyk: {language}",
+    "month": "Měsíc",
     "next": "Další",
     "no_results_found": "Nebyly nalezeny žádné výsledky",
     "open_in_new_tab": "Otevřít v nové kartě",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "Budou okamžitě přesměrováni",
     "time_remaining_before_the_survey_closes": "Zbývající čas do uzavření průzkumu",
     "welcome_video": "Video uvítací karty",
+    "year": "Rok",
     "your_feedback_is_stuck": "Tvoje zpětná vazba uvízla :("
   },
   "errors": {

@@ -14,16 +14,20 @@ on:
         required: true
         type: string
 
+# Read-only by default: each job below grants itself the scopes it uses, so `security-events: write`
+# reaches only the jobs that upload SARIF.
 permissions:
   contents: read
-  packages: read
-  security-events: write
 
 jobs:
   scan:
     name: Vulnerability Scan
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+      security-events: write
     steps:
       - name: Harden the runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -71,6 +75,10 @@ jobs:
     if: ${{ !inputs.image_ref }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+      security-events: write
     steps:
       - name: Harden the runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
