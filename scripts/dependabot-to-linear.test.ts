@@ -6,6 +6,7 @@ import {
   isInVulnerableRange,
   loadReleaseLine,
   lockfileVersions,
+  reconcileResolved,
   releaseBranchFor,
   releaseLineHold,
 } from "./dependabot-to-linear.mjs";
@@ -240,12 +241,12 @@ describe("with the network stubbed", () => {
 
   test("loadReleaseLine reads the lockfile of the latest release's branch", async () => {
     const fetchMock = vi.fn(async (url: string) =>
-      url.endsWith("/releases/latest") ? json({ tag_name: "6.2.7" }) : new Response(lockfile)
+      url.includes("/contents/") ? new Response(lockfile) : json({ tag_name: "6.2.7" })
     );
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(loadReleaseLine("formbricks/formbricks", "token")).resolves.toEqual(releaseLine);
-    expect(fetchMock.mock.calls[1][0]).toBe(
+    expect(fetchMock.mock.calls[2][0]).toBe(
       "https://api.github.com/repos/formbricks/formbricks/contents/pnpm-lock.yaml?ref=release%2F6.2"
     );
   });
@@ -271,6 +272,14 @@ describe("with the network stubbed", () => {
     await expect(loadReleaseLine("formbricks/ee", "token")).resolves.toBeNull();
   });
 
+  test("loadReleaseLine fails when the release branch exists without the lockfile", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => (url.includes("/contents/") ? json({}, 404) : json({ tag_name: "6.2.7" })))
+    );
+    await expect(loadReleaseLine("formbricks/formbricks", "token")).rejects.toThrow("GitHub API 404");
+  });
+
   test("loadReleaseLine fails loudly on an API error instead of closing tickets unchecked", async () => {
     vi.stubGlobal(
       "fetch",
@@ -290,6 +299,7 @@ describe("with the network stubbed", () => {
       vi.fn(async (_url: string, init: RequestInit) => {
         const { query, variables } = JSON.parse(init.body as string);
         if (query.includes("query ExistingIssue")) return json({ data: { issues: { nodes: [issue] } } });
+        if (query.includes("query HoldMarks")) return json({ data: { issue } });
         if (query.includes("query Label")) return json({ data: { issueLabels: { nodes: labels } } });
         if (query.includes("query TeamStates")) {
           return json({
@@ -378,6 +388,30 @@ describe("with the network stubbed", () => {
     await expect(run(line, input)).resolves.toBe("closed");
     expect(mutations).toHaveLength(1);
     expect(mutations[0].variables).toMatchObject({ stateId: "done-id" });
+  });
+
+  test("a failed release-line read closes nothing and counts one failure", async () => {
+    const mutations = stubLinear(openIssue());
+    const counts = { closed: 0, held: 0, failed: 0 };
+
+    await reconcileResolved(
+      "key",
+      [alert(), alert({ state: "dismissed" })],
+      () => Promise.reject(new Error("GitHub API 503")),
+      counts
+    );
+
+    expect(counts).toEqual({ closed: 0, held: 0, failed: 1 });
+    expect(mutations).toHaveLength(0);
+  });
+
+  test("the reconcile pass counts held and closed tickets", async () => {
+    stubLinear(openIssue());
+    const counts = { closed: 0, held: 0, failed: 0 };
+
+    await reconcileResolved("key", [alert(), alert({ state: "dismissed" })], async () => releaseLine, counts);
+
+    expect(counts).toEqual({ closed: 1, held: 1, failed: 0 });
   });
 
   test("a ticket someone already closed is left alone", async () => {

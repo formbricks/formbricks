@@ -134,7 +134,7 @@ async function findIssue(apiKey, titlePrefix) {
     apiKey,
     `query ExistingIssue($teamId: ID!, $prefix: String!) {
       issues(filter: { team: { id: { eq: $teamId } }, title: { startsWith: $prefix } }, first: 1) {
-        nodes { id state { id name type } labels { nodes { name } } comments(first: 100) { nodes { body } } }
+        nodes { id state { id name type } }
       }
     }`,
     { teamId: LINEAR_TEAM_ID, prefix: titlePrefix }
@@ -317,8 +317,8 @@ function isInVulnerableRange(version, range) {
 function lockfileVersions(lockfile, pkg) {
   const start = lockfile.search(/^packages:\s*$/m);
   if (start === -1) return [];
-  const escaped = pkg.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
-  const pattern = new RegExp(`^ {2}'?${escaped}@(\\d+\\.\\d+\\.\\d+[0-9A-Za-z.+-]*)`, "gm");
+  const escaped = pkg.replace(/[.*+?^${}()|[\]\\/]/g, String.raw`\$&`);
+  const pattern = new RegExp(String.raw`^ {2}'?${escaped}@(\d+\.\d+\.\d+[0-9A-Za-z.+-]*)`, "gm");
   const versions = new Set();
   for (const match of lockfile.slice(start).matchAll(pattern)) versions.add(match[1]);
   return [...versions];
@@ -359,10 +359,11 @@ const holdMarker = (branch) => `Fixed on \`main\`, still open on \`${branch}\``;
 function holdComment(alert, hold) {
   const vuln = alert.security_vulnerability ?? {};
   const patched = vuln.first_patched_version?.identifier ?? "none";
+  const versions = hold.versions.map((v) => "`" + v + "`").join(", ");
   return [
     `${holdMarker(hold.branch)} (latest release ${hold.tag}).`,
     "",
-    `- \`${hold.branch}\` resolves \`${hold.pkg}\` ${hold.versions.map((v) => `\`${v}\``).join(", ")}; the advisory covers \`${vuln.vulnerable_version_range}\` (patched in ${patched}).`,
+    `- \`${hold.branch}\` resolves \`${hold.pkg}\` ${versions}; the advisory covers \`${vuln.vulnerable_version_range}\` (patched in ${patched}).`,
     `- Image scanners count this at the upstream severity (**${vuln.severity}**), whatever our own rating is, and their SLA clock runs on the deployed image.`,
     "",
     `Backport the bump to \`${hold.branch}\`, or record an approved exception on this ticket. This ticket closes on the first sync after the branch's lockfile is clean.`,
@@ -385,7 +386,7 @@ async function githubRequest(token, path, accept = "application/vnd.github+json"
 /**
  * The branch behind the latest stable release and its lockfile, or null when the gate cannot apply:
  * no token, no release, a tag that is not SemVer, or no such branch (repositories that release from
- * main). An API failure throws instead: closing tickets with the gate silently off is the failure this
+ * main). Each case logs its reason. An API failure, or a branch without the lockfile, throws instead: closing tickets with the gate silently off is the failure this
  * gate exists to stop.
  */
 async function loadReleaseLine(repo, token) {
@@ -394,17 +395,29 @@ async function loadReleaseLine(repo, token) {
     return null;
   }
   const latest = await githubRequest(token, `repos/${repo}/releases/latest`);
-  if (latest.status === 404) return null;
+  if (latest.status === 404) {
+    console.log("Release-line gate off: no published release (or the token cannot read this repository).");
+    return null;
+  }
   if (!latest.ok) throw new Error(`GitHub API ${latest.status} reading the latest release`);
   const tag = (await latest.json()).tag_name;
   const branch = releaseBranchFor(tag);
-  if (!branch) return null;
+  if (!branch) {
+    console.log(`Release-line gate off: latest release "${tag}" is not a SemVer tag.`);
+    return null;
+  }
+  const ref = await githubRequest(token, `repos/${repo}/branches/${encodeURIComponent(branch)}`);
+  if (ref.status === 404) {
+    console.log(`Release-line gate off: no ${branch} branch (latest release ${tag}).`);
+    return null;
+  }
+  if (!ref.ok) throw new Error(`GitHub API ${ref.status} reading the ${branch} branch`);
   const file = await githubRequest(
     token,
     `repos/${repo}/contents/${LOCKFILE}?ref=${encodeURIComponent(branch)}`,
     "application/vnd.github.raw+json"
   );
-  if (file.status === 404) return null;
+  // The branch exists, so a missing lockfile is a failure, not "no release line": fail closed.
   if (!file.ok) throw new Error(`GitHub API ${file.status} reading ${LOCKFILE} on ${branch}`);
   console.log(`Release-line gate on: ${branch} (latest release ${tag}).`);
   return { branch, tag, lockfile: await file.text() };
@@ -432,8 +445,16 @@ async function findLabelId(apiKey, name) {
  */
 async function markHeld(linearKey, existing, alert, hold, titlePrefix) {
   const label = backportLabelFor(hold.branch);
-  const hasLabel = existing.labels.nodes.some((node) => node.name === label);
-  const hasComment = existing.comments.nodes.some((node) => node.body.startsWith(holdMarker(hold.branch)));
+  // Read here, not in findIssue: only held tickets need them, and comment bodies are costly to query.
+  const marks = await linearRequest(
+    linearKey,
+    `query HoldMarks($id: String!) {
+      issue(id: $id) { labels { nodes { name } } comments(first: 100) { nodes { body } } }
+    }`,
+    { id: existing.id }
+  );
+  const hasLabel = marks.issue.labels.nodes.some((node) => node.name === label);
+  const hasComment = marks.issue.comments.nodes.some((node) => node.body.startsWith(holdMarker(hold.branch)));
   const where = `${hold.pkg} ${hold.versions.join(", ")} on ${hold.branch}`;
   if (hasLabel && hasComment) {
     console.log(`hold   ${titlePrefix} (${where})`);
@@ -531,6 +552,33 @@ async function closeResolvedAlert(linearKey, alert, titlePrefix, doneState, rele
   return "closed";
 }
 
+/**
+ * The reconcile pass. It runs after the create pass, so a GitHub failure while loading the release line
+ * never stops new alerts from being ticketed. On that failure nothing is closed: closing unchecked is
+ * what the gate exists to stop.
+ */
+async function reconcileResolved(linearKey, resolvedAlerts, loadLine, counts) {
+  let releaseLine;
+  try {
+    releaseLine = await loadLine();
+  } catch (err) {
+    counts.failed += 1;
+    console.error(`error  release-line gate: ${err.message}; skipping the reconcile pass`);
+    return;
+  }
+  const doneState = { id: null };
+  for (const alert of resolvedAlerts) {
+    const titlePrefix = `[Dependabot #${alert.number}]`;
+    try {
+      const outcome = await closeResolvedAlert(linearKey, alert, titlePrefix, doneState, releaseLine);
+      if (outcome) counts[outcome] += 1;
+    } catch (err) {
+      counts.failed += 1;
+      console.error(`error  ${titlePrefix}: ${err.message}`);
+    }
+  }
+}
+
 async function main() {
   const repo = requireEnv("GITHUB_REPOSITORY");
   const ghToken = requireEnv("DEPENDABOT_ALERTS_TOKEN");
@@ -554,29 +602,12 @@ async function main() {
     }
   }
 
-  // Loaded after the create pass, so a GitHub failure here never stops new alerts from being ticketed.
-  // Without the release line nothing is closed: closing unchecked is what the gate exists to stop.
-  let releaseLine = null;
-  let reconcile = resolvedAlerts;
-  try {
-    releaseLine = await loadReleaseLine(repo, process.env.GITHUB_TOKEN);
-  } catch (err) {
-    counts.failed += 1;
-    reconcile = [];
-    console.error(`error  release-line gate: ${err.message}; skipping the reconcile pass`);
-  }
-
-  const doneState = { id: null };
-  for (const alert of reconcile) {
-    const titlePrefix = `[Dependabot #${alert.number}]`;
-    try {
-      const outcome = await closeResolvedAlert(linearKey, alert, titlePrefix, doneState, releaseLine);
-      if (outcome) counts[outcome] += 1;
-    } catch (err) {
-      counts.failed += 1;
-      console.error(`error  ${titlePrefix}: ${err.message}`);
-    }
-  }
+  await reconcileResolved(
+    linearKey,
+    resolvedAlerts,
+    () => loadReleaseLine(repo, process.env.GITHUB_TOKEN),
+    counts
+  );
 
   const { created, reopened, skipped, closed, held, failed } = counts;
   console.log(
@@ -597,6 +628,7 @@ export {
   isInVulnerableRange,
   lockfileVersions,
   releaseLineHold,
+  reconcileResolved,
   backportLabelFor,
   holdComment,
   loadReleaseLine,
