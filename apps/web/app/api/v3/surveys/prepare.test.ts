@@ -1609,6 +1609,49 @@ describe("prepareV3SurveyPatchInput published lock (ENG-6783)", () => {
   });
 });
 
+describe("prepareV3SurveyPatchInput date order lock (ENG-3944)", () => {
+  const dateBlock = (format: string) => ({
+    id: "clbk1234567890123456789012",
+    name: "Main Block",
+    elements: [
+      {
+        id: "birthday",
+        type: "date",
+        headline: { "en-US": "Birthday", "de-DE": "Geburtstag" },
+        required: true,
+        code: "birthday",
+        format,
+      },
+    ],
+  });
+
+  const stored: TSurvey = {
+    ...survey,
+    status: "draft",
+    blocks: ZV3CreateSurveyBody.parse({ ...rawCreateBody, blocks: [dateBlock("M-d-y")] }).blocks,
+  };
+
+  test("refuses a new order once the survey has responses, even as a draft", () => {
+    const preparation = prepareV3SurveyPatchInput(
+      stored,
+      { blocks: [dateBlock("d-M-y")] },
+      { hasResponses: true }
+    );
+
+    expect(preparation.ok ? null : preparation.validation.invalidParams).toEqual([
+      expect.objectContaining({
+        code: "immutable_date_format",
+        name: "blocks.0.elements.0.format",
+        identifier: "birthday",
+      }),
+    ]);
+  });
+
+  test("lets a survey without responses change the order", () => {
+    expect(prepareV3SurveyPatchInput(stored, { blocks: [dateBlock("d-M-y")] }).ok).toBe(true);
+  });
+});
+
 /**
  * Rules before the first question (ENG-6932, json-shapes.md section 4) on the v3 document: create,
  * patch, validate and GET round-trip `startLogic`, and its refusals carry the exact path.

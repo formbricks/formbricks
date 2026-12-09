@@ -361,10 +361,18 @@ export const ZSurveyPictureSelectionElement = ZSurveyQuestionElementBase.extend(
 export type TSurveyPictureSelectionElement = z.infer<typeof ZSurveyPictureSelectionElement>;
 
 // Date Element
+/**
+ * How respondents pick a date: "calendar" (the default when absent) shows the calendar grid,
+ * "dropdowns" shows Day, Month and Year selects ordered by `format`.
+ */
+export const ZSurveyDateDisplayType = z.enum(["calendar", "dropdowns"]);
+export type TSurveyDateDisplayType = z.infer<typeof ZSurveyDateDisplayType>;
+
 export const ZSurveyDateElement = ZSurveyQuestionElementBase.extend({
   type: z.literal(TSurveyElementTypeEnum.Date),
   html: ZI18nString.optional(),
   format: z.enum(["M-d-y", "d-M-y", "y-M-d"]),
+  displayType: ZSurveyDateDisplayType.optional(),
   validation: ZValidation.optional(),
 });
 
