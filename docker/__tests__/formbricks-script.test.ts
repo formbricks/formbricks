@@ -31,7 +31,7 @@ import {
 const legacyValkeyImage =
   "valkey/valkey@sha256:12ba4f45a7c3e1d0f076acd616cb230834e75a77e8516dde382720af32832d6d";
 const multiArchValkeyImage =
-  "valkey/valkey@sha256:169567d6288e5f08aa141847c0c3e0864a32e727682ca6f052a20567c7103ef8";
+  "valkey/valkey@sha256:1b0f8bddc9e92cfb06880738844dcfab84133c7b6a4825f5379cfcd7b8d53c70";
 
 const parseEnvFile = (contents: string): Map<string, string> =>
   new Map(
