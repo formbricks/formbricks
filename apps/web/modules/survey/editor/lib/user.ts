@@ -36,6 +36,7 @@ export const getUserLocale = reactCache(async (id: string): Promise<TUserLocale 
     if (!user) {
       return undefined;
     }
+    // oxlint-disable-next-line typescript/no-unsafe-return -- PrismaJson.Locale does not resolve in apps/web until ENG-7897
     return user.locale;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {

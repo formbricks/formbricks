@@ -211,7 +211,8 @@ export default defineConfig(
               "typescript/no-unsafe-assignment": "off",
               // 1,446, nearly all in tests.
               "typescript/no-unsafe-member-access": "off",
-              // 394.
+              // 394 when counted, nearly all in tests; source files enforce it in the override below
+              // (ENG-7873), tests are ENG-7874 and ENG-7875.
               "typescript/no-unsafe-return": "off",
               // 373.
               "typescript/no-unsafe-call": "off",
@@ -232,6 +233,14 @@ export default defineConfig(
               // 19, nearly all rejecting with an AbortSignal's `reason`, which is passed on as received.
               "typescript/prefer-promise-reject-errors": "off",
             },
+          },
+          {
+            // Returning an `any` from a typed signature hides a wrong shape from every caller (ENG-7873).
+            // Tests still have a backlog (ENG-7874, ENG-7875). `integration/` is test support outside
+            // tsconfig.json, so its imports resolve to `any` here.
+            files: ["**/*.{ts,tsx,mts,cts}"],
+            excludeFiles: [...TEST_FILES, "**/playwright/**", "integration/**"],
+            rules: { "typescript/no-unsafe-return": "error" },
           },
           {
             // `expect(mock.fn).toHaveBeenCalled()` passes a method unbound by design. typescript-eslint

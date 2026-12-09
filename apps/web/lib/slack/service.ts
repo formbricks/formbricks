@@ -26,7 +26,8 @@ const readSlackResponse = async (request: Promise<Response>): Promise<Record<str
     throw new SlackApiError(`http_${response.status}`);
   }
   try {
-    return await response.json();
+    const body: Record<string, unknown> = await response.json();
+    return body;
   } catch (error) {
     // The deadline also covers reading the body, so a stalled body is a timeout, not a bad answer.
     throw new SlackApiError(isTimeout(error) ? "timeout" : "invalid_response", { cause: error });
