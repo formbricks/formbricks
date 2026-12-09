@@ -5,6 +5,7 @@ import {
   ProcessedHiddenField,
   ProcessedResponseElement,
   ProcessedVariable,
+  TResolvedEmailStyle,
   renderFollowUpEmail,
 } from "@formbricks/email";
 import { labelEmbeddedFields } from "@formbricks/types/embedded-data-label";
@@ -41,12 +42,17 @@ import { resolveStorageUrl } from "@/modules/storage/utils";
 const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   allowedTags: ["p", "span", "b", "strong", "i", "em", "a", "br", "ul", "ol", "li"],
   allowedAttributes: {
-    a: ["href", "rel", "target"],
+    // `style` only ever holds what `styleEmailLink` writes: the author's is dropped before this check.
+    a: ["href", "rel", "target", "style"],
     // Lexical numbers list items explicitly; keep both so an `<ol>` that starts at something other
     // than 1 keeps its numbering instead of restarting.
     ol: ["start"],
     li: ["value"],
     "*": ["dir", "class"],
+  },
+  // A second gate on the server-written style: a plain 6-digit hex color, nothing a URL can hide in.
+  allowedStyles: {
+    a: { color: [/^#[\da-f]{6}$/i] },
   },
   allowedSchemes: ["http", "https"],
   allowedSchemesByTag: {
@@ -54,14 +60,41 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   },
 };
 
+/** What the link rule reads from a resolved email style. */
+type TEmailLinkStyle = Pick<TResolvedEmailStyle, "brandColor">;
+
+/**
+ * The one rule for `<a>` in an email body or the kit's footer text (ENG-7910). Links are raw HTML that the
+ * layout's props never reach, so the server writes their inline style here, from the resolved email style:
+ * Brand for a link. The author's `style` never survives, styled or not; without a style a link carries none,
+ * as it always has. ENG-7920 extends this rule with the `data-button` marker.
+ */
+const styleEmailLink =
+  (emailStyle?: TEmailLinkStyle): sanitizeHtml.Transformer =>
+  (tagName, attribs) => {
+    const { style: _authorStyle, ...attributes } = attribs;
+    return {
+      tagName,
+      attribs: emailStyle ? { ...attributes, style: `color:${emailStyle.brandColor}` } : attributes,
+    };
+  };
+
+/**
+ * Cleans author HTML for an email (a Send email or follow-up body, a kit's footer text): only a narrow
+ * allowlist survives, and links follow {@link styleEmailLink}. Recall expansion, if any, happens before.
+ */
+export const sanitizeEmailHtml = (html: string, emailStyle?: TEmailLinkStyle): string =>
+  sanitizeHtml(html, { ...SANITIZE_OPTIONS, transformTags: { a: styleEmailLink(emailStyle) } });
+
 const sanitizeBody = (
   body: string,
   survey: TSurvey,
   response: TResponse,
   locale?: TUserLocale,
-  workflowValues: Record<string, string | number> = {}
+  workflowValues: Record<string, string | number> = {},
+  emailStyle?: TEmailLinkStyle
 ): string =>
-  sanitizeHtml(
+  sanitizeEmailHtml(
     // Pass the resolved locale rather than letting it default to "en-US": recall values include date
     // answers, which parseRecallInfo formats per locale, so defaulting would render US dates in an
     // otherwise correctly localized email.
@@ -78,7 +111,7 @@ const sanitizeBody = (
       undefined,
       true
     ),
-    SANITIZE_OPTIONS
+    emailStyle
   );
 
 const buildResponseData = (
@@ -170,6 +203,7 @@ export const buildSurveyResponseEmailHtml = async ({
   includeHiddenFields = false,
   logoUrl,
   hideLogo = false,
+  emailStyle,
   locale,
   workflowValues,
 }: {
@@ -182,6 +216,8 @@ export const buildSurveyResponseEmailHtml = async ({
   logoUrl?: string;
   /** The organization removed its logo: the email shows none. */
   hideLogo?: boolean;
+  /** The kit's look (`resolveEmailStyle`). It decides the logo, so `logoUrl` and `hideLogo` are then ignored. */
+  emailStyle?: TResolvedEmailStyle;
   locale?: TUserLocale;
   /**
    * Values a workflow run reads that the survey itself doesn't have (`responseLink`, and `contactId`
@@ -194,7 +230,7 @@ export const buildSurveyResponseEmailHtml = async ({
   const t = await getTranslate(locale ?? DEFAULT_LOCALE);
 
   return renderFollowUpEmail({
-    body: sanitizeBody(body, survey, response, locale, workflowValues),
+    body: sanitizeBody(body, survey, response, locale, workflowValues, emailStyle),
     responseData: buildResponseData(survey, response, attachResponseData),
     variables: buildVariables(survey, response, attachResponseData, includeVariables),
     hiddenFields: buildHiddenFields(survey, response, attachResponseData, includeHiddenFields),
@@ -203,6 +239,7 @@ export const buildSurveyResponseEmailHtml = async ({
     // absolute URL here, exactly like every other email sender does (see `@/modules/email`).
     logoUrl: logoUrl ? resolveStorageUrl(logoUrl) : undefined,
     hideLogo,
+    emailStyle,
     t,
     privacyUrl: PRIVACY_URL || undefined,
     termsUrl: TERMS_URL || undefined,
@@ -215,32 +252,39 @@ export const buildSurveyResponseEmailHtml = async ({
  * The same branded email for a workflow run that has no survey response (a Webhook run). The body is
  * sanitized exactly like {@link buildSurveyResponseEmailHtml}; a survey-answer recall token has no
  * response to read, so it renders its fallback, and there are no response-data blocks.
+ *
+ * With an `emailStyle` it is also the email a preview shows (a kit's sample email, a step's Preview): the
+ * same HTML a send produces from that style and body.
  */
 export const buildWorkflowEmailHtml = async ({
   body,
   logoUrl,
   hideLogo = false,
+  emailStyle,
   locale,
 }: {
   body: string;
   logoUrl?: string;
   /** The organization removed its logo: the email shows none. */
   hideLogo?: boolean;
+  /** The kit's look (`resolveEmailStyle`). It decides the logo, so `logoUrl` and `hideLogo` are then ignored. */
+  emailStyle?: TResolvedEmailStyle;
   locale?: TUserLocale;
 }): Promise<string> => {
   const resolvedLocale = locale ?? DEFAULT_LOCALE;
   const t = await getTranslate(resolvedLocale);
 
   return renderFollowUpEmail({
-    body: sanitizeHtml(
+    body: sanitizeEmailHtml(
       parseRecallInfo(body, {}, {}, false, resolvedLocale, undefined, true),
-      SANITIZE_OPTIONS
+      emailStyle
     ),
     responseData: [],
     variables: [],
     hiddenFields: [],
     logoUrl: logoUrl ? resolveStorageUrl(logoUrl) : undefined,
     hideLogo,
+    emailStyle,
     t,
     privacyUrl: PRIVACY_URL || undefined,
     termsUrl: TERMS_URL || undefined,
