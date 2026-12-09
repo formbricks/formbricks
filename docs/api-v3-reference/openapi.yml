@@ -1457,7 +1457,7 @@ paths:
       operationId: editSurveyBlocksV3
       summary: Edit survey blocks
       description: |
-        Edits a survey's blocks in place — update, insert or remove whole blocks without resending the ones you are not changing. Operations apply in order against a single snapshot and are applied atomically: either all of them land or none do.
+        Edits a survey's blocks in place — update, insert or remove whole blocks without resending the ones you are not changing. Operations apply in order against a single snapshot and are applied atomically: either all of them land or none do. The survey they leave stored may be at most 4 MiB as JSON, so it can still be saved in the editor; past it the edit is refused at `blocks` (`limit_exceeded`), unless the survey was already past it and the edit does not grow it.
 
         Blocks are addressed by id, never by position, so a concurrent edit cannot silently redirect an operation onto a different block. An `update` replaces the target block entirely, the same whole-subtree rule `PATCH /api/v3/surveys/{surveyId}` uses, and the replacement must carry every language the survey has configured.
 
@@ -13362,7 +13362,7 @@ components:
         welcomeCard:
           $ref: '#/components/schemas/SurveyWelcomeCard'
         blocks:
-          description: The survey's blocks. The survey the write leaves stored, with the ids, copied options and row show-ifs the server fills in, may be at most 4 MiB as JSON, so it can still be saved in the editor; past it the write is refused at `blocks` (`limit_exceeded`), unless the survey was already past it and the write does not grow it.
+          description: The survey's blocks. The survey a patch that sends content (blocks, endings, welcome card, languages, Embedded Data, start logic, metadata, custom CSS, distribution or targeting) leaves stored, with the ids, copied options and row show-ifs the server fills in, may be at most 4 MiB as JSON, so it can still be saved in the editor; past it the patch is refused at `blocks` (`limit_exceeded`), unless the survey was already past it and the patch does not grow it. A patch of the name, status or language switches alone is never refused for size.
           type: array
           minItems: 1
           maxItems: 1000

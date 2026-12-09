@@ -3,9 +3,10 @@ import { SURVEY_SAVE_MAX_BODY_BYTES } from "@/app/api/internal/surveys/[surveyId
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 
 /**
- * The largest survey document a v3 write may leave stored (ENG-7264): the editor's save cap less 1 MiB
- * for what the editor adds to a save (segment, triggers, languages) and the answer codes the write fills
- * in after this check. A v3 write grows a survey past its request (generated ids, copied options, row
+ * The largest survey document a v3 write may leave stored (ENG-7264): the editor's save cap less 1 MiB.
+ * The 1 MiB is the budget for what the editor's save body holds and the v3 document does not: follow-ups
+ * (their email HTML), styling and project overrides, recaptcha and single-use settings, the compiled
+ * CSS, the segment and triggers, and the answer codes the write fills in after this check. A v3 write grows a survey past its request (generated ids, copied options, row
  * show-ifs, and PATCH and block edits add to what is stored), and a survey past the editor's cap could no
  * longer be saved in the editor.
  */

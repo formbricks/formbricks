@@ -104,15 +104,24 @@ describe("prepareV3SurveyPatchInput fills copies only for questions new to the s
     const issue = { name: "blocks", code: "limit_exceeded" as const, reason: "too big" };
     sizeGuard.override = issue;
     try {
-      const grown = prepareV3SurveyPatchInput(storedSurvey, {
-        blocks: [asSent(blockA), asSent(blockB), asSent(blockC)],
-      });
+      // Drops block C: the patched document has two blocks, the stored one three.
+      const grown = prepareV3SurveyPatchInput(storedSurvey, { blocks: [asSent(blockA), asSent(blockB)] });
       expect(!grown.ok && grown.validation.invalidParams).toEqual([issue]);
       const [patched, stored] = vi.mocked(getV3SurveyDocumentSizeIssue).mock.lastCall ?? [];
-      expect((patched as TV3SurveyDocument).blocks).toHaveLength(3);
-      expect((stored as TV3SurveyDocument).blocks.map((block) => block.id)).toEqual(
-        [blockA, blockB, blockC].map((block) => block.id)
-      );
+      expect((patched as TV3SurveyDocument).blocks).toHaveLength(2);
+      expect((stored as TV3SurveyDocument).blocks).toHaveLength(3);
+    } finally {
+      sizeGuard.override = undefined;
+    }
+  });
+
+  test("a name or status patch skips the size limit, so a survey already past it stays patchable", async () => {
+    const { getV3SurveyDocumentSizeIssue } = await import("./stored-size");
+    vi.mocked(getV3SurveyDocumentSizeIssue).mockClear();
+    sizeGuard.override = { name: "blocks", code: "limit_exceeded", reason: "too big" };
+    try {
+      expect(prepareV3SurveyPatchInput(storedSurvey, { name: "A longer name than before" }).ok).toBe(true);
+      expect(getV3SurveyDocumentSizeIssue).not.toHaveBeenCalled();
     } finally {
       sizeGuard.override = undefined;
     }

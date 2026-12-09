@@ -12,6 +12,7 @@ import {
 import { EXPRESSION_FUNCTIONS } from "@formbricks/types/surveys/expressions";
 import { APPLICABLE_RULES } from "@formbricks/types/surveys/validation-rules";
 import { V3_REQUEST_ARRAY_MAX_ITEMS } from "@/app/api/v3/lib/array-budget";
+import { V3_SURVEY_DOCUMENT_MAX_BYTES } from "@/app/api/v3/surveys/stored-size";
 
 /*
  * The survey document as the MCP survey-write tools describe it: block and element shapes, show-ifs,
@@ -171,6 +172,7 @@ export const SURVEY_BLOCKS_DESCRIPTION = [
   "Survey blocks. A block is `{ name, elements[], id? }` and an element is `{ id?, type, headline, ... }`,",
   `where \`type\` is one of: ${SURVEY_ELEMENT_TYPES}.`,
   `Ids: ${SURVEY_ID_RULES_DESCRIPTION}`,
+  `A survey may be at most ${String(V3_SURVEY_DOCUMENT_MAX_BYTES / (1024 * 1024))} MiB as JSON once written, the ids and copies the server fills in included, so it can still be saved in the editor (\`limit_exceeded\` at \`blocks\`).`,
   "Element ids become immutable once the survey leaves draft. Every element except `cta` may carry an optional `code` (the question code",
   "used in exports and links), and every choice, matrix row/column and picture choice an optional `code`",
   "(the answer code). Codes start with a lowercase letter (answer codes may start with a digit) followed",

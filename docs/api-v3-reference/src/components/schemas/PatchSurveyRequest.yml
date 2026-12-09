@@ -139,9 +139,12 @@ properties:
     $ref: ./SurveyWelcomeCard.yml
   blocks:
     description: >-
-      The survey's blocks. The survey the write leaves stored, with the ids, copied options and row
-      show-ifs the server fills in, may be at most 4 MiB as JSON, so it can still be saved in the
-      editor; past it the write is refused at `blocks` (`limit_exceeded`), unless the survey was already past it and the write does not grow it.
+      The survey's blocks. The survey a patch that sends content (blocks, endings, welcome card,
+      languages, Embedded Data, start logic, metadata, custom CSS, distribution or targeting) leaves
+      stored, with the ids, copied options and row show-ifs the server fills in, may be at most 4 MiB
+      as JSON, so it can still be saved in the editor; past it the patch is refused at `blocks`
+      (`limit_exceeded`), unless the survey was already past it and the patch does not grow it. A
+      patch of the name, status or language switches alone is never refused for size.
     type: array
     minItems: 1
     maxItems: 1000

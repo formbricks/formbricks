@@ -696,11 +696,38 @@ function fillPatchedBlocks(
 }
 
 /**
- * What the merged document itself breaks, before the lock and ordering checks: its size (ENG-7264), then
- * element ids the patch changed.
+ * The patch fields that can grow a survey by more than a few bytes. The size cap applies to what the
+ * caller sends (CODING_STANDARDS.md "Input Limits"): a patch of the name, status or language switches
+ * alone still succeeds on a survey already past it.
  */
-function getPatchedDocumentIssues(current: TV3SurveyDocument, patched: TV3SurveyDocument): InvalidParam[] {
-  const sizeIssue = getV3SurveyDocumentSizeIssue(patched, current);
+const SURVEY_CONTENT_PATCH_KEYS = new Set([
+  "blocks",
+  "endings",
+  "welcomeCard",
+  "languages",
+  "hiddenFields",
+  "variables",
+  "embeddedFields",
+  "startLogic",
+  "metadata",
+  "customCss",
+  "distribution",
+  "targeting",
+]);
+
+const sendsSurveyContent = (patch: Readonly<Record<string, unknown>>): boolean =>
+  Object.keys(patch).some((key) => SURVEY_CONTENT_PATCH_KEYS.has(key));
+
+/**
+ * What the merged document itself breaks, before the lock and ordering checks: its size when the patch
+ * sends content (ENG-7264), then element ids the patch changed.
+ */
+function getPatchedDocumentIssues(
+  current: TV3SurveyDocument,
+  patched: TV3SurveyDocument,
+  patch: Readonly<Record<string, unknown>>
+): InvalidParam[] {
+  const sizeIssue = sendsSurveyContent(patch) ? getV3SurveyDocumentSizeIssue(patched, current) : null;
   return sizeIssue ? [sizeIssue] : getImmutableElementIdIssues(current, patched);
 }
 
@@ -751,7 +778,7 @@ export function prepareV3SurveyPatchInput(
   }
 
   const patchedDocument = mergeV3SurveyPatch(currentDocument.document, settledPatch.document);
-  const mergeIssues = getPatchedDocumentIssues(currentDocument.document, patchedDocument);
+  const mergeIssues = getPatchedDocumentIssues(currentDocument.document, patchedDocument, patchBody);
   if (mergeIssues.length > 0) {
     return invalidPreparation(mergeIssues);
   }
