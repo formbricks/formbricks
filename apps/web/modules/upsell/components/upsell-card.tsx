@@ -106,7 +106,7 @@ export const UpsellCard = ({
   const action = getUpsellAction({ organizationId, isFormbricksCloud, isOwnerOrManager });
 
   return (
-    <section ref={ref} aria-labelledby={`upsell-card-${feature}-title`} className="mx-auto w-full max-w-3xl">
+    <section ref={ref} aria-labelledby={`upsell-card-${feature}-title`} className="w-full max-w-5xl">
       <Card className="flex flex-col gap-6 p-8 shadow-sm">
         <CardHeader className="gap-3 space-y-0 p-0">
           <FormbricksProLabel />
