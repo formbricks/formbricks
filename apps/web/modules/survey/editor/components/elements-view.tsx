@@ -47,15 +47,14 @@ import {
 import { syncCarriedForwardOptions } from "@/modules/survey/editor/lib/carry-forward";
 import { describeDeletionWarning } from "@/modules/survey/editor/lib/deletion-warning";
 import {
-  type TUseKind,
   findBlockUsedInLogic,
   findElementUse,
   isUsedInQuota,
-  isUsedInRecall,
   scrollElementCardIntoView,
 } from "@/modules/survey/editor/lib/utils";
 import { SkippedQuestionsNotice } from "@/modules/survey/import/components/skipped-questions-notice";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
+import { type TUseKind, isUsedInRecall } from "@/modules/survey/lib/field-use";
 import { Alert, AlertButton, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
 import { useStableCallback } from "@/modules/ui/hooks/use-stable-callback";
@@ -688,6 +687,7 @@ export const ElementsView = ({
         <BlocksDroppable
           localSurvey={localSurvey}
           persistedSurvey={persistedSurvey}
+          responseCount={responseCount}
           setLocalSurvey={setLocalSurvey}
           workspace={workspace}
           moveElement={stableMoveElement}

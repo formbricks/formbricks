@@ -1647,6 +1647,71 @@ describe("Tests for updateSurvey", () => {
       });
     });
 
+    // ENG-3944: a date question's order locks once the survey has responses, checked inside the save.
+    describe("date order lock (ENG-3944)", () => {
+      const dateElement = (format: string) => ({
+        id: "born",
+        type: "date",
+        headline: { default: "Born on" },
+        required: false,
+        format,
+      });
+      const withElement = (element: unknown) => [{ id: "block1", name: "Block 1", elements: [element] }];
+      const stored = {
+        ...mockSurveyOutput,
+        status: "draft",
+        blocks: withElement(dateElement("M-d-y")),
+      } as never;
+      const incoming = (format: string) =>
+        ({ ...updateSurveyInput, status: "draft", blocks: withElement(dateElement(format)) }) as never;
+
+      test("refuses a changed order once the survey has responses, after locking the survey row", async () => {
+        prisma.survey.findUnique.mockResolvedValueOnce(stored).mockResolvedValueOnce(stored);
+        vi.mocked(prisma.response.findFirst, { partial: true }).mockResolvedValueOnce({ id: "response-1" });
+
+        await expect(updateSurveyInternal(incoming("y-M-d"))).rejects.toThrow(
+          /order of date question "born"/
+        );
+
+        const lockQuery = vi
+          .mocked(prisma.$queryRaw)
+          .mock.calls.find(([sql]) => (sql as unknown as string[]).join("").includes("FOR UPDATE"));
+        expect(lockQuery).toBeDefined();
+        expect(prisma.survey.update).not.toHaveBeenCalled();
+      });
+
+      test("saves a changed order while the survey has no responses", async () => {
+        prisma.survey.findUnique.mockResolvedValueOnce(stored).mockResolvedValueOnce(stored);
+        vi.mocked(prisma.response.findFirst).mockResolvedValueOnce(null);
+        vi.mocked(prisma.survey.update, { partial: true }).mockResolvedValueOnce(mockSurveyOutput);
+
+        await updateSurveyInternal(incoming("y-M-d"));
+
+        expect(prisma.survey.update).toHaveBeenCalled();
+      });
+
+      test("does not read responses when no order changes", async () => {
+        prisma.survey.findUnique.mockResolvedValueOnce(stored).mockResolvedValueOnce(stored);
+        vi.mocked(prisma.survey.update, { partial: true }).mockResolvedValueOnce(mockSurveyOutput);
+
+        await updateSurveyInternal(incoming("M-d-y"));
+
+        expect(prisma.response.findFirst).not.toHaveBeenCalled();
+      });
+
+      test("compares against the order stored under the lock, not the copy read before the save", async () => {
+        // Another save changed the order to y-M-d after this save read the survey; this one sends M-d-y back.
+        const storedNow = { ...mockSurveyOutput, status: "draft", blocks: withElement(dateElement("y-M-d")) };
+        prisma.survey.findUnique.mockResolvedValueOnce(stored).mockResolvedValueOnce(storedNow as never);
+        vi.mocked(prisma.response.findFirst, { partial: true }).mockResolvedValueOnce({ id: "response-1" });
+
+        await expect(updateSurveyInternal(incoming("M-d-y"))).rejects.toThrow(
+          /order of date question "born"/
+        );
+        expect(prisma.survey.update).not.toHaveBeenCalled();
+      });
+    });
+
     // ENG-6783: the published lock holds on the editor save and v1 PUT, which both land here.
     describe("published lock (ENG-6783)", () => {
       const choiceElement = (overrides: Record<string, unknown> = {}) => ({

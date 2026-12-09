@@ -6,10 +6,12 @@
     "close_enlarged_image": "Stäng den förstorade bilden",
     "close_survey": "Stäng enkät",
     "company_logo": "Företagslogotyp",
+    "day": "Dag",
     "enlarge_image_of": "Förstora bilden av {option}",
     "finish": "Skicka in",
     "language_switch": "Språkväxlare",
     "language_switch_current": "Språk: {language}",
+    "month": "Månad",
     "next": "Nästa",
     "no_results_found": "Inga resultat hittades",
     "open_in_new_tab": "Öppna i ny flik",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "De kommer att omdirigeras omedelbart",
     "time_remaining_before_the_survey_closes": "Återstående tid innan enkäten stängs",
     "welcome_video": "Välkomstkortvideo",
+    "year": "År",
     "your_feedback_is_stuck": "Din feedback fastnade :("
   },
   "errors": {

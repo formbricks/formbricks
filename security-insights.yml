@@ -1,0 +1,165 @@
+# OpenSSF Security Insights for formbricks/formbricks.
+# Specification: https://github.com/ossf/security-insights-spec (schema 2.2.0).
+# Every statement here must be checkable against this repository. When a workflow, policy or licence
+# named below changes, update this file and both dates in the header.
+header:
+  schema-version: 2.2.0
+  last-updated: "2026-12-08"
+  last-reviewed: "2026-12-08"
+  url: https://raw.githubusercontent.com/formbricks/formbricks/main/security-insights.yml
+  comment: Describes the Formbricks project and the formbricks/formbricks repository.
+
+project:
+  name: Formbricks
+  homepage: https://formbricks.com
+  administrators:
+    - name: Formbricks GmbH
+      affiliation: Formbricks GmbH
+      email: hola@formbricks.com
+      primary: true
+  documentation:
+    detailed-guide: https://formbricks.com/docs
+    quickstart-guide: https://formbricks.com/docs/surveys/link-surveys/quickstart
+    code-of-conduct: https://github.com/formbricks/formbricks/blob/main/CODE_OF_CONDUCT.md
+    support-policy: https://formbricks.com/docs/self-hosting/advanced/release-maintenance-policy
+  repositories:
+    - name: formbricks
+      url: https://github.com/formbricks/formbricks
+      comment: The Formbricks web app, its shared packages, the Helm chart and the documentation. This file lives here.
+    - name: hub
+      url: https://github.com/formbricks/hub
+      comment: The Formbricks Hub API and worker, which a Formbricks deployment runs for feedback processing.
+    - name: js
+      url: https://github.com/formbricks/js
+      comment: The JavaScript SDK.
+    - name: react-native
+      url: https://github.com/formbricks/react-native
+      comment: The React Native SDK.
+    - name: ios
+      url: https://github.com/formbricks/ios
+      comment: The iOS SDK.
+    - name: android
+      url: https://github.com/formbricks/android
+      comment: The Android SDK.
+    - name: flutter
+      url: https://github.com/formbricks/flutter
+      comment: The Flutter SDK.
+  vulnerability-reporting:
+    reports-accepted: true
+    bug-bounty-available: false
+    policy: https://github.com/formbricks/formbricks/blob/main/SECURITY.md
+    contact:
+      name: Formbricks security team
+      email: security@formbricks.com
+      primary: true
+    out-of-scope:
+      - attacks on physical security
+      - social engineering
+      - distributed denial of service
+      - spam
+      - applications of third parties
+    comment: |
+      Report vulnerabilities by email, not in a public GitHub issue. SECURITY.md commits to an initial
+      response within 48 hours and to a fix between 7 and 28 days after the report is verified,
+      depending on severity and complexity. Formbricks pays no bug bounties; reporters are credited in
+      the release notes on request.
+
+repository:
+  url: https://github.com/formbricks/formbricks
+  status: active
+  accepts-change-request: true
+  accepts-automated-change-request: true
+  core-team:
+    - name: Formbricks GmbH
+      affiliation: Formbricks GmbH
+      email: hola@formbricks.com
+      primary: true
+  documentation:
+    contributing-guide: https://github.com/formbricks/formbricks/blob/main/CONTRIBUTING.md
+    review-policy: https://formbricks.com/docs/development/standards/qa/code-reviews
+    security-policy: https://github.com/formbricks/formbricks/blob/main/SECURITY.md
+  # The LICENSE file puts the repository under AGPLv3, except packages/js, packages/android, packages/ios,
+  # packages/api, packages/surveys and packages/survey-ui (MIT) and apps/web/modules/ee (the Formbricks
+  # Enterprise licence in apps/web/modules/ee/LICENSE, which has no SPDX identifier).
+  license:
+    url: https://github.com/formbricks/formbricks/blob/main/LICENSE
+    expression: AGPL-3.0-only AND MIT AND LicenseRef-Formbricks-Enterprise
+  release:
+    automated-pipeline: true
+    distribution-points:
+      - uri: https://github.com/formbricks/formbricks/releases
+        comment: GitHub releases with the release notes.
+      - uri: ghcr.io/formbricks/formbricks
+        comment: The self-hosting container image, signed with cosign when a release is published.
+      - uri: oci://ghcr.io/formbricks/helm-charts/formbricks
+        comment: The Helm chart.
+  security:
+    assessments:
+      self:
+        comment: |
+          No self-assessment report is published. The repository keeps a threat model in
+          .oss-scanner/threat_model.md.
+    tools:
+      - name: SonarQube Cloud
+        type: SAST
+        rulesets:
+          - default
+        integration:
+          adhoc: false
+          ci: true
+          release: false
+        results: {}
+        comment: |
+          Scans pull requests from branches of this repository and every merge-queue run (the SonarQube
+          job in .github/workflows/pr.yml), and every push to main (.github/workflows/sonarqube.yml).
+          Pull requests from forks get no SONAR_TOKEN, so they are first scanned in the merge queue.
+      - name: Dependabot
+        type: SCA
+        rulesets:
+          - default
+        integration:
+          adhoc: true
+          ci: false
+          release: false
+        results: {}
+        comment: |
+          Dependabot alerts cover the lockfiles, and .github/workflows/dependabot-to-linear.yml files them
+          in the issue tracker. .github/dependabot.yml schedules version updates for npm, GitHub Actions,
+          Docker, Docker Compose, Helm and dev container dependencies.
+      - name: GitHub secret scanning
+        type: secret
+        rulesets:
+          - default
+        integration:
+          adhoc: true
+          ci: false
+          release: false
+        results: {}
+        comment: Enabled in the repository settings together with push protection.
+      - name: Trivy
+        type: container
+        rulesets:
+          - default
+        integration:
+          adhoc: true
+          ci: true
+          release: true
+        results: {}
+        comment: |
+          .github/workflows/docker-security-scan.yml scans the image tagged latest and the Cube image the
+          Helm chart installs daily, and each new release image by digest when it is built; it uploads the
+          results to GitHub code scanning. Older release images are not rescanned.
+          .github/workflows/container-security.yml scans the images the Compose files and Helm charts
+          reference, daily. .github/workflows/cube-image.yml gates changes to the bundled Cube image on a scan.
+      - name: OpenSSF Scorecard
+        type: other
+        rulesets:
+          - default
+        integration:
+          adhoc: true
+          ci: true
+          release: false
+        results: {}
+        comment: |
+          .github/workflows/scorecard.yml runs weekly and on every push to main, publishes the results and
+          uploads them to GitHub code scanning.

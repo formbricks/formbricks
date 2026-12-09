@@ -5,7 +5,7 @@ import { PrismaErrorType } from "@formbricks/database/types/error";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { TUserLocale, TUserUpdateInput } from "@formbricks/types/user";
 import { publicUserSelect } from "./public-user";
-import { getUser, getUserByEmail, getUsersWithOrganization, updateUser } from "./service";
+import { getUser, getUserByEmail, getUserLocale, getUsersWithOrganization, updateUser } from "./service";
 
 vi.mock("@formbricks/database", () => ({
   prisma: {
@@ -188,6 +188,24 @@ describe("User Service", () => {
       vi.mocked(prisma.user.findMany).mockRejectedValue(prismaError);
 
       await expect(getUsersWithOrganization("org1")).rejects.toThrow(DatabaseError);
+    });
+  });
+
+  describe("getUserLocale", () => {
+    test("returns the stored locale", async () => {
+      vi.mocked(prisma.user.findUnique).mockResolvedValue({ locale: "de-DE" } as Awaited<
+        ReturnType<typeof prisma.user.findUnique>
+      >);
+
+      await expect(getUserLocale("user1")).resolves.toBe("de-DE");
+    });
+
+    test("returns undefined for a stored locale the app does not support, so callers fall back", async () => {
+      vi.mocked(prisma.user.findUnique).mockResolvedValue({ locale: "xx-XX" } as Awaited<
+        ReturnType<typeof prisma.user.findUnique>
+      >);
+
+      await expect(getUserLocale("user1")).resolves.toBeUndefined();
     });
   });
 });

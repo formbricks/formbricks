@@ -6,7 +6,6 @@ required:
   - kind
   - recipient
   - subject
-  - surveyLink
 properties:
   kind:
     type: string
@@ -21,9 +20,4 @@ properties:
     type:
       - string
       - "null"
-  surveyLink:
-    type:
-      - string
-      - "null"
-    description: The survey link the email carried, or null.
 additionalProperties: false

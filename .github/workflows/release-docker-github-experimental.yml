@@ -17,10 +17,10 @@ on:
         required: false
         type: string
 
+# Read-only by default: every job below declares its own map, so the write scopes stay with the build
+# and promote jobs that use them.
 permissions:
   contents: read
-  packages: write
-  id-token: write
 
 jobs:
   blacksmith-trial:

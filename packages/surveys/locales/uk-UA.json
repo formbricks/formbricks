@@ -6,10 +6,12 @@
     "close_enlarged_image": "Закрити збільшене зображення",
     "close_survey": "Закрити опитування",
     "company_logo": "Логотип компанії",
+    "day": "День",
     "enlarge_image_of": "Збільшити зображення: {option}",
     "finish": "Завершити",
     "language_switch": "Вибір мови",
     "language_switch_current": "Мова: {language}",
+    "month": "Місяць",
     "next": "Далі",
     "no_results_found": "Результатів не знайдено",
     "open_in_new_tab": "Відкрити в новій вкладці",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "Їх буде перенаправлено негайно",
     "time_remaining_before_the_survey_closes": "Час, що залишився до закриття опитування",
     "welcome_video": "Відео вітальної картки",
+    "year": "Рік",
     "your_feedback_is_stuck": "Твій відгук застряг :("
   },
   "errors": {

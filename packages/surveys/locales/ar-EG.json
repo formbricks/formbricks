@@ -6,10 +6,12 @@
     "close_enlarged_image": "إغلاق الصورة المكبّرة",
     "close_survey": "إغلاق الاستبيان",
     "company_logo": "شعار الشركة",
+    "day": "يوم",
     "enlarge_image_of": "تكبير صورة {option}",
     "finish": "إنهاء",
     "language_switch": "تبديل اللغة",
     "language_switch_current": "اللغة: {language}",
+    "month": "شهر",
     "next": "التالي",
     "no_results_found": "لم يتم العثور على نتائج",
     "open_in_new_tab": "فتح في علامة تبويب جديدة",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "سيتم إعادة توجيههم فورًا",
     "time_remaining_before_the_survey_closes": "الوقت المتبقي قبل إغلاق الاستطلاع",
     "welcome_video": "فيديو بطاقة الترحيب",
+    "year": "سنة",
     "your_feedback_is_stuck": "تعليقك عالق :("
   },
   "errors": {

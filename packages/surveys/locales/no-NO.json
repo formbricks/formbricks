@@ -6,10 +6,12 @@
     "close_enlarged_image": "Lukk forstørret bilde",
     "close_survey": "Lukk undersøkelse",
     "company_logo": "Firmalogo",
+    "day": "Dag",
     "enlarge_image_of": "Forstørr bilde av {option}",
     "finish": "Fullfør",
     "language_switch": "Språkvelger",
     "language_switch_current": "Språk: {language}",
+    "month": "Måned",
     "next": "Neste",
     "no_results_found": "Ingen resultater funnet",
     "open_in_new_tab": "Åpne i ny fane",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "De blir omdirigert umiddelbart",
     "time_remaining_before_the_survey_closes": "Gjenstående tid før undersøkelsen lukkes",
     "welcome_video": "Velkomstkort-video",
+    "year": "År",
     "your_feedback_is_stuck": "Tilbakemeldingen din sitter fast :("
   },
   "errors": {

@@ -13,3 +13,5 @@ For every workflow, whatever its trigger, a run's content (payload, step input a
 - The period is `WORKFLOW_RUN_DATA_RETENTION_DAYS` (default 90) and can later become a per-workspace policy in Data Retention, with the variable as its default.
 
 > Amended by ADR 0052: the Webhook trigger's expected payload is configuration set by editors, so the sweep no longer deletes it. Last calls and Test request responses still expire after 90 days without an update.
+
+> Amended by ADR 0084: a skipped firing of a Schedule trigger is a run with the status `skipped`. It is not usage, so its row is deleted whole when its content would be cleared.

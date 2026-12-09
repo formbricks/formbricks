@@ -26,7 +26,7 @@ describe("SurveyState", () => {
     const responseId = "response123";
     const userId = "user123";
     const contactId = "contact123";
-    const stateWithOptions = new SurveyState(initialSurveyId, singleUseId, responseId, userId, contactId);
+    const stateWithOptions = new SurveyState(initialSurveyId, { singleUseId, responseId, userId, contactId });
     expect(stateWithOptions.surveyId).toBe(initialSurveyId);
     expect(stateWithOptions.singleUseId).toBe(singleUseId);
     expect(stateWithOptions.responseId).toBe(responseId);

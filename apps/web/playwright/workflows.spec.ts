@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import { test } from "./lib/fixtures";
 import { hasWorkflowsLicense } from "./utils/license";
 import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
+import { seedPublishedSurvey } from "./utils/seed";
 
 /**
  * The Workflows journey (ENG-7183): the one place the editor, a Test run's fake effects, the Webhook
@@ -10,8 +11,9 @@ import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
  * enabled, a real call to the Secret URL starts a run that takes the Else branch and shows in the Runs
  * view beside the Test run, where the Live filter keeps it alone.
  *
- * The real call takes the Else branch, which is empty, so the run sends no email: the journey needs no
- * mail server, and the Then branch's email is proven by the Test run.
+ * The real call takes the Else branch, where a Create invite step makes a survey invite (ENG-7792): run
+ * detail shows its link with the token masked, since a run never keeps an invite's link. The run sends no
+ * email: the journey needs no mail server, and the Then branch's email is proven by the Test run.
  *
  * The instance's Enterprise license must include Workflows; the journey checks that first and skips
  * without it.
@@ -20,8 +22,9 @@ import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
 const WORKFLOW_NAME = "Enterprise sign-ups";
 const IF_ELSE_LABEL = "Enterprise customer?";
 const EMAIL_LABEL = "Notify the account team";
+const INVITE_LABEL = "Invite to the onboarding survey";
 
-const buildDefinition = (teamMemberEmail: string) => ({
+const buildDefinition = (teamMemberEmail: string, surveyId: string) => ({
   schemaVersion: 1,
   trigger: { id: "trigger", type: "trigger", triggerType: "webhook", config: {} },
   nodes: [
@@ -59,10 +62,22 @@ const buildDefinition = (teamMemberEmail: string) => ({
         attachResponseData: false,
       },
     },
+    {
+      id: "invite-starter",
+      type: "action",
+      actionType: "create_invite",
+      label: INVITE_LABEL,
+      config: {
+        surveyId,
+        externalReference: "#recall:payload.customer.plan/fallback:#",
+        linkParameters: [{ key: "lang", value: "de" }],
+      },
+    },
   ],
   edges: [
     { id: "trigger-to-check", source: "trigger", target: "enterprise-check" },
     { id: "check-then-notify", source: "enterprise-check", target: "notify-team", sourceHandle: "then" },
+    { id: "check-else-invite", source: "enterprise-check", target: "invite-starter", sourceHandle: "else" },
   ],
   entryNodeId: "trigger",
 });
@@ -90,9 +105,10 @@ test.describe("Workflows", () => {
     ).toBe(true);
 
     const workflowId = await test.step("seed a Webhook workflow through API v3", async () => {
+      const survey = await seedPublishedSurvey({ workspaceId, userId: user.id, name: "Onboarding" });
       const response = await page.request.post("/api/v3/workflows", {
         headers: SAME_ORIGIN_HEADERS,
-        data: { workspaceId, name: WORKFLOW_NAME, definition: buildDefinition(email) },
+        data: { workspaceId, name: WORKFLOW_NAME, definition: buildDefinition(email, survey.id) },
       });
       expect(response.status(), await response.text()).toBe(201);
       const { data } = (await response.json()) as { data: { id: string } };
@@ -190,6 +206,11 @@ test.describe("Workflows", () => {
       await expect(runPanel.getByRole("listitem").filter({ hasText: EMAIL_LABEL })).toContainText(
         "Not taken"
       );
+      // The Else branch's Create invite step made the invite; run detail shows its link masked.
+      const invite = runPanel.getByRole("listitem").filter({ hasText: INVITE_LABEL });
+      await expect(invite).toContainText("Succeeded");
+      await expect(invite).toContainText(/\/i\/••••••\?lang=de/);
+      await expect(invite).toContainText("A run never keeps an invite's link.");
     });
   });
 });

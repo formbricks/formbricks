@@ -364,7 +364,7 @@ const resolveValueLabels = async (
   const maps = await Promise.all(
     datasetIds.map((datasetId) => resolveDatasetValueLabels(field, workspaceId, datasetId))
   );
-  return Object.assign({}, ...maps);
+  return Object.fromEntries(maps.flatMap((map) => Object.entries(map)));
 };
 
 /** The first refusal among the datasets, all asked at once, or `null` when every one is readable. */

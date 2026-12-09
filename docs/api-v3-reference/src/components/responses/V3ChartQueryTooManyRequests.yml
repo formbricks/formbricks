@@ -5,9 +5,17 @@ description: >-
   user or key; past that the answer is 429 with `Retry-After: 1`. `Retry-After` says when to retry.
 headers:
   X-Request-Id:
+    required: true
     schema:
       type: string
     description: Request correlation ID
+  Cache-Control:
+    required: true
+    schema:
+      type: string
+      enum:
+        - private, no-store
+    example: private, no-store
   Retry-After:
     schema:
       type: integer

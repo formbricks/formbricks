@@ -4,6 +4,7 @@ import {
   type TPublishedLockViolation,
   type TPublishedLockViolationKind,
   type TUnlockedOptionText,
+  getDateFormatLockViolations,
   getPublishedLockViolations,
 } from "@formbricks/types/surveys/published-lock";
 import type { TSurvey as TInternalSurvey } from "@formbricks/types/surveys/types";
@@ -325,6 +326,7 @@ const PUBLISHED_LOCK_INVALID_PARAM_CODES = {
   option_text_reused: "reused_option_text",
   option_text_rename_limit: "limit_exceeded",
   option_deleted: "immutable_option_deletion",
+  date_format_changed: "immutable_date_format",
 } as const satisfies Record<TPublishedLockViolationKind, InvalidParam["code"]>;
 
 /**
@@ -336,7 +338,8 @@ export function getPublishedLockIssues(
   currentDocument: TV3SurveyDocument,
   patchedDocument: TV3SurveyDocument,
   unlockedOptionTexts: readonly TUnlockedOptionText[] = [],
-  allowedLanguageCodes?: readonly string[]
+  allowedLanguageCodes?: readonly string[],
+  { hasResponses = false }: Readonly<{ hasResponses?: boolean }> = {}
 ): InvalidParam[] {
   // ADR 0069: the wire names the default language by its code; the document keys its text `default`,
   // and every other language by the code the survey stores, which a label key resolves to the same way.
@@ -359,7 +362,12 @@ export function getPublishedLockIssues(
     unlock
       ? `${message} If the person agrees to change it, add ${JSON.stringify({ ...unlock, language: wireLanguage(unlock.language) })} to unlockedOptionTexts.`
       : message;
-  return getPublishedLockViolations(currentDocument, patchedDocument, { unlockedOptionTexts: unlocked }).map(
+  // ENG-3944: a date question's order is locked by responses, not by the status.
+  const violations = [
+    ...getPublishedLockViolations(currentDocument, patchedDocument, { unlockedOptionTexts: unlocked }),
+    ...(hasResponses ? getDateFormatLockViolations(currentDocument, patchedDocument) : []),
+  ];
+  return violations.map(
     (violation: TPublishedLockViolation): InvalidParam => ({
       name: (violation.languageCode === "default"
         ? [...violation.path.slice(0, -1), wireLanguage("default")]
@@ -564,7 +572,7 @@ function splitLanguageAliases(
   );
   const issues: InvalidParam[] = [];
 
-  const stripped = languages.map((entry, index) => {
+  const stripped = languages.map((entry: unknown, index) => {
     if (typeof entry !== "object" || entry === null || !("alias" in entry)) {
       return entry;
     }
@@ -678,7 +686,11 @@ function dropEchoedVisibilityFields(input: unknown, reported?: TV3SurveyReported
 export function prepareV3SurveyPatchInput(
   survey: TInternalSurvey,
   rawInput: unknown,
-  options: Readonly<{ reportedVisibility?: TV3SurveyReportedVisibility }> = {}
+  options: Readonly<{
+    reportedVisibility?: TV3SurveyReportedVisibility;
+    /** Whether the survey has responses: they lock the order of its date questions (ENG-3944). */
+    hasResponses?: boolean;
+  }> = {}
 ): TV3SurveyPrepareResult<TV3SurveyDocument> {
   const input = dropEchoedVisibilityFields(rawInput, options.reportedVisibility);
   const allowedLanguageCodes = getV3SurveyPatchAllowedLanguageCodes(survey);
@@ -726,7 +738,8 @@ export function prepareV3SurveyPatchInput(
     currentDocument.document,
     patchedDocument,
     unlockedOptionTexts,
-    allowedLanguageCodes
+    allowedLanguageCodes,
+    { hasResponses: options.hasResponses }
   );
   if (publishedLockIssues.length > 0) {
     return invalidPreparation(publishedLockIssues);

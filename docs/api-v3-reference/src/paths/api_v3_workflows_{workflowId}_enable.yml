@@ -23,8 +23,9 @@ post:
     targets someone who can access this workspace (an element-id `to` resolves
     to the respondent's own
 
-    address and is exempt), every `send_email` survey link points to a link survey in this
-    workspace, a step with a Variable recipient has a fixed subject and body, and every stored
+    address and is exempt), a link whose target holds a Variable targets a Create survey invite step's
+    link and nothing else, a step with a Variable recipient has a fixed subject and a body that
+    inserts nothing but Create survey invite links (whose link parameters then take no step's output), and every stored
     secret header value of an HTTP request step was set for the origin its URL now has (a step
     moved to another host needs its secret values set again) — and then
     snapshots an immutable workflow

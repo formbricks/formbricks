@@ -163,6 +163,10 @@ export const SingleResponseCard = ({
           onDelete={handleDeleteResponse}
           isDeleting={isDeleting}
           text={t("workspace.surveys.responses.delete_response_confirmation")}>
+          {/* ADR 0078: the invite goes with its response, so its link stops working. */}
+          {response.inviteId && (
+            <p className="mt-2">{t("workspace.surveys.responses.delete_response_invite_notice")}</p>
+          )}
           {hasQuotas && (
             <DecrementQuotasCheckbox
               title={t("workspace.surveys.responses.delete_response_quotas")}

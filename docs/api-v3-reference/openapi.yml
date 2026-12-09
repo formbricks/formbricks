@@ -14,6 +14,8 @@ info:
 
     **Responses**: **GET /api/v3/responses**, **GET /api/v3/responses/count**, **POST /api/v3/responses/validate**, **POST /api/v3/responses/batch-delete**, **POST /api/v3/responses/batch-outcome**, **GET /api/v3/responses/{responseId}**, **POST /api/v3/responses**, **PATCH /api/v3/responses/{responseId}**, and **DELETE /api/v3/responses/{responseId}**.
 
+    **Survey invites**: **GET** and **POST /api/v3/surveys/{surveyId}/invites**, **GET**, **PATCH** and **DELETE /api/v3/surveys/{surveyId}/invites/{inviteId}**, and **POST /api/v3/surveys/{surveyId}/invites/{inviteId}/revoke**. A survey invite is one entry to a link survey that is answered once, with private Embedded Data, an optional contact, an external reference and an expiry; its link carries only a random token. `link` is returned only to callers who can write; whoever holds the link of an unfinished invite sees the answers given so far and can change them. Deleting a response deletes its invite. A response carries its invite's ID as `inviteId`, never the external reference: to get your own ID onto the response, set an Embedded Data field the survey declares.
+
     **Creatives**: **GET /api/v3/creatives**, **POST /api/v3/creatives**, **GET**, **PATCH** and **DELETE /api/v3/creatives/{creativeId}**, **POST /api/v3/creatives/{creativeId}/archive**, **/restore** and **/duplicate**, **GET /api/v3/creatives/{creativeId}/stats**, and **POST /api/v3/creatives/pause**, which pauses every creative that opens a survey. A creative is a feedback button or a banner the web SDK renders on the customer's site; pressing it opens its Destination, a survey or a link. Writes set the author's `status`; reads add the derived `displayStatus`; `stats` returns its daily Impressions and Clicks.
 
     Creatives needs a self-hosted license that includes it; Formbricks Cloud does not offer it. With one, every operation is available. Without one, a workspace that still has creatives is in **wind-down**: its creatives are no longer shown on sites, and they can only be listed, read (stats included), paused (a PATCH that sets nothing but `status`, or **POST /api/v3/creatives/pause**), closed (the same PATCH) or deleted. A workspace with no creatives has no access at all. Anything not allowed answers **403** `creatives_not_entitled`.
@@ -281,12 +283,16 @@ paths:
           description: Surveys retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -523,17 +529,22 @@ paths:
           description: Survey created successfully
           headers:
             Location:
+              required: true
               schema:
                 type: string
               description: Relative URL of the created survey resource.
               example: /api/v3/surveys/clsv1234567890123456789012
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -638,12 +649,16 @@ paths:
           description: Survey create payload generated successfully. The survey has not been created yet.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -936,12 +951,16 @@ paths:
           description: Validation completed. The survey document may still be invalid.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -1077,12 +1096,16 @@ paths:
           description: Survey retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -1310,12 +1333,16 @@ paths:
           description: Survey updated successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -1364,7 +1391,7 @@ paths:
           description: |-
             Unprocessable Content — the request cannot be processed against stored state. Five cases:
             1. The target survey is archived (soft-deleted) and therefore read-only; restore it before editing. The `invalid_params` entry reports `name: archivedAt` with the reason `This survey is archived. Restore it before editing.`
-            2. The patched document passed schema validation but failed a cross-reference check that requires stored state to detect: an undeclared locale key used in content, a duplicate stable id, an immutable element-id change on a published survey, a change to a question code, answer code, question type or option text of a published survey, or the deletion of an option that existed at launch (`immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text`, `immutable_option_deletion`; reverting the survey to `draft` lifts the lock), a dangling logic/jump reference, an invalid media URL, a `distribution.triggers[].actionClassId` referencing an action class that does not exist in the workspace (discover valid ids via `GET /api/v3/action-classes`), or a `targeting.filters` entry that cannot resolve in the workspace — an unknown contact-attribute key or segment, an unsupported person identifier, or an unknown device value. A survey targeted with a shared segment is refused at `name: targeting.filters` when the patch changes its filters: a shared segment is the targeting of every survey that uses it, so only the app edits it. A patch may not add a filter that nests another survey's own (private) targeting segment, and a survey whose own segment another segment nests can't change its filters. An app survey set to any status but `draft` needs a trigger of its own or a non-archived creative that opens it; with neither it is refused at `name: triggers`. The `invalid_params` array pinpoints each issue (e.g. `code: invalid_reference` with the offending `identifier`). A patch that newly *introduces* a forward reference — a recall of an answer not yet given, a logic condition reading a later block, or a `requireAnswer` target that is not in a later block — is refused with `code: misordered_reference`; a survey that already contains one stays patchable, only newly created violations are rejected. A patch that newly *introduces* a loop in the conditional logic — jumps, fallbacks and next blocks leading back on themselves, so a respondent could never reach an ending — is refused the same way, reported at the `logic` of each block a new looping step leaves ("Cyclic logic detected in block N"). A survey that already loops stays patchable, and blocks that only lead into a loop are fine.
+            2. The patched document passed schema validation but failed a cross-reference check that requires stored state to detect: an undeclared locale key used in content, a duplicate stable id, an immutable element-id change on a published survey, a change to a question code, answer code, question type or option text of a published survey, or the deletion of an option that existed at launch (`immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text`, `immutable_option_deletion`; reverting the survey to `draft` lifts the lock), a change to the order of a date question once the survey has responses (`immutable_date_format`), a dangling logic/jump reference, an invalid media URL, a `distribution.triggers[].actionClassId` referencing an action class that does not exist in the workspace (discover valid ids via `GET /api/v3/action-classes`), or a `targeting.filters` entry that cannot resolve in the workspace — an unknown contact-attribute key or segment, an unsupported person identifier, or an unknown device value. A survey targeted with a shared segment is refused at `name: targeting.filters` when the patch changes its filters: a shared segment is the targeting of every survey that uses it, so only the app edits it. A patch may not add a filter that nests another survey's own (private) targeting segment, and a survey whose own segment another segment nests can't change its filters. An app survey set to any status but `draft` needs a trigger of its own or a non-archived creative that opens it; with neither it is refused at `name: triggers`. The `invalid_params` array pinpoints each issue (e.g. `code: invalid_reference` with the offending `identifier`). A patch that newly *introduces* a forward reference — a recall of an answer not yet given, a logic condition reading a later block, or a `requireAnswer` target that is not in a later block — is refused with `code: misordered_reference`; a survey that already contains one stays patchable, only newly created violations are rejected. A patch that newly *introduces* a loop in the conditional logic — jumps, fallbacks and next blocks leading back on themselves, so a respondent could never reach an ending — is refused the same way, reported at the `logic` of each block a new looping step leaves ("Cyclic logic detected in block N"). A survey that already loops stays patchable, and blocks that only lead into a loop are fine.
 
             3. A server-owned field was echoed back with a different value — `code: read_only_field`, with the submitted value in `identifier`. Sending the value `GET` returned is always a no-op.
 
@@ -1432,12 +1459,16 @@ paths:
           description: Survey deleted successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
         '400':
           $ref: '#/components/responses/V3BadRequest'
@@ -1524,12 +1555,16 @@ paths:
           description: Blocks updated; returns the full survey resource.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -1566,7 +1601,7 @@ paths:
           description: |
             The request is well-formed but could not be applied. `invalid_params[].name` points at the operation that failed — `ops.<i>.…` — including for problems found while validating the resulting document. The one exception is a block the request did not touch: those are reported at `blocks.<i>`, where `<i>` is the block's index in the stored survey — the same index `GET` returns, even when an earlier operation inserted or removed blocks before it — because the problem is in the stored survey rather than in any operation. A `stored_survey_invalid` response uses stored-survey paths throughout for the same reason.
 
-            Common codes: `dangling_reference` (an id that is not on the survey), `duplicate_identifier` (inserting an id that already exists), `missing_required_field` (an inserted block whose `id` is present but empty — omitting `id` entirely is fine, the server generates one), `immutable_identifier` (`block.id` contradicting the op's `id`), `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text` and `immutable_option_deletion` (an op that would change a code, a question type or option text of a published survey, or delete an option that existed at launch), and `stored_survey_invalid` when the stored survey itself fails the document contract. The edit is also refused when it newly *introduces* a loop in the conditional logic — jumps, fallbacks and next blocks leading back on themselves, so a respondent could never reach an ending — reported at the `logic` of each block a new looping step leaves. A survey that already loops stays editable.
+            Common codes: `dangling_reference` (an id that is not on the survey), `duplicate_identifier` (inserting an id that already exists), `missing_required_field` (an inserted block whose `id` is present but empty — omitting `id` entirely is fine, the server generates one), `immutable_identifier` (`block.id` contradicting the op's `id`), `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text` and `immutable_option_deletion` (an op that would change a code, a question type or option text of a published survey, or delete an option that existed at launch), `immutable_date_format` (an op that would change the order of a date question once the survey has responses), and `stored_survey_invalid` when the stored survey itself fails the document contract. The edit is also refused when it newly *introduces* a loop in the conditional logic — jumps, fallbacks and next blocks leading back on themselves, so a respondent could never reach an ending — reported at the `logic` of each block a new looping step leaves. A survey that already loops stays editable.
           content:
             application/problem+json:
               schema:
@@ -1647,12 +1682,16 @@ paths:
           description: Order applied (or already matching); returns the full survey resource.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -1740,12 +1779,16 @@ paths:
           description: Survey archived successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -1821,12 +1864,16 @@ paths:
           description: Survey restored successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -1906,12 +1953,16 @@ paths:
           description: Visibility state retrieved
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -2069,12 +2120,16 @@ paths:
           description: Visibility changed, or already at the requested value
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -2142,6 +2197,528 @@ paths:
         - sessionAuth: []
         - apiKeyAuth: []
         - bearerAuth: []
+  /api/v3/surveys/{surveyId}/invites:
+    get:
+      operationId: getSurveyInvitesV3
+      summary: List survey invites
+      description: |
+        Lists a survey's invites, newest first. Needs what reading the survey's responses needs. `link` is returned only to a caller who can write (see `SurveyInvite`); a caller who can only read gets `link: null`.
+
+        **Filters.** `filter[status][in]` takes one or more statuses; `expired` depends on the current time, so an invite can change status between two pages. `filter[externalReference][in]` takes up to **100** exact, case-sensitive values (**422** over it); repeat the parameter for each value, because a reference may itself contain a comma. `contactId` and `workflowId` take one ID each. After a workflow is deleted, the `workflowId` filter no longer finds its invites.
+
+        **Pagination is keyset** on the creation time and `id`. The `cursor` is opaque and bound to the sort order and the filters it was issued for; changing either answers **400**. `meta.nextCursor` being `null` is the only end-of-collection signal. `includeTotalCount=true` adds the total in `meta.totalCount`; it is off by default.
+      tags:
+        - V3 Survey Invites
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 250
+            default: 50
+          description: Page size. A value above the maximum is rejected with **400**.
+        - $ref: '#/components/parameters/CursorQuery'
+        - in: query
+          name: filter[status][in]
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/SurveyInviteStatus'
+          style: form
+          explode: true
+          description: Statuses to include. Repeat the parameter or use comma-separated values.
+        - in: query
+          name: filter[externalReference][in]
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: true
+          description: External references to include, matched exactly. Repeat the parameter for each value; commas are part of the value. At most 100 values (**422** over it).
+        - in: query
+          name: contactId
+          schema:
+            type: string
+            format: cuid2
+          description: Only the invites of this contact.
+        - in: query
+          name: workflowId
+          schema:
+            type: string
+            format: cuid2
+          description: Only the invites this workflow made.
+        - $ref: '#/components/parameters/CreatedAtGteQuery'
+        - $ref: '#/components/parameters/CreatedAtGtQuery'
+        - $ref: '#/components/parameters/CreatedAtLteQuery'
+        - $ref: '#/components/parameters/CreatedAtLtQuery'
+        - in: query
+          name: sortBy
+          schema:
+            type: string
+            enum:
+              - '-createdAt'
+              - createdAt
+            default: '-createdAt'
+          description: '`-createdAt` newest first, `createdAt` oldest first. The `cursor` is bound to it.'
+        - in: query
+          name: includeTotalCount
+          schema:
+            type: boolean
+            default: false
+          description: Adds the number of invites matching the filters, across all pages, as `meta.totalCount`.
+      responses:
+        '200':
+          description: Survey invites retrieved successfully
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SurveyInvite'
+                  meta:
+                    $ref: '#/components/schemas/CountedListMeta'
+              examples:
+                page:
+                  summary: One page, read by a caller who can write
+                  value:
+                    data:
+                      - id: clin1234567890123456789012
+                        surveyId: clsv1234567890123456789012
+                        status: opened
+                        link: https://app.formbricks.com/i/Q8xT2mVb7LpZ4nRc9KdWfA
+                        externalReference: order-10442
+                        embeddedData:
+                          agent: Dana
+                          orderValue: 129.5
+                        contactId: null
+                        expiresAt: '2026-12-18T09:00:00.000Z'
+                        openedAt: '2026-12-04T10:12:00.000Z'
+                        startedAt: null
+                        completedAt: null
+                        revokedAt: null
+                        source: api
+                        workflowId: null
+                        createdAt: '2026-12-04T09:00:00.000Z'
+                        updatedAt: '2026-12-04T10:12:00.000Z'
+                    meta:
+                      limit: 50
+                      nextCursor: null
+                      totalCount: null
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    post:
+      operationId: createSurveyInvitesV3
+      summary: Create survey invites
+      description: |
+        Makes 1 to 1,000 invites for a link survey, each with its own link, in one transaction: every row is checked before any is written, and one bad row refuses the call with **422**, names each bad row by its position (at most 50 are named) and makes nothing. Making an invite sends nothing; deliver each `link` yourself. Needs write on the workspace and on the survey.
+
+        **The same external reference again.** A survey has at most one invite per `externalReference`. When a row's reference already has an invite, that invite comes back unchanged and the row's other values are ignored; `created` says which rows this call made. The call answers **201** when it made at least one invite and **200** when every row already existed, also when two calls with the same reference arrive together. A revoked invite keeps its reference. A row without a reference always makes a new invite. No `Idempotency-Key` header is read.
+
+        **Survey.** Only link surveys take invites: an app survey answers **422**. A draft, in progress, paused or completed survey takes them; an archived one answers **409** `survey_archived`.
+
+        **Contact.** A call in which any row names a `contact` needs the contacts licence and answers **403** without it, before the rows are checked. Rows without a contact need no licence.
+
+        **Rate limit.** Counted per API key or user, apart from the caller's other calls: 600 calls and 60,000 invites a minute. A call over either answers **429** with `Retry-After` and makes nothing.
+      tags:
+        - V3 Survey Invites
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSurveyInvitesRequest'
+            examples:
+              oneOrder:
+                summary: One invite for one delivered order
+                value:
+                  invites:
+                    - externalReference: order-10442
+                      embeddedData:
+                        agent: Dana
+                        orderValue: 129.5
+                      expiresAt: '2026-12-18T09:00:00.000Z'
+      responses:
+        '200':
+          description: Every row's external reference already had an invite; nothing was made.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CreatedSurveyInvite'
+        '201':
+          description: At least one invite was made.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CreatedSurveyInvite'
+              examples:
+                made:
+                  summary: The invite this call made
+                  value:
+                    data:
+                      - id: clin1234567890123456789012
+                        surveyId: clsv1234567890123456789012
+                        status: created
+                        link: https://app.formbricks.com/i/Q8xT2mVb7LpZ4nRc9KdWfA
+                        externalReference: order-10442
+                        embeddedData:
+                          agent: Dana
+                          orderValue: 129.5
+                        contactId: null
+                        expiresAt: '2026-12-18T09:00:00.000Z'
+                        openedAt: null
+                        startedAt: null
+                        completedAt: null
+                        revokedAt: null
+                        source: api
+                        workflowId: null
+                        createdAt: '2026-12-04T09:00:00.000Z'
+                        updatedAt: '2026-12-04T09:00:00.000Z'
+                        created: true
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          description: Conflict — the survey is archived (`survey_archived`). Nothing was made.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: Payload Too Large — the request body exceeds the 8 MB limit.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/surveys/{surveyId}/invites/{inviteId}:
+    get:
+      operationId: getSurveyInviteV3
+      summary: Get a survey invite
+      description: Returns one invite. Needs what reading the survey's responses needs. `link` is returned only to a caller who can write (see `SurveyInvite`). An invite of another survey, and an id that does not exist, answer **403**.
+      tags:
+        - V3 Survey Invites
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - $ref: '#/components/parameters/SurveyInviteIdPath'
+      responses:
+        '200':
+          description: Survey invite retrieved successfully
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SurveyInvite'
+              examples:
+                readOnly:
+                  summary: Read by a caller who can only read, so without its link
+                  value:
+                    data:
+                      id: clin1234567890123456789012
+                      surveyId: clsv1234567890123456789012
+                      status: completed
+                      link: null
+                      externalReference: order-10442
+                      embeddedData:
+                        agent: Dana
+                      contactId: null
+                      expiresAt: null
+                      openedAt: '2026-12-04T10:12:00.000Z'
+                      startedAt: '2026-12-04T10:13:00.000Z'
+                      completedAt: '2026-12-04T10:15:00.000Z'
+                      revokedAt: null
+                      source: api
+                      workflowId: null
+                      createdAt: '2026-12-04T09:00:00.000Z'
+                      updatedAt: '2026-12-04T10:15:00.000Z'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    patch:
+      operationId: updateSurveyInviteV3
+      summary: Update a survey invite
+      description: |
+        Changes an invite's Embedded Data and expiry. Needs write on the workspace and on the survey. See `PatchSurveyInviteRequest` for what can change when; anything else answers **409** `invalid_invite_state` with the invite's `status` and the `field` in `details`. Embedded Data is written only while the invite is still unopened, as a condition of the write itself. Between two callers the last write wins per field.
+      tags:
+        - V3 Survey Invites
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - $ref: '#/components/parameters/SurveyInviteIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchSurveyInviteRequest'
+            examples:
+              moveExpiry:
+                summary: Give the invitee more time
+                value:
+                  expiresAt: '2030-01-08T09:00:00.000Z'
+              correctValue:
+                summary: Correct one value and remove another
+                value:
+                  embeddedData:
+                    agent: Sam
+                    orderValue: null
+      responses:
+        '200':
+          description: Survey invite updated
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SurveyInvite'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3InvalidInviteState'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    delete:
+      operationId: deleteSurveyInviteV3
+      summary: Delete a survey invite
+      description: 'Removes an invite that has no response: created, opened, expired or revoked. Works on an archived survey too, and frees the invite''s external reference. An invite that has a response answers **409** `invalid_invite_state`: delete the response instead, and the invite goes with it. Needs write on the workspace and on the survey.'
+      tags:
+        - V3 Survey Invites
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - $ref: '#/components/parameters/SurveyInviteIdPath'
+      responses:
+        '204':
+          description: Survey invite deleted
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3InvalidInviteState'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/surveys/{surveyId}/invites/{inviteId}/revoke:
+    post:
+      operationId: revokeSurveyInviteV3
+      summary: Revoke a survey invite
+      description: 'Ends an invite: its link stops working at once, also for a respondent halfway through, whose next save is refused. Works on a created, opened, started or expired invite; a completed invite answers **409** `invalid_invite_state`. Revoking is final and keeps the external reference taken. A repeat returns the same invite and changes nothing. Takes no body. Needs write on the workspace and on the survey.'
+      tags:
+        - V3 Survey Invites
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - $ref: '#/components/parameters/SurveyInviteIdPath'
+      responses:
+        '200':
+          description: Survey invite revoked
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SurveyInvite'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3InvalidInviteState'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
   /api/v3/responses:
     get:
       operationId: getResponsesV3
@@ -2178,6 +2755,12 @@ paths:
             type: string
             format: cuid2
           description: Optional contact scoping. Returns only responses submitted by this contact.
+        - in: query
+          name: inviteId
+          schema:
+            type: string
+            format: cuid2
+          description: Optional survey invite scoping. Returns only the response submitted through this invite, so at most one. The list rows don't carry `inviteId`; the read of one response does.
         - in: query
           name: includeTotalCount
           schema:
@@ -2234,12 +2817,16 @@ paths:
           description: Responses retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -2446,17 +3033,22 @@ paths:
           description: Response created successfully
           headers:
             Location:
+              required: true
               schema:
                 type: string
               description: Relative URL of the created response.
               example: /api/v3/responses/clrs1234567890123456789012
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -2527,6 +3119,12 @@ paths:
             type: string
             format: cuid2
           description: Optional contact scoping.
+        - in: query
+          name: inviteId
+          schema:
+            type: string
+            format: cuid2
+          description: Optional survey invite scoping. Counts the response submitted through this invite.
         - $ref: '#/components/parameters/CreatedAtGteQuery'
         - $ref: '#/components/parameters/CreatedAtGtQuery'
         - $ref: '#/components/parameters/CreatedAtLteQuery'
@@ -2575,12 +3173,16 @@ paths:
           description: Count retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -2674,12 +3276,16 @@ paths:
           description: Validation completed. A `200` means the check ran, **not** that the payload is valid — read `valid`.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -2774,12 +3380,16 @@ paths:
           description: Batch processed. `deleted` counts the responses actually removed, which may be fewer than the ids submitted.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -2858,12 +3468,16 @@ paths:
           description: Batch processed. `updated` counts the responses in scope that now carry the requested outcome, which may be fewer than the ids submitted.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -2905,7 +3519,7 @@ paths:
       operationId: getResponseV3
       summary: Get a response
       description: |
-        Returns one response in the detailed view — everything the list view carries, plus `contact`, `displayId`, `singleUseId`, and the stored answer map `data`.
+        Returns one response in the detailed view — everything the list view carries, plus `contact`, `displayId`, `singleUseId`, `inviteId`, and the stored answer map `data`.
 
         The workspace is resolved from the response itself, so the caller cannot choose which scope it is authorized against and no `workspaceId` parameter is accepted. An unknown or inaccessible `responseId` answers **403**, not **404**, so response ids cannot be probed for existence.
 
@@ -2921,12 +3535,16 @@ paths:
           description: Response retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -3062,6 +3680,7 @@ paths:
                         userId: u_123
                       displayId: cldp1234567890123456789012
                       singleUseId: null
+                      inviteId: clin1234567890123456789012
                       data:
                         satisfaction: 4
                         signup_date: '2026-05-14'
@@ -3112,6 +3731,7 @@ paths:
                       contact: null
                       displayId: null
                       singleUseId: null
+                      inviteId: null
                       data:
                         cta_intro: clicked
         '400':
@@ -3181,12 +3801,16 @@ paths:
           description: Response updated successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -3234,7 +3858,7 @@ paths:
       description: |
         Permanently deletes a response. Requires `manage` access; the workspace is resolved from the response, and an unknown or inaccessible `responseId` answers **403**.
 
-        Deletion cascades to any files uploaded with the response, which are removed from storage after the row is committed. No `responseDeleted` webhook is emitted — no such trigger exists.
+        Deletion cascades to any files uploaded with the response, which are removed from storage after the row is committed. No `responseDeleted` webhook is emitted — no such trigger exists. A response that came from a survey invite (`inviteId` set) takes its invite with it: the invite's link stops working, and its external reference is free again.
 
         **The Hub copy is not removed.** A submission forwarded to the Hub stays there and stays searchable through the feedback-record endpoints after this returns 204. That cascade is ENG-2855 and lands after the Hub release; until then, an erasure workflow has to delete the feedback record itself. Stated because a caller cannot cheaply verify deletion semantics on a destructive endpoint.
       tags:
@@ -3246,12 +3870,16 @@ paths:
           description: Response deleted successfully. No body.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
         '400':
           $ref: '#/components/responses/V3BadRequest'
@@ -3333,12 +3961,16 @@ paths:
           description: Workflows retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -3437,14 +4069,19 @@ paths:
           description: Workflow created successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
             Location:
+              required: true
               schema:
                 type: string
               example: /api/v3/workflows/clworkflow000000000000000
@@ -3530,6 +4167,7 @@ paths:
               enum:
                 - response.completed
                 - webhook
+                - schedule
           style: form
           explode: true
           description: |
@@ -3546,12 +4184,16 @@ paths:
           description: Workflow runs retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -3605,12 +4247,16 @@ paths:
           description: Workflow run retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -3651,12 +4297,16 @@ paths:
           description: Workflow retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -3712,12 +4362,16 @@ paths:
           description: Workflow updated successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -3738,12 +4392,16 @@ paths:
           description: Conflict — a round-tripped `updatedAt` did not match the stored workflow, so it changed since your read. None of the request's fields were written. A new secret header value it sent can already be stored only when another write landed after this request had begun writing (between its guarded claim of the workflow and its content write). Re-read the workflow and retry.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -3782,12 +4440,16 @@ paths:
           description: Workflow deleted successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
         '400':
           $ref: '#/components/responses/V3BadRequest'
@@ -3827,14 +4489,19 @@ paths:
           description: Workflow duplicated successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
             Location:
+              required: true
               schema:
                 type: string
               example: /api/v3/workflows/clworkflowcopy000000000
@@ -3876,7 +4543,7 @@ paths:
         reachable from the trigger, only Scope 1 node types are present, the referenced survey
         and ending cards still exist, a Webhook trigger has its expected payload, and every `send_email` action addressing a *literal* email address
         targets someone who can access this workspace (an element-id `to` resolves to the respondent's own
-        address and is exempt), every `send_email` survey link points to a link survey in this workspace, a step with a Variable recipient has a fixed subject and body, and every stored secret header value of an HTTP request step was set for the origin its URL now has (a step moved to another host needs its secret values set again) — and then snapshots an immutable workflow version. Runs
+        address and is exempt), a link whose target holds a Variable targets a Create survey invite step's link and nothing else, a step with a Variable recipient has a fixed subject and a body that inserts nothing but Create survey invite links (whose link parameters then take no step's output), and every stored secret header value of an HTTP request step was set for the origin its URL now has (a step moved to another host needs its secret values set again) — and then snapshots an immutable workflow version. Runs
         reference that snapshot via `workflowVersionId`, so later draft edits never change what an
         enabled workflow executes. Validation failures return **422** with code
         `workflow_not_executable` and structured `invalid_params`; calling enable in a state other
@@ -4009,9 +4676,9 @@ paths:
       operationId: testWorkflowV3
       summary: Dry-run (validate) a workflow
       description: |
-        Validates a workflow without running it or causing any side effect. It checks that the workflow's current definition is executable, that the trigger's referenced survey and ending cards still exist in the workspace, and that every `send_email` action addressing a *literal* email address targets someone who can access this workspace, and that every `send_email` survey link points to a link survey in this workspace. **No** workflow run is created and **no** email or webhook is sent.
+        Validates a workflow without running it or causing any side effect. It checks that the workflow's current definition is executable, that the trigger's referenced survey and ending cards still exist in the workspace, and that every `send_email` action addressing a *literal* email address targets someone who can access this workspace. **No** workflow run is created and **no** email or webhook is sent.
 
-        The response is always `200` with `{ data: { workflowId, ok, problems, warnings } }`. `data.ok` is `true` when the workflow would execute; otherwise `data.problems` lists every issue found — each with a machine-readable `code` and the offending `field` — so they can be fixed in a single pass. `data.warnings` lists things that don't stop a run, such as survey link Embedded Data keys the linked survey doesn't accept.
+        The response is always `200` with `{ data: { workflowId, ok, problems } }`. `data.ok` is `true` when the workflow would execute; otherwise `data.problems` lists every issue found — each with a machine-readable `code` and the offending `field` — so they can be fixed in a single pass.
 
         Drafts are testable — validating the setup before going live is the point of a dry run. Only an `archived` workflow is rejected, with **422** and code `invalid_workflow_state`.
       tags:
@@ -4024,12 +4691,16 @@ paths:
             Validation result. The request succeeded; inspect `data.ok` to see whether the workflow is ready, and `data.problems` for any issues.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4048,18 +4719,6 @@ paths:
                       workflowId: clworkflow0000000000000000
                       ok: true
                       problems: []
-                      warnings: []
-                surveyLinkKeyNotAccepted:
-                  summary: Ready, but the linked survey drops one Embedded Data key
-                  value:
-                    data:
-                      workflowId: clworkflow0000000000000000
-                      ok: true
-                      problems: []
-                      warnings:
-                        - code: survey_link_key_not_accepted
-                          field: definition.nodes.0.config.surveyLink.embeddedData.1.key
-                          message: The linked survey has no passed-in Embedded Data field call_id, so the link leaves it off. Add the field to the survey to keep this value.
                 problems:
                   summary: Workflow has unresolved trigger references
                   value:
@@ -4073,7 +4732,6 @@ paths:
                         - code: ending_card_not_found
                           field: definition.trigger.config.endingCardIds
                           message: Ending card clending000000000000000000 does not exist on the survey.
-                      warnings: []
                 recipientNotAllowed:
                   summary: A send_email action addresses a literal recipient without workspace access
                   value:
@@ -4084,7 +4742,6 @@ paths:
                         - code: recipient_not_allowed
                           field: definition.nodes.config.to
                           message: Recipient outsider@external.example cannot access this workspace. A send_email action may only address someone with access to this workspace or a respondent field.
-                      warnings: []
         '401':
           $ref: '#/components/responses/V3Unauthorized'
         '403':
@@ -4118,12 +4775,16 @@ paths:
           description: The Webhook Secret URL, last call and expected payload.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4167,12 +4828,16 @@ paths:
           description: The new Webhook Secret URL, last call and expected payload.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4270,6 +4935,7 @@ paths:
           description: Unknown workflow, archived workflow, or a wrong or regenerated token. Identical in every case.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
@@ -4281,6 +4947,7 @@ paths:
           description: The body is over 100 KB.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
@@ -4292,6 +4959,7 @@ paths:
           description: The body is not `application/json`.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
@@ -4336,12 +5004,16 @@ paths:
           description: The expected payload and its Variables.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4362,6 +5034,7 @@ paths:
           description: The payload is over 100 KB.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
@@ -4413,12 +5086,16 @@ paths:
           description: The request that was sent and the answer it got.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4439,6 +5116,7 @@ paths:
           description: The workflow has no HTTP request step with this id.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
@@ -4494,12 +5172,16 @@ paths:
           description: The expected response body and its Variables.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4520,6 +5202,7 @@ paths:
           description: The workflow has no HTTP request step with this id.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
@@ -4531,6 +5214,7 @@ paths:
           description: The body is over 100 KB.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
@@ -4574,16 +5258,21 @@ paths:
           description: The finished Test run.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Location:
+              required: true
               schema:
                 type: string
               description: The run's address, `/api/v3/workflows/runs/{runId}`.
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4604,6 +5293,7 @@ paths:
           description: The test payload is over 100 KB.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
@@ -4659,12 +5349,16 @@ paths:
           description: A page of charts
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4715,14 +5409,19 @@ paths:
           description: Chart created
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
             Location:
+              required: true
               schema:
                 type: string
               example: /api/v3/charts/clchart000000000000000001
@@ -4774,12 +5473,16 @@ paths:
           description: Field catalog
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4841,12 +5544,16 @@ paths:
           description: The field's values, in ascending order
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4914,12 +5621,16 @@ paths:
           description: The chart's rows
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4965,12 +5676,16 @@ paths:
           description: The chart
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5021,12 +5736,16 @@ paths:
           description: The updated chart
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5083,12 +5802,16 @@ paths:
           description: 'Conflict (`code: chart_in_use`) — the chart is on at least one dashboard, so nothing was deleted. `details.dashboards` lists them as `{ id, name }`.'
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -5160,12 +5883,16 @@ paths:
           description: The chart's rows
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5221,14 +5948,19 @@ paths:
           description: The copy
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
             Location:
+              required: true
               schema:
                 type: string
               example: /api/v3/charts/clchart000000000000000002
@@ -5303,12 +6035,16 @@ paths:
           description: A page of dashboards
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5357,14 +6093,19 @@ paths:
           description: Dashboard created
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
             Location:
+              required: true
               schema:
                 type: string
               example: /api/v3/dashboards/cldash00000000000000000001
@@ -5415,12 +6156,16 @@ paths:
           description: The dashboard
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5467,12 +6212,16 @@ paths:
           description: The renamed dashboard
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5535,12 +6284,16 @@ paths:
           description: The saved dashboard
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5561,12 +6314,16 @@ paths:
           description: 'Conflict — the dashboard changed since your read, the name is already used in the workspace, a chart appears twice on one page, or new widgets would take the dashboard past 250 widgets. Nothing was written. For a changed dashboard, `details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`: read it again and retry.'
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -5643,14 +6400,19 @@ paths:
           description: The copy
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
             Location:
+              required: true
               schema:
                 type: string
               example: /api/v3/dashboards/cldash00000000000000000002
@@ -5703,14 +6465,19 @@ paths:
           description: The new page
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
             Location:
+              required: true
               schema:
                 type: string
               example: /api/v3/dashboards/cldash00000000000000000001/pages/clpage0000000000000000001
@@ -5767,12 +6534,16 @@ paths:
           description: The updated page
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5859,14 +6630,19 @@ paths:
           description: The new widget
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
             Location:
+              required: true
               schema:
                 type: string
               example: /api/v3/dashboards/cldash00000000000000000001/widgets/clwidget000000000000000001
@@ -5915,12 +6691,16 @@ paths:
           description: The widget
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5970,12 +6750,16 @@ paths:
           description: The updated widget
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -6075,12 +6859,16 @@ paths:
           description: The chart's rows, narrowed by the dashboard date range and the picks
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -6101,12 +6889,16 @@ paths:
           description: Not Found — the chart is not a widget on this dashboard. Answered only to a caller who may read the dashboard.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -6124,12 +6916,16 @@ paths:
           description: The picks or date range are not valid, the saved chart no longer passes the chart query validator, or a limit is exceeded.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -6220,12 +7016,16 @@ paths:
           description: The filter's values
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -6246,12 +7046,16 @@ paths:
           description: The filter has no value list, the picks or date range are not valid, or a limit is exceeded.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -6334,12 +7138,16 @@ paths:
           description: The dashboard's embedded-data filter fields
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -6425,12 +7233,16 @@ paths:
           description: Creatives retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -6587,16 +7399,21 @@ paths:
           description: Creative created
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Location:
+              required: true
               schema:
                 type: string
               description: URL of the new creative.
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -6714,12 +7531,16 @@ paths:
           description: The survey's In progress creatives are paused.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -6767,12 +7588,16 @@ paths:
           description: Creative retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -6923,12 +7748,16 @@ paths:
           description: Creative updated
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -6983,6 +7812,7 @@ paths:
           description: Creative deleted
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
@@ -7014,12 +7844,16 @@ paths:
           description: Creative archived
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7058,12 +7892,16 @@ paths:
           description: Creative restored
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7102,16 +7940,21 @@ paths:
           description: Copy created
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Location:
+              required: true
               schema:
                 type: string
               description: URL of the copy.
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7175,12 +8018,16 @@ paths:
           description: Counts retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7313,12 +8160,16 @@ paths:
           description: Action classes retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7444,12 +8295,16 @@ paths:
           description: Contact attribute keys retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7574,12 +8429,16 @@ paths:
           description: Contacts retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7656,12 +8515,16 @@ paths:
           description: Values retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7773,12 +8636,16 @@ paths:
           description: Segments retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7834,12 +8701,16 @@ paths:
           description: Tags retrieved successfully
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -8156,12 +9027,16 @@ paths:
           description: Workspace custom CSS
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -8232,12 +9107,16 @@ paths:
           description: Workspace custom CSS saved (or unchanged)
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -8397,12 +9276,16 @@ paths:
           description: Not Found — the kit was deleted after the request checked it. A kit that is not one of the organization's answers **422** instead.
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -8501,9 +9384,22 @@ paths:
           description: The created kit
           headers:
             Location:
+              required: true
               schema:
                 type: string
               description: The kit's URL.
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
           content:
             application/json:
               schema:
@@ -8737,6 +9633,7 @@ paths:
           description: The created key
           headers:
             Location:
+              required: true
               schema:
                 type: string
               description: The key's URL
@@ -9019,12 +9916,16 @@ paths:
           description: 'Conflict (`code: conflict`). A matched member or invite was removed while the batch was being applied, so nothing was saved. Retry the request; the removed email is then reported as `unknown_email`.'
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -9118,12 +10019,16 @@ paths:
           description: 'Conflict — the dataset changed since the `expectedUpdatedAt` sent, so nothing was written. `details.currentUpdatedAt` holds the current one. Retrying with the same `expectedUpdatedAt` fails again: read the access again, reconcile your changes with its conditions, and retry with its `updatedAt`.'
           headers:
             X-Request-Id:
+              required: true
               schema:
                 type: string
               description: Request correlation ID
             Cache-Control:
+              required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -10867,6 +11772,12 @@ components:
             validation:
               $ref: '#/components/schemas/SurveyValidation'
       unevaluatedProperties: false
+    SurveyDateDisplayType:
+      type: string
+      description: How respondents pick the date. `calendar` (the default when absent) shows a calendar grid; `dropdowns` shows Day, Month and Year selects in the order `format` gives.
+      enum:
+        - calendar
+        - dropdowns
     SurveyDateElement:
       allOf:
         - $ref: '#/components/schemas/SurveyElementBase'
@@ -10888,6 +11799,8 @@ components:
                 - M-d-y
                 - d-M-y
                 - y-M-d
+            displayType:
+              $ref: '#/components/schemas/SurveyDateDisplayType'
             validation:
               $ref: '#/components/schemas/SurveyValidation'
       unevaluatedProperties: false
@@ -11609,7 +12522,7 @@ components:
       description: |
         Hidden fields, sometimes called embedded data in other survey products. Field ids are stable public identifiers and may be referenced by logic, recall, quotas, integrations, and response data.
 
-        **Naming rule for new field ids** — the same rule the survey editor applies (ENG-2539): a new id must start with a lowercase letter and then contain only lowercase letters, numbers and underscores (`^[a-z][a-z0-9_]*$`), and must not take a reserved name. Reserved are the link-survey system params and internal ids — `userId`, `source`, `suid`, `end`, `start`, `welcomeCard`, `hidden`, `verifiedEmail`, `multiLanguage`, `embed`, `verify`, `suToken`, `lang`, `preview`, `startAt`, `skipPrefilled`, `offlineSupport` (matched case-insensitively) — and the names of auto-captured system fields, which every survey can already read without declaring them: `source`, `url`, `country`, `latitude`, `longitude`, `action`, `browser`, `os`, `deviceType`, `ipAddress`, `finished`, `language`, `locale`, `responseId`, `surveyId`, `durationSeconds`, `startedAt`, `finishedAt`, `pagePath`, `pageReferrer`, `utmSource`, `utmMedium`, `utmCampaign`, `utmTerm`, `utmContent`, `screenWidth`, `screenHeight`, `viewportWidth`, `viewportHeight`, `timezone`, `visitPagesViewed`, `visitUniquePagesViewed`, `visitTimeOnSite`, `visitEntryReferrer`, `visitUrls`, `openedByCreativeId`, `openedByCreativeName`.
+        **Naming rule for new field ids** — the same rule the survey editor applies (ENG-2539): a new id must start with a lowercase letter and then contain only lowercase letters, numbers and underscores (`^[a-z][a-z0-9_]*$`), and must not take a reserved name. Reserved are the link-survey system params and internal ids — `userId`, `source`, `suid`, `end`, `start`, `welcomeCard`, `hidden`, `verifiedEmail`, `multiLanguage`, `embed`, `verify`, `suToken`, `lang`, `preview`, `startAt`, `skipPrefilled`, `offlineSupport` (matched case-insensitively) — and the names of auto-captured system fields, which every survey can already read without declaring them: `source`, `url`, `country`, `latitude`, `longitude`, `action`, `browser`, `os`, `deviceType`, `ipAddress`, `finished`, `language`, `locale`, `responseId`, `surveyId`, `durationSeconds`, `startedAt`, `finishedAt`, `pagePath`, `pageReferrer`, `utmSource`, `utmMedium`, `utmCampaign`, `utmTerm`, `utmContent`, `screenWidth`, `screenHeight`, `viewportWidth`, `viewportHeight`, `timezone`, `visitPagesViewed`, `visitUniquePagesViewed`, `visitTimeOnSite`, `visitEntryReferrer`, `visitUrls`, `openedByCreativeId`, `openedByCreativeName`, `inviteId`; and `contactId` and `responseLink`, which workflows read from every response.
 
         **Ids a survey already declares are grandfathered**: they always load, and re-sending the survey unchanged never fails validation — only *adding* such a name as a new field is refused. Deleting a grandfathered field spends the reprieve: once it is gone from the saved survey, the name can no longer be re-added. Note this means re-creating a survey from an exported document can fail with a 400 when the export declares a name the rule refuses; rename the field in the payload before importing. The `pattern` below describes what stored surveys may hold (the pre-existing lenient charset), not what a new id may look like.
       required:
@@ -12572,6 +13485,7 @@ components:
             - file_unreadable
             - forbidden_identifier
             - immutable_answer_code
+            - immutable_date_format
             - immutable_identifier
             - immutable_option_deletion
             - immutable_option_text
@@ -12597,6 +13511,8 @@ components:
             `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text` and `immutable_option_deletion` come from the published-survey lock: once a survey has left `draft` (`inProgress`, `paused` or `completed`; a scheduled survey is `paused`), question codes, answer codes, question types and option text in every language are locked, and an option, matrix row or matrix column that existed when the survey was published cannot be deleted. `name` points at the offending field (at the option list for a deletion) and `identifier` is the option id, or the element id when the option is not the subject. Adding questions and options is still allowed. An option text listed in the PATCH body's `unlockedOptionTexts` may change.
 
             `reused_option_text`: on a published survey, an option was given a text that another option of the same list has, or had before it was changed, in that language. Answers are stored as the text the respondent saw, so one answer would match both options. `name` points at the text and `identifier` is the option id.
+
+            `immutable_date_format`: once a survey has responses, in any status, the order (`format`) of a date question it already stored cannot change, because earlier answers are read in that order. `name` points at the question's `format` and `identifier` is the element id. The display type can still change.
 
             `limit_exceeded`: the field is well formed but past a limit the operation states, which `reason` names together with what to change. Chart queries use it for a date range that spans more time buckets than its granularity allows; a survey PATCH uses it for an option text changed more often than a published survey keeps earlier texts for.
 
@@ -12685,6 +13601,7 @@ components:
             - dashboards_plan_required
             - forbidden
             - internal_server_error
+            - invalid_invite_state
             - invalid_workflow_state
             - member_attribute_key_in_use
             - member_attributes_plan_required
@@ -12694,6 +13611,7 @@ components:
             - projection_pending
             - service_unavailable
             - stored_survey_invalid
+            - survey_archived
             - survey_has_linked_creatives
             - survey_not_workspace_visible
             - too_many_requests
@@ -12790,7 +13708,7 @@ components:
           type: string
           pattern: ^[a-z][a-z0-9_]*$
           description: |
-            Unique variable name. Must start with a lowercase letter, then lowercase letters, numbers and underscores only — the same rule as new hidden-field ids (this schema is create-only, so no grandfathered name validates against it). Reserved names are refused: `userId`, `source`, `suid`, `end`, `start`, `welcomeCard`, `hidden`, `verifiedEmail`, `multiLanguage`, `embed`, `verify`, `suToken`, `lang`, `preview`, `startAt`, `skipPrefilled`, `offlineSupport`, and the auto-captured system field names `source`, `url`, `country`, `latitude`, `longitude`, `action`, `browser`, `os`, `deviceType`, `ipAddress`, `finished`, `language`, `locale`, `responseId`, `surveyId`, `durationSeconds`, `startedAt`, `finishedAt`, `pagePath`, `pageReferrer`, `utmSource`, `utmMedium`, `utmCampaign`, `utmTerm`, `utmContent`, `screenWidth`, `screenHeight`, `viewportWidth`, `viewportHeight`, `timezone`, `visitPagesViewed`, `visitUniquePagesViewed`, `visitTimeOnSite`, `visitEntryReferrer`, `visitUrls`, `openedByCreativeId`, `openedByCreativeName`.
+            Unique variable name. Must start with a lowercase letter, then lowercase letters, numbers and underscores only — the same rule as new hidden-field ids (this schema is create-only, so no grandfathered name validates against it). Reserved names are refused: `userId`, `source`, `suid`, `end`, `start`, `welcomeCard`, `hidden`, `verifiedEmail`, `multiLanguage`, `embed`, `verify`, `suToken`, `lang`, `preview`, `startAt`, `skipPrefilled`, `offlineSupport`, and the auto-captured system field names `source`, `url`, `country`, `latitude`, `longitude`, `action`, `browser`, `os`, `deviceType`, `ipAddress`, `finished`, `language`, `locale`, `responseId`, `surveyId`, `durationSeconds`, `startedAt`, `finishedAt`, `pagePath`, `pageReferrer`, `utmSource`, `utmMedium`, `utmCampaign`, `utmTerm`, `utmContent`, `screenWidth`, `screenHeight`, `viewportWidth`, `viewportHeight`, `timezone`, `visitPagesViewed`, `visitUniquePagesViewed`, `visitTimeOnSite`, `visitEntryReferrer`, `visitUrls`, `openedByCreativeId`, `openedByCreativeName`, `inviteId`, and `contactId` and `responseLink`, which workflows read from every response.
         type:
           type: string
           enum:
@@ -12814,7 +13732,7 @@ components:
           type: string
           pattern: ^[a-z][a-z0-9_]*$
           description: |
-            Unique variable name. Must start with a lowercase letter, then lowercase letters, numbers and underscores only — the same rule as new hidden-field ids (this schema is create-only, so no grandfathered name validates against it). Reserved names are refused: `userId`, `source`, `suid`, `end`, `start`, `welcomeCard`, `hidden`, `verifiedEmail`, `multiLanguage`, `embed`, `verify`, `suToken`, `lang`, `preview`, `startAt`, `skipPrefilled`, `offlineSupport`, and the auto-captured system field names `source`, `url`, `country`, `latitude`, `longitude`, `action`, `browser`, `os`, `deviceType`, `ipAddress`, `finished`, `language`, `locale`, `responseId`, `surveyId`, `durationSeconds`, `startedAt`, `finishedAt`, `pagePath`, `pageReferrer`, `utmSource`, `utmMedium`, `utmCampaign`, `utmTerm`, `utmContent`, `screenWidth`, `screenHeight`, `viewportWidth`, `viewportHeight`, `timezone`, `visitPagesViewed`, `visitUniquePagesViewed`, `visitTimeOnSite`, `visitEntryReferrer`, `visitUrls`, `openedByCreativeId`, `openedByCreativeName`.
+            Unique variable name. Must start with a lowercase letter, then lowercase letters, numbers and underscores only — the same rule as new hidden-field ids (this schema is create-only, so no grandfathered name validates against it). Reserved names are refused: `userId`, `source`, `suid`, `end`, `start`, `welcomeCard`, `hidden`, `verifiedEmail`, `multiLanguage`, `embed`, `verify`, `suToken`, `lang`, `preview`, `startAt`, `skipPrefilled`, `offlineSupport`, and the auto-captured system field names `source`, `url`, `country`, `latitude`, `longitude`, `action`, `browser`, `os`, `deviceType`, `ipAddress`, `finished`, `language`, `locale`, `responseId`, `surveyId`, `durationSeconds`, `startedAt`, `finishedAt`, `pagePath`, `pageReferrer`, `utmSource`, `utmMedium`, `utmCampaign`, `utmTerm`, `utmContent`, `screenWidth`, `screenHeight`, `viewportWidth`, `viewportHeight`, `timezone`, `visitPagesViewed`, `visitUniquePagesViewed`, `visitTimeOnSite`, `visitEntryReferrer`, `visitUrls`, `openedByCreativeId`, `openedByCreativeName`, `inviteId`, and `contactId` and `responseLink`, which workflows read from every response.
         type:
           type: string
           enum:
@@ -14039,6 +14957,249 @@ components:
                   items:
                     $ref: '#/components/schemas/SurveyVisibilityBlocker'
                   description: The same list `GET …/visibility` returns as `blockers[]`.
+    SurveyInviteStatus:
+      type: string
+      enum:
+        - created
+        - opened
+        - started
+        - completed
+        - expired
+        - revoked
+      description: |
+        Read from the invite's timestamps; when several apply, the first of `completed`, `revoked`, `expired`, `started`, `opened` and `created` is the status. `completed` and `revoked` are final. `expired` is not: moving the expiry later makes the invite answerable again. `expired` depends on the current time, so an invite can change status between two reads without anyone touching it.
+    SurveyInviteEmbeddedData:
+      type: object
+      description: |
+        The invite's Embedded Data, **keyed by field name**, with text, number or boolean values. The values go onto the invite's response and are private: the respondent sees one only where the survey itself shows it (logic, recall, a pre-selected answer).
+
+        On a write, a name must be an Embedded Data field the survey declares; a locked field, a reserved name and a field the survey's logic computes are refused by name with **422**, as is a value that is not a text, number or boolean. The whole map is at most **16 KB** as JSON (**422** over it). On a read, a value whose field was later removed from the survey, or locked, is returned as stored.
+      additionalProperties:
+        oneOf:
+          - type: string
+          - type: number
+          - type: boolean
+    SurveyInviteBase:
+      type: object
+      description: 'The fields every survey invite shape carries. Open on purpose and never a shape by itself: each shape composes it with `allOf` and closes the result with `unevaluatedProperties: false`.'
+      required:
+        - id
+        - surveyId
+        - status
+        - link
+        - externalReference
+        - embeddedData
+        - contactId
+        - expiresAt
+        - openedAt
+        - startedAt
+        - completedAt
+        - revokedAt
+        - source
+        - workflowId
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: cuid2
+        surveyId:
+          type: string
+          format: cuid2
+        status:
+          $ref: '#/components/schemas/SurveyInviteStatus'
+        link:
+          type:
+            - string
+            - 'null'
+          description: |
+            The invite link, `<public domain>/i/<token>`. Built from the current public domain each time it is returned, never stored, and always bare: append link parameters (`lang`, UTM, answer prefill) as an ordinary query string yourself.
+
+            **This one field depends on who asks.** Only a caller who can write gets it: an API key with write on the workspace, a user who can edit the survey, or an MCP grant with write on Invites. A caller who can only read gets `null` and every other field. Whoever holds the link can answer once in the invitee's place, and while the response is unfinished sees the answers given so far and can change them.
+        externalReference:
+          type:
+            - string
+            - 'null'
+          description: The caller's own ID for the occasion (an order, a ticket). At most one invite per survey has it.
+        embeddedData:
+          $ref: '#/components/schemas/SurveyInviteEmbeddedData'
+        contactId:
+          type:
+            - string
+            - 'null'
+          format: cuid2
+          description: The contact the response is tied to.
+        expiresAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        openedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: When a browser first loaded the invite's survey. A plain fetch or a link preview does not count.
+        startedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: When the invite's response was created.
+        completedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: When the invite's response was finished.
+        revokedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        source:
+          type: string
+          enum:
+            - api
+            - workflow
+          description: Where it was made. An invite made over MCP is `api`.
+        workflowId:
+          type:
+            - string
+            - 'null'
+          format: cuid2
+          description: The workflow whose Create survey invite step made it. Emptied when the workflow is deleted.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    SurveyInvite:
+      allOf:
+        - $ref: '#/components/schemas/SurveyInviteBase'
+      unevaluatedProperties: false
+      description: 'A survey invite: one entry to a link survey that is answered once, made for one recipient and one occasion. Making it sends nothing; the caller delivers `link` itself. Never carries the token''s hash or the workspace. There is no `responseId`.'
+    CountedListMeta:
+      allOf:
+        - $ref: '#/components/schemas/ListPaginationMeta'
+        - type: object
+          required:
+            - totalCount
+          properties:
+            totalCount:
+              type:
+                - integer
+                - 'null'
+              minimum: 0
+              description: Total number of items matching the current filters (and search) across all pages. `null` when the request did not ask for it — see the operation's `includeTotalCount` parameter, whose default differs per collection.
+      unevaluatedProperties: false
+      description: A list `meta` carrying pagination and the filtered total. `totalCount` is `required` but nullable, gated on the operation's `includeTotalCount` parameter.
+    SurveyInviteContact:
+      description: 'The contact the invite''s response is tied to, named by exactly one of its ID, email or user ID. Email and user ID are looked up in the workspace''s contact directory. Needs the contacts licence: a call in which any row names a contact answers **403** without it.'
+      oneOf:
+        - type: object
+          title: By ID
+          required:
+            - id
+          additionalProperties: false
+          properties:
+            id:
+              type: string
+              format: cuid2
+        - type: object
+          title: By email
+          required:
+            - email
+          additionalProperties: false
+          properties:
+            email:
+              type: string
+              minLength: 1
+        - type: object
+          title: By user ID
+          required:
+            - userId
+          additionalProperties: false
+          properties:
+            userId:
+              type: string
+              minLength: 1
+    CreateSurveyInviteRow:
+      type: object
+      description: |
+        One invite to make. Every field is optional; an empty row makes an invite with nothing attached.
+      additionalProperties: false
+      properties:
+        externalReference:
+          type: string
+          description: |
+            Your own ID for the occasion (an order, a ticket, a visit), not for the person. 1 to 255 characters, exact and case-sensitive; control characters and leading or trailing spaces are refused with **422**, not trimmed. A survey has at most one invite per reference: when the reference already has one, that invite comes back unchanged with `created: false`. The same reference twice in one call is **422**. Fixed once the invite exists.
+        embeddedData:
+          $ref: '#/components/schemas/SurveyInviteEmbeddedData'
+        contact:
+          $ref: '#/components/schemas/SurveyInviteContact'
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the link stops opening, as a time with an offset. A time that is not later than now is **422**. There is no longest expiry.
+    CreateSurveyInvitesRequest:
+      type: object
+      description: |
+        The rows to make, and one setting for the whole call. The call is all or nothing: every row is checked before any is written, and one bad row refuses the call with **422** naming each bad row by its position (at most 50 are named), and makes no invite.
+
+        **Limits.** At most **1,000** rows (**422** over it; 100 over MCP). The body is at most **8 MB** (**413** over it), and that limit binds first: 1,000 rows with 16 KB of Embedded Data each are about 16 MB, so send rows that large in smaller batches.
+      required:
+        - invites
+      additionalProperties: false
+      properties:
+        invites:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/CreateSurveyInviteRow'
+        onContactNotFound:
+          type: string
+          enum:
+            - reject
+            - createWithoutContact
+          default: reject
+          description: 'What a row whose `contact` matches nobody does, also when the workspace has no contact directory: `reject` fails the row (**422**), `createWithoutContact` makes the invite with `contactId: null`.'
+    CreatedSurveyInvite:
+      allOf:
+        - $ref: '#/components/schemas/SurveyInviteBase'
+        - type: object
+          required:
+            - created
+          properties:
+            created:
+              type: boolean
+              description: 'Whether this call made the invite. `false` when the row''s `externalReference` already had an invite on the survey: that invite is returned unchanged and the row''s other values are ignored.'
+      unevaluatedProperties: false
+      description: One row of the create answer, in the order of the rows sent.
+    PatchSurveyInviteRequest:
+      type: object
+      description: |
+        What to change. Both fields in one call are all or nothing; a field left out stays as it is.
+
+        **What can change when.** `embeddedData` can change while the invite was never opened and is not revoked, also when it has expired. `expiresAt` can change until the invite is completed or revoked. Anything else answers **409** `invalid_invite_state`, naming the invite's status and the field.
+      additionalProperties: false
+      properties:
+        embeddedData:
+          description: 'Merged into the stored values: a named field is set, `null` removes it, and fields left out stay. The same field checks as on create apply (**422**), and the merged map is at most 16 KB. A stored value whose field was since removed from the survey never blocks an update.'
+          type: object
+          additionalProperties:
+            oneOf:
+              - type: string
+              - type: number
+              - type: boolean
+              - type: 'null'
+        expiresAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: The new expiry, as a time with an offset, or `null` to remove it. A time that is not later than now is **422**.
     ResponseNotShown:
       type: object
       additionalProperties: false
@@ -15093,6 +16254,7 @@ components:
             - contact
             - displayId
             - singleUseId
+            - inviteId
             - data
           properties:
             data:
@@ -15119,6 +16281,12 @@ components:
                 - string
                 - 'null'
               description: The single-use link id this response was submitted through, when the survey uses single-use links.
+            inviteId:
+              type:
+                - string
+                - 'null'
+              format: cuid2
+              description: 'The survey invite whose link this response was submitted through, or `null` when it came from no invite. Read the invite with `GET /api/v3/surveys/{surveyId}/invites/{inviteId}`. It is the only fact about the invite a response carries: to get your own ID onto the response, declare an Embedded Data field and set it on the invite. Deleting the response also deletes its invite. Present on the detailed view only; filter the list by `inviteId` to find an invite''s response.'
       unevaluatedProperties: false
       description: |
         A survey response in the detailed view, as returned by `GET /api/v3/responses/{responseId}` and by the write endpoints. Everything in `ResponseListItem`, plus the identity and provenance fields the list view omits.
@@ -15372,11 +16540,43 @@ components:
         - completed
         - failed
         - canceled
+        - skipped
       description: |
         Workflow run lifecycle state. `completed`, `failed`, and `canceled` are terminal. Valid
         transitions: `queued` → `running`, `running` → `queued` (retry/backoff), `queued` →
         `canceled`, and `running` → `completed`/`failed`/`canceled`. Retries do not introduce a
-        separate status; retry state is exposed via `attempt` and `nextAttemptAt`.
+        separate status; retry state is exposed via `attempt`. A run waiting behind its
+        organization's cap stays `queued`: `queuedReason` says so and `nextAttemptAt` when it is checked next.
+        `skipped` is a Schedule trigger's firing that started no run (`skip` says why): it is created in that status, has no steps, is never queued or billed, and is not counted as usage. It is not the run steps' `skipped`, which marks a step the run's path didn't take.
+    WorkflowScheduleSkip:
+      type: object
+      description: 'Why a `skipped` run started none, and which firings it stands for. `previous_run_unfinished`: the last run the schedule started was still queued or running (one firing). `not_running`: Formbricks was not running at these times; every firing dropped after the late run that came back first is one row. Timestamps carry the offset of the trigger''s time zone.'
+      required:
+        - reason
+        - count
+        - firstScheduledAt
+        - lastScheduledAt
+      properties:
+        reason:
+          type: string
+          enum:
+            - previous_run_unfinished
+            - not_running
+        count:
+          type: integer
+          minimum: 1
+          description: How many firings this row stands for.
+        firstScheduledAt:
+          type: string
+          format: date-time
+        lastScheduledAt:
+          type: string
+          format: date-time
+        previousScheduledAt:
+          type: string
+          format: date-time
+          description: 'The scheduled time of the run before these firings: the one that had not finished, or the late run that came back first after Formbricks was not running.'
+      additionalProperties: false
     WorkflowRunSummary:
       type: object
       description: |
@@ -15398,6 +16598,9 @@ components:
         - updatedAt
         - startedAt
         - finishedAt
+        - queuedReason
+        - scheduledAt
+        - skip
       properties:
         id:
           type: string
@@ -15427,6 +16630,7 @@ components:
           enum:
             - response.completed
             - webhook
+            - schedule
         surveyId:
           type:
             - string
@@ -15463,6 +16667,25 @@ components:
             - string
             - 'null'
           format: date-time
+        queuedReason:
+          type:
+            - string
+            - 'null'
+          enum:
+            - organization_concurrency_limit
+            - null
+          description: Why a `queued` run has not started. `organization_concurrency_limit` while it waits behind its organization's cap on runs in progress at once; it starts as soon as one of them finishes, and fails after 24 hours of waiting. `null` for any run that isn't waiting.
+        scheduledAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: A Schedule run's scheduled time, with the offset of the trigger's time zone. A late run keeps the time it was due. `null` for other triggers.
+        skip:
+          anyOf:
+            - $ref: '#/components/schemas/WorkflowScheduleSkip'
+            - type: 'null'
+          description: Why a `skipped` run started none, and which firings it stands for. `null` for every other run.
     WorkflowListItem:
       type: object
       description: |
@@ -15483,6 +16706,7 @@ components:
         - updatedAt
         - lastRun
         - runCount
+        - nextRunAt
       properties:
         id:
           type: string
@@ -15505,6 +16729,7 @@ components:
           enum:
             - response.completed
             - webhook
+            - schedule
             - null
           description: Derived from `definition.trigger.triggerType`. `null` while the draft has no trigger.
         surveyId:
@@ -15544,21 +16769,13 @@ components:
           type: integer
           minimum: 0
           description: Number of real runs for this workflow; Test runs (dry runs) are not counted.
-    CountedListMeta:
-      allOf:
-        - $ref: '#/components/schemas/ListPaginationMeta'
-        - type: object
-          required:
-            - totalCount
-          properties:
-            totalCount:
-              type:
-                - integer
-                - 'null'
-              minimum: 0
-              description: Total number of items matching the current filters (and search) across all pages. `null` when the request did not ask for it — see the operation's `includeTotalCount` parameter, whose default differs per collection.
-      unevaluatedProperties: false
-      description: A list `meta` carrying pagination and the filtered total. `totalCount` is `required` but nullable, gated on the operation's `includeTotalCount` parameter.
+        nextRunAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          readOnly: true
+          description: When an enabled workflow with a Schedule trigger fires next. `null` for a draft, disabled or archived workflow and for every other trigger.
     WorkflowNodeUi:
       type: object
       description: Builder-only UI metadata that does not affect workflow execution. Additional keys are preserved.
@@ -15660,6 +16877,115 @@ components:
         ui:
           $ref: '#/components/schemas/WorkflowNodeUi'
       additionalProperties: false
+    WorkflowScheduleTriggerNode:
+      type: object
+      description: |
+        A Schedule trigger: the workflow starts a run at the times its schedule sets, on the clock of the trigger's time zone. One schedule of one of three kinds; there is no cron expression. Daylight saving: a weekday schedule runs once on every chosen day (a time the clock skips runs later by the length of the gap, a time that comes twice runs at the first one); `every_hour` and `every_n_minutes` keep going in real time. A schedule never has more than one run outstanding: a firing behind an unfinished run, and the firings dropped after a time Formbricks was not running, are recorded as `skipped` runs. A workspace can have 50 enabled workflows with a Schedule trigger.
+      required:
+        - id
+        - type
+        - triggerType
+        - config
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[A-Za-z0-9_-]+$
+          description: 'Trigger id, unique in the definition: letters, digits, `_` and `-`, at most 64 characters. Checked on writes and enable; a definition stored before the rule still loads and runs.'
+        type:
+          type: string
+          enum:
+            - trigger
+        triggerType:
+          type: string
+          enum:
+            - schedule
+        label:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: Optional display label shown in the builder.
+        config:
+          type: object
+          required:
+            - timeZone
+            - schedule
+          properties:
+            timeZone:
+              type: string
+              maxLength: 64
+              description: IANA time zone name, such as `Europe/Berlin`. A name the server doesn't know, or an offset such as `+01:00`, is refused when the workflow is saved.
+            schedule:
+              oneOf:
+                - type: object
+                  description: Every N minutes, on the clock (:00, :10, :20 and so on of each hour).
+                  required:
+                    - type
+                    - minutes
+                  properties:
+                    type:
+                      type: string
+                      enum:
+                        - every_n_minutes
+                    minutes:
+                      type: integer
+                      enum:
+                        - 10
+                        - 15
+                        - 20
+                        - 30
+                  additionalProperties: false
+                - type: object
+                  description: Every hour, at the chosen minute.
+                  required:
+                    - type
+                    - minute
+                  properties:
+                    type:
+                      type: string
+                      enum:
+                        - every_hour
+                    minute:
+                      type: integer
+                      minimum: 0
+                      maximum: 59
+                  additionalProperties: false
+                - type: object
+                  description: On the chosen days of the week at one time of day. All seven days runs daily.
+                  required:
+                    - type
+                    - days
+                    - time
+                  properties:
+                    type:
+                      type: string
+                      enum:
+                        - days_of_week
+                    days:
+                      type: array
+                      maxItems: 7
+                      description: Different days. A draft may save with none; enabling needs at least one.
+                      uniqueItems: true
+                      items:
+                        type: string
+                        enum:
+                          - mon
+                          - tue
+                          - wed
+                          - thu
+                          - fri
+                          - sat
+                          - sun
+                    time:
+                      type: string
+                      pattern: ^(?:[01]\d|2[0-3]):[0-5]\d$
+                      description: Hours and minutes on the 24-hour clock, such as `08:00`.
+                  additionalProperties: false
+          additionalProperties: false
+        ui:
+          $ref: '#/components/schemas/WorkflowNodeUi'
+      additionalProperties: false
     WorkflowVariableEmailRecipient:
       type: object
       description: |
@@ -15677,45 +17003,8 @@ components:
           minLength: 1
           maxLength: 512
           description: |
-            Variable path holding the address: `payload.<path>`, `steps.<stepId>.<path>` or `response.<questionId>`. Segments `__proto__`, `prototype` and `constructor` are refused.
+            Variable path holding the address: `payload.<path>`, `steps.<stepId>.<path>` or `response.<name>` (a question's answer, an Embedded Data field or a built-in value of the response). Segments `__proto__`, `prototype` and `constructor` are refused.
           example: payload.customer.email
-      additionalProperties: false
-    WorkflowSurveyLink:
-      type: object
-      description: |
-        The survey link a `send_email` step carries: `<public domain>/s/<surveyId>?key=value`, placed in the body with `#survey-link#`. The survey must be a link survey in this workflow's workspace (enable returns **422** otherwise). Embedded Data values may insert Variables and are URL-encoded; keys the survey doesn't accept as passed-in Embedded Data are left off the link, and enable and the dry run warn about them (`survey_link_key_not_accepted`).
-      required:
-        - surveyId
-        - embeddedData
-      properties:
-        surveyId:
-          type: string
-          format: cuid2
-          description: A link survey in this workflow's workspace.
-        embeddedData:
-          type: array
-          maxItems: 30
-          description: |
-            Embedded Data put on the link as URL parameters, in order. Keys are unique, compared case-insensitively as the link survey compares them.
-          items:
-            type: object
-            required:
-              - key
-              - value
-            properties:
-              key:
-                type: string
-                minLength: 1
-                maxLength: 100
-                description: Passed-in Embedded Data key the survey declares; the URL parameter name.
-                example: call_id
-              value:
-                type: string
-                maxLength: 2048
-                description: |
-                  Text that may insert Variables as recall tokens, e.g. `#recall:payload.call.id/fallback:#`. URL-encoded when the link is built.
-                example: '#recall:payload.call.id/fallback:#'
-            additionalProperties: false
       additionalProperties: false
     WorkflowSendEmailActionConfig:
       type: object
@@ -15755,7 +17044,7 @@ components:
           type: string
           maxLength: 998
           description: |
-            Email subject. Used verbatim (recall tokens are not expanded in the subject), the same as Follow-ups. Capped at RFC 5322's maximum line length.
+            Email subject. Variables (`#recall:payload.order.id/fallback:#`) are filled in as plain text when the step runs, line breaks stripped; a survey answer's bare-id token is sent as written. Capped at RFC 5322's maximum line length, before and after the Variables are filled in.
         body:
           type: string
           maxLength: 100000
@@ -15764,11 +17053,9 @@ components:
             are expanded against the response, the result is sanitized to a narrow HTML allowlist,
             and it is wrapped in the branded Follow-ups email template — identical rendering to survey Follow-ups.
 
-            `#survey-link#` places the survey link (`surveyLink`) as a link; a body with the token needs a `surveyLink`, and a `surveyLink` needs the token.
+            A Create survey invite step's link (`#recall:steps.<stepId>.surveyInviteLink/fallback:#`) is sent as a clickable address. As a link's whole target (`<a href="#recall:steps.<stepId>.surveyInviteLink/fallback:#">Start the survey</a>`) it is sent behind the author's text. Enabling refuses a link whose target holds any other Variable, text around the Variable, or a step that is not a Create survey invite step running before this one. When `to` is a Variable, the body may insert a Create survey invite link and nothing else.
         attachResponseData:
           type: boolean
-        surveyLink:
-          $ref: '#/components/schemas/WorkflowSurveyLink'
         includeEmbeddedData:
           type: boolean
           default: false
@@ -15948,9 +17235,212 @@ components:
         ui:
           $ref: '#/components/schemas/WorkflowNodeUi'
       additionalProperties: false
+    WorkflowCreateInviteActionConfig:
+      type: object
+      description: |-
+        Create survey invite action. Runs the invites API's create operation with one row, so every rule of `POST /surveys/{surveyId}/invites` holds. Text settings take Variables (`#recall:<path>/fallback:<text>#`), filled in when the step runs. Only `surveyId` is required.
+
+        Enabling (**422** `workflow_not_executable`) needs a survey of this workspace that is a link survey, not archived and visible to the whole workspace; Embedded Data rows for fields the survey declares and an invite can set (not locked, reserved or computed); prefills of questions the survey has; a picked expiry date that has not passed; the contacts licence when a contact is set; and Variables that exist at this step. A draft, paused or completed survey doesn't stop enabling.
+
+        At run time the operation checks again, and any refusal fails the step and the run without a retry, naming the field or the Variable, never the value: a field removed or locked since, an archived survey, a contact that isn't found (unless `onContactNotFound` is `createWithoutContact`), a lapsed contacts licence, an external reference that fills in empty or invalid (1 to 255 characters), an expiry that is not later than now or a bare date, Embedded Data over 16 KB, or a finished link over 2 KB. A Test run makes no invite: it runs the checks, looks the contact up and hands later steps a placeholder link, `<public domain>/i/TEST-RUN`.
+      required:
+        - surveyId
+      properties:
+        surveyId:
+          type: string
+          description: A link survey of this workflow's workspace, picked from a list; never a Variable. Empty in a draft.
+        embeddedData:
+          type: array
+          maxItems: 100
+          default: []
+          description: Values the invite's response starts with, one row per field (each field once, case-insensitive). Stored with the invite, never in the link. A row that fills in empty is left off the invite; a value that is one Variable and nothing else keeps its type.
+          items:
+            type: object
+            required:
+              - field
+              - value
+            properties:
+              field:
+                type: string
+                minLength: 1
+                maxLength: 255
+                description: The name of an Embedded Data field of the survey.
+              value:
+                type: string
+                description: Text that may insert Variables, at most 2 KB.
+            additionalProperties: false
+        contact:
+          description: The contact the invite and its response belong to, looked up in the workspace's contact directory. Needs the contacts licence. Null for none.
+          default: null
+          oneOf:
+            - type: object
+              required:
+                - by
+                - value
+              properties:
+                by:
+                  type: string
+                  enum:
+                    - id
+                    - email
+                    - userId
+                value:
+                  type: string
+                  description: Text that may insert Variables, at most 2 KB.
+              additionalProperties: false
+            - type: 'null'
+        onContactNotFound:
+          type: string
+          enum:
+            - reject
+            - createWithoutContact
+          default: reject
+          description: '`reject`: no matching contact fails the step. `createWithoutContact`: the invite is made without a contact and `contactId` is empty. Neither covers a lapsed contacts licence, which always fails the step.'
+        externalReference:
+          type: string
+          default: ''
+          description: 'Your own ID for the occasion, text that may insert Variables, at most 2 KB before they are filled in. A survey has one invite per external reference: a run with the same one gets the existing invite back unchanged, with `steps.<id>.isNewInvite` false. Empty: every run makes a new invite.'
+        expiry:
+          description: When the invite link stops opening. An external reference that already has an invite keeps its own.
+          default:
+            type: never
+          oneOf:
+            - type: object
+              required:
+                - type
+              properties:
+                type:
+                  type: string
+                  enum:
+                    - never
+              additionalProperties: false
+            - type: object
+              required:
+                - type
+                - days
+              properties:
+                type:
+                  type: string
+                  enum:
+                    - afterDays
+                days:
+                  type: integer
+                  minimum: 1
+                  maximum: 3650
+                  description: Days counted from the moment the step runs.
+              additionalProperties: false
+            - type: object
+              required:
+                - type
+                - date
+              properties:
+                type:
+                  type: string
+                  enum:
+                    - onDate
+                date:
+                  type: string
+                  format: date-time
+                  description: An exact moment, with an offset.
+              additionalProperties: false
+            - type: object
+              required:
+                - type
+                - value
+              properties:
+                type:
+                  type: string
+                  enum:
+                    - fromVariable
+                value:
+                  type: string
+                  description: Text that inserts a Variable holding a full time with an offset, such as `2026-12-31T23:59:00+01:00`. A bare date fails the step.
+              additionalProperties: false
+        linkParameters:
+          type: array
+          maxItems: 30
+          default: []
+          description: 'Added to the invite link when the step runs, URL-encoded; a value that fills in empty leaves its parameter off. Each key once, a prefill once per question. Anyone holding the link can read and change them: a value that must stay private belongs in `embeddedData`. Saving refuses any other key; enabling refuses a key that is also the name of one of the survey''s Embedded Data fields.'
+          items:
+            oneOf:
+              - type: object
+                required:
+                  - key
+                  - value
+                properties:
+                  key:
+                    type: string
+                    enum:
+                      - lang
+                      - startAt
+                      - skipPrefilled
+                      - source
+                      - utm_source
+                      - utm_medium
+                      - utm_campaign
+                      - utm_term
+                      - utm_content
+                      - country
+                  value:
+                    type: string
+                    description: Text that may insert Variables, at most 2 KB.
+                additionalProperties: false
+              - type: object
+                required:
+                  - key
+                  - questionId
+                  - value
+                properties:
+                  key:
+                    type: string
+                    enum:
+                      - prefill
+                  questionId:
+                    type: string
+                    minLength: 1
+                    maxLength: 255
+                    description: The question of the survey this answer prefills; sent as the parameter's name.
+                  value:
+                    type: string
+                    description: Text that may insert Variables, at most 2 KB.
+                additionalProperties: false
+      additionalProperties: false
+    WorkflowCreateInviteActionNode:
+      type: object
+      description: 'Create survey invite action node: makes one survey invite (`source: workflow`, with this workflow''s ID) and gives later steps `steps.<id>.surveyInviteLink`, `steps.<id>.surveyInviteId`, `steps.<id>.contactId`, `steps.<id>.contactEmail` (the contact''s email attribute; a Send email step can use it as its recipient) and `steps.<id>.isNewInvite`. It sends nothing; a later Send email or HTTP request step delivers the link. A run never stores the link: wherever a step records it, its token is shown as `••••••`.'
+      required:
+        - id
+        - type
+        - actionType
+        - config
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[A-Za-z0-9_-]+$
+          description: 'Step id, unique in the definition: letters, digits, `_` and `-`, at most 64 characters. It can''t be `trigger`, start with `trigger_`, or be `__proto__`, `prototype` or `constructor`. Checked on writes and enable; a definition stored before the rule still loads and runs.'
+        type:
+          type: string
+          enum:
+            - action
+        actionType:
+          type: string
+          enum:
+            - create_invite
+        label:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: Optional display label shown in the builder.
+        config:
+          $ref: '#/components/schemas/WorkflowCreateInviteActionConfig'
+        ui:
+          $ref: '#/components/schemas/WorkflowNodeUi'
+      additionalProperties: false
     WorkflowDataRef:
       type: object
-      description: 'Reference to a workflow Variable, mirroring `ZWorkflowDataRef`. The path is a dot path whose first segment says where the value comes from: `payload.<path>` (Webhook trigger payload), `steps.<stepId>.status` or `steps.<stepId>.body.<path>` (an earlier HTTP request''s answer) or `response.<questionId>` (a Response completed run''s answer). Saving any other path is refused with **400**, as are the segments `__proto__`, `prototype` and `constructor`. Segments may contain letters, digits, `_` and `-`. Payload and step-output paths that go into or end at a list resolve as missing. A workflow saved before these rules may still return an older path.'
+      description: 'Reference to a workflow Variable, mirroring `ZWorkflowDataRef`. The path is a dot path whose first segment says where the value comes from: `payload.<path>` (Webhook trigger payload), `steps.<stepId>.status` or `steps.<stepId>.body.<path>` (an earlier HTTP request''s answer) or `response.<name>` (on a Response completed run: a question''s answer, an Embedded Data field, or a built-in value of the response: `responseId`, `surveyId`, `responseLink`, `contactId`, `startedAt`, `finishedAt`, `durationSeconds`, `country`, `browser`, `os`, `deviceType`, `openedByCreativeId` and `openedByCreativeName`, with the URL, language and other Survey info fields; timestamps are in UTC, the duration is a number, `contactId` needs the contacts licence, and a survey''s own field with a built-in name wins), or `schedule.scheduledAt` and `schedule.date` (on a Schedule run: the scheduled time with the trigger zone''s offset, and that day''s date in the zone). Saving any other path is refused with **400**, as are the segments `__proto__`, `prototype` and `constructor`. Segments may contain letters, digits, `_` and `-`. Payload and step-output paths that go into or end at a list resolve as missing. A workflow saved before these rules may still return an older path.'
       required:
         - path
       properties:
@@ -16285,7 +17775,8 @@ components:
           oneOf:
             - $ref: '#/components/schemas/WorkflowResponseCompletedTriggerNode'
             - $ref: '#/components/schemas/WorkflowWebhookTriggerNode'
-          description: 'The workflow''s one trigger: Response completed (`response.completed`) or a call to its Webhook Secret URL (`webhook`).'
+            - $ref: '#/components/schemas/WorkflowScheduleTriggerNode'
+          description: 'The workflow''s one trigger: Response completed (`response.completed`), a call to its Webhook Secret URL (`webhook`), or a schedule (`schedule`).'
         nodes:
           type: array
           default: []
@@ -16294,6 +17785,7 @@ components:
             oneOf:
               - $ref: '#/components/schemas/WorkflowSendEmailActionNode'
               - $ref: '#/components/schemas/WorkflowHttpRequestActionNode'
+              - $ref: '#/components/schemas/WorkflowCreateInviteActionNode'
               - $ref: '#/components/schemas/WorkflowIfElseNode'
               - $ref: '#/components/schemas/WorkflowFilterNode'
               - $ref: '#/components/schemas/WorkflowSwitchNode'
@@ -16434,14 +17926,50 @@ components:
           type: string
           format: date-time
       additionalProperties: false
+    WorkflowScheduleTriggerPayload:
+      type: object
+      description: 'Trigger payload of a run a Schedule trigger started, or of a firing that started none (`skip`). `scheduledAt` and `date` are what the run reads as `schedule.scheduledAt` and `schedule.date`: they come from the firing, so a late or retried run sees the same values.'
+      required:
+        - type
+        - workspaceId
+        - scheduledAt
+        - date
+        - timeZone
+        - triggeredAt
+      properties:
+        type:
+          type: string
+          enum:
+            - schedule
+        workspaceId:
+          type: string
+          format: cuid2
+        scheduledAt:
+          type: string
+          format: date-time
+          description: The scheduled time, with the offset of the trigger's time zone, such as `2026-12-07T09:00:00+01:00`.
+        date:
+          type: string
+          format: date
+          description: That day's date in the trigger's time zone, such as `2026-12-07`.
+        timeZone:
+          type: string
+          description: The trigger's time zone when it fired.
+        skip:
+          $ref: '#/components/schemas/WorkflowScheduleSkip'
+        triggeredAt:
+          type: string
+          format: date-time
+      additionalProperties: false
     WorkflowTriggerPayload:
       description: |
         Trigger payload snapshot captured when a run is created, mirroring
-        `ZWorkflowTriggerRunPayload`: a completed survey response, or the JSON object a
-        Webhook Secret URL call delivered. `type` says which.
+        `ZWorkflowTriggerRunPayload`: a completed survey response, the JSON object a
+        Webhook Secret URL call delivered, or a Schedule trigger's firing. `type` says which.
       oneOf:
         - $ref: '#/components/schemas/WorkflowResponseCompletedTriggerPayload'
         - $ref: '#/components/schemas/WorkflowWebhookTriggerPayload'
+        - $ref: '#/components/schemas/WorkflowScheduleTriggerPayload'
     WorkflowRunLogStatus:
       type: string
       enum:
@@ -16677,7 +18205,6 @@ components:
         - kind
         - recipient
         - subject
-        - surveyLink
       properties:
         kind:
           type: string
@@ -16692,11 +18219,6 @@ components:
           type:
             - string
             - 'null'
-        surveyLink:
-          type:
-            - string
-            - 'null'
-          description: The survey link the email carried, or null.
       additionalProperties: false
     WorkflowRunHttpRequestDetail:
       type: object
@@ -16813,6 +18335,69 @@ components:
             - 'null'
           description: Why no answer came, when Continue on error let the run go on.
       additionalProperties: false
+    WorkflowRunCreateInviteDetail:
+      type: object
+      description: 'A Create survey invite step''s result. A run never keeps an invite link: `link` shows its token as `••••••`, for every reader alike. To get the link, read the invite through the invites API by its ID, where write access decides. In a Test run (`isDryRun`) no invite was made: `link` is the placeholder later steps got.'
+      required:
+        - kind
+        - surveyId
+        - inviteId
+        - created
+        - contactId
+        - externalReference
+        - expiresAt
+        - link
+        - embeddedData
+      properties:
+        kind:
+          type: string
+          enum:
+            - create_invite
+        surveyId:
+          type:
+            - string
+            - 'null'
+        inviteId:
+          type:
+            - string
+            - 'null'
+          description: The invite's ID. The invite may since have been deleted. Null in a Test run unless the external reference already had an invite.
+        created:
+          type:
+            - boolean
+            - 'null'
+          description: False when the external reference already had an invite, which was returned unchanged.
+        contactId:
+          type:
+            - string
+            - 'null'
+        externalReference:
+          type:
+            - string
+            - 'null'
+          description: As filled in; null when the step set none.
+        expiresAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: As filled in; null for an invite that never expires.
+        link:
+          type:
+            - string
+            - 'null'
+          description: The link with the step's link parameters, its token masked.
+        embeddedData:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            oneOf:
+              - type: string
+              - type: number
+              - type: boolean
+          description: The Embedded Data values as filled in.
+      additionalProperties: false
     WorkflowRunStep:
       type: object
       description: 'One step of a run as run detail shows it: the steps that ran, in order, then the steps on If/else and Switch branches the run did not take.'
@@ -16823,6 +18408,7 @@ components:
         - error
         - startedAt
         - finishedAt
+        - outcomeUnknown
         - detail
       properties:
         stepId:
@@ -16831,7 +18417,7 @@ components:
         stepType:
           type: string
           minLength: 1
-          description: '`if_else`, `filter`, `switch`, `send_email` or `http_request`.'
+          description: '`if_else`, `filter`, `switch`, `send_email`, `http_request` or `create_invite`.'
         status:
           type: string
           enum:
@@ -16856,6 +18442,9 @@ components:
             - string
             - 'null'
           format: date-time
+        outcomeUnknown:
+          type: boolean
+          description: '`true` for a step that was in progress when the run was interrupted: its email or call may or may not have gone out, and the step is never run again. Its `status` is `skipped`.'
         detail:
           description: What the step did, by step type (`kind`). Null for a step not taken and for a step type without detail.
           oneOf:
@@ -16864,6 +18453,7 @@ components:
             - $ref: '#/components/schemas/WorkflowRunSwitchDetail'
             - $ref: '#/components/schemas/WorkflowRunSendEmailDetail'
             - $ref: '#/components/schemas/WorkflowRunHttpRequestDetail'
+            - $ref: '#/components/schemas/WorkflowRunCreateInviteDetail'
             - type: 'null'
       additionalProperties: false
     WorkflowRunResource:
@@ -16903,7 +18493,7 @@ components:
                 - string
                 - 'null'
               format: date-time
-              description: When the next retry attempt is scheduled. `null` when no retry is pending.
+              description: When a run waiting behind its organization's cap is checked next (see `queuedReason`). `null` when it doesn't wait.
             lastErrorAt:
               type:
                 - string
@@ -16983,6 +18573,7 @@ components:
           enum:
             - response.completed
             - webhook
+            - schedule
             - null
           description: Read-only echo, derived from `definition.trigger`. Must match the stored value or the one the submitted `definition` derives.
         surveyId:
@@ -17011,6 +18602,8 @@ components:
           description: Ignored. Accepted so the workflow `GET` returns can be sent back.
         runCount:
           description: Ignored. Accepted so the workflow `GET` returns can be sent back.
+        nextRunAt:
+          description: Ignored. Accepted so the workflow `GET` returns can be sent back.
       additionalProperties: false
     DuplicateWorkflowRequest:
       type: object
@@ -17021,27 +18614,6 @@ components:
           maxLength: 120
           description: Optional name for the duplicate. If omitted, the server chooses a non-conflicting copy name.
       additionalProperties: false
-    WorkflowWarning:
-      type: object
-      description: |
-        Something that does not stop the workflow from running but probably needs a look, such as an Embedded Data key the linked survey does not accept (the link leaves it off).
-      required:
-        - code
-        - field
-        - message
-      properties:
-        code:
-          type: string
-          enum:
-            - survey_link_key_not_accepted
-          description: Machine-readable warning category.
-        field:
-          type: string
-          description: |
-            Dotted path to the field, e.g. `definition.nodes.0.config.surveyLink.embeddedData.1.key`.
-        message:
-          type: string
-          description: Human-readable explanation.
     WorkflowTestResult:
       type: object
       description: |
@@ -17050,7 +18622,6 @@ components:
         - workflowId
         - ok
         - problems
-        - warnings
       properties:
         workflowId:
           type: string
@@ -17059,7 +18630,7 @@ components:
         ok:
           type: boolean
           description: |
-            True when the definition is executable, every trigger reference resolves, every literal `send_email` recipient can access this workspace, and every survey link points to a link survey in this workspace.
+            True when the definition is executable, every trigger reference resolves, and every literal `send_email` recipient can access this workspace.
         problems:
           type: array
           description: Every problem found, so all issues can be fixed at once. Empty when `ok` is true.
@@ -17078,8 +18649,16 @@ components:
                   - ending_card_not_found
                   - survey_not_workspace_visible
                   - recipient_not_allowed
-                  - survey_link_survey_not_found
-                  - survey_link_survey_not_link
+                  - create_invite_survey_missing
+                  - create_invite_survey_not_link
+                  - create_invite_survey_archived
+                  - create_invite_survey_restricted
+                  - create_invite_field_unknown
+                  - create_invite_field_locked
+                  - create_invite_prefill_question_unknown
+                  - create_invite_link_parameter_is_field
+                  - create_invite_expiry_passed
+                  - create_invite_contacts_not_entitled
                 description: Machine-readable problem category.
               field:
                 type: string
@@ -17088,12 +18667,6 @@ components:
               message:
                 type: string
                 description: Human-readable explanation of the problem.
-        warnings:
-          type: array
-          description: |
-            Things that do not stop the workflow from running but probably need a look. They never make `ok` false.
-          items:
-            $ref: '#/components/schemas/WorkflowWarning'
     WorkflowSampleVariables:
       description: |
         The Variables inferred from a payload, in document order. Read for the first 500 paths; lists are reported as not supported yet.
@@ -17384,7 +18957,7 @@ components:
       additionalProperties: false
     CreateWorkflowTestRunRequest:
       type: object
-      description: Starts a Test run of the workflow's draft. A Webhook workflow tests with `payload`; a Response completed workflow tests with `responseId`. Sending the other trigger's field answers 400.
+      description: Starts a Test run of the workflow's draft. A Webhook workflow tests with `payload`; a Response completed workflow tests with `responseId`; a Schedule workflow needs nothing and may send `scheduledAt`. Sending another trigger's field answers 400.
       properties:
         payload:
           type: object
@@ -17394,6 +18967,10 @@ components:
           type: string
           format: cuid2
           description: Response completed trigger only, and required there. An existing response of the trigger's survey to run against, completed or not, whatever ending it reached. A response of another survey or workspace, or of a survey the caller cannot read, answers 403.
+        scheduledAt:
+          type: string
+          format: date-time
+          description: Schedule trigger only. The scheduled time the Test run reads as `schedule.scheduledAt` and `schedule.date`, with an offset. Defaults to the next time the draft's schedule would fire; the run's `triggerPayload` says which time it used.
       additionalProperties: false
     ChartDateRange:
       description: |-
@@ -22084,12 +23661,16 @@ components:
       description: Bad Request — malformed JSON, invalid query/body/params, duplicate name, or unsupported field.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22099,17 +23680,22 @@ components:
       description: Not authenticated (no valid session or API key).
       headers:
         WWW-Authenticate:
+          required: true
           schema:
             type: string
           example: Bearer realm="formbricks"
           description: 'Authentication scheme challenge. RFC 9110 §15.5.2 asks a 401 for a challenge "applicable to the target resource", and Bearer is applicable here because these operations accept the API key as `Authorization: Bearer <key>` as well as `x-api-key`. Session-cookie-only operations send no challenge — see `V3UnauthorizedSession`. The MCP endpoints send a richer OAuth challenge carrying `resource_metadata` and `scope`.'
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22119,12 +23705,16 @@ components:
       description: Forbidden — no workspace access, or resource does not exist (404 not used; avoids existence leak).
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22134,12 +23724,16 @@ components:
       description: Rate limit exceeded.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
         Retry-After:
           schema:
@@ -22153,12 +23747,16 @@ components:
       description: Internal Server Error.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22168,12 +23766,16 @@ components:
       description: Not Found — no such brand kit, or a kit of an organization the caller is not in (an API key reaches only its own organization). Both answer the same, so kit ids can't be probed.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22183,12 +23785,16 @@ components:
       description: 'Conflict — non-archived creatives open this survey (code `survey_has_linked_creatives`). `details.creatives` lists them. Delete them, then retry: pausing or closing a creative keeps it linked. Archived creatives never block: they are unlinked with the survey.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22208,11 +23814,15 @@ components:
       description: 'Forbidden, one of two codes. `forbidden`: the caller cannot see the survey, **or** sees it but may not change its visibility — workspace members without ownership, team-level managers, and every API key — with the same body as any unreadable survey. `visibility_not_enabled`: the organisation lacks the RBAC / access-control entitlement, or the deployment''s readiness marker for survey visibility is not set; this answer does not depend on the survey.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22239,11 +23849,15 @@ components:
       description: Conflict — `restricted` was requested while outbound connections depend on the survey. Remove or re-point them, then retry. `details.blockers` matches `blockers[]` from the `GET`.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22267,11 +23881,15 @@ components:
       description: 'Unprocessable — `restricted` was requested on a survey with no owner (`owner: null`). Restricted means "the owner and the organisation''s administrators"; with no owner it would mean administrators only, which is not a state the product offers. Duplicate the survey to get a restricted copy you own.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22291,11 +23909,15 @@ components:
             type: integer
           example: 5
         X-Request-Id:
+          required: true
           schema:
             type: string
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22311,28 +23933,63 @@ components:
       description: Unprocessable Content — semantic validation failed or the requested lifecycle transition is invalid.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
-    WorkflowEnableResponse:
-      description: |
-        Workflow enabled. `meta.warnings` is present only when something will not stop the workflow from running but probably needs a look, such as a survey link Embedded Data key the survey doesn't accept.
+    V3InvalidInviteState:
+      description: Conflict — the invite's status doesn't allow this change (`invalid_invite_state`). `details.status` is the invite's status and `details.field` what can't change (`embeddedData`, `expiresAt`, `revoke` or `delete`). Nothing was written.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            title: Conflict
+            status: 409
+            detail: Embedded Data can't change once the invite was opened.
+            code: invalid_invite_state
+            requestId: req_123
+            details:
+              status: opened
+              field: embeddedData
+    WorkflowEnableResponse:
+      description: Workflow enabled.
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/json:
@@ -22343,25 +24000,20 @@ components:
             properties:
               data:
                 $ref: '#/components/schemas/WorkflowResource'
-              meta:
-                type: object
-                required:
-                  - warnings
-                properties:
-                  warnings:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/WorkflowWarning'
     V3Conflict:
       description: Conflict — an `Idempotency-Key` retry arrived while the original request was still being processed (IETF `draft-ietf-httpapi-idempotency-key-header` semantics). Retry after the original request completes to receive its stored result.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22371,12 +24023,16 @@ components:
       description: Workflow returned successfully
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/json:
@@ -22391,9 +24047,17 @@ components:
       description: The call was accepted. `runId` is the run it started (202), the run an earlier call with the same `Idempotency-Key` started (200), or null when the workflow is a draft or disabled (202).
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
       content:
         application/json:
           schema:
@@ -22411,12 +24075,16 @@ components:
       description: 'Forbidden. `code: forbidden` when the caller has no access to the workspace, the Feedback Dataset or the resource (which may also not exist; 404 is not used, to avoid leaking existence). `code: dashboards_plan_required` when the caller is authorized but the organization does not have the Dashboards add-on or a license that includes it — checked after authorization, so a caller without access never learns the organization''s plan.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22426,12 +24094,16 @@ components:
       description: 'Conflict (`code: conflict`) — the request clashes with the current state: a chart or dashboard name already used in the workspace, a chart already on the page, a dashboard already holding its 250 widgets or 50 pages, the last page of a dashboard, a page with no open slot left above its grid''s last row, or a dashboard changed since the `expectedUpdatedAt` the caller sent.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22441,9 +24113,17 @@ components:
       description: 'Too Many Requests (`code: too_many_requests`). Chart data, preview and field-value lookups share one budget of 600 requests per minute per user or API key, separate from the 100 per minute of the rest of v3, so a dashboard can load every widget''s data. At most 20 of them run at once per user or key; past that the answer is 429 with `Retry-After: 1`. `Retry-After` says when to retry.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
         Retry-After:
           schema:
             type: integer
@@ -22456,12 +24136,16 @@ components:
       description: 'Bad Gateway (`code: bad_gateway`) — the chart query could not be run: the analytics engine was unreachable, refused it, or it ran longer than the one-minute limit and was stopped. The engine''s own error is never returned. Retrying later is safe; a query that timed out needs a narrower date range or grouping.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22471,12 +24155,16 @@ components:
       description: 'Conflict (`code: conflict`) — the chart''s embedded-data fields were refused before the query ran. Either it uses rarely used fields of more than one group, which cannot be combined in one chart (remove one of them), or its fields are not available to charts yet, because they are new or the dataset''s field list could not be refreshed (retry in a few minutes). `detail` says which, and names no field.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22486,12 +24174,16 @@ components:
       description: 'Forbidden, one of two codes. `forbidden`: the caller lacks the workspace access the operation needs, or the creative does not exist (404 is not used, so creative ids cannot be probed for existence). `creatives_not_entitled`: Creatives is not available on this instance (Formbricks Cloud, or a self-hosted license that does not include it). It is checked only after the caller''s own access, so it says nothing about a workspace the caller cannot see. A workspace that still has creatives is in wind-down: listing, reading, stats, a PATCH that sets nothing but `status` to `paused` or `completed`, pausing a survey''s creatives (`POST /api/v3/creatives/pause`), and DELETE keep working, and everything else answers this. A workspace without creatives answers it on every operation.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22526,12 +24218,16 @@ components:
       description: Not authenticated (no valid session).
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22541,12 +24237,16 @@ components:
       description: 'Conflict — `expectedUpdatedAt` did not match: the resource changed since your read, and nothing was written. `code` is `conflict`; `details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`, so a client can re-read and retry without guessing.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22556,12 +24256,16 @@ components:
       description: 'Forbidden — the caller may not manage this organization''s brand kits (`code: forbidden`): not an organization owner or manager, or an API key without Access Control read (reads) or write (writes). Creating a second kit on a plan without more kits answers `brand_kits_plan_required`; setting a new favicon or link preview image without a plan that can remove branding answers `brand_kit_images_plan_required`; adding or editing custom CSS without the Scale plan on Formbricks Cloud answers `custom_css_plan_required`.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22571,12 +24275,16 @@ components:
       description: 'Conflict — `brand_kit_name_taken` (another kit of the organization has the name), `brand_kit_in_use` (a delete while surveys, Workspace default kits or the Organization default kit use the kit) or `brand_kit_availability_in_use` (a narrowing while workspaces it would leave still use it). The in-use codes carry what uses the kit in `details` (`BrandKitUsage`); nothing was changed and nothing is reassigned: move the surveys and defaults first. `brand_kit_changed` (a patch whose `expectedUpdatedAt` is not the kit''s `updatedAt`) carries both timestamps in `details`; nothing was written: re-read the kit and retry.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22620,12 +24328,16 @@ components:
       description: 'Forbidden. `code: forbidden` when the caller is not an Owner or Manager of the organization (or, for writes, is below the organization''s user-management floor), when an API key belongs to another organization or lacks Access Control read (reads) or write (writes), or when the key named does not exist in the organization (404 is not used, to avoid leaking existence). `code: member_attributes_plan_required` when the caller is authorized but the organization does not have Access Control and Dashboards — checked after authorization, so a caller without access never learns the organization''s plan.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22635,12 +24347,16 @@ components:
       description: 'Conflict. `code: conflict` when the key changed since the `expectedUpdatedAt` sent (`details.currentUpdatedAt` holds the current one) or, on create, when the organization already has a key with this `key`. `code: member_attribute_key_in_use` when Dashboard Viewer access of a Feedback Dataset matches on the key, so it cannot be deleted: `details.datasets` names up to 20 of them (`id`, `name`) and `details.datasetCount` says how many there are.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22650,12 +24366,16 @@ components:
       description: 'Forbidden. `code: forbidden` when the caller is not an Owner or Manager of the organization the resource belongs to (or, for writes, is below the organization''s user-management floor), when an API key belongs to another organization or lacks Access Control read (reads) or write (writes), or when the resource does not exist (404 is not used, to avoid leaking existence). `code: dashboard_access_plan_required` when the caller is authorized but the organization does not have Access Control and Dashboards.'
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22753,23 +24473,14 @@ components:
           schema:
             $ref: '#/components/schemas/HubProblem'
   parameters:
-    WorkspaceIdQuery:
-      in: query
-      name: workspaceId
+    SurveyIdPath:
+      in: path
+      name: surveyId
       required: true
       schema:
         type: string
         format: cuid2
-      description: Workspace identifier. This is the canonical container ID for v3 APIs.
-    LimitQuery:
-      in: query
-      name: limit
-      schema:
-        type: integer
-        minimum: 1
-        maximum: 250
-        default: 20
-      description: Page size. A value above the maximum is rejected with **400** rather than silently reduced to it — v3 rejects unusable input instead of substituting its own, the same way it rejects unrecognized query parameters. The server may still return fewer items than requested, so treat `meta.nextCursor` as the only end-of-collection signal rather than comparing the page length against `limit`.
+      description: Survey identifier. A survey the caller can't see answers **403**, whether or not it exists.
     CursorQuery:
       in: query
       name: cursor
@@ -22804,6 +24515,31 @@ components:
         type: string
         format: date-time
       description: Only records created strictly before this instant (**exclusive**). The upper bound of a half-open `[start, end)` window, which is what makes consecutive windows tile without overlapping or dropping a record on the boundary. Mutually exclusive with `filter[createdAt][lte]` — sending both is a **400**.
+    SurveyInviteIdPath:
+      in: path
+      name: inviteId
+      required: true
+      schema:
+        type: string
+        format: cuid2
+      description: Survey invite identifier. An invite of another survey, and an id that does not exist, answer **403** like a survey the caller can't see.
+    WorkspaceIdQuery:
+      in: query
+      name: workspaceId
+      required: true
+      schema:
+        type: string
+        format: cuid2
+      description: Workspace identifier. This is the canonical container ID for v3 APIs.
+    LimitQuery:
+      in: query
+      name: limit
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 250
+        default: 20
+      description: Page size. A value above the maximum is rejected with **400** rather than silently reduced to it — v3 rejects unusable input instead of substituting its own, the same way it rejects unrecognized query parameters. The server may still return fewer items than requested, so treat `meta.nextCursor` as the only end-of-collection signal rather than comparing the page length against `limit`.
     ResponseIdPath:
       in: path
       name: responseId

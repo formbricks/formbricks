@@ -420,7 +420,7 @@ describe("Contacts Lib", () => {
   // another workspace uses the contact's directory.
   describe("deleteContactInWorkspace", () => {
     // The share check is part of the delete: a directory every workspace of which is the caller's, and
-    // no response or display in another workspace's survey.
+    // no response, display or survey invite in another workspace's survey.
     const otherWorkspace = { survey: { workspaceId: { not: mockWorkspaceId } } };
     const deletableWhere = {
       id: mockContactId,
@@ -429,6 +429,7 @@ describe("Contacts Lib", () => {
       },
       responses: { none: otherWorkspace },
       displays: { none: otherWorkspace },
+      surveyInvites: { none: otherWorkspace },
     };
     const responseRows = (count: number, offset = 0) =>
       Array.from({ length: count }, (_, index) => ({ id: `response-${offset + index}` }));

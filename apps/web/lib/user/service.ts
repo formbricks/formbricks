@@ -6,7 +6,7 @@ import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { ZId } from "@formbricks/types/common";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
-import { TUser, TUserLocale, TUserUpdateInput, ZUserUpdateInput } from "@formbricks/types/user";
+import { TUser, TUserLocale, TUserUpdateInput, ZUserLocale, ZUserUpdateInput } from "@formbricks/types/user";
 import { normalizeEmailForComparison } from "../utils/email";
 import { validateInputs } from "../utils/validate";
 import { publicUserSelect } from "./public-user";
@@ -130,7 +130,9 @@ export const getUserLocale = reactCache(async (id: string): Promise<TUserLocale 
     if (!user) {
       return undefined;
     }
-    return user.locale;
+    // The column is a plain string, so a value the app does not support reads as no locale.
+    const locale = ZUserLocale.safeParse(user.locale);
+    return locale.success ? locale.data : undefined;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       throw new DatabaseError(error.message);
