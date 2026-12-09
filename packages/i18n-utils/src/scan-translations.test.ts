@@ -1041,9 +1041,13 @@ describe("Translation Scanner", () => {
       await withTempLocales(
         { "en-US.json": JSON.stringify({ a: "A" }), "de-DE.json": "{ not json" },
         async (localesDir) => {
-          await expect(loadAllLocaleTranslations(localesDir, "en-US", "Test")).rejects.toThrow(
-            "Failed to parse"
+          const error: unknown = await loadAllLocaleTranslations(localesDir, "en-US", "Test").catch(
+            (caught: unknown) => caught
           );
+
+          expect(error).toBeInstanceOf(Error);
+          expect((error as Error).message).toContain("Failed to parse");
+          expect((error as Error).cause).toBeInstanceOf(SyntaxError);
         }
       );
     });

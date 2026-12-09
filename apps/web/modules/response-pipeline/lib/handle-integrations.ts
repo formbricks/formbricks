@@ -681,6 +681,6 @@ const getValue = (colType: string, value: TNotionValueInput) => {
     }
   } catch (error) {
     logger.error(error, "Payload build failed!");
-    throw new Error("Payload build failed!");
+    throw new Error("Payload build failed!", { cause: error });
   }
 };

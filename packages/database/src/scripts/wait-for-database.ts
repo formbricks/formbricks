@@ -170,6 +170,8 @@ export const waitForDatabase = async (
       const remainingAfterAttemptMs = timeoutMs - (now() - startedAt);
 
       if (remainingAfterAttemptMs <= 0) {
+        // The connection error can carry the database URL and its password, so only its code leaves here.
+        // oxlint-disable-next-line eslint/preserve-caught-error -- see the comment above
         throw new Error(
           `PostgreSQL did not become reachable within ${options.timeoutSeconds.toString()} seconds (last error code: ${lastErrorCode}).`
         );

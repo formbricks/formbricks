@@ -164,7 +164,9 @@ export function TargetingCard({
       router.refresh();
       return result;
     } catch (error) {
-      throw new Error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
+      throw new Error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")), {
+        cause: error,
+      });
     }
   };
 

@@ -142,30 +142,33 @@ describe("waitForDatabase", () => {
     let currentTimeMs = 0;
     const logs: string[] = [];
 
-    await expect(
-      waitForDatabase(
-        {
-          connectionTimeoutSeconds: 1,
-          endpoint: { host: "database", port: 5432 },
-          intervalSeconds: 5,
-          timeoutSeconds: 10,
+    const error: unknown = await waitForDatabase(
+      {
+        connectionTimeoutSeconds: 1,
+        endpoint: { host: "database", port: 5432 },
+        intervalSeconds: 5,
+        timeoutSeconds: 10,
+      },
+      {
+        checkConnection: () =>
+          Promise.reject(
+            Object.assign(new Error("postgresql://admin:super-secret@database/formbricks"), {
+              code: "ECONNREFUSED",
+            })
+          ),
+        log: (message) => logs.push(message),
+        now: () => currentTimeMs,
+        sleep: (durationMs) => {
+          currentTimeMs += durationMs;
+          return Promise.resolve();
         },
-        {
-          checkConnection: () =>
-            Promise.reject(
-              Object.assign(new Error("postgresql://admin:super-secret@database/formbricks"), {
-                code: "ECONNREFUSED",
-              })
-            ),
-          log: (message) => logs.push(message),
-          now: () => currentTimeMs,
-          sleep: (durationMs) => {
-            currentTimeMs += durationMs;
-            return Promise.resolve();
-          },
-        }
-      )
-    ).rejects.toThrow("last error code: ECONNREFUSED");
+      }
+    ).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toContain("last error code: ECONNREFUSED");
+    // The connection error carries the URL with its password, so it must not ride along as `cause`.
+    expect(error).not.toHaveProperty("cause");
 
     expect(logs.join("\n")).not.toContain("admin");
     expect(logs.join("\n")).not.toContain("super-secret");

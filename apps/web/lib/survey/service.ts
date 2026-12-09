@@ -1832,7 +1832,7 @@ const planAppSurveySegmentWrite = async (
           });
         } catch (error) {
           logger.error(loggableError(error), "Error updating survey");
-          throw new Error("Error updating survey");
+          throw new Error("Error updating survey", { cause: error });
         }
         if (written.count === 0) {
           throw new SurveySegmentChangedError();

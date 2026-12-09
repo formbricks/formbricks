@@ -39,14 +39,17 @@ describe("convertToCsv", () => {
   });
 
   test("should log an error and throw when conversion fails", async () => {
+    const parseError = new Error("Test parse error");
     const parseSpy = vi.spyOn(AsyncParser.prototype, "parse").mockImplementation(
       () =>
         ({
-          promise: () => Promise.reject(new Error("Test parse error")),
+          promise: () => Promise.reject(parseError),
         }) as unknown as ReturnType<AsyncParser<object, object>["parse"]>
     );
 
-    await expect(convertToCsv(fields, data)).rejects.toThrow("Failed to convert to CSV");
+    await expect(convertToCsv(fields, data)).rejects.toThrow(
+      expect.objectContaining({ message: "Failed to convert to CSV", cause: parseError })
+    );
     expect(logger.error).toHaveBeenCalledWith(expect.any(Error), "Failed to convert to CSV");
 
     parseSpy.mockRestore();

@@ -136,7 +136,7 @@ export const getAirtableToken = async (workspaceId: string) => {
       },
       "Failed to get Airtable token"
     );
-    throw new Error("Failed to get Airtable token");
+    throw new Error("Failed to get Airtable token", { cause: error });
   }
 };
 
