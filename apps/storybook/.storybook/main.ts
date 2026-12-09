@@ -30,25 +30,25 @@ const config: StorybookConfig = {
     name: getAbsolutePath("@storybook/react-vite"),
     options: {},
   },
-  viteFinal(config) {
+  viteFinal(viteConfig) {
     const surveyUiPath = resolve(__dirname, "../../../packages/survey-ui/src");
     const rootPath = resolve(__dirname, "../../../");
 
     // Configure server to allow files from outside the storybook directory
-    config.server ??= {};
-    config.server.fs = {
-      ...config.server.fs,
-      allow: [...(config.server.fs?.allow ?? []), rootPath],
+    viteConfig.server ??= {};
+    viteConfig.server.fs = {
+      ...viteConfig.server.fs,
+      allow: [...(viteConfig.server.fs?.allow ?? []), rootPath],
     };
 
     // Configure simple alias resolution
-    config.resolve ??= {};
-    config.resolve.alias = {
-      ...config.resolve.alias,
+    viteConfig.resolve ??= {};
+    viteConfig.resolve.alias = {
+      ...viteConfig.resolve.alias,
       "@": surveyUiPath,
     };
 
-    return config;
+    return viteConfig;
   },
 };
 export default config;

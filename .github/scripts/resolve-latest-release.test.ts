@@ -228,9 +228,9 @@ describe("resolve-latest-release.sh", () => {
   test("fails when the API cannot be reached", async () => {
     // A port that was just released has no listener, so the connection is refused.
     const closed = createServer();
-    await new Promise<void>((resolve) => closed.listen(0, "127.0.0.1", resolve));
+    await new Promise<void>((onListening) => closed.listen(0, "127.0.0.1", onListening));
     const { port } = closed.address() as AddressInfo;
-    await new Promise<void>((resolve) => closed.close(() => resolve()));
+    await new Promise<void>((onClosed) => closed.close(() => onClosed()));
 
     const result = await resolve("6.1.0", { apiUrl: `http://127.0.0.1:${port}/graphql` });
 

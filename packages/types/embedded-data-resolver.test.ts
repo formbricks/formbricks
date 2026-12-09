@@ -2055,8 +2055,10 @@ describe("listDisplayableReservedFields", () => {
     },
   };
 
-  const names = (display: "primary" | "secondary" | "none", response = captured): string[] =>
-    listDisplayableReservedFields(RESERVED_FIELD_CATALOG, response, display).map(({ entry }) => entry.name);
+  const names = (display: "primary" | "secondary" | "none", fieldsResponse = captured): string[] =>
+    listDisplayableReservedFields(RESERVED_FIELD_CATALOG, fieldsResponse, display).map(
+      ({ entry }) => entry.name
+    );
 
   test("primary is exactly the seven both surfaces already showed", () => {
     // Pinned as a literal list, unlike the availability-derived assertions elsewhere: this set is a

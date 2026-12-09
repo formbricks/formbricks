@@ -156,12 +156,12 @@ describe("Linear reconciliation", () => {
     expect(plan.supersede).toEqual([legacy]);
     expect(plan.close).toEqual([edited]);
     const failed = { ...result(), errors: ["registry unavailable"] };
-    for (const [inventory, results] of [
+    for (const [caseInventory, results] of [
       [expected, [failed]],
       [expected, [{ ...result(), expectedPlatforms: ["linux/amd64", "linux/arm64"] }]],
       [[], []],
     ] as const) {
-      expect(reconciliation(repo, [...inventory], [...results], [legacy]).supersede).toEqual([]);
+      expect(reconciliation(repo, [...caseInventory], [...results], [legacy]).supersede).toEqual([]);
     }
   });
 
@@ -228,16 +228,16 @@ describe("Linear reconciliation", () => {
     };
     const healthy = result("example/server:1", []);
     const other = result("example/server:2", []);
-    const inventory = [...expected, { image: other.image }];
+    const inventoryWithOther = [...expected, { image: other.image }];
     for (const partial of [
       [healthy],
       [healthy, { ...other, errors: ["registry unavailable"] }],
       [healthy, { ...other, expectedPlatforms: ["linux/amd64", "linux/arm64"] }],
       [healthy, other, other],
     ]) {
-      expect(reconciliation(repo, inventory, partial, [issue]).close).toEqual([]);
+      expect(reconciliation(repo, inventoryWithOther, partial, [issue]).close).toEqual([]);
     }
-    expect(reconciliation(repo, inventory, [healthy, other], [issue]).close).toEqual([issue]);
+    expect(reconciliation(repo, inventoryWithOther, [healthy, other], [issue]).close).toEqual([issue]);
   });
 
   test("closes recovered scan failures and removed dependencies without requiring unrelated scans", () => {
@@ -252,9 +252,14 @@ describe("Linear reconciliation", () => {
       ...existing[0],
       description: "Image repository: `docker.io/removed/server`",
     };
-    const inventory = [...expected, { image: broken.image }];
+    const inventoryWithBroken = [...expected, { image: broken.image }];
     expect(
-      reconciliation(repo, inventory, [result("example/server:1", []), broken], [recovered, removed]).close
+      reconciliation(
+        repo,
+        inventoryWithBroken,
+        [result("example/server:1", []), broken],
+        [recovered, removed]
+      ).close
     ).toEqual([recovered, removed]);
     expect(reconciliation(repo, [], [], [recovered, removed]).close).toEqual([]);
   });

@@ -1680,7 +1680,7 @@ export function Survey({
           fileUrl={localSurvey.welcomeCard.fileUrl}
           videoUrl={localSurvey.welcomeCard.videoUrl}
           buttonLabel={localSurvey.welcomeCard.buttonLabel}
-          onSubmit={(data, ttc) => onSubmit("start", data, ttc)}
+          onSubmit={(data, submittedTtc) => onSubmit("start", data, submittedTtc)}
           survey={localSurvey}
           languageCode={selectedLanguage}
           responseCount={responseCount}
@@ -1753,7 +1753,7 @@ export function Survey({
             }}
             value={getPageAnswers(responseData, pageVisibility)}
             onChange={onChange}
-            onSubmit={(data, ttc) => onSubmit(block.id, data, ttc)}
+            onSubmit={(data, submittedTtc) => onSubmit(block.id, data, submittedTtc)}
             onBack={() => onBack(block.id)}
             ttc={ttc}
             setTtc={setTtc}

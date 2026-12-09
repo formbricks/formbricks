@@ -179,6 +179,9 @@ export default defineConfig(
           // would carry the same reason 28 times. Turn it back on with the compiler.
           "react/incompatible-library": "off",
 
+          // 251 (171 in tests, 80 in source), on everywhere else; apps/web turns it on in ENG-7407.
+          "eslint/no-shadow": "off",
+
           // The main guard against stale closures. Upstream ships it at "warn"; it is at zero here, so
           // it fails lint (ENG-7329). A deliberate omission carries an inline disable with its reason.
           "react/exhaustive-deps": "error",
