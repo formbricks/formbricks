@@ -19,6 +19,7 @@ const baseline: TBrandKit = {
   isOrganizationDefault: false,
   defaultForWorkspaces: [],
   surveyCount: 0,
+  workflowCount: 0,
   customCss: null,
   logoPlacement: "topLeft",
   email: toBrandKitEmail(null),

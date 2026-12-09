@@ -189,6 +189,8 @@ describe("brand kits CRUD", () => {
     expect((inUse as BrandKitInUseError).usage).toEqual({
       surveys: [{ id: expect.any(String), name: "NPS", workspaceId: germany.id, workspaceName: "Germany" }],
       surveyCount: 1,
+      workflows: [],
+      workflowCount: 0,
       workspaces: [{ id: germany.id, name: "Germany" }],
       isOrganizationDefault: false,
     });
@@ -224,6 +226,7 @@ describe("brand kits CRUD", () => {
     expect(result.replacement).toEqual({
       brandKitId: austrianKit,
       surveysMoved: 2,
+      workflowsMoved: 0,
       workspacesMoved: 1,
       organizationDefaultMoved: true,
     });

@@ -43,7 +43,8 @@ import {
   moveKitFilesToSurveys,
   selectUnreferencedLegacyKitKeys,
 } from "./kit-storage";
-import { readUsage, writeAvailability } from "./kit-usage";
+import { isBrandKitUsed, readUsage, writeAvailability } from "./kit-usage";
+import { countBrandKitWorkflows, moveWorkflowSteps } from "./workflow-usage";
 
 /**
  * Kit CRUD for Organization settings › Brand kits (ENG-7662). Authorization is the caller's: owners and
@@ -68,7 +69,10 @@ const summarySelect = {
 
 type TSummaryRow = BrandKitGetPayload<{ select: typeof summarySelect }>;
 
-const toSummary = (row: TSummaryRow): TBrandKitSummary => ({
+/** How many workflows use each kit (`countBrandKitWorkflows`); a kit none uses is absent. */
+type TWorkflowCounts = ReadonlyMap<string, number>;
+
+const toSummary = (row: TSummaryRow, workflowCounts: TWorkflowCounts): TBrandKitSummary => ({
   id: row.id,
   name: row.name,
   styling: row.styling,
@@ -78,6 +82,7 @@ const toSummary = (row: TSummaryRow): TBrandKitSummary => ({
   isOrganizationDefault: row.defaultForOrganization !== null,
   defaultForWorkspaces: row.defaultForWorkspaces,
   surveyCount: row._count.surveys,
+  workflowCount: workflowCounts.get(row.id) ?? 0,
 });
 
 const detailSelect = {
@@ -92,8 +97,8 @@ const detailSelect = {
 
 type TDetailRow = BrandKitGetPayload<{ select: typeof detailSelect }>;
 
-const toDetail = (row: TDetailRow): TBrandKit => ({
-  ...toSummary(row),
+const toDetail = (row: TDetailRow, workflowCounts: TWorkflowCounts): TBrandKit => ({
+  ...toSummary(row, workflowCounts),
   availableWorkspaceIds:
     row.availability === "workspaces" ? row.workspaces.map(({ workspaceId }) => workspaceId) : [],
   customCss: toCustomCssSource(parseStoredCustomCss(row.customCss)),
@@ -114,11 +119,17 @@ const kitListArgs = (organizationId: string, page?: TBrandKitPage) => ({
 });
 
 /**
- * The organization's kits by name, with where each is the default and how many surveys use it, for the
- * Brand kits page. Bounded by `BRAND_KIT_ORGANIZATION_LIMIT` and the workspaces' fresh kits.
+ * The organization's kits by name, with where each is the default and how many surveys and workflows use
+ * it, for the Brand kits page. Bounded by `BRAND_KIT_ORGANIZATION_LIMIT` and the workspaces' fresh kits;
+ * the workflow counts are one query for the organization (`countBrandKitWorkflows`).
  */
-export const listBrandKits = async (organizationId: string): Promise<TBrandKitSummary[]> =>
-  (await prisma.brandKit.findMany({ ...kitListArgs(organizationId), select: summarySelect })).map(toSummary);
+export const listBrandKits = async (organizationId: string): Promise<TBrandKitSummary[]> => {
+  const [rows, workflowCounts] = await Promise.all([
+    prisma.brandKit.findMany({ ...kitListArgs(organizationId), select: summarySelect }),
+    countBrandKitWorkflows(prisma, organizationId),
+  ]);
+  return rows.map((row) => toSummary(row, workflowCounts));
+};
 
 /** One page of the organization's kits by name, each as `getBrandKit` reads it (the v3 list, ENG-7670). */
 export const listBrandKitDetails = async (
@@ -126,16 +137,22 @@ export const listBrandKitDetails = async (
   page: TBrandKitPage
 ): Promise<{ kits: TBrandKit[]; hasMore: boolean }> => {
   const rows = await prisma.brandKit.findMany({ ...kitListArgs(organizationId, page), select: detailSelect });
-  return { kits: rows.slice(0, page.limit).map(toDetail), hasMore: rows.length > page.limit };
+  const kits = rows.slice(0, page.limit);
+  const workflowCounts = await countBrandKitWorkflows(
+    prisma,
+    organizationId,
+    kits.map(({ id }) => id)
+  );
+  return { kits: kits.map((row) => toDetail(row, workflowCounts)), hasMore: rows.length > page.limit };
 };
 
 /** One kit of the organization, as the editor edits it; `null` when the organization has no such kit. */
 export const getBrandKit = async (organizationId: string, brandKitId: string): Promise<TBrandKit | null> => {
-  const row = await prisma.brandKit.findFirst({
-    where: { id: brandKitId, organizationId },
-    select: detailSelect,
-  });
-  return row ? toDetail(row) : null;
+  const [row, workflowCounts] = await Promise.all([
+    prisma.brandKit.findFirst({ where: { id: brandKitId, organizationId }, select: detailSelect }),
+    countBrandKitWorkflows(prisma, organizationId, [brandKitId]),
+  ]);
+  return row ? toDetail(row, workflowCounts) : null;
 };
 
 /** The kit's organization, for routes addressed by kit id; `null` for an unknown kit. */
@@ -388,7 +405,7 @@ export const updateBrandKit = async ({
   }
 
   let warnings: TCustomCssWarning[] = resolved?.warnings ?? [];
-  let result: { before: TDetailRow; row: TDetailRow };
+  let result: { before: TDetailRow; row: TDetailRow; workflowCounts: TWorkflowCounts };
   try {
     result = await prisma.$transaction(async (tx) => {
       // The workspaces whose files the save names are locked before the kit, as workspace deletion takes
@@ -448,7 +465,9 @@ export const updateBrandKit = async ({
         },
         select: detailSelect,
       });
-      return { before, row };
+      // Read under the save, for the saved toast ("# surveys and # workflows use it").
+      const workflowCounts = await countBrandKitWorkflows(tx, organizationId, [brandKitId]);
+      return { before, row, workflowCounts };
     });
   } catch (error) {
     if (isUniqueConstraintError(error)) throw new BrandKitNameTakenError();
@@ -460,8 +479,8 @@ export const updateBrandKit = async ({
   if (availability) await projectBrandKitsAfterCommit([brandKitId]);
   await invalidateBrandKitCaches(brandKitId);
   return {
-    kit: toDetail(result.row),
-    previous: pickUpdatableFields(toDetail(result.before)),
+    kit: toDetail(result.row, result.workflowCounts),
+    previous: pickUpdatableFields(toDetail(result.before, result.workflowCounts)),
     customCssWarnings: warnings,
   };
 };
@@ -470,6 +489,8 @@ export const updateBrandKit = async ({
 export type TBrandKitReplacement = {
   brandKitId: string;
   surveysMoved: number;
+  /** Workflows whose draft or a version had a Send email step on the deleted kit, archived ones too. */
+  workflowsMoved: number;
   workspacesMoved: number;
   organizationDefaultMoved: boolean;
 };
@@ -507,23 +528,27 @@ const lockKitAndReplacement = async (
 
 /**
  * Move everything that uses the deleted kit to the replacement, in the delete's transaction and with one
- * statement per kind of use, whatever the count. A kit available in selected workspaces (an upgraded kit
+ * statement per kind of use, whatever the count. Workflows move in every draft and version, archived ones
+ * too (ADR 0096), and each one whose draft moved has its `updatedAt` moved on, so an open editor sees a
+ * conflict instead of saving the deleted kit back. A kit available in selected workspaces (an upgraded kit
  * is available only in its own workspace) is made available in every workspace that moved to it, so no
- * survey or Workspace default kit ends up with a kit unavailable there. Both kits are locked.
+ * survey, workflow or Workspace default kit ends up with a kit unavailable there. Both kits are locked.
  */
 const moveUsesToReplacement = async (
   tx: Prisma.TransactionClient,
   { organizationId, brandKitId, replacementBrandKitId }: TDeleteTarget & { replacementBrandKitId: string }
 ): Promise<TBrandKitReplacement & { availabilityExtended: boolean }> => {
-  const [surveyWorkspaces, defaultWorkspaces, replacement] = await Promise.all([
+  const [surveyWorkspaces, defaultWorkspaces, replacement, workflows] = await Promise.all([
     tx.survey.groupBy({ by: ["workspaceId"], where: { brandKitId } }),
     tx.workspace.findMany({ where: { defaultBrandKitId: brandKitId }, select: { id: true } }),
     tx.brandKit.findUniqueOrThrow({ where: { id: replacementBrandKitId }, select: { availability: true } }),
+    moveWorkflowSteps(tx, { organizationId, brandKitId, toBrandKitId: replacementBrandKitId }),
   ]);
   const affectedWorkspaceIds = [
     ...new Set([
       ...surveyWorkspaces.map(({ workspaceId }) => workspaceId),
       ...defaultWorkspaces.map(({ id }) => id),
+      ...workflows.workspaceIds,
     ]),
   ];
   const availabilityExtended = replacement.availability === "workspaces" && affectedWorkspaceIds.length > 0;
@@ -547,6 +572,7 @@ const moveUsesToReplacement = async (
   return {
     brandKitId: replacementBrandKitId,
     surveysMoved: surveys.count,
+    workflowsMoved: workflows.workflowIds.length,
     workspacesMoved: workspaces.count,
     organizationDefaultMoved: organization.count > 0,
     availabilityExtended,
@@ -555,10 +581,12 @@ const moveUsesToReplacement = async (
 
 /**
  * Delete a kit, and answer what it was; its images filed under it go too. A kit nothing uses is deleted
- * as is. A kit used by a survey or as a Workspace default kit, or the Organization default kit, throws
- * `BrandKitInUseError` with what uses it, unless `replacementBrandKitId` names another kit of the
- * organization: its surveys, Workspace defaults and Organization default move to that kit in the same
- * transaction (`moveUsesToReplacement`), so no survey is left without a kit. The kit rows are locked and
+ * as is. A kit used by a survey, a workflow (ADR 0096) or as a Workspace default kit, or the Organization
+ * default kit, throws `BrandKitInUseError` with what uses it, unless `replacementBrandKitId` names another
+ * kit of the organization: its surveys, workflows, Workspace defaults and Organization default move to
+ * that kit in the same transaction (`moveUsesToReplacement`), so no survey is left without a kit. Without
+ * a replacement, steps that don't count as use (archived workflows, versions that aren't live) move to
+ * their workspace's default kit in the same transaction, so a restored workflow never names a gone kit. The kit rows are locked and
  * read under the lock; the NO ACTION foreign keys refuse a use that lands after the check, which answers
  * the same error.
  */
@@ -595,10 +623,9 @@ export const deleteBrandKit = async (
       } else {
         const isOrganizationDefault =
           (await tx.organization.count({ where: { id: organizationId, defaultBrandKitId: brandKitId } })) > 0;
-        const usage = await readUsage(tx, brandKitId, isOrganizationDefault);
-        if (usage.isOrganizationDefault || usage.surveyCount > 0 || usage.workspaces.length > 0) {
-          throw new BrandKitInUseError(usage);
-        }
+        const usage = await readUsage(tx, { organizationId, brandKitId, isOrganizationDefault });
+        if (isBrandKitUsed(usage)) throw new BrandKitInUseError(usage);
+        await moveWorkflowSteps(tx, { organizationId, brandKitId, toBrandKitId: null });
       }
       await tx.brandKit.delete({ where: { id: brandKitId } });
       // Surveys that copied the kit's styling keep their background: it moves to their workspace.
@@ -614,12 +641,14 @@ export const deleteBrandKit = async (
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
-      const usage = await readUsage(
-        prisma,
+      const usage = await readUsage(prisma, {
+        organizationId,
         brandKitId,
-        (await prisma.organization.count({ where: { id: organizationId, defaultBrandKitId: brandKitId } })) >
-          0
-      );
+        isOrganizationDefault:
+          (await prisma.organization.count({
+            where: { id: organizationId, defaultBrandKitId: brandKitId },
+          })) > 0,
+      });
       throw new BrandKitInUseError(usage);
     }
     throw error;

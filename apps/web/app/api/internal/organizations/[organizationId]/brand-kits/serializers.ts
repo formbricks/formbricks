@@ -17,6 +17,7 @@ export const serializeBrandKitSummary = (kit: TBrandKitSummary): TBrandKitSummar
   isOrganizationDefault: kit.isOrganizationDefault,
   defaultForWorkspaces: kit.defaultForWorkspaces.map(({ id, name }) => ({ id, name })),
   surveyCount: kit.surveyCount,
+  workflowCount: kit.workflowCount,
 });
 
 /** A kit's email style, every field named (`null` = follow the survey style). Shared with v3. */
@@ -49,4 +50,5 @@ export const serializeBrandKitWorkspaceRow = (row: TBrandKitWorkspaceRow): TBran
   isAvailable: row.isAvailable,
   defaultBrandKit: { id: row.defaultBrandKit.id, name: row.defaultBrandKit.name },
   surveyCount: row.surveyCount,
+  workflowCount: row.workflowCount,
 });
