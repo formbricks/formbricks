@@ -260,6 +260,11 @@ function buildIssue(alert) {
 const GATED_SEVERITIES = new Set(["critical", "high"]);
 const LOCKFILE = "pnpm-lock.yaml";
 
+// Dependabot names the manifest it matched: `pnpm-lock.yaml` for a transitive dependency and the
+// workspace's `package.json` (root, apps/*, packages/*) for a direct one. Both resolve through the root
+// lockfile. Another lockfile (docker/cube-image/package-lock.json) is a different tree and is not gated.
+const isWorkspaceManifest = (path) => path === LOCKFILE || /(^|\/)package\.json$/.test(path ?? "");
+
 // "6.2.7" -> "release/6.2". Null for a tag that is not a stable SemVer release.
 function releaseBranchFor(tag) {
   const match = /^v?(\d+)\.(\d+)\.\d+$/.exec(tag ?? "");
@@ -335,7 +340,7 @@ function releaseLineHold(alert, releaseLine) {
   const dependency = alert.dependency ?? {};
   if (!GATED_SEVERITIES.has(vuln.severity)) return null;
   if (dependency.scope !== "runtime" || dependency.package?.ecosystem !== "npm") return null;
-  if (dependency.manifest_path !== LOCKFILE) return null;
+  if (!isWorkspaceManifest(dependency.manifest_path)) return null;
   const pkg = dependency.package.name;
   // The alert carries the one range main matched. A release line on an older major can sit in another
   // range of the same advisory, so read every range the advisory lists for this package.
@@ -354,7 +359,8 @@ function releaseLineHold(alert, releaseLine) {
 const backportLabelFor = (branch) => `backport-${branch.replace("release/", "")}`;
 
 // First line of the hold comment, and the marker that it was posted: labels are also set by triage.
-const holdMarker = (branch) => `Fixed on \`main\`, still open on \`${branch}\``;
+// Plain text, no Markdown, so it reads back the same whichever way Linear stores the body.
+const holdMarker = (branch) => `Fixed on main, still open on ${branch}`;
 
 function holdComment(alert, hold) {
   const vuln = alert.security_vulnerability ?? {};
@@ -454,7 +460,7 @@ async function markHeld(linearKey, existing, alert, hold, titlePrefix) {
     { id: existing.id }
   );
   const hasLabel = marks.issue.labels.nodes.some((node) => node.name === label);
-  const hasComment = marks.issue.comments.nodes.some((node) => node.body.startsWith(holdMarker(hold.branch)));
+  const hasComment = marks.issue.comments.nodes.some((node) => node.body.includes(holdMarker(hold.branch)));
   const where = `${hold.pkg} ${hold.versions.join(", ")} on ${hold.branch}`;
   if (hasLabel && hasComment) {
     console.log(`hold   ${titlePrefix} (${where})`);

@@ -130,6 +130,16 @@ describe("releaseLineHold", () => {
     });
   });
 
+  test.each(["apps/web/package.json", "package.json", "packages/surveys/package.json"])(
+    "holds a direct dependency that Dependabot reports against %s",
+    (manifest_path) => {
+      const direct = alert({
+        dependency: { scope: "runtime", manifest_path, package: { name: "cross-spawn", ecosystem: "npm" } },
+      });
+      expect(releaseLineHold(direct, releaseLine)?.versions).toEqual(["7.0.6"]);
+    }
+  );
+
   test("releases the hold once the branch resolves a patched version", () => {
     const patched = { ...releaseLine, lockfile: lockfile.replaceAll("7.0.6", "7.1.2") };
     expect(releaseLineHold(alert(), patched)).toBeNull();
@@ -224,7 +234,7 @@ describe("hold marker", () => {
   test("the comment names the branch, the versions, the range and the upstream severity", () => {
     const hold = releaseLineHold(alert(), releaseLine);
     const body = holdComment(alert(), hold);
-    expect(body.startsWith("Fixed on `main`, still open on `release/6.2` (latest release 6.2.7).")).toBe(
+    expect(body.startsWith("Fixed on main, still open on release/6.2 (latest release 6.2.7).")).toBe(
       true
     );
     expect(body).toContain("`cross-spawn` `7.0.6`");
@@ -319,7 +329,7 @@ describe("with the network stubbed", () => {
     return mutations;
   };
 
-  const marker = "Fixed on `main`, still open on `release/6.2` (latest release 6.2.7).";
+  const marker = "Fixed on main, still open on release/6.2 (latest release 6.2.7).";
   const openIssue = (labels: string[] = [], comments: string[] = []) => ({
     id: "issue-id",
     state: { id: "s", name: "In Review", type: "started" },
