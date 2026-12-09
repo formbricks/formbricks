@@ -25,7 +25,9 @@ export const TrialResponseWarningModal = ({
   responseCount,
 }: TrialResponseWarningModalProps) => {
   const { threshold, limit } = warning;
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // The app language, as the billing page formats its numbers; never the browser default.
+  const locale = i18n.resolvedLanguage ?? i18n.language ?? "en-US";
   // The server renders this only when the warning is due, so it opens on its first paint.
   const [open, setOpen] = useState(true);
 
@@ -43,7 +45,7 @@ export const TrialResponseWarningModal = ({
   };
 
   const isLimitReached = threshold === "limit_reached";
-  const counts = { count: responseCount.toLocaleString(), limit: limit.toLocaleString() };
+  const counts = { count: responseCount.toLocaleString(locale), limit: limit.toLocaleString(locale) };
 
   return (
     <Dialog
