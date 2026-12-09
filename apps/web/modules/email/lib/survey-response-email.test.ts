@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { TResolvedEmailStyle } from "@formbricks/email";
 import { embeddedFieldsFromLegacyInput } from "@formbricks/types/embedded-data-mapping";
 import { type TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resolver";
 import type { TResponse } from "@formbricks/types/responses";
@@ -8,6 +9,7 @@ import {
   buildSurveyResponseEmailHtml,
   buildWorkflowEmailHtml,
   resolveResponseRecipient,
+  sanitizeEmailHtml,
 } from "./survey-response-email";
 
 const {
@@ -462,5 +464,85 @@ describe("buildWorkflowEmailHtml with a Create invite link (ADR 0082)", () => {
     expect(mockRenderFollowUpEmail.mock.calls.at(-1)?.[0].body).toBe(
       `<p>Your survey: <a href="${link}">${link}</a></p>`
     );
+  });
+});
+
+describe("links in an email body or footer (ENG-7910)", () => {
+  const emailStyle: TResolvedEmailStyle = {
+    brandColor: "#e11d48",
+    brandTextColor: "#ffffff",
+    cardBackgroundColor: "#1f2937",
+    cardTextColor: "#f9fafb",
+    canvasBackgroundColor: "#fef3c7",
+    canvasTextColor: "#78350f",
+    logoUrl: null,
+    footerHtml: null,
+    showFormbricksBranding: true,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetTranslate.mockResolvedValue((key: string) => key);
+    mockRenderFollowUpEmail.mockResolvedValue("<html>rendered</html>");
+    mockParseRecallInfo.mockImplementation((body: string) => body);
+    mockGetElementResponseMapping.mockReturnValue([]);
+  });
+
+  test("writes Brand on every link and drops the style the author sent", () => {
+    const html = sanitizeEmailHtml(
+      '<p><a href="https://a.example.com" style="color:#000;background:url(https://track.example.com)">A</a>' +
+        ' <b><a href="https://b.example.com">B</a></b></p>',
+      emailStyle
+    );
+
+    expect(html).toBe(
+      '<p><a href="https://a.example.com" style="color:#e11d48">A</a>' +
+        ' <b><a href="https://b.example.com" style="color:#e11d48">B</a></b></p>'
+    );
+  });
+
+  test("leaves links without any inline style when no style is given, as today", () => {
+    // A color the style gate would let through: only the link rule keeps it out.
+    const html = sanitizeEmailHtml('<a href="https://a.example.com" style="color:#000000">A</a>');
+
+    expect(html).toBe('<a href="https://a.example.com">A</a>');
+  });
+
+  test("writes nothing a color check would not pass, even if a caller hands it something else", () => {
+    const html = sanitizeEmailHtml('<a href="https://a.example.com">A</a>', {
+      brandColor: "red;background:url(https://track.example.com)",
+    });
+
+    expect(html).toBe('<a href="https://a.example.com">A</a>');
+  });
+
+  test("never lets an author style other tags", () => {
+    const html = sanitizeEmailHtml('<p style="color:red"><span style="color:red">x</span></p>', emailStyle);
+
+    expect(html).toBe("<p><span>x</span></p>");
+  });
+
+  test("a survey response email styles the body's links and hands the style to the layout", async () => {
+    mockParseRecallInfo.mockReturnValue('<p><a href="https://a.example.com" style="color:#000">A</a></p>');
+
+    await buildSurveyResponseEmailHtml({
+      body: "irrelevant",
+      survey,
+      response,
+      attachResponseData: false,
+      emailStyle,
+    });
+
+    const rendered = mockRenderFollowUpEmail.mock.calls[0][0];
+    expect(rendered.body).toBe('<p><a href="https://a.example.com" style="color:#e11d48">A</a></p>');
+    expect(rendered.emailStyle).toEqual(emailStyle);
+  });
+
+  test("a workflow email styles the body's links and hands the style to the layout", async () => {
+    await buildWorkflowEmailHtml({ body: '<p><a href="https://a.example.com">A</a></p>', emailStyle });
+
+    const rendered = mockRenderFollowUpEmail.mock.calls[0][0];
+    expect(rendered.body).toBe('<p><a href="https://a.example.com" style="color:#e11d48">A</a></p>');
+    expect(rendered.emailStyle).toEqual(emailStyle);
   });
 });

@@ -32,6 +32,7 @@ import {
   ResponseFinishedEmailProps,
 } from "../../emails/survey/response-finished-email";
 import { TEmailTemplateLegalProps } from "../types/email";
+import { TResolvedEmailStyle } from "../types/email-style";
 import { TFunction } from "../types/translations";
 
 export async function renderVerificationEmail(
@@ -219,6 +220,7 @@ export async function renderLinkSurveyEmail(
     surveyLink: string;
     logoUrl: string;
     hideLogo?: boolean;
+    emailStyle?: TResolvedEmailStyle;
     t: TFunction;
   } & TEmailTemplateLegalProps
 ): Promise<string> {
