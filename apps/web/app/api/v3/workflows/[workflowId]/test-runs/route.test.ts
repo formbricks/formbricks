@@ -511,7 +511,12 @@ describe("POST /api/v3/workflows/{workflowId}/test-runs for a Response completed
       visibilityVersion: 1,
       visibilityProjectedVersion: 1,
     });
-    mocks.getResponse.mockResolvedValue({ id: RESPONSE_ID, surveyId: SURVEY_ID, data: { nps: 9 } });
+    mocks.getResponse.mockResolvedValue({
+      id: RESPONSE_ID,
+      surveyId: SURVEY_ID,
+      data: { nps: 9 },
+      variables: {},
+    });
   });
 
   test("runs the draft against a response of its survey and saves it as a Test run of that response", async () => {
