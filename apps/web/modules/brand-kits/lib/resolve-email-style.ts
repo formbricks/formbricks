@@ -46,7 +46,8 @@ const getSurveyPageColor = (styling: TWorkspaceStyling): string => {
   return getFooterLinkSurface({ ...styling, background: { ...background, bg: pageColor } });
 };
 
-const getLogoUrl = (kit: TEmailStyleKit): string | null => {
+/** The logo a kit's emails show, as an absolute URL, or null for none (a kit picker shows it too). */
+export const getEmailLogoUrl = (kit: Pick<TEmailStyleKit, "email" | "styling" | "logo">): string | null => {
   const logo = kit.email?.logo;
   if (logo?.type === "none") return null;
   if (logo?.type === "custom") return resolveStorageUrl(logo.url) || null;
@@ -104,7 +105,7 @@ export const resolveEmailStyle = (
     cardTextColor,
     canvasBackgroundColor,
     canvasTextColor,
-    logoUrl: getLogoUrl(kit),
+    logoUrl: getEmailLogoUrl(kit),
     // Stored sanitized; run through the body's link rule again so its links wear Brand.
     footerHtml: email.footer ? sanitizeEmailHtml(email.footer, { brandColor, brandTextColor }) || null : null,
     showFormbricksBranding,

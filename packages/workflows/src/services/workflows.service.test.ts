@@ -10,7 +10,9 @@ import type {
   WorkflowRunWithLogsRow,
   WorkflowVersionDelegate,
   WorkflowsDb,
+  WorkflowsTransaction,
 } from "./ports";
+import type { WorkflowBrandKitStore } from "./send-email-brand-kits";
 import { createWorkflowsService } from "./workflows.service";
 
 const surveyId = "cm9zr4q7i000108l84gozfggr";
@@ -74,23 +76,32 @@ const runCreate = vi.fn<WorkflowRunDelegate["create"]>();
 const workflow = { findMany, findUnique, create, update, delete: deleteFn, updateMany, count };
 const workflowVersion = { findFirst: versionFindFirst, create: versionCreate };
 const workflowRun = { findMany: runFindMany, findUnique: runFindUnique, create: runCreate };
+const transaction: WorkflowsTransaction = {
+  workflow,
+  workflowVersion,
+  workflowSchedule: { upsert: vi.fn(), deleteMany: vi.fn(), count: vi.fn() },
+  workflowRun: { findFirst: vi.fn(() => Promise.resolve(null)) },
+  $executeRaw: vi.fn(),
+  $queryRaw: vi.fn(),
+};
 const prisma: WorkflowsDb = {
   workflow,
   workflowVersion,
   workflowRun,
   workflowSample: { findUnique: vi.fn(), upsert: vi.fn() },
-  $transaction: (fn) =>
-    fn({
-      workflow,
-      workflowVersion,
-      workflowSchedule: { upsert: vi.fn(), deleteMany: vi.fn(), count: vi.fn() },
-      workflowRun: { findFirst: vi.fn(() => Promise.resolve(null)) },
-      $executeRaw: vi.fn(),
-    }),
+  $transaction: (fn) => fn(transaction),
 };
+
+// The workspace's kits (ADR 0096): the default and one more are available there, a third is not.
+const DEFAULT_KIT = "clkitdefault0000000000001";
+const OTHER_KIT = "clkitother000000000000002";
+const UNAVAILABLE_KIT = "clkitunavailable000000003";
+const getWorkspaceDefaultBrandKitId = vi.fn<WorkflowBrandKitStore["getWorkspaceDefaultBrandKitId"]>();
+const lockBrandKitForUse = vi.fn<WorkflowBrandKitStore["lockBrandKitForUse"]>();
 const service = createWorkflowsService({
   prisma,
   webhookTokens: { issue: () => ({ hash: "hash", encrypted: "encrypted" }), reveal: () => "token" },
+  brandKits: { getWorkspaceDefaultBrandKitId, lockBrandKitForUse },
 });
 
 const runId = "cm9zr4w9d000308l8c5n8xk7e";
@@ -138,6 +149,108 @@ const makeRunDetail = (overrides: Partial<WorkflowRunWithLogsRow> = {}): Workflo
 
 beforeEach(() => {
   vi.clearAllMocks();
+  getWorkspaceDefaultBrandKitId.mockResolvedValue(DEFAULT_KIT);
+  lockBrandKitForUse.mockImplementation((_tx, { brandKitId }) =>
+    Promise.resolve(brandKitId !== UNAVAILABLE_KIT)
+  );
+});
+
+const emailNode = definition.nodes[0];
+const withEmailKits = (...kits: (string | undefined)[]) => ({
+  ...definition,
+  nodes: kits.map((brandKitId, index) => ({
+    ...emailNode,
+    id: `email-${index.toString()}`,
+    config: { ...emailNode.config, ...(brandKitId ? { brandKitId } : {}) },
+  })),
+});
+const storedKits = (written: { nodes: { config: unknown }[] }) =>
+  written.nodes.map((node) => (node.config as { brandKitId?: string }).brandKitId);
+
+describe("Send email steps' brand kits (ADR 0096)", () => {
+  const scope = { workflowId: "cm9zr4t2b000208l8h2m1aq3c", workspaceId };
+
+  test("a create stores the Workspace default kit on a step without one and keeps a picked kit", async () => {
+    create.mockResolvedValue(makeRow());
+
+    await service.createWorkflow(
+      { workspaceId, name: "Notify", definition: withEmailKits(undefined, OTHER_KIT) },
+      { createdBy: null }
+    );
+
+    expect(storedKits(create.mock.calls[0][0].data.definition)).toEqual([DEFAULT_KIT, OTHER_KIT]);
+  });
+
+  test("every kit a save stores is share-locked in the write's transaction", async () => {
+    update.mockResolvedValue(makeRow());
+
+    await service.updateWorkflow(scope, { definition: withEmailKits(undefined, OTHER_KIT, OTHER_KIT) });
+
+    expect(lockBrandKitForUse.mock.calls.map(([tx, use]) => [tx, use.brandKitId, use.workspaceId])).toEqual([
+      [transaction, DEFAULT_KIT, workspaceId],
+      [transaction, OTHER_KIT, workspaceId],
+    ]);
+  });
+
+  test("a save that picks a kit not available in the workspace is a 400 naming the step's field, and writes nothing", async () => {
+    const saving = service.updateWorkflow(scope, {
+      definition: withEmailKits(OTHER_KIT, UNAVAILABLE_KIT),
+      storedDefinition: withEmailKits(OTHER_KIT, OTHER_KIT),
+    });
+
+    await expect(saving).rejects.toMatchObject({
+      status: 400,
+      invalidParams: [
+        {
+          name: "definition.nodes.1.config.brandKitId",
+          code: "invalid_reference",
+          identifier: UNAVAILABLE_KIT,
+        },
+      ],
+    });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  test("a step that keeps a kit which has since become unavailable moves to the Workspace default kit", async () => {
+    update.mockResolvedValue(makeRow());
+
+    await service.updateWorkflow(scope, {
+      definition: withEmailKits(UNAVAILABLE_KIT),
+      storedDefinition: withEmailKits(UNAVAILABLE_KIT),
+    });
+
+    expect(storedKits(update.mock.calls[0][0].data.definition!)).toEqual([DEFAULT_KIT]);
+  });
+
+  test("a save that leaves a step's kit out keeps the kit the step has, so a new default never moves it", async () => {
+    update.mockResolvedValue(makeRow());
+
+    await service.updateWorkflow(scope, {
+      definition: withEmailKits(undefined),
+      storedDefinition: withEmailKits(OTHER_KIT),
+    });
+
+    expect(storedKits(update.mock.calls[0][0].data.definition!)).toEqual([OTHER_KIT]);
+  });
+
+  test("a save without a definition reads no kit", async () => {
+    update.mockResolvedValue(makeRow());
+
+    await service.updateWorkflow(scope, { name: "Renamed" });
+
+    expect(getWorkspaceDefaultBrandKitId).not.toHaveBeenCalled();
+    expect(lockBrandKitForUse).not.toHaveBeenCalled();
+  });
+
+  test("a duplicate keeps its steps' kits, and a kit no longer available becomes the Workspace default kit", async () => {
+    create.mockResolvedValue(makeRow());
+
+    await service.duplicateWorkflow(makeRow({ definition: withEmailKits(OTHER_KIT, UNAVAILABLE_KIT) }), {
+      createdBy: null,
+    });
+
+    expect(storedKits(create.mock.calls[0][0].data.definition)).toEqual([OTHER_KIT, DEFAULT_KIT]);
+  });
 });
 
 describe("createWorkflow", () => {

@@ -1,4 +1,5 @@
 import "server-only";
+import type { TResolvedEmailStyle } from "@formbricks/email";
 import type { TResponse, TResponseWithQuotas } from "@formbricks/types/responses";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import {
@@ -17,11 +18,11 @@ import { getSurvey } from "@/lib/survey/service";
 import { isSurveyOutboundAllowed } from "@/lib/survey/visibility/outbound";
 import { getWorkspaceMemberEmails } from "@/lib/workspace/service";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
-import { getEmailLogo } from "@/modules/ee/whitelabel/email-customization/lib/email-logo";
 import { loadWorkflowSecretValues } from "@/modules/ee/workflows/lib/secret-headers/workflow-secret-store";
 import { resolveEmailActorUserId } from "@/modules/email/lib/email-actor";
 import { recordSurveyOutboundSkipped } from "@/modules/response-pipeline/lib/outbound-visibility-metrics";
 import { buildWorkflowResponseRunData } from "../response-variables";
+import { loadSendEmailStyles } from "./send-email-styles";
 
 /** Thrown when the run cannot be executed at all (definition, survey or response unusable). Fails the run. */
 export class WorkflowRunNotExecutableError extends Error {
@@ -51,9 +52,11 @@ export interface WorkflowRunEnvironment {
   payload?: Record<string, unknown>;
   /** Only for Schedule runs: the firing's scheduled time and date (ADR 0086), never the clock's. */
   schedule?: { scheduledAt: string; date: string };
-  logoUrl: string;
-  /** The organization removed its email logo: the run's emails show none. */
-  hideLogo: boolean;
+  /**
+   * The email style each Send email step sends in, by step id (ADR 0096): its brand kit, or the Workspace
+   * default kit when that kit is gone. Loaded only when the run has a Send email step.
+   */
+  emailStyles: ReadonlyMap<string, TResolvedEmailStyle>;
   /**
    * Lowercased emails of everyone who can access this run's workspace. A literal `to` recipient must
    * be in this set (ENG-2029, ENG-2186). Loaded only when a step has a literal recipient; empty
@@ -164,10 +167,11 @@ export const loadWorkflowRunEnvironment = async ({
     loadWorkflowSecretValues({ workflowId, workspaceId, secretIds: collectWorkflowSecretIds(definition) }),
   ]);
 
-  const [allowedRecipientEmails, rateLimitActorUserId, isContactsEnabled] = await Promise.all([
+  const [allowedRecipientEmails, rateLimitActorUserId, isContactsEnabled, emailStyles] = await Promise.all([
     hasLiteralEmailRecipient(definition) ? getWorkspaceMemberEmails(workspaceId) : new Set<string>(),
     organization ? resolveEmailActorUserId(actorUserId, organization.id) : actorUserId,
     surveyResponse && organization ? getIsContactsEnabled(organization.id) : false,
+    loadSendEmailStyles({ workflowId, workspaceId, organizationId: organization?.id, definition }),
   ]);
 
   return {
@@ -180,8 +184,7 @@ export const loadWorkflowRunEnvironment = async ({
     ...(trigger.type === "schedule"
       ? { schedule: { scheduledAt: trigger.scheduledAt, date: trigger.date } }
       : {}),
-    logoUrl: organization?.whitelabel?.logoUrl ?? "",
-    hideLogo: getEmailLogo(organization?.whitelabel).hideLogo,
+    emailStyles,
     allowedRecipientEmails,
     secretValues,
     rateLimit: { organizationId: organization?.id, actorUserId: rateLimitActorUserId },

@@ -104,4 +104,14 @@ properties:
   includeHiddenFields:
     type: boolean
     default: false
+  brandKitId:
+    type: string
+    format: cuid2
+    description: >-
+      The brand kit the email is sent in: its logo, colors and footer. Optional on create and update:
+      left out, a step keeps the kit it has, and a new step gets the workspace's default brand kit; a
+      later change of that default does not move it. Always returned. It must be one of the organization's kits available in
+      the workflow's workspace; any other kit is a **400** naming the step's `brandKitId`. A step that
+      keeps a kit which has since become unavailable is moved to the workspace's default kit, and a run
+      whose kit is gone sends in the workspace's default kit.
 additionalProperties: false

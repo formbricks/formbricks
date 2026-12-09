@@ -89,6 +89,15 @@ export const ZWorkflowSendEmailActionConfig = z
         "Deprecated: use includeEmbeddedData. Accepted until v7.0.0, never together with includeEmbeddedData.",
     }),
     includeHiddenFields: z.boolean().optional(),
+    // ADR 0096: the step's brand kit. Optional so API and MCP writes may leave it out (the server stores
+    // the Workspace default kit) and so a step a previous release saved still loads; a step without one
+    // sends with the Workspace default kit.
+    brandKitId: z
+      .cuid2()
+      .optional()
+      .describe(
+        "The brand kit the email is sent in. Left out on a write, the step keeps its kit, and a new step gets the workspace's default brand kit; it is always returned. Must be a kit available in the workflow's workspace (400 otherwise)."
+      ),
   })
   .superRefine((config, ctx) => {
     // ADR 0050: an old and a new name are never mixed, so it is never unclear which one wins.

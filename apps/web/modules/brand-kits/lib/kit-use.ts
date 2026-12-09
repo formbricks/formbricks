@@ -1,6 +1,13 @@
 import "server-only";
-import type { Prisma } from "@formbricks/database/prisma";
 import { BrandKitNotUsableError } from "./kit-errors";
+
+/**
+ * What the lock needs of a transaction: raw queries. A Prisma transaction client satisfies it, and so does
+ * the `@formbricks/workflows` transaction port a workflow save runs in (ADR 0096).
+ */
+export type TBrandKitLockTransaction = {
+  $queryRaw: <T = unknown>(query: TemplateStringsArray, ...values: unknown[]) => PromiseLike<T>;
+};
 
 /**
  * The database half of "the kit is usable in this workspace" (ADR-0068), for a write that stores the kit
@@ -18,7 +25,7 @@ import { BrandKitNotUsableError } from "./kit-errors";
  * the workspace, `not_available` for a kit not available in the workspace.
  */
 export const lockBrandKitForUse = async (
-  tx: Prisma.TransactionClient,
+  tx: TBrandKitLockTransaction,
   { brandKitId, workspaceId }: { brandKitId: string; workspaceId: string }
 ): Promise<void> => {
   const [locked] = await tx.$queryRaw<{ id: string }[]>`

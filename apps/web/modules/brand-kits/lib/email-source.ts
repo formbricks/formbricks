@@ -42,6 +42,27 @@ export const getBrandKitEmailSource = async (brandKitId: string): Promise<TBrand
 };
 
 /**
+ * The email sources of the kits a workflow run's Send email steps name, by id (ADR 0096): only the kits of
+ * the workspace's organization that are available in the workspace. A kit that is gone, of another
+ * organization or no longer available there is left out, and its steps send in the Workspace default kit.
+ */
+export const getUsableBrandKitEmailSources = async (
+  workspaceId: string,
+  brandKitIds: ReadonlyArray<string>
+): Promise<Map<string, TBrandKitEmailSource>> => {
+  if (brandKitIds.length === 0) return new Map();
+  const rows = await prisma.brandKit.findMany({
+    where: {
+      id: { in: [...new Set(brandKitIds)] },
+      organization: { workspaces: { some: { id: workspaceId } } },
+      OR: [{ availability: "all" }, { workspaces: { some: { workspaceId } } }],
+    },
+    select: brandKitEmailSourceSelect,
+  });
+  return new Map(rows.map((row) => [row.id, toBrandKitEmailSource(row)]));
+};
+
+/**
  * The email source of a survey's kit (follow-ups, the verification email). Throws `ResourceNotFoundError`
  * for an unknown survey.
  */

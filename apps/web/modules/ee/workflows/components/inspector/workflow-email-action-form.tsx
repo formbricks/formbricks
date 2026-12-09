@@ -12,6 +12,8 @@ import {
   isVariableEmailRecipient,
 } from "@formbricks/workflows";
 import { InspectorCard } from "@/modules/ee/workflows/components/inspector/inspector-card";
+import { WorkflowEmailBrandKitCard } from "@/modules/ee/workflows/components/inspector/workflow-email-brand-kit-card";
+import { WorkflowEmailPreviewButton } from "@/modules/ee/workflows/components/inspector/workflow-email-preview-dialog";
 import { WorkflowEmailRecipientField } from "@/modules/ee/workflows/components/inspector/workflow-email-recipient-field";
 import { WorkflowEmailResponseDataFields } from "@/modules/ee/workflows/components/inspector/workflow-email-response-data-fields";
 import {
@@ -29,6 +31,7 @@ import {
 } from "@/modules/ee/workflows/lib/email-body-recall";
 import {
   fromRecipientSelectValue,
+  getPreviewRecipient,
   getRecipientVariableOptions,
   toRecipientSelectValue,
 } from "@/modules/ee/workflows/lib/email-recipient";
@@ -38,7 +41,11 @@ import {
   isTriggerWithoutSurvey,
   withWorkflowVariableItems,
 } from "@/modules/ee/workflows/lib/variable-picker";
-import { openWorkflowNodeConfigModalAtom, workflowDefinitionAtom } from "@/modules/ee/workflows/state/editor";
+import {
+  openWorkflowNodeConfigModalAtom,
+  workflowAtom,
+  workflowDefinitionAtom,
+} from "@/modules/ee/workflows/state/editor";
 import FollowUpActionMultiEmailInput from "@/modules/survey/follow-ups/components/follow-up-action-multi-email-input";
 import {
   type EmailSendToOption,
@@ -122,6 +129,7 @@ export const WorkflowEmailActionForm = ({
   const { t } = useTranslation();
   const authoringContext = useWorkflowEmailAuthoringContext();
   const definition = useAtomValue(workflowDefinitionAtom);
+  const workflow = useAtomValue(workflowAtom);
   const openNodeConfigModal = useSetAtom(openWorkflowNodeConfigModalAtom);
   const [firstRender, setFirstRender] = useState(true);
   // Bumped to re-seed the body editor when the body changes outside it.
@@ -274,27 +282,40 @@ export const WorkflowEmailActionForm = ({
     });
   }, [survey, hasNoSurvey, authoringContext, t]);
 
+  // The step's brand kit (ADR 0096) does not depend on the survey, so it can be picked before one is set.
+  const brandKitCard = (
+    <WorkflowEmailBrandKitCard
+      workspaceId={workflow?.workspaceId}
+      brandKitId={node.config.brandKitId}
+      isEditable={isEditable}
+      onChange={(brandKitId) => updateConfig({ brandKitId })}
+    />
+  );
+
   // Without a resolvable bound survey there is nothing meaningful to author — the recipient
   // options and recall body both come from the survey. Point the user at the trigger instead of
   // rendering degraded plain inputs (and the seed's placeholder values).
   if (!survey && !hasNoSurvey) {
     return (
-      <div className="flex flex-col gap-3 rounded-md border border-slate-200 bg-slate-50 p-3">
-        <p className="text-sm text-slate-600">{t("workspace.workflows.email_needs_survey")}</p>
-        {definition?.trigger ? (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="w-fit"
-            onClick={() => {
-              const triggerId = definition.trigger?.id;
-              if (triggerId) openNodeConfigModal(triggerId);
-            }}>
-            {t("workspace.workflows.email_set_up_trigger")}
-            <ArrowRightIcon />
-          </Button>
-        ) : null}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3 rounded-md border border-slate-200 bg-slate-50 p-3">
+          <p className="text-sm text-slate-600">{t("workspace.workflows.email_needs_survey")}</p>
+          {definition?.trigger ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="w-fit"
+              onClick={() => {
+                const triggerId = definition.trigger?.id;
+                if (triggerId) openNodeConfigModal(triggerId);
+              }}>
+              {t("workspace.workflows.email_set_up_trigger")}
+              <ArrowRightIcon />
+            </Button>
+          ) : null}
+        </div>
+        {brandKitCard}
       </div>
     );
   }
@@ -352,7 +373,19 @@ export const WorkflowEmailActionForm = ({
         </div>
       </InspectorCard>
 
-      <InspectorCard title={t("workspace.workflows.email_message_card")}>
+      <InspectorCard
+        title={t("workspace.workflows.email_message_card")}
+        aside={
+          // The unsaved subject and body in the step's kit, with placeholders (ENG-7915).
+          workflow && (
+            <WorkflowEmailPreviewButton
+              workflowId={workflow.id}
+              to={getPreviewRecipient(node.config.to, emailSendToOptions)}
+              config={node.config}
+              recallSource={bodyRecallSource}
+            />
+          )
+        }>
         {/* Subject */}
         <div className="flex flex-col gap-2">
           <WorkflowFieldLabel
@@ -417,6 +450,8 @@ export const WorkflowEmailActionForm = ({
           <EmailBodyHelp bodyRecall={bodyRecall} />
         </div>
       </InspectorCard>
+
+      {brandKitCard}
 
       {/* A Webhook or Schedule run has no response to attach. */}
       {hasNoSurvey ? null : (
