@@ -1,0 +1,71 @@
+---
+title: "Email branding"
+description: "Send respondent emails with your logo, colors and footer, and hide Formbricks branding from them."
+icon: "envelope"
+---
+
+The emails your respondents get can look like they come from you: your logo, your colors and your footer text.
+They take this look from a [brand kit](/platform/features/styling-theme). Emails to your team keep the Formbricks
+look.
+
+## Respondent emails
+
+Respondent emails go to people who answer, or are asked to answer, your surveys:
+
+- the emails of a workflow's [Send email](/workflows/send-email) step, in the kit the step picks,
+- [email follow-ups](/surveys/general-features/email-followups), in the survey's kit,
+- the verification email of a link survey with [email verification](/surveys/link-surveys/verify-email-before-survey),
+  in the survey's kit.
+
+Each wears its kit's **email style**: a logo, six colors and a footer text, set in the kit editor's **Email** tab.
+Every plan can set it. See [Email style](/platform/features/styling-theme#email-style) for the fields, the preview
+and the test email.
+
+<Note>
+  **Self-Hosting Requirements**: Uploading an email logo requires file upload storage to be configured. If
+  you're self-hosting Formbricks, make sure to [configure file uploads](/self-hosting/configuration/file-uploads)
+  first.
+</Note>
+
+## Email logo
+
+The email logo is part of each brand kit, so each kit can carry its own. By default a kit's email logo is its
+survey logo. Upload another logo for emails only, or remove it to send emails without a logo.
+
+The email logo used to be one setting for the whole organization. The upgrade to brand kit emails copied that logo
+into each of the organization's kits as their email logo. An organization that had removed it got kits that send
+no logo.
+
+## Hide Formbricks branding
+
+Respondent emails end with "This email was sent via Formbricks". To hide the line:
+
+1. Open **Organization settings → General**. Owners and managers can change it.
+2. Under **Formbricks Branding**, turn off **Show Formbricks Branding in respondent emails**.
+
+The switch covers every respondent email of the organization, whatever their kit. The kit editor's **Email** tab
+shows whether the line is on and links to the switch.
+
+The switch needs a plan that can hide Formbricks branding: **Pro** or **Scale** on Formbricks Cloud, or an
+Enterprise [license](/self-hosting/advanced/license) when self-hosting. Without it, the card shows an upgrade
+prompt instead of the switches. If your organization loses the plan, the line comes back; your choice is kept for
+when you have the plan again.
+
+On a self-hosted instance, respondent emails also print the imprint address and the Imprint and Privacy links
+where `IMPRINT_ADDRESS`, `IMPRINT_URL` and `PRIVACY_URL` are set. See
+[environment variables](/self-hosting/configuration/environment-variables).
+
+## Team emails
+
+Team emails go to your organization's members about their work: member invites, invite accepted, response
+notifications, export notices, retention notices and the survey preview email from a survey's **Share → Email**
+tab. They keep the Formbricks look, the "The Formbricks Team" sign-off and "This email was sent via Formbricks",
+whatever the switch above says.
+
+Only their logo comes from a kit, the [Organization default kit](/platform/features/styling-theme#organization-default-kit):
+
+- its email logo, when it has one,
+- no logo, when its email logo is removed,
+- the Formbricks logo otherwise, for example when there is no Organization default kit.
+
+Sign-in and account emails, such as password resets, always look like Formbricks.

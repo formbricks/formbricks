@@ -21,6 +21,7 @@ Complete these fields in the step's configuration panel:
 | **Reply to** | Enter one or more addresses that should receive replies.                              |
 | **Subject**  | Enter the email subject. Variables written through the API are filled in as text.     |
 | **Body**     | Write the message and insert survey recall values where needed.                       |
+| **Brand kit** | Pick the look of the email. See [Pick a brand kit](#pick-a-brand-kit).  |
 
 The **Send to** options are grouped:
 
@@ -59,6 +60,29 @@ ones the survey computed.
   other in a step, not both.
 </Note>
 
+## Pick a brand kit
+
+The **Brand kit** card sets how the email looks: the logo, colors and footer text of the kit's
+[email style](/platform/features/styling-theme#email-style). It lists the kits available in the workspace, each
+with its email logo and Brand color. The Workspace default kit is marked **Default**.
+
+A new Send email step starts with the Workspace default kit. Changing the default later doesn't move existing
+steps. If someone deletes the step's kit, they pick the kit the step moves to. If the kit is gone or no longer
+available in the workspace when the email is sent, the email goes out in the Workspace default kit.
+
+In API v3 and MCP, the step's kit is `brandKitId` in its config. Leave it out and a new step gets the Workspace
+default kit, while an existing step keeps its kit. A kit that isn't available in the workflow's workspace is
+refused with `400`.
+
+### Preview the email
+
+**Preview**, in the **Message** card, shows the email in the step's kit, with the subject and body as you have
+them now, saved or not. It never shows data from a run:
+
+- Variables show as their names in brackets, such as `[First name]`.
+- A Create survey invite link inserted with `@` shows as a sample link named **Survey invite link**.
+- A link or button to an invite keeps your text and points to a sample address.
+
 ## Send a survey invite
 
 To email someone a link to a survey that they answer once, add a [Create survey invite](/workflows/create-invite) step
@@ -79,8 +103,21 @@ the **Response link**, which opens the response in Formbricks. A link can lead t
 step's link or to the Response link, with nothing before or after the Variable: add parameters such as `lang` to the step's
 [Extra link parameters](/workflows/create-invite#extra-link-parameters) instead.
 
+To send the link as a button, see [Show a link as a button](#show-a-link-as-a-button).
+
 When the email is sent, the link is filled in with the invite link and the step's link parameters. Send email records
 the recipient and no body, so run detail never holds the link.
+
+## Show a link as a button
+
+Select a link in the **Body** and turn on **Show as button** in its popover. The email shows it as a button in the
+kit's Brand color, with its text in Brand text. Turn the switch off to make it a link again. You edit a button's
+text and target as you edit a link's, and it can lead where a link can: a web address, a Create survey invite
+step's link or the Response link. A plain link is sent in the kit's Brand color.
+
+In API v3 and MCP, a button is a link marked `data-button`:
+`<a data-button href="#recall:steps.<stepId>.surveyInviteLink/fallback:#">Start the survey</a>`. Formbricks
+writes the button's style when it sends the email; any `style` in the body is removed.
 
 ## Send to an address from the payload
 
@@ -122,8 +159,8 @@ A Create survey invite step makes an invite with `customer_id` set to `@payload.
   </Step>
 
   <Step title="Insert the invite link">
-    Insert the Create survey invite step's **Survey invite link** with `@`, or put it behind a text with the link button. See
-    [Send a survey invite](#send-a-survey-invite).
+    Insert the Create survey invite step's **Survey invite link** with `@`, or put it behind a text or a button with the
+    link button. See [Send a survey invite](#send-a-survey-invite).
   </Step>
 </Steps>
 
@@ -161,5 +198,6 @@ not by its value.
 
 ## Test it
 
-A [Test run](/workflows/test-runs) sends no email: run detail shows the address the email would have gone to. A
+A [Test run](/workflows/test-runs) sends no email: run detail shows the address the email would have gone to.
+To see the email itself, use [Preview](#preview-the-email). A
 Create survey invite step makes no invite in a Test run, and its link is a placeholder that opens nothing.
