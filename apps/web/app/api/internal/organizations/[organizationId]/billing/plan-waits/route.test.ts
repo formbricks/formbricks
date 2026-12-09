@@ -101,6 +101,29 @@ describe("POST /api/internal/organizations/{organizationId}/billing/plan-waits",
     expect(mocks.syncOrganizationBillingFromStripeExclusively).toHaveBeenCalledTimes(2);
   });
 
+  test("waits for legacy Scale for a Scale checkout opened before the Q4_26 catalog", async () => {
+    mocks.syncOrganizationBillingFromStripeExclusively.mockResolvedValue({
+      stripe: { plan: "scale", catalog: null },
+    });
+
+    const response = await send("scale");
+
+    expect((await response.json()).data).toEqual({ plan: "scale" });
+    expect(mocks.syncOrganizationBillingFromStripeExclusively).toHaveBeenCalledTimes(1);
+  });
+
+  test("does not end a wait for the Pro the app sells on the old Pro", async () => {
+    mocks.syncOrganizationBillingFromStripeExclusively.mockResolvedValue({
+      stripe: { plan: "pro", catalog: null },
+    });
+
+    const pending = send("pro");
+    await vi.advanceTimersByTimeAsync(4 * 1200);
+
+    expect((await (await pending).json()).data).toEqual({ plan: null });
+    expect(mocks.syncOrganizationBillingFromStripeExclusively).toHaveBeenCalledTimes(5);
+  });
+
   test("answers null without a Stripe snapshot", async () => {
     mocks.syncOrganizationBillingFromStripeExclusively.mockResolvedValue(null);
     const pending = send();

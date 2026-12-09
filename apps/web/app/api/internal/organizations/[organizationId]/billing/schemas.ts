@@ -55,8 +55,11 @@ export const ZBillingSetupCheckoutUpgradeBody = z.object({ checkoutSessionId: ZS
 
 export type TBillingSetupCheckoutUpgradeBody = z.infer<typeof ZBillingSetupCheckoutUpgradeBody>;
 
-/** `POST …/billing/plan-waits`: the plan to wait for. */
-export const ZBillingPlanWaitBody = z.object({ targetPlan: z.enum(["free", "pro"]) }).strict();
+/**
+ * `POST …/billing/plan-waits`: the plan to wait for. `scale` is legacy: a Scale Checkout Session opened before the
+ * Q4_26 catalog can still return to the confirmation page until it expires.
+ */
+export const ZBillingPlanWaitBody = z.object({ targetPlan: z.enum(["free", "pro", "scale"]) }).strict();
 
 export type TBillingPlanWaitBody = z.infer<typeof ZBillingPlanWaitBody>;
 

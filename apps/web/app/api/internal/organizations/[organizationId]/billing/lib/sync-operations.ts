@@ -1,6 +1,6 @@
 import "server-only";
 import { successResponse } from "@/app/api/v3/lib/response";
-import { getCurrentCatalogPlan } from "@/modules/ee/billing/lib/cloud-plan";
+import { getCurrentCatalogPlan, getLegacyCloudPlan } from "@/modules/ee/billing/lib/cloud-plan";
 import { syncOrganizationBillingFromStripeExclusively } from "@/modules/ee/billing/lib/organization-billing";
 import type { TBillingPlanWaitBody } from "../schemas";
 import type { TBillingPaymentMethodWaitResource, TBillingPlanWaitResource } from "../serializers";
@@ -38,6 +38,15 @@ const pollBillingSync = async <T>(
   return value;
 };
 
+/** The plan a wait compares with its target: the current catalog's, or legacy Scale for a Scale wait. */
+const readWaitedPlan = (
+  stripe: Parameters<typeof getCurrentCatalogPlan>[0],
+  targetPlan: TBillingPlanWaitBody["targetPlan"]
+): TBillingPlanWaitResource["plan"] => {
+  if (targetPlan !== "scale") return getCurrentCatalogPlan(stripe);
+  return getLegacyCloudPlan(stripe) === "scale" ? "scale" : null;
+};
+
 /**
  * `POST …/billing/plan-waits`: resync until the organization is on `targetPlan` of the current catalog (or the attempts run
  * out), answering the plan it ended on. A POST because every attempt writes the synced snapshot. Billing
@@ -56,8 +65,9 @@ export async function waitForBillingPlanOperation({
 
   const plan = await pollBillingSync(
     organizationId,
-    // The plan of the current catalog: the old Pro must not end a wait for the Pro the app sells.
-    (billing) => getCurrentCatalogPlan(billing?.stripe),
+    // The plan of the current catalog: the old Pro must not end a wait for the Pro the app sells. Only a
+    // wait for legacy Scale reads the legacy plan.
+    (billing) => readWaitedPlan(billing?.stripe, body.targetPlan),
     (value) => value === body.targetPlan
   );
   const resource: TBillingPlanWaitResource = { plan };

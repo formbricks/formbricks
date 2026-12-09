@@ -8,7 +8,8 @@ import { Button } from "@/modules/ui/components/button";
 import { Confetti } from "@/modules/ui/components/confetti";
 
 const BILLING_CONFIRMATION_ORGANIZATION_ID_KEY = "billingConfirmationOrganizationId";
-const SYNCABLE_PLANS = ["pro"] as const;
+// `scale` is legacy: a Scale Checkout Session opened before the Q4_26 catalog can still return here.
+const SYNCABLE_PLANS = ["pro", "scale"] as const;
 type TSyncablePlan = (typeof SYNCABLE_PLANS)[number];
 
 const isSyncablePlan = (plan: string | null): plan is TSyncablePlan =>

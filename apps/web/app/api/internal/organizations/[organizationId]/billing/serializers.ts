@@ -58,7 +58,7 @@ export const serializeSetupCheckoutUpgrade = (
 });
 
 /** The plan of the current catalog the synced billing shows once the wait ended; `null` on any other plan. */
-export type TBillingPlanWaitResource = { plan: "free" | "pro" | null };
+export type TBillingPlanWaitResource = { plan: "free" | "pro" | "scale" | null };
 
 /** Whether the synced billing shows a payment method once the wait ended. */
 export type TBillingPaymentMethodWaitResource = { hasPaymentMethod: boolean };
