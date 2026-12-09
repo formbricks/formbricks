@@ -230,9 +230,10 @@ const staleSegmentProblem = (
  * checks before it covered the surveys connected when they ran and, for a filter change, the filters
  * stored then: the write lands only while both still hold (and, when the caller sent it, `updatedAt`).
  *
- * A filter change also locks, in this order, the segments that directly nest this one (`FOR NO KEY
- * UPDATE`) and re-checks every survey it targets through nesting under that lock, so a survey the caller
- * can't write attached to a parent meanwhile refuses the write as the pre-check would (403); then the
+ * A filter change also locks, in this order, the segments that directly nest this one (`FOR UPDATE`, which
+ * also waits for an app, v1 or v2 survey save attaching one through `Survey.segmentId`) and re-checks every
+ * survey it targets through nesting under that lock, so a survey the caller can't write attached to a
+ * parent meanwhile refuses the write as the pre-check would (403); then the
  * attribute keys and nested segments the filters add (`FOR KEY SHARE`, against a concurrent delete). A
  * deadlock with a write locking the same segments the other way round is a 409.
  * `before` is the segment as read under that lock, the one the write changed, for the audit trail.

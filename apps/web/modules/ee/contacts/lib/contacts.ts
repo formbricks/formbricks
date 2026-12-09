@@ -225,7 +225,10 @@ const deleteContactBatch = <T>(
     // A response or display being written for the contact holds a key-share lock on its row until it
     // commits. Waiting for it here means the checks below see that row, so its cascade never deletes it,
     // and no response joins the contact while this transaction runs.
-    await tx.$queryRaw`SELECT "id" FROM "Contact" WHERE "id" = ${contactId} FOR UPDATE`;
+    const lockedRows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "Contact" WHERE "id" = ${contactId} FOR UPDATE`;
+    // Deleted by a concurrent request since the caller's read: gone, not shared.
+    if (lockedRows.length === 0) throw new ResourceNotFoundError("contact", contactId);
     // Re-checked in every batch, before anything is deleted: a workspace joining the directory meanwhile
     // stops the delete.
     const deletable = await tx.contact.findFirst({

@@ -416,12 +416,13 @@ describe("Contacts Lib", () => {
       vi.mocked(prisma.contact.findFirst, { partial: true, deep: true }).mockResolvedValue({
         id: mockContactId,
       });
-      vi.mocked(prisma.contact.findUnique).mockResolvedValue(null);
-      vi.mocked(prisma.response.findMany).mockResolvedValue([]);
+      // The row lock finds nothing: a concurrent delete won. That is a 404, not the shared-directory 409.
+      vi.mocked(prisma.$queryRaw).mockResolvedValueOnce([]);
 
       await expect(deleteContactInWorkspace(mockContactId, mockWorkspaceId)).rejects.toThrow(
         ResourceNotFoundError
       );
+      expect(prisma.response.findMany).not.toHaveBeenCalled();
       expect(prisma.contact.deleteMany).not.toHaveBeenCalled();
     });
 
@@ -461,6 +462,7 @@ describe("Contacts Lib", () => {
       Array.from({ length: count }, (_, index) => ({ id: `response-${offset + index}` }));
 
     beforeEach(() => {
+      vi.mocked(prisma.$queryRaw).mockResolvedValue([{ id: mockContactId }]);
       vi.mocked(prisma.contact.findFirst, { partial: true, deep: true }).mockResolvedValue({
         id: mockContactId,
       });
