@@ -24,7 +24,7 @@ const AUDIENCE_SCOPES = ["audience:read", "audience:write"] as const;
 export const grantAudienceWriteScope: MigrationScript = {
   type: "data",
   id: "i2f2w4att5srqh6tewzofcj0",
-  name: "20261203140000_grant_audience_write_scope",
+  name: "20261209130000_grant_audience_write_scope",
   run: async ({ tx }) => {
     const migrationTx = tx as unknown as {
       $executeRaw: (query: TemplateStringsArray, ...values: readonly unknown[]) => Promise<number>;

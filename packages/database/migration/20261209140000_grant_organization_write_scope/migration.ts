@@ -25,7 +25,7 @@ const ORGANIZATION_SCOPES = ["organization:read", "organization:write"] as const
 export const grantOrganizationWriteScope: MigrationScript = {
   type: "data",
   id: "lkps828cti8dta7kyyf2hu18",
-  name: "20261203150000_grant_organization_write_scope",
+  name: "20261209140000_grant_organization_write_scope",
   run: async ({ tx }) => {
     const migrationTx = tx as unknown as {
       $executeRaw: (query: TemplateStringsArray, ...values: readonly unknown[]) => Promise<number>;

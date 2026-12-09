@@ -6,8 +6,8 @@ import { MCP_OAUTH_SCOPES } from "@/modules/auth/lib/oauth-urls";
 import { grantAudienceScope } from "../../../packages/database/migration/20261112130000_grant_audience_scope/migration";
 import { grantAudienceScopeToClients } from "../../../packages/database/migration/20261112130001_grant_audience_scope_to_clients/migration";
 import { grantOrganizationScope } from "../../../packages/database/migration/20261123130000_grant_organization_scope/migration";
-import { grantAudienceWriteScope } from "../../../packages/database/migration/20261203140000_grant_audience_write_scope/migration";
-import { grantOrganizationWriteScope } from "../../../packages/database/migration/20261203150000_grant_organization_write_scope/migration";
+import { grantAudienceWriteScope } from "../../../packages/database/migration/20261209130000_grant_audience_write_scope/migration";
+import { grantOrganizationWriteScope } from "../../../packages/database/migration/20261209140000_grant_organization_write_scope/migration";
 
 /**
  * ENG-7151 against real Postgres: the two repairs that let upgraded instances grant `audience:read`, the

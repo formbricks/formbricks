@@ -5,8 +5,8 @@ import { MCP_OAUTH_SCOPES } from "@/modules/auth/lib/oauth-urls";
 // The data migrations under test (auto-discovered by the migration runner at deploy).
 import { grantOrganizationScope } from "../../../packages/database/migration/20261123130000_grant_organization_scope/migration";
 import { grantOrganizationScopeToClients } from "../../../packages/database/migration/20261123130001_grant_organization_scope_to_clients/migration";
-import { grantAudienceWriteScope } from "../../../packages/database/migration/20261203140000_grant_audience_write_scope/migration";
-import { grantOrganizationWriteScope } from "../../../packages/database/migration/20261203150000_grant_organization_write_scope/migration";
+import { grantAudienceWriteScope } from "../../../packages/database/migration/20261209130000_grant_audience_write_scope/migration";
+import { grantOrganizationWriteScope } from "../../../packages/database/migration/20261209140000_grant_organization_write_scope/migration";
 
 /**
  * ENG-7479 against real Postgres: the two repairs that let upgraded instances grant `organization:read`, the

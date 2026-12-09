@@ -3,8 +3,8 @@ import { prisma } from "@formbricks/database";
 import { resetDb } from "@/integration/reset-db";
 import { MCP_OAUTH_SCOPES } from "@/modules/auth/lib/oauth-urls";
 // The data migrations under test (auto-discovered by the migration runner at deploy).
-import { grantOrganizationWriteScope } from "../../../packages/database/migration/20261203150000_grant_organization_write_scope/migration";
-import { grantOrganizationWriteScopeToClients } from "../../../packages/database/migration/20261203150001_grant_organization_write_scope_to_clients/migration";
+import { grantOrganizationWriteScope } from "../../../packages/database/migration/20261209140000_grant_organization_write_scope/migration";
+import { grantOrganizationWriteScopeToClients } from "../../../packages/database/migration/20261209140001_grant_organization_write_scope_to_clients/migration";
 
 /**
  * ENG-7746 against real Postgres: the two repairs that let upgraded instances grant `organization:write`,

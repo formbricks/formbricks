@@ -3,7 +3,7 @@ import type { MigrationScript } from "../../src/scripts/migration-runner";
 /**
  * ENG-7746 — grant `audience:write` to OAuth clients registered before that scope existed.
  *
- * The companion to 20261203140000, one table over, as 20261022120001 was for `dashboards:*`:
+ * The companion to 20261209130000, one table over, as 20261022120001 was for `dashboards:*`:
  * `/authorize` validates a request as a subset of the scopes a client REGISTERED with, and every
  * spec-following MCP client asks for what the protected-resource metadata advertises — which now
  * includes `audience:write`. Without this, every integration registered before today gets
@@ -39,7 +39,7 @@ const MCP_WRITE_SCOPES = [
 export const grantAudienceWriteScopeToClients: MigrationScript = {
   type: "data",
   id: "vwp1g09sj62zxqvt6yf1fnaj",
-  name: "20261203140001_grant_audience_write_scope_to_clients",
+  name: "20261209130001_grant_audience_write_scope_to_clients",
   run: async ({ tx }) => {
     const migrationTx = tx as unknown as {
       $executeRaw: (query: TemplateStringsArray, ...values: readonly unknown[]) => Promise<number>;

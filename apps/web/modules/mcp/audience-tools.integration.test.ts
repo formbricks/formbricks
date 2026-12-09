@@ -17,10 +17,10 @@ import { grantAudienceScope } from "../../../../packages/database/migration/2026
 import { grantAudienceScopeToClients } from "../../../../packages/database/migration/20261112130001_grant_audience_scope_to_clients/migration";
 import { grantOrganizationScope } from "../../../../packages/database/migration/20261123130000_grant_organization_scope/migration";
 import { grantOrganizationScopeToClients } from "../../../../packages/database/migration/20261123130001_grant_organization_scope_to_clients/migration";
-import { grantAudienceWriteScope } from "../../../../packages/database/migration/20261203140000_grant_audience_write_scope/migration";
-import { grantAudienceWriteScopeToClients } from "../../../../packages/database/migration/20261203140001_grant_audience_write_scope_to_clients/migration";
-import { grantOrganizationWriteScope } from "../../../../packages/database/migration/20261203150000_grant_organization_write_scope/migration";
-import { grantOrganizationWriteScopeToClients } from "../../../../packages/database/migration/20261203150001_grant_organization_write_scope_to_clients/migration";
+import { grantAudienceWriteScope } from "../../../../packages/database/migration/20261209130000_grant_audience_write_scope/migration";
+import { grantAudienceWriteScopeToClients } from "../../../../packages/database/migration/20261209130001_grant_audience_write_scope_to_clients/migration";
+import { grantOrganizationWriteScope } from "../../../../packages/database/migration/20261209140000_grant_organization_write_scope/migration";
+import { grantOrganizationWriteScopeToClients } from "../../../../packages/database/migration/20261209140001_grant_organization_write_scope_to_clients/migration";
 import type { TMcpGrantPermissions } from "./grant";
 import { getMcpGrant, lockMcpGrant, writeMcpGrant } from "./grant-store";
 

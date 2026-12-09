@@ -135,8 +135,8 @@ export const getOAuthUserInfoUrl = (): string => `${getAuthIssuerUrl()}/oauth2/u
  * existed gets `invalid_scope` as its connection re-authorizes. Responses took both steps (ENG-2862,
  * 20260915120000; ENG-3470, 20261005130000), dashboards too (ENG-6581, 20261022120000 and
  * 20261022120001), the `audience` family (read: ENG-7151, 20261112130000 and 20261112130001; write:
- * ENG-7746, 20261203140000 and 20261203140001), and the `organization` family (read: ENG-7479,
- * 20261123130000 and 20261123130001; write: ENG-7746, 20261203150000 and 20261203150001).
+ * ENG-7746, 20261209130000 and 20261209130001), and the `organization` family (read: ENG-7479,
+ * 20261123130000 and 20261123130001; write: ENG-7746, 20261209140000 and 20261209140001).
  *
  * Never by editing the 20260812110001 seed migration. That one has already run everywhere, so widening
  * its literal repairs nothing and only makes it claim something it never did.

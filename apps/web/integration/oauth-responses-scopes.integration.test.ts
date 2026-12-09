@@ -10,8 +10,8 @@ import { grantDashboardsScopes } from "../../../packages/database/migration/2026
 import { grantAudienceScope } from "../../../packages/database/migration/20261112130000_grant_audience_scope/migration";
 import { grantOrganizationScope } from "../../../packages/database/migration/20261123130000_grant_organization_scope/migration";
 // And the audience write repair (ENG-7746).
-import { grantAudienceWriteScope } from "../../../packages/database/migration/20261203140000_grant_audience_write_scope/migration";
-import { grantOrganizationWriteScope } from "../../../packages/database/migration/20261203150000_grant_organization_write_scope/migration";
+import { grantAudienceWriteScope } from "../../../packages/database/migration/20261209130000_grant_audience_write_scope/migration";
+import { grantOrganizationWriteScope } from "../../../packages/database/migration/20261209140000_grant_organization_write_scope/migration";
 
 /**
  * ENG-2862 against real Postgres. This migration exists because the failure it prevents is silent:
