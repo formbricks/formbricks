@@ -24,6 +24,7 @@ import { sendToPipeline } from "@/app/lib/pipelines";
 import { applyAnonymizePolicy } from "@/lib/response/anonymize";
 import { resolveResponseCountry } from "@/lib/response/country";
 import { applyIngestContractToResponseInput } from "@/lib/response/ingest";
+import { resolveResponseLocation } from "@/lib/response/location";
 import { getSurvey } from "@/lib/survey/service";
 import { getClientIpFromHeaders } from "@/lib/utils/client-ip";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
@@ -47,8 +48,8 @@ export const OPTIONS = async (): Promise<Response> => {
   return responses.successResponse(
     {},
     true,
-    // Cache CORS preflight responses for 1 hour (conservative approach)
-    // Balances performance gains with flexibility for CORS policy changes
+    // HTTP caching of this OPTIONS response (1 h in the browser and at Cloudflare). Browsers cache
+    // the preflight result itself through Access-Control-Max-Age, which the CORS headers set.
     "public, s-maxage=3600, max-age=3600"
   );
 };
@@ -192,6 +193,11 @@ const buildClientResponseMeta = async ({
   const agent = new UAParser(userAgent);
 
   const country = resolveResponseCountry(responseInputData?.meta?.country, requestHeaders);
+  const location = resolveResponseLocation(
+    responseInputData?.meta?.latitude,
+    responseInputData?.meta?.longitude,
+    requestHeaders
+  );
 
   const meta: TResponseInput["meta"] = {
     // The browser-runtime context the renderer snapshotted at display time (ENG-1841). This
@@ -207,6 +213,7 @@ const buildClientResponseMeta = async ({
       os: agent.getOS().name,
     },
     country: country,
+    ...location,
     action: responseInputData?.meta?.action,
     // Only the creative's id comes from the client; the server checks it and stamps the name.
     ...(responseInputData.meta?.openedByCreativeId

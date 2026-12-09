@@ -369,7 +369,7 @@ export const MultipleChoiceElementForm = ({
               <TooltipRenderer
                 shouldRender={lock.isTypeLocked}
                 delayDuration={LOCK_TOOLTIP_DELAY_MS}
-                tooltipContent={t("workspace.surveys.edit.lock_explanation_option_text")}
+                tooltipContent={t("workspace.surveys.edit.bulk_edit_locked")}
                 className="max-w-xs text-xs">
                 <Button
                   size="sm"

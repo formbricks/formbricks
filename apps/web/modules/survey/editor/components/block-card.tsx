@@ -44,6 +44,7 @@ import { MultipleChoiceElementForm } from "@/modules/survey/editor/components/mu
 import { NPSElementForm } from "@/modules/survey/editor/components/nps-element-form";
 import { OpenElementForm } from "@/modules/survey/editor/components/open-element-form";
 import { type TSetOptionHidden } from "@/modules/survey/editor/components/option-hide-button";
+import { useOptionTextUnlocks } from "@/modules/survey/editor/components/option-text-unlocks-context";
 import { PictureSelectionForm } from "@/modules/survey/editor/components/picture-selection-form";
 import { QuestionTabs } from "@/modules/survey/editor/components/question-tabs";
 import { RankingElementForm } from "@/modules/survey/editor/components/ranking-element-form";
@@ -166,6 +167,7 @@ const BlockCardComponent = ({
   const { t } = useTranslation();
   const ELEMENTS_ICON_MAP = getElementIconMap(t);
   const issues = useEditorIssues();
+  const { unlockedOptionTexts } = useOptionTextUnlocks();
   const blockNameIssue = issues.find((issue) => issue.targetId === block.id && issue.field === "name");
   const blockNameErrorId = `${block.id}-name-error`;
 
@@ -253,7 +255,7 @@ const BlockCardComponent = ({
     locale,
     isStorageConfigured,
     isExternalUrlsAllowed,
-    lock: getElementLock(persistedSurvey, element.id),
+    lock: getElementLock(persistedSurvey, element.id, unlockedOptionTexts),
     // The Hide quick action on options, rows and columns (ENG-6949). Read only by the forms with options.
     onSetOptionHidden: ((listKey, optionId, hidden) =>
       setLocalSurvey((survey) =>
@@ -564,7 +566,10 @@ const BlockCardComponent = ({
                               <div className="flex items-center gap-x-2">
                                 <EditorCardMenu
                                   survey={localSurvey}
-                                  isTypeLocked={getElementLock(persistedSurvey, element.id).isTypeLocked}
+                                  isTypeLocked={
+                                    getElementLock(persistedSurvey, element.id, unlockedOptionTexts)
+                                      .isTypeLocked
+                                  }
                                   cardIdx={elementIdx}
                                   lastCard={lastElement && elementIndex === lastElementIndex}
                                   blockId={block.id}
@@ -614,7 +619,7 @@ const BlockCardComponent = ({
                                   element={element}
                                   elementIdx={elementIdx}
                                   localSurvey={localSurvey}
-                                  lock={getElementLock(persistedSurvey, element.id)}
+                                  lock={getElementLock(persistedSurvey, element.id, unlockedOptionTexts)}
                                   updateElement={updateElement}
                                   workspace={workspace}
                                   isFormbricksCloud={isFormbricksCloud}

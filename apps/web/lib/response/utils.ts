@@ -23,12 +23,19 @@ import {
   TSurveyMetaFieldFilter,
 } from "@formbricks/types/responses";
 import { formatFieldNameToTitleCase } from "@formbricks/types/safe-identifier";
+import { earlierTextsIn } from "@formbricks/types/surveys/earlier-labels";
 import {
   TSurveyElement,
   TSurveyMultipleChoiceElement,
   TSurveyPictureSelectionElement,
   TSurveyRankingElement,
 } from "@formbricks/types/surveys/elements";
+import {
+  findByLocalizedLabel,
+  getLabelInLanguage,
+  getOwnLabelInLanguage,
+  matrixRowKeysOf,
+} from "@formbricks/types/surveys/localized-label";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { getLanguageCode, getLocalizedValue } from "@/lib/i18n/utils";
@@ -81,18 +88,9 @@ export const extractChoiceIdsFromResponse = (
 
   const defaultLanguage = language ?? "default";
 
-  // Helper function to find choice by label - eliminates duplication
-  const findChoiceByLabel = (choiceLabel: string): string | null => {
-    const targetChoice = element.choices.find((c) => {
-      // Try exact language match first
-      if (c.label[defaultLanguage] === choiceLabel) {
-        return true;
-      }
-      // Fall back to checking all language values
-      return Object.values(c.label).includes(choiceLabel);
-    });
-    return targetChoice?.id || "other";
-  };
+  // The response language first, then any language, each before the options' earlier texts (ADR 0069).
+  const findChoiceByLabel = (choiceLabel: string): string =>
+    findByLocalizedLabel(element.choices, choiceLabel, defaultLanguage)?.id ?? "other";
 
   if (Array.isArray(responseValue)) {
     // Multiple choice case - response is an array of selected choice labels
@@ -119,11 +117,17 @@ export const getChoiceIdByValue = (
     return element.choices.find((choice) => choice.imageUrl === value)?.id ?? "other";
   }
 
-  // Response language first, then the default label (stored when a choice has no translation).
-  // No cross-language fallback: free text that happens to equal another language's label stays "other".
+  // The response language first: each choice's own text in it, then the default text an untranslated
+  // choice shows there, then its earlier texts in it (ADR 0069). Only then the default language's texts and
+  // earlier texts, so another choice's default text cannot take an answer given in the response language.
+  // No other cross-language fallback: free text that happens to equal another language's label stays
+  // "other".
   const match =
-    element.choices.find((choice) => choice.label[language] === value) ??
-    element.choices.find((choice) => choice.label.default === value);
+    element.choices.find((choice) => getOwnLabelInLanguage(choice.label, language) === value) ??
+    element.choices.find((choice) => getLabelInLanguage(choice.label, language) === value) ??
+    element.choices.find((choice) => earlierTextsIn(choice.earlierLabels, language).includes(value)) ??
+    element.choices.find((choice) => choice.label.default === value) ??
+    element.choices.find((choice) => earlierTextsIn(choice.earlierLabels, "default").includes(value));
 
   return match?.id ?? "other";
 };
@@ -410,10 +414,6 @@ export const extractSurveyDetails = (survey: TSurvey, responses: TResponse[]) =>
 const newExportRow = (fixedColumns: Record<string, string | number>): Record<string, string | number> =>
   Object.assign(Object.create(null) as Record<string, string | number>, fixedColumns);
 
-/** The first of `keys` that `answers` holds a value under. */
-const findAnsweredKey = (keys: string[], answers: Record<string, string>) =>
-  keys.find((key) => key && answers[key] !== undefined);
-
 export const getResponsesJson = (
   survey: TSurvey,
   responses: TResponseWithQuotas[],
@@ -470,14 +470,13 @@ export const getResponsesJson = (
         // label in the respondent's language (as the summary reads it); the default-language label is
         // the fallback, which is what answers given in the default language are stored under.
         const responseLanguageCode = getLanguageCode(survey.languages, response.language);
+        // Each key is the one row's it names, earlier texts included (ADR 0069).
+        const rowAnswers = (answer ?? {}) as Record<string, string>;
+        const rowKeys = matrixRowKeysOf(element.rows, rowAnswers, responseLanguageCode);
         elementHeadline.forEach((headline, index) => {
           if (answer) {
             const row = element.rows[index];
-            const rowAnswers = answer as Record<string, string>;
-            const rowKeys = row
-              ? [getLocalizedValue(row.label, responseLanguageCode), row.label.default]
-              : [];
-            const rowKey = findAnsweredKey(rowKeys, rowAnswers);
+            const rowKey = row ? rowKeys.get(row) : undefined;
             jsonData[idx][headline] = rowKey ? rowAnswers[rowKey] : "";
           }
         });

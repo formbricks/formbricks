@@ -48,6 +48,7 @@ import {
   updateSurveyInput,
 } from "./__mock__/survey.mock";
 import {
+  SurveyChangedWhileSavingError,
   SurveySegmentChangedError,
   createSurvey,
   getSurvey,
@@ -518,9 +519,11 @@ describe("Tests for updateSurvey", () => {
       // …and the `where` carries the tenant anchor rather than the id alone, so the write is scoped
       // by workspace the way every other query in this file is. The value is the stored survey's,
       // never the payload's — that is what the two assertions above keep true.
+      // A published survey's write also lands only on the revision it read (ADR 0069).
       expect(updateArg?.where).toEqual({
         id: updateSurveyInput.id,
         workspaceId: mockSurveyOutput.workspaceId,
+        updatedAt: mockSurveyOutput.updatedAt,
       });
     });
 
@@ -816,6 +819,23 @@ describe("Tests for updateSurvey", () => {
       );
     });
 
+    // A v3 targeting write locks the segment, then the survey: the editor's save takes them in the same
+    // order, so two saves of one survey wait for each other instead of deadlocking.
+    test("writes its own segment's filters before the survey row", async () => {
+      prisma.survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
+      prisma.segment.findUnique.mockResolvedValueOnce({ directoryId: mockDirectoryId } as never);
+      prisma.survey.update.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" } as never);
+
+      await updateSurveyInternal(
+        { ...updateSurveyInput, status: "draft", type: "app", segment: OWN_PRIVATE_SEGMENT } as never,
+        true
+      );
+
+      const segmentWrittenAt = vi.mocked(prisma.segment.updateMany).mock.invocationCallOrder[0];
+      const surveyWrittenAt = vi.mocked(prisma.survey.update).mock.invocationCallOrder[0];
+      expect(segmentWrittenAt).toBeLessThan(surveyWrittenAt);
+    });
+
     // ENG-6957: a segment other surveys use is edited through the segment endpoints, which hold
     // `workspace.write`; nor does a save write a segment the survey is not on.
     test.each([
@@ -893,7 +913,10 @@ describe("Tests for updateSurvey", () => {
           true
         )
       ).rejects.toThrow(SurveySegmentChangedError);
-      expect(prisma.survey.update).not.toHaveBeenCalled();
+      // Refused inside the save's transaction, so the survey's write rolls back with it.
+      await expect(vi.mocked(prisma.$transaction).mock.results[0].value).rejects.toThrow(
+        SurveySegmentChangedError
+      );
     });
 
     test("links the survey to a shared segment that segment.surveys names it on", async () => {
@@ -1014,7 +1037,10 @@ describe("Tests for updateSurvey", () => {
         )
       ).rejects.toThrow(SurveySegmentChangedError);
       expect(prisma.segment.deleteMany).not.toHaveBeenCalled();
-      expect(prisma.survey.update).not.toHaveBeenCalled();
+      // Refused inside the save's transaction, so the survey's write rolls back with it.
+      await expect(vi.mocked(prisma.$transaction).mock.results[0].value).rejects.toThrow(
+        SurveySegmentChangedError
+      );
     });
 
     // ENG-2305: the draft save (skipValidation=true) deliberately skips full semantic validation,
@@ -1469,6 +1495,158 @@ describe("Tests for updateSurvey", () => {
       expect(prisma.survey.update).not.toHaveBeenCalled();
     });
 
+    describe("default language change", () => {
+      const withDefault = (code: string) =>
+        mockSurveyLanguages.map((surveyLanguage) => ({
+          ...surveyLanguage,
+          default: surveyLanguage.language.code === code,
+        }));
+
+      test("refuses a default language change when the survey has responses and does not write", async () => {
+        vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValueOnce({
+          ...mockSurveyOutput,
+          status: "draft",
+        });
+        vi.mocked(prisma.response.count).mockResolvedValueOnce(1);
+        vi.mocked(prisma.language.findMany).mockResolvedValueOnce(
+          mockSurveyLanguages.map(({ language }) => language)
+        );
+
+        await expect(
+          updateSurveyInternal({ ...updateSurveyInput, languages: withDefault("de"), status: "draft" }, true)
+        ).rejects.toThrow(InvalidInputError);
+
+        expect(prisma.response.count).toHaveBeenCalledWith({ where: { surveyId: mockSurveyOutput.id } });
+        // Refused before the transaction, so a targeting edit in the same save is not left committed.
+        expect(prisma.$transaction).not.toHaveBeenCalled();
+        expect(prisma.survey.update).not.toHaveBeenCalled();
+      });
+
+      test("compares language ids, so a payload cannot hide a change behind a copied language code", async () => {
+        vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValueOnce({
+          ...mockSurveyOutput,
+          status: "draft",
+        });
+        vi.mocked(prisma.response.count).mockResolvedValueOnce(1);
+        vi.mocked(prisma.language.findMany).mockResolvedValueOnce(
+          mockSurveyLanguages.map(({ language }) => language)
+        );
+        // German's id marked as the default, carrying English's code.
+        const forged = mockSurveyLanguages.map((surveyLanguage) => ({
+          ...surveyLanguage,
+          default: surveyLanguage.language.code === "de",
+          language: { ...surveyLanguage.language, code: "en" },
+        }));
+
+        await expect(
+          updateSurveyInternal({ ...updateSurveyInput, languages: forged, status: "draft" }, true)
+        ).rejects.toThrow(InvalidInputError);
+
+        expect(prisma.survey.update).not.toHaveBeenCalled();
+      });
+
+      test("refuses a draft payload that lists languages but marks none as the default", async () => {
+        vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValueOnce({
+          ...mockSurveyOutput,
+          status: "draft",
+        });
+        vi.mocked(prisma.response.count).mockResolvedValueOnce(1);
+        vi.mocked(prisma.language.findMany).mockResolvedValueOnce(
+          mockSurveyLanguages.map(({ language }) => language)
+        );
+        // Every flag false: the write would clear the stored default.
+        const noDefault = mockSurveyLanguages.map((surveyLanguage) => ({
+          ...surveyLanguage,
+          default: false,
+        }));
+
+        await expect(
+          updateSurveyInternal({ ...updateSurveyInput, languages: noDefault, status: "draft" }, true)
+        ).rejects.toThrow(InvalidInputError);
+
+        expect(prisma.survey.update).not.toHaveBeenCalled();
+      });
+
+      test("refuses in the transaction when the stored default moved after the save read the survey", async () => {
+        vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValueOnce({
+          ...mockSurveyOutput,
+          status: "draft",
+        });
+        vi.mocked(prisma.language.findMany).mockResolvedValueOnce(
+          mockSurveyLanguages.map(({ language }) => language)
+        );
+        // The payload keeps English, but a concurrent save has made German the stored default.
+        vi.mocked(prisma.surveyLanguage.findFirst).mockResolvedValueOnce({
+          languageId: mockSurveyLanguages[1].language.id,
+        } as never);
+        vi.mocked(prisma.response.count).mockResolvedValueOnce(1);
+
+        await expect(
+          updateSurveyInternal({ ...updateSurveyInput, languages: withDefault("en"), status: "draft" }, true)
+        ).rejects.toThrow(InvalidInputError);
+
+        expect(prisma.survey.update).not.toHaveBeenCalled();
+      });
+
+      // The response check locks the survey row; a v3 targeting write locks the segment, then the survey.
+      // The save's own segment write goes first, so the two wait for each other rather than deadlock.
+      test("writes its own segment's filters before the default language check locks the survey", async () => {
+        vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValueOnce({
+          ...(draftSurveyWithOwnPrivateSegment() as object),
+          type: "app",
+        });
+        vi.mocked(prisma.language.findMany).mockResolvedValueOnce(
+          mockSurveyLanguages.map(({ language }) => language)
+        );
+        vi.mocked(prisma.segment.findUnique).mockResolvedValueOnce({ directoryId: mockDirectoryId } as never);
+        // The stored default differs from the payload's, so the check locks the survey row.
+        vi.mocked(prisma.surveyLanguage.findFirst).mockResolvedValueOnce({
+          languageId: mockSurveyLanguages[1].language.id,
+        } as never);
+        vi.mocked(prisma.response.count).mockResolvedValueOnce(0);
+        vi.mocked(prisma.survey.update, { partial: true }).mockResolvedValueOnce(mockSurveyOutput);
+
+        await updateSurveyInternal(
+          {
+            ...updateSurveyInput,
+            status: "draft",
+            type: "app",
+            segment: OWN_PRIVATE_SEGMENT,
+            languages: withDefault("en"),
+          } as never,
+          true
+        );
+
+        const queries = vi.mocked(prisma.$queryRaw).mock;
+        const surveyLockedAt = queries.calls
+          .map((call, index) => [String((call[0] as unknown as string[]).join("")), index] as const)
+          .filter(([sql]) => sql.includes("FOR UPDATE"))
+          .map(([, index]) => queries.invocationCallOrder[index]);
+        expect(surveyLockedAt).toHaveLength(1);
+        expect(vi.mocked(prisma.segment.updateMany).mock.invocationCallOrder[0]).toBeLessThan(
+          surveyLockedAt[0]
+        );
+      });
+
+      test("does not look at responses when the default language stays the same", async () => {
+        vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValueOnce({
+          ...mockSurveyOutput,
+          status: "draft",
+        });
+        vi.mocked(prisma.survey.update, { partial: true }).mockResolvedValueOnce(mockSurveyOutput);
+        vi.mocked(prisma.language.findMany).mockResolvedValueOnce(
+          mockSurveyLanguages.map(({ language }) => language)
+        );
+
+        await updateSurveyInternal(
+          { ...updateSurveyInput, languages: withDefault("en"), status: "draft" },
+          true
+        );
+
+        expect(prisma.response.count).not.toHaveBeenCalled();
+      });
+    });
+
     // ENG-6783: the published lock holds on the editor save and v1 PUT, which both land here.
     describe("published lock (ENG-6783)", () => {
       const choiceElement = (overrides: Record<string, unknown> = {}) => ({
@@ -1557,6 +1735,38 @@ describe("Tests for updateSurvey", () => {
         await updateSurveyInternal(incoming(choiceElement({ code: "renamed" }), "draft"), true);
 
         expect(prisma.survey.update).toHaveBeenCalledTimes(1);
+      });
+
+      test("saves an unlocked option text and keeps the replaced one as its earlier text (ADR 0069)", async () => {
+        prisma.survey.findUnique.mockResolvedValueOnce(stored("inProgress"));
+        prisma.survey.update.mockResolvedValueOnce(mockSurveyOutput);
+        const renamed = {
+          choices: [
+            {
+              id: "apple",
+              label: { default: "Apples" },
+              code: "1",
+              earlierLabels: { default: ["Sent by client"] },
+            },
+            { id: "pear", label: { default: "Pear" }, code: "2" },
+            { id: "plum", label: { default: "Plum" }, code: "3" },
+          ],
+        };
+
+        await updateSurveyInternal(incoming(choiceElement(renamed)), false, {
+          unlockedOptionTexts: [
+            { elementId: "fruit", list: "choices", optionId: "apple", language: "default" },
+          ],
+        });
+
+        const written = prisma.survey.update.mock.calls[0][0].data.blocks as {
+          elements: { choices: Record<string, unknown>[] }[];
+        }[];
+        expect(written[0].elements[0].choices[0]).toMatchObject({
+          id: "apple",
+          label: { default: "Apples" },
+          earlierLabels: { default: ["Apple"] },
+        });
       });
 
       test("allows adding an option and editing the headline on a published survey", async () => {
@@ -2351,6 +2561,40 @@ describe("Tests for createSurvey", () => {
         .filter((element) => element.type !== "cta");
       expect(coded.length).toBeGreaterThan(0);
       expect(coded.map((element) => element.code)).toEqual(coded.map((_, index) => `q${index + 1}`));
+    });
+
+    test("stores no earlier texts a client sent, as the new survey has no answers yet (ADR 0069)", async () => {
+      vi.mocked(getOrganizationByWorkspaceId).mockResolvedValueOnce(mockOrganizationOutput);
+      prisma.survey.create.mockResolvedValueOnce({ ...mockSurveyOutput });
+      const blocks = [
+        {
+          id: "block1",
+          name: "Block 1",
+          elements: [
+            {
+              id: "fruit",
+              type: "multipleChoiceSingle",
+              headline: { default: "Fruit?" },
+              required: true,
+              choices: [
+                { id: "c1", label: { default: "Apple" }, earlierLabels: { default: ["Pear"] } },
+                { id: "c2", label: { default: "Banana" } },
+              ],
+            },
+          ],
+        },
+      ];
+
+      await createSurvey(
+        mockWorkspaceId,
+        { ...mockCreateSurveyInput, questions: undefined, blocks } as never,
+        { creationFacts: WORKSPACE_CREATION_FACTS, targetingActor: OWNER_TARGETING_ACTOR }
+      );
+
+      const { data } = prisma.survey.create.mock.calls[0][0] as {
+        data: { blocks: { elements: { choices: Record<string, unknown>[] }[] }[] };
+      };
+      expect(data.blocks[0].elements[0].choices[0]).not.toHaveProperty("earlierLabels");
     });
 
     test("writes the visibility and owner it was handed, not anything from the body (ENG-3282)", async () => {
@@ -3541,14 +3785,15 @@ describe("updateSurveyDraftAction", () => {
       await expect(save).rejects.toThrow("Only draft surveys can be updated without validation");
     });
 
-    // The predicate and the P2025 mapping are draft-path guards only: a validated save must still
-    // write a survey in any status, publishing included. An unconditional predicate fails the first
-    // of these; dropping `skipValidation` from the catch fails the second.
+    // The predicate and the P2025 mapping are draft-path guards only: a validated save of a draft that
+    // stays a draft writes on id and workspace (a publish lands on its read revision, tested below). An
+    // unconditional predicate fails the first of these; dropping `skipValidation` from the catch fails
+    // the second.
     test("leaves the validated save's predicate as id and workspace", async () => {
-      prisma.survey.findUnique.mockResolvedValue(mockSurveyOutput);
+      prisma.survey.findUnique.mockResolvedValue({ ...mockSurveyOutput, status: "draft" });
       prisma.survey.update.mockResolvedValue(mockSurveyOutput);
 
-      await updateSurvey({ ...updateSurveyInput });
+      await updateSurvey({ ...updateSurveyInput, status: "draft" });
 
       expect(prisma.survey.update).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -3558,6 +3803,20 @@ describe("updateSurveyDraftAction", () => {
     });
 
     test("keeps a P2025 on the validated path a database error", async () => {
+      prisma.survey.findUnique.mockResolvedValue({ ...mockSurveyOutput, status: "draft" });
+      prisma.survey.update.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError("Record to update not found.", {
+          code: PrismaErrorType.RecordNotFound,
+          clientVersion: "0.0.1",
+        })
+      );
+
+      await expect(updateSurvey({ ...updateSurveyInput, status: "draft" })).rejects.toThrow(DatabaseError);
+    });
+
+    // ADR 0069: earlier texts are derived from the survey as read, so a published survey's write lands
+    // only on that revision; a save that lost the race to another is refused, not merged.
+    test("refuses a published survey's save when another save changed it after the read", async () => {
       prisma.survey.findUnique.mockResolvedValue(mockSurveyOutput);
       prisma.survey.update.mockRejectedValue(
         new Prisma.PrismaClientKnownRequestError("Record to update not found.", {
@@ -3566,7 +3825,64 @@ describe("updateSurveyDraftAction", () => {
         })
       );
 
-      await expect(updateSurvey({ ...updateSurveyInput })).rejects.toThrow(DatabaseError);
+      await expect(updateSurvey({ ...updateSurveyInput })).rejects.toThrow(SurveyChangedWhileSavingError);
+      expect(prisma.survey.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ updatedAt: mockSurveyOutput.updatedAt }) })
+      );
+    });
+
+    // A publish computes earlier texts from the draft it read: a competing publish that landed first, and
+    // may already hold answers, must refuse this one rather than lose its texts to it.
+    test("refuses a draft's publish when another save changed it after the read", async () => {
+      prisma.survey.findUnique.mockResolvedValue({ ...mockSurveyOutput, status: "draft" });
+      prisma.survey.update.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError("Record to update not found.", {
+          code: PrismaErrorType.RecordNotFound,
+          clientVersion: "0.0.1",
+        })
+      );
+
+      await expect(updateSurvey({ ...updateSurveyInput, status: "inProgress" })).rejects.toThrow(
+        SurveyChangedWhileSavingError
+      );
+      expect(prisma.survey.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ updatedAt: mockSurveyOutput.updatedAt }) })
+      );
+    });
+
+    // The save's own segment write moves `updatedAt` too: a published app survey saved as a link survey
+    // unlinks its segment in the same save, which must not read as another save having won.
+    test("saves a published app survey as a link survey without refusing its own segment write", async () => {
+      prisma.survey.findUnique.mockResolvedValue({
+        ...mockSurveyOutput,
+        type: "app",
+        segment: { ...OWN_PRIVATE_SEGMENT, surveys: OWN_PRIVATE_SEGMENT.surveys.map((id) => ({ id })) },
+      } as never);
+      // The row as Postgres keeps it: every write to it moves `updatedAt`, and a write that names an
+      // older `updatedAt` matches no row.
+      let storedUpdatedAt = mockSurveyOutput.updatedAt;
+      const touch = () => {
+        storedUpdatedAt = new Date(storedUpdatedAt.getTime() + 1);
+      };
+      prisma.survey.updateMany.mockImplementation((async () => {
+        touch();
+        return { count: 1 };
+      }) as never);
+      prisma.survey.update.mockImplementation((async ({ where }: { where: { updatedAt?: Date } }) => {
+        if (where.updatedAt && where.updatedAt.getTime() !== storedUpdatedAt.getTime()) {
+          throw new Prisma.PrismaClientKnownRequestError("Record to update not found.", {
+            code: PrismaErrorType.RecordNotFound,
+            clientVersion: "0.0.1",
+          });
+        }
+        touch();
+        return mockSurveyOutput;
+      }) as never);
+
+      await expect(updateSurvey({ ...updateSurveyInput, type: "link" })).resolves.toBeDefined();
+      expect(prisma.survey.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { segmentId: null } })
+      );
     });
 
     test("should allow draft with invalid images if gating is applied", async () => {

@@ -11,7 +11,7 @@ import {
   getDisplayForResponseValidation,
   getDisplaysByContactId,
   getDisplaysBySurveyIdWithContact,
-  isDisplayOfSurvey,
+  isDisplayLinkableToNewResponse,
 } from "../service";
 
 const mockContactId = "clqnj99r9000008lebgf8734j";
@@ -545,29 +545,53 @@ describe("assertDisplayOwnership", () => {
   });
 });
 
-describe("isDisplayOfSurvey", () => {
-  test("is true for a display of the survey", async () => {
-    vi.mocked(prisma.display.findUnique, { partial: true }).mockResolvedValue({ surveyId: mockSurveyId });
-    await expect(isDisplayOfSurvey(mockDisplayId, mockSurveyId)).resolves.toBe(true);
+describe("isDisplayLinkableToNewResponse", () => {
+  const asRow = (row: typeof mockDisplayRecord | null) =>
+    row as unknown as Awaited<ReturnType<typeof prisma.display.findUnique>>;
+
+  test("is true for an unclaimed display of the survey, read through the shared validation query", async () => {
+    vi.mocked(prisma.display.findUnique).mockResolvedValue(asRow(mockDisplayRecord));
+    await expect(isDisplayLinkableToNewResponse(mockDisplayId, mockSurveyId)).resolves.toBe(true);
     expect(prisma.display.findUnique).toHaveBeenCalledWith({
       where: { id: mockDisplayId },
-      select: { surveyId: true },
+      select: {
+        surveyId: true,
+        contactId: true,
+        response: { select: { id: true } },
+        survey: { select: { workspaceId: true } },
+      },
     });
   });
 
-  // One `false` for both, so callers cannot turn this into a display-id existence oracle.
+  // One `false` for all of them, so callers cannot turn this into a display-id existence oracle.
   test.each([
-    ["belongs to another survey", { surveyId: "other-survey" }],
+    ["belongs to another survey", { ...mockDisplayRecord, surveyId: "clqkr8dlv000308jybb08evgs" }],
+    ["is already linked to a response", { ...mockDisplayRecord, response: { id: mockResponseId } }],
     ["does not exist", null],
   ])("is false for a display that %s", async (_label, row) => {
-    vi.mocked(prisma.display.findUnique, { partial: true }).mockResolvedValue(row);
-    await expect(isDisplayOfSurvey(mockDisplayId, mockSurveyId)).resolves.toBe(false);
+    vi.mocked(prisma.display.findUnique).mockResolvedValue(asRow(row));
+    await expect(isDisplayLinkableToNewResponse(mockDisplayId, mockSurveyId)).resolves.toBe(false);
+  });
+
+  test("is false for a malformed id, without querying", async () => {
+    await expect(isDisplayLinkableToNewResponse("not a cuid", mockSurveyId)).resolves.toBe(false);
+    expect(prisma.display.findUnique).not.toHaveBeenCalled();
+  });
+
+  test("rethrows a database failure", async () => {
+    vi.mocked(prisma.display.findUnique).mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("Mock error", {
+        code: PrismaErrorType.UniqueConstraintViolation,
+        clientVersion: "0.0.1",
+      })
+    );
+    await expect(isDisplayLinkableToNewResponse(mockDisplayId, mockSurveyId)).rejects.toThrow(DatabaseError);
   });
 
   test("reads through the transaction client when given one", async () => {
-    const tx = { display: { findUnique: vi.fn().mockResolvedValue({ surveyId: mockSurveyId }) } };
+    const tx = { display: { findUnique: vi.fn().mockResolvedValue(mockDisplayRecord) } };
     await expect(
-      isDisplayOfSurvey(mockDisplayId, mockSurveyId, tx as unknown as Prisma.TransactionClient)
+      isDisplayLinkableToNewResponse(mockDisplayId, mockSurveyId, tx as unknown as Prisma.TransactionClient)
     ).resolves.toBe(true);
     expect(tx.display.findUnique).toHaveBeenCalledTimes(1);
     expect(prisma.display.findUnique).not.toHaveBeenCalled();

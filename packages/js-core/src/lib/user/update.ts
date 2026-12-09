@@ -2,6 +2,7 @@ import { ApiClient } from "@/lib/common/api";
 import { Config } from "@/lib/common/config";
 import { Logger } from "@/lib/common/logger";
 import { filterSurveys, getIsDebug } from "@/lib/common/utils";
+import { prefetchSurveysScriptIfEligible } from "@/lib/survey/prefetch";
 import { type TUpdates, type TUserState } from "@/types/config";
 import { type ApiErrorResponse, type Result, type ResultError, err, ok } from "@/types/error";
 
@@ -106,6 +107,7 @@ export const sendUpdates = async ({
       },
       filteredSurveys,
     });
+    prefetchSurveysScriptIfEligible();
 
     return ok({ hasWarnings: Boolean(errors?.length) });
   } catch (e) {
