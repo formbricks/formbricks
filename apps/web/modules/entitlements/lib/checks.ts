@@ -2,6 +2,7 @@ import "server-only";
 import { CLOUD_STRIPE_FEATURE_LOOKUP_KEYS } from "@/modules/billing/lib/stripe-catalog";
 import type { TEnterpriseLicenseFeatures } from "@/modules/ee/license-check/types/enterprise-license";
 import { isCloudLicenseUsable } from "./cloud-license";
+import type { TFeature } from "./feature-access-types";
 import { getOrganizationEntitlementsContext } from "./provider";
 import {
   type TEntitlementFeature,
@@ -9,7 +10,11 @@ import {
   isEntitlementFeature,
 } from "./types";
 
-const LICENSE_GUARDED_ENTITLEMENTS: Partial<Record<string, keyof TEnterpriseLicenseFeatures>> = {
+/**
+ * The license flag each organization feature needs, one map for both ways of running: Cloud guards its
+ * Stripe entitlement with it, self-hosted reads it in the feature-access map (`feature-access.ts`).
+ */
+export const LICENSE_GUARDED_ENTITLEMENTS = {
   "hide-branding": "removeBranding",
   "quota-management": "quotas",
   rbac: "accessControl",
@@ -22,7 +27,12 @@ const LICENSE_GUARDED_ENTITLEMENTS: Partial<Record<string, keyof TEnterpriseLice
   "data-retention": "dataRetention",
   whitelabel: "whitelabel",
   creatives: "creatives",
-};
+} as const satisfies Partial<Record<TFeature, keyof TEnterpriseLicenseFeatures>>;
+
+const getLicenseGuard = (featureLookupKey: string): keyof TEnterpriseLicenseFeatures | undefined =>
+  Object.hasOwn(LICENSE_GUARDED_ENTITLEMENTS, featureLookupKey)
+    ? LICENSE_GUARDED_ENTITLEMENTS[featureLookupKey as keyof typeof LICENSE_GUARDED_ENTITLEMENTS]
+    : undefined;
 
 /** Features a Cloud Pro trial does not get (abuse guard); they answer Upsell until the trial converts. */
 export const TRIAL_RESTRICTED_ENTITLEMENT_KEYS = [
@@ -94,7 +104,7 @@ export const isEntitlementIncludedWithLicenseGuard = (
     return true;
   }
 
-  const mappedLicenseFeature = LICENSE_GUARDED_ENTITLEMENTS[featureLookupKey];
+  const mappedLicenseFeature = getLicenseGuard(featureLookupKey);
   if (!mappedLicenseFeature) {
     return true;
   }

@@ -4,7 +4,11 @@ import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { CLOUD_STRIPE_FEATURE_LOOKUP_KEYS } from "@/modules/billing/lib/stripe-catalog";
 import { getLicenseFeatures } from "@/modules/ee/license-check/lib/license";
 import type { TEnterpriseLicenseFeatures } from "@/modules/ee/license-check/types/enterprise-license";
-import { type TEntitlementDecisionInput, isEntitlementIncludedWithLicenseGuard } from "./checks";
+import {
+  LICENSE_GUARDED_ENTITLEMENTS,
+  type TEntitlementDecisionInput,
+  isEntitlementIncludedWithLicenseGuard,
+} from "./checks";
 import { FEATURES, type TFeature, type TFeatureAccess, type TFeatureAccessMap } from "./feature-access-types";
 import { getOrganizationEntitlementsContext } from "./provider";
 import type { TEntitlementSource } from "./types";
@@ -79,20 +83,18 @@ export const FEATURE_ACCESS_RULES = {
   },
 } as const satisfies Record<TEntitlementSource, TFeatureAccessRules>;
 
-/** Features read from the license key's flags rather than the Stripe plan. */
+/**
+ * Features read from the license key's flags rather than the Stripe plan. The organization features come
+ * from the one map Cloud reads too (`LICENSE_GUARDED_ENTITLEMENTS`); the instance features are added here,
+ * and SAML needs SSO as well.
+ */
 const LICENSE_FLAGS: Partial<Record<TFeature, (features: TEnterpriseLicenseFeatures) => boolean>> = {
-  contacts: (features) => features.contacts,
-  "hide-branding": (features) => features.removeBranding,
-  whitelabel: (features) => features.whitelabel,
-  "ai-smart-tools": (features) => features.aiSmartTools,
-  "spam-protection": (features) => features.spamProtection,
-  "quota-management": (features) => features.quotas,
-  rbac: (features) => features.accessControl,
-  "feedback-directories": (features) => features.feedbackDirectories,
-  dashboards: (features) => features.dashboards,
-  workflows: (features) => features.workflows,
-  "data-retention": (features) => features.dataRetention,
-  creatives: (features) => features.creatives,
+  ...Object.fromEntries(
+    Object.entries(LICENSE_GUARDED_ENTITLEMENTS).map(([feature, flag]) => [
+      feature,
+      (features: TEnterpriseLicenseFeatures) => !!features[flag],
+    ])
+  ),
   sso: (features) => features.sso,
   saml: (features) => features.sso && features.saml,
   "two-factor": (features) => features.twoFactorAuth,
