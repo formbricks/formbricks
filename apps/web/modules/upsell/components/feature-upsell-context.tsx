@@ -29,14 +29,32 @@ export const FeatureUpsellProvider = ({
   readonly children: ReactNode;
 }) => <FeatureUpsellContext.Provider value={value}>{children}</FeatureUpsellContext.Provider>;
 
-/** The feature's access from the nearest provider; `undefined` outside one. */
-export const useFeatureAccess = (feature: TFeature): TFeatureAccess | undefined =>
+/**
+ * The nearest provider's context. Throws outside one: a control that needs the access to decide what
+ * to show must never silently treat a missing provider as "no upsell".
+ */
+export const useFeatureUpsellContext = (): TFeatureUpsellContext => {
+  const context = useContext(FeatureUpsellContext);
+  if (!context) {
+    throw new Error("useFeatureUpsellContext must be used within a FeatureUpsellProvider");
+  }
+  return context;
+};
+
+/** The feature's access from the nearest provider. Throws outside one. */
+export const useFeatureAccess = (feature: TFeature): TFeatureAccess =>
+  useFeatureUpsellContext().featureAccess[feature];
+
+/**
+ * Like `useFeatureAccess`, but `undefined` outside a provider. Only for controls shared beyond the
+ * surfaces that mount one, such as the rich-text toolbar, which also renders in places with no plan.
+ */
+export const useOptionalFeatureAccess = (feature: TFeature): TFeatureAccess | undefined =>
   useContext(FeatureUpsellContext)?.featureAccess[feature];
 
 /**
  * The inline upsell for one setting, read from the nearest `FeatureUpsellProvider`. Renders only while
- * the feature's access is "upsell": "on" and "hidden" show nothing here (ADR 0070), and so does a
- * control rendered outside a provider (a template preview).
+ * the feature's access is "upsell": "on" and "hidden" show nothing here (ADR 0070).
  */
 export const FeatureUpsellInline = ({
   feature,
@@ -45,8 +63,8 @@ export const FeatureUpsellInline = ({
   readonly feature: TFeature;
   readonly description: string;
 }) => {
-  const context = useContext(FeatureUpsellContext);
-  if (context?.featureAccess[feature] !== "upsell") return null;
+  const context = useFeatureUpsellContext();
+  if (context.featureAccess[feature] !== "upsell") return null;
 
   return (
     <UpsellInline
