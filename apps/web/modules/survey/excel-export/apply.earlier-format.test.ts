@@ -331,13 +331,18 @@ describe("applyExcelExport: an export 6.2 wrote (format 1, ENG-7065)", () => {
       (rows) =>
         rows.map((row, index) => [
           ...row,
-          ...(index === 0 ? [`Note (${long})`, `${long} (de) – geprüft`] : ["a", "b"]),
+          ...(index === 0 ? [`Note (${long})`, `${long} (de) – geprüft`, `${long} (de)`] : ["a", "b", "c"]),
         ]),
       { bytes: earlier() }
     );
 
-    const params = applied.issues.flatMap(({ params }) => Object.values(params ?? {}));
-    expect(params.every((value) => String(value).length <= 100)).toBe(true);
+    // One header left unread (`duplicate`), one that ties with German's (`ambiguous`, both headers echoed).
+    const causes = applied.issues.map(({ params }) => params?.cause).filter(Boolean);
+    expect(causes).toEqual(expect.arrayContaining(["duplicate", "ambiguous"]));
+    const params = applied.issues.flatMap(({ params }) =>
+      Object.values(params ?? {}).flatMap((value) => String(value).split(" · "))
+    );
+    expect(params.every((value) => value.length <= 100)).toBe(true);
     // A parenthesised part longer than a language tag names no language, so that column is not reported at all.
     expect(JSON.stringify(applied.issues)).not.toContain("Note (");
   });
