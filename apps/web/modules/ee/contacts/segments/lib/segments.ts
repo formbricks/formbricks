@@ -627,7 +627,7 @@ const createPrivateSegment = async (
     throw new Error("expectedFilters needs the directory the stored tree was read from");
   }
 
-  const write = async () =>
+  const write = () =>
     expectedDirectoryId
       ? withWorkspaceDirectory(
           workspaceId,
