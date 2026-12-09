@@ -12,6 +12,8 @@ const getOutputHelp = (path: string, t: TFunction): string | null => {
   switch (path.split(".").pop()) {
     case "contactId":
       return t("workspace.workflows.create_invite_output_contact_id_help");
+    case "contactEmail":
+      return t("workspace.workflows.create_invite_output_contact_email_help");
     case "isNewInvite":
       return t("workspace.workflows.create_invite_output_created_help");
     default:

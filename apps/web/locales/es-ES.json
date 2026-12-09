@@ -6774,6 +6774,8 @@
       "create_invite_link_parameters_description": "Se añaden al enlace de invitación cuando se ejecuta el paso. Cualquier persona que tenga el enlace puede leerlos y modificarlos.",
       "create_invite_link_parameters_fixed_email": "«{step}» envía este enlace a una dirección incluida en la carga útil, por lo que estos valores solo admiten Variables de la carga útil y texto fijo.",
       "create_invite_link_parameters_footer": "Los valores se codifican para usarlos en la URL. Para que un valor no aparezca en el enlace, usa Datos integrados.",
+      "create_invite_output_contact_email": "Correo electrónico del contacto",
+      "create_invite_output_contact_email_help": "El atributo de correo electrónico del contacto. La acción «Enviar correo electrónico» puede usarlo como destinatario. Está vacío si el contacto no tiene correo electrónico.",
       "create_invite_output_contact_id": "ID de contacto de Formbricks",
       "create_invite_output_contact_id_help": "El ID interno de un contacto del directorio de contactos de Formbricks",
       "create_invite_output_created": "Nueva invitación",

@@ -6774,6 +6774,8 @@
       "create_invite_link_parameters_description": "Worden aan de uitnodigingslink toegevoegd wanneer de stap wordt uitgevoerd. Iedereen met de link kan ze lezen en wijzigen.",
       "create_invite_link_parameters_fixed_email": "‘{step}’ verstuurt deze link naar een adres uit de payload. Daarom kun je voor deze waarden alleen variabelen uit de payload en vaste tekst gebruiken.",
       "create_invite_link_parameters_footer": "Waarden worden URL-gecodeerd. Gebruik ingesloten gegevens om een waarde niet in de link op te nemen.",
+      "create_invite_output_contact_email": "E-mailadres van contact",
+      "create_invite_output_contact_email_help": "Het e-mailkenmerk van het contact. 'E-mail verzenden' kan dit gebruiken als ontvanger. Leeg als het contact geen e-mailadres heeft.",
       "create_invite_output_contact_id": "Formbricks-contact-ID",
       "create_invite_output_contact_id_help": "De interne ID van een contact in het contactenbestand van Formbricks",
       "create_invite_output_created": "Nieuwe uitnodiging",

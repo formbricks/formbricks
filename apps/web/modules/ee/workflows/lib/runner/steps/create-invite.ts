@@ -112,7 +112,7 @@ const fail = (error: string): WorkflowStepOutcome => ({
 /**
  * Runs a Create invite step (ADR 0080, spec 5.3): fills its settings from the run, runs the invites API's
  * create operation with one row (`source: workflow`, this workflow's ID), and gives later steps
- * `steps.<id>.surveyInviteLink` (with the step's link parameters), `surveyInviteId`, `contactId` and `isNewInvite`. It sends
+ * `steps.<id>.surveyInviteLink` (with the step's link parameters), `surveyInviteId`, `contactId`, `contactEmail` and `isNewInvite`. It sends
  * nothing and writes no audit event.
  *
  * Any refusal fails the step for good and so the run (`failsForGood`), and a step cut off in the middle is
@@ -172,6 +172,8 @@ export const createInviteStepExecutor: WorkflowStepExecutor<"create_invite"> = {
       inviteId,
       created,
       contactId: outcome.contactId,
+      // Kept so a resumed run gets it back; run detail doesn't show it.
+      contactEmail: outcome.contactEmail,
       externalReference: externalReference ?? null,
       expiresAt: outcome.expiresAt?.toISOString() ?? null,
       link: toKeptLink(link),
@@ -186,6 +188,7 @@ export const createInviteStepExecutor: WorkflowStepExecutor<"create_invite"> = {
         isNewInvite: created,
         ...(inviteId === null ? {} : { surveyInviteId: inviteId }),
         ...(outcome.contactId === null ? {} : { contactId: outcome.contactId }),
+        ...(outcome.contactEmail === null ? {} : { contactEmail: outcome.contactEmail }),
       },
     };
   },
@@ -199,6 +202,7 @@ export const createInviteStepExecutor: WorkflowStepExecutor<"create_invite"> = {
     return {
       ...(typeof output.inviteId === "string" ? { surveyInviteId: output.inviteId } : {}),
       ...(typeof output.contactId === "string" ? { contactId: output.contactId } : {}),
+      ...(typeof output.contactEmail === "string" ? { contactEmail: output.contactEmail } : {}),
       ...(typeof output.created === "boolean" ? { isNewInvite: output.created } : {}),
       ...linkVariable,
     };

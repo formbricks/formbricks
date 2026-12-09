@@ -6774,6 +6774,8 @@
       "create_invite_link_parameters_description": "Adicionados ao link do convite quando a etapa é executada. Qualquer pessoa com o link pode lê-los e alterá-los.",
       "create_invite_link_parameters_fixed_email": "“{step}” envia este link para um endereço do payload, então estes valores aceitam apenas Variáveis do payload e texto fixo.",
       "create_invite_link_parameters_footer": "Os valores são codificados para URL. Para não incluir um valor no link, use Dados incorporados.",
+      "create_invite_output_contact_email": "E-mail do contato",
+      "create_invite_output_contact_email_help": "O atributo de e-mail do contato. A ação Enviar e-mail pode usá-lo como destinatário. Fica vazio quando o contato não tem e-mail.",
       "create_invite_output_contact_id": "ID do contato no Formbricks",
       "create_invite_output_contact_id_help": "O ID interno de um contato no diretório de contatos do Formbricks",
       "create_invite_output_created": "Novo convite",

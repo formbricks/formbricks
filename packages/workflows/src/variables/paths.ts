@@ -40,7 +40,7 @@ const SEGMENT_PATTERN = new RegExp(`^${WORKFLOW_PATH_SEGMENT_PATTERN_SOURCE}$`);
  * What each step type gives later steps as `steps.<id>.<output>` (ADR 0045, 0080): `value` is one value,
  * `json` a value whose own paths can be read too (an HTTP request's answer). Other output fields (an
  * email's message id, an If/else's branch) are bookkeeping, not Variables. Every step type before Create
- * invite gave `status`, so they keep it; a Create invite step gives its four outputs and nothing else.
+ * invite gave `status`, so they keep it; a Create invite step gives its five outputs and nothing else.
  */
 export const WORKFLOW_STEP_OUTPUTS: Record<TWorkflowStepType, Readonly<Record<string, "value" | "json">>> = {
   send_email: { status: "value" },
@@ -49,6 +49,7 @@ export const WORKFLOW_STEP_OUTPUTS: Record<TWorkflowStepType, Readonly<Record<st
     surveyInviteLink: "value",
     surveyInviteId: "value",
     contactId: "value",
+    contactEmail: "value",
     isNewInvite: "value",
   },
   if_else: { status: "value" },

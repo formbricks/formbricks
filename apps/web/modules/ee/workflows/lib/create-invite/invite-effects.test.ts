@@ -8,7 +8,9 @@ const {
   createSurveyInvites,
   planSurveyInvites,
   getSurveyInviteByExternalReference,
+  findContactEmail,
 } = vi.hoisted(() => ({
+  findContactEmail: vi.fn(),
   getSurveyInviteSurvey: vi.fn(),
   findNotWorkspaceVisibleSurveyIds: vi.fn(),
   createSurveyInvites: vi.fn(),
@@ -23,6 +25,7 @@ vi.mock("@/modules/survey-invites/lib/service", () => ({
   getSurveyInviteByExternalReference,
 }));
 vi.mock("@/lib/survey/visibility/outbound", () => ({ findNotWorkspaceVisibleSurveyIds }));
+vi.mock("@formbricks/database", () => ({ prisma: { contactAttribute: { findFirst: findContactEmail } } }));
 vi.mock("@/lib/getPublicUrl", () => ({ getPublicDomain: () => "https://surveys.example.com" }));
 vi.mock("@/modules/survey-invites/lib/token", () => ({
   buildSurveyInviteLink: (tokenEncrypted: string) => `https://surveys.example.com/i/plain-${tokenEncrypted}`,
@@ -53,6 +56,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   getSurveyInviteSurvey.mockResolvedValue(survey);
   findNotWorkspaceVisibleSurveyIds.mockResolvedValue([]);
+  findContactEmail.mockResolvedValue({ value: "pat@example.com" });
 });
 
 describe.each([
@@ -101,8 +105,14 @@ describe("createWorkflowInvite", () => {
       inviteId: "inv_1",
       created: true,
       contactId: "contact_1",
+      contactEmail: "pat@example.com",
       expiresAt,
       bareLink: "https://surveys.example.com/i/plain-enc",
+    });
+    // The contact's email attribute, read by the contact the invites operation found.
+    expect(findContactEmail).toHaveBeenCalledWith({
+      where: { contactId: "contact_1", attributeKey: { key: "email" } },
+      select: { value: true },
     });
     expect(createSurveyInvites).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -135,6 +145,7 @@ describe("checkWorkflowInvite", () => {
       kind: "would_create",
       existingInviteId: "inv_old",
       contactId: "contact_old",
+      contactEmail: "pat@example.com",
       expiresAt,
       bareLink: "https://surveys.example.com/i/TEST-RUN",
     });
@@ -165,5 +176,19 @@ describe("checkWorkflowInvite", () => {
       expiresAt,
     });
     expect(getSurveyInviteByExternalReference).not.toHaveBeenCalled();
+  });
+
+  test("reads no email for an invite without a contact, and none for a contact without one", async () => {
+    planSurveyInvites.mockResolvedValue({ ok: true, rows: [{ ...plannedRow, contactId: null }] });
+    getSurveyInviteByExternalReference.mockResolvedValue(null);
+    expect(await checkWorkflowInvite(request)).toMatchObject({ contactId: null, contactEmail: null });
+    expect(findContactEmail).not.toHaveBeenCalled();
+
+    planSurveyInvites.mockResolvedValue({ ok: true, rows: [plannedRow] });
+    findContactEmail.mockResolvedValue(null);
+    expect(await checkWorkflowInvite(request)).toMatchObject({
+      contactId: "contact_new",
+      contactEmail: null,
+    });
   });
 });

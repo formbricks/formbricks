@@ -4,9 +4,10 @@ import { WORKFLOW_ACTIONS } from "./enum";
 
 /**
  * Create invite action (ADR 0080, spec 5.3): makes one survey invite through the invites API's create
- * operation and gives later steps `steps.<id>.surveyInviteLink`, `surveyInviteId`, `contactId` and `isNewInvite`.
- * It sends nothing. Only the survey is required; it is picked from a list and never a Variable, so a payload can
- * steer the invite's values but never which survey it opens.
+ * operation and gives later steps `steps.<id>.surveyInviteLink`, `surveyInviteId`, `contactId`,
+ * `contactEmail` (the contact's email attribute, so a Schedule run can email the contact) and `isNewInvite`.
+ * It sends nothing. Only the survey is required; it is picked from a list and never a Variable, so a
+ * payload can steer the invite's values but never which survey it opens.
  *
  * Text settings take Variables as recall tokens (`#recall:payload.order.id/fallback:#`), filled in when
  * the step runs. A run never stores the link (ADR 0081): the runner masks its token wherever a step
@@ -56,6 +57,7 @@ export const WORKFLOW_CREATE_INVITE_OUTPUTS = [
   "surveyInviteLink",
   "surveyInviteId",
   "contactId",
+  "contactEmail",
   "isNewInvite",
 ] as const;
 export type TWorkflowCreateInviteOutput = (typeof WORKFLOW_CREATE_INVITE_OUTPUTS)[number];

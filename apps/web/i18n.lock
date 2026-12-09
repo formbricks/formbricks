@@ -6516,6 +6516,8 @@ checksums:
     workspace/workflows/create_invite_link_parameters_description: 3994b34dbec7430bdd4de1bbdef66d31
     workspace/workflows/create_invite_link_parameters_fixed_email: be49176bf205e9dd95f5e7186a85298e
     workspace/workflows/create_invite_link_parameters_footer: 4a98e29a2e51dcc59f6ec6d29b332434
+    workspace/workflows/create_invite_output_contact_email: edc91c46377af9ea522df48836f9fa82
+    workspace/workflows/create_invite_output_contact_email_help: aac349f788f10b9125667564c8235972
     workspace/workflows/create_invite_output_contact_id: bdd030df1974f036882440012abbf754
     workspace/workflows/create_invite_output_contact_id_help: ac6e60f3aaa63766f0e68fc2b0c57c36
     workspace/workflows/create_invite_output_created: 273de6bbba86bdf79cc55e4e0d3f7284

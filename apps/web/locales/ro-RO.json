@@ -6774,6 +6774,8 @@
       "create_invite_link_parameters_description": "Sunt adăugați la linkul invitației când rulează pasul. Oricine are linkul îi poate citi și modifica.",
       "create_invite_link_parameters_fixed_email": "„{step}” trimite acest link la o adresă din datele transmise, așa că aceste valori acceptă doar variabile din datele transmise și text fix.",
       "create_invite_link_parameters_footer": "Valorile sunt codificate pentru URL. Pentru a nu include o valoare în link, folosește date încorporate.",
+      "create_invite_output_contact_email": "Adresa de e-mail a contactului",
+      "create_invite_output_contact_email_help": "Atributul de e-mail al contactului. Acțiunea de trimitere a unui e-mail îl poate folosi ca destinatar. Rămâne gol când contactul nu are o adresă de e-mail.",
       "create_invite_output_contact_id": "ID-ul contactului din Formbricks",
       "create_invite_output_contact_id_help": "ID-ul intern al unui contact din registrul de contacte Formbricks",
       "create_invite_output_created": "Invitație nouă",

@@ -6774,6 +6774,8 @@
       "create_invite_link_parameters_description": "ステップの実行時に招待リンクに追加されます。リンクを持っている人は誰でも、パラメーターを確認・変更できます。",
       "create_invite_link_parameters_fixed_email": "「{step}」はこのリンクをペイロード内のアドレスに送信するため、これらの値にはペイロード変数と固定テキストのみ使用できます。",
       "create_invite_link_parameters_footer": "値はURLエンコードされます。リンクに値を含めたくない場合は、埋め込みデータを使ってください。",
+      "create_invite_output_contact_email": "連絡先のメールアドレス",
+      "create_invite_output_contact_email_help": "連絡先のメールアドレス属性です。「メールを送信」の宛先として使用できます。連絡先にメールアドレスがない場合は空になります。",
       "create_invite_output_contact_id": "Formbricksの連絡先ID",
       "create_invite_output_contact_id_help": "Formbricksの連絡先ディレクトリに登録されている連絡先の内部ID",
       "create_invite_output_created": "新規の招待",

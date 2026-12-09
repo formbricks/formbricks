@@ -1,4 +1,5 @@
 import "server-only";
+import { prisma } from "@formbricks/database";
 import { getPublicDomain } from "@/lib/getPublicUrl";
 import { findNotWorkspaceVisibleSurveyIds } from "@/lib/survey/visibility/outbound";
 import {
@@ -34,6 +35,8 @@ export type TWorkflowInviteOutcome =
       inviteId: string;
       created: boolean;
       contactId: string | null;
+      /** The contact's `email` attribute, null without a contact or without one. */
+      contactEmail: string | null;
       expiresAt: Date | null;
       bareLink: string;
     }
@@ -42,6 +45,7 @@ export type TWorkflowInviteOutcome =
       /** The invite the external reference already has, which a real run would return unchanged. */
       existingInviteId: string | null;
       contactId: string | null;
+      contactEmail: string | null;
       expiresAt: Date | null;
       bareLink: string;
     };
@@ -61,6 +65,20 @@ const loadSurvey = async (request: TWorkflowInviteRequest) => {
   if (!survey) return { kind: "survey_missing" as const };
   if (restricted.length > 0) return { kind: "survey_restricted" as const };
   return { kind: "ok" as const, survey };
+};
+
+/**
+ * The contact's `email` attribute, for the step's Formbricks Contact email Variable (so a Schedule run can
+ * email the contact it invites). The contact came from the invites operation's lookup in the workspace's
+ * own directory, so its id needs no further scoping.
+ */
+const readContactEmail = async (contactId: string | null): Promise<string | null> => {
+  if (!contactId) return null;
+  const attribute = await prisma.contactAttribute.findFirst({
+    where: { contactId, attributeKey: { key: "email" } },
+    select: { value: true },
+  });
+  return attribute?.value || null;
 };
 
 const operationInput = (
@@ -90,6 +108,7 @@ export const createWorkflowInvite = async (
     inviteId: invite.id,
     created,
     contactId: invite.contactId,
+    contactEmail: await readContactEmail(invite.contactId),
     expiresAt: invite.expiresAt,
     bareLink: buildSurveyInviteLink(invite.tokenEncrypted),
   };
@@ -107,10 +126,12 @@ export const checkWorkflowInvite = async (
   const existing = row.externalReference
     ? await getSurveyInviteByExternalReference(loaded.survey.id, row.externalReference)
     : null;
+  const contactId = existing ? existing.contactId : row.contactId;
   return {
     kind: "would_create",
     existingInviteId: existing?.id ?? null,
-    contactId: existing ? existing.contactId : row.contactId,
+    contactId,
+    contactEmail: await readContactEmail(contactId),
     expiresAt: existing ? existing.expiresAt : row.expiresAt,
     bareLink: `${getPublicDomain()}/i/${TEST_RUN_INVITE_TOKEN}`,
   };

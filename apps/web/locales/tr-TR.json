@@ -6774,6 +6774,8 @@
       "create_invite_link_parameters_description": "Adım çalıştırıldığında davet bağlantısına eklenir. Bağlantıya sahip olan herkes bunları okuyabilir ve değiştirebilir.",
       "create_invite_link_parameters_fixed_email": "“{step}”, bu bağlantıyı veri yükündeki bir adrese gönderir. Bu nedenle bu değerler yalnızca veri yükü Değişkenleri ve sabit metin içerebilir.",
       "create_invite_link_parameters_footer": "Değerler URL kodlamasıyla kodlanır. Bir değerin bağlantıda yer almaması için Gömülü Veri kullan.",
+      "create_invite_output_contact_email": "Kişinin e-posta adresi",
+      "create_invite_output_contact_email_help": "Kişinin e-posta özniteliği. E-posta gönderme adımı bunu alıcı adresi olarak kullanabilir. Kişinin e-posta adresi yoksa boş kalır.",
       "create_invite_output_contact_id": "Formbricks kişi kimliği",
       "create_invite_output_contact_id_help": "Formbricks kişi dizinindeki bir kişinin dahili kimliği",
       "create_invite_output_created": "Yeni davet",

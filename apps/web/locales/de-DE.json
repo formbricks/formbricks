@@ -6774,6 +6774,8 @@
       "create_invite_link_parameters_description": "Werden dem Einladungslink hinzugefügt, wenn der Schritt ausgeführt wird. Alle, die den Link haben, können sie lesen und ändern.",
       "create_invite_link_parameters_fixed_email": "„{step}“ sendet diesen Link an eine Adresse aus der Payload. Deshalb sind für diese Werte nur Payload-Variablen und fester Text zulässig.",
       "create_invite_link_parameters_footer": "Werte werden URL-kodiert. Wenn ein Wert nicht im Link erscheinen soll, verwende eingebettete Daten.",
+      "create_invite_output_contact_email": "E-Mail-Adresse des Kontakts",
+      "create_invite_output_contact_email_help": "Das E-Mail-Attribut des Kontakts. „E-Mail senden“ kann es als Empfängeradresse verwenden. Leer, wenn der Kontakt keine E-Mail-Adresse hat.",
       "create_invite_output_contact_id": "Formbricks-Kontakt-ID",
       "create_invite_output_contact_id_help": "Die interne ID eines Kontakts im Formbricks-Kontaktverzeichnis",
       "create_invite_output_created": "Neue Einladung",

@@ -89,6 +89,7 @@ const created = (overrides: Partial<Extract<TWorkflowInviteOutcome, { kind: "cre
     inviteId: "inv_1",
     created: true,
     contactId: "ct_1",
+    contactEmail: "pat@example.com",
     expiresAt: new Date("2026-12-18T12:00:00.000Z"),
     bareLink: `${DOMAIN}/i/${TOKEN}`,
     ...overrides,
@@ -130,6 +131,7 @@ describe("createInviteStepExecutor", () => {
       surveyInviteLink: `${DOMAIN}/i/${TOKEN}?lang=de`,
       surveyInviteId: "inv_1",
       contactId: "ct_1",
+      contactEmail: "pat@example.com",
       isNewInvite: true,
     });
   });
@@ -143,6 +145,7 @@ describe("createInviteStepExecutor", () => {
       inviteId: "inv_1",
       created: true,
       contactId: "ct_1",
+      contactEmail: "pat@example.com",
       externalReference: "T-81",
       expiresAt: "2026-12-18T12:00:00.000Z",
       link: `${DOMAIN}/i/••••••?lang=de`,
@@ -152,6 +155,7 @@ describe("createInviteStepExecutor", () => {
     expect(createInviteStepExecutor.variablesFromOutput?.(output)).toEqual({
       surveyInviteId: "inv_1",
       contactId: "ct_1",
+      contactEmail: "pat@example.com",
       isNewInvite: true,
       maskedLink: `${DOMAIN}/i/••••••?lang=de`,
     });
@@ -162,10 +166,11 @@ describe("createInviteStepExecutor", () => {
   });
 
   test("an external reference that already had an invite hands on isNewInvite false, and no contact ID when it has none", async () => {
-    createSurveyInvite.mockResolvedValue(created({ created: false, contactId: null }));
+    createSurveyInvite.mockResolvedValue(created({ created: false, contactId: null, contactEmail: null }));
     const { variables } = await run();
     expect(variables).toMatchObject({ isNewInvite: false });
     expect(variables).not.toHaveProperty("contactId");
+    expect(variables).not.toHaveProperty("contactEmail");
   });
 
   test("a Test run makes no invite and hands on the placeholder link with the parameters", async () => {
@@ -173,6 +178,7 @@ describe("createInviteStepExecutor", () => {
       kind: "would_create",
       existingInviteId: null,
       contactId: "ct_1",
+      contactEmail: null,
       expiresAt: null,
       bareLink: `${DOMAIN}/i/TEST-RUN`,
     });

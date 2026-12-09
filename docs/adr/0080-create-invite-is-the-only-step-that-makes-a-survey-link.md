@@ -17,7 +17,7 @@ Only the survey is required.
 
 ## Outputs
 
-Later steps read `steps.<stepId>.surveyInviteLink`, `steps.<stepId>.surveyInviteId`, `steps.<stepId>.contactId` (empty when the invite has no contact) and `steps.<stepId>.isNewInvite`. They are named by the step's ID like every step output (ADR 0045), so a workflow with two Create invite steps has two sets, and the @ picker shows each as a group, "Create invite · " and the step's name. `isNewInvite` is false when the external reference already had an invite: the step then returns that invite unchanged, whoever made it, and a Filter on `isNewInvite` keeps a second run for the same occasion from sending a second message.
+Later steps read `steps.<stepId>.surveyInviteLink`, `steps.<stepId>.surveyInviteId`, `steps.<stepId>.contactId` (empty when the invite has no contact), `steps.<stepId>.contactEmail` (the contact's email attribute, so a run without a respondent or payload, such as a Schedule run, can email the contact) and `steps.<stepId>.isNewInvite`. They are named by the step's ID like every step output (ADR 0045), so a workflow with two Create invite steps has two sets, and the @ picker shows each as a group, "Create invite · " and the step's name. `isNewInvite` is false when the external reference already had an invite: the step then returns that invite unchanged, whoever made it, and a Filter on `isNewInvite` keeps a second run for the same occasion from sending a second message.
 
 ## Loud, never silent
 

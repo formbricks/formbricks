@@ -199,21 +199,26 @@ const CREATE_INVITE_TYPE_HINTS: Record<TWorkflowCreateInviteOutput, TWorkflowVar
   surveyInviteLink: "text",
   surveyInviteId: "text",
   contactId: "text",
+  contactEmail: "text",
   isNewInvite: "boolean",
 };
 
+/** The outputs about the invite's contact: always empty when the step names no contact. */
+const CONTACT_OUTPUTS: ReadonlySet<TWorkflowCreateInviteOutput> = new Set(["contactId", "contactEmail"]);
+
 /**
  * A Create survey invite step's outputs as `steps.<id>.<output>` Variables, named Survey invite link,
- * Survey invite ID, Formbricks Contact ID and New invite (by their key without `t`). The contact's ID
- * only when the step names a contact: without one it is always empty. The picker, the Send to field
- * and the panel's Variables card list them.
+ * Survey invite ID, Formbricks Contact ID, Contact email and New invite (by their key without `t`). The
+ * contact's ID and email only when the step names a contact: without one they are always empty. The
+ * picker, the Send to field (the email is how a Schedule run reaches the contact) and the panel's
+ * Variables card list them.
  */
 export const getCreateInviteVariables = (
   node: Pick<TWorkflowStepNodeOfType<"create_invite">, "id" | "config">,
   t?: TFunction
 ): TWorkflowVariableOption[] =>
   WORKFLOW_CREATE_INVITE_OUTPUTS.filter(
-    (output) => output !== "contactId" || node.config.contact !== null
+    (output) => !CONTACT_OUTPUTS.has(output) || node.config.contact !== null
   ).map((output) => ({
     path: `steps.${node.id}.${output}`,
     label: t ? getCreateInviteOutputLabel(output, t) : output,

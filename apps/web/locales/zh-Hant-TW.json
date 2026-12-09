@@ -6774,6 +6774,8 @@
       "create_invite_link_parameters_description": "執行此步驟時，會將這些參數加入邀請連結。任何持有連結的人都能讀取及變更這些參數。",
       "create_invite_link_parameters_fixed_email": "「{step}」會將此連結寄到酬載中的電子郵件地址，因此這些值只能使用酬載變數和固定文字。",
       "create_invite_link_parameters_footer": "這些值會經過 URL 編碼。若不想讓某個值出現在連結中，請使用嵌入式資料。",
+      "create_invite_output_contact_email": "聯絡人電子郵件地址",
+      "create_invite_output_contact_email_help": "聯絡人的電子郵件地址屬性。「傳送電子郵件」可使用此屬性作為收件者地址。若聯絡人沒有電子郵件地址，此屬性則為空白。",
       "create_invite_output_contact_id": "Formbricks 聯絡人 ID",
       "create_invite_output_contact_id_help": "聯絡人在 Formbricks 聯絡人目錄中的內部 ID",
       "create_invite_output_created": "新邀請",

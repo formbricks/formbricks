@@ -6774,6 +6774,8 @@
       "create_invite_link_parameters_description": "在此步骤运行时添加到邀请链接中。任何持有链接的人都可以查看和更改这些参数。",
       "create_invite_link_parameters_fixed_email": "“{step}”会将此链接发送到载荷中的地址，因此这些值只能使用载荷变量和固定文本。",
       "create_invite_link_parameters_footer": "这些值会进行 URL 编码。如果不想让某个值出现在链接中，请使用嵌入数据。",
+      "create_invite_output_contact_email": "联系人邮箱",
+      "create_invite_output_contact_email_help": "联系人的邮箱属性。“发送邮件”操作可将其用作收件人地址。如果联系人没有邮箱，则为空。",
       "create_invite_output_contact_id": "Formbricks 联系人 ID",
       "create_invite_output_contact_id_help": "Formbricks 联系人目录中联系人的内部 ID",
       "create_invite_output_created": "新邀请",

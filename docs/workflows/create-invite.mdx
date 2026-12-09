@@ -78,13 +78,14 @@ different parameters get the same invite with different query strings.
 
 ## Use the link in later steps
 
-The step gives later steps four Variables. In the `@` picker they are under **Create survey invite ·** and the step's name.
+The step gives later steps up to five Variables. In the `@` picker they are under **Create survey invite ·** and the step's name.
 
 | Variable                  | Path                              | What it holds                                                                   |
 | ------------------------- | --------------------------------- | ------------------------------------------------------------------------------- |
 | **Survey invite link**    | `steps.<stepId>.surveyInviteLink` | The invite link with the step's extra link parameters                           |
 | **Survey invite ID**      | `steps.<stepId>.surveyInviteId`   | The invite's ID                                                                 |
 | **Formbricks Contact ID** | `steps.<stepId>.contactId`        | The invite's contact. Listed only when the step has a Contact; empty without a match |
+| **Contact email**         | `steps.<stepId>.contactEmail`     | The contact's email attribute. Listed only when the step has a Contact; empty without one |
 | **New invite**            | `steps.<stepId>.isNewInvite`      | False when the external reference already had an invite                         |
 
 - **In an email**, insert the Survey invite link with `@`, where it is sent as a clickable address, or select text in the body and
@@ -92,6 +93,8 @@ The step gives later steps four Variables. In the `@` picker they are under **Cr
 - **In an HTTP request**, insert it in the body, for example to have your marketing or SMS tool send it.
 - To invite the respondent of one survey to another, set the Contact to `@response.contactId` in a
   [Response completed](/workflows/response-completed) workflow.
+- **To email the contact**, choose the step's **Contact email** as a Send email step's **Send to**. The email's
+  subject and body are then fixed, as with any recipient from a Variable.
 
 ## A run never keeps the link
 

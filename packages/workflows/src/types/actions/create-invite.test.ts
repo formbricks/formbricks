@@ -193,7 +193,9 @@ describe("create_invite Variables (enabling)", () => {
     const body = JSON.stringify({ x: "#recall:steps.invite.body.id/fallback:#" });
     expect(
       issues(ZWorkflowEnableDefinition.safeParse(definition(inviteConfig(), [httpAfter(body)]))).join()
-    ).toMatch(/create_invite step gives surveyInviteLink, surveyInviteId, contactId, isNewInvite, not body/);
+    ).toMatch(
+      /create_invite step gives surveyInviteLink, surveyInviteId, contactId, contactEmail, isNewInvite, not body/
+    );
   });
 
   test("a setting can't read a step that never runs before it, or a source the trigger lacks", () => {
