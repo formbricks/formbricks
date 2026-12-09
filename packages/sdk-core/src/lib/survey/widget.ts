@@ -1,6 +1,7 @@
-import { getStartInfo, sendToShell } from "@/bridge/host";
+import { getStartInfo, isDebugEnabled, sendToShell } from "@/bridge/host";
 import { type TTimerId, startTimer } from "@/bridge/timers";
 import { type TSurveyProps } from "@/bridge/types";
+import { ApiClient } from "@/lib/common/api";
 import { getAppearance } from "@/lib/common/appearance";
 import { Config } from "@/lib/common/config";
 import { emitDebugSurveyEvent } from "@/lib/common/debug";
@@ -12,7 +13,7 @@ import { filterSurveys, getCustomCss, getStyling, shouldDisplayBasedOnPercentage
 import { buildDisplayHiddenFields } from "@/lib/survey/embedded-data";
 import { chooseSurveyLanguage } from "@/lib/survey/language";
 import { UpdateQueue } from "@/lib/user/update-queue";
-import { type TUserState, type TWorkspaceStateSurvey } from "@/types/config";
+import { type TTargetingSurvey, type TUserState, type TWorkspaceStateSurvey } from "@/types/config";
 import { type TTrackProperties } from "@/types/survey";
 
 let isSurveyRunning = false;
@@ -49,7 +50,7 @@ export const setIsSurveyRunning = (value: boolean): void => {
 /** The surveys on screen. */
 export const getOpenSurveyIds = (): string[] => [...openSurveyIds];
 
-type TInteractionSource = keyof NonNullable<TWorkspaceStateSurvey["interactionRefresh"]>;
+type TInteractionSource = keyof NonNullable<TTargetingSurvey["interactionRefresh"]>;
 
 /**
  * Refresh server-computed segment membership after a survey interaction (display / response / finish).
@@ -66,7 +67,7 @@ type TInteractionSource = keyof NonNullable<TWorkspaceStateSurvey["interactionRe
  */
 const refreshSegmentsAfterInteraction = (
   userId: string | null,
-  survey: TWorkspaceStateSurvey,
+  survey: TTargetingSurvey,
   source: TInteractionSource
 ): void => {
   if (!userId) return;
@@ -80,13 +81,13 @@ const refreshSegmentsAfterInteraction = (
 };
 
 const passesShowConditions = (
-  survey: TWorkspaceStateSurvey,
+  survey: TTargetingSurvey,
   action: string | undefined,
   stage: "trigger" | "beforeShow"
 ): boolean => getExtensions().passesShowConditions?.(survey, action, stage) ?? true;
 
 export const triggerSurvey = async (
-  survey: TWorkspaceStateSurvey,
+  survey: TTargetingSurvey,
   action?: string,
   properties?: TTrackProperties
 ): Promise<void> => {
@@ -121,7 +122,7 @@ export const triggerSurvey = async (
  * matches nothing skips the survey; the shell's preferred languages (`start.preferredLanguages`, web only)
  * apply only when no explicit language is set and the survey uses browser language.
  */
-const resolveDisplayLanguage = (survey: TWorkspaceStateSurvey, language: string | undefined): string | null =>
+const resolveDisplayLanguage = (survey: TTargetingSurvey, language: string | undefined): string | null =>
   chooseSurveyLanguage(survey, {
     explicit: language,
     browser: survey.autoSelectLanguage ? [...(getStartInfo()?.preferredLanguages ?? [])] : [],
@@ -132,16 +133,19 @@ const resolveDisplayLanguage = (survey: TWorkspaceStateSurvey, language: string 
  * survey is scheduled, since a delay can still call it off long after.
  */
 export const renderWidget = (
-  survey: TWorkspaceStateSurvey,
+  survey: TTargetingSurvey,
   action?: string,
-  hiddenFieldsObject?: TTrackProperties["hiddenFields"]
-): Promise<boolean> => Promise.resolve(scheduleSurvey(survey, action, hiddenFieldsObject));
+  hiddenFieldsObject?: TTrackProperties["hiddenFields"],
+  /** Changes to the survey as the shell gets it, over the full survey. */
+  shownAs?: Partial<TWorkspaceStateSurvey>
+): Promise<boolean> => Promise.resolve(scheduleSurvey(survey, action, hiddenFieldsObject, shownAs));
 
 /** Schedules the survey to show after its delay; `false` when a check skipped it. */
 const scheduleSurvey = (
-  survey: TWorkspaceStateSurvey,
+  survey: TTargetingSurvey,
   action?: string,
-  hiddenFieldsObject?: TTrackProperties["hiddenFields"]
+  hiddenFieldsObject?: TTrackProperties["hiddenFields"],
+  shownAs?: Partial<TWorkspaceStateSurvey>
 ): boolean => {
   const logger = Logger.getInstance();
   const config = Config.getInstance();
@@ -167,7 +171,8 @@ const scheduleSurvey = (
     logger.debug(`Delaying survey "${survey.id}" by ${survey.delay.toString()} seconds.`);
   }
 
-  const { settings } = config.get().workspace.data;
+  const { workspace, appUrl, workspaceId } = config.get();
+  const { settings } = workspace.data;
   const { language } = config.get().user.data;
 
   const workspaceOverwrites = survey.workspaceOverwrites ?? {};
@@ -186,7 +191,7 @@ const scheduleSurvey = (
     return false;
   }
 
-  const showAfterDelay = (): void => {
+  const showAfterDelay = (fullSurvey: TWorkspaceStateSurvey): void => {
     // Web build: checked again right before it shows (ENG-3875), since time has passed since the check
     // in `triggerSurvey`.
     if (!passesShowConditions(survey, action, "beforeShow")) {
@@ -204,21 +209,21 @@ const scheduleSurvey = (
       appUrl: config.get().appUrl,
       workspaceId: config.get().workspaceId,
       contactId: config.get().user.data.contactId ?? undefined,
-      survey,
+      survey: fullSurvey,
       isBrandingEnabled,
       clickOutside,
       overlay,
       languageCode,
       placement,
-      styling: getStyling(settings, survey),
+      styling: getStyling(settings, fullSurvey),
       // Both scopes from the cached workspace state; the renderer applies CSS from this prop only.
-      customCss: getCustomCss(settings, survey),
+      customCss: getCustomCss(settings, fullSurvey),
       // The ambient Embedded Data bag (ENG-1844) under the per-trigger `track({ hiddenFields })`
       // values, snapshotted here at the moment the survey shows.
       hiddenFieldsRecord: buildDisplayHiddenFields(hiddenFieldsObject),
     };
     // Web build: the props only the web renderer takes (the action, the visit, reCAPTCHA, page font).
-    const props = getExtensions().extendSurveyProps?.(sharedProps, survey, action) ?? sharedProps;
+    const props = getExtensions().extendSurveyProps?.(sharedProps, fullSurvey, action) ?? sharedProps;
 
     // After the props are built, so a survey whose props can't be built reports neither event.
     openSurveyIds.add(survey.id);
@@ -299,9 +304,17 @@ const scheduleSurvey = (
     });
   };
 
-  const timeoutId: TTimerId = startTimer(() => {
+  // ADR 0072: a survey from the Targeting list has no content, so it is fetched now, while its delay
+  // runs, and shows once both are done. A survey from `/environment` is complete already.
+  let fullSurvey: TWorkspaceStateSurvey | null = workspace.isTargetingList
+    ? null
+    : { ...(survey as TWorkspaceStateSurvey), ...shownAs };
+  let hasDelayEnded = false;
+
+  const showWhenReady = (): void => {
+    if (!hasDelayEnded || !fullSurvey) return;
     try {
-      showAfterDelay();
+      showAfterDelay(fullSurvey);
     } catch (error) {
       // The shared bug "the survey showing flag gets stuck": SDK Core clears the flag when its own
       // renderer call throws, not only on `survey.closed` / `survey.failed`.
@@ -311,10 +324,44 @@ const scheduleSurvey = (
       timeoutStack.remove(timeoutId);
       closeSurvey(survey.id);
     }
+  };
+
+  const timeoutId: TTimerId = startTimer(() => {
+    hasDelayEnded = true;
+    showWhenReady();
   }, survey.delay * 1000);
 
-  if (action) {
-    timeoutStack.add(action, timeoutId);
+  // A creative's survey has no action, and goes in too: a second press calls off a survey whose fetch is
+  // still out, like logout, a user switch or a page change do.
+  timeoutStack.add(action ?? "", timeoutId);
+
+  // Called off while the fetch is out: the entry left the stack, and whoever called it off released the guard.
+  const isStillScheduled = (): boolean =>
+    timeoutStack.getTimeouts().some((timeout) => timeout.timeoutId === timeoutId);
+
+  if (!fullSurvey) {
+    void new ApiClient({ appUrl, workspaceId, isDebug: isDebugEnabled() })
+      .getSurvey(survey.id)
+      .then((fetched) => {
+        if (!isStillScheduled()) return;
+        if (!fetched.ok) {
+          // Skipped like a survey in a missing language: nothing opens, no display, no retry until the
+          // next trigger.
+          logger.debug(`Survey "${survey.id}" could not be fetched (${String(fetched.error)}). Skipping.`);
+          emitDebugSurveyEvent({
+            surveyId: survey.id,
+            action,
+            stage: "trigger",
+            outcome: "fetchFailed",
+            fetchError: fetched.error,
+          });
+          timeoutStack.remove(timeoutId);
+          release();
+          return;
+        }
+        fullSurvey = { ...fetched.data, ...shownAs };
+        showWhenReady();
+      });
   }
 
   return true;

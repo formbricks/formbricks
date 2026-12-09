@@ -1,11 +1,14 @@
 import { vi } from "vitest";
 import type { TSdkCore, TStartMessage, TToShell } from "@/bridge/types";
+import type { TWorkspaceStateSurvey } from "@/types/config";
 import {
   APP_URL,
   type TUserStateJson,
   type TWorkspaceStateJson,
   WORKSPACE_ID,
   environmentBody,
+  makeTargetingList,
+  surveyBody,
   userBody,
 } from "./fixtures";
 
@@ -48,6 +51,13 @@ export interface THarness {
   route: (matches: (request: THttpRequest) => boolean, reply: (request: THttpRequest) => THttpReply) => void;
   /** Answers the environment and user endpoints with these states. */
   serve: (states: { workspace?: TWorkspaceStateJson; user?: TUserStateJson }) => void;
+  /**
+   * A 6.3+ server: answers the targeting endpoint with the Targeting list of these surveys, and the survey
+   * endpoint with each one in full (404 for any other id).
+   */
+  serveTargeting: (
+    options: Parameters<typeof makeTargetingList>[0] & { surveys: TWorkspaceStateSurvey[] }
+  ) => void;
   respond: (id: string, reply: THttpReply) => void;
   requests: (match?: (request: THttpRequest) => boolean) => THttpRequest[];
   logs: (level?: string) => string[];
@@ -66,6 +76,20 @@ export const isEnvironmentRequest = (request: THttpRequest): boolean =>
   request.method === "GET" && request.url.includes("/environment");
 export const isUserRequest = (request: THttpRequest): boolean =>
   request.method === "POST" && request.url.endsWith("/user");
+export const isTargetingRequest = (request: THttpRequest): boolean =>
+  request.method === "GET" && request.url.includes("/targeting");
+/** The request that fetches one survey when it shows; any survey without `surveyId`. */
+export const isSurveyRequest =
+  (surveyId?: string) =>
+  (request: THttpRequest): boolean =>
+    request.method === "GET" &&
+    request.url.includes("/surveys/") &&
+    (surveyId === undefined || request.url.endsWith(`/surveys/${surveyId}`));
+
+const NOT_FOUND: THttpReply = {
+  status: 404,
+  body: JSON.stringify({ code: "not_found", message: "Not found" }),
+};
 
 export const createHarness = async ({
   build = "mobile",
@@ -75,7 +99,8 @@ export const createHarness = async ({
   const { createSdkCore } = build === "web" ? await import("@/web") : await import("@/mobile");
 
   const sent: TToShell[] = [];
-  const routes: TRoute[] = [];
+  // A server older than 6.3 has no targeting endpoint, until a test serves a Targeting list.
+  const routes: TRoute[] = [{ matches: isTargetingRequest, reply: () => NOT_FOUND }];
   let sendFails: (message: TToShell) => boolean = () => false;
   let core: TSdkCore | null = null;
   let nextCommandId = 0;
@@ -185,6 +210,20 @@ export const createHarness = async ({
       if (user) {
         routes.push({ matches: isUserRequest, reply: () => ({ status: 200, body: userBody(user) }) });
       }
+    },
+    serveTargeting: ({ surveys, ...options }) => {
+      const list = makeTargetingList({ surveys, ...options });
+      routes.push({
+        matches: isTargetingRequest,
+        reply: () => ({ status: 200, body: environmentBody(list) }),
+      });
+      routes.push({
+        matches: isSurveyRequest(),
+        reply: (request) => {
+          const survey = surveys.find(({ id }) => request.url.endsWith(`/surveys/${id}`));
+          return survey ? { status: 200, body: surveyBody(survey) } : NOT_FOUND;
+        },
+      });
     },
     respond: answer,
     requests: (match = () => true) => messages("http.request").filter(match),

@@ -22,7 +22,7 @@ const SAVED_DATA: TLevel = {
   known: ["workspaceId", "appUrl", "workspace", "user", "filteredSurveys", "status"],
   nested: {
     // `serverTime` and `clockOffset` are the web build's.
-    workspace: { known: ["expiresAt", "data", "serverTime", "clockOffset"] },
+    workspace: { known: ["expiresAt", "data", "serverTime", "clockOffset", "isTargetingList"] },
     user: {
       known: ["expiresAt", "data"],
       nested: {

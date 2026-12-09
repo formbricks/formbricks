@@ -2,6 +2,7 @@ import { Logger } from "@/lib/common/logger";
 import type {
   TRendererCustomCss,
   TSurveyStyling,
+  TTargetingSurvey,
   TUserState,
   TWorkspaceState,
   TWorkspaceStateSettings,
@@ -55,7 +56,7 @@ export const wrapThrowsAsync =
  * array — older SDKs cached the full segment in localStorage and may still be
  * read back here within the cache window after an SDK upgrade.
  */
-export const surveyHasSegmentFilters = (survey: TWorkspaceStateSurvey): boolean => {
+export const surveyHasSegmentFilters = (survey: TTargetingSurvey): boolean => {
   const segment = survey.segment as { hasFilters?: boolean; filters?: unknown[] } | null | undefined;
   if (!segment) return false;
   if (typeof segment.hasFilters === "boolean") return segment.hasFilters;
@@ -66,7 +67,7 @@ export const surveyHasSegmentFilters = (survey: TWorkspaceStateSurvey): boolean 
 type TSurveyExclusionReason = TDebugSurveyExclusion;
 
 const getDisplayOptionExclusion = (
-  survey: TWorkspaceStateSurvey,
+  survey: TTargetingSurvey,
   userState: TUserState
 ): TSurveyExclusionReason | null => {
   const { displays, responses } = userState.data;
@@ -105,7 +106,7 @@ const logUnknownValueOnce = (surveyId: string, field: string, value: string): vo
 // The cooldown counts from the visitor's last display of ANY survey. `surveyId` stays on each stored
 // display anyway: a per-survey recontact window (ENG-3571, paused) would need it, so don't remove it.
 const isInCooldown = (
-  survey: TWorkspaceStateSurvey,
+  survey: TTargetingSurvey,
   workspace: TWorkspaceState,
   userState: TUserState
 ): boolean => {
@@ -119,7 +120,7 @@ const isInCooldown = (
   return diffInDays(new Date(), new Date(lastDisplayAt)) < cooldownDays;
 };
 
-const isOutsideSegment = (survey: TWorkspaceStateSurvey, userState: TUserState): boolean => {
+const isOutsideSegment = (survey: TTargetingSurvey, userState: TUserState): boolean => {
   const { segments, userId } = userState.data;
   // Anonymous visitors only see surveys whose segment has no filters.
   if (!userId) return surveyHasSegmentFilters(survey);
@@ -127,7 +128,7 @@ const isOutsideSegment = (survey: TWorkspaceStateSurvey, userState: TUserState):
 };
 
 export const getSurveyExclusionReason = (
-  survey: TWorkspaceStateSurvey,
+  survey: TTargetingSurvey,
   workspace: TWorkspaceState,
   userState: TUserState
 ): TSurveyExclusionReason | null => {
@@ -139,7 +140,7 @@ export const getSurveyExclusionReason = (
 };
 
 /** The surveys this visitor can be shown at all: display option, cooldown and segment. */
-export const filterSurveys = (workspace: TWorkspaceState, userState: TUserState): TWorkspaceStateSurvey[] =>
+export const filterSurveys = (workspace: TWorkspaceState, userState: TUserState): TTargetingSurvey[] =>
   workspace.data.surveys.filter((survey) => getSurveyExclusionReason(survey, workspace, userState) === null);
 
 export const getStyling = (

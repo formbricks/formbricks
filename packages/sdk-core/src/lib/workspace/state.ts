@@ -11,6 +11,38 @@ import { type ApiErrorResponse, type Result, err, ok } from "@/types/error";
 
 let stopWorkspaceExpiryCheck: (() => void) | null = null;
 
+/**
+ * Set once `/targeting` answered 404 (a server older than 6.3, or after a downgrade): from then on this
+ * run reads `/environment`, until the next start (ADR 0072).
+ */
+let isTargetingUnavailable = false;
+
+/** The Targeting list, or the environment state when the server has no Targeting list. */
+const requestList = async (
+  api: ApiClient,
+  { appUrl, workspaceId }: { appUrl: string; workspaceId: string }
+): Promise<{
+  response: Result<TWorkspaceState, ApiErrorResponse>;
+  isTargetingList: boolean;
+  url: string;
+}> => {
+  if (!isTargetingUnavailable) {
+    const response = await api.getTargetingList();
+    if (response.ok || response.error.status !== 404) {
+      return { response, isTargetingList: true, url: `${appUrl}/api/v2/client/${workspaceId}/targeting` };
+    }
+    isTargetingUnavailable = true;
+    Logger.getInstance().debug(
+      "The server has no Targeting list: using the environment state until the next start."
+    );
+  }
+  return {
+    response: await api.getWorkspaceState(),
+    isTargetingList: false,
+    url: `${appUrl}/api/v1/client/${workspaceId}/environment`,
+  };
+};
+
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -30,11 +62,13 @@ const fetchAndPrepareWorkspaceState = async ({
   appUrl: string;
   workspaceId: string;
 }): Promise<Result<TWorkspaceState, ApiErrorResponse>> => {
-  const url = `${appUrl}/api/v1/client/${workspaceId}/environment`;
+  let url = `${appUrl}/api/v2/client/${workspaceId}/targeting`;
   const api = new ApiClient({ appUrl, workspaceId, isDebug: isDebugEnabled() });
 
   try {
-    const response = await api.getWorkspaceState();
+    const list = await requestList(api, { appUrl, workspaceId });
+    const { response, isTargetingList } = list;
+    url = list.url;
 
     if (!response.ok) {
       return err({
@@ -71,6 +105,9 @@ const fetchAndPrepareWorkspaceState = async ({
       legacyData.settings = legacyData.workspace;
       delete legacyData.workspace;
     }
+
+    if (isTargetingList) rawData.isTargetingList = true;
+    else delete rawData.isTargetingList;
 
     // The web build works out the clock offset creatives need here; the mobile build keeps the state as is.
     const onWorkspaceFetched = getExtensions().onWorkspaceFetched;
