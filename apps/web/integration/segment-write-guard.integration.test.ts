@@ -38,10 +38,10 @@ import {
  * else, `memberPrivate` a restricted one owned by the member. `target` is the shared segment under test.
  */
 
-// Typed as leaf filters, so the expectations below can spread `resource` as the object it is.
-const attributeFilters = (
-  value: string
-): (Omit<TBaseFilter, "resource"> & { resource: TSegmentFilter })[] => [
+/** A filter whose resource is a single condition, not a nested group: its `resource` spreads as an object. */
+type TLeafFilter = Omit<TBaseFilter, "resource"> & { resource: TSegmentFilter };
+
+const attributeFilters = (value: string): TLeafFilter[] => [
   {
     id: createId(),
     connector: null,
