@@ -164,8 +164,8 @@ describe("fillV3SurveyBlocks (ENG-7264)", () => {
 
 describe("server-fill size", () => {
   test("a full v3 body plus a full fill stays saveable in the editor, with 1 MiB to spare", () => {
-    // An API-created survey must never break the next save in the editor: the editor adds its segment,
-    // triggers and languages to what the write stored (ENG-7264).
+    // A full request plus a full fill never breaks the next save in the editor (the editor adds its segment,
+    // triggers and languages); the stored survey as a whole is bounded by `stored-size.ts` (ENG-7264).
     expect(DEFAULT_REQUEST_BODY_LIMIT_BYTES + MAX_SERVER_FILLED_BYTES + 1024 * 1024).toBeLessThanOrEqual(
       SURVEY_SAVE_MAX_BODY_BYTES
     );

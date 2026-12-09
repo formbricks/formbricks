@@ -29,6 +29,7 @@ import {
   formatV3ZodInvalidParams,
 } from "./schemas";
 import { fillV3SurveyBlocks } from "./server-fill";
+import { getV3SurveyDocumentSizeIssue } from "./stored-size";
 import {
   type TV3SurveyDocumentValidationOptions,
   type TV3SurveyDocumentValidationResult,
@@ -643,6 +644,9 @@ export function prepareV3SurveyCreate<TDocument extends TV3CreateSurveyBody>(
   // does not belong in a PR about block editing. Note the logic-condition and requireAnswer rules are
   // already enforced on create by surveyRefinement (ZSurveyCreateInput), so the only rule missing here
   // is recall precedence, and a survey created with one stays exactly as patchable as it is today.
+  const sizeIssue = getV3SurveyDocumentSizeIssue(document);
+  if (sizeIssue) return invalidPreparation([sizeIssue]);
+
   return validPreparation(document, { mode: "skip" });
 }
 
@@ -689,6 +693,15 @@ function fillPatchedBlocks(
   const storedIds = new Set(current.blocks.flatMap((block) => block.elements.map((element) => element.id)));
   const filled = fillV3SurveyBlocks(input.blocks, { isNew: (id) => !storedIds.has(id) });
   return filled.ok ? { ok: true, input: { ...input, blocks: filled.blocks } } : filled;
+}
+
+/**
+ * What the merged document itself breaks, before the lock and ordering checks: its size (ENG-7264), then
+ * element ids the patch changed.
+ */
+function getPatchedDocumentIssues(current: TV3SurveyDocument, patched: TV3SurveyDocument): InvalidParam[] {
+  const sizeIssue = getV3SurveyDocumentSizeIssue(patched, current);
+  return sizeIssue ? [sizeIssue] : getImmutableElementIdIssues(current, patched);
 }
 
 export function prepareV3SurveyPatchInput(
@@ -738,9 +751,9 @@ export function prepareV3SurveyPatchInput(
   }
 
   const patchedDocument = mergeV3SurveyPatch(currentDocument.document, settledPatch.document);
-  const immutableElementIdIssues = getImmutableElementIdIssues(currentDocument.document, patchedDocument);
-  if (immutableElementIdIssues.length > 0) {
-    return invalidPreparation(immutableElementIdIssues);
+  const mergeIssues = getPatchedDocumentIssues(currentDocument.document, patchedDocument);
+  if (mergeIssues.length > 0) {
+    return invalidPreparation(mergeIssues);
   }
 
   const publishedLockIssues = getPublishedLockIssues(

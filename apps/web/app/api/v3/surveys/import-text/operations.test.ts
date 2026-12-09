@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { TAuthenticationApiKey } from "@formbricks/types/auth";
 import { OperationNotAllowedError } from "@formbricks/types/errors";
 import { requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
 import { applyV3OperationRateLimit } from "@/app/api/v3/lib/operation-rate-limit";
@@ -89,6 +90,15 @@ const draft = {
   hiddenFields: { enabled: false, fieldIds: [] },
 };
 const report = { summary: { questions: 1 } };
+
+/** An API key of `org_1`; it has no user. */
+const apiKey = (id: string): TAuthenticationApiKey => ({
+  type: "apiKey",
+  apiKeyId: id,
+  organizationId: "org_1",
+  workspacePermissions: [],
+  organizationAccess: {},
+});
 
 const close = vi.fn();
 const run = (signal?: AbortSignal) =>
@@ -251,14 +261,6 @@ describe("importV3SurveyText (ENG-7264)", () => {
   test("an API key's slot belongs to its organization, so a second key cannot take another", async () => {
     // Without this an API key's share was the key's own, so one principal could mint keys until it
     // held every slot in the pool the editor's uploads share (ENG-7264 security review).
-    const apiKey = (id: string) =>
-      ({
-        type: "apiKey",
-        apiKeyId: id,
-        organizationId: "org_1",
-        workspacePermissions: [],
-        organizationAccess: {},
-      }) as unknown as TV3Authentication;
     let finish: () => void = () => undefined;
     vi.mocked(runDocumentImport).mockImplementationOnce(
       () =>
@@ -296,13 +298,7 @@ describe("importV3SurveyText (ENG-7264)", () => {
 
     // An API key has no user, and its spend must still be traced (ai-code.mdx).
     await importV3SurveyText({
-      authentication: {
-        type: "apiKey",
-        apiKeyId: "key_1",
-        organizationId: "org_1",
-        workspacePermissions: [],
-        organizationAccess: {},
-      } as unknown as TV3Authentication,
+      authentication: apiKey("key_1"),
       body,
       requestId: "req_2",
       instance: "/api/mcp",

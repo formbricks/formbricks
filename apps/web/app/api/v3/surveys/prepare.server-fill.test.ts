@@ -11,6 +11,21 @@ import type { TV3SurveyDocument } from "./schemas";
 
 vi.mock("server-only", () => ({}));
 
+// Passes through to the real guard unless a test overrides it once: a document past 4 MiB is too slow
+// to build here, and the guard's own boundary is tested in `stored-size.test.ts`.
+const sizeGuard = vi.hoisted(() => ({ override: undefined as unknown }));
+vi.mock("./stored-size", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./stored-size")>();
+  return {
+    ...actual,
+    getV3SurveyDocumentSizeIssue: vi.fn((document: unknown, stored?: unknown) =>
+      sizeGuard.override === undefined
+        ? actual.getV3SurveyDocumentSizeIssue(document, stored)
+        : sizeGuard.override
+    ),
+  };
+});
+
 const workspaceId = "clxx1234567890123456789012";
 
 const baseSurvey = {
@@ -83,6 +98,25 @@ describe("prepareV3SurveyPatchInput fills copies only for questions new to the s
     document.blocks.flatMap((block) => block.elements).find((element) => element.id === id);
   const choiceIds = (element: unknown) =>
     (element as { choices?: { id: string }[] } | undefined)?.choices?.map((choice) => choice.id);
+
+  test("refuses a patch whose survey would pass the stored size limit, measured against the stored one", async () => {
+    const { getV3SurveyDocumentSizeIssue } = await import("./stored-size");
+    const issue = { name: "blocks", code: "limit_exceeded" as const, reason: "too big" };
+    sizeGuard.override = issue;
+    try {
+      const grown = prepareV3SurveyPatchInput(storedSurvey, {
+        blocks: [asSent(blockA), asSent(blockB), asSent(blockC)],
+      });
+      expect(!grown.ok && grown.validation.invalidParams).toEqual([issue]);
+      const [patched, stored] = vi.mocked(getV3SurveyDocumentSizeIssue).mock.lastCall ?? [];
+      expect((patched as TV3SurveyDocument).blocks).toHaveLength(3);
+      expect((stored as TV3SurveyDocument).blocks.map((block) => block.id)).toEqual(
+        [blockA, blockB, blockC].map((block) => block.id)
+      );
+    } finally {
+      sizeGuard.override = undefined;
+    }
+  });
 
   test("an unrelated edit leaves a stored question with deleted copies unchanged", () => {
     const renamed = prepareV3SurveyPatchInput(storedSurvey, {
