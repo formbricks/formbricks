@@ -3,6 +3,7 @@ import type { TEmbeddedFieldsSurvey } from "@formbricks/types/embedded-data-reso
 import { TFeedbackSourceFormbricksMapping, THubFieldType } from "@formbricks/types/feedback-source";
 import { TResponse, TResponseData, TResponseDataValue } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
+import { earlierTextsIn } from "@formbricks/types/surveys/earlier-labels";
 import type {
   TSurveyElement,
   TSurveyElementChoice,
@@ -40,12 +41,21 @@ const getChoiceLabel = (choice: { label: TSurveyElementChoice["label"] }, langua
   return getTextContent(getLocalizedValue(choice.label, language));
 };
 
-const findChoiceByLabel = <T extends { id: string; label: TSurveyElementChoice["label"] }>(
+const findChoiceByLabel = <
+  T extends { id: string; label: TSurveyElementChoice["label"]; earlierLabels?: Record<string, string[]> },
+>(
   choices: T[],
   label: string,
   language: string
 ): T | undefined => {
-  return choices.find((choice) => getChoiceLabel(choice, language) === label);
+  // Then an earlier text in the response language, or in the default language that a missing translation
+  // falls back to (ADR 0069): the answer was given before an editor changed the option's text, and still
+  // belongs to it. The same order as the CSV option-ID column (`getChoiceIdByValue`).
+  return (
+    choices.find((choice) => getChoiceLabel(choice, language) === label) ??
+    choices.find((choice) => earlierTextsIn(choice.earlierLabels, language).includes(label)) ??
+    choices.find((choice) => earlierTextsIn(choice.earlierLabels, "default").includes(label))
+  );
 };
 
 interface NormalizedChoiceValue {

@@ -29,6 +29,40 @@ const outageEntries = new Map<string, OutageEntry>();
 const outageLoads = new Map<string, Promise<WorkspaceState>>();
 let outageBytes = 0;
 
+/**
+ * Most loads one process coalesces per map (ENG-3762). An entry lives only until its load settles, so
+ * this takes far more distinct workspaces loading at once than real traffic produces; past it a load
+ * runs on its own, as before coalescing.
+ */
+const MAX_COALESCED_LOADS = 10_000;
+
+/** The loads running in this process while Redis is healthy, by workspace (ENG-3762). */
+const healthyLoads = new Map<string, Promise<WorkspaceState>>();
+
+/**
+ * Runs `load`, or joins the one already running for the workspace in this process, so the requests
+ * that miss together load the state once. Joining requests share its outcome as it is, the same object
+ * or the same error: the load depends on the workspace alone, and the route only reads the state.
+ * Coalescing is process-local, so a workspace's expiry costs one load per replica.
+ */
+const coalesceLoad = async (
+  loads: Map<string, Promise<WorkspaceState>>,
+  workspaceId: string,
+  load: () => Promise<WorkspaceState>
+): Promise<WorkspaceState> => {
+  const pending = loads.get(workspaceId);
+  if (pending) return pending;
+  if (loads.size >= MAX_COALESCED_LOADS) return load();
+
+  const loading = load();
+  loads.set(workspaceId, loading);
+  try {
+    return await loading;
+  } finally {
+    loads.delete(workspaceId);
+  }
+};
+
 const forgetOutageEntry = (workspaceId: string): void => {
   const entry = outageEntries.get(workspaceId);
   if (!entry) return;
@@ -52,10 +86,7 @@ const loadDuringRedisOutage = async (
     }
   }
 
-  const pending = outageLoads.get(workspaceId);
-  if (pending) return pending;
-
-  const refresh = (async () => {
+  return coalesceLoad(outageLoads, workspaceId, async () => {
     const value = await load();
     let bytes: number;
     try {
@@ -64,6 +95,8 @@ const loadDuringRedisOutage = async (
       return value;
     }
     if (bytes <= MAX_ENTRY_BYTES) {
+      // Past the coalescing cap, two loads of one workspace can both get here: replace, never double-count.
+      forgetOutageEntry(workspaceId);
       const insertedAt = Date.now();
       for (const [cachedWorkspaceId, cached] of outageEntries) {
         if (cached.expiresAt <= insertedAt) forgetOutageEntry(cachedWorkspaceId);
@@ -81,14 +114,7 @@ const loadDuringRedisOutage = async (
       outageBytes += bytes;
     }
     return value;
-  })();
-
-  outageLoads.set(workspaceId, refresh);
-  try {
-    return await refresh;
-  } finally {
-    outageLoads.delete(workspaceId);
-  }
+  });
 };
 
 /** Fetch workspace state from Redis, with a bounded local fallback during Redis outages. */
@@ -163,12 +189,14 @@ export const getWorkspaceState = async (workspaceId: string): Promise<{ data: TW
     return loadDuringRedisOutage(workspaceId, loadState);
   }
 
-  const fresh = await loadState();
-  try {
-    await cache.set(key, fresh, 60 * 1000);
-  } catch (error) {
-    // The data is already fresh, so the request still succeeds without the write.
-    logger.error(loggableError(error), "Workspace state cache write threw");
-  }
-  return fresh;
+  return coalesceLoad(healthyLoads, workspaceId, async () => {
+    const fresh = await loadState();
+    try {
+      await cache.set(key, fresh, 60 * 1000);
+    } catch (error) {
+      // The data is already fresh, so the request still succeeds without the write.
+      logger.error(loggableError(error), "Workspace state cache write threw");
+    }
+    return fresh;
+  });
 };

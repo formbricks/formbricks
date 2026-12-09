@@ -189,6 +189,7 @@ describe("createV3Segment", () => {
       workspaceScope: [workspaceId],
       actor,
       visibleSurveyWhere,
+      directoryId,
     });
     expect(withWorkspaceDirectory).toHaveBeenCalledWith(workspaceId, expect.any(Function), {
       expectedDirectoryId: directoryId,

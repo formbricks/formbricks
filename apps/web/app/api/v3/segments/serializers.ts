@@ -11,7 +11,7 @@ export { collectSegmentFilterSurveyIds } from "@/modules/ee/contacts/segments/li
  * Public v3 segment. The same fields the Segments page hands `SegmentTable` / `EditSegmentModal` today
  * (`TSegmentWithSurveyRefs`), with the dates as ISO 8601 strings, so the page can move to this endpoint
  * without losing anything. No `workspaceId`: a segment belongs to its contact directory, which every
- * linked workspace shares (decision 24, ADR 0069). `surveys`, `activeSurveys` and `inactiveSurveys` only
+ * linked workspace shares (decision 24, ADR 0070). `surveys`, `activeSurveys` and `inactiveSurveys` only
  * ever name surveys of the linked workspaces the caller can read, that the caller may see (ENG-3282). The
  * survey ids inside `filters` are those, plus ids of other linked workspaces' surveys, which the editor
  * shows without a name (decision 24).

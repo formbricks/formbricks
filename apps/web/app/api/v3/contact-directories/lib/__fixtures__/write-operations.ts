@@ -18,7 +18,7 @@ import { resetDb } from "@/integration/reset-db";
 
 /**
  * Shared seed and helpers for the `write-operations.*.integration.test.ts` files: the v3 contact directory
- * writes (ENG-7746, ADR 0069). Each test file imports its own copy of this module, so `layout` and the name
+ * writes (ENG-7746, ADR 0070). Each test file imports its own copy of this module, so `layout` and the name
  * counter are per file. Every file must `vi.mock` the license check (Contacts entitlement) itself, and run
  * `beforeAll(seed, 120_000)`.
  *

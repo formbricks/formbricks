@@ -3,7 +3,7 @@ import { prisma } from "@formbricks/database";
 import { Prisma, Response } from "@formbricks/database/prisma";
 import { TContactAttributes } from "@formbricks/types/contact-attribute";
 import { Result, err, ok } from "@formbricks/types/error-handlers";
-import { isDisplayOfSurvey } from "@/lib/display/service";
+import { isDisplayLinkableToNewResponse } from "@/lib/display/service";
 import { countResponsesMatching } from "@/lib/response/capped-count";
 import { calculateTtcTotal, clampTtcBuckets, normalizeResponseLanguage } from "@/lib/response/utils";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
@@ -125,11 +125,12 @@ export const createResponse = async (
   } = responseInput;
 
   try {
-    // `displayId` is caller-supplied, so it must belong to this survey before it is connected (see
-    // `isDisplayOfSurvey`). Uniform not-found for "does not exist" and "exists but belongs elsewhere": the
-    // two must stay indistinguishable or this endpoint becomes a cross-tenant existence oracle for display
-    // ids — the same reason the historical-response import raises not-found rather than forbidden (#8679).
-    if (displayId && !(await isDisplayOfSurvey(displayId, surveyId, tx))) {
+    // `displayId` is caller-supplied, so it must belong to this survey and be unclaimed before it is
+    // connected (see `isDisplayLinkableToNewResponse`). Uniform not-found for "does not exist", "belongs
+    // elsewhere" and "already linked": they must stay indistinguishable or this endpoint becomes a
+    // cross-tenant existence oracle for display ids — the same reason the historical-response import
+    // raises not-found rather than forbidden (#8679).
+    if (displayId && !(await isDisplayLinkableToNewResponse(displayId, surveyId, tx))) {
       return err({
         type: "not_found",
         details: [{ field: "display", issue: "not found" }],

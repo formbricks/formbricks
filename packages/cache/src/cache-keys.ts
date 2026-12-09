@@ -96,6 +96,8 @@ export const createCacheKey = {
 
   // Response-related keys
   response: {
+    // ENG-3774: the welcome-card count on public link pages, cached for 60 s and never invalidated. A
+    // caller that needs the exact count must not read it from here.
     countBySurveyId: (surveyId: string): CacheKey => makeCacheKey("response", surveyId, "count"),
   },
 
@@ -103,6 +105,9 @@ export const createCacheKey = {
   hub: {
     feedbackRecordTenant: (recordId: string): CacheKey =>
       makeCacheKey("hub", recordId, "feedback_record_tenant"),
+    // Set only once a feedback directory (a Hub tenant) is known to have records (ENG-3794).
+    hasFeedbackRecords: (directoryId: string): CacheKey =>
+      makeCacheKey("hub", directoryId, "has_feedback_records"),
   },
 
   // Two-factor authentication (ENG-7727): one lock per user around each whole enrollment, confirmation and

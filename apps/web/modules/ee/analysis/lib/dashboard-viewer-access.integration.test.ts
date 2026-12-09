@@ -134,7 +134,7 @@ beforeAll(async () => {
     data: { name: "No dashboards", organizationId: fixture.organizationId },
   });
   ids.emptyDashboardWorkspace = emptyWorkspace.id;
-  // The granted workspace's contact directory, whose contents follow workspace read (ADR 0069).
+  // The granted workspace's contact directory, whose contents follow workspace read (ADR 0070).
   const { contactDirectoryId } = await prisma.workspace.findUniqueOrThrow({
     where: { id: fixture.workspaceId },
     select: { contactDirectoryId: true },

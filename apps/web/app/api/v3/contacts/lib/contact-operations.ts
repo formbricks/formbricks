@@ -35,7 +35,7 @@ import {
 import type { TV3CreateContactBody, TV3PatchContactBody } from "./write-schemas";
 
 /**
- * The v3 contact operations: create, get, update and delete a contact of a contact directory (ADR 0069);
+ * The v3 contact operations: create, get, update and delete a contact of a contact directory (ADR 0070);
  * the bulk upsert is `bulk-contact-operations.ts`. The REST routes and the MCP tools both call them, so every outcome is a `Response`.
  *
  * Order, for every operation: the directory-contents gate (`requireV3ContactDirectoryContents`: read or

@@ -1,7 +1,7 @@
 import "server-only";
 import { isDeepStrictEqual } from "node:util";
 import { InvalidInputError, OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
-import type { TSegment, TSegmentUpdateInput } from "@formbricks/types/segment";
+import { type TBaseFilters, type TSegment, type TSegmentUpdateInput } from "@formbricks/types/segment";
 import { forbidOnRefusal, refusalResponse } from "@/app/api/internal/lib/refusal";
 import type { TRequestContext } from "@/app/api/internal/lib/types";
 import { type TWorkspaceAction, requireWorkspaceActionAccess } from "@/app/api/internal/lib/workspace-access";
@@ -28,6 +28,7 @@ import {
   CONTACT_DIRECTORY_MISSING_MESSAGE,
   ContactDirectoryMissingError,
   getWorkspaceContactDirectory,
+  getWorkspaceContactDirectoryId,
 } from "@/modules/ee/contacts/lib/contact-directory";
 import {
   assertCanTargetWithSegment,
@@ -49,10 +50,12 @@ import {
   prepareEditedSegmentFilters,
 } from "@/modules/ee/contacts/segments/lib/segment-write-rules";
 import {
+  type TSegmentWithDirectory,
   cloneSegment,
   createSegment,
   deleteSegment,
   getOtherWorkspaceSurveyIds,
+  getPrivateSegmentFilters,
   getSegmentInWorkspace,
   getSurveyIdsTargetedThroughNesting,
   getSurveyRefsForWorkspace,
@@ -199,6 +202,22 @@ const requireTargetSurveyWrite = async (
     : null;
 
 /**
+ * ENG-7756: the stored tree a private create is checked and written against, or `undefined` when there is
+ * none to use: a shared create is a new row, a workspace with no directory may follow it into one (so its
+ * tree is checked as new, against the guard's no-directory case, which counts every directory of the
+ * organization), and a survey with no private row of its own has nothing to condition the write on.
+ * The create that gets it is pinned to this directory (`expectedDirectoryId`), so it is the row written.
+ */
+const privateCreateBaseline = async (
+  body: TSegmentCreateBody,
+  workspaceId: string,
+  directoryId: string | null
+): Promise<TBaseFilters | undefined> =>
+  body.isPrivate && directoryId
+    ? await getPrivateSegmentFilters(workspaceId, directoryId, body.surveyId ?? "")
+    : undefined;
+
+/**
  * `POST /api/internal/segments`: create a segment, optionally for one survey (the survey editor's private
  * segment, or "save as new segment"). Audited as `created`, captured in PostHog as `segment_created`.
  */
@@ -231,18 +250,38 @@ export async function createSegmentOperation({
 
   let segment: TSegment;
   try {
+    // ENG-7756: read once, before the private-segment guard, and handed to both the guard and the create:
+    // the segment is written into the directory the guard checked, or refused if the workspace moved on.
+    const directoryId = await getWorkspaceContactDirectoryId(workspaceId);
+
     // As for an edit, a survey id copied from a segment the workspace reaches may name another workspace's
     // survey on the directory ("Save as new segment"); every other id must be the caller's to see; the
     // surveys nested segment filters read must be visible (ENG-6870); no private segment is nested.
-    const [visibleSurveyWhere, actor] = await Promise.all([
+    // ENG-7756: a private create upserts the survey's existing private segment, so only the references it
+    // adds are checked against that stored tree; a shared create is a new row. The same tree conditions the
+    // private upsert while it is still stored, so a write that removed a reference meanwhile is a conflict.
+    const [visibleSurveyWhere, actor, storedFilters] = await Promise.all([
       getUserVisibleSurveyWhere(userId, organizationId),
       resolveSurveyActorContext({ type: "user", id: userId }, organizationId),
+      privateCreateBaseline(body, workspaceId, directoryId),
     ]);
-    await assertNewSegmentFilters(body.filters, { workspaceScope: workspaceId, actor, visibleSurveyWhere });
+    await assertNewSegmentFilters(body.filters, {
+      workspaceScope: workspaceId,
+      actor,
+      visibleSurveyWhere,
+      directoryId,
+      storedFilters,
+    });
 
-    segment = await createSegment({ ...body, surveyId: body.surveyId ?? "" });
+    segment = await createSegment(
+      { ...body, surveyId: body.surveyId ?? "" },
+      { expectedDirectoryId: directoryId, ...(storedFilters && { expectedFilters: storedFilters }) }
+    );
   } catch (error) {
     if (isSegmentTitleTaken(error)) return segmentTitleTaken(context);
+    if (error instanceof SegmentSurveysChangedError) {
+      return problemConflict(requestId, error.message, context.instance);
+    }
     return refusalOrThrow(error, context);
   }
 
@@ -291,7 +330,7 @@ export async function updateSegmentOperation({
   if (access instanceof Response) return access;
   const { userId } = access;
 
-  let oldObject: TSegment;
+  let oldObject: TSegmentWithDirectory;
   try {
     oldObject = await getSegmentInWorkspace(segmentId, workspaceId);
   } catch (error) {
@@ -351,6 +390,7 @@ export async function updateSegmentOperation({
             filters: await prepareEditedSegmentFilters(sentFilters, oldObject, {
               segmentId,
               workspaceScope: workspaceId,
+              directoryId: oldObject.directoryId,
               actor,
               visibleSurveyWhere,
             }),
@@ -447,7 +487,9 @@ export async function copySegmentOperation({
   try {
     // The copy writes the source's filters as a new tree, so a private segment they name is a reference it adds.
     const source = await getSegmentInWorkspace(segmentId, access.workspaceId);
-    await assertNoAddedPrivateSegmentReferences(source.filters, [], access.workspaceId);
+    // ENG-7756: the copy lands in the source's directory, and `cloneSegment` refuses to write there once
+    // the workspace has left it, so the guard checks the directory the copy would reach.
+    await assertNoAddedPrivateSegmentReferences(source.filters, [], access.workspaceId, source.directoryId);
     copy = await cloneSegment(segmentId, surveyId, access.workspaceId);
   } catch (error) {
     return refusalOrThrow(error, context);

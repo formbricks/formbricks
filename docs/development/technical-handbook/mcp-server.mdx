@@ -423,7 +423,7 @@ API key permissions are enforced through the same workspace access checks as the
 | `create_contact_attribute_key`, `update_contact_attribute_key` | `write` or `manage` on any workspace linked to the contact directory, and the Contacts entitlement |
 | `list_contact_directories`, `get_contact_directory`, `list_contact_directory_targeted_surveys` | none; Organization Access → Contact directories: Read or Write, and the Contacts entitlement |
 | `create_contact_directory`, `update_contact_directory`, `archive_contact_directory`, `restore_contact_directory` | none; Organization Access → Contact directories: Write, and the Contacts entitlement; a create that links workspaces also needs `manage` on each |
-| `link_workspace_to_contact_directory`, `unlink_workspace_from_contact_directory` | `manage` on the workspace, Organization Access → Contact directories: Write, and the Contacts entitlement; a link into a directory with workspaces also needs `write` on one of them (ADR 0069) |
+| `link_workspace_to_contact_directory`, `unlink_workspace_from_contact_directory` | `manage` on the workspace, Organization Access → Contact directories: Write, and the Contacts entitlement; a link into a directory with workspaces also needs `write` on one of them (ADR 0070) |
 
 Synthesized MCP scopes for an API key: every `:read` scope always (`surveys`, `workflows`,
 `feedbackRecords`, `responses`, `dashboards`, `audience`, `organization`); every `:write` scope when the key has
@@ -2237,7 +2237,7 @@ operation, and the single-contact tools below. Each list tool declares its Audie
 (keys and values), Segments, Action classes — capped by `audience:read`. The operations own the access check
 and the Contacts entitlement (all but action classes), exactly as over REST.
 
-Contacts, attribute keys and values, and segments are a contact directory's contents (ADR 0069): those four
+Contacts, attribute keys and values, and segments are a contact directory's contents (ADR 0070): those four
 tools take a `contactDirectoryId` (from `list_workspaces`), and read on any workspace linked to the directory
 reaches them, the grant's reach applied (`requireV3ContactDirectoryContents`, one SpiceDB lookup). The Contact
 directories permission is not needed and does not reach them. `list_action_classes` stays per workspace.
@@ -2362,7 +2362,7 @@ access (ENG-7479). Both declare Member attributes: Read, in the Organization cat
 ### Contact directory tools
 
 Three read-only, idempotent tools and six write tools over the v3 contact directory operations
-(`modules/mcp/tools/contact-directories.ts`, ENG-7746, ADR 0069). The reads declare Contact directories: Read,
+(`modules/mcp/tools/contact-directories.ts`, ENG-7746, ADR 0070). The reads declare Contact directories: Read,
 capped by `organization:read`; the writes declare Contact directories: Write, capped by `organization:write`.
 `list_contact_directory_targeted_surveys` also declares Surveys: Read, since it returns survey names, and
 `unlink_workspace_from_contact_directory` Surveys: Write, since it may pause surveys and its 409 names them.

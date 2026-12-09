@@ -283,6 +283,7 @@ describe("patchV3Segment", () => {
       visibleSurveyWhere,
       segmentId,
       readableWorkspaceScope: [workspaceId, readableWorkspaceId],
+      directoryId,
     });
     expect(lockAddedFilterReferences).toHaveBeenCalledWith(tx, filtersB, filtersA, directoryId);
     expect(updateSegment).toHaveBeenCalledWith(

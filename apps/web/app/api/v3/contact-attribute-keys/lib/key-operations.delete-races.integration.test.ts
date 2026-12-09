@@ -131,25 +131,31 @@ const prepareWrite = async (write: TWrite, key: string): Promise<() => Promise<{
     case "app shared create":
       return () =>
         appOutcome(
-          createSegment({
-            workspaceId: layout.workspaceA,
-            title: `App segment ${++counter}`,
-            isPrivate: false,
-            filters,
-            surveyId: "",
-          })
+          createSegment(
+            {
+              workspaceId: layout.workspaceA,
+              title: `App segment ${++counter}`,
+              isPrivate: false,
+              filters,
+              surveyId: "",
+            },
+            { expectedDirectoryId: layout.directoryD }
+          )
         );
     case "app private save": {
       const surveyId = await surveyOnSharedSegment();
       return () =>
         appOutcome(
-          createSegment({
-            workspaceId: layout.workspaceA,
-            title: surveyId,
-            isPrivate: true,
-            filters,
-            surveyId,
-          })
+          createSegment(
+            {
+              workspaceId: layout.workspaceA,
+              title: surveyId,
+              isPrivate: true,
+              filters,
+              surveyId,
+            },
+            { expectedDirectoryId: layout.directoryD }
+          )
         );
     }
     case "app update": {

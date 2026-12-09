@@ -14,7 +14,7 @@ import { V3_SEGMENT_SORTS } from "@/app/api/v3/segments/lib/parse-v3-segments-li
 /**
  * Input schemas for the read-only Audience tools (ENG-7151): contacts, contact attributes, segments and
  * action classes. Contacts, attribute keys and values, and segments are a contact directory's contents
- * (ADR 0069), addressed by `contactDirectoryId`; action classes stay per workspace. Each maps onto the
+ * (ADR 0070), addressed by `contactDirectoryId`; action classes stay per workspace. Each maps onto the
  * query of one `GET /api/v3/...` list operation, whose parser stays the
  * one that validates it — these schemas give an agent the shape and the bounds, and reject unknown keys
  * (ENG-2256).

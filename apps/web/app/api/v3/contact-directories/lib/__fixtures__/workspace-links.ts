@@ -16,7 +16,7 @@ import { resetDb } from "@/integration/reset-db";
 
 /**
  * Shared seed and helpers for the `workspace-links.*.integration.test.ts` files: linking and unlinking a
- * workspace through v3 (ENG-7746, ADR 0063, ADR 0069). Each test file imports its own copy of this module,
+ * workspace through v3 (ENG-7746, ADR 0063, ADR 0070). Each test file imports its own copy of this module,
  * so `layout` and the name counter are per file. Every file must `vi.mock` the license check (Contacts
  * entitlement) and the audit-log handler itself, and run `beforeAll(seed, 120_000)`.
  */

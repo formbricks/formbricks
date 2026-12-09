@@ -1241,7 +1241,7 @@ async function main(): Promise<void> {
       // The seed workspace's directory. The seed key holds Contact directories read (seed.ts), so the
       // contact directory reads are checked against a real directory, not only their documented 403;
       // its manage on the seed workspace reaches the directory's contents (contacts, attribute keys
-      // and values, segments), which follow workspace access (ADR 0069).
+      // and values, segments), which follow workspace access (ADR 0070).
       contactDirectoryId,
       contactId: CONTRACT_IDS.CONTACT_READ,
       segmentId: CONTRACT_IDS.SEGMENT_READ,

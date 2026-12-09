@@ -149,7 +149,7 @@ export const lookupAuthorizedWorkspaceIds = (
   );
 
 /**
- * Of `candidateIds` (a contact directory's linked workspaces, ADR 0069), those `actor` holds `permission`
+ * Of `candidateIds` (a contact directory's linked workspaces, ADR 0070), those `actor` holds `permission`
  * on, an MCP grant's reach applied, in candidate order. The same two lookups as
  * {@link lookupAuthorizedWorkspaceIds}, run alongside the query that reads the candidates.
  *

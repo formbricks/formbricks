@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { TSurvey } from "@formbricks/types/surveys/types";
-import { hasLockedTranslations, isTranslationPathLocked } from "./published-translation-lock";
+import {
+  getTranslationPathOption,
+  hasLockedTranslations,
+  isTranslationPathLocked,
+} from "./published-translation-lock";
 
 const option = (id: string, label: Record<string, string>) => ({ id, label });
 
@@ -38,6 +42,17 @@ describe("isTranslationPathLocked", () => {
     ]);
     expect(isTranslationPathLocked(local, stored(), path(0), "de")).toBe(false);
     expect(isTranslationPathLocked(local, stored(), path(1), "de")).toBe(true);
+  });
+
+  test("an option text the editor unlocked stays open in that language only (ADR 0069)", () => {
+    const unlocked = getTranslationPathOption(stored(), path(0), "de");
+    expect(unlocked).toEqual({ elementId: "q1", list: "choices", optionId: "a", language: "de" });
+
+    expect(isTranslationPathLocked(stored(), stored(), path(0), "de", [unlocked!])).toBe(false);
+    expect(
+      isTranslationPathLocked(stored(), stored(), path(0), "de", [{ ...unlocked!, language: "default" }])
+    ).toBe(true);
+    expect(getTranslationPathOption(stored(), "blocks.0.elements.0.headline", "de")).toBeUndefined();
   });
 
   test("a string that is not an option label is never locked", () => {

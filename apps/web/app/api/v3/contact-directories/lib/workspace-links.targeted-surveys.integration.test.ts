@@ -21,7 +21,7 @@ import { queueAuditEvent } from "@/modules/ee/audit-logs/lib/handler";
 import { getV3ContactDirectory } from "./operations";
 
 /**
- * The surveys that target a directory, as v3 lists them (ENG-7746, ADR 0063, ADR 0069).
+ * The surveys that target a directory, as v3 lists them (ENG-7746, ADR 0063, ADR 0070).
  *
  * Against real PostgreSQL and SpiceDB, called the way the routes and the MCP tools call them. The rules are
  * the contact directory service's; these prove the v3 layer asks for Contact directories write plus manage

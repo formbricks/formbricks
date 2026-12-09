@@ -2244,6 +2244,15 @@ describe("editV3SurveyBlocksResponse", () => {
     });
   });
 
+  test("hands the option texts it unlocked to the patch (ADR 0069)", async () => {
+    const unlockedOptionTexts = [{ elementId: "q1", list: "choices", optionId: "c1", language: "en" }];
+
+    const response = await call({ ops: [{ op: "remove", id: "blk_b" }], unlockedOptionTexts });
+
+    expect(response.status).toBe(200);
+    expect(vi.mocked(patchV3Survey).mock.calls[0][1]).toMatchObject({ unlockedOptionTexts });
+  });
+
   test("generates an id for an inserted block that omits one, like create does", async () => {
     // Every block id a caller has seen is server-generated, so omitting it on insert is the natural
     // assumption — and create already mints one. Requiring it here was an inconsistency.

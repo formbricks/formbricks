@@ -1,6 +1,6 @@
 /**
  * /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys/{contactAttributeKeyId} — read
- * (GET), change (PATCH) and delete (DELETE) one attribute key of a contact directory (ADR 0069). Read or
+ * (GET), change (PATCH) and delete (DELETE) one attribute key of a contact directory (ADR 0070). Read or
  * write on any workspace linked to the directory, Contacts-licence gated. An unknown directory, one the
  * caller can't reach and a key that isn't in the directory all answer 403.
  *

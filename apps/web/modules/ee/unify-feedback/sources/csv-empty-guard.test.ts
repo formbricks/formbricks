@@ -1,21 +1,19 @@
 import { parse } from "csv-parse/sync";
 import type { TFunction } from "i18next";
 import { describe, expect, test } from "vitest";
-import { createFeedbackCSVDataSchema } from "./types";
+import { FEEDBACK_CSV_PARSE_OPTIONS, createFeedbackCSVDataSchema } from "./types";
 
 // ENG-1799: a header-only CSV (zero data rows) must surface the friendly CSV_AT_LEAST_ONE_ROW error,
-// NOT crash with a raw "Cannot convert undefined to object". The crash was inside the schema itself:
-// `createFeedbackCSVDataSchema`'s `.superRefine` dereferenced `Object.keys(rows[0])`, and zod runs the
-// refinement even when the preceding `.min(1)` fails — so an empty array threw a raw TypeError out of
-// `safeParse` (which is why callers saw it as a thrown error, not a validation failure). This drives the
-// real schema + csv-parse through the exact parse+validate chain both consumers use
-// (csv-feedback-source-ui.tsx, csv-import-modal.tsx) to prove empty input now fails validation cleanly.
+// NOT crash with a raw "Cannot convert undefined to object". The crash was a `.superRefine` that
+// dereferenced `Object.keys(rows[0])` even after `.min(1)` had failed. The schema now delegates to
+// `validateCsvRows`, which checks for zero rows first (ENG-1803). This drives the real schema + csv-parse
+// through the exact parse+validate chain both consumers use (csv-feedback-source-ui.tsx,
+// csv-import-modal.tsx) to prove empty input fails validation cleanly.
 
 const t = ((key: string) => key) as unknown as TFunction;
 
-// Mirror the component's parse options exactly (csv-feedback-source-ui.tsx:136).
-const parseCsv = (csv: string): Record<string, string>[] =>
-  parse(csv, { columns: true, relax_column_count: true, skip_empty_lines: true });
+// The parse options both components use.
+const parseCsv = (csv: string): Record<string, string>[] => parse(csv, FEEDBACK_CSV_PARSE_OPTIONS);
 
 describe("createFeedbackCSVDataSchema — header-only CSV guard (ENG-1799)", () => {
   test.each([

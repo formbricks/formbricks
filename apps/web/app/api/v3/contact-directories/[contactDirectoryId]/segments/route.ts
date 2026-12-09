@@ -1,5 +1,5 @@
 /**
- * /api/v3/contact-directories/{contactDirectoryId}/segments — the directory's saved segments (ADR 0069):
+ * /api/v3/contact-directories/{contactDirectoryId}/segments — the directory's saved segments (ADR 0070):
  * list them (GET), searched, sorted and counted on the server, with read on any workspace linked to the
  * directory, or create one (POST), with write on any of them. Contacts-licence gated (the app's
  * advanced-targeting licence). A segment's surveys are only those of linked workspaces the caller can read.

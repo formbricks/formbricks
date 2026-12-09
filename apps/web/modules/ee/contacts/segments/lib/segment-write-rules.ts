@@ -79,12 +79,23 @@ export const hasUnwritableTargetedSurveys = async (
  */
 export const assertNewSegmentFilters = async (
   filters: TBaseFilters,
-  { workspaceScope, actor, visibleSurveyWhere }: TSegmentWriteActor
+  {
+    workspaceScope,
+    actor,
+    visibleSurveyWhere,
+    directoryId,
+    storedFilters = [],
+  }: TSegmentWriteActor & {
+    /** ENG-7756: the directory the segment is written into, which the create is pinned to. */
+    directoryId: string | null;
+    /** ENG-7756: a private create's stored tree: only the private references it adds are refused. */
+    storedFilters?: TBaseFilters;
+  }
 ): Promise<void> => {
   const nestingWorkspaceId = workspaceIdsOfScope(workspaceScope)[0];
   await assertNewSegmentSurveyInteractionSurveyIds(filters, workspaceScope, visibleSurveyWhere);
   await assertSegmentSurveyFiltersVisible(filters, nestingWorkspaceId, actor);
-  await assertNoAddedPrivateSegmentReferences(filters, [], nestingWorkspaceId);
+  await assertNoAddedPrivateSegmentReferences(filters, storedFilters, nestingWorkspaceId, directoryId);
 };
 
 /**
@@ -104,7 +115,16 @@ export const prepareEditedSegmentFilters = async (
     readableWorkspaceScope = workspaceScope,
     actor,
     visibleSurveyWhere,
-  }: TSegmentWriteActor & { segmentId: string; readableWorkspaceScope?: TSegmentWorkspaceScope }
+    directoryId,
+  }: TSegmentWriteActor & {
+    segmentId: string;
+    readableWorkspaceScope?: TSegmentWorkspaceScope;
+    /**
+     * ENG-7756: the segment's own directory, which an update never changes, so the private-segment guard
+     * stays true however the workspace's own directory moves before the write.
+     */
+    directoryId: string | null;
+  }
 ): Promise<TBaseFilters> => {
   const nestingWorkspaceId = workspaceIdsOfScope(workspaceScope)[0];
   await assertAddedSurveyInteractionSurveyIds(filters, oldObject.filters, workspaceScope, visibleSurveyWhere);
@@ -131,6 +151,11 @@ export const prepareEditedSegmentFilters = async (
     throw new InvalidInputError(invalidFiltersMessage(parsedFilters.error.issues));
   }
   await checkForRecursiveSegmentFilter(parsedFilters.data, segmentId, nestingWorkspaceId);
-  await assertNoAddedPrivateSegmentReferences(parsedFilters.data, oldObject.filters, nestingWorkspaceId);
+  await assertNoAddedPrivateSegmentReferences(
+    parsedFilters.data,
+    oldObject.filters,
+    nestingWorkspaceId,
+    directoryId
+  );
   return parsedFilters.data;
 };

@@ -7,6 +7,7 @@ import { TSurvey, TSurveyElementSummaryMatrix } from "@formbricks/types/surveys/
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { ElementSummaryHeader } from "./ElementSummaryHeader";
 import { OptionBaseNote } from "./OptionBaseNote";
+import { UnmappedValuesNote } from "./UnmappedValuesNote";
 
 interface MatrixElementSummaryProps {
   readonly elementSummary: TSurveyElementSummaryMatrix;
@@ -103,6 +104,7 @@ export const MatrixElementSummary = ({ elementSummary, survey, setFilter }: Matr
             ))}
           </tbody>
         </table>
+        <UnmappedValuesNote count={elementSummary.unmappedCount} className="mt-4" />
       </div>
     </div>
   );

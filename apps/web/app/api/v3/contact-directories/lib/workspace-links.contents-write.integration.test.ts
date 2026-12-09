@@ -18,7 +18,7 @@ import { waitForBlockOn } from "@/integration/postgres-locks";
 import { queueAuditEvent } from "@/modules/ee/audit-logs/lib/handler";
 
 /**
- * Linking a workspace into a directory whose contents the caller can't write (ENG-7746, ADR 0063, ADR 0069).
+ * Linking a workspace into a directory whose contents the caller can't write (ENG-7746, ADR 0063, ADR 0070).
  *
  * Against real PostgreSQL and SpiceDB, called the way the routes and the MCP tools call them. The rules are
  * the contact directory service's; these prove the v3 layer asks for Contact directories write plus manage

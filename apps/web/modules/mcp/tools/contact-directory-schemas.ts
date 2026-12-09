@@ -7,7 +7,7 @@ import {
 import { MCP_MAX_CURSOR_LENGTH, contactDirectoryIdField } from "./audience-schemas";
 
 /**
- * Input schemas for the contact directory tools (ENG-7746, ADR 0069). Each maps onto one
+ * Input schemas for the contact directory tools (ENG-7746, ADR 0070). Each maps onto one
  * `/api/v3/contact-directories…` operation, which owns access and validation; these give an agent the
  * shape and bounds and reject unknown keys. The writes extend the generated v3 request bodies, so the tool
  * and the REST contract can't drift; the operation's own schema still runs on what they pass on. The

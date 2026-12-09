@@ -5,7 +5,10 @@ import type { TBaseFilters } from "@formbricks/types/segment";
 import { resetDb } from "@/integration/reset-db";
 import { updateUser } from "@/modules/ee/contacts/api/v1/client/[workspaceId]/user/lib/update-user";
 import { createContactAttributeKey } from "@/modules/ee/contacts/lib/contact-attribute-keys";
-import { ContactDirectoryMissingError } from "@/modules/ee/contacts/lib/contact-directory";
+import {
+  ContactDirectoryMissingError,
+  getWorkspaceContactDirectoryId,
+} from "@/modules/ee/contacts/lib/contact-directory";
 import { createSegment, resetSegmentInSurvey } from "@/modules/ee/contacts/segments/lib/segments";
 import { CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT } from "./constants";
 import {
@@ -648,13 +651,17 @@ describe("joining a directory", () => {
     const other = await prisma.survey.create({
       data: { name: "Other", workspaceId: movingId, type: "app", status: "draft" },
     });
-    const newVip = await createSegment({
-      workspaceId: movingId,
-      surveyId: other.id,
-      title: "VIP",
-      isPrivate: false,
-      filters: filterOn("plan"),
-    });
+    const newVip = await createSegment(
+      {
+        workspaceId: movingId,
+        surveyId: other.id,
+        title: "VIP",
+        isPrivate: false,
+        filters: filterOn("plan"),
+      },
+      // No reference guard runs for this fixture: the write goes into the workspace's own directory.
+      { expectedDirectoryId: await getWorkspaceContactDirectoryId(movingId) }
+    );
     const reset = await resetSegmentInSurvey(survey.id);
 
     expect(await prisma.contactAttributeKey.findUniqueOrThrow({ where: { id: newPlan.id } })).toMatchObject({

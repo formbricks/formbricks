@@ -386,7 +386,7 @@ describe("organization & workspace access on MCP calls", () => {
     expect(await listedWorkspaceIds(setup)).toEqual([setup.inside.workspaceId]);
   }, 120_000);
 
-  // A contact directory's contents follow its linked workspaces (ADR 0069): a grant reaches them through
+  // A contact directory's contents follow its linked workspaces (ADR 0070): a grant reaches them through
   // any linked workspace it selects, and a directory only out-of-grant workspaces use is not found.
   test("Only selected workspaces: a contact directory is reached through a linked workspace in the grant", async () => {
     await setAccess(
@@ -1193,7 +1193,7 @@ describe("organization & workspace access on MCP calls", () => {
       tool: "list_contact_attribute_keys",
       detail: "The contacts feature is not enabled for this organization.",
       permissions: { contactAttributes: "read" },
-      // A contact directory's contents are addressed by the directory (ADR 0069): link one to the
+      // A contact directory's contents are addressed by the directory (ADR 0070): link one to the
       // in-grant workspace, which is what reaches it.
       args: async (setup: TSetup) => {
         const directory = await prisma.contactDirectory.create({

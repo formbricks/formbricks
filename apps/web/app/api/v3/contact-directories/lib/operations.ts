@@ -42,7 +42,7 @@ import type {
 } from "./schemas";
 
 /**
- * The v3 contact directory operations (ADR 0069); those on its workspaces are
+ * The v3 contact directory operations (ADR 0070); those on its workspaces are
  * `workspace-link-operations.ts`. The REST routes and the MCP tools both call them, so
  * every outcome is a `Response`, never a throw.
  *

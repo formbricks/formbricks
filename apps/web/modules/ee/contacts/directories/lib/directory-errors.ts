@@ -65,7 +65,7 @@ export class ContactDirectoryArchivedError extends Error {
 }
 
 /**
- * A link by a caller whose access doesn't cover the directory's contents (ENG-7746, ADR 0069): write on
+ * A link by a caller whose access doesn't cover the directory's contents (ENG-7746, ADR 0070): write on
  * none of its workspaces, or, for a directory with none that still holds contents, access short of the
  * whole organization. Answered as the indistinguishable 403, like a directory that isn't there.
  */

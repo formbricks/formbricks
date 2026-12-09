@@ -1,44 +1,53 @@
-import { describe, expect, test } from "vitest";
+import { APIError } from "better-auth/api";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { PASSWORD_RESET_DISABLED_ERROR_CODE } from "@formbricks/types/errors";
+import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
 import { requirePasswordResetEnabledBeforeHandler } from "./better-auth-password-reset-gate";
 
+const constants = vi.hoisted(() => ({ passwordResetDisabled: false }));
+vi.mock("@/lib/constants", () => ({
+  get PASSWORD_RESET_DISABLED() {
+    return constants.passwordResetDisabled;
+  },
+}));
+
+const ctxFor = (path: string) => ({ path }) as unknown as AuthHookContext;
+
 describe("requirePasswordResetEnabledBeforeHandler (ENG-2105 password-reset disabled gate)", () => {
-  test("allows all paths when password reset is NOT disabled", async () => {
-    await expect(
-      requirePasswordResetEnabledBeforeHandler({ path: "/request-password-reset" }, false)
-    ).resolves.toBeUndefined();
-
-    await expect(
-      requirePasswordResetEnabledBeforeHandler({ path: "/reset-password" }, false)
-    ).resolves.toBeUndefined();
-
-    await expect(
-      requirePasswordResetEnabledBeforeHandler({ path: "/sign-in/email" }, false)
-    ).resolves.toBeUndefined();
+  beforeEach(() => {
+    constants.passwordResetDisabled = false;
   });
 
-  test("blocks /request-password-reset when password reset is disabled", async () => {
-    await expect(
-      requirePasswordResetEnabledBeforeHandler({ path: "/request-password-reset" }, true)
-    ).rejects.toThrow("Password reset is disabled");
-  });
+  test.each(["/request-password-reset", "/reset-password", "/sign-in/email"])(
+    "allows %s when password reset is NOT disabled",
+    (path) => {
+      expect(() => requirePasswordResetEnabledBeforeHandler(ctxFor(path))).not.toThrow();
+    }
+  );
 
-  test("blocks /reset-password when password reset is disabled", async () => {
-    await expect(requirePasswordResetEnabledBeforeHandler({ path: "/reset-password" }, true)).rejects.toThrow(
-      "Password reset is disabled"
-    );
-  });
+  test.each(["/request-password-reset", "/reset-password"])(
+    "rejects %s with FORBIDDEN and the stable password_reset_disabled code when password reset is disabled",
+    (path) => {
+      constants.passwordResetDisabled = true;
 
-  test("allows other paths even when password reset is disabled", async () => {
-    await expect(
-      requirePasswordResetEnabledBeforeHandler({ path: "/sign-in/email" }, true)
-    ).resolves.toBeUndefined();
+      const refuse = () => requirePasswordResetEnabledBeforeHandler(ctxFor(path));
 
-    await expect(
-      requirePasswordResetEnabledBeforeHandler({ path: "/sign-up/email" }, true)
-    ).resolves.toBeUndefined();
+      expect(refuse).toThrow(APIError);
+      expect(refuse).toThrow(
+        expect.objectContaining({
+          status: "FORBIDDEN",
+          body: { code: PASSWORD_RESET_DISABLED_ERROR_CODE, message: "Password reset is disabled" },
+        })
+      );
+    }
+  );
 
-    await expect(
-      requirePasswordResetEnabledBeforeHandler({ path: "/delete-user" }, true)
-    ).resolves.toBeUndefined();
-  });
+  test.each(["/sign-in/email", "/sign-up/email", "/delete-user"])(
+    "allows %s even when password reset is disabled",
+    (path) => {
+      constants.passwordResetDisabled = true;
+
+      expect(() => requirePasswordResetEnabledBeforeHandler(ctxFor(path))).not.toThrow();
+    }
+  );
 });

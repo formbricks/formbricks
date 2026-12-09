@@ -13,6 +13,7 @@ import { convertFloatToNDecimal } from "../lib/utils";
 import { ElementSummaryHeader } from "./ElementSummaryHeader";
 import { OptionBaseNote } from "./OptionBaseNote";
 import { OtherValuesList } from "./OtherValuesList";
+import { UnmappedValuesNote } from "./UnmappedValuesNote";
 
 interface MultipleChoiceSummaryProps {
   readonly elementSummary: TSurveyElementSummaryMultipleChoice;
@@ -135,6 +136,7 @@ export const MultipleChoiceSummary = ({
               </Fragment>
             );
           })}
+          <UnmappedValuesNote count={elementSummary.unmappedCount} />
         </div>
       </div>
     </div>

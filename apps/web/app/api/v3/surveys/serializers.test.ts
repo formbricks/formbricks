@@ -117,6 +117,43 @@ describe("serializeV3SurveyResource", () => {
     expect(resource.brandKitId).toBe("clkit00000000000000000001");
   });
 
+  test("returns an option's earlier texts keyed by language code, the default language's included (ADR 0069)", () => {
+    const withEarlier = {
+      ...baseSurvey,
+      status: "inProgress",
+      blocks: [
+        {
+          id: "block_1",
+          name: "Intro",
+          elements: [
+            {
+              id: "rating",
+              type: "multipleChoiceSingle",
+              headline: { default: "How was it?" },
+              required: true,
+              choices: [
+                {
+                  id: "c1",
+                  label: { default: "Great", "de-DE": "Super" },
+                  earlierLabels: { default: ["Good"], "de-DE": ["Gut"] },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    } as unknown as TSurvey;
+
+    const resource = serializeV3SurveyResource(withEarlier, TEST_VISIBILITY) as unknown as {
+      blocks: { elements: { choices: Record<string, unknown>[] }[] }[];
+    };
+
+    expect(resource.blocks[0].elements[0].choices[0].earlierLabels).toEqual({
+      "en-US": ["Good"],
+      "de-DE": ["Gut"],
+    });
+  });
+
   test("includes distribution and targeting for app surveys", () => {
     const appSurvey = {
       ...baseSurvey,

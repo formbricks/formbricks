@@ -18,7 +18,7 @@ import { resetDb } from "@/integration/reset-db";
 
 /**
  * Seeding and request helpers shared by the `segment-operations.*.integration.test.ts` files: the v3
- * single-segment operations (ENG-7746, ADR 0069) against real PostgreSQL and SpiceDB, called the way the
+ * single-segment operations (ENG-7746, ADR 0070) against real PostgreSQL and SpiceDB, called the way the
  * routes and the MCP tools call them. Each test file runs `seed` in its own `beforeAll` and declares its own
  * `vi.mock` of the contacts entitlement.
  *

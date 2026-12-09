@@ -40,6 +40,7 @@ const mocks = vi.hoisted(() => ({
   getOrganizationIdFromWorkspaceId: vi.fn(),
   getWorkspaceIdFromSurveyId: vi.fn(),
   getSurveyWorkspaceIdMap: vi.fn(),
+  getPrivateSegmentFilters: vi.fn(),
   getSegmentInWorkspace: vi.fn(),
   getOtherWorkspaceSurveyIds: vi.fn(),
   getWorkspaceContactDirectory: vi.fn(),
@@ -80,6 +81,8 @@ vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
     }
   },
   getWorkspaceContactDirectory: mocks.getWorkspaceContactDirectory,
+  getWorkspaceContactDirectoryId: async (workspaceId: string) =>
+    ((await mocks.getWorkspaceContactDirectory(workspaceId)) as { id: string } | null)?.id ?? null,
 }));
 vi.mock("@/lib/organization/service", () => ({ getOrganization: mocks.getOrganization }));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsContactsEnabled: mocks.getIsContactsEnabled }));
@@ -89,6 +92,7 @@ vi.mock("@/modules/ee/contacts/segments/lib/segments", () => ({
   deleteSegment: mocks.deleteSegment,
   getExistingWorkspaceSurveyIds: mocks.getExistingWorkspaceSurveyIds,
   getOtherWorkspaceSurveyIds: mocks.getOtherWorkspaceSurveyIds,
+  getPrivateSegmentFilters: mocks.getPrivateSegmentFilters,
   getSegmentInWorkspace: mocks.getSegmentInWorkspace,
   getSurveyIdsTargetedThroughNesting: mocks.getSurveyIdsTargetedThroughNesting,
   getSurveyRefsForWorkspace: mocks.getSurveyRefsForWorkspace,
@@ -174,6 +178,7 @@ const storedSegment = (overrides: Record<string, unknown> = {}) => ({
   isPrivate: false,
   filters: FILTERS,
   workspaceId: WORKSPACE_ID,
+  directoryId: DIRECTORY_ID,
   surveys: [SURVEY_ID],
   activeSurveys: [{ id: SURVEY_ID, name: "Restricted survey" }],
   inactiveSurveys: [],
@@ -181,7 +186,12 @@ const storedSegment = (overrides: Record<string, unknown> = {}) => ({
 });
 
 const serialized = (overrides: Record<string, unknown> = {}) => {
-  const { activeSurveys: _active, inactiveSurveys: _inactive, ...segment } = storedSegment(overrides);
+  const {
+    activeSurveys: _active,
+    inactiveSurveys: _inactive,
+    directoryId: _directory,
+    ...segment
+  } = storedSegment(overrides);
   return { ...segment, createdAt: DATE.toISOString(), updatedAt: DATE.toISOString() };
 };
 
@@ -268,6 +278,7 @@ beforeEach(() => {
   mocks.resolveSurveyActorContext.mockResolvedValue(memberActor);
   mocks.restoreHiddenSegmentSurveyIds.mockImplementation(async (filters: unknown) => filters);
   mocks.getSegmentInWorkspace.mockResolvedValue(storedSegment());
+  mocks.getPrivateSegmentFilters.mockResolvedValue(undefined);
   mocks.isPrivateSegmentOfHiddenSurvey.mockResolvedValue(false);
   mocks.createSegment.mockResolvedValue(storedSegment());
   mocks.updateSegment.mockResolvedValue(storedSegment({ title: "Renamed" }));
@@ -418,8 +429,62 @@ describe("POST /api/internal/segments", () => {
     const response = await create(createBody());
 
     expect(response.status).toBe(422);
-    expect(mocks.assertNoAddedPrivateSegmentReferences).toHaveBeenCalledWith(FILTERS, [], WORKSPACE_ID);
+    expect(mocks.assertNoAddedPrivateSegmentReferences).toHaveBeenCalledWith(
+      FILTERS,
+      [],
+      WORKSPACE_ID,
+      DIRECTORY_ID
+    );
     expect(mocks.createSegment).not.toHaveBeenCalled();
+  });
+
+  // ENG-7756: a private create upserts the survey's private segment, so the tree it already stores is the
+  // baseline: resending it must not read as adding its references.
+  test("checks a private create against the stored tree it upserts", async () => {
+    const stored = [{ id: "stored", connector: null, resource: FILTERS[0].resource }];
+    mocks.getPrivateSegmentFilters.mockResolvedValueOnce(stored);
+
+    const response = await create(createBody({ isPrivate: true, title: SURVEY_ID, surveyId: SURVEY_ID }));
+
+    expect(response.status).toBe(201);
+    expect(mocks.getPrivateSegmentFilters).toHaveBeenCalledWith(WORKSPACE_ID, DIRECTORY_ID, SURVEY_ID);
+    expect(mocks.assertNoAddedPrivateSegmentReferences).toHaveBeenCalledWith(
+      FILTERS,
+      stored,
+      WORKSPACE_ID,
+      DIRECTORY_ID
+    );
+    // And the write lands only while that tree is still stored.
+    expect(mocks.createSegment).toHaveBeenCalledWith(
+      { ...createBody({ isPrivate: true, title: SURVEY_ID, surveyId: SURVEY_ID }) },
+      { expectedDirectoryId: DIRECTORY_ID, expectedFilters: stored }
+    );
+  });
+
+  test("answers a conflict when the stored tree changed since the check", async () => {
+    mocks.createSegment.mockRejectedValueOnce(new SegmentSurveysChangedError());
+
+    const response = await create(createBody({ isPrivate: true, title: SURVEY_ID, surveyId: SURVEY_ID }));
+
+    expect(response.status).toBe(409);
+    expect((await response.json()).detail).toBe("The segment changed while saving. Reload and try again.");
+  });
+
+  // The baseline is only sound while the create is pinned to its directory. A workspace with none may be
+  // moved into one before the write, so its tree is checked as new against the guard's wider case instead.
+  test("checks a private create with no directory as new, whatever the stored tree holds", async () => {
+    mocks.getWorkspaceContactDirectory.mockResolvedValue(null);
+    mocks.getPrivateSegmentFilters.mockResolvedValue([{ id: "stored" }]);
+
+    const response = await create(createBody({ isPrivate: true, title: SURVEY_ID, surveyId: SURVEY_ID }));
+
+    expect(response.status).toBe(201);
+    expect(mocks.getPrivateSegmentFilters).not.toHaveBeenCalled();
+    expect(mocks.assertNoAddedPrivateSegmentReferences).toHaveBeenCalledWith(FILTERS, [], WORKSPACE_ID, null);
+    expect(mocks.createSegment).toHaveBeenCalledWith(
+      { ...createBody({ isPrivate: true, title: SURVEY_ID, surveyId: SURVEY_ID }) },
+      { expectedDirectoryId: null }
+    );
   });
 
   test("creates the segment, audits it and captures it in PostHog", async () => {
@@ -428,7 +493,10 @@ describe("POST /api/internal/segments", () => {
     expect(response.status).toBe(201);
     // The connected surveys' names never reach the browser.
     expect((await response.json()).data).toEqual(serialized());
-    expect(mocks.createSegment).toHaveBeenCalledWith({ ...createBody(), surveyId: SURVEY_ID });
+    expect(mocks.createSegment).toHaveBeenCalledWith(
+      { ...createBody(), surveyId: SURVEY_ID },
+      { expectedDirectoryId: DIRECTORY_ID }
+    );
     expect(mocks.queueAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "created",
@@ -450,12 +518,30 @@ describe("POST /api/internal/segments", () => {
   test("makes a segment private unless told otherwise, titled with its survey's id", async () => {
     const { isPrivate: _isPrivate, ...body } = createBody({ title: SURVEY_ID, surveyId: SURVEY_ID });
     expect((await create(body)).status).toBe(201);
-    expect(mocks.createSegment).toHaveBeenCalledWith({ ...body, isPrivate: true });
+    expect(mocks.createSegment).toHaveBeenCalledWith(
+      { ...body, isPrivate: true },
+      // No row this survey may rewrite, so nothing to condition the write on.
+      { expectedDirectoryId: DIRECTORY_ID }
+    );
+  });
+
+  test("conditions the write on an existing private segment's empty tree", async () => {
+    mocks.getPrivateSegmentFilters.mockResolvedValueOnce([]);
+
+    const { isPrivate: _isPrivate, ...body } = createBody({ title: SURVEY_ID, surveyId: SURVEY_ID });
+    expect((await create(body)).status).toBe(201);
+    expect(mocks.createSegment).toHaveBeenCalledWith(
+      { ...body, isPrivate: true },
+      { expectedDirectoryId: DIRECTORY_ID, expectedFilters: [] }
+    );
   });
 
   test("connects no survey to a shared segment made without one", async () => {
     await create(createBody());
-    expect(mocks.createSegment).toHaveBeenCalledWith({ ...createBody(), surveyId: "" });
+    expect(mocks.createSegment).toHaveBeenCalledWith(
+      { ...createBody(), surveyId: "" },
+      { expectedDirectoryId: DIRECTORY_ID }
+    );
   });
 
   test("refuses a survey from another workspace with 422, once the caller may write to both", async () => {
@@ -756,7 +842,8 @@ describe("PATCH /api/internal/segments/{segmentId}", () => {
     expect(mocks.assertNoAddedPrivateSegmentReferences).toHaveBeenCalledWith(
       expect.anything(),
       storedSegment().filters,
-      WORKSPACE_ID
+      WORKSPACE_ID,
+      DIRECTORY_ID
     );
     expect(mocks.updateSegment).not.toHaveBeenCalled();
   });
@@ -1080,7 +1167,8 @@ describe("POST /api/internal/segments/{segmentId}/copies", () => {
     expect(mocks.assertNoAddedPrivateSegmentReferences).toHaveBeenCalledWith(
       storedSegment().filters,
       [],
-      WORKSPACE_ID
+      WORKSPACE_ID,
+      DIRECTORY_ID
     );
     expect(mocks.cloneSegment).not.toHaveBeenCalled();
   });

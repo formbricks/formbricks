@@ -47,7 +47,7 @@ import type { TV3CreateSegmentBody, TV3PatchSegmentBody } from "./write-schemas"
 
 /**
  * The v3 single-segment operations (ENG-7746): read, create, update and delete a shared segment of a
- * contact directory (ADR 0069). The REST routes and the MCP tools both call them, so every outcome is a
+ * contact directory (ADR 0070). The REST routes and the MCP tools both call them, so every outcome is a
  * `Response`.
  *
  * Order, for every operation: the directory-contents gate (`requireV3ContactDirectoryContents`: read or
@@ -140,6 +140,7 @@ export async function createV3Segment({
         workspaceScope: access.workspaceIds,
         actor,
         visibleSurveyWhere,
+        directoryId,
       });
       created = await withWorkspaceDirectory(
         access.workspaceIds[0],
@@ -329,6 +330,7 @@ export async function patchV3Segment({
           ...writer,
           segmentId,
           readableWorkspaceScope: readableWorkspaceIds,
+          directoryId,
         });
       }
       written = await writeGuardedSegmentUpdate(access.workspaceIds[0], directoryId, stored, data, {
