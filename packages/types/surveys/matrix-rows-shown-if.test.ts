@@ -161,7 +161,7 @@ describe("rowsShownIf (ENG-7264)", () => {
     expect(!planned.ok && planned.issues[0].message).toContain(String(MAX_SERVER_FILLED_OPTIONS));
   });
 
-  test("refuses rows whose show-if text passes the character budget, however few rows they are", () => {
+  test("refuses rows whose show-if text passes the byte budget, however few rows they are", () => {
     const planned = planMatrixRowsShownIf([blockOf(usage, rating())], {
       budget: { remaining: MAX_SERVER_FILLED_OPTIONS, remainingBytes: 100 },
     });

@@ -201,7 +201,7 @@ describe("filling requested copies (ENG-7264)", () => {
     expect(!atCap.ok || choicesOf(atCap.blocks, 0, 1)?.length).toBe(MAX_OPTIONS_PER_QUESTION);
   });
 
-  test("refuses copies whose text passes the character budget, however few options they are", () => {
+  test("refuses copies whose text passes the byte budget, however few options they are", () => {
     const huge = {
       ...sourceMulti,
       choices: [{ id: "acme", label: { default: "x".repeat(5000) } }],
@@ -301,6 +301,26 @@ describe("filling requested copies (ENG-7264)", () => {
     expect(
       getCopiedOptionIds(element(survey, 0, 0), blocks[5].elements[12] as unknown as TElementRecord).size
     ).toBeGreaterThan(0);
+  });
+
+  test("reads only the fields copying needs from the source, not its other keys, once per copy", () => {
+    // A source carrying many unrelated keys, copied by many questions: each copy must not walk them.
+    let enumerations = 0;
+    const source = new Proxy(
+      { ...sourceMulti },
+      {
+        ownKeys(target) {
+          enumerations += 1;
+          return Reflect.ownKeys(target);
+        },
+      }
+    );
+    const targets = Array.from({ length: 20 }, (_, index) => target({ id: `t${String(index)}` }));
+
+    const result = fill([blockOf(source, ...targets)]);
+
+    expect(result.ok).toBe(true);
+    expect(enumerations).toBeLessThan(targets.length);
   });
 });
 

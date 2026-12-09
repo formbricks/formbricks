@@ -105,7 +105,7 @@ export interface TFillCopiedOptionsSettings {
   isNew?: (elementId: string) => boolean;
   budget?: TServerFillBudget;
   /**
-   * Most options one question may end up with, copies and its own fixed options together: the v3
+   * Most copies one question may end up with: the v3
    * request's per-array cap (`V3_REQUEST_ARRAY_MAX_ITEMS` in `apps/web/app/api/v3/lib/array-budget.ts`),
    * so a filled question can still be sent back in a later PATCH that echoes it.
    */
@@ -172,7 +172,7 @@ const settle = (state: TPlanningState, element: TRecord, count: number, size: nu
   state.sizes.set(id, size);
 };
 
-type TPlanTargetResult = { ok: true; filled?: TRecord } | { ok: false; issue: TCopiedOptionsIssue };
+type TPlanTargetResult = { ok: true; filled: TRecord } | { ok: false; issue: TCopiedOptionsIssue };
 
 /** Check one question's requested copies and charge them; nothing is written here. */
 const planOneTarget = (target: TPositioned, state: TPlanningState): TPlanTargetResult => {
@@ -267,7 +267,7 @@ export const planRequestedCopiedOptions = (
   for (const target of requested) {
     const planned = planOneTarget(target, state);
     if (!planned.ok) return { ok: false, issues: [planned.issue] };
-    if (planned.filled) targets.add(planned.filled);
+    targets.add(planned.filled);
   }
 
   return { ok: true, plan: { targets } };
@@ -301,11 +301,18 @@ export const applyCopiedOptionsPlan = (
 const fillOne = (element: TRecord, seen: ReadonlyMap<string, TRecord>, createId: () => string): TRecord => {
   const sourceId = getOptionsCopiedFrom(element) as string;
   const source = seen.get(sourceId) as TRecord;
+  // Only the fields copying reads: spreading the whole source into every copy's input would enumerate
+  // each of its keys once per question that copies it, and this runs before the write is authorized.
   return {
     ...element,
     choices: copyOptionsFrom(
-      { ...source, id: sourceId, type: String(source.type) },
-      { ...element, id: String(element.id), type: String(element.type) },
+      { id: sourceId, type: String(source.type), choices: source.choices },
+      {
+        id: String(element.id),
+        type: String(element.type),
+        optionsCopiedFrom: element.optionsCopiedFrom,
+        choices: element.choices,
+      },
       { createId }
     ),
   };
