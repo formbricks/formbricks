@@ -23,7 +23,9 @@ import { brandKitEditorPath, brandKitsSettingsPath } from "@/modules/brand-kits/
 import { type TCustomCssValidationState } from "@/modules/custom-css/components/lib/validation";
 import { type TSurveyCustomCssEditorConfig } from "@/modules/custom-css/components/types";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
+import { getEmailStyleNotice } from "@/modules/survey/editor/lib/email-style-notice";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
+import { Alert, AlertButton, AlertDescription } from "@/modules/ui/components/alert";
 import { AlertDialog } from "@/modules/ui/components/alert-dialog";
 import { Button } from "@/modules/ui/components/button";
 import { FormProvider } from "@/modules/ui/components/form";
@@ -124,6 +126,13 @@ export const StylingView = ({
   const overwriteThemeStyling = form.watch("overwriteThemeStyling");
   const showPanels = !isKitLocked && !!overwriteThemeStyling;
   const setOverwriteThemeStyling = (value: boolean) => form.setValue("overwriteThemeStyling", value);
+  // A survey's own styling never reaches its emails (ADR-0098): they keep the kit's email style.
+  const emailStyleNotice = getEmailStyleNotice({
+    isCustomStylingOn: showPanels,
+    organizationId: workspace.organizationId,
+    brandKit: selectedBrandKit,
+    canEditBrandKits,
+  });
 
   const [openPanels, setOpenPanels] = useState<ReadonlySet<TStylePanelId>>(INITIAL_OPEN_PANELS);
   const setPanelOpen = useCallback(
@@ -280,6 +289,23 @@ export const StylingView = ({
               )}
               customContainerClass="rounded-lg border border-slate-300 bg-white p-4"
             />
+          )}
+
+          {emailStyleNotice && (
+            <Alert variant="info" alertRole="status">
+              <AlertDescription>
+                {t("workspace.surveys.edit.emails_use_brand_kit_email_style", {
+                  name: emailStyleNotice.kitName,
+                })}
+              </AlertDescription>
+              {emailStyleNotice.editEmailStyleHref && (
+                <AlertButton asChild>
+                  <Link href={emailStyleNotice.editEmailStyleHref} target="_blank">
+                    {t("workspace.surveys.edit.edit_email_style")}
+                  </Link>
+                </AlertButton>
+              )}
+            </Alert>
           )}
 
           {/* The kit editor's panels show only while the survey uses its own styling (ENG-7663). */}
