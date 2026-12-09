@@ -28,7 +28,15 @@ export type TBrandKitLookWithCss = TBrandKitLook & { customCss: TCustomCssStored
  * A kit a picker offers (ENG-7663): its name, the look its card and the previews show, and whether it is
  * the workspace's Workspace default kit. Locked when `styling.allowStyleOverwrite` is off.
  */
-export type TBrandKitOption = TBrandKitLook & { name: string; isWorkspaceDefault: boolean };
+export type TBrandKitOption = TBrandKitLook & {
+  name: string;
+  isWorkspaceDefault: boolean;
+  /**
+   * The logo the kit's emails show, absolute, or null for none (a Send email step's picker, ENG-7915). Set by
+   * the workspace's kit list; left out where a picker shows no email logo.
+   */
+  emailLogoUrl?: string | null;
+};
 
 /** Whether a kit lets its surveys use Survey-level styling ("Allow survey-level styling", ADR-0067). */
 export const isBrandKitLocked = (styling: Pick<TWorkspaceStyling, "allowStyleOverwrite">): boolean =>

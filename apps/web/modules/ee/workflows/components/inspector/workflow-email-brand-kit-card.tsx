@@ -1,0 +1,91 @@
+"use client";
+
+import { useId } from "react";
+import { useTranslation } from "react-i18next";
+import { COLOR_DEFAULTS } from "@/lib/styling/constants";
+import { Swatch } from "@/modules/brand-kits/components/editor/style-panel";
+import { useWorkspaceBrandKits } from "@/modules/brand-kits/hooks/use-workspace-brand-kits";
+import type { TBrandKitOption } from "@/modules/brand-kits/lib/kit-look";
+import { InspectorCard } from "@/modules/ee/workflows/components/inspector/inspector-card";
+import { getSendEmailBrandKitPicker } from "@/modules/ee/workflows/lib/email-brand-kit";
+import { Badge } from "@/modules/ui/components/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/modules/ui/components/select";
+import { Skeleton } from "@/modules/ui/components/skeleton";
+
+/** One kit as the picker lists it: its email logo (small, as in `BrandKitPicker`), Brand, name, "Default". */
+const BrandKitOptionLabel = ({ kit }: Readonly<{ kit: TBrandKitOption }>) => {
+  const { t } = useTranslation();
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      {kit.emailLogoUrl && (
+        // eslint-disable-next-line @next/next/no-img-element -- user-uploaded logos, any host
+        <img src={kit.emailLogoUrl} alt="" className="h-4 w-auto max-w-16 object-contain" />
+      )}
+      <Swatch color={kit.styling.brandColor?.light ?? COLOR_DEFAULTS.brandColor} />
+      <span className="truncate">{kit.name}</span>
+      {kit.isWorkspaceDefault && (
+        <Badge type="gray" size="tiny" text={t("common.default")} className="shrink-0" />
+      )}
+    </span>
+  );
+};
+
+interface WorkflowEmailBrandKitCardProps {
+  /** The workflow's workspace; none until the editor has loaded the workflow. */
+  workspaceId: string | undefined;
+  /** The step's kit; none for a step not saved yet, which the server saves with the Workspace default kit. */
+  brandKitId: string | undefined;
+  isEditable: boolean;
+  onChange: (brandKitId: string) => void;
+}
+
+/**
+ * The Send email step's brand kit (ADR 0096, ENG-7915): the kit its email is sent in, picked from the kits
+ * usable in the workspace. Shows nothing for a viewer who may use no kit (a reader gets an empty list).
+ */
+export const WorkflowEmailBrandKitCard = ({
+  workspaceId,
+  brandKitId,
+  isEditable,
+  onChange,
+}: Readonly<WorkflowEmailBrandKitCardProps>) => {
+  const { t } = useTranslation();
+  const labelId = useId();
+  const brandKits = useWorkspaceBrandKits({ workspaceId: workspaceId ?? "", enabled: !!workspaceId });
+  const picker = getSendEmailBrandKitPicker({ usable: brandKits.data, brandKitId });
+
+  if (!workspaceId || (brandKits.isSuccess && !picker)) return null;
+
+  const renderBody = () => {
+    if (brandKits.isError) {
+      return <p className="text-sm text-slate-500">{t("workspace.look.brand_kits_could_not_be_loaded")}</p>;
+    }
+    if (!picker) return <Skeleton className="h-10 w-full" />;
+    return (
+      <Select value={picker.selected.id} onValueChange={onChange} disabled={!isEditable}>
+        <SelectTrigger aria-labelledby={labelId}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {picker.kits.map((kit) => (
+            <SelectItem key={kit.id} value={kit.id}>
+              <BrandKitOptionLabel kit={kit} />
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    );
+  };
+
+  return (
+    <InspectorCard title={<span id={labelId}>{t("workspace.surveys.edit.brand_kit")}</span>}>
+      {renderBody()}
+    </InspectorCard>
+  );
+};
