@@ -23,6 +23,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/modules/ui/components/popover";
 import { CreateWorkspaceModal } from "@/modules/workspaces/components/create-workspace-modal";
 import { WorkspaceLimitModal } from "@/modules/workspaces/components/workspace-limit-modal";
+import type { TWorkspaceLimitOffer } from "@/modules/workspaces/lib/workspace-limit-action";
 import { useWorkspace } from "../context/workspace-context";
 
 interface WorkspaceBreadcrumbProps {
@@ -30,8 +31,8 @@ interface WorkspaceBreadcrumbProps {
   readonly currentWorkspaceName?: string; // Optional: pass directly if context not available
   readonly isOwnerOrManager: boolean;
   readonly organizationWorkspacesLimit: number;
-  // Cloud Pro (ENG-7576): at the workspace limit, lead to Billing › Workspaces to add one.
-  readonly addWorkspaceHref?: string;
+  // What the workspace-limit modal offers: add a workspace, the upsell, or nothing for a contract.
+  readonly workspaceLimitOffer: TWorkspaceLimitOffer;
   readonly isFormbricksCloud: boolean;
   readonly isNoLicense: boolean;
   readonly currentOrganizationId: string;
@@ -46,7 +47,7 @@ export const WorkspaceBreadcrumb = ({
   currentWorkspaceName,
   isOwnerOrManager,
   organizationWorkspacesLimit,
-  addWorkspaceHref,
+  workspaceLimitOffer,
   isFormbricksCloud,
   isNoLicense,
   currentOrganizationId,
@@ -173,7 +174,7 @@ export const WorkspaceBreadcrumb = ({
           isFormbricksCloud={isFormbricksCloud}
           isOwnerOrManager={isOwnerOrManager}
           showLiteLicenseTip={!isFormbricksCloud && isNoLicense}
-          addWorkspaceHref={addWorkspaceHref}
+          workspaceLimitOffer={workspaceLimitOffer}
         />
       )}
       {openCreateWorkspaceModal && (

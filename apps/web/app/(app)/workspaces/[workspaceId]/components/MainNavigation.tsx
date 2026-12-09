@@ -54,6 +54,7 @@ import {
 import { GoBackButton } from "@/modules/ui/components/go-back-button";
 import { CreateWorkspaceModal } from "@/modules/workspaces/components/create-workspace-modal";
 import { WorkspaceLimitModal } from "@/modules/workspaces/components/workspace-limit-modal";
+import type { TWorkspaceLimitOffer } from "@/modules/workspaces/lib/workspace-limit-action";
 
 interface NavigationProps {
   user: TUser;
@@ -63,8 +64,8 @@ interface NavigationProps {
   isDevelopment: boolean;
   membershipRole?: TOrganizationRole;
   organizationWorkspacesLimit: number;
-  // Cloud Pro (ENG-7576): at the workspace limit, lead to Billing › Workspaces to add one.
-  addWorkspaceHref?: string;
+  // What the workspace-limit modal offers: add a workspace, the upsell, or nothing for a contract.
+  workspaceLimitOffer: TWorkspaceLimitOffer;
   isNoLicense: boolean;
   isAccessControlAllowed: boolean;
   responseCount: number;
@@ -146,7 +147,7 @@ export const MainNavigation = ({
   isFormbricksCloud,
   isDevelopment,
   organizationWorkspacesLimit,
-  addWorkspaceHref,
+  workspaceLimitOffer,
   isNoLicense,
   isAccessControlAllowed,
   responseCount,
@@ -638,7 +639,7 @@ export const MainNavigation = ({
           isFormbricksCloud={isFormbricksCloud}
           isOwnerOrManager={isOwnerOrManager}
           showLiteLicenseTip={!isFormbricksCloud && isNoLicense}
-          addWorkspaceHref={addWorkspaceHref}
+          workspaceLimitOffer={workspaceLimitOffer}
         />
       )}
       {openCreateWorkspaceModal && (

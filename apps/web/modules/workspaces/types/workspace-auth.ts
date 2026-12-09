@@ -6,6 +6,7 @@ import { TUser, ZUser } from "@formbricks/types/user";
 import { TWorkspace, ZWorkspace } from "@formbricks/types/workspace";
 import {
   TEnterpriseLicenseFeatures,
+  TLicensePlan,
   TLicenseStatus,
 } from "@/modules/ee/license-check/types/enterprise-license";
 import { TTeamPermission, ZTeamPermission } from "@/modules/ee/teams/workspace-teams/types/team";
@@ -13,6 +14,7 @@ import { TTeamPermission, ZTeamPermission } from "@/modules/ee/teams/workspace-t
 // Type for the enterprise license returned by getEnterpriseLicense()
 type TEnterpriseLicense = {
   active: boolean;
+  plan?: TLicensePlan;
   features: TEnterpriseLicenseFeatures | null;
   lastChecked: Date;
   isPendingDowngrade: boolean;

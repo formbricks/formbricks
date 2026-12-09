@@ -14,7 +14,6 @@ import {
   getResponseWarningCookieName,
   hasFreeResponseWarnings,
 } from "@/modules/ee/billing/lib/cloud-plan";
-import { canBuyExtraWorkspaces, getAddWorkspaceBillingHref } from "@/modules/ee/billing/lib/workspace-add-on";
 import { CreativesAccessProvider } from "@/modules/ee/creatives/components/creatives-access-provider";
 import { getCreativesAccess } from "@/modules/ee/creatives/lib/access";
 import { isCreativesVisible } from "@/modules/ee/creatives/lib/access-rules";
@@ -24,6 +23,7 @@ import { getFeatureAccessMap } from "@/modules/entitlements/lib/feature-access";
 import { LimitsReachedBanner } from "@/modules/ui/components/limits-reached-banner";
 import { PendingDowngradeBanner } from "@/modules/ui/components/pending-downgrade-banner";
 import { FeatureUpsellProvider } from "@/modules/upsell/components/feature-upsell-context";
+import { getWorkspaceLimitOffer } from "@/modules/workspaces/lib/workspace-limit-action";
 import { TWorkspaceLayoutData } from "@/modules/workspaces/types/workspace-auth";
 
 type TCookieStore = Awaited<ReturnType<typeof cookies>>;
@@ -80,13 +80,13 @@ export const WorkspaceLayout = async ({ layoutData, cookieStore, children }: Wor
     getFeatureAccessMap(organization.id),
   ]);
   const isOwnerOrManager = isOwner || isManager;
-  const addWorkspaceHref = canBuyExtraWorkspaces({
+  const workspaceLimitOffer = getWorkspaceLimitOffer({
+    organizationId: organization.id,
     isFormbricksCloud: IS_FORMBRICKS_CLOUD,
-    stripe: organization.billing?.stripe,
     isContract: featureAccess.contract === "on",
-  })
-    ? getAddWorkspaceBillingHref(organization.id)
-    : undefined;
+    stripe: organization.billing?.stripe,
+    license,
+  });
 
   // Validate that workspace permission exists for members
   if (isMember && !workspacePermission) {
@@ -162,7 +162,7 @@ export const WorkspaceLayout = async ({ layoutData, cookieStore, children }: Wor
               isDevelopment={IS_DEVELOPMENT}
               membershipRole={membership.role}
               organizationWorkspacesLimit={organizationWorkspacesLimit}
-              addWorkspaceHref={addWorkspaceHref}
+              workspaceLimitOffer={workspaceLimitOffer}
               isNoLicense={status === "no-license"}
               isAccessControlAllowed={isAccessControlAllowed}
               responseCount={responseCount}
@@ -176,7 +176,7 @@ export const WorkspaceLayout = async ({ layoutData, cookieStore, children }: Wor
                 currentOrganizationId={organization.id}
                 isMultiOrgEnabled={isMultiOrgEnabled}
                 organizationWorkspacesLimit={organizationWorkspacesLimit}
-                addWorkspaceHref={addWorkspaceHref}
+                workspaceLimitOffer={workspaceLimitOffer}
                 isFormbricksCloud={IS_FORMBRICKS_CLOUD}
                 isNoLicense={status === "no-license"}
                 isOwnerOrManager={isOwnerOrManager}

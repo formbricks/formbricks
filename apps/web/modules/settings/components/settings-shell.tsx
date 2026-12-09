@@ -7,6 +7,7 @@ import { SettingsNavigation } from "@/modules/settings/components/settings-navig
 import type { TSettingsLayoutData } from "@/modules/settings/lib/navigation-data";
 import { LimitsReachedBanner } from "@/modules/ui/components/limits-reached-banner";
 import { PendingDowngradeBanner } from "@/modules/ui/components/pending-downgrade-banner";
+import { getWorkspaceLimitOffer } from "@/modules/workspaces/lib/workspace-limit-action";
 
 interface SettingsShellProps {
   data: TSettingsLayoutData;
@@ -60,6 +61,13 @@ export const SettingsShell = ({ data, children }: Readonly<SettingsShellProps>) 
                 currentOrganizationId={data.organization.id}
                 isMultiOrgEnabled={data.isMultiOrgEnabled}
                 organizationWorkspacesLimit={data.organizationWorkspacesLimit}
+                workspaceLimitOffer={getWorkspaceLimitOffer({
+                  organizationId: data.organization.id,
+                  isFormbricksCloud: data.isFormbricksCloud,
+                  isContract: data.featureAccess.contract === "on",
+                  stripe: data.organization.billing?.stripe,
+                  license: data.license,
+                })}
                 isFormbricksCloud={data.isFormbricksCloud}
                 isNoLicense={status === "no-license"}
                 isOwnerOrManager={data.isOwnerOrManager}
