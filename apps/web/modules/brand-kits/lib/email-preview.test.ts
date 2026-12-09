@@ -40,9 +40,18 @@ const draft = (email: Partial<TBrandKitEmail> = {}): TBrandKitEmailDraft => ({
   email: { ...NO_EMAIL_STYLE, ...email },
 });
 
-/** The sample button: the one link whose text is the button label. */
+/** The sample button: the table cell around the one link whose text is the button label (ENG-7920). */
 const sampleButton = (html: string) =>
-  html.match(/<a\b[^>]*>(?:(?!<\/a>).)*emails\.brand_kit_preview_email_button(?:(?!<\/a>).)*<\/a>/s)?.[0];
+  html.match(/<td\b[^>]*>(?:(?!<\/td>).)*emails\.brand_kit_preview_email_button(?:(?!<\/td>).)*<\/td>/s)?.[0];
+
+/** The fill of the sample button's cell, and the color of its label. */
+const buttonColors = (html: string) => {
+  const button = sampleButton(html) ?? "";
+  return {
+    fill: button.match(/<td\b[^>]*background-color:(#[\da-f]{6})/i)?.[1],
+    text: button.match(/<a\b[^>]*style="[^"]*color:(#[\da-f]{6})/i)?.[1],
+  };
+};
 
 describe("renderBrandKitPreviewEmail", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -54,7 +63,7 @@ describe("renderBrandKitPreviewEmail", () => {
     });
 
     expect(subject).toBe("emails.brand_kit_preview_email_subject");
-    expect(sampleButton(html)).toContain("#7c3aed");
+    expect(buttonColors(html)).toEqual({ fill: "#7c3aed", text: "#ffffff" });
     expect(html).toContain("Acme Inc.");
     expect(html).toMatch(/<a [^>]*href="https:\/\/acme\.com"[^>]*style="color:#7c3aed"/);
   });
@@ -62,7 +71,7 @@ describe("renderBrandKitPreviewEmail", () => {
   test("follows the survey style for every field the draft leaves unset", async () => {
     const { html } = await renderBrandKitPreviewEmail({ draft: draft(), showFormbricksBranding: true });
 
-    expect(sampleButton(html)).toContain("#0f766e");
+    expect(buttonColors(html)).toEqual({ fill: "#0f766e", text: "#ffffff" });
     expect(html).toContain("https://files.example.com/storage/ws1/public/kit-logo.png");
   });
 
