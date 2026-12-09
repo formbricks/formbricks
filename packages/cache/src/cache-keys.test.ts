@@ -27,6 +27,10 @@ describe("@formbricks/cache cacheKeys", () => {
         expect(key).toBe("fb:env:env-test_123-special:state");
       });
 
+      test("should create a per-survey app survey key inside the workspace's namespace", () => {
+        expect(createCacheKey.workspace.appSurvey("ws-1", "survey-1")).toBe("fb:env:ws-1:survey:survey-1");
+      });
+
       test("should throw error for empty environment ID", () => {
         expect(() => createCacheKey.workspace.state("")).toThrow("Invalid Cache key: Parts cannot be empty");
       });
