@@ -54,6 +54,9 @@ export const MCP_PERMISSIONS = {
   surveys: { name: "Surveys", category: "surveys", scopeFamily: "surveys", levels: READ_WRITE },
   creatives: { name: "Creatives", category: "surveys", scopeFamily: "surveys", levels: READ_WRITE },
   surveyStyling: { name: "Survey styling", category: "surveys", scopeFamily: "surveys", levels: READ_WRITE },
+  // ENG-7789: survey invites. Read returns invites without their links; Write makes, changes, revokes and
+  // deletes them and is the only level that sees `link` (ADR 0077). On `surveys:*`, so no migration.
+  invites: { name: "Invites", category: "surveys", scopeFamily: "surveys", levels: READ_WRITE },
   responses: { name: "Responses", category: "responses", scopeFamily: "responses", levels: READ_WRITE },
   tags: { name: "Tags", category: "responses", scopeFamily: "responses", levels: READ_WRITE },
   workflows: { name: "Workflows", category: "workflows", scopeFamily: "workflows", levels: READ_WRITE },
@@ -100,7 +103,7 @@ export const MCP_PERMISSIONS = {
     scopeFamily: "organization",
     levels: READ_ONLY,
   },
-  // ENG-7746 (ADR 0070): the organization's contact directories themselves, never their contacts. Only
+  // ENG-7746 (ADR 0096): the organization's contact directories themselves, never their contacts. Only
   // for grants that select whole organizations (`MCP_WHOLE_ORGANIZATION_PERMISSIONS`). Write (create,
   // rename, archive, restore) is the first write in the family, behind `organization:write` and its
   // ADR-0040 migrations.

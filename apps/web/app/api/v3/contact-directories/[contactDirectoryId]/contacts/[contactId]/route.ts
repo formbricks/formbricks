@@ -1,6 +1,6 @@
 /**
  * /api/v3/contact-directories/{contactDirectoryId}/contacts/{contactId} — read (GET), change (PATCH) and
- * delete (DELETE) one contact of a contact directory (ADR 0070). Read or write on any workspace linked to
+ * delete (DELETE) one contact of a contact directory (ADR 0096). Read or write on any workspace linked to
  * the directory, Contacts-licence gated. An unknown directory, one the caller can't reach and a contact
  * that isn't in the directory all answer 403.
  *

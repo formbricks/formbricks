@@ -22,7 +22,7 @@ import { outcomeOf } from "@/integration/dashboards-fixture";
 import { waitForBlockOn } from "@/integration/postgres-locks";
 
 /**
- * Updating a segment through the v3 single-segment operations (ENG-7746, ADR 0070), against real PostgreSQL and SpiceDB, including survey ids the caller can't see.
+ * Updating a segment through the v3 single-segment operations (ENG-7746, ADR 0096), against real PostgreSQL and SpiceDB, including survey ids the caller can't see.
  * Seeding and helpers: `__fixtures__/segment-operations-integration.ts`.
  */
 

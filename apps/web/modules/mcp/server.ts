@@ -17,6 +17,7 @@ import { registerContactTools } from "./tools/contacts";
 import { registerCreativeTools } from "./tools/creatives";
 import { registerDashboardTools } from "./tools/dashboards";
 import { registerFeedbackRecordTools } from "./tools/feedback-records";
+import { registerSurveyInviteTools } from "./tools/invites";
 import { registerMemberAttributeTools } from "./tools/member-attributes";
 import { registerResponseTools } from "./tools/responses";
 import { registerSegmentTools } from "./tools/segments";
@@ -140,6 +141,7 @@ export const mcpHandler = createMcpHandler((server) => {
   registerBrandKitTools(server);
   registerFeedbackRecordTools(server);
   registerResponseTools(server);
+  registerSurveyInviteTools(server);
   registerTagTools(server);
   registerCreativeTools(server);
   registerDashboardTools(server);

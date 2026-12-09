@@ -83,7 +83,7 @@ export type PrismaSegment = Prisma.SegmentGetPayload<{ select: typeof selectSegm
 /**
  * `selectSegment` for a read whose segments list the surveys of `workspaceIds` only, through the viewer's
  * visibility clause: one workspace for the survey editor, or the linked workspaces the caller can read for
- * a read through a contact directory (ADR 0070). A shared segment can target surveys of every workspace on
+ * a read through a contact directory (ADR 0096). A shared segment can target surveys of every workspace on
  * its directory (decision 24); the names and ids of the other workspaces' surveys never leave the server.
  */
 export const selectSegmentForWorkspaces = (

@@ -48,7 +48,7 @@ export const privateSegmentKey = (
 
 /**
  * The workspaces a segment write acts through. The app acts from one, the page's. A v3 write is addressed
- * by the contact directory and acts through every linked workspace the caller may write (ADR 0070), all on
+ * by the contact directory and acts through every linked workspace the caller may write (ADR 0096), all on
  * the same directory. Never empty. The rules that ask "a survey of the caller's workspace" ask it of the
  * whole scope, so a write through several workspaces is held to what each of them allows.
  */

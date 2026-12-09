@@ -12,6 +12,7 @@ import { can } from "@/lib/authorization";
 import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/permission-action";
 import { RESPONSES_PER_PAGE } from "@/lib/constants";
 import { applyAnonymizePolicy } from "@/lib/response/anonymize";
+import { keepCountryCode } from "@/lib/response/country";
 import { buildDataByQuestionCode } from "@/lib/response/data-by-question-code";
 import { getSurvey } from "@/lib/survey/service";
 import {
@@ -248,8 +249,9 @@ export const POST = withV1ApiWrapper({
       // case is a customer proxying submissions from their own backend, which uses this route rather
       // than the client one. Applied at the route, matching the client routes, because the survey is
       // already resolved here and `createResponse` does not load it.
+      // A caller-set country is kept only as a two-letter code, as the client routes keep theirs.
       responseInput.meta = applyAnonymizePolicy(
-        responseInput.meta,
+        keepCountryCode(responseInput.meta),
         surveyResult.survey.isAnonymizeResponsesEnabled
       );
 

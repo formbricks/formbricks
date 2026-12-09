@@ -143,11 +143,12 @@ export class RecallNode extends DecoratorNode<ReactNode> {
 
     return (
       <span
-        className="recall-node z-30 inline-flex h-fit justify-center rounded-md bg-slate-100 text-sm whitespace-nowrap text-slate-700"
+        className="recall-node z-30 inline-flex h-fit cursor-pointer items-baseline justify-center rounded-md border border-teal-200 bg-teal-50 px-1.5 text-sm whitespace-nowrap text-slate-800"
         aria-label={`Recall: ${displayLabel}`}
         title={displayLabel}
         data-recall-id={this.__recallItem.id}>
-        @{displayLabel}
+        <span className="mr-0.5 font-serif text-teal-600">@</span>
+        {displayLabel}
       </span>
     );
   }

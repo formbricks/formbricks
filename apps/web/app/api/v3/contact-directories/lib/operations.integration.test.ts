@@ -14,7 +14,7 @@ import { getV3ContactDirectory, listV3ContactDirectories } from "./operations";
 import { ZV3ContactDirectoryListQuery } from "./schemas";
 
 /**
- * The v3 contact directory reads (ENG-7746, ADR 0070) against real PostgreSQL and SpiceDB, called the way
+ * The v3 contact directory reads (ENG-7746, ADR 0096) against real PostgreSQL and SpiceDB, called the way
  * the routes and the MCP tools call them. The API keys are projected into SpiceDB by the backfill, so
  * these also prove the Contact directories relations land and the permissions read them.
  *

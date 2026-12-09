@@ -125,7 +125,7 @@ export type TOrganizationAccessSnapshot = Readonly<
  *
  * Note the inverted direction relative to the workspace relations: the organization is the resource
  * and the API key is the subject. `contactDirectories` gates the organization's contact directories
- * themselves (ADR 0070), never their contacts.
+ * themselves (ADR 0096), never their contacts.
  */
 export const ORGANIZATION_ACCESS_RELATIONS = {
   accessControl: { read: "api_key_reader", write: "api_key_writer" },

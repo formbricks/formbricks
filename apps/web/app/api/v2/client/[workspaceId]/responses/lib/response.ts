@@ -21,6 +21,8 @@ import { withoutNotShownAnswers } from "@/lib/response/not-shown-answers";
 import { calculateTtcTotal } from "@/lib/response/utils";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { validateInputs } from "@/lib/utils/validate";
+import { recordSurveyInviteProgress } from "@/modules/survey-invites/lib/link";
+import { claimSurveyInviteForCreate } from "@/modules/survey-invites/lib/response-writes";
 import { getContact } from "./contact";
 
 export const createResponseWithQuotaEvaluation = async (
@@ -104,10 +106,21 @@ export const createResponse = async (
 
     const prismaData = buildPrismaResponseData({ ...responseInput, data }, contact, ttc, ingestFlags);
 
+    // A response through an invite link (ADR 0094): decided again under the invite's lock, tied to it,
+    // and the invite's timestamps written in this same transaction.
+    const { surveyInvite } = responseInput;
+    if (surveyInvite) {
+      if (!tx) throw new Error("A response tied to a survey invite is created inside a transaction");
+      await claimSurveyInviteForCreate(tx, surveyInvite);
+    }
+
     const responsePrisma = await prismaClient.response.create({
-      data: prismaData,
+      data: surveyInvite ? { ...prismaData, invite: { connect: { id: surveyInvite.inviteId } } } : prismaData,
       select: responseSelection,
     });
+
+    if (surveyInvite && tx)
+      await recordSurveyInviteProgress(tx, surveyInvite.inviteId, responsePrisma.finished);
 
     return buildClientResponse(responsePrisma, contact);
   } catch (error) {

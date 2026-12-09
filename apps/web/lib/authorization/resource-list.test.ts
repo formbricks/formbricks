@@ -238,7 +238,7 @@ describe("under an MCP grant that limits organization & workspace access (ENG-71
   });
 });
 
-describe("the workspaces among a set the actor holds (a contact directory's linked workspaces, ADR 0070)", () => {
+describe("the workspaces among a set the actor holds (a contact directory's linked workspaces, ADR 0096)", () => {
   const user = { type: "user", id: "user-1" } as const;
   const grantLookups = (held: string[], reached: string[]) =>
     lookupResources.mockImplementation(async ({ subject }: { subject: { objectType: string } }) => ({

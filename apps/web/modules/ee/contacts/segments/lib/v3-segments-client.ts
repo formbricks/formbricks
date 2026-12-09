@@ -2,7 +2,7 @@ import type { TSegmentWithSurveyRefs } from "@formbricks/types/segment";
 import { parseV3ApiError } from "@/modules/api/lib/v3-client";
 import { contactDirectoryContentsPath } from "../../lib/v3-contacts-client";
 
-/** A listed segment: it belongs to its directory, so the API sends no workspaceId (ADR 0070). */
+/** A listed segment: it belongs to its directory, so the API sends no workspaceId (ADR 0096). */
 type TV3SegmentItem = Omit<TSegmentWithSurveyRefs, "createdAt" | "updatedAt" | "workspaceId"> & {
   createdAt: string;
   updatedAt: string;

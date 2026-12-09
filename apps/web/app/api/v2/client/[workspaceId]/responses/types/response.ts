@@ -2,7 +2,9 @@ import { z } from "zod";
 import { type TWithCalBookings } from "@formbricks/types/cal-booking";
 import { ZId } from "@formbricks/types/common";
 import { ZResponseInput, ZResponseMarkLowQuality } from "@formbricks/types/responses";
+import { ZSurveyInviteToken } from "@formbricks/types/survey-invite";
 import { ZResponseNotShownInput } from "@formbricks/types/surveys/not-shown";
+import type { TSurveyInviteCreate } from "@/modules/survey-invites/lib/response-writes";
 
 export const ZResponseInputV2 = ZResponseInput.omit({ userId: true }).extend({
   contactId: ZId.nullish(),
@@ -11,6 +13,10 @@ export const ZResponseInputV2 = ZResponseInput.omit({ userId: true }).extend({
   markLowQuality: ZResponseMarkLowQuality.optional(),
   // The survey's not-shown record (ENG-6936), as on the v1 client create.
   notShown: ZResponseNotShownInput.optional(),
+  // The survey invite whose link the survey runs on (ADR 0094); see `ZSurveyInviteToken`.
+  inviteToken: ZSurveyInviteToken.nullish(),
 });
-// `TWithCalBookings` rides beside the parsed input, never in the schema: see `TResponseInput`.
-export type TResponseInputV2 = z.infer<typeof ZResponseInputV2> & TWithCalBookings;
+// `TWithCalBookings` rides beside the parsed input, never in the schema: see `TResponseInput`. So does the
+// invite a create is tied to, which the route sets once the gate let the token through: no input names it.
+export type TResponseInputV2 = z.infer<typeof ZResponseInputV2> &
+  TWithCalBookings & { surveyInvite?: TSurveyInviteCreate };

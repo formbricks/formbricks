@@ -14,7 +14,13 @@ import {
 import type { TWorkflowVariableGroup } from "@/modules/ee/workflows/lib/variable-picker";
 
 /** The step types the add-step menu offers (ENG-7182, ENG-7157): Logic, then Actions. */
-export type TAddableWorkflowStepType = "if_else" | "filter" | "switch" | "send_email" | "http_request";
+export type TAddableWorkflowStepType =
+  | "if_else"
+  | "filter"
+  | "switch"
+  | "send_email"
+  | "http_request"
+  | "create_invite";
 
 type TStepNode = TWorkflowDefinition["nodes"][number];
 type TPosition = { x: number; y: number };
@@ -70,6 +76,23 @@ export const createDefaultWorkflowStep = (
           body: null,
           responseMode: "wait",
           continueOnError: false,
+        },
+        ui,
+      };
+    case "create_invite":
+      // Only the survey is required (ADR 0080); the author picks it in the panel.
+      return {
+        id: createId(),
+        type: "action",
+        actionType: WORKFLOW_ACTIONS.CREATE_INVITE,
+        config: {
+          surveyId: "",
+          embeddedData: [],
+          contact: null,
+          onContactNotFound: "reject",
+          externalReference: "",
+          expiry: { type: "never" },
+          linkParameters: [],
         },
         ui,
       };

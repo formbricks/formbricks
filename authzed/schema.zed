@@ -92,7 +92,7 @@ definition organization {
 
     /**
      * API key with `organizationAccess.contactDirectories.read` — may list and read the organization's
-     * contact directories themselves (ADR 0070). Never their contacts: those follow workspace access.
+     * contact directories themselves (ADR 0096). Never their contacts: those follow workspace access.
      */
     relation api_key_contact_directory_reader: api_key
 
@@ -144,7 +144,7 @@ definition organization {
     permission manage_access: user | api_key = owner + manager + api_key_writer
 
     /**
-     * Who can list and read the organization's contact directories (ADR 0070): owners and managers,
+     * Who can list and read the organization's contact directories (ADR 0096): owners and managers,
      * as the contact directory settings require, plus API keys holding `contactDirectories.read` or
      * `.write`. Grants nothing on the contacts, attribute keys or segments inside a directory.
      */

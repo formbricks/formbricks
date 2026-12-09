@@ -1,6 +1,6 @@
 /**
  * GET /api/v3/contact-directories/{contactDirectoryId}/contacts/attribute-values — the distinct values
- * of one contact attribute in the directory (ADR 0070), for quick-filter value pickers. Read on any
+ * of one contact attribute in the directory (ADR 0096), for quick-filter value pickers. Read on any
  * workspace linked to the directory; Contacts-licence gated.
  *
  * Thin adapter: the orchestration lives in the operation, which the MCP `list_contact_attribute_values`

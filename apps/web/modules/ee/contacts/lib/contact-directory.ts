@@ -177,7 +177,7 @@ export const getWorkspacesOnDirectory = async (
 
 /**
  * The workspaces linked to `directoryId` that `userId` can read, sorted: the scope a shared segment's
- * surveys are listed in for that user, the one the directory's segment list reads (ADR 0070).
+ * surveys are listed in for that user, the one the directory's segment list reads (ADR 0096).
  */
 export const getUserReadableLinkedWorkspaceIds = async (
   userId: string,

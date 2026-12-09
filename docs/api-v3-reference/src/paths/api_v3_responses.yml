@@ -64,6 +64,14 @@ get:
         format: cuid2
       description: Optional contact scoping. Returns only responses submitted by this contact.
     - in: query
+      name: inviteId
+      schema:
+        type: string
+        format: cuid2
+      description: >-
+        Optional survey invite scoping. Returns only the response submitted through this invite, so at
+        most one. The list rows don't carry `inviteId`; the read of one response does.
+    - in: query
       name: includeTotalCount
       schema:
         type: boolean

@@ -11,7 +11,7 @@ import { resetDb } from "@/integration/reset-db";
 
 /**
  * Seeding and request helpers shared by the `contact-operations.*.integration.test.ts` files: the v3
- * single-contact operations (ENG-7746, ADR 0070) against real PostgreSQL and SpiceDB, called the way the
+ * single-contact operations (ENG-7746, ADR 0096) against real PostgreSQL and SpiceDB, called the way the
  * routes and the MCP tools call them.
  *
  * Layout: workspaces A and B share directory D (matched on email); C has directory F of its own; G has

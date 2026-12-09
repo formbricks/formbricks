@@ -2,7 +2,7 @@ type: object
 additionalProperties: false
 description: >-
   A contact directory: the shared set of contacts, attribute keys and segments that every workspace
-  linked to it uses (ADR 0070). The resource describes the directory itself and never carries its
+  linked to it uses (ADR 0096). The resource describes the directory itself and never carries its
   contacts, only how many it holds.
 required:
   - id

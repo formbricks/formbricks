@@ -17,7 +17,7 @@ import {
 import { outcomeOf } from "@/integration/dashboards-fixture";
 
 /**
- * Creating a segment through the v3 single-segment operations (ENG-7746, ADR 0070), against real PostgreSQL and SpiceDB.
+ * Creating a segment through the v3 single-segment operations (ENG-7746, ADR 0096), against real PostgreSQL and SpiceDB.
  * Seeding and helpers: `__fixtures__/segment-operations-integration.ts`.
  */
 

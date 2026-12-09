@@ -189,6 +189,7 @@
                       "surveys/link-surveys/link-settings",
                       "surveys/link-surveys/pretty-url",
                       "surveys/link-surveys/personal-links",
+                      "surveys/link-surveys/invite-links",
                       "surveys/link-surveys/single-use-links",
                       "surveys/link-surveys/source-tracking",
                       "surveys/link-surveys/start-at-block",
@@ -346,7 +347,11 @@
               {
                 "group": "Triggers",
                 "icon": "bolt",
-                "pages": ["workflows/response-completed", "workflows/webhook-trigger"]
+                "pages": [
+                  "workflows/response-completed",
+                  "workflows/webhook-trigger",
+                  "workflows/schedule-trigger"
+                ]
               },
               {
                 "group": "Logic",
@@ -356,7 +361,7 @@
               {
                 "group": "Actions",
                 "icon": "play",
-                "pages": ["workflows/send-email", "workflows/http-request"]
+                "pages": ["workflows/send-email", "workflows/http-request", "workflows/create-invite"]
               }
             ]
           },
@@ -421,7 +426,8 @@
                       "self-hosting/upgrade/versions/valkey-9",
                       "self-hosting/upgrade/versions/cube-memory",
                       "self-hosting/upgrade/versions/helm-bundled-database",
-                      "self-hosting/upgrade/versions/6.3-security-hardening"
+                      "self-hosting/upgrade/versions/6.3-security-hardening",
+                      "self-hosting/upgrade/versions/6.3-workflows"
                     ]
                   },
                   {

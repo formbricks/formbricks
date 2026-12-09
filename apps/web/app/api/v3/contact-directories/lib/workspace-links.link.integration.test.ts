@@ -28,7 +28,7 @@ import { createV3ContactDirectory } from "./operations";
 import { ZV3CreateContactDirectoryBody } from "./schemas";
 
 /**
- * Linking a workspace through v3, and who may link and unlink (ENG-7746, ADR 0063, ADR 0070).
+ * Linking a workspace through v3, and who may link and unlink (ENG-7746, ADR 0063, ADR 0096).
  *
  * Against real PostgreSQL and SpiceDB, called the way the routes and the MCP tools call them. The rules are
  * the contact directory service's; these prove the v3 layer asks for Contact directories write plus manage

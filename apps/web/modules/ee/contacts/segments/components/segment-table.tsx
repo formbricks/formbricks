@@ -28,7 +28,7 @@ interface SegmentTableProps {
   isContactsEnabled: boolean;
   isReadOnly: boolean;
   workspaceId: string;
-  /** The workspace's contact directory, whose shared segments the table lists (ADR 0070). */
+  /** The workspace's contact directory, whose shared segments the table lists (ADR 0096). */
   contactDirectoryId: string;
 }
 

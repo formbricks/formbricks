@@ -32,6 +32,12 @@ const SPEC_CATALOGUE = {
     scopeFamily: "surveys",
     levels: ["none", "read", "write"],
   },
+  invites: {
+    name: "Invites",
+    category: "surveys",
+    scopeFamily: "surveys",
+    levels: ["none", "read", "write"],
+  },
   responses: {
     name: "Responses",
     category: "responses",
@@ -112,7 +118,7 @@ const SPEC_CATALOGUE = {
     scopeFamily: "organization",
     levels: ["none", "read"],
   },
-  // ENG-7746 (ADR 0070): the contact directories themselves, the first organization permission with a write.
+  // ENG-7746 (ADR 0096): the contact directories themselves, the first organization permission with a write.
   contactDirectories: {
     name: "Contact directories",
     category: "organization",

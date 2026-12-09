@@ -16,7 +16,7 @@ import { resetDb } from "@/integration/reset-db";
 
 /**
  * The contents of a contact directory, read through `/api/v3/contact-directories/{id}/…` (ENG-7746,
- * ADR 0070), against real PostgreSQL and SpiceDB, called the way the routes and the MCP tools call
+ * ADR 0096), against real PostgreSQL and SpiceDB, called the way the routes and the MCP tools call
  * them. Contents follow workspace permissions: read on any workspace linked to the directory reads
  * them; the organization-level Contact directories permission reads none of them.
  *

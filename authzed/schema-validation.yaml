@@ -387,7 +387,7 @@ assertions:
     - team:product#read@api_key:org_writer_key
     - team:product#manage@api_key:org_writer_key
     - team:product#delete@api_key:org_writer_key
-    # ADR 0070: Contact directories access reads (read or write) and manages (write) the
+    # ADR 0096: Contact directories access reads (read or write) and manages (write) the
     # organization's contact directories, as owners and managers do.
     - organization:acme#read_contact_directories@user:olivia
     - organization:acme#read_contact_directories@user:mark
@@ -653,7 +653,7 @@ assertions:
     # because `read_access` gained org-page gates and its api_key arm is granted by the
     # `api_key_reader`/`api_key_writer` relations on the organization, which ci_reader lacks.
     - organization:acme#read_access@api_key:ci_reader
-    # ADR 0070: the two organization permissions stay apart, and neither reaches contents. Contact
+    # ADR 0096: the two organization permissions stay apart, and neither reaches contents. Contact
     # directories access gives no access control, no workspace and no survey; access control and
     # workspace keys give no contact directory; reading never manages.
     - organization:acme#manage_contact_directories@api_key:dir_reader_key
@@ -814,7 +814,7 @@ validation:
   organization:acme#manage_api_keys:
     - "[user:mark] is <organization:acme#manager>"
     - "[user:olivia] is <organization:acme#owner>"
-  # ADR 0070: exact, so a widening of who manages or reads contact directories shows up as a diff.
+  # ADR 0096: exact, so a widening of who manages or reads contact directories shows up as a diff.
   organization:acme#read_contact_directories:
     - "[api_key:dir_reader_key] is <organization:acme#api_key_contact_directory_reader>"
     - "[api_key:dir_writer_key] is <organization:acme#api_key_contact_directory_writer>"

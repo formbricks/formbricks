@@ -24,7 +24,7 @@ import type { TV3UnlinkContactDirectoryWorkspaceQuery } from "./schemas";
 import { resolveV3TargetedSurveysViewer } from "./targeted-surveys-viewer";
 
 /**
- * The v3 operations on a contact directory's workspaces (ADR 0063, ADR 0070): link one, unlink one, and
+ * The v3 operations on a contact directory's workspaces (ADR 0063, ADR 0096): link one, unlink one, and
  * list the surveys an unlink would cut off. Authorized as the directory operations are
  * (`operation-shared.ts`), plus manage on the workspace a link or unlink names.
  */
@@ -59,7 +59,7 @@ type TWorkspaceLinkParams = TV3ContactDirectoryOperationContext & {
  * `PUT /api/v3/contact-directories/{contactDirectoryId}/workspaces/{workspaceId}` → 200 `{ data }`: links
  * the workspace, leaving the directory's other workspaces linked, and answers the directory. Needs
  * Contact directories write and manage on the workspace, and access already covering the directory's
- * contents (ENG-7746, ADR 0070), checked under the directory's lock: write on one of its workspaces, or,
+ * contents (ENG-7746, ADR 0096), checked under the directory's lock: write on one of its workspaces, or,
  * for a directory with none that still holds contents, organization manage for a session or MCP grant and
  * write on every workspace of the organization for an API key. A workspace that uses another directory, an archived
  * directory and a workspace bringing contacts that would merge are the service's 409s; linking a

@@ -3,6 +3,7 @@ import { createCacheKey } from "@formbricks/cache";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { cache } from "@/lib/cache";
+import { loggableError } from "@/lib/utils/loggable-error";
 
 /**
  * Which cached environment states a kit change reaches (ENG-7662). A leaf module, so the custom CSS service
@@ -63,6 +64,9 @@ export const invalidateBrandKitCaches = async (brandKitId: string): Promise<void
       }
     }
   } catch (error) {
-    logger.warn({ error, brandKitId }, "Could not invalidate the workspace states after a brand kit change");
+    logger.warn(
+      { err: loggableError(error), brandKitId },
+      "Could not invalidate the workspace states after a brand kit change"
+    );
   }
 };

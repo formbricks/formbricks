@@ -244,6 +244,13 @@ const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
   unlink_workspace_from_contact_directory: ["organization:write", "surveys:write"],
   get_team_dashboard_limits: ["organization:read"],
   get_dashboard_viewer_access: ["organization:read"],
+  // ENG-7789: survey invites, on the surveys family (Invites permission).
+  list_survey_invites: ["surveys:read"],
+  get_survey_invite: ["surveys:read"],
+  create_survey_invites: ["surveys:write"],
+  update_survey_invite: ["surveys:write"],
+  revoke_survey_invite: ["surveys:write"],
+  delete_survey_invite: ["surveys:write"],
   // ENG-7674: new tools on the existing Survey styling permission (surveys family).
   list_brand_kits: ["surveys:read"],
   get_brand_kit: ["surveys:read"],
@@ -306,6 +313,7 @@ const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
       "surveys:read",
       "creatives:read",
       "surveyStyling:read",
+      "invites:read",
       "responses:read",
       "tags:read",
       "workflows:read",
@@ -451,6 +459,12 @@ const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
   unlink_workspace_from_contact_directory: ["contactDirectories:write", "surveys:write"],
   get_team_dashboard_limits: ["accessSettings:read"],
   get_dashboard_viewer_access: ["accessSettings:read"],
+  list_survey_invites: ["invites:read"],
+  get_survey_invite: ["invites:read"],
+  create_survey_invites: ["invites:write"],
+  update_survey_invite: ["invites:write"],
+  revoke_survey_invite: ["invites:write"],
+  delete_survey_invite: ["invites:write"],
   list_brand_kits: ["surveyStyling:read"],
   get_brand_kit: ["surveyStyling:read"],
   create_brand_kit: ["surveyStyling:write"],
@@ -528,6 +542,7 @@ const loadRegistrations = async () => {
   (await import("./member-attributes")).registerMemberAttributeTools(server);
   (await import("./contact-directories")).registerContactDirectoryTools(server);
   (await import("./access-settings")).registerAccessSettingsTools(server);
+  (await import("./invites")).registerSurveyInviteTools(server);
   (await import("./brand-kits")).registerBrandKitTools(server);
   return registrations;
 };

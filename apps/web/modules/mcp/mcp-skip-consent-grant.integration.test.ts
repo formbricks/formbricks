@@ -145,6 +145,7 @@ describe("a skipConsent client", () => {
       surveys: "read",
       creatives: "read",
       surveyStyling: "read",
+      invites: "read",
       responses: "write",
     });
   });

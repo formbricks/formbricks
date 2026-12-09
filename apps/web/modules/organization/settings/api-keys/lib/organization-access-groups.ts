@@ -6,7 +6,7 @@ import {
 
 /**
  * The organization-level permissions the API key settings offer, in the order they are shown: Access
- * control (members and teams) and Contact directories (the directories themselves, ADR 0070). Pure, so
+ * control (members and teams) and Contact directories (the directories themselves, ADR 0096). Pure, so
  * the add and view dialogs render one rule.
  */
 export const ORGANIZATION_ACCESS_GROUPS = [

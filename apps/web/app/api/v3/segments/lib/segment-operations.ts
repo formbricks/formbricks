@@ -48,7 +48,7 @@ import type { TV3CreateSegmentBody, TV3PatchSegmentBody } from "./write-schemas"
 
 /**
  * The v3 single-segment operations (ENG-7746): read, create, update and delete a shared segment of a
- * contact directory (ADR 0070). The REST routes and the MCP tools both call them, so every outcome is a
+ * contact directory (ADR 0096). The REST routes and the MCP tools both call them, so every outcome is a
  * `Response`.
  *
  * Order, for every operation: the directory-contents gate (`requireV3ContactDirectoryContents`: read or

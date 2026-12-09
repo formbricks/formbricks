@@ -13,7 +13,7 @@ import { resetDb } from "@/integration/reset-db";
 
 /**
  * Seeding and request helpers shared by the `bulk-operations.*.integration.test.ts` files:
- * `PUT /api/v3/contact-directories/{id}/contacts/bulk` (ENG-7746, ADR 0070) against real PostgreSQL and
+ * `PUT /api/v3/contact-directories/{id}/contacts/bulk` (ENG-7746, ADR 0096) against real PostgreSQL and
  * SpiceDB, called the way the route and the MCP tool call it.
  *
  * Layout: workspaces A and B share directory D (matched on email); C has directory F of its own, used by

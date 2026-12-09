@@ -16,7 +16,7 @@ import { type TDirectorySave, saveContactDirectory } from "./directory-save";
 import type { TClient } from "./directory-workspaces";
 
 /**
- * A contact directory's workspaces, one at a time (ADR 0063, ADR 0070): link one, unlink one, and the
+ * A contact directory's workspaces, one at a time (ADR 0063, ADR 0096): link one, unlink one, and the
  * surveys an unlink would cut off. Every change is a save of the directory (`saveContactDirectory`), under
  * its lock.
  */
@@ -222,7 +222,7 @@ const organizationWorkspaceIds = async (tx: TClient, organizationId: string): Pr
  * 0064). Linking a workspace the directory already has changes nothing.
  *
  * The link gives write on the directory's contents through the new workspace, so it is taken only from a
- * caller whose `access` already covers them (ENG-7746, ADR 0070, {@link assertMayLinkInto}): write on one
+ * caller whose `access` already covers them (ENG-7746, ADR 0096, {@link assertMayLinkInto}): write on one
  * of the directory's workspaces, or, for a directory with none that still holds contacts, custom keys or
  * shared segments (unlinking and archiving keep them, ADR 0063), access covering the whole organization.
  * Only a truly empty directory takes it from anyone allowed to link. The decision reads the directory as

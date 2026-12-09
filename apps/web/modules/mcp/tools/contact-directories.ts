@@ -55,7 +55,7 @@ import {
 } from "./tool-context";
 
 /**
- * MCP tools over the v3 contact directory operations (ENG-7746, ADR 0070): an agent can see how an
+ * MCP tools over the v3 contact directory operations (ENG-7746, ADR 0096): an agent can see how an
  * organization's contacts are organized (which directories exist, which workspaces share each one, how
  * many contacts each holds), and create, rename, archive and restore directories, but never reads or
  * changes a contact through them. There is no delete tool, and no directory has a delete (ADR 0064).

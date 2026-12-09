@@ -8,5 +8,7 @@
 export interface TWorkflowRunContext {
   payload?: Record<string, unknown>;
   response?: { data: Record<string, unknown> };
+  /** A Schedule run's scheduled time and that day's date (ADR 0086), from the firing. */
+  schedule?: { scheduledAt: string; date: string };
   steps: Record<string, Record<string, unknown>>;
 }

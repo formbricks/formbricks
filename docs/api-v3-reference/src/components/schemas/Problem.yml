@@ -69,6 +69,7 @@ properties:
       - dashboards_plan_required
       - forbidden
       - internal_server_error
+      - invalid_invite_state
       - invalid_workflow_state
       - member_attribute_key_in_use
       - member_attributes_plan_required
@@ -80,6 +81,7 @@ properties:
       - segment_title_taken
       - service_unavailable
       - stored_survey_invalid
+      - survey_archived
       - survey_has_linked_creatives
       - survey_not_workspace_visible
       - too_many_requests

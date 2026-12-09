@@ -9,6 +9,7 @@ import { sanitizeThemeStyling } from "@formbricks/types/styling-values";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 import type { TAuthorizationActor } from "@/lib/authorization";
 import { cache } from "@/lib/cache";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { toDeliveredCustomCss } from "@/modules/custom-css/lib/delivery";
 import { parseStoredCustomCss } from "@/modules/custom-css/lib/service";
 import { listUsableBrandKits } from "./authorization";
@@ -158,7 +159,10 @@ export const setWorkspaceDefaultBrandKit = async (
     if (!result.ok)
       logger.warn({ workspaceId }, "Could not invalidate the workspace state after a kit change");
   } catch (error) {
-    logger.warn({ error, workspaceId }, "Could not invalidate the workspace state after a kit change");
+    logger.warn(
+      { err: loggableError(error), workspaceId },
+      "Could not invalidate the workspace state after a kit change"
+    );
   }
 
   return { organizationId: workspace.organizationId, previousBrandKitId: workspace.defaultBrandKitId };

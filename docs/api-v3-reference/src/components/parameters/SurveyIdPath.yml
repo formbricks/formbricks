@@ -1,0 +1,7 @@
+in: path
+name: surveyId
+required: true
+schema:
+  type: string
+  format: cuid2
+description: Survey identifier. A survey the caller can't see answers **403**, whether or not it exists.

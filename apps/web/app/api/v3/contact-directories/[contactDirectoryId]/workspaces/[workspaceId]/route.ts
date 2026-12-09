@@ -1,6 +1,6 @@
 /**
  * /api/v3/contact-directories/{contactDirectoryId}/workspaces/{workspaceId} — link (PUT) and unlink
- * (DELETE) one workspace of a contact directory (ADR 0070). Both need Contact directories write and
+ * (DELETE) one workspace of a contact directory (ADR 0096). Both need Contact directories write and
  * manage on the workspace; an unknown directory or workspace, or one the caller can't reach, answers 403.
  * Unlinking only clears the link (ADR 0063), and needs `?targetedSurveys=pause|keep` while surveys of the
  * workspace target the directory.

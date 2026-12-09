@@ -18,7 +18,8 @@ import { ElementFormInput } from "@/modules/survey/components/element-form-input
 import { MatrixSortableItem } from "@/modules/survey/editor/components/matrix-sortable-item";
 import { type TSetOptionHidden } from "@/modules/survey/editor/components/option-hide-button";
 import { NO_ELEMENT_LOCK, TElementLock } from "@/modules/survey/editor/lib/published-lock";
-import { type TUse, findOptionUse } from "@/modules/survey/editor/lib/utils";
+import { findOptionUse } from "@/modules/survey/editor/lib/utils";
+import type { TUse } from "@/modules/survey/lib/field-use";
 import { Button } from "@/modules/ui/components/button";
 import { Label } from "@/modules/ui/components/label";
 import { isLabelValidForAllLanguages } from "../lib/validation";

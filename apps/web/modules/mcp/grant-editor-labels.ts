@@ -30,6 +30,7 @@ const PERMISSION_LABELS: Record<TMcpPermission, (t: TTranslate) => string> = {
   surveys: (t) => t("auth.oauth.grant.permissions.surveys"),
   creatives: (t) => t("auth.oauth.grant.permissions.creatives"),
   surveyStyling: (t) => t("auth.oauth.grant.permissions.survey_styling"),
+  invites: (t) => t("auth.oauth.grant.permissions.invites"),
   responses: (t) => t("auth.oauth.grant.permissions.responses"),
   tags: (t) => t("auth.oauth.grant.permissions.tags"),
   workflows: (t) => t("auth.oauth.grant.permissions.workflows"),
@@ -65,6 +66,18 @@ export const getMcpAccessLevelLabel = (level: Exclude<TMcpCategoryLevel, "mixed"
 /** A category's level on Authorized apps' summary: "Custom" where its permissions differ. */
 export const getMcpCategoryLevelLabel = (level: TMcpCategoryLevel, t: TTranslate): string =>
   level === "mixed" ? t("auth.oauth.grant.levels.custom") : getMcpAccessLevelLabel(level, t);
+
+/**
+ * What a permission's toggle says beside its dependency hints, where the level changes what its tools
+ * return: Invites at Read gets every invite without its link (ADR 0077).
+ */
+const PERMISSION_NOTES: Partial<Record<TMcpPermission, (t: TTranslate) => string>> = {
+  invites: (t) => t("auth.oauth.grant.permission_notes.invites"),
+};
+
+/** "Invite links are shown only with Write.", the note under a permission, or null when it has none. */
+export const getMcpPermissionNote = (permission: TMcpPermission, t: TTranslate): string | null =>
+  PERMISSION_NOTES[permission]?.(t) ?? null;
 
 /** "Needs Feedback records: Read.", the hint next to a permission that needs another one. */
 export const getMcpDependencyHint = (requirement: TMcpPermissionRequirement, t: TTranslate): string =>

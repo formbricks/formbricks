@@ -57,7 +57,7 @@ const toContactRow = (
 
 interface ContactDataViewProps {
   workspaceId: string;
-  /** The workspace's contact directory, whose contents the table reads (ADR 0070). */
+  /** The workspace's contact directory, whose contents the table reads (ADR 0096). */
   contactDirectoryId: string;
   contactAttributeKeys: TContactAttributeKey[];
   itemsPerPage: number;
