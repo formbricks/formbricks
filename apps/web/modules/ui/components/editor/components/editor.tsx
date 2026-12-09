@@ -24,6 +24,7 @@ import { $unwrapSingleCellTable } from "../lib/single-cell-table";
 import "../styles-editor-frontend.css";
 import "../styles-editor.css";
 import { PlaygroundAutoLinkPlugin as AutoLinkPlugin } from "./auto-link-plugin";
+import { ButtonLinkNode } from "./button-link-node";
 import { CharacterLimitFooter } from "./character-limit-footer";
 import { ChipClickPlugin } from "./chip-click-plugin";
 import { EditorContentChecker } from "./editor-content-checker";
@@ -78,6 +79,11 @@ export type TextEditorProps = {
    * works without a selection: the author types the link's text in the popover.
    */
   readonly linkTargets?: TEditorLinkTargets;
+  /**
+   * Offer "Show as button" in the link popover, for an email body the server sends links of as buttons
+   * (ENG-7920). A stored button loads as one in every editor; only this switch is opt-in.
+   */
+  readonly allowLinkButtons?: boolean;
   readonly fallbacks?: { [id: string]: string };
   readonly addFallback?: () => void;
   /** Focus the editor when it mounts (Lexical's AutoFocusPlugin), e.g. the empty headline of a question the user just added. */
@@ -127,6 +133,7 @@ const editorConfig = {
     TableRowNode,
     AutoLinkNode,
     LinkNode,
+    ButtonLinkNode,
     RecallNode,
   ],
 };
@@ -265,6 +272,7 @@ export const Editor = (props: TextEditorProps) => {
                 setOpen={setShowLinkEditor}
                 isWebAddressAllowed={props.isExternalUrlsAllowed ?? false}
                 linkTargets={props.linkTargets}
+                allowLinkButtons={props.allowLinkButtons}
               />
               <MarkdownShortcutPlugin
                 transformers={

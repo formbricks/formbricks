@@ -106,7 +106,7 @@ export const resolveEmailStyle = (
     canvasTextColor,
     logoUrl: getLogoUrl(kit),
     // Stored sanitized; run through the body's link rule again so its links wear Brand.
-    footerHtml: email.footer ? sanitizeEmailHtml(email.footer, { brandColor }) || null : null,
+    footerHtml: email.footer ? sanitizeEmailHtml(email.footer, { brandColor, brandTextColor }) || null : null,
     showFormbricksBranding,
   };
 };

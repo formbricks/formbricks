@@ -17,7 +17,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/modules/ui/components/select";
+import { Switch } from "@/modules/ui/components/switch";
 import { focusOnOpen } from "@/modules/ui/lib/focus-on-open";
+import { $isSelectionInButtonLink, $setSelectedLinksShownAsButton } from "../lib/button-link";
 import { $insertLinkAtCursor } from "../lib/insert-link";
 import { isMailtoUrl, isValidEditorLinkUrl } from "../lib/link-url";
 import type { TEditorLinkTargets } from "./editor";
@@ -48,35 +50,42 @@ interface LinkEditorProps {
   /** Whether a typed web address may be the target. */
   readonly isWebAddressAllowed: boolean;
   readonly linkTargets?: TEditorLinkTargets;
+  /** Offer "Show as button": the link is sent as a button (`<a data-button>`). */
+  readonly allowLinkButtons?: boolean;
 }
 
-/** The URL of the link the selection is in, or null when it is in none. */
-const readSelectedLinkUrl = (editor: LexicalEditor): { url: string | null; hasSelectedText: boolean } =>
+/** The URL of the link the selection is in, or null when it is in none, and whether it is a button. */
+const readSelectedLinkUrl = (
+  editor: LexicalEditor
+): { url: string | null; hasSelectedText: boolean; isButton: boolean } =>
   editor.getEditorState().read(() => {
     const selection = $getSelection();
-    if (!$isRangeSelection(selection)) return { url: null, hasSelectedText: false };
+    if (!$isRangeSelection(selection)) return { url: null, hasSelectedText: false, isButton: false };
     const node = getSelectedNode(selection);
     const parent = node.getParent();
     let url: string | null = null;
     if ($isLinkNode(parent)) url = parent.getURL();
     else if ($isLinkNode(node)) url = node.getURL();
-    return { url, hasSelectedText: !selection.isCollapsed() };
+    return { url, hasSelectedText: !selection.isCollapsed(), isButton: $isSelectionInButtonLink() };
   });
 
 /**
  * Links the selection to `url`, or, when nothing was selected (`text` given), inserts a new link with
- * that text at the cursor.
+ * that text at the cursor. `asButton` (where the editor offers buttons) shows the link as a button or as
+ * a plain link; without it a link keeps the kind it has.
  */
 const applyLink = (
   editor: LexicalEditor,
   url: string,
   attributes: { target: string | null; rel: string | null; title: string | null },
-  text: string | null
+  text: string | null,
+  asButton?: boolean
 ): void => {
   if (text === null) {
     editor.dispatchCommand(TOGGLE_LINK_COMMAND, { url, ...attributes });
+    if (asButton !== undefined) editor.update(() => $setSelectedLinksShownAsButton(asButton));
   } else {
-    editor.update(() => $insertLinkAtCursor(text, url, attributes));
+    editor.update(() => $insertLinkAtCursor(text, url, attributes, { asButton }));
   }
 };
 
@@ -135,7 +144,34 @@ const LinkTargetFields = ({
   );
 };
 
-const LinkEditorContent = ({ editor, open, setOpen, isWebAddressAllowed, linkTargets }: LinkEditorProps) => {
+/** The "Show as button" switch, where the editor offers buttons. */
+const ShowAsButtonField = ({
+  isOffered,
+  checked,
+  onCheckedChange,
+}: {
+  readonly isOffered: boolean;
+  readonly checked: boolean;
+  readonly onCheckedChange: (checked: boolean) => void;
+}) => {
+  const { t } = useTranslation();
+  if (!isOffered) return null;
+  return (
+    <div className="flex items-center gap-2">
+      <Switch id="editor-link-as-button" checked={checked} onCheckedChange={onCheckedChange} />
+      <Label htmlFor="editor-link-as-button">{t("workspace.surveys.edit.link_show_as_button")}</Label>
+    </div>
+  );
+};
+
+const LinkEditorContent = ({
+  editor,
+  open,
+  setOpen,
+  isWebAddressAllowed,
+  linkTargets,
+  allowLinkButtons = false,
+}: LinkEditorProps) => {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [linkUrl, setLinkUrl] = useState("");
   const [error, setError] = useState("");
@@ -143,6 +179,7 @@ const LinkEditorContent = ({ editor, open, setOpen, isWebAddressAllowed, linkTar
   const [target, setTarget] = useState(WEB_ADDRESS);
   const [linkText, setLinkText] = useState("");
   const [needsText, setNeedsText] = useState(false);
+  const [isButton, setIsButton] = useState(false);
   const { t } = useTranslation();
   const targetOptions = linkTargets?.options ?? [];
   useEffect(() => {
@@ -154,6 +191,7 @@ const LinkEditorContent = ({ editor, open, setOpen, isWebAddressAllowed, linkTar
       setLinkUrl(initialTarget === WEB_ADDRESS && selected.url ? selected.url : "https://");
       setNeedsText(selected.url === null && !selected.hasSelectedText);
       setLinkText("");
+      setIsButton(selected.isButton);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- read once per opening; the targets are fixed while it is open
   }, [open, editor]);
@@ -162,6 +200,8 @@ const LinkEditorContent = ({ editor, open, setOpen, isWebAddressAllowed, linkTar
 
   // The text of a new link; null when the link goes on the selection.
   const newLinkText = needsText ? linkText : null;
+  // Only an editor that offers buttons changes a link's kind.
+  const asButton = allowLinkButtons ? isButton : undefined;
 
   /** A link to one of the targets: its url as given, named in its title. */
   const handleTargetSubmit = () => {
@@ -171,7 +211,8 @@ const LinkEditorContent = ({ editor, open, setOpen, isWebAddressAllowed, linkTar
       editor,
       option.url,
       { target: "_blank", rel: "noopener noreferrer", title: option.label },
-      newLinkText
+      newLinkText,
+      asButton
     );
     setOpen(false);
   };
@@ -194,7 +235,7 @@ const LinkEditorContent = ({ editor, open, setOpen, isWebAddressAllowed, linkTar
       const linkAttributes = isMailtoUrl(linkUrl)
         ? { target: null, rel: null, title: null }
         : { target: "_blank", rel: "noopener noreferrer", title: null };
-      applyLink(editor, linkUrl, linkAttributes, newLinkText);
+      applyLink(editor, linkUrl, linkAttributes, newLinkText, asButton);
       setOpen(false);
     }
   };
@@ -278,6 +319,11 @@ const LinkEditorContent = ({ editor, open, setOpen, isWebAddressAllowed, linkTar
               onTargetChange={setTarget}
             />
             {isWebAddress && isWebAddressAllowed ? urlInput : null}
+            <ShowAsButtonField
+              isOffered={allowLinkButtons}
+              checked={isButton}
+              onCheckedChange={setIsButton}
+            />
             <div className="flex justify-end gap-2">
               <Button type="button" variant="secondary" size="sm" onClick={() => setOpen(false)}>
                 {t("common.cancel")}
@@ -289,15 +335,22 @@ const LinkEditorContent = ({ editor, open, setOpen, isWebAddressAllowed, linkTar
           </form>
         ) : (
           <form
-            className="flex gap-2"
+            className="flex flex-col gap-3"
             onSubmit={(e) => {
               e.preventDefault();
               submitIfValid();
             }}>
-            {urlInput}
-            <Button type="submit" className="h-9">
-              {t("common.save")}
-            </Button>
+            <div className="flex gap-2">
+              {urlInput}
+              <Button type="submit" className="h-9">
+                {t("common.save")}
+              </Button>
+            </div>
+            <ShowAsButtonField
+              isOffered={allowLinkButtons}
+              checked={isButton}
+              onCheckedChange={setIsButton}
+            />
           </form>
         )}
         {error && <p className="mt-1 text-sm text-red-500">{error}</p>}
