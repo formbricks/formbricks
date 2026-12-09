@@ -1,5 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { getPublishedLockViolations } from "@formbricks/types/surveys/published-lock";
+import {
+  getDateFormatLockViolations,
+  getPublishedLockViolations,
+} from "@formbricks/types/surveys/published-lock";
 import { getElementLock, isDateFormatLocked } from "./published-lock";
 
 const choice = (id: string, text: string, code?: string) => ({ id, label: { default: text }, code });
@@ -156,5 +159,19 @@ describe("isDateFormatLocked", () => {
 
   test("leaves the order of a question converted to a date editable", () => {
     expect(isDateFormatLocked(survey("draft", [element({ id: "q-date" })]), "q-date", 2)).toBe(false);
+  });
+
+  // The editor disables the order exactly where the server would refuse a changed one (CODING_STANDARDS
+  // "Quality Checklist": a rule enforced in two places is kept equal by a test).
+  test.each([
+    ["a saved date question", [dateElement]],
+    ["a question converted to a date", [element({ id: "q-date" })]],
+    ["a date question added since the last save", []],
+  ])("locks the order of %s exactly when the server refuses changing it", (_case, storedElements) => {
+    const stored = survey("inProgress", storedElements);
+    const reordered = survey("inProgress", [{ ...dateElement, format: "y-M-d" }]);
+    expect(isDateFormatLocked(stored, "q-date", 1)).toBe(
+      getDateFormatLockViolations(stored, reordered).length > 0
+    );
   });
 });
