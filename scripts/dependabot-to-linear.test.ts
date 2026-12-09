@@ -234,9 +234,7 @@ describe("hold marker", () => {
   test("the comment names the branch, the versions, the range and the upstream severity", () => {
     const hold = releaseLineHold(alert(), releaseLine);
     const body = holdComment(alert(), hold);
-    expect(body.startsWith("Fixed on main, still open on release/6.2 (latest release 6.2.7).")).toBe(
-      true
-    );
+    expect(body.startsWith("Fixed on main, still open on release/6.2 (latest release 6.2.7).")).toBe(true);
     expect(body).toContain("`cross-spawn` `7.0.6`");
     expect(body).toContain("`>= 7.0.0, < 7.1.0` (patched in 7.1.0)");
     expect(body).toContain("**critical**");
