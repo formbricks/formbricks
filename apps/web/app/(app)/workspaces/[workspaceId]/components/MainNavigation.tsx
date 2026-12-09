@@ -63,6 +63,8 @@ interface NavigationProps {
   isDevelopment: boolean;
   membershipRole?: TOrganizationRole;
   organizationWorkspacesLimit: number;
+  // Cloud Pro (ENG-7576): at the workspace limit, lead to Billing › Workspaces to add one.
+  addWorkspaceHref?: string;
   isNoLicense: boolean;
   isAccessControlAllowed: boolean;
   responseCount: number;
@@ -144,6 +146,7 @@ export const MainNavigation = ({
   isFormbricksCloud,
   isDevelopment,
   organizationWorkspacesLimit,
+  addWorkspaceHref,
   isNoLicense,
   isAccessControlAllowed,
   responseCount,
@@ -635,6 +638,7 @@ export const MainNavigation = ({
           isFormbricksCloud={isFormbricksCloud}
           isOwnerOrManager={isOwnerOrManager}
           showLiteLicenseTip={!isFormbricksCloud && isNoLicense}
+          addWorkspaceHref={addWorkspaceHref}
         />
       )}
       {openCreateWorkspaceModal && (

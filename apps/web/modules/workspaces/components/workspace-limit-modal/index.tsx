@@ -7,7 +7,10 @@ import { capturePostHogClientEvent, capturePostHogClientEventWhenReady } from "@
 import { LiteLicenseTip } from "@/modules/ee/license-check/components/lite-license-tip";
 import { Button } from "@/modules/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/modules/ui/components/dialog";
-import { getUpsellAction } from "@/modules/upsell/lib/upsell";
+import {
+  type TWorkspaceLimitAction,
+  getWorkspaceLimitAction,
+} from "@/modules/workspaces/lib/workspace-limit-action";
 
 interface WorkspaceLimitModalProps {
   open: boolean;
@@ -18,6 +21,8 @@ interface WorkspaceLimitModalProps {
   isOwnerOrManager: boolean;
   // Self-hosted without an active license: the extra workspace comes with the free Lite license.
   showLiteLicenseTip: boolean;
+  // Cloud Pro (ENG-7576): one more workspace can be added on Billing, so lead there instead of upselling.
+  addWorkspaceHref?: string;
 }
 
 /** The analytics name of this offer: the workspace limit is a limit, not a feature of the access map. */
@@ -28,9 +33,20 @@ const WorkspaceLimitUpsell = ({
   organizationId,
   isFormbricksCloud,
   isOwnerOrManager,
+  addWorkspaceHref,
 }: Readonly<Omit<WorkspaceLimitModalProps, "open" | "setOpen" | "showLiteLicenseTip">>) => {
   const { t } = useTranslation();
-  const action = getUpsellAction({ organizationId, isFormbricksCloud, isOwnerOrManager });
+  const action = getWorkspaceLimitAction({
+    organizationId,
+    isFormbricksCloud,
+    isOwnerOrManager,
+    addWorkspaceHref,
+  });
+  const buttonText: Record<Exclude<TWorkspaceLimitAction["type"], "ask-owner-or-manager">, string> = {
+    "add-workspace": t("common.add_a_workspace"),
+    "upgrade-to-pro": t("common.upgrade_to_pro"),
+    "get-pro-license": t("common.get_a_pro_license"),
+  };
 
   useEffect(
     () => capturePostHogClientEventWhenReady("upgrade_prompt_viewed", { feature: WORKSPACE_LIMIT_UPSELL }),
@@ -39,9 +55,15 @@ const WorkspaceLimitUpsell = ({
 
   return (
     <div className="flex flex-col gap-4">
-      <DialogTitle>{t("common.unlock_more_workspaces_with_a_higher_plan")}</DialogTitle>
+      <DialogTitle>
+        {addWorkspaceHref
+          ? t("common.all_workspaces_on_your_plan_are_used")
+          : t("common.unlock_more_workspaces_with_a_higher_plan")}
+      </DialogTitle>
       <DialogDescription>
-        {t("common.you_have_reached_your_limit_of_workspace_limit", { workspaceLimit })}
+        {addWorkspaceHref
+          ? t("common.add_a_workspace_on_billing_description")
+          : t("common.you_have_reached_your_limit_of_workspace_limit", { workspaceLimit })}
       </DialogDescription>
       {action.type === "ask-owner-or-manager" ? (
         <p className="text-sm text-slate-500">{t("common.ask_an_owner_or_manager_to_upgrade")}</p>
@@ -52,7 +74,7 @@ const WorkspaceLimitUpsell = ({
             onClick={() =>
               capturePostHogClientEvent("upgrade_cta_clicked", { feature: WORKSPACE_LIMIT_UPSELL })
             }>
-            {action.type === "upgrade-to-pro" ? t("common.upgrade_to_pro") : t("common.get_a_pro_license")}
+            {buttonText[action.type]}
           </Link>
         </Button>
       )}
@@ -60,7 +82,7 @@ const WorkspaceLimitUpsell = ({
   );
 };
 
-/** Shown when a new workspace would pass the organization's limit: the one way to more is the plan page. */
+/** Shown when a new workspace would pass the organization's limit: it leads to Billing or the plan page. */
 export const WorkspaceLimitModal = ({
   open,
   setOpen,
@@ -69,6 +91,7 @@ export const WorkspaceLimitModal = ({
   isFormbricksCloud,
   isOwnerOrManager,
   showLiteLicenseTip,
+  addWorkspaceHref,
 }: Readonly<WorkspaceLimitModalProps>) => {
   const { t } = useTranslation();
   const liteTitle = t("common.add_workspace_lite_license_title");
@@ -91,6 +114,7 @@ export const WorkspaceLimitModal = ({
             organizationId={organizationId}
             isFormbricksCloud={isFormbricksCloud}
             isOwnerOrManager={isOwnerOrManager}
+            addWorkspaceHref={addWorkspaceHref}
           />
         )}
       </DialogContent>

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 import {
   changeBillingPlan,
+  changeExtraWorkspaces,
   createBillingPortalSession,
   createPlanCheckoutSession,
   createSetupCheckoutSession,
@@ -85,6 +86,19 @@ describe("intent writes", () => {
     expect(JSON.parse(init.body)).toEqual(body);
     expect(init.headers).toEqual({ "Content-Type": "application/json", "Idempotency-Key": '"k-1"' });
     expect(init).not.toHaveProperty("signal");
+  });
+
+  test("sends a new number of extra workspaces as a PUT with the intent's key", async () => {
+    fetchMock.mockResolvedValue(json({ data: { mode: "added", effectiveAt: null } }));
+
+    const result = await changeExtraWorkspaces({ organizationId: ORG, quantity: 2, intentKey: "k-1" });
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(result).toEqual({ mode: "added", effectiveAt: null });
+    expect(url).toBe(`${BASE}/extra-workspaces`);
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(init.body)).toEqual({ quantity: 2 });
+    expect(init.headers).toEqual({ "Content-Type": "application/json", "Idempotency-Key": '"k-1"' });
   });
 
   test("retries a request that got no answer once, with the same key", async () => {

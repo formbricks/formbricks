@@ -31,6 +31,15 @@ export const ZOrganizationStripePendingChange = z.object({
 });
 export type TOrganizationStripePendingChange = z.infer<typeof ZOrganizationStripePendingChange>;
 
+// Extra workspaces bought on Cloud Pro (ENG-7576): the quantity of the `workspaces` item on the subscription,
+// and a lower quantity scheduled for the next renewal, if any. The workspace limit already includes them.
+export const ZOrganizationStripeExtraWorkspaces = z.object({
+  quantity: z.number().int().min(0),
+  scheduledQuantity: z.number().int().min(0).nullable(),
+  scheduledAt: z.string().nullable(),
+});
+export type TOrganizationStripeExtraWorkspaces = z.infer<typeof ZOrganizationStripeExtraWorkspaces>;
+
 export const ZOrganizationStripeBilling = z.object({
   plan: ZCloudBillingPlan.optional(),
   catalog: ZCloudBillingCatalog.nullable().optional(),
@@ -47,6 +56,7 @@ export const ZOrganizationStripeBilling = z.object({
   // The trial cancels at its exact end on Stripe, so it ends on Free without a charge (ENG-4035).
   trialEndsOnHobby: z.boolean().optional(),
   pendingChange: ZOrganizationStripePendingChange.nullable().optional(),
+  extraWorkspaces: ZOrganizationStripeExtraWorkspaces.optional(),
   paymentAttemptError: z
     .object({
       type: z.enum(["requires_action", "failed_invoice"]),

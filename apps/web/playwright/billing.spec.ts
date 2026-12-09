@@ -51,11 +51,13 @@ const defaultLimits: TOrganizationBillingPlanLimits = {
   monthly: { responses: 2000, workflowRuns: null },
 };
 
+/** Pro of the catalog on sale (Q4_26); Scale and a Pro without a catalog are legacy plans (ENG-7848). */
 const paidStripeState = (
   plan: "pro" | "scale",
   extra: Partial<TOrganizationStripeBilling> = {}
 ): TOrganizationStripeBilling => ({
   plan,
+  ...(plan === "pro" ? { catalog: "Q4_26" as const } : {}),
   interval: "monthly",
   subscriptionStatus: "active",
   subscriptionId: `sub_e2e_${createId()}`,
@@ -128,7 +130,7 @@ const planCard = (page: Page, plan: string) =>
     .last();
 
 test.describe("Billing on Formbricks Cloud", () => {
-  test("a Hobby organization meets the paywall and upgrading to Pro hands off to Stripe Checkout", async ({
+  test("a Hobby organization meets the paywall, sees the Pro trial, and buying Pro hands off to Stripe Checkout", async ({
     page,
     users,
   }) => {
@@ -157,9 +159,29 @@ test.describe("Billing on Formbricks Cloud", () => {
         await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
       });
 
-      await test.step("The billing page shows the Hobby plan with Pro to upgrade to", async () => {
+      await test.step("The billing page shows Hobby as Free, with a 7-day Pro trial to start", async () => {
         await page.goto(billingPath(organizationId));
-        await expect(planCard(page, "Hobby").getByRole("button", { name: "Current plan" })).toBeVisible();
+        await expect(planCard(page, "Free").getByRole("button", { name: "Current plan" })).toBeVisible();
+        await expect(
+          planCard(page, "Pro").getByRole("button", { name: "Start a 7-day trial" })
+        ).toBeVisible();
+        await expect(page.getByRole("region", { name: "Experience Suite" })).toBeVisible();
+      });
+
+      await test.step("A trial already used elsewhere turns Pro's button into a purchase", async () => {
+        // The trial itself is not created here: a subscription the staging webhook doesn't know makes it
+        // fail, as a completed Checkout would. The refusal is what the server answers a second trial.
+        await page.route("**/billing/pro-trials", (route) =>
+          route.fulfill({
+            status: 403,
+            contentType: "application/problem+json",
+            body: JSON.stringify({ title: "Forbidden", status: 403, detail: "trial_already_used" }),
+          })
+        );
+        await planCard(page, "Pro").getByRole("button", { name: "Start a 7-day trial" }).click();
+        await expect(
+          page.getByText("A free trial has already been used for this email address.")
+        ).toBeVisible();
         await expect(planCard(page, "Pro").getByRole("button", { name: "Upgrade now" })).toBeVisible();
       });
 
@@ -188,7 +210,9 @@ test.describe("Billing on Formbricks Cloud", () => {
         expect(prices.length).toBeGreaterThan(0);
         for (const price of prices) {
           const product = price?.product as Stripe.Product | undefined;
-          expect(price?.metadata.formbricks_plan ?? product?.metadata.formbricks_plan).toBe("pro");
+          expect(price?.metadata.formbricks_catalog_plan ?? product?.metadata.formbricks_catalog_plan).toBe(
+            "pro"
+          );
           expect(price?.recurring?.interval).toBe("month");
         }
         expect(session.success_url).toContain(`/billing-confirmation?organizationId=${organizationId}`);
@@ -269,6 +293,73 @@ test.describe("Billing on Formbricks Cloud", () => {
       const scheduled = page.getByRole("status").filter({ hasText: "Scheduled plan change" });
       await expect(scheduled).toBeVisible();
       await expect(scheduled.getByRole("button", { name: "Keep current plan" })).toBeVisible();
+    });
+  });
+
+  test("Pro shows its extra responses, a legacy plan is warned before it switches, and a contract sees its modules", async ({
+    page,
+    users,
+  }) => {
+    requireStripeSandbox();
+    const user = await users.create({ withoutWorkspace: true });
+    const [pro, scale, contract] = await Promise.all([
+      createCloudOrganization({
+        userId: user.id,
+        name: "Pro",
+        stripeState: paidStripeState("pro"),
+        limits: { workspaces: 1, monthly: { responses: 1000, workflowRuns: null } },
+      }),
+      createCloudOrganization({
+        userId: user.id,
+        name: "Legacy Scale",
+        stripeState: paidStripeState("scale", { features: ["rbac", "workflows", "contacts"] }),
+        limits: { workspaces: 3, monthly: { responses: 5000, workflowRuns: null } },
+      }),
+      createCloudOrganization({
+        userId: user.id,
+        name: "Contract",
+        stripeState: paidStripeState("pro", { plan: "custom", features: ["contract", "dashboards"] }),
+      }),
+    ]);
+    await user.login();
+
+    await test.step("Pro: responses included and extra this period, the price per 1,000 from Stripe", async () => {
+      await page.goto(billingPath(pro.organizationId));
+      await expect(page.getByText("Included this period", { exact: true })).toBeVisible();
+      await expect(page.getByText("Extra responses this period", { exact: true })).toBeVisible();
+      await expect(page.getByText("Price per 1,000 extra responses", { exact: true })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Experience Suite" })).toBeVisible();
+    });
+
+    await test.step("Legacy Scale: its own name, and switching to Pro warns what Pro lacks first", async () => {
+      await page.goto(billingPath(scale.organizationId));
+      const planLine = page.getByText("Your plan", { exact: true }).locator("xpath=..");
+      await expect(planLine.getByText("Scale (legacy)", { exact: true })).toBeVisible();
+
+      await planCard(page, "Pro").getByRole("button", { name: "Switch at period end" }).click();
+      const warning = page.getByRole("dialog");
+      await expect(warning.getByRole("heading", { name: "Switch to Pro?" })).toBeVisible();
+      await expect(warning).toContainText("there is no way back");
+      await expect(warning.getByText("Roles and teams", { exact: true })).toBeVisible();
+      await expect(warning.getByText("Workflows", { exact: true })).toBeVisible();
+      await expect(warning).toContainText("Workspaces");
+      // Cancelling changes nothing: the warning is the last step before the switch.
+      await warning.getByRole("button", { name: "Cancel" }).click();
+      await expect(warning).toHaveCount(0);
+    });
+
+    await test.step("Contract: plan, usage, the portal and the module list; no plan picker or upsell", async () => {
+      await page.goto(billingPath(contract.organizationId));
+      await expect(page.getByRole("button", { name: "Manage card details & invoices" })).toBeVisible();
+      await expect(page.getByText("Experience Suite features", { exact: true })).toBeVisible();
+      const dashboardsRow = page.getByRole("row").filter({ hasText: "Dashboards" });
+      await expect(dashboardsRow.getByText("Included", { exact: true })).toBeVisible();
+      await expect(dashboardsRow.getByRole("link", { name: "Request feature" })).toHaveCount(0);
+      const workflowsRow = page.getByRole("row").filter({ hasText: "Workflows" });
+      await expect(workflowsRow.getByText("Not included", { exact: true })).toBeVisible();
+      await expect(workflowsRow.getByRole("link", { name: "Request feature" })).toBeVisible();
+      await expect(page.getByText("Choose your plan", { exact: true })).toHaveCount(0);
+      await expect(page.getByRole("region", { name: "Experience Suite" })).toHaveCount(0);
     });
   });
 

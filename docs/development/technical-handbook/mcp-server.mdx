@@ -1404,7 +1404,7 @@ the delete gate instead (see "Confirmation and untrusted text").
 keys, each a string or `null`; `null` clears it, and on a patch an omitted `customCss` is kept. Compiled
 output is computed by the server, and a payload carrying `compiled` or `processorVersion` is rejected. A
 successful write that processed CSS returns the removed constructs as a top-level `warnings` array beside
-`data`; adding or editing CSS on a Cloud organization without the Scale plan is a `403`
+`data`; adding or editing CSS on a Cloud organization whose plan lacks Custom CSS is a `403`
 `custom_css_plan_required`, clearing it never is. `get_survey` returns the source in `customCss`.
 
 ### get_workspace_custom_css (deprecated)
@@ -1434,7 +1434,7 @@ becomes `previous`, restored by sending its source back.
 The scope is `surveys:write` because this is shared survey CSS, but the scope is only the first gate:
 the operation still requires an **organization owner or manager** (OAuth or session user) or an API key
 with **Access Control write** on the workspace's organization — a `write` or `manage` grant on the
-workspace is refused — and, on Cloud, the Scale plan to add or edit. Both refusals, like a scope refusal,
+workspace is refused — and, on Cloud, a plan with Custom CSS (such as Pro) to add or edit. Both refusals, like a scope refusal,
 are audited.
 
 Input:
