@@ -22,7 +22,8 @@ import { getOptionListKeys } from "./show-if";
  */
 
 type TRecord = Record<string, unknown>;
-type TElementLike = { id: string; type: string };
+/** What copying reads of a question: its id, its type and its options. */
+type TElementLike = { id: string; type: string; choices?: unknown };
 
 /** An option as copying reads and writes it: a choice or a picture choice. */
 export type TCopiedOption = {
