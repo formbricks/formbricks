@@ -9,7 +9,11 @@ const mocks = vi.hoisted(() => ({ cacheDel: vi.fn() }));
 vi.mock("@/lib/cache", () => ({ cache: { del: mocks.cacheDel } }));
 vi.mock("@formbricks/logger", () => ({ logger: { warn: vi.fn() } }));
 
-const stateKey = (workspaceId: string) => createCacheKey.workspace.state(workspaceId);
+// The environment state and the Targeting list carry the kit's theme and CSS, so both go (ADR 0072).
+const stateKeys = (workspaceId: string) => [
+  createCacheKey.workspace.state(workspaceId),
+  createCacheKey.workspace.targeting(workspaceId),
+];
 const ids = (count: number) =>
   Array.from({ length: count }, (_, index) => `ws-${String(index).padStart(4, "0")}`);
 
@@ -48,10 +52,10 @@ describe("invalidateBrandKitCaches", () => {
     await invalidateBrandKitCaches("kit-1");
 
     const invalidated = mocks.cacheDel.mock.calls.flatMap(([keys]) => keys as string[]);
-    expect(invalidated).toHaveLength(all.length);
-    expect(new Set(invalidated)).toEqual(new Set(all.map(stateKey)));
+    expect(invalidated).toHaveLength(all.length * 2);
+    expect(new Set(invalidated)).toEqual(new Set(all.flatMap(stateKeys)));
     for (const [keys] of mocks.cacheDel.mock.calls) {
-      expect((keys as string[]).length).toBeLessThanOrEqual(BRAND_KIT_CACHE_INVALIDATION_BATCH_SIZE);
+      expect((keys as string[]).length).toBeLessThanOrEqual(BRAND_KIT_CACHE_INVALIDATION_BATCH_SIZE * 2);
     }
   });
 
@@ -65,7 +69,7 @@ describe("invalidateBrandKitCaches", () => {
     await invalidateBrandKitCaches("kit-1");
 
     expect(prisma.workspace.findMany).not.toHaveBeenCalled();
-    expect(mocks.cacheDel).toHaveBeenCalledWith([stateKey("ws-a"), stateKey("ws-b")]);
+    expect(mocks.cacheDel).toHaveBeenCalledWith([...stateKeys("ws-a"), ...stateKeys("ws-b")]);
   });
 
   test("an unknown kit invalidates nothing", async () => {

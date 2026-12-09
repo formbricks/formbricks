@@ -107,7 +107,10 @@ describe("setWorkspaceDefaultBrandKit", () => {
       data: { defaultBrandKitId: PRO_ID },
     });
     // The SDK's `workspaceSettings` carry the Workspace default kit's theme and CSS.
-    expect(mocks.cacheDel).toHaveBeenCalledWith([createCacheKey.workspace.state(WORKSPACE_ID)]);
+    expect(mocks.cacheDel).toHaveBeenCalledWith([
+      createCacheKey.workspace.state(WORKSPACE_ID),
+      createCacheKey.workspace.targeting(WORKSPACE_ID),
+    ]);
   });
 
   // Two concurrent changes reporting the right replaced kit is proven against PostgreSQL in

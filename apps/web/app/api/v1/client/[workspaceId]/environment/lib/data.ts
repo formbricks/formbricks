@@ -96,6 +96,23 @@ const appendLegacyLanguageCodes = <
   return [...languages, ...legacyEntries];
 };
 
+/**
+ * Most surveys a Targeting list holds (ADR 0072). The survey endpoint checks this many of the newest
+ * live app surveys for interaction filters that target the survey, so both agree on its refresh gate.
+ */
+export const MAX_TARGETING_SURVEYS = 250;
+
+/**
+ * The app surveys the SDKs may show. `archivedAt: null` is belt-and-suspenders: archiving forces a
+ * survey out of "inProgress", so it can't currently match, but an archived app survey must never be
+ * synced or triggered by a code action.
+ */
+export const liveAppSurveyWhere = {
+  type: "app",
+  status: "inProgress",
+  archivedAt: null,
+} satisfies Prisma.SurveyWhereInput;
+
 /** What the SDKs read of an app survey: the 30 newest, and the older ones a creative opens. */
 const appSurveySelect = {
   id: true,
@@ -190,12 +207,6 @@ interface TAppSurveyContext {
   interactionRefresh: ReturnType<typeof buildSurveyInteractionRefreshMap>;
 }
 
-/**
- * How many of a workspace's newest live app surveys the single-survey path checks for interaction
- * filters that target the survey: the most the Targeting list carries, so both agree on its gate.
- */
-const MAX_REFRESH_GATE_SURVEYS = 250;
-
 const PLACEHOLDER_FILTER = {
   id: "placeholder",
   connector: null,
@@ -213,7 +224,7 @@ const PLACEHOLDER_FILTER = {
  * the SDK learns — per survey, per event (display / response / finish) — whether interacting with it
  * can change any live survey's membership, and skips the heavy `/user` refetch otherwise.
  */
-const getInteractionRefresh = async (
+export const getInteractionRefresh = async (
   workspaceId: string,
   surveys: { id: string; segment: { filters: unknown } | null }[]
 ): Promise<TAppSurveyContext["interactionRefresh"]> => {
@@ -247,6 +258,10 @@ const getInteractionRefresh = async (
   );
 };
 
+/** Whether a survey's segment targets anyone: the only thing about its filters the SDKs learn. */
+export const segmentHasFilters = (segment: { filters: unknown } | null): boolean =>
+  Array.isArray(segment?.filters) && segment.filters.length > 0;
+
 /**
  * Builds one survey as the environment response carries it, before storage URLs are resolved.
  *
@@ -259,11 +274,13 @@ const getInteractionRefresh = async (
  * `environmentId` mirrors `legacyEnvironmentId ?? workspace.id`, matching the `/me` endpoints' pattern
  * so migrated workspaces keep returning the original env ID older clients persisted.
  */
-const buildAppSurvey = (survey: TAppSurveyRow, { workspace, customCss, interactionRefresh }: TAppSurveyContext) => {
+const buildAppSurvey = (
+  survey: TAppSurveyRow,
+  { workspace, customCss, interactionRefresh }: TAppSurveyContext
+) => {
   const legacyOrCurrentId = workspace.legacyEnvironmentId ?? workspace.id;
   const placeholderDate = new Date(0);
-  const realHasFilters =
-    Array.isArray(survey.segment?.filters) && (survey.segment.filters as unknown[]).length > 0;
+  const realHasFilters = segmentHasFilters(survey.segment);
 
   const sanitizedSegment = survey.segment
     ? {
@@ -360,13 +377,43 @@ const toRespondentCssInputs = (surveys: TAppSurveyRow[], defaultBrandKitId: stri
   };
 };
 
+/** The workspace fields `buildWorkspaceSettings` reads. */
+export const workspaceSettingsSelect = {
+  id: true,
+  recontactDays: true,
+  clickOutsideClose: true,
+  overlay: true,
+  placement: true,
+  // Branding is the organization's (Organization settings › General); the SDK reads it as before.
+  organization: { select: { inAppSurveyBranding: true } },
+  // The Workspace default kit (ADR-0067): its theme and CSS are the workspace-level ones the SDK
+  // receives. Its stored custom CSS (ENG-3552) is read only to derive the compiled output; the stored
+  // value carries the editable source and never reaches the response.
+  defaultBrandKit: { select: { styling: true, customCss: true } },
+} as const;
+
+/** The `workspace` the SDK payloads carry, with the compiled workspace CSS when there is any. */
+export const buildWorkspaceSettings = (
+  workspace: Prisma.WorkspaceGetPayload<{ select: typeof workspaceSettingsSelect }>,
+  customCss: TRespondentCustomCss["workspace"]
+): TJsWorkspaceStateWorkspaceSetting => ({
+  id: workspace.id,
+  recontactDays: workspace.recontactDays,
+  clickOutsideClose: workspace.clickOutsideClose,
+  overlay: workspace.overlay,
+  placement: workspace.placement,
+  inAppSurveyBranding: workspace.organization.inAppSurveyBranding,
+  styling: resolveStorageUrlsInObject(workspace.defaultBrandKit.styling),
+  ...(customCss ? { customCss } : {}),
+});
+
 /**
  * The creatives the payload carries: those that can show now, then the soonest upcoming ones in the
  * capacity left, so creatives scheduled for later never push out one that is showing. An upcoming one
  * past the cap arrives once it has started, with the next payload the SDK reads (every 30 minutes).
  * Newest first, like `showingNow`.
  */
-const withUpcomingCreatives = async (
+export const withUpcomingCreatives = async (
   workspaceId: string,
   showingNow: TDeliveredCreativeRow[],
   now: Date
@@ -397,23 +444,13 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
     const workspaceData = await prisma.workspace.findUnique({
       where: { id: workspaceId },
       select: {
-        id: true,
+        ...workspaceSettingsSelect,
         organizationId: true,
         legacyEnvironmentId: true,
         appSetupCompleted: true,
-        recontactDays: true,
-        clickOutsideClose: true,
-        overlay: true,
         overlayColor: true,
         overlayOpacity: true,
-        placement: true,
-        // Branding is the organization's (Organization settings › General); the SDK reads it as before.
-        organization: { select: { inAppSurveyBranding: true } },
-        // The Workspace default kit (ADR-0067): its theme and CSS are the workspace-level ones the SDK
-        // receives. Its stored custom CSS (ENG-3552) is read here only to derive the compiled output below;
-        // the stored value carries the editable source and never reaches the response.
         defaultBrandKitId: true,
-        defaultBrandKit: { select: { styling: true, customCss: true } },
         // Action classes (optimized for environment state)
         actionClasses: {
           select: {
@@ -426,14 +463,7 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
         },
         // Surveys (optimized for app surveys only)
         surveys: {
-          where: {
-            type: "app",
-            status: "inProgress",
-            // Never ship archived surveys to SDK clients (belt-and-suspenders: archiving forces a
-            // survey out of "inProgress", so this can't currently match, but keep it explicit so an
-            // archived app survey can never be synced or triggered by a code action).
-            archivedAt: null,
-          },
+          where: liveAppSurveyWhere,
           orderBy: {
             createdAt: "desc",
           },
@@ -479,13 +509,7 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
         ? [
             ...workspaceData.surveys,
             ...(await prisma.survey.findMany({
-              where: {
-                id: { in: missingSurveyIds },
-                workspaceId,
-                type: "app",
-                status: "inProgress",
-                archivedAt: null,
-              },
+              where: { id: { in: missingSurveyIds }, workspaceId, ...liveAppSurveyWhere },
               select: appSurveySelect,
             })),
           ]
@@ -510,16 +534,7 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
       workspace: {
         id: workspaceData.id,
         appSetupCompleted: workspaceData.appSetupCompleted,
-        workspaceSettings: {
-          id: workspaceData.id,
-          recontactDays: workspaceData.recontactDays,
-          clickOutsideClose: workspaceData.clickOutsideClose,
-          overlay: workspaceData.overlay,
-          placement: workspaceData.placement,
-          inAppSurveyBranding: workspaceData.organization.inAppSurveyBranding,
-          styling: resolveStorageUrlsInObject(workspaceData.defaultBrandKit.styling),
-          ...(customCss.workspace ? { customCss: customCss.workspace } : {}),
-        },
+        workspaceSettings: buildWorkspaceSettings(workspaceData, customCss.workspace),
       },
       // The runtime shape carries extra back-compat fields (placeholder
       // segment, `hasFilters`, mirrored `environmentId`) that aren't part of
@@ -560,7 +575,7 @@ export const getAppSurveyData = async (
       select: {
         ...appSurveyWorkspaceSelect,
         surveys: {
-          where: { id: surveyId, type: "app", status: "inProgress", archivedAt: null },
+          where: { id: surveyId, ...liveAppSurveyWhere },
           select: appSurveySelect,
         },
       },
@@ -571,9 +586,9 @@ export const getAppSurveyData = async (
     // Its gate depends on the other live surveys' filters, so it is read against the ones the
     // Targeting list can carry, plus this survey in case it is older than all of them.
     const liveSurveys = await prisma.survey.findMany({
-      where: { workspaceId, type: "app", status: "inProgress", archivedAt: null },
+      where: { workspaceId, ...liveAppSurveyWhere },
       orderBy: { createdAt: "desc" },
-      take: MAX_REFRESH_GATE_SURVEYS,
+      take: MAX_TARGETING_SURVEYS,
       select: { id: true, segment: { select: { filters: true } } },
     });
     const [interactionRefresh, customCss] = await Promise.all([
