@@ -49,11 +49,10 @@ export const getTextKeys = (
   // as a missing column: its header was changed, or the language was added since the export, which a
   // header can't tell apart. This version's export reports only the languages its meta sheet lists.
   const written = new Set(keys.values());
-  const missing =
-    read.locale === null
-      ? survey.languages
-          .map(({ language }) => language.code)
-          .filter((code) => !written.has(code === defaultCode ? "default" : code))
-      : [];
+  const missing = read.listsLanguages
+    ? []
+    : survey.languages
+        .map(({ language }) => language.code)
+        .filter((code) => !written.has(code === defaultCode ? "default" : code));
   return { keys, skipped, missing };
 };

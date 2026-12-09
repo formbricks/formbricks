@@ -274,8 +274,8 @@ describe("streamSurveyImport: an Excel export 6.2 wrote, of a survey the user ma
     expect(done.report.source.kind).toBe("excel_export");
   });
 
-  test("reads an added row's Type in the importer's language, which 6.2 did not record", async () => {
-    mocks.getUserLocaleOrDefault.mockResolvedValue("de-DE");
+  test("reads an added row's Type in the language its default marker names, whoever imports it", async () => {
+    mocks.getUserLocaleOrDefault.mockResolvedValue("en-US");
     const germanT = createIcuTranslate("de-DE");
     const bytes = editExcelExport(
       writeExcelExport({ survey: SURVEY, t: germanT, locale: "de-DE" }),
@@ -289,6 +289,26 @@ describe("streamSurveyImport: an Excel export 6.2 wrote, of a survey the user ma
       .flatMap((block) => block.elements)
       .find(({ id }) => id === "new_q");
     expect(added).toMatchObject({ type: "openText", headline: { default: "New?", de: "Neu?" } });
+  });
+
+  test("reads the Type of a survey without languages in each locale whose Text header it has", async () => {
+    // "Text" is the header 6.2 wrote in de-DE, en-US, ro-RO and sv-SE: an en-US importer still reads German.
+    mocks.getUserLocaleOrDefault.mockResolvedValue("en-US");
+    const germanT = createIcuTranslate("de-DE");
+    const plain = { ...SURVEY, languages: [] };
+    mocks.findUpdatableSurvey.mockResolvedValue(found(plain));
+    const bytes = editExcelExport(
+      writeExcelExport({ survey: plain, t: germanT, locale: "de-DE" }),
+      (rows) => [...rows, ["", "new_q", "Freitext", "Neu?", ""]]
+    );
+
+    await readEvents(await importFile(earlierOf(bytes)));
+
+    const [{ survey: applied }] = mocks.exportFormbricksFile.mock.calls[0];
+    const added = (applied as TSurvey).blocks
+      .flatMap((block) => block.elements)
+      .find(({ id }) => id === "new_q");
+    expect(added).toMatchObject({ type: "openText", headline: { default: "Neu?" } });
   });
 });
 

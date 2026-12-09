@@ -51,7 +51,8 @@ describe("excelExportFromBook", () => {
   test("reads every row of an export with its key, Question ID, Type and one cell per language", () => {
     const sheet = read(exported());
 
-    expect(sheet.locale).toBe("en-US");
+    expect(sheet.locales).toEqual(["en-US"]);
+    expect(sheet.listsLanguages).toBe(true);
     expect(sheet.surveyId).toBe(EVERY_TEXT_SURVEY.id);
     expect(sheet.updatedAt).toBe("2026-10-30T12:00:00.000Z");
     expect(sheet.languages).toEqual([
@@ -199,7 +200,9 @@ describe("excelExportFromBook, on an export 6.2 wrote (format 1, ENG-7065)", () 
     const sheet = read(earlier());
     const current = read(exported());
 
-    expect(sheet.locale).toBeNull();
+    // 6.2 recorded no locale: its default marker, "— default", is en-US's.
+    expect(sheet.locales).toEqual(["en-US"]);
+    expect(sheet.listsLanguages).toBe(false);
     expect(sheet.surveyId).toBe(EVERY_TEXT_SURVEY.id);
     expect(sheet.updatedAt).toBe(EXPORTED_AT);
     // The default language's header, "English (en) — default", names its code as the others do.
@@ -348,6 +351,58 @@ describe("excelExportFromBook, on an export 6.2 wrote (format 1, ENG-7065)", () 
     expect(sheet.ignoredColumns).toEqual(["German (de) – geprüft"]);
   });
 
+  test("reads neither of two columns for a language that look alike, and reports both", () => {
+    // Excel inserts a column to the left: a reviewer's "Comments (de)" lands in front of "German (de)".
+    const commented = earlier(
+      editExcelExport(exported(), (rows) =>
+        rows.map((row, index) => [
+          ...row.slice(0, 4),
+          index === 0 ? "Comments (de)" : "Check this",
+          ...row.slice(4),
+        ])
+      )
+    );
+
+    const sheet = read(commented);
+    expect(sheet.languages).toEqual([{ code: "en", column: 3 }]);
+    expect(sheet.ignoredColumns).toEqual(["Comments (de)", "German (de)"]);
+    // The same with the comment column on the right: which one is the export's is a guess either way.
+    const after = earlier(
+      editExcelExport(exported(), (rows) =>
+        rows.map((row, index) => [...row, index === 0 ? "Comments (de)" : "Check this"])
+      )
+    );
+    expect(read(after).languages).toEqual([{ code: "en", column: 3 }]);
+    expect(read(after).ignoredColumns).toEqual(["German (de)", "Comments (de)"]);
+  });
+
+  test("tells no default column from two marked for one language", () => {
+    const copied = earlier(
+      editExcelExport(exported(), (rows) => rows.map((row) => [...row.slice(0, 4), row[3], ...row.slice(4)]))
+    );
+
+    expect(refusalOf(() => read(copied))).toBe("not_recognized");
+  });
+
+  test("names the locales its header was written in, to read its Type cells back", () => {
+    const germanT = createIcuTranslate("de-DE");
+    const german = earlier(writeExcelExport({ survey: EVERY_TEXT_SURVEY, t: germanT, locale: "de-DE" }));
+    expect(read(german).locales).toEqual(["de-DE"]);
+
+    const plain = { ...EVERY_TEXT_SURVEY, languages: [] };
+    // 6.2 wrote "Text" in four locales and "Texte" in one.
+    expect(read(earlier(writeExcelExport({ survey: plain, t: germanT, locale: "de-DE" }))).locales).toEqual([
+      "de-DE",
+      "en-US",
+      "ro-RO",
+      "sv-SE",
+    ]);
+    const frenchT = createIcuTranslate("fr-FR");
+    expect(read(earlier(writeExcelExport({ survey: plain, t: frenchT, locale: "fr-FR" }))).locales).toEqual([
+      "fr-FR",
+    ]);
+  });
+
   test("reports a column whose header names `(default)`, which is no language", () => {
     const noted = earlier(
       editExcelExport(exported(), (rows) =>
@@ -445,15 +500,16 @@ describe("excelExportFromBook, on an export 6.2 wrote (format 1, ENG-7065)", () 
 
 describe("readEarlierLanguageHeader", () => {
   test.each([
-    ["English (en) — default", { code: "en", isDefault: true, isBare: false }],
-    ["English (en)   —   default ", { code: "en", isDefault: true, isBare: false }],
-    ["Svenska (sv) – standard", { code: "sv", isDefault: true, isBare: false }],
-    ["Deutsch (de) – geprüft", { code: "de", isDefault: false, isBare: false }],
-    ["Notes (internal) by Anna", { code: "internal", isDefault: false, isBare: false }],
-    ["Deutsch (de)", { code: "de", isDefault: false, isBare: true }],
-    ["English (United Kingdom) (en-GB)", { code: "en-GB", isDefault: false, isBare: true }],
-    ["英語(en)— デフォルト", { code: "en", isDefault: true, isBare: false }],
-    ["英語（en）", { code: "en", isDefault: false, isBare: true }],
+    ["English (en) — default", { code: "en", isDefault: true, isBare: false, locale: "en-US" }],
+    ["English (en)   —   default ", { code: "en", isDefault: true, isBare: false, locale: "en-US" }],
+    ["Svenska (sv) – standard", { code: "sv", isDefault: true, isBare: false, locale: "sv-SE" }],
+    ["Englisch (en) — Standard", { code: "en", isDefault: true, isBare: false, locale: "de-DE" }],
+    ["Deutsch (de) – geprüft", { code: "de", isDefault: false, isBare: false, locale: null }],
+    ["Notes (internal) by Anna", { code: "internal", isDefault: false, isBare: false, locale: null }],
+    ["Deutsch (de)", { code: "de", isDefault: false, isBare: true, locale: null }],
+    ["English (United Kingdom) (en-GB)", { code: "en-GB", isDefault: false, isBare: true, locale: null }],
+    ["英語(en)— デフォルト", { code: "en", isDefault: true, isBare: false, locale: "ja-JP" }],
+    ["英語（en）", { code: "en", isDefault: false, isBare: true, locale: null }],
     ["Text", null],
     ["Logic", null],
     ["()", null],

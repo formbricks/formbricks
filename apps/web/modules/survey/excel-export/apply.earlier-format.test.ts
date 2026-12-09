@@ -256,6 +256,41 @@ describe("applyExcelExport: an export 6.2 wrote (format 1, ENG-7065)", () => {
     );
   });
 
+  test("writes neither of two look-alike columns for a language over its texts, and reports both", async () => {
+    // Excel inserts a column to the left, so a reviewer's "Comments (de)" lands in front of "German (de)".
+    const applied = await importSheet(
+      (rows) =>
+        rows.map((row, index) => [
+          ...row.slice(0, DE),
+          index === 0 ? "Comments (de)" : "Check the wording",
+          ...row.slice(DE),
+        ]),
+      { bytes: earlier() }
+    );
+
+    expect(applied.survey.blocks).toEqual(SURVEY.blocks);
+    expect(JSON.stringify(applied.survey)).not.toContain("Check the wording");
+    expect(applied.issues).toEqual(
+      expect.arrayContaining([
+        {
+          code: "sheet_language_skipped",
+          severity: "warning",
+          params: { code: "Comments (de)", cause: "duplicate" },
+        },
+        {
+          code: "sheet_language_skipped",
+          severity: "warning",
+          params: { code: "German (de)", cause: "duplicate" },
+        },
+        {
+          code: "sheet_language_skipped",
+          severity: "warning",
+          params: { code: "de", cause: "column_missing" },
+        },
+      ])
+    );
+  });
+
   test("reports a language whose column lost its code, rather than dropping its edits silently", async () => {
     const applied = await importSheet(
       (rows) =>

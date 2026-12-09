@@ -47,10 +47,16 @@ export interface TExcelExportRead {
   /** The default text's column first, as both formats are read. */
   languages: TExcelExportLanguageColumn[];
   /**
-   * The locale the export wrote its Type cells in, to read a type or a field back by its name; `null` for
-   * a 6.2 export, which did not record it.
+   * The locales the export may have written its Type cells in, to read a type or a field back by its
+   * name, untrusted: this version's meta sheet names one. A 6.2 export recorded none, so its header row
+   * tells them: its default marker names one, its `Text` header the few that wrote it, any other none.
    */
-  locale: string | null;
+  locales: readonly string[];
+  /**
+   * Whether the meta sheet lists the exported languages, as this version's does. A 6.2 export's are only
+   * in its header row, so a survey language no column names may be one whose header was changed.
+   */
+  listsLanguages: boolean;
   /**
    * The survey the file says it was exported from: untrusted, so only ever looked up as the Update
    * would authorize it, and never used before that.
@@ -69,8 +75,8 @@ export interface TExcelExportRead {
 }
 
 /**
- * A workbook that is not an Excel export this version reads: no meta sheet, one of another format, or no
- * key column. Not a refusal: the import reads such a workbook as any other spreadsheet.
+ * A workbook that is not an Excel export this version reads: no meta sheet, one of another format, no key
+ * column, or, for a 6.2 export, a header row that tells no default text column. Not a refusal: the import reads such a workbook as any other spreadsheet.
  */
 export class ExcelExportNotRecognizedError extends Error {
   constructor(reason: string) {
@@ -95,6 +101,7 @@ type TColumnLayout =
 
 interface TMeta {
   columns: TColumnLayout;
+  /** `null` for a 6.2 export, whose header row tells its locales (`TColumns`). */
   locale: string | null;
   surveyId: string;
   updatedAt: string;
@@ -104,6 +111,8 @@ interface TMeta {
 interface TColumns {
   languages: TExcelExportLanguageColumn[];
   ignoredColumns: string[];
+  /** A 6.2 header row's locales (`findEarlierLanguageColumns`); empty for this version's. */
+  headerLocales: readonly string[];
   questionIdColumn: number | null;
   typeColumn: number | null;
 }
@@ -179,6 +188,7 @@ const findEarlierColumns = (header: readonly string[]): TColumns => {
   return {
     languages: found.languages,
     ignoredColumns: found.ignored,
+    headerLocales: found.locales,
     questionIdColumn: EARLIER_QUESTION_ID_COLUMN,
     typeColumn: EARLIER_TYPE_COLUMN,
   };
@@ -193,6 +203,7 @@ const findColumns = (header: readonly string[], layout: TColumnLayout): TColumns
       column: findColumn(header, exported),
     })),
     ignoredColumns: [],
+    headerLocales: [],
     questionIdColumn: findColumn(header, layout.questionIdHeader),
     typeColumn: findColumn(header, layout.typeHeader),
   };
@@ -233,7 +244,8 @@ export const excelExportFromBook = (book: XLSX.WorkBook): TExcelExportRead => {
   return {
     languages: columns.languages,
     ignoredColumns: columns.ignoredColumns,
-    locale: meta.locale,
+    locales: meta.locale === null ? columns.headerLocales : [meta.locale],
+    listsLanguages: meta.locale !== null,
     surveyId: meta.surveyId,
     updatedAt: meta.updatedAt,
     ...readTextRows({

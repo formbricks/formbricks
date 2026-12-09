@@ -1,11 +1,10 @@
 import "server-only";
 import { createId } from "@paralleldrive/cuid2";
 import type { TSurveyElement } from "@formbricks/types/surveys/elements";
-import type { TUserLocale } from "@formbricks/types/user";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { getSessionUserId } from "@/app/api/v3/surveys/lib/operations";
 import type { TV3SurveyResourceVisibility } from "@/app/api/v3/surveys/serializers";
-import { AVAILABLE_LOCALES, DEFAULT_LOCALE } from "@/lib/constants";
+import { DEFAULT_LOCALE } from "@/lib/constants";
 import { getUserLocaleOrDefault } from "@/lib/user/locale";
 import { getTranslate } from "@/lingodotdev/server";
 import { applyExcelExport } from "@/modules/survey/excel-export/apply";
@@ -20,6 +19,7 @@ import { type TUpdatableSurvey, buildFormbricksFileMatch } from "@/modules/surve
 import { getElementDefaults, universalElementPresets } from "@/modules/survey/lib/element-presets";
 import type { TSurveyImportLane } from "../core/lane";
 import { type TPreparedFormbricksFileImport, toFormbricksFileImportResult } from "../formbricks/lane";
+import { toExportLocales } from "./export-locales";
 
 /**
  * The survey an Excel export names, as `findUpdatableSurvey` found it for the importing user: the survey
@@ -41,10 +41,6 @@ export interface TExcelExportImportInput {
   /** The request's: the merge stops when the client leaves. */
   signal?: AbortSignal;
 }
-
-/** The locale the sheet says it was written in, when it is one of ours; the file is untrusted. */
-const toExportLocale = (locale: string): TUserLocale =>
-  AVAILABLE_LOCALES.find((available) => available === locale) ?? DEFAULT_LOCALE;
 
 /**
  * The Excel export lane (ENG-6809): a survey's own Excel export, edited and imported through New survey ›
@@ -69,16 +65,16 @@ export const excelExportImportLane: TSurveyImportLane<
     const userId = getSessionUserId(authentication);
     const [sheet, userLocale] = await Promise.all([read(), getUserLocaleOrDefault(userId)]);
     // The importer's language names what the editor would add (a new block's buttons, a placeholder);
-    // the sheet's own and English read its Type cells back. A 6.2 export never said which language it
-    // was written in (ENG-7065): the importer's is the likeliest, since teams export and import in their own.
-    const [t, exportT, englishT] = await Promise.all([
+    // the sheet's own and English read its Type cells back.
+    const [t, exportTs, englishT] = await Promise.all([
       getTranslate(userLocale),
-      getTranslate(sheet.locale === null ? userLocale : toExportLocale(sheet.locale)),
+      Promise.all(toExportLocales(sheet.locales, userLocale).map((locale) => getTranslate(locale))),
       getTranslate(DEFAULT_LOCALE),
     ]);
+    const [exportT] = exportTs;
     const applied = await applyExcelExport(target.survey, {
       read: sheet,
-      labels: createExcelExportLabels([exportT, englishT]),
+      labels: createExcelExportLabels([...exportTs, englishT]),
       newElement: (type) =>
         ({
           ...universalElementPresets,

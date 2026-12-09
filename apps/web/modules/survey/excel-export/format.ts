@@ -80,38 +80,39 @@ export const isEarlierExcelExportMetaLayout = (cellAt: (row: number, column: num
     String(EXCEL_EXPORT_EARLIER_FORMAT);
 
 /**
- * What 6.2 wrote after the default language's code (`{name} ({code}) — default`), in each of its locales:
- * the format is frozen, so this list is whole. Whitespace is collapsed before it is looked up.
+ * What 6.2 wrote after the default language's code (`{name} ({code}) — default`), in each of its locales,
+ * and the locale that wrote it: each locale wrote its own, and the format is frozen, so this list is whole.
+ * Whitespace is collapsed before it is looked up.
  */
-export const EXCEL_EXPORT_EARLIER_DEFAULT_SUFFIXES: ReadonlySet<string> = new Set([
-  "— alapértelmezett",
-  "— default",
-  "— implicit",
-  "— padrão",
-  "— par défaut",
-  "— predefinido",
-  "— predeterminado",
-  "— Standard",
-  "— standaard",
-  "— varsayılan",
-  "— по умолчанию",
-  "— デフォルト",
-  "— 默认",
-  "— 預設",
-  "– standard",
+export const EXCEL_EXPORT_EARLIER_DEFAULT_SUFFIXES: ReadonlyMap<string, string> = new Map([
+  ["— alapértelmezett", "hu-HU"],
+  ["— default", "en-US"],
+  ["— implicit", "ro-RO"],
+  ["— padrão", "pt-BR"],
+  ["— par défaut", "fr-FR"],
+  ["— predefinido", "pt-PT"],
+  ["— predeterminado", "es-ES"],
+  ["— Standard", "de-DE"],
+  ["— standaard", "nl-NL"],
+  ["— varsayılan", "tr-TR"],
+  ["— по умолчанию", "ru-RU"],
+  ["— デフォルト", "ja-JP"],
+  ["— 默认", "zh-Hans-CN"],
+  ["— 預設", "zh-Hant-TW"],
+  ["– standard", "sv-SE"],
 ]);
 
 /**
  * A 6.2 language column's header, read: the code in its last parenthesised part, as every locale wrote it
- * (`{name} ({code})`; CJK locales with no space, full-width parentheses accepted too), and whether it is
- * the default language's, the only header 6.2 wrote with text after the code: one of
- * `EXCEL_EXPORT_EARLIER_DEFAULT_SUFFIXES`. Any other text after the code, such as a reviewer's
- * (`Deutsch (de) – geprüft`), leaves it a language's column; `isBare` says nothing follows the code, as
- * 6.2 wrote every other language's header. `null` when the header names no code.
+ * (`{name} ({code})`; CJK locales with no space, full-width parentheses accepted too), and, for the default
+ * language's, the only header 6.2 wrote with text after the code (one of
+ * `EXCEL_EXPORT_EARLIER_DEFAULT_SUFFIXES`), the locale the export was written in. Any other text after the
+ * code, such as a reviewer's (`Deutsch (de) – geprüft`), leaves it a language's column; `isBare` says
+ * nothing follows the code, as 6.2 wrote every other language's header. `null` when the header names no code.
  */
 export const readEarlierLanguageHeader = (
   header: string
-): { code: string; isDefault: boolean; isBare: boolean } | null => {
+): { code: string; isDefault: boolean; isBare: boolean; locale: string | null } | null => {
   const match = [...header.matchAll(/[(（]([^()（）]+)[)）]/gu)].at(-1);
   const code = match?.[1]?.trim();
   if (!match || !code) return null;
@@ -119,24 +120,26 @@ export const readEarlierLanguageHeader = (
     .slice(match.index + match[0].length)
     .trim()
     .replaceAll(/\s+/gu, " ");
-  return { code, isDefault: EXCEL_EXPORT_EARLIER_DEFAULT_SUFFIXES.has(suffix), isBare: suffix === "" };
+  const locale = EXCEL_EXPORT_EARLIER_DEFAULT_SUFFIXES.get(suffix) ?? null;
+  return { code, isDefault: locale !== null, isBare: suffix === "", locale };
 };
 
 /**
- * The header 6.2 gave the one text column of a survey without languages, in each of its locales: the
- * format is frozen, so this list is whole. It names no language code.
+ * The header 6.2 gave the one text column of a survey without languages, in each of its locales, and the
+ * locales that wrote it: several share one (`Text`, `Texto`). The format is frozen, so this list is whole.
+ * It names no language code.
  */
-export const EXCEL_EXPORT_EARLIER_TEXT_HEADERS: ReadonlySet<string> = new Set([
-  "Metin",
-  "Szöveg",
-  "Tekst",
-  "Text",
-  "Texte",
-  "Texto",
-  "Текст",
-  "テキスト",
-  "文字",
-  "文本",
+export const EXCEL_EXPORT_EARLIER_TEXT_HEADERS: ReadonlyMap<string, readonly string[]> = new Map([
+  ["Metin", ["tr-TR"]],
+  ["Szöveg", ["hu-HU"]],
+  ["Tekst", ["nl-NL"]],
+  ["Text", ["de-DE", "en-US", "ro-RO", "sv-SE"]],
+  ["Texte", ["fr-FR"]],
+  ["Texto", ["es-ES", "pt-BR", "pt-PT"]],
+  ["Текст", ["ru-RU"]],
+  ["テキスト", ["ja-JP"]],
+  ["文字", ["zh-Hant-TW"]],
+  ["文本", ["zh-Hans-CN"]],
 ]);
 
 /** 6.2's texts sheet columns, as it wrote them: key, Question ID, Type, one per language, Logic. */
@@ -157,56 +160,77 @@ const EARLIER_FIRST_LANGUAGE_COLUMN = 3;
  *   language), then every other header naming a code.
  *
  * A code is read from one column only, the one whose header has 6.2's shape: its default marker, else
- * nothing after the code, else the first. Another, such as a reviewer's `Deutsch (de) – geprüft` beside
- * the exported `Deutsch (de)`, or a plain copy of the default language's column, never writes its texts.
- * `(default)` names no language: 6.2 never wrote it, and read as a code it would write over the default
- * text. Each column left unread this way is returned in `ignored`, by its header, for the import to
- * report. A code is only checked against the survey's languages when the sheet is applied, so a column
- * naming none of them is reported, never written. The one rule the server's reader and the import
- * dialog's check in the browser share.
+ * nothing after the code. Another, such as a reviewer's `Deutsch (de) – geprüft` beside the exported
+ * `Deutsch (de)`, never writes its texts. When two columns have the same shape, such as a reviewer's
+ * `Comments (de)` beside `Deutsch (de)` or a plain copy of a column, neither is read: which one is the
+ * export's is a guess. The language is then a survey language no column writes; for the default text,
+ * the header names no default column. `(default)` names no language: 6.2 never wrote it, and read as a
+ * code it would write over the default text. Each column left unread is returned in `ignored`, by its
+ * header and in column order, for the import to report. A code is only checked against the survey's
+ * languages when the sheet is applied, so a column naming none of them is reported, never written.
+ *
+ * `locales` are the locales the header says the export was written in, to read its Type cells back:
+ * the default marker's, the ones that wrote its `Text` header, or none.
+ *
+ * The one rule the server's reader and the import dialog's check in the browser share.
  */
 export const findEarlierLanguageColumns = (
   header: readonly string[]
-): { languages: { code: string; column: number }[]; ignored: string[] } | null => {
-  // Which of two columns naming one code is the export's own: 6.2's default marker, then a header with
-  // nothing after the code (6.2's shape for every other language), then the first.
+): {
+  languages: { code: string; column: number }[];
+  ignored: string[];
+  locales: readonly string[];
+} | null => {
+  // How much a header looks like the export's own: 6.2's default marker, then nothing after the code
+  // (6.2's shape for every other language), then anything else.
   const rank = ({ isDefault, isBare }: { isDefault: boolean; isBare: boolean }): number => {
     if (isDefault) return 2;
     return isBare ? 1 : 0;
   };
-  const coded = new Map<string, { code: string; column: number; isDefault: boolean; isBare: boolean }>();
-  const ignored: string[] = [];
+  const textOf = (column: number): string => (header[column] ?? "").trim();
+  type TCandidate = { code: string; column: number; isDefault: boolean; locale: string | null; rank: number };
+  const byCode = new Map<string, TCandidate[]>();
+  const ignoredColumns: number[] = [];
   for (let column = EARLIER_FIRST_LANGUAGE_COLUMN; column < header.length; column += 1) {
-    const text = (header[column] ?? "").trim();
-    const read = readEarlierLanguageHeader(text);
+    const read = readEarlierLanguageHeader(textOf(column));
     if (!read) continue;
     // `(default)` names no language: a column claiming the default text that 6.2's own column holds.
     if (read.code === "default") {
-      ignored.push(text);
+      ignoredColumns.push(column);
       continue;
     }
-    const taken = coded.get(read.code);
-    if (!taken) {
-      coded.set(read.code, { ...read, column });
-    } else if (rank(read) > rank(taken)) {
-      ignored.push((header[taken.column] ?? "").trim());
-      coded.set(read.code, { ...read, column });
-    } else {
-      ignored.push(text);
-    }
+    const candidate = { ...read, column, rank: rank(read) };
+    const candidates = byCode.get(read.code);
+    if (candidates) candidates.push(candidate);
+    else byCode.set(read.code, [candidate]);
   }
-  const columns = [...coded.values()];
+  const columns: TCandidate[] = [];
+  for (const candidates of byCode.values()) {
+    const top = Math.max(...candidates.map((candidate) => candidate.rank));
+    const best = candidates.filter((candidate) => candidate.rank === top);
+    const chosen = best.length === 1 ? best[0] : null;
+    if (chosen) columns.push(chosen);
+    for (const candidate of candidates) if (candidate !== chosen) ignoredColumns.push(candidate.column);
+  }
   const defaults = columns.filter(({ isDefault }) => isDefault);
   const others = columns.filter(({ isDefault }) => !isDefault).map(({ code, column }) => ({ code, column }));
-  const hasTextColumn = EXCEL_EXPORT_EARLIER_TEXT_HEADERS.has(
-    (header[EARLIER_FIRST_LANGUAGE_COLUMN] ?? "").trim()
-  );
+  const textLocales = EXCEL_EXPORT_EARLIER_TEXT_HEADERS.get(textOf(EARLIER_FIRST_LANGUAGE_COLUMN));
+  const ignored = (): string[] => ignoredColumns.toSorted((a, b) => a - b).map(textOf);
   // 6.2 wrote either the Text header or one default marker, never both: with both, the marker is the
   // export's own and the Text column one a reviewer put in front of it, left unread.
-  if (hasTextColumn && defaults.length === 0) {
-    return { languages: [{ code: "default", column: EARLIER_FIRST_LANGUAGE_COLUMN }, ...others], ignored };
+  if (textLocales && defaults.length === 0) {
+    return {
+      languages: [{ code: "default", column: EARLIER_FIRST_LANGUAGE_COLUMN }, ...others],
+      ignored: ignored(),
+      locales: textLocales,
+    };
   }
   if (defaults.length !== 1) return null;
-  if (hasTextColumn) ignored.push((header[EARLIER_FIRST_LANGUAGE_COLUMN] ?? "").trim());
-  return { languages: [{ code: defaults[0].code, column: defaults[0].column }, ...others], ignored };
+  const [marked] = defaults;
+  if (textLocales) ignoredColumns.push(EARLIER_FIRST_LANGUAGE_COLUMN);
+  return {
+    languages: [{ code: marked.code, column: marked.column }, ...others],
+    ignored: ignored(),
+    locales: marked.locale === null ? [] : [marked.locale],
+  };
 };
