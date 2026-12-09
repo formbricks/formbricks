@@ -1593,11 +1593,12 @@ export const updateSurveyInternal = async (
       workspaceId: updatedSurvey.workspaceId,
     });
   } catch (error) {
-    logger.error(loggableError(error), "Error updating survey");
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      logger.error({ ...loggableError(error), prismaCode: error.code }, "Error updating survey");
       throw new DatabaseError(error.message);
     }
 
+    logger.error(loggableError(error), "Error updating survey");
     throw error;
   }
 };
@@ -1832,7 +1833,10 @@ const planAppSurveySegmentWrite = async (
           });
         } catch (error) {
           logger.error(loggableError(error), "Error updating survey");
-          throw new Error("Error updating survey", { cause: error });
+          // The message of a failed segment write can quote the segment filters, and `reportApiError`
+          // reports every cause's message, so the raw error stays off the thrown one.
+          // oxlint-disable-next-line eslint/preserve-caught-error -- see the comment above
+          throw new Error("Error updating survey");
         }
         if (written.count === 0) {
           throw new SurveySegmentChangedError();

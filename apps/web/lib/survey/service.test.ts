@@ -919,6 +919,23 @@ describe("Tests for updateSurvey", () => {
       );
     });
 
+    test("keeps a failed segment write's error, which can quote the filters, off the thrown one", async () => {
+      prisma.survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
+      prisma.segment.findUnique.mockResolvedValueOnce({
+        directoryId: mockDirectoryId,
+      } as never);
+      prisma.segment.updateMany.mockRejectedValueOnce(new Error("filters: secret-attribute-value"));
+
+      const error: unknown = await updateSurveyInternal(
+        { ...updateSurveyInput, status: "draft", type: "app", segment: OWN_PRIVATE_SEGMENT } as never,
+        true
+      ).catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).message).toBe("Error updating survey");
+      expect(error).not.toHaveProperty("cause");
+    });
+
     test("links the survey to a shared segment that segment.surveys names it on", async () => {
       prisma.survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
       prisma.segment.findUnique.mockResolvedValueOnce({

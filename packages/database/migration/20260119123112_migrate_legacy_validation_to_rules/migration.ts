@@ -58,7 +58,7 @@ export const migrateLegacyValidationToRules: MigrationScript = {
 
     for (const survey of surveysNeedingMigration) {
       // Deep clone blocks to avoid mutating original
-      const blocksCopy = JSON.parse(JSON.stringify(survey.blocks)) as SurveyRecord["blocks"];
+      const blocksCopy = structuredClone(survey.blocks);
 
       // Migrate blocks - if this fails, the entire transaction will roll back
       try {
