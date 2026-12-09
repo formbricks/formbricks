@@ -14,7 +14,7 @@ import { TI18nString } from "@formbricks/types/i18n";
 import { TSurveyQuota } from "@formbricks/types/quota";
 import { TSurveyBlockLogic, TSurveyBlockLogicAction } from "@formbricks/types/surveys/blocks";
 import { NONE_OPTION_ID, OTHER_OPTION_ID } from "@formbricks/types/surveys/codes";
-import { getOptionsCopiedFrom } from "@formbricks/types/surveys/copied-options";
+import { getOptionsCopiedFrom, isPickedInSourceShowIf } from "@formbricks/types/surveys/copied-options";
 import {
   TSurveyElement,
   TSurveyElementTypeEnum,
@@ -1316,14 +1316,15 @@ const isUsedInRightOperand = (
 const findElementIndexByShowIf = (
   survey: TSurvey,
   isUsedInGroup: (group: TConditionGroup) => boolean,
-  skipElementId?: string
+  skipElementId?: string,
+  skipOption?: (element: TSurveyElement, item: { id: string; showIf?: TConditionGroup }) => boolean
 ): number =>
   getElementsFromBlocks(survey.blocks).findIndex((element) => {
     if (element.id === skipElementId) return false;
     if (element.showIf && isUsedInGroup(element.showIf)) return true;
     // ENG-6937: an option, matrix row or matrix column show-if depends on things the same way.
     const usedByOption = getOptionLists(element).some(({ items }) =>
-      items.some((item) => item.showIf && isUsedInGroup(item.showIf))
+      items.some((item) => item.showIf && !skipOption?.(element, item) && isUsedInGroup(item.showIf))
     );
     if (usedByOption) return true;
     const { block } = findElementLocation(survey, element.id);
@@ -1701,11 +1702,20 @@ export const findOptionUse = (
     return isUsedInCondition(logicRule.conditions) || preselectsOption(logicRule);
   };
 
+  // ENG-7427: the copy of this option in a question that carries options forward from this one goes
+  // with it (the editor keeps carried options in sync), so it does not stop the removal.
+  const source = getElementsFromBlocks(survey.blocks).find((element) => element.id === elementId);
+  const isCarriedCopy = (element: TSurveyElement, item: { id: string; showIf?: TConditionGroup }) =>
+    source !== undefined &&
+    getOptionsCopiedFrom(element) === elementId &&
+    item.id === optionId &&
+    isPickedInSourceShowIf(item.showIf, source, optionId);
+
   return firstUse(usageAt("logic", findElementIndexByBlockLogic(survey, isUsedInLogicRule)), () =>
     firstUse(startLogicUse(survey, preselectsOption), () =>
       usageAt(
         "showIf",
-        findElementIndexByShowIf(survey, (group) => isUsedInCondition(group))
+        findElementIndexByShowIf(survey, (group) => isUsedInCondition(group), undefined, isCarriedCopy)
       )
     )
   );

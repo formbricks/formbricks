@@ -4,6 +4,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVerticalIcon, PlusIcon, TrashIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { getOptionsCopiedFrom } from "@formbricks/types/surveys/copied-options";
 import {
   TSurveyElement,
   TSurveyElementChoice,
@@ -27,6 +28,8 @@ import {
   PublishedLockNotice,
 } from "@/modules/survey/editor/components/published-lock-notice";
 import { TElementLock } from "@/modules/survey/editor/lib/published-lock";
+import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
+import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { isLabelValidForAllLanguages } from "../lib/validation";
@@ -50,6 +53,11 @@ interface ChoiceProps {
   readonly lock: TElementLock;
   /** The Hide quick action (ENG-6949); without it, the option has none. */
   readonly onSetOptionHidden?: TSetOptionHidden;
+  /**
+   * Carry forward (ENG-7427): the question this option is carried from, as its badge reads it. A
+   * carried option follows its source: its text, its place and whether it exists are set there.
+   */
+  readonly carriedFrom?: string;
 }
 
 export const ElementOptionChoice = ({
@@ -69,13 +77,15 @@ export const ElementOptionChoice = ({
   isStorageConfigured,
   lock,
   onSetOptionHidden,
+  carriedFrom,
 }: ChoiceProps) => {
   const { t } = useTranslation();
   const { unlockOptionText } = useOptionTextUnlocks();
   const isSpecialChoice = choice.id === "other" || choice.id === "none";
+  const isCarried = carriedFrom !== undefined;
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({
     id: choice.id,
-    disabled: isSpecialChoice,
+    disabled: isSpecialChoice || isCarried,
   });
 
   const style = {
@@ -100,7 +110,26 @@ export const ElementOptionChoice = ({
     return t("workspace.surveys.edit.option_idx", { choiceIndex: choiceIdx + 1 });
   };
 
-  const isTextLocked = lock.isOptionTextLocked("choices", choice.id, "default");
+  const isTextLocked = !isCarried && lock.isOptionTextLocked("choices", choice.id, "default");
+
+  // Unlocking a source option's text unlocks its carried copies too: they take the new text with it.
+  const unlockWithCarriedCopies = () =>
+    [element, ...getElementsFromBlocks(localSurvey.blocks)]
+      .filter(
+        (candidate) =>
+          candidate.id === element.id ||
+          (getOptionsCopiedFrom(candidate) === element.id &&
+            "choices" in candidate &&
+            candidate.choices.some((option) => option.id === choice.id))
+      )
+      .forEach((candidate) =>
+        unlockOptionText({
+          elementId: candidate.id,
+          list: "choices",
+          optionId: choice.id,
+          language: "default",
+        })
+      );
   const isDeleteLocked = lock.isOptionLocked("choices", choice.id);
 
   const isHidden = choice.hidden === true;
@@ -110,7 +139,7 @@ export const ElementOptionChoice = ({
   return (
     <div className="flex w-full items-center gap-2" ref={setNodeRef} style={style}>
       {/* drag handle */}
-      <div className={cn(isSpecialChoice && "invisible")} {...listeners} {...attributes}>
+      <div className={cn((isSpecialChoice || isCarried) && "invisible")} {...listeners} {...attributes}>
         <GripVerticalIcon className="size-4 cursor-move text-slate-400" />
       </div>
 
@@ -131,7 +160,7 @@ export const ElementOptionChoice = ({
           className={`${isSpecialChoice ? "border border-dashed" : ""} mt-0`}
           locale={locale}
           isStorageConfigured={isStorageConfigured}
-          disabled={isTextLocked}
+          disabled={isTextLocked || isCarried}
           onKeyDown={(e) => {
             if (e.key === "Enter" && choice.id !== "other") {
               e.preventDefault();
@@ -182,26 +211,25 @@ export const ElementOptionChoice = ({
       </div>
       <div className="flex items-center gap-2">
         {isHidden && <HiddenOptionBadge />}
-        {isTextLocked && (
-          <PublishedLockNotice
-            kind="optionText"
-            onUnlock={() =>
-              unlockOptionText({
-                elementId: element.id,
-                list: "choices",
-                optionId: choice.id,
-                language: "default",
-              })
-            }
-          />
+        {isCarried && (
+          <TooltipRenderer tooltipContent={t("workspace.surveys.edit.carried_option_tooltip")}>
+            <Badge
+              type="gray"
+              size="tiny"
+              text={t("workspace.surveys.edit.carried_from_badge", { question: carriedFrom })}
+              className="shrink-0 whitespace-nowrap"
+            />
+          </TooltipRenderer>
         )}
+        {isTextLocked && <PublishedLockNotice kind="optionText" onUnlock={unlockWithCarriedCopies} />}
         {/* An option added since launch has no lock; keep its row in line with the locked ones. */}
         {lock.isActive && !isTextLocked && <span aria-hidden="true" className="size-9 shrink-0" />}
         <CopyIdButton id={choice.id} label={t("workspace.surveys.edit.copy_option_id")} />
         {onSetOptionHidden && (
           <OptionHideButton item={choice} listKey="choices" onSetHidden={onSetOptionHidden} />
         )}
-        {(normalChoice.length > 1 || isSpecialChoice) && (
+        {/* A carried option comes and goes with its source, so it has no delete. */}
+        {!isCarried && (normalChoice.length > 1 || isSpecialChoice) && (
           <TooltipRenderer
             tooltipContent={
               isDeleteLocked
@@ -223,7 +251,9 @@ export const ElementOptionChoice = ({
             </Button>
           </TooltipRenderer>
         )}
-        {!isSpecialChoice && (
+        {/* Its badge takes the delete's place; keep the row in line with the others. */}
+        {isCarried && <span aria-hidden="true" className="size-9 shrink-0" />}
+        {!isSpecialChoice && !isCarried && (
           <TooltipRenderer tooltipContent={t("workspace.surveys.edit.add_choice_below")}>
             <Button
               variant="secondary"

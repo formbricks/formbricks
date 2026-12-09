@@ -63,7 +63,7 @@ programming or UI concepts, and no implementation details.
 
 **Not shown** — What a respondent never saw because of a show-if, a hidden option, or a question left with no options. Recorded on the response while they answer, never worked out later from the current rules. A question passed over is skipped, and one never reached is a drop-off; neither is not shown. _Avoid_: skipped (for hidden items), hidden (for responses).
 
-**Copied options** — The options of a question copied from an earlier question, keeping their ids and answer codes, each shown only if it was picked in the source. When the respondent typed text into the source's "Other", that text takes the place of the question's own "Other" as an option ready to pick; picking it stores the text, so results read it as Other plus that text. _Avoid_: carry-forward list, piped options.
+**Carried-forward options** — The options a question carries forward from an earlier question: the options picked there, keeping their ids and answer codes, each shown only if it was picked in the source, and kept in sync with it. The question's own options follow them. When the respondent typed text into the source's "Other", that text takes the place of the question's own "Other" as an option ready to pick; picking it stores the text, so results read it as Other plus that text. The survey stores the link as `optionsCopiedFrom`. _Avoid_: copied options, piped options.
 
 **Start logic** — The rules that run before the respondent sees the first block: they can screen out to an ending, jump, set a value, mark the response Low quality or pre-select an answer. The editor labels it "Before the first question". _Avoid_: pre-qualification logic, pre-Q1 logic.
 

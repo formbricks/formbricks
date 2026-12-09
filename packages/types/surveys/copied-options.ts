@@ -12,7 +12,8 @@ import { getOptionListKeys } from "./show-if";
  * so the survey runtime, results and the API need nothing new to honour it.
  *
  * Pure and Zod-free, so the validator, `fillMissingCodes`, the v3 checks and the editor's Recode section
- * share it. The editor no longer sets copies up (P70): they arrive through the API.
+ * share it. The editor sets copies up as "Carry forward" and keeps them in sync with the source
+ * (ENG-7427, `apps/web/modules/survey/editor/lib/carry-forward.ts`); the API writes them as they are.
  *
  * - Choices copy from choices (single select, multi select, ranking), pictures from pictures. Matrix
  *   rows are not copied in 6.2 (decision A / P18): they use row show-if pointing at the source.
@@ -79,7 +80,7 @@ const getChoices = (element: unknown): TCopiedOption[] => {
 };
 
 /** The source's options a copy brings along: all but the reserved `other` and `none`. */
-const getCopyableOptions = (source: unknown): TCopiedOption[] =>
+export const getCopyableOptions = (source: unknown): TCopiedOption[] =>
   getChoices(source).filter((option) => !RESERVED_OPTION_IDS.has(option.id));
 
 /**
@@ -124,7 +125,7 @@ export const getPickedInSourceShowIf = (
 });
 
 /** Whether a show-if is exactly "picked in `source`" for `optionId`, ignoring ids. */
-const isPickedInSourceShowIf = (showIf: unknown, source: TElementLike, optionId: string): boolean => {
+export const isPickedInSourceShowIf = (showIf: unknown, source: TElementLike, optionId: string): boolean => {
   if (!isRecord(showIf) || showIf.connector !== "and" || !Array.isArray(showIf.conditions)) return false;
   if (showIf.conditions.length !== 1) return false;
   const expected = getPickedInSourceShowIf(source, optionId, () => "").conditions[0];

@@ -113,10 +113,19 @@ A question with conditional options shows **N options** in its **Show options if
 
 You can add and change show-if, and hide options, on a survey that is already live. Like any change to a live survey, it applies to respondents from then on.
 
+## Carry forward
+
+A single select, multi select or ranking can offer only the options picked in an earlier one, such as "Which of the brands you know is your favourite?". Under the question, pick the earlier question in **Carry forward picked options from**.
+
+- The options picked there come first, each tagged **From** and the earlier question's code, and each shown only if it was picked. You change them in the earlier question: added, renamed or removed options follow it.
+- Add your own options, such as "None of these" or "Other", below them.
+- When the earlier question has "Other" and the respondent typed text there, that text takes the place of this question's own "Other", ready to pick. Picking it stores the text, so results read it as Other plus that text.
+- Choose **Don’t carry forward** to stop: the options stay, as the question's own, shown always.
+
 ## In results
 
 Each response records what show-if kept from its respondent, at the moment they answered, down to the options, rows and columns. The Summary shows **Not shown to N** on a question, and the response shows a **Not shown** marker, and neither counts it as skipped. An option shown to fewer respondents than answered the question shows **Shown to N out of M**, M being everyone who answered it, and its percentage is over those N. The Analysis export leaves what was not shown blank, and the Standard export is unchanged. Because it is recorded at answer time, editing a show-if later does not change earlier results. See [Reading survey results](/surveys/analysis/reading-results#questions-a-respondent-was-not-shown).
 
 ## Through the API
 
-In the survey document, a show-if is an optional `showIf` on a block, an element, a choice, or a matrix row or column. It uses the condition-group format of logic rules. A Hidden option carries `hidden: true`. A question with copied options names its source in `optionsCopiedFrom`, and its copied options carry the source's `id` and `code` and a `showIf` "picked in the source"; a code sent for a copy is replaced by the source option's. When the source has an `other` option and the question has its own, the text typed into the source's "Other" takes the place of the question's "Other" as an option ready to pick. A v3 response carries what its respondent was not shown as a read-only `notShown`. See the [Management API](/api-v3-reference/introduction) and [MCP](/platform/mcp/overview).
+In the survey document, a show-if is an optional `showIf` on a block, an element, a choice, or a matrix row or column. It uses the condition-group format of logic rules. A Hidden option carries `hidden: true`. A question that carries options forward names its source in `optionsCopiedFrom`, and its carried options carry the source's `id` and `code` and a `showIf` "picked in the source"; a code sent for a copy is replaced by the source option's. When the source has an `other` option and the question has its own, the text typed into the source's "Other" takes the place of the question's "Other" as an option ready to pick. A v3 response carries what its respondent was not shown as a read-only `notShown`. See the [Management API](/api-v3-reference/introduction) and [MCP](/platform/mcp/overview).

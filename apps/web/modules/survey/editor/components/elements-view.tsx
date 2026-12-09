@@ -44,6 +44,7 @@ import {
   updateElementInBlock,
   withFilledCodes,
 } from "@/modules/survey/editor/lib/blocks";
+import { syncCarriedForwardOptions } from "@/modules/survey/editor/lib/carry-forward";
 import { describeDeletionWarning } from "@/modules/survey/editor/lib/deletion-warning";
 import {
   type TUseKind,
@@ -198,7 +199,8 @@ export const ElementsView = ({
         updatedSurvey = result.data;
       }
 
-      return updatedSurvey;
+      // ENG-7427: questions that carry options forward follow the source's options as they change.
+      return syncCarriedForwardOptions(updatedSurvey, createId);
     });
   };
 
