@@ -15,8 +15,10 @@ import {
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { assertOrganizationAIConfigured } from "@/lib/ai/service";
 import { getAITimeoutMs } from "@/lib/ai/timeout";
+import { AI_TRACING_FEATURE } from "@/lib/posthog/ai-tracing-feature";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { surveyImportConcurrency } from "@/modules/survey/import/core/concurrency";
+import type { TSurveyImportDraft } from "@/modules/survey/import/core/draft";
 import {
   SurveyImportFailedError,
   SurveyImportInputError,
@@ -65,7 +67,8 @@ const draftFileName = (name: string | undefined): string => `${name ?? FALLBACK_
 const OPERATION = "surveys.import_text";
 
 export type TV3SurveyImportTextResult = {
-  payload: Record<string, unknown>;
+  /** The draft, in the v3 create body's shape: what `create_survey` takes. */
+  payload: TSurveyImportDraft;
   report: TSurveyImportReport;
   validation: {
     valid: boolean;
@@ -297,11 +300,19 @@ export async function importV3SurveyText({
       deadlineMs - (performance.now() - startedAt) - V3_SURVEY_IMPORT_TEXT_ASSEMBLY_MARGIN_MS;
     if (planDeadlineMs <= 0) throw new SurveyImportTimeoutError();
 
+    const userId = getSessionUserId(authentication);
     const result = await runDocumentImport({
       prepared,
       workspaceId,
       organizationId,
-      userId: getSessionUserId(authentication),
+      userId,
+      // Traced apart from the editor's imports, and to the organization when an API key calls: a key
+      // has no user, and its spend must still be traced (ai-code.mdx, ENG-7264).
+      aiTracing: {
+        distinctId: userId ?? `organization:${organizationId}`,
+        feature: AI_TRACING_FEATURE.SurveyTextImport,
+        workspaceId,
+      },
       signal: abort.signal,
       deadlineMs: planDeadlineMs,
       onProgress: () => undefined,
@@ -317,7 +328,7 @@ export async function importV3SurveyText({
       "Survey text import finished"
     );
     const data: TV3SurveyImportTextResult = {
-      payload: result.payload as unknown as Record<string, unknown>,
+      payload: result.payload,
       report: result.report,
       validation: validationOf(result.payload),
     };

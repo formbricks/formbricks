@@ -286,6 +286,39 @@ describe("importV3SurveyText (ENG-7264)", () => {
     expect((await first).status).toBe(200);
   });
 
+  test("traces the model calls apart from the editor's, to the user or, for an API key, its organization", async () => {
+    await run();
+    expect(runDocumentImport).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        aiTracing: { distinctId: "user_1", feature: "ai_survey_text_import", workspaceId: WORKSPACE_ID },
+      })
+    );
+
+    // An API key has no user, and its spend must still be traced (ai-code.mdx).
+    await importV3SurveyText({
+      authentication: {
+        type: "apiKey",
+        apiKeyId: "key_1",
+        organizationId: "org_1",
+        workspacePermissions: [],
+        organizationAccess: {},
+      } as unknown as TV3Authentication,
+      body,
+      requestId: "req_2",
+      instance: "/api/mcp",
+    });
+    expect(runDocumentImport).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        userId: null,
+        aiTracing: {
+          distinctId: "organization:org_1",
+          feature: "ai_survey_text_import",
+          workspaceId: WORKSPACE_ID,
+        },
+      })
+    );
+  });
+
   test("answers a plan past its deadline with a fixed detail that points at the block tools", async () => {
     vi.mocked(runDocumentImport).mockRejectedValue(new SurveyImportTimeoutError());
 
