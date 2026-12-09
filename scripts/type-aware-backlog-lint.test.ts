@@ -61,8 +61,9 @@ describe("every tier runs no-misused-spread and unbound-method", () => {
 
   test("surveys keeps unbound-method off in tests, where `expect(mock.fn)` passes methods unbound", () => {
     const diagnostics = results["react-hooks"][SURVEYS_TEST_FILE];
-    expect(diagnostics.map((d) => d.ruleId), JSON.stringify(diagnostics)).not.toContain(
-      "typescript/unbound-method"
-    );
+    expect(
+      diagnostics.map((d) => d.ruleId),
+      JSON.stringify(diagnostics)
+    ).not.toContain("typescript/unbound-method");
   });
 });
