@@ -22426,6 +22426,95 @@ components:
             - $ref: '#/components/schemas/BrandKitLogo'
             - type: 'null'
           description: A logo inside the theme, kept for themes copied from workspaces; prefer the kit's own `logo`.
+    BrandKitEmailLogo:
+      description: 'The logo at the top of respondent emails: the kit''s own logo (`survey`), a logo of the email''s own (`custom`), or none (`none`). A `custom` URL follows the same rules as the kit''s other images: a storage path (`/storage/…`) of a workspace of the kit''s organization or an http(s) URL, up to 4096 characters; a new storage path of another organization''s workspace is a **422** `brand_kit_image_location` naming `email`.'
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required:
+            - type
+          properties:
+            type:
+              type: string
+              const: survey
+        - type: object
+          additionalProperties: false
+          required:
+            - type
+            - url
+          properties:
+            type:
+              type: string
+              const: custom
+            url:
+              type: string
+              maxLength: 4096
+              example: https://cdn.example.com/aeg-email-logo.png
+        - type: object
+          additionalProperties: false
+          required:
+            - type
+          properties:
+            type:
+              type: string
+              const: none
+    BrandKitEmailColor:
+      type:
+        - string
+        - 'null'
+      description: A hex color; `null` follows the kit's survey style.
+      pattern: ^#(?:[A-Fa-f0-9]{3}|[A-Fa-f0-9]{4}|[A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$
+      example: '#0f766e'
+    BrandKitEmail:
+      type: object
+      description: The kit's style for respondent emails (workflow Send email, follow-ups, the link-survey verification email). Every field is named; `null` follows the kit's survey style, resolved each time an email is built. The font is always the reader's system font.
+      additionalProperties: false
+      required:
+        - logo
+        - brand
+        - brandText
+        - cardBackground
+        - cardText
+        - canvasBackground
+        - canvasText
+        - footer
+      properties:
+        logo:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitEmailLogo'
+            - type: 'null'
+        brand:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+          description: The button and links.
+        brandText:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+          description: Text on the button.
+        cardBackground:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+        cardText:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+        canvasBackground:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+        canvasText:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+          description: Text around the card, such as the footer and the legal lines.
+        footer:
+          type:
+            - string
+            - 'null'
+          maxLength: 10000
+          description: 'Footer text as sanitized HTML: bold, italic, links to web addresses and line breaks only. `null` for none.'
+      example:
+        logo:
+          type: custom
+          url: https://cdn.example.com/aeg-email-logo.png
+        brand: '#cc0000'
+        brandText: null
+        cardBackground: null
+        cardText: null
+        canvasBackground: null
+        canvasText: null
+        footer: <p><b>AEG</b> · <a href="https://aeg.example.com">aeg.example.com</a></p>
     BrandKitResourceAvailability:
       description: 'Where the kit can be picked: every workspace of its organization, later ones included (`all`), or the selected workspaces (`workspaces`). The selection can be empty when every selected workspace was deleted while the kit was still in use (the Organization default kit, or a kit some survey uses); a write must still select at least one workspace (`BrandKitAvailability`).'
       oneOf:
@@ -22467,6 +22556,7 @@ components:
         - customCss
         - faviconUrl
         - linkPreviewImageUrl
+        - email
         - availability
         - isOrganizationDefault
         - defaultForWorkspaces
@@ -22512,6 +22602,8 @@ components:
             - string
             - 'null'
           description: The image link previews of the kit's link surveys show, unless a survey sets its own. Shown only on plans that can remove branding.
+        email:
+          $ref: '#/components/schemas/BrandKitEmail'
         availability:
           $ref: '#/components/schemas/BrandKitResourceAvailability'
         isOrganizationDefault:
@@ -22553,6 +22645,16 @@ components:
         customCss: null
         faviconUrl: null
         linkPreviewImageUrl: null
+        email:
+          logo:
+            type: none
+          brand: '#cc0000'
+          brandText: null
+          cardBackground: null
+          cardText: null
+          canvasBackground: null
+          canvasText: null
+          footer: null
         availability:
           type: workspaces
           workspaceIds:
@@ -22662,9 +22764,39 @@ components:
               items:
                 type: string
                 format: cuid2
+    BrandKitEmailPatch:
+      type: object
+      description: 'Merged into the kit''s email style: each field left out stays as it is, `null` follows the kit''s survey style again.'
+      additionalProperties: false
+      properties:
+        logo:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitEmailLogo'
+            - type: 'null'
+        brand:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+          description: The button and links.
+        brandText:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+          description: Text on the button.
+        cardBackground:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+        cardText:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+        canvasBackground:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+        canvasText:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+          description: Text around the card, such as the footer and the legal lines.
+        footer:
+          type:
+            - string
+            - 'null'
+          maxLength: 10000
+          description: Footer text as HTML. Sanitized on write to bold, italic, links (http and https only) and line breaks; anything else is removed. At most 2000 visible characters and 10000 characters of HTML, also once sanitized, else a **400** naming `email.footer`. `null`, or HTML with no visible text, removes it.
     BrandKitPatchRequest:
       type: object
-      description: Each field left out stays as it is; send at least one field besides `expectedUpdatedAt`. `styling` replaces the whole theme, its lock included. `null` removes the logo, the custom CSS, the favicon or the link preview image.
+      description: Each field left out stays as it is; send at least one field besides `expectedUpdatedAt`. `styling` replaces the whole theme, its lock included. `null` removes the logo, the custom CSS, the favicon or the link preview image. `email` is merged into the kit's email style.
       additionalProperties: false
       anyOf:
         - required:
@@ -22683,6 +22815,8 @@ components:
             - linkPreviewImageUrl
         - required:
             - availability
+        - required:
+            - email
       properties:
         name:
           type: string
@@ -22720,6 +22854,11 @@ components:
           description: Same rules as `faviconUrl`.
         availability:
           $ref: '#/components/schemas/BrandKitAvailability'
+        email:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitEmailPatch'
+            - type: 'null'
+          description: The style of respondent emails sent with the kit, merged field by field. `null` resets every field to follow the survey style.
         expectedUpdatedAt:
           type: string
           format: date-time

@@ -1,0 +1,35 @@
+type: object
+description: >-
+  Merged into the kit's email style: each field left out stays as it is, `null` follows the kit's survey
+  style again.
+additionalProperties: false
+properties:
+  logo:
+    anyOf:
+      - $ref: ./BrandKitEmailLogo.yml
+      - type: "null"
+  brand:
+    $ref: ./BrandKitEmailColor.yml
+    description: The button and links.
+  brandText:
+    $ref: ./BrandKitEmailColor.yml
+    description: Text on the button.
+  cardBackground:
+    $ref: ./BrandKitEmailColor.yml
+  cardText:
+    $ref: ./BrandKitEmailColor.yml
+  canvasBackground:
+    $ref: ./BrandKitEmailColor.yml
+  canvasText:
+    $ref: ./BrandKitEmailColor.yml
+    description: Text around the card, such as the footer and the legal lines.
+  footer:
+    type:
+      - string
+      - "null"
+    maxLength: 10000
+    description: >-
+      Footer text as HTML. Sanitized on write to bold, italic, links (http and https only) and line
+      breaks; anything else is removed. At most 2000 visible characters and 10000 characters of HTML,
+      also once sanitized, else a **400** naming `email.footer`. `null`, or HTML with no visible text,
+      removes it.

@@ -1,3 +1,4 @@
+import type { TBrandKitEmail } from "@/modules/brand-kits/email-style";
 import type { TBrandKit, TBrandKitSummary, TBrandKitWorkspaceRow } from "@/modules/brand-kits/types";
 
 /**
@@ -18,6 +19,18 @@ export const serializeBrandKitSummary = (kit: TBrandKitSummary): TBrandKitSummar
   surveyCount: kit.surveyCount,
 });
 
+/** A kit's email style, every field named (`null` = follow the survey style). Shared with v3. */
+export const serializeBrandKitEmail = (email: TBrandKitEmail): TBrandKitEmail => ({
+  logo: email.logo,
+  brand: email.brand,
+  brandText: email.brandText,
+  cardBackground: email.cardBackground,
+  cardText: email.cardText,
+  canvasBackground: email.canvasBackground,
+  canvasText: email.canvasText,
+  footer: email.footer,
+});
+
 /** A kit as the kit editor edits it: CSS as its source, never the compiled output. */
 export const serializeBrandKit = (kit: TBrandKit): TBrandKit => ({
   ...serializeBrandKitSummary(kit),
@@ -25,6 +38,7 @@ export const serializeBrandKit = (kit: TBrandKit): TBrandKit => ({
   customCss: kit.customCss,
   linkPreviewImageUrl: kit.linkPreviewImageUrl,
   logoPlacement: kit.logoPlacement,
+  email: serializeBrandKitEmail(kit.email),
   updatedAt: kit.updatedAt,
 });
 

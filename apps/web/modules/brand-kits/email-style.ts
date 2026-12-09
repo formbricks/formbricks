@@ -46,3 +46,73 @@ export const BRAND_KIT_EMAIL_COLOR_KEYS = [
   "canvasText",
 ] as const satisfies readonly (keyof TBrandKitEmailStyle)[];
 export type TBrandKitEmailColorKey = (typeof BRAND_KIT_EMAIL_COLOR_KEYS)[number];
+
+/** The email style as the kit APIs answer it: every field named, `null` = follow the survey style. */
+export type TBrandKitEmail = {
+  [K in keyof TBrandKitEmailStyle]-?: NonNullable<TBrandKitEmailStyle[K]> | null;
+};
+
+const EMAIL_STYLE_KEYS = [
+  "logo",
+  ...BRAND_KIT_EMAIL_COLOR_KEYS,
+  "footer",
+] as const satisfies readonly (keyof TBrandKitEmailStyle)[];
+
+/**
+ * A kit's stored email style with every field named. Read field by field, so a stored value that is not
+ * valid (written before a check existed) follows the survey style while the kit's other fields stay.
+ */
+export const toBrandKitEmail = (stored: unknown): TBrandKitEmail => {
+  const source = typeof stored === "object" && stored !== null ? (stored as Record<string, unknown>) : {};
+  const shape = ZBrandKitEmailStyle.shape;
+  return Object.fromEntries(
+    EMAIL_STYLE_KEYS.map((key) => {
+      const parsed = shape[key].safeParse(source[key]);
+      return [key, parsed.success ? (parsed.data ?? null) : null];
+    })
+  ) as TBrandKitEmail;
+};
+
+/** A PATCH of the email style: each field left out stays, `null` follows the survey style again. */
+export type TBrandKitEmailPatch = Partial<TBrandKitEmail>;
+
+/**
+ * The email style a save stores: `stored` with `patch` merged in, keeping only the fields still set.
+ * A `null` patch, or nothing left set, stores nothing (every field follows the survey style).
+ */
+export const mergeBrandKitEmail = (
+  stored: unknown,
+  patch: TBrandKitEmailPatch | null
+): TBrandKitEmailStyle | null => {
+  if (patch === null) return null;
+  const merged = { ...toBrandKitEmail(stored), ...patch };
+  const set: TBrandKitEmailStyle = Object.fromEntries(
+    Object.entries(merged).filter(([, value]) => value !== null && value !== undefined)
+  );
+  return Object.keys(set).length > 0 ? set : null;
+};
+
+/** The named entities a sanitized footer can hold; any other `&name;` is plain text. */
+const NAMED_ENTITIES = new Set(["amp", "lt", "gt", "quot", "apos", "nbsp"]);
+
+/** The text an entity stands for; an unknown name or an invalid code point stays as written. */
+const decodeEntity = (entity: string, name: string): string => {
+  if (!name.startsWith("#")) return NAMED_ENTITIES.has(name.toLowerCase()) ? "_" : entity;
+  const codePoint =
+    name[1] === "x" || name[1] === "X" ? Number.parseInt(name.slice(2), 16) : Number(name.slice(1));
+  return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff
+    ? String.fromCodePoint(codePoint)
+    : entity;
+};
+
+/**
+ * How many characters of footer text a reader sees, counted as the footer editor's counter counts them
+ * (ENG-7913): the JavaScript length of its text, tags dropped, entities decoded, line breaks not counted.
+ * What `BRAND_KIT_EMAIL_FOOTER_TEXT_MAX_LENGTH` bounds, so a footer the editor shows within the limit is
+ * never refused.
+ */
+export const getEmailFooterVisibleLength = (html: string): number =>
+  html
+    .replaceAll(/<[^>]*>/g, "")
+    .replaceAll(/[\r\n]/g, "")
+    .replaceAll(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, decodeEntity).length;

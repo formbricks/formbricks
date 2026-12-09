@@ -153,6 +153,7 @@ jobs:
           migration/20261201120002_backfill_contact_directories/migration.integration.test.ts
           migration/20261201130002_backfill_survey_brand_kits/migration.integration.test.ts
           migration/20261209120003_delete_survey_invite_with_its_response/migration.integration.test.ts
+          migration/20261210100001_backfill_brand_kit_email_logo/migration.integration.test.ts
         env:
           ONLINE_UPGRADE_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
 

@@ -3,6 +3,7 @@
  */
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
+import { toBrandKitEmail } from "../../email-style";
 import type { TBrandKit } from "../../types";
 import { hasUnsavedKitChanges, usePendingUploads } from "./kit-editor-state";
 
@@ -20,6 +21,7 @@ const baseline: TBrandKit = {
   surveyCount: 0,
   customCss: null,
   logoPlacement: "topLeft",
+  email: toBrandKitEmail(null),
   updatedAt: "2026-11-01T10:00:00.000Z",
 };
 
