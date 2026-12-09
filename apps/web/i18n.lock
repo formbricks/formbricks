@@ -790,6 +790,10 @@ checksums:
     emails/attachment_export_ready_email_subject: dd445477fe8758844c1a963e37479e56
     emails/attachment_export_ready_email_text: b91bc92529771a0fb2430c347a4a8e06
     emails/attachment_export_ready_email_truncated: e9be67da794fa5eb715454741f6b6944
+    emails/brand_kit_preview_email_button: a1326b5927f4208581d06118944b0ea4
+    emails/brand_kit_preview_email_greeting: 9c05ae4c908d45da55f34a519f76c8d4
+    emails/brand_kit_preview_email_subject: ff84eb8acfdc67851f987d562b15cb14
+    emails/brand_kit_preview_email_text: a74986c629e15c4afe8b9e982f61b805
     emails/click_or_drag_to_upload_files: 64f59bc339568d52b8464b82546b70ea
     emails/click_to_sign: b25884c9955e0cc240e6c9b039227557
     emails/delete_account_email_confirm_deletion: 2981b97792984be2c76286881cdd8ad1
@@ -3619,6 +3623,18 @@ checksums:
     workspace/settings/brand_kits/editor/css_none: d163ad01ba50118a86047c8b73fbe922
     workspace/settings/brand_kits/editor/custom_css: d43a2cc2f8f47dd96d03099dcc6e68bb
     workspace/settings/brand_kits/editor/drop_zone_primary: 884da2669dec7f70b0d08b174f8841b7
+    workspace/settings/brand_kits/editor/email_brand: e009d8cd169c0093133ee5484cb6066b
+    workspace/settings/brand_kits/editor/email_brand_text: 751999fcb01433199adfa01c60715f3e
+    workspace/settings/brand_kits/editor/email_branding_hidden: 76f23fa5d8eb00420328b2f086c45a18
+    workspace/settings/brand_kits/editor/email_branding_shown: d528375b17cbab41fed1e68b3f5512d1
+    workspace/settings/brand_kits/editor/email_canvas_background: fdd64108c4947fa045e6f3b3b27cc645
+    workspace/settings/brand_kits/editor/email_canvas_text: 807cdcc50e70b4b7971f7f348d84f158
+    workspace/settings/brand_kits/editor/email_card_background: 4f4835d37590c7bb691049501b02defa
+    workspace/settings/brand_kits/editor/email_card_text: ae0faf22bda86272cbe05aec5bb8ae40
+    workspace/settings/brand_kits/editor/email_footer: 42e6d40460f979cecee52dabcff307f8
+    workspace/settings/brand_kits/editor/email_footer_text: 7f3ac6569f28082e09d7c8828ddc0c6d
+    workspace/settings/brand_kits/editor/email_from_survey_style: 71c9bb95ca29d9548a8174c188d392f7
+    workspace/settings/brand_kits/editor/email_use_survey_style: c9543c58ff191bdd5f8baf223a920575
     workspace/settings/brand_kits/editor/favicon: 5c975be07a2a8e319c2c58c7d8c0c78f
     workspace/settings/brand_kits/editor/favicon_description: 3b0b9a5c077cf293b18c29f7f5fb69fe
     workspace/settings/brand_kits/editor/favicon_spec: 756586c09975548dfb695b3ec5bc2e5d
@@ -3651,7 +3667,7 @@ checksums:
     workspace/settings/brand_kits/editor/select_workspaces: 9fd43216ef3d15c9a7159c1a06cb807e
     workspace/settings/brand_kits/editor/selected_workspaces: 296bff062ff816debc442b01c9150f6d
     workspace/settings/brand_kits/editor/selected_workspaces_count: b383eb489c2fdadf9faca3e15293c5c2
-    workspace/settings/brand_kits/editor/style: 1f082d043b9bd09200459764dd858b4c
+    workspace/settings/brand_kits/editor/style: b659d270a53dada994d926e0cc6e9a54
     workspace/settings/brand_kits/editor/unsaved_changes_title: 52df2800f7b0e8a1d04c47113e019a3e
     workspace/settings/brand_kits/editor/unsaved_changes_warning: d20d0a3dd51375e8b57ab5126a2079a4
     workspace/settings/brand_kits/editor/workspaces: 8ba082a84aa35cf851af1cf874b853e2
@@ -4605,6 +4621,7 @@ checksums:
     workspace/surveys/edit/duplicate_block: d4ea4afb5fc5b18a81cbe0302fa05997
     workspace/surveys/edit/duplicate_question: 910751de01fdd327165968214717711b
     workspace/surveys/edit/edit_brand_kits_in_organization_settings: f2b7deeba30520d6e6b425161b001a39
+    workspace/surveys/edit/edit_email_style: 3a12b65a607888d893a5486014a772e9
     workspace/surveys/edit/edit_link: 40ba9e15beac77a46c5baf30be84ac54
     workspace/surveys/edit/edit_recall: 38a4a7378d02453e35d06f2532eef318
     workspace/surveys/edit/edit_survey_title: 884ab78e78ceb10a7189db4dd75cf654
@@ -4615,6 +4632,7 @@ checksums:
     workspace/surveys/edit/element_category_input: c281c28cbb062bc3538cbd4a42d79cf6
     workspace/surveys/edit/element_category_scoring: 29dbcaf797b1e9f985bbd7b5258749e4
     workspace/surveys/edit/element_not_found: 196777ff6811dd177971ffc8e27a72c1
+    workspace/surveys/edit/emails_use_brand_kit_email_style: 51e848d99967e050773de16426ffb36d
     workspace/surveys/edit/embedded_field_used_in_follow_up: 712aaeba6901814d5514cb15e8653c5d
     workspace/surveys/edit/embedded_field_used_in_logic: 52f8cc3d737fe2246cd1c22b9c2586e4
     workspace/surveys/edit/embedded_field_used_in_quota: 4ffe3b48caa3508a6a202c667ae1f2fd
