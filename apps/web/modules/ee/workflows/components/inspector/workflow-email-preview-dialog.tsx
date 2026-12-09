@@ -82,7 +82,7 @@ export const WorkflowEmailPreviewDialog = ({
 };
 
 /**
- * The Message card's "Preview" button and the dialog it opens. The request is the step's unsaved subject,
+ * The Message card's "Preview" button, under the body, and the dialog it opens. The request is the step's unsaved subject,
  * body and kit, with the editor's names for the tokens in them (`recallSource`), which only become
  * placeholder text.
  */
