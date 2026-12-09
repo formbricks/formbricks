@@ -5,8 +5,8 @@ import type { TRequestMeta } from "@/app/api/internal/lib/types";
 import { applyIPRateLimitOrRespond, rateLimitedResponse } from "@/app/api/v3/lib/operation-rate-limit";
 import { noContentResponse, problemNotFound, problemUnprocessableContent } from "@/app/api/v3/lib/response";
 import { getOrganizationIdFromSurveyId } from "@/lib/utils/helper";
+import { getSurveyEmailStyle } from "@/modules/brand-kits/lib/survey-email-style";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
-import { getOrganizationEmailLogo } from "@/modules/ee/whitelabel/email-customization/lib/organization";
 import { sendLinkSurveyToVerifiedEmail } from "@/modules/email";
 import { resolveEmailActorUserId } from "@/modules/email/lib/email-actor";
 import { getSurveyOwnerId } from "@/modules/survey/link/lib/data";
@@ -51,8 +51,9 @@ export async function sendLinkSurveyVerificationEmailOperation({
   ]);
   // Independent reads on the hot path of an unauthenticated route: run them together. `ownerId` stays out
   // of the survey the page loads, which reaches the browser, so it is read here instead.
-  const [organizationLogo, actorUserId] = await Promise.all([
-    getOrganizationEmailLogo(organizationId),
+  // The verification email is a respondent email: it wears the survey's kit email style (ADR 0098).
+  const [emailStyle, actorUserId] = await Promise.all([
+    getSurveyEmailStyle(body.surveyId, organizationId),
     resolveEmailActorUserId(surveyOwnerId, organizationId),
   ]);
 
@@ -66,7 +67,7 @@ export async function sendLinkSurveyVerificationEmailOperation({
       unmatchedExplicitLanguage: "fallback",
     }) ?? "default";
 
-  // The name and logo come from the stored survey and its organization, never the request: a caller
+  // The name and look come from the stored survey and its kit, never the request: a caller
   // could otherwise put text of their choosing into an email sent from this instance (ENG-4043). The
   // single-use link values ride along only for a survey that uses them, where the gate above checked them.
   const isSingleUse = survey.singleUse?.enabled === true;
@@ -80,8 +81,7 @@ export async function sendLinkSurveyVerificationEmailOperation({
         suToken: isSingleUse ? body.suToken : undefined,
         surveyLanguageCode,
         surveyName: survey.name,
-        logoUrl: organizationLogo.logoUrl || "",
-        hideLogo: organizationLogo.hideLogo,
+        emailStyle,
       },
       // The visitor is anonymous, so the survey's organization and owner carry the limits: a fresh
       // survey or organization does not reset them.

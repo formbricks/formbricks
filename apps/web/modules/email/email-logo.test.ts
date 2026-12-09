@@ -9,7 +9,6 @@ import {
   sendEmbedSurveyPreviewEmail,
   sendInviteAcceptedEmail,
   sendInviteMemberEmail,
-  sendLinkSurveyToVerifiedEmail,
   sendMemberRetentionNoticeEmail,
   sendResponseFinishedEmail,
   sendSurveyRetentionNoticeEmail,
@@ -24,10 +23,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/modules/email/lib/send-email", () => ({ sendEmail: mocks.sendEmail }));
 vi.mock("@/lingodotdev/server", () => ({ getTranslate: async () => (key: string) => key }));
-vi.mock("@/lib/jwt", () => ({
-  createInviteToken: () => "token",
-  createTokenForLinkSurvey: () => "token",
-}));
+vi.mock("@/lib/jwt", () => ({ createInviteToken: () => "token" }));
 vi.mock("@/lib/organization/service", () => ({
   getOrganizationByWorkspaceId: async () => ({ id: "org-of-workspace", name: "Acme" }),
 }));
@@ -48,20 +44,6 @@ const senders: [string, (logo: { logoUrl: string; hideLogo?: boolean }) => Promi
     "sendEmailCustomizationPreviewEmail",
     ({ logoUrl, hideLogo }) =>
       sendEmailCustomizationPreviewEmail("ada@example.com", "Ada", "en-US", "user", logoUrl, "org", hideLogo),
-  ],
-  [
-    "sendLinkSurveyToVerifiedEmail",
-    (logo) =>
-      sendLinkSurveyToVerifiedEmail(
-        {
-          surveyId: "clsurvey00000000000000000",
-          email: "respondent@example.com",
-          locale: "en-US",
-          surveyName: "Survey",
-          ...logo,
-        },
-        { organizationId: "org", actorUserId: "owner", externalRecipient: true }
-      ),
   ],
 ];
 
