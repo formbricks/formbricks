@@ -133,6 +133,28 @@ export interface TWorkspaceStateSurvey {
   customCss?: TCustomCssCompiled;
 }
 
+/**
+ * A survey as the Targeting list carries it (ADR 0072): only what SDK Core reads to decide whether it
+ * shows, no content. The survey is fetched in full when it shows. On the `/environment` fallback the list
+ * holds full surveys, which fit this type too.
+ */
+export type TTargetingSurvey = Pick<
+  TWorkspaceStateSurvey,
+  | "id"
+  | "triggers"
+  | "displayOption"
+  | "displayLimit"
+  | "recontactDays"
+  | "displayPercentage"
+  | "delay"
+  | "segment"
+  | "languages"
+  | "autoSelectLanguage"
+  | "showConditions"
+  | "interactionRefresh"
+  | "workspaceOverwrites"
+>;
+
 export interface TWorkspaceStateSettings {
   // This variable should be called `cooldownPeriod`, not `recontactDays`. It is related to the
   // Survey Cooldown Period feature (across surveys) and not the Recontact Options (per survey).
@@ -155,8 +177,13 @@ export interface TWorkspaceState {
    * (`getClockOffset`) and kept with it, so creative schedules hold on every page of the hour.
    */
   clockOffset?: number;
+  /**
+   * Set when `data.surveys` came from the Targeting list, so each survey is fetched when it shows. Absent
+   * for the `/environment` list, whose surveys are complete.
+   */
+  isTargetingList?: true;
   data: {
-    surveys: TWorkspaceStateSurvey[];
+    surveys: TTargetingSurvey[];
     actionClasses: TWorkspaceStateActionClass[];
     settings: TWorkspaceStateSettings;
     recaptchaSiteKey?: string;
@@ -183,7 +210,7 @@ export interface TConfig {
   appUrl: string;
   workspace: TWorkspaceState;
   user: TUserState;
-  filteredSurveys: TWorkspaceStateSurvey[];
+  filteredSurveys: TTargetingSurvey[];
   status: {
     value: "success" | "error";
     expiresAt: Date | null;

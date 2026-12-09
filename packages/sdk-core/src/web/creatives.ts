@@ -12,7 +12,7 @@ import { Logger } from "@/lib/common/logger";
 import { getIsSetup } from "@/lib/common/status";
 import { TimeoutStack } from "@/lib/common/timeout-stack";
 import { closeSurvey, getOpenSurveyIds, renderWidget, setIsSurveyRunning } from "@/lib/survey/widget";
-import type { TWorkspaceStateSurvey } from "@/types/config";
+import type { TTargetingSurvey } from "@/types/config";
 import { countClick, countImpressions, stopCountingCreatives } from "@/web/creative-events";
 import { sendWebMessage } from "@/web/host";
 import { WEB_STORAGE_KEYS } from "@/web/messages";
@@ -196,7 +196,7 @@ const handleDestinationOpened = (view: TCreativeView): void => {
  * guard, no segment, no show conditions, no delay and no auto-close.
  */
 const openSurveyForCreative = async (
-  survey: TWorkspaceStateSurvey,
+  survey: TTargetingSurvey,
   creativeId: string,
   close: readonly string[]
 ): Promise<void> => {
@@ -209,7 +209,10 @@ const openSurveyForCreative = async (
   setIsSurveyRunning(false);
 
   creativeOpeners.set(survey.id, creativeId);
-  const isScheduled = await renderWidget({ ...survey, delay: 0, autoClose: null });
+  const isScheduled = await renderWidget({ ...survey, delay: 0 }, undefined, undefined, {
+    delay: 0,
+    autoClose: null,
+  });
   if (!isScheduled) {
     creativeOpeners.delete(survey.id);
     pendingCreativeClicks.delete(survey.id);

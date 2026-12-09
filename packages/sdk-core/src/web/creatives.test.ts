@@ -1,8 +1,22 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { DEFAULT_CREATIVE_STYLE, type TCreativePayload } from "@formbricks/creatives";
 import type { TShowConditionGroup } from "@formbricks/types/show-conditions";
-import { APP_URL, WORKSPACE_ID, inMinutes, makeSurvey, makeWorkspaceState } from "@/tests/fixtures";
-import { type THarness, createHarness, isEnvironmentRequest } from "@/tests/harness";
+import {
+  APP_URL,
+  WORKSPACE_ID,
+  environmentBody,
+  inMinutes,
+  makeSurvey,
+  makeTargetingList,
+  makeWorkspaceState,
+} from "@/tests/fixtures";
+import {
+  type THarness,
+  createHarness,
+  isEnvironmentRequest,
+  isSurveyRequest,
+  isTargetingRequest,
+} from "@/tests/harness";
 import type { TWorkspaceStateSurvey } from "@/types/config";
 import {
   DESKTOP,
@@ -290,6 +304,54 @@ describe("pressing a creative", () => {
     const [show] = harness.messages("survey.show");
     expect(show.props).toMatchObject({ creativeId: "creative-1" });
     expect(show.props).not.toHaveProperty("action");
+  });
+
+  test("from the Targeting list, the survey is fetched and opens with the creative's changes", async () => {
+    const survey = makeSurvey({ delay: 30, autoClose: 10, questions: [{ id: "q1" }] });
+    const list = makeTargetingList({ surveys: [survey] });
+    const harness = await createHarness({ build: "web" });
+    harness.serveTargeting({ surveys: [survey] });
+    harness.route(isTargetingRequest, () => ({
+      status: 200,
+      body: environmentBody({ ...list, data: { ...list.data, creatives: [feedbackButton()] } }),
+    }));
+    harness.start({ platform: "web-shell" });
+    harness.receive({ type: "web.start", device: DESKTOP, page: PAGE, stored: FRESH_STORAGE });
+    await harness.run("setup", { workspaceId: WORKSPACE_ID, appUrl: APP_URL });
+    await harness.run("checkPageUrl", { url: PAGE.url });
+
+    harness.receive({ type: "creative.click", id: "creative-1" });
+    await harness.advance(1);
+
+    expect(harness.requests(isSurveyRequest("survey-1"))).toHaveLength(1);
+    expect(harness.messages("survey.show")[0].props.survey).toEqual({ ...survey, delay: 0, autoClose: null });
+  });
+
+  test("a second press while the survey's fetch is out opens it once", async () => {
+    const survey = makeSurvey({ questions: [{ id: "q1" }] });
+    const list = makeTargetingList({ surveys: [survey] });
+    const harness = await createHarness({ build: "web" });
+    harness.serveTargeting({ surveys: [survey] });
+    harness.route(isTargetingRequest, () => ({
+      status: 200,
+      body: environmentBody({ ...list, data: { ...list.data, creatives: [feedbackButton()] } }),
+    }));
+    harness.route(isSurveyRequest(), () => "hang");
+    harness.start({ platform: "web-shell" });
+    harness.receive({ type: "web.start", device: DESKTOP, page: PAGE, stored: FRESH_STORAGE });
+    await harness.run("setup", { workspaceId: WORKSPACE_ID, appUrl: APP_URL });
+    await harness.run("checkPageUrl", { url: PAGE.url });
+
+    harness.receive({ type: "creative.click", id: "creative-1" });
+    harness.receive({ type: "creative.click", id: "creative-1" });
+    await harness.advance(1);
+    for (const { id } of harness.requests(isSurveyRequest())) {
+      harness.respond(id, { status: 200, body: JSON.stringify({ data: survey }) });
+    }
+    await harness.advance(1);
+
+    expect(harness.requests(isSurveyRequest())).toHaveLength(2);
+    expect(harness.shownSurveyIds()).toEqual(["survey-1"]);
   });
 
   test("the Click counts once the survey showed, and never when it failed to show", async () => {
