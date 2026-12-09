@@ -115,7 +115,6 @@ export const LanguageView = ({
     () => localSurvey.languages.find((l) => l.default)?.language,
     [localSurvey.languages]
   );
-  const hasNonDefaultLanguage = localSurvey.languages.some(({ default: isDefault }) => !isDefault);
 
   const handleDownloadTranslations = async () => {
     if (!defaultLanguage) {
@@ -441,41 +440,8 @@ export const LanguageView = ({
 
       {isMultiLanguageActivated && (
         <div className="space-y-6 rounded-lg border border-slate-300 bg-white p-6">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between">
             <h3 className="text-base font-semibold text-slate-900">{t("common.survey_languages")}</h3>
-            {hasNonDefaultLanguage ? (
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => void handleDownloadTranslations()}
-                  data-testid="download-translations">
-                  <DownloadIcon className="mr-1 size-4" aria-hidden />
-                  {t("workspace.surveys.edit.download_translations")}
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={isWritePending}
-                  data-testid="upload-translations">
-                  <UploadIcon className="mr-1 size-4" aria-hidden />
-                  {t("workspace.surveys.edit.upload_translations")}
-                </Button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".xlsx"
-                  className="hidden"
-                  data-testid="upload-translations-input"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    if (file) setUploadFile(file);
-                    event.target.value = "";
-                  }}
-                />
-              </div>
-            ) : null}
           </div>
 
           {/* Default language select — only show when no default is set yet */}
@@ -648,13 +614,50 @@ export const LanguageView = ({
             </div>
           )}
 
-          {/* Manage workspace languages link */}
-          <Button asChild size="sm" variant="secondary">
-            <Link href={`/workspaces/${workspaceId}/settings/workspace/languages`} target="_blank">
-              {t("workspace.surveys.edit.manage_languages")}
-              <ArrowUpRight className="ml-1 size-4" />
-            </Link>
-          </Button>
+          {/* Manage workspace languages link, and the translations workbook on the right */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Button asChild size="sm" variant="secondary">
+              <Link href={`/workspaces/${workspaceId}/settings/workspace/languages`} target="_blank">
+                {t("workspace.surveys.edit.manage_languages")}
+                <ArrowUpRight className="ml-1 size-4" />
+              </Link>
+            </Button>
+            {/* Shown once a default language is set, even before any other language: sending an English-only
+                survey out for translation is the main use, and a new column in the file adds the language. */}
+            {defaultLanguage ? (
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void handleDownloadTranslations()}
+                  data-testid="download-translations">
+                  <DownloadIcon className="mr-1 size-4" aria-hidden />
+                  {t("workspace.surveys.edit.download_translations")}
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isWritePending}
+                  data-testid="upload-translations">
+                  <UploadIcon className="mr-1 size-4" aria-hidden />
+                  {t("workspace.surveys.edit.upload_translations")}
+                </Button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".xlsx"
+                  className="hidden"
+                  data-testid="upload-translations-input"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) setUploadFile(file);
+                    event.target.value = "";
+                  }}
+                />
+              </div>
+            ) : null}
+          </div>
 
           {/* Show language switcher toggle */}
           <AdvancedOptionToggle

@@ -95,6 +95,11 @@ const sanitizeRow = async ({
   // thousands of warnings.
   const locator = clipEcho(row.locator);
   for (const [code, raw] of row.cells) {
+    // An empty cell leaves its text as it is: nothing to sanitize, and nothing to warn about.
+    if (raw.trim() === "") {
+      cells[code] = { raw: "" };
+      continue;
+    }
     await slice();
     const sanitized = sanitizeTranslationCell({ raw, isRichText, allowExternalUrls });
     if ("tooLong" in sanitized) {

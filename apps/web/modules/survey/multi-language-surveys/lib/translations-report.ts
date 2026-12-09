@@ -1,12 +1,17 @@
 import type { TFunction } from "i18next";
+import { SURVEY_IMPORT_MAX_TEXT_CHARS, SURVEY_IMPORT_MAX_TEXT_TAGS } from "@/modules/survey/import/limits";
 import type { TTranslationsIssue } from "@/modules/survey/translations-excel/types";
+
+type TNameLanguage = (code: string) => string;
+const asCode: TNameLanguage = (code) => code;
 
 const languageNotInWorkspaceLine = (
   params: TTranslationsIssue["params"],
   language: string,
-  t: TFunction
+  t: TFunction,
+  nameLanguage: TNameLanguage
 ): string => {
-  const code = String(params?.code ?? language);
+  const code = nameLanguage(String(params?.code ?? language));
   switch (params?.reason) {
     case "create_failed":
       return t("workspace.surveys.translations.import.issues.language_create_failed", { code });
@@ -19,12 +24,18 @@ const languageNotInWorkspaceLine = (
 
 /**
  * One report line for a translations preview (ENG-4009). Params can come from the file, so every line is
- * rendered as text by React; nothing here builds HTML.
+ * rendered as text by React; nothing here builds HTML. `nameLanguage` turns a code into what people read
+ * ("German (de-DE)"); without it the code is shown.
  */
-export const getTranslationsIssueLine = (issue: TTranslationsIssue, t: TFunction): string => {
+export const getTranslationsIssueLine = (
+  issue: TTranslationsIssue,
+  t: TFunction,
+  nameLanguage: TNameLanguage = asCode
+): string => {
   const params = issue.params ?? {};
   const row = issue.row === undefined ? "" : String(issue.row);
-  const language = issue.language ?? String(params.code ?? "");
+  const language = nameLanguage(issue.language ?? String(params.code ?? ""));
+  const codeParam = (): string => nameLanguage(String(params.code ?? issue.language ?? ""));
 
   switch (issue.code) {
     case "language_skipped": {
@@ -34,9 +45,9 @@ export const getTranslationsIssueLine = (issue: TTranslationsIssue, t: TFunction
         : t("workspace.surveys.translations.import.issues.language_skipped", { header });
     }
     case "language_empty":
-      return t("workspace.surveys.translations.import.issues.language_empty", { code: language });
+      return t("workspace.surveys.translations.import.issues.language_empty", { code: codeParam() });
     case "language_not_applied":
-      return t("workspace.surveys.translations.import.issues.language_not_applied", { code: language });
+      return t("workspace.surveys.translations.import.issues.language_not_applied", { code: codeParam() });
     case "locator_skipped": {
       const reason = String(params.reason ?? "invalid");
       if (reason === "missing") {
@@ -63,7 +74,18 @@ export const getTranslationsIssueLine = (issue: TTranslationsIssue, t: TFunction
     case "cell_truncated":
       return t("workspace.surveys.translations.import.issues.cell_truncated", { row, language });
     case "cell_too_long":
-      return t("workspace.surveys.translations.import.issues.cell_too_long", { row, language });
+      return t("workspace.surveys.translations.import.issues.cell_too_long", {
+        row,
+        language,
+        chars: SURVEY_IMPORT_MAX_TEXT_CHARS,
+        tags: SURVEY_IMPORT_MAX_TEXT_TAGS,
+      });
+    case "recall_dropped":
+      return t("workspace.surveys.translations.import.issues.recall_dropped", {
+        row,
+        language,
+        recalls: String(params.recalls ?? ""),
+      });
     case "markup_escaped":
       return t("workspace.surveys.translations.import.issues.markup_escaped", { row, language });
     case "formatting_stripped":
@@ -102,23 +124,20 @@ export const getTranslationsIssueLine = (issue: TTranslationsIssue, t: TFunction
       return t("workspace.surveys.translations.import.issues.source_text_changed", { row });
     case "default_language_changed":
       return t("workspace.surveys.translations.import.issues.default_language_changed", {
-        file: String(params.file ?? ""),
-        survey: String(params.survey ?? ""),
+        survey: nameLanguage(String(params.survey ?? "")),
       });
     case "language_added_to_survey":
       return t("workspace.surveys.translations.import.issues.language_added_to_survey", {
-        code: String(params.code ?? language),
+        code: codeParam(),
       });
     case "language_added_to_workspace":
       return t("workspace.surveys.translations.import.issues.language_added_to_workspace", {
-        code: String(params.code ?? language),
+        code: codeParam(),
       });
     case "language_not_in_workspace":
-      return languageNotInWorkspaceLine(params, language, t);
+      return languageNotInWorkspaceLine(params, issue.language ?? "", t, nameLanguage);
     case "removed_language":
-      return t("workspace.surveys.translations.import.issues.removed_language", {
-        code: String(params.code ?? language),
-      });
+      return t("workspace.surveys.translations.import.issues.removed_language", { code: codeParam() });
     default: {
       // A code this switch does not know is a compile error; the line keeps the runtime fallback.
       const unhandled: never = issue.code;

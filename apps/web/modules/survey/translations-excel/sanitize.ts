@@ -170,6 +170,9 @@ export const sanitizeTranslationCell = ({
   isRichText: boolean;
   allowExternalUrls: boolean;
 }): TSanitizedTranslationCell => {
+  // An empty cell means "leave this text alone" and holds nothing to clean. Sanitizing it anyway made
+  // DOMPurify parse an empty comment and report it as removed formatting, on every blank cell.
+  if (raw.trim() === "") return { value: "", issues: [] };
   // Both paths parse; check the length and tag budget before any parser sees the cell.
   if (!isTextWithinImportLimits(raw)) return { tooLong: true };
   const sanitized = isRichText ? sanitizeRichTextCell(raw, allowExternalUrls) : sanitizePlainTextCell(raw);

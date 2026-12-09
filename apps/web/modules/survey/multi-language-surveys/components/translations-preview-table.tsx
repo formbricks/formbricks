@@ -1,26 +1,37 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
-import { getTextContent } from "@formbricks/types/surveys/validation";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import { isRichTextLocator } from "@/modules/survey/translations-excel/locator";
 import type { TTranslationsPreviewChange } from "@/modules/survey/translations-excel/preview";
+import { describeSurveyText, toDisplayText } from "../lib/translations-display";
 
 const DISPLAY_CHARS = 140;
 
-const displayText = (value: string, locator: string): string => {
-  const text = (isRichTextLocator(locator) ? getTextContent(value) : value).trim();
+const displayText = (value: string, locator: string, survey: TSurvey): string => {
+  const text = toDisplayText(value, survey, isRichTextLocator(locator));
   return text.length > DISPLAY_CHARS ? `${text.slice(0, DISPLAY_CHARS - 1)}…` : text;
 };
 
 /**
- * The changes one translations preview applies, as plain text. Rich-text cells show their words, not
- * their markup: this is a review table, and React renders every value as text, never as HTML.
+ * The changes one translations preview applies, as plain text. Each row is named by its question and field,
+ * as the editor shows them; rich-text cells show their words, not their markup, and recalls show as
+ * `@Label`. This is a review table, and React renders every value as text, never as HTML.
  */
 export const TranslationsPreviewTable = ({
   changes,
+  survey,
+  nameLanguage,
   testId,
   maxRows = 100,
-}: Readonly<{ changes: TTranslationsPreviewChange[]; testId: string; maxRows?: number }>) => {
+}: Readonly<{
+  changes: TTranslationsPreviewChange[];
+  /** The survey the preview was built from, which names each row's question. */
+  survey: TSurvey;
+  nameLanguage: (code: string) => string;
+  testId: string;
+  maxRows?: number;
+}>) => {
   const { t } = useTranslation();
 
   if (changes.length === 0) return null;
@@ -36,7 +47,7 @@ export const TranslationsPreviewTable = ({
                 {t("workspace.surveys.translations.import.table.row")}
               </th>
               <th className="px-2 py-1.5 font-medium">
-                {t("workspace.surveys.translations.import.table.locator")}
+                {t("workspace.surveys.translations.import.table.question")}
               </th>
               <th className="px-2 py-1.5 font-medium">
                 {t("workspace.surveys.translations.import.table.language")}
@@ -55,15 +66,15 @@ export const TranslationsPreviewTable = ({
                 key={`${change.row}-${change.path}-${change.textKey}`}
                 data-testid="translations-preview-row">
                 <td className="px-2 py-1.5 align-top text-slate-500">{change.row}</td>
-                <td className="max-w-[22rem] px-2 py-1.5 align-top font-mono text-[11px] break-all text-slate-500">
-                  {change.locator}
+                <td className="max-w-[18rem] px-2 py-1.5 align-top break-words text-slate-600">
+                  {describeSurveyText(change.text, survey, t)}
                 </td>
-                <td className="px-2 py-1.5 align-top">{change.language}</td>
+                <td className="px-2 py-1.5 align-top whitespace-nowrap">{nameLanguage(change.language)}</td>
                 <td className="max-w-[16rem] px-2 py-1.5 align-top break-words text-slate-500">
-                  {displayText(change.current, change.locator) || "—"}
+                  {displayText(change.current, change.locator, survey) || "—"}
                 </td>
                 <td className="max-w-[16rem] px-2 py-1.5 align-top break-words">
-                  {displayText(change.next, change.locator) || "—"}
+                  {displayText(change.next, change.locator, survey) || "—"}
                 </td>
               </tr>
             ))}

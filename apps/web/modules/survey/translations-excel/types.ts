@@ -1,4 +1,5 @@
 import type { Language } from "@formbricks/database/prisma-browser";
+import type { TSurveyText } from "@/modules/survey/lib/survey-texts";
 
 /**
  * The translations workbook's read model (ENG-4009). The reader returns what the file says, cell by cell;
@@ -24,6 +25,7 @@ export type TTranslationsIssueCode =
   | "default_language_changed"
   | "translation_locked"
   | "recall_tokens_changed"
+  | "recall_dropped"
   | "language_added_to_survey"
   | "language_added_to_workspace"
   | "language_not_in_workspace"
@@ -162,6 +164,10 @@ export interface TTranslationsPreviewLanguage {
 export interface TTranslationsPreviewChange {
   locator: string;
   row: number;
+  /** What holds the text and which of its fields it is, so the preview can name it as the editor does. */
+  text: Pick<TSurveyText, "owner" | "field">;
+  /** The file's column the cell came from, as its header writes the code. */
+  column: string;
   /** The dotted index path into `localSurvey`. */
   path: string;
   /** `default`, or the code the survey stores the translation under. */

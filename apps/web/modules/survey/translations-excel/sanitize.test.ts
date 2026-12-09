@@ -32,6 +32,17 @@ describe("sanitizeTranslationCell", () => {
     expect(result.issues).toEqual([]);
   });
 
+  test("leaves an empty or blank rich-text cell empty, with no warning", () => {
+    // DOMPurify parses an empty input as an empty comment and lists it as removed; an empty cell must not
+    // turn that into "formatting removed".
+    expect(rich("")).toEqual({ value: "", issues: [] });
+    expect(rich("   ")).toEqual({ value: "", issues: [] });
+    expect(sanitizeTranslationCell({ raw: "", isRichText: false, allowExternalUrls: true })).toEqual({
+      value: "",
+      issues: [],
+    });
+  });
+
   test("keeps tagless rich text as the characters the respondent should read", () => {
     // Plain words stay plain: the renderer shows them as text, and the entities never reach it.
     expect(rich("5 < 10")).toEqual({ value: "5 < 10", issues: [] });

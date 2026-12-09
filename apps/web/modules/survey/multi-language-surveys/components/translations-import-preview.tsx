@@ -1,7 +1,8 @@
 "use client";
 
-import { AlertTriangleIcon, InfoIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import type { TFunction } from "i18next";
+import { AlertTriangleIcon, CheckIcon, InfoIcon, type LucideIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { Language } from "@formbricks/database/prisma-browser";
@@ -18,7 +19,7 @@ import {
   TranslationsPreviewError,
   buildTranslationsPreview,
 } from "@/modules/survey/translations-excel/preview";
-import type { TTranslationsPreviewRead } from "@/modules/survey/translations-excel/types";
+import type { TTranslationsIssue, TTranslationsPreviewRead } from "@/modules/survey/translations-excel/types";
 import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import { Checkbox } from "@/modules/ui/components/checkbox";
@@ -27,6 +28,12 @@ import { Label } from "@/modules/ui/components/label";
 import { LoadingSpinner } from "@/modules/ui/components/loading-spinner";
 import { createLanguage } from "../lib/api-client";
 import { uploadTranslationsFile } from "../lib/translations-api-client";
+import {
+  type TTranslationsIssueGroup,
+  createLanguageNamer,
+  describeQuestion,
+  getTranslationsIssueGroup,
+} from "../lib/translations-display";
 import { getTranslationsErrorMessage } from "../lib/translations-import-errors";
 import { getTranslationsIssueLine } from "../lib/translations-report";
 import { TranslationsPreviewTable } from "./translations-preview-table";
@@ -49,8 +56,13 @@ interface TranslationsImportLoaderProps {
   onApply: (survey: TSurvey) => void;
 }
 
-const FLAGGED_LIMIT = 100;
-const NOTE_LIMIT = 100;
+const ISSUE_LIMIT = 100;
+
+/** How the dialog names things: questions from the survey the preview was built from, languages by name. */
+type TPreviewNaming = {
+  survey: TSurvey;
+  nameLanguage: (code: string) => string;
+};
 
 const LoadingBody = () => {
   const { t } = useTranslation();
@@ -72,7 +84,10 @@ const ErrorBody = ({ message }: Readonly<{ message: string }>) => {
   );
 };
 
-const LanguagesSection = ({ preview }: Readonly<{ preview: TTranslationsPreview }>) => {
+const LanguagesSection = ({
+  preview,
+  naming,
+}: Readonly<{ preview: TTranslationsPreview; naming: TPreviewNaming }>) => {
   const { t } = useTranslation();
   const languages = preview.languages.filter(
     (language) => language.status === "add-to-survey" || language.status === "create-in-workspace"
@@ -89,11 +104,10 @@ const LanguagesSection = ({ preview }: Readonly<{ preview: TTranslationsPreview 
           <li key={language.canonicalCode}>
             {language.status === "create-in-workspace"
               ? t("workspace.surveys.translations.import.language_create", {
-                  code: clipEcho(language.header) || language.canonicalCode,
+                  code: naming.nameLanguage(language.canonicalCode) || clipEcho(language.header),
                 })
               : t("workspace.surveys.translations.import.language_add", {
-                  code:
-                    clipEcho(language.header) || language.workspaceLanguage?.code || language.canonicalCode,
+                  code: naming.nameLanguage(language.workspaceLanguage?.code ?? language.canonicalCode),
                 })}
           </li>
         ))}
@@ -110,8 +124,10 @@ const SourceSection = ({
   includeSource,
   setIncludeSource,
   disabled,
+  naming,
 }: Readonly<{
   preview: TTranslationsPreview;
+  naming: TPreviewNaming;
   includeSource: boolean;
   setIncludeSource: (include: boolean) => void;
   /** Apply is in flight: the choice it is using must not change under it. */
@@ -146,6 +162,8 @@ const SourceSection = ({
       </div>
       <TranslationsPreviewTable
         changes={preview.sourceChanges}
+        survey={naming.survey}
+        nameLanguage={naming.nameLanguage}
         testId="translations-preview-source-table"
         maxRows={50}
       />
@@ -153,7 +171,10 @@ const SourceSection = ({
   );
 };
 
-const ChangesSection = ({ preview }: Readonly<{ preview: TTranslationsPreview }>) => {
+const ChangesSection = ({
+  preview,
+  naming,
+}: Readonly<{ preview: TTranslationsPreview; naming: TPreviewNaming }>) => {
   const { t } = useTranslation();
   if (preview.translationChanges.length === 0) return null;
   return (
@@ -165,65 +186,102 @@ const ChangesSection = ({ preview }: Readonly<{ preview: TTranslationsPreview }>
       </h4>
       <TranslationsPreviewTable
         changes={preview.translationChanges}
+        survey={naming.survey}
+        nameLanguage={naming.nameLanguage}
         testId="translations-preview-changes-table"
       />
     </section>
   );
 };
 
-const FlaggedSection = ({ preview }: Readonly<{ preview: TTranslationsPreview }>) => {
-  const { t } = useTranslation();
-  const flagged = preview.issues.filter(({ severity }) => severity !== "info");
-  if (flagged.length === 0) return null;
-  const shown = flagged.slice(0, FLAGGED_LIMIT);
-  return (
-    <section className="space-y-1" data-testid="translations-import-flagged">
-      <h4 className="font-medium text-slate-800">
-        {t("workspace.surveys.translations.import.flagged_title")}
-      </h4>
-      <ul className="space-y-1">
-        {shown.map((issue, index) => (
-          <li
-            key={`${issue.code}-${issue.row ?? ""}-${issue.language ?? ""}-${index}`}
-            className="flex items-start gap-2 text-xs text-slate-600">
-            <AlertTriangleIcon className="mt-0.5 size-3.5 shrink-0 text-amber-600" aria-hidden />
-            <span>{getTranslationsIssueLine(issue, t)}</span>
-          </li>
-        ))}
-      </ul>
-      {flagged.length > FLAGGED_LIMIT ? (
-        <p className="text-xs text-slate-500">
-          {t("workspace.surveys.translations.import.flagged_more", {
-            count: flagged.length - FLAGGED_LIMIT,
-          })}
-        </p>
-      ) : null}
-    </section>
-  );
+/** A question is named in a report line by its words in the editor, not by its id. */
+const nameIssueElement = (issue: TTranslationsIssue, survey: TSurvey): TTranslationsIssue => {
+  const elementId = issue.params?.elementId;
+  if (typeof elementId !== "string") return issue;
+  const element = survey.blocks.flatMap((block) => block.elements).find(({ id }) => id === elementId);
+  return element
+    ? { ...issue, params: { ...issue.params, elementId: describeQuestion(element, survey) } }
+    : issue;
 };
 
-const NotesSection = ({ preview }: Readonly<{ preview: TTranslationsPreview }>) => {
-  const { t } = useTranslation();
-  const notes = preview.issues
-    .filter(
-      ({ code }) =>
-        code === "removed_language" || code === "language_empty" || code === "language_not_applied"
-    )
-    .slice(0, NOTE_LIMIT);
-  if (notes.length === 0) return null;
+const ISSUE_SECTIONS: {
+  group: Exclude<TTranslationsIssueGroup, "hidden">;
+  /** A literal `t()` call per section, so the translation scanner sees each key. */
+  title: (t: TFunction) => string;
+  testId: string;
+  Icon: LucideIcon;
+  iconClassName: string;
+}[] = [
+  {
+    group: "skipped",
+    title: (t) => t("workspace.surveys.translations.import.skipped_title"),
+    testId: "translations-import-skipped",
+    Icon: AlertTriangleIcon,
+    iconClassName: "text-amber-600",
+  },
+  {
+    group: "applied",
+    title: (t) => t("workspace.surveys.translations.import.applied_title"),
+    testId: "translations-import-applied",
+    Icon: CheckIcon,
+    iconClassName: "text-slate-500",
+  },
+  {
+    group: "check",
+    title: (t) => t("workspace.surveys.translations.import.check_title"),
+    testId: "translations-import-check",
+    Icon: AlertTriangleIcon,
+    iconClassName: "text-amber-600",
+  },
+  {
+    group: "unchanged",
+    title: (t) => t("workspace.surveys.translations.import.notes_title"),
+    testId: "translations-import-notes",
+    Icon: InfoIcon,
+    iconClassName: "text-slate-400",
+  },
+];
 
+/**
+ * The report, by what happened: cells that did not come in, cells that came in after being cleaned, what to
+ * check before Save, and languages left as they are.
+ */
+const IssueSections = ({
+  preview,
+  naming,
+}: Readonly<{ preview: TTranslationsPreview; naming: TPreviewNaming }>) => {
+  const { t } = useTranslation();
   return (
-    <section className="space-y-1" data-testid="translations-import-notes">
-      <h4 className="font-medium text-slate-800">{t("workspace.surveys.translations.import.notes_title")}</h4>
-      <ul className="space-y-1 text-xs text-slate-500">
-        {notes.map((issue, index) => (
-          <li key={`${issue.code}-${issue.language ?? ""}-${index}`} className="flex items-start gap-2">
-            <InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-            <span>{getTranslationsIssueLine(issue, t)}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <>
+      {ISSUE_SECTIONS.map(({ group, title, testId, Icon, iconClassName }) => {
+        const issues = preview.issues.filter(({ code }) => getTranslationsIssueGroup(code) === group);
+        if (issues.length === 0) return null;
+        return (
+          <section key={group} className="space-y-1" data-testid={testId}>
+            <h4 className="font-medium text-slate-800">{title(t)}</h4>
+            <ul className="space-y-1">
+              {issues.slice(0, ISSUE_LIMIT).map((issue, index) => (
+                <li
+                  key={`${issue.code}-${issue.row ?? ""}-${issue.language ?? ""}-${index}`}
+                  className="flex items-start gap-2 text-xs text-slate-600">
+                  <Icon className={`mt-0.5 size-3.5 shrink-0 ${iconClassName}`} aria-hidden />
+                  <span>
+                    {getTranslationsIssueLine(nameIssueElement(issue, naming.survey), t, naming.nameLanguage)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {issues.length > ISSUE_LIMIT ? (
+              <p className="text-xs text-slate-500">
+                {t("workspace.surveys.translations.import.flagged_more", {
+                  count: issues.length - ISSUE_LIMIT,
+                })}
+              </p>
+            ) : null}
+          </section>
+        );
+      })}
+    </>
   );
 };
 
@@ -232,11 +290,13 @@ const ReadyBody = ({
   includeSource,
   setIncludeSource,
   isApplying,
+  naming,
 }: Readonly<{
   preview: TTranslationsPreview;
   includeSource: boolean;
   setIncludeSource: (include: boolean) => void;
   isApplying: boolean;
+  naming: TPreviewNaming;
 }>) => {
   const { t } = useTranslation();
   return (
@@ -256,16 +316,16 @@ const ReadyBody = ({
           </AlertDescription>
         </Alert>
       ) : null}
-      <LanguagesSection preview={preview} />
+      <LanguagesSection preview={preview} naming={naming} />
       <SourceSection
         preview={preview}
+        naming={naming}
         includeSource={includeSource}
         setIncludeSource={setIncludeSource}
         disabled={isApplying}
       />
-      <ChangesSection preview={preview} />
-      <FlaggedSection preview={preview} />
-      <NotesSection preview={preview} />
+      <ChangesSection preview={preview} naming={naming} />
+      <IssueSections preview={preview} naming={naming} />
     </div>
   );
 };
@@ -285,11 +345,13 @@ export const TranslationsImportLoader = ({
   onApplyingChange,
   onApply,
 }: Readonly<TranslationsImportLoaderProps>) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [state, setState] = useState<TPreviewState>({ status: "loading" });
   const [read, setRead] = useState<TTranslationsPreviewRead | null>(null);
   const [includeSource, setIncludeSource] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
+  // The survey the preview names its rows from: the one the file was chosen in, like the preview itself.
+  const [surveyAtUpload] = useState(localSurvey);
   const isMounted = useRef(true);
   // The survey the editor holds now: `contextAtUpload` is the copy the preview was built from, and Apply
   // must write onto whatever the editor holds when it runs.
@@ -459,6 +521,11 @@ export const TranslationsImportLoader = ({
     }
   };
 
+  const naming = useMemo<TPreviewNaming>(
+    () => ({ survey: surveyAtUpload, nameLanguage: createLanguageNamer(surveyAtUpload, i18n.language) }),
+    [surveyAtUpload, i18n.language]
+  );
+
   const preview = state.status === "ready" ? state.preview : null;
   const canApply =
     preview !== null &&
@@ -475,6 +542,7 @@ export const TranslationsImportLoader = ({
             includeSource={includeSource}
             setIncludeSource={setIncludeSource}
             isApplying={isApplying}
+            naming={naming}
           />
         ) : null}
       </DialogBody>

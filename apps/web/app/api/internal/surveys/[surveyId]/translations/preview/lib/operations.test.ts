@@ -91,6 +91,39 @@ describe("previewTranslationsOperation", () => {
     });
   });
 
+  test("raises no warning for empty cells, in rich-text rows or in a new language column", async () => {
+    const XLSX = await import("xlsx");
+    const book = XLSX.read(writeTranslationsWorkbook({ survey: SURVEY, t, locale: "en-US" }), {
+      type: "array",
+    });
+    const rows = XLSX.utils.sheet_to_json<string[]>(book.Sheets[TRANSLATIONS_SHEET], {
+      header: 1,
+      raw: false,
+      defval: "",
+    });
+    const headerIndex = rows.findIndex((cells) => cells[0] === "Locator");
+    const de = rows[headerIndex].findIndex((cell) => cell.includes("German"));
+    // Every German cell empty, and an empty French column added: nothing in either is formatting.
+    rows.forEach((cells, index) => {
+      if (index <= headerIndex) return;
+      cells[de] = "";
+      cells.push("");
+    });
+    rows[headerIndex].push("French (fr-FR)");
+    book.Sheets[TRANSLATIONS_SHEET] = XLSX.utils.aoa_to_sheet(rows);
+    const edited = new Uint8Array(XLSX.write(book, { type: "array", bookType: "xlsx", bookSST: true }));
+
+    const response = await run(fileOf(edited));
+
+    expect(response.status).toBe(200);
+    const data = (await jsonOf(response)).data as {
+      issues: { code: string }[];
+      rows: { cells: Record<string, { raw: string; value?: string }> }[];
+    };
+    expect(data.issues.map(({ code }) => code)).not.toContain("formatting_stripped");
+    expect(data.rows.every((row) => row.cells.de?.raw === "" && row.cells.de.value === undefined)).toBe(true);
+  });
+
   test("sanitizes a rich cell and returns both the file's raw text and the stored value", async () => {
     const bytes = writeTranslationsWorkbook({ survey: SURVEY, t, locale: "en-US" });
     const book = (await import("xlsx")).read(bytes, { type: "array" });
