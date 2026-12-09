@@ -120,16 +120,27 @@ export const canCancelCurrentPaidPlanAtPeriodEnd = (
   pendingChange?.targetPlan !== "free" &&
   isCurrentPlanSelection(plan, interval, currentCloudPlan, currentBillingInterval);
 
-export const isSwitchAtPeriodEndCta = (
-  plan: TStandardPlan,
-  interval: TCloudBillingInterval,
-  currentCloudPlan: TDisplayPlan,
-  currentBillingInterval: TCloudBillingInterval | null,
-  currentPlanLevel: number | null,
-  isTrialingWithoutPayment: boolean,
-  hasPaymentMethod: boolean,
-  pendingChange: TOrganizationStripePendingChange | null
-) => {
+type TSwitchAtPeriodEndInput = {
+  plan: TStandardPlan;
+  interval: TCloudBillingInterval;
+  currentCloudPlan: TDisplayPlan;
+  currentBillingInterval: TCloudBillingInterval | null;
+  currentPlanLevel: number | null;
+  isTrialingWithoutPayment: boolean;
+  hasPaymentMethod: boolean;
+  pendingChange: TOrganizationStripePendingChange | null;
+};
+
+export const isSwitchAtPeriodEndCta = ({
+  plan,
+  interval,
+  currentCloudPlan,
+  currentBillingInterval,
+  currentPlanLevel,
+  isTrialingWithoutPayment,
+  hasPaymentMethod,
+  pendingChange,
+}: TSwitchAtPeriodEndInput) => {
   if (currentPlanLevel === null) {
     return false;
   }

@@ -1176,16 +1176,16 @@ export const PricingTable = ({
       isTrialing,
       pendingChange
     );
-    const isSwitchAtPeriodEndCtaForCard = isSwitchAtPeriodEndCta(
-      planCard.plan,
-      planCard.interval,
+    const isSwitchAtPeriodEndCtaForCard = isSwitchAtPeriodEndCta({
+      plan: planCard.plan,
+      interval: planCard.interval,
       currentCloudPlan,
       currentBillingInterval,
       currentPlanLevel,
       isTrialingWithoutPayment,
       hasPaymentMethod,
-      pendingChange
-    );
+      pendingChange,
+    });
     const isSecondaryPlanCta = isCancelAtPeriodEndCta || isSwitchAtPeriodEndCtaForCard;
     const isDisabled =
       // A current-selection button is inert only when genuinely the active plan — during a trial
