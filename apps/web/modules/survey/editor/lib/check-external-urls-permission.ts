@@ -1,39 +1,9 @@
 import { OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { TSurvey } from "@formbricks/types/surveys/types";
-import { isDefaultEndingCardButtonLink } from "@/lib/survey/default-ending-card";
+import { addsExternalCtaUrl, addsExternalEndingLink } from "@/lib/survey/external-button-links";
 import { addsRichTextLink } from "@/lib/survey/rich-text-links";
-import { getElementsFromBlocks } from "@/lib/survey/utils";
 import { getExternalUrlsPermission } from "@/modules/survey/lib/permission";
 import { getOrganizationBilling } from "@/modules/survey/lib/survey";
-
-/** Whether the new survey adds or changes an ending card's external button link. */
-const addsExternalEndingLink = (newSurvey: TSurvey, oldSurvey: TSurvey | null): boolean =>
-  newSurvey.endings.some((newEnding) => {
-    if (
-      newEnding.type !== "endScreen" ||
-      !newEnding.buttonLink ||
-      isDefaultEndingCardButtonLink(newEnding.buttonLink)
-    ) {
-      return false;
-    }
-    const oldEnding = oldSurvey?.endings.find((e) => e.id === newEnding.id);
-    return oldEnding?.type !== "endScreen" || oldEnding.buttonLink !== newEnding.buttonLink;
-  });
-
-/** Whether a CTA question adds or changes its external button URL. */
-const addsExternalCtaUrl = (
-  newQuestions: ReturnType<typeof getElementsFromBlocks>,
-  oldQuestions: ReturnType<typeof getElementsFromBlocks>
-): boolean =>
-  newQuestions.some((newQuestion) => {
-    if (newQuestion.type !== "cta" || !newQuestion.buttonExternal) return false;
-    const oldQuestion = oldQuestions.find((q) => q.id === newQuestion.id);
-    return (
-      oldQuestion?.type !== "cta" ||
-      !oldQuestion.buttonExternal ||
-      oldQuestion.buttonUrl !== newQuestion.buttonUrl
-    );
-  });
 
 /**
  * Checks if external URLs can be added or modified for the given organization.
@@ -51,9 +21,6 @@ export const checkExternalUrlsPermission = async (
   newSurvey: TSurvey,
   oldSurvey: TSurvey | null
 ): Promise<void> => {
-  const newQuestions = getElementsFromBlocks(newSurvey.blocks);
-  const oldQuestions = oldSurvey?.blocks ? getElementsFromBlocks(oldSurvey.blocks) : [];
-
   const organizationBilling = await getOrganizationBilling(organizationId);
   if (!organizationBilling) {
     throw new ResourceNotFoundError("Organization", organizationId);
@@ -72,7 +39,7 @@ export const checkExternalUrlsPermission = async (
   }
 
   // Check CTA questions for new/changed external button URLs
-  if (addsExternalCtaUrl(newQuestions, oldQuestions)) {
+  if (addsExternalCtaUrl(newSurvey, oldSurvey)) {
     throw new OperationNotAllowedError(
       "External URLs are not enabled for this organization. Upgrade to use external CTA buttons."
     );
