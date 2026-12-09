@@ -248,9 +248,10 @@ export const ShareSurveyModal = ({
     if (requestedView) setShowView(requestedView);
   }
 
-  // Never show a disabled tab: fall back to the default while the chosen one is disabled.
-  const isActiveTabDisabled = linkTabs.find((tab) => tab.id === activeId)?.disabled ?? false;
-  const visibleActiveId = isActiveTabDisabled ? getDefaultActiveId() : activeId;
+  // Never show a disabled or missing tab: fall back to the default while the chosen one is disabled, or gone
+  // (Personal links leave once Contacts turns hidden).
+  const activeTab = linkTabs.find((tab) => tab.id === activeId);
+  const visibleActiveId = !activeTab || activeTab.disabled ? getDefaultActiveId() : activeId;
 
   const handleOpenChange = (open: boolean) => {
     setOpen(open);
