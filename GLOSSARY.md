@@ -9,6 +9,24 @@ programming or UI concepts, and no implementation details.
 
 **Contact directory** — The organization-level set of contacts, their attribute keys and public segments that its workspaces share. An archived directory has no workspaces and keeps its contacts out of view; an active one may have none. A workspace uses at most one; a contact is matched by email or by userId, fixed when the directory is made, and one userId is one contact across all its workspaces. _Avoid_: contact list, audience, directory alone (it clashes with the Feedback Dataset's internal name).
 
+## Plans and feature access
+
+**Feature** — One thing an organization can have or lack, such as Contacts, Workflows or 1 GB uploads. The unit every access decision is made for. _Avoid_: entitlement (in copy), capability, add-on.
+
+**Module** — A navigation section made of features: Analyze, Act or Creatives. A module disappears when none of its features is shown. _Avoid_: product, app, area.
+
+**Feature access** — What an organization gets for one feature: **On** (its license or plan includes it), **Upsell** (not included, but for sale online) or **Hidden** (neither: not in the navigation, and its pages are not found). Decided per feature, never per organization. _Avoid_: gate, locked, enabled/disabled, entitlement state.
+
+**Upsell** — The one offer shown for a feature with Upsell access, as a card or an inline row, with one button to the plan page: Billing on Cloud, the License page on a self-hosted instance. A member who is not an Owner or Manager sees it without the button. _Avoid_: upgrade prompt, paywall, teaser.
+
+**Contract** — An organization whose plan or license is a negotiated deal rather than a self-serve plan. It never sees an upsell; a feature its contract lacks is Hidden. On a self-hosted instance every paid license not marked Lite or Pro is a contract. _Avoid_: enterprise customer, custom plan, Scale.
+
+**Self-serve plan** — A plan anyone can buy online: Free and Pro on Cloud; Community (no license), the free Lite license and the Pro license on a self-hosted instance. _Avoid_: tier, standard plan.
+
+**Legacy plan** — A Cloud plan from an earlier price list, such as Hobby, the old Pro or Scale. It keeps its features and limits and can switch to Pro, with no way back. Hobby reads as Free. _Avoid_: old plan, grandfathered plan.
+
+**Experience Suite** — The name on the price list and plan pages for the modules sold by people, not online. Never a state an organization is in. _Avoid_: enterprise edition, product mode.
+
 ## MCP access
 
 **MCP client** — An app that connects to Formbricks over MCP on a user's behalf, such as Claude or ChatGPT. Product prose may call it an agent; UI copy and code say MCP client. _Avoid_: OAuth app, integration, connection.
