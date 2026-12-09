@@ -690,6 +690,10 @@ describe("getDateFormatLockViolations", () => {
     expect(getDateFormatLockViolations(survey("inProgress", date()), survey("inProgress"))).toEqual([]);
   });
 
+  test("a save that leaves blocks out changes no order", () => {
+    expect(getDateFormatLockViolations(survey("draft", date()), { blocks: undefined } as never)).toEqual([]);
+  });
+
   test("a question whose type changed is left to the published lock", () => {
     expect(
       getDateFormatLockViolations(survey("draft", date()), survey("draft", single({ id: "d1" })))

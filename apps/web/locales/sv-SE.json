@@ -5723,6 +5723,7 @@
             "duplicate_identifier": "Detta ID används två gånger",
             "duplicate_locale": "Det här språket förekommer två gånger",
             "forbidden_identifier": "Det här namnet är reserverat",
+            "immutable_date_format": "Den här ordningen går inte längre att ändra: enkäten har fått svar",
             "immutable_identifier": "Det här ID:t kan inte längre ändras: enkäten är inte längre ett utkast",
             "immutable_published": "Det här kan inte ändras längre: enkäten har publicerats",
             "invalid": "Det här fältet är inte giltigt",

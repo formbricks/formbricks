@@ -5528,6 +5528,7 @@ checksums:
     workspace/surveys/import/errors/field_problems/duplicate_identifier: 2a067c23b9a4f914c0c790b02ac2cb57
     workspace/surveys/import/errors/field_problems/duplicate_locale: 3d69a040c39860cd556ec0dc260c7ae7
     workspace/surveys/import/errors/field_problems/forbidden_identifier: 3495be9836d80d15137c76d48455bad0
+    workspace/surveys/import/errors/field_problems/immutable_date_format: cf983bd4f3cc0043a58fc0c91d6be39e
     workspace/surveys/import/errors/field_problems/immutable_identifier: d3aded572702d2fc60c677ccdf6e1f0a
     workspace/surveys/import/errors/field_problems/immutable_published: 857f79caf443bdd1255823b574beb08a
     workspace/surveys/import/errors/field_problems/invalid: 0bbb9bde201755d446996f3203365518

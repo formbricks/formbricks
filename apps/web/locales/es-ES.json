@@ -5723,6 +5723,7 @@
             "duplicate_identifier": "Este ID se usa dos veces",
             "duplicate_locale": "Este idioma aparece dos veces",
             "forbidden_identifier": "Este nombre está reservado",
+            "immutable_date_format": "Ya no puedes cambiar este orden: la encuesta tiene respuestas",
             "immutable_identifier": "Este ID ya no se puede cambiar: la encuesta ya no es un borrador",
             "immutable_published": "Esto ya no se puede cambiar: la encuesta se ha publicado",
             "invalid": "Este campo no es válido",

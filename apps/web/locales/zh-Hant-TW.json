@@ -5723,6 +5723,7 @@
             "duplicate_identifier": "這個 ID 被重複使用",
             "duplicate_locale": "這個語言被重複列出",
             "forbidden_identifier": "這個名稱為保留字,無法使用",
+            "immutable_date_format": "此問卷已有回覆，無法再變更此順序",
             "immutable_identifier": "這個 ID 無法再變更了:問卷已不是草稿狀態",
             "immutable_published": "此項目無法再變更:問卷已發佈",
             "invalid": "這個欄位無效",

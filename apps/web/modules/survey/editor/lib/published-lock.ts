@@ -106,5 +106,6 @@ export const isDateFormatLocked = (
   responseCount: number
 ): boolean => {
   if (!persisted || responseCount === 0) return false;
-  return findStoredElement(persisted, elementId) !== undefined;
+  // As on the server: a question converted to a date keeps its id but has no date answers to protect.
+  return findStoredElement(persisted, elementId)?.type === "date";
 };

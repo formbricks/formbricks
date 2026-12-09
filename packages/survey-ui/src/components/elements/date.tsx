@@ -128,6 +128,7 @@ function DateElement({
               locale={locale}
               labels={dateLabels}
               disabled={disabled}
+              required={required}
               ariaInvalid={errorAria.ariaInvalid}
               ariaDescribedBy={errorAria.ariaDescribedBy}
             />
@@ -165,6 +166,7 @@ interface DateDropdownsInputProps {
   locale?: string;
   labels: Record<TDatePart, string>;
   disabled: boolean;
+  required: boolean;
   ariaInvalid?: boolean;
   ariaDescribedBy?: string;
 }
@@ -183,6 +185,7 @@ function DateDropdownsInput({
   locale,
   labels,
   disabled,
+  required,
   ariaInvalid,
   ariaDescribedBy,
 }: Readonly<DateDropdownsInputProps>): React.JSX.Element {
@@ -228,6 +231,7 @@ function DateDropdownsInput({
       locale={locale}
       labels={labels}
       disabled={disabled}
+      required={required}
       ariaInvalid={ariaInvalid}
       ariaDescribedBy={ariaDescribedBy}
     />

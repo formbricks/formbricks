@@ -24,6 +24,8 @@ interface DateDropdownsProps {
   /** Placeholder and accessible name of each select, in the survey language. */
   labels: Record<TDatePart, string>;
   disabled?: boolean;
+  /** A required question marks each select required for assistive tech. */
+  required?: boolean;
   ariaInvalid?: boolean;
   ariaDescribedBy?: string;
 }
@@ -48,6 +50,7 @@ function DateDropdowns({
   locale,
   labels,
   disabled = false,
+  required = false,
   ariaInvalid,
   ariaDescribedBy,
 }: Readonly<DateDropdownsProps>): React.JSX.Element {
@@ -74,6 +77,7 @@ function DateDropdowns({
             id={`${inputId}-${part}`}
             aria-label={labels[part]}
             aria-invalid={ariaInvalid}
+            aria-required={required}
             aria-describedby={ariaDescribedBy}
             disabled={disabled}
             data-fb-part={FB_PART.dropdown}

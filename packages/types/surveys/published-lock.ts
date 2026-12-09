@@ -427,7 +427,10 @@ export const getDateFormatLockViolations = (
   stored: TPublishedLockNextSurvey,
   next: TPublishedLockNextSurvey
 ): TPublishedLockViolation[] => {
-  const nextElements = collectElements(next.blocks);
+  // A draft save may leave `blocks` out, which keeps the stored ones: nothing about the order changes.
+  const nextBlocks: unknown = next.blocks;
+  if (!Array.isArray(nextBlocks)) return [];
+  const nextElements = collectElements(nextBlocks);
   const violations: TPublishedLockViolation[] = [];
 
   for (const storedElement of collectElements(stored.blocks).values()) {

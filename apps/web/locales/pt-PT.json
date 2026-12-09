@@ -5723,6 +5723,7 @@
             "duplicate_identifier": "Este ID é usado duas vezes",
             "duplicate_locale": "Este idioma está listado duas vezes",
             "forbidden_identifier": "Este nome está reservado",
+            "immutable_date_format": "Esta ordem já não pode ser alterada: o inquérito tem respostas",
             "immutable_identifier": "Este ID já não pode ser alterado: o inquérito deixou de ser um rascunho",
             "immutable_published": "Isto já não pode ser alterado: o inquérito foi publicado",
             "invalid": "Este campo não é válido",

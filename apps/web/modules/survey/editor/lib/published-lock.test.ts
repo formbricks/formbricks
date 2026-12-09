@@ -153,4 +153,8 @@ describe("isDateFormatLocked", () => {
     expect(isDateFormatLocked(survey("inProgress", [dateElement]), "q-new", 3)).toBe(false);
     expect(isDateFormatLocked(null, "q-date", 3)).toBe(false);
   });
+
+  test("leaves the order of a question converted to a date editable", () => {
+    expect(isDateFormatLocked(survey("draft", [element({ id: "q-date" })]), "q-date", 2)).toBe(false);
+  });
 });

@@ -5723,6 +5723,7 @@
             "duplicate_identifier": "このIDが重複しています",
             "duplicate_locale": "この言語が重複して記載されています",
             "forbidden_identifier": "この名前は予約されています",
+            "immutable_date_format": "アンケートに回答があるため、この順序はもう変更できません",
             "immutable_identifier": "このIDはこれ以上変更できません:アンケートが下書きではなくなっています",
             "immutable_published": "アンケートは公開済みのため、これ以上変更できません",
             "invalid": "このフィールドは無効です",

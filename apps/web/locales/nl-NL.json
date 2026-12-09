@@ -5723,6 +5723,7 @@
             "duplicate_identifier": "Deze ID wordt twee keer gebruikt",
             "duplicate_locale": "Deze taal staat twee keer in de lijst",
             "forbidden_identifier": "Deze naam is gereserveerd",
+            "immutable_date_format": "Deze volgorde kan niet meer worden gewijzigd: er zijn al antwoorden op de enquête",
             "immutable_identifier": "Dit ID kan niet meer worden gewijzigd: de enquête is geen concept meer",
             "immutable_published": "Dit kan niet meer worden gewijzigd: de enquête is gepubliceerd",
             "invalid": "Dit veld is ongeldig",
