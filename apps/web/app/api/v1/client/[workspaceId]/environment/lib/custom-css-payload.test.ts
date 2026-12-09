@@ -6,7 +6,7 @@ import { getWorkspaceState } from "./environmentState";
 
 /**
  * ENG-3552 payload budget: a workspace at the custom CSS limits, as the SDK downloads it. 30 app surveys
- * (the endpoint's `take`), workspace CSS at its 100 KB budget, every survey at its 20 KB budget — all
+ * (the endpoint's default `take`), workspace CSS at its 100 KB budget, every survey at its 20 KB budget — all
  * compiled output, which the processor holds to the same per-scope budget as the source.
  *
  * The real environment-state assembly runs (data shaping, delivery, legacy aliases); only the database,

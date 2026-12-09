@@ -282,8 +282,8 @@ describe("env", () => {
     }
   );
 
-  test("boots with SDK_SURVEY_LIMIT unset and keeps the cap of 30 live app surveys", async () => {
-    setTestEnv({ SDK_SURVEY_LIMIT: undefined });
+  test.each([undefined, ""])("boots with SDK_SURVEY_LIMIT %j and keeps the cap of 30", async (limit) => {
+    setTestEnv({ SDK_SURVEY_LIMIT: limit });
 
     const { env } = await import("./env");
 

@@ -12,14 +12,14 @@ import { getWorkspaceStateData } from "./data";
 
 vi.mock("server-only", () => ({}));
 
-// SDK_SURVEY_LIMIT as the instance configured it, unless a test overrides it (ENG-7865).
-const sdkSurveyLimit = vi.hoisted(() => ({ override: undefined as number | undefined }));
+// SDK_SURVEY_LIMIT at its default, whatever the runner's environment says, unless a test sets it (ENG-7865).
+const sdkSurveyLimit = vi.hoisted(() => ({ value: 30 }));
 vi.mock("@/lib/constants", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/constants")>();
   return {
     ...actual,
     get SDK_SURVEY_LIMIT() {
-      return sdkSurveyLimit.override ?? actual.SDK_SURVEY_LIMIT;
+      return sdkSurveyLimit.value;
     },
   };
 });
@@ -267,10 +267,10 @@ describe("getWorkspaceStateData", () => {
     };
 
     afterEach(() => {
-      sdkSurveyLimit.override = undefined;
+      sdkSurveyLimit.value = 30;
     });
 
-    test("sends the 30 newest live app surveys when SDK_SURVEY_LIMIT is unset", async () => {
+    test("sends the 30 newest live app surveys at the default SDK_SURVEY_LIMIT", async () => {
       mockWorkspaceRow(mockWorkspaceData);
 
       await getWorkspaceStateData(workspaceId);
@@ -279,7 +279,7 @@ describe("getWorkspaceStateData", () => {
     });
 
     test("sends as many live app surveys as SDK_SURVEY_LIMIT allows", async () => {
-      sdkSurveyLimit.override = 100;
+      sdkSurveyLimit.value = 100;
       mockWorkspaceRow(mockWorkspaceData);
 
       await getWorkspaceStateData(workspaceId);
@@ -903,7 +903,7 @@ describe("custom CSS on the wire (ENG-3552)", () => {
 
 /**
  * ENG-3994: creatives reach the SDK in the `@formbricks/creatives` payload shape, and every app survey
- * one of them opens as a popup travels with them, even outside the 30 newest app surveys and even with
+ * one of them opens as a popup travels with them, even outside the newest app surveys sent and even with
  * no trigger of its own.
  */
 describe("creatives on the wire (ENG-3994)", () => {
@@ -939,7 +939,7 @@ describe("creatives on the wire (ENG-3994)", () => {
     languages: [{ default: true, enabled: true, language: { code: "en-US", alias: null } }],
   };
 
-  // Not among the 30 newest, and opened only by a creative: no trigger of its own.
+  // Not among the newest sent, and opened only by a creative: no trigger of its own.
   const olderCreativeOnlySurvey = {
     ...mockWorkspaceData.surveys[0],
     id: "older-survey",
@@ -1053,7 +1053,7 @@ describe("creatives on the wire (ENG-3994)", () => {
     expect(result.creatives).toHaveLength(100);
   });
 
-  test("adds a popup Destination survey outside the 30 newest, with triggers: [] and the fields SDKs read", async () => {
+  test("adds a popup Destination survey outside the newest sent, with triggers: [] and the fields SDKs read", async () => {
     mockWorkspaceRow({
       ...mockWorkspaceData,
       creatives: [{ ...storedButton, surveyId: "older-survey" }],

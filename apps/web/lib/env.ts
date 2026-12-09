@@ -904,13 +904,17 @@ const parsedEnv = createEnv({
     SURVEY_WORKSPACE_LIMIT: z.coerce.number().int().positive().optional(),
     // ENG-7865, deprecated: live app surveys the client environment endpoint sends per workspace. A
     // stopgap that goes away in the minor release where SDKs fetch surveys on demand.
-    SDK_SURVEY_LIMIT: z.coerce
-      .number({ error: SDK_SURVEY_LIMIT_ERROR })
-      .int({ error: SDK_SURVEY_LIMIT_ERROR })
-      .min(1, { error: SDK_SURVEY_LIMIT_ERROR })
-      .max(150, { error: SDK_SURVEY_LIMIT_ERROR })
-      .optional()
-      .default(30),
+    // Preprocessed so a variable rendered empty (the common docker-compose shape) means unset, not 0.
+    SDK_SURVEY_LIMIT: z.preprocess(
+      emptyStringToUndefined,
+      z.coerce
+        .number({ error: SDK_SURVEY_LIMIT_ERROR })
+        .int({ error: SDK_SURVEY_LIMIT_ERROR })
+        .min(1, { error: SDK_SURVEY_LIMIT_ERROR })
+        .max(150, { error: SDK_SURVEY_LIMIT_ERROR })
+        .optional()
+        .default(30)
+    ),
   },
   client: {},
 

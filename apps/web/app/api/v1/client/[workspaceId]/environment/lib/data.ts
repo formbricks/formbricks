@@ -246,7 +246,7 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
           orderBy: {
             createdAt: "desc",
           },
-          take: SDK_SURVEY_LIMIT, // Limit for performance
+          take: SDK_SURVEY_LIMIT, // Bounds the payload; 30 unless the instance raises it (ENG-7865)
           select: appSurveySelect,
         },
         // ENG-3994: the creatives the SDK shows, newest first; those that can show now come first.
