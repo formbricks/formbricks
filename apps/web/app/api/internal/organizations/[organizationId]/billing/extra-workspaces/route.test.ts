@@ -131,6 +131,11 @@ describe("PUT /api/internal/organizations/{organizationId}/billing/extra-workspa
     }
   );
 
+  test("rejects an unknown query parameter without changing the subscription", async () => {
+    expect((await send({ query: "?quantity=5" })).status).toBe(400);
+    expect(mocks.changeExtraWorkspaces).not.toHaveBeenCalled();
+  });
+
   test("requires an intent key", async () => {
     expect((await send({ intentKey: null })).status).toBe(400);
     expect(mocks.changeExtraWorkspaces).not.toHaveBeenCalled();
