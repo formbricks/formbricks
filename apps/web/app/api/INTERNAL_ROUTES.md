@@ -157,7 +157,7 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/webhooks/{webhookId}` | PUT, DELETE | session | dashboard | `/api/internal` | `app/api/internal/webhooks/[webhookId]/route.ts` |
 | `/api/internal/webhooks/{webhookId}/secret` | GET | session | dashboard | `/api/internal` | `app/api/internal/webhooks/[webhookId]/secret/route.ts` |
 | `/api/internal/webhooks/test-deliveries` | POST | session | dashboard | `/api/internal` | `app/api/internal/webhooks/test-deliveries/route.ts` |
-| `/api/internal/workflows/{workflowId}/email-preview` | POST | session | dashboard | `/api/internal` | `app/api/internal/workflows/[workflowId]/email-preview/route.ts` |
+| `/api/internal/workflows/{workflowId}/email-previews` | POST | session | dashboard | `/api/internal` | `app/api/internal/workflows/[workflowId]/email-previews/route.ts` |
 | `/api/internal/workflows/{workflowId}/published-version` | GET | session | dashboard | `/api/internal` | `app/api/internal/workflows/[workflowId]/published-version/route.ts` |
 | `/api/internal/workflows/{workflowId}/runs/{runId}/definition` | GET | session | dashboard | `/api/internal` | `app/api/internal/workflows/[workflowId]/runs/[runId]/definition/route.ts` |
 | `/api/internal/workflows/{workflowId}/samples` | GET | session | dashboard | `/api/internal` | `app/api/internal/workflows/[workflowId]/samples/route.ts` |

@@ -1,6 +1,10 @@
 import "server-only";
 import { z } from "zod";
-import { type TWorkflowIdInput, ZWorkflowSendEmailActionConfig } from "@formbricks/workflows";
+import {
+  type TWorkflowIdInput,
+  WORKFLOW_EMAIL_PREVIEW_LIMITS,
+  ZWorkflowSendEmailActionConfig,
+} from "@formbricks/workflows";
 import { loadAndAuthorize, toProblemResponse } from "@formbricks/workflows/server";
 import { successResponse } from "@/app/api/v3/lib/response";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
@@ -9,11 +13,7 @@ import { DEFAULT_LOCALE } from "@/lib/constants";
 import { renderWorkflowEmailPreview } from "@/modules/ee/workflows/lib/email-preview";
 import { getUserLocale } from "@/modules/survey/editor/lib/user";
 
-// A body names each Variable once; far above what a person writes, low enough to bound the lookups.
-const MAX_PREVIEW_LABELS = 500;
-const MAX_PREVIEW_LABEL_LENGTH = 200;
-const MAX_PREVIEW_TOKEN_ID_LENGTH = 512;
-
+const { maxLabels, maxLabelLength, maxTokenIdLength } = WORKFLOW_EMAIL_PREVIEW_LIMITS;
 const { subject, body, brandKitId } = ZWorkflowSendEmailActionConfig.shape;
 
 /**
@@ -27,17 +27,17 @@ export const ZWorkflowEmailPreviewInput = z.strictObject({
   labels: z
     .array(
       z.strictObject({
-        id: z.string().min(1).max(MAX_PREVIEW_TOKEN_ID_LENGTH),
-        label: z.string().max(MAX_PREVIEW_LABEL_LENGTH),
+        id: z.string().min(1).max(maxTokenIdLength),
+        label: z.string().max(maxLabelLength),
       })
     )
-    .max(MAX_PREVIEW_LABELS)
+    .max(maxLabels)
     .default([]),
 });
 export type TWorkflowEmailPreviewInput = z.infer<typeof ZWorkflowEmailPreviewInput>;
 
 /**
- * `POST /api/internal/workflows/{workflowId}/email-preview`: a Send email step's email as it would be sent,
+ * `POST /api/internal/workflows/{workflowId}/email-previews`: a Send email step's email as it would be sent,
  * in the step's kit, with placeholders instead of a run's data (`renderWorkflowEmailPreview`). Edit rights on
  * the workflow, like saving the step; archived workflows still answer, since nothing is written.
  */

@@ -426,7 +426,7 @@ export const fetchWorkflowEmailPreview = (
   input: TWorkflowEmailPreviewRequest,
   signal?: AbortSignal
 ): Promise<{ subject: string; html: string }> =>
-  sendApiRequest(buildApiUrl(`/api/internal/workflows/${workflowId}/email-preview`), {
+  sendApiRequest(buildApiUrl(`/api/internal/workflows/${workflowId}/email-previews`), {
     method: "POST",
     body: input,
     signal,
