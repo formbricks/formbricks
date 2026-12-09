@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: "Log what would be created without writing to Linear"
+        description: "Log what would be created per repository without writing to Linear"
         type: boolean
         default: false
 
@@ -40,8 +40,10 @@ jobs:
 
       - name: Sync alerts to Linear
         env:
+          # Must read Dependabot alerts on every repository listed in REPOSITORIES (scripts/dependabot-to-linear.mjs).
           DEPENDABOT_ALERTS_TOKEN: ${{ secrets.DEPENDABOT_ALERTS_TOKEN }}
-          # Reads the latest release and its release branch's lockfile for the release-line gate.
+          # Reads the latest release and the release branches' lockfiles for the release-line gate, which
+          # runs for public repositories only (formbricks/formbricks); the automatic token reads nothing private.
           GITHUB_TOKEN: ${{ github.token }}
           LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           # Fallback used by the script if LINEAR_API_KEY is not set; must be

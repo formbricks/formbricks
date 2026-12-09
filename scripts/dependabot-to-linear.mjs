@@ -20,17 +20,24 @@
 // version: the ticket stays open, gets the `backport-X.Y` label and one comment
 // naming the versions. It closes on the first run after the backport lands.
 //
-// Both passes are idempotent: issues are matched by a stable
-// `[Dependabot #<number>]` title prefix, so re-running never creates duplicates
-// and never re-closes an already-closed ticket.
+// Older supported release lines (OLDER_SUPPORTED_LINES) are checked the same way but never hold a
+// ticket: a line still in range only gets its `backport-X.Y` label and one comment, because the rule
+// for them is "next regular patch", not "before the ticket closes".
+//
+// One run syncs every repository in REPOSITORIES, one after the other; a repository that fails does
+// not stop the others, and the run exits non-zero at the end.
+//
+// Both passes are idempotent: issues are matched by a stable title prefix
+// (`[Dependabot #<number>]` for formbricks/formbricks, `[Dependabot <repo>#<number>]` for the rest), so
+// re-running never creates duplicates and never re-closes an already-closed ticket.
 //
 // Env:
-//   GITHUB_REPOSITORY      "owner/repo" (provided automatically in Actions)
-//   DEPENDABOT_ALERTS_TOKEN  token with "Dependabot alerts: read" (the default
-//                            GITHUB_TOKEN cannot read this API)
-//   GITHUB_TOKEN           optional; reads the latest release and its branch's
-//                            lockfile for the release-line gate. Without it the
-//                            gate is off and every fixed alert closes as before.
+//   DEPENDABOT_ALERTS_TOKEN  token with "Dependabot alerts: read" on EVERY repository in REPOSITORIES
+//                            (the default GITHUB_TOKEN cannot read this API). Sent only to api.github.com.
+//   GITHUB_TOKEN           optional; reads the latest release and its branches' lockfile for the
+//                            release-line gate. The gate runs for public repositories only, which the
+//                            automatic token can read. Without it the gate is off and every fixed
+//                            alert closes as before.
 //   LINEAR_API_KEY | LINEAR_ACCESS_KEY  Linear personal API key with BOTH
 //                            `read` (to dedupe against existing issues) and
 //                            `write` / `issues:create` (to create new ones).
@@ -58,6 +65,49 @@ const PRIORITY_BY_SEVERITY = {
 };
 
 const LINEAR_API_URL = "https://api.linear.app/graphql";
+const GITHUB_API_ORIGIN = "https://api.github.com";
+
+// The repositories this job syncs: every one that has Dependabot alerts, in one place.
+//  - `bareTitlePrefix`: tickets are titled `[Dependabot #N]` (formbricks/formbricks, whose tickets predate
+//    the other repositories); every other repository is `[Dependabot <name>#N]`.
+//  - `releaseGate`: the repository has `release/X.Y` branches whose root pnpm-lock.yaml the gate can read
+//    with the automatic token, so it must be public. The others release from `main` (ee, hub, taxonomy)
+//    or keep another lockfile layout on their release branches (SDKs), where the gate would fail closed
+//    every day.
+// Not synced, on purpose:
+//  - formbricks/infra: Terraform bumps can be destructive, and Bhagya handles that repository's
+//    Dependabot work by hand.
+//  - formbricks/license-app: to be archived (ENG-7861).
+const REPOSITORIES = [
+  { repo: "formbricks/formbricks", bareTitlePrefix: true, releaseGate: true },
+  { repo: "formbricks/ee" },
+  { repo: "formbricks/hub" },
+  { repo: "formbricks/taxonomy" },
+  { repo: "formbricks/gitops" },
+  { repo: "formbricks/ios" },
+  { repo: "formbricks/android" },
+  { repo: "formbricks/flutter" },
+  { repo: "formbricks/js" },
+  { repo: "formbricks/react-native" },
+];
+
+// Repositories whose alerts the token cannot read yet (403/404). They log a warning and are counted as
+// `pending`, not `failed`, so the daily run is not red while access is being granted. Empty by default:
+// remove a repository from here once the token can read it, and add one only with a ticket for the grant.
+const PENDING_ACCESS = new Set([]);
+
+// Older release lines the gate labels (`backport-X.Y`) without holding tickets open. When a new minor
+// ships, edit this list: add the newly deployed minor's predecessor and drop lines that left support.
+const OLDER_SUPPORTED_LINES = ["release/6.1", "release/6.0", "release/5.4"];
+
+// The part of every title prefix of one repository before its number, for the Linear `startsWith` filter.
+const ticketStemFor = (config) => `[Dependabot ${config.bareTitlePrefix ? "" : config.repo.split("/")[1]}#`;
+
+// `[Dependabot #12]` for formbricks/formbricks, `[Dependabot ee#12]` for the rest. The closing `]` keeps
+// #1 from matching #10.
+function titlePrefixFor(config, number) {
+  return `${ticketStemFor(config)}${number}]`;
+}
 
 // Abort any outbound request that hangs, so a stuck connection can't tie up the
 // runner until the workflow-level timeout.
@@ -87,8 +137,11 @@ function parseNextLink(linkHeader) {
 // reconcile passes working off a single consistent snapshot.
 async function fetchAllAlerts(repo, token) {
   const alerts = [];
-  let url = `https://api.github.com/repos/${repo}/dependabot/alerts?per_page=100`;
+  let url = `${GITHUB_API_ORIGIN}/repos/${repo}/dependabot/alerts?per_page=100`;
   while (url) {
+    // The token goes only to api.github.com, even if a Link header says otherwise.
+    if (!url.startsWith(`${GITHUB_API_ORIGIN}/`))
+      throw new Error(`Refusing to follow a non-GitHub-API link for ${repo}`);
     const res = await fetch(url, {
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       headers: {
@@ -100,7 +153,10 @@ async function fetchAllAlerts(repo, token) {
     });
     if (!res.ok) {
       const body = await res.text();
-      throw new Error(`GitHub API ${res.status} fetching Dependabot alerts: ${body.slice(0, 500)}`);
+      throw Object.assign(
+        new Error(`GitHub API ${res.status} fetching Dependabot alerts for ${repo}: ${body.slice(0, 500)}`),
+        { status: res.status }
+      );
     }
     const batch = await res.json();
     alerts.push(...batch);
@@ -140,6 +196,34 @@ async function findIssue(apiKey, titlePrefix) {
     { teamId: LINEAR_TEAM_ID, prefix: titlePrefix }
   );
   return data.issues.nodes[0] ?? null;
+}
+
+// Every ticket of one repository's alerts, keyed by its title prefix, read in a few pages instead of one
+// ExistingIssue query per alert: ~1,600 alerts across the repositories would take most of the job's time
+// budget one by one. `stem` is `[Dependabot #` or `[Dependabot ee#`; the key is the full `[Dependabot ee#12]`.
+const TICKET_PREFIX = /^\[Dependabot [^\]#]*#\d+\]/;
+
+async function loadTicketIndex(apiKey, stem) {
+  const index = new Map();
+  let after = null;
+  do {
+    const data = await linearRequest(
+      apiKey,
+      `query TicketIndex($teamId: ID!, $stem: String!, $after: String) {
+        issues(filter: { team: { id: { eq: $teamId } }, title: { startsWith: $stem } }, first: 250, after: $after) {
+          nodes { id title state { id name type } }
+          pageInfo { hasNextPage endCursor }
+        }
+      }`,
+      { teamId: LINEAR_TEAM_ID, stem, after }
+    );
+    for (const { title, ...issue } of data.issues.nodes) {
+      const key = TICKET_PREFIX.exec(title)?.[0];
+      if (key && !index.has(key)) index.set(key, issue);
+    }
+    after = data.issues.pageInfo.hasNextPage ? data.issues.pageInfo.endCursor : null;
+  } while (after);
+  return index;
 }
 
 // Resolve the team's target "done" state dynamically rather than hardcoding an
@@ -219,7 +303,7 @@ async function createIssue(
   return data.issueCreate.issue;
 }
 
-function buildIssue(alert) {
+function buildIssue(alert, config) {
   const number = alert.number;
   const severity = alert.security_vulnerability?.severity ?? "medium";
   const priority = PRIORITY_BY_SEVERITY[severity] ?? 3;
@@ -234,12 +318,13 @@ function buildIssue(alert) {
   const patched = vuln.first_patched_version?.identifier ?? "no patched version yet";
   const range = vuln.vulnerable_version_range ?? "unknown";
 
-  const titlePrefix = `[Dependabot #${number}]`;
+  const titlePrefix = titlePrefixFor(config, number);
   const title = `${titlePrefix} ${pkg} — ${summary}`;
 
   const description = [
-    `**Dependabot alert [#${number}](${alert.html_url})**`,
+    `**Dependabot alert [${config.repo}#${number}](https://github.com/${config.repo}/security/dependabot/${number})**`,
     "",
+    `- **Repository:** \`${config.repo}\``,
     `- **Package:** \`${pkg}\`${ecosystemNote}`,
     `- **Severity:** ${severity}`,
     ghsa ? `- **Advisory:** ${ghsa}` : null,
@@ -330,12 +415,11 @@ function lockfileVersions(lockfile, pkg) {
 }
 
 /**
- * Decides whether a fixed alert must stay open for the release line. `releaseLine` is
- * `{ branch, tag, lockfile }` or null when the gate is off.
- * Returns null (close as before) or `{ branch, tag, pkg, versions }` naming what is still vulnerable.
+ * The package and advisory ranges the gate checks for a fixed alert, or null when the alert is outside
+ * the gate (not fixed, below high, development scope, not npm, another lockfile).
  */
-function releaseLineHold(alert, releaseLine) {
-  if (!releaseLine || alert.state !== "fixed") return null;
+function gatedAlert(alert) {
+  if (alert.state !== "fixed") return null;
   const vuln = alert.security_vulnerability ?? {};
   const dependency = alert.dependency ?? {};
   if (!GATED_SEVERITIES.has(vuln.severity)) return null;
@@ -348,26 +432,58 @@ function releaseLineHold(alert, releaseLine) {
     .filter((v) => v.package?.name === pkg && v.package?.ecosystem === "npm")
     .map((v) => v.vulnerable_version_range);
   if (!ranges.includes(vuln.vulnerable_version_range)) ranges.push(vuln.vulnerable_version_range);
-  const versions = lockfileVersions(releaseLine.lockfile, pkg).filter((version) =>
+  return { pkg, ranges };
+}
+
+// The versions of the package a lockfile resolves inside any advisory range, or null when none.
+function vulnerableVersions({ pkg, ranges }, lockfile) {
+  const versions = lockfileVersions(lockfile, pkg).filter((version) =>
     // An unreadable range holds the ticket: a person decides, the script does not guess "clean".
     ranges.some((range) => isInVulnerableRange(version, range) !== false)
   );
-  if (versions.length === 0) return null;
-  return { branch: releaseLine.branch, tag: releaseLine.tag, pkg, versions };
+  return versions.length > 0 ? versions : null;
+}
+
+/**
+ * Decides whether a fixed alert must stay open for the deployed release line. `releaseLine` is
+ * `{ branch, tag, lockfile, older }` or null when the gate is off.
+ * Returns null (close as before) or `{ branch, tag, pkg, versions }` naming what is still vulnerable.
+ */
+function releaseLineHold(alert, releaseLine) {
+  const gated = releaseLine && gatedAlert(alert);
+  const versions = gated && vulnerableVersions(gated, releaseLine.lockfile);
+  if (!versions) return null;
+  return { branch: releaseLine.branch, tag: releaseLine.tag, pkg: gated.pkg, versions };
+}
+
+/**
+ * The older supported lines whose lockfile still resolves a vulnerable version. They are labelled and
+ * commented, never held: the rule for them is "next regular patch". Returns `{ branch, pkg, versions }[]`.
+ */
+function olderLineExposures(alert, releaseLine) {
+  const gated = releaseLine && gatedAlert(alert);
+  if (!gated) return [];
+  return releaseLine.older.flatMap(({ branch, lockfile }) => {
+    const versions = vulnerableVersions(gated, lockfile);
+    return versions ? [{ branch, pkg: gated.pkg, versions }] : [];
+  });
 }
 
 const backportLabelFor = (branch) => `backport-${branch.replace("release/", "")}`;
 
-// First line of the hold comment, and the marker that it was posted: labels are also set by triage.
-// Plain text, no Markdown, so it reads back the same whichever way Linear stores the body.
-const holdMarker = (branch) => `Fixed on main, still open on ${branch}`;
+// First line of a comment, and the marker that it was posted (labels are also set by triage). One marker
+// per branch and kind, so the comments stay one per line whichever lines are affected from run to run,
+// and `release/6.1` never matches `release/6.10`. Plain text, no Markdown, so it reads back the same
+// whichever way Linear stores the body.
+const holdMarker = (branch) => `Fixed on main, still open on ${branch} (latest release`;
+const olderMarker = (branch) => `Fixed on main, still open on ${branch} (older supported line`;
 
 function holdComment(alert, hold) {
   const vuln = alert.security_vulnerability ?? {};
   const patched = vuln.first_patched_version?.identifier ?? "none";
   const versions = hold.versions.map((v) => "`" + v + "`").join(", ");
   return [
-    `${holdMarker(hold.branch)} (latest release ${hold.tag}).`,
+    `${holdMarker(hold.branch)} ${hold.tag}).`,
     "",
     `- \`${hold.branch}\` resolves \`${hold.pkg}\` ${versions}; the advisory covers \`${vuln.vulnerable_version_range}\` (patched in ${patched}).`,
     `- Image scanners count this at the upstream severity (**${vuln.severity}**), whatever our own rating is, and their SLA clock runs on the deployed image.`,
@@ -376,8 +492,20 @@ function holdComment(alert, hold) {
   ].join("\n");
 }
 
+function olderLineComment(alert, exposure) {
+  const vuln = alert.security_vulnerability ?? {};
+  const patched = vuln.first_patched_version?.identifier ?? "none";
+  const versions = exposure.versions.map((v) => "`" + v + "`").join(", ");
+  return [
+    `${olderMarker(exposure.branch)}, next regular patch).`,
+    "",
+    `- \`${exposure.branch}\` resolves \`${exposure.pkg}\` ${versions}; the advisory covers \`${vuln.vulnerable_version_range}\` (patched in ${patched}).`,
+    `- This line is not deployed to Cloud, so the ticket does not wait for it. Backport the bump in the line's next regular patch; release notes only, no security mail unless our own rating calls for one.`,
+  ].join("\n");
+}
+
 async function githubRequest(token, path, accept = "application/vnd.github+json") {
-  const res = await fetch(`https://api.github.com/${path}`, {
+  const res = await fetch(`${GITHUB_API_ORIGIN}/${path}`, {
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     headers: {
       Authorization: `Bearer ${token}`,
@@ -389,13 +517,30 @@ async function githubRequest(token, path, accept = "application/vnd.github+json"
   return res;
 }
 
+// The lockfile of one release branch, or null when the branch does not exist. A branch without the
+// lockfile, or any API error, throws: closing tickets with the gate silently off is the failure this
+// gate exists to stop.
+async function readBranchLockfile(repo, token, branch) {
+  const ref = await githubRequest(token, `repos/${repo}/branches/${encodeURIComponent(branch)}`);
+  if (ref.status === 404) return null;
+  if (!ref.ok) throw new Error(`GitHub API ${ref.status} reading the ${branch} branch`);
+  const file = await githubRequest(
+    token,
+    `repos/${repo}/contents/${LOCKFILE}?ref=${encodeURIComponent(branch)}`,
+    "application/vnd.github.raw+json"
+  );
+  // The branch exists, so a missing lockfile is a failure, not "no release line": fail closed.
+  if (!file.ok) throw new Error(`GitHub API ${file.status} reading ${LOCKFILE} on ${branch}`);
+  return file.text();
+}
+
 /**
- * The branch behind the latest stable release and its lockfile, or null when the gate cannot apply:
- * no token, no release, a tag that is not SemVer, or no such branch (repositories that release from
- * main). Each case logs its reason. An API failure, or a branch without the lockfile, throws instead: closing tickets with the gate silently off is the failure this
- * gate exists to stop.
+ * The branch behind the latest stable release and its lockfile, plus the lockfile of each older
+ * supported branch that exists, or null when the gate cannot apply: no token, no release, a tag that
+ * is not SemVer, or no such branch (repositories that release from main). Each case logs its reason.
+ * An API failure, or a branch without the lockfile, throws instead (see readBranchLockfile).
  */
-async function loadReleaseLine(repo, token) {
+async function loadReleaseLine(repo, token, olderBranches = []) {
   if (!token) {
     console.log("Release-line gate off: GITHUB_TOKEN is not set.");
     return null;
@@ -412,21 +557,22 @@ async function loadReleaseLine(repo, token) {
     console.log(`Release-line gate off: latest release "${tag}" is not a SemVer tag.`);
     return null;
   }
-  const ref = await githubRequest(token, `repos/${repo}/branches/${encodeURIComponent(branch)}`);
-  if (ref.status === 404) {
+  const lockfile = await readBranchLockfile(repo, token, branch);
+  if (lockfile === null) {
     console.log(`Release-line gate off: no ${branch} branch (latest release ${tag}).`);
     return null;
   }
-  if (!ref.ok) throw new Error(`GitHub API ${ref.status} reading the ${branch} branch`);
-  const file = await githubRequest(
-    token,
-    `repos/${repo}/contents/${LOCKFILE}?ref=${encodeURIComponent(branch)}`,
-    "application/vnd.github.raw+json"
-  );
-  // The branch exists, so a missing lockfile is a failure, not "no release line": fail closed.
-  if (!file.ok) throw new Error(`GitHub API ${file.status} reading ${LOCKFILE} on ${branch}`);
   console.log(`Release-line gate on: ${branch} (latest release ${tag}).`);
-  return { branch, tag, lockfile: await file.text() };
+  const older = [];
+  for (const olderBranch of olderBranches.filter((name) => name !== branch)) {
+    const olderLockfile = await readBranchLockfile(repo, token, olderBranch);
+    if (olderLockfile === null) {
+      console.log(`Older line skipped: no ${olderBranch} branch.`);
+    } else {
+      older.push({ branch: olderBranch, lockfile: olderLockfile });
+    }
+  }
+  return { branch, tag, lockfile, older };
 }
 
 // Team labels and workspace labels (no team) both apply to an Engineering issue.
@@ -445,57 +591,73 @@ async function findLabelId(apiKey, name) {
 }
 
 /**
- * Marks a held ticket: the backport label, then one comment. Two requests in that order, each skipped
- * when already there, so a failure between them is finished by the next run and never posts twice.
- * With no such label in Linear the ticket is still held and still gets the comment.
+ * Marks a ticket for each affected line: the `backport-X.Y` label, then one comment. Two requests in
+ * that order, each skipped when already there, so a failure between them is finished by the next run and
+ * never posts twice. A `mark` is `{ kind: "hold" | "older", branch, pkg, versions }`; the marker is per
+ * branch and kind, so a line joining or leaving the set between runs only adds its own comment.
+ * With no such label in Linear the ticket is still marked with the comment.
  */
-async function markHeld(linearKey, existing, alert, hold, titlePrefix) {
-  const label = backportLabelFor(hold.branch);
-  // Read here, not in findIssue: only held tickets need them, and comment bodies are costly to query.
-  const marks = await linearRequest(
+async function markLines(linearKey, existing, alert, marks, titlePrefix) {
+  // Read here, not with the ticket index: only marked tickets need them, and comment bodies are costly.
+  const state = await linearRequest(
     linearKey,
     `query HoldMarks($id: String!) {
       issue(id: $id) { labels { nodes { name } } comments(first: 100) { nodes { body } } }
     }`,
     { id: existing.id }
   );
-  const hasLabel = marks.issue.labels.nodes.some((node) => node.name === label);
-  const hasComment = marks.issue.comments.nodes.some((node) => node.body.includes(holdMarker(hold.branch)));
-  const where = `${hold.pkg} ${hold.versions.join(", ")} on ${hold.branch}`;
-  if (hasLabel && hasComment) {
-    console.log(`hold   ${titlePrefix} (${where})`);
-    return;
-  }
-  if (DRY_RUN) {
-    console.log(`would hold ${titlePrefix} (${where})`);
-    return;
-  }
-  if (!hasLabel) {
-    const labelId = await findLabelId(linearKey, label);
-    if (labelId) {
-      const data = await linearRequest(
-        linearKey,
-        `mutation HoldLabel($id: String!, $labelId: String!) {
-          issueUpdate(id: $id, input: { addedLabelIds: [$labelId] }) { success }
-        }`,
-        { id: existing.id, labelId }
-      );
-      if (!data.issueUpdate.success) throw new Error(`Could not label ${titlePrefix}`);
-    } else {
-      console.log(`       ${titlePrefix}: no "${label}" label in Linear; holding without it`);
+  for (const mark of marks) await markLine(linearKey, existing, alert, mark, state.issue, titlePrefix);
+}
+
+async function markLine(linearKey, existing, alert, mark, current, titlePrefix) {
+  const held = mark.kind === "hold";
+  const label = backportLabelFor(mark.branch);
+  const marker = held ? holdMarker(mark.branch) : olderMarker(mark.branch);
+  const hasLabel = current.labels.nodes.some((node) => node.name === label);
+  const hasComment = current.comments.nodes.some((node) => node.body.includes(marker));
+  const where = `${mark.pkg} ${mark.versions.join(", ")} on ${mark.branch}`;
+  if (!hasLabel || !hasComment) {
+    if (DRY_RUN) {
+      console.log(`would ${held ? "hold" : "label for backport"} ${titlePrefix} (${where})`);
+      return;
     }
+    if (!hasLabel) await addBackportLabel(linearKey, existing.id, label, titlePrefix);
+    if (!hasComment)
+      await addComment(
+        linearKey,
+        existing.id,
+        held ? holdComment(alert, mark) : olderLineComment(alert, mark),
+        titlePrefix
+      );
   }
-  if (!hasComment) {
-    const data = await linearRequest(
-      linearKey,
-      `mutation HoldComment($id: String!, $body: String!) {
-        commentCreate(input: { issueId: $id, body: $body }) { success }
-      }`,
-      { id: existing.id, body: holdComment(alert, hold) }
-    );
-    if (!data.commentCreate.success) throw new Error(`Could not comment on ${titlePrefix}`);
+  console.log(`${held ? "hold    " : "backport"} ${titlePrefix} (${where})`);
+}
+
+async function addComment(linearKey, issueId, body, titlePrefix) {
+  const data = await linearRequest(
+    linearKey,
+    `mutation HoldComment($id: String!, $body: String!) {
+      commentCreate(input: { issueId: $id, body: $body }) { success }
+    }`,
+    { id: issueId, body }
+  );
+  if (!data.commentCreate.success) throw new Error(`Could not comment on ${titlePrefix}`);
+}
+
+async function addBackportLabel(linearKey, issueId, label, titlePrefix) {
+  const labelId = await findLabelId(linearKey, label);
+  if (!labelId) {
+    console.log(`       ${titlePrefix}: no "${label}" label in Linear; marking without it`);
+    return;
   }
-  console.log(`hold   ${titlePrefix} (${where})`);
+  const data = await linearRequest(
+    linearKey,
+    `mutation HoldLabel($id: String!, $labelId: String!) {
+      issueUpdate(id: $id, input: { addedLabelIds: [$labelId] }) { success }
+    }`,
+    { id: issueId, labelId }
+  );
+  if (!data.issueUpdate.success) throw new Error(`Could not label ${titlePrefix}`);
 }
 
 const isClosedState = (state) => state.type === "completed" || state.type === "canceled";
@@ -506,8 +668,8 @@ const isClosedState = (state) => state.type === "completed" || state.type === "c
  * vulnerability is still live without an active ticket — reopen it to Triage rather than skipping.
  * Active matches are left untouched so re-runs don't churn. Returns what it did, for the tally.
  */
-async function syncOpenAlert(linearKey, issue) {
-  const existing = await findIssue(linearKey, issue.titlePrefix);
+async function syncOpenAlert(linearKey, issue, find = (prefix) => findIssue(linearKey, prefix)) {
+  const existing = await find(issue.titlePrefix);
   const isClosed = existing && isClosedState(existing.state);
 
   if (existing && !isClosed) {
@@ -536,18 +698,28 @@ async function syncOpenAlert(linearKey, issue) {
  * Reconcile pass for one resolved alert: close the matching open Linear issue, so a fixed/dismissed
  * alert doesn't leave a stale ticket behind. Issues already completed/canceled are skipped (no churn
  * on re-runs). A fixed alert the release-line gate still finds on the latest release's branch is held
- * open instead; a ticket someone already closed is never reopened by the gate. Returns "closed",
- * "held", or null when there was nothing to do.
+ * open instead; a ticket someone already closed is never written to by the gate. Older supported lines
+ * still in range are labelled and commented first, whether the ticket is then held or closed (nothing
+ * writes to it once it is closed). Returns "closed", "held", or null when there was nothing to do.
  */
-async function closeResolvedAlert(linearKey, alert, titlePrefix, doneState, releaseLine) {
-  const existing = await findIssue(linearKey, titlePrefix);
+async function closeResolvedAlert(
+  linearKey,
+  alert,
+  titlePrefix,
+  doneState,
+  releaseLine,
+  find = (prefix) => findIssue(linearKey, prefix)
+) {
+  const existing = await find(titlePrefix);
   if (!existing) return null; // never synced, nothing to close
   if (isClosedState(existing.state)) return null;
   const hold = releaseLineHold(alert, releaseLine);
-  if (hold) {
-    await markHeld(linearKey, existing, alert, hold, titlePrefix);
-    return "held";
-  }
+  const marks = [
+    ...(hold ? [{ kind: "hold", ...hold }] : []),
+    ...olderLineExposures(alert, releaseLine).map((exposure) => ({ kind: "older", ...exposure })),
+  ];
+  if (marks.length > 0) await markLines(linearKey, existing, alert, marks, titlePrefix);
+  if (hold) return "held";
   if (DRY_RUN) {
     console.log(`would close ${titlePrefix} (alert ${alert.state}; was "${existing.state.name}")`);
     return "closed";
@@ -563,7 +735,14 @@ async function closeResolvedAlert(linearKey, alert, titlePrefix, doneState, rele
  * never stops new alerts from being ticketed. On that failure nothing is closed: closing unchecked is
  * what the gate exists to stop.
  */
-async function reconcileResolved(linearKey, resolvedAlerts, loadLine, counts) {
+async function reconcileResolved(
+  linearKey,
+  resolvedAlerts,
+  loadLine,
+  counts,
+  config = REPOSITORIES[0],
+  find = undefined
+) {
   let releaseLine;
   try {
     releaseLine = await loadLine();
@@ -574,9 +753,9 @@ async function reconcileResolved(linearKey, resolvedAlerts, loadLine, counts) {
   }
   const doneState = { id: null };
   for (const alert of resolvedAlerts) {
-    const titlePrefix = `[Dependabot #${alert.number}]`;
+    const titlePrefix = titlePrefixFor(config, alert.number);
     try {
-      const outcome = await closeResolvedAlert(linearKey, alert, titlePrefix, doneState, releaseLine);
+      const outcome = await closeResolvedAlert(linearKey, alert, titlePrefix, doneState, releaseLine, find);
       if (outcome) counts[outcome] += 1;
     } catch (err) {
       counts.failed += 1;
@@ -585,41 +764,102 @@ async function reconcileResolved(linearKey, resolvedAlerts, loadLine, counts) {
   }
 }
 
+const emptyCounts = () => ({
+  created: 0,
+  reopened: 0,
+  skipped: 0,
+  closed: 0,
+  held: 0,
+  pending: 0,
+  failed: 0,
+});
+
+const accessDenied = (err) => err.status === 403 || err.status === 404;
+
+/**
+ * Syncs one repository. A repository the token cannot read is a failure (or `pending` while it is on
+ * PENDING_ACCESS) and never throws, so the others still run. Returns its counts.
+ */
+async function syncRepository(config, linearKey, ghToken) {
+  const { repo } = config;
+  const counts = emptyCounts();
+  console.log(`::group::${repo}`);
+  try {
+    console.log(`Fetching Dependabot alerts for ${repo}${DRY_RUN ? " (dry run)" : ""}…`);
+    let alerts;
+    try {
+      alerts = await fetchAllAlerts(repo, ghToken);
+    } catch (err) {
+      if (PENDING_ACCESS.has(repo) && accessDenied(err)) {
+        counts.pending += 1;
+        console.log(`::warning::${repo}: ${err.message}; access is pending, not synced`);
+      } else {
+        counts.failed += 1;
+        console.error(`error  ${repo}: ${err.message}`);
+      }
+      return counts;
+    }
+    const openAlerts = alerts.filter((a) => a.state === "open");
+    const resolvedAlerts = alerts.filter((a) => a.state !== "open");
+    console.log(`Found ${openAlerts.length} open and ${resolvedAlerts.length} resolved alert(s).`);
+
+    let tickets;
+    try {
+      tickets = await loadTicketIndex(linearKey, ticketStemFor(config));
+    } catch (err) {
+      counts.failed += 1;
+      console.error(`error  ${repo}: reading existing Linear tickets: ${err.message}`);
+      return counts;
+    }
+    const find = async (prefix) => tickets.get(prefix) ?? null;
+
+    for (const alert of openAlerts) {
+      const issue = buildIssue(alert, config);
+      try {
+        counts[await syncOpenAlert(linearKey, issue, find)] += 1;
+      } catch (err) {
+        counts.failed += 1;
+        console.error(`error  ${issue.titlePrefix}: ${err.message}`);
+      }
+    }
+
+    await reconcileResolved(
+      linearKey,
+      resolvedAlerts,
+      config.releaseGate
+        ? () => loadReleaseLine(repo, process.env.GITHUB_TOKEN, OLDER_SUPPORTED_LINES)
+        : async () => {
+            console.log("Release-line gate off: not configured for this repository.");
+            return null;
+          },
+      counts,
+      config,
+      find
+    );
+    return counts;
+  } finally {
+    console.log("::endgroup::");
+  }
+}
+
+const formatCounts = (c) =>
+  `created=${c.created} reopened=${c.reopened} skipped=${c.skipped} closed=${c.closed} held=${c.held} pending=${c.pending} failed=${c.failed}`;
+
 async function main() {
-  const repo = requireEnv("GITHUB_REPOSITORY");
   const ghToken = requireEnv("DEPENDABOT_ALERTS_TOKEN");
   const linearKey = requireEnv("LINEAR_API_KEY", "LINEAR_ACCESS_KEY");
 
-  console.log(`Fetching Dependabot alerts for ${repo}${DRY_RUN ? " (dry run)" : ""}…`);
-  const alerts = await fetchAllAlerts(repo, ghToken);
-  const openAlerts = alerts.filter((a) => a.state === "open");
-  const resolvedAlerts = alerts.filter((a) => a.state !== "open");
-  console.log(`Found ${openAlerts.length} open and ${resolvedAlerts.length} resolved alert(s).`);
-
-  const counts = { created: 0, reopened: 0, skipped: 0, closed: 0, held: 0, failed: 0 };
-
-  for (const alert of openAlerts) {
-    const issue = buildIssue(alert);
-    try {
-      counts[await syncOpenAlert(linearKey, issue)] += 1;
-    } catch (err) {
-      counts.failed += 1;
-      console.error(`error  ${issue.titlePrefix}: ${err.message}`);
-    }
+  const total = emptyCounts();
+  const summaries = [];
+  for (const config of REPOSITORIES) {
+    const counts = await syncRepository(config, linearKey, ghToken);
+    summaries.push(`${config.repo}: ${formatCounts(counts)}`);
+    for (const key of Object.keys(total)) total[key] += counts[key];
   }
 
-  await reconcileResolved(
-    linearKey,
-    resolvedAlerts,
-    () => loadReleaseLine(repo, process.env.GITHUB_TOKEN),
-    counts
-  );
-
-  const { created, reopened, skipped, closed, held, failed } = counts;
-  console.log(
-    `Done. created=${created} reopened=${reopened} skipped=${skipped} closed=${closed} held=${held} failed=${failed}${DRY_RUN ? " (dry run)" : ""}`
-  );
-  if (failed > 0) process.exit(1);
+  console.log(summaries.join("\n"));
+  console.log(`Done. ${formatCounts(total)}${DRY_RUN ? " (dry run)" : ""}`);
+  if (total.failed > 0) process.exit(1);
 }
 
 // Shared by the container scanner; importing this module must never start a sync.
@@ -634,6 +874,15 @@ export {
   isInVulnerableRange,
   lockfileVersions,
   releaseLineHold,
+  olderLineExposures,
+  REPOSITORIES,
+  OLDER_SUPPORTED_LINES,
+  titlePrefixFor,
+  buildIssue,
+  loadTicketIndex,
+  fetchAllAlerts,
+  syncRepository,
+  syncOpenAlert,
   reconcileResolved,
   backportLabelFor,
   holdComment,
