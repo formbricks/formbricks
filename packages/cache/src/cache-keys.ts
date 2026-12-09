@@ -23,6 +23,8 @@ export const createCacheKey = {
   // Workspace-related keys
   workspace: {
     state: (workspaceId: string): CacheKey => makeCacheKey("env", workspaceId, "state"),
+    /** The Targeting list SDK Core reads (ADR 0072). Cleared wherever `state` is. */
+    targeting: (workspaceId: string): CacheKey => makeCacheKey("env", workspaceId, "targeting"),
     config: (workspaceId: string): CacheKey => makeCacheKey("env", workspaceId, "config"),
     segments: (workspaceId: string): CacheKey => makeCacheKey("env", workspaceId, "segments"),
     languages: (workspaceId: string): CacheKey => makeCacheKey("env", workspaceId, "languages"),

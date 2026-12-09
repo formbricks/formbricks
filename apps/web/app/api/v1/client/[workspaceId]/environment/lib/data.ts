@@ -174,7 +174,7 @@ const appSurveySelect = {
  * past the cap arrives once it has started, with the next payload the SDK reads (every 30 minutes).
  * Newest first, like `showingNow`.
  */
-const withUpcomingCreatives = async (
+export const withUpcomingCreatives = async (
   workspaceId: string,
   showingNow: TDeliveredCreativeRow[],
   now: Date
