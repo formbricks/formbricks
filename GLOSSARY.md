@@ -145,7 +145,9 @@ programming or UI concepts, and no implementation details.
 
 **Answer code** — The short code of one answer option, or one matrix row or column, such as `1` or `98`. Defaults to 1…n, is unique within its question and is never reused. Scale questions (NPS, rating, CSAT, CES) use their number instead. The editor section that holds them is labelled "Recode". _Avoid_: option code, value.
 
-**Published** — A survey that has left draft: active, paused or completed. From then on its codes, question types and options are locked.
+**Published** — A survey that has left draft: active, paused or completed. From then on its codes and question types are locked, options that existed at launch cannot be deleted, and each option text is locked until an editor unlocks it.
+
+**Earlier text** — Text an option had in one language before it was changed on a published survey. Answers given with it still belong to that option. _Avoid_: alias, old label, label history.
 
 **Standard export** — Today's CSV or Excel file, which the export modal's default settings reproduce unchanged.
 
@@ -153,7 +155,7 @@ programming or UI concepts, and no implementation details.
 
 **Datamap** — The codebook that comes with an Analysis export: one row per column and per answer code, with the question text, type and labels.
 
-**Unmapped value** — An answer that matches no option of its question. An Analysis export keeps it as given and lists it, instead of coding it or counting it as Other.
+**Unmapped value** — An answer that matches neither the text nor an earlier text of any option of its question. An Analysis export keeps it as given and lists it, instead of coding it or counting it as Other.
 
 **Outcome** — The single status of a response. It is empty unless a reviewer or a survey rule sets one; Low quality is the only value for now.
 

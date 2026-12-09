@@ -10651,6 +10651,15 @@ components:
         hidden:
           type: boolean
           description: 'Hidden: the option is never offered, whatever its `showIf` says, and is recorded as not shown. Use it to retire an option on a published survey instead of deleting it (deleting an option that existed at launch is refused): it keeps its id, answer code and earlier answers, and stays in results labelled Hidden.'
+        earlierLabels:
+          type: object
+          readOnly: true
+          description: 'Texts this option had before they were changed on the published survey, per language code (the default language''s included). Answers are stored as the text the respondent saw, so answers given with an earlier text still belong to this option and keep its answer code. Server-owned: a value sent back with a PATCH is accepted and ignored. Absent when the option was never renamed.'
+          additionalProperties:
+            type: array
+            maxItems: 20
+            items:
+              type: string
       additionalProperties: false
     SurveyShuffleOption:
       type: string
@@ -11616,7 +11625,7 @@ components:
       description: |
         Hidden fields, sometimes called embedded data in other survey products. Field ids are stable public identifiers and may be referenced by logic, recall, quotas, integrations, and response data.
 
-        **Naming rule for new field ids** — the same rule the survey editor applies (ENG-2539): a new id must start with a lowercase letter and then contain only lowercase letters, numbers and underscores (`^[a-z][a-z0-9_]*$`), and must not take a reserved name. Reserved are the link-survey system params and internal ids — `userId`, `source`, `suid`, `end`, `start`, `welcomeCard`, `hidden`, `verifiedEmail`, `multiLanguage`, `embed`, `verify`, `suToken`, `lang`, `preview`, `startAt`, `skipPrefilled`, `offlineSupport` (matched case-insensitively) — and the names of auto-captured system fields, which every survey can already read without declaring them: `source`, `url`, `country`, `action`, `browser`, `os`, `deviceType`, `ipAddress`, `finished`, `language`, `locale`, `responseId`, `surveyId`, `durationSeconds`, `startedAt`, `finishedAt`, `pagePath`, `pageReferrer`, `utmSource`, `utmMedium`, `utmCampaign`, `utmTerm`, `utmContent`, `screenWidth`, `screenHeight`, `viewportWidth`, `viewportHeight`, `timezone`, `visitPagesViewed`, `visitUniquePagesViewed`, `visitTimeOnSite`, `visitEntryReferrer`, `visitUrls`, `openedByCreativeId`, `openedByCreativeName`.
+        **Naming rule for new field ids** — the same rule the survey editor applies (ENG-2539): a new id must start with a lowercase letter and then contain only lowercase letters, numbers and underscores (`^[a-z][a-z0-9_]*$`), and must not take a reserved name. Reserved are the link-survey system params and internal ids — `userId`, `source`, `suid`, `end`, `start`, `welcomeCard`, `hidden`, `verifiedEmail`, `multiLanguage`, `embed`, `verify`, `suToken`, `lang`, `preview`, `startAt`, `skipPrefilled`, `offlineSupport` (matched case-insensitively) — and the names of auto-captured system fields, which every survey can already read without declaring them: `source`, `url`, `country`, `latitude`, `longitude`, `action`, `browser`, `os`, `deviceType`, `ipAddress`, `finished`, `language`, `locale`, `responseId`, `surveyId`, `durationSeconds`, `startedAt`, `finishedAt`, `pagePath`, `pageReferrer`, `utmSource`, `utmMedium`, `utmCampaign`, `utmTerm`, `utmContent`, `screenWidth`, `screenHeight`, `viewportWidth`, `viewportHeight`, `timezone`, `visitPagesViewed`, `visitUniquePagesViewed`, `visitTimeOnSite`, `visitEntryReferrer`, `visitUrls`, `openedByCreativeId`, `openedByCreativeName`.
 
         **Ids a survey already declares are grandfathered**: they always load, and re-sending the survey unchanged never fails validation — only *adding* such a name as a new field is refused. Deleting a grandfathered field spends the reprieve: once it is gone from the saved survey, the name can no longer be re-added. Note this means re-creating a survey from an exported document can fail with a 400 when the export declares a name the rule refuses; rename the field in the payload before importing. The `pattern` below describes what stored surveys may hold (the pre-existing lenient charset), not what a new id may look like.
       required:
@@ -12593,6 +12602,7 @@ components:
             - qsf_limit_exceeded
             - qsf_not_recognized
             - read_only_field
+            - reused_option_text
             - unsupported_field
             - unsupported_locale
           description: |
@@ -12600,9 +12610,11 @@ components:
 
             This is the shared error shape every v3 operation returns, so it lists what the API can emit today and nothing more — `INVALID_PARAM_CODES` in `app/api/v3/lib/response.ts` is the registry, and a code absent from it is dropped before the response is built. Categories for operations that do not exist yet are added with the code that emits them, not ahead of it.
 
-            `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text` and `immutable_option_deletion` come from the published-survey lock: once a survey has left `draft` (`inProgress`, `paused` or `completed`; a scheduled survey is `paused`), question codes, answer codes, question types and option text in every language are locked, and an option, matrix row or matrix column that existed when the survey was published cannot be deleted. `name` points at the offending field (at the option list for a deletion) and `identifier` is the option id, or the element id when the option is not the subject. Adding questions and options is still allowed.
+            `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text` and `immutable_option_deletion` come from the published-survey lock: once a survey has left `draft` (`inProgress`, `paused` or `completed`; a scheduled survey is `paused`), question codes, answer codes, question types and option text in every language are locked, and an option, matrix row or matrix column that existed when the survey was published cannot be deleted. `name` points at the offending field (at the option list for a deletion) and `identifier` is the option id, or the element id when the option is not the subject. Adding questions and options is still allowed. An option text listed in the PATCH body's `unlockedOptionTexts` may change.
 
-            `limit_exceeded`: the field is well formed but past a limit the operation states, which `reason` names together with what to change. Chart queries use it for a date range that spans more time buckets than its granularity allows.
+            `reused_option_text`: on a published survey, an option was given a text that another option of the same list has, or had before it was changed, in that language. Answers are stored as the text the respondent saw, so one answer would match both options. `name` points at the text and `identifier` is the option id.
+
+            `limit_exceeded`: the field is well formed but past a limit the operation states, which `reason` names together with what to change. Chart queries use it for a date range that spans more time buckets than its granularity allows; a survey PATCH uses it for an option text changed more often than a published survey keeps earlier texts for.
 
             `qsf_not_recognized` and `qsf_limit_exceeded` come from the Qualtrics import (an internal, session-only route sharing this shape): the file is not a Qualtrics export it can read, or it is one past an import limit, which `identifier` names.
 
@@ -12793,7 +12805,7 @@ components:
           type: string
           pattern: ^[a-z][a-z0-9_]*$
           description: |
-            Unique variable name. Must start with a lowercase letter, then lowercase letters, numbers and underscores only — the same rule as new hidden-field ids (this schema is create-only, so no grandfathered name validates against it). Reserved names are refused: `userId`, `source`, `suid`, `end`, `start`, `welcomeCard`, `hidden`, `verifiedEmail`, `multiLanguage`, `embed`, `verify`, `suToken`, `lang`, `preview`, `startAt`, `skipPrefilled`, `offlineSupport`, and the auto-captured system field names `source`, `url`, `country`, `action`, `browser`, `os`, `deviceType`, `ipAddress`, `finished`, `language`, `locale`, `responseId`, `surveyId`, `durationSeconds`, `startedAt`, `finishedAt`, `pagePath`, `pageReferrer`, `utmSource`, `utmMedium`, `utmCampaign`, `utmTerm`, `utmContent`, `screenWidth`, `screenHeight`, `viewportWidth`, `viewportHeight`, `timezone`, `visitPagesViewed`, `visitUniquePagesViewed`, `visitTimeOnSite`, `visitEntryReferrer`, `visitUrls`, `openedByCreativeId`, `openedByCreativeName`.
+            Unique variable name. Must start with a lowercase letter, then lowercase letters, numbers and underscores only — the same rule as new hidden-field ids (this schema is create-only, so no grandfathered name validates against it). Reserved names are refused: `userId`, `source`, `suid`, `end`, `start`, `welcomeCard`, `hidden`, `verifiedEmail`, `multiLanguage`, `embed`, `verify`, `suToken`, `lang`, `preview`, `startAt`, `skipPrefilled`, `offlineSupport`, and the auto-captured system field names `source`, `url`, `country`, `latitude`, `longitude`, `action`, `browser`, `os`, `deviceType`, `ipAddress`, `finished`, `language`, `locale`, `responseId`, `surveyId`, `durationSeconds`, `startedAt`, `finishedAt`, `pagePath`, `pageReferrer`, `utmSource`, `utmMedium`, `utmCampaign`, `utmTerm`, `utmContent`, `screenWidth`, `screenHeight`, `viewportWidth`, `viewportHeight`, `timezone`, `visitPagesViewed`, `visitUniquePagesViewed`, `visitTimeOnSite`, `visitEntryReferrer`, `visitUrls`, `openedByCreativeId`, `openedByCreativeName`.
         type:
           type: string
           enum:
@@ -12817,7 +12829,7 @@ components:
           type: string
           pattern: ^[a-z][a-z0-9_]*$
           description: |
-            Unique variable name. Must start with a lowercase letter, then lowercase letters, numbers and underscores only — the same rule as new hidden-field ids (this schema is create-only, so no grandfathered name validates against it). Reserved names are refused: `userId`, `source`, `suid`, `end`, `start`, `welcomeCard`, `hidden`, `verifiedEmail`, `multiLanguage`, `embed`, `verify`, `suToken`, `lang`, `preview`, `startAt`, `skipPrefilled`, `offlineSupport`, and the auto-captured system field names `source`, `url`, `country`, `action`, `browser`, `os`, `deviceType`, `ipAddress`, `finished`, `language`, `locale`, `responseId`, `surveyId`, `durationSeconds`, `startedAt`, `finishedAt`, `pagePath`, `pageReferrer`, `utmSource`, `utmMedium`, `utmCampaign`, `utmTerm`, `utmContent`, `screenWidth`, `screenHeight`, `viewportWidth`, `viewportHeight`, `timezone`, `visitPagesViewed`, `visitUniquePagesViewed`, `visitTimeOnSite`, `visitEntryReferrer`, `visitUrls`, `openedByCreativeId`, `openedByCreativeName`.
+            Unique variable name. Must start with a lowercase letter, then lowercase letters, numbers and underscores only — the same rule as new hidden-field ids (this schema is create-only, so no grandfathered name validates against it). Reserved names are refused: `userId`, `source`, `suid`, `end`, `start`, `welcomeCard`, `hidden`, `verifiedEmail`, `multiLanguage`, `embed`, `verify`, `suToken`, `lang`, `preview`, `startAt`, `skipPrefilled`, `offlineSupport`, and the auto-captured system field names `source`, `url`, `country`, `latitude`, `longitude`, `action`, `browser`, `os`, `deviceType`, `ipAddress`, `finished`, `language`, `locale`, `responseId`, `surveyId`, `durationSeconds`, `startedAt`, `finishedAt`, `pagePath`, `pageReferrer`, `utmSource`, `utmMedium`, `utmCampaign`, `utmTerm`, `utmContent`, `screenWidth`, `screenHeight`, `viewportWidth`, `viewportHeight`, `timezone`, `visitPagesViewed`, `visitUniquePagesViewed`, `visitTimeOnSite`, `visitEntryReferrer`, `visitUrls`, `openedByCreativeId`, `openedByCreativeName`.
         type:
           type: string
           enum:
@@ -13391,6 +13403,40 @@ components:
             - $ref: '#/components/schemas/CustomCssInput'
             - type: 'null'
           description: 'Survey custom CSS source. Omitted: unchanged. `null`: clears both fields. An object replaces both fields and needs both keys. Change is judged on normalized source, so echoing the value `GET` returned is a no-op that needs no plan. Adding or editing needs the Scale plan on Formbricks Cloud (403 `custom_css_plan_required`); clearing never does. A failed write keeps the saved CSS. Only an addition or edit is processed, so only it counts against the custom CSS budget of 60 per minute per user or API key, shared with custom CSS validation; beyond it the patch is a 429.'
+        unlockedOptionTexts:
+          type: array
+          maxItems: 10000
+          description: 'On a published survey, the option texts the caller deliberately unlocked: each may change to another non-empty text in this request, and the option keeps the replaced text in `earlierLabels`, so earlier answers stay on it. Every other changed option text is still a **422** `immutable_option_text`, whose `reason` names the entry to add. A text that another option of the same list has or had in that language is a **422** `reused_option_text`. Ask the person before you unlock: changing what an option means can make earlier answers misleading. Not stored.'
+          items:
+            type: object
+            required:
+              - elementId
+              - list
+              - optionId
+              - language
+            properties:
+              elementId:
+                type: string
+                minLength: 1
+                maxLength: 128
+                description: The question's id.
+              list:
+                type: string
+                enum:
+                  - choices
+                  - rows
+                  - columns
+                description: Which option list of the question, since a matrix row and column can share an id.
+              optionId:
+                type: string
+                minLength: 1
+                maxLength: 128
+              language:
+                type: string
+                minLength: 1
+                maxLength: 128
+                description: The language code of the text, the default language's included.
+            additionalProperties: false
         brandKitId:
           type: string
           format: cuid2
@@ -13764,6 +13810,40 @@ components:
           insert: '#/components/schemas/SurveyBlockInsertOperation'
           remove: '#/components/schemas/SurveyBlockRemoveOperation'
       description: A single block operation.
+    unlockedOptionTexts:
+      type: array
+      maxItems: 10000
+      description: 'On a published survey, the option texts the caller deliberately unlocked: each may change to another non-empty text in this request, and the option keeps the replaced text in `earlierLabels`, so earlier answers stay on it. Every other changed option text is still a **422** `immutable_option_text`, whose `reason` names the entry to add. A text that another option of the same list has or had in that language is a **422** `reused_option_text`. Ask the person before you unlock: changing what an option means can make earlier answers misleading. Not stored.'
+      items:
+        type: object
+        required:
+          - elementId
+          - list
+          - optionId
+          - language
+        properties:
+          elementId:
+            type: string
+            minLength: 1
+            maxLength: 128
+            description: The question's id.
+          list:
+            type: string
+            enum:
+              - choices
+              - rows
+              - columns
+            description: Which option list of the question, since a matrix row and column can share an id.
+          optionId:
+            type: string
+            minLength: 1
+            maxLength: 128
+          language:
+            type: string
+            minLength: 1
+            maxLength: 128
+            description: The language code of the text, the default language's included.
+        additionalProperties: false
     EditSurveyBlocksRequest:
       type: object
       additionalProperties: false
@@ -13783,6 +13863,8 @@ components:
           format: date-time
           description: |
             Optimistic-concurrency precondition: the survey's `updatedAt` from your last read. If the survey changed since, the write is rejected with **409** and the response carries the current value. Omit it to accept last-write-wins.
+        unlockedOptionTexts:
+          $ref: '#/components/schemas/unlockedOptionTexts'
     SetSurveyBlockOrderRequest:
       type: object
       additionalProperties: false
@@ -14905,7 +14987,7 @@ components:
       description: |
         Submission context, on the narrow subset a caller can legitimately supply. A management-API create has no browser behind it, so unlike a client-side submission there is nothing for the server to auto-capture — if these are not sent they are simply absent, which is why the API accepts them at all rather than treating all context as server-derived.
 
-        Deliberately **not** accepted here, because the routes derive them from the request itself and a caller-supplied value would be fiction: `country`, `userAgent` (the browser/OS/device breakdown is nested under it, there is no top-level `device` key) and `ipAddress`. `ipAddress` is additionally never projected by v3 on read, in any view. Nor are `openedByCreativeId` and `openedByCreativeName`: only the client ingest routes stamp them, after checking the creative opened that survey.
+        Deliberately **not** accepted here, because the routes derive them from the request itself and a caller-supplied value would be fiction: `country`, `latitude`, `longitude`, `userAgent` (the browser/OS/device breakdown is nested under it, there is no top-level `device` key) and `ipAddress`. `ipAddress` is additionally never projected by v3 on read, in any view. Nor are `openedByCreativeId` and `openedByCreativeName`: only the client ingest routes stamp them, after checking the creative opened that survey.
 
         The stored `meta` is wider than this input. It also carries a block of browser-runtime context — `pagePath`, `pageReferrer`, the five `utm*` keys, the four screen/viewport dimensions, `timezone` and `locale` — which the SDK captures and which this endpoint does **not** currently accept, so sending one is a 400. That is a gap rather than a decision: an integration replaying a real submission can legitimately carry `utmSource` or `pagePath`, and those are live catalog entries that read back in `embeddedData[]`. Whether v3 create accepts them is open on the write ticket.
 

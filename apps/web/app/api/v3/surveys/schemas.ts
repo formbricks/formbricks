@@ -3,6 +3,7 @@ import { ZCustomCssInput, ZCustomCssScope } from "@formbricks/types/custom-css";
 import { ZSegmentFilters } from "@formbricks/types/segment";
 import { ZShowConditions } from "@formbricks/types/show-conditions";
 import { ZSurveyBlockLogic, ZSurveyBlocks } from "@formbricks/types/surveys/blocks";
+import { ZUnlockedOptionText } from "@formbricks/types/surveys/elements";
 import { EXPRESSION_MAX_DEPTH } from "@formbricks/types/surveys/expressions";
 import {
   MAX_START_LOGIC_RULES,
@@ -412,6 +413,7 @@ const DOCUMENT_ROOT_KEYS = new Set(
 const PATCH_ROOT_KEYS = new Set([
   "customCss",
   "brandKitId",
+  "unlockedOptionTexts",
   "name",
   "status",
   "metadata",
@@ -650,7 +652,8 @@ function isElementTypeWithStrictKeys(type: string): type is ElementTypeWithStric
   return Object.hasOwn(ELEMENT_KEYS_BY_TYPE, type);
 }
 // ENG-6937: option, row and column show-if and Hidden (json-shapes §2).
-const LABEL_CHOICE_KEYS = new Set(["id", "label", "code", "showIf", "hidden"]);
+// `earlierLabels` is server-written (ADR 0069): accepted so a GET can be sent back, then replaced.
+const LABEL_CHOICE_KEYS = new Set(["id", "label", "code", "showIf", "hidden", "earlierLabels"]);
 const PICTURE_CHOICE_KEYS = new Set(["id", "code", "imageUrl", "imageAltText", "showIf", "hidden"]);
 const TOGGLE_INPUT_KEYS = new Set(["show", "required", "placeholder"]);
 const CHAR_LIMIT_KEYS = new Set(["enabled", "min", "max"]);
@@ -1546,8 +1549,19 @@ function createV3SurveyDocumentShape(options?: TV3LanguageCompatibilityOptions, 
   };
 }
 
+/** How many option texts one PATCH may unlock: every option of a large survey in several languages. */
+export const V3_SURVEY_MAX_UNLOCKED_OPTION_TEXTS = 10_000;
+/**
+ * ADR 0069: the option texts the caller deliberately unlocked on a published survey. The published lock
+ * lets exactly these change. `language` is the language code, the default language's included.
+ */
+export const ZV3UnlockedOptionTexts = lengthBoundedArray(ZUnlockedOptionText, {
+  max: V3_SURVEY_MAX_UNLOCKED_OPTION_TEXTS,
+});
+
 function createV3SurveyPatchShape(options?: TV3LanguageCompatibilityOptions) {
   return {
+    unlockedOptionTexts: ZV3UnlockedOptionTexts.optional(),
     name: ZV3SurveyName.optional(),
     status: ZSurveyStatus.optional(),
     metadata: ZSurveyMetadata.optional(),
@@ -1852,6 +1866,10 @@ export const ZV3EditSurveyBlocksBody = z.strictObject({
     description: "Operations applied in order, atomically — all of them or none.",
   }),
   expectedUpdatedAt: ZV3ExpectedUpdatedAt.optional(),
+  // ADR 0069: as on the survey PATCH, the option texts the caller deliberately unlocked.
+  unlockedOptionTexts: ZV3UnlockedOptionTexts.optional().describe(
+    "On a published survey, the option texts the person agreed to change ({ elementId, list, optionId, language }); ask them first, since a changed option keeps its earlier answers. A refused option text names the entry to add."
+  ),
 });
 
 /**

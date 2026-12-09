@@ -40,9 +40,10 @@ const SELF_INJECTED_KEYS = new Set(["verifiedemail"]);
 /**
  * Keys the renderer takes out of the bag for the response's `meta` rather than for an Embedded Data
  * field, so "ignored" would be false. `country` set through `setEmbeddedData` or `track({ hiddenFields })`
- * becomes `meta.country` (see `readExplicitCountry`), which also says when a value was not a valid code.
+ * becomes `meta.country` (see `readExplicitCountry`), which also says when a value was not a valid code;
+ * `latitude` and `longitude` become `meta.latitude`/`meta.longitude` the same way (`readExplicitLocation`).
  */
-const BAG_KEYS_TAKEN_FOR_META = new Set(["country"]);
+const BAG_KEYS_TAKEN_FOR_META = new Set(["country", "latitude", "longitude"]);
 
 /**
  * Surfaces the ingest contract's verdicts, so a developer wiring up Embedded Data sees why a value

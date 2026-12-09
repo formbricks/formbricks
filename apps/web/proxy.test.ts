@@ -153,6 +153,57 @@ describe("proxy", () => {
     });
   });
 
+  // ENG-3788
+  describe("session lookup", () => {
+    test.each([
+      ["a v3 API call", "http://localhost:3000/api/v3/surveys"],
+      ["an SDK client API call", "http://localhost:3000/api/v1/client/workspace-1/environment"],
+      ["a link survey", "http://localhost:3000/s/survey-1"],
+      ["the login page", "http://localhost:3000/auth/login"],
+    ])("does not query the session for %s", async (_label, url) => {
+      const response = await proxy(new NextRequest(url));
+
+      expect(mockGetProxySession).not.toHaveBeenCalled();
+      expect(response.headers.get("location")).toBeNull();
+      expect(response.headers.get("x-middleware-next")).toBe("1");
+    });
+
+    test.each([
+      ["a protected route", "http://localhost:3000/environments/test"],
+      ["the root path", "http://localhost:3000/"],
+      [
+        "a request carrying a callbackUrl",
+        "http://localhost:3000/auth/login?callbackUrl=http%3A%2F%2Flocalhost%3A3000%2Fenvironments%2Ftest",
+      ],
+    ])("queries the session for %s", async (_label, url) => {
+      mockGetProxySession.mockResolvedValue({ userId: "user-1", expires: new Date(Date.now() + 60_000) });
+
+      await proxy(new NextRequest(url));
+
+      expect(mockGetProxySession).toHaveBeenCalledTimes(1);
+    });
+
+    test("refuses an invalid callbackUrl on a public route without querying the session", async () => {
+      const response = await proxy(
+        new NextRequest("http://localhost:3000/auth/login?callbackUrl=https%3A%2F%2Fevil.example")
+      );
+
+      expect(response.status).toBe(400);
+      expect(mockGetProxySession).not.toHaveBeenCalled();
+    });
+
+    test("still sends a signed-out visitor of a protected route to login when its callbackUrl is invalid", async () => {
+      mockGetProxySession.mockResolvedValue(null);
+
+      const response = await proxy(
+        new NextRequest("http://localhost:3000/environments/test?callbackUrl=https%3A%2F%2Fevil.example")
+      );
+
+      expect(response.status).toBe(307);
+      expect(response.headers.get("location")).toMatch(/^http:\/\/localhost:3000\/auth\/login\?callbackUrl=/);
+    });
+  });
+
   test("rewrites ID-free marketing links to the single marketing-links route, keeping the query", async () => {
     mockGetProxySession.mockResolvedValue({ userId: "user-1", expires: new Date(Date.now() + 60_000) });
 

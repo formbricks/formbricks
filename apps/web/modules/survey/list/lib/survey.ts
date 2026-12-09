@@ -16,6 +16,7 @@ import {
   OperationNotAllowedError,
   ResourceNotFoundError,
 } from "@formbricks/types/errors";
+import { withoutEarlierLabels } from "@formbricks/types/surveys/earlier-labels";
 import { TSurveyFilterCriteria } from "@formbricks/types/surveys/types";
 import { reconcileEmbeddedData } from "@/lib/embedded-data/reconcile";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
@@ -451,8 +452,9 @@ const buildCopiedSegment = async (
   const owner = { workspace: { connect: { id: targetWorkspaceId } } };
   const directory = targetDirectoryId ? { directory: { connect: { id: targetDirectoryId } } } : {};
   if (segment.isPrivate) {
-    // ENG-7269: the copy's tree is new, so a private segment it names would be a nesting it adds.
-    await assertNoAddedPrivateSegmentReferences(segment.filters, [], targetWorkspaceId);
+    // ENG-7269: the copy's tree is new, so a private segment it names would be a nesting it adds. It is
+    // written into `targetDirectoryId` (ENG-7756), so that is the directory the guard counts.
+    await assertNoAddedPrivateSegmentReferences(segment.filters, [], targetWorkspaceId, targetDirectoryId);
     return {
       create: { title: surveyId, isPrivate: true, filters: segment.filters, ...owner, ...directory },
     };
@@ -462,7 +464,7 @@ const buildCopiedSegment = async (
   }
   // ENG-7269: the copy is a new tree in the target workspace's directory, where an id its filters name can be a private
   // segment the source workspace never had.
-  await assertNoAddedPrivateSegmentReferences(segment.filters, [], targetWorkspaceId);
+  await assertNoAddedPrivateSegmentReferences(segment.filters, [], targetWorkspaceId, targetDirectoryId);
   const existingSegmentInTarget = await prisma.segment.findFirst({
     where: {
       title: segment.title,
@@ -638,7 +640,8 @@ export const copySurveyToOtherWorkspace = async (
       status: "draft",
       welcomeCard: structuredClone(existingSurvey.welcomeCard),
       // ENG-6782: the copy keeps every code; an older survey that never had any is coded here.
-      blocks: fillSurveyBlockCodes(structuredClone(existingSurvey.blocks), {
+      // ADR 0069: the copy has no answers yet, so it starts without the source's earlier texts.
+      blocks: fillSurveyBlockCodes(withoutEarlierLabels(structuredClone(existingSurvey.blocks)), {
         embeddedFields: copiedEmbeddedFields,
       }),
       endings: structuredClone(existingSurvey.endings),

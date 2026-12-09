@@ -493,6 +493,39 @@ describe("copySurveyToOtherWorkspace", () => {
     expect(second.code).toBe("q1");
   });
 
+  test("leaves the source's earlier texts behind, as the copy has no answers yet (ADR 0069)", async () => {
+    mockSourceSurvey({
+      blocks: [
+        {
+          id: "block1",
+          name: "Block 1",
+          elements: [
+            {
+              id: "a",
+              type: "multipleChoiceSingle",
+              code: "fruit",
+              headline: { default: "Fruit?" },
+              choices: [
+                { id: "c1", code: "1", label: { default: "Apple" }, earlierLabels: { default: ["Pear"] } },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    await copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, sourceWorkspaceId, userId);
+
+    const { data } = vi.mocked(prisma.survey.create).mock.calls[0][0] as unknown as {
+      data: { blocks: { elements: { choices: Record<string, unknown>[] }[] }[] };
+    };
+    expect(data.blocks[0].elements[0].choices[0]).toEqual({
+      id: "c1",
+      code: "1",
+      label: { default: "Apple" },
+    });
+  });
+
   test("carries the source survey's behaviour and security settings onto the copy", async () => {
     const configuredSettings = {
       pin: "1234",
@@ -1042,7 +1075,8 @@ describe("copySurveyToOtherWorkspace", () => {
     expect(targetingMocks.assertNoAddedPrivateSegmentReferences).toHaveBeenCalledWith(
       surveyWithPrivateSegment.segment.filters,
       [],
-      targetWorkspaceId
+      targetWorkspaceId,
+      `dir_${targetWorkspaceId}`
     );
     expect(prisma.survey.create).not.toHaveBeenCalled();
   });
@@ -1067,7 +1101,8 @@ describe("copySurveyToOtherWorkspace", () => {
     expect(targetingMocks.assertNoAddedPrivateSegmentReferences).toHaveBeenCalledWith(
       surveyWithPublicSegment.segment.filters,
       [],
-      targetWorkspaceId
+      targetWorkspaceId,
+      `dir_${targetWorkspaceId}`
     );
     expect(prisma.survey.create).not.toHaveBeenCalled();
   });
@@ -1116,7 +1151,8 @@ describe("copySurveyToOtherWorkspace", () => {
     expect(targetingMocks.assertNoAddedPrivateSegmentReferences).toHaveBeenCalledWith(
       surveyWithPublicSegment.segment.filters,
       [],
-      targetWorkspaceId
+      targetWorkspaceId,
+      `dir_${targetWorkspaceId}`
     );
     expect(prisma.survey.create).toHaveBeenCalledWith(
       expect.objectContaining({
