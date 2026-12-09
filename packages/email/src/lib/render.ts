@@ -31,7 +31,7 @@ import {
   ResponseFinishedEmail,
   ResponseFinishedEmailProps,
 } from "../../emails/survey/response-finished-email";
-import { TEmailTemplateLegalProps } from "../types/email";
+import { TEmailTemplateLegalProps, TEmailTemplateLogoProps } from "../types/email";
 import { TResolvedEmailStyle } from "../types/email-style";
 import { TFunction } from "../types/translations";
 
@@ -148,7 +148,8 @@ export async function renderSurveyRetentionNoticeEmail(
     responseDeletions: readonly TRetentionNoticeResponseDeletion[];
     settingsLink: string;
     t: TFunction;
-  } & TEmailTemplateLegalProps
+  } & TEmailTemplateLegalProps &
+    TEmailTemplateLogoProps
 ): Promise<string> {
   return await render(SurveyRetentionNoticeEmail(props));
 }
@@ -159,7 +160,8 @@ export async function renderMemberRetentionNoticeEmail(
     deactivateDate: string;
     loginLink: string;
     t: TFunction;
-  } & TEmailTemplateLegalProps
+  } & TEmailTemplateLegalProps &
+    TEmailTemplateLogoProps
 ): Promise<string> {
   return await render(MemberRetentionNoticeEmail(props));
 }
@@ -176,7 +178,8 @@ export async function renderAttachmentExportReadyEmail(
     truncated: boolean;
     downloadLink: string;
     t: TFunction;
-  } & TEmailTemplateLegalProps
+  } & TEmailTemplateLegalProps &
+    TEmailTemplateLogoProps
 ): Promise<string> {
   return await render(AttachmentExportReadyEmail(props));
 }
@@ -188,7 +191,8 @@ export async function renderAttachmentExportFailedEmail(
     maxFiles: string;
     responsesLink: string;
     t: TFunction;
-  } & TEmailTemplateLegalProps
+  } & TEmailTemplateLegalProps &
+    TEmailTemplateLogoProps
 ): Promise<string> {
   return await render(AttachmentExportFailedEmail(props));
 }
@@ -199,7 +203,8 @@ export async function renderInviteEmail(
     inviterName: string;
     verifyLink: string;
     t: TFunction;
-  } & TEmailTemplateLegalProps
+  } & TEmailTemplateLegalProps &
+    TEmailTemplateLogoProps
 ): Promise<string> {
   return await render(InviteEmail(props));
 }
@@ -209,7 +214,8 @@ export async function renderInviteAcceptedEmail(
     inviterName: string;
     inviteeName: string;
     t: TFunction;
-  } & TEmailTemplateLegalProps
+  } & TEmailTemplateLegalProps &
+    TEmailTemplateLogoProps
 ): Promise<string> {
   return await render(InviteAcceptedEmail(props));
 }
