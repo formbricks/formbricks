@@ -87,7 +87,8 @@ identity in it with the one you pass on the command line.
   <Step title="Deploy the digest you verified">
     A tag can be moved, a digest cannot. To run exactly what you verified, use the digest from the
     result. Copy the whole `docker-manifest-digest` value, including `sha256:`. In a Compose file, use it
-    as the image reference:
+    as the image reference of every service that runs the Formbricks image (`formbricks`,
+    `formbricks-migrate`, `authzed-initialize` and `authzed-ops` in the Compose file from this repository):
 
     ```yaml
     image: ghcr.io/formbricks/formbricks@<digest-from-the-result>
