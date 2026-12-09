@@ -49,7 +49,6 @@ beforeEach(() => {
   resetBillingMocks();
   mocks.getOrganization.mockResolvedValue(billingOrganization({}, null));
   mocks.ensureStripeCustomerForOrganization.mockResolvedValue({ customerId: "cus_1" });
-  mocks.getProTrialDays.mockResolvedValue(14);
   mocks.syncOrganizationBillingFromStripe.mockResolvedValue({ stripe: { features: ["ai-smart-tools"] } });
 });
 
@@ -69,15 +68,14 @@ describe("POST /api/internal/organizations/{organizationId}/billing/pro-trials",
       expect.anything()
     );
     expect(mocks.ensureStripeCustomerForOrganization).toHaveBeenCalledWith(ORG_ID);
-    expect(mocks.getProTrialDays).toHaveBeenCalledWith(ORG_ID);
-    expect(mocks.createProTrialSubscription).toHaveBeenCalledWith(ORG_ID, "cus_1", 14);
+    expect(mocks.createProTrialSubscription).toHaveBeenCalledWith(ORG_ID, "cus_1");
     expect(mocks.reconcileCloudStripeSubscriptionsForOrganization).toHaveBeenCalledWith(ORG_ID);
     expect(mocks.syncOrganizationBillingFromStripe).toHaveBeenCalledWith(ORG_ID);
     expect(mocks.addOptimisticBillingFeature).toHaveBeenCalledWith(ORG_ID, "ai-smart-tools");
     expect(mocks.capturePostHogEvent).toHaveBeenCalledWith(
       USER_ID,
       "free_trial_started",
-      { plan: "pro", organization_id: ORG_ID, trial_duration_days: 14 },
+      { plan: "pro", organization_id: ORG_ID, trial_duration_days: 7 },
       { organizationId: ORG_ID }
     );
     expect(queuedAudit()).toMatchObject({
@@ -85,18 +83,11 @@ describe("POST /api/internal/organizations/{organizationId}/billing/pro-trials",
       organizationId: ORG_ID,
       targetId: ORG_ID,
       status: "success",
-      newObject: { plan: "pro", trialDurationDays: 14 },
+      newObject: { plan: "pro", trialDurationDays: 7 },
     });
   });
 
-  test("passes the shortened trial length when the A/B test variant is active", async () => {
-    mocks.getProTrialDays.mockResolvedValue(7);
-    await send();
-    expect(mocks.createProTrialSubscription).toHaveBeenCalledWith(ORG_ID, "cus_1", 7);
-  });
-
   test("reports the trial end and length on reverse_trial_started", async () => {
-    mocks.getProTrialDays.mockResolvedValue(7);
     mocks.syncOrganizationBillingFromStripe.mockResolvedValue({
       stripe: { trialEnd: "2026-10-07T12:00:00.000Z" },
     });
@@ -116,7 +107,7 @@ describe("POST /api/internal/organizations/{organizationId}/billing/pro-trials",
     expect(mocks.capturePostHogEvent).toHaveBeenCalledWith(
       USER_ID,
       "reverse_trial_started",
-      { organization_id: ORG_ID, trial_end: null, trial_duration_days: 14 },
+      { organization_id: ORG_ID, trial_end: null, trial_duration_days: 7 },
       { organizationId: ORG_ID }
     );
   });
@@ -127,7 +118,7 @@ describe("POST /api/internal/organizations/{organizationId}/billing/pro-trials",
     await send();
 
     expect(mocks.ensureStripeCustomerForOrganization).not.toHaveBeenCalled();
-    expect(mocks.createProTrialSubscription).toHaveBeenCalledWith(ORG_ID, "cus_existing", 14);
+    expect(mocks.createProTrialSubscription).toHaveBeenCalledWith(ORG_ID, "cus_existing");
   });
 
   test("refuses a second trial with the reason the page translates", async () => {

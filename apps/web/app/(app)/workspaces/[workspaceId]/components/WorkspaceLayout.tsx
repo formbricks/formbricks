@@ -9,6 +9,11 @@ import { getTranslate } from "@/lingodotdev/server";
 import { ApiQueryClientProvider } from "@/modules/api/components/api-query-client-provider";
 import { TrialEndingWarningModal } from "@/modules/ee/billing/components/trial-ending-warning-modal";
 import { TrialResponseWarningModal } from "@/modules/ee/billing/components/trial-response-warning-modal";
+import {
+  getResponseWarning,
+  getResponseWarningCookieName,
+  hasFreeResponseWarnings,
+} from "@/modules/ee/billing/lib/cloud-plan";
 import { CreativesAccessProvider } from "@/modules/ee/creatives/components/creatives-access-provider";
 import { getCreativesAccess } from "@/modules/ee/creatives/lib/access";
 import { isCreativesVisible } from "@/modules/ee/creatives/lib/access-rules";
@@ -27,24 +32,6 @@ interface WorkspaceLayoutProps {
   readonly cookieStore: TCookieStore;
   readonly children?: React.ReactNode;
 }
-
-// Response-limit warning for Hobby (free) plan: 200 = 80% of the 250/mo cap, 250 = limit reached.
-const getResponseWarningThreshold = (
-  responseCount: number,
-  cookieStore: TCookieStore
-): "200" | "250" | null => {
-  if (responseCount >= 250 && !cookieStore.get("trial_warning_shown_250")) {
-    return "250";
-  }
-  if (
-    responseCount >= 200 &&
-    !cookieStore.get("trial_warning_shown_200") &&
-    !cookieStore.get("trial_warning_shown_250")
-  ) {
-    return "200";
-  }
-  return null;
-};
 
 // Show the loss-aversion trial-ending modal once on each of the last 3 days of the trial.
 const getTrialEndingDaysRemaining = (trialEnd: string | Date, cookieStore: TCookieStore): number | null => {
@@ -81,8 +68,8 @@ export const WorkspaceLayout = async ({ layoutData, cookieStore, children }: Wor
   const { features, lastChecked, isPendingDowngrade, active, status } = license;
   const isMultiOrgEnabled = features?.isMultiOrgEnabled ?? false;
   const isTrialing = IS_FORMBRICKS_CLOUD && organization.billing?.stripe?.subscriptionStatus === "trialing";
-  // Hobby (free) plan only — excludes trial and paid (Pro/Scale) orgs.
-  const isHobby = IS_FORMBRICKS_CLOUD && organization.billing?.stripe?.plan === "hobby";
+  // Free (and legacy Hobby) only: excludes trials, paid and custom plans.
+  const hasResponseWarnings = IS_FORMBRICKS_CLOUD && hasFreeResponseWarnings(organization.billing?.stripe);
 
   const [organizationWorkspacesLimit, creativesAccess] = await Promise.all([
     getOrganizationWorkspacesLimit(organization.id),
@@ -95,8 +82,15 @@ export const WorkspaceLayout = async ({ layoutData, cookieStore, children }: Wor
     throw new ResourceNotFoundError(t("common.workspace"), null);
   }
 
-  // (Hobby response warning and trial-ending target mutually exclusive audiences, so no stacking.)
-  const responseWarningThreshold = isHobby ? getResponseWarningThreshold(responseCount, cookieStore) : null;
+  // (Free response warning and trial-ending target mutually exclusive audiences, so no stacking.)
+  // The warnings follow the plan's included responses; collection never stops at the limit.
+  const responseWarning = hasResponseWarnings
+    ? getResponseWarning(
+        responseCount,
+        organization.billing.limits.monthly.responses,
+        (threshold) => !!cookieStore.get(getResponseWarningCookieName(threshold))
+      )
+    : null;
 
   const trialEnd = organization.billing?.stripe?.trialEnd;
   const trialEndingDaysRemaining =
@@ -111,8 +105,8 @@ export const WorkspaceLayout = async ({ layoutData, cookieStore, children }: Wor
   return (
     <CreativesAccessProvider access={creativesAccess}>
       <div className="flex h-screen min-h-screen flex-col overflow-hidden">
-        {/* Hide the limits-reached toast for Hobby users: the response-warning modal replaces it with richer copy + CTAs. */}
-        {IS_FORMBRICKS_CLOUD && !isTrialing && !isHobby && (
+        {/* Hide the limits-reached toast on Free: the response-warning modal replaces it with richer copy + CTAs. */}
+        {IS_FORMBRICKS_CLOUD && !isTrialing && !hasResponseWarnings && (
           <LimitsReachedBanner organization={organization} responseCount={responseCount} />
         )}
 
@@ -125,11 +119,11 @@ export const WorkspaceLayout = async ({ layoutData, cookieStore, children }: Wor
           status={status}
         />
 
-        {responseWarningThreshold && (
+        {responseWarning && (
           <TrialResponseWarningModal
             // Each threshold is its own warning: a new one remounts the modal so it opens again.
-            key={responseWarningThreshold}
-            threshold={responseWarningThreshold}
+            key={responseWarning.threshold}
+            warning={responseWarning}
             billingHref={billingHref}
             responseCount={responseCount}
           />

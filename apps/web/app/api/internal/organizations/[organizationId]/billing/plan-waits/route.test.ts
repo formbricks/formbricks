@@ -54,7 +54,9 @@ afterEach(() => {
 
 describe("POST /api/internal/organizations/{organizationId}/billing/plan-waits", () => {
   test("answers as soon as one locked sync shows the plan, with one audit entry", async () => {
-    mocks.syncOrganizationBillingFromStripeExclusively.mockResolvedValue({ stripe: { plan: "pro" } });
+    mocks.syncOrganizationBillingFromStripeExclusively.mockResolvedValue({
+      stripe: { plan: "pro", catalog: "Q4_26" },
+    });
 
     const response = await send();
 
@@ -75,25 +77,27 @@ describe("POST /api/internal/organizations/{organizationId}/billing/plan-waits",
   });
 
   test("resyncs up to five times, 1.2 s apart, and answers the last plan seen", async () => {
-    mocks.syncOrganizationBillingFromStripeExclusively.mockResolvedValue({ stripe: { plan: "hobby" } });
+    mocks.syncOrganizationBillingFromStripeExclusively.mockResolvedValue({
+      stripe: { plan: "free", catalog: "Q4_26" },
+    });
 
     const pending = send();
     await vi.advanceTimersByTimeAsync(4 * 1200);
     const response = await pending;
 
-    expect((await response.json()).data).toEqual({ plan: "hobby" });
+    expect((await response.json()).data).toEqual({ plan: "free" });
     expect(mocks.syncOrganizationBillingFromStripeExclusively).toHaveBeenCalledTimes(5);
   });
 
   test("stops once a later sync shows the plan", async () => {
     mocks.syncOrganizationBillingFromStripeExclusively
-      .mockResolvedValueOnce({ stripe: { plan: "hobby" } })
-      .mockResolvedValue({ stripe: { plan: "scale" } });
+      .mockResolvedValueOnce({ stripe: { plan: "free", catalog: "Q4_26" } })
+      .mockResolvedValue({ stripe: { plan: "pro", catalog: "Q4_26" } });
 
-    const pending = send("scale");
+    const pending = send("pro");
     await vi.advanceTimersByTimeAsync(1200);
 
-    expect((await (await pending).json()).data).toEqual({ plan: "scale" });
+    expect((await (await pending).json()).data).toEqual({ plan: "pro" });
     expect(mocks.syncOrganizationBillingFromStripeExclusively).toHaveBeenCalledTimes(2);
   });
 

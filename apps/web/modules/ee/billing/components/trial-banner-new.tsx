@@ -3,8 +3,10 @@
 import Link from "next/link";
 import posthog from "posthog-js";
 import { useTranslation } from "react-i18next";
+import { CLOUD_FREE_PLAN_LIMITS } from "../lib/cloud-plan";
 
-export const TRIAL_BASE_RESPONSE_LIMIT = 250;
+// What the trial falls back to: the Free plan's included responses.
+export const TRIAL_BASE_RESPONSE_LIMIT = CLOUD_FREE_PLAN_LIMITS.monthlyResponses;
 
 interface TrialBannerNewProps {
   readonly trialDaysRemaining: number;

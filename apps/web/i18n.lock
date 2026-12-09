@@ -3390,8 +3390,6 @@ checksums:
     workspace/settings/billing/comparison_row_backgrounds: 43c7d7e0c3601c10b6dfbbd65c44da3f
     workspace/settings/billing/comparison_row_conditional_logic: b8e4ae4d508af555bdc3730039c0519b
     workspace/settings/billing/comparison_row_contact_management: 7903fb57ee1b2d765432132ab8ed8567
-    workspace/settings/billing/comparison_row_custom_css: d43a2cc2f8f47dd96d03099dcc6e68bb
-    workspace/settings/billing/comparison_row_custom_dashboards: 1bdaff9333974792ba7a8b71dc63d464
     workspace/settings/billing/comparison_row_custom_webhooks: 82a610f3c62d6705e5064f0d977d3af7
     workspace/settings/billing/comparison_row_email_followups: 2aafa8e2749258d584f1f585ad46a7fb
     workspace/settings/billing/comparison_row_file_uploads: 7e7ebe086e71529e85927f618de97780
@@ -3404,26 +3402,19 @@ checksums:
     workspace/settings/billing/comparison_row_overage: 15a0d823cf5c9d2dfd127997fb2a5112
     workspace/settings/billing/comparison_row_partial_responses: cc88893d0defaf64f46f17a1cb8c886d
     workspace/settings/billing/comparison_row_question_types: f43bed9a687709ba192047430ed2b070
-    workspace/settings/billing/comparison_row_quota: f0b44ec6d192e8ee2fd3ff53b8ecda32
     workspace/settings/billing/comparison_row_recall: 012416b6beece82c168b5d81febb9f62
     workspace/settings/billing/comparison_row_respondent_id: ce83979aa301987ae6017cf18ce02a5b
     workspace/settings/billing/comparison_row_responses: 8ee5a047e4b52e64bc500ae1bb013319
     workspace/settings/billing/comparison_row_single_use_links: 8252955c867f070fc59d0e78de22785e
-    workspace/settings/billing/comparison_row_teams_roles: ecde7a5204109c220a358d46210c869d
-    workspace/settings/billing/comparison_row_topic_labeling: c7b6fe42c53b9672cf3a4d0d183866d8
-    workspace/settings/billing/comparison_row_two_factor_auth: bc68ddd9c3c82225ef641f097e0940db
-    workspace/settings/billing/comparison_row_unify_feedback: a5f13efd8f6df6163a2b4372b50d232e
     workspace/settings/billing/comparison_row_unlimited_seats: 478092018a27a4e588cb5c70968ef11a
-    workspace/settings/billing/comparison_row_workflows: b0c9c8615a9ba7d9cb73e767290a7f72
     workspace/settings/billing/comparison_row_workspaces: 8ba082a84aa35cf851af1cf874b853e2
     workspace/settings/billing/comparison_section_all_plans: 2a4543269f18647b8b2bd5f5cb399c24
     workspace/settings/billing/comparison_section_basic_usage: 16bd8c505c287b38de311ad6a2eaa3e9
     workspace/settings/billing/comparison_section_pro_unlocks: 9064c532bdd5a57b6979575793772b35
-    workspace/settings/billing/comparison_section_scale_unlocks: 8d043ca2c2ff294dfc8ee41ab8830b09
-    workspace/settings/billing/confirm_hobby_downgrade_body: 7f7970ac48eb8c4faa92d9adbe25f8d5
+    workspace/settings/billing/confirm_hobby_downgrade_body: a7bf5616e3cbf37119b11100f49bb73e
     workspace/settings/billing/confirm_hobby_downgrade_description: 263d21901fbb5741bc31f2dbcaacfce1
-    workspace/settings/billing/confirm_hobby_downgrade_ends_current_plan_body: 9f6558685942e41a1ba5ec2faba69e02
-    workspace/settings/billing/confirm_hobby_downgrade_title: ec0ad17a5e1c6823634ef7c383d94bd5
+    workspace/settings/billing/confirm_hobby_downgrade_ends_current_plan_body: ae9c4a37e81b72114eea04a8abb6815c
+    workspace/settings/billing/confirm_hobby_downgrade_title: 3b587df37adca39579b9bc620bbecfba
     workspace/settings/billing/confirm_trial_continue_body: b5c3ed4d94b0ee2521e688f010479694
     workspace/settings/billing/confirm_trial_continue_body_fallback: 6e2a07e8420c93bb378c531e0fb2ba01
     workspace/settings/billing/confirm_trial_continue_description: 802d3a25618fa1922fdb5ffca0594817
@@ -3444,19 +3435,18 @@ checksums:
     workspace/settings/billing/current_plan_cta: 53ac259fd40a361274861ee7c7498424
     workspace/settings/billing/custom_plan_description: 53faa38123cc74e5adc7e59630641d66
     workspace/settings/billing/custom_plan_title: f3b71be0d1cd4f81a177ada040119f30
-    workspace/settings/billing/downgrade_to_hobby: 80b85d47ccb480a1b6429294d1679f0a
+    workspace/settings/billing/downgrade_to_hobby: 08366a4b0f490b376c5785781a7bdd4b
     workspace/settings/billing/dynamic_pricing_first_unit: 76a325bf3f9e14b6020b9fbc35cceb73
     workspace/settings/billing/dynamic_pricing_last_unit: fc140f03e2f0768ec4cc20ed1bf19c9a
     workspace/settings/billing/dynamic_pricing_per_unit: 67e4d330b97b8b2e089558ea8148d708
     workspace/settings/billing/dynamic_pricing_unlimited: 1762c0cfba36e1229b5cb5f22c08aeb8
     workspace/settings/billing/failed_to_start_trial: 43e28223f51af382042b3a753d9e4380
     workspace/settings/billing/hobby_confirm_description: f9fc023eb49423eef508bcc98fcd9e5c
-    workspace/settings/billing/hobby_confirm_downgrade: 80b85d47ccb480a1b6429294d1679f0a
+    workspace/settings/billing/hobby_confirm_downgrade: 08366a4b0f490b376c5785781a7bdd4b
     workspace/settings/billing/hobby_confirm_feature_ai: a780f0b9c8e8ce9bfc1612e4774f3977
     workspace/settings/billing/hobby_confirm_feature_branding: a5c71d43cd3ed25e6e48bca64e8ffc9f
     workspace/settings/billing/hobby_confirm_feature_contacts: 6d8e29d34939ed98f1fd6694345f111b
-    workspace/settings/billing/hobby_confirm_feature_responses: d1e6c1d83f5e57cbae2a09e6a818a25d
-    workspace/settings/billing/hobby_confirm_feature_workspaces: 02a34669419ed7f30f728980f54d42ef
+    workspace/settings/billing/hobby_confirm_feature_responses: e8f83c0f79b9cb0fdf3e67d29889e25e
     workspace/settings/billing/hobby_confirm_start_trial: 0adeac9c6a169d57bfda8c373dce4eff
     workspace/settings/billing/hobby_confirm_title: 6d5cd13628a7887711fd0c29f1123652
     workspace/settings/billing/keep_current_plan: 57ac15ffa2c29ac364dd405669eeb7f6
@@ -3480,52 +3470,48 @@ checksums:
     workspace/settings/billing/plan_comparison_hide_details: 51086404511c662af46ac4e54838f38f
     workspace/settings/billing/plan_comparison_see_details: a86182b8ed2be843e081b584cc064543
     workspace/settings/billing/plan_custom: b7b89901f46267f532600a23cfc54ae2
-    workspace/settings/billing/plan_feature_everything_in_hobby: 5417a498136fa29988c8215291e3fd8b
-    workspace/settings/billing/plan_feature_everything_in_pro: 3f5129ff1f01eed4f051a8790ed62997
-    workspace/settings/billing/plan_hobby: 3e96a8e688032f9bd21b436bc70c19d5
+    workspace/settings/billing/plan_feature_everything_in_hobby: 937aec5d29ce25da7765e491fb5a588c
+    workspace/settings/billing/plan_free: 0326365539c004f6088656f692602078
     workspace/settings/billing/plan_hobby_description: 1fa1cf69b42ec82727aebc5ef1ec24a2
     workspace/settings/billing/plan_hobby_feature_api: 76d71c05fae94bed31c5bf789e40313a
     workspace/settings/billing/plan_hobby_feature_file_uploads: 7e7ebe086e71529e85927f618de97780
     workspace/settings/billing/plan_hobby_feature_logic: b8e4ae4d508af555bdc3730039c0519b
     workspace/settings/billing/plan_hobby_feature_partial: cc88893d0defaf64f46f17a1cb8c886d
     workspace/settings/billing/plan_hobby_feature_question_types: f43bed9a687709ba192047430ed2b070
-    workspace/settings/billing/plan_hobby_feature_responses: d1e6c1d83f5e57cbae2a09e6a818a25d
+    workspace/settings/billing/plan_hobby_feature_responses: e8f83c0f79b9cb0fdf3e67d29889e25e
     workspace/settings/billing/plan_hobby_feature_surveys: 2570dadac084c71fd6a8b5738bbad753
     workspace/settings/billing/plan_hobby_feature_workspaces: 02a34669419ed7f30f728980f54d42ef
+    workspace/settings/billing/plan_legacy: 9f989aaa74c6cf74a50ae4e2737ce008
     workspace/settings/billing/plan_pro: 682b3c9feab30112b4454cb5bb7974b1
     workspace/settings/billing/plan_pro_description: 748c848ea0d8cf81a66704762edcd6f4
     workspace/settings/billing/plan_pro_feature_ai_translations: cd22a6972d3bddf7987abf3775860a99
     workspace/settings/billing/plan_pro_feature_contacts: 7903fb57ee1b2d765432132ab8ed8567
     workspace/settings/billing/plan_pro_feature_hide_branding: 7ad42ebacfd5a093b54628c07fd1c382
     workspace/settings/billing/plan_pro_feature_integrations: e99bdc19cfb95a097311a5bf2b3a6f97
-    workspace/settings/billing/plan_pro_feature_responses: a8b14524437a866d4a14240f146356f7
+    workspace/settings/billing/plan_pro_feature_responses: 827a7bd41bf2e3a6f069b92a6df69527
     workspace/settings/billing/plan_pro_feature_sdks: 0963480a27df49657c1b7507adec9a06
     workspace/settings/billing/plan_pro_feature_smart_tools: 109f15a3015999bc7abfbc314c61656b
     workspace/settings/billing/plan_pro_feature_unlimited_seats: 478092018a27a4e588cb5c70968ef11a
-    workspace/settings/billing/plan_pro_feature_workspaces: 819874022b491209ca7f0f1ab1e3daea
+    workspace/settings/billing/plan_pro_feature_workspaces: f43ef25caf41bec0fafb3646db4b9af5
     workspace/settings/billing/plan_scale: 5f55a30a5bdf8f331b56bad9c073473c
-    workspace/settings/billing/plan_scale_description: ef5c66e0b52686f56319e31388bd8409
-    workspace/settings/billing/plan_scale_feature_custom_css: d43a2cc2f8f47dd96d03099dcc6e68bb
-    workspace/settings/billing/plan_scale_feature_feedback: 412dca7f6c7255b202da88e522f05193
-    workspace/settings/billing/plan_scale_feature_quota: f0b44ec6d192e8ee2fd3ff53b8ecda32
-    workspace/settings/billing/plan_scale_feature_rbac: ecde7a5204109c220a358d46210c869d
     workspace/settings/billing/plan_scale_feature_responses: f2be033ebf6c86a664b812b4a918647f
-    workspace/settings/billing/plan_scale_feature_security: 7961f365b26d9197654580597c94dfdb
-    workspace/settings/billing/plan_scale_feature_semantic_analysis: 1441e34cacd26f0aa27af4ebad6e5c54
     workspace/settings/billing/plan_scale_feature_workflow_runs: 22007bc0ad530bfd56b8a3788bdef02f
-    workspace/settings/billing/plan_scale_feature_workspaces: 6bd1b676b9470ca8cc4e73be3ffd4bef
-    workspace/settings/billing/plan_selection_description: 8367b137b31234cafe0e297a35b0b599
+    workspace/settings/billing/plan_selection_description: 6467a935dc9c1c8feb2e70ae8c0ef257
     workspace/settings/billing/plan_selection_title: 8b814effdaee1787281b740f67482d7d
     workspace/settings/billing/plan_unknown: 5cd12b882fe90320f93130c1b50e2e32
+    workspace/settings/billing/response_warning_80_percent_description: 892d6c408685ec1bc5c9266bfa814453
+    workspace/settings/billing/response_warning_80_percent_title: dad05f85cd73e3067b558eb5106afa6d
+    workspace/settings/billing/response_warning_limit_reached_description: fb441ce2170ea2ff164b8ab06b29fcfc
+    workspace/settings/billing/response_warning_limit_reached_title: 212b8ad5a758469ef33ff68ccca95999
     workspace/settings/billing/responses_above_limit_billed_per_response: 933dbc4941ddc3688aa861024af98a01
     workspace/settings/billing/retry_setup: bef560e42fa8798271fea150476791e0
     workspace/settings/billing/select_plan_cta: 5c783951b0100a168bdd2161ff294833
     workspace/settings/billing/select_plan_feature_1: fd8ff2540674c7034d9d84e23153f15b
     workspace/settings/billing/select_plan_feature_2: 5e11742e97a979312ca4bee52f61e87c
     workspace/settings/billing/select_plan_feature_3: 611b5246b7a6556e39b09d9411792ab3
-    workspace/settings/billing/select_plan_feature_4: 765a4db9fdf1523dd53f3971e964c8dd
+    workspace/settings/billing/select_plan_feature_4: 537095baf877da698509a462b26ee0d6
     workspace/settings/billing/select_plan_header: 2fedf51a6587f53bf1b40a3d2388d7a0
-    workspace/settings/billing/select_plan_skip: 1ddc7d0d5db6da76efcd8616d1279924
+    workspace/settings/billing/select_plan_skip: 80f315205660393f13ef1f54824fc7ad
     workspace/settings/billing/select_plan_subheader: 949f452eab5897af335a18ae0343086e
     workspace/settings/billing/status_trialing: 4fd32760caf3bd7169935b0a6d2b5b67
     workspace/settings/billing/stripe_setup_incomplete: fa6d6e295dd14b73c17ac8678205109b
@@ -3538,16 +3524,12 @@ checksums:
     workspace/settings/billing/this_includes: 127e0fe104f47886b54106a057a6b26f
     workspace/settings/billing/trial_alert_description: bd1374047e8bde3771cec7a8cfc45c42
     workspace/settings/billing/trial_already_used: 5433347ff7647fe0aba0fe91a44560ba
-    workspace/settings/billing/trial_cancels_automatically: 6e7b13535744b416c8a78afbda2b2b70
-    workspace/settings/billing/trial_ending_description: 77d65d1af4d82ba0eb53e6f8da58e2b7
+    workspace/settings/billing/trial_cancels_automatically: bc27eeb52e6864a4a18305d9ea4efe50
+    workspace/settings/billing/trial_ending_description: 21427bc46140e019fbb6becef9b9637d
     workspace/settings/billing/trial_ending_description_upgrade: 66e4aa9449fbadd14f2e61f6a638e389
     workspace/settings/billing/trial_ending_title: 3c2b88e6693450a7f38255076414eed5
     workspace/settings/billing/trial_ending_upgrade: 63c3b52882e0d779859307d672c178c2
     workspace/settings/billing/trial_ends_on: 1136e2970e79363a2563f9889825379f
-    workspace/settings/billing/trial_warning_200_description: 4549a97c1dc6f0a6764076a90e706311
-    workspace/settings/billing/trial_warning_200_title: d4e7da79a479619108b585d9736dbc3d
-    workspace/settings/billing/trial_warning_250_description: da984b1877c9ef7a6eb989b18275079d
-    workspace/settings/billing/trial_warning_250_title: b05113177acdbbf595c0edfe22bdd092
     workspace/settings/billing/trial_warning_add_payment_method: 5e6879babc7acb05a258de64fef57262
     workspace/settings/billing/trial_warning_remind_me_later: a12f38fb4352c31ca0d43c05303b7257
     workspace/settings/billing/unlimited_responses: 25bd1cd99bc08c66b8d7d3380b2812e1
