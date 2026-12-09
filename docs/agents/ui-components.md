@@ -93,7 +93,7 @@ disagree, the code is right.
 | Field that follows an inherited value: hint beside the label, reset once set here | `overridable-field`                                                                                                            |
 | Search box                                                                        | `search-bar`                                                                                                                   |
 | File upload                                                                       | `file-input` (uploads to storage), `file-drop-zone` (drop target only)                                                         |
-| Rich text with recall                                                             | `editor`                                                                                                                       |
+| Rich text with recall; a visible-text limit with counter (`characterLimit`)       | `editor`                                                                                                                       |
 | Rule builder (all/any conditions)                                                 | `conditions-editor`                                                                                                            |
 | Command palette, searchable list inside a popover                                 | `command`                                                                                                                      |
 

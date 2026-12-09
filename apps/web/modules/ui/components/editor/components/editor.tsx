@@ -13,7 +13,7 @@ import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPl
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { HeadingNode, QuoteNode } from "@lexical/rich-text";
 import { TableCellNode, TableNode, TableRowNode } from "@lexical/table";
-import { type Dispatch, type SetStateAction, useEffect, useMemo, useRef, useState } from "react";
+import { type Dispatch, type SetStateAction, useEffect, useId, useMemo, useRef, useState } from "react";
 import { TSurvey, TSurveyRecallItem } from "@formbricks/types/surveys/types";
 import { cn } from "@/lib/cn";
 import { FallbackInput } from "@/modules/survey/components/element-form-input/components/fallback-input";
@@ -24,6 +24,7 @@ import { $unwrapSingleCellTable } from "../lib/single-cell-table";
 import "../styles-editor-frontend.css";
 import "../styles-editor.css";
 import { PlaygroundAutoLinkPlugin as AutoLinkPlugin } from "./auto-link-plugin";
+import { CharacterLimitFooter } from "./character-limit-footer";
 import { ChipClickPlugin } from "./chip-click-plugin";
 import { EditorContentChecker } from "./editor-content-checker";
 import { LinkEditor } from "./link-editor";
@@ -90,6 +91,14 @@ export type TextEditorProps = {
    * by default they come decoded (see `toEditorOutputHtml`).
    */
   readonly keepEscapedText?: boolean;
+  /**
+   * Most characters of visible text (links and formatting don't count; see `getVisibleTextLength`).
+   * With it, a bar under the text shows "{count}/{max}", red over the limit. The editor doesn't stop
+   * typing past it: the caller decides what an over-limit text blocks, e.g. with `onCharacterCountChange`.
+   */
+  readonly characterLimit?: number;
+  /** Called with the visible-text count whenever it changes; only with `characterLimit`. */
+  readonly onCharacterCountChange?: (count: number) => void;
 };
 
 /** What the link button may link to besides a web address. */
@@ -157,6 +166,12 @@ export const Editor = (props: TextEditorProps) => {
   const [showRecallItemSelect, setShowRecallItemSelect] = useState(false);
   const [showLinkEditor, setShowLinkEditor] = useState(false);
   const { localSurvey, elementId, selectedLanguageCode, recallSource: givenRecallSource } = props;
+  const characterCountId = useId();
+  const { characterLimit } = props;
+  const ariaDescribedBy =
+    characterLimit === undefined
+      ? props.ariaDescribedBy
+      : [props.ariaDescribedBy, characterCountId].filter(Boolean).join(" ");
   const recallSource = useMemo(() => {
     if (givenRecallSource) return givenRecallSource;
     if (localSurvey && elementId && selectedLanguageCode) {
@@ -209,7 +224,7 @@ export const Editor = (props: TextEditorProps) => {
                     className="editor-input"
                     aria-labelledby={props.id}
                     aria-invalid={props.isInvalid ? true : undefined}
-                    aria-describedby={props.ariaDescribedBy}
+                    aria-describedby={ariaDescribedBy}
                     dir="auto"
                   />
                 }
@@ -261,6 +276,13 @@ export const Editor = (props: TextEditorProps) => {
                 }
               />
             </div>
+            {characterLimit !== undefined && (
+              <CharacterLimitFooter
+                max={characterLimit}
+                countId={characterCountId}
+                onCountChange={props.onCharacterCountChange}
+              />
+            )}
           </div>
         </LexicalComposer>
       </div>
