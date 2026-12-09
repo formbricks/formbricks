@@ -22,8 +22,8 @@ test.describe("License page (ENG-7849)", () => {
     await owner.login();
     await openLicensePage(page, owner.organizationId!);
 
-    const main = page.locator("main");
-    await expect(main).not.toContainText("$");
+    // The settings shell has no <main> landmark, so check the whole page for a price.
+    await expect(page.locator("body")).not.toContainText("$");
 
     const band = page.getByRole("region", { name: "Experience Suite" });
     const moduleList = page.getByText("Experience Suite features");
