@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 import type { TaxonomyNode, TaxonomyRun } from "@/modules/hub/types";
 import { AiStatusLine } from "@/modules/ui/components/ai";
 import { Alert, AlertButton, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
@@ -224,7 +225,7 @@ export const TopicsSubtopicsContainer = ({
                 queryKey: taxonomyKeys.recordCounts(workspaceId, directoryId, activeRunId),
               })
               .catch((error: unknown) => {
-                logger.error(error, "Failed to refetch taxonomy record counts");
+                logger.error(loggableError(error), "Failed to refetch taxonomy record counts");
               });
           }
         },

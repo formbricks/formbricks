@@ -46,8 +46,7 @@ vi.mock("@/modules/email/lib/email-audit-maintenance", () => ({
   activateEmailAuditErasureIntent: vi.fn(),
   requestEmailAuditErasureBeforeUserDeletion: vi.fn(),
 }));
-// Async like the real mailer: the queued send chains on the promise it returns.
-vi.mock("@/modules/email", () => ({ sendAccountDeletedEmail: vi.fn(async () => true) }));
+vi.mock("@/modules/email", () => ({ sendAccountDeletedEmail: vi.fn() }));
 vi.mock("./account-deletion-audit", () => ({ queueAccountDeletionAuditEvent: vi.fn() }));
 vi.mock("@/lib/instance/service", () => ({ markInstanceSetupCompleted: vi.fn() }));
 
@@ -281,6 +280,20 @@ describe("accountDeletionAfterDelete", () => {
 
   test("logs and swallows a thrown email failure", async () => {
     vi.mocked(sendAccountDeletedEmail).mockRejectedValue(new Error("smtp down"));
+
+    await expect(accountDeletionAfterDelete(user)).resolves.toBeUndefined();
+    await vi.runAllTimersAsync();
+
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "user-1" }),
+      "Failed to send account deletion email"
+    );
+  });
+
+  test("logs and swallows an email failure thrown before the mailer returns a promise", async () => {
+    vi.mocked(sendAccountDeletedEmail).mockImplementation(() => {
+      throw new Error("mailer misconfigured");
+    });
 
     await expect(accountDeletionAfterDelete(user)).resolves.toBeUndefined();
     await vi.runAllTimersAsync();

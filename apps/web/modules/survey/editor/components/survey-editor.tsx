@@ -34,6 +34,7 @@ import { type TStylingAppearance } from "@/lib/styling/dark-mode";
 import type { TSurveyAccess } from "@/lib/survey/visibility/access";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useDocumentVisibility } from "@/lib/useDocumentVisibility";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { isDeepEqual } from "@/lib/utils/object";
 import {
   useBrandKitPreviewCss,
@@ -430,7 +431,7 @@ export const SurveyEditor = ({
   // Both reads are settled, so this rejects only on a bug in the state updates; log that one.
   const refreshOnVisible = useCallback(() => {
     fetchLatestWorkspaceData().catch((error: unknown) => {
-      logger.error(error, "Failed to refresh the editor's workspace data");
+      logger.error(loggableError(error), "Failed to refresh the editor's workspace data");
     });
   }, [fetchLatestWorkspaceData]);
 

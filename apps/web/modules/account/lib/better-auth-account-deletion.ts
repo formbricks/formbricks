@@ -96,7 +96,9 @@ export const accountDeletionBeforeDelete: NonNullable<DeleteUserConfig["beforeDe
  */
 const queueAccountDeletedEmail = (user: { id: string; email: string }): void => {
   setImmediate(() => {
-    sendAccountDeletedEmail({ email: user.email, locale: DEFAULT_LOCALE })
+    // Started inside the chain, so a synchronous throw lands in the `.catch` too.
+    Promise.resolve()
+      .then(() => sendAccountDeletedEmail({ email: user.email, locale: DEFAULT_LOCALE }))
       .then((sent) => {
         if (!sent) {
           logger.warn(
@@ -106,7 +108,7 @@ const queueAccountDeletedEmail = (user: { id: string; email: string }): void => 
         }
       })
       .catch((error: unknown) => {
-        logger.error({ error, userId: user.id }, "Failed to send account deletion email");
+        logger.error({ ...loggableError(error), userId: user.id }, "Failed to send account deletion email");
       });
   });
 };

@@ -202,8 +202,8 @@ export default defineConfig(
           {
             /*
              * The type-aware half of typescript-eslint's recommendedTypeChecked runs here at "error"
-             * (the `next` tier). The rules below still have a backlog, counted when they were turned on
-             * (ENG-7329); each is promoted when its count reaches zero.
+             * (the `next` tier). The rules below that are "off" still have a backlog, counted when they
+             * were turned on (ENG-7329); each is promoted when its count reaches zero.
              */
             files: ["**/*.{ts,tsx,mts,cts}"],
             rules: {
