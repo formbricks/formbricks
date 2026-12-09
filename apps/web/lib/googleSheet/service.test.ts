@@ -396,6 +396,25 @@ describe("writeData", () => {
         expect.any(Function)
       );
     });
+    test("reads number and boolean header cells as their text, and other cells as empty", async () => {
+      sheetsMock.get.mockImplementation(
+        (
+          _params: unknown,
+          callback: (err: Error | null, res?: { data: { values?: unknown[][] } }) => void
+        ) => {
+          setTimeout(() => callback(null, { data: { values: [["Q1", 5, true, { note: "x" }]] } }), 0);
+        }
+      );
+      sheetsMock.append.mockImplementation(respondAsync(null));
+
+      await writeData(authorizedIntegration, "sheet1", ["c", "b", "a"], ["true", "5", "Q1"]);
+
+      expect(sheetsMock.update).not.toHaveBeenCalled();
+      expect(sheetsMock.append).toHaveBeenCalledWith(
+        expect.objectContaining({ requestBody: { values: [["a", "b", "c", ""]] } }),
+        expect.any(Function)
+      );
+    });
   });
 
   /**
