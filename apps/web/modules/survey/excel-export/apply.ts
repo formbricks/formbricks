@@ -83,7 +83,7 @@ export interface TExcelExportApplyContext {
   newElement: (type: TSurveyElementTypeEnum) => TSurveyElement;
   /** The importer's translations, for what the editor names a new block's buttons. */
   t: TFunction;
-  /** What the export marks a cut text with, in the importer's language. */
+  /** What the export marks a cut text with, in the export's language. */
   truncatedSuffix: string;
   /** The request's: the merge stops between rows once it aborts. */
   signal?: AbortSignal;
