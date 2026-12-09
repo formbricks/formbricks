@@ -143,7 +143,7 @@ describe("requireUnifyDirectoryMutationAccess", () => {
     expect(requireV3WorkspaceAccess).toHaveBeenCalledWith(session, workspaceId, "read", "req_1", "/x");
   });
 
-  test("returns 403 for a workspace readWrite member who is not an owner or manager", async () => {
+  test("returns 403 for a workspace readWrite member without workspace manage", async () => {
     vi.mocked(can).mockResolvedValueOnce(true).mockResolvedValueOnce(false);
 
     const result = await requireUnifyDirectoryMutationAccess(
