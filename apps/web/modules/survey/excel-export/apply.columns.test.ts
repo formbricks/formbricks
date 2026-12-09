@@ -68,3 +68,22 @@ describe("applyExcelExport: columns that would write the same texts", () => {
     );
   });
 });
+
+describe("applyExcelExport: codes the meta sheet names", () => {
+  test("cuts a code from the meta sheet before the report echoes it", async () => {
+    const sheet = readExportBytes(exported());
+    const long = "x".repeat(200);
+    const applied = await applyExcelExport(SURVEY, {
+      read: { ...sheet, languages: [...sheet.languages, { code: long, column: null }] },
+      labels: createExcelExportLabels([t]),
+      newElement: () => {
+        throw new Error("no rows are added");
+      },
+      t,
+      truncatedSuffix: t("workspace.surveys.export.excel.truncated"),
+    });
+
+    const missing = applied.issues.find(({ params }) => params?.cause === "column_missing");
+    expect(missing?.params?.code).toBe(`${"x".repeat(99)}…`);
+  });
+});
