@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { getUserVisibleSurveyWhere } from "@/lib/survey/visibility/actor-context";
 import { getTranslate } from "@/lingodotdev/server";
 import { ContactsPageLayout } from "@/modules/ee/contacts/components/contacts-page-layout";
@@ -6,7 +7,7 @@ import { getContactAttributeKeys } from "@/modules/ee/contacts/lib/contact-attri
 import { getWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
 import { SegmentTable } from "@/modules/ee/contacts/segments/components/segment-table";
 import { getSegments } from "@/modules/ee/contacts/segments/lib/segments";
-import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
+import { getFeatureAccess } from "@/modules/entitlements/lib/feature-access";
 import { getWorkspaceAuth } from "@/modules/workspaces/lib/utils";
 import { CreateSegmentModal } from "./components/create-segment-modal";
 
@@ -22,6 +23,11 @@ export const SegmentsPage = async ({
     params.workspaceId
   );
 
+  // Hidden: the page is not found (ADR 0072). Upsell: the layout shows the Contacts upsell card.
+  const contactsAccess = await getFeatureAccess(organization.id, "contacts");
+  if (contactsAccess === "hidden") notFound();
+  const isContactsEnabled = contactsAccess === "on";
+
   const hasContactDirectory = Boolean(await getWorkspaceContactDirectory(workspace.id));
 
   const [segments, contactAttributeKeys, sharedDirectoryName] = hasContactDirectory
@@ -33,8 +39,6 @@ export const SegmentsPage = async ({
         getSharedContactDirectoryName(workspace.id),
       ])
     : [[], [], null];
-
-  const isContactsEnabled = await getIsContactsEnabled(organization.id);
 
   if (!segments) {
     throw new Error("Failed to fetch segments");
@@ -61,10 +65,7 @@ export const SegmentsPage = async ({
             workspaceId={workspace.id}
           />
         ) : undefined
-      }
-      upgradePromptTitle={t("workspace.segments.unlock_segments_title")}
-      upgradePromptDescription={t("workspace.segments.unlock_segments_description")}
-      upgradeFeature="segments">
+      }>
       <SegmentTable
         allSegments={segments}
         segments={filteredSegments}
