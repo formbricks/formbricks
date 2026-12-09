@@ -114,7 +114,8 @@ type UseCardRectOptions = {
  * on the overlay — a correct a11y fix — silently matched nothing in the one case the scrape existed
  * for, and the survey card became untappable in a shipped SDK. Nothing could catch it: the selector
  * lived in a string, and the renderer is fetched at runtime so there was no version to pin. A typed
- * prop moves that break to compile time and lets this markup change freely.
+ * prop moves that break to compile time for SDKs built against it. Flutter versions from before the
+ * prop still run the scrape, so the card keeps `role="dialog"` until they age out.
  *
  * Lives in this file rather than lib/ for the same reason as `useNoOverlayModal` above: one call
  * site, and its whole behaviour is observers and a frame loop, which per CODING_STANDARDS.md is Playwright's
@@ -437,9 +438,9 @@ export function SurveyContainer({
             // The overlay case keeps its own focus trap and backdrop, as before.
             open
             ref={modalRef}
-            // Redundant on a <dialog>, and kept on purpose: shipped Flutter SDKs find the card with
-            // `#fbjs [role="dialog"][aria-modal="true"]` (see useCardRect), and the renderer they load is
-            // always the current one.
+            // Redundant on a <dialog>, and kept on purpose: Flutter SDK versions from before
+            // onCardRectChange still find the card with `#fbjs [role="dialog"][aria-modal="true"]` (see
+            // useCardRect), and the renderer they load is always the current one.
             // eslint-disable-next-line jsx-a11y/no-redundant-roles -- old SDKs select the card by this role
             role="dialog"
             // Only a survey that actually blocks the page is a modal dialog. `aria-modal` makes

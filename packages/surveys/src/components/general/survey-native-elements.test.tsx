@@ -5,8 +5,8 @@ import { buildSurvey, i18n, renderSurvey, screen } from "./__fixtures__/rendered
 /**
  * ENG-7900 — `jsx-a11y/prefer-tag-over-role`: where a native element does the job of an ARIA role,
  * the rendered survey uses the element. The roles a screen reader hears stay the same; only the tag
- * changes. The three sites that keep a role (the inline form root and both progress bars) say why
- * inline.
+ * changes. The sites the rule still flags (the inline form root and both progress bars) say inline why
+ * a native element cannot do their job.
  */
 
 afterEach(() => {
@@ -25,7 +25,7 @@ test("a modal survey is a native, open <dialog> that old SDKs can still find by 
   // Rendered with `open`, not through showModal(): a closed <dialog> is display:none, and showModal()
   // would move the card to the top layer and make the whole host page inert.
   expect((dialog as HTMLDialogElement).open).toBe(true);
-  // Shipped Flutter SDKs scrape this selector off the DOM, and the renderer is fetched at runtime.
+  // Flutter SDKs from before onCardRectChange scrape this selector, and the renderer is fetched at runtime.
   expect(container.querySelector('#fbjs [role="dialog"][aria-modal="true"]')).toBe(dialog);
 });
 
@@ -60,7 +60,8 @@ test("the dropdown's search field sits in a native <search> landmark", async () 
     return element;
   });
   expect(landmark.querySelector("input")).not.toBeNull();
-  expect(document.querySelector('[role="search"]')).toBeNull();
+  // Kept for browsers that predate the element, where an unknown <search> has no role.
+  expect(landmark.getAttribute("role")).toBe("search");
 });
 
 test("the signature pad reports its state through a native <output>", async () => {
