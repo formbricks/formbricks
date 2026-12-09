@@ -1,14 +1,12 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { capturePostHogClientEvent, capturePostHogClientEventWhenReady } from "@/lib/posthog/client";
 import { LiteLicenseTip } from "@/modules/ee/license-check/components/lite-license-tip";
-import { Button } from "@/modules/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/modules/ui/components/dialog";
+import { UpsellAction, useUpsellViewed } from "@/modules/upsell/components/upsell-parts";
+import type { TUpsellAction, TUpsellFeature } from "@/modules/upsell/lib/upsell";
 import {
-  type TWorkspaceLimitAction,
+  type TWorkspaceLimitOffer,
   getWorkspaceLimitAction,
 } from "@/modules/workspaces/lib/workspace-limit-action";
 
@@ -21,68 +19,58 @@ interface WorkspaceLimitModalProps {
   isOwnerOrManager: boolean;
   // Self-hosted without an active license: the extra workspace comes with the free Lite license.
   showLiteLicenseTip: boolean;
-  // Cloud Pro (ENG-7576): one more workspace can be added on Billing, so lead there instead of upselling.
-  addWorkspaceHref?: string;
+  // Worked out on the server (`getWorkspaceLimitOffer`): add a workspace, the upsell, or nothing.
+  workspaceLimitOffer: TWorkspaceLimitOffer;
 }
 
 /** The analytics name of this offer: the workspace limit is a limit, not a feature of the access map. */
-const WORKSPACE_LIMIT_UPSELL = "workspaces";
+const WORKSPACE_LIMIT_UPSELL = "workspaces" satisfies TUpsellFeature;
+
+/** The offered next step. Mounted only when there is one, so a contract reports no impression. */
+const WorkspaceLimitOfferAction = ({ action }: { readonly action: TUpsellAction }) => {
+  useUpsellViewed(WORKSPACE_LIMIT_UPSELL);
+  return <UpsellAction action={action} feature={WORKSPACE_LIMIT_UPSELL} className="w-fit" />;
+};
 
 const WorkspaceLimitUpsell = ({
   workspaceLimit,
   organizationId,
   isFormbricksCloud,
   isOwnerOrManager,
-  addWorkspaceHref,
+  workspaceLimitOffer,
 }: Readonly<Omit<WorkspaceLimitModalProps, "open" | "setOpen" | "showLiteLicenseTip">>) => {
   const { t } = useTranslation();
   const action = getWorkspaceLimitAction({
     organizationId,
     isFormbricksCloud,
     isOwnerOrManager,
-    addWorkspaceHref,
+    offer: workspaceLimitOffer,
   });
-  const buttonText: Record<Exclude<TWorkspaceLimitAction["type"], "ask-owner-or-manager">, string> = {
-    "add-workspace": t("common.add_a_workspace"),
-    "upgrade-to-pro": t("common.upgrade_to_pro"),
-    "get-pro-license": t("common.get_a_pro_license"),
+  // Adding a workspace and a contract both read "all workspaces are in use"; only the upsell sells a plan.
+  const isUpsell = workspaceLimitOffer.type === "upsell";
+  const getDescription = () => {
+    if (workspaceLimitOffer.type === "add-workspace") {
+      return workspaceLimitOffer.isExternal
+        ? t("workspace.settings.enterprise.add_a_workspace_description")
+        : t("common.add_a_workspace_on_billing_description");
+    }
+    return t("common.you_have_reached_your_limit_of_workspace_limit", { workspaceLimit });
   };
-
-  useEffect(
-    () => capturePostHogClientEventWhenReady("upgrade_prompt_viewed", { feature: WORKSPACE_LIMIT_UPSELL }),
-    []
-  );
 
   return (
     <div className="flex flex-col gap-4">
       <DialogTitle>
-        {addWorkspaceHref
-          ? t("common.all_workspaces_on_your_plan_are_used")
-          : t("common.unlock_more_workspaces_with_a_higher_plan")}
+        {isUpsell
+          ? t("common.unlock_more_workspaces_with_a_higher_plan")
+          : t("common.all_workspaces_on_your_plan_are_used")}
       </DialogTitle>
-      <DialogDescription>
-        {addWorkspaceHref
-          ? t("common.add_a_workspace_on_billing_description")
-          : t("common.you_have_reached_your_limit_of_workspace_limit", { workspaceLimit })}
-      </DialogDescription>
-      {action.type === "ask-owner-or-manager" ? (
-        <p className="text-sm text-slate-500">{t("common.ask_an_owner_or_manager_to_upgrade")}</p>
-      ) : (
-        <Button asChild className="w-fit">
-          <Link
-            href={action.href}
-            onClick={() =>
-              capturePostHogClientEvent("upgrade_cta_clicked", { feature: WORKSPACE_LIMIT_UPSELL })
-            }>
-            {buttonText[action.type]}
-          </Link>
-        </Button>
-      )}
+      <DialogDescription>{getDescription()}</DialogDescription>
+      {action.type !== "none" && <WorkspaceLimitOfferAction action={action} />}
     </div>
   );
 };
 
-/** Shown when a new workspace would pass the organization's limit: it leads to Billing or the plan page. */
+/** Shown when a new workspace would pass the organization's limit: it adds one, upsells, or (a contract) only says so. */
 export const WorkspaceLimitModal = ({
   open,
   setOpen,
@@ -91,7 +79,7 @@ export const WorkspaceLimitModal = ({
   isFormbricksCloud,
   isOwnerOrManager,
   showLiteLicenseTip,
-  addWorkspaceHref,
+  workspaceLimitOffer,
 }: Readonly<WorkspaceLimitModalProps>) => {
   const { t } = useTranslation();
   const liteTitle = t("common.add_workspace_lite_license_title");
@@ -114,7 +102,7 @@ export const WorkspaceLimitModal = ({
             organizationId={organizationId}
             isFormbricksCloud={isFormbricksCloud}
             isOwnerOrManager={isOwnerOrManager}
-            addWorkspaceHref={addWorkspaceHref}
+            workspaceLimitOffer={workspaceLimitOffer}
           />
         )}
       </DialogContent>

@@ -27,6 +27,7 @@ import { updateUser } from "@/lib/user/service";
 import { getBillingUsageCycleWindow } from "@/lib/utils/billing";
 import { getWorkspaces } from "@/lib/workspace/service";
 import { enqueueOrganizationDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
+import { CLOUD_FREE_PLAN_LIMITS } from "@/modules/ee/billing/lib/cloud-plan";
 import { cleanupStripeCustomer } from "@/modules/ee/billing/lib/organization-billing";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { countOrganizationResponses } from "@/modules/organization/usage/lib/response-count";
@@ -55,10 +56,9 @@ type TOrganizationWithBilling = Prisma.OrganizationGetPayload<{ select: typeof s
 
 const getDefaultOrganizationBilling = (): TOrganizationBilling => ({
   limits: {
-    workspaces: IS_FORMBRICKS_CLOUD ? 1 : 3,
+    workspaces: IS_FORMBRICKS_CLOUD ? CLOUD_FREE_PLAN_LIMITS.workspaces : 3,
     monthly: {
-      responses: IS_FORMBRICKS_CLOUD ? 100 : 1500,
-      // Cloud: Free (CLOUD_FREE_PLAN_LIMITS in modules/ee/billing/lib/cloud-plan.ts). No included workflow runs by default.
+      responses: IS_FORMBRICKS_CLOUD ? CLOUD_FREE_PLAN_LIMITS.monthlyResponses : 1500,
       workflowRuns: null,
     },
   },
@@ -351,10 +351,8 @@ export const deleteOrganization = async (organizationId: string) => {
                 userId: true,
               },
             },
-            // legacyEnvironmentId is selected off the *deleted* rows so both storage prefixes are
-            // captured atomically, before the cascade takes the workspace rows with it. Reading them
-            // back afterwards is not possible, which is why getWorkspaceLegacyStoragePrefixes cannot
-            // be used here.
+            // legacyEnvironmentId is read off the *deleted* rows so both storage prefixes are captured
+            // before the cascade takes the workspace rows; getWorkspaceLegacyStoragePrefixes can't be used.
             workspaces: {
               select: {
                 id: true,

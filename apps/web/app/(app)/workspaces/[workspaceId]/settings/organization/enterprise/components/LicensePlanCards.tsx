@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { TLicensePageView } from "@/modules/ee/license-check/lib/license-page-view";
+import { PlanCardIcon, PlanCardShell } from "@/modules/entitlements/components/plan-card";
 import { PRO_LICENSE_CHECKOUT_URL, PRO_LICENSE_PORTAL_URL } from "@/modules/entitlements/lib/go-links";
 import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
@@ -48,16 +49,16 @@ const PlanCard = ({
   const { t } = useTranslation();
 
   return (
-    <div className="flex flex-col rounded-lg border border-slate-300 bg-slate-100 p-8 shadow-xs">
+    <PlanCardShell className="flex flex-col">
       <div className="flex items-start justify-between gap-3">
-        <div className="w-fit rounded-md border border-slate-200 bg-white p-3">{icon}</div>
+        <PlanCardIcon>{icon}</PlanCardIcon>
         {isCurrent && (
           <Badge type="success" size="normal" text={t("workspace.settings.enterprise.your_license")} />
         )}
       </div>
       <h3 className="mt-4 text-xl font-bold text-slate-700">{title}</h3>
       {children}
-    </div>
+    </PlanCardShell>
   );
 };
 

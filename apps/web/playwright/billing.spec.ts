@@ -154,9 +154,27 @@ test.describe("Billing on Formbricks Cloud", () => {
       });
       await user.login();
 
-      await test.step("Dashboards are Hidden: not for sale online, so the address is not found", async () => {
-        await page.goto(`/workspaces/${workspaceId}/dashboards`);
-        await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+      // ADR 0072: a module not for sale online is Hidden. It leaves the navigation and its addresses are
+      // not found, never an upgrade prompt.
+      await test.step("Analyze and Act are Hidden: not in the navigation, their addresses not found", async () => {
+        await page.goto(`/workspaces/${workspaceId}/surveys`);
+        await expect(page.getByRole("link", { name: "Surveys" })).toBeVisible();
+        await expect(page.getByRole("link", { name: "Feedback Data" })).toHaveCount(0);
+        await expect(page.getByRole("link", { name: "Workflows" })).toHaveCount(0);
+
+        for (const path of ["dashboards", "charts", "unify/sources", "workflows"]) {
+          await page.goto(`/workspaces/${workspaceId}/${path}`);
+          await expect(page.getByRole("heading", { name: "Page not found" }), path).toBeVisible();
+        }
+      });
+
+      // ADR 0070: Contacts is for sale online, so Free gets its upsell, which leads to Billing.
+      await test.step("Contacts shows its upsell, and 'Upgrade to Pro' leads to Billing", async () => {
+        await page.goto(`/workspaces/${workspaceId}/contacts`, { waitUntil: "domcontentloaded" });
+        const upsell = page.getByRole("region", { name: "Send each survey to the right people" });
+        await expect(upsell).toBeVisible();
+        await upsell.getByRole("link", { name: "Upgrade to Pro" }).click();
+        await expect(page).toHaveURL(new RegExp(`${billingPath(organizationId)}$`));
       });
 
       await test.step("The billing page shows Hobby as Free, with a 7-day Pro trial to start", async () => {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ZOrganizationStripeBilling } from "@formbricks/types/organizations";
 import type { Organization, OrganizationBilling } from "../src/prisma";
 
 export const ZOrganizationWhiteLabel = z.object({
@@ -22,45 +23,8 @@ export const ZOrganizationBilling = z.object({
       },
     }),
   usageCycleAnchor: z.coerce.date().nullable(),
-  stripe: z
-    .object({
-      plan: z.enum(["free", "hobby", "pro", "scale", "custom", "unknown"]).optional(),
-      catalog: z.enum(["Q4_26"]).nullable().optional(),
-      interval: z.enum(["monthly", "yearly"]).nullable().optional(),
-      subscriptionStatus: z
-        .enum([
-          "trialing",
-          "active",
-          "past_due",
-          "unpaid",
-          "paused",
-          "canceled",
-          "incomplete",
-          "incomplete_expired",
-        ])
-        .nullable()
-        .optional(),
-      subscriptionId: z.string().nullable().optional(),
-      hasPaymentMethod: z.boolean().optional(),
-      features: z.array(z.string()).optional(),
-      lastStripeEventCreatedAt: z.string().nullable().optional(),
-      lastSyncedAt: z.string().nullable().optional(),
-      lastSyncedEventId: z.string().nullable().optional(),
-      trialStart: z.string().nullable().optional(),
-      trialEnd: z.string().nullable().optional(),
-      trialEndsOnHobby: z.boolean().optional(),
-      pendingChange: z
-        .object({
-          type: z.literal("plan_change"),
-          targetPlan: z.enum(["free", "hobby", "pro", "scale"]),
-          targetInterval: z.enum(["monthly", "yearly"]).nullable(),
-          effectiveAt: z.string(),
-        })
-        .nullable()
-        .optional(),
-    })
-    .nullable()
-    .prefault(null),
+  // The one schema of the stored snapshot, so this copy cannot drift from what the app writes.
+  stripe: ZOrganizationStripeBilling.nullable().prefault(null),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
 }) satisfies z.ZodType<OrganizationBilling>;

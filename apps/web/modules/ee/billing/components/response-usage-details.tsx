@@ -1,15 +1,9 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
+import { formatCents } from "../lib/format-money";
 import { getExtraResponses, getPricePerThousandExtraResponses } from "../lib/response-pricing-tiers";
 import type { TResponseOverageDisplay } from "../lib/stripe-billing-catalog";
-
-const formatCents = (cents: number, currency: string, locale: string) =>
-  new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: currency.toUpperCase(),
-    minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
-  }).format(cents / 100);
 
 interface ResponseUsageDetailsProps {
   readonly responseCount: number;

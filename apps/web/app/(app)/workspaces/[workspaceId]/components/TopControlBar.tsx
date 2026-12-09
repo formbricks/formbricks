@@ -3,13 +3,14 @@
 import { TOrganizationRole } from "@formbricks/types/memberships";
 import { WorkspaceAndOrgSwitch } from "@/app/(app)/workspaces/[workspaceId]/components/workspace-and-org-switch";
 import { useWorkspaceContext } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
+import type { TWorkspaceLimitOffer } from "@/modules/workspaces/lib/workspace-limit-action";
 
 interface TopControlBarProps {
   currentOrganizationId: string;
   isMultiOrgEnabled: boolean;
   organizationWorkspacesLimit: number;
-  // Cloud Pro (ENG-7576): at the workspace limit, lead to Billing › Workspaces to add one.
-  addWorkspaceHref?: string;
+  // What the workspace-limit modal offers: add a workspace, the upsell, or nothing for a contract.
+  workspaceLimitOffer: TWorkspaceLimitOffer;
   isFormbricksCloud: boolean;
   isNoLicense: boolean;
   isOwnerOrManager: boolean;
@@ -23,7 +24,7 @@ export const TopControlBar = ({
   currentOrganizationId,
   isMultiOrgEnabled,
   organizationWorkspacesLimit,
-  addWorkspaceHref,
+  workspaceLimitOffer,
   isFormbricksCloud,
   isNoLicense,
   isOwnerOrManager,
@@ -43,7 +44,7 @@ export const TopControlBar = ({
         currentOrganizationId={currentOrganizationId}
         isMultiOrgEnabled={isMultiOrgEnabled}
         organizationWorkspacesLimit={organizationWorkspacesLimit}
-        addWorkspaceHref={addWorkspaceHref}
+        workspaceLimitOffer={workspaceLimitOffer}
         isFormbricksCloud={isFormbricksCloud}
         isNoLicense={isNoLicense}
         isOwnerOrManager={isOwnerOrManager}

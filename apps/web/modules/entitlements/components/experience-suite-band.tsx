@@ -3,6 +3,7 @@
 import { ArrowUpRightIcon, GemIcon } from "lucide-react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
+import { PlanCardIcon, PlanCardShell } from "@/modules/entitlements/components/plan-card";
 import { EXPERIENCE_SUITE_CONTACT_URL } from "@/modules/entitlements/lib/go-links";
 import { Button } from "@/modules/ui/components/button";
 
@@ -19,13 +20,13 @@ export const ExperienceSuiteBand = ({ showButton }: ExperienceSuiteBandProps) =>
   const { t } = useTranslation();
 
   return (
-    <section
+    <PlanCardShell
       aria-labelledby="experience-suite-band-title"
-      className="flex flex-col items-start justify-between gap-4 rounded-lg border border-slate-300 bg-slate-100 p-8 shadow-xs sm:flex-row sm:items-center">
+      className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
       <div className="flex items-start gap-4">
-        <div className="w-fit shrink-0 rounded-md border border-slate-200 bg-white p-3">
+        <PlanCardIcon className="shrink-0">
           <GemIcon className="size-6 text-teal-600" aria-hidden="true" />
-        </div>
+        </PlanCardIcon>
         <div>
           <h3 id="experience-suite-band-title" className="text-xl font-bold text-slate-700">
             {t("workspace.settings.feature_access.experience_suite_title")}
@@ -43,6 +44,6 @@ export const ExperienceSuiteBand = ({ showButton }: ExperienceSuiteBandProps) =>
           </Link>
         </Button>
       )}
-    </section>
+    </PlanCardShell>
   );
 };

@@ -48,13 +48,24 @@ import {
 } from "../lib/api-client";
 import type { TBillingPageView } from "../lib/billing-page-view";
 import type { TCloudBillingDisplayPlan, TLegacyCloudPlan } from "../lib/cloud-plan";
+import { formatCents } from "../lib/format-money";
+import {
+  STANDARD_PLAN_LEVEL,
+  type TStandardPlan,
+  canCancelCurrentPaidPlanAtPeriodEnd,
+  getCurrentCloudPlanLabel,
+  getCurrentPlanCatalogItem,
+  getCurrentPlanLevel,
+  getPlanChangePayload,
+  getPlanChangeSuccessMessage,
+  getPlanPeriodLabel,
+  isCurrentPlanSelection,
+  isSwitchAtPeriodEndCta,
+} from "../lib/plan-picker";
 import type { TProPlanShortfall } from "../lib/pro-plan-shortfall";
 import { isResponseOverageBilledAboveLimit } from "../lib/response-pricing-tiers";
 import { runSetupCheckoutUpgrade } from "../lib/setup-checkout-upgrade";
-import type {
-  TStripeBillingCatalogDisplay,
-  TStripeBillingCatalogDisplayItem,
-} from "../lib/stripe-billing-catalog";
+import type { TStripeBillingCatalogDisplay } from "../lib/stripe-billing-catalog";
 import { LegacySwitchModal } from "./legacy-switch-modal";
 import { PlanComparisonTable, type TPlanColumn } from "./plan-comparison";
 import { PlanResponseFeature } from "./response-pricing-tooltip";
@@ -82,8 +93,6 @@ const getStripeJs = (publishableKey: string): Promise<StripeJs | null> =>
   (stripeJsPromise ??= loadStripe(publishableKey));
 
 type TDisplayPlan = TCloudBillingDisplayPlan;
-// The plans of the current catalog this page sells.
-type TStandardPlan = "free" | "pro";
 
 interface PricingTableProps {
   readonly userId: string;
@@ -116,62 +125,8 @@ interface PricingTableProps {
   readonly stripePublishableKey: string | null;
 }
 
-const STANDARD_PLAN_LEVEL: Record<TStandardPlan, number> = {
-  free: 0,
-  pro: 1,
-};
-
-// Where the current plan sits against the plans for sale, or null when a switch off it replaces the plan
-// (old Pro, custom, unknown). Scale sits above Pro, so a move to Pro or Free waits for the period end.
-const getCurrentPlanLevel = (plan: TDisplayPlan, legacyPlan: TLegacyCloudPlan | null): number | null => {
-  if (plan === "free" || plan === "pro") return STANDARD_PLAN_LEVEL[plan];
-  if (plan === "legacy" && legacyPlan === "scale") return STANDARD_PLAN_LEVEL.pro + 1;
-  return null;
-};
-
-// Billing-catalog display item for the org's current plan/interval, or null for plans not in the
-// standard catalog (custom/unknown). Kept out of the component to avoid a nested ternary and hold the
-// component's cognitive complexity down.
-const getCurrentPlanCatalogItem = (
-  billingCatalog: TStripeBillingCatalogDisplay,
-  currentCloudPlan: TDisplayPlan,
-  interval: TCloudBillingInterval
-): TStripeBillingCatalogDisplayItem | null => {
-  if (currentCloudPlan === "free") return billingCatalog.free.monthly;
-  if (currentCloudPlan === "pro") return billingCatalog.pro[interval];
-  return null;
-};
-
-type TPlanLabelInput = TDisplayPlan | "hobby" | "scale";
-
-const getCurrentCloudPlanLabel = (
-  plan: TPlanLabelInput,
-  t: (key: string, options?: Record<string, string>) => string,
-  legacyPlan: TLegacyCloudPlan | null = null
-): string => {
-  if (plan === "free" || plan === "hobby") return t("workspace.settings.billing.plan_free");
-  if (plan === "pro") return t("workspace.settings.billing.plan_pro");
-  if (plan === "scale") return t("workspace.settings.billing.plan_scale");
-  if (plan === "legacy" && legacyPlan && legacyPlan !== "hobby") {
-    return t("workspace.settings.billing.plan_legacy", {
-      plan: getCurrentCloudPlanLabel(legacyPlan, t),
-    });
-  }
-  if (plan === "custom") return t("workspace.settings.billing.plan_custom");
-  return t("workspace.settings.billing.plan_unknown");
-};
-
-const formatMoney = (currency: string, unitAmount: number | null, locale: string) => {
-  if (unitAmount == null) {
-    return "—";
-  }
-
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: currency.toUpperCase(),
-    minimumFractionDigits: unitAmount % 100 === 0 ? 0 : 2,
-  }).format(unitAmount / 100);
-};
+const formatMoney = (currency: string, unitAmount: number | null, locale: string) =>
+  unitAmount == null ? "—" : formatCents(unitAmount, currency, locale);
 
 type TPlanFeature = { type: "text"; label: string } | { type: "responses"; plan: "pro" };
 
@@ -181,99 +136,6 @@ type TPlanCardData = {
   amount: string;
   description: string;
   features: TPlanFeature[];
-};
-
-const getPlanPeriodLabel = (
-  plan: TStandardPlan,
-  interval: TCloudBillingInterval,
-  t: (key: string) => string
-) => {
-  if (plan === "free" || interval === "monthly") {
-    return t("workspace.settings.billing.per_month");
-  }
-
-  return t("workspace.settings.billing.per_year");
-};
-
-const getPlanChangePayload = (plan: TStandardPlan, interval: TCloudBillingInterval) =>
-  plan === "free"
-    ? {
-        targetPlan: "free" as const,
-        targetInterval: "monthly" as const,
-      }
-    : {
-        targetPlan: plan,
-        targetInterval: interval,
-      };
-
-const getPlanChangeSuccessMessage = (
-  mode: "immediate" | "scheduled" | undefined,
-  t: (key: string) => string
-) => {
-  if (mode === "scheduled") {
-    return t("workspace.settings.billing.plan_change_scheduled");
-  }
-
-  return t("workspace.settings.billing.plan_change_applied");
-};
-
-const isCurrentPlanSelection = (
-  plan: TStandardPlan,
-  interval: TCloudBillingInterval,
-  currentCloudPlan: TDisplayPlan,
-  currentBillingInterval: TCloudBillingInterval | null
-) => currentCloudPlan === plan && (plan === "free" || currentBillingInterval === interval);
-
-const canCancelCurrentPaidPlanAtPeriodEnd = (
-  plan: TStandardPlan,
-  interval: TCloudBillingInterval,
-  currentCloudPlan: TDisplayPlan,
-  currentBillingInterval: TCloudBillingInterval | null,
-  isTrialing: boolean,
-  pendingChange: TOrganizationStripePendingChange | null
-) =>
-  plan !== "free" &&
-  // Any trial (with or without a card) selecting its current paid plan is CONVERTING to paid
-  // ("Upgrade now"), never cancelling at period end — excluding only no-card trials here let a
-  // card-backed "Upgrade now" click fall into cancel-at-period-end, scheduling a Hobby downgrade
-  // instead of converting.
-  !isTrialing &&
-  pendingChange?.targetPlan !== "free" &&
-  isCurrentPlanSelection(plan, interval, currentCloudPlan, currentBillingInterval);
-
-const isSwitchAtPeriodEndCta = (
-  plan: TStandardPlan,
-  interval: TCloudBillingInterval,
-  currentCloudPlan: TDisplayPlan,
-  currentBillingInterval: TCloudBillingInterval | null,
-  currentPlanLevel: number | null,
-  isTrialingWithoutPayment: boolean,
-  hasPaymentMethod: boolean,
-  pendingChange: TOrganizationStripePendingChange | null
-) => {
-  if (currentPlanLevel === null) {
-    return false;
-  }
-
-  if (isCurrentPlanSelection(plan, interval, currentCloudPlan, currentBillingInterval)) {
-    return false;
-  }
-
-  const isPendingSelection =
-    pendingChange?.targetPlan === plan && (plan === "free" || pendingChange.targetInterval === interval);
-  if (isPendingSelection) {
-    return false;
-  }
-
-  if (!hasPaymentMethod && plan !== "free") {
-    return false;
-  }
-
-  if (isTrialingWithoutPayment && plan === "free") {
-    return false;
-  }
-
-  return STANDARD_PLAN_LEVEL[plan] <= currentPlanLevel;
 };
 
 // Renders one plan-card feature row. Metered features (responses, workflow runs) show a tier tooltip

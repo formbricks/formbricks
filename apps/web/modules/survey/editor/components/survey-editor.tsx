@@ -232,6 +232,7 @@ export const SurveyEditor = ({
     followUpCount: survey.followUps.length,
     isSurveyFollowUpsAllowed,
     isWorkflowsAllowed,
+    followUpsAccess: featureUpsell.featureAccess["follow-ups"],
   });
 
   const [activeView, setActiveView] = useState<TSurveyEditorTabs>("elements");

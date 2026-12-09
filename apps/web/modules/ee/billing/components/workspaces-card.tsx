@@ -15,6 +15,7 @@ import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
 import { NumberStepper } from "@/modules/ui/components/number-stepper";
 import { getActionErrorMessage } from "../lib/action-error-message";
 import { changeExtraWorkspaces, getBillingErrorReason, newBillingIntentKey } from "../lib/api-client";
+import { formatCents } from "../lib/format-money";
 import {
   MAX_EXTRA_WORKSPACES,
   type TWorkspacesCardModel,
@@ -31,11 +32,7 @@ interface WorkspacesCardProps {
 
 const formatPrice = (price: { currency: string; unitAmount: number | null } | null, locale: string) => {
   if (price?.unitAmount == null) return "";
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: price.currency.toUpperCase(),
-    minimumFractionDigits: price.unitAmount % 100 === 0 ? 0 : 2,
-  }).format(price.unitAmount / 100);
+  return formatCents(price.unitAmount, price.currency, locale);
 };
 
 const getErrorMessage = (reason: string, t: TFunction) => {
@@ -110,12 +107,10 @@ export const WorkspacesCard = ({ organizationId, model, workspacePrice, interval
   const isAvailable = model.purchase === "available";
 
   return (
-    <section
-      id={WORKSPACES_CARD_ANCHOR}
-      aria-label={t("workspace.settings.billing.extra_workspaces.title")}
-      className="scroll-mt-4">
+    <>
       <SettingsCard
-        className="max-w-5xl"
+        id={WORKSPACES_CARD_ANCHOR}
+        className="max-w-5xl scroll-mt-4"
         title={t("workspace.settings.billing.extra_workspaces.title")}
         description={t("workspace.settings.billing.extra_workspaces.description")}>
         <div className="flex flex-col gap-4 pb-4">
@@ -238,6 +233,6 @@ export const WorkspacesCard = ({ organizationId, model, workspacePrice, interval
           onConfirm={() => mutation.mutate(pendingQuantity)}
         />
       )}
-    </section>
+    </>
   );
 };

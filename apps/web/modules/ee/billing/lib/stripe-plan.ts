@@ -1,7 +1,12 @@
 import "server-only";
 import Stripe from "stripe";
-import type { TCloudBillingCatalog, TCloudBillingPlan } from "@formbricks/types/organizations";
+import type {
+  TCloudBillingCatalog,
+  TCloudBillingInterval,
+  TCloudBillingPlan,
+} from "@formbricks/types/organizations";
 import { CURRENT_CLOUD_CATALOG } from "./cloud-plan";
+import type { TSellableCloudPlan } from "./stripe-billing-catalog";
 
 export const CLOUD_PLAN_LEVEL = {
   free: 0,
@@ -89,3 +94,37 @@ export const getCloudPlanIdentityFromPrice = (
 export const getCloudPlanFromProduct = (
   product: string | Stripe.Product | Stripe.DeletedProduct | null | undefined
 ): TCloudStripePlan => getCloudPlanIdentityFromProduct(product).plan;
+
+const isLegacyCloudPlanIdentity = ({ plan, catalog }: TCloudPlanIdentity): boolean =>
+  catalog !== CURRENT_CLOUD_CATALOG && (plan === "hobby" || plan === "pro" || plan === "scale");
+
+/**
+ * How a switch from the current plan to a plan of the current catalog applies.
+ * - Custom and unknown plans skip the tier hierarchy: any switch off them applies immediately.
+ * - Legacy Hobby reads as Free, so choosing Free keeps it (and its own limits): nothing changes.
+ * - Another legacy plan moving to Pro at its own level or above (old Pro to Pro) applies immediately; a
+ *   lower target (Scale to Pro, old Pro to Free) waits for the end of the period like any downgrade.
+ */
+export const classifyCloudPlanSwitch = (
+  current: TCloudPlanIdentity,
+  currentInterval: TCloudBillingInterval | null,
+  targetPlan: TSellableCloudPlan,
+  targetInterval: TCloudBillingInterval
+): { isImmediateUpgrade: boolean; isSameSelection: boolean } => {
+  const isLegacy = isLegacyCloudPlanIdentity(current);
+  const isNonStandardCurrentPlan = current.plan === "custom" || current.plan === "unknown";
+  const targetLevel = CLOUD_PLAN_LEVEL[targetPlan];
+  const currentLevel = CLOUD_PLAN_LEVEL[current.plan];
+
+  const isSameSelection =
+    (current.plan === "hobby" && targetPlan === "free") ||
+    (!isLegacy &&
+      current.plan === targetPlan &&
+      (targetPlan === "free" || currentInterval === targetInterval));
+
+  return {
+    isImmediateUpgrade:
+      isNonStandardCurrentPlan || targetLevel > currentLevel || (isLegacy && targetLevel === currentLevel),
+    isSameSelection,
+  };
+};

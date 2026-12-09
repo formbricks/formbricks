@@ -117,10 +117,20 @@ const isContract = (input: TEntitlementDecisionInput): boolean => {
   return input.licenseActive && input.licensePlan === null;
 };
 
-const isIncluded = (input: TEntitlementDecisionInput, feature: TFeature): boolean => {
-  const rules: TFeatureAccessRules = FEATURE_ACCESS_RULES[input.source];
+/**
+ * A fixed entry of the rules for this way of running: true for `alwaysOn`, false for `neverOn`,
+ * `undefined` when the plan or license decides.
+ */
+const getFixedEntry = (source: TEntitlementSource, feature: TFeature): boolean | undefined => {
+  const rules: TFeatureAccessRules = FEATURE_ACCESS_RULES[source];
   if (rules.alwaysOn.includes(feature)) return true;
   if (rules.neverOn.includes(feature)) return false;
+  return undefined;
+};
+
+const isIncluded = (input: TEntitlementDecisionInput, feature: TFeature): boolean => {
+  const fixedEntry = getFixedEntry(input.source, feature);
+  if (fixedEntry !== undefined) return fixedEntry;
   if (feature === "contract") return isContract(input);
 
   if (input.source === "cloud_stripe") {
@@ -172,9 +182,9 @@ export const isFeatureOn = async (organizationId: string, feature: TFeature): Pr
  */
 export const isInstanceLicenseFeatureOn = async (feature: TInstanceLicenseFeature): Promise<boolean> => {
   const source: TEntitlementSource = IS_FORMBRICKS_CLOUD ? "cloud_stripe" : "self_hosted_license";
-  const rules: TFeatureAccessRules = FEATURE_ACCESS_RULES[source];
-  if (rules.alwaysOn.includes(feature)) return true;
-  if (rules.neverOn.includes(feature)) return false;
+  // Answered before reading the license, so a fixed entry never waits on the license server.
+  const fixedEntry = getFixedEntry(source, feature);
+  if (fixedEntry !== undefined) return fixedEntry;
 
   const licenseFeatures = await getLicenseFeatures();
   return isIncluded(
