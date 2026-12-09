@@ -15,6 +15,7 @@ import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
 import { NumberStepper } from "@/modules/ui/components/number-stepper";
 import { getActionErrorMessage } from "../lib/action-error-message";
 import { changeExtraWorkspaces, getBillingErrorReason, newBillingIntentKey } from "../lib/api-client";
+import { formatCents } from "../lib/format-money";
 import {
   MAX_EXTRA_WORKSPACES,
   type TWorkspacesCardModel,
@@ -31,11 +32,7 @@ interface WorkspacesCardProps {
 
 const formatPrice = (price: { currency: string; unitAmount: number | null } | null, locale: string) => {
   if (price?.unitAmount == null) return "";
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: price.currency.toUpperCase(),
-    minimumFractionDigits: price.unitAmount % 100 === 0 ? 0 : 2,
-  }).format(price.unitAmount / 100);
+  return formatCents(price.unitAmount, price.currency, locale);
 };
 
 const getErrorMessage = (reason: string, t: TFunction) => {

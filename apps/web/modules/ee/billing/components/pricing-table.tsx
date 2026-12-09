@@ -48,6 +48,7 @@ import {
 } from "../lib/api-client";
 import type { TBillingPageView } from "../lib/billing-page-view";
 import type { TCloudBillingDisplayPlan, TLegacyCloudPlan } from "../lib/cloud-plan";
+import { formatCents } from "../lib/format-money";
 import type { TProPlanShortfall } from "../lib/pro-plan-shortfall";
 import { isResponseOverageBilledAboveLimit } from "../lib/response-pricing-tiers";
 import { runSetupCheckoutUpgrade } from "../lib/setup-checkout-upgrade";
@@ -161,17 +162,8 @@ const getCurrentCloudPlanLabel = (
   return t("workspace.settings.billing.plan_unknown");
 };
 
-const formatMoney = (currency: string, unitAmount: number | null, locale: string) => {
-  if (unitAmount == null) {
-    return "—";
-  }
-
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: currency.toUpperCase(),
-    minimumFractionDigits: unitAmount % 100 === 0 ? 0 : 2,
-  }).format(unitAmount / 100);
-};
+const formatMoney = (currency: string, unitAmount: number | null, locale: string) =>
+  unitAmount == null ? "—" : formatCents(unitAmount, currency, locale);
 
 type TPlanFeature = { type: "text"; label: string } | { type: "responses"; plan: "pro" };
 
