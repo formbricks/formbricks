@@ -1,5 +1,6 @@
 import { classifyAIProviderError } from "@formbricks/ai";
 import { TooManyRequestsError } from "@formbricks/types/errors";
+import { toError } from "@/lib/utils/to-error";
 import { SURVEY_IMPORT_MAX_CALL_RETRIES } from "../limits";
 
 /**
@@ -98,7 +99,7 @@ export function waitForRetry(ms: number, signal: AbortSignal): Promise<void> {
       try {
         signal.throwIfAborted();
       } catch (reason) {
-        reject(reason);
+        reject(toError(reason));
       }
     };
     const timer = setTimeout(() => {

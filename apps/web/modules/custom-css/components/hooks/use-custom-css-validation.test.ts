@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { type ReactNode, createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { requestJsonBody } from "@/modules/api/lib/hook-test-utils";
 import { type TCustomCssDraft } from "../lib/draft";
 import { useCustomCssValidation } from "./use-custom-css-validation";
 
@@ -30,7 +31,8 @@ const valid = (light: string) => ({
 const deferredFetch = () => {
   const pending = new Map<string, (response: Response) => void>();
   const fetchMock = vi.fn((_url: string, init: RequestInit) => {
-    const light = JSON.parse(String(init.body)).data.customCss.light as string;
+    const { data } = requestJsonBody(init) as { data: { customCss: { light: string } } };
+    const light = data.customCss.light;
     return new Promise<Response>((resolve) => pending.set(light, resolve));
   });
   const respond = async (light: string, data: unknown) => {

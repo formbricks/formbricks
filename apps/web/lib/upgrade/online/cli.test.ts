@@ -6,6 +6,13 @@ import { KubernetesUpgrade, onlineConfigSchema } from "./kubernetes";
 import { readOnlineStatus, runOnlineCommand } from "./runtime";
 
 vi.mock("node:fs/promises", () => ({ readFile: vi.fn() }));
+
+/** The path a mocked `readFile` was asked for: the code under test passes a string or a URL. */
+const pathOf = (file: Parameters<typeof readFile>[0]): string => {
+  if (typeof file === "string") return file;
+  if (file instanceof URL) return file.href;
+  throw new Error("Expected readFile to be called with a string or a URL");
+};
 vi.mock("./runtime", () => ({ readOnlineStatus: vi.fn(), runOnlineCommand: vi.fn() }));
 
 const image = `app@sha256:${"b".repeat(64)}`;
@@ -33,9 +40,9 @@ beforeEach(() => {
   vi.mocked(readFile).mockImplementation((file) =>
     Promise.resolve(
       JSON.stringify(
-        String(file).endsWith("source-images.json")
+        pathOf(file).endsWith("source-images.json")
           ? { "6.0.2": [releasedDigest] }
-          : String(file).endsWith("deployment.json")
+          : pathOf(file).endsWith("deployment.json")
             ? template
             : config
       )

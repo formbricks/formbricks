@@ -12,7 +12,7 @@ import "prismjs/components/prism-kotlin";
 import "prismjs/components/prism-swift";
 import "prismjs/components/prism-typescript";
 import "prismjs/themes/prism.css";
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
@@ -20,7 +20,7 @@ import { copyToClipboard } from "@/lib/utils/clipboard";
 import "./style.css";
 
 interface CodeBlockProps {
-  readonly children: React.ReactNode;
+  readonly children: string;
   readonly language: string;
   readonly customCodeClass?: string;
   readonly customEditorClass?: string;
@@ -48,8 +48,7 @@ export const CodeBlock = ({
           <CopyIcon
             data-testid="copy-icon"
             onClick={async () => {
-              const childText = children?.toString() || "";
-              if (await copyToClipboard(childText)) {
+              if (await copyToClipboard(children)) {
                 toast.success(t("common.copied_to_clipboard"));
               } else {
                 toast.error(t("common.failed_to_copy_to_clipboard"));

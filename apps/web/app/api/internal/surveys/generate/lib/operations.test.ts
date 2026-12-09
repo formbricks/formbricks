@@ -2,6 +2,7 @@ import { LEAKY_AI_ERRORS, findPlantedContent } from "@/lib/ai/__mocks__/leaky-ai
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { OperationNotAllowedError } from "@formbricks/types/errors";
 import type { TV3SurveyGenerateBody } from "@/app/api/v3/surveys/generate/schemas";
+import { toError } from "@/lib/utils/to-error";
 import { streamV3SurveyGeneration } from "./operations";
 
 const mocks = vi.hoisted(() => ({
@@ -77,7 +78,7 @@ const hangUntilAborted = () => {
   mocks.streamOrganizationAIObject.mockImplementation(
     async ({ abortSignal }: { abortSignal: AbortSignal }) => {
       const aborted = new Promise<never>((_resolve, reject) => {
-        abortSignal.addEventListener("abort", () => reject(abortSignal.reason), { once: true });
+        abortSignal.addEventListener("abort", () => reject(toError(abortSignal.reason)), { once: true });
       });
       aborted.catch(() => undefined);
       return {

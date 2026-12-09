@@ -3,7 +3,12 @@
  */
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { createQueryWrapper, jsonResponse as json, routeFetch } from "@/modules/api/lib/hook-test-utils";
+import {
+  createQueryWrapper,
+  jsonResponse as json,
+  requestJsonBody,
+  routeFetch,
+} from "@/modules/api/lib/hook-test-utils";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 import { workspaceListKeys } from "@/modules/workspaces/lib/workspaces-query";
 import { useCreateWorkspace } from "./use-create-workspace";
@@ -38,7 +43,7 @@ describe("useCreateWorkspace", () => {
     expect(created).toEqual(CREATED);
     const [, init] = vi.mocked(global.fetch).mock.calls[0];
     expect(init?.method).toBe("POST");
-    expect(JSON.parse(String(init?.body))).toEqual({ name: "New", teamIds: [TEAM_ID] });
+    expect(requestJsonBody(init)).toEqual({ name: "New", teamIds: [TEAM_ID] });
   });
 
   test("marks every list of the organization's workspaces stale, and no other organization's", async () => {

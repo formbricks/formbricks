@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { type ReactNode, createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { requestUrl } from "@/modules/api/lib/hook-test-utils";
 import { useCreativeStats } from "./use-creative-summary";
 
 const CREATIVE_ID = "clcr1234567890123456789012";
@@ -18,7 +19,7 @@ const createWrapper = (queryClient: QueryClient) => {
 
 /** The stats route's answer, tagged with the range it was asked for. */
 const answerWithRange = async (input: RequestInfo | URL) => {
-  const url = new URL(String(input), "https://app.formbricks.test");
+  const url = new URL(requestUrl(input), "https://app.formbricks.test");
   return new Response(JSON.stringify({ data: { to: url.searchParams.get("to") } }), { status: 200 });
 };
 
@@ -26,7 +27,7 @@ const requestedTo = () =>
   vi
     .mocked(global.fetch)
     .mock.calls.map(([input]) =>
-      new URL(String(input), "https://app.formbricks.test").searchParams.get("to")
+      new URL(requestUrl(input), "https://app.formbricks.test").searchParams.get("to")
     );
 
 describe("useCreativeStats", () => {

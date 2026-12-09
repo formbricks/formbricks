@@ -227,10 +227,6 @@ export default defineConfig(
               // The other 16 pass an async callback to setImmediate/setInterval or a `() => void` prop;
               // each needs its rejection handled before this is turned on.
               "typescript/no-misused-promises": "off",
-              // 45, mostly `String(input)` on a fetch input in tests; a few React keys built from arrays.
-              "typescript/no-base-to-string": "off",
-              // 19, nearly all rejecting with an AbortSignal's `reason`, which is passed on as received.
-              "typescript/prefer-promise-reject-errors": "off",
             },
           },
           {

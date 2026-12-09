@@ -18,11 +18,11 @@ export const POST = async (request: Request) => {
     const result = await webhookHandler(body, signature);
 
     if (result.status !== 200) {
-      logger.error(`Webhook handler failed with status ${result.status}: ${result.message?.toString()}`);
-      return NextResponse.json(
-        { message: result.message?.toString() || "Webhook processing error" },
-        { status: result.status }
-      );
+      // A failed handler answers a string message; only a success carries the `{ received }` object.
+      const errorMessage =
+        (typeof result.message === "string" && result.message) || "Webhook processing error";
+      logger.error(`Webhook handler failed with status ${result.status}: ${errorMessage}`);
+      return NextResponse.json({ message: errorMessage }, { status: result.status });
     }
 
     return NextResponse.json(result.message || { received: true }, { status: 200 });

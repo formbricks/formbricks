@@ -574,7 +574,7 @@ describe("generateExampleResponseDataset", () => {
     });
 
     for (const response of result.responses) {
-      const answer = String(response.data.q_reason ?? "");
+      const answer = JSON.stringify(response.data.q_reason ?? "");
       // Profile priorities are SaaS-flavoured ("team adoption", "missing features", etc.).
       // Generic surveys (like this purchase-intent one) must not leak those into answers.
       expect(answer).not.toMatch(/team adoption|missing features|reporting|reliability|speed|setup/i);

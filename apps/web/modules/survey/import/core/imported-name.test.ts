@@ -8,7 +8,7 @@ const translator =
   (key: string, options?: Record<string, unknown>): string => {
     const template =
       key === "common.imported_suffix" ? strings.imported_suffix : strings.imported_suffix_number;
-    return template.replace("{number}", String(options?.number ?? ""));
+    return template.replace("{number}", typeof options?.number === "string" ? options.number : "");
   };
 
 const t = translator(enUS.common);

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { jsonResponse as json, routeFetch } from "@/modules/api/lib/hook-test-utils";
+import { jsonResponse as json, requestJsonBody, routeFetch } from "@/modules/api/lib/hook-test-utils";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 import {
   attachSurveySegment,
@@ -31,7 +31,7 @@ const resource = {
 };
 const segment = { ...resource, createdAt: new Date(ISO), updatedAt: new Date(ISO) };
 
-const sentBody = () => JSON.parse(String(vi.mocked(global.fetch).mock.calls[0][1]?.body));
+const sentBody = () => requestJsonBody(vi.mocked(global.fetch).mock.calls[0][1]);
 
 describe("segments API client", () => {
   beforeEach(() => {

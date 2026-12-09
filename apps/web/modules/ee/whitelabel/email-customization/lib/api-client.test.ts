@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { jsonResponse as json, routeFetch } from "@/modules/api/lib/hook-test-utils";
+import { jsonResponse as json, requestJsonBody, routeFetch } from "@/modules/api/lib/hook-test-utils";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 import {
   removeOrganizationEmailLogo,
@@ -11,7 +11,7 @@ const ORG_ID = "clorg11111111111111111111";
 const BASE = `/api/internal/organizations/${ORG_ID}`;
 const LOGO_URL = "/storage/clwork1111111111111111111/public/logo.png";
 
-const sentBody = () => JSON.parse(String(vi.mocked(global.fetch).mock.calls[0][1]?.body));
+const sentBody = () => requestJsonBody(vi.mocked(global.fetch).mock.calls[0][1]);
 
 describe("email customization API client", () => {
   beforeEach(() => {

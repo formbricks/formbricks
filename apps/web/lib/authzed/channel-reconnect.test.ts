@@ -35,7 +35,7 @@ type TEchoClient = InstanceType<typeof EchoClient> & {
   echo: (
     request: Buffer,
     options: { deadline: number },
-    callback: (error: { code?: number } | null, response?: Buffer) => void
+    callback: (error: (Error & { code?: number }) | null, response?: Buffer) => void
   ) => void;
 };
 

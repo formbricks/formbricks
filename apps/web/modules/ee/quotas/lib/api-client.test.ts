@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { TSurveyQuotaInput } from "@formbricks/types/quota";
-import { jsonResponse as json, routeFetch } from "@/modules/api/lib/hook-test-utils";
+import { jsonResponse as json, requestJsonBody, routeFetch } from "@/modules/api/lib/hook-test-utils";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 import { createQuota, deleteQuota, getQuotaResponseCount, updateQuota } from "./api-client";
 
@@ -17,7 +17,7 @@ const quota: TSurveyQuotaInput = {
   countPartialSubmissions: false,
 };
 
-const sentBody = () => JSON.parse(String(vi.mocked(global.fetch).mock.calls[0][1]?.body));
+const sentBody = () => requestJsonBody(vi.mocked(global.fetch).mock.calls[0][1]);
 
 describe("quotas API client", () => {
   beforeEach(() => {

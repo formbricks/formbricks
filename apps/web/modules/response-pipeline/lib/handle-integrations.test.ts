@@ -288,7 +288,8 @@ describe("handleIntegrations", () => {
         return data; // Directly return string inputs
       }
       // Handle arrays and null/undefined as before
-      return String(Array.isArray(data) ? data.join(", ") : (data ?? ""));
+      if (Array.isArray(data)) return data.join(", ");
+      return typeof data === "number" ? data.toString() : "";
     });
     vi.mocked(getLocalizedValue).mockImplementation((value, _) => value?.default || "");
     vi.mocked(parseRecallInfo).mockImplementation((text, _, __) => text || "");

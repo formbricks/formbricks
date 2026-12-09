@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { type ReactNode, createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { requestUrl } from "@/modules/api/lib/hook-test-utils";
 import { surveyKeys } from "@/modules/survey/list/lib/query";
 import type { TSurveyOverviewFilters } from "@/modules/survey/list/types/survey-overview";
 import { useDeleteSurvey } from "./use-delete-survey";
@@ -272,7 +273,7 @@ describe("useSurveys", () => {
   ] as const)("leaves out a survey whose %s is still running", async (_action, useRemoval) => {
     const fetchMock = vi.mocked(global.fetch);
     fetchMock.mockImplementation((input) =>
-      String(input).includes("/api/v3/surveys?")
+      requestUrl(input).includes("/api/v3/surveys?")
         ? Promise.resolve(
             new Response(
               JSON.stringify({

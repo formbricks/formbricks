@@ -1,3 +1,5 @@
+import { toError } from "@/lib/utils/to-error";
+
 /**
  * How many widgets' data a dashboard asks for at once. Over HTTP/2 a browser would send every widget's
  * request together; the server runs at most 20 chart queries at once per user, so a large dashboard would
@@ -9,8 +11,8 @@ export const MAX_CHART_DATA_IN_FLIGHT = 8;
 let running = 0;
 const waiting: (() => void)[] = [];
 
-const abortReason = (signal: AbortSignal): unknown =>
-  signal.reason ?? new DOMException("The operation was aborted.", "AbortError");
+const abortReason = (signal: AbortSignal): Error =>
+  toError(signal.reason ?? new DOMException("The operation was aborted.", "AbortError"));
 
 /**
  * Run `request` once fewer than `MAX_CHART_DATA_IN_FLIGHT` others are running, in the order asked. A

@@ -1,4 +1,5 @@
 import { type MockInstance, vi } from "vitest";
+import { toError } from "@/lib/utils/to-error";
 
 /**
  * A `fetch` whose provider never answers: the request settles only when its `signal` aborts it, and
@@ -9,7 +10,7 @@ export const hungFetch = () =>
   vi.fn(
     (_input: string | URL | Request, init?: RequestInit) =>
       new Promise<Response>((_resolve, reject) => {
-        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        init?.signal?.addEventListener("abort", () => reject(toError(init.signal?.reason)));
       })
   );
 
