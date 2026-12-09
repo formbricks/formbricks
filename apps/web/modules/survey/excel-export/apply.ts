@@ -15,7 +15,7 @@ import { RECALL_LABELS_MAX } from "./label-matcher";
 import { CHOICE_TYPES, type TExcelExportField, type TExcelExportLabels, UNADDABLE_TYPES } from "./labels";
 import type { TExcelExportRead, TExcelExportRow } from "./read";
 import { setField } from "./set-field";
-import { type TSkippedLanguageCause, getTextKeys } from "./text-keys";
+import { getTextKeys } from "./text-keys";
 import { getExportedCell } from "./write";
 
 /**
@@ -83,7 +83,7 @@ export interface TExcelExportApplyContext {
   newElement: (type: TSurveyElementTypeEnum) => TSurveyElement;
   /** The importer's translations, for what the editor names a new block's buttons. */
   t: TFunction;
-  /** What the export marks a cut text with, in the export's language. */
+  /** What the export marks a cut text with, in its language; the likeliest when a 6.2 header names several. */
   truncatedSuffix: string;
   /** The request's: the merge stops between rows once it aborts. */
   signal?: AbortSignal;
@@ -111,8 +111,8 @@ class ExcelExportApplication {
   private readonly changedElements = new Map<string, number[]>();
   private readonly createdElements = new Set<string>();
   private readonly textKeys: Map<string, string | null>;
-  private readonly skippedLanguages: { code: string; cause: TSkippedLanguageCause }[];
-  private readonly missingLanguages: string[];
+  /** The sheet's language columns left out, and the survey's languages it has none for. */
+  private readonly languageIssues: TSurveyImportPipelineIssue[];
   private readonly textsByKey: Map<string, TSurveyText>;
   /**
    * Where each stored text of the copy is written: the text object itself, not its index path. A question
@@ -131,8 +131,7 @@ class ExcelExportApplication {
     this.survey = structuredClone(source);
     const textKeys = getTextKeys(context.read, source);
     this.textKeys = textKeys.keys;
-    this.skippedLanguages = textKeys.skipped;
-    this.missingLanguages = textKeys.missing;
+    this.languageIssues = textKeys.issues;
     // Every text the survey has, empty or not: a translation may fill a text the export showed empty.
     this.textsByKey = new Map(walkSurveyTexts(source).map((text) => [text.key, text]));
     this.writeTargets = new Map(
@@ -142,27 +141,7 @@ class ExcelExportApplication {
 
   async run(): Promise<TExcelExportApplied> {
     const { read } = this.context;
-    const skipped = new Map(this.skippedLanguages.map(({ code, cause }) => [code, cause]));
-    for (const { code, column } of read.languages) {
-      const cause = column === null ? "column_missing" : skipped.get(code);
-      if (cause) {
-        this.issues.push({ code: "sheet_language_skipped", severity: "warning", params: { code, cause } });
-      }
-    }
-    for (const code of read.ignoredColumns) {
-      this.issues.push({
-        code: "sheet_language_skipped",
-        severity: "warning",
-        params: { code, cause: "duplicate" },
-      });
-    }
-    for (const code of this.missingLanguages) {
-      this.issues.push({
-        code: "sheet_language_skipped",
-        severity: "warning",
-        params: { code, cause: "column_missing" },
-      });
-    }
+    this.issues.push(...this.languageIssues);
     for (const row of read.duplicateRows) this.skip(row, "duplicate_key");
 
     // The merge runs on the server's thread, and a row can cost a markup parse per language: it yields

@@ -5822,6 +5822,7 @@
           "scale_changed": "Die Skala wurde von {from} auf {to} Punkte geändert: Eine Formbricks-Bewertung hat 3, 4, 5, 6, 7 oder 10 Punkte.",
           "script_dropped": "Ein Skript wurde aus dem Text entfernt.",
           "sheet_formatting_dropped": "Zeile {row} ({language}) enthielt Formatierungen, etwa Fettschrift oder Links. Der bearbeitete Text ist reiner Text.",
+          "sheet_language_skipped_ambiguous": "Mehrere Spalten geben die Sprache {code} an ({headers}), daher wurde keine davon eingelesen. Benenne die von dir hinzugefügte Spalte um oder lösche sie.",
           "sheet_language_skipped_column_missing": "Die Spalte {code} wurde nicht gefunden, daher wurden ihre Texte weggelassen. Wurde ihre Kopfzeile geändert?",
           "sheet_language_skipped_duplicate": "Eine andere Spalte enthält bereits die Texte, die die Spalte {code} schreiben würde, daher wurde sie übersprungen.",
           "sheet_language_skipped_not_in_survey": "Diese Umfrage enthält die Sprache {code} nicht mehr, daher wurde ihre Spalte weggelassen.",

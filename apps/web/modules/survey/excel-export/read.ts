@@ -68,15 +68,22 @@ export interface TExcelExportRead {
   /** Rows whose key an earlier row already has: the first one is read. 1-based. */
   duplicateRows: number[];
   /**
-   * The headers of language columns left unread because another column holds their texts (a 6.2 export
-   * only: this version's meta sheet names each column once), for the import to report.
+   * The headers of a 6.2 export's columns left unread, for the import to report: one whose language
+   * another column holds, or one naming `(default)`, which is no language. This version's meta sheet
+   * names each column once.
    */
   ignoredColumns: string[];
+  /**
+   * A 6.2 export's languages two columns of the same shape name, by code, with their headers: neither is
+   * read, so the language is in `languages` with no column, and the import reports it with both headers.
+   */
+  ambiguousColumns: { code: string; headers: string[] }[];
 }
 
 /**
  * A workbook that is not an Excel export this version reads: no meta sheet, one of another format, no key
- * column, or, for a 6.2 export, a header row that tells no default text column. Not a refusal: the import reads such a workbook as any other spreadsheet.
+ * column, or, for a 6.2 export, a header row that tells no default text column. Not a refusal: the
+ * import reads such a workbook as any other spreadsheet.
  */
 export class ExcelExportNotRecognizedError extends Error {
   constructor(reason: string) {
@@ -113,6 +120,7 @@ interface TColumns {
   ignoredColumns: string[];
   /** A 6.2 header row's locales (`findEarlierLanguageColumns`); empty for this version's. */
   headerLocales: readonly string[];
+  ambiguousColumns: { code: string; headers: string[] }[];
   questionIdColumn: number | null;
   typeColumn: number | null;
 }
@@ -189,6 +197,7 @@ const findEarlierColumns = (header: readonly string[]): TColumns => {
     languages: found.languages,
     ignoredColumns: found.ignored,
     headerLocales: found.locales,
+    ambiguousColumns: found.ambiguous,
     questionIdColumn: EARLIER_QUESTION_ID_COLUMN,
     typeColumn: EARLIER_TYPE_COLUMN,
   };
@@ -204,6 +213,7 @@ const findColumns = (header: readonly string[], layout: TColumnLayout): TColumns
     })),
     ignoredColumns: [],
     headerLocales: [],
+    ambiguousColumns: [],
     questionIdColumn: findColumn(header, layout.questionIdHeader),
     typeColumn: findColumn(header, layout.typeHeader),
   };
@@ -244,6 +254,7 @@ export const excelExportFromBook = (book: XLSX.WorkBook): TExcelExportRead => {
   return {
     languages: columns.languages,
     ignoredColumns: columns.ignoredColumns,
+    ambiguousColumns: columns.ambiguousColumns,
     locales: meta.locale === null ? columns.headerLocales : [meta.locale],
     listsLanguages: meta.locale !== null,
     surveyId: meta.surveyId,

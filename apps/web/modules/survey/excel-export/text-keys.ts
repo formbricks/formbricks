@@ -1,24 +1,61 @@
 import type { TSurvey } from "@formbricks/types/surveys/types";
+import type { TSurveyImportPipelineIssue } from "@/modules/survey/import/core/report";
+import { toReportedHeader } from "./limits";
 import type { TExcelExportRead } from "./read";
 
 /** Why a language column is left out of the survey, reported as `sheet_language_skipped`. */
-export type TSkippedLanguageCause = "not_in_survey" | "duplicate";
+type TSkippedLanguageCause = "not_in_survey" | "duplicate";
+
+const languageSkipped = (params: Record<string, string>): TSurveyImportPipelineIssue => ({
+  code: "sheet_language_skipped",
+  severity: "warning",
+  params,
+});
+
+/**
+ * The `sheet_language_skipped` lines for a sheet's language columns, in this order: one not found
+ * (`column_missing`), one `skipped`, a 6.2 column left unread by its header (`duplicate`), a language two
+ * columns name with both headers (`ambiguous`), then the survey's languages a 6.2 export has no column for.
+ * Headers come from the file, so each is cut before it is echoed back.
+ */
+const getLanguageIssues = (
+  read: TExcelExportRead,
+  skipped: { code: string; cause: TSkippedLanguageCause }[],
+  missing: string[]
+): TSurveyImportPipelineIssue[] => {
+  const causes = new Map(skipped.map(({ code, cause }) => [code, cause]));
+  const ambiguous = new Set(read.ambiguousColumns.map(({ code }) => code));
+  return [
+    ...read.languages.flatMap(({ code, column }) => {
+      if (ambiguous.has(code)) return [];
+      const cause = column === null ? "column_missing" : causes.get(code);
+      return cause ? [languageSkipped({ code, cause })] : [];
+    }),
+    ...read.ignoredColumns.map((header) =>
+      languageSkipped({ code: toReportedHeader(header), cause: "duplicate" })
+    ),
+    ...read.ambiguousColumns.map(({ code, headers }) =>
+      languageSkipped({ code, cause: "ambiguous", headers: headers.map(toReportedHeader).join(" · ") })
+    ),
+    ...missing.map((code) => languageSkipped({ code, cause: "column_missing" })),
+  ];
+};
 
 /**
  * Where each of the sheet's language columns goes in the survey: `default` for the default language's
- * text, a code for a translation, or `null` when it is left out, with the cause in `skipped`: a language
- * the survey no longer has, or one an earlier column already writes (two columns for the default text,
- * say), which never silently overwrites it. `missing` lists the survey's languages a 6.2 export has no
- * column for, as `column_missing`. Both formats are read with the default language first, so the
- * first column is the default's whenever the survey has no languages, or still has that one as its default.
+ * text, a code for a translation, or `null` when it is left out: a language the survey no longer has, or
+ * one an earlier column already writes (two columns for the default text, say), which never silently
+ * overwrites it. A 6.2 export's survey languages no column names are reported as `column_missing`;
+ * `issues` holds every such line (`getLanguageIssues`). Both formats are read with the default language
+ * first, so the first column is the default's whenever the survey has no languages, or still has that one
+ * as its default.
  */
 export const getTextKeys = (
   read: TExcelExportRead,
   survey: TSurvey
 ): {
   keys: Map<string, string | null>;
-  skipped: { code: string; cause: TSkippedLanguageCause }[];
-  missing: string[];
+  issues: TSurveyImportPipelineIssue[];
 } => {
   const defaultCode = survey.languages.find((language) => language.default)?.language.code;
   const codes = new Set(survey.languages.map(({ language }) => language.code));
@@ -48,11 +85,13 @@ export const getTextKeys = (
   // A 6.2 export names its columns in its header only, so a survey language no column writes is reported
   // as a missing column: its header was changed, or the language was added since the export, which a
   // header can't tell apart. This version's export reports only the languages its meta sheet lists.
+  // A language two columns name is reported with both (`ambiguousColumns`), not as missing.
   const written = new Set(keys.values());
+  const ambiguous = new Set(read.ambiguousColumns.map(({ code }) => code));
   const missing = read.listsLanguages
     ? []
     : survey.languages
         .map(({ language }) => language.code)
-        .filter((code) => !written.has(code === defaultCode ? "default" : code));
-  return { keys, skipped, missing };
+        .filter((code) => !ambiguous.has(code) && !written.has(code === defaultCode ? "default" : code));
+  return { keys, issues: getLanguageIssues(read, skipped, missing) };
 };

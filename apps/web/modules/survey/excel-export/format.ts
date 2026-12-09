@@ -147,6 +147,76 @@ export const EARLIER_QUESTION_ID_COLUMN = 1;
 export const EARLIER_TYPE_COLUMN = 2;
 const EARLIER_FIRST_LANGUAGE_COLUMN = 3;
 
+type TEarlierCandidate = {
+  code: string;
+  column: number;
+  isDefault: boolean;
+  locale: string | null;
+  rank: number;
+};
+
+// How much a header looks like the export's own: 6.2's default marker, then nothing after the code
+// (6.2's shape for every other language), then anything else.
+const rankEarlierHeader = ({ isDefault, isBare }: { isDefault: boolean; isBare: boolean }): number => {
+  if (isDefault) return 2;
+  return isBare ? 1 : 0;
+};
+
+/** Every header past Type naming a code, by code, and the columns naming `(default)`: no language. */
+const readEarlierCandidates = (
+  header: readonly string[]
+): { byCode: Map<string, TEarlierCandidate[]>; noLanguage: number[] } => {
+  const byCode = new Map<string, TEarlierCandidate[]>();
+  const noLanguage: number[] = [];
+  for (let column = EARLIER_FIRST_LANGUAGE_COLUMN; column < header.length; column += 1) {
+    const read = readEarlierLanguageHeader((header[column] ?? "").trim());
+    if (!read) continue;
+    // `(default)` names no language: a column claiming the default text that 6.2's own column holds.
+    if (read.code === "default") {
+      noLanguage.push(column);
+      continue;
+    }
+    const candidate = { ...read, column, rank: rankEarlierHeader(read) };
+    const candidates = byCode.get(read.code);
+    if (candidates) candidates.push(candidate);
+    else byCode.set(read.code, [candidate]);
+  }
+  return { byCode, noLanguage };
+};
+
+type TEarlierLanguage = {
+  code: string;
+  column: number | null;
+  isDefault: boolean;
+  locales: string[];
+  tied: number[];
+};
+
+/**
+ * Each code's column, in the order the header first names it: the one of the highest rank, or `null` when
+ * two share that rank (`tied`, which one is the export's would be a guess). `unread` are the columns of a
+ * lower rank, whose texts the chosen column holds.
+ */
+const chooseEarlierColumns = (
+  byCode: ReadonlyMap<string, TEarlierCandidate[]>
+): { languages: TEarlierLanguage[]; unread: number[] } => {
+  const languages: TEarlierLanguage[] = [];
+  const unread: number[] = [];
+  for (const [code, candidates] of byCode) {
+    const top = Math.max(...candidates.map((candidate) => candidate.rank));
+    const best = candidates.filter((candidate) => candidate.rank === top);
+    for (const candidate of candidates) if (candidate.rank !== top) unread.push(candidate.column);
+    languages.push({
+      code,
+      column: best.length === 1 ? best[0].column : null,
+      isDefault: best[0].isDefault,
+      locales: [...new Set(best.flatMap(({ locale }) => (locale === null ? [] : [locale])))],
+      tied: best.length === 1 ? [] : best.map(({ column }) => column),
+    });
+  }
+  return { languages, unread };
+};
+
 /**
  * A 6.2 texts sheet's language columns, from its header row (ENG-7065): the default text's first, then the
  * others, or `null` when no column can be told for the default text. Its meta sheet names no column, so
@@ -161,13 +231,14 @@ const EARLIER_FIRST_LANGUAGE_COLUMN = 3;
  *
  * A code is read from one column only, the one whose header has 6.2's shape: its default marker, else
  * nothing after the code. Another, such as a reviewer's `Deutsch (de) – geprüft` beside the exported
- * `Deutsch (de)`, never writes its texts. When two columns have the same shape, such as a reviewer's
- * `Comments (de)` beside `Deutsch (de)` or a plain copy of a column, neither is read: which one is the
- * export's is a guess. The language is then a survey language no column writes; for the default text,
- * the header names no default column. `(default)` names no language: 6.2 never wrote it, and read as a
- * code it would write over the default text. Each column left unread is returned in `ignored`, by its
- * header and in column order, for the import to report. A code is only checked against the survey's
- * languages when the sheet is applied, so a column naming none of them is reported, never written.
+ * `Deutsch (de)`, never writes its texts: it is returned in `ignored`, by its header and in column
+ * order, for the import to report. When two columns have the same shape, such as a reviewer's
+ * `Comments (de)` beside `Deutsch (de)` or a plain copy of a column, neither is read, since which one is
+ * the export's would be a guess: the language keeps its place with no column, and its headers are
+ * returned in `ambiguous`, so the file still reads as the export it is. `(default)` names no language:
+ * 6.2 never wrote it, and read as a code it would write over the default text, so it is `ignored` too.
+ * A code is only checked against the survey's languages when the sheet is applied, so a column naming
+ * none of them is reported, never written.
  *
  * `locales` are the locales the header says the export was written in, to read its Type cells back:
  * the default marker's, the ones that wrote its `Text` header, or none.
@@ -177,43 +248,22 @@ const EARLIER_FIRST_LANGUAGE_COLUMN = 3;
 export const findEarlierLanguageColumns = (
   header: readonly string[]
 ): {
-  languages: { code: string; column: number }[];
+  languages: { code: string; column: number | null }[];
   ignored: string[];
+  ambiguous: { code: string; headers: string[] }[];
   locales: readonly string[];
 } | null => {
-  // How much a header looks like the export's own: 6.2's default marker, then nothing after the code
-  // (6.2's shape for every other language), then anything else.
-  const rank = ({ isDefault, isBare }: { isDefault: boolean; isBare: boolean }): number => {
-    if (isDefault) return 2;
-    return isBare ? 1 : 0;
-  };
   const textOf = (column: number): string => (header[column] ?? "").trim();
-  type TCandidate = { code: string; column: number; isDefault: boolean; locale: string | null; rank: number };
-  const byCode = new Map<string, TCandidate[]>();
-  const ignoredColumns: number[] = [];
-  for (let column = EARLIER_FIRST_LANGUAGE_COLUMN; column < header.length; column += 1) {
-    const read = readEarlierLanguageHeader(textOf(column));
-    if (!read) continue;
-    // `(default)` names no language: a column claiming the default text that 6.2's own column holds.
-    if (read.code === "default") {
-      ignoredColumns.push(column);
-      continue;
-    }
-    const candidate = { ...read, column, rank: rank(read) };
-    const candidates = byCode.get(read.code);
-    if (candidates) candidates.push(candidate);
-    else byCode.set(read.code, [candidate]);
-  }
-  const columns: TCandidate[] = [];
-  for (const candidates of byCode.values()) {
-    const top = Math.max(...candidates.map((candidate) => candidate.rank));
-    const best = candidates.filter((candidate) => candidate.rank === top);
-    const chosen = best.length === 1 ? best[0] : null;
-    if (chosen) columns.push(chosen);
-    for (const candidate of candidates) if (candidate !== chosen) ignoredColumns.push(candidate.column);
-  }
-  const defaults = columns.filter(({ isDefault }) => isDefault);
-  const others = columns.filter(({ isDefault }) => !isDefault).map(({ code, column }) => ({ code, column }));
+  const { byCode, noLanguage } = readEarlierCandidates(header);
+  const { languages, unread } = chooseEarlierColumns(byCode);
+  const ignoredColumns = [...noLanguage, ...unread];
+  const defaults = languages.filter(({ isDefault }) => isDefault);
+  const others = languages
+    .filter(({ isDefault }) => !isDefault)
+    .map(({ code, column }) => ({ code, column }));
+  const ambiguous = languages
+    .filter(({ tied }) => tied.length > 0)
+    .map(({ code, tied }) => ({ code, headers: tied.map(textOf) }));
   const textLocales = EXCEL_EXPORT_EARLIER_TEXT_HEADERS.get(textOf(EARLIER_FIRST_LANGUAGE_COLUMN));
   const ignored = (): string[] => ignoredColumns.toSorted((a, b) => a - b).map(textOf);
   // 6.2 wrote either the Text header or one default marker, never both: with both, the marker is the
@@ -222,15 +272,18 @@ export const findEarlierLanguageColumns = (
     return {
       languages: [{ code: "default", column: EARLIER_FIRST_LANGUAGE_COLUMN }, ...others],
       ignored: ignored(),
+      ambiguous,
       locales: textLocales,
     };
   }
+  // The marker names one language; two languages marked tell no default text.
   if (defaults.length !== 1) return null;
   const [marked] = defaults;
   if (textLocales) ignoredColumns.push(EARLIER_FIRST_LANGUAGE_COLUMN);
   return {
     languages: [{ code: marked.code, column: marked.column }, ...others],
     ignored: ignored(),
-    locales: marked.locale === null ? [] : [marked.locale],
+    ambiguous,
+    locales: marked.locales,
   };
 };

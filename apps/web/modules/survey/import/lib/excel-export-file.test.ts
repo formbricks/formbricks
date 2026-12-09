@@ -157,6 +157,13 @@ describe("getExcelExportArchiveKind: an export 6.2 wrote, by its header row (ENG
       "Notes (internal) by Anna",
     ]);
     expect(kindOf(earlier(wide))).toBe("export");
+    // A copy of the default column, or a second column for a language: still the export, as the server reads it.
+    expect(kindOf(earlier(withHeader(exported(), (header) => header.toSpliced(4, 0, header[3]))))).toBe(
+      "export"
+    );
+    expect(kindOf(earlier(withHeader(exported(), (header) => header.toSpliced(4, 0, "Comments (de)"))))).toBe(
+      "export"
+    );
   });
 
   test("is any other workbook once the server could not tell the default text's column", () => {

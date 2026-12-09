@@ -5822,6 +5822,7 @@
           "scale_changed": "A skála módosult (korábbi pontszám: {from}, új pontszám: {to}): egy Formbricks-értékelés 3, 4, 5, 6, 7 vagy 10 pontos lehet.",
           "script_dropped": "A szövegből egy szkript eltávolításra került.",
           "sheet_formatting_dropped": "A(z) {row}. sor ({language}) formázást, például félkövér szöveget vagy hivatkozásokat tartalmazott. A szerkesztett szöveg formázás nélküli.",
+          "sheet_language_skipped_ambiguous": "Több oszlop is a(z) {code} nyelvet jelöli ({headers}), ezért egyik sem került beolvasásra. Kérjük, nevezze át vagy törölje az Ön által hozzáadott oszlopot.",
           "sheet_language_skipped_column_missing": "A(z) {code} oszlop nem található, ezért a hozzá tartozó szövegek kimaradtak. Előfordulhat, hogy a fejlécét módosították?",
           "sheet_language_skipped_duplicate": "Egy másik oszlop már tartalmazza azokat a szövegeket, amelyeket a(z) {code} oszlop írna, ezért az kimaradt.",
           "sheet_language_skipped_not_in_survey": "Ez a kérdőív már nem tartalmazza a(z) {code} nyelvet, ezért a hozzá tartozó oszlop kimaradt.",

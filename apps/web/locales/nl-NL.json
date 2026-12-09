@@ -5822,6 +5822,7 @@
           "scale_changed": "De schaal is gewijzigd van {from} naar {to} punten: een Formbricks-beoordeling heeft 3, 4, 5, 6, 7 of 10 punten.",
           "script_dropped": "Er is een script uit de tekst verwijderd.",
           "sheet_formatting_dropped": "Rij {row} ({language}) bevatte opmaak, zoals vet of links. De bewerkte tekst is platte tekst.",
+          "sheet_language_skipped_ambiguous": "Meerdere kolommen geven de taal {code} aan ({headers}), dus geen van deze kolommen is ingelezen. Wijzig de naam van de kolom die je hebt toegevoegd of verwijder deze.",
           "sheet_language_skipped_column_missing": "De kolom {code} is niet gevonden, dus de bijbehorende teksten zijn weggelaten. Is de kolomkop gewijzigd?",
           "sheet_language_skipped_duplicate": "Een andere kolom bevat al de teksten die de kolom {code} zou schrijven, dus deze is weggelaten.",
           "sheet_language_skipped_not_in_survey": "Deze vragenlijst heeft de taal {code} niet meer, dus de kolom is weggelaten.",

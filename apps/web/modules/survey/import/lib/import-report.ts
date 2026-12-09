@@ -181,6 +181,11 @@ const ISSUE_MESSAGES: Record<
         return t("workspace.surveys.import.issues.sheet_language_skipped_not_in_survey", { code });
       case "duplicate":
         return t("workspace.surveys.import.issues.sheet_language_skipped_duplicate", { code });
+      case "ambiguous":
+        return t("workspace.surveys.import.issues.sheet_language_skipped_ambiguous", {
+          code,
+          headers: param(issue, "headers"),
+        });
       default:
         return t("workspace.surveys.import.issues.sheet_language_skipped_column_missing", { code });
     }

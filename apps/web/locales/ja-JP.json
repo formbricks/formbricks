@@ -5822,6 +5822,7 @@
           "scale_changed": "スケールが{from}段階から{to}段階に変更されました。Formbricksの評価は3、4、5、6、7、10段階のいずれかです。",
           "script_dropped": "テキストからスクリプトが削除されました。",
           "sheet_formatting_dropped": "{row}行目({language})に、太字やリンクなどの書式が設定されていました。編集後のテキストはプレーンテキストになります。",
+          "sheet_language_skipped_ambiguous": "言語 {code} を指定する列が複数あるため（{headers}）、どの列も読み込まれませんでした。追加した列の名前を変更するか、その列を削除してください。",
           "sheet_language_skipped_column_missing": "{code}の列が見つからなかったため、その言語のテキストは除外されました。ヘッダーを変更していませんか?",
           "sheet_language_skipped_duplicate": "{code}列が書き込むはずのテキストは、すでに別の列に含まれているため、この列はスキップされました。",
           "sheet_language_skipped_not_in_survey": "このアンケートには言語{code}が存在しなくなったため、その列は除外されました。",

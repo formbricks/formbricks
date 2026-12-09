@@ -5822,6 +5822,7 @@
           "scale_changed": "Skalan ändrades från {from} till {to} poäng: ett betyg i Formbricks har 3, 4, 5, 6, 7 eller 10.",
           "script_dropped": "Ett skript har tagits bort från texten.",
           "sheet_formatting_dropped": "Rad {row} ({language}) hade formatering, till exempel fetstil eller länkar. Den redigerade texten är oformaterad.",
+          "sheet_language_skipped_ambiguous": "Flera kolumner anger språket {code} ({headers}), så ingen av dem lästes in. Byt namn på eller ta bort kolumnen du lade till.",
           "sheet_language_skipped_column_missing": "Kolumnen {code} hittades inte, så dess texter utelämnades. Har rubriken ändrats?",
           "sheet_language_skipped_duplicate": "En annan kolumn innehåller redan de texter som kolumnen {code} skulle ha skrivit, så den utelämnades.",
           "sheet_language_skipped_not_in_survey": "Den här enkäten har inte längre språket {code}, så dess kolumn utelämnades.",

@@ -270,25 +270,40 @@ describe("applyExcelExport: an export 6.2 wrote (format 1, ENG-7065)", () => {
 
     expect(applied.survey.blocks).toEqual(SURVEY.blocks);
     expect(JSON.stringify(applied.survey)).not.toContain("Check the wording");
-    expect(applied.issues).toEqual(
-      expect.arrayContaining([
-        {
-          code: "sheet_language_skipped",
-          severity: "warning",
-          params: { code: "Comments (de)", cause: "duplicate" },
-        },
-        {
-          code: "sheet_language_skipped",
-          severity: "warning",
-          params: { code: "German (de)", cause: "duplicate" },
-        },
-        {
-          code: "sheet_language_skipped",
-          severity: "warning",
-          params: { code: "de", cause: "column_missing" },
-        },
-      ])
+    // One line names both headers; the language is not also reported as having no column.
+    expect(applied.issues.filter(({ code }) => code === "sheet_language_skipped")).toEqual([
+      {
+        code: "sheet_language_skipped",
+        severity: "warning",
+        params: { code: "de", cause: "ambiguous", headers: "Comments (de) · German (de)" },
+      },
+    ]);
+  });
+
+  test("still applies an export whose default column a reviewer copied, writing neither copy", async () => {
+    const applied = await importSheet(
+      (rows) =>
+        rows.map((row, index) => [
+          ...row.slice(0, DE),
+          index === 0 ? row[DE - 1] : "A rewrite",
+          ...row.slice(DE),
+        ]),
+      { bytes: earlier() }
     );
+
+    expect(applied.survey.blocks).toEqual(SURVEY.blocks);
+    expect(JSON.stringify(applied.survey)).not.toContain("A rewrite");
+    expect(applied.issues.filter(({ code }) => code === "sheet_language_skipped")).toEqual([
+      {
+        code: "sheet_language_skipped",
+        severity: "warning",
+        params: {
+          code: "en",
+          cause: "ambiguous",
+          headers: "English (en) — default · English (en) — default",
+        },
+      },
+    ]);
   });
 
   test("reports a language whose column lost its code, rather than dropping its edits silently", async () => {

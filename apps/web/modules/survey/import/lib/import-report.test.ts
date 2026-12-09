@@ -153,6 +153,19 @@ describe("getSurveyImportIssueLine", () => {
     ).toBe(line);
   });
 
+  test("names every header of a language more than one column names", () => {
+    expect(
+      getSurveyImportIssueLine(
+        {
+          code: "sheet_language_skipped",
+          severity: "warning",
+          params: { code: "de", cause: "ambiguous", headers: "Comments (de) · German (de)" },
+        },
+        t
+      )
+    ).toBe('sheet_language_skipped_ambiguous {"code":"de","headers":"Comments (de) · German (de)"}');
+  });
+
   test("passes both names of a renamed field", () => {
     expect(
       getSurveyImportIssueLine(

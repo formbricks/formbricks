@@ -5822,6 +5822,7 @@
           "scale_changed": "评分范围已从 {from} 分制变为 {to} 分制:Formbricks 的评分支持 3、4、5、6、7 或 10 分制。",
           "script_dropped": "文本中的一段脚本已被移除。",
           "sheet_formatting_dropped": "第 {row} 行（{language}）包含加粗或链接等格式，编辑后的文本将变为纯文本。",
+          "sheet_language_skipped_ambiguous": "有多列指定了语言 {code}（{headers}），因此这些列均未被读取。请重命名或删除你添加的列。",
           "sheet_language_skipped_column_missing": "未找到 {code} 列，因此该列的文本已被忽略。是不是修改了它的表头？",
           "sheet_language_skipped_duplicate": "已有另一列包含了 {code} 列要写入的文本,因此该列已被跳过。",
           "sheet_language_skipped_not_in_survey": "此问卷已不再包含语言 {code}，因此该列已被忽略。",

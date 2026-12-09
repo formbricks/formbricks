@@ -5822,6 +5822,7 @@
           "scale_changed": "Scala s-a schimbat de la {from} la {to} puncte: o evaluare Formbricks are 3, 4, 5, 6, 7 sau 10.",
           "script_dropped": "Un script a fost eliminat din text.",
           "sheet_formatting_dropped": "Rândul {row} ({language}) avea formatare, de exemplu text aldin sau linkuri. Textul editat este simplu.",
+          "sheet_language_skipped_ambiguous": "Mai multe coloane indică limba {code} ({headers}), așa că niciuna dintre ele nu a fost citită. Redenumește sau șterge coloana pe care ai adăugat-o.",
           "sheet_language_skipped_column_missing": "Coloana {code} nu a fost găsită, așa că textele ei au fost omise. Poate i s-a modificat antetul?",
           "sheet_language_skipped_duplicate": "O altă coloană conține deja textele pe care le-ar scrie coloana {code}, așa că a fost omisă.",
           "sheet_language_skipped_not_in_survey": "Acest sondaj nu mai are limba {code}, așa că am omis coloana ei.",

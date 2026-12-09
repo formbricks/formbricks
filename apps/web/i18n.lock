@@ -5620,6 +5620,7 @@ checksums:
     workspace/surveys/import/issues/scale_changed: 5485ad02852c383d9cdc67377a2dbfe2
     workspace/surveys/import/issues/script_dropped: ad92cd87ee93e38e927c6709ae55dc44
     workspace/surveys/import/issues/sheet_formatting_dropped: d465920c12e566072c9539ff79a8a120
+    workspace/surveys/import/issues/sheet_language_skipped_ambiguous: b9e0eadd294f2db948b6678bb4735f37
     workspace/surveys/import/issues/sheet_language_skipped_column_missing: 4adb48686ad70122e0fac2035939183d
     workspace/surveys/import/issues/sheet_language_skipped_duplicate: d57a5d030d4190001a0944496e68dc6b
     workspace/surveys/import/issues/sheet_language_skipped_not_in_survey: 0c3a6b4f4a029b89dc397e8230aa80d7

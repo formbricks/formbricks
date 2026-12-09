@@ -72,7 +72,8 @@ const readExcelExportOf = (
     return { surveyId, reading: readOrRefusal(() => ({ read: excelExportFromBook(book) })) };
   } catch (error) {
     // A meta sheet of another format or past the sheet limits, a texts sheet without its key column, or a
-    // 6.2 header row that tells no default text column: an ordinary spreadsheet, as far as the document import can read it.
+    // 6.2 header row that tells no default text column: an ordinary spreadsheet, as far as the document
+    // import can read it.
     if (error instanceof ExcelExportNotRecognizedError || toSurveyImportRefusal(error)) return null;
     throw error;
   }

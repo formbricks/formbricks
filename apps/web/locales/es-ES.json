@@ -5822,6 +5822,7 @@
           "scale_changed": "La escala ha cambiado de {from} a {to} puntos: una valoración de Formbricks puede tener 3, 4, 5, 6, 7 o 10.",
           "script_dropped": "Se ha eliminado un script del texto.",
           "sheet_formatting_dropped": "La fila {row} ({language}) tenía formato, como negrita o enlaces. El texto editado es texto sin formato.",
+          "sheet_language_skipped_ambiguous": "Hay más de una columna que indica el idioma {code} ({headers}), así que no se ha leído ninguna de ellas. Cambia el nombre de la columna que has añadido o elimínala.",
           "sheet_language_skipped_column_missing": "No se encontró la columna {code}, así que se omitieron sus textos. ¿Se cambió su encabezado?",
           "sheet_language_skipped_duplicate": "Otra columna ya contiene los textos que escribiría la columna {code}, así que se ha omitido.",
           "sheet_language_skipped_not_in_survey": "Esta encuesta ya no tiene el idioma {code}, así que se omitió su columna.",

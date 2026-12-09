@@ -5822,6 +5822,7 @@
           "scale_changed": "The scale changed from {from} to {to} points: a Formbricks rating has 3, 4, 5, 6, 7 or 10.",
           "script_dropped": "A script was removed from the text.",
           "sheet_formatting_dropped": "Row {row} ({language}) had formatting, such as bold or links. The edited text is plain.",
+          "sheet_language_skipped_ambiguous": "More than one column names the language {code} ({headers}), so none of them was read. Rename or delete the column you added.",
           "sheet_language_skipped_column_missing": "The {code} column was not found, so its texts were left out. Was its header changed?",
           "sheet_language_skipped_duplicate": "Another column already holds the texts the {code} column would write, so it was left out.",
           "sheet_language_skipped_not_in_survey": "This survey no longer has the language {code}, so its column was left out.",
