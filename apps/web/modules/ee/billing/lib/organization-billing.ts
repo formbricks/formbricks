@@ -10,7 +10,6 @@ import {
   type TCloudBillingPlan,
   type TOrganizationBilling,
   type TOrganizationStripeBilling,
-  type TOrganizationStripeExtraWorkspaces,
   type TOrganizationStripePendingChange,
   type TOrganizationStripeSubscriptionStatus,
 } from "@formbricks/types/organizations";
@@ -25,19 +24,21 @@ import { CLOUD_FREE_PLAN_LIMITS } from "./cloud-plan";
 import { buildFreeTrialEndParams, getFreeTrialEndUnix, hasFreeTrialFallback } from "./free-trial-end";
 import {
   type TSellableCloudPlan,
+  getBasePriceFromSubscription,
   getCatalogItemForPlan,
   getCatalogItemsForPlan,
   getExtraWorkspaceQuantity,
   getIntervalFromPrice,
-  getPriceKindFromPrice,
+  getPendingPlanChangeFromSchedule,
+  resolveCloudPlanFromSubscription,
+  resolveExtraWorkspaces,
 } from "./stripe-billing-catalog";
 import { stripeClient } from "./stripe-client";
 import {
   CLOUD_PLAN_LEVEL,
   CURRENT_CLOUD_CATALOG,
-  type TCloudPlanIdentity,
   type TCloudStripePlan,
-  getCloudPlanIdentityFromPrice,
+  classifyCloudPlanSwitch,
   getCloudPlanIdentityFromProduct,
 } from "./stripe-plan";
 import {
@@ -299,31 +300,6 @@ const hydratePrices = async <
   });
 };
 
-const getBasePriceFromSubscription = (
-  subscription: {
-    items: {
-      data: Array<{
-        id?: string;
-        price: Stripe.Price;
-      }>;
-    };
-  } | null
-): Stripe.Price | null => {
-  if (!subscription) {
-    return null;
-  }
-
-  return (
-    // Legacy plans included: their base price still tells the interval.
-    subscription.items.data.find((item) => {
-      const { plan } = getCloudPlanIdentityFromPrice(item.price);
-      const kind = getPriceKindFromPrice(item.price);
-
-      return plan !== "unknown" && kind === "base";
-    })?.price ?? null
-  );
-};
-
 export const resolveSubscriptionInterval = (
   subscription: Awaited<ReturnType<typeof resolveCurrentSubscription>>
 ): TCloudBillingInterval | null => {
@@ -389,60 +365,6 @@ export const getNextSchedulePhase = async (
 
 type TNextSchedulePhase = Awaited<ReturnType<typeof getNextSchedulePhase>>;
 
-const getPendingPlanChangeFromSchedule = (
-  subscription: Awaited<ReturnType<typeof resolveCurrentSubscription>>,
-  nextPhase: TNextSchedulePhase
-): TOrganizationStripePendingChange | null => {
-  if (!nextPhase) {
-    return null;
-  }
-
-  const basePrice =
-    nextPhase.items.find((item) => getPriceKindFromPrice(item.price) === "base")?.price ?? null;
-
-  // A next phase on the same base price changes only the number of extra workspaces (ENG-7576): that is
-  // no plan change.
-  if (basePrice && basePrice.id === getBasePriceFromSubscription(subscription)?.id) {
-    return null;
-  }
-  // A schedule made before the Q4_26 catalog can still move between legacy plans (Scale to the old Pro).
-  const { plan: targetPlan } = getCloudPlanIdentityFromPrice(basePrice);
-
-  if (targetPlan === "custom" || targetPlan === "unknown") {
-    return null;
-  }
-
-  return {
-    type: "plan_change",
-    targetPlan,
-    targetInterval: getIntervalFromPrice(basePrice),
-    effectiveAt: new Date(nextPhase.startDate * 1000).toISOString(),
-  };
-};
-
-/**
- * The extra workspaces on the subscription, and a different number the schedule moves to at the renewal
- * (a lowered quantity waits for it). A move to another plan is a plan change, not a scheduled quantity.
- */
-const resolveExtraWorkspaces = (
-  subscription: Awaited<ReturnType<typeof resolveCurrentSubscription>>,
-  nextPhase: TNextSchedulePhase,
-  pendingChange: TOrganizationStripePendingChange | null
-): TOrganizationStripeExtraWorkspaces => {
-  const quantity = subscription ? getExtraWorkspaceQuantity(subscription.items.data) : 0;
-  const scheduledQuantity = nextPhase && !pendingChange ? getExtraWorkspaceQuantity(nextPhase.items) : null;
-
-  if (nextPhase && scheduledQuantity !== null && scheduledQuantity !== quantity) {
-    return {
-      quantity,
-      scheduledQuantity,
-      scheduledAt: new Date(nextPhase.startDate * 1000).toISOString(),
-    };
-  }
-
-  return { quantity, scheduledQuantity: null, scheduledAt: null };
-};
-
 const getSubscriptionTopPlanLevel = (
   subscription: {
     items: {
@@ -492,30 +414,6 @@ export const resolveCurrentSubscription = async (customerId: string) => {
 
   return preferred ?? null;
 };
-
-/**
- * The plan of the subscription and its catalog: the item of the highest plan level decides (the add-on and
- * metered items of a plan carry the plan's own tags). Without a subscription the organization is on Free.
- */
-export const resolveCloudPlanFromSubscription = (
-  subscription: Awaited<ReturnType<typeof resolveCurrentSubscription>>
-): TCloudPlanIdentity => {
-  if (!subscription) return { plan: "free", catalog: CURRENT_CLOUD_CATALOG };
-
-  let resolved: TCloudPlanIdentity = { plan: "unknown", catalog: null };
-
-  for (const item of subscription.items.data) {
-    const identity = getCloudPlanIdentityFromProduct(item.price.product);
-    if (CLOUD_PLAN_LEVEL[identity.plan] > CLOUD_PLAN_LEVEL[resolved.plan]) {
-      resolved = identity;
-    }
-  }
-
-  return resolved;
-};
-
-const isLegacyCloudPlanIdentity = ({ plan, catalog }: TCloudPlanIdentity): boolean =>
-  catalog !== CURRENT_CLOUD_CATALOG && (plan === "hobby" || plan === "pro" || plan === "scale");
 
 const resolveSubscriptionStatus = (
   subscription: Awaited<ReturnType<typeof resolveCurrentSubscription>>
@@ -1710,37 +1608,6 @@ const settlePendingReplacements = async (input: {
   }
   await Promise.all(stale.map((replacement) => client.subscriptions.cancel(replacement.id)));
   return null;
-};
-
-/**
- * How a switch from the current plan to a plan of the current catalog applies.
- * - Custom and unknown plans skip the tier hierarchy: any switch off them applies immediately.
- * - Legacy Hobby reads as Free, so choosing Free keeps it (and its own limits): nothing changes.
- * - Another legacy plan moving to Pro at its own level or above (old Pro to Pro) applies immediately; a
- *   lower target (Scale to Pro, old Pro to Free) waits for the end of the period like any downgrade.
- */
-const classifyCloudPlanSwitch = (
-  current: TCloudPlanIdentity,
-  currentInterval: TCloudBillingInterval | null,
-  targetPlan: TSellableCloudPlan,
-  targetInterval: TCloudBillingInterval
-): { isImmediateUpgrade: boolean; isSameSelection: boolean } => {
-  const isLegacy = isLegacyCloudPlanIdentity(current);
-  const isNonStandardCurrentPlan = current.plan === "custom" || current.plan === "unknown";
-  const targetLevel = CLOUD_PLAN_LEVEL[targetPlan];
-  const currentLevel = CLOUD_PLAN_LEVEL[current.plan];
-
-  const isSameSelection =
-    (current.plan === "hobby" && targetPlan === "free") ||
-    (!isLegacy &&
-      current.plan === targetPlan &&
-      (targetPlan === "free" || currentInterval === targetInterval));
-
-  return {
-    isImmediateUpgrade:
-      isNonStandardCurrentPlan || targetLevel > currentLevel || (isLegacy && targetLevel === currentLevel),
-    isSameSelection,
-  };
 };
 
 export const switchOrganizationToCloudPlan = async (input: {

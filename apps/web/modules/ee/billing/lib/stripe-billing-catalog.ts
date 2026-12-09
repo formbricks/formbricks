@@ -3,13 +3,24 @@ import { cache as reactCache } from "react";
 import Stripe from "stripe";
 import { createCacheKey } from "@formbricks/cache";
 import { logger } from "@formbricks/logger";
-import type { TCloudBillingCatalog, TCloudBillingInterval } from "@formbricks/types/organizations";
+import type {
+  TCloudBillingCatalog,
+  TCloudBillingInterval,
+  TOrganizationStripeExtraWorkspaces,
+  TOrganizationStripePendingChange,
+} from "@formbricks/types/organizations";
 import { cache } from "@/lib/cache";
 import { env } from "@/lib/env";
 import { hashString } from "@/lib/hash-string";
 import { type TResponsePricingTier, mapStripeTiersToResponsePricingTiers } from "./response-pricing-tiers";
 import { stripeClient } from "./stripe-client";
-import { CURRENT_CLOUD_CATALOG } from "./stripe-plan";
+import {
+  CLOUD_PLAN_LEVEL,
+  CURRENT_CLOUD_CATALOG,
+  type TCloudPlanIdentity,
+  getCloudPlanIdentityFromPrice,
+  getCloudPlanIdentityFromProduct,
+} from "./stripe-plan";
 
 /**
  * The plans the app sells: Free and Pro of the current catalog (ENG-7848, E8). They are read from
@@ -586,3 +597,110 @@ export const getExtraWorkspaceQuantity = (
   items: ReadonlyArray<{ price: Stripe.Price; quantity?: number | null }>
 ): number =>
   items.reduce((total, item) => total + (isExtraWorkspacePrice(item.price) ? (item.quantity ?? 0) : 0), 0);
+
+/**
+ * The extra workspaces on the subscription, and a different number the schedule moves to at the renewal
+ * (a lowered quantity waits for it). A move to another plan is a plan change, not a scheduled quantity.
+ */
+export const resolveExtraWorkspaces = (
+  subscription: { items: { data: ReadonlyArray<{ price: Stripe.Price; quantity?: number | null }> } } | null,
+  nextPhase: {
+    startDate: number;
+    items: ReadonlyArray<{ price: Stripe.Price; quantity?: number | null }>;
+  } | null,
+  pendingChange: TOrganizationStripePendingChange | null
+): TOrganizationStripeExtraWorkspaces => {
+  const quantity = subscription ? getExtraWorkspaceQuantity(subscription.items.data) : 0;
+  const scheduledQuantity = nextPhase && !pendingChange ? getExtraWorkspaceQuantity(nextPhase.items) : null;
+
+  if (nextPhase && scheduledQuantity !== null && scheduledQuantity !== quantity) {
+    return {
+      quantity,
+      scheduledQuantity,
+      scheduledAt: new Date(nextPhase.startDate * 1000).toISOString(),
+    };
+  }
+
+  return { quantity, scheduledQuantity: null, scheduledAt: null };
+};
+
+/** The base price of a subscription, legacy plans included, or null without one. */
+export const getBasePriceFromSubscription = (
+  subscription: {
+    items: {
+      data: Array<{
+        id?: string;
+        price: Stripe.Price;
+      }>;
+    };
+  } | null
+): Stripe.Price | null => {
+  if (!subscription) {
+    return null;
+  }
+
+  return (
+    // Legacy plans included: their base price still tells the interval.
+    subscription.items.data.find((item) => {
+      const { plan } = getCloudPlanIdentityFromPrice(item.price);
+      const kind = getPriceKindFromPrice(item.price);
+
+      return plan !== "unknown" && kind === "base";
+    })?.price ?? null
+  );
+};
+
+/** The plan change a subscription's schedule moves to at its next phase, or null when it moves to none. */
+export const getPendingPlanChangeFromSchedule = (
+  subscription: Parameters<typeof getBasePriceFromSubscription>[0],
+  nextPhase: { startDate: number; items: ReadonlyArray<{ price: Stripe.Price }> } | null
+): TOrganizationStripePendingChange | null => {
+  if (!nextPhase) {
+    return null;
+  }
+
+  const basePrice =
+    nextPhase.items.find((item) => getPriceKindFromPrice(item.price) === "base")?.price ?? null;
+
+  // A next phase on the same base price changes only the number of extra workspaces (ENG-7576): that is
+  // no plan change.
+  if (basePrice && basePrice.id === getBasePriceFromSubscription(subscription)?.id) {
+    return null;
+  }
+  // A schedule made before the Q4_26 catalog can still move between legacy plans (Scale to the old Pro).
+  const { plan: targetPlan } = getCloudPlanIdentityFromPrice(basePrice);
+
+  if (targetPlan === "custom" || targetPlan === "unknown") {
+    return null;
+  }
+
+  return {
+    type: "plan_change",
+    targetPlan,
+    targetInterval: getIntervalFromPrice(basePrice),
+    effectiveAt: new Date(nextPhase.startDate * 1000).toISOString(),
+  };
+};
+
+/**
+ * The plan of the subscription and its catalog: the item of the highest plan level decides (the add-on and
+ * metered items of a plan carry the plan's own tags). Without a subscription the organization is on Free.
+ */
+export const resolveCloudPlanFromSubscription = (
+  subscription: {
+    items: { data: ReadonlyArray<{ price: { product: string | Stripe.Product | Stripe.DeletedProduct } }> };
+  } | null
+): TCloudPlanIdentity => {
+  if (!subscription) return { plan: "free", catalog: CURRENT_CLOUD_CATALOG };
+
+  let resolved: TCloudPlanIdentity = { plan: "unknown", catalog: null };
+
+  for (const item of subscription.items.data) {
+    const identity = getCloudPlanIdentityFromProduct(item.price.product);
+    if (CLOUD_PLAN_LEVEL[identity.plan] > CLOUD_PLAN_LEVEL[resolved.plan]) {
+      resolved = identity;
+    }
+  }
+
+  return resolved;
+};

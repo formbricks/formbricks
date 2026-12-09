@@ -12,7 +12,6 @@ import {
   listAllActiveEntitlements,
   mapSubscriptionItemsToScheduleItems,
   parseEntitlementLimit,
-  resolveCloudPlanFromSubscription,
   type resolveCurrentSubscription,
   resolvePendingPlanChange,
   resolveSubscriptionInterval,
@@ -23,6 +22,7 @@ import {
   getCatalogItemForPlan,
   getExtraWorkspaceQuantity,
   isExtraWorkspacePrice,
+  resolveCloudPlanFromSubscription,
 } from "./stripe-billing-catalog";
 import { stripeClient } from "./stripe-client";
 import {
