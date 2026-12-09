@@ -1457,6 +1457,44 @@ describe("organization-billing", () => {
       );
     });
 
+    test("a refused addition puts back the lower number scheduled for the renewal", async () => {
+      givenSubscription({ schedule: "sched_existing" }, 2);
+      mocks.subscriptionSchedulesRetrieve.mockResolvedValue({
+        id: "sched_existing",
+        current_phase: { start_date: 1739923200, end_date: 1742515200 },
+        phases: [
+          {
+            start_date: 1742515200,
+            end_date: 1745193600,
+            items: [
+              { price: "price_pro_monthly", quantity: 1 },
+              { price: "price_pro_workspaces_monthly", quantity: 1 },
+            ],
+          },
+        ],
+      });
+      mocks.subscriptionsUpdate.mockRejectedValue(
+        Object.assign(new Error("Your card was declined."), {
+          type: "StripeCardError",
+          code: "card_declined",
+          decline_code: "generic_decline",
+        })
+      );
+
+      await expect(change(3, 2)).rejects.toThrow("card_declined");
+
+      expect(mocks.subscriptionSchedulesRelease).toHaveBeenCalled();
+      expect(mocks.subscriptionSchedulesCreate).toHaveBeenCalledWith(
+        { from_subscription: "sub_1" },
+        { idempotencyKey: "extra-workspaces:org_1:key:restore:create-schedule" }
+      );
+      const phases = mocks.subscriptionSchedulesUpdate.mock.calls[0][1].phases;
+      expect(phases[1].items).toEqual([
+        { price: "price_pro_monthly", quantity: 1 },
+        { price: "price_pro_workspaces_monthly", quantity: 1 },
+      ]);
+    });
+
     test("keeping the current number undoes a lower number scheduled for the renewal", async () => {
       givenSubscription({ schedule: "sched_existing" }, 2);
       mocks.subscriptionSchedulesRetrieve.mockResolvedValue({

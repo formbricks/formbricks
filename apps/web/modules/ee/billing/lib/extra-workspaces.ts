@@ -1,4 +1,5 @@
 import "server-only";
+import { logger } from "@formbricks/logger";
 import { OperationNotAllowedError } from "@formbricks/types/errors";
 import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import {
@@ -61,6 +62,44 @@ const releaseSubscriptionSchedule = async (
 
 /** Adds extra workspaces now: Stripe charges the rest of the current period pro rata, then every invoice. */
 const addExtraWorkspacesNow = async (input: {
+  organizationId: string;
+  subscription: NonNullable<Awaited<ReturnType<typeof resolveCurrentSubscription>>>;
+  customerId: string;
+  workspacePriceId: string;
+  quantity: number;
+  /** The lower number scheduled for the renewal, if any: put back when the addition fails. */
+  scheduledQuantity: number | null;
+  idempotencyKey?: string;
+}): Promise<void> => {
+  const { organizationId, subscription, scheduledQuantity, idempotencyKey } = input;
+  if (!stripeClient) return;
+
+  // A lower number scheduled for the renewal is dropped: the schedule would undo this addition.
+  await releaseSubscriptionSchedule(subscription, idempotencyKey);
+
+  try {
+    await updateExtraWorkspaceQuantity(input);
+  } catch (error) {
+    // The addition failed (a refused card), so the subscription still has its old number: put back the
+    // lower number the release dropped, or it would silently stay at the old one after the renewal.
+    if (subscription.schedule && scheduledQuantity !== null) {
+      await lowerExtraWorkspacesAtRenewal({
+        organizationId,
+        subscription: { ...subscription, schedule: null },
+        quantity: scheduledQuantity,
+        idempotencyKey: idempotencyKey ? `${idempotencyKey}:restore` : undefined,
+      }).catch((restoreError: unknown) => {
+        logger.error(
+          { error: restoreError, organizationId, subscriptionId: subscription.id },
+          "Could not put back the scheduled extra-workspace reduction after a failed addition"
+        );
+      });
+    }
+    throw error;
+  }
+};
+
+const updateExtraWorkspaceQuantity = async (input: {
   subscription: NonNullable<Awaited<ReturnType<typeof resolveCurrentSubscription>>>;
   customerId: string;
   workspacePriceId: string;
@@ -69,9 +108,6 @@ const addExtraWorkspacesNow = async (input: {
 }): Promise<void> => {
   const { subscription, customerId, workspacePriceId, quantity, idempotencyKey } = input;
   if (!stripeClient) return;
-
-  // A lower number scheduled for the renewal is dropped: the schedule would undo this addition.
-  await releaseSubscriptionSchedule(subscription, idempotencyKey);
 
   const automaticTax = await getMissingAutomaticTax(subscription, customerId);
   if (automaticTax) {
@@ -193,7 +229,8 @@ export const changeExtraWorkspaces = async (input: {
     throw new OperationNotAllowedError(EXTRA_WORKSPACES_NOT_AVAILABLE_ERROR_CODE);
   }
 
-  if (resolvePendingPlanChange(subscription, await getNextSchedulePhase(subscription))) {
+  const nextPhase = await getNextSchedulePhase(subscription);
+  if (resolvePendingPlanChange(subscription, nextPhase)) {
     throw new OperationNotAllowedError(PLAN_CHANGE_PENDING_ERROR_CODE);
   }
 
@@ -221,7 +258,9 @@ export const changeExtraWorkspaces = async (input: {
       throw new OperationNotAllowedError(change.reason);
     case "add":
       await addExtraWorkspacesNow({
+        organizationId,
         subscription,
+        scheduledQuantity: nextPhase ? getExtraWorkspaceQuantity(nextPhase.items) : null,
         customerId,
         workspacePriceId: workspacePrice.id,
         quantity,
