@@ -2,6 +2,7 @@ import { Prisma } from "@formbricks/database/prisma";
 import { DatabaseError } from "@formbricks/types/errors";
 import { TIntegration, TIntegrationItem } from "@formbricks/types/integration";
 import { TIntegrationSlackCredential } from "@formbricks/types/integration/slack";
+import { isRecord } from "@formbricks/types/surveys/earlier-labels";
 import { SLACK_MESSAGE_LIMIT } from "../constants";
 import { deleteIntegration, getIntegrationByType } from "../integration/service";
 import { truncateText } from "../utils/strings";
@@ -25,13 +26,17 @@ const readSlackResponse = async (request: Promise<Response>): Promise<Record<str
   if (!response.ok) {
     throw new SlackApiError(`http_${response.status}`);
   }
+  let body: unknown;
   try {
-    const body: Record<string, unknown> = await response.json();
-    return body;
+    body = await response.json();
   } catch (error) {
     // The deadline also covers reading the body, so a stalled body is a timeout, not a bad answer.
     throw new SlackApiError(isTimeout(error) ? "timeout" : "invalid_response", { cause: error });
   }
+  if (!isRecord(body)) {
+    throw new SlackApiError("invalid_response");
+  }
+  return body;
 };
 
 export const fetchChannels = async (slackIntegration: TIntegration): Promise<TIntegrationItem[]> => {
