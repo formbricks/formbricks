@@ -5,6 +5,16 @@ import { zFeedbackRecordTopicAssignments } from "@formbricks/api-v3-schemas";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { DatabaseError } from "@formbricks/types/errors";
+import {
+  getV3TaxonomyNodeRecordCounts,
+  getV3TaxonomyNodeRecords,
+  getV3TaxonomyRun,
+  getV3TaxonomyState,
+  listV3TaxonomyFields,
+  removeV3TaxonomyNode,
+  renameV3TaxonomyNode,
+  triggerV3TaxonomyRun,
+} from "@/app/api/v3/unify-feedback/taxonomy/lib/operations";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { startHubIntegrationReceiver } from "@/integration/hub-receiver";
 import { resetDb } from "@/integration/reset-db";
@@ -401,3 +411,73 @@ test.each([404, 502, 503])("upstream %s remains generic at actual public HTTP ro
   expect(response.headers.get("content-type")).toContain("application/problem+json");
   expect(await response.text()).not.toContain("private-upstream-record-dataset-secret");
 });
+
+test.each(["license", "datasets", "topics"])(
+  "legacy taxonomy operations cannot bypass the revoked %s boundary",
+  async (boundary) => {
+    const f = await fixture();
+    if (boundary === "license") license.active = false;
+    if (boundary === "datasets") license.datasets = false;
+    if (boundary === "topics") license.topics = false;
+    const requests = await receiver({ data: [] });
+    const params = { ...f.params, directoryId: f.dataset.id };
+    const runId = randomUUID(),
+      nodeId = randomUUID();
+    const responses = [
+      await listV3TaxonomyFields(params),
+      await getV3TaxonomyState({ ...params, scopeType: "directory" }),
+      await getV3TaxonomyRun({ ...params, runId }),
+      await getV3TaxonomyNodeRecordCounts({ ...params, runId }),
+      await triggerV3TaxonomyRun({ ...params, scopeType: "directory" }),
+      await getV3TaxonomyNodeRecords({ ...params, nodeId, limit: 1 }),
+      await renameV3TaxonomyNode({ ...params, nodeId, label: "Access" }),
+      await removeV3TaxonomyNode({ ...params, nodeId }),
+    ];
+    expect(responses.map((response) => response.status)).toEqual([403, 403, 403, 403, 403, 403, 403, 403]);
+    expect(requests).toHaveLength(0);
+  }
+);
+
+test.each(["read", "readWrite", "manage"] as const)(
+  "legacy topic edits require assigned-workspace manage rather than %s",
+  async (permission) => {
+    const f = await fixture();
+    await prisma.membership.update({
+      where: { userId_organizationId: { userId: f.user.id, organizationId: f.organization.id } },
+      data: { role: "member" },
+    });
+    const team = await prisma.team.create({
+      data: { organizationId: f.organization.id, name: "Topic editors" },
+    });
+    await prisma.teamUser.create({ data: { teamId: team.id, userId: f.user.id, role: "contributor" } });
+    await prisma.workspaceTeam.create({ data: { teamId: team.id, workspaceId: f.workspace.id, permission } });
+    await synchronizeAuthzedIntegrationFixture();
+    const node = {
+      id: randomUUID(),
+      run_id: randomUUID(),
+      node_type: "leaf",
+      label: "Access",
+      level: 1,
+      sort_order: 0,
+      created_at: "2026-01-01T00:00:00.000Z",
+      updated_at: "2026-01-01T00:00:00.000Z",
+    };
+    const hub = await startHubIntegrationReceiver(node);
+    cleanups.push(hub.close);
+    const params = { ...f.params, directoryId: f.dataset.id, nodeId: node.id, label: node.label };
+    const response = await renameV3TaxonomyNode(params);
+    expect(response.status).toBe(permission === "manage" ? 200 : 403);
+    if (permission === "manage") {
+      expect((await response.json()).data).toEqual(node);
+      await prisma.workspaceTeam.update({
+        where: { workspaceId_teamId: { teamId: team.id, workspaceId: f.workspace.id } },
+        data: { permission: "read" },
+      });
+      await synchronizeAuthzedIntegrationFixture();
+      expect((await renameV3TaxonomyNode(params)).status).toBe(403);
+      expect(hub.requests).toHaveLength(1);
+    } else {
+      expect(hub.requests).toHaveLength(0);
+    }
+  }
+);

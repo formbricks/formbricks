@@ -7,6 +7,7 @@ import type { V3WorkspaceContext } from "@/app/api/v3/lib/workspace-context";
 import { can } from "@/lib/authorization";
 import { getFeedbackDirectoryAssignmentAuthorizationAction } from "@/lib/authorization/permission-action";
 import type { TTeamPermission } from "@/modules/ee/teams/workspace-teams/types/team";
+import { getIsTopicLabelingEnabled } from "@/modules/ee/unify-feedback/topics-subtopics/lib/entitlement";
 
 /**
  * Authorize a Unify Feedback taxonomy request against a workspace + feedback directory.
@@ -51,20 +52,21 @@ export async function requireUnifyDirectoryAccess(
     return problemForbidden(requestId, "You are not authorized to access this resource", instance);
   }
 
+  if (!(await getIsTopicLabelingEnabled(context.organizationId))) {
+    return problemForbidden(
+      requestId,
+      "Topic labeling requires Feedback Datasets and the Topic labeling add-on.",
+      instance
+    );
+  }
+
   return context;
 }
 
 /**
- * Authorize a request that *changes* directory-level taxonomy state (start a run, rename or remove a
- * node) — organization owners and managers only (ENG-1770).
- *
- * A feedback directory is shared by every workspace it is assigned to, and it has one taxonomy tree:
- * a workspace `readWrite` member would otherwise rewrite or delete topics that other workspaces read.
- * Since taxonomy state carries no workspace, workspace permissions cannot draw that line, so changing
- * it stays with the roles that own org-level data.
- *
- * Workspace access is still required on top of the org role, so the directory-belongs-to-workspace
- * check still applies and an owner cannot reach a directory through an unrelated workspace.
+ * Shared-tree curation requires manage on an assigned workspace. Organization owners/managers
+ * inherit workspace manage; ordinary read/write members cannot change the shared taxonomy.
+ * Start over has a separate app-only organization-management boundary.
  */
 export async function requireUnifyDirectoryMutationAccess(
   authentication: TV3Authentication,
@@ -90,14 +92,14 @@ export async function requireUnifyDirectoryMutationAccess(
     return problemUnauthorized(requestId, "Session required", instance);
   }
 
-  const allowed = await can({ type: "user", id: userId }, "organization.manage", {
-    type: "organization",
-    id: context.organizationId,
+  const allowed = await can({ type: "user", id: userId }, "workspace.manage", {
+    type: "workspace",
+    id: context.workspaceId,
   });
   if (!allowed) {
     return problemForbidden(
       requestId,
-      "Only organization owners and managers can change a feedback directory's taxonomy",
+      "Topic editing requires manage access to an assigned workspace",
       instance
     );
   }
