@@ -15,6 +15,7 @@ import {
   reconcileResolved,
   releaseBranchFor,
   releaseLineHold,
+  syncAll,
   syncRepository,
   titlePrefixFor,
 } from "./dependabot-to-linear.mjs";
@@ -64,10 +65,12 @@ const alert = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+const formbricks = REPOSITORIES[0];
 const releaseLine = {
   branch: "release/6.2",
   tag: "6.2.7",
   lockfile,
+  olderFailed: 0,
   older: [] as { branch: string; lockfile: string }[],
 };
 const olderLockfile = (version: string) => lockfile.replaceAll("7.0.6", version);
@@ -420,7 +423,8 @@ describe("with the network stubbed", () => {
       "key",
       [alert(), alert({ state: "dismissed" })],
       () => Promise.reject(new Error("GitHub API 503")),
-      counts
+      counts,
+      formbricks
     );
 
     expect(counts).toEqual({ closed: 0, held: 0, failed: 1 });
@@ -431,7 +435,13 @@ describe("with the network stubbed", () => {
     stubLinear(openIssue());
     const counts = { closed: 0, held: 0, failed: 0 };
 
-    await reconcileResolved("key", [alert(), alert({ state: "dismissed" })], async () => releaseLine, counts);
+    await reconcileResolved(
+      "key",
+      [alert(), alert({ state: "dismissed" })],
+      async () => releaseLine,
+      counts,
+      formbricks
+    );
 
     expect(counts).toEqual({ closed: 1, held: 1, failed: 0 });
   });
@@ -557,7 +567,8 @@ describe("with the network stubbed", () => {
     expect(urls.filter((u) => u.includes("/contents/"))).toHaveLength(2);
   });
 
-  test("loadReleaseLine fails closed on an API error for an older branch", async () => {
+  test("an error reading an older branch is counted and does not stop the deployed line", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
@@ -566,9 +577,25 @@ describe("with the network stubbed", () => {
         return url.includes("/branches/") ? json({}) : new Response(lockfile);
       })
     );
-    await expect(loadReleaseLine("formbricks/formbricks", "token", ["release/6.1"])).rejects.toThrow(
-      "GitHub API 502"
-    );
+
+    const line = await loadReleaseLine("formbricks/formbricks", "token", ["release/6.1", "release/6.0"]);
+
+    expect(line?.olderFailed).toBe(1);
+    expect(line?.older.map((o: { branch: string }) => o.branch)).toEqual(["release/6.0"]);
+    expect(line?.branch).toBe("release/6.2");
+    error.mockRestore();
+
+    stubLinear(openIssue());
+    const counts = { closed: 0, held: 0, failed: 0 };
+    await reconcileResolved("key", [alert()], async () => line, counts, formbricks);
+    expect(counts).toEqual({ closed: 0, held: 1, failed: 1 });
+  });
+
+  test("a label a person removed is not put back once the comment is there", async () => {
+    const mutations = stubLinear(openIssue([], [`${marker}\n\nrest`]));
+
+    await expect(run()).resolves.toBe("held");
+    expect(mutations).toHaveLength(0);
   });
 
   test("the older lines are listed in one place and the deployed line is not among them", () => {
@@ -785,5 +812,28 @@ describe("syncing every repository", () => {
     expect(seen.some((r) => r.url.includes("/releases/") || r.url.includes("/branches/"))).toBe(false);
     log.mockRestore();
     vi.unstubAllEnvs();
+  });
+
+  test("syncAll keeps going when one repository throws and sums the counts", async () => {
+    const linear = linearWith([]);
+    stub({ "formbricks/hub": [dependabotAlert(5)] }, linear);
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const exploding = {
+      repo: "formbricks/ee",
+      get releaseGate(): boolean {
+        throw new Error("config exploded");
+      },
+    };
+
+    const total = await syncAll([exploding, config("formbricks/hub")], "lin", "gh");
+
+    expect(total).toMatchObject({ created: 1, failed: 1 });
+    expect(linear.created).toEqual(["[Dependabot hub#5] ws — S"]);
+    expect(log.mock.calls.map((c) => c[0])).toEqual(
+      expect.arrayContaining([expect.stringContaining("formbricks/hub: created=1")])
+    );
+    spy.mockRestore();
+    log.mockRestore();
   });
 });

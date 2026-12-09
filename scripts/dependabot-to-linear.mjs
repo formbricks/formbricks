@@ -564,15 +564,23 @@ async function loadReleaseLine(repo, token, olderBranches = []) {
   }
   console.log(`Release-line gate on: ${branch} (latest release ${tag}).`);
   const older = [];
+  let olderFailed = 0;
   for (const olderBranch of olderBranches.filter((name) => name !== branch)) {
-    const olderLockfile = await readBranchLockfile(repo, token, olderBranch);
-    if (olderLockfile === null) {
-      console.log(`Older line skipped: no ${olderBranch} branch.`);
-    } else {
-      older.push({ branch: olderBranch, lockfile: olderLockfile });
+    // An older line never holds a ticket, so an error reading one must not stop the deployed line's
+    // gate: it is logged and counted as a failure (the run stays red) and the other lines still load.
+    try {
+      const olderLockfile = await readBranchLockfile(repo, token, olderBranch);
+      if (olderLockfile === null) {
+        console.log(`Older line skipped: no ${olderBranch} branch.`);
+      } else {
+        older.push({ branch: olderBranch, lockfile: olderLockfile });
+      }
+    } catch (err) {
+      olderFailed += 1;
+      console.error(`error  older line ${olderBranch}: ${err.message}; not labelled this run`);
     }
   }
-  return { branch, tag, lockfile, older };
+  return { branch, tag, lockfile, older, olderFailed };
 }
 
 // Team labels and workspace labels (no team) both apply to an Engineering issue.
@@ -616,19 +624,20 @@ async function markLine(linearKey, existing, alert, mark, current, titlePrefix) 
   const hasLabel = current.labels.nodes.some((node) => node.name === label);
   const hasComment = current.comments.nodes.some((node) => node.body.includes(marker));
   const where = `${mark.pkg} ${mark.versions.join(", ")} on ${mark.branch}`;
-  if (!hasLabel || !hasComment) {
+  // The comment is the record that this line was handled: a label a person later removed or swapped
+  // in triage is not put back on every run.
+  if (!hasComment) {
     if (DRY_RUN) {
       console.log(`would ${held ? "hold" : "label for backport"} ${titlePrefix} (${where})`);
       return;
     }
     if (!hasLabel) await addBackportLabel(linearKey, existing.id, label, titlePrefix);
-    if (!hasComment)
-      await addComment(
-        linearKey,
-        existing.id,
-        held ? holdComment(alert, mark) : olderLineComment(alert, mark),
-        titlePrefix
-      );
+    await addComment(
+      linearKey,
+      existing.id,
+      held ? holdComment(alert, mark) : olderLineComment(alert, mark),
+      titlePrefix
+    );
   }
   console.log(`${held ? "hold    " : "backport"} ${titlePrefix} (${where})`);
 }
@@ -681,7 +690,7 @@ async function syncOpenAlert(linearKey, issue, find = (prefix) => findIssue(line
       console.log(`would reopen ${issue.titlePrefix} (alert open; was "${existing.state.name}")`);
       return "reopened";
     }
-    console.log(`would create ${issue.title} [priority ${issue.priority}]`);
+    console.log(`would create ${JSON.stringify(issue.title)} [priority ${issue.priority}]`);
     return "created";
   }
   if (isClosed) {
@@ -735,14 +744,7 @@ async function closeResolvedAlert(
  * never stops new alerts from being ticketed. On that failure nothing is closed: closing unchecked is
  * what the gate exists to stop.
  */
-async function reconcileResolved(
-  linearKey,
-  resolvedAlerts,
-  loadLine,
-  counts,
-  config = REPOSITORIES[0],
-  find = undefined
-) {
+async function reconcileResolved(linearKey, resolvedAlerts, loadLine, counts, config, find = undefined) {
   let releaseLine;
   try {
     releaseLine = await loadLine();
@@ -751,6 +753,7 @@ async function reconcileResolved(
     console.error(`error  release-line gate: ${err.message}; skipping the reconcile pass`);
     return;
   }
+  counts.failed += releaseLine?.olderFailed ?? 0;
   const doneState = { id: null };
   for (const alert of resolvedAlerts) {
     const titlePrefix = titlePrefixFor(config, alert.number);
@@ -814,12 +817,12 @@ async function syncRepository(config, linearKey, ghToken) {
     const find = async (prefix) => tickets.get(prefix) ?? null;
 
     for (const alert of openAlerts) {
-      const issue = buildIssue(alert, config);
+      const titlePrefix = titlePrefixFor(config, alert.number);
       try {
-        counts[await syncOpenAlert(linearKey, issue, find)] += 1;
+        counts[await syncOpenAlert(linearKey, buildIssue(alert, config), find)] += 1;
       } catch (err) {
         counts.failed += 1;
-        console.error(`error  ${issue.titlePrefix}: ${err.message}`);
+        console.error(`error  ${titlePrefix}: ${err.message}`);
       }
     }
 
@@ -845,19 +848,32 @@ async function syncRepository(config, linearKey, ghToken) {
 const formatCounts = (c) =>
   `created=${c.created} reopened=${c.reopened} skipped=${c.skipped} closed=${c.closed} held=${c.held} pending=${c.pending} failed=${c.failed}`;
 
+/**
+ * Runs every repository in turn. Whatever one repository throws, it is counted as a failure and the
+ * next still runs; each repository's counts are logged as it finishes, so a timeout leaves a record.
+ * Returns the summed counts.
+ */
+async function syncAll(repositories, linearKey, ghToken) {
+  const total = emptyCounts();
+  for (const config of repositories) {
+    let counts;
+    try {
+      counts = await syncRepository(config, linearKey, ghToken);
+    } catch (err) {
+      counts = { ...emptyCounts(), failed: 1 };
+      console.error(`error  ${config.repo}: ${err.message}`);
+    }
+    console.log(`${config.repo}: ${formatCounts(counts)}`);
+    for (const key of Object.keys(total)) total[key] += counts[key];
+  }
+  return total;
+}
+
 async function main() {
   const ghToken = requireEnv("DEPENDABOT_ALERTS_TOKEN");
   const linearKey = requireEnv("LINEAR_API_KEY", "LINEAR_ACCESS_KEY");
 
-  const total = emptyCounts();
-  const summaries = [];
-  for (const config of REPOSITORIES) {
-    const counts = await syncRepository(config, linearKey, ghToken);
-    summaries.push(`${config.repo}: ${formatCounts(counts)}`);
-    for (const key of Object.keys(total)) total[key] += counts[key];
-  }
-
-  console.log(summaries.join("\n"));
+  const total = await syncAll(REPOSITORIES, linearKey, ghToken);
   console.log(`Done. ${formatCounts(total)}${DRY_RUN ? " (dry run)" : ""}`);
   if (total.failed > 0) process.exit(1);
 }
@@ -882,6 +898,7 @@ export {
   loadTicketIndex,
   fetchAllAlerts,
   syncRepository,
+  syncAll,
   syncOpenAlert,
   reconcileResolved,
   backportLabelFor,
