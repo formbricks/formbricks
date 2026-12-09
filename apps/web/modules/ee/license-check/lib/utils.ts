@@ -50,12 +50,12 @@ let isAuditLogWithheldByLicense = false;
  * reads `AUDIT_LOG_ENABLED` to decide whether an event is written. Self-hosted needs the env var and
  * an active licence with `auditLogs`, so a licence that lapses past its grace period turns logging off
  * like any other Enterprise feature. On Cloud the stream is Formbricks' own operational trail rather
- * than a per-plan feature (a fixed entry of the lookup), so the env var alone decides.
+ * than a per-plan feature (`alwaysOn` in the lookup's rules), so the env var alone decides.
  */
 export const getIsAuditLogsEnabled = async (): Promise<boolean> => {
   if (!AUDIT_LOG_ENABLED) return false;
-  if (IS_FORMBRICKS_CLOUD) return true;
 
+  // On Cloud, audit logs are a fixed entry of the lookup (`alwaysOn`), so this answers without the license.
   const isLicensed = await isInstanceLicenseFeatureOn("audit-logs");
   // An operator who set AUDIT_LOG_ENABLED would otherwise only see the stream go quiet. Warn once each
   // time the licence starts withholding it (missing, lapsed past grace, or without audit logs).
