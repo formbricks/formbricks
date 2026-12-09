@@ -30,8 +30,10 @@ const isProjectable = (entry: TReservedFieldCatalogEntry): boolean => entry.disp
  *
  * A v3 rule, not a catalog behaviour — the catalog reads `ipAddress` like any other field and the
  * dashboard shows it. Nothing here suppresses it on our behalf, so this list is the suppression.
+ * `inviteId` is a field of its own on the detailed view and is left out of the list rows on purpose
+ * (ADR 0079), so it is not repeated under `embeddedData[]` either.
  */
-const NEVER_PROJECTED = new Set(["ipAddress"]);
+const NEVER_PROJECTED = new Set(["ipAddress", "inviteId"]);
 
 export interface TV3EmbeddedDataPlan {
   /** The survey's own declarations: hidden fields and variables, each with its storage key. */

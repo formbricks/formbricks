@@ -30,6 +30,12 @@ get:
         type: string
         format: cuid2
       description: Optional contact scoping.
+    - in: query
+      name: inviteId
+      schema:
+        type: string
+        format: cuid2
+      description: Optional survey invite scoping. Counts the response submitted through this invite.
     - $ref: ../components/parameters/CreatedAtGteQuery.yml
     - $ref: ../components/parameters/CreatedAtGtQuery.yml
     - $ref: ../components/parameters/CreatedAtLteQuery.yml

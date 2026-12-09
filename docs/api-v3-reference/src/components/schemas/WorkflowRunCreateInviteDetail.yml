@@ -1,0 +1,68 @@
+type: object
+description: >-
+  A Create survey invite step's result. A run never keeps an invite link: `link` shows its token as `••••••`,
+  for every reader alike. To get the link, read the invite through the invites API by its ID, where
+  write access decides. In a Test run (`isDryRun`) no invite was made: `link` is the placeholder later
+  steps got.
+required:
+  - kind
+  - surveyId
+  - inviteId
+  - created
+  - contactId
+  - externalReference
+  - expiresAt
+  - link
+  - embeddedData
+properties:
+  kind:
+    type: string
+    enum:
+      - create_invite
+  surveyId:
+    type:
+      - string
+      - "null"
+  inviteId:
+    type:
+      - string
+      - "null"
+    description: >-
+      The invite's ID. The invite may since have been deleted. Null in a Test run unless the external
+      reference already had an invite.
+  created:
+    type:
+      - boolean
+      - "null"
+    description: False when the external reference already had an invite, which was returned unchanged.
+  contactId:
+    type:
+      - string
+      - "null"
+  externalReference:
+    type:
+      - string
+      - "null"
+    description: As filled in; null when the step set none.
+  expiresAt:
+    type:
+      - string
+      - "null"
+    format: date-time
+    description: As filled in; null for an invite that never expires.
+  link:
+    type:
+      - string
+      - "null"
+    description: The link with the step's link parameters, its token masked.
+  embeddedData:
+    type:
+      - object
+      - "null"
+    additionalProperties:
+      oneOf:
+        - type: string
+        - type: number
+        - type: boolean
+    description: The Embedded Data values as filled in.
+additionalProperties: false

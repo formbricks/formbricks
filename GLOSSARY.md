@@ -9,6 +9,8 @@ programming or UI concepts, and no implementation details.
 
 **Contact directory** — The organization-level set of contacts, their attribute keys and public segments that its workspaces share. An archived directory has no workspaces and keeps its contacts out of view; an active one may have none. A workspace uses at most one; a contact is matched by email or by userId, fixed when the directory is made, and one userId is one contact across all its workspaces. _Avoid_: contact list, audience, directory alone (it clashes with the Feedback Dataset's internal name).
 
+**Organization invite** — An invitation for a person to join an organization as a Member, accepted through its own link. A bare "invite" means this only in organization and member settings; everywhere else say which one. _Avoid_: member invite, team invite, user invite; survey invite (a different thing, see Survey links and invites).
+
 ## MCP access
 
 **MCP client** — An app that connects to Formbricks over MCP on a user's behalf, such as Claude or ChatGPT. Product prose may call it an agent; UI copy and code say MCP client. _Avoid_: OAuth app, integration, connection.
@@ -67,7 +69,7 @@ programming or UI concepts, and no implementation details.
 
 **Start logic** — The rules that run before the respondent sees the first block: they can screen out to an ending, jump, set a value, mark the response Low quality or pre-select an answer. The editor labels it "Before the first question". _Avoid_: pre-qualification logic, pre-Q1 logic.
 
-**Embedded Data** — Values stored on a response that the respondent didn't type: set by rules, links or the SDK.
+**Embedded Data** — Values stored on a response that the respondent didn't type: set by rules, links, invites or the SDK. A survey invite holds its own Embedded Data until its response exists. _Avoid_: invite values, invite data, predefined Embedded Data (an invite's is plain Embedded Data).
 
 **Set value** — The rule action that writes a computed Embedded Data field from a fixed value, an answer, another field or an expression. The editor names it "Set value" whether or not the rule has a condition; a rule with none reads "Always". _Avoid_: assign, variable update, calculation, "Set a value".
 
@@ -237,11 +239,37 @@ programming or UI concepts, and no implementation details.
 
 **Excel export** — A survey written as a workbook for reviewers and translators: one row per question and option, one column per language, plus a Survey sheet of its properties. It is not a Formbricks file, but it names its survey: imported back, it matches that survey, its rows match the survey's texts by id, and it only changes and adds, never removes.
 
+## Survey links and invites
+
+**Survey link** — Any link that opens a link survey. There are four kinds: multi-use, single-use, personal and invite. _Avoid_: share link, public link; "survey link" for the multi-use link alone.
+
+**Multi-use link** — A survey's one shared survey link: anyone holding it can answer, and it takes any number of responses. _Avoid_: public link, shared link, normal link, anonymous link (the Share dialog's tab for multi-use and single-use links).
+
+**Single-use link** — A survey link that carries a single-use ID and takes one response per ID. _Avoid_: one-time link, unique link; single-use for a survey invite.
+
+**Personal link** — A survey link made for one contact of a segment, which ties the response to that contact. Its long form is "personal survey link". _Avoid_: contact link, individual link; personal link for an invite link.
+
+**Survey invite** — One entry to a link survey that is answered once: it has at most one response, and an unfinished response is continued when its link is opened again. The API or a Create survey invite step makes it, with a contact or without one, and making one sends nothing. An invite doesn't outlive its response: deleting the response deletes the invite, and only an invite without a response can be deleted by itself. Say "invite" wherever a survey or workflow is the context; code says `SurveyInvite`. _Avoid_: invitation, personal link, token, recipient (nothing is sent to anyone); anonymous invite (say "without a contact"); single-use, one-time or unique for "answered once"; resume or restore for "continue" (see Continue); a bare `Invite` in code (the organization invite).
+
+**Continue** — To go on with a survey invite's unfinished response when its link is opened again. Any browser that opens the link starts on the block where the response stopped, with the earlier answers shown. An invite can be continued only while its link still opens. _Avoid_: resume, restore, pick up; save and continue (the respondent does nothing to save); continue for progress a browser keeps for itself.
+
+**Invite link** — The survey link of one survey invite. It names its invite by a token alone, so the invite's contact and Embedded Data are never in the link. _Avoid_: personal link, unique link, individual link, magic link, token link.
+
+**Link parameter** — A key and value after a survey link's address that the link survey reads for itself, such as the language, a prefilled answer, the question to start at, `source` or a UTM value. An invite stores none: a Create survey invite step adds them to its invite link from a fixed list of keys, as its Extra link parameters, and anyone holding the link can read and change them. _Avoid_: URL parameter for these alone, query parameter (an HTTP request's rows), Embedded Data for a value in the link (an invite's Embedded Data is never in its link).
+
+**External reference** — The caller's own ID for the occasion a survey invite is for, such as an order, a ticket or a visit. It names the occasion, not the person, and a survey has at most one invite per external reference: asking again with the same one returns the same invite unchanged, whatever else the second request carries. It stays on the invite: a response carries its invite's ID, never the external reference. _Avoid_: reference alone (see Survey import and export), invite reference (it reads as an ID Formbricks issues), external ID (it reads as a contact's user ID), idempotency key, transaction ID.
+
+**Invite status** — Where a survey invite stands, one of six. When several apply, the first of Completed, Revoked, Expired, Started, Opened and Created is its status. **Created**: made, its survey not loaded by anyone yet. **Opened**: a browser loaded its survey at least once; from then on its Embedded Data can't change. A link preview or any other fetch of the link that doesn't run the page doesn't open it. **Started**: its response exists. **Completed**: its response is completed; this is final. **Expired**: its expiry passed before it was completed. **Revoked**: someone ended it; this is final. _Avoid_: sent, delivered, bounced (nothing is sent); pending, unopened; answered, finished, used; opened for an email that was opened.
+
+**Revoke** — To end a survey invite on purpose: its link stops working at once, also for a respondent who is halfway through, and the invite and any response stay. It can't be undone, and a completed invite can't be revoked. It is not deleting the invite, which removes it and frees its external reference. _Avoid_: cancel, deactivate, disable, close, invalidate; restore, reactivate (there is no way back).
+
+**Expiry** — The time after which a survey invite expires: its link no longer opens and no response can start, but a respondent who is already answering can finish. An invite expires by itself; ending one on purpose is Revoke. The expiry can be moved or removed until the invite is completed or revoked, so an expired invite can be answered again. _Avoid_: expiration date, valid until, deadline, TTL; "expire an invite" as something a person does.
+
 ## Workflows
 
 **Workflow** — An automation in a workspace: one trigger followed by steps, kept as a draft, enabled, disabled or archived. Only an enabled workflow starts runs. _Avoid_: automation, flow (a flow is a survey's block flow).
 
-**Trigger** — The event that starts a workflow's runs: Response completed, or a call to its Webhook Secret URL. A workflow has exactly one. _Avoid_: event, start.
+**Trigger** — What starts a workflow's runs: Response completed, a call to its Webhook Secret URL, or a schedule. A workflow has exactly one. _Avoid_: event, start.
 
 **Webhook trigger** — The trigger that starts a run when an outside system POSTs JSON to the workflow's Webhook Secret URL. _Avoid_: incoming webhook, API trigger, JSON event.
 
@@ -252,6 +280,14 @@ programming or UI concepts, and no implementation details.
 **Expected payload** — What a Webhook trigger's calling system sends to the Secret URL, set by an editor: typed, pasted, or a received call they chose to use. Its fields become the Variables the @ picker offers, a Test run sends it, and enabling requires it. Calls never change it. The editor asks for an _example payload_: one real call (or a pasted body) that becomes the expected payload once confirmed. _Avoid_: sample payload, test payload, captured event, schema.
 
 **Last call** — The payload the most recent call to a Webhook Secret URL sent, with its time and IP. Shown in the editor so it can be reviewed and used as the expected payload; it never becomes one on its own. _Avoid_: sample.
+
+**Schedule trigger** — The trigger that starts a run at the times its schedule sets, in the time zone chosen on it: **Every few minutes** (10, 15, 20 or 30), **Every hour** at a chosen minute, or **On days of the week at a time** (all seven days is daily). Its runs are scheduled runs. _Avoid_: cron, timer, recurring trigger, scheduled workflow, a bare "schedule" (a creative has a schedule, and a survey can be scheduled to publish).
+
+**Firing** — One due time of a Schedule trigger. A firing starts one run or is skipped. _Avoid_: tick (the job that finds due firings, code only), occurrence, execution.
+
+**Scheduled time** — The time a scheduled run was due, which a late run keeps. Its steps read it as a Variable, with that day's date. _Avoid_: run time, start time (when the run began), trigger time.
+
+**Skipped firing** — A firing that started no run: the workflow's previous scheduled run had not finished, or Formbricks was not running at the time. It is listed with the workflow's runs, with the status Skipped, and is never billed. _Avoid_: missed run, canceled (a run that was stopped), dropped; a bare "skipped" outside the Runs view (a respondent skips a question).
 
 **Step** — Anything after the trigger. Steps are grouped as Logic or Actions. _Avoid_: node (code and API only), block (a survey card), task.
 
@@ -267,13 +303,19 @@ programming or UI concepts, and no implementation details.
 
 **HTTP request** — The action that calls an outside URL with a method, headers and body, and passes the response to later steps. _Avoid_: API call, web service task, webhook action, outgoing webhook.
 
+**Create survey invite** — The action that makes a survey invite and gives later steps its link, its ID, its contact's ID and whether this run made it, as Variables (Survey invite link, Survey invite ID, Formbricks Contact ID, Contact email, New invite). It is the only step that makes a survey link, and it sends nothing: a later step delivers the link. A run never keeps the link, and a Test run makes no invite. _Avoid_: Create invite (reads like a member invite on the canvas), Create invite link, Create survey link, Generate link, Send invite, Send survey; Survey link chip (removed from Send email).
+
 **Secret header** — A header of an HTTP request whose value is stored encrypted and never shown again; it can only be replaced. The value is bound to the host (origin) of the step's URL when it was set and is only ever sent there; a step moved to another host needs it entered again (ADR 0051). A duplicate keeps the header but not its value. _Avoid_: credential, token (as the general word).
 
-**Variable** — A named value a run can use in later steps: part of the payload, a step's output or a response answer, inserted with @. _Avoid_: field (a chart-query term), data reference.
+**Variable** — A named value a run can use in later steps: part of the payload, a step's output, a response's answers, Embedded Data and Survey info, or a scheduled run's scheduled time, inserted with @. _Avoid_: field (a chart-query term), data reference.
+
+**Survey info** — The built-in values of a response that are neither answers nor Embedded Data, such as its ID, language, source, country, device and timings, and the ID of the survey invite it came from. In Workflows the group also holds the ID of the response's contact and a link that opens the response in Formbricks. The @ picker lists them as one group, and a survey's own field with the same name takes the built-in value's place. _Avoid_: response metadata, meta, reserved fields (code only), system fields.
 
 **Run** — One execution of a workflow from its trigger to its last step, tied to the version that was enabled when it started. The Runs view lists them as Runs, and Test runs separately. _Avoid_: execution, job, live run.
 
-**Test run** — A run started from the editor with the expected payload, or, for a Response completed workflow, against an existing response of its survey. It sends no email, calls nothing outside, is listed under Test runs (apart from the workflow's other runs, marked with a flask) and is never billed. _Avoid_: dry run, simulation, preview.
+**Run time limit** — The longest one run may take, counted from when it first started: retries and a move to another server don't restart it, and time spent queued before the start doesn't count. A run over it fails. Outside Workflows, say "workflow run time limit". _Avoid_: workflow time limit (a workflow has none), timeout (an HTTP request has its own), deadline, max duration.
+
+**Test run** — A run started from the editor with the expected payload, for a Response completed workflow against an existing response of its survey, or for a Schedule workflow with its next scheduled time. It sends no email, calls nothing outside, makes no survey invite, is listed under Test runs (apart from the workflow's other runs, marked with a flask) and is never billed. _Avoid_: dry run, simulation, preview.
 
 **Test request** — One real call made by an HTTP request's "Send test request" button, so the author sees the real response. It is not a run. _Avoid_: ping, test call.
 

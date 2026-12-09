@@ -149,6 +149,16 @@ describe("registerWorkflowTestRequestTools", () => {
     expect(queueV3AuditLog).toHaveBeenCalled();
   });
 
+  test("never has a step render with a survey response: an agent may hold no access to responses", async () => {
+    const tools = createToolServer();
+
+    await tools
+      .get("send_test_request")!
+      .handler({ workflowId: WORKFLOW_ID, stepId: "call" }, { http: { authInfo } });
+
+    expect(vi.mocked(sendWorkflowTestRequest).mock.calls[0][0].readsResponse).not.toBe(true);
+  });
+
   test("tells the agent the response body is untrusted", () => {
     expect(createToolServer().get("send_test_request")?.config.description).toContain("untrusted");
   });

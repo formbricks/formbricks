@@ -6,6 +6,11 @@ import {
   ZWorkflowResponseCompletedTriggerPayload,
 } from "./response-completed";
 import {
+  ZScheduleTriggerConfig,
+  ZWorkflowScheduleTriggerNode,
+  ZWorkflowScheduleTriggerPayload,
+} from "./schedule";
+import {
   ZWebhookTriggerConfig,
   ZWorkflowWebhookTriggerNode,
   ZWorkflowWebhookTriggerPayload,
@@ -13,11 +18,13 @@ import {
 
 export * from "./enum";
 export * from "./response-completed";
+export * from "./schedule";
 export * from "./webhook";
 
 interface TWorkflowTriggerConfigSchemas {
   [WORKFLOW_TRIGGERS.RESPONSE_COMPLETED]: typeof ZResponseCompletedTriggerConfig;
   [WORKFLOW_TRIGGERS.WEBHOOK]: typeof ZWebhookTriggerConfig;
+  [WORKFLOW_TRIGGERS.SCHEDULE]: typeof ZScheduleTriggerConfig;
 }
 
 type TWorkflowTriggerConfigSchema = TWorkflowTriggerConfigSchemas[keyof TWorkflowTriggerConfigSchemas];
@@ -26,6 +33,7 @@ export type TWorkflowTriggerConfig = z.infer<TWorkflowTriggerConfigSchema>;
 export const ZWorkflowTriggerNode = z.discriminatedUnion("triggerType", [
   ZWorkflowResponseCompletedTriggerNode,
   ZWorkflowWebhookTriggerNode,
+  ZWorkflowScheduleTriggerNode,
 ]);
 export type TWorkflowTriggerNode = z.infer<typeof ZWorkflowTriggerNode>;
 
@@ -50,6 +58,10 @@ export const getTriggerEndingCardIds = (
  * `ZWorkflowTriggerRunPayload`, and its payload becomes the run context's `payload` source (ADR 0045).
  */
 export const ZWorkflowTriggerPayload = z
-  .discriminatedUnion("type", [ZWorkflowResponseCompletedTriggerPayload, ZWorkflowWebhookTriggerPayload])
+  .discriminatedUnion("type", [
+    ZWorkflowResponseCompletedTriggerPayload,
+    ZWorkflowWebhookTriggerPayload,
+    ZWorkflowScheduleTriggerPayload,
+  ])
   .describe("Runtime payload captured when a workflow trigger fires.");
 export type TWorkflowTriggerPayload = z.infer<typeof ZWorkflowTriggerPayload>;

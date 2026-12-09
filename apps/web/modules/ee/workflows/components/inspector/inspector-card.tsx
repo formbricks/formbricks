@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { InfoTooltip } from "@/modules/ui/components/info-tooltip";
 
 /**
  * One group of a step panel: a short title (with an optional one-line purpose and a control on the
@@ -10,6 +11,7 @@ import { cn } from "@/lib/cn";
  */
 export const InspectorCard = ({
   title,
+  info,
   description,
   aside,
   footer,
@@ -18,6 +20,11 @@ export const InspectorCard = ({
   headerDivider = true,
 }: Readonly<{
   title: ReactNode;
+  /**
+   * A longer explanation behind an (i) beside the title, so the card shows only its short purpose.
+   * `label` names the button for screen readers ("About …").
+   */
+  info?: { label: string; content: ReactNode };
   description?: ReactNode;
   /** A control in the header, e.g. a view switch or a "Required" tag. */
   aside?: ReactNode;
@@ -37,7 +44,14 @@ export const InspectorCard = ({
         children && headerDivider ? "border-b border-slate-100" : undefined
       )}>
       <div className="flex min-w-0 flex-col gap-0.5">
-        <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+          {title}
+          {info ? (
+            <InfoTooltip label={info.label} className="font-normal">
+              {info.content}
+            </InfoTooltip>
+          ) : null}
+        </h3>
         {description ? <p className="text-xs text-slate-500">{description}</p> : null}
       </div>
       {aside}

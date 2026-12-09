@@ -18,6 +18,7 @@ import {
   JOBS_PREFIX,
   JOBS_QUEUE_NAME,
   JOB_NAMES,
+  WORKFLOW_RUNS_QUEUE_NAME,
 } from "./constants";
 import type * as QueueModule from "./queue";
 import { startJobsRuntime } from "./runtime";
@@ -29,6 +30,7 @@ let queueMock = createMockQueue();
 let dedicatedQueueMock = createMockQueue();
 let retentionQueueMock = createMockQueue();
 let reconciliationQueueMock = createMockQueue();
+let workflowRunsQueueMock = createMockQueue();
 let workerConnections: MockRedisConnection[] = [];
 let workerMocks: MockWorker[] = [];
 
@@ -48,6 +50,7 @@ const mockCreateJobsQueues = vi.fn((_: unknown) => ({
   [AUTHZED_PROJECTION_QUEUE_NAME]: asQueue(dedicatedQueueMock),
   [AUTHZED_RECONCILIATION_QUEUE_NAME]: asQueue(reconciliationQueueMock),
   [DATA_RETENTION_QUEUE_NAME]: asQueue(retentionQueueMock),
+  [WORKFLOW_RUNS_QUEUE_NAME]: asQueue(workflowRunsQueueMock),
 }));
 const mockWorkerConstructor = vi.fn(function MockWorker(_: string, __: unknown, ___?: unknown) {
   const worker = createMockWorker();
@@ -106,6 +109,7 @@ describe("@formbricks/jobs runtime", () => {
     dedicatedQueueMock = createMockQueue();
     retentionQueueMock = createMockQueue();
     reconciliationQueueMock = createMockQueue();
+    workflowRunsQueueMock = createMockQueue();
     workerConnections = [];
     workerMocks = [];
   });
@@ -138,7 +142,10 @@ describe("@formbricks/jobs runtime", () => {
     };
     await processor(job);
 
-    expect(mockProcessJob).toHaveBeenCalledWith(job, undefined);
+    expect(mockProcessJob).toHaveBeenCalledWith(
+      job,
+      expect.objectContaining({ handlerOverrides: undefined })
+    );
 
     const registeredWorkerEvents = new Map<string, (...args: unknown[]) => void>(
       worker.on.mock.calls.map(([event, handler]) => [event, handler])
@@ -194,7 +201,7 @@ describe("@formbricks/jobs runtime", () => {
     expect(worker.close).toHaveBeenCalledTimes(1);
     expect(queueMock.close).toHaveBeenCalledTimes(1);
     // Producer, the default worker and one worker per dedicated queue.
-    expect(mockCloseRedisConnection).toHaveBeenCalledTimes(2 + DEDICATED_JOBS_QUEUE_NAMES.length);
+    expect(mockCloseRedisConnection).toHaveBeenCalledTimes(3 + DEDICATED_JOBS_QUEUE_NAMES.length);
   });
 
   /**
@@ -253,7 +260,7 @@ describe("@formbricks/jobs runtime", () => {
       expect(dedicatedQueueMock.close).toHaveBeenCalledTimes(1);
       expect(retentionQueueMock.close).toHaveBeenCalledTimes(1);
       expect(mockCloseRedisConnection).toHaveBeenCalledTimes(
-        (workerCount ?? 1) + 1 + DEDICATED_JOBS_QUEUE_NAMES.length
+        (workerCount ?? 1) + 2 + DEDICATED_JOBS_QUEUE_NAMES.length
       );
     }
   );
@@ -279,9 +286,12 @@ describe("@formbricks/jobs runtime", () => {
     };
     await processor(job);
 
-    expect(mockProcessJob).toHaveBeenCalledWith(job, {
-      [JOB_NAMES.authzedProjectionDelivery]: overrideHandler,
-    });
+    expect(mockProcessJob).toHaveBeenCalledWith(
+      job,
+      expect.objectContaining({
+        handlerOverrides: { [JOB_NAMES.authzedProjectionDelivery]: overrideHandler },
+      })
+    );
 
     const dedicatedWorker = workerMocks[dedicatedCallIndex];
     const workerErrorHandler = dedicatedWorker.on.mock.calls.find(([event]) => event === "error")?.[1];
@@ -304,8 +314,8 @@ describe("@formbricks/jobs runtime", () => {
     });
 
     expect(runtime.workers).toHaveLength(2);
-    // Two on the default queue plus one per dedicated queue.
-    expect(mockWorkerConstructor).toHaveBeenCalledTimes(2 + DEDICATED_JOBS_QUEUE_NAMES.length);
+    // Two on the default queue, one per dedicated queue and the workflow-runs worker.
+    expect(mockWorkerConstructor).toHaveBeenCalledTimes(3 + DEDICATED_JOBS_QUEUE_NAMES.length);
     expect(mockWorkerConstructor).toHaveBeenNthCalledWith(
       1,
       JOBS_QUEUE_NAME,
@@ -350,11 +360,32 @@ describe("@formbricks/jobs runtime", () => {
 
     await processor(job);
 
-    expect(mockProcessJob).toHaveBeenCalledWith(job, {
-      [JOB_NAMES.responsePipeline]: overrideHandler,
-    });
+    expect(mockProcessJob).toHaveBeenCalledWith(
+      job,
+      expect.objectContaining({ handlerOverrides: { [JOB_NAMES.responsePipeline]: overrideHandler } })
+    );
 
     await runtime.close();
+  });
+
+  test("starts one workflow-runs worker with its own concurrency, outside the default queue's settings", async () => {
+    const runtime = await startJobsRuntime({
+      redisUrl: "redis://localhost:6379",
+      concurrency: 4,
+      workerCount: 2,
+      workflowRunsConcurrency: 7,
+    });
+
+    const calls = mockWorkerConstructor.mock.calls.filter(
+      ([queueName]) => queueName === WORKFLOW_RUNS_QUEUE_NAME
+    );
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.[2]).toEqual(expect.objectContaining({ concurrency: 7 }));
+    expect(runtime.workers).not.toContain(runtime.workflowRunsWorker);
+    const workflowRunsWorker = workerMocks[mockWorkerConstructor.mock.calls.indexOf(calls[0])];
+
+    await runtime.close();
+    expect(workflowRunsWorker.close).toHaveBeenCalledTimes(1);
   });
 
   test("rejects invalid runtime tuning values", async () => {
@@ -364,6 +395,9 @@ describe("@formbricks/jobs runtime", () => {
     await expect(startJobsRuntime({ redisUrl: "redis://localhost:6379", workerCount: 0 })).rejects.toThrow(
       "BullMQ worker count must be a positive integer"
     );
+    await expect(
+      startJobsRuntime({ redisUrl: "redis://localhost:6379", workflowRunsConcurrency: 0 })
+    ).rejects.toThrow("Workflow runs worker concurrency must be a positive integer");
 
     expect(mockWorkerConstructor).not.toHaveBeenCalled();
   });
@@ -376,14 +410,14 @@ describe("@formbricks/jobs runtime", () => {
       "queue not ready"
     );
 
-    expect(workerMocks).toHaveLength(2 + DEDICATED_JOBS_QUEUE_NAMES.length);
+    expect(workerMocks).toHaveLength(3 + DEDICATED_JOBS_QUEUE_NAMES.length);
     for (const worker of workerMocks) {
       expect(worker.close).toHaveBeenCalledTimes(1);
     }
     expect(queueMock.close).toHaveBeenCalledTimes(1);
     expect(dedicatedQueueMock.close).toHaveBeenCalledTimes(1);
     expect(retentionQueueMock.close).toHaveBeenCalledTimes(1);
-    expect(mockCloseRedisConnection).toHaveBeenCalledTimes(3 + DEDICATED_JOBS_QUEUE_NAMES.length);
+    expect(mockCloseRedisConnection).toHaveBeenCalledTimes(4 + DEDICATED_JOBS_QUEUE_NAMES.length);
     expect(mockLogger.error).toHaveBeenCalledWith(
       { err: startupError, queueName: JOBS_QUEUE_NAME, prefix: JOBS_PREFIX },
       "Failed to start BullMQ runtime"
@@ -400,7 +434,7 @@ describe("@formbricks/jobs runtime", () => {
     expect(queueMock.close).toHaveBeenCalledTimes(1);
     expect(dedicatedQueueMock.close).toHaveBeenCalledTimes(1);
     expect(retentionQueueMock.close).toHaveBeenCalledTimes(1);
-    expect(mockCloseRedisConnection).toHaveBeenCalledTimes(2 + DEDICATED_JOBS_QUEUE_NAMES.length);
+    expect(mockCloseRedisConnection).toHaveBeenCalledTimes(3 + DEDICATED_JOBS_QUEUE_NAMES.length);
   });
 
   test("logs signal shutdown failures", async () => {

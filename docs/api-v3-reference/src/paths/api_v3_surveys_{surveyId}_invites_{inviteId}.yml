@@ -1,0 +1,185 @@
+get:
+  operationId: getSurveyInviteV3
+  summary: Get a survey invite
+  description: >-
+    Returns one invite. Needs what reading the survey's responses needs. `link` is returned only to a
+    caller who can write (see `SurveyInvite`). An invite of another survey, and an id that does not
+    exist, answer **403**.
+  tags:
+    - V3 Survey Invites
+  parameters:
+    - $ref: ../components/parameters/SurveyIdPath.yml
+    - $ref: ../components/parameters/SurveyInviteIdPath.yml
+  responses:
+    "200":
+      description: Survey invite retrieved successfully
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/SurveyInvite.yml
+          examples:
+            readOnly:
+              summary: Read by a caller who can only read, so without its link
+              value:
+                data:
+                  id: clin1234567890123456789012
+                  surveyId: clsv1234567890123456789012
+                  status: completed
+                  link: null
+                  externalReference: order-10442
+                  embeddedData:
+                    agent: Dana
+                  contactId: null
+                  expiresAt: null
+                  openedAt: "2026-12-04T10:12:00.000Z"
+                  startedAt: "2026-12-04T10:13:00.000Z"
+                  completedAt: "2026-12-04T10:15:00.000Z"
+                  revokedAt: null
+                  source: api
+                  workflowId: null
+                  createdAt: "2026-12-04T09:00:00.000Z"
+                  updatedAt: "2026-12-04T10:15:00.000Z"
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []
+patch:
+  operationId: updateSurveyInviteV3
+  summary: Update a survey invite
+  description: >
+    Changes an invite's Embedded Data and expiry. Needs write on the workspace and on the survey. See
+    `PatchSurveyInviteRequest` for what can change when; anything else answers **409**
+    `invalid_invite_state` with the invite's `status` and the `field` in `details`. Embedded Data is
+    written only while the invite is still unopened, as a condition of the write itself. Between two
+    callers the last write wins per field.
+  tags:
+    - V3 Survey Invites
+  parameters:
+    - $ref: ../components/parameters/SurveyIdPath.yml
+    - $ref: ../components/parameters/SurveyInviteIdPath.yml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/PatchSurveyInviteRequest.yml
+        examples:
+          moveExpiry:
+            summary: Give the invitee more time
+            value:
+              expiresAt: "2030-01-08T09:00:00.000Z"
+          correctValue:
+            summary: Correct one value and remove another
+            value:
+              embeddedData:
+                agent: Sam
+                orderValue: null
+  responses:
+    "200":
+      description: Survey invite updated
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/SurveyInvite.yml
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "409":
+      $ref: ../components/responses/V3InvalidInviteState.yml
+    "422":
+      $ref: ../components/responses/V3UnprocessableContent.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []
+delete:
+  operationId: deleteSurveyInviteV3
+  summary: Delete a survey invite
+  description: >-
+    Removes an invite that has no response: created, opened, expired or revoked. Works on an archived
+    survey too, and frees the invite's external reference. An invite that has a response answers **409**
+    `invalid_invite_state`: delete the response instead, and the invite goes with it. Needs write on the
+    workspace and on the survey.
+  tags:
+    - V3 Survey Invites
+  parameters:
+    - $ref: ../components/parameters/SurveyIdPath.yml
+    - $ref: ../components/parameters/SurveyInviteIdPath.yml
+  responses:
+    "204":
+      description: Survey invite deleted
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "409":
+      $ref: ../components/responses/V3InvalidInviteState.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

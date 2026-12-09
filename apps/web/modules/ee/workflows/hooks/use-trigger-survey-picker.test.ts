@@ -1,76 +1,85 @@
 /**
  * @vitest-environment jsdom
  */
+import { useQuery } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createWrapper, newQueryClient } from "./test-utils";
-import { useWorkflowSurveyEndings, useWorkflowSurveyOptions } from "./use-trigger-survey-picker";
+import { useCreateInviteSurvey } from "./use-create-invite-survey";
+import {
+  useWorkflowSurvey,
+  useWorkflowSurveyEndings,
+  workflowSurveySearchQueryOptions,
+} from "./use-trigger-survey-picker";
 
-const { listSurveysMock } = vi.hoisted(() => ({ listSurveysMock: vi.fn() }));
+const jsonBody = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-vi.mock("@/modules/survey/list/lib/v3-surveys-client", () => ({
-  listSurveys: listSurveysMock,
-}));
-
-const page = (data: Array<{ id: string; name: string }>, nextCursor: string | null) => ({
-  data,
-  meta: { nextCursor },
-});
-
-describe("useWorkflowSurveyOptions", () => {
+describe("the workflow survey pickers' reads", () => {
   beforeEach(() => {
-    listSurveysMock.mockReset();
+    (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
+      true;
+    vi.stubGlobal("fetch", vi.fn());
   });
 
-  test("walks every cursor page and flattens the surveys", async () => {
-    listSurveysMock
-      .mockResolvedValueOnce(page([{ id: "s1", name: "One" }], "cursor-1"))
-      .mockResolvedValueOnce(page([{ id: "s2", name: "Two" }], null));
-
-    const { result } = renderHook(() => useWorkflowSurveyOptions("ws_1"), {
-      wrapper: createWrapper(newQueryClient()),
-    });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.options).toEqual([
-      { id: "s1", name: "One" },
-      { id: "s2", name: "Two" },
-    ]);
-    expect(listSurveysMock).toHaveBeenCalledTimes(2);
-    expect(listSurveysMock).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: "cursor-1" }));
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
-  test("keeps each survey's visibility and type, so pickers can refuse a restricted or non-link one", async () => {
-    listSurveysMock.mockResolvedValueOnce(
-      page(
-        [{ id: "s1", name: "One", visibility: "restricted", type: "link" } as { id: string; name: string }],
-        null
-      )
+  test("searches one page of link surveys by name on the server", async () => {
+    const fetchMock = vi.mocked(global.fetch);
+    fetchMock.mockResolvedValueOnce(
+      jsonBody({
+        data: [{ id: "s1", name: "Delivery feedback", type: "link", visibility: "workspace" }],
+        meta: {},
+      })
     );
 
-    const { result } = renderHook(() => useWorkflowSurveyOptions("ws_1"), {
-      wrapper: createWrapper(newQueryClient()),
-    });
+    const { result } = renderHook(
+      () =>
+        useQuery(workflowSurveySearchQueryOptions({ workspaceId: "ws1", search: "deliv", linkOnly: true })),
+      { wrapper: createWrapper(newQueryClient()) }
+    );
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.options).toEqual([
-      { id: "s1", name: "One", visibility: "restricted", type: "link" },
+    expect(result.current.data).toEqual([
+      { id: "s1", name: "Delivery feedback", type: "link", visibility: "workspace" },
     ]);
+    const url = new URL(String(fetchMock.mock.calls[0][0]), "http://localhost");
+    expect(url.pathname).toBe("/api/v3/surveys");
+    expect(url.searchParams.get("filter[name][contains]")).toBe("deliv");
+    expect(url.searchParams.get("filter[type][in]")).toBe("link");
+    expect(url.searchParams.get("limit")).toBe("50");
   });
 
-  test("truncates and warns when the cursor never exhausts", async () => {
-    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    // Always returns a cursor -> the MAX_PAGES break must stop the loop.
-    listSurveysMock.mockResolvedValue(page([{ id: "s", name: "S" }], "always"));
-
-    const { result } = renderHook(() => useWorkflowSurveyOptions("ws_1"), {
-      wrapper: createWrapper(newQueryClient()),
+  test("reads the picked survey by its id, and tells a survey that can't be read apart", async () => {
+    const fetchMock = vi.mocked(global.fetch);
+    fetchMock.mockResolvedValueOnce(
+      jsonBody({ data: { id: "s1", name: "CSAT", type: "link", visibility: "restricted" } })
+    );
+    const found = renderHook(() => useWorkflowSurvey("s1"), { wrapper: createWrapper(newQueryClient()) });
+    await waitFor(() => expect(found.result.current.survey).not.toBeNull());
+    expect(found.result.current.survey).toEqual({
+      id: "s1",
+      name: "CSAT",
+      type: "link",
+      visibility: "restricted",
     });
 
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(listSurveysMock).toHaveBeenCalledTimes(20);
-    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("truncated"));
-    warnSpy.mockRestore();
+    fetchMock.mockResolvedValue(jsonBody({ title: "Forbidden", status: 403 }, 403));
+    const missing = renderHook(() => useWorkflowSurvey("gone"), { wrapper: createWrapper(newQueryClient()) });
+    await waitFor(() => expect(missing.result.current.isMissing).toBe(true));
+    expect(missing.result.current.survey).toBeNull();
+  });
+
+  test("reads nothing while no survey is picked", async () => {
+    const fetchMock = vi.mocked(global.fetch);
+    const { result } = renderHook(() => useWorkflowSurvey(null), {
+      wrapper: createWrapper(newQueryClient()),
+    });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.survey).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
@@ -272,5 +281,33 @@ describe("useWorkflowSurveyEndings", () => {
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.endings).toEqual([]);
+  });
+
+  test("shares one fetch of the survey with the Create invite panel", async () => {
+    const fetchMock = vi.mocked(global.fetch);
+    fetchMock.mockImplementation(async () =>
+      jsonResponse({
+        data: {
+          id: "survey_1",
+          type: "link",
+          archivedAt: null,
+          defaultLanguage: "en",
+          embeddedFields: [],
+          blocks: [{ elements: [{ id: "q1", headline: { en: "How was it?" } }] }],
+          endings: [{ id: "end_1", type: "endScreen", headline: { en: "Thanks" } }],
+        },
+      })
+    );
+
+    const { result } = renderHook(
+      () => ({ endings: useWorkflowSurveyEndings("survey_1"), invite: useCreateInviteSurvey("survey_1") }),
+      { wrapper: createWrapper(newQueryClient()) }
+    );
+
+    await waitFor(() => expect(result.current.invite.survey).not.toBeNull());
+    await waitFor(() => expect(result.current.endings.isSuccess).toBe(true));
+    expect(result.current.invite.survey).toMatchObject({ id: "survey_1", type: "link", questionIds: ["q1"] });
+    expect(result.current.endings.resolvedSurveyId).toBe("survey_1");
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 });
