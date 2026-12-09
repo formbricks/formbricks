@@ -972,6 +972,13 @@
                 "y-M-d"
               ]
             },
+            "displayType": {
+              "type": "string",
+              "enum": [
+                "calendar",
+                "dropdowns"
+              ]
+            },
             "validation": {
               "$ref": "#/$defs/__schema57"
             }

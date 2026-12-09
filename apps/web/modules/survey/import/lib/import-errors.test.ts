@@ -343,3 +343,11 @@ describe("getSurveyImportFieldProblemHeadline for the published lock", () => {
     );
   });
 });
+
+describe("getSurveyImportFieldProblemHeadline for the date order lock", () => {
+  test("names responses, not publishing, as the reason", () => {
+    expect(getSurveyImportFieldProblemHeadline("immutable_date_format", t)).toBe(
+      "workspace.surveys.import.errors.field_problems.immutable_date_format"
+    );
+  });
+});

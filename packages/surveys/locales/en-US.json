@@ -6,10 +6,12 @@
     "close_enlarged_image": "Close enlarged image",
     "close_survey": "Close survey",
     "company_logo": "Company Logo",
+    "day": "Day",
     "enlarge_image_of": "Enlarge image of {option}",
     "finish": "Finish",
     "language_switch": "Language switch",
     "language_switch_current": "Language: {language}",
+    "month": "Month",
     "next": "Next",
     "no_results_found": "No results found",
     "open_in_new_tab": "Open in new tab",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "They will be redirected immediately",
     "time_remaining_before_the_survey_closes": "Time remaining before the survey closes",
     "welcome_video": "Welcome Card video",
+    "year": "Year",
     "your_feedback_is_stuck": "Your feedback is stuck :("
   },
   "errors": {

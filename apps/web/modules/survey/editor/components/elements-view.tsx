@@ -686,6 +686,7 @@ export const ElementsView = ({
         <BlocksDroppable
           localSurvey={localSurvey}
           persistedSurvey={persistedSurvey}
+          responseCount={responseCount}
           setLocalSurvey={setLocalSurvey}
           workspace={workspace}
           moveElement={stableMoveElement}

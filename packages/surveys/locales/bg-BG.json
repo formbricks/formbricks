@@ -6,10 +6,12 @@
     "close_enlarged_image": "Затвори увеличеното изображение",
     "close_survey": "Затвори анкетата",
     "company_logo": "Лого на компанията",
+    "day": "Ден",
     "enlarge_image_of": "Увеличи изображението на {option}",
     "finish": "Завърши",
     "language_switch": "Превключване на език",
     "language_switch_current": "Език: {language}",
+    "month": "Месец",
     "next": "Напред",
     "no_results_found": "Няма намерени резултати",
     "open_in_new_tab": "Отвори в нов раздел",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "Ще бъдат пренасочени незабавно",
     "time_remaining_before_the_survey_closes": "Оставащо време преди анкетата да се затвори",
     "welcome_video": "Видео на приветствена карта",
+    "year": "Година",
     "your_feedback_is_stuck": "Твоят отговор се затвърди :("
   },
   "errors": {

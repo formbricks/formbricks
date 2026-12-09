@@ -6,10 +6,12 @@
     "close_enlarged_image": "ठूलो गरिएको तस्बिर बन्द गर्नुहोस्",
     "close_survey": "सर्वेक्षण बन्द गर्नुहोस्",
     "company_logo": "कम्पनीको लोगो",
+    "day": "दिन",
     "enlarge_image_of": "{option} को तस्बिर ठूलो पार्नुहोस्",
     "finish": "समाप्त गर्नुहोस्",
     "language_switch": "भाषा स्विच",
     "language_switch_current": "भाषा: {language}",
+    "month": "महिना",
     "next": "अर्को",
     "no_results_found": "कुनै नतिजा फेला परेन",
     "open_in_new_tab": "नयाँ ट्याबमा खोल्नुहोस्",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "उनीहरूलाई तुरुन्तै पुनर्निर्देशन गरिनेछ",
     "time_remaining_before_the_survey_closes": "सर्वेक्षण बन्द हुनुअघि बाँकी समय",
     "welcome_video": "स्वागत कार्ड भिडियो",
+    "year": "वर्ष",
     "your_feedback_is_stuck": "तपाईंको प्रतिक्रिया अड्किएको छ :("
   },
   "errors": {
