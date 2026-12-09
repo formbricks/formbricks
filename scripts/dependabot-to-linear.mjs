@@ -134,7 +134,7 @@ async function findIssue(apiKey, titlePrefix) {
     apiKey,
     `query ExistingIssue($teamId: ID!, $prefix: String!) {
       issues(filter: { team: { id: { eq: $teamId } }, title: { startsWith: $prefix } }, first: 1) {
-        nodes { id state { id name type } labels { nodes { name } } }
+        nodes { id state { id name type } labels { nodes { name } } comments(first: 100) { nodes { body } } }
       }
     }`,
     { teamId: LINEAR_TEAM_ID, prefix: titlePrefix }
@@ -271,15 +271,17 @@ function releaseBranchFor(tag) {
 function parseVersion(version) {
   const match = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(-[0-9A-Za-z.-]+)?/.exec(version.trim());
   if (!match) return null;
-  return { core: [Number(match[1]), Number(match[2] ?? 0), Number(match[3] ?? 0)], pre: Boolean(match[4]) };
+  return { core: [Number(match[1]), Number(match[2] ?? 0), Number(match[3] ?? 0)], pre: match[4] ?? "" };
 }
 
-// A prerelease sorts below its release, which is all a "< patched" bound needs.
+// A prerelease sorts below its release. Two different prereleases of one release are not ordered
+// here (null): the caller treats that as unknown and holds, rather than guess with half of SemVer.
 function compareVersions(a, b) {
   for (let i = 0; i < 3; i += 1) {
     if (a.core[i] !== b.core[i]) return a.core[i] < b.core[i] ? -1 : 1;
   }
   if (a.pre === b.pre) return 0;
+  if (a.pre && b.pre) return null;
   return a.pre ? -1 : 1;
 }
 
@@ -302,20 +304,23 @@ function isInVulnerableRange(version, range) {
   for (const part of range.split(",")) {
     const match = /^\s*(<=|>=|<|>|=)\s*(\S+)\s*$/.exec(part);
     const bound = match && parseVersion(match[2]);
-    if (!bound) return null;
-    if (!COMPARATORS[match[1]](compareVersions(parsed, bound))) return false;
+    const order = bound ? compareVersions(parsed, bound) : null;
+    if (order === null) return null;
+    if (!COMPARATORS[match[1]](order)) return false;
   }
   return true;
 }
 
 // Every version of `pkg` a pnpm lockfile resolves. Keys look like `  name@1.2.3:` or
 // `  '@scope/name@1.2.3(peer@4.5.6)':`; an override such as `  name@7: 7.1.2` has no full version in
-// its key and is skipped.
+// its key and is skipped, and so is everything above `packages:` (importers, overrides, catalogs).
 function lockfileVersions(lockfile, pkg) {
+  const start = lockfile.search(/^packages:\s*$/m);
+  if (start === -1) return [];
   const escaped = pkg.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
   const pattern = new RegExp(`^ {2}'?${escaped}@(\\d+\\.\\d+\\.\\d+[0-9A-Za-z.+-]*)`, "gm");
   const versions = new Set();
-  for (const match of lockfile.matchAll(pattern)) versions.add(match[1]);
+  for (const match of lockfile.slice(start).matchAll(pattern)) versions.add(match[1]);
   return [...versions];
 }
 
@@ -330,11 +335,17 @@ function releaseLineHold(alert, releaseLine) {
   const dependency = alert.dependency ?? {};
   if (!GATED_SEVERITIES.has(vuln.severity)) return null;
   if (dependency.scope !== "runtime" || dependency.package?.ecosystem !== "npm") return null;
-  if (!dependency.manifest_path?.endsWith(LOCKFILE)) return null;
+  if (dependency.manifest_path !== LOCKFILE) return null;
   const pkg = dependency.package.name;
-  const versions = lockfileVersions(releaseLine.lockfile, pkg).filter(
+  // The alert carries the one range main matched. A release line on an older major can sit in another
+  // range of the same advisory, so read every range the advisory lists for this package.
+  const ranges = (alert.security_advisory?.vulnerabilities ?? [])
+    .filter((v) => v.package?.name === pkg && v.package?.ecosystem === "npm")
+    .map((v) => v.vulnerable_version_range);
+  if (!ranges.includes(vuln.vulnerable_version_range)) ranges.push(vuln.vulnerable_version_range);
+  const versions = lockfileVersions(releaseLine.lockfile, pkg).filter((version) =>
     // An unreadable range holds the ticket: a person decides, the script does not guess "clean".
-    (version) => isInVulnerableRange(version, vuln.vulnerable_version_range) !== false
+    ranges.some((range) => isInVulnerableRange(version, range) !== false)
   );
   if (versions.length === 0) return null;
   return { branch: releaseLine.branch, tag: releaseLine.tag, pkg, versions };
@@ -342,11 +353,14 @@ function releaseLineHold(alert, releaseLine) {
 
 const backportLabelFor = (branch) => `backport-${branch.replace("release/", "")}`;
 
+// First line of the hold comment, and the marker that it was posted: labels are also set by triage.
+const holdMarker = (branch) => `Fixed on \`main\`, still open on \`${branch}\``;
+
 function holdComment(alert, hold) {
   const vuln = alert.security_vulnerability ?? {};
   const patched = vuln.first_patched_version?.identifier ?? "none";
   return [
-    `Fixed on \`main\`, still open on \`${hold.branch}\` (latest release ${hold.tag}).`,
+    `${holdMarker(hold.branch)} (latest release ${hold.tag}).`,
     "",
     `- \`${hold.branch}\` resolves \`${hold.pkg}\` ${hold.versions.map((v) => `\`${v}\``).join(", ")}; the advisory covers \`${vuln.vulnerable_version_range}\` (patched in ${patched}).`,
     `- Image scanners count this at the upstream severity (**${vuln.severity}**), whatever our own rating is, and their SLA clock runs on the deployed image.`,
@@ -396,47 +410,65 @@ async function loadReleaseLine(repo, token) {
   return { branch, tag, lockfile: await file.text() };
 }
 
+// Team labels and workspace labels (no team) both apply to an Engineering issue.
 async function findLabelId(apiKey, name) {
   const data = await linearRequest(
     apiKey,
-    `query Label($teamId: ID!, $name: String!) {
-      issueLabels(filter: { team: { id: { eq: $teamId } }, name: { eq: $name } }, first: 1) {
-        nodes { id }
+    `query Label($name: String!) {
+      issueLabels(filter: { name: { eq: $name } }, first: 20) {
+        nodes { id team { id } }
       }
     }`,
-    { teamId: LINEAR_TEAM_ID, name }
+    { name }
   );
-  return data.issueLabels.nodes[0]?.id ?? null;
+  const usable = data.issueLabels.nodes.filter((node) => !node.team || node.team.id === LINEAR_TEAM_ID);
+  return usable[0]?.id ?? null;
 }
 
 /**
- * Marks a held ticket once: adds the backport label and one comment. The label is the marker, so a
- * re-run that finds it does nothing. With no such label in Linear the ticket is still held, unmarked.
+ * Marks a held ticket: the backport label, then one comment. Two requests in that order, each skipped
+ * when already there, so a failure between them is finished by the next run and never posts twice.
+ * With no such label in Linear the ticket is still held and still gets the comment.
  */
 async function markHeld(linearKey, existing, alert, hold, titlePrefix) {
   const label = backportLabelFor(hold.branch);
-  if (existing.labels.nodes.some((node) => node.name === label)) {
-    console.log(`hold   ${titlePrefix} (${hold.pkg} still vulnerable on ${hold.branch})`);
+  const hasLabel = existing.labels.nodes.some((node) => node.name === label);
+  const hasComment = existing.comments.nodes.some((node) => node.body.startsWith(holdMarker(hold.branch)));
+  const where = `${hold.pkg} ${hold.versions.join(", ")} on ${hold.branch}`;
+  if (hasLabel && hasComment) {
+    console.log(`hold   ${titlePrefix} (${where})`);
     return;
   }
   if (DRY_RUN) {
-    console.log(`would hold ${titlePrefix} (${hold.pkg} ${hold.versions.join(", ")} on ${hold.branch})`);
+    console.log(`would hold ${titlePrefix} (${where})`);
     return;
   }
-  const labelId = await findLabelId(linearKey, label);
-  if (!labelId) {
-    console.log(`hold   ${titlePrefix} (no "${label}" label in Linear; left unmarked)`);
-    return;
+  if (!hasLabel) {
+    const labelId = await findLabelId(linearKey, label);
+    if (labelId) {
+      const data = await linearRequest(
+        linearKey,
+        `mutation HoldLabel($id: String!, $labelId: String!) {
+          issueUpdate(id: $id, input: { addedLabelIds: [$labelId] }) { success }
+        }`,
+        { id: existing.id, labelId }
+      );
+      if (!data.issueUpdate.success) throw new Error(`Could not label ${titlePrefix}`);
+    } else {
+      console.log(`       ${titlePrefix}: no "${label}" label in Linear; holding without it`);
+    }
   }
-  await linearRequest(
-    linearKey,
-    `mutation Hold($id: String!, $labelId: String!, $body: String!) {
-      issueUpdate(id: $id, input: { addedLabelIds: [$labelId] }) { success }
-      commentCreate(input: { issueId: $id, body: $body }) { success }
-    }`,
-    { id: existing.id, labelId, body: holdComment(alert, hold) }
-  );
-  console.log(`hold   ${titlePrefix} (+${label}; ${hold.pkg} ${hold.versions.join(", ")} on ${hold.branch})`);
+  if (!hasComment) {
+    const data = await linearRequest(
+      linearKey,
+      `mutation HoldComment($id: String!, $body: String!) {
+        commentCreate(input: { issueId: $id, body: $body }) { success }
+      }`,
+      { id: existing.id, body: holdComment(alert, hold) }
+    );
+    if (!data.commentCreate.success) throw new Error(`Could not comment on ${titlePrefix}`);
+  }
+  console.log(`hold   ${titlePrefix} (${where})`);
 }
 
 const isClosedState = (state) => state.type === "completed" || state.type === "canceled";
@@ -510,8 +542,6 @@ async function main() {
   const resolvedAlerts = alerts.filter((a) => a.state !== "open");
   console.log(`Found ${openAlerts.length} open and ${resolvedAlerts.length} resolved alert(s).`);
 
-  const releaseLine = await loadReleaseLine(repo, process.env.GITHUB_TOKEN);
-
   const counts = { created: 0, reopened: 0, skipped: 0, closed: 0, held: 0, failed: 0 };
 
   for (const alert of openAlerts) {
@@ -524,8 +554,20 @@ async function main() {
     }
   }
 
+  // Loaded after the create pass, so a GitHub failure here never stops new alerts from being ticketed.
+  // Without the release line nothing is closed: closing unchecked is what the gate exists to stop.
+  let releaseLine = null;
+  let reconcile = resolvedAlerts;
+  try {
+    releaseLine = await loadReleaseLine(repo, process.env.GITHUB_TOKEN);
+  } catch (err) {
+    counts.failed += 1;
+    reconcile = [];
+    console.error(`error  release-line gate: ${err.message}; skipping the reconcile pass`);
+  }
+
   const doneState = { id: null };
-  for (const alert of resolvedAlerts) {
+  for (const alert of reconcile) {
     const titlePrefix = `[Dependabot #${alert.number}]`;
     try {
       const outcome = await closeResolvedAlert(linearKey, alert, titlePrefix, doneState, releaseLine);
