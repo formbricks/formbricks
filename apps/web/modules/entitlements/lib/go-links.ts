@@ -1,6 +1,7 @@
-// Client-safe: plain constants, no imports. Every outbound link of a plan page goes through a
+// Client-safe: plain constants and a type-only import. Every outbound link of a plan page goes through a
 // `formbricks.com/go/*` redirect, so a target (a Stripe Checkout link, the customer portal, a form) can
 // move without an app release. The app never shows a price; the pages behind these links do.
+import type { TModuleListModule } from "./module-list";
 
 const GO_BASE_URL = "https://formbricks.com/go";
 
@@ -26,7 +27,7 @@ export const getRequestFeatureUrl = ({
   module,
   deployment,
 }: {
-  module: string;
+  module: TModuleListModule;
   deployment: TDeployment;
 }): string => {
   const url = new URL(`${GO_BASE_URL}/request-feature`);
