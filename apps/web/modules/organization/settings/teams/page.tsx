@@ -54,7 +54,7 @@ export const TeamsPage = async (props: Readonly<{ params: Promise<{ organization
 
   return (
     <PageContentWrapper>
-      <PageHeader pageTitle={t("common.teams")} />
+      <PageHeader pageTitle={t("common.members")} />
       <MemberAttributesQueryProvider>
         <MembersView
           membershipRole={currentUserMembership?.role}
