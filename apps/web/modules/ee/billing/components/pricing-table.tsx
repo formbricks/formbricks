@@ -819,9 +819,15 @@ export const PricingTable = ({
       await startProTrial(organizationId);
       globalThis.window.location.reload();
     } catch (error) {
-      if (getBillingErrorReason(error) === "trial_already_used") {
+      const reason = getBillingErrorReason(error);
+      if (reason === "trial_already_used") {
         setIsTrialUnavailable(true);
         toast.error(t("workspace.settings.billing.trial_already_used"));
+      } else if (reason === "billing_currency_conflict") {
+        // A subscription in another currency (a legacy Hobby billed in EUR) blocks the trial; the Pro
+        // button falls back to the upgrade, which replaces that subscription.
+        setIsTrialUnavailable(true);
+        toast.error(getActionErrorMessage(reason, t));
       } else {
         toast.error(t("workspace.settings.billing.failed_to_start_trial"));
       }

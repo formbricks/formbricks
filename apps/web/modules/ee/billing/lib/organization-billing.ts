@@ -547,6 +547,8 @@ const hasEmailUsedProTrial = async (email: string): Promise<boolean> => {
 /** The Pro trial lasts 7 days for everyone (ENG-7848). */
 export const PRO_TRIAL_DAYS = 7;
 
+const ENDED_SUBSCRIPTION_STATUSES = new Set<Stripe.Subscription.Status>(["canceled", "incomplete_expired"]);
+
 export const createProTrialSubscription = async (
   organizationId: string,
   customerId: string
@@ -559,6 +561,23 @@ export const createProTrialSubscription = async (
     if (alreadyUsed) {
       throw new OperationNotAllowedError("trial_already_used");
     }
+  }
+
+  // Stripe refuses a second currency on a customer while a subscription in another one is live (a
+  // legacy Hobby billed in EUR), so refuse before it does; Pro's upgrade path replaces that subscription.
+  const proItem = await getCatalogItemForPlan("pro", "monthly");
+  const subscriptions = await stripeClient.subscriptions.list({
+    customer: customerId,
+    status: "all",
+    limit: 100,
+  });
+  const hasOtherCurrencySubscription = subscriptions.data.some(
+    (subscription) =>
+      !ENDED_SUBSCRIPTION_STATUSES.has(subscription.status) &&
+      isSubscriptionCurrencyMismatch(subscription.currency, proItem.basePrice.currency)
+  );
+  if (hasOtherCurrencySubscription) {
+    throw new OperationNotAllowedError(BILLING_CURRENCY_CONFLICT_ERROR_CODE);
   }
 
   // The trial ends on Free unless the org explicitly buys a plan, even with a card on file — see

@@ -4622,6 +4622,26 @@ describe("organization-billing", () => {
       await expect(createProTrialSubscription("org_1", "cus_1")).rejects.toThrow("trial_already_used");
       expect(mocks.subscriptionsCreate).not.toHaveBeenCalled();
     });
+
+    // Stripe refuses a second currency on a customer while a subscription in another one is live, so a
+    // legacy Hobby billed in EUR can't get a USD trial next to it. Refuse before Stripe does.
+    test("refuses the trial while a subscription in another currency is live", async () => {
+      mocks.subscriptionsList.mockResolvedValue({
+        data: [{ id: "sub_hobby_eur", status: "active", currency: "eur", metadata: {} }],
+      });
+
+      await expect(createProTrialSubscription("org_1", "cus_1")).rejects.toThrow("billing_currency_conflict");
+      expect(mocks.subscriptionsCreate).not.toHaveBeenCalled();
+    });
+
+    test("ignores a canceled subscription in another currency", async () => {
+      mocks.subscriptionsList.mockResolvedValue({
+        data: [{ id: "sub_old_eur", status: "canceled", currency: "eur", metadata: {} }],
+      });
+
+      await createProTrialSubscription("org_1", "cus_1");
+      expect(mocks.subscriptionsCreate).toHaveBeenCalled();
+    });
   });
 
   // A setup checkout that completed just now; finalization only accepts recent sessions (ENG-7090).
