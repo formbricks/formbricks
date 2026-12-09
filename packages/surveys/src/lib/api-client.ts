@@ -199,7 +199,7 @@ export class ApiClient {
 
     try {
       const binaryString = atob(file.base64.split(",")[1]);
-      const uint8Array = Uint8Array.from([...binaryString].map((char) => char.charCodeAt(0)));
+      const uint8Array = Uint8Array.from(binaryString, (char) => char.charCodeAt(0));
       const blob = new Blob([uint8Array], { type: file.type });
 
       formData.append("file", blob);

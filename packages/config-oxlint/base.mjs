@@ -102,9 +102,6 @@ const categoryRulesOff = {
     // Attaching `cause` changes the errors these paths throw and log (21).
     "eslint/preserve-caught-error": "off",
     "react/exhaustive-effect-dependencies": "off", // 20
-    "typescript/no-misused-spread": "off", // 15
-    // The library/react/next tiers run these; the counts are packages/surveys' (react-hooks tier).
-    "typescript/unbound-method": "off", // 14
     "typescript/no-base-to-string": "off", // 12
     "typescript/no-unsafe-enum-comparison": "off", // 11
     // Swapping a role for its element changes the rendered survey markup (6; apps/web runs it at "warn").

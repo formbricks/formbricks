@@ -2,7 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
 import { OperationNotAllowedError } from "@formbricks/types/errors";
-import type { TBaseFilters } from "@formbricks/types/segment";
+import type { TBaseFilter, TBaseFilters, TSegmentFilter } from "@formbricks/types/segment";
 import { V3SurveyTargetingChangedError, setV3SurveySegmentFilters } from "@/app/api/v3/surveys/targeting";
 import { assertV3OwnSegmentNotNestedElsewhere } from "@/app/api/v3/surveys/targeting";
 import {
@@ -38,7 +38,10 @@ import {
  * else, `memberPrivate` a restricted one owned by the member. `target` is the shared segment under test.
  */
 
-const attributeFilters = (value: string): TBaseFilters => [
+// Typed as leaf filters, so the expectations below can spread `resource` as the object it is.
+const attributeFilters = (
+  value: string
+): (Omit<TBaseFilter, "resource"> & { resource: TSegmentFilter })[] => [
   {
     id: createId(),
     connector: null,

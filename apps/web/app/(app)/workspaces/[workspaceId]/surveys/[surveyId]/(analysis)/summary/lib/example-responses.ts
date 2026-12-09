@@ -576,7 +576,7 @@ const ttcForElement = (element: TSurveyElement): number => {
 };
 
 const hashString = (value: string): number =>
-  [...value].reduce((acc, char) => (acc * 31 + (char.codePointAt(0) ?? 0)) % 997, 0);
+  Array.from(value).reduce((acc, char) => (acc * 31 + (char.codePointAt(0) ?? 0)) % 997, 0);
 
 const shouldSkipOptionalElement = (element: TSurveyElement, rowIndex: number): boolean => {
   if (element.required) return false;
