@@ -19,5 +19,5 @@ Linking a workspace to a directory that already has workspaces also needs write 
 ## Consequences
 
 - The four v3 reads that took `workspaceId` move under the directory path. v3 is in private beta, so this breaking change goes in the release notes.
-- The new MCP write scope needs the two migrations from ADR 0040.
+- The two new MCP write scopes, `audience:write` and `organization:write`, each need the two migrations from ADR 0040: four in all (`20261209130000`/`1` and `20261209140000`/`1`).
 - A segment filter edit re-checks survey write access under a lock on the segments that nest it directly. A v3 attach at any depth waits on it (the attach holds the whole nested subtree), and so does an app, v1 or v2 attach to a direct parent. What stays open is an app, v1 or v2 attach to a segment two or more nesting levels up, which takes no lock on the edited segment: a known residual race.

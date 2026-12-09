@@ -933,9 +933,9 @@ is read-only now and the list is gone; a new family that opens only reads would 
 A read-only family that gains its first write tool moves to `MCP_SCOPE_FAMILIES` with two more migrations: one
 appends `<family>:write` to the MCP resource's `allowedScopes` (and lists it in `REPAIR_MIGRATIONS`), the other
 appends it to the registered clients that already hold an MCP write scope, skipping `skipConsent` clients. Audience
-did this in ENG-7746 (read: 20261112130000 and 20261112130001; write: 20261203140000 and 20261203140001); its
+did this in ENG-7746 (read: 20261112130000 and 20261112130001; write: 20261209130000 and 20261209130001); its
 permissions that gain a write tool move to `READ_WRITE`, and the rest (Action classes) stay `READ_ONLY`.
-Organization followed in the same ticket (write: 20261203150000 and 20261203150001): Contact directories moved to
+Organization followed in the same ticket (write: 20261209140000 and 20261209140001): Contact directories moved to
 `READ_WRITE`, and Member attributes and Access settings stay `READ_ONLY`.
 
 ### What makes a tool good
@@ -2281,8 +2281,9 @@ tool: an agent never deletes (ENG-7008), and `DELETE …/contacts/{contactId}` s
   (another contact holds its email or userId). It shares `modules/ee/contacts/lib/directory-contact-bulk-upsert.ts`
   with the v2 bulk upload: v2's matching (the contact with the row's userId, else the oldest), missing keys created
   (so it needs Contact attributes: Write), and a 422 that writes nothing for a missing matching key, a value
-  repeated across rows, a bad new key or a mistyped value. It locks the matched contacts' rows, then the same
-  per-value advisory locks as the single-contact writes, so it serializes with them without deadlocking.
+  repeated across rows, a bad new key or a mistyped value. It takes the same per-value advisory locks as the
+  single-contact writes first, then the matched contacts' rows (`FOR NO KEY UPDATE`), the order every contact write
+  takes them, so it serializes with them without deadlocking and never blocks an insert that references a contact.
 - **Merge, with a precondition.** `update_contact` sets the keys it sends, `null` removes one, and the rest stay;
   `expectedUpdatedAt` refuses the write with a 409 if the contact changed.
 - **Untrusted text.** Attribute values are written by end users, SDK calls and imports. `get_contact`,
@@ -2298,7 +2299,7 @@ tool: an agent never deletes (ENG-7008), and `DELETE …/segments/{segmentId}` s
 | ---------------- | ------------------------------------------------------------------------------ | --------------------------------------------- |
 | `get_segment`    | `GET /api/v3/contact-directories/{contactDirectoryId}/segments/{segmentId}`    | Segments: Read and Contact attributes: Read   |
 | `create_segment` | `POST /api/v3/contact-directories/{contactDirectoryId}/segments`               | Segments: Write and Contact attributes: Read  |
-| `update_segment` | `PATCH /api/v3/contact-directories/{contactDirectoryId}/segments/{segmentId}`  | Segments: Write and Contact attributes: Read  |
+| `update_segment` | `PATCH /api/v3/contact-directories/{contactDirectoryId}/segments/{segmentId}`  | Segments: Write and Contact attributes: Read; with `filters`, Surveys: Write too (they retarget every survey on the segment, as `set_survey_segment` does) |
 
 - **Risky writes.** Both writes carry `DESTRUCTIVE_WRITE_ANNOTATIONS` and a "Risky:" description (ENG-7009): a
   segment decides which real people every survey on it reaches, so a client that honours the hint asks first; whether it does is up to the client.

@@ -67,8 +67,8 @@ requests and responses.
 - Read a workspace's `contactDirectoryId` from `GET /api/v3/workspaces`.
 - Read on any workspace linked to the directory is enough. The Contact directories permission alone doesn't
   reach a directory's contents, and a directory with no linked workspace answers `403`.
-- `GET /api/v3/workspaces` is paginated now: `limit` (default 50) and `cursor`. A caller with more than 50
-  workspaces that reads only the first page sees fewer than before.
+- `GET /api/v3/workspaces` is new: it lists the workspaces you can access with their `contactDirectoryId`,
+  paginated with `limit` (default 50) and `cursor`.
 
 **API v3: segments.** A segment no longer has `workspaceId`. Its `surveys`, `activeSurveys` and
 `inactiveSurveys` list the surveys you can see in every workspace linked to the directory, not only in the
@@ -104,19 +104,29 @@ update, delete), all under `/api/v3/contact-directories`. New problem codes incl
 **API keys.** Organization Access has a new **Contact directories** permission (Read or Write). It reaches the
 directories, not the contacts in them.
 
-**v2 management API.** Requests, responses and error messages stay the same, but two writes changed underneath:
+**v1 and v2 management APIs.** Requests and responses stay the same, with one new refusal and two writes that
+changed underneath:
+
+- `DELETE /api/v1/management/contact-attribute-keys/{id}` and `DELETE /api/v2/management/contact-attribute-keys/{id}`
+  answer `409` while a segment of the directory names the key in its filters, a survey's own targeting
+  included, and the key stays. They used to delete it, leaving those filters matching nobody. Remove the key
+  from the segments first, or reset the surveys' targeting.
 
 - `POST /api/v2/management/contacts` stores number and date attribute values in their typed form, as a CSV
   import does, so `"42.0"` is stored as `42`. Two creates with the same email at the same moment can no longer
   both succeed. A workspace moved to another directory during the request answers `403` instead of `409`.
 - `PUT /api/v2/management/contacts/bulk` can no longer create a duplicate when a create with the same email runs
-  at the same moment. A matched contact's `updatedAt` now changes when one of its values changes.
+  at the same moment. A matched contact's `updatedAt` now changes when one of its values changes. A blank value on a
+  number or date attribute is kept blank instead of being stored as `0`, and a blank `email` or `userId` no
+  longer fails a row as taken.
 
 **MCP.**
 
 - `list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values` and `list_segments` take
-  `contactDirectoryId` instead of `workspaceId`. An old `workspaceId` argument is refused. `list_workspaces`
-  returns each workspace's `contactDirectoryId`, and is paginated (`limit`, `cursor`, at most 100).
+  `contactDirectoryId` instead of `workspaceId`. An old `workspaceId` argument is refused.
+- `list_workspaces` returns each workspace's `contactDirectoryId` and is paginated: `limit` (default 50, at
+  most 100) and `cursor`. It no longer returns `meta.totalCount`, and an agent that reads only the first page
+  sees at most 50 workspaces; page with `meta.nextCursor`.
 - Survey reads return the new `targeting` shape, and `patch_survey` follows the new targeting rules above.
 - New scopes `audience:write` (create and change contacts, segments and attribute keys) and `organization:write`
   (create and change contact directories). The upgrade registers both for every OAuth client that already
@@ -133,6 +143,8 @@ directories, not the contacts in them.
   `create_contact_directory`, `update_contact_directory`, `archive_contact_directory` and
   `restore_contact_directory`. No tool deletes a contact, a segment, an attribute key or a directory. See
   [MCP](/platform/mcp/overview#what-the-agent-can-do).
+- `update_segment` needs Surveys: Write too when it sends `filters`, since they retarget every survey on the
+  segment.
 - `set_survey_segment` needs Surveys: Write and Segments: Read (`audience:read`). On a survey that is not a
   draft and already has responses, it changes nothing until the call passes `confirm: true`, as `patch_survey`
   does.
