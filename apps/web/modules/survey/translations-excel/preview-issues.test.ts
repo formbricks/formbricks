@@ -38,6 +38,7 @@ describe("buildTranslationsPreview report notes", () => {
       expect.objectContaining({ code: "cell_emptied", row: 2, language: "de" })
     );
   });
+
   test("lists a source cell's cleaning notes only while the source update is ticked", () => {
     const read = {
       ...readOf([
