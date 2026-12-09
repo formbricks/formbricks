@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { TSurveyElement } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
+import { withFilledCodes } from "./blocks";
 import {
   getCarriedOptionIds,
   getCarryForwardSources,
@@ -81,6 +82,25 @@ describe("getCarryForwardUpdate", () => {
     const withAcme = { ...c2, choices: [option("myAcme", "acme "), ...c2.choices] };
     const update = carried(survey([c1, withAcme]), withAcme);
     expect(update.choices?.map((choice) => choice.id)).toEqual(["acme", "globex", "own", "none"]);
+  });
+
+  test("C2's own options give up a code a carried option brings, and get the next free one", () => {
+    const coded = (element: typeof c1 | typeof c2, codes: string[]) => ({
+      ...element,
+      choices: element.choices.map((choice, index) => ({ ...choice, code: codes[index] })),
+    });
+    const codedC1 = coded(c1, ["1", "2", "3"]);
+    const codedC2 = coded(c2, ["1", "2"]);
+    const s = survey([codedC1, codedC2]);
+    const on = { ...codedC2, ...carried(s, codedC2) };
+    const filled = withFilledCodes(survey([codedC1, on]));
+    const choices = (filled.blocks[1].elements[0] as typeof c2).choices as { id: string; code?: string }[];
+    expect(choices.map((choice) => [choice.id, choice.code])).toEqual([
+      ["acme", "1"],
+      ["globex", "2"],
+      ["own", "4"],
+      ["none", "5"],
+    ]);
   });
 
   test("turning it off keeps the options as C2's own, shown always", () => {

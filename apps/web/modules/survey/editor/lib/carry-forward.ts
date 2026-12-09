@@ -96,10 +96,21 @@ export const getCarryForwardUpdate = (
   const source = flatElements(survey).find((candidate) => candidate.id === sourceId);
   if (!source || sourceId === undefined) return { optionsCopiedFrom: undefined, choices: own };
 
-  const carriedTexts = new Set(getCopyableOptions(source).map((option) => normalized(option.label)));
+  const copyable = getCopyableOptions(source);
+  const carriedTexts = new Set(copyable.map((option) => normalized(option.label)));
   const isDraft = survey.status === "draft";
+  // The carried options bring the source's codes. An own option holding one of them gives it up, and
+  // the editor's code fill gives it the next code free in both questions.
+  const carriedCodes = new Set(
+    copyable.flatMap((option) => (option.code ? [option.code.toLowerCase()] : []))
+  );
+  const ownWithFreeCodes = own.map((choice) => {
+    if (!choice.code || !carriedCodes.has(choice.code.toLowerCase())) return choice;
+    const { code: _code, ...rest } = choice;
+    return rest;
+  });
   // A first copy from this source: the question's own options stay as the settings below say.
-  const target = { id: element.id, type: element.type, choices: own };
+  const target = { id: element.id, type: element.type, choices: ownWithFreeCodes };
   const choices = copyOptionsFrom(source, target, {
     createId,
     keepOptionId: (optionId) => {
