@@ -88,6 +88,7 @@ disagree, the code is right.
 | Several of many                                                      | `multi-select`                                                                                                                 |
 | Number with step buttons, range                                      | `number-stepper`, `slider`                                                                                                     |
 | Date, date range, date with time                                     | `date-picker`, `date-time-picker`, `calendar`                                                                                  |
+| Time zone (IANA name, searchable, UTC first)                         | `time-zone-combobox`                                                                                                           |
 | Colour                                                               | `color-picker`                                                                                                                 |
 | Search box                                                           | `search-bar`                                                                                                                   |
 | File upload                                                          | `file-input` (uploads to storage), `file-drop-zone` (drop target only)                                                         |

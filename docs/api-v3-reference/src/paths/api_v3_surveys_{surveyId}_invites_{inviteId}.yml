@@ -15,12 +15,16 @@ get:
       description: Survey invite retrieved successfully
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/json:
@@ -103,12 +107,16 @@ patch:
       description: Survey invite updated
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/json:
@@ -155,6 +163,7 @@ delete:
       description: Survey invite deleted
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
