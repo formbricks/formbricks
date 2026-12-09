@@ -243,6 +243,8 @@ checksums:
     common/active_surveys: 95bf0fd5d2bf62cdd010b7cf66795ed7
     common/activity: 1948763de8e531483a798b68195e297e
     common/add: 87c4a663507f2bcbbf79934af8164e13
+    common/add_a_workspace: 1eada5c2c3dcd3b6aa4039c473f93a54
+    common/add_a_workspace_on_billing_description: ba5dcf3b342ec1f52ba8c0f592e83b00
     common/add_action: 66fefc4dd6a7b939c2224272cf0d2669
     common/add_charts: c377a42e165e8ab67bfbb8ad72026dd8
     common/add_existing_chart_description: b1292a1d6df2e03ad7b399689312c37f
@@ -263,6 +265,7 @@ checksums:
     common/all: 5e2e93f8e2a5f315b6fecdd0a0e6f55f
     common/all_questions: e13634cf510cc6e89b65a6394ea96a21
     common/all_roles: 6582ccd0a2349c162a7ae1574cdf76be
+    common/all_workspaces_on_your_plan_are_used: 7f00a4b1208b2a93f7731d531ade439d
     common/allow: 3e39cc5940255e6bff0fea95c817dd43
     common/allow_users_to_exit_by_clicking_outside_the_survey: 1c09db6e85214f1b1c3d4774c4c5cd56
     common/an_unknown_error_occurred_while_deleting_table_items: 06be3fd128aeb51eed4fba9a079ecee2
@@ -3444,6 +3447,34 @@ checksums:
     workspace/settings/billing/dynamic_pricing_last_unit: fc140f03e2f0768ec4cc20ed1bf19c9a
     workspace/settings/billing/dynamic_pricing_per_unit: 67e4d330b97b8b2e089558ea8148d708
     workspace/settings/billing/dynamic_pricing_unlimited: 1762c0cfba36e1229b5cb5f22c08aeb8
+    workspace/settings/billing/extra_workspaces/add_a_workspace: 1eada5c2c3dcd3b6aa4039c473f93a54
+    workspace/settings/billing/extra_workspaces/added: d1783f5bd22ded462447e13887167571
+    workspace/settings/billing/extra_workspaces/charge_note: 324e2448508e5e40f48376f425884f1c
+    workspace/settings/billing/extra_workspaces/confirm_add_body: 71c571479477e71baa89439dabf7482b
+    workspace/settings/billing/extra_workspaces/confirm_add_title: b4e59e61fdd1d3144270e752ad3b3e48
+    workspace/settings/billing/extra_workspaces/confirm_change_title: 12d38bad8dbfa94e3d8a976a93b56e6f
+    workspace/settings/billing/extra_workspaces/confirm_keep_body: b8fd571d18f263b86d8867d028145b28
+    workspace/settings/billing/extra_workspaces/confirm_lower_body: 0b8d4ab2a648e90715bb85fd6a3812d2
+    workspace/settings/billing/extra_workspaces/confirm_raise_body: 2b2287bd426a43f07712100fcff748bd
+    workspace/settings/billing/extra_workspaces/description: eebc55c5261a151264bd24614b163200
+    workspace/settings/billing/extra_workspaces/error_below_workspaces_in_use: 402b265a941d98c2637edad2c98f0c48
+    workspace/settings/billing/extra_workspaces/error_not_available: 1ac32fb9833e173f765e71ce52910eb7
+    workspace/settings/billing/extra_workspaces/error_plan_change_pending: ccadf2059f5f384d726baa89c12d0096
+    workspace/settings/billing/extra_workspaces/error_too_many: af3db524ebe2ef5afc1e4659137be976
+    workspace/settings/billing/extra_workspaces/extra_workspaces: e36523eed85dd576e33d6f865abe7543
+    workspace/settings/billing/extra_workspaces/in_use: dd2b5c1ff570890984378446b7c4d54b
+    workspace/settings/billing/extra_workspaces/included_and_extra: 77ad628d0f9861dcb4b29ed42e37191f
+    workspace/settings/billing/extra_workspaces/minimum_note: 374708376b887ce8da034b1d5109c77d
+    workspace/settings/billing/extra_workspaces/on_your_plan: 1efe5b04cb611388cd804daa743f9fe1
+    workspace/settings/billing/extra_workspaces/payment_method_needed: 91f973b38652c84a96e0c30d1c0107a0
+    workspace/settings/billing/extra_workspaces/price_per_month: 629437fa2e88b17de259602a0aa4b394
+    workspace/settings/billing/extra_workspaces/price_per_year: b01a6f155da9b264cb55a74503d815c2
+    workspace/settings/billing/extra_workspaces/save: f7a2929f33bc420195e59ac5a8bcd454
+    workspace/settings/billing/extra_workspaces/saved: 528be1f3cfb0236d29498f883421790d
+    workspace/settings/billing/extra_workspaces/scheduled: 4b20680f4d9e5080dc4d69b35deeed71
+    workspace/settings/billing/extra_workspaces/scheduled_toast: bcefa099c561612879249b734891f78f
+    workspace/settings/billing/extra_workspaces/title: 8ba082a84aa35cf851af1cf874b853e2
+    workspace/settings/billing/extra_workspaces/unlimited: e1a92523172cd1bdde5550689840e42d
     workspace/settings/billing/failed_to_start_trial: 43e28223f51af382042b3a753d9e4380
     workspace/settings/billing/hobby_confirm_description: f9fc023eb49423eef508bcc98fcd9e5c
     workspace/settings/billing/hobby_confirm_downgrade: 08366a4b0f490b376c5785781a7bdd4b

@@ -71,6 +71,7 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/organizations` | GET, POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/route.ts` |
 | `/api/internal/organizations/{organizationId}` | PATCH, DELETE | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/route.ts` |
 | `/api/internal/organizations/{organizationId}/billing/checkout-sessions` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/billing/checkout-sessions/route.ts` |
+| `/api/internal/organizations/{organizationId}/billing/extra-workspaces` | PUT | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/billing/extra-workspaces/route.ts` |
 | `/api/internal/organizations/{organizationId}/billing/hobby-subscriptions` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/billing/hobby-subscriptions/route.ts` |
 | `/api/internal/organizations/{organizationId}/billing/payment-issues` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/billing/payment-issues/route.ts` |
 | `/api/internal/organizations/{organizationId}/billing/payment-method-waits` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/billing/payment-method-waits/route.ts` |

@@ -10,6 +10,7 @@ import {
   type TCloudBillingPlan,
   type TOrganizationBilling,
   type TOrganizationStripeBilling,
+  type TOrganizationStripeExtraWorkspaces,
   type TOrganizationStripePendingChange,
   type TOrganizationStripeSubscriptionStatus,
 } from "@formbricks/types/organizations";
@@ -26,8 +27,10 @@ import {
   type TSellableCloudPlan,
   getCatalogItemForPlan,
   getCatalogItemsForPlan,
+  getExtraWorkspaceQuantity,
   getIntervalFromPrice,
   getPriceKindFromPrice,
+  isExtraWorkspacePrice,
 } from "./stripe-billing-catalog";
 import { stripeClient } from "./stripe-client";
 import {
@@ -45,6 +48,7 @@ import {
   isSubscriptionCurrencyMismatch,
   toBillingCurrencyConflictError,
 } from "./subscription-currency";
+import { getMinimumExtraWorkspaces, getWorkspaceLimit, planExtraWorkspaceChange } from "./workspace-add-on";
 
 const BILLING_SYNC_STALE_MS = 5 * 60 * 1000;
 /**
@@ -346,9 +350,16 @@ const mapSubscriptionItemsToScheduleItems = (
   });
 };
 
-const getPendingPlanChangeFromSchedule = async (
+/**
+ * The phase a subscription's schedule moves to at the end of the current one, with its prices, or null when
+ * there is no schedule or no next phase.
+ */
+const getNextSchedulePhase = async (
   subscription: Awaited<ReturnType<typeof resolveCurrentSubscription>>
-): Promise<TOrganizationStripePendingChange | null> => {
+): Promise<{
+  startDate: number;
+  items: Array<{ price: Stripe.Price; quantity?: number | null }>;
+} | null> => {
   if (!stripeClient || !subscription?.schedule) {
     return null;
   }
@@ -367,14 +378,34 @@ const getPendingPlanChangeFromSchedule = async (
     return null;
   }
 
-  const phaseItems = await hydratePrices(
+  const items = await hydratePrices(
     nextPhase.items.map((item) => ({
       price: item.price,
       quantity: item.quantity,
     }))
   );
 
-  const basePrice = phaseItems.find((item) => getPriceKindFromPrice(item.price) === "base")?.price ?? null;
+  return { startDate: nextPhase.start_date, items };
+};
+
+type TNextSchedulePhase = Awaited<ReturnType<typeof getNextSchedulePhase>>;
+
+const getPendingPlanChangeFromSchedule = (
+  subscription: Awaited<ReturnType<typeof resolveCurrentSubscription>>,
+  nextPhase: TNextSchedulePhase
+): TOrganizationStripePendingChange | null => {
+  if (!nextPhase) {
+    return null;
+  }
+
+  const basePrice =
+    nextPhase.items.find((item) => getPriceKindFromPrice(item.price) === "base")?.price ?? null;
+
+  // A next phase on the same base price changes only the number of extra workspaces (ENG-7576): that is
+  // no plan change.
+  if (basePrice && basePrice.id === getBasePriceFromSubscription(subscription)?.id) {
+    return null;
+  }
   // A schedule made before the Q4_26 catalog can still move between legacy plans (Scale to the old Pro).
   const { plan: targetPlan } = getCloudPlanIdentityFromPrice(basePrice);
 
@@ -386,8 +417,31 @@ const getPendingPlanChangeFromSchedule = async (
     type: "plan_change",
     targetPlan,
     targetInterval: getIntervalFromPrice(basePrice),
-    effectiveAt: new Date(nextPhase.start_date * 1000).toISOString(),
+    effectiveAt: new Date(nextPhase.startDate * 1000).toISOString(),
   };
+};
+
+/**
+ * The extra workspaces on the subscription, and a different number the schedule moves to at the renewal
+ * (a lowered quantity waits for it). A move to another plan is a plan change, not a scheduled quantity.
+ */
+const resolveExtraWorkspaces = (
+  subscription: Awaited<ReturnType<typeof resolveCurrentSubscription>>,
+  nextPhase: TNextSchedulePhase,
+  pendingChange: TOrganizationStripePendingChange | null
+): TOrganizationStripeExtraWorkspaces => {
+  const quantity = subscription ? getExtraWorkspaceQuantity(subscription.items.data) : 0;
+  const scheduledQuantity = nextPhase && !pendingChange ? getExtraWorkspaceQuantity(nextPhase.items) : null;
+
+  if (nextPhase && scheduledQuantity !== null && scheduledQuantity !== quantity) {
+    return {
+      quantity,
+      scheduledQuantity,
+      scheduledAt: new Date(nextPhase.startDate * 1000).toISOString(),
+    };
+  }
+
+  return { quantity, scheduledQuantity: null, scheduledAt: null };
 };
 
 const getSubscriptionTopPlanLevel = (
@@ -930,10 +984,16 @@ const getScheduleItemsForPlanChange = async (
 ) => {
   const currentItems = mapSubscriptionItemsToScheduleItems(subscription.items.data);
   const targetCatalogItem = await getCatalogItemForPlan(targetPlan, targetInterval);
+  // A switch between monthly and yearly Pro keeps the extra workspaces, at the target interval's price.
+  // Free has none, so a move to Free drops them.
+  const extraWorkspaces = getExtraWorkspaceQuantity(subscription.items.data);
   const targetItems = mapSubscriptionItemsToScheduleItems([
     { price: targetCatalogItem.basePrice, quantity: 1 },
     ...(targetCatalogItem.responsePrice ? [{ price: targetCatalogItem.responsePrice }] : []),
     ...(targetCatalogItem.workflowRunsPrice ? [{ price: targetCatalogItem.workflowRunsPrice }] : []),
+    ...(targetCatalogItem.workspacePrice && extraWorkspaces > 0
+      ? [{ price: targetCatalogItem.workspacePrice, quantity: extraWorkspaces }]
+      : []),
   ]);
 
   return { currentItems, targetItems };
@@ -2233,7 +2293,8 @@ const resolveEntitlementDrivenLimits = (
   customerId: string,
   cloudPlan: TCloudBillingPlan,
   featureLookupKeys: string[],
-  previousLimits: TOrganizationBilling["limits"]
+  previousLimits: TOrganizationBilling["limits"],
+  extraWorkspaces: number
 ) => {
   const workspaceLimitFromEntitlements = parseEntitlementLimit(featureLookupKeys, "workspace-limit-");
   const responsesIncludedFromEntitlements = parseEntitlementLimit(featureLookupKeys, "responses-included-");
@@ -2242,10 +2303,12 @@ const resolveEntitlementDrivenLimits = (
     "workflow-runs-included-"
   );
 
+  // The plan's included number plus the extra workspaces bought on Pro (E6). Without the plan's entitlement
+  // the previous limit is kept as it is: it already counts them.
   const workspacesLimit =
     workspaceLimitFromEntitlements === undefined
       ? (previousLimits?.workspaces ?? null)
-      : workspaceLimitFromEntitlements;
+      : getWorkspaceLimit(workspaceLimitFromEntitlements, extraWorkspaces);
 
   if (workspaceLimitFromEntitlements === undefined && previousLimits?.workspaces == null) {
     logger.warn(
@@ -2282,10 +2345,13 @@ const resolveEntitlementDrivenLimits = (
   };
 };
 
-const resolvePendingPlanChange = async (subscription: Stripe.Subscription | null) => {
+const resolvePendingPlanChange = (
+  subscription: Awaited<ReturnType<typeof resolveCurrentSubscription>>,
+  nextPhase: TNextSchedulePhase
+): TOrganizationStripePendingChange | null => {
   const pendingChangeEffectiveAt = resolvePendingChangeEffectiveAt(subscription);
 
-  const scheduledPlanChange = await getPendingPlanChangeFromSchedule(subscription);
+  const scheduledPlanChange = getPendingPlanChangeFromSchedule(subscription, nextPhase);
   if (scheduledPlanChange) {
     return scheduledPlanChange;
   }
@@ -2300,6 +2366,211 @@ const resolvePendingPlanChange = async (subscription: Stripe.Subscription | null
   }
 
   return null;
+};
+
+export const EXTRA_WORKSPACES_NOT_AVAILABLE_ERROR_CODE = "extra_workspaces_not_available";
+export const PLAN_CHANGE_PENDING_ERROR_CODE = "plan_change_pending";
+
+export type TExtraWorkspacesChangeResult = {
+  /** `added`: charged pro rata now. `scheduled`: the lower number applies at `effectiveAt`. `kept`: no change. */
+  mode: "added" | "scheduled" | "kept";
+  effectiveAt: string | null;
+};
+
+const releaseSubscriptionSchedule = async (
+  subscription: NonNullable<Awaited<ReturnType<typeof resolveCurrentSubscription>>>,
+  idempotencyKey: string | undefined
+): Promise<void> => {
+  if (!stripeClient || !subscription.schedule) return;
+  const scheduleId =
+    typeof subscription.schedule === "string" ? subscription.schedule : subscription.schedule.id;
+  await stripeClient.subscriptionSchedules.release(
+    scheduleId,
+    { preserve_cancel_date: false },
+    ...intentRequestOptions(idempotencyKey, "release-schedule")
+  );
+};
+
+/** Adds extra workspaces now: Stripe charges the rest of the current period pro rata, then every invoice. */
+const addExtraWorkspacesNow = async (input: {
+  subscription: NonNullable<Awaited<ReturnType<typeof resolveCurrentSubscription>>>;
+  customerId: string;
+  workspacePriceId: string;
+  quantity: number;
+  idempotencyKey?: string;
+}): Promise<void> => {
+  const { subscription, customerId, workspacePriceId, quantity, idempotencyKey } = input;
+  if (!stripeClient) return;
+
+  // A lower number scheduled for the renewal is dropped: the schedule would undo this addition.
+  await releaseSubscriptionSchedule(subscription, idempotencyKey);
+
+  const automaticTax = await getMissingAutomaticTax(subscription, customerId);
+  if (automaticTax) {
+    await stripeClient.subscriptions.update(
+      subscription.id,
+      { automatic_tax: automaticTax },
+      ...intentRequestOptions(idempotencyKey, "prepare-subscription")
+    );
+  }
+
+  const workspaceItem = subscription.items.data.find((item) => isExtraWorkspacePrice(item.price));
+  // error_if_incomplete charges the proration synchronously and rolls back on a refused card, so a
+  // workspace is never granted on an unpaid invoice.
+  await stripeClient.subscriptions
+    .update(
+      subscription.id,
+      {
+        items: [workspaceItem ? { id: workspaceItem.id, quantity } : { price: workspacePriceId, quantity }],
+        proration_behavior: "always_invoice",
+        payment_behavior: "error_if_incomplete",
+      },
+      ...intentRequestOptions(idempotencyKey, "extra-workspaces")
+    )
+    .catch((error: unknown) => {
+      throw toCardRefusalError(error);
+    });
+};
+
+/** Lowers the extra workspaces at the next renewal, with a schedule whose next phase carries the new number. */
+const lowerExtraWorkspacesAtRenewal = async (input: {
+  organizationId: string;
+  subscription: NonNullable<Awaited<ReturnType<typeof resolveCurrentSubscription>>>;
+  quantity: number;
+  idempotencyKey?: string;
+}): Promise<string> => {
+  const { organizationId, subscription, quantity, idempotencyKey } = input;
+  if (!stripeClient) {
+    throw new Error("Stripe is not configured");
+  }
+
+  const currentItems = mapSubscriptionItemsToScheduleItems(subscription.items.data);
+  const workspaceItem = subscription.items.data.find((item) => isExtraWorkspacePrice(item.price));
+  const nextItems = mapSubscriptionItemsToScheduleItems([
+    ...subscription.items.data.filter((item) => !isExtraWorkspacePrice(item.price)),
+    ...(workspaceItem && quantity > 0 ? [{ price: workspaceItem.price, quantity }] : []),
+  ]);
+  // Phases are rewritten whole, so a phase without it would switch automatic tax off at its start.
+  const taxParams = subscription.automatic_tax?.enabled ? { automatic_tax: { enabled: true } } : {};
+
+  const { schedule, createdSchedule } = await getOrCreatePlanChangeSchedule(subscription, idempotencyKey);
+  const currentPhase = getCurrentSchedulePhase(schedule);
+
+  try {
+    await stripeClient.subscriptionSchedules.update(
+      schedule.id,
+      {
+        end_behavior: "release",
+        metadata: { organizationId },
+        proration_behavior: "none",
+        phases: [
+          {
+            start_date: currentPhase.start_date,
+            end_date: currentPhase.end_date,
+            items: currentItems,
+            ...taxParams,
+          },
+          { start_date: currentPhase.end_date, items: nextItems, ...taxParams },
+        ],
+      },
+      ...intentRequestOptions(idempotencyKey, "update-schedule")
+    );
+  } catch (error) {
+    await rollbackFailedPlanChangeScheduleUpdate({
+      organizationId,
+      subscriptionId: subscription.id,
+      scheduleId: schedule.id,
+      createdSchedule,
+      hadCancelAtPeriodEnd: false,
+    });
+    throw error;
+  }
+
+  return new Date(currentPhase.end_date * 1000).toISOString();
+};
+
+/**
+ * Sets the number of extra workspaces on a paying Pro subscription of the current catalog (ENG-7576, E6).
+ * A higher number is added now and charged pro rata; a lower one applies at the next renewal and never
+ * goes below the workspaces in use; the same number keeps it, dropping a lower one scheduled for the
+ * renewal. Refuses (`OperationNotAllowedError`) Free, legacy plans, a trial, a pending plan change and a
+ * subscription without a card. A contract is refused by the caller, which reads the `contract` feature.
+ */
+export const changeExtraWorkspaces = async (input: {
+  organizationId: string;
+  customerId: string;
+  quantity: number;
+  workspacesInUse: number;
+  idempotencyKey?: string;
+}): Promise<TExtraWorkspacesChangeResult> => {
+  const { organizationId, customerId, quantity, workspacesInUse, idempotencyKey } = input;
+  const subscription = await getRequiredActiveSubscription(organizationId, customerId);
+  const { plan, catalog } = resolveCloudPlanFromSubscription(subscription);
+  const interval = resolveSubscriptionInterval(subscription);
+
+  if (
+    plan !== "pro" ||
+    catalog !== CURRENT_CLOUD_CATALOG ||
+    subscription.status === "trialing" ||
+    !interval
+  ) {
+    throw new OperationNotAllowedError(EXTRA_WORKSPACES_NOT_AVAILABLE_ERROR_CODE);
+  }
+
+  const { workspacePrice } = await getCatalogItemForPlan("pro", interval);
+  if (!workspacePrice) {
+    throw new OperationNotAllowedError(EXTRA_WORKSPACES_NOT_AVAILABLE_ERROR_CODE);
+  }
+
+  if (resolvePendingPlanChange(subscription, await getNextSchedulePhase(subscription))) {
+    throw new OperationNotAllowedError(PLAN_CHANGE_PENDING_ERROR_CODE);
+  }
+
+  if (!(await hasCollectedPaymentMethod(subscription, customerId))) {
+    throw new OperationNotAllowedError("payment_method_required");
+  }
+
+  const includedWorkspaces = parseEntitlementLimit(
+    await listAllActiveEntitlements(customerId),
+    "workspace-limit-"
+  );
+  if (includedWorkspaces == null) {
+    // Unlimited, or a plan whose limit Stripe does not name: nothing to add to.
+    throw new OperationNotAllowedError(EXTRA_WORKSPACES_NOT_AVAILABLE_ERROR_CODE);
+  }
+
+  const change = planExtraWorkspaceChange({
+    currentQuantity: getExtraWorkspaceQuantity(subscription.items.data),
+    targetQuantity: quantity,
+    minimumQuantity: getMinimumExtraWorkspaces({ includedWorkspaces, workspacesInUse }),
+  });
+
+  switch (change.type) {
+    case "refused":
+      throw new OperationNotAllowedError(change.reason);
+    case "add":
+      await addExtraWorkspacesNow({
+        subscription,
+        customerId,
+        workspacePriceId: workspacePrice.id,
+        quantity,
+        idempotencyKey,
+      });
+      return { mode: "added", effectiveAt: null };
+    case "lower":
+      return {
+        mode: "scheduled",
+        effectiveAt: await lowerExtraWorkspacesAtRenewal({
+          organizationId,
+          subscription,
+          quantity,
+          idempotencyKey,
+        }),
+      };
+    case "keep":
+      await releaseSubscriptionSchedule(subscription, idempotencyKey);
+      return { mode: "kept", effectiveAt: null };
+  }
 };
 
 type TSubscriptionLifecycleTransition = {
@@ -2424,7 +2695,9 @@ export const syncOrganizationBillingFromStripe = async (
   const billingInterval = resolveSubscriptionInterval(subscription);
   const subscriptionStatus = resolveSubscriptionStatus(subscription);
   const usageCycleAnchor = resolveUsageCycleAnchor(subscription);
-  const pendingChange = await resolvePendingPlanChange(subscription);
+  const nextSchedulePhase = await getNextSchedulePhase(subscription);
+  const pendingChange = resolvePendingPlanChange(subscription, nextSchedulePhase);
+  const extraWorkspaces = resolveExtraWorkspaces(subscription, nextSchedulePhase, pendingChange);
   // Matches the guard in switchOrganizationToCloudPlan: a card on the customer but not yet attached to
   // the subscription still counts, so the cached flag can't falsely block a card-backed org.
   const hasPaymentMethod = subscription ? await hasCollectedPaymentMethod(subscription, customerId) : false;
@@ -2441,7 +2714,8 @@ export const syncOrganizationBillingFromStripe = async (
     customerId,
     cloudPlan,
     featureLookupKeys,
-    billing.limits
+    billing.limits,
+    extraWorkspaces.quantity
   );
 
   const updatedBilling: TOrganizationBilling = {
@@ -2458,6 +2732,7 @@ export const syncOrganizationBillingFromStripe = async (
       hasPaymentMethod,
       features: featureLookupKeys,
       pendingChange,
+      extraWorkspaces,
       // Clears the payment-failure banner only on a real settlement (webhook event or observed plan
       // change) — a staleness-triggered read-through sync must not silently dismiss a failure.
       paymentAttemptError:

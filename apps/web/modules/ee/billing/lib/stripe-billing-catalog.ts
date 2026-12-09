@@ -573,3 +573,16 @@ export const getPriceKindFromPrice = (price: Stripe.Price | null | undefined): T
 
   return getPriceKind(price);
 };
+
+/**
+ * Whether a price is the extra-workspace add-on of the current catalog's Pro (ENG-7576). A legacy plan's
+ * price is never one, whatever it is tagged: a legacy plan keeps the limit it has.
+ */
+export const isExtraWorkspacePrice = (price: Stripe.Price | null | undefined): boolean =>
+  !!price && getCatalogPlanFromPrice(price) === "pro" && getPriceKind(price) === "workspaces";
+
+/** The number of extra workspaces among a subscription's (or a schedule phase's) items. */
+export const getExtraWorkspaceQuantity = (
+  items: ReadonlyArray<{ price: Stripe.Price; quantity?: number | null }>
+): number =>
+  items.reduce((total, item) => total + (isExtraWorkspacePrice(item.price) ? (item.quantity ?? 0) : 0), 0);

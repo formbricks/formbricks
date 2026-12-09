@@ -8,6 +8,8 @@ interface TopControlBarProps {
   currentOrganizationId: string;
   isMultiOrgEnabled: boolean;
   organizationWorkspacesLimit: number;
+  // Cloud Pro (ENG-7576): at the workspace limit, lead to Billing › Workspaces to add one.
+  addWorkspaceHref?: string;
   isFormbricksCloud: boolean;
   isLicenseActive: boolean;
   isNoLicense: boolean;
@@ -22,6 +24,7 @@ export const TopControlBar = ({
   currentOrganizationId,
   isMultiOrgEnabled,
   organizationWorkspacesLimit,
+  addWorkspaceHref,
   isFormbricksCloud,
   isLicenseActive,
   isNoLicense,
@@ -42,6 +45,7 @@ export const TopControlBar = ({
         currentOrganizationId={currentOrganizationId}
         isMultiOrgEnabled={isMultiOrgEnabled}
         organizationWorkspacesLimit={organizationWorkspacesLimit}
+        addWorkspaceHref={addWorkspaceHref}
         isFormbricksCloud={isFormbricksCloud}
         isLicenseActive={isLicenseActive}
         isNoLicense={isNoLicense}

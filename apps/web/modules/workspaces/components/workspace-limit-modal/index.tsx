@@ -12,6 +12,8 @@ interface WorkspaceLimitModalProps {
   buttons: [ModalButton, ModalButton];
   // Self-hosted without an active license: the extra workspace comes with the free Lite license.
   showLiteLicenseTip: boolean;
+  // Cloud Pro (ENG-7576): one more workspace can be added on Billing, so lead there instead of upselling.
+  addWorkspaceHref?: string;
 }
 
 export const WorkspaceLimitModal = ({
@@ -20,11 +22,16 @@ export const WorkspaceLimitModal = ({
   workspaceLimit,
   buttons,
   showLiteLicenseTip,
+  addWorkspaceHref,
 }: Readonly<WorkspaceLimitModalProps>) => {
   const { t } = useTranslation();
-  const title = showLiteLicenseTip
-    ? t("common.add_workspace_lite_license_title")
-    : t("common.unlock_more_workspaces_with_a_higher_plan");
+  const getTitle = () => {
+    if (showLiteLicenseTip) return t("common.add_workspace_lite_license_title");
+    if (addWorkspaceHref) return t("common.all_workspaces_on_your_plan_are_used");
+    return t("common.unlock_more_workspaces_with_a_higher_plan");
+  };
+  const title = getTitle();
+  const [, cancelButton] = buttons;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -39,8 +46,16 @@ export const WorkspaceLimitModal = ({
         ) : (
           <UpgradePrompt
             title={title}
-            description={t("common.you_have_reached_your_limit_of_workspace_limit", { workspaceLimit })}
-            buttons={buttons}
+            description={
+              addWorkspaceHref
+                ? t("common.add_a_workspace_on_billing_description")
+                : t("common.you_have_reached_your_limit_of_workspace_limit", { workspaceLimit })
+            }
+            buttons={
+              addWorkspaceHref
+                ? [{ text: t("common.add_a_workspace"), href: addWorkspaceHref }, cancelButton]
+                : buttons
+            }
             feature="workspaces"
           />
         )}

@@ -4,6 +4,7 @@ import { Prisma } from "@formbricks/database/prisma";
 import {
   addOptimisticBillingFeature,
   applySetupCheckoutUpgrade,
+  changeExtraWorkspaces,
   createPaidPlanCheckoutSession,
   createProTrialSubscription,
   ensureCloudStripeSetupForOrganization,
@@ -1075,6 +1076,490 @@ describe("organization-billing", () => {
       })
     );
     expect(result?.limits?.monthly?.workflowRuns).toBeNull();
+  });
+
+  describe("extra workspaces in the billing sync (ENG-7576)", () => {
+    const proItem = (interval: "month" | "year" = "month") => ({
+      id: "si_base",
+      quantity: 1,
+      price: {
+        id: interval === "month" ? "price_pro_monthly" : "price_pro_yearly",
+        metadata: {
+          formbricks_catalog: "Q4_26",
+          formbricks_catalog_plan: "pro",
+          formbricks_price_kind: "base",
+        },
+        product: {
+          id: "prod_pro",
+          metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+        },
+        recurring: { usage_type: "licensed", interval },
+      },
+    });
+    const workspaceItem = (quantity: number, metadata: Record<string, string>) => ({
+      id: "si_workspaces",
+      quantity,
+      price: {
+        id: "price_pro_workspaces_monthly",
+        metadata: { ...metadata, formbricks_price_kind: "workspaces" },
+        product: { id: "prod_pro", metadata },
+        recurring: { usage_type: "licensed", interval: "month" },
+      },
+    });
+    const currentCatalogPro = { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" };
+    const syncWithItems = async (items: unknown[], entitlement = "workspace-limit-1") => {
+      mocks.prismaOrganizationBillingFindUnique.mockResolvedValue({
+        stripeCustomerId: "cus_1",
+        limits: { workspaces: 1, monthly: { responses: 1000 } },
+        usageCycleAnchor: new Date(),
+        stripe: { lastSyncedEventId: null },
+      });
+      mocks.subscriptionsList.mockResolvedValue({
+        data: [{ id: "sub_1", status: "active", billing_cycle_anchor: 1739923200, items: { data: items } }],
+      });
+      mocks.entitlementsList.mockResolvedValue({
+        data: [
+          { id: "ent_0", lookup_key: entitlement },
+          { id: "ent_1", lookup_key: "responses-included-1000" },
+        ],
+        has_more: false,
+      });
+      return syncOrganizationBillingFromStripe("org_1", { id: "evt_new", created: 1739923300 });
+    };
+
+    test("the limit is the plan's included workspaces plus the quantity of extra workspaces", async () => {
+      const result = await syncWithItems([proItem(), workspaceItem(2, currentCatalogPro)]);
+
+      expect(result?.limits.workspaces).toBe(3);
+      expect(result?.stripe?.extraWorkspaces).toEqual({
+        quantity: 2,
+        scheduledQuantity: null,
+        scheduledAt: null,
+      });
+    });
+
+    test("without extra workspaces the limit is the plan's included number", async () => {
+      const result = await syncWithItems([proItem()]);
+
+      expect(result?.limits.workspaces).toBe(1);
+      expect(result?.stripe?.extraWorkspaces).toEqual({
+        quantity: 0,
+        scheduledQuantity: null,
+        scheduledAt: null,
+      });
+    });
+
+    test("a legacy plan keeps the limit its plan gives, whatever else is on the subscription", async () => {
+      mocks.getCloudPlanFromProduct.mockReturnValue("scale");
+      const result = await syncWithItems(
+        [
+          {
+            id: "si_scale",
+            quantity: 1,
+            price: {
+              id: "price_scale_monthly",
+              metadata: { formbricks_plan: "scale", formbricks_price_kind: "base" },
+              product: { id: "prod_scale", metadata: { formbricks_plan: "scale" } },
+              recurring: { usage_type: "licensed", interval: "month" },
+            },
+          },
+          workspaceItem(4, { formbricks_plan: "scale" }),
+        ],
+        "workspace-limit-5"
+      );
+
+      expect(result?.limits.workspaces).toBe(5);
+    });
+
+    test("an unlimited plan stays unlimited", async () => {
+      const result = await syncWithItems(
+        [proItem(), workspaceItem(2, currentCatalogPro)],
+        "workspace-limit-unlimited"
+      );
+
+      expect(result?.limits.workspaces).toBeNull();
+    });
+
+    test("a lower quantity scheduled for the renewal keeps the current limit until then", async () => {
+      mocks.subscriptionSchedulesRetrieve.mockResolvedValue({
+        id: "sub_sched_1",
+        current_phase: { start_date: 1739923200, end_date: 1742342400 },
+        phases: [
+          {
+            start_date: 1739923200,
+            end_date: 1742342400,
+            items: [
+              { price: "price_pro_monthly", quantity: 1 },
+              { price: "price_pro_workspaces_monthly", quantity: 3 },
+            ],
+          },
+          {
+            start_date: 1742342400,
+            end_date: 1744934400,
+            items: [
+              { price: "price_pro_monthly", quantity: 1 },
+              { price: "price_pro_workspaces_monthly", quantity: 1 },
+            ],
+          },
+        ],
+      });
+      mocks.pricesRetrieve.mockImplementation(async (priceId: string) =>
+        priceId === "price_pro_workspaces_monthly"
+          ? workspaceItem(1, currentCatalogPro).price
+          : { ...proItem().price, id: priceId }
+      );
+      mocks.prismaOrganizationBillingFindUnique.mockResolvedValue({
+        stripeCustomerId: "cus_1",
+        limits: { workspaces: 1, monthly: { responses: 1000 } },
+        usageCycleAnchor: new Date(),
+        stripe: { lastSyncedEventId: null },
+      });
+      mocks.subscriptionsList.mockResolvedValue({
+        data: [
+          {
+            id: "sub_1",
+            status: "active",
+            billing_cycle_anchor: 1739923200,
+            schedule: "sub_sched_1",
+            items: { data: [proItem(), workspaceItem(3, currentCatalogPro)] },
+          },
+        ],
+      });
+      mocks.entitlementsList.mockResolvedValue({
+        data: [{ id: "ent_0", lookup_key: "workspace-limit-1" }],
+        has_more: false,
+      });
+
+      const result = await syncOrganizationBillingFromStripe("org_1", { id: "evt_new", created: 1739923300 });
+
+      expect(result?.limits.workspaces).toBe(4);
+      expect(result?.stripe?.extraWorkspaces).toEqual({
+        quantity: 3,
+        scheduledQuantity: 1,
+        scheduledAt: new Date(1742342400 * 1000).toISOString(),
+      });
+      // Only the quantity changes at the renewal: this is no plan change.
+      expect(result?.stripe?.pendingChange).toBeNull();
+    });
+  });
+
+  describe("changeExtraWorkspaces (ENG-7576)", () => {
+    const currentCatalogPro = { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" };
+    const workspacePrice = (interval: "monthly" | "yearly") => ({
+      id: `price_pro_workspaces_${interval}`,
+      active: true,
+      currency: "usd",
+      unit_amount: interval === "monthly" ? 4900 : 58800,
+      metadata: { ...currentCatalogPro, formbricks_price_kind: "workspaces", formbricks_interval: interval },
+      recurring: { usage_type: "licensed", interval: interval === "monthly" ? "month" : "year" },
+      product: { id: "prod_pro", active: true, metadata: currentCatalogPro },
+    });
+    const proBaseItem = {
+      id: "si_pro_base",
+      quantity: 1,
+      current_period_end: 1742515200,
+      price: {
+        id: "price_pro_monthly",
+        metadata: { ...currentCatalogPro, formbricks_price_kind: "base", formbricks_interval: "monthly" },
+        product: { id: "prod_pro", metadata: currentCatalogPro, active: true },
+        recurring: { usage_type: "licensed", interval: "month" },
+      },
+    };
+    const workspaceItem = (quantity: number) => ({
+      id: "si_workspaces",
+      quantity,
+      current_period_end: 1742515200,
+      price: workspacePrice("monthly"),
+    });
+    const givenSubscription = (overrides: Record<string, unknown> = {}, extraWorkspaces = 0) => {
+      mocks.subscriptionsList.mockResolvedValue({
+        data: [
+          {
+            id: "sub_1",
+            status: "active",
+            currency: "usd",
+            automatic_tax: { enabled: true },
+            default_payment_method: "pm_1",
+            billing_cycle_anchor: 1739923200,
+            cancel_at_period_end: false,
+            schedule: null,
+            items: {
+              data: extraWorkspaces > 0 ? [proBaseItem, workspaceItem(extraWorkspaces)] : [proBaseItem],
+            },
+            ...overrides,
+          },
+        ],
+      });
+    };
+    const change = (quantity: number, workspacesInUse = 1) =>
+      changeExtraWorkspaces({
+        organizationId: "org_1",
+        customerId: "cus_1",
+        quantity,
+        workspacesInUse,
+        idempotencyKey: "extra-workspaces:org_1:key",
+      });
+
+    beforeEach(async () => {
+      mocks.getCloudPlanFromProduct.mockReturnValue("pro");
+      const catalogPrices = await mocks.pricesList();
+      mocks.pricesList.mockResolvedValue({
+        ...catalogPrices,
+        data: [...catalogPrices.data, workspacePrice("monthly"), workspacePrice("yearly")],
+      });
+      const retrieveCatalogPrice = mocks.pricesRetrieve.getMockImplementation();
+      mocks.pricesRetrieve.mockImplementation(async (priceId: string) =>
+        priceId.startsWith("price_pro_workspaces_")
+          ? workspacePrice(priceId.endsWith("yearly") ? "yearly" : "monthly")
+          : retrieveCatalogPrice?.(priceId)
+      );
+      mocks.entitlementsList.mockResolvedValue({
+        data: [{ id: "ent_0", lookup_key: "workspace-limit-1" }],
+        has_more: false,
+      });
+    });
+
+    test("adds the first extra workspace now, charged pro rata", async () => {
+      givenSubscription();
+
+      const result = await change(1);
+
+      expect(result).toEqual({ mode: "added", effectiveAt: null });
+      expect(mocks.subscriptionsUpdate).toHaveBeenCalledWith(
+        "sub_1",
+        {
+          items: [{ price: "price_pro_workspaces_monthly", quantity: 1 }],
+          proration_behavior: "always_invoice",
+          payment_behavior: "error_if_incomplete",
+        },
+        { idempotencyKey: "extra-workspaces:org_1:key:extra-workspaces" }
+      );
+      expect(mocks.subscriptionSchedulesUpdate).not.toHaveBeenCalled();
+    });
+
+    test("raises the number on the existing extra-workspace item", async () => {
+      givenSubscription({}, 2);
+
+      await change(3, 3);
+
+      expect(mocks.subscriptionsUpdate).toHaveBeenCalledWith(
+        "sub_1",
+        expect.objectContaining({
+          items: [{ id: "si_workspaces", quantity: 3 }],
+          proration_behavior: "always_invoice",
+        }),
+        expect.anything()
+      );
+    });
+
+    test("names a declined card as the refusal", async () => {
+      givenSubscription();
+      mocks.subscriptionsUpdate.mockRejectedValue(
+        Object.assign(new Error("Your card was declined."), {
+          type: "StripeCardError",
+          code: "card_declined",
+          decline_code: "generic_decline",
+        })
+      );
+
+      await expect(change(1)).rejects.toThrow("card_declined");
+    });
+
+    test("lowers the number at the next renewal, without proration", async () => {
+      givenSubscription({}, 3);
+
+      const result = await change(1, 2);
+
+      expect(result).toEqual({ mode: "scheduled", effectiveAt: new Date(1742515200 * 1000).toISOString() });
+      expect(mocks.subscriptionsUpdate).not.toHaveBeenCalled();
+      expect(mocks.subscriptionSchedulesCreate).toHaveBeenCalledWith(
+        { from_subscription: "sub_1" },
+        { idempotencyKey: "extra-workspaces:org_1:key:create-schedule" }
+      );
+      expect(mocks.subscriptionSchedulesUpdate).toHaveBeenCalledWith(
+        "sched_new",
+        expect.objectContaining({
+          end_behavior: "release",
+          proration_behavior: "none",
+          phases: [
+            expect.objectContaining({
+              start_date: 1739923200,
+              end_date: 1742515200,
+              items: [
+                { price: "price_pro_monthly", quantity: 1 },
+                { price: "price_pro_workspaces_monthly", quantity: 3 },
+              ],
+            }),
+            expect.objectContaining({
+              start_date: 1742515200,
+              items: [
+                { price: "price_pro_monthly", quantity: 1 },
+                { price: "price_pro_workspaces_monthly", quantity: 1 },
+              ],
+            }),
+          ],
+        }),
+        { idempotencyKey: "extra-workspaces:org_1:key:update-schedule" }
+      );
+    });
+
+    test("lowering to none drops the item at the renewal", async () => {
+      givenSubscription({}, 2);
+
+      await change(0, 1);
+
+      const phases = mocks.subscriptionSchedulesUpdate.mock.calls[0][1].phases;
+      expect(phases[1].items).toEqual([{ price: "price_pro_monthly", quantity: 1 }]);
+    });
+
+    test("never lowers below the workspaces in use", async () => {
+      givenSubscription({}, 3);
+
+      await expect(change(1, 3)).rejects.toThrow("below_workspaces_in_use");
+      expect(mocks.subscriptionSchedulesCreate).not.toHaveBeenCalled();
+      expect(mocks.subscriptionSchedulesUpdate).not.toHaveBeenCalled();
+    });
+
+    test("adding again while a lower number is scheduled drops that schedule first", async () => {
+      givenSubscription({ schedule: "sched_existing" }, 1);
+      mocks.subscriptionSchedulesRetrieve.mockResolvedValue({
+        id: "sched_existing",
+        current_phase: { start_date: 1739923200, end_date: 1742515200 },
+        phases: [
+          {
+            start_date: 1739923200,
+            end_date: 1742515200,
+            items: [
+              { price: "price_pro_monthly", quantity: 1 },
+              { price: "price_pro_workspaces_monthly", quantity: 1 },
+            ],
+          },
+          {
+            start_date: 1742515200,
+            end_date: 1745193600,
+            items: [{ price: "price_pro_monthly", quantity: 1 }],
+          },
+        ],
+      });
+
+      await change(2, 2);
+
+      expect(mocks.subscriptionSchedulesRelease).toHaveBeenCalledWith(
+        "sched_existing",
+        { preserve_cancel_date: false },
+        { idempotencyKey: "extra-workspaces:org_1:key:release-schedule" }
+      );
+      expect(mocks.subscriptionsUpdate).toHaveBeenCalledWith(
+        "sub_1",
+        expect.objectContaining({ items: [{ id: "si_workspaces", quantity: 2 }] }),
+        expect.anything()
+      );
+    });
+
+    test("keeping the current number undoes a lower number scheduled for the renewal", async () => {
+      givenSubscription({ schedule: "sched_existing" }, 2);
+      mocks.subscriptionSchedulesRetrieve.mockResolvedValue({
+        id: "sched_existing",
+        current_phase: { start_date: 1739923200, end_date: 1742515200 },
+        phases: [
+          {
+            start_date: 1742515200,
+            end_date: 1745193600,
+            items: [
+              { price: "price_pro_monthly", quantity: 1 },
+              { price: "price_pro_workspaces_monthly", quantity: 1 },
+            ],
+          },
+        ],
+      });
+
+      const result = await change(2, 2);
+
+      expect(result).toEqual({ mode: "kept", effectiveAt: null });
+      expect(mocks.subscriptionSchedulesRelease).toHaveBeenCalledWith(
+        "sched_existing",
+        { preserve_cancel_date: false },
+        expect.anything()
+      );
+      expect(mocks.subscriptionsUpdate).not.toHaveBeenCalled();
+    });
+
+    test("is refused while a plan change is pending", async () => {
+      givenSubscription({ cancel_at_period_end: true });
+
+      await expect(change(1)).rejects.toThrow("plan_change_pending");
+      expect(mocks.subscriptionsUpdate).not.toHaveBeenCalled();
+    });
+
+    test("needs a card on file", async () => {
+      givenSubscription({ default_payment_method: null });
+
+      await expect(change(1)).rejects.toThrow("payment_method_required");
+      expect(mocks.subscriptionsUpdate).not.toHaveBeenCalled();
+    });
+
+    test("is not offered on Free", async () => {
+      mocks.getCloudPlanFromProduct.mockReturnValue("free");
+      givenSubscription();
+
+      await expect(change(1)).rejects.toThrow("extra_workspaces_not_available");
+    });
+
+    test("is not offered on a legacy plan", async () => {
+      givenSubscription({
+        items: {
+          data: [
+            {
+              ...proBaseItem,
+              price: {
+                ...proBaseItem.price,
+                metadata: { formbricks_plan: "pro", formbricks_price_kind: "base" },
+                product: { id: "prod_pro_legacy", metadata: { formbricks_plan: "pro" }, active: true },
+              },
+            },
+          ],
+        },
+      });
+
+      await expect(change(1)).rejects.toThrow("extra_workspaces_not_available");
+    });
+
+    test("is not offered during a Pro trial", async () => {
+      givenSubscription({ status: "trialing" });
+
+      await expect(change(1)).rejects.toThrow("extra_workspaces_not_available");
+    });
+
+    test("a scheduled switch between monthly and yearly Pro keeps the extra workspaces", async () => {
+      givenSubscription({}, 2);
+      mocks.customersRetrieve.mockResolvedValue({
+        id: "cus_1",
+        deleted: false,
+        invoice_settings: { default_payment_method: "pm_1" },
+        currency: "usd",
+      });
+      mocks.prismaOrganizationBillingFindUnique.mockResolvedValue({
+        stripeCustomerId: "cus_1",
+        limits: { workspaces: 3, monthly: { responses: 1000 } },
+        usageCycleAnchor: new Date(),
+        stripe: { plan: "pro", catalog: "Q4_26", interval: "monthly", hasPaymentMethod: true },
+      });
+
+      const result = await switchOrganizationToCloudPlan({
+        organizationId: "org_1",
+        customerId: "cus_1",
+        targetPlan: "pro",
+        targetInterval: "yearly",
+      });
+
+      expect(result.mode).toBe("scheduled");
+      const phases = mocks.subscriptionSchedulesUpdate.mock.calls[0][1].phases;
+      expect(phases[1].items).toEqual([
+        { price: "price_pro_yearly", quantity: 1 },
+        { price: "price_pro_responses" },
+        { price: "price_pro_workspaces_yearly", quantity: 2 },
+      ]);
+    });
   });
 
   test("createPaidPlanCheckoutSession rejects mixed-interval yearly checkout", async () => {

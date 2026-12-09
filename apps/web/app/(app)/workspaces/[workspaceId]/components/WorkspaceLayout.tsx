@@ -14,6 +14,7 @@ import {
   getResponseWarningCookieName,
   hasFreeResponseWarnings,
 } from "@/modules/ee/billing/lib/cloud-plan";
+import { canBuyExtraWorkspaces, getAddWorkspaceBillingHref } from "@/modules/ee/billing/lib/workspace-add-on";
 import { CreativesAccessProvider } from "@/modules/ee/creatives/components/creatives-access-provider";
 import { getCreativesAccess } from "@/modules/ee/creatives/lib/access";
 import { isCreativesVisible } from "@/modules/ee/creatives/lib/access-rules";
@@ -78,6 +79,13 @@ export const WorkspaceLayout = async ({ layoutData, cookieStore, children }: Wor
     getFeatureAccessMap(organization.id),
   ]);
   const isOwnerOrManager = isOwner || isManager;
+  const addWorkspaceHref = canBuyExtraWorkspaces({
+    isFormbricksCloud: IS_FORMBRICKS_CLOUD,
+    stripe: organization.billing?.stripe,
+    isContract: featureAccess.contract === "on",
+  })
+    ? getAddWorkspaceBillingHref(organization.id)
+    : undefined;
 
   // Validate that workspace permission exists for members
   if (isMember && !workspacePermission) {
@@ -153,6 +161,7 @@ export const WorkspaceLayout = async ({ layoutData, cookieStore, children }: Wor
               isDevelopment={IS_DEVELOPMENT}
               membershipRole={membership.role}
               organizationWorkspacesLimit={organizationWorkspacesLimit}
+              addWorkspaceHref={addWorkspaceHref}
               isLicenseActive={active}
               isNoLicense={status === "no-license"}
               isAccessControlAllowed={isAccessControlAllowed}
@@ -167,6 +176,7 @@ export const WorkspaceLayout = async ({ layoutData, cookieStore, children }: Wor
                 currentOrganizationId={organization.id}
                 isMultiOrgEnabled={isMultiOrgEnabled}
                 organizationWorkspacesLimit={organizationWorkspacesLimit}
+                addWorkspaceHref={addWorkspaceHref}
                 isFormbricksCloud={IS_FORMBRICKS_CLOUD}
                 isLicenseActive={active}
                 isNoLicense={status === "no-license"}

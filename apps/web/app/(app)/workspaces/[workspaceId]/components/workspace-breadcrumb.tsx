@@ -31,6 +31,8 @@ interface WorkspaceBreadcrumbProps {
   readonly currentWorkspaceName?: string; // Optional: pass directly if context not available
   readonly isOwnerOrManager: boolean;
   readonly organizationWorkspacesLimit: number;
+  // Cloud Pro (ENG-7576): at the workspace limit, lead to Billing › Workspaces to add one.
+  readonly addWorkspaceHref?: string;
   readonly isFormbricksCloud: boolean;
   readonly isLicenseActive: boolean;
   readonly isNoLicense: boolean;
@@ -46,6 +48,7 @@ export const WorkspaceBreadcrumb = ({
   currentWorkspaceName,
   isOwnerOrManager,
   organizationWorkspacesLimit,
+  addWorkspaceHref,
   isFormbricksCloud,
   isLicenseActive,
   isNoLicense,
@@ -199,6 +202,7 @@ export const WorkspaceBreadcrumb = ({
           buttons={getLimitModalButtons()}
           workspaceLimit={organizationWorkspacesLimit}
           showLiteLicenseTip={!isFormbricksCloud && isNoLicense}
+          addWorkspaceHref={addWorkspaceHref}
         />
       )}
       {openCreateWorkspaceModal && (

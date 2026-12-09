@@ -14,12 +14,15 @@ import { getOrganizationAuth } from "@/modules/organization/lib/utils";
 import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper";
 import { PageHeader } from "@/modules/ui/components/page-header";
 import { PricingTable } from "./components/pricing-table";
+import { WorkspacesBillingCard } from "./components/workspaces-billing-card";
 
 export const PricingPage = async (props: { readonly params: Promise<{ organizationId: string }> }) => {
   const params = await props.params;
   const t = await getTranslate();
 
-  const { organization, isMember, session } = await getOrganizationAuth(params.organizationId);
+  const { organization, isMember, isOwner, isManager, session } = await getOrganizationAuth(
+    params.organizationId
+  );
 
   if (!IS_FORMBRICKS_CLOUD) {
     notFound();
@@ -67,6 +70,15 @@ export const PricingPage = async (props: { readonly params: Promise<{ organizati
         trialDaysRemaining={cloudBillingDisplayContext.trialDaysRemaining}
         billingCatalog={billingCatalog}
         stripePublishableKey={env.STRIPE_PUBLISHABLE_KEY ?? null}
+      />
+
+      {/* ENG-7576: Billing › Workspaces. Self-contained; ENG-7853 places it in the redesigned page. */}
+      <WorkspacesBillingCard
+        organizationId={organization.id}
+        billing={organizationWithSyncedBilling.billing}
+        workspaceCount={workspaceCount}
+        billingCatalog={billingCatalog}
+        isOwnerOrManager={isOwner || isManager}
       />
     </PageContentWrapper>
   );
