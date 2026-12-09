@@ -24,11 +24,16 @@ import { MainNavigationHeader } from "@/app/(app)/workspaces/[workspaceId]/compo
 import { MainNavigationNotices } from "@/app/(app)/workspaces/[workspaceId]/components/MainNavigationNotices";
 import { NavigationLink } from "@/app/(app)/workspaces/[workspaceId]/components/NavigationLink";
 import { SettingsSidebarContent } from "@/app/(app)/workspaces/[workspaceId]/components/SettingsSidebarContent";
+import {
+  getHiddenNavigationModules,
+  getVisibleNavigationSections,
+} from "@/app/(app)/workspaces/[workspaceId]/lib/navigation-sections";
 import { useLatestStableRelease } from "@/app/(app)/workspaces/[workspaceId]/lib/use-latest-stable-release";
 import { cn } from "@/lib/cn";
 import { readLocalStorage, writeLocalStorage } from "@/lib/localStorage";
 import { getBillingFallbackPath } from "@/lib/membership/navigation";
 import { getAccessFlags } from "@/lib/membership/utils";
+import type { TFeatureAccessMap } from "@/modules/entitlements/lib/feature-access-types";
 import {
   SWITCHER_DROPDOWN_CONTENT_CLASS_NAME,
   SwitcherDropdownBody,
@@ -71,6 +76,9 @@ interface NavigationProps {
   // The workspace's Creatives access is `full` or `windDown` (ENG-6602). Hidden otherwise, with no
   // upgrade notice: Creatives doesn't exist for that workspace.
   isCreativesVisible: boolean;
+  // The organization's access to every feature, worked out once per request on the server
+  // (ADR 0070). A Hidden feature's item leaves the navigation (ADR 0072, ENG-7846).
+  featureAccess: TFeatureAccessMap;
 }
 
 /**
@@ -145,6 +153,7 @@ export const MainNavigation = ({
   isFormbricksSurveysConfigured,
   trialDaysRemaining,
   isCreativesVisible,
+  featureAccess,
 }: Readonly<NavigationProps>) => {
   const router = useRouter();
   const pathname = usePathname();
@@ -186,7 +195,9 @@ export const MainNavigation = ({
   // keeps the items disabled with a tooltip: it is a full organization member whose access is paused
   // while it only manages billing, and the greyed items say what the organization has. A Dashboard viewer
   // never had any of it — no route behind those items is reachable for it (ADR-0025) — so they are hidden,
-  // and a section left with nothing loses its header too.
+  // and a section left with nothing loses its header too. A Hidden feature's item goes for everyone
+  // (ADR 0072): an organization without Analyze or Act no longer sees them at all.
+  const hiddenModules = useMemo(() => getHiddenNavigationModules(featureAccess), [featureAccess]);
   const mainNavigationSections = useMemo(
     () => [
       {
@@ -218,7 +229,8 @@ export const MainNavigation = ({
               pathname?.includes("/contacts") ||
               pathname?.includes("/segments") ||
               pathname?.includes("/attributes"),
-            isHidden: isDashboardViewer,
+            // Only a Hidden Contacts leaves (a contract without it); Upsell keeps the item for its offer.
+            isHidden: hiddenModules.contacts || isDashboardViewer,
             disabled: isMembershipPending || isBilling,
           },
         ],
@@ -234,7 +246,7 @@ export const MainNavigation = ({
             href: `/workspaces/${workspace.id}/unify/sources`,
             icon: MessageSquareTextIcon,
             isActive: pathname?.includes("/unify/"),
-            isHidden: isDashboardViewer,
+            isHidden: hiddenModules.feedbackData || isDashboardViewer,
             disabled: isMembershipPending || isBilling,
           },
           {
@@ -243,7 +255,7 @@ export const MainNavigation = ({
             href: `/workspaces/${workspace.id}/dashboards`,
             icon: BarChart3Icon,
             isActive: pathname?.includes("/dashboards") || pathname?.includes("/charts"),
-            isHidden: false,
+            isHidden: hiddenModules.analysis,
             disabled: isMembershipPending || isBilling,
           },
         ],
@@ -261,19 +273,27 @@ export const MainNavigation = ({
             href: `/workspaces/${workspace.id}/workflows`,
             icon: WorkflowIcon,
             isActive: pathname?.startsWith(`/workspaces/${workspace.id}/workflows`),
-            isHidden: isDashboardViewer,
+            isHidden: hiddenModules.workflows || isDashboardViewer,
             disabled: isMembershipPending || isBilling,
           },
         ],
       },
     ],
-    [t, workspace.id, pathname, isMembershipPending, isBilling, isCreativesVisible, isDashboardViewer]
+    [
+      t,
+      workspace.id,
+      pathname,
+      isMembershipPending,
+      isBilling,
+      isCreativesVisible,
+      isDashboardViewer,
+      hiddenModules,
+    ]
   );
 
-  // A section whose items are all hidden (Ask and Act for a Dashboard viewer) loses its header too.
-  const visibleNavigationSections = mainNavigationSections.filter((section) =>
-    section.items.some((item) => !item.isHidden)
-  );
+  // A section whose items are all hidden (Ask and Act for a Dashboard viewer, Analyze and Act without
+  // a license key) loses its header too.
+  const visibleNavigationSections = getVisibleNavigationSections(mainNavigationSections);
 
   const settingsNavigationItem = useMemo(
     () => ({
@@ -480,22 +500,19 @@ export const MainNavigation = ({
                     )}
 
                     <ul>
-                      {section.items.map(
-                        (item) =>
-                          !item.isHidden && (
-                            <NavigationLink
-                              key={item.name}
-                              href={item.href}
-                              isActive={item.isActive}
-                              isCollapsed={isCollapsed}
-                              isTextVisible={isTextVisible}
-                              disabled={item.disabled}
-                              disabledMessage={item.disabled ? disabledNavigationMessage : undefined}
-                              linkText={item.name}>
-                              <item.icon className={mainNavIconClassName} strokeWidth={1.5} />
-                            </NavigationLink>
-                          )
-                      )}
+                      {section.items.map((item) => (
+                        <NavigationLink
+                          key={item.name}
+                          href={item.href}
+                          isActive={item.isActive}
+                          isCollapsed={isCollapsed}
+                          isTextVisible={isTextVisible}
+                          disabled={item.disabled}
+                          disabledMessage={item.disabled ? disabledNavigationMessage : undefined}
+                          linkText={item.name}>
+                          <item.icon className={mainNavIconClassName} strokeWidth={1.5} />
+                        </NavigationLink>
+                      ))}
                     </ul>
                   </li>
                 ))}

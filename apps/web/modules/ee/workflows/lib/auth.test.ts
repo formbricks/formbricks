@@ -72,25 +72,20 @@ describe("getWorkflowsRouteAuth", () => {
     async (flag) => {
       vi.mocked(getWorkspaceAuth).mockResolvedValue(buildAuth({ [flag]: true, isReadOnly: true }));
 
-      await expect(getWorkflowsRouteAuth(workspaceId)).resolves.toEqual({
-        isReadOnly: true,
-        isWorkflowsEnabled: true,
-        organizationId: "org_123",
-      });
+      await expect(getWorkflowsRouteAuth(workspaceId)).resolves.toEqual({ isReadOnly: true });
       expect(getIsWorkflowsEnabled).toHaveBeenCalledWith("org_123");
       expect(redirect).not.toHaveBeenCalled();
       expect(notFound).not.toHaveBeenCalled();
     }
   );
 
-  test("returns isWorkflowsEnabled false when the organization lacks the entitlement", async () => {
+  test("answers not found when the organization does not have Workflows (Hidden, ENG-7846)", async () => {
+    // Workflows is never for sale online, so an organization without it has it Hidden: no upgrade
+    // prompt, the pages are not found (ADR 0072).
     vi.mocked(getWorkspaceAuth).mockResolvedValue(buildAuth({ isOwner: true }));
     vi.mocked(getIsWorkflowsEnabled).mockResolvedValue(false);
 
-    await expect(getWorkflowsRouteAuth(workspaceId)).resolves.toEqual({
-      isReadOnly: false,
-      isWorkflowsEnabled: false,
-      organizationId: "org_123",
-    });
+    await expect(getWorkflowsRouteAuth(workspaceId)).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(getIsWorkflowsEnabled).toHaveBeenCalledWith("org_123");
   });
 });
