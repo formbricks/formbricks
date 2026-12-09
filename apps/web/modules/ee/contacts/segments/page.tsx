@@ -1,4 +1,3 @@
-import { notFound } from "next/navigation";
 import { getUserVisibleSurveyWhere } from "@/lib/survey/visibility/actor-context";
 import { getTranslate } from "@/lingodotdev/server";
 import { ContactsPageLayout } from "@/modules/ee/contacts/components/contacts-page-layout";
@@ -23,9 +22,8 @@ export const SegmentsPage = async ({
     params.workspaceId
   );
 
-  // Hidden: the page is not found (ADR 0072). Upsell: the layout shows the Contacts upsell card.
+  // Hidden is answered by the (contacts) layout (ADR 0072). Upsell: the layout shows the Contacts upsell card.
   const contactsAccess = await getFeatureAccess(organization.id, "contacts");
-  if (contactsAccess === "hidden") notFound();
   const isContactsEnabled = contactsAccess === "on";
 
   const hasContactDirectory = Boolean(await getWorkspaceContactDirectory(workspace.id));
