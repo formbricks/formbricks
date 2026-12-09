@@ -76,25 +76,25 @@ disagree, the code is right.
 
 ### Forms
 
-| Need                                                                 | Use                                                                                                                            |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Form wiring with react-hook-form: field, label, description, message | `form`                                                                                                                         |
-| Text, password, multi-line, one-time code                            | `input`, `password-input`, `textarea`, `otp-input`                                                                             |
-| Field label, inline field error, summary of a form's errors          | `label`, `field-error`, `error-summary`                                                                                        |
-| On/off                                                               | `switch`, `checkbox`                                                                                                           |
-| Setting that reveals more options when switched on                   | `advanced-option-toggle`                                                                                                       |
-| One of a few visible options                                         | `radio-group`, `options-switch`, `tab-toggle`                                                                                  |
-| One of many                                                          | `select`; with search, grouping or a typed value `input-combo-box`; generic menu button `dropdown-selector`, `filter-dropdown` |
-| Several of many                                                      | `multi-select`                                                                                                                 |
-| Number with step buttons, range                                      | `number-stepper`, `slider`                                                                                                     |
-| Date, date range, date with time                                     | `date-picker`, `date-time-picker`, `calendar`                                                                                  |
-| Time zone (IANA name, searchable, UTC first)                         | `time-zone-combobox`                                                                                                           |
-| Colour                                                               | `color-picker`                                                                                                                 |
-| Search box                                                           | `search-bar`                                                                                                                   |
-| File upload                                                          | `file-input` (uploads to storage), `file-drop-zone` (drop target only)                                                         |
-| Rich text with recall                                                | `editor`                                                                                                                       |
-| Rule builder (all/any conditions)                                    | `conditions-editor`                                                                                                            |
-| Command palette, searchable list inside a popover                    | `command`                                                                                                                      |
+| Need                                                                        | Use                                                                                                                            |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Form wiring with react-hook-form: field, label, description, message        | `form`                                                                                                                         |
+| Text, password, multi-line, one-time code                                   | `input`, `password-input`, `textarea`, `otp-input`                                                                             |
+| Field label, inline field error, summary of a form's errors                 | `label`, `field-error`, `error-summary`                                                                                        |
+| On/off                                                                      | `switch`, `checkbox`                                                                                                           |
+| Setting that reveals more options when switched on                          | `advanced-option-toggle`                                                                                                       |
+| One of a few visible options                                                | `radio-group`, `options-switch`, `tab-toggle`                                                                                  |
+| One of many                                                                 | `select`; with search, grouping or a typed value `input-combo-box`; generic menu button `dropdown-selector`, `filter-dropdown` |
+| Several of many                                                             | `multi-select`                                                                                                                 |
+| Number with step buttons, range                                             | `number-stepper`, `slider`                                                                                                     |
+| Date, date range, date with time                                            | `date-picker`, `date-time-picker`, `calendar`                                                                                  |
+| Time zone (IANA name, searchable, UTC first)                                | `time-zone-combobox`                                                                                                           |
+| Colour                                                                      | `color-picker`                                                                                                                 |
+| Search box                                                                  | `search-bar`                                                                                                                   |
+| File upload                                                                 | `file-input` (uploads to storage), `file-drop-zone` (drop target only)                                                         |
+| Rich text with recall; a visible-text limit with counter (`characterLimit`) | `editor`                                                                                                                       |
+| Rule builder (all/any conditions)                                           | `conditions-editor`                                                                                                            |
+| Command palette, searchable list inside a popover                           | `command`                                                                                                                      |
 
 ### Overlays and feedback
 
