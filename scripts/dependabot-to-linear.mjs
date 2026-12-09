@@ -12,6 +12,14 @@
 // linger as "ghosts" after GitHub has already closed the alert. Issues already
 // in a completed/canceled state are left untouched.
 //
+// Release-line gate: Dependabot only reads the default branch, so "fixed" means
+// fixed on main. The image Cloud deploys is built from the latest release's
+// `release/X.Y` branch, and the image scanners (AWS Inspector, Oneleet) count a
+// package there at its upstream severity. So a FIXED critical/high runtime npm
+// alert is not closed while that branch's lockfile still resolves a vulnerable
+// version: the ticket stays open, gets the `backport-X.Y` label and one comment
+// naming the versions. It closes on the first run after the backport lands.
+//
 // Both passes are idempotent: issues are matched by a stable
 // `[Dependabot #<number>]` title prefix, so re-running never creates duplicates
 // and never re-closes an already-closed ticket.
@@ -20,6 +28,9 @@
 //   GITHUB_REPOSITORY      "owner/repo" (provided automatically in Actions)
 //   DEPENDABOT_ALERTS_TOKEN  token with "Dependabot alerts: read" (the default
 //                            GITHUB_TOKEN cannot read this API)
+//   GITHUB_TOKEN           optional; reads the latest release and its branch's
+//                            lockfile for the release-line gate. Without it the
+//                            gate is off and every fixed alert closes as before.
 //   LINEAR_API_KEY | LINEAR_ACCESS_KEY  Linear personal API key with BOTH
 //                            `read` (to dedupe against existing issues) and
 //                            `write` / `issues:create` (to create new ones).
@@ -123,7 +134,7 @@ async function findIssue(apiKey, titlePrefix) {
     apiKey,
     `query ExistingIssue($teamId: ID!, $prefix: String!) {
       issues(filter: { team: { id: { eq: $teamId } }, title: { startsWith: $prefix } }, first: 1) {
-        nodes { id state { id name type } }
+        nodes { id state { id name type } labels { nodes { name } } }
       }
     }`,
     { teamId: LINEAR_TEAM_ID, prefix: titlePrefix }
@@ -244,6 +255,190 @@ function buildIssue(alert) {
   return { titlePrefix, title, description, priority };
 }
 
+// ---- Release-line gate -------------------------------------------------------
+
+const GATED_SEVERITIES = new Set(["critical", "high"]);
+const LOCKFILE = "pnpm-lock.yaml";
+
+// "6.2.7" -> "release/6.2". Null for a tag that is not a stable SemVer release.
+function releaseBranchFor(tag) {
+  const match = /^v?(\d+)\.(\d+)\.\d+$/.exec(tag ?? "");
+  return match ? `release/${match[1]}.${match[2]}` : null;
+}
+
+// Numeric core plus prerelease flag. Build metadata and pnpm's peer suffix never reach here: the
+// lockfile regex below stops at the first character that cannot be part of a version.
+function parseVersion(version) {
+  const match = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(-[0-9A-Za-z.-]+)?/.exec(version.trim());
+  if (!match) return null;
+  return { core: [Number(match[1]), Number(match[2] ?? 0), Number(match[3] ?? 0)], pre: Boolean(match[4]) };
+}
+
+// A prerelease sorts below its release, which is all a "< patched" bound needs.
+function compareVersions(a, b) {
+  for (let i = 0; i < 3; i += 1) {
+    if (a.core[i] !== b.core[i]) return a.core[i] < b.core[i] ? -1 : 1;
+  }
+  if (a.pre === b.pre) return 0;
+  return a.pre ? -1 : 1;
+}
+
+const COMPARATORS = {
+  "<": (c) => c < 0,
+  "<=": (c) => c <= 0,
+  ">": (c) => c > 0,
+  ">=": (c) => c >= 0,
+  "=": (c) => c === 0,
+};
+
+/**
+ * Whether `version` falls in a GitHub advisory range such as ">= 7.0.0, < 7.1.0" or "< 3.5.0".
+ * Returns null when the range or the version cannot be read, so the caller can tell "not vulnerable"
+ * from "unknown" and never close a ticket on a parse failure.
+ */
+function isInVulnerableRange(version, range) {
+  const parsed = parseVersion(version);
+  if (!parsed || !range) return null;
+  for (const part of range.split(",")) {
+    const match = /^\s*(<=|>=|<|>|=)\s*(\S+)\s*$/.exec(part);
+    const bound = match && parseVersion(match[2]);
+    if (!bound) return null;
+    if (!COMPARATORS[match[1]](compareVersions(parsed, bound))) return false;
+  }
+  return true;
+}
+
+// Every version of `pkg` a pnpm lockfile resolves. Keys look like `  name@1.2.3:` or
+// `  '@scope/name@1.2.3(peer@4.5.6)':`; an override such as `  name@7: 7.1.2` has no full version in
+// its key and is skipped.
+function lockfileVersions(lockfile, pkg) {
+  const escaped = pkg.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+  const pattern = new RegExp(`^ {2}'?${escaped}@(\\d+\\.\\d+\\.\\d+[0-9A-Za-z.+-]*)`, "gm");
+  const versions = new Set();
+  for (const match of lockfile.matchAll(pattern)) versions.add(match[1]);
+  return [...versions];
+}
+
+/**
+ * Decides whether a fixed alert must stay open for the release line. `releaseLine` is
+ * `{ branch, tag, lockfile }` or null when the gate is off.
+ * Returns null (close as before) or `{ branch, tag, pkg, versions }` naming what is still vulnerable.
+ */
+function releaseLineHold(alert, releaseLine) {
+  if (!releaseLine || alert.state !== "fixed") return null;
+  const vuln = alert.security_vulnerability ?? {};
+  const dependency = alert.dependency ?? {};
+  if (!GATED_SEVERITIES.has(vuln.severity)) return null;
+  if (dependency.scope !== "runtime" || dependency.package?.ecosystem !== "npm") return null;
+  if (!dependency.manifest_path?.endsWith(LOCKFILE)) return null;
+  const pkg = dependency.package.name;
+  const versions = lockfileVersions(releaseLine.lockfile, pkg).filter(
+    // An unreadable range holds the ticket: a person decides, the script does not guess "clean".
+    (version) => isInVulnerableRange(version, vuln.vulnerable_version_range) !== false
+  );
+  if (versions.length === 0) return null;
+  return { branch: releaseLine.branch, tag: releaseLine.tag, pkg, versions };
+}
+
+const backportLabelFor = (branch) => `backport-${branch.replace("release/", "")}`;
+
+function holdComment(alert, hold) {
+  const vuln = alert.security_vulnerability ?? {};
+  const patched = vuln.first_patched_version?.identifier ?? "none";
+  return [
+    `Fixed on \`main\`, still open on \`${hold.branch}\` (latest release ${hold.tag}).`,
+    "",
+    `- \`${hold.branch}\` resolves \`${hold.pkg}\` ${hold.versions.map((v) => `\`${v}\``).join(", ")}; the advisory covers \`${vuln.vulnerable_version_range}\` (patched in ${patched}).`,
+    `- Image scanners count this at the upstream severity (**${vuln.severity}**), whatever our own rating is, and their SLA clock runs on the deployed image.`,
+    "",
+    `Backport the bump to \`${hold.branch}\`, or record an approved exception on this ticket. This ticket closes on the first sync after the branch's lockfile is clean.`,
+  ].join("\n");
+}
+
+async function githubRequest(token, path, accept = "application/vnd.github+json") {
+  const res = await fetch(`https://api.github.com/${path}`, {
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: accept,
+      "X-GitHub-Api-Version": "2022-11-28",
+      "User-Agent": "formbricks-dependabot-to-linear",
+    },
+  });
+  return res;
+}
+
+/**
+ * The branch behind the latest stable release and its lockfile, or null when the gate cannot apply:
+ * no token, no release, a tag that is not SemVer, or no such branch (repositories that release from
+ * main). An API failure throws instead: closing tickets with the gate silently off is the failure this
+ * gate exists to stop.
+ */
+async function loadReleaseLine(repo, token) {
+  if (!token) {
+    console.log("Release-line gate off: GITHUB_TOKEN is not set.");
+    return null;
+  }
+  const latest = await githubRequest(token, `repos/${repo}/releases/latest`);
+  if (latest.status === 404) return null;
+  if (!latest.ok) throw new Error(`GitHub API ${latest.status} reading the latest release`);
+  const tag = (await latest.json()).tag_name;
+  const branch = releaseBranchFor(tag);
+  if (!branch) return null;
+  const file = await githubRequest(
+    token,
+    `repos/${repo}/contents/${LOCKFILE}?ref=${encodeURIComponent(branch)}`,
+    "application/vnd.github.raw+json"
+  );
+  if (file.status === 404) return null;
+  if (!file.ok) throw new Error(`GitHub API ${file.status} reading ${LOCKFILE} on ${branch}`);
+  console.log(`Release-line gate on: ${branch} (latest release ${tag}).`);
+  return { branch, tag, lockfile: await file.text() };
+}
+
+async function findLabelId(apiKey, name) {
+  const data = await linearRequest(
+    apiKey,
+    `query Label($teamId: ID!, $name: String!) {
+      issueLabels(filter: { team: { id: { eq: $teamId } }, name: { eq: $name } }, first: 1) {
+        nodes { id }
+      }
+    }`,
+    { teamId: LINEAR_TEAM_ID, name }
+  );
+  return data.issueLabels.nodes[0]?.id ?? null;
+}
+
+/**
+ * Marks a held ticket once: adds the backport label and one comment. The label is the marker, so a
+ * re-run that finds it does nothing. With no such label in Linear the ticket is still held, unmarked.
+ */
+async function markHeld(linearKey, existing, alert, hold, titlePrefix) {
+  const label = backportLabelFor(hold.branch);
+  if (existing.labels.nodes.some((node) => node.name === label)) {
+    console.log(`hold   ${titlePrefix} (${hold.pkg} still vulnerable on ${hold.branch})`);
+    return;
+  }
+  if (DRY_RUN) {
+    console.log(`would hold ${titlePrefix} (${hold.pkg} ${hold.versions.join(", ")} on ${hold.branch})`);
+    return;
+  }
+  const labelId = await findLabelId(linearKey, label);
+  if (!labelId) {
+    console.log(`hold   ${titlePrefix} (no "${label}" label in Linear; left unmarked)`);
+    return;
+  }
+  await linearRequest(
+    linearKey,
+    `mutation Hold($id: String!, $labelId: String!, $body: String!) {
+      issueUpdate(id: $id, input: { addedLabelIds: [$labelId] }) { success }
+      commentCreate(input: { issueId: $id, body: $body }) { success }
+    }`,
+    { id: existing.id, labelId, body: holdComment(alert, hold) }
+  );
+  console.log(`hold   ${titlePrefix} (+${label}; ${hold.pkg} ${hold.versions.join(", ")} on ${hold.branch})`);
+}
+
 const isClosedState = (state) => state.type === "completed" || state.type === "canceled";
 
 /**
@@ -281,12 +476,19 @@ async function syncOpenAlert(linearKey, issue) {
 /**
  * Reconcile pass for one resolved alert: close the matching open Linear issue, so a fixed/dismissed
  * alert doesn't leave a stale ticket behind. Issues already completed/canceled are skipped (no churn
- * on re-runs). Returns "closed", or null when there was nothing to close.
+ * on re-runs). A fixed alert the release-line gate still finds on the latest release's branch is held
+ * open instead; a ticket someone already closed is never reopened by the gate. Returns "closed",
+ * "held", or null when there was nothing to do.
  */
-async function closeResolvedAlert(linearKey, alert, titlePrefix, doneState) {
+async function closeResolvedAlert(linearKey, alert, titlePrefix, doneState, releaseLine) {
   const existing = await findIssue(linearKey, titlePrefix);
   if (!existing) return null; // never synced, nothing to close
   if (isClosedState(existing.state)) return null;
+  const hold = releaseLineHold(alert, releaseLine);
+  if (hold) {
+    await markHeld(linearKey, existing, alert, hold, titlePrefix);
+    return "held";
+  }
   if (DRY_RUN) {
     console.log(`would close ${titlePrefix} (alert ${alert.state}; was "${existing.state.name}")`);
     return "closed";
@@ -308,7 +510,9 @@ async function main() {
   const resolvedAlerts = alerts.filter((a) => a.state !== "open");
   console.log(`Found ${openAlerts.length} open and ${resolvedAlerts.length} resolved alert(s).`);
 
-  const counts = { created: 0, reopened: 0, skipped: 0, closed: 0, failed: 0 };
+  const releaseLine = await loadReleaseLine(repo, process.env.GITHUB_TOKEN);
+
+  const counts = { created: 0, reopened: 0, skipped: 0, closed: 0, held: 0, failed: 0 };
 
   for (const alert of openAlerts) {
     const issue = buildIssue(alert);
@@ -324,7 +528,7 @@ async function main() {
   for (const alert of resolvedAlerts) {
     const titlePrefix = `[Dependabot #${alert.number}]`;
     try {
-      const outcome = await closeResolvedAlert(linearKey, alert, titlePrefix, doneState);
+      const outcome = await closeResolvedAlert(linearKey, alert, titlePrefix, doneState, releaseLine);
       if (outcome) counts[outcome] += 1;
     } catch (err) {
       counts.failed += 1;
@@ -332,9 +536,9 @@ async function main() {
     }
   }
 
-  const { created, reopened, skipped, closed, failed } = counts;
+  const { created, reopened, skipped, closed, held, failed } = counts;
   console.log(
-    `Done. created=${created} reopened=${reopened} skipped=${skipped} closed=${closed} failed=${failed}${DRY_RUN ? " (dry run)" : ""}`
+    `Done. created=${created} reopened=${reopened} skipped=${skipped} closed=${closed} held=${held} failed=${failed}${DRY_RUN ? " (dry run)" : ""}`
   );
   if (failed > 0) process.exit(1);
 }
@@ -347,6 +551,14 @@ export {
   resolveDoneStateId,
   LINEAR_TEAM_ID,
   LINEAR_TRIAGE_STATE_ID,
+  releaseBranchFor,
+  isInVulnerableRange,
+  lockfileVersions,
+  releaseLineHold,
+  backportLabelFor,
+  holdComment,
+  loadReleaseLine,
+  closeResolvedAlert,
 };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

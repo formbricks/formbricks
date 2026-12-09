@@ -41,6 +41,8 @@ jobs:
       - name: Sync alerts to Linear
         env:
           DEPENDABOT_ALERTS_TOKEN: ${{ secrets.DEPENDABOT_ALERTS_TOKEN }}
+          # Reads the latest release and its release branch's lockfile for the release-line gate.
+          GITHUB_TOKEN: ${{ github.token }}
           LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           # Fallback used by the script if LINEAR_API_KEY is not set; must be
           # listed here because the job only sees secrets exposed via env.
