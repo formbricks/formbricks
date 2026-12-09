@@ -12,6 +12,8 @@ import { type TUpsellAction, getUpsellAction } from "@/modules/upsell/lib/upsell
  *   self-hosted Pro key raises its number in the license's customer portal (E11).
  * - `upsell`: the plan that adds workspaces (Pro, or a Pro license).
  * - `none`: a contract, whose contract sets the number of workspaces. It never sees an offer (ADR 0071).
+ *   Also Cloud while a plan change is pending: Billing locks the Workspaces card until it applies, and the
+ *   plan it is already on is no upsell.
  */
 export type TWorkspaceLimitOffer =
   | { type: "add-workspace"; href: string; isExternal: boolean }
@@ -28,12 +30,16 @@ export const getWorkspaceLimitOffer = ({
   organizationId: string;
   isFormbricksCloud: boolean;
   isContract: boolean;
-  stripe: Pick<TOrganizationStripeBilling, "plan" | "catalog" | "subscriptionStatus"> | null | undefined;
+  stripe:
+    | Pick<TOrganizationStripeBilling, "plan" | "catalog" | "subscriptionStatus" | "pendingChange">
+    | null
+    | undefined;
   license: { active: boolean; plan?: TLicensePlan };
 }): TWorkspaceLimitOffer => {
   if (isContract) return { type: "none" };
 
   if (isFormbricksCloud) {
+    if (stripe?.pendingChange) return { type: "none" };
     return canBuyExtraWorkspaces({ isFormbricksCloud, stripe, isContract })
       ? { type: "add-workspace", href: getAddWorkspaceBillingHref(organizationId), isExternal: false }
       : { type: "upsell" };

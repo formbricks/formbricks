@@ -64,23 +64,25 @@ export const planExtraWorkspaceChange = ({
 /**
  * Whether the organization can buy extra workspaces: a paying Pro of the current catalog on Cloud. Not
  * Free, not a legacy plan, not a contract (the contract sets the number), not a trial until it is paid,
- * and not while a plan change is pending (`hasPendingPlanChange`, which the Workspaces card passes; the
- * endpoint reads the live schedule itself and answers `plan_change_pending`).
+ * and not while a plan change is pending (the snapshot's `pendingChange`, so the Workspaces card and the
+ * workspace-limit modal agree; the endpoint reads the live schedule itself and answers
+ * `plan_change_pending`).
  */
 export const canBuyExtraWorkspaces = ({
   isFormbricksCloud,
   stripe,
   isContract,
-  hasPendingPlanChange = false,
 }: {
   isFormbricksCloud: boolean;
-  stripe: Pick<TOrganizationStripeBilling, "plan" | "catalog" | "subscriptionStatus"> | null | undefined;
+  stripe:
+    | Pick<TOrganizationStripeBilling, "plan" | "catalog" | "subscriptionStatus" | "pendingChange">
+    | null
+    | undefined;
   isContract: boolean;
-  hasPendingPlanChange?: boolean;
 }): boolean =>
   isFormbricksCloud &&
   !isContract &&
-  !hasPendingPlanChange &&
+  !stripe?.pendingChange &&
   getCurrentCatalogPlan(stripe) === "pro" &&
   stripe?.subscriptionStatus !== "trialing";
 

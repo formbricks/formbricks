@@ -31,6 +31,23 @@ describe("getWorkspaceLimitOffer", () => {
     });
   });
 
+  test("Cloud Pro with a plan change pending gets no offer, as Billing locks the Workspaces card then", () => {
+    expect(
+      getWorkspaceLimitOffer({
+        ...cloud,
+        stripe: {
+          ...PAID_PRO,
+          pendingChange: {
+            type: "plan_change",
+            targetPlan: "free",
+            targetInterval: "monthly",
+            effectiveAt: "2026-02-01T00:00:00.000Z",
+          },
+        },
+      })
+    ).toEqual({ type: "none" });
+  });
+
   test("Cloud Free upsells Pro", () => {
     expect(getWorkspaceLimitOffer({ ...cloud, stripe: FREE })).toEqual({ type: "upsell" });
   });

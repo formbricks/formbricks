@@ -86,9 +86,16 @@ describe("canBuyExtraWorkspaces", () => {
     expect(
       canBuyExtraWorkspaces({
         isFormbricksCloud: true,
-        stripe: pro,
+        stripe: {
+          ...pro,
+          pendingChange: {
+            type: "plan_change",
+            targetPlan: "free",
+            targetInterval: "monthly",
+            effectiveAt: "2026-02-01T00:00:00.000Z",
+          },
+        },
         isContract: false,
-        hasPendingPlanChange: true,
       })
     ).toBe(false);
   });
