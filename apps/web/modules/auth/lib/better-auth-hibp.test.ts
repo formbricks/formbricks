@@ -10,6 +10,12 @@ const suffixOf = (password: string): string =>
 vi.mock("@formbricks/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 // Minimal constants mock so the heavy real module (and env) is not loaded; default: check enabled.
 vi.mock("@/lib/constants", () => ({ PASSWORD_HIBP_CHECK_DISABLED: false }));
+// A sentinel rather than a real ProxyAgent: the test only has to prove the shared dispatcher reaches
+// the fetch call, which is what a proxy-only self-hoster's breach check depends on (ENG-2496).
+const { proxyDispatcherSentinel } = vi.hoisted(() => ({
+  proxyDispatcherSentinel: { kind: "proxy-dispatcher" },
+}));
+vi.mock("@/lib/proxy-dispatcher", () => ({ proxyDispatcher: proxyDispatcherSentinel }));
 
 // Fake fetch Response for the range endpoint.
 const rangeOk = (body: string) => ({ ok: true, status: 200, text: async () => body }) as unknown as Response;
@@ -54,6 +60,17 @@ describe("hibpBreachCheckBeforeHandler", () => {
 
     await expect(handler(ctxFor("/sign-up/email", { password: "clean" }))).resolves.toBeUndefined();
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  test("sends the range request through the shared proxy dispatcher", async () => {
+    vi.mocked(fetch).mockResolvedValue(rangeOk("0000000000:1"));
+    const handler = await loadHandler();
+
+    await handler(ctxFor("/sign-up/email", { password: "clean" }));
+
+    // Node's fetch ignores HTTP(S)_PROXY, so without the dispatcher a proxy-only instance never
+    // reaches the corpus and every check silently fails open.
+    expect(vi.mocked(fetch).mock.calls[0][1]).toMatchObject({ dispatcher: proxyDispatcherSentinel });
   });
 
   test("fails open (allows) when the range API returns a non-OK status", async () => {

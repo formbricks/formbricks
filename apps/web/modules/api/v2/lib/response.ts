@@ -7,6 +7,9 @@ const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
+  // Lets a browser reuse a preflight result instead of repeating it after ~5 s (ENG-3775). 2 h is
+  // Chromium's cap; longer would only extend how long Firefox keeps a stale policy after a change.
+  "Access-Control-Max-Age": "7200",
 };
 
 const badRequestResponse = ({

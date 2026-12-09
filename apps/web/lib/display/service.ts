@@ -245,6 +245,21 @@ export const assertDisplayOwnership = async (
   }
 };
 
+type TDisplayForResponseValidation = Awaited<ReturnType<typeof getDisplayForResponseValidation>>;
+
+/** `getDisplayForResponseValidation`, with a malformed id (it fails the cuid2 check before the lookup) as a value. */
+const readDisplayForResponseValidation = async (
+  displayId: string,
+  tx?: Prisma.TransactionClient
+): Promise<TDisplayForResponseValidation | "malformed_id"> => {
+  try {
+    return await getDisplayForResponseValidation(displayId, tx);
+  } catch (error) {
+    if (error instanceof ValidationError) return "malformed_id";
+    throw error;
+  }
+};
+
 const findDisplayRejectionReason = async (
   displayId: string,
   workspaceId: string,
@@ -252,14 +267,8 @@ const findDisplayRejectionReason = async (
   contactId: string | null,
   tx?: Prisma.TransactionClient
 ): Promise<TDisplayRejectionReason | null> => {
-  let display: Awaited<ReturnType<typeof getDisplayForResponseValidation>>;
-  try {
-    display = await getDisplayForResponseValidation(displayId, tx);
-  } catch (error) {
-    // A malformed id fails the cuid2 check before the lookup, as in validateDisplayScope.
-    if (error instanceof ValidationError) return "malformed_id";
-    throw error;
-  }
+  const display = await readDisplayForResponseValidation(displayId, tx);
+  if (display === "malformed_id") return display;
   return getDisplayRejectionReason(display, workspaceId, surveyId, contactId);
 };
 
@@ -272,7 +281,7 @@ type TDisplayRejectionReason =
   | "different_contact";
 
 const getDisplayRejectionReason = (
-  display: Awaited<ReturnType<typeof getDisplayForResponseValidation>>,
+  display: TDisplayForResponseValidation,
   workspaceId: string,
   surveyId: string,
   contactId: string | null
@@ -286,27 +295,28 @@ const getDisplayRejectionReason = (
 };
 
 /**
- * Whether a caller-supplied `displayId` names a display of `surveyId`. A display belongs to exactly one
- * survey, so matching it against the survey the response is written to is the tightest check there is
- * without requiring more than the management APIs know.
+ * Whether a caller-supplied `displayId` can be linked to a NEW response of `surveyId`: the display
+ * exists, belongs to that survey, and no response claims it yet. The management create paths (v1, v2)
+ * use it; the v2 update path applies its own rule (unclaimed or claimed by the response being updated)
+ * over the same `getDisplayForResponseValidation` query.
  *
  * Display <-> Response is one-to-one, so connecting a display of another workspace either fails or moves
- * that display onto this response and corrupts the other tenant's display and completion counts.
- * "Does not exist" and "belongs elsewhere" are deliberately the same `false`: telling them apart would
- * make the endpoint a cross-tenant existence oracle for display ids. Callers map `false` to one uniform
- * not-found. The client APIs use `assertDisplayOwnership` instead, whose distinct messages are fine for
- * an unauthenticated respondent that already holds the display id.
+ * that display onto this response and corrupts the other tenant's display and completion counts, and
+ * connecting one already linked to another response of the same survey silently moves it off that
+ * response.
+ * "Does not exist", "malformed id", "belongs elsewhere" and "already linked" are deliberately the same
+ * `false`: telling them apart would make the endpoint a cross-tenant existence oracle for display ids.
+ * Callers map `false` to one uniform not-found. The client APIs use `assertDisplayOwnership` instead,
+ * which logs the reason and returns one uniform message (ENG-2240).
  */
-export const isDisplayOfSurvey = async (
+export const isDisplayLinkableToNewResponse = async (
   displayId: string,
   surveyId: string,
   tx?: Prisma.TransactionClient
 ): Promise<boolean> => {
-  const display = await (tx ?? prisma).display.findUnique({
-    where: { id: displayId },
-    select: { surveyId: true },
-  });
-  return display?.surveyId === surveyId;
+  const display = await readDisplayForResponseValidation(displayId, tx);
+  if (display === "malformed_id" || display === null) return false;
+  return display.surveyId === surveyId && display.responseId === null;
 };
 
 export const deleteDisplay = async (displayId: string, tx?: Prisma.TransactionClient): Promise<TDisplay> => {

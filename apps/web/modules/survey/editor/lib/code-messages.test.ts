@@ -225,4 +225,46 @@ describe("describeLockRefusal", () => {
     // No internal IDs reach the author.
     expect(message).not.toContain("blocks");
   });
+
+  test("a reused text and the option that has or had it are named: the one place an earlier text shows in the editor (ADR 0069)", () => {
+    const options = (second: Record<string, unknown>) => [
+      {
+        ...element("a", "q1"),
+        headline: { default: "Fruit?" },
+        choices: [
+          { id: "apple", code: "1", label: { default: "Apple" }, earlierLabels: { default: ["Pear"] } },
+          second,
+        ],
+      },
+    ];
+    const stored = surveyOf(options({ id: "banana", code: "2", label: { default: "Banana" } }));
+    const next = surveyOf(options({ id: "banana", code: "2", label: { default: "Pear" } }));
+
+    const violations = getPublishedLockViolations(stored, next, {
+      unlockedOptionTexts: [{ elementId: "a", list: "choices", optionId: "banana", language: "default" }],
+    });
+
+    expect(describeLockRefusal(violations, next, t)).toBe(
+      "Fruit?: “Pear” is or was the text of the option “Apple” in this question. Answers given with it would match both options, so choose a different text."
+    );
+  });
+  test("an unlocked text left empty asks for the text, not for another unlock", () => {
+    const options = (label: Record<string, string>) => [
+      {
+        ...element("a", "q1"),
+        headline: { default: "Fruit?" },
+        choices: [{ id: "apple", code: "1", label }],
+      },
+    ];
+    const stored = surveyOf(options({ default: "Apple", de: "Apfel" }));
+    const next = surveyOf(options({ default: "Apple", de: "" }));
+
+    const violations = getPublishedLockViolations(stored, next, {
+      unlockedOptionTexts: [{ elementId: "a", list: "choices", optionId: "apple", language: "de" }],
+    });
+
+    expect(describeLockRefusal(violations, next, t)).toBe(
+      `Fruit?: ${en.workspace.surveys.edit.lock_explanation_option_text_emptied}`
+    );
+  });
 });

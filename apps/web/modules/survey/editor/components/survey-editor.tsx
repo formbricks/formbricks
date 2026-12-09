@@ -61,6 +61,10 @@ import { ElementsView } from "@/modules/survey/editor/components/elements-view";
 import { EMBEDDED_DATA_CARD_ID } from "@/modules/survey/editor/components/embedded-data-card";
 import { FlowView } from "@/modules/survey/editor/components/flow-view";
 import { LoadingSkeleton } from "@/modules/survey/editor/components/loading-skeleton";
+import {
+  OptionTextUnlocksProvider,
+  useOptionTextUnlocksState,
+} from "@/modules/survey/editor/components/option-text-unlocks-context";
 import { SettingsView } from "@/modules/survey/editor/components/settings-view";
 import { StylingView } from "@/modules/survey/editor/components/styling-view";
 import { SurveyEditorTabs } from "@/modules/survey/editor/components/survey-editor-tabs";
@@ -254,6 +258,8 @@ export const SurveyEditor = ({
   // Fields cards edit it and every editor surface reads it — so it must arrive here exactly as the
   // server sent it and be sent back the same way, which is also what keeps that comparison honest.
   const [localSurvey, setLocalSurvey] = useState<TSurvey | null>(() => structuredClone(survey));
+  // ADR 0069: option texts unlocked on a published survey stay unlocked until the editor reloads.
+  const optionTextUnlocks = useOptionTextUnlocksState();
   // Only the preview trails; the editor panes keep reading `localSurvey` so input stays immediate.
   const debouncedPreviewSurvey = useDebouncedValue(localSurvey, PREVIEW_DEBOUNCE_MS);
   const { t, i18n } = useTranslation();
@@ -525,16 +531,17 @@ export const SurveyEditor = ({
     if (message) setSummaryFocusRequest((count) => count + 1);
   }, []);
 
-  const collectFor = (survey: TSurvey, targetStatus: TSurveyStatus) =>
+  const collectFor = (editedSurvey: TSurvey, targetStatus: TSurveyStatus) =>
     collectEditorIssues(
       {
-        survey,
+        survey: editedSurvey,
         selectedLanguageCode,
         finishedResponseCount,
         targetStatus,
         isOpenedByCreative: linkedCreatives.length > 0,
         isCustomCssBlocking: isCustomCssBlockingManualSave(surveyCustomCssValidation.status),
         locale,
+        publishedLock: { storedSurvey: survey, unlockedOptionTexts: optionTextUnlocks.unlockedOptionTexts },
       },
       t
     );
@@ -846,5 +853,9 @@ export const SurveyEditor = ({
     </div>
   );
 
-  return <EditorIssuesProvider value={issues}>{editor}</EditorIssuesProvider>;
+  return (
+    <EditorIssuesProvider value={issues}>
+      <OptionTextUnlocksProvider value={optionTextUnlocks}>{editor}</OptionTextUnlocksProvider>
+    </EditorIssuesProvider>
+  );
 };

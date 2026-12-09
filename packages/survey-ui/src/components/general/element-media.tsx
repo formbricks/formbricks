@@ -1,36 +1,7 @@
 import { Download, ExternalLink } from "lucide-react";
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import {
-  checkForLoomUrl,
-  checkForVimeoUrl,
-  checkForYoutubeUrl,
-  convertToEmbedUrl,
-  isSafeMediaUrl,
-} from "@/lib/video";
-
-//Function to add extra params to videoUrls in order to reduce video controls
-const getVideoUrlWithParams = (videoUrl: string): string | undefined => {
-  // Only the three supported platforms may reach the iframe, and only as the normalized embed URL that
-  // convertToEmbedUrl builds from a hardcoded origin plus an extracted id. Returning `videoUrl`
-  // unchanged for anything else put an arbitrary attacker-chosen URL into `<iframe src>` — a
-  // `javascript:`/`data:` payload, or a phishing page framed inside a survey on the customer's site.
-  const embedUrl = convertToEmbedUrl(videoUrl);
-  if (!embedUrl) return undefined;
-
-  if (checkForYoutubeUrl(videoUrl)) return embedUrl.concat("?controls=0");
-  if (checkForVimeoUrl(videoUrl))
-    return embedUrl.concat(
-      "?title=false&transcript=false&speed=false&quality_selector=false&progress_bar=false&pip=false&fullscreen=false&cc=false&chromecast=false"
-    );
-  if (checkForLoomUrl(videoUrl))
-    return embedUrl.concat("?hide_share=true&hideEmbedTopBar=true&hide_title=true");
-  return undefined;
-};
-
-/** Validated media URL, or `undefined` when it must not reach a `src`/`href`. */
-const asSafeMediaUrl = (url: string | undefined): string | undefined =>
-  url && isSafeMediaUrl(url) ? url : undefined;
+import { asSafeMediaUrl, convertToEmbedUrl, getVideoUrlWithParams } from "@/lib/video";
 
 interface ElementMediaProps {
   imgUrl?: string;

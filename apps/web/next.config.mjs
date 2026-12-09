@@ -288,6 +288,9 @@ const nextConfig = {
             value:
               "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Cache-Control",
           },
+          // Lets a browser reuse a preflight result instead of repeating it after ~5 s (ENG-3775).
+          // 2 h is Chromium's cap; matches the route helpers in app/lib/api/response.ts.
+          { key: "Access-Control-Max-Age", value: "7200" },
         ],
       },
       {

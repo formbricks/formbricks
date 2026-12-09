@@ -1012,6 +1012,71 @@ describe("collectEditorIssues", () => {
       expect.objectContaining({ tab: "settings", field: "trigger" }),
     ]);
   });
+
+  describe("option texts the published lock refuses (ADR 0069)", () => {
+    const fruit = (labels: [Record<string, string>, Record<string, string>]) => ({
+      id: "q1",
+      type: "multipleChoiceSingle",
+      headline: { default: "Which plan are you on?", de: "Welcher Plan?" },
+      required: true,
+      choices: [
+        { id: "c1", code: "1", label: labels[0] },
+        { id: "c2", code: "2", label: labels[1], earlierLabels: { default: ["Pro"], de: ["Profi"] } },
+      ],
+    });
+    const stored = buildSurvey(
+      [
+        block([
+          fruit([
+            { default: "Basic", de: "Basis" },
+            { default: "Business", de: "Geschäft" },
+          ]),
+        ]),
+      ],
+      { status: "inProgress" }
+    );
+    const unlocked = [
+      { elementId: "q1", list: "choices" as const, optionId: "c1", language: "default" },
+      { elementId: "q1", list: "choices" as const, optionId: "c1", language: "de" },
+    ];
+    const lockContext = (labels: Record<string, string>) => ({
+      ...context,
+      survey: buildSurvey([block([fruit([labels, { default: "Business", de: "Geschäft" }])])], {
+        status: "inProgress",
+      }),
+      publishedLock: { storedSurvey: stored, unlockedOptionTexts: unlocked },
+    });
+
+    test("puts a reused text on the option's own input, naming the option it belongs to, not the question", () => {
+      expect(collectEditorIssues(lockContext({ default: "Pro", de: "Basis" }), t)).toEqual([
+        expect.objectContaining({
+          tab: "elements",
+          targetId: "q1",
+          level: "field",
+          field: "choices.0.label",
+          location: 'workspace.surveys.edit.issue_location_question:{"blockNumber":1,"questionNumber":1}',
+          message:
+            'workspace.surveys.edit.lock_explanation_option_text_reused:{"text":"Pro","option":"Business"}',
+        }),
+      ]);
+    });
+
+    test("names the language of a translation it refuses", () => {
+      expect(collectEditorIssues(lockContext({ default: "Basic", de: "Profi" }), t)).toEqual([
+        expect.objectContaining({
+          field: "choices.0.label",
+          message:
+            'German: workspace.surveys.edit.lock_explanation_option_text_reused:{"text":"Profi","option":"Geschäft"}',
+        }),
+      ]);
+    });
+
+    test("finds nothing to refuse without the stored survey, as for a draft", () => {
+      expect(
+        collectEditorIssues({ ...lockContext({ default: "Pro", de: "Basis" }), publishedLock: undefined }, t)
+      ).toEqual([]);
+    });
+  });
 });
 
 describe("keeping issues in step with edits", () => {

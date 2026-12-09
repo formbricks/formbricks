@@ -34,6 +34,8 @@ export const createMockLogger = (): MockLogger => ({
 
 export interface MockRedisConnection {
   on: TConnectionOnMethod;
+  once: TConnectionOnMethod;
+  ping: ReturnType<typeof vi.fn<() => Promise<string>>>;
   quit: TAsyncVoidMethod;
   disconnect: ReturnType<typeof vi.fn<() => void>>;
   status: string;
@@ -43,6 +45,8 @@ export const createMockRedisConnection = (
   overrides: Partial<MockRedisConnection> = {}
 ): MockRedisConnection => ({
   on: vi.fn<(event: string, handler: (...args: unknown[]) => void) => void>(),
+  once: vi.fn<(event: string, handler: (...args: unknown[]) => void) => void>(),
+  ping: vi.fn<() => Promise<string>>().mockResolvedValue("PONG"),
   quit: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
   disconnect: vi.fn<() => void>(),
   status: "ready",
