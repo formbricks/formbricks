@@ -53,4 +53,17 @@ describe("getLicensePageView", () => {
       moduleList: true,
     });
   });
+
+  test("offers and the module list never show together, for any key", () => {
+    for (const active of [true, false]) {
+      for (const plan of [undefined, "lite", "pro"] as const) {
+        for (const isContract of [true, false]) {
+          const view = getLicensePageView({ active, plan, isContract });
+          const showsOffers = view.liteCard !== null || view.proCard !== null || view.experienceSuiteBand;
+          expect(showsOffers && view.moduleList).toBe(false);
+          expect(showsOffers || view.moduleList).toBe(true);
+        }
+      }
+    }
+  });
 });
