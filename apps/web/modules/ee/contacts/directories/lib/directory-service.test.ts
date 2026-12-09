@@ -7,6 +7,7 @@ import {
   ContactDirectoryNameRequiredError,
   ContactDirectoryNameTakenError,
   ContactDirectoryNotFoundError,
+  ContactDirectoryPauseUnwritableSurveysError,
   ContactDirectoryWorkspaceHasTargetedSurveysError,
   ContactDirectoryWorkspacesInOtherDirectoryError,
   ContactDirectoryWorkspacesNotFoundError,
@@ -531,6 +532,35 @@ describe("unlinkWorkspaceFromContactDirectory without a choice for targeted surv
 
     await unlink("w2", ["w2"]);
 
+    expect(directoryOf("w2")).toBeNull();
+  });
+});
+
+describe("unlinkWorkspaceFromContactDirectory with targetedSurveys=pause", () => {
+  const unlink = async (workspaceId: string, readableWorkspaceIds: string[]) =>
+    unlinkWorkspaceFromContactDirectory({
+      organizationId: ORG,
+      directoryId: "d1",
+      workspaceId,
+      targetedSurveys: "pause",
+      viewer: await viewerOf(readableWorkspaceIds)(),
+    });
+
+  test("refuses while a survey it would pause is one the viewer can't write, and writes nothing", async () => {
+    setup({ ws: [ws("w1", "d1"), ws("w2", "d1")], dirs: [dir("d1")], srv: [survey("s1", "w2")] });
+
+    await expect(unlink("w2", [])).rejects.toBeInstanceOf(ContactDirectoryPauseUnwritableSurveysError);
+
+    expect(db.survey.updateManyAndReturn).not.toHaveBeenCalled();
+    expect(directoryOf("w2")).toBe("d1");
+  });
+
+  test("pauses the targeted surveys when the viewer can write each of them", async () => {
+    setup({ ws: [ws("w1", "d1"), ws("w2", "d1")], dirs: [dir("d1")], srv: [survey("s1", "w2")] });
+
+    const saved = await unlink("w2", ["w2"]);
+
+    expect(saved.next.pausedSurveyIds).toEqual(["s1"]);
     expect(directoryOf("w2")).toBeNull();
   });
 });

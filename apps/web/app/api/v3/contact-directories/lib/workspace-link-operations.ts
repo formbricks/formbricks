@@ -136,16 +136,17 @@ export async function unlinkV3ContactDirectoryWorkspace({
     if (auditLog) auditLog.organizationId = organizationId;
 
     const target = { organizationId, directoryId: contactDirectoryId, workspaceId };
-    // The viewer only shapes the refusal, so it is resolved only when the unlink can refuse.
+    // The viewer shapes the refusal and bounds what `pause` may pause; `keep` needs neither.
     const change = await unlinkWorkspaceFromContactDirectory(
-      query.targetedSurveys === undefined
-        ? {
+      query.targetedSurveys === "keep"
+        ? { ...target, targetedSurveys: "keep" }
+        : {
             ...target,
+            targetedSurveys: query.targetedSurveys,
             viewer: await resolveV3TargetedSurveysViewer(context.authentication, organizationId, [
               workspaceId,
             ]),
           }
-        : { ...target, targetedSurveys: query.targetedSurveys }
     );
     auditChange(auditLog, change);
     await queuePausedSurveyAudits(auditLog, change.next.pausedSurveyIds, requestId, log);

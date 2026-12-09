@@ -7,6 +7,7 @@ import type { TV3AuditLog } from "@/app/api/v3/lib/types";
 import {
   ContactDirectoryArchivedError,
   ContactDirectoryContentsNotWritableError,
+  ContactDirectoryPauseUnwritableSurveysError,
   ContactDirectoryWorkspaceHasTargetedSurveysError,
   ContactDirectoryWorkspacesNotFoundError,
 } from "@/modules/ee/contacts/directories/lib/directory-errors";
@@ -253,8 +254,9 @@ describe("unlinkV3ContactDirectoryWorkspace", () => {
     expect(queuePausedSurveyAudits).toHaveBeenCalledWith(log, [], requestId, expect.anything());
   });
 
-  test("targetedSurveys=pause passes the choice, skips the viewer and audits the paused surveys", async () => {
+  test("targetedSurveys=pause passes the choice with the caller as viewer, and audits the paused surveys", async () => {
     grantAll();
+    vi.mocked(resolveV3TargetedSurveysViewer).mockResolvedValue(viewer);
     const paused = ["clsv1234567890123456789012"];
     vi.mocked(unlinkWorkspaceFromContactDirectory).mockResolvedValue(change(paused));
     const log = auditLog();
@@ -265,14 +267,50 @@ describe("unlinkV3ContactDirectoryWorkspace", () => {
     });
 
     expect(response.status).toBe(204);
-    expect(resolveV3TargetedSurveysViewer).not.toHaveBeenCalled();
     expect(unlinkWorkspaceFromContactDirectory).toHaveBeenCalledWith({
       organizationId,
       directoryId: contactDirectoryId,
       workspaceId,
       targetedSurveys: "pause",
+      viewer,
     });
     expect(queuePausedSurveyAudits).toHaveBeenCalledWith(log, paused, requestId, expect.anything());
+  });
+
+  test("targetedSurveys=keep passes the choice and skips the viewer", async () => {
+    grantAll();
+    vi.mocked(unlinkWorkspaceFromContactDirectory).mockResolvedValue(change());
+
+    const response = await unlinkV3ContactDirectoryWorkspace({
+      ...params(),
+      query: { targetedSurveys: "keep" },
+    });
+
+    expect(response.status).toBe(204);
+    expect(resolveV3TargetedSurveysViewer).not.toHaveBeenCalled();
+    expect(unlinkWorkspaceFromContactDirectory).toHaveBeenCalledWith({
+      organizationId,
+      directoryId: contactDirectoryId,
+      workspaceId,
+      targetedSurveys: "keep",
+    });
+  });
+
+  test("a pause that would touch a survey the caller can't write is a 403 and pauses nothing", async () => {
+    grantAll();
+    vi.mocked(resolveV3TargetedSurveysViewer).mockResolvedValue(viewer);
+    vi.mocked(unlinkWorkspaceFromContactDirectory).mockRejectedValue(
+      new ContactDirectoryPauseUnwritableSurveysError(workspaceId)
+    );
+
+    const response = await unlinkV3ContactDirectoryWorkspace({
+      ...params(),
+      query: { targetedSurveys: "pause" },
+    });
+
+    expect(response.status).toBe(403);
+    expect((await response.json()).detail).toContain("surveys you can't change");
+    expect(queuePausedSurveyAudits).not.toHaveBeenCalled();
   });
 
   test("targeted surveys without a choice are the service's 409 listing them", async () => {

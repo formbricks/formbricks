@@ -336,7 +336,7 @@ export function registerContactDirectoryTools(server: McpServer): void {
       title: "Unlink a workspace from a contact directory",
       description: [
         "Unlink a workspace from a contact directory. Only the link goes: contacts, keys and segments stay in the directory, and linking the workspace again restores its targeting. Unlinking one the directory doesn't have changes nothing.",
-        "Once unlinked, the workspace's in-progress or scheduled app surveys with filtered segments reach nobody: while it has any, pass targetedSurveys (pause or keep), or the answer is 409 listing the ones the user can read and counting the rest. Needs manage on the workspace.",
+        "Once unlinked, the workspace's in-progress or scheduled app surveys with filtered segments reach nobody: while it has any, pass targetedSurveys (pause or keep), or the answer is 409 listing the ones the user can read and counting the rest. pause answers 403 and changes nothing while one of them is a survey the user can't change; keep leaves them. Needs manage on the workspace.",
         "Risky: it stops surveys reaching people, so confirm with the user first, naming the surveys.",
         SURVEY_NAMES_NOTE,
       ].join(" "),

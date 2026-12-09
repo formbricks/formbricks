@@ -133,3 +133,17 @@ export class ContactDirectoryWorkspaceHasTargetedSurveysError extends Error {
     this.hiddenCount = hiddenCount;
   }
 }
+
+/**
+ * An unlink asked to pause the surveys it cuts off, and some of them are surveys the caller can't write
+ * (an API key never writes a member's private survey). Nothing is written; `keep` leaves them, or someone
+ * who can write them unlinks.
+ */
+export class ContactDirectoryPauseUnwritableSurveysError extends Error {
+  constructor(readonly workspaceId: string) {
+    super(
+      "Some surveys this unlink would pause are surveys you can't change. Keep them, or ask someone who can change them to unlink the workspace"
+    );
+    this.name = "ContactDirectoryPauseUnwritableSurveysError";
+  }
+}

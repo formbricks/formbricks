@@ -7,7 +7,10 @@ import { isAwaitingProjection } from "@/lib/survey/visibility/policy";
 import { visibleSurveySqlPredicate } from "@/lib/survey/visibility/predicate";
 import type { TContactDirectoryTargetedSurveys } from "../types";
 import { CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT } from "./constants";
-import { ContactDirectoryWorkspaceHasTargetedSurveysError } from "./directory-errors";
+import {
+  ContactDirectoryPauseUnwritableSurveysError,
+  ContactDirectoryWorkspaceHasTargetedSurveysError,
+} from "./directory-errors";
 import { type TDirectoryContentsWriteAccess, assertMayLinkInto } from "./directory-link-access";
 import { type TDirectorySave, saveContactDirectory } from "./directory-save";
 import type { TClient } from "./directory-workspaces";
@@ -284,9 +287,36 @@ const assertNoTargetedSurveys = async (
 };
 
 /**
+ * Refuses to pause the surveys an unlink cuts off while any of them is one `viewer` can't write. The
+ * viewer holds write on the workspace (an unlink needs manage on it), so a survey it can't read there is
+ * one it can't write (ENG-3282: the visibility predicate is the write rule's survey arms). Runs under the
+ * workspace's row lock, the preview's query, so a survey targeted meanwhile is counted.
+ */
+const assertMayPauseTargetedSurveys = async (
+  tx: TClient,
+  removing: string[],
+  viewer: TTargetedSurveysViewer
+): Promise<void> => {
+  const rows = await targetedSurveyRows(tx, removing, viewer);
+  const hidden = rows.find((row) => row.hiddenCount > 0);
+  if (hidden) throw new ContactDirectoryPauseUnwritableSurveysError(hidden.workspaceId);
+};
+
+const beforeUnlinking = (
+  params: { targetedSurveys: "keep" } | { targetedSurveys?: "pause"; viewer: TTargetedSurveysViewer }
+): ((tx: TClient, removing: string[]) => Promise<void>) | undefined => {
+  if (params.targetedSurveys === "keep") return undefined;
+  const { viewer } = params;
+  return params.targetedSurveys === "pause"
+    ? (tx, removing) => assertMayPauseTargetedSurveys(tx, removing, viewer)
+    : (tx, removing) => assertNoTargetedSurveys(tx, removing, viewer);
+};
+
+/**
  * Unlinks one workspace from the directory, which only clears its link (ADR 0063). When surveys of the
  * workspace target the directory (decision 2), `targetedSurveys` says what happens to them: `pause` pauses
- * them in the same transaction, `keep` leaves them, so they reach nobody until the workspace is linked
+ * them in the same transaction (refused with {@link ContactDirectoryPauseUnwritableSurveysError} while
+ * `viewer` can't write one of them), `keep` leaves them, so they reach nobody until the workspace is linked
  * again. Without it, such an unlink throws {@link ContactDirectoryWorkspaceHasTargetedSurveysError} and
  * writes nothing. Unlinking a workspace the directory doesn't have changes nothing.
  */
@@ -296,10 +326,13 @@ export const unlinkWorkspaceFromContactDirectory = (
     directoryId: string;
     workspaceId: string;
   } & (
-    | { targetedSurveys: "pause" | "keep" }
+    | { targetedSurveys: "keep" }
     | {
-        targetedSurveys?: undefined;
-        /** Whose eyes the refusal is for: it names only the surveys they can read. */
+        targetedSurveys?: "pause";
+        /**
+         * Without `targetedSurveys`, whose eyes the refusal is for: it names only the surveys they can
+         * read. With `pause`, who pauses: every survey paused must be one they can write.
+         */
         viewer: TTargetedSurveysViewer;
       }
   )
@@ -310,9 +343,6 @@ export const unlinkWorkspaceFromContactDirectory = (
     directoryId,
     nextWorkspaceIds: (currentIds) => currentIds.filter((id) => id !== workspaceId),
     pauseSurveysInWorkspaceIds: params.targetedSurveys === "pause" ? [workspaceId] : [],
-    beforeRemoving:
-      params.targetedSurveys === undefined
-        ? (tx, removing) => assertNoTargetedSurveys(tx, removing, params.viewer)
-        : undefined,
+    beforeRemoving: beforeUnlinking(params),
   });
 };

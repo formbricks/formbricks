@@ -132,7 +132,9 @@ delete:
 
     Once unlinked, the workspace can identify no one, so its in-progress or scheduled app surveys whose
     segment has filters reach nobody. While it has such surveys, say what happens to them with
-    `targetedSurveys`: `pause` pauses them in the same write, `keep` leaves them as they are. Without it
+    `targetedSurveys`: `pause` pauses them in the same write, `keep` leaves them as they are. `pause`
+    answers **403** and changes nothing while one of them is a survey you can't change (an API key can't
+    change a member's restricted survey); `keep` it, or have someone who can change it unlink. Without it
     the request answers **409** `contact_directory_workspace_has_targeted_surveys` and nothing changes;
     `details` lists those surveys (`workspaceId`, `targetedSurveys`: the first 100 by name, `totalCount`,
     `hiddenCount`). Only surveys you could read anyway are named; a restricted survey you don't own (an API

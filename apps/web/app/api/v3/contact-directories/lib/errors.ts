@@ -8,6 +8,7 @@ import {
   ContactDirectoryNameRequiredError,
   ContactDirectoryNameTakenError,
   ContactDirectoryNotFoundError,
+  ContactDirectoryPauseUnwritableSurveysError,
   ContactDirectoryWorkspaceHasTargetedSurveysError,
   ContactDirectoryWorkspacesInOtherDirectoryError,
   ContactDirectoryWorkspacesNotFoundError,
@@ -79,6 +80,9 @@ export const contactDirectoryErrorToProblem = (
       instance,
       { details: { expectedUpdatedAt: error.expectedUpdatedAt.toISOString(), currentUpdatedAt } }
     );
+  }
+  if (error instanceof ContactDirectoryPauseUnwritableSurveysError) {
+    return problemForbidden(requestId, error.message, instance);
   }
   if (
     error instanceof ContactDirectoryNotFoundError ||
