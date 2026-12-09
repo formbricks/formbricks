@@ -43,6 +43,7 @@ import {
 export interface WorkspaceStateData {
   workspace: {
     id: string;
+    organizationId: string;
     appSetupCompleted: boolean;
     workspaceSettings: TJsWorkspaceStateWorkspaceSetting;
   };
@@ -207,6 +208,7 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
     return {
       workspace: {
         id: workspaceData.id,
+        organizationId: workspaceData.organizationId,
         appSetupCompleted: workspaceData.appSetupCompleted,
         workspaceSettings: buildWorkspaceSettings(workspaceData, customCss.workspace),
       },

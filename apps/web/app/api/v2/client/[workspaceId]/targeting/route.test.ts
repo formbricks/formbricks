@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/__mocks__/database";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { GET } from "./route";
 
@@ -8,8 +9,6 @@ import { GET } from "./route";
  * shared client ones.
  */
 const mocks = vi.hoisted(() => ({
-  findUnique: vi.fn(),
-  workspaceUpdate: vi.fn(),
   resolveClientApiIds: vi.fn(),
   cacheGet: vi.fn(),
   cacheSet: vi.fn(),
@@ -23,14 +22,6 @@ vi.mock("@/app/lib/api/with-api-logging", () => ({
 vi.mock("@formbricks/logger", () => ({ logger: mocks.logger }));
 vi.mock("@/lib/utils/resolve-client-id", () => ({ resolveClientApiIds: mocks.resolveClientApiIds }));
 vi.mock("@/lib/cache", () => ({ cache: { get: mocks.cacheGet, set: mocks.cacheSet } }));
-vi.mock("@formbricks/database", () => ({
-  prisma: {
-    workspace: { findUnique: mocks.findUnique, update: mocks.workspaceUpdate },
-    survey: { findMany: vi.fn(async () => []) },
-    creative: { findMany: vi.fn(async () => []) },
-    segment: { findMany: vi.fn(async () => []) },
-  },
-}));
 vi.mock("@/lib/constants", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   IS_RECAPTCHA_CONFIGURED: false,
@@ -124,7 +115,9 @@ const project = (value: unknown, select: Record<string, unknown>): unknown => {
 /** Answers like Prisma: only the selected survey fields, in the asked order, cut at `take`. */
 const serveWorkspace = (surveyCount: number, { appSetupCompleted = true } = {}) => {
   const surveys = Array.from({ length: surveyCount }, (_, index) => storedSurvey(index));
-  mocks.findUnique.mockImplementation(async (args: { select: { surveys: TSurveySelectArgs } }) => {
+  prisma.workspace.findUnique.mockImplementation((async (args: {
+    select: { surveys: TSurveySelectArgs };
+  }) => {
     const { orderBy, take, select } = args.select.surveys;
     const ordered = [...surveys].sort((a, b) =>
       orderBy?.createdAt === "desc"
@@ -151,7 +144,7 @@ const serveWorkspace = (surveyCount: number, { appSetupCompleted = true } = {}) 
       creatives: [],
       surveys: ordered.slice(0, take).map((survey) => project(survey, select)),
     };
-  });
+  }) as never);
 };
 
 type TBody = {
@@ -184,6 +177,8 @@ beforeEach(() => {
   mocks.resolveClientApiIds.mockResolvedValue({ workspaceId });
   mocks.cacheGet.mockResolvedValue({ ok: true, data: null });
   mocks.cacheSet.mockResolvedValue({ ok: true, data: undefined });
+  prisma.survey.findMany.mockResolvedValue([]);
+  prisma.workspace.updateMany.mockResolvedValue({ count: 1 });
   serveWorkspace(2);
 });
 
@@ -276,7 +271,7 @@ describe("GET /api/v2/client/[workspaceId]/targeting", () => {
     const body = (await (await callGet()).json()) as TBody;
 
     expect(body.data.data.surveys).toEqual([]);
-    expect(mocks.findUnique).not.toHaveBeenCalled();
+    expect(prisma.workspace.findUnique).not.toHaveBeenCalled();
   });
 
   test("connects the app the first time SDK Core reads the list, as /environment does", async () => {
@@ -284,8 +279,8 @@ describe("GET /api/v2/client/[workspaceId]/targeting", () => {
 
     await callGet();
 
-    expect(mocks.workspaceUpdate).toHaveBeenCalledWith({
-      where: { id: workspaceId },
+    expect(prisma.workspace.updateMany).toHaveBeenCalledWith({
+      where: { id: workspaceId, appSetupCompleted: false },
       data: { appSetupCompleted: true },
     });
   });
@@ -299,7 +294,7 @@ describe("GET /api/v2/client/[workspaceId]/targeting", () => {
   });
 
   test("is a 404 when the workspace is gone by the time the list is built", async () => {
-    mocks.findUnique.mockResolvedValue(null);
+    prisma.workspace.findUnique.mockResolvedValue(null);
 
     const response = await callGet();
 

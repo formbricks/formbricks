@@ -350,6 +350,147 @@ for (const sdkScript of SDK_SCRIPTS) {
   });
 }
 
+// ADR 0073: the two endpoints SDK Core reads on a 6.3+ server, against a running server.
+test.describe("Client API: the Targeting list and one app survey by id (ENG-7903)", () => {
+  const SDK_PAYLOAD_CACHE_CONTROL =
+    "public, s-maxage=60, max-age=60, stale-while-revalidate=60, stale-if-error=60";
+  const LIVE_APP_SURVEYS = 251;
+  const CONTENT_FIELDS = [
+    "welcomeCard",
+    "blocks",
+    "questions",
+    "endings",
+    "hiddenFields",
+    "variables",
+    "embeddedFields",
+    "styling",
+    "resolvedStyling",
+    "customCss",
+    "brandKitCustomCss",
+    "overlayAppearance",
+    "name",
+  ];
+  type TStateBody = {
+    data: { data: { surveys: Record<string, unknown>[] }; expiresAt: string; serverTime: string };
+  };
+
+  test("the Targeting list holds the 250 newest live app surveys without content; /environment keeps 30", async ({
+    users,
+    request,
+  }) => {
+    const user = await users.create({ skipSurveySeed: true });
+    const workspaceId = user.workspaceId;
+    if (!workspaceId) throw new Error("users.create() did not return a workspaceId");
+
+    const base = Date.UTC(2026, 0, 1);
+    const liveIds = Array.from({ length: LIVE_APP_SURVEYS }, () => createId());
+    const survey = (id: string, minute: number, fields: Record<string, unknown> = {}) => ({
+      id,
+      name: `Targeting e2e ${minute}`,
+      type: "app" as const,
+      status: "inProgress" as const,
+      createdAt: new Date(base + minute * 60_000),
+      welcomeCard: { enabled: true, headline: { default: "Welcome" } },
+      blocks: [{ id: createId(), name: "Block 1", elements: [] }],
+      displayOption: "displayOnce" as const,
+      workspaceId,
+      createdBy: user.id,
+      ownerId: user.id,
+      visibility: "workspace" as const,
+      ownershipInitialized: true,
+      ...fields,
+    });
+    await prisma.survey.createMany({
+      data: [
+        ...liveIds.map((id, index) => survey(id, index)),
+        // Never listed: newer than every live one, but a link survey and a draft.
+        survey(createId(), LIVE_APP_SURVEYS + 1, { type: "link" }),
+        survey(createId(), LIVE_APP_SURVEYS + 2, { status: "draft" }),
+      ],
+    });
+    const newestFirst = [...liveIds].reverse();
+
+    const response = await request.get(`/api/v2/client/${workspaceId}/targeting?sdk=web-shell&core=0.0.1`);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["cache-control"]).toBe(SDK_PAYLOAD_CACHE_CONTROL);
+
+    const body = (await response.json()) as TStateBody;
+    expect(new Date(body.data.expiresAt).getTime() - new Date(body.data.serverTime).getTime()).toBe(
+      60 * 60 * 1000
+    );
+    const surveys = body.data.data.surveys;
+    expect(surveys.map((entry) => entry.id)).toEqual(newestFirst.slice(0, 250));
+    for (const entry of surveys) {
+      for (const field of CONTENT_FIELDS) expect(entry).not.toHaveProperty(field);
+    }
+
+    const environment = await request.get(
+      `/api/v2/client/${workspaceId}/environment?sdk=web-shell&core=0.0.1`
+    );
+    expect(environment.status()).toBe(200);
+    const environmentBody = (await environment.json()) as TStateBody;
+    expect(environmentBody.data.data.surveys.map((entry) => entry.id)).toEqual(newestFirst.slice(0, 30));
+    expect(environmentBody.data.data.surveys[0]).toHaveProperty("blocks");
+  });
+
+  test("the Targeting list is a 404 for an unknown workspace", async ({ request }) => {
+    const response = await request.get(`/api/v2/client/${createId()}/targeting`);
+
+    expect(response.status()).toBe(404);
+  });
+
+  test("one app survey by id is the environment's survey, and no other survey is served", async ({
+    users,
+    request,
+  }) => {
+    const user = await users.create({ skipSurveySeed: true });
+    const other = await users.create({ skipSurveySeed: true });
+    const workspaceId = user.workspaceId;
+    if (!workspaceId || !other.workspaceId) throw new Error("users.create() did not return a workspaceId");
+
+    const seed = (fields: Partial<Parameters<typeof seedPublishedSurvey>[0]> = {}) =>
+      seedPublishedSurvey({ workspaceId, userId: user.id, type: "app", ...fields });
+    const live = await seed();
+    const notServed = {
+      "a link survey": await seed({ type: "link" }),
+      "a draft": await seed({ status: "draft" }),
+      "a completed survey": await seed({ status: "completed" }),
+      "an archived survey": await seed({ status: "completed", data: { archivedAt: new Date() } }),
+      "a survey of another workspace": await seedPublishedSurvey({
+        workspaceId: other.workspaceId,
+        userId: other.id,
+        type: "app",
+      }),
+    };
+
+    await test.step("returns the survey object the environment response holds for it", async () => {
+      const environment = await request.get(
+        `/api/v2/client/${workspaceId}/environment?sdk=web-shell&core=0.0.1`
+      );
+      expect(environment.ok()).toBe(true);
+      const { data: state } = (await environment.json()) as {
+        data: { data: { surveys: { id: string }[] } };
+      };
+      const fromEnvironment = state.data.surveys.find((entry) => entry.id === live.id);
+      expect(fromEnvironment).toBeDefined();
+
+      const response = await request.get(`/api/v2/client/${workspaceId}/surveys/${live.id}`);
+
+      expect(response.status()).toBe(200);
+      expect(response.headers()["cache-control"]).toBe(SDK_PAYLOAD_CACHE_CONTROL);
+      // Plus its kit's CSS, which `/environment` leaves to the workspace CSS: the default kit has none.
+      expect((await response.json()).data).toEqual({ ...fromEnvironment, brandKitCustomCss: null });
+    });
+
+    for (const [name, survey] of Object.entries(notServed)) {
+      await test.step(`answers 404 for ${name}`, async () => {
+        const response = await request.get(`/api/v2/client/${workspaceId}/surveys/${survey.id}`);
+        expect(response.status()).toBe(404);
+      });
+    }
+  });
+});
+
 // ADR 0073: SDK Core decides from the Targeting list (up to 250 surveys) and fetches a survey only when it
 // shows it, so a live app survey older than the 30 newest that `/environment` carries can still show. The
 // old JS Core still reads `/environment`, so only the web shell is tested here.

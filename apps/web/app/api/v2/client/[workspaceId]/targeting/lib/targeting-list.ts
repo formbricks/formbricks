@@ -23,7 +23,12 @@ export const getTargetingList = async (workspaceId: string): Promise<{ data: TTa
 
     // SDK Core on a 6.3+ server reads only this list, so it connects the app as `/environment` does.
     if (!workspace.appSetupCompleted) {
-      await markAppSetupCompleted({ workspaceId, numSurveys: surveys.length, actionClasses });
+      await markAppSetupCompleted({
+        workspaceId,
+        organizationId: workspace.organizationId,
+        numSurveys: surveys.length,
+        actionClasses,
+      });
     }
 
     return {

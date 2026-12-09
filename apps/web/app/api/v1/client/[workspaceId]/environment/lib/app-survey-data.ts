@@ -347,8 +347,12 @@ export const toRespondentCssInputs = (surveys: TAppSurveyRow[], defaultBrandKitI
 };
 
 /**
- * One live app survey, built exactly as the environment response carries it, for SDK Core to fetch when
- * it shows the survey (ADR 0073). `null` unless it is an in-progress app survey of the workspace.
+ * One live app survey, built as the environment response carries it, for SDK Core to fetch when it shows
+ * the survey (ADR 0073). `null` unless it is an in-progress app survey of the workspace.
+ *
+ * One difference: `brandKitCustomCss` is always set, also for a survey on the Workspace default kit. The
+ * workspace CSS SDK Core holds comes from a Targeting list read up to an hour earlier, and the default
+ * kit may have changed since, so the survey carries its own kit's CSS (or `null`) rather than rely on it.
  */
 export const getAppSurveyData = async (
   workspaceId: string,
@@ -383,17 +387,19 @@ export const getAppSurveyData = async (
         workspaceId,
         liveSurveys.some(({ id }) => id === survey.id) ? liveSurveys : [...liveSurveys, survey]
       ),
-      // The workspace CSS travels in `workspaceSettings`, never in a survey, so it isn't compiled here.
+      // Only the survey's own kit CSS, whichever kit it is; the workspace CSS is never compiled here.
       resolveRespondentCustomCss({
         workspaceCustomCss: null,
         allowStyleOverwrite: undefined,
-        ...toRespondentCssInputs([survey], workspaceData.defaultBrandKitId),
+        surveys: toRespondentCssInputs([survey], workspaceData.defaultBrandKitId).surveys,
+        kits: [{ id: survey.brandKit.id, customCss: survey.brandKit.customCss as TCustomCssStored | null }],
       }),
     ]);
 
-    return resolveStorageUrlsInObject(
-      buildAppSurvey(survey, { workspace: workspaceData, customCss, interactionRefresh })
-    ) as unknown as TJsWorkspaceStateSurvey;
+    return resolveStorageUrlsInObject({
+      ...buildAppSurvey(survey, { workspace: workspaceData, customCss, interactionRefresh }),
+      brandKitCustomCss: customCss.kits.get(survey.brandKit.id) ?? null,
+    }) as unknown as TJsWorkspaceStateSurvey;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       logger.error({ err: loggableError(error) }, "Database error in getAppSurveyData");
