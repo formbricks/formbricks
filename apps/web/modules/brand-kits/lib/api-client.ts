@@ -3,6 +3,7 @@ import type { TAllowedFileExtension } from "@formbricks/types/storage";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 import { buildApiUrl, getApiData, sendApiRequest } from "@/modules/api/lib/internal-api-client";
 import { handleSignedFileUpload } from "@/modules/storage/file-upload";
+import type { TBrandKitEmailDraft, TBrandKitEmailInheritedColors, TBrandKitEmailPatch } from "../email-style";
 import type {
   TBrandKit,
   TBrandKitAvailabilityInput,
@@ -29,6 +30,8 @@ export type TBrandKitUpdateInput = {
   /** ENG-7667: `null` removes it; a new one needs a plan that can remove branding. */
   faviconUrl?: string | null;
   linkPreviewImageUrl?: string | null;
+  /** ENG-7911: merged into the saved email style; a field set to `null` follows the survey style again. */
+  email?: TBrandKitEmailPatch;
   /** The kit's `updatedAt` as loaded: a kit changed since answers 409 `brand_kit_changed`. */
   expectedUpdatedAt?: string;
 };
@@ -202,4 +205,44 @@ export const setWorkspaceDefaultBrandKit = ({
   sendApiRequest(buildApiUrl(`${workspacePath(workspaceId)}/default-brand-kit`), {
     method: "PUT",
     body: { brandKitId },
+  });
+
+/** The kit's sample email rendered from the editor's draft, and what each untouched color field follows. */
+export type TBrandKitEmailPreview = {
+  subject: string;
+  html: string;
+  inherited: TBrandKitEmailInheritedColors;
+};
+
+/** Render the Email tab's preview from the unsaved draft (ENG-7914). Changes nothing. */
+export const fetchBrandKitEmailPreview = ({
+  organizationId,
+  brandKitId,
+  draft,
+  signal,
+}: {
+  organizationId: string;
+  brandKitId: string;
+  draft: TBrandKitEmailDraft;
+  signal?: AbortSignal;
+}): Promise<TBrandKitEmailPreview> =>
+  sendApiRequest<TBrandKitEmailPreview>(`${kitPath(organizationId, brandKitId)}/email-previews`, {
+    method: "POST",
+    body: draft,
+    signal,
+  });
+
+/** Email the signed-in user the sample email in the draft's style; only ever to their own address. */
+export const sendBrandKitTestEmail = ({
+  organizationId,
+  brandKitId,
+  draft,
+}: {
+  organizationId: string;
+  brandKitId: string;
+  draft: TBrandKitEmailDraft;
+}): Promise<{ emailSent: boolean }> =>
+  sendApiRequest<{ emailSent: boolean }>(`${kitPath(organizationId, brandKitId)}/test-emails`, {
+    method: "POST",
+    body: draft,
   });

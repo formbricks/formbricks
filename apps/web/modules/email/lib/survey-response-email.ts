@@ -25,6 +25,8 @@ import { getTranslate } from "@/lingodotdev/server";
 import { displayEmbeddedValue } from "@/modules/embedded-data/lib/value-display";
 import { resolveStorageUrl } from "@/modules/storage/utils";
 
+const HEX_COLOR = /^#[\da-f]{6}$/i;
+
 /**
  * Sanitize a recall-templated body the same way the survey Follow-Ups email does. Recall tags are
  * expanded against the response first, then only a narrow HTML allowlist survives — so
@@ -43,16 +45,18 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   allowedTags: ["p", "span", "b", "strong", "i", "em", "a", "br", "ul", "ol", "li"],
   allowedAttributes: {
     // `style` only ever holds what `styleEmailLink` writes: the author's is dropped before this check.
-    a: ["href", "rel", "target", "style"],
+    // `data-button` marks a link the email shows as a button (ENG-7920).
+    a: ["href", "rel", "target", "style", "data-button"],
     // Lexical numbers list items explicitly; keep both so an `<ol>` that starts at something other
     // than 1 keeps its numbering instead of restarting.
     ol: ["start"],
     li: ["value"],
     "*": ["dir", "class"],
   },
-  // A second gate on the server-written style: a plain 6-digit hex color, nothing a URL can hide in.
+  // A second gate on the server-written style: a plain 6-digit hex color, nothing a URL can hide in, and
+  // the button's undecorated label.
   allowedStyles: {
-    a: { color: [/^#[\da-f]{6}$/i] },
+    a: { color: [HEX_COLOR], "text-decoration": [/^none$/] },
   },
   allowedSchemes: ["http", "https"],
   allowedSchemesByTag: {
@@ -61,18 +65,39 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
 };
 
 /** What the link rule reads from a resolved email style. */
-type TEmailLinkStyle = Pick<TResolvedEmailStyle, "brandColor">;
+type TEmailLinkStyle = Pick<TResolvedEmailStyle, "brandColor" | "brandTextColor">;
+
+/** A button's colors without an email style: `EmailButton`'s own black and white. */
+const DEFAULT_BUTTON_COLORS: TEmailLinkStyle = { brandColor: "#000000", brandTextColor: "#ffffff" };
+
+/** The colors a button is written in: the style's when both are plain hex colors, else the defaults. */
+const getButtonColors = (emailStyle?: TEmailLinkStyle): TEmailLinkStyle =>
+  emailStyle && HEX_COLOR.test(emailStyle.brandColor) && HEX_COLOR.test(emailStyle.brandTextColor)
+    ? emailStyle
+    : DEFAULT_BUTTON_COLORS;
 
 /**
  * The one rule for `<a>` in an email body or the kit's footer text (ENG-7910). Links are raw HTML that the
  * layout's props never reach, so the server writes their inline style here, from the resolved email style:
- * Brand for a link. The author's `style` never survives, styled or not; without a style a link carries none,
- * as it always has. ENG-7920 extends this rule with the `data-button` marker.
+ * Brand for a link; Brand text, undecorated, for a link marked `data-button` (ENG-7920), whose fill
+ * {@link writeEmailButtons} adds. The author's `style` never survives, styled or not; without a style a
+ * plain link carries none, as it always has.
  */
 const styleEmailLink =
   (emailStyle?: TEmailLinkStyle): sanitizeHtml.Transformer =>
   (tagName, attribs) => {
-    const { style: _authorStyle, ...attributes } = attribs;
+    const { style: _authorStyle, "data-button": isButton, ...attributes } = attribs;
+    if (isButton !== undefined) {
+      // The marker first: `writeEmailButtons` finds a button by the tag's start.
+      return {
+        tagName,
+        attribs: {
+          "data-button": "",
+          ...attributes,
+          style: `color:${getButtonColors(emailStyle).brandTextColor};text-decoration:none`,
+        },
+      };
+    }
     return {
       tagName,
       attribs: emailStyle ? { ...attributes, style: `color:${emailStyle.brandColor}` } : attributes,
@@ -80,11 +105,46 @@ const styleEmailLink =
   };
 
 /**
+ * A button link in sanitized HTML. `styleEmailLink` wrote its marker first (the sanitizer writes an empty
+ * attribute bare), no other allowed attribute starts with that name, and sanitized text holds no `</a>`.
+ */
+const BUTTON_LINK = /<a data-button[\s>][^>]*>[\s\S]*?<\/a>/g;
+const BUTTON_LINK_START = /<a data-button[\s>]/;
+/** A paragraph in sanitized HTML: the sanitizer closes every one and never nests them. */
+const PARAGRAPH = /<p(\s[^>]*)?>([\s\S]*?)<\/p>/g;
+
+/**
+ * Wraps each button link in the markup email clients show as a button. Outlook ignores padding on a link,
+ * so the fill and padding sit on a table cell around it. A paragraph holding a button becomes a `<div>`,
+ * since a table cannot sit in a paragraph. Runs on sanitized HTML: the author cannot write a table or a
+ * style, so all of this markup is the server's, in colors that are plain hex.
+ */
+const writeEmailButtons = (html: string, emailStyle?: TEmailLinkStyle): string => {
+  if (!BUTTON_LINK_START.test(html)) return html;
+  const { brandColor } = getButtonColors(emailStyle);
+  return html
+    .replace(PARAGRAPH, (paragraph, attributes: string | undefined, content: string) =>
+      BUTTON_LINK_START.test(content) ? `<div${attributes ?? ""}>${content}</div>` : paragraph
+    )
+    .replace(
+      BUTTON_LINK,
+      (link) =>
+        '<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin:16px 0"><tr>' +
+        `<td align="center" bgcolor="${brandColor}" style="background-color:${brandColor};border-radius:6px;padding:12px 24px">` +
+        `${link}</td></tr></table>`
+    );
+};
+
+/**
  * Cleans author HTML for an email (a Send email or follow-up body, a kit's footer text): only a narrow
- * allowlist survives, and links follow {@link styleEmailLink}. Recall expansion, if any, happens before.
+ * allowlist survives, links follow {@link styleEmailLink}, and a link marked as a button is sent as one
+ * ({@link writeEmailButtons}). Recall expansion, if any, happens before.
  */
 export const sanitizeEmailHtml = (html: string, emailStyle?: TEmailLinkStyle): string =>
-  sanitizeHtml(html, { ...SANITIZE_OPTIONS, transformTags: { a: styleEmailLink(emailStyle) } });
+  writeEmailButtons(
+    sanitizeHtml(html, { ...SANITIZE_OPTIONS, transformTags: { a: styleEmailLink(emailStyle) } }),
+    emailStyle
+  );
 
 const sanitizeBody = (
   body: string,

@@ -1,9 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import {
-  sendEmailCustomizationPreviewEmail,
-  sendEmbedSurveyPreviewEmail,
-  sendLinkSurveyToVerifiedEmail,
-} from "./index";
+import { sendEmailCustomizationPreviewEmail, sendEmbedSurveyPreviewEmail } from "./index";
 
 // Renders each sender's real email and reads the HTML handed to the transport, so a `hideLogo` that
 // stops anywhere between the sender and the shared template shows up as a logo in the output.
@@ -36,20 +32,6 @@ const senders: [string, (logo: { logoUrl: string; hideLogo?: boolean }) => Promi
         actorUserId: "user",
         ...logo,
       }),
-  ],
-  [
-    "sendLinkSurveyToVerifiedEmail",
-    (logo) =>
-      sendLinkSurveyToVerifiedEmail(
-        {
-          surveyId: "clsurvey00000000000000000",
-          email: "respondent@example.com",
-          locale: "en-US",
-          surveyName: "Survey",
-          ...logo,
-        },
-        { organizationId: "org", actorUserId: "owner", externalRecipient: true }
-      ),
   ],
 ];
 

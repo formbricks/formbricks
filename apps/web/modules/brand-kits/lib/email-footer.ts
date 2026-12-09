@@ -4,9 +4,10 @@ import { sanitizeEmailHtml } from "@/modules/email/lib/survey-response-email";
 
 /**
  * A brand kit's email footer text keeps bold, italic, links and line breaks (paragraphs and `<br>`), no
- * lists, no headings (ENG-7911). Sanitized on write by the Send email body sanitizer (`sanitizeEmailHtml`,
- * which also keeps a link to web addresses only and drops the author's `style`), then narrowed to these
- * tags and to a link's target. No button marker or inline style is stored: the link color is written
+ * lists, no headings (ENG-7911). Narrowed on write to these tags and to a link's target, then run through
+ * the Send email body sanitizer (`sanitizeEmailHtml`, which also keeps a link to web addresses only and
+ * drops the author's `style`). Narrowing first drops the button marker before that sanitizer would send
+ * the link as a button (ENG-7920). No button marker or inline style is stored: the link color is written
  * when the email is built, from the resolved email style.
  */
 const FOOTER_NARROWING: sanitizeHtml.IOptions = {
@@ -21,7 +22,7 @@ const FOOTER_NARROWING: sanitizeHtml.IOptions = {
  * left (an emptied editor still sends an empty paragraph).
  */
 export const sanitizeBrandKitEmailFooter = (html: string): string | null => {
-  const sanitized = sanitizeHtml(sanitizeEmailHtml(html), FOOTER_NARROWING);
+  const sanitized = sanitizeEmailHtml(sanitizeHtml(html, FOOTER_NARROWING));
   const visible = sanitizeHtml(sanitized, { allowedTags: [], allowedAttributes: {} })
     .replaceAll("&nbsp;", " ")
     .trim();

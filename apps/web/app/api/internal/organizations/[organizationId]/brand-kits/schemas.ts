@@ -77,7 +77,7 @@ const ZKitImageUrl = ZStorageUrl.max(WHITELABEL_IMAGE_URL_MAX_LENGTH).nullable()
  * the survey style again, and `email: null` resets every field. Colors are hex; an own logo has the same
  * URL rules and bound as the kit's other images.
  */
-const ZBrandKitEmailBody = ZBrandKitEmailStyle.extend({
+const ZBrandKitEmailFields = ZBrandKitEmailStyle.extend({
   logo: z
     .discriminatedUnion("type", [
       ZBrandKitEmailLogo.options[0],
@@ -87,7 +87,14 @@ const ZBrandKitEmailBody = ZBrandKitEmailStyle.extend({
       ZBrandKitEmailLogo.options[2],
     ])
     .nullish(),
-}).nullish();
+});
+const ZBrandKitEmailBody = ZBrandKitEmailFields.nullish();
+
+/** The kit's logo: `null` removes it. */
+const ZBrandKitLogoBody = ZLogo.extend({
+  url: ZLogo.shape.url.unwrap().max(WHITELABEL_IMAGE_URL_MAX_LENGTH).optional(),
+  bgColor: z.string().max(WORKSPACE_LOGO_BG_COLOR_MAX_LENGTH).optional(),
+}).nullable();
 
 /**
  * The footer is checked as it will be stored, sanitized (`sanitizeBrandKitEmailFooter`): its visible text
@@ -128,12 +135,7 @@ export const ZBrandKitUpdateBody = strictDeep(
   z.object({
     name: ZBrandKitName.optional(),
     styling: ZWorkspaceStyling.optional(),
-    logo: ZLogo.extend({
-      url: ZLogo.shape.url.unwrap().max(WHITELABEL_IMAGE_URL_MAX_LENGTH).optional(),
-      bgColor: z.string().max(WORKSPACE_LOGO_BG_COLOR_MAX_LENGTH).optional(),
-    })
-      .nullable()
-      .optional(),
+    logo: ZBrandKitLogoBody.optional(),
     customCss: z.object({ light: ZCssSource, dark: ZCssSource }).nullable().optional(),
     availability: ZBrandKitAvailability.optional(),
     logoPlacement: z.enum(BRAND_KIT_LOGO_PLACEMENTS).optional(),
@@ -190,3 +192,19 @@ export const ZOrganizationDefaultBrandKitBody = z.object({ brandKitId: ZId }).st
 export type TOrganizationDefaultBrandKitBody = z.infer<typeof ZOrganizationDefaultBrandKitBody>;
 
 export type TOrganizationDefaultBrandKitResource = { organizationId: string; defaultBrandKitId: string };
+
+/**
+ * `POST …/brand-kits/{brandKitId}/email-previews` and `…/test-emails`: the kit editor's unsaved draft, for
+ * its Email tab (ENG-7914). The survey look the email follows (`styling`, `logo`) and the email style,
+ * every field optional (unset follows the survey style), with the same bounds as a save. The footer is not
+ * held to its visible-text limit, so the preview keeps showing while the owner shortens it; the save is.
+ */
+export const ZBrandKitEmailDraftBody = strictDeep(
+  z.object({
+    styling: ZWorkspaceStyling,
+    logo: ZBrandKitLogoBody,
+    email: ZBrandKitEmailFields,
+  })
+).superRefine((body, ctx) => checkStylingValues(body.styling, ["styling"], ctx));
+
+export type TBrandKitEmailDraftBody = z.infer<typeof ZBrandKitEmailDraftBody>;

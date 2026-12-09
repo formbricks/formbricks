@@ -31,6 +31,7 @@ const unchanged = {
   logoPlacement: baseline.logoPlacement,
   images: { faviconUrl: null, linkPreviewImageUrl: null },
   availability: { type: "all" as const },
+  email: baseline.email,
 };
 const noCss = { light: "", dark: "" };
 
@@ -45,6 +46,7 @@ describe("hasUnsavedKitChanges", () => {
     ["placement", { logoPlacement: "card" as const }],
     ["favicon", { images: { faviconUrl: "https://cdn.example.com/f.ico", linkPreviewImageUrl: null } }],
     ["availability", { availability: { type: "workspaces" as const, workspaceIds: ["ws1"] } }],
+    ["email style", { email: { ...baseline.email, canvasText: "#333333" } }],
   ])("is true once the %s differs", (_field, change) => {
     expect(hasUnsavedKitChanges(baseline, { ...unchanged, ...change }, noCss)).toBe(true);
   });

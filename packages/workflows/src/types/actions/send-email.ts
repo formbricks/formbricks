@@ -70,7 +70,12 @@ export const ZWorkflowSendEmailActionConfig = z
     from: z.email(),
     replyTo: z.array(z.email()),
     subject: z.string().max(MAX_SUBJECT_LENGTH),
-    body: z.string().max(MAX_BODY_LENGTH),
+    body: z
+      .string()
+      .max(MAX_BODY_LENGTH)
+      .describe(
+        'Email body as HTML. Only p, span, b, strong, i, em, a, br, ul, ol and li are sent; other tags and every style attribute are removed. A link (<a href="https://example.com">Read more</a>) is sent in the brand kit\'s Brand color. A link marked data-button (<a data-button href="https://example.com">Start the survey</a>) is sent as a button in Brand, its text in Brand text. A link or button may target a web address, a Create survey invite step\'s link (#recall:steps.<stepId>.surveyInviteLink/fallback:#) or, in a Response completed workflow, the response link (#recall:response.responseLink/fallback:#), each as the whole href; enabling refuses any other Variable in an href.'
+      ),
     attachResponseData: z.boolean(),
     includeEmbeddedData: z
       .boolean()

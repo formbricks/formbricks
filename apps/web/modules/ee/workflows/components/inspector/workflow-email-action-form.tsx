@@ -408,6 +408,8 @@ export const WorkflowEmailActionForm = ({
             recallSource={bodyRecallSource}
             isExternalUrlsAllowed={!isVariableRecipient}
             linkTargets={bodyLinkTargets}
+            // A link can be sent as a button in the step kit's colors (ENG-7920).
+            allowLinkButtons
           />
           {bodyError ? (
             <WorkflowFieldError id="workflow-email-body-error">{bodyError}</WorkflowFieldError>
