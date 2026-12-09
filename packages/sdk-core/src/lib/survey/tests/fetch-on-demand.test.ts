@@ -11,6 +11,7 @@ import {
   makeTargetingList,
   makeUserState,
   makeWorkspaceState,
+  toTargetingSurvey,
 } from "@/tests/fixtures";
 import {
   type THarness,
@@ -118,56 +119,181 @@ describe("which list SDK Core reads", () => {
   });
 });
 
-describe("a saved list at the next start", () => {
+/**
+ * What the old JS Core saved after its own refetch: a full environment state, unexpired, with a field
+ * SDK Core doesn't know. Its survey has the same trigger as the Targeting list's.
+ */
+const oldJsCoreWorkspace = () => ({
+  ...makeWorkspaceState({ surveys: [fullSurvey({ id: "survey-old" })], expiresAt: inMinutes(30) }),
+  savedByOldJsCore: true,
+});
+
+describe("the saved data on a 6.3+ server (ENG-7906)", () => {
+  const settings = makeSettings({ recontactDays: 3 });
+  const isLongPast = (date: unknown): boolean => new Date(date as string).getTime() < Date.now() - 60_000;
+
   const startWithSaved = async (
-    workspace: ReturnType<typeof makeWorkspaceState>,
-    survey: TWorkspaceStateSurvey
+    saved: Parameters<typeof makeSavedData>[0],
+    surveys: TWorkspaceStateSurvey[]
   ) => {
     const harness = await createHarness();
-    harness.serveTargeting({ surveys: [survey] });
-    harness.start({ saved: makeSavedData({ workspace }) });
-    await harness.run("setup", SETUP);
+    harness.serveTargeting({ surveys, settings });
+    harness.start({ saved: makeSavedData(saved) });
+    expect(await harness.run("setup", SETUP)).toMatchObject({ ok: true });
     return harness;
   };
 
-  test("a saved Targeting list still fetches each survey when it shows", async () => {
+  test("the Targeting list goes under `targeting`, never into `workspace.data`", async () => {
+    const survey = fullSurvey();
+    const harness = await setUp([survey], { settings });
+
+    const saved = harness.lastSaved() as {
+      targeting: { expiresAt: string };
+      workspace: { data: { surveys: unknown[] } };
+    };
+    expect(saved).toMatchObject({
+      targeting: { data: { surveys: [toTargetingSurvey(survey)], settings } },
+    });
+    expect(new Date(saved.targeting.expiresAt).getTime()).toBeGreaterThan(Date.now());
+    expect(saved.workspace.data.surveys).toEqual([]);
+  });
+
+  test("with no workspace saved, writes an expired one with no surveys and the real settings and actions", async () => {
+    const survey = fullSurvey();
+    const harness = await setUp([survey], { settings });
+
+    const { workspace } = harness.lastSaved() as { workspace: { expiresAt: string; data: unknown } };
+    expect(isLongPast(workspace.expiresAt)).toBe(true);
+    expect(workspace).toEqual({
+      expiresAt: workspace.expiresAt,
+      data: { ...makeTargetingList({ surveys: [survey], settings }).data, surveys: [] },
+    });
+  });
+
+  test("a saved Targeting list without a workspace gets the expired one on its next refresh", async () => {
     const survey = fullSurvey();
     const harness = await startWithSaved(
-      { ...makeTargetingList({ surveys: [survey] }), isTargetingList: true },
-      survey
+      {
+        workspace: null,
+        targeting: makeTargetingList({ surveys: [survey], settings, expiresAt: inMinutes(-1) }),
+      },
+      [survey]
+    );
+
+    expect(harness.requests(isTargetingRequest)).toHaveLength(1);
+    const { workspace } = harness.lastSaved() as { workspace: { expiresAt: string; data: { surveys: [] } } };
+    expect(isLongPast(workspace.expiresAt)).toBe(true);
+    expect(workspace.data.surveys).toEqual([]);
+  });
+
+  test("a workspace already saved is left as it is through the refetch, and its surveys never show", async () => {
+    const survey = fullSurvey();
+    const workspace = oldJsCoreWorkspace();
+    const harness = await startWithSaved(
+      { workspace, targeting: makeTargetingList({ surveys: [survey], expiresAt: inMinutes(-1) }) },
+      [survey]
+    );
+
+    await track(harness);
+
+    expect(harness.requests(isTargetingRequest)).toHaveLength(1);
+    expect(harness.requests(isEnvironmentRequest)).toEqual([]);
+    expect(harness.lastSaved()?.workspace).toEqual(workspace);
+    expect(harness.shownSurveyIds()).toEqual(["survey-1"]);
+  });
+
+  test("a saved Targeting list is read over a saved workspace, and each survey is fetched when it shows", async () => {
+    const survey = fullSurvey();
+    const harness = await startWithSaved(
+      { workspace: oldJsCoreWorkspace(), targeting: makeTargetingList({ surveys: [survey] }) },
+      [survey]
     );
 
     await track(harness);
 
     expect(harness.requests(isTargetingRequest)).toEqual([]);
     expect(harness.requests(isSurveyRequest("survey-1"))).toHaveLength(1);
+    expect(harness.shownSurveyIds()).toEqual(["survey-1"]);
     expect(shownSurvey(harness)).toEqual(survey);
   });
 
-  test("a saved Targeting list replaced by the environment state after a downgrade stops fetching", async () => {
-    const survey = fullSurvey();
+  test("the 60 s refresh of an expired Targeting list leaves the saved workspace alone", async () => {
+    const workspace = oldJsCoreWorkspace();
+    const harness = await startWithSaved(
+      { workspace, targeting: makeTargetingList({ surveys: [fullSurvey()], expiresAt: inMinutes(0.5) }) },
+      [fullSurvey()]
+    );
+    expect(harness.requests(isTargetingRequest)).toEqual([]);
+
+    await harness.advance(60_000);
+
+    expect(harness.requests(isTargetingRequest)).toHaveLength(1);
+    const saved = harness.lastSaved() as { workspace: unknown; targeting: { expiresAt: string } };
+    expect(saved.workspace).toEqual(workspace);
+    expect(new Date(saved.targeting.expiresAt).getTime()).toBeGreaterThan(Date.now());
+  });
+
+  test("a failed 60 s refresh puts off the Targeting list's expiry, not the workspace's", async () => {
+    const workspace = oldJsCoreWorkspace();
+    const harness = await startWithSaved(
+      { workspace, targeting: makeTargetingList({ surveys: [fullSurvey()], expiresAt: inMinutes(0.5) }) },
+      [fullSurvey()]
+    );
+    harness.route(isTargetingRequest, () => ({ status: 500, body: "{}" }));
+
+    // The check's request and its 2 retries, 1 s and then 3 s later.
+    await harness.advance(64_000);
+
+    const saved = harness.lastSaved() as { workspace: unknown; targeting: { expiresAt: string } };
+    expect(saved.workspace).toEqual(workspace);
+    expect(new Date(saved.targeting.expiresAt).getTime()).toBeGreaterThan(Date.now() + 20 * 60_000);
+  });
+});
+
+describe("the saved data on the /environment fallback", () => {
+  test("saves the environment state under `workspace` as before, and no `targeting`", async () => {
+    const environment = makeWorkspaceState({ surveys: [fullSurvey()] });
     const harness = await createHarness();
-    harness.serve({ workspace: makeWorkspaceState({ surveys: [survey] }) });
+    harness.serve({ workspace: environment });
+    harness.start();
+    await harness.run("setup", SETUP);
+
+    const saved = harness.lastSaved();
+    expect(saved).not.toHaveProperty("targeting");
+    expect(saved?.workspace).toEqual(environment);
+  });
+
+  test("after a downgrade, the environment state replaces the saved Targeting list and nothing is fetched", async () => {
+    const survey = fullSurvey();
+    const environment = makeWorkspaceState({ surveys: [survey] });
+    const harness = await createHarness();
+    harness.serve({ workspace: environment });
     harness.start({
       saved: makeSavedData({
-        workspace: {
-          ...makeTargetingList({ surveys: [survey], expiresAt: inMinutes(-1) }),
-          isTargetingList: true,
-        },
+        workspace: makeWorkspaceState({
+          surveys: [fullSurvey({ id: "survey-old" })],
+          expiresAt: inMinutes(30),
+        }),
+        targeting: makeTargetingList({ surveys: [survey], expiresAt: inMinutes(-1) }),
       }),
     });
     await harness.run("setup", SETUP);
 
     await track(harness);
 
-    expect(harness.lastSaved()).not.toHaveProperty("workspace.isTargetingList");
+    const saved = harness.lastSaved();
+    expect(saved).not.toHaveProperty("targeting");
+    expect(saved?.workspace).toEqual(environment);
     expect(harness.requests(isSurveyRequest())).toEqual([]);
     expect(shownSurvey(harness)).toEqual(survey);
   });
 
-  test("a saved environment state shows its own surveys", async () => {
+  test("a saved environment state with no Targeting list shows its own surveys", async () => {
     const survey = fullSurvey();
-    const harness = await startWithSaved(makeWorkspaceState({ surveys: [survey] }), survey);
+    const harness = await createHarness();
+    harness.serveTargeting({ surveys: [survey] });
+    harness.start({ saved: makeSavedData({ workspace: makeWorkspaceState({ surveys: [survey] }) }) });
+    await harness.run("setup", SETUP);
 
     await track(harness);
 

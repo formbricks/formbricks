@@ -122,18 +122,30 @@ export const makeUserState = (
 /** What the old JS Core saved under `formbricks-js`, and what SDK Core sends in `storage.save`. */
 export const makeSavedData = ({
   workspace = makeWorkspaceState(),
+  targeting,
   user = makeUserState(),
   workspaceId = WORKSPACE_ID,
   appUrl = APP_URL,
   status = { value: "success", expiresAt: null },
 }: {
-  workspace?: TWorkspaceStateJson;
+  /** `null` saves none. */
+  workspace?: TWorkspaceStateJson | null;
+  /** The Targeting list SDK Core saves beside `workspace` on a 6.3+ server (ADR 0072). */
+  targeting?: TWorkspaceStateJson;
   user?: TUserStateJson;
   workspaceId?: string;
   appUrl?: string;
   status?: { value: "success" | "error"; expiresAt: string | null };
 } = {}): string =>
-  JSON.stringify({ workspaceId, appUrl, workspace, user, filteredSurveys: workspace.data.surveys, status });
+  JSON.stringify({
+    workspaceId,
+    appUrl,
+    ...(workspace && { workspace }),
+    ...(targeting && { targeting }),
+    user,
+    filteredSurveys: (targeting ?? workspace)?.data.surveys ?? [],
+    status,
+  });
 
 /** The fields of a survey the Targeting list keeps: what SDK Core reads to decide, no content. */
 const TARGETING_FIELDS = [

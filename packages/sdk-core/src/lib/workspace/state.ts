@@ -6,6 +6,7 @@ import { emitWorkspaceRefreshed } from "@/lib/common/events";
 import { getExtensions } from "@/lib/common/extensions";
 import { Logger } from "@/lib/common/logger";
 import { filterSurveys } from "@/lib/common/utils";
+import { type TFetchedState, getActiveState, placeFetchedState } from "@/lib/workspace/active-state";
 import type { TWorkspaceState } from "@/types/config";
 import { type ApiErrorResponse, type Result, err, ok } from "@/types/error";
 
@@ -61,7 +62,7 @@ const fetchAndPrepareWorkspaceState = async ({
 }: {
   appUrl: string;
   workspaceId: string;
-}): Promise<Result<TWorkspaceState, ApiErrorResponse>> => {
+}): Promise<Result<TFetchedState, ApiErrorResponse>> => {
   let url = `${appUrl}/api/v2/client/${workspaceId}/targeting`;
   const api = new ApiClient({ appUrl, workspaceId, isDebug: isDebugEnabled() });
 
@@ -106,12 +107,9 @@ const fetchAndPrepareWorkspaceState = async ({
       delete legacyData.workspace;
     }
 
-    if (isTargetingList) rawData.isTargetingList = true;
-    else delete rawData.isTargetingList;
-
     // The web build works out the clock offset creatives need here; the mobile build keeps the state as is.
     const onWorkspaceFetched = getExtensions().onWorkspaceFetched;
-    return ok(onWorkspaceFetched ? onWorkspaceFetched(rawData) : rawData);
+    return ok({ state: onWorkspaceFetched ? onWorkspaceFetched(rawData) : rawData, isTargetingList });
   } catch (e: unknown) {
     const errorTyped = e as ApiErrorResponse;
     return err({
@@ -125,13 +123,14 @@ const fetchAndPrepareWorkspaceState = async ({
 };
 
 /**
- * Fetch the workspace state from the backend. Every fetch is followed by the internal
- * `workspace_refreshed` event, ok or not (ENG-7623 #12).
+ * Fetch the Targeting list, or the workspace state on the fallback, from the backend; save it with
+ * `placeFetchedState`. Every fetch is followed by the internal `workspace_refreshed` event, ok or not
+ * (ENG-7623 #12).
  */
 export const fetchWorkspaceState = async (params: {
   appUrl: string;
   workspaceId: string;
-}): Promise<Result<TWorkspaceState, ApiErrorResponse>> => {
+}): Promise<Result<TFetchedState, ApiErrorResponse>> => {
   const result = await fetchAndPrepareWorkspaceState(params);
   emitWorkspaceRefreshed(result.ok);
   return result;
@@ -151,7 +150,7 @@ export const addWorkspaceStateExpiryCheckListener = (): void => {
   if (stopWorkspaceExpiryCheck !== null) return;
 
   const intervalHandler = async (): Promise<void> => {
-    const expiresAt = appConfig.get().workspace.expiresAt;
+    const { expiresAt } = getActiveState(appConfig.get());
 
     try {
       // check if the workspace state has not expired yet
@@ -170,13 +169,12 @@ export const addWorkspaceStateExpiryCheckListener = (): void => {
       if (current?.workspaceId !== workspaceId || current.appUrl !== appUrl) return;
 
       if (workspace.ok) {
-        const { data: state } = workspace;
         // The user as it is now: a `logout` or user switch may have come while the request was out.
-        const filteredSurveys = filterSurveys(state, appConfig.get().user);
+        const filteredSurveys = filterSurveys(workspace.data.state, appConfig.get().user);
 
         appConfig.update({
           ...appConfig.get(),
-          workspace: state,
+          ...placeFetchedState(appConfig.get(), workspace.data),
           filteredSurveys,
         });
 
@@ -190,12 +188,13 @@ export const addWorkspaceStateExpiryCheckListener = (): void => {
       logger.error(`Error during expiry check: ${e instanceof Error ? e.message : String(e)}`);
       logger.debug("Extending config and try again later.");
       const existingConfig = appConfig.get();
+      const extended = {
+        ...getActiveState(existingConfig),
+        expiresAt: new Date(Date.now() + 1000 * 60 * 30), // 30 minutes
+      };
       appConfig.update({
         ...existingConfig,
-        workspace: {
-          ...existingConfig.workspace,
-          expiresAt: new Date(Date.now() + 1000 * 60 * 30), // 30 minutes
-        },
+        ...(existingConfig.targeting ? { targeting: extended } : { workspace: extended }),
       });
     }
   };
