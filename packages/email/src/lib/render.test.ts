@@ -29,6 +29,7 @@ import {
   renderSurveyRetentionNoticeEmail,
   renderVerificationEmail,
 } from "../index";
+import type { TResolvedEmailStyle } from "../types/email-style";
 import { exampleData } from "./example-data";
 import { t } from "./mock-translate";
 
@@ -567,5 +568,146 @@ describe("Tailwind render engine", () => {
 
     expect(html).toContain("text-shadow:");
     expect(html).toContain("box-shadow:inset");
+  });
+});
+
+describe("respondent email in a brand kit's email style (ENG-7910)", () => {
+  const style: TResolvedEmailStyle = exampleData.emailStyle;
+  const followUp = (overrides: Partial<TResolvedEmailStyle> = {}): Promise<string> =>
+    renderFollowUpEmail({
+      ...exampleData.followUpEmail,
+      emailStyle: { ...style, ...overrides },
+      ...legal,
+      t,
+    });
+
+  /** The inline style of the tag the text sits in. */
+  const styleAround = (html: string, text: string): string => {
+    const index = html.indexOf(text);
+    if (index === -1) throw new Error(`no "${text}" in the email`);
+    const tagStart = html.lastIndexOf("<", index);
+    const tag = html.slice(tagStart, html.indexOf(">", tagStart) + 1);
+    return /style="([^"]*)"/.exec(tag)?.[1] ?? "";
+  };
+
+  test("paints the canvas, the card and their text in the kit's colors", async () => {
+    const html = await followUp();
+    // react-email's Body keeps the background on <body> and puts the rest on the cell inside it.
+    const body = /<body\b[^>]*>(?:<!--[^>]*-->)*<table\b[^>]*><tbody><tr><td\b[^>]*>/.exec(html)?.[0] ?? "";
+
+    expect(body).toMatch(/<body\b[^>]*background-color:#fef3c7/);
+    expect(body).toMatch(/<td\b[^>]*style="[^"]*background-color:#fef3c7;color:#78350f/);
+    expect(html).toMatch(/<table\b[^>]*style="[^"]*background-color:#1f2937[^"]*color:#f9fafb/);
+  });
+
+  test("sets the reader's system font instead of Jost", async () => {
+    const html = await followUp();
+
+    expect(html).not.toContain("Jost");
+    expect(html).toContain("-apple-system");
+  });
+
+  test("shows the kit's logo, and no logo at all, never the Formbricks one, when it resolves to none", async () => {
+    const withLogo = await followUp();
+    const withoutLogo = await followUp({ logoUrl: null });
+
+    expect(withLogo).toContain('data-testid="logo-image"');
+    expect(withLogo).toContain("https://example.com/acme-logo.png");
+    expect(withoutLogo).not.toContain('data-testid="logo-image"');
+    expect(withoutLogo).not.toContain('data-testid="default-logo-image"');
+    expect(withoutLogo).not.toContain("logo-transparent.png");
+  });
+
+  test("ignores the organization logo props once a style decides the logo", async () => {
+    const html = await renderFollowUpEmail({
+      ...exampleData.followUpEmail,
+      logoUrl: "https://example.com/org-logo.png",
+      emailStyle: { ...style, logoUrl: null },
+      t,
+    });
+
+    expect(html).not.toContain("org-logo.png");
+  });
+
+  test("puts the kit's footer text first, then the Formbricks line, then the legal lines, in Canvas text", async () => {
+    const html = await followUp();
+    const footerAt = html.indexOf("Main Street 1");
+    const sentViaAt = html.indexOf(t("emails.email_template_text_1"));
+    const imprintAt = html.indexOf(legal.imprintAddress);
+
+    expect(footerAt).toBeGreaterThan(-1);
+    expect(footerAt).toBeLessThan(sentViaAt);
+    expect(sentViaAt).toBeLessThan(imprintAt);
+    expect(html).toMatch(/<div dir="auto" style="[^"]*color:#78350f"><p>Acme Inc\./);
+    expect(styleAround(html, t("emails.email_template_text_1"))).toContain("color:#78350f");
+    expect(styleAround(html, legal.imprintAddress)).toContain("color:#78350f");
+  });
+
+  test("puts the footer's links and the legal links in Brand", async () => {
+    const html = await followUp();
+
+    expect(html).toContain('<a href="https://acme.example.com" style="color:#e11d48">');
+    expect(styleAround(html, ">Imprint<")).toContain("color:#e11d48");
+    expect(styleAround(html, ">Privacy Policy<")).toContain("color:#e11d48");
+  });
+
+  test("drops the Formbricks line when the organization switched it off", async () => {
+    const html = await followUp({ showFormbricksBranding: false });
+
+    expect(html).not.toContain(t("emails.email_template_text_1"));
+    expect(html).toContain(legal.imprintAddress);
+  });
+
+  test("writes the response data, variables and hidden fields in Card text, not slate", async () => {
+    const html = await followUp();
+    const { responseData, variables, hiddenFields } = exampleData.followUpEmail;
+
+    for (const text of [
+      t("emails.response_data"),
+      responseData[0].element,
+      responseData[0].response,
+      variables[0].value,
+      hiddenFields[0].value,
+    ]) {
+      expect(styleAround(html, text)).toContain("color:#f9fafb");
+    }
+  });
+
+  test("keeps a ranking answer readable on a dark card", async () => {
+    const html = await renderFollowUpEmail({
+      ...exampleData.followUpEmail,
+      responseData: [
+        { element: "Rank these", response: ["Speed", "Price"], type: TSurveyElementTypeEnum.Ranking },
+      ],
+      emailStyle: style,
+      t,
+    });
+
+    expect(styleAround(html, "Speed")).toContain("color:#f9fafb");
+    expect(styleAround(html, "#<!-- -->1")).toContain("color:#f9fafb");
+  });
+
+  test("the verification email's button wears Brand and Brand text, and the email has no sign-off", async () => {
+    const html = await renderLinkSurveyEmail({
+      ...exampleData.linkSurveyEmail,
+      logoUrl: "",
+      emailStyle: style,
+      ...legal,
+      t,
+    });
+
+    const button =
+      /<a href="https:\/\/app\.formbricks\.com\/s\/example-survey-id[^>]*>/.exec(html)?.[0] ?? "";
+    expect(button).toContain("background-color:#e11d48;color:#ffffff");
+    expect(html).not.toContain(t("emails.email_footer_text_2"));
+    expect(styleAround(html, t("emails.verification_email_thanks"))).toContain("color:#f9fafb");
+    expect(styleAround(html, t("emails.verification_email_survey_name"))).toContain("color:#f9fafb");
+  });
+
+  test("the verification email keeps its sign-off and black button without a style", async () => {
+    const html = await renderLinkSurveyEmail({ ...exampleData.linkSurveyEmail, logoUrl: "", t });
+
+    expect(html).toContain(t("emails.email_footer_text_2"));
+    expect(html).not.toContain("#e11d48");
   });
 });

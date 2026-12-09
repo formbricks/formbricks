@@ -78,3 +78,4 @@ export {
 } from "react-email";
 
 export type { ProcessedHiddenField, ProcessedResponseElement, ProcessedVariable } from "./types/follow-up";
+export type { TResolvedEmailStyle } from "./types/email-style";
