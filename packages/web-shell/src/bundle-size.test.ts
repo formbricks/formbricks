@@ -48,8 +48,13 @@ import { buildWebShellFile } from "@/tests/build";
  * Raised to 32,900 by the fetch-on-demand review fixes (32,851 B gz, to the next 100): no `Content-Type`
  * on a bodiless request, so a pre-6.3 server's 404 for `/targeting` reaches SDK Core, and a broken saved
  * Targeting list dropped alone instead of the whole saved data (~100 B together).
+ *
+ * Raised to 33,000 by the second fetch-on-demand review round (32,934 B gz, to the next 100): debug mode's
+ * cache parameter in place of `Cache-Control`, so a pre-6.3 server still falls back, a saved Targeting list
+ * held to the fetched shape, the compatibility `workspace` written for a fresh one, and a creative's press
+ * forgotten when its survey fetch fails (~80 B together).
  */
-const WEB_SHELL_MAX_GZIP_BYTES = 32_900;
+const WEB_SHELL_MAX_GZIP_BYTES = 33_000;
 
 describe("bundle size", () => {
   test("web.umd.cjs stays within its budget", async () => {

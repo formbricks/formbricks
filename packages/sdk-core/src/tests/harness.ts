@@ -72,6 +72,9 @@ export interface THarness {
   settle: () => Promise<void>;
 }
 
+/** The URL without its query (`?sdk=&core=`, debug mode's cache parameter). */
+const pathOf = (url: string): string => url.split("?")[0];
+
 export const isEnvironmentRequest = (request: THttpRequest): boolean =>
   request.method === "GET" && request.url.includes("/environment");
 export const isUserRequest = (request: THttpRequest): boolean =>
@@ -84,7 +87,7 @@ export const isSurveyRequest =
   (request: THttpRequest): boolean =>
     request.method === "GET" &&
     request.url.includes("/surveys/") &&
-    (surveyId === undefined || request.url.endsWith(`/surveys/${surveyId}`));
+    (surveyId === undefined || pathOf(request.url).endsWith(`/surveys/${surveyId}`));
 
 const NOT_FOUND: THttpReply = {
   status: 404,
@@ -220,7 +223,7 @@ export const createHarness = async ({
       routes.push({
         matches: isSurveyRequest(),
         reply: (request) => {
-          const survey = surveys.find(({ id }) => request.url.endsWith(`/surveys/${id}`));
+          const survey = surveys.find(({ id }) => pathOf(request.url).endsWith(`/surveys/${id}`));
           return survey ? { status: 200, body: surveyBody(survey) } : NOT_FOUND;
         },
       });

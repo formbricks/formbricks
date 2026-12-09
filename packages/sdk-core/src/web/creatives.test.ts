@@ -354,6 +354,42 @@ describe("pressing a creative", () => {
     expect(harness.shownSurveyIds()).toEqual(["survey-1"]);
   });
 
+  test("a press whose survey fetch failed leaves nothing behind for the survey's next ordinary show", async () => {
+    const survey = makeSurvey({ questions: [{ id: "q1" }] });
+    const list = makeTargetingList({ surveys: [survey] });
+    const harness = await createHarness({ build: "web" });
+    harness.serveTargeting({ surveys: [survey] });
+    harness.route(isTargetingRequest, () => ({
+      status: 200,
+      body: environmentBody({ ...list, data: { ...list.data, creatives: [feedbackButton()] } }),
+    }));
+    let surveyFetches = 0;
+    harness.route(isSurveyRequest(), () => {
+      surveyFetches += 1;
+      return surveyFetches === 1
+        ? { status: 500, body: "{}" }
+        : { status: 200, body: JSON.stringify({ data: survey }) };
+    });
+    harness.start({ platform: "web-shell" });
+    harness.receive({ type: "web.start", device: DESKTOP, page: PAGE, stored: FRESH_STORAGE });
+    await harness.run("setup", { workspaceId: WORKSPACE_ID, appUrl: APP_URL });
+    await harness.run("checkPageUrl", { url: PAGE.url });
+
+    harness.receive({ type: "creative.click", id: "creative-1" });
+    await harness.advance(1);
+    expect(harness.shownSurveyIds()).toEqual([]);
+
+    await harness.run("track", { code: "checkout" });
+    harness.receive({ type: "survey.displayCreated", id: harness.showIdOf("survey-1") });
+    await harness.advance(2_000);
+
+    expect(harness.messages("survey.show")[0].props).not.toHaveProperty("creativeId");
+    const clicks = sentEvents(harness)
+      .flatMap(({ body }) => (body as { events: { type: string }[] }).events)
+      .filter(({ type }) => type === "click");
+    expect(clicks).toEqual([]);
+  });
+
   test("the Click counts once the survey showed, and never when it failed to show", async () => {
     const harness = await setUpWeb({ workspace: workspaceWith([feedbackButton()]) });
     await harness.run("checkPageUrl", { url: PAGE.url });

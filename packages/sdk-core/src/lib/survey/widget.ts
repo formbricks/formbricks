@@ -358,6 +358,7 @@ const scheduleSurvey = (
           });
           timeoutStack.remove(timeoutId);
           release();
+          getExtensions().onSurveyFetchFailed?.(survey.id);
           return;
         }
         fullSurvey = { ...fetched.data, ...shownAs };

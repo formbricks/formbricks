@@ -63,14 +63,20 @@ const requestWithRetries = async (request: Parameters<typeof httpRequest>[0]): P
 };
 
 /**
- * `Content-Type` only on a request with a body: on a bodiless GET it would make a browser send a CORS
- * preflight, which a server older than 6.3 fails for `/targeting` (no route, so a 404). The browser then
- * hides the 404 behind a network error, and SDK Core could not fall back to `/environment` (ADR 0073).
+ * No header that makes a browser send a CORS preflight on a GET: a server older than 6.3 fails that
+ * preflight for `/targeting` (no route, so a 404). The browser then hides the 404 behind a network error,
+ * and SDK Core could not fall back to `/environment` (ADR 0073). So `Content-Type` goes only on a request
+ * with a body, and debug mode skips caches with a query parameter in place of `Cache-Control: no-cache`:
+ * the browser and the CDN cache per full URL, and the server ignores parameters it doesn't read.
  */
-const requestHeaders = ({ hasBody, isDebug }: { hasBody: boolean; isDebug: boolean }) => ({
-  ...(hasBody && { "Content-Type": "application/json" }),
-  ...(isDebug && { "Cache-Control": "no-cache" }),
-});
+const requestHeaders = (hasBody: boolean): Record<string, string> =>
+  hasBody ? { "Content-Type": "application/json" } : {};
+
+const withCacheBypass = (url: string, isDebug: boolean): string => {
+  if (!isDebug) return url;
+  const separator = url.includes("?") ? "&" : "?";
+  return `${url}${separator}nocache=${Date.now().toString()}`;
+};
 
 /** The Targeting list's path (ADR 0073), without the `?sdk=&core=` query. */
 export const targetingListPath = (workspaceId: string): string => `/api/v2/client/${workspaceId}/targeting`;
@@ -90,8 +96,8 @@ export const makeRequest = async <T>(
   const body = data ? JSON.stringify(data) : undefined;
   const response = await requestWithRetries({
     method,
-    url,
-    headers: requestHeaders({ hasBody: body !== undefined, isDebug }),
+    url: method === "GET" ? withCacheBypass(url, isDebug) : url,
+    headers: requestHeaders(body !== undefined),
     ...(body !== undefined && { body }),
   });
 
@@ -186,8 +192,11 @@ export class ApiClient {
   async getSurvey(surveyId: string): Promise<Result<TWorkspaceStateSurvey, TDebugFetchError>> {
     const response = await httpRequest({
       method: "GET",
-      url: `${this.appUrl}/api/v2/client/${this.workspaceId}/surveys/${encodeURIComponent(surveyId)}`,
-      headers: requestHeaders({ hasBody: false, isDebug: this.isDebug }),
+      url: withCacheBypass(
+        `${this.appUrl}/api/v2/client/${this.workspaceId}/surveys/${encodeURIComponent(surveyId)}`,
+        this.isDebug
+      ),
+      headers: requestHeaders(false),
     });
     if (!response.ok) return err(response.error);
     if (response.status < 200 || response.status >= 300) return err(response.status);

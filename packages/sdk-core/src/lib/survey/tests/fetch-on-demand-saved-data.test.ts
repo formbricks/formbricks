@@ -11,6 +11,7 @@ import {
 } from "@/tests/fixtures";
 import { createHarness, isEnvironmentRequest, isSurveyRequest, isTargetingRequest } from "@/tests/harness";
 import type { TWorkspaceStateSurvey } from "@/types/config";
+import { DESKTOP, FRESH_STORAGE, PAGE } from "@/web/tests/web-harness";
 
 /*
  * ENG-7906, ADR 0073: where SDK Core saves the Targeting list, and what it does with the saved data it
@@ -89,6 +90,19 @@ describe("the saved data on a 6.3+ server (ENG-7906)", () => {
     expect(workspace.data.surveys).toEqual([]);
   });
 
+  test("a fresh saved Targeting list without a workspace gets the expired one with no fetch, and keeps the user", async () => {
+    const survey = fullSurvey();
+    const user = makeUserState({ displays: [{ surveyId: "survey-old", createdAt: inMinutes(-5) }] });
+    const targeting = makeTargetingList({ surveys: [survey], settings, expiresAt: inMinutes(30) });
+    const harness = await startWithSaved({ workspace: null, targeting, user }, [survey]);
+
+    expect(harness.requests(isTargetingRequest)).toEqual([]);
+    const saved = harness.lastSaved() as { workspace: { expiresAt: string; data: { surveys: [] } } };
+    expect(saved).toMatchObject({ targeting, user });
+    expect(isLongPast(saved.workspace.expiresAt)).toBe(true);
+    expect(saved.workspace.data).toEqual({ ...targeting.data, surveys: [] });
+  });
+
   test("a broken saved Targeting list is dropped alone: the user and their displays stay", async () => {
     const survey = fullSurvey();
     const user = makeUserState({ displays: [{ surveyId: "survey-old", createdAt: inMinutes(-5) }] });
@@ -106,6 +120,30 @@ describe("the saved data on a 6.3+ server (ENG-7906)", () => {
     expect(harness.lastSaved()).toMatchObject({
       user,
       targeting: { data: { surveys: [toTargetingSurvey(survey)] } },
+    });
+  });
+
+  test("a saved Targeting list missing its action classes and settings is dropped alone (web build)", async () => {
+    const survey = fullSurvey();
+    const user = makeUserState({ displays: [{ surveyId: "survey-old", createdAt: inMinutes(-5) }] });
+    const harness = await createHarness({ build: "web" });
+    harness.serveTargeting({ surveys: [survey], settings });
+    harness.start({
+      platform: "web-shell",
+      saved: makeSavedData({
+        workspace: makeWorkspaceState({ expiresAt: new Date(0).toISOString() }),
+        targeting: { expiresAt: inMinutes(30), data: { surveys: [] } } as unknown as ReturnType<
+          typeof makeTargetingList
+        >,
+        user,
+      }),
+    });
+    harness.receive({ type: "web.start", device: DESKTOP, page: PAGE, stored: FRESH_STORAGE });
+
+    expect(await harness.run("setup", SETUP)).toMatchObject({ ok: true });
+    expect(harness.lastSaved()).toMatchObject({
+      user,
+      targeting: { data: { surveys: [toTargetingSurvey(survey)], settings } },
     });
   });
 

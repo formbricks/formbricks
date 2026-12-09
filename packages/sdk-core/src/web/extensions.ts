@@ -3,6 +3,7 @@ import { Config } from "@/lib/common/config";
 import type { TWebExtensions } from "@/lib/common/extensions";
 import { getActiveState } from "@/lib/workspace/active-state";
 import {
+  forgetCreativeOpener,
   isOpenedByCreative,
   reconcileCreatives,
   recordCreativeAction,
@@ -28,6 +29,7 @@ export const webExtensions: TWebExtensions = {
     return { ...state, clockOffset: getClockOffset(state.serverTime, Date.now()) };
   },
   onWorkspaceRefreshed: reconcileCreatives,
+  onSurveyFetchFailed: forgetCreativeOpener,
   onActionTracked: recordCreativeAction,
   // A survey a creative's press opened is not held to its show conditions: the click wins.
   passesShowConditions: (survey, action, stage) =>
