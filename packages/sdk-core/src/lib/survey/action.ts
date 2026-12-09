@@ -5,6 +5,7 @@ import { getExtensions } from "@/lib/common/extensions";
 import { Logger } from "@/lib/common/logger";
 import { getSurveyExclusionReason } from "@/lib/common/utils";
 import { triggerSurvey } from "@/lib/survey/widget";
+import { getActiveState } from "@/lib/workspace/active-state";
 import { type InvalidCodeError, type NetworkError, type Result, err, okVoid } from "@/types/error";
 import { type TTrackProperties } from "@/types/survey";
 
@@ -14,7 +15,9 @@ import { type TTrackProperties } from "@/types/survey";
  * "why didn't it show?" questions are answered by one of these.
  */
 const reportExcludedSurveys = (actionName: string): void => {
-  const { workspace, user, filteredSurveys } = Config.getInstance().get();
+  const config = Config.getInstance().get();
+  const { user, filteredSurveys } = config;
+  const workspace = getActiveState(config);
   const eligibleIds = new Set(filteredSurveys.map((survey) => survey.id));
 
   for (const survey of workspace.data.surveys) {
@@ -94,11 +97,7 @@ export const trackCodeAction = async (
 ): Promise<Result<void, NetworkError> | Result<void, InvalidCodeError>> => {
   const appConfig = Config.getInstance();
 
-  const {
-    workspace: {
-      data: { actionClasses = [] },
-    },
-  } = appConfig.get();
+  const { actionClasses = [] } = getActiveState(appConfig.get()).data;
 
   const codeActionClasses = actionClasses.filter((action) => action.type === "code");
   const actionClass = codeActionClasses.find((action) => action.key === code);

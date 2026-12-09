@@ -177,11 +177,6 @@ export interface TWorkspaceState {
    * (`getClockOffset`) and kept with it, so creative schedules hold on every page of the hour.
    */
   clockOffset?: number;
-  /**
-   * Set when `data.surveys` came from the Targeting list, so each survey is fetched when it shows. Absent
-   * for the `/environment` list, whose surveys are complete.
-   */
-  isTargetingList?: true;
   data: {
     surveys: TTargetingSurvey[];
     actionClasses: TWorkspaceStateActionClass[];
@@ -208,7 +203,13 @@ export interface TUserState {
 export interface TConfig {
   workspaceId: string;
   appUrl: string;
+  /**
+   * The `/environment` state. Beside a Targeting list it is only kept for older readers and never read:
+   * read the state SDK Core targets from with `getActiveState`.
+   */
   workspace: TWorkspaceState;
+  /** The Targeting list (ADR 0072), on a 6.3+ server. Its surveys have no content. */
+  targeting?: TWorkspaceState;
   user: TUserState;
   filteredSurveys: TTargetingSurvey[];
   status: {

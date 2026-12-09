@@ -13,6 +13,7 @@ import { filterSurveys, getCustomCss, getStyling, shouldDisplayBasedOnPercentage
 import { buildDisplayHiddenFields } from "@/lib/survey/embedded-data";
 import { chooseSurveyLanguage } from "@/lib/survey/language";
 import { UpdateQueue } from "@/lib/user/update-queue";
+import { getActiveState } from "@/lib/workspace/active-state";
 import { type TTargetingSurvey, type TUserState, type TWorkspaceStateSurvey } from "@/types/config";
 import { type TTrackProperties } from "@/types/survey";
 
@@ -171,8 +172,8 @@ const scheduleSurvey = (
     logger.debug(`Delaying survey "${survey.id}" by ${survey.delay.toString()} seconds.`);
   }
 
-  const { workspace, appUrl, workspaceId } = config.get();
-  const { settings } = workspace.data;
+  const { appUrl, workspaceId, targeting } = config.get();
+  const { settings } = getActiveState(config.get()).data;
   const { language } = config.get().user.data;
 
   const workspaceOverwrites = survey.workspaceOverwrites ?? {};
@@ -251,7 +252,7 @@ const scheduleSurvey = (
           },
         };
 
-        const filteredSurveys = filterSurveys(previousConfig.workspace, updatedUserState);
+        const filteredSurveys = filterSurveys(getActiveState(previousConfig), updatedUserState);
 
         config.update({
           ...previousConfig,
@@ -272,7 +273,7 @@ const scheduleSurvey = (
           },
         };
 
-        const filteredSurveys = filterSurveys(config.get().workspace, newPersonState);
+        const filteredSurveys = filterSurveys(getActiveState(config.get()), newPersonState);
 
         config.update({
           ...config.get(),
@@ -306,7 +307,7 @@ const scheduleSurvey = (
 
   // ADR 0072: a survey from the Targeting list has no content, so it is fetched now, while its delay
   // runs, and shows once both are done. A survey from `/environment` is complete already.
-  let fullSurvey: TWorkspaceStateSurvey | null = workspace.isTargetingList
+  let fullSurvey: TWorkspaceStateSurvey | null = targeting
     ? null
     : { ...(survey as TWorkspaceStateSurvey), ...shownAs };
   let hasDelayEnded = false;
@@ -460,15 +461,9 @@ export const closeSurvey = (surveyId?: string): void => {
     }
   }
 
-  const { workspace, user } = config.get();
-  const filteredSurveys = filterSurveys(workspace, user);
+  const filteredSurveys = filterSurveys(getActiveState(config.get()), config.get().user);
 
-  config.update({
-    ...config.get(),
-    workspace,
-    user,
-    filteredSurveys,
-  });
+  config.update({ ...config.get(), filteredSurveys });
 
   setIsSurveyRunning(false);
 

@@ -12,6 +12,7 @@ import { Logger } from "@/lib/common/logger";
 import { getIsSetup } from "@/lib/common/status";
 import { TimeoutStack } from "@/lib/common/timeout-stack";
 import { closeSurvey, getOpenSurveyIds, renderWidget, setIsSurveyRunning } from "@/lib/survey/widget";
+import { getActiveState } from "@/lib/workspace/active-state";
 import type { TTargetingSurvey } from "@/types/config";
 import { countClick, countImpressions, stopCountingCreatives } from "@/web/creative-events";
 import { sendWebMessage } from "@/web/host";
@@ -122,7 +123,8 @@ const drawCreatives = (): void => {
   try {
     const config = Config.getInstance().peek();
     if (!config) return;
-    const { workspace, user } = config;
+    const { user } = config;
+    const workspace = getActiveState(config);
     const now = Date.now() + (workspace.clockOffset ?? 0);
     getShareRoll ??= createShareRolls(shareStorage);
 
@@ -232,9 +234,9 @@ export const handleCreativeClick = (id: string): void => {
     return;
   }
 
-  const survey = Config.getInstance()
-    .peek()
-    ?.workspace.data.surveys.find(({ id: surveyId }) => surveyId === click.surveyId);
+  const config = Config.getInstance().peek();
+  const survey =
+    config && getActiveState(config).data.surveys.find(({ id: surveyId }) => surveyId === click.surveyId);
   if (!survey) {
     Logger.getInstance().debug(`Creative "${view.id}" opens survey "${click.surveyId}", which isn't loaded.`);
     return;

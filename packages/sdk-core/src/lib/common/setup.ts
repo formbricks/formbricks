@@ -11,6 +11,7 @@ import { filterSurveys, isNowExpired } from "@/lib/common/utils";
 import { closeSurvey } from "@/lib/survey/widget";
 import { DEFAULT_USER_STATE_NO_USER_ID, addUserStateExpiryCheckListener } from "@/lib/user/state";
 import { UpdateQueue } from "@/lib/user/update-queue";
+import { getActiveState, placeFetchedState } from "@/lib/workspace/active-state";
 import { addWorkspaceStateExpiryCheckListener, fetchWorkspaceState } from "@/lib/workspace/state";
 import { type TConfig, type TConfigInput, type TUserState } from "@/types/config";
 import {
@@ -26,10 +27,11 @@ import {
 
 /** Whether saved data has the parts setup reads; anything less is a clean start. */
 const isUsableSavedState = (saved: TConfig): boolean => {
-  const { workspace, user } = saved as Partial<TConfig>;
+  const { workspace, targeting, user } = saved as Partial<TConfig>;
+  const state = targeting ?? workspace;
   return (
-    typeof workspace?.data === "object" &&
-    Array.isArray(workspace.data.surveys) &&
+    typeof state?.data === "object" &&
+    Array.isArray(state.data.surveys) &&
     typeof user?.data === "object" &&
     Array.isArray(user.data.segments) &&
     Array.isArray(user.data.displays) &&
@@ -88,7 +90,7 @@ const setupFromScratch = async (
       throw workspaceResponse.error;
     }
 
-    const workspace = workspaceResponse.data;
+    const workspace = workspaceResponse.data.state;
     logger.debug(`Fetched ${workspace.data.surveys.length.toString()} surveys from the backend`);
 
     // An identified migrated user is identified again below, its history merged with the server's
@@ -99,7 +101,8 @@ const setupFromScratch = async (
     config.update({
       ...target,
       user: userState,
-      workspace,
+      // After the reset above: no `workspace` to keep.
+      ...placeFetchedState(null, workspaceResponse.data),
       filteredSurveys: filterSurveys(workspace, userState),
     });
 
@@ -282,8 +285,7 @@ export const tearDown = (): void => {
   const logger = Logger.getInstance();
   const appConfig = Config.getInstance();
 
-  const { workspace } = appConfig.get();
-  const filteredSurveys = filterSurveys(workspace, DEFAULT_USER_STATE_NO_USER_ID);
+  const filteredSurveys = filterSurveys(getActiveState(appConfig.get()), DEFAULT_USER_STATE_NO_USER_ID);
 
   logger.debug("Setting user state to default");
 
