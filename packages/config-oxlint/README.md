@@ -88,7 +88,7 @@ Notes:
   comment for a staged-lines rule is reported as unused by `pnpm lint`, where the rule is off; exempt the
   file in the config instead.
   Every rule except the vitest one skips test files, as Sonar does. The type-aware ones
-  join only the tiers that compose `sonarParityTyped()` (not the `next` tier yet).
+  join only the tiers that compose `sonarParityTyped()` (library, react, react-hooks, next).
   `jsx-a11y/no-aria-hidden-on-focusable` (`a11yParity`) is an error in every tier that loads jsx-a11y.
 - Stale disable directives are errors repo-wide (`reportUnusedDisableDirectives` in the root
   `oxlint.config.ts`). oxlint honours `eslint-disable` comments as well as its own `oxlint-disable`.

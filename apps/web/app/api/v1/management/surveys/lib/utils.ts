@@ -26,7 +26,7 @@ const addsExternalEndingLink = (
       return false;
     }
     const oldEnding = oldSurvey?.endings.find((e) => e.id === newEnding.id);
-    return !oldEnding || oldEnding.type !== "endScreen" || oldEnding.buttonLink !== newEnding.buttonLink;
+    return oldEnding?.type !== "endScreen" || oldEnding.buttonLink !== newEnding.buttonLink;
   });
 
 /** Whether the survey adds or changes a CTA element's external button URL. */
@@ -42,8 +42,7 @@ const addsExternalCtaUrl = (
     if (newElement.type !== "cta" || !newElement.buttonExternal) return false;
     const oldElement = oldElements.find((e) => e.id === newElement.id);
     return (
-      !oldElement ||
-      oldElement.type !== "cta" ||
+      oldElement?.type !== "cta" ||
       !oldElement.buttonExternal ||
       oldElement.buttonUrl !== newElement.buttonUrl
     );

@@ -1676,7 +1676,7 @@ export const findOptionUse = (
           return optionIdInMeta;
         }
       }
-      if (!checkInLeftOperand && condition.rightOperand && condition.rightOperand.type === "static") {
+      if (!checkInLeftOperand && condition.rightOperand?.type === "static") {
         if (Array.isArray(condition.rightOperand.value)) {
           return condition.rightOperand.value.includes(optionId);
         } else {

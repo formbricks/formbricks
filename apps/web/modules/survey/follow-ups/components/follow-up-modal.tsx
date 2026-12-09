@@ -145,7 +145,7 @@ export const FollowUpModal = ({
     }
 
     if (data.triggerType === "endings") {
-      if (!data.endingIds || !data.endingIds?.length) {
+      if (!data.endingIds?.length) {
         form.setError("endingIds", {
           type: "manual",
           message: "Please select at least one ending",

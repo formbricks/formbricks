@@ -188,7 +188,7 @@ export const WhenToSendCard = ({
   // Auto animate
 
   const containsEmptyTriggers = useMemo(() => {
-    return !localSurvey.triggers || !localSurvey.triggers.length || !localSurvey.triggers[0];
+    return !localSurvey.triggers?.length || !localSurvey.triggers[0];
   }, [localSurvey]);
 
   // A creative opening the survey is what displays it, so the card isn't waiting for an action.

@@ -31,7 +31,7 @@ const RECALL_ID_SOURCE = String.raw`(?:payload|steps|response)(?:\.[A-Za-z0-9_-]
 export const extractId = (text: string): string | null => {
   const pattern = new RegExp(`#recall:(${RECALL_ID_SOURCE})`);
   const match = text.match(pattern);
-  if (match && match[1]) {
+  if (match?.[1]) {
     return match[1];
   } else {
     return null;

@@ -17,7 +17,7 @@ const addsExternalEndingLink = (newSurvey: TSurvey, oldSurvey: TSurvey | null): 
       return false;
     }
     const oldEnding = oldSurvey?.endings.find((e) => e.id === newEnding.id);
-    return !oldEnding || oldEnding.type !== "endScreen" || oldEnding.buttonLink !== newEnding.buttonLink;
+    return oldEnding?.type !== "endScreen" || oldEnding.buttonLink !== newEnding.buttonLink;
   });
 
 /** Whether a CTA question adds or changes its external button URL. */
@@ -29,8 +29,7 @@ const addsExternalCtaUrl = (
     if (newQuestion.type !== "cta" || !newQuestion.buttonExternal) return false;
     const oldQuestion = oldQuestions.find((q) => q.id === newQuestion.id);
     return (
-      !oldQuestion ||
-      oldQuestion.type !== "cta" ||
+      oldQuestion?.type !== "cta" ||
       !oldQuestion.buttonExternal ||
       oldQuestion.buttonUrl !== newQuestion.buttonUrl
     );
