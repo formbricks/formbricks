@@ -6,36 +6,46 @@ import type { TExcelExportRead } from "./read";
 /** Why a language column is left out of the survey, reported as `sheet_language_skipped`. */
 type TSkippedLanguageCause = "not_in_survey" | "duplicate";
 
-const languageSkipped = (params: Record<string, string>): TSurveyImportPipelineIssue => ({
+/** A `sheet_language_skipped` line; its code comes from the file in either format, so it is cut too. */
+const languageSkipped = ({
+  code,
+  ...params
+}: { code: string } & Record<string, string>): TSurveyImportPipelineIssue => ({
   code: "sheet_language_skipped",
   severity: "warning",
-  params,
+  params: { code: toReportedHeader(code), ...params },
 });
 
 /**
  * The `sheet_language_skipped` lines for a sheet's language columns, in this order: one not found
- * (`column_missing`), one `skipped`, a 6.2 column left unread by its header (`duplicate`), a language two
- * columns name with both headers (`ambiguous`), then the survey's languages a 6.2 export has no column for.
- * Headers come from the file, so each is cut before it is echoed back.
+ * (`column_missing`), one `skipped`, a 6.2 column left unread by its header (`duplicate`), a survey
+ * language two columns name, with both headers (`ambiguous`; a code the survey lacks is `not_in_survey`),
+ * then the survey's languages a 6.2 export has no column for. Codes and headers come from the file, so
+ * each is cut before it is echoed back.
  */
 const getLanguageIssues = (
   read: TExcelExportRead,
+  survey: TSurvey,
   skipped: { code: string; cause: TSkippedLanguageCause }[],
   missing: string[]
 ): TSurveyImportPipelineIssue[] => {
   const causes = new Map(skipped.map(({ code, cause }) => [code, cause]));
   const ambiguous = new Set(read.ambiguousColumns.map(({ code }) => code));
+  // Two columns naming a code the survey lacks are no tie to settle: neither would be written anyway.
+  const surveyCodes = new Set(survey.languages.map(({ language }) => language.code));
+  const isSurveyCode = (code: string) =>
+    surveyCodes.has(code) || (code === "default" && surveyCodes.size === 0);
   return [
     ...read.languages.flatMap(({ code, column }) => {
       if (ambiguous.has(code)) return [];
       const cause = column === null ? "column_missing" : causes.get(code);
       return cause ? [languageSkipped({ code, cause })] : [];
     }),
-    ...read.ignoredColumns.map((header) =>
-      languageSkipped({ code: toReportedHeader(header), cause: "duplicate" })
-    ),
+    ...read.ignoredColumns.map((header) => languageSkipped({ code: header, cause: "duplicate" })),
     ...read.ambiguousColumns.map(({ code, headers }) =>
-      languageSkipped({ code, cause: "ambiguous", headers: headers.map(toReportedHeader).join(" · ") })
+      isSurveyCode(code)
+        ? languageSkipped({ code, cause: "ambiguous", headers: headers.map(toReportedHeader).join(" · ") })
+        : languageSkipped({ code, cause: "not_in_survey" })
     ),
     ...missing.map((code) => languageSkipped({ code, cause: "column_missing" })),
   ];
@@ -93,5 +103,5 @@ export const getTextKeys = (
     : survey.languages
         .map(({ language }) => language.code)
         .filter((code) => !ambiguous.has(code) && !written.has(code === defaultCode ? "default" : code));
-  return { keys, issues: getLanguageIssues(read, skipped, missing) };
+  return { keys, issues: getLanguageIssues(read, survey, skipped, missing) };
 };

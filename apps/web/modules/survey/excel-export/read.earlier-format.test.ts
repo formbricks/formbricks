@@ -356,6 +356,7 @@ describe("readEarlierLanguageHeader", () => {
     ["English (United Kingdom) (en-GB)", { code: "en-GB", isDefault: false, isBare: true, locale: null }],
     ["英語(en)— デフォルト", { code: "en", isDefault: true, isBare: false, locale: "ja-JP" }],
     ["英語（en）", { code: "en", isDefault: false, isBare: true, locale: null }],
+    ["Note (" + "x".repeat(36) + ")", null],
     ["Text", null],
     ["Logic", null],
     ["()", null],

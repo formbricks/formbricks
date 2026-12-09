@@ -103,19 +103,26 @@ export const EXCEL_EXPORT_EARLIER_DEFAULT_SUFFIXES: ReadonlyMap<string, string> 
 ]);
 
 /**
+ * The longest code a 6.2 header's parentheses are read as: RFC 5646 asks implementations to handle language
+ * tags of up to 35 characters. A longer parenthesised part, such as a reviewer's note, names no language.
+ */
+const EARLIER_LANGUAGE_CODE_MAX_CHARS = 35;
+
+/**
  * A 6.2 language column's header, read: the code in its last parenthesised part, as every locale wrote it
  * (`{name} ({code})`; CJK locales with no space, full-width parentheses accepted too), and, for the default
  * language's, the only header 6.2 wrote with text after the code (one of
  * `EXCEL_EXPORT_EARLIER_DEFAULT_SUFFIXES`), the locale the export was written in. Any other text after the
  * code, such as a reviewer's (`Deutsch (de) – geprüft`), leaves it a language's column; `isBare` says
- * nothing follows the code, as 6.2 wrote every other language's header. `null` when the header names no code.
+ * nothing follows the code, as 6.2 wrote every other language's header. `null` when the header names no
+ * code, or one longer than `EARLIER_LANGUAGE_CODE_MAX_CHARS`.
  */
 export const readEarlierLanguageHeader = (
   header: string
 ): { code: string; isDefault: boolean; isBare: boolean; locale: string | null } | null => {
   const match = [...header.matchAll(/[(（]([^()（）]+)[)）]/gu)].at(-1);
   const code = match?.[1]?.trim();
-  if (!match || !code) return null;
+  if (!match || !code || code.length > EARLIER_LANGUAGE_CODE_MAX_CHARS) return null;
   const suffix = header
     .slice(match.index + match[0].length)
     .trim()

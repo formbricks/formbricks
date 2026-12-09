@@ -306,6 +306,42 @@ describe("applyExcelExport: an export 6.2 wrote (format 1, ENG-7065)", () => {
     ]);
   });
 
+  test("reports two columns naming a code the survey lacks as not in the survey, not as a tie", async () => {
+    const applied = await importSheet(
+      (rows) =>
+        rows.map((row, index) => [
+          ...row,
+          ...(index === 0 ? ["Notes (internal)", "Todo (internal)"] : ["a", "b"]),
+        ]),
+      { bytes: earlier() }
+    );
+
+    expect(applied.issues.filter(({ code }) => code === "sheet_language_skipped")).toEqual([
+      {
+        code: "sheet_language_skipped",
+        severity: "warning",
+        params: { code: "internal", cause: "not_in_survey" },
+      },
+    ]);
+  });
+
+  test("echoes no code or header from the file past the report's limit", async () => {
+    const long = "x".repeat(200);
+    const applied = await importSheet(
+      (rows) =>
+        rows.map((row, index) => [
+          ...row,
+          ...(index === 0 ? [`Note (${long})`, `${long} (de) – geprüft`] : ["a", "b"]),
+        ]),
+      { bytes: earlier() }
+    );
+
+    const params = applied.issues.flatMap(({ params }) => Object.values(params ?? {}));
+    expect(params.every((value) => String(value).length <= 100)).toBe(true);
+    // A parenthesised part longer than a language tag names no language, so that column is not reported at all.
+    expect(JSON.stringify(applied.issues)).not.toContain("Note (");
+  });
+
   test("reports a language whose column lost its code, rather than dropping its edits silently", async () => {
     const applied = await importSheet(
       (rows) =>
