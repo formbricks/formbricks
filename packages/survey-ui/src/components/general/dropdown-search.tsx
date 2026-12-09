@@ -165,7 +165,9 @@ export function DropdownSearchInput({
   onNavigateToOptions,
 }: Readonly<DropdownSearchInputProps>): React.JSX.Element {
   return (
-    <div className="border-option-border border-b pb-0.5" role="search">
+    // `block`: a browser without the <search> element (before Chrome 118, Firefox 118, Safari 17) lays an
+    // unknown element out inline, which would drop the divider under the field.
+    <search className="border-option-border block border-b pb-0.5">
       <div className="relative flex items-center">
         <Search className="text-input-text pointer-events-none absolute left-1.5 h-4 w-4 shrink-0" />
         <input
@@ -196,6 +198,6 @@ export function DropdownSearchInput({
           autoComplete="off"
         />
       </div>
-    </div>
+    </search>
   );
 }

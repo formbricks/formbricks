@@ -19,7 +19,7 @@ const ANNOUNCE_DELAY_MS = 100;
 type UseNoOverlayModalOptions = {
   /** True only for a modal survey that is open and has NO overlay — the case both effects exist for. */
   enabled: boolean;
-  containerRef: MutableRef<HTMLDivElement | null>;
+  containerRef: MutableRef<HTMLDialogElement | null>;
   onClose?: () => void;
   /** Localized text announced when the survey appears. */
   announcement: string;
@@ -32,7 +32,7 @@ type UseNoOverlayModalOptions = {
  *
  * 1. Handle Escape. The listener sits on the container node rather than on `document`, so Escape
  *    closes the survey only while focus is inside it and never cancels the host page's own Escape
- *    handling. It stays imperative because a keydown JSX prop on a non-interactive role="dialog"
+ *    handling. It stays imperative because a keydown JSX prop on a non-interactive <dialog>
  *    element fails a11y linting.
  * 2. Announce itself. With no overlay the survey never takes focus, so without this a screen-reader
  *    user gets no signal that it appeared. The announcement is cleared on close, because setting
@@ -101,7 +101,7 @@ const STABLE_FRAMES_BEFORE_IDLE = 40;
 type UseCardRectOptions = {
   /** True only for a modal survey that is open and whose host actually wants the rect. */
   enabled: boolean;
-  containerRef: MutableRef<HTMLDivElement | null>;
+  containerRef: MutableRef<HTMLDialogElement | null>;
   onChange?: (rect: TSurveyCardRect | null) => void;
 };
 
@@ -303,7 +303,7 @@ export function SurveyContainer({
   // modal. Trapping focus there steals the caret and the text selection from the host page — the trap's
   // document-level listeners pull focus back in on every click, tab and drag. Matches the gate the
   // click-outside effect below already uses.
-  const modalRef = useFocusTrap<HTMLDivElement>({
+  const modalRef = useFocusTrap<HTMLDialogElement>({
     enabled: isModal && isOpen && hasOverlay,
     onEscapeKeyDown: onClose,
   });
@@ -399,6 +399,7 @@ export function SurveyContainer({
         style={{ height: "100%", width: "100%", isolation: "isolate" }}
         dir={dir}
         lang={lang ?? undefined}
+        // eslint-disable-next-line jsx-a11y/prefer-tag-over-role -- a native <form> would nest the host page's form and every element's own <form> (see above)
         role="form"
         aria-label={surveyLabel}
         aria-describedby={instructionsId}>
@@ -430,8 +431,16 @@ export function SurveyContainer({
         <div
           className={cn("relative h-full w-full transition-all duration-500 ease-in-out", backdrop.className)}
           style={backdrop.style}>
-          <div
+          <dialog
+            // Shown with `open` rather than showModal(): showModal() would move the card into the top
+            // layer and make the whole host page inert, which a survey without an overlay must not do.
+            // The overlay case keeps its own focus trap and backdrop, as before.
+            open
             ref={modalRef}
+            // Redundant on a <dialog>, and kept on purpose: shipped Flutter SDKs find the card with
+            // `#fbjs [role="dialog"][aria-modal="true"]` (see useCardRect), and the renderer they load is
+            // always the current one.
+            // eslint-disable-next-line jsx-a11y/no-redundant-roles -- old SDKs select the card by this role
             role="dialog"
             // Only a survey that actually blocks the page is a modal dialog. `aria-modal` makes
             // assistive tech ignore everything outside it, so setting it on a corner survey hides the
@@ -449,7 +458,7 @@ export function SurveyContainer({
               {surveyHeading}
               {children}
             </div>
-          </div>
+          </dialog>
         </div>
       </div>
     </div>

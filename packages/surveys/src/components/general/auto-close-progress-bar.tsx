@@ -26,6 +26,7 @@ export function AutoCloseProgressBar({ autoCloseTimeout }: Readonly<AutoClosePro
           could not update would be worse than declaring none. */}
       <div // NOSONAR(typescript:S6819) - a native <progress> cannot run this CSS shrink animation
         className="bg-accent-bg h-2 w-full overflow-hidden"
+        // eslint-disable-next-line jsx-a11y/prefer-tag-over-role -- a native <progress> cannot hold the inner bar this CSS shrink animation runs on
         role="progressbar"
         aria-label={t("common.time_remaining_before_the_survey_closes")}>
         <div

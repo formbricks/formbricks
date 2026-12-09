@@ -472,9 +472,11 @@ function Signature({
             </p>
           ) : null}
 
-          <p role="status" aria-live="polite" className="sr-only">
+          {/* <output> is a polite status region already; aria-live is kept for readers that miss the
+              implicit role on <output>. */}
+          <output aria-live="polite" className="sr-only">
             {statusText}
-          </p>
+          </output>
         </fieldset>
       </div>
     </div>
