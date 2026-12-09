@@ -1,10 +1,10 @@
 import Stripe from "stripe";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
+import { changeExtraWorkspaces } from "./extra-workspaces";
 import {
   addOptimisticBillingFeature,
   applySetupCheckoutUpgrade,
-  changeExtraWorkspaces,
   createPaidPlanCheckoutSession,
   createProTrialSubscription,
   ensureCloudStripeSetupForOrganization,

@@ -65,11 +65,10 @@ export const billingModules = {
   },
   portalSession: { createCustomerPortalSession: m.createCustomerPortalSession },
   setupCheckoutSession: { createSetupCheckoutSession: m.createSetupCheckoutSession },
+  extraWorkspaces: { changeExtraWorkspaces: m.changeExtraWorkspaces },
   organizationBilling: {
     addOptimisticBillingFeature: m.addOptimisticBillingFeature,
     applySetupCheckoutUpgrade: m.applySetupCheckoutUpgrade,
-    changeExtraWorkspaces: m.changeExtraWorkspaces,
-    EXTRA_WORKSPACES_NOT_AVAILABLE_ERROR_CODE: "extra_workspaces_not_available",
     createPaidPlanCheckoutSession: m.createPaidPlanCheckoutSession,
     createProTrialSubscription: m.createProTrialSubscription,
     ensureCloudStripeSetupForOrganization: m.ensureCloudStripeSetupForOrganization,

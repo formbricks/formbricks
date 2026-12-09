@@ -1,10 +1,8 @@
 import "server-only";
 import { successResponse } from "@/app/api/v3/lib/response";
 import { getOrganizationWorkspacesCount } from "@/lib/workspace/service";
-import {
-  changeExtraWorkspaces,
-  syncOrganizationBillingFromStripe,
-} from "@/modules/ee/billing/lib/organization-billing";
+import { changeExtraWorkspaces } from "@/modules/ee/billing/lib/extra-workspaces";
+import { syncOrganizationBillingFromStripe } from "@/modules/ee/billing/lib/organization-billing";
 import { getFeatureAccess } from "@/modules/entitlements/lib/feature-access";
 import type { TBillingExtraWorkspacesBody } from "../schemas";
 import { serializeExtraWorkspacesChange } from "../serializers";

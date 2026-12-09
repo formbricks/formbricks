@@ -35,6 +35,10 @@ vi.mock(
   "@/modules/ee/billing/lib/organization-billing",
   async () => (await support()).billingModules.organizationBilling
 );
+vi.mock(
+  "@/modules/ee/billing/lib/extra-workspaces",
+  async () => (await support()).billingModules.extraWorkspaces
+);
 vi.mock("@/modules/entitlements/lib/feature-access", () => ({ getFeatureAccess: extra.getFeatureAccess }));
 vi.mock("@/lib/workspace/service", () => ({
   getOrganizationWorkspacesCount: extra.getOrganizationWorkspacesCount,
