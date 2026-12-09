@@ -5,6 +5,7 @@ import { MAX_SERVER_FILLED_OPTIONS } from "@formbricks/types/surveys/copied-opti
 import { validateElementLabels } from "@formbricks/types/surveys/elements-validation";
 import { findArrayBudgetViolation } from "@/app/api/v3/lib/array-budget";
 import { V3_INVALID_PARAMS_MAX, V3_INVALID_PARAM_REASON_MAX_CHARS } from "@/app/api/v3/lib/invalid-params";
+import { V3_SURVEY_NAME_MAX_CHARS } from "@/app/api/v3/surveys/name-limit";
 import {
   V3_SURVEY_BLOCK_OPS_MAX,
   V3_SURVEY_BLOCK_ORDER_MAX,
@@ -2378,5 +2379,16 @@ describe("ZV3CreateSurveyQuery", () => {
 
   test("rejects an unknown createdFrom, so analytics never records an invented source", () => {
     expect(ZV3CreateSurveyQuery.safeParse({ createdFrom: "qualtrics" }).success).toBe(false);
+  });
+});
+
+describe("survey name length (ENG-7264)", () => {
+  test("a name of the cap is accepted on PATCH, one character more refused; create is measured instead", () => {
+    const atCap = "n".repeat(V3_SURVEY_NAME_MAX_CHARS);
+    expect(ZV3PatchSurveyBody.safeParse({ name: atCap }).success).toBe(true);
+    const over = ZV3PatchSurveyBody.safeParse({ name: `${atCap}n` });
+    expect(over.success).toBe(false);
+    expect(over.error?.issues[0]?.path).toEqual(["name"]);
+    expect(ZV3CreateSurveyBody.safeParse({ ...validCreateBody, name: `${atCap}n` }).success).toBe(true);
   });
 });

@@ -172,7 +172,7 @@ export const SURVEY_BLOCKS_DESCRIPTION = [
   "Survey blocks. A block is `{ name, elements[], id? }` and an element is `{ id?, type, headline, ... }`,",
   `where \`type\` is one of: ${SURVEY_ELEMENT_TYPES}.`,
   `Ids: ${SURVEY_ID_RULES_DESCRIPTION}`,
-  `A survey may be at most ${String(V3_SURVEY_DOCUMENT_MAX_BYTES / (1024 * 1024))} MiB as JSON once written, the ids and copies the server fills in included, so it can still be saved in the editor (\`limit_exceeded\` at \`blocks\`).`,
+  `A survey may be at most ${String(V3_SURVEY_DOCUMENT_MAX_BYTES / (1024 * 1024))} MiB as JSON once written, the ids and copies the server fills in included, so it can still be saved in the editor (\`limit_exceeded\` at \`blocks\`). A survey already past it can still be edited when the edit does not grow it, and renamed or published.`,
   "Element ids become immutable once the survey leaves draft. Every element except `cta` may carry an optional `code` (the question code",
   "used in exports and links), and every choice, matrix row/column and picture choice an optional `code`",
   "(the answer code). Codes start with a lowercase letter (answer codes may start with a digit) followed",

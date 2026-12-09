@@ -25,9 +25,12 @@ import { type InvalidParam, isInvalidParamCode } from "@/app/api/v3/lib/response
 import { V3_EMBEDDED_FIELD_KEYS, ZV3SurveyEmbeddedField } from "./embedded-fields";
 import { type TV3SurveyIdReach, fillMissingSurveyDocumentIds } from "./generated-ids";
 import { normalizeV3SurveyWriteLanguageCode } from "./language";
+import { V3_SURVEY_NAME_MAX_CHARS } from "./name-limit";
 import { fillV3SurveyBlocks } from "./server-fill";
 import { V3_SURVEY_TRANSLATABLE_METADATA_KEYS } from "./translation-fields";
 import { unknownValidationRuleTypeReason } from "./validation-rule-type-hint";
+
+export { V3_SURVEY_NAME_MAX_CHARS };
 
 export const DEFAULT_V3_SURVEY_LANGUAGE = "en-US";
 
@@ -410,7 +413,7 @@ const DOCUMENT_ROOT_KEYS = new Set(
     (key) => key !== "workspaceId" && key !== "metadata" && key !== "brandKitId" && key !== "visibility"
   )
 );
-const PATCH_ROOT_KEYS = new Set([
+export const PATCH_ROOT_KEYS = new Set([
   "customCss",
   "brandKitId",
   "unlockedOptionTexts",
@@ -1317,6 +1320,12 @@ function addLanguageIssues(
 
 const ZV3SurveyName = z.string().trim().min(1, "Survey name is required");
 
+/** The PATCH name: bounded, see {@link V3_SURVEY_NAME_MAX_CHARS}. */
+const ZV3PatchSurveyName = ZV3SurveyName.max(
+  V3_SURVEY_NAME_MAX_CHARS,
+  `Survey name must be at most ${String(V3_SURVEY_NAME_MAX_CHARS)} characters`
+);
+
 /**
  * Ceilings on the top-level arrays of a survey document (ENG-1652, ENG-3384). Each sits far above any
  * survey seen in production (the largest has 31 blocks) and is advertised as `maxItems` in the OpenAPI
@@ -1537,7 +1546,7 @@ export const ZV3UnlockedOptionTexts = lengthBoundedArray(ZUnlockedOptionText, {
 function createV3SurveyPatchShape(options?: TV3LanguageCompatibilityOptions) {
   return {
     unlockedOptionTexts: ZV3UnlockedOptionTexts.optional(),
-    name: ZV3SurveyName.optional(),
+    name: ZV3PatchSurveyName.optional(),
     status: ZSurveyStatus.optional(),
     metadata: ZSurveyMetadata.optional(),
     languages: lengthBoundedArray(createZV3SurveyLanguageInput(options), {

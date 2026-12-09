@@ -704,27 +704,20 @@ function fillPatchedBlocks(
 }
 
 /**
- * The patch fields that can grow a survey by more than a few bytes. The size cap applies to what the
- * caller sends (CODING_STANDARDS.md "Input Limits"): a patch of the name, status or language switches
- * alone still succeeds on a survey already past it.
+ * The patch fields that never grow a survey past what the editor can save: bounded scalars, the name
+ * capped at `V3_SURVEY_NAME_MAX_CHARS`. Every other field is measured, so a field added to the patch
+ * later is measured until it is listed here (fails closed). The size cap applies to what the caller sends
+ * (CODING_STANDARDS.md "Input Limits"): a patch of these alone still succeeds on a survey already past it.
  */
-const SURVEY_CONTENT_PATCH_KEYS = new Set([
-  "blocks",
-  "endings",
-  "welcomeCard",
-  "languages",
-  "hiddenFields",
-  "variables",
-  "embeddedFields",
-  "startLogic",
-  "metadata",
-  "customCss",
-  "distribution",
-  "targeting",
+export const SIZE_EXEMPT_PATCH_KEYS: ReadonlySet<string> = new Set([
+  "name",
+  "status",
+  "showLanguageSwitch",
+  "autoSelectLanguage",
 ]);
 
-const sendsSurveyContent = (patch: Readonly<Record<string, unknown>>): boolean =>
-  Object.keys(patch).some((key) => SURVEY_CONTENT_PATCH_KEYS.has(key));
+export const sendsSurveyContent = (patch: Readonly<Record<string, unknown>>): boolean =>
+  Object.keys(patch).some((key) => !SIZE_EXEMPT_PATCH_KEYS.has(key));
 
 /**
  * What the merged document itself breaks, before the lock and ordering checks: its size when the patch

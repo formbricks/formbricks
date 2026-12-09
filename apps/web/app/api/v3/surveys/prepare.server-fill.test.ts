@@ -1,6 +1,8 @@
 import { describe, expect, test, vi } from "vitest";
 import type { TSurvey } from "@formbricks/types/surveys/types";
-import { prepareV3SurveyPatchInput } from "./prepare";
+import { V3_SURVEY_NAME_MAX_CHARS } from "./name-limit";
+import { SIZE_EXEMPT_PATCH_KEYS, prepareV3SurveyPatchInput, sendsSurveyContent } from "./prepare";
+import { PATCH_ROOT_KEYS } from "./schemas";
 import type { TV3SurveyDocument } from "./schemas";
 
 /**
@@ -115,6 +117,20 @@ describe("prepareV3SurveyPatchInput fills copies only for questions new to the s
     }
   });
 
+  test("every patch field but the bounded scalars is measured, so a new field fails closed", () => {
+    // `brandKitId` and `unlockedOptionTexts` are taken out of the patch before this check (neither is part
+    // of the stored document); classified as measured here, they would be if they ever reached it.
+    for (const key of PATCH_ROOT_KEYS) {
+      expect({ key, measured: sendsSurveyContent({ [key]: null }) }).toEqual({
+        key,
+        measured: !SIZE_EXEMPT_PATCH_KEYS.has(key),
+      });
+    }
+    for (const key of SIZE_EXEMPT_PATCH_KEYS) expect(PATCH_ROOT_KEYS.has(key)).toBe(true);
+    expect(sendsSurveyContent({ aFieldAddedLater: [] })).toBe(true);
+    expect(sendsSurveyContent({ name: "x", endings: [] })).toBe(true);
+  });
+
   test("a name or status patch skips the size limit, so a survey already past it stays patchable", async () => {
     const { getV3SurveyDocumentSizeIssue } = await import("./stored-size");
     vi.mocked(getV3SurveyDocumentSizeIssue).mockClear();
@@ -125,6 +141,11 @@ describe("prepareV3SurveyPatchInput fills copies only for questions new to the s
     } finally {
       sizeGuard.override = undefined;
     }
+  });
+
+  test("a survey stored with a name past the PATCH cap can still be renamed", () => {
+    const longNamed = { ...storedSurvey, name: "n".repeat(V3_SURVEY_NAME_MAX_CHARS + 1) };
+    expect(prepareV3SurveyPatchInput(longNamed, { name: "Short" }).ok).toBe(true);
   });
 
   test("an unrelated edit leaves a stored question with deleted copies unchanged", () => {

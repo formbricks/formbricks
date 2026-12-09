@@ -91,6 +91,11 @@ properties:
   name:
     type: string
     minLength: 1
+    maxLength: 2000
+    description: >-
+      At most 2,000 characters on PATCH. A patch of only the name, status or language switches is not
+      measured against the 4 MiB survey size, so the name has its own cap; create takes any length,
+      because a create is always measured.
   status:
     type: string
     enum:
@@ -144,7 +149,7 @@ properties:
       stored, with the ids, copied options and row show-ifs the server fills in, may be at most 4 MiB
       as JSON, so it can still be saved in the editor; past it the patch is refused at `blocks`
       (`limit_exceeded`), unless the survey was already past it and the patch does not grow it. A
-      patch of the name, status or language switches alone is never refused for size.
+      patch of only the name (at most 2,000 characters), status or language switches is not measured.
     type: array
     minItems: 1
     maxItems: 1000
