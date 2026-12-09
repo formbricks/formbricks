@@ -648,7 +648,7 @@ describe("organization-billing", () => {
   );
 
   // ENG-7024: the usage window of a trial starts at the trial start, so the sync must store it.
-  test("syncOrganizationBillingFromStripe stores the trial start of a trialing subscription", async () => {
+  test("syncOrganizationBillingFromStripe stores the trial start and currency of a trialing subscription", async () => {
     mocks.prismaOrganizationBillingFindUnique.mockResolvedValue({
       stripeCustomerId: "cus_1",
       limits: { workspaces: 3, monthly: { responses: 1500 } },
@@ -660,6 +660,7 @@ describe("organization-billing", () => {
         {
           id: "sub_trial",
           status: "trialing",
+          currency: "eur",
           billing_cycle_anchor: 1742515200,
           cancel_at_period_end: false,
           cancel_at: null,
@@ -699,7 +700,7 @@ describe("organization-billing", () => {
     expect(mocks.prismaOrganizationBillingUpdate).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          stripe: expect.objectContaining({ trialStart: "2025-03-07T00:00:00.000Z" }),
+          stripe: expect.objectContaining({ trialStart: "2025-03-07T00:00:00.000Z", currency: "eur" }),
         }),
       })
     );
@@ -731,6 +732,7 @@ describe("organization-billing", () => {
           catalog: "Q4_26",
           subscriptionStatus: null,
           subscriptionId: null,
+          currency: null,
           features: [],
           lastSyncedAt: expect.any(String),
         }),
