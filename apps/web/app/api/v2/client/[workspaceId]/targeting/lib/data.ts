@@ -6,12 +6,17 @@ import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import type { TJsWorkspaceStateActionClass, TJsWorkspaceStateWorkspaceSetting } from "@formbricks/types/js";
-import { type TBaseFilters, buildSurveyInteractionRefreshMap } from "@formbricks/types/segment";
-import { withUpcomingCreatives } from "@/app/api/v1/client/[workspaceId]/environment/lib/data";
+import {
+  MAX_TARGETING_SURVEYS,
+  buildWorkspaceSettings,
+  getInteractionRefresh,
+  liveAppSurveyWhere,
+  segmentHasFilters,
+  withUpcomingCreatives,
+  workspaceSettingsSelect,
+} from "@/app/api/v1/client/[workspaceId]/environment/lib/data";
 import { getPublicDomain } from "@/lib/getPublicUrl";
 import { validateInputs } from "@/lib/utils/validate";
-import { getWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
-import { whereSegmentsOfWorkspace } from "@/modules/ee/contacts/segments/lib/segment-scope";
 import {
   MAX_DELIVERED_CREATIVES,
   deliveredCreativeSelect,
@@ -20,11 +25,7 @@ import {
   toCreativePayloads,
 } from "@/modules/ee/creatives/lib/delivery";
 import { getIsCreativesEnabled } from "@/modules/ee/license-check/lib/utils";
-import { resolveStorageUrlsInObject } from "@/modules/storage/utils";
 import { resolveRespondentCustomCss } from "@/modules/survey/link/lib/respondent-custom-css";
-
-/** Most surveys a Targeting list holds (ADR 0072). */
-export const MAX_TARGETING_SURVEYS = 250;
 
 /**
  * What SDK Core reads of a survey to decide whether it shows. No content: the survey itself is fetched
@@ -50,12 +51,6 @@ const targetingSurveySelect = {
 
 type TTargetingSurveyRow = Prisma.SurveyGetPayload<{ select: typeof targetingSurveySelect }>;
 
-const liveAppSurveysWhere = {
-  type: "app",
-  status: "inProgress",
-  archivedAt: null,
-} satisfies Prisma.SurveyWhereInput;
-
 export type TTargetingSurvey = Omit<TTargetingSurveyRow, "segment" | "displayPercentage"> & {
   displayPercentage: number | null;
   segment: { id: string; hasFilters: boolean } | null;
@@ -74,39 +69,6 @@ export interface TTargetingListData {
 }
 
 /**
- * Per survey, whether an interaction with it can change a live survey's segment membership, so SDK
- * Core refetches the user only then. Nested `userIsIn` / `userIsNotIn` filters are resolved through the
- * segments the workspace reaches, loaded only when some survey has filters. Same rule as the
- * environment state (`getWorkspaceStateData`).
- */
-const getInteractionRefresh = async (workspaceId: string, surveys: TTargetingSurveyRow[]) => {
-  const surveysWithFilters = surveys.map((survey) => ({
-    id: survey.id,
-    segmentFilters: Array.isArray(survey.segment?.filters)
-      ? (survey.segment.filters as unknown as TBaseFilters)
-      : null,
-  }));
-
-  let segmentFiltersById: Map<string, TBaseFilters> | null = null;
-  const directory = surveysWithFilters.some((survey) => (survey.segmentFilters?.length ?? 0) > 0)
-    ? await getWorkspaceContactDirectory(workspaceId)
-    : null;
-  if (directory) {
-    const workspaceSegments = await prisma.segment.findMany({
-      where: whereSegmentsOfWorkspace(workspaceId, directory.id),
-      select: { id: true, filters: true },
-    });
-    segmentFiltersById = new Map(
-      workspaceSegments.map((segment) => [segment.id, segment.filters as unknown as TBaseFilters])
-    );
-  }
-
-  return buildSurveyInteractionRefreshMap(surveysWithFilters, (segmentId) =>
-    segmentFiltersById?.get(segmentId)
-  );
-};
-
-/**
  * The Targeting list's data: the workspace settings, action classes and creatives as the environment
  * state has them, and up to 250 live app surveys, newest first, without content. Its own query.
  */
@@ -118,20 +80,14 @@ export const getTargetingListData = async (workspaceId: string): Promise<TTarget
     const workspaceData = await prisma.workspace.findUnique({
       where: { id: workspaceId },
       select: {
-        id: true,
+        ...workspaceSettingsSelect,
         organizationId: true,
         appSetupCompleted: true,
-        recontactDays: true,
-        clickOutsideClose: true,
-        overlay: true,
-        placement: true,
-        organization: { select: { inAppSurveyBranding: true } },
-        defaultBrandKit: { select: { styling: true, customCss: true } },
         actionClasses: {
           select: { id: true, type: true, name: true, key: true, noCodeConfig: true },
         },
         surveys: {
-          where: liveAppSurveysWhere,
+          where: liveAppSurveyWhere,
           orderBy: { createdAt: "desc" },
           // One past the cap, only to tell a workspace that has more.
           take: MAX_TARGETING_SURVEYS + 1,
@@ -177,7 +133,7 @@ export const getTargetingListData = async (workspaceId: string): Promise<TTarget
         ? [
             ...newestSurveys,
             ...(await prisma.survey.findMany({
-              where: { id: { in: missingSurveyIds }, workspaceId, ...liveAppSurveysWhere },
+              where: { id: { in: missingSurveyIds }, workspaceId, ...liveAppSurveyWhere },
               select: targetingSurveySelect,
             })),
           ]
@@ -196,28 +152,14 @@ export const getTargetingListData = async (workspaceId: string): Promise<TTarget
       workspace: {
         id: workspaceData.id,
         appSetupCompleted: workspaceData.appSetupCompleted,
-        workspaceSettings: {
-          id: workspaceData.id,
-          recontactDays: workspaceData.recontactDays,
-          clickOutsideClose: workspaceData.clickOutsideClose,
-          overlay: workspaceData.overlay,
-          placement: workspaceData.placement,
-          inAppSurveyBranding: workspaceData.organization.inAppSurveyBranding,
-          styling: resolveStorageUrlsInObject(workspaceData.defaultBrandKit.styling),
-          ...(customCss.workspace ? { customCss: customCss.workspace } : {}),
-        },
+        workspaceSettings: buildWorkspaceSettings(workspaceData, customCss.workspace),
       },
       surveys: surveys.map(({ segment, displayPercentage, ...survey }) => {
         const interactionRefresh = hasAny ? refreshBySurveyId[survey.id] : undefined;
         return {
           ...survey,
           displayPercentage: Number(displayPercentage) || null,
-          segment: segment
-            ? {
-                id: segment.id,
-                hasFilters: Array.isArray(segment.filters) && (segment.filters as unknown[]).length > 0,
-              }
-            : null,
+          segment: segment ? { id: segment.id, hasFilters: segmentHasFilters(segment) } : null,
           ...(interactionRefresh ? { interactionRefresh } : {}),
         };
       }),
