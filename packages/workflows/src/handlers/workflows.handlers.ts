@@ -738,7 +738,7 @@ export const createWorkflowsHandlers = (service: WorkflowsService): WorkflowsHan
 
       const updated = await service.enableWorkflow(
         { workflowId: params.workflowId, workspaceId: loaded.workspaceId },
-        { definition: executable.data, publishedBy: ctx.userId }
+        { definition: executable.data, publishedBy: ctx.userId, expectedUpdatedAt: loaded.updatedAt }
       );
       await deleteUnreferencedSecretsSafely(ctx, updated, executable.data);
 

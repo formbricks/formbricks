@@ -178,10 +178,11 @@ export interface WorkflowDelegate {
   /**
    * Conditional status transition. `enable` uses it inside its transaction to flip a draft/disabled
    * row to enabled and assert exactly one row changed — the row lock serializes concurrent enables,
-   * so the guard can't be bypassed the way a pre-transaction status read could.
+   * so the guard can't be bypassed the way a pre-transaction status read could. `updatedAt` makes it the
+   * draft the caller read, too.
    */
   updateMany: (args: {
-    where: { id: string; workspaceId: string; status: { in: TWorkflowStatus[] } };
+    where: { id: string; workspaceId: string; status: { in: TWorkflowStatus[] }; updatedAt?: Date };
     data: { status: TWorkflowStatus };
   }) => Promise<{ count: number }>;
   delete: (args: {

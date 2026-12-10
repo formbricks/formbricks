@@ -242,7 +242,16 @@ export interface WorkflowsService {
   ) => Promise<WorkflowRowWithLastRun>;
   enableWorkflow: (
     params: WorkflowScopedParams,
-    options: { definition: TWorkflowExecutableDefinition; publishedBy: string | null }
+    options: {
+      definition: TWorkflowExecutableDefinition;
+      publishedBy: string | null;
+      /**
+       * The `updatedAt` of the draft `definition` was read from. Enabling publishes that read, so a draft
+       * rewritten since (an editor's save, or a kit delete moving its Send email steps) is refused as stale
+       * rather than published as it was.
+       */
+      expectedUpdatedAt: Date;
+    }
   ) => Promise<WorkflowRowWithLastRun>;
   disableWorkflow: (params: WorkflowScopedParams) => Promise<WorkflowRowWithLastRun>;
   listWorkflowRuns: (input: TListWorkflowRunsServiceInput) => Promise<WorkflowRunListPage>;
@@ -475,7 +484,7 @@ export const createWorkflowsService = ({
     return setStatusWithoutSchedule(prisma, params, status);
   },
 
-  async enableWorkflow({ workflowId, workspaceId }, { definition, publishedBy }) {
+  async enableWorkflow({ workflowId, workspaceId }, { definition, publishedBy, expectedUpdatedAt }) {
     // Enable atomically. The state guard lives INSIDE the transaction: a conditional updateMany flips
     // exactly one draft/disabled row to enabled. The row lock serializes concurrent enables, so a
     // request that lost the race reads `count: 0` and is rejected here — a workflow can never be
@@ -485,10 +494,26 @@ export const createWorkflowsService = ({
     try {
       return await prisma.$transaction(async (tx) => {
         const { count } = await tx.workflow.updateMany({
-          where: { id: workflowId, workspaceId, status: { in: ["draft", "disabled"] } },
+          where: {
+            id: workflowId,
+            workspaceId,
+            status: { in: ["draft", "disabled"] },
+            updatedAt: expectedUpdatedAt,
+          },
           data: { status: "enabled" },
         });
         if (count !== 1) {
+          // Still enableable but rewritten since the handler read it: stale, so the caller reloads.
+          const current = await tx.workflow.findUnique({
+            where: { id: workflowId },
+            include: LAST_RUN_INCLUDE,
+          });
+          if (
+            current?.workspaceId === workspaceId &&
+            (current.status === "draft" || current.status === "disabled")
+          ) {
+            throw staleWorkflowError(current.updatedAt);
+          }
           throw new WorkflowConflictError("The workflow is no longer in a state that can be enabled.");
         }
 

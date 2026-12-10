@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { WorkflowConflictError, WorkflowForbiddenError } from "../errors";
+import { WorkflowConflictError, WorkflowForbiddenError, staleWorkflowError } from "../errors";
 import type { TWorkflowTriggerRunPayload } from "../types/runs";
 import type {
   WorkflowDelegate,
@@ -624,6 +624,9 @@ describe("setStatus", () => {
 });
 
 describe("enableWorkflow", () => {
+  /** When the handler read the draft it enables. */
+  const READ_AT = new Date("2026-12-10T10:00:00.000Z");
+
   test("guards the transition then snapshots version max+1 in one transaction", async () => {
     updateMany.mockResolvedValue({ count: 1 });
     versionFindFirst.mockResolvedValue({ version: 3 });
@@ -631,12 +634,17 @@ describe("enableWorkflow", () => {
 
     const result = await service.enableWorkflow(
       { workflowId: "cm9zr4t2b000208l8h2m1aq3c", workspaceId },
-      { definition, publishedBy: "cm9zr52kh000508l8e3q7bw9j" }
+      { definition, publishedBy: "cm9zr52kh000508l8e3q7bw9j", expectedUpdatedAt: READ_AT }
     );
 
     // The status guard runs inside the transaction, scoped to draft/disabled rows only.
     expect(updateMany.mock.calls[0][0]).toEqual({
-      where: { id: "cm9zr4t2b000208l8h2m1aq3c", workspaceId, status: { in: ["draft", "disabled"] } },
+      where: {
+        id: "cm9zr4t2b000208l8h2m1aq3c",
+        workspaceId,
+        status: { in: ["draft", "disabled"] },
+        updatedAt: READ_AT,
+      },
       data: { status: "enabled" },
     });
     expect(versionCreate.mock.calls[0][0].data).toMatchObject({
@@ -655,7 +663,7 @@ describe("enableWorkflow", () => {
 
     await service.enableWorkflow(
       { workflowId: "cm9zr4t2b000208l8h2m1aq3c", workspaceId },
-      { definition, publishedBy: null }
+      { definition, publishedBy: null, expectedUpdatedAt: READ_AT }
     );
 
     expect(versionCreate.mock.calls[0][0].data.version).toBe(1);
@@ -668,9 +676,24 @@ describe("enableWorkflow", () => {
     await expect(
       service.enableWorkflow(
         { workflowId: "cm9zr4t2b000208l8h2m1aq3c", workspaceId },
-        { definition, publishedBy: null }
+        { definition, publishedBy: null, expectedUpdatedAt: READ_AT }
       )
     ).rejects.toBeInstanceOf(WorkflowConflictError);
+    expect(versionCreate).not.toHaveBeenCalled();
+  });
+
+  test("refuses a draft rewritten since it was read, as stale, and writes no version", async () => {
+    // A kit delete moved the draft's Send email steps after the handler read it (ENG-7915).
+    updateMany.mockResolvedValue({ count: 0 });
+    const movedAt = new Date("2026-12-10T10:00:05.000Z");
+    findUnique.mockResolvedValue(makeRow({ status: "draft", updatedAt: movedAt }));
+
+    const enabling = service.enableWorkflow(
+      { workflowId: "cm9zr4t2b000208l8h2m1aq3c", workspaceId },
+      { definition, publishedBy: null, expectedUpdatedAt: READ_AT }
+    );
+
+    await expect(enabling).rejects.toEqual(staleWorkflowError(movedAt));
     expect(versionCreate).not.toHaveBeenCalled();
   });
 
@@ -682,7 +705,7 @@ describe("enableWorkflow", () => {
     await expect(
       service.enableWorkflow(
         { workflowId: "cm9zr4t2b000208l8h2m1aq3c", workspaceId },
-        { definition, publishedBy: null }
+        { definition, publishedBy: null, expectedUpdatedAt: READ_AT }
       )
     ).rejects.toBeInstanceOf(WorkflowConflictError);
   });
@@ -695,7 +718,7 @@ describe("enableWorkflow", () => {
     await expect(
       service.enableWorkflow(
         { workflowId: "cm9zr4t2b000208l8h2m1aq3c", workspaceId },
-        { definition, publishedBy: null }
+        { definition, publishedBy: null, expectedUpdatedAt: READ_AT }
       )
     ).rejects.toBe(boom);
   });
