@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
+import { StorageErrorCode } from "@formbricks/storage";
 import { findWorkspaceByIdOrLegacyEnvId } from "@/lib/utils/resolve-client-id";
 import { deleteFile } from "@/modules/storage/service";
 import { RESPONSE_FILE_DELETE_CONCURRENCY, deleteResponseFileUrls } from "./delete-response-files";
@@ -113,9 +114,7 @@ describe("deleteResponseFileUrls", () => {
   // logged — otherwise a leftover object looks like a clean success.
   test("logs when deleteFile returns a failure result", async () => {
     mockedResolve.mockResolvedValue({ id: OWN_WORKSPACE, organizationId: "org-1" });
-    mockedDeleteFile.mockResolvedValue({ ok: false, error: { code: "s3_client_error" } } as Awaited<
-      ReturnType<typeof mockedDeleteFile>
-    >);
+    mockedDeleteFile.mockResolvedValue({ ok: false, error: { code: StorageErrorCode.S3ClientError } });
 
     await deleteResponseFileUrls([`/storage/${OWN_WORKSPACE}/private/answer.png`], OWN_WORKSPACE);
 

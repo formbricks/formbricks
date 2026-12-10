@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TSurveyGenerationDraftSnapshot } from "@/app/api/internal/surveys/generate/lib/events";
 import { EMPTY_AI_DRAFT, groupAiDraftByBlock, mergeAiDraftSnapshot } from "./ai-draft-reducer";
 
@@ -85,10 +86,10 @@ describe("mergeAiDraftSnapshot", () => {
   test("keeps keys stable across blocks so rows never re-mount", () => {
     const state = mergeAiDraftSnapshot(EMPTY_AI_DRAFT, {
       blocks: [
-        { name: "A", questions: [{ type: "openText", headline: "One" }] },
-        { name: "B", questions: [{ type: "rating", headline: "Two" }] },
+        { name: "A", questions: [{ type: TSurveyElementTypeEnum.OpenText, headline: "One" }] },
+        { name: "B", questions: [{ type: TSurveyElementTypeEnum.Rating, headline: "Two" }] },
       ],
-    } as TSurveyGenerationDraftSnapshot);
+    });
 
     expect(state.questions.map((question) => question.key)).toEqual(["0:0", "1:0"]);
   });
@@ -183,12 +184,12 @@ describe("block structure", () => {
   const twoBlocks = {
     name: "Onboarding",
     blocks: [
-      { name: "Signup", questions: [{ type: "openText", headline: "How was signup?" }] },
+      { name: "Signup", questions: [{ type: TSurveyElementTypeEnum.OpenText, headline: "How was signup?" }] },
       {
         name: "Setup",
         questions: [
-          { type: "rating", headline: "Rate setup" },
-          { type: "openText", headline: "Anything else?" },
+          { type: TSurveyElementTypeEnum.Rating, headline: "Rate setup" },
+          { type: TSurveyElementTypeEnum.OpenText, headline: "Anything else?" },
         ],
       },
     ],
@@ -214,13 +215,18 @@ describe("block structure", () => {
 
   test("a block name that streams in later still lands on its questions", () => {
     const unnamed = mergeAiDraftSnapshot(EMPTY_AI_DRAFT, {
-      blocks: [{ questions: [{ type: "openText", headline: "How was signup?" }] }],
-    } as TSurveyGenerationDraftSnapshot);
+      blocks: [{ questions: [{ type: TSurveyElementTypeEnum.OpenText, headline: "How was signup?" }] }],
+    });
     expect(unnamed.questions[0].blockName).toBeUndefined();
 
     const named = mergeAiDraftSnapshot(unnamed, {
-      blocks: [{ name: "Signup", questions: [{ type: "openText", headline: "How was signup?" }] }],
-    } as TSurveyGenerationDraftSnapshot);
+      blocks: [
+        {
+          name: "Signup",
+          questions: [{ type: TSurveyElementTypeEnum.OpenText, headline: "How was signup?" }],
+        },
+      ],
+    });
 
     expect(named.questions[0].blockName).toBe("Signup");
   });

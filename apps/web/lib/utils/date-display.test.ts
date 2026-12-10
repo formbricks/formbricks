@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { type TSurveyElement } from "@formbricks/types/surveys/elements";
+import { type TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { formatStoredDateForDisplay, getSurveyDateFormatMap, parseStoredDateValue } from "./date-display";
 
 describe("date display utils", () => {
@@ -51,12 +51,12 @@ describe("date display utils", () => {
     const elements = [
       {
         id: "dateQuestion",
-        type: "date",
+        type: TSurveyElementTypeEnum.Date,
         format: "d-M-y",
       },
       {
         id: "textQuestion",
-        type: "openText",
+        type: TSurveyElementTypeEnum.OpenText,
       },
     ] as TSurveyElement[];
 
