@@ -181,13 +181,30 @@ const decodeEntity = (entity: string, name: string): string => {
 };
 
 /**
+ * The text of an HTML string outside its tags: each `<` up to the next `>` is dropped, and a `<` that no
+ * `>` closes is kept, as `/<[^>]*>/g` would. Only for counting or checking visible text; never a sanitizer
+ * (the server's `sanitizeEmailHtml` cleans what is stored and sent).
+ */
+export const getHtmlTextOutsideTags = (html: string): string => {
+  let text = "";
+  let index = 0;
+  while (index < html.length) {
+    const open = html.indexOf("<", index);
+    const close = open === -1 ? -1 : html.indexOf(">", open + 1);
+    if (close === -1) return text + html.slice(index);
+    text += html.slice(index, open);
+    index = close + 1;
+  }
+  return text;
+};
+
+/**
  * How many characters of footer text a reader sees, counted as the footer editor's counter counts them
  * (ENG-7913): the JavaScript length of its text, tags dropped, entities decoded, line breaks not counted.
  * What `BRAND_KIT_EMAIL_FOOTER_TEXT_MAX_LENGTH` bounds, so a footer the editor shows within the limit is
  * never refused.
  */
 export const getEmailFooterVisibleLength = (html: string): number =>
-  html
-    .replaceAll(/<[^>]*>/g, "")
+  getHtmlTextOutsideTags(html)
     .replaceAll(/[\r\n]/g, "")
     .replaceAll(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, decodeEntity).length;

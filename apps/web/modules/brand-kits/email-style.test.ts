@@ -3,6 +3,7 @@ import {
   BRAND_KIT_EMAIL_FONTS,
   getEmailFontStack,
   getEmailFooterVisibleLength,
+  getHtmlTextOutsideTags,
   mergeBrandKitEmail,
   toBrandKitEmail,
 } from "./email-style";
@@ -78,6 +79,23 @@ describe("getEmailFooterVisibleLength", () => {
   test("counts as the editor does: line breaks don't count, a character outside the BMP counts two", () => {
     expect(getEmailFooterVisibleLength("<p>Acme</p>\n<p>Inc.<br />\r\nSince</p>")).toBe(13);
     expect(getEmailFooterVisibleLength("<p>😀 &#128512;&#x1F600;</p>")).toBe("😀 😀😀".length);
+  });
+});
+
+describe("getHtmlTextOutsideTags", () => {
+  test("drops every complete tag and keeps the text between them", () => {
+    expect(getHtmlTextOutsideTags('<p>Hi <a href="x">there</a></p><br>')).toBe("Hi there");
+  });
+
+  test("keeps a '<' that no '>' closes, and a lone '>'", () => {
+    expect(getHtmlTextOutsideTags("3 > 2")).toBe("3 > 2");
+    expect(getHtmlTextOutsideTags("a <b")).toBe("a <b");
+  });
+
+  test("matches the tag regex it replaces on nested and repeated brackets", () => {
+    for (const html of ["<<script>script>", "<a<b>c>", "x<>y", "<p>a</p><<p>>b"]) {
+      expect(getHtmlTextOutsideTags(html)).toBe(html.replaceAll(/<[^>]*>/g, ""));
+    }
   });
 });
 

@@ -1,5 +1,5 @@
 import type { TLogo } from "@formbricks/types/workspace";
-import type { TBrandKitEmailLogo } from "../email-style";
+import { type TBrandKitEmailLogo, getHtmlTextOutsideTags } from "../email-style";
 import type { TBrandKitEditorLinkTab } from "./routes";
 
 /** The kit editor's tabs: Survey (the survey style), Email (the email style), Settings. */
@@ -39,8 +39,7 @@ export const toEmailLogo = (logo: TLogo | null): TBrandKitEmailLogo =>
 
 /** The footer HTML the editor wrote, or `null` (follow the survey style) once it has no visible text. */
 export const toFooterDraft = (html: string): string | null => {
-  const text = html
-    .replaceAll(/<[^>]*>/g, "")
+  const text = getHtmlTextOutsideTags(html)
     .replaceAll(/&nbsp;/gi, " ")
     .trim();
   return text === "" ? null : html;
