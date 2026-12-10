@@ -110,11 +110,10 @@ Omit PostgreSQL, Valkey or authorization images only when their external replace
 | `docker.io/envoyproxy/gateway` | Controller, certificate hooks and shutdown sidecar |
 | `docker.io/envoyproxy/envoy` | Controller-created proxy |
 | `docker.io/envoyproxy/ratelimit` | Controller-created rate-limit service |
-| `docker.io/bitnami/redis` | Bundled Envoy Redis only (`envoyRedis.enabled`) |
-| `docker.io/bitnami/redis-sentinel` | Bundled Envoy Redis failover |
-| `docker.io/bitnami/kubectl` | Bundled Envoy Redis service management |
+| `docker.io/valkey/valkey` | Bundled Envoy rate-limit backend and its Sentinels (`envoyRedis.enabled`) |
+| `docker.io/library/haproxy` | Bundled backend with failover only (`envoyRedis.haproxy.enabled`) |
 
-External Redis/Valkey removes the three bundled backend images. Set its `maxmemory-policy` to
+External Redis/Valkey removes the bundled backend images. Set its `maxmemory-policy` to
 `noeviction` and configure authentication/TLS. See the
 [gateway setup](/self-hosting/configuration/envoy).
 

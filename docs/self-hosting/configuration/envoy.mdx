@@ -19,12 +19,70 @@ Choose who owns the two cluster-wide CRD sets before enabling Envoy:
 | Both CRD sets managed externally | Yes | Neither set | [External CRDs](https://github.com/formbricks/formbricks/blob/main/charts/formbricks/examples/envoy/external-crds.yaml) |
 | Shared platform Envoy controller and CRDs | No | Neither set | [Shared controller](https://github.com/formbricks/formbricks/blob/main/charts/formbricks/examples/envoy/shared-controller.yaml) |
 
-For a chart-managed Envoy controller, configure a dedicated Redis/Valkey rate-limit backend:
+For a chart-managed Envoy controller, give rate limiting its own Redis/Valkey backend, separate from the
+application's Redis traffic. Use the bundled Valkey or point Envoy at one you run.
+
+### Bundled Valkey
+
+`envoyRedis.enabled=true` installs the [official Valkey chart](https://github.com/valkey-io/valkey-helm) as
+`formbricks-envoy-redis`: one pod, no volume and no password.
+
+```yaml
+envoy:
+  enabled: true
+  controller:
+    enabled: true
+
+envoyRedis:
+  enabled: true
+```
+
+Rate-limit counters expire within their window, and Envoy lets requests through while the backend is away
+(`rateLimit.failClosed: false`). A restart of the pod therefore resets the counters and leaves the routes
+unlimited until it is back.
 
 <Warning>
-  Use a dedicated external Redis/Valkey backend when bundled images are unavailable, including
-  [chart 6.1.0](/self-hosting/upgrade/versions/6.1-runtime#envoy-redis-images). The example below disables the bundled backend.
+  Charts up to 6.2 bundled Bitnami's Redis chart here, and its images are no longer published. If you enabled
+  `envoyRedis` on one of those charts, follow
+  [Envoy rate-limit backend: Bitnami Redis to Valkey](/self-hosting/upgrade/versions/envoy-valkey) when you upgrade.
 </Warning>
+
+#### Failover
+
+For a backend that survives the loss of a node, run replicas with Sentinel, and HAProxy in front. Sentinel moves
+the master, and the `-haproxy` Service follows it, so point Envoy there:
+
+```yaml
+envoy:
+  config:
+    envoyGateway:
+      rateLimit:
+        backend:
+          type: Redis
+          redis:
+            url: "formbricks-envoy-redis-haproxy:6379"
+
+envoyRedis:
+  enabled: true
+  replica:
+    enabled: true
+    replicas: 3
+  sentinel:
+    enabled: true
+    existingSecret: envoy-redis-sentinel # holds the Sentinel password under the key `sentinel`
+  haproxy:
+    enabled: true
+  persistence:
+    enabled: true
+    size: 8Gi
+```
+
+Replication needs a volume per pod, and Sentinel needs a password of its own. The chart refuses to render
+without either, and refuses Sentinel while Envoy still points at the plain `formbricks-envoy-redis` Service,
+which reaches replicas too. Every other setting is the Valkey chart's:
+see its [values](https://github.com/valkey-io/valkey-helm/tree/main/valkey).
+
+### Your own Redis/Valkey
 
 ```yaml
 envoy:
@@ -47,7 +105,6 @@ envoyRedis:
 
 Replace the address with your dedicated backend. Set its `maxmemory-policy` to `noeviction` and configure
 authentication/TLS as needed.
-This keeps rate-limiting state separate from the application's own Redis traffic.
 
 `envoy.crds.enabled=false` disables **both** Gateway API and Envoy Gateway CRDs, plus the bundled Gateway
 API safe-upgrade admission resources. A platform that manages only Gateway API must install matching Envoy
