@@ -1,7 +1,8 @@
 import { describe, expect, test, vi } from "vitest";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { V3_SURVEY_NAME_MAX_CHARS } from "./name-limit";
-import { SIZE_EXEMPT_PATCH_KEYS, prepareV3SurveyPatchInput, sendsSurveyContent } from "./prepare";
+import { SIZE_EXEMPT_PATCH_KEYS, sendsSurveyContent } from "./patch-limits";
+import { prepareV3SurveyPatchInput } from "./prepare";
 import { PATCH_ROOT_KEYS } from "./schemas";
 import type { TV3SurveyDocument } from "./schemas";
 
