@@ -22,6 +22,7 @@ const NO_EMAIL_STYLE: TBrandKitEmail = {
   canvasBackground: null,
   canvasText: null,
   footer: null,
+  font: null,
   styleSurveyEmails: null,
 };
 

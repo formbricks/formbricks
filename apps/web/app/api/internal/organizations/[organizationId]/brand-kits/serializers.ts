@@ -33,6 +33,7 @@ export const serializeBrandKitEmail = (email: TBrandKitEmail): TBrandKitEmail =>
   canvasBackground: email.canvasBackground,
   canvasText: email.canvasText,
   footer: email.footer,
+  font: email.font,
   styleSurveyEmails: email.styleSurveyEmails,
 });
 

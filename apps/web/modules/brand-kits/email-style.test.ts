@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
+  BRAND_KIT_EMAIL_FONTS,
+  getEmailFontStack,
   getEmailFooterVisibleLength,
   isSurveyEmailStyled,
   mergeBrandKitEmail,
@@ -15,6 +17,7 @@ const UNSET = {
   canvasBackground: null,
   canvasText: null,
   footer: null,
+  font: null,
   styleSurveyEmails: null,
 };
 
@@ -103,5 +106,42 @@ describe("getEmailFooterVisibleLength", () => {
   test("counts as the editor does: line breaks don't count, a character outside the BMP counts two", () => {
     expect(getEmailFooterVisibleLength("<p>Acme</p>\n<p>Inc.<br />\r\nSince</p>")).toBe(13);
     expect(getEmailFooterVisibleLength("<p>😀 &#128512;&#x1F600;</p>")).toBe("😀 😀😀".length);
+  });
+});
+
+describe("getEmailFontStack", () => {
+  // Email-safe fonts only: a mail client doesn't load web fonts, so each stack ends in its generic family.
+  test.each([
+    [
+      "system",
+      "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji'",
+    ],
+    ["arial", "Arial, Helvetica, sans-serif"],
+    ["helvetica", "Helvetica, Arial, sans-serif"],
+    ["verdana", "Verdana, Geneva, sans-serif"],
+    ["tahoma", "Tahoma, Verdana, Geneva, sans-serif"],
+    ["trebuchet", "'Trebuchet MS', Helvetica, sans-serif"],
+    ["georgia", "Georgia, 'Times New Roman', serif"],
+    ["times", "'Times New Roman', Times, serif"],
+    ["courier", "'Courier New', Courier, monospace"],
+  ] as const)("%s is %s", (font, stack) => {
+    expect(getEmailFontStack(font)).toBe(stack);
+  });
+
+  test("names every font the kit can store", () => {
+    expect(BRAND_KIT_EMAIL_FONTS).toHaveLength(9);
+  });
+
+  test("no font chosen is the system font", () => {
+    expect(getEmailFontStack(null)).toBe(getEmailFontStack("system"));
+    expect(getEmailFontStack(undefined)).toBe(getEmailFontStack("system"));
+  });
+});
+
+describe("toBrandKitEmail font", () => {
+  test("keeps a known font key and drops anything else, CSS included", () => {
+    expect(toBrandKitEmail({ font: "georgia" }).font).toBe("georgia");
+    expect(toBrandKitEmail({ font: "Comic Sans MS" }).font).toBeNull();
+    expect(toBrandKitEmail({ font: "x; } body { display: none" }).font).toBeNull();
   });
 });

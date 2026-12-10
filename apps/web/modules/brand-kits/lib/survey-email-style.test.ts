@@ -33,6 +33,7 @@ const kit = (email: Partial<TBrandKitEmailSource["email"]> = {}): TBrandKitEmail
     canvasBackground: null,
     canvasText: null,
     footer: null,
+    font: null,
     styleSurveyEmails: null,
     ...email,
   },

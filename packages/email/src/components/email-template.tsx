@@ -8,9 +8,6 @@ const fbLogoUrl = "https://app.formbricks.com/logo-transparent.png";
 const logoLink = "https://formbricks.com?utm_source=formbricks-app&utm_medium=email&utm_campaign=email_logo";
 const FORCE_LIGHT_COLOR_SCHEME = "only light";
 const FORMBRICKS_FONT_STACK = "'Jost', 'Helvetica Neue', 'Segoe UI', 'Helvetica', 'sans-serif'";
-/** An email style has no font setting: the email reads in the reader's own system font. */
-const SYSTEM_FONT_STACK =
-  "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji'";
 /**
  * Widths are also emitted as `width` HTML attributes, in px, to match the `w-60` / `w-80` classes.
  * Tailwind compiles those classes to `rem`, and Outlook's Word rendering engine supports neither
@@ -87,7 +84,8 @@ export function EmailTemplate({
             ...(emailStyle
               ? { backgroundColor: emailStyle.canvasBackgroundColor, color: emailStyle.canvasTextColor }
               : {}),
-            fontFamily: emailStyle ? SYSTEM_FONT_STACK : FORMBRICKS_FONT_STACK,
+            // A style's font is a stack the server wrote from its fixed list of email-safe fonts.
+            fontFamily: emailStyle ? emailStyle.fontFamily : FORMBRICKS_FONT_STACK,
           }}>
           {/* The logo is centered on the wrapping cell, not on the image itself: Outlook's Word
               rendering engine ignores `margin: auto`, so `mx-auto` alone left-aligns the logo

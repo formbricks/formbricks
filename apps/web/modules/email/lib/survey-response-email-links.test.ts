@@ -53,6 +53,7 @@ describe("links in an email body or footer (ENG-7910)", () => {
     canvasTextColor: "#78350f",
     logoUrl: null,
     footerHtml: null,
+    fontFamily: "Arial, Helvetica, sans-serif",
     showFormbricksBranding: true,
   };
 
@@ -134,6 +135,7 @@ describe("buttons in an email body (ENG-7920)", () => {
     canvasTextColor: "#78350f",
     logoUrl: null,
     footerHtml: null,
+    fontFamily: "Arial, Helvetica, sans-serif",
     showFormbricksBranding: true,
   };
 

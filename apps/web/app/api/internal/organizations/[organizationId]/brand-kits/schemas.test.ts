@@ -95,6 +95,13 @@ describe("ZBrandKitUpdateBody email", () => {
     ).toBe(true);
   });
 
+  test("takes an email-safe font key, and null for the system font; never a font name or CSS", () => {
+    expect(parse({ email: { font: "georgia" } }).success).toBe(true);
+    expect(parse({ email: { font: null } }).success).toBe(true);
+    expect(refusedAt({ email: { font: "Comic Sans MS" } })).toEqual(["email.font"]);
+    expect(refusedAt({ email: { font: "Arial; color: red" } })).toEqual(["email.font"]);
+  });
+
   test("takes the survey-email switch as a boolean, and null to turn it back on", () => {
     expect(parse({ email: { styleSurveyEmails: false } }).success).toBe(true);
     expect(parse({ email: { styleSurveyEmails: true } }).success).toBe(true);

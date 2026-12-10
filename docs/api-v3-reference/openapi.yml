@@ -22476,7 +22476,7 @@ components:
       example: '#0f766e'
     BrandKitEmail:
       type: object
-      description: 'The kit''s style for respondent emails (workflow Send email, follow-ups, the link-survey verification email). Every field is named; `null` follows the kit''s survey style, resolved each time an email is built (`styleSurveyEmails`: `null` is on). The font is always the reader''s system font.'
+      description: 'The kit''s style for respondent emails (workflow Send email, follow-ups, the link-survey verification email). Every field is named; `null` follows the kit''s survey style, resolved each time an email is built (`styleSurveyEmails`: `null` is on).'
       additionalProperties: false
       required:
         - logo
@@ -22487,6 +22487,7 @@ components:
         - canvasBackground
         - canvasText
         - footer
+        - font
         - styleSurveyEmails
       properties:
         logo:
@@ -22514,6 +22515,22 @@ components:
             - 'null'
           maxLength: 10000
           description: 'Footer text as sanitized HTML: bold, italic, links to web addresses and line breaks only. `null` for none.'
+        font:
+          type:
+            - string
+            - 'null'
+          enum:
+            - system
+            - arial
+            - helvetica
+            - verdana
+            - tahoma
+            - trebuchet
+            - georgia
+            - times
+            - courier
+            - null
+          description: 'An email-safe font, by key. It doesn''t follow the survey style (survey fonts are web fonts mail clients don''t load): `null` is the reader''s system font, as `system` is.'
         styleSurveyEmails:
           type:
             - boolean
@@ -22530,6 +22547,7 @@ components:
         canvasBackground: null
         canvasText: null
         footer: <p><b>AEG</b> · <a href="https://aeg.example.com">aeg.example.com</a></p>
+        font: georgia
         styleSurveyEmails: null
     BrandKitResourceAvailability:
       description: 'Where the kit can be picked: every workspace of its organization, later ones included (`all`), or the selected workspaces (`workspaces`). The selection can be empty when every selected workspace was deleted while the kit was still in use (the Organization default kit, or a kit some survey uses); a write must still select at least one workspace (`BrandKitAvailability`).'
@@ -22835,6 +22853,22 @@ components:
             - 'null'
           maxLength: 10000
           description: Footer text as HTML. Sanitized on write to bold, italic, links (http and https only) and line breaks; anything else is removed. At most 2000 visible characters and 10000 characters of HTML, also once sanitized, else a **400** naming `email.footer`. `null`, or HTML with no visible text, removes it.
+        font:
+          type:
+            - string
+            - 'null'
+          enum:
+            - system
+            - arial
+            - helvetica
+            - verdana
+            - tahoma
+            - trebuchet
+            - georgia
+            - times
+            - courier
+            - null
+          description: An email-safe font, by key; any other value is a **400** naming `email.font`. `null` is the reader's system font.
         styleSurveyEmails:
           type:
             - boolean

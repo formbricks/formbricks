@@ -10,14 +10,26 @@ import { organizationSettingsPath } from "@/modules/settings/lib/routes";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { Alert, AlertButton, AlertTitle } from "@/modules/ui/components/alert";
 import { Editor } from "@/modules/ui/components/editor";
+import { Label } from "@/modules/ui/components/label";
 import { OverridableField } from "@/modules/ui/components/overridable-field";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/modules/ui/components/select";
 import { ColorField } from "@/modules/ui/components/styling-fields";
 import {
   BRAND_KIT_EMAIL_COLOR_KEYS,
+  BRAND_KIT_EMAIL_FONTS,
   BRAND_KIT_EMAIL_FOOTER_TEXT_MAX_LENGTH,
+  EMAIL_FONT_NAMES,
   type TBrandKitEmail,
   type TBrandKitEmailColorKey,
+  type TBrandKitEmailFont,
   type TBrandKitEmailInheritedColors,
+  getEmailFontStack,
   isSurveyEmailStyled,
 } from "../../email-style";
 import { type TBrandKitUploadTarget, uploadBrandKitImage } from "../../lib/api-client";
@@ -89,6 +101,9 @@ export const EmailTab = ({
   const { t } = useTranslation();
   const idPrefix = useId();
   const footerLabelId = `${idPrefix}-footer`;
+  const fontLabelId = `${idPrefix}-font`;
+  const fontName = (font: TBrandKitEmailFont): string =>
+    font === "system" ? t("workspace.settings.brand_kits.editor.email_font_system") : EMAIL_FONT_NAMES[font];
   const fromSurveyStyle = t("workspace.settings.brand_kits.editor.email_from_survey_style");
   const useSurveyStyle = t("workspace.settings.brand_kits.editor.email_use_survey_style");
   // The footer editor loads its text once; a reset remounts it empty.
@@ -211,6 +226,25 @@ export const EmailTab = ({
               </OverridableField>
             );
           })}
+        </div>
+        {/* Not an OverridableField: survey fonts are web fonts mail clients won't load, so it never follows
+            the survey style. Each option is shown in its own font. */}
+        <div className="space-y-1">
+          <Label id={fontLabelId}>{t("workspace.look.font")}</Label>
+          <Select
+            value={email.font ?? "system"}
+            onValueChange={(font) => set("font", font === "system" ? null : (font as TBrandKitEmailFont))}>
+            <SelectTrigger aria-labelledby={fontLabelId} className="bg-white">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {BRAND_KIT_EMAIL_FONTS.map((font) => (
+                <SelectItem key={font} value={font}>
+                  <span style={{ fontFamily: getEmailFontStack(font) }}>{fontName(font)}</span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </StylePanel>
 

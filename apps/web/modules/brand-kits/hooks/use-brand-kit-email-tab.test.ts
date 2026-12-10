@@ -26,6 +26,7 @@ const EMAIL: TBrandKitEmail = {
   canvasBackground: null,
   canvasText: null,
   footer: null,
+  font: null,
   styleSurveyEmails: null,
 };
 const RENDERED: TBrandKitEmailPreview = {

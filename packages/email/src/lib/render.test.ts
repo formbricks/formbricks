@@ -695,11 +695,11 @@ describe("respondent email in a brand kit's email style (ENG-7910)", () => {
     expect(html).toMatch(/<table\b[^>]*style="[^"]*background-color:#1f2937[^"]*color:#f9fafb/);
   });
 
-  test("sets the reader's system font instead of Jost", async () => {
-    const html = await followUp();
+  test("sets the style's font instead of Jost", async () => {
+    const html = await followUp({ fontFamily: "Georgia, 'Times New Roman', serif" });
 
     expect(html).not.toContain("Jost");
-    expect(html).toContain("-apple-system");
+    expect(html).toContain("font-family:Georgia, &#x27;Times New Roman&#x27;, serif");
   });
 
   test("shows the kit's logo, and no logo at all, never the Formbricks one, when it resolves to none", async () => {

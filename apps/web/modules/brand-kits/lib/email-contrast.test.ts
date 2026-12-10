@@ -17,6 +17,7 @@ const UNSET: TBrandKitEmail = {
   canvasBackground: null,
   canvasText: null,
   footer: null,
+  font: null,
   styleSurveyEmails: null,
 };
 

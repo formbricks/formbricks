@@ -33,6 +33,24 @@ properties:
       breaks; anything else is removed. At most 2000 visible characters and 10000 characters of HTML,
       also once sanitized, else a **400** naming `email.footer`. `null`, or HTML with no visible text,
       removes it.
+  font:
+    type:
+      - string
+      - "null"
+    enum:
+      - system
+      - arial
+      - helvetica
+      - verdana
+      - tahoma
+      - trebuchet
+      - georgia
+      - times
+      - courier
+      - null
+    description: >-
+      An email-safe font, by key; any other value is a **400** naming `email.font`. `null` is the
+      reader's system font.
   styleSurveyEmails:
     type:
       - boolean

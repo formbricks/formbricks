@@ -32,6 +32,7 @@ const kit = (id: string, brandColor: string): TBrandKitEmailSource => ({
     canvasBackground: null,
     canvasText: null,
     footer: null,
+    font: null,
     styleSurveyEmails: null,
   },
 });

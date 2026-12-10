@@ -140,6 +140,7 @@ const emailStyle: TResolvedEmailStyle = {
   canvasTextColor: "#333333",
   logoUrl: "https://cdn.example.com/kit-email-logo.png",
   footerHtml: "<p>AEG Kundenservice</p>",
+  fontFamily: "Arial, Helvetica, sans-serif",
   showFormbricksBranding: false,
 };
 

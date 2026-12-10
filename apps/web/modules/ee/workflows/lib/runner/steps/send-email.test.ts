@@ -59,6 +59,7 @@ const stepStyle: TResolvedEmailStyle = {
   canvasTextColor: "#334155",
   logoUrl: null,
   footerHtml: null,
+  fontFamily: "Arial, Helvetica, sans-serif",
   showFormbricksBranding: true,
 };
 

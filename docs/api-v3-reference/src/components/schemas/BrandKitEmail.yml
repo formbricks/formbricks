@@ -2,7 +2,7 @@ type: object
 description: >-
   The kit's style for respondent emails (workflow Send email, follow-ups, the link-survey verification
   email). Every field is named; `null` follows the kit's survey style, resolved each time an email is
-  built (`styleSurveyEmails`: `null` is on). The font is always the reader's system font.
+  built (`styleSurveyEmails`: `null` is on).
 additionalProperties: false
 required:
   - logo
@@ -13,6 +13,7 @@ required:
   - canvasBackground
   - canvasText
   - footer
+  - font
   - styleSurveyEmails
 properties:
   logo:
@@ -42,6 +43,24 @@ properties:
     description: >-
       Footer text as sanitized HTML: bold, italic, links to web addresses and line breaks only. `null`
       for none.
+  font:
+    type:
+      - string
+      - "null"
+    enum:
+      - system
+      - arial
+      - helvetica
+      - verdana
+      - tahoma
+      - trebuchet
+      - georgia
+      - times
+      - courier
+      - null
+    description: >-
+      An email-safe font, by key. It doesn't follow the survey style (survey fonts are web fonts mail
+      clients don't load): `null` is the reader's system font, as `system` is.
   styleSurveyEmails:
     type:
       - boolean
@@ -61,5 +80,6 @@ example:
   cardText: null
   canvasBackground: null
   canvasText: null
-  footer: "<p><b>AEG</b> · <a href=\"https://aeg.example.com\">aeg.example.com</a></p>"
+  footer: '<p><b>AEG</b> · <a href="https://aeg.example.com">aeg.example.com</a></p>'
+  font: georgia
   styleSurveyEmails: null

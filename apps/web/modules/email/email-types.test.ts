@@ -39,6 +39,7 @@ const emailStyle: TResolvedEmailStyle = {
   canvasTextColor: "#333333",
   logoUrl: null,
   footerHtml: null,
+  fontFamily: "Arial, Helvetica, sans-serif",
   showFormbricksBranding: true,
 };
 
