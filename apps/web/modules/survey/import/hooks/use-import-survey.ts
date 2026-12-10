@@ -355,7 +355,7 @@ export const useImportSurvey = ({ workspaceId, isAIAvailable, onSuccess }: UseIm
       if (selection !== selectionRef.current) return;
       if (kind === "export") draft.submit({ file: next });
       else if (kind === "translations") setFileError("file_translations_workbook");
-      else setFileError(kind === "earlier_export" ? "file_earlier_excel_export" : "file_needs_ai");
+      else setFileError("file_needs_ai");
     });
   };
 

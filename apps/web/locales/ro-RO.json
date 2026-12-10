@@ -5763,7 +5763,6 @@
             "xml_depth": "Acest document are un nivel de imbricare prea mare pentru a putea fi citit. Salvează-l din nou în Word și importă-l încă o dată.",
             "xml_elements": "Acest document conține mai mult conținut decât poate citi importul. Împarte-l în fișiere mai mici și importă-le pe fiecare separat."
           },
-          "earlier_excel_export": "Acest fișier Excel a fost exportat de o versiune mai veche de Formbricks, care nu poate actualiza un sondaj. Exportă din nou sondajul și importă noul fișier.",
           "empty_file": "Acest fișier este gol.",
           "excel_export_other_survey": "Niciun rând din această foaie nu aparține chestionarului din care a fost exportată. Exportă din nou chestionarul, editează fișierul respectiv și importă-l.",
           "failed": "Importul a eșuat. Încearcă din nou.",
@@ -5873,7 +5872,9 @@
           "scale_changed": "Scala s-a schimbat de la {from} la {to} puncte: o evaluare Formbricks are 3, 4, 5, 6, 7 sau 10.",
           "script_dropped": "Un script a fost eliminat din text.",
           "sheet_formatting_dropped": "Rândul {row} ({language}) avea formatare, de exemplu text aldin sau linkuri. Textul editat este simplu.",
+          "sheet_language_skipped_ambiguous": "Mai multe coloane indică limba {code} ({headers}), așa că niciuna dintre ele nu a fost citită. Redenumește sau șterge coloana pe care ai adăugat-o.",
           "sheet_language_skipped_column_missing": "Coloana {code} nu a fost găsită, așa că textele ei au fost omise. Poate i s-a modificat antetul?",
+          "sheet_language_skipped_duplicate": "O altă coloană conține deja textele pe care le-ar scrie coloana {code}, așa că a fost omisă.",
           "sheet_language_skipped_not_in_survey": "Acest sondaj nu mai are limba {code}, așa că am omis coloana ei.",
           "sheet_option_added": "Rândul {row} adaugă o opțiune sau un câmp la o întrebare.",
           "sheet_question_added": "Rândul {row} adaugă o întrebare, într-un bloc nou după întrebarea de deasupra ei. Verifică setările și logica ei în editor.",

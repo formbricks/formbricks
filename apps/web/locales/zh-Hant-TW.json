@@ -5763,7 +5763,6 @@
             "xml_depth": "此文件的巢狀層級過深，無法讀取。請在 Word 中重新儲存後再匯入一次。",
             "xml_elements": "此文件的內容量超出匯入功能可讀取的範圍。請將它拆分成較小的檔案，再分別匯入。"
           },
-          "earlier_excel_export": "這個 Excel 檔案是由較早版本的 Formbricks 匯出的，無法用來更新問卷。請重新匯出問卷，再匯入新的檔案。",
           "empty_file": "此檔案是空的。",
           "excel_export_other_survey": "此工作表中沒有任何一列屬於匯出它的問卷。請重新匯出該問卷，編輯該檔案後再匯入。",
           "failed": "匯入失敗,請再試一次。",
@@ -5873,7 +5872,9 @@
           "scale_changed": "評分量表已從 {from} 分變更為 {to} 分：Formbricks 的評分可設定為 3、4、5、6、7 或 10 分。",
           "script_dropped": "文字中的一段指令碼已被移除。",
           "sheet_formatting_dropped": "第 {row} 列（{language}）原本有格式設定，例如粗體或連結。編輯後的文字為純文字。",
+          "sheet_language_skipped_ambiguous": "有多個欄位指定了語言 {code}（{headers}），因此這些欄位都未讀取。請重新命名或刪除你新增的欄位。",
           "sheet_language_skipped_column_missing": "找不到 {code} 欄，因此略過了該語言的文字。是不是更改了它的標題？",
+          "sheet_language_skipped_duplicate": "另一個欄位已包含 {code} 欄位會寫入的文字,因此已略過該欄位。",
           "sheet_language_skipped_not_in_survey": "這份問卷已不再包含 {code} 語言，因此略過了該欄。",
           "sheet_option_added": "第 {row} 列為題目新增了一個選項或欄位。",
           "sheet_question_added": "第 {row} 列新增了一個題目，位於上方題目之後的新區塊中。請在編輯器中檢查它的設定與邏輯。",

@@ -218,7 +218,6 @@ export const getSurveyImportRequestErrorCode = (error: V3ApiError): string => {
 const FIXED_ERROR_MESSAGES = new Map<string, (t: TTranslate) => string>([
   ["file_wrong_extension", (t) => t("workspace.surveys.import.errors.wrong_extension")],
   ["file_needs_ai", (t) => t("workspace.surveys.import.errors.needs_ai")],
-  ["file_earlier_excel_export", (t) => t("workspace.surveys.import.errors.earlier_excel_export")],
   ["file_translations_workbook", (t) => t("workspace.surveys.import.errors.translations_workbook")],
   ["file_type_unsupported", (t) => t("workspace.surveys.import.errors.file_type_unsupported")],
   ["survey_too_large", (t) => t("workspace.surveys.import.errors.survey_too_large")],

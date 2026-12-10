@@ -5763,7 +5763,6 @@
             "xml_depth": "此文档的嵌套层级过深，无法读取。请在 Word 中重新保存后再次导入。",
             "xml_elements": "此文档的内容量超出了导入功能可读取的范围。请将其拆分为较小的文件，然后分别导入。"
           },
-          "earlier_excel_export": "此 Excel 文件由旧版 Formbricks 导出，无法用于更新问卷。请重新导出问卷，然后导入新文件。",
           "empty_file": "此文件为空。",
           "excel_export_other_survey": "此工作表中没有任何一行属于导出它的那份问卷。请重新导出问卷，编辑该文件后再导入。",
           "failed": "导入失败。请重试。",
@@ -5873,7 +5872,9 @@
           "scale_changed": "评分范围已从 {from} 分制变为 {to} 分制:Formbricks 的评分支持 3、4、5、6、7 或 10 分制。",
           "script_dropped": "文本中的一段脚本已被移除。",
           "sheet_formatting_dropped": "第 {row} 行（{language}）包含加粗或链接等格式，编辑后的文本将变为纯文本。",
+          "sheet_language_skipped_ambiguous": "有多列指定了语言 {code}（{headers}），因此这些列均未被读取。请重命名或删除你添加的列。",
           "sheet_language_skipped_column_missing": "未找到 {code} 列，因此该列的文本已被忽略。是不是修改了它的表头？",
+          "sheet_language_skipped_duplicate": "已有另一列包含了 {code} 列要写入的文本,因此该列已被跳过。",
           "sheet_language_skipped_not_in_survey": "此问卷已不再包含语言 {code}，因此该列已被忽略。",
           "sheet_option_added": "第 {row} 行为某个问题添加了一个选项或字段。",
           "sheet_question_added": "第 {row} 行添加了一个问题，位于其上方问题之后的新区块中。请在编辑器中检查其设置和逻辑。",

@@ -5763,7 +5763,6 @@
             "xml_depth": "Dieses Dokument ist zu tief verschachtelt, um gelesen zu werden. Speichere es erneut in Word und importiere es noch einmal.",
             "xml_elements": "Dieses Dokument enthält mehr Inhalt, als der Import lesen kann. Teile es in kleinere Dateien auf und importiere jede einzeln."
           },
-          "earlier_excel_export": "Diese Excel-Datei wurde mit einer früheren Version von Formbricks exportiert, die eine Umfrage nicht aktualisieren kann. Exportiere die Umfrage erneut und importiere die neue Datei.",
           "empty_file": "Diese Datei ist leer.",
           "excel_export_other_survey": "Keine Zeile dieses Tabellenblatts gehört zu der Umfrage, aus der es exportiert wurde. Exportiere die Umfrage erneut, bearbeite diese Datei und importiere sie.",
           "failed": "Der Import ist fehlgeschlagen. Versuche es erneut.",
@@ -5873,7 +5872,9 @@
           "scale_changed": "Die Skala wurde von {from} auf {to} Punkte geändert: Eine Formbricks-Bewertung hat 3, 4, 5, 6, 7 oder 10 Punkte.",
           "script_dropped": "Ein Skript wurde aus dem Text entfernt.",
           "sheet_formatting_dropped": "Zeile {row} ({language}) enthielt Formatierungen, etwa Fettschrift oder Links. Der bearbeitete Text ist reiner Text.",
+          "sheet_language_skipped_ambiguous": "Mehrere Spalten geben die Sprache {code} an ({headers}), daher wurde keine davon eingelesen. Benenne die von dir hinzugefügte Spalte um oder lösche sie.",
           "sheet_language_skipped_column_missing": "Die Spalte {code} wurde nicht gefunden, daher wurden ihre Texte weggelassen. Wurde ihre Kopfzeile geändert?",
+          "sheet_language_skipped_duplicate": "Eine andere Spalte enthält bereits die Texte, die die Spalte {code} schreiben würde, daher wurde sie übersprungen.",
           "sheet_language_skipped_not_in_survey": "Diese Umfrage enthält die Sprache {code} nicht mehr, daher wurde ihre Spalte weggelassen.",
           "sheet_option_added": "Zeile {row} fügt einer Frage eine Option oder ein Feld hinzu.",
           "sheet_question_added": "Zeile {row} fügt eine Frage hinzu, und zwar in einem neuen Block nach der darüberliegenden Frage. Prüfe ihre Einstellungen und Logik im Editor.",

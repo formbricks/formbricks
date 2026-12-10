@@ -5763,7 +5763,6 @@
             "xml_depth": "Este documento tiene un anidamiento demasiado profundo para poder leerse. Guárdalo de nuevo en Word e impórtalo otra vez.",
             "xml_elements": "Este documento contiene más contenido del que la importación puede leer. Divídelo en archivos más pequeños e importa cada uno."
           },
-          "earlier_excel_export": "Este archivo de Excel se exportó con una versión anterior de Formbricks, que no puede actualizar una encuesta. Vuelve a exportar la encuesta e importa el archivo nuevo.",
           "empty_file": "Este archivo está vacío.",
           "excel_export_other_survey": "Ninguna fila de esta hoja pertenece a la encuesta desde la que se exportó. Vuelve a exportar la encuesta, edita ese archivo e impórtalo.",
           "failed": "La importación ha fallado. Inténtalo de nuevo.",
@@ -5873,7 +5872,9 @@
           "scale_changed": "La escala ha cambiado de {from} a {to} puntos: una valoración de Formbricks puede tener 3, 4, 5, 6, 7 o 10.",
           "script_dropped": "Se ha eliminado un script del texto.",
           "sheet_formatting_dropped": "La fila {row} ({language}) tenía formato, como negrita o enlaces. El texto editado es texto sin formato.",
+          "sheet_language_skipped_ambiguous": "Hay más de una columna que indica el idioma {code} ({headers}), así que no se ha leído ninguna de ellas. Cambia el nombre de la columna que has añadido o elimínala.",
           "sheet_language_skipped_column_missing": "No se encontró la columna {code}, así que se omitieron sus textos. ¿Se cambió su encabezado?",
+          "sheet_language_skipped_duplicate": "Otra columna ya contiene los textos que escribiría la columna {code}, así que se ha omitido.",
           "sheet_language_skipped_not_in_survey": "Esta encuesta ya no tiene el idioma {code}, así que se omitió su columna.",
           "sheet_option_added": "La fila {row} añade una opción o un campo a una pregunta.",
           "sheet_question_added": "La fila {row} añade una pregunta, en un bloque nuevo después de la pregunta anterior. Revisa su configuración y lógica en el editor.",
