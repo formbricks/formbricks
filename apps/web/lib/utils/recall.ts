@@ -27,16 +27,13 @@ export interface fallbacks {
  */
 const RECALL_ID_SOURCE = String.raw`(?:payload|steps|response|schedule)(?:\.[A-Za-z0-9_-]+)+|[A-Za-z0-9_-]+`;
 
-// Extracts the ID of recall question from a string containing the "recall" pattern.
-export const extractId = (text: string): string | null => {
-  const pattern = new RegExp(`#recall:(${RECALL_ID_SOURCE})`);
-  const match = text.match(pattern);
-  if (match?.[1]) {
-    return match[1];
-  } else {
-    return null;
-  }
-};
+/**
+ * The source of a complete `#recall:<id>/fallback:<x>#` token, the one shape every complete-token match
+ * in this file uses. By default any id; pass an escaped id to match one. Captures the id (group 1) and
+ * the fallback (group 2), or nothing with `capture: false`, for `split`.
+ */
+const recallTokenSource = ({ id = RECALL_ID_SOURCE, capture = true } = {}): string =>
+  capture ? `#recall:(${id})/fallback:([^#]*)#` : `#recall:(?:${id})/fallback:[^#]*#`;
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 
@@ -51,9 +48,9 @@ export const extractIds = (text: string): string[] => {
 };
 
 /**
- * The ids of the *complete* `#recall:<id>/fallback:<x>#` tokens in a text — the same shape
- * `extractRecallInfo` matches, so what this returns is exactly what `recallToHeadline` will turn
- * into an `@Label`.
+ * The ids of the *complete* `#recall:<id>/fallback:<x>#` tokens in a text — the shape
+ * `recallTokenSource` builds and `recallToHeadline` renders, so what this returns is exactly what
+ * `recallToHeadline` turns into an `@Label`.
  *
  * ENG-2931: `getRecallItems` used to be built on the lax `extractIds`, so a token the operator had
  * broken by one keystroke (deleting the closing `#`) still produced a recall item whose `@Label`
@@ -61,7 +58,7 @@ export const extractIds = (text: string): string[] => {
  * the rendered text and re-entered its own effect without bound.
  */
 export const extractCompleteRecallIds = (text: string): string[] => {
-  const pattern = new RegExp(`#recall:(${RECALL_ID_SOURCE})/fallback:[^#]*#`, "g");
+  const pattern = new RegExp(recallTokenSource(), "g");
   return Array.from(text.matchAll(pattern), (match) => match[1]);
 };
 
@@ -70,8 +67,26 @@ export const extractCompleteRecallIds = (text: string): string[] => {
  * included, with no capture groups so `split` returns only the text between tokens. Fresh because a
  * global regex carries `lastIndex` between calls.
  */
-export const createRecallTokenPattern = (): RegExp =>
-  new RegExp(`#recall:(?:${RECALL_ID_SOURCE})/fallback:[^#]*#`, "g");
+export const createRecallTokenPattern = (): RegExp => new RegExp(recallTokenSource({ capture: false }), "g");
+
+/**
+ * Replaces each complete recall token in `text` with what `replacer` returns for it, in one
+ * left-to-right pass. The returned text is never scanned again, so the cost is linear in the input and
+ * the output, and an inserted label that holds a token, or completes one with the text after it, reads
+ * as it is. Incomplete tokens are left as typed (ENG-7858). A replacer function, so `$` patterns in
+ * the returned text are inserted literally.
+ *
+ * `replacer` gets the token's id, its fallback and the token as written, so a caller that needs the
+ * fallback reads it here instead of parsing the token a second time.
+ */
+export const replaceRecallTokens = (
+  text: string,
+  replacer: (id: string, fallback: string, token: string) => string
+): string => {
+  if (!text.includes("#recall:")) return text;
+  const pattern = new RegExp(recallTokenSource(), "g");
+  return text.replace(pattern, (token, id: string, fallback: string) => replacer(id, fallback, token));
+};
 
 // Extracts the fallback value from a string containing the "fallback" pattern.
 // An index scan, not `/fallback:([^#]*)#/`: that pattern is O(N^2) on a long run of `fallback:`
@@ -89,17 +104,9 @@ export const extractFallbackValue = (text: string): string => {
   return valueEnd === -1 ? "" : text.slice(valueStart, valueEnd);
 };
 
-// Extracts the complete recall information (ID and fallback) from a headline string.
-export const extractRecallInfo = (headline: string, id?: string): string | null => {
-  const idPattern = id ? escapeRegExp(id) : RECALL_ID_SOURCE;
-  const pattern = new RegExp(String.raw`#recall:(${idPattern})\/fallback:([^#]*)#`);
-  const match = headline.match(pattern);
-  return match ? match[0] : null;
-};
-
 // Finds the recall information by a specific recall question ID within a text.
 export const findRecallInfoById = (text: string, id: string): string | null => {
-  const pattern = new RegExp(String.raw`#recall:${escapeRegExp(id)}\/fallback:([^#]*)#`, "g");
+  const pattern = new RegExp(recallTokenSource({ id: escapeRegExp(id) }), "g");
   const match = text.match(pattern);
   return match ? match[0] : null;
 };
@@ -184,45 +191,30 @@ export const recallToHeadline = <T extends TSurvey>(
   const embeddedFields = getSurveyEmbeddedFields(survey);
   const elements = getElementsFromBlocks(survey.blocks);
 
-  const replaceNestedRecalls = (text: string): string => {
-    while (text.includes("#recall:")) {
-      const recallInfo = extractRecallInfo(text);
-      if (!recallInfo) break;
-
-      const recallItemId = extractId(recallInfo);
-      if (!recallItemId) break;
-
-      let recallItemLabel =
-        resolveRecallItemLabel(recallItemId, elements, languageCode, embeddedFields) || recallItemId;
-
-      while (recallItemLabel.includes("#recall:")) {
-        const nestedRecallInfo = extractRecallInfo(recallItemLabel);
-        if (nestedRecallInfo) {
-          recallItemLabel = recallItemLabel.replace(nestedRecallInfo, "___");
-        }
-      }
-
-      const replacement = withSlash ? `/${recallItemLabel}\\` : `@${recallItemLabel}`;
-      text = text.replace(recallInfo, replacement);
+  // One label per id: a headline that recalls the same item several times resolves it, and strips its
+  // HTML, once.
+  const labels = new Map<string, string>();
+  const labelOf = (recallItemId: string): string => {
+    let label = labels.get(recallItemId);
+    if (label === undefined) {
+      // A recall inside the recalled headline reads `___`.
+      label = replaceRecallInfoWithUnderline(
+        resolveRecallItemLabel(recallItemId, elements, languageCode, embeddedFields) || recallItemId
+      );
+      labels.set(recallItemId, label);
     }
-    return text;
+    return label;
   };
 
-  newHeadline[languageCode] = replaceNestedRecalls(localizedHeadline);
+  newHeadline[languageCode] = replaceRecallTokens(localizedHeadline, (recallItemId) =>
+    withSlash ? `/${labelOf(recallItemId)}\\` : `@${labelOf(recallItemId)}`
+  );
   return newHeadline;
 };
 
 // Replaces recall information in a survey question's headline with an ___.
-export const replaceRecallInfoWithUnderline = (label: string): string => {
-  let newLabel = label;
-  while (newLabel.includes("#recall:")) {
-    const recallInfo = extractRecallInfo(newLabel);
-    if (recallInfo) {
-      newLabel = newLabel.replace(recallInfo, "___");
-    }
-  }
-  return newLabel;
-};
+export const replaceRecallInfoWithUnderline = (label: string): string =>
+  replaceRecallTokens(label, () => "___");
 
 // Checks for survey questions with a "recall" pattern but no fallback value.
 export const getElementsWithEmptyFallbackValue = (survey: TSurvey, language: string): TSurveyElement[] => {
@@ -295,7 +287,7 @@ export const getRecallItems = (text: string, survey: TSurvey, languageCode: stri
 // Constructs a fallbacks object from a text containing multiple recall and fallback patterns.
 export const getFallbackValues = (text: string): fallbacks => {
   if (!text.includes("#recall:")) return {};
-  const pattern = new RegExp(`#recall:(${RECALL_ID_SOURCE})/fallback:([^#]*)#`, "g");
+  const pattern = new RegExp(recallTokenSource(), "g");
   let match;
   const fallbacks: fallbacks = {};
 
@@ -317,7 +309,8 @@ export const headlineToRecall = (
 
   recallItems.forEach((recallItem) => {
     const recallInfo = `#recall:${recallItem.id}/fallback:${fallbacks[recallItem.id]}#`;
-    text = text?.replace(`@${recallItem.label}`, recallInfo);
+    // A replacer function: the fallback is author text, and `$` patterns in it must be stored as typed.
+    text = text?.replace(`@${recallItem.label}`, () => recallInfo);
   });
   return text;
 };
@@ -397,27 +390,15 @@ export const parseRecallInfo = (
   locale: string = "en-US",
   dateFormats?: TSurveyDateFormatMap,
   escapeValues: boolean = false
-) => {
-  let modifiedText = text;
-
-  // Process all recall patterns regardless of whether we have matching data
-  while (modifiedText.includes("#recall:")) {
-    const recallInfo = extractRecallInfo(modifiedText);
-    if (!recallInfo) break; // Exit the loop if no recall info is found
-
-    const recallItemId = extractId(recallInfo);
-    if (!recallItemId) {
-      // If no ID could be extracted, just remove the recall tag
-      modifiedText = modifiedText.replace(recallInfo, "");
-      continue;
-    }
-
-    const fallback = extractFallbackValue(recallInfo).replaceAll("nbsp", " ");
+) =>
+  // One pass over the tokens the text was written with: an answer is inserted as data and never read as
+  // a token, so an answer that holds one cannot recall anything or keep the pass going (ENG-7933).
+  replaceRecallTokens(text, (recallItemId, fallback) => {
     let value = getRecalledValue(recallItemId, responseData, variables, locale, dateFormats);
 
     // If no value was found, use the fallback
     if (value === undefined || value === null || value === "") {
-      value = fallback;
+      value = fallback.replaceAll("nbsp", " ");
     }
 
     // Stringify unconditionally, escape only when asked. Gating the stringify on `escapeValues` left the
@@ -426,17 +407,8 @@ export const parseRecallInfo = (
     // every caller outside the follow-up-email flow. Raised by CodeRabbit on #8681.
     const stringifiedValue = stringifyRecallValue(value);
     const substitutedValue = escapeValues ? escapeHtml(stringifiedValue) : stringifiedValue;
-    // Replacer functions, not replacement strings: `$&`, `` $` `` and friends are special in a
-    // replacement string, so an answer containing them would splice part of the pattern back in.
-    if (withSlash) {
-      modifiedText = modifiedText.replace(recallInfo, () => `#/${substitutedValue}${RECALL_SLASH_SUFFIX}`);
-    } else {
-      modifiedText = modifiedText.replace(recallInfo, () => substitutedValue);
-    }
-  }
-
-  return modifiedText;
-};
+    return withSlash ? `#/${substitutedValue}${RECALL_SLASH_SUFFIX}` : substitutedValue;
+  });
 
 export const getTextContentWithRecallTruncated = (text: string, maxLength: number = 25): string => {
   const cleanText = getTextContent(text).replaceAll(/\s+/g, " ").trim();

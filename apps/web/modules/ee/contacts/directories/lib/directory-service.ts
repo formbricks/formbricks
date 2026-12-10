@@ -1,48 +1,43 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
-import { Prisma } from "@formbricks/database/prisma";
-import { isUniqueConstraintError, retryOnTransactionConflict } from "@/lib/utils/prisma-error";
 import type {
   TContactDirectory,
   TContactDirectoryList,
   TContactDirectoryMatchingKey,
-  TContactDirectoryTargetedSurveys,
   TContactDirectoryWorkspaceRef,
 } from "../types";
+import { CONTACT_DIRECTORY_SHARED_MIN_WORKSPACES, getDefaultAttributeKeys } from "./constants";
 import {
-  CONTACT_DIRECTORY_SHARED_MIN_WORKSPACES,
-  CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT,
-  getDefaultAttributeKeys,
-} from "./constants";
-import {
-  ContactDirectoryArchiveHasWorkspacesError,
-  ContactDirectoryArchivedError,
-  ContactDirectoryNameRequiredError,
-  ContactDirectoryNameTakenError,
-  ContactDirectoryNotFoundError,
-} from "./directory-errors";
-import {
-  type TClient,
-  addWorkspacesToDirectory,
-  getTargetedSurveysWhere,
-  lockWorkspaces,
-} from "./directory-workspaces";
+  type TDirectorySave,
+  assertDirectoryNameFree,
+  lockDirectoryNames,
+  normalizeName,
+  runDirectoryTransaction,
+  saveContactDirectory,
+} from "./directory-save";
+import { addWorkspacesToDirectory, lockWorkspaces } from "./directory-workspaces";
 
-/** Trims a name. Every directory has one (spec decision 2), so a blank name is refused. */
-const normalizeName = (name: string): string => {
-  const trimmed = name.trim();
-  if (trimmed === "") throw new ContactDirectoryNameRequiredError();
-  return trimmed;
-};
+export type { TDirectorySave } from "./directory-save";
 
 type TDirectoryRow = {
   id: string;
+  organizationId: string;
   name: string;
   matchingKey: TContactDirectoryMatchingKey;
   isArchived: boolean;
+  createdAt: Date;
+  updatedAt: Date;
 };
 
-const DIRECTORY_SELECT = { id: true, name: true, matchingKey: true, isArchived: true } as const;
+const DIRECTORY_SELECT = {
+  id: true,
+  organizationId: true,
+  name: true,
+  matchingKey: true,
+  isArchived: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
 
 /**
  * Contacts per directory, one grouped count over the indexed `Contact.directoryId` (to check at production
@@ -66,11 +61,14 @@ const toContactDirectory = (
   contactCount: number
 ): TContactDirectory => ({
   id: directory.id,
+  organizationId: directory.organizationId,
   name: directory.name,
   matchingKey: directory.matchingKey,
   isArchived: directory.isArchived,
   workspaces,
   contactCount,
+  createdAt: directory.createdAt.toISOString(),
+  updatedAt: directory.updatedAt.toISOString(),
 });
 
 /**
@@ -111,6 +109,61 @@ export const listContactDirectories = async (organizationId: string): Promise<TC
   };
 };
 
+/** Where a page of `listContactDirectoriesPage` starts: after the directory with this position. */
+export type TContactDirectoryPageCursor = { createdAt: Date; id: string };
+
+/**
+ * One page of the organization's directories, archived ones included, oldest first (`createdAt`, then
+ * `id`), each with its workspaces and contact count. Reads `limit + 1` directories so the caller can tell
+ * whether more follow; the workspaces and counts are read for that page only, in two queries.
+ */
+export const listContactDirectoriesPage = async ({
+  organizationId,
+  limit,
+  after,
+}: {
+  organizationId: string;
+  limit: number;
+  after: TContactDirectoryPageCursor | null;
+}): Promise<TContactDirectory[]> => {
+  const directories = await prisma.contactDirectory.findMany({
+    where: {
+      organizationId,
+      ...(after
+        ? {
+            OR: [
+              { createdAt: { gt: after.createdAt } },
+              { createdAt: after.createdAt, id: { gt: after.id } },
+            ],
+          }
+        : {}),
+    },
+    select: DIRECTORY_SELECT,
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    take: limit + 1,
+  });
+  if (directories.length === 0) return [];
+
+  const directoryIds = directories.map(({ id }) => id);
+  const [workspaces, contacts] = await Promise.all([
+    prisma.workspace.findMany({
+      where: { organizationId, contactDirectoryId: { in: directoryIds } },
+      select: { id: true, name: true, contactDirectoryId: true },
+      orderBy: { name: "asc" },
+    }),
+    countContacts(directoryIds),
+  ]);
+
+  const workspacesByDirectory = Map.groupBy(workspaces, ({ contactDirectoryId }) => contactDirectoryId);
+  return directories.map((directory) =>
+    toContactDirectory(
+      directory,
+      (workspacesByDirectory.get(directory.id) ?? []).map(({ id, name }) => ({ id, name })),
+      contacts.get(directory.id) ?? 0
+    )
+  );
+};
+
 /** One directory of the organization, or null when the organization has no such directory. */
 export const getContactDirectory = async (
   organizationId: string,
@@ -138,75 +191,6 @@ export const getContactDirectory = async (
   );
 };
 
-type TTargetedSurveyRow = {
-  id: string;
-  name: string;
-  workspaceId: string;
-  status: "inProgress" | "paused";
-  totalCount: number;
-};
-
-/**
- * For each workspace of the directory, the surveys its removal would cut off (decision 2), so the Manage
- * dialog can list them before the save: the first `CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT` by name, and
- * how many there are. Null when the organization has no such directory.
- *
- * One query with window functions caps each workspace's list, where Prisma would read every survey. Its
- * filter is `getTargetedSurveysWhere`, which the save's pause uses, written in SQL; the integration test
- * checks the two list the same surveys.
- */
-export const getContactDirectoryTargetedSurveys = async (
-  organizationId: string,
-  directoryId: string
-): Promise<TContactDirectoryTargetedSurveys | null> => {
-  const directory = await prisma.contactDirectory.findFirst({
-    where: { id: directoryId, organizationId },
-    select: { id: true },
-  });
-  if (!directory) return null;
-
-  const workspaces = await prisma.workspace.findMany({
-    where: { contactDirectoryId: directoryId, organizationId },
-    select: { id: true },
-    orderBy: { name: "asc" },
-  });
-  const surveys =
-    workspaces.length === 0
-      ? []
-      : await prisma.$queryRaw<TTargetedSurveyRow[]>`
-          SELECT "id", "name", "workspaceId", "status", "totalCount"
-          FROM (
-            SELECT s."id", s."name", s."workspaceId", s."status",
-              (COUNT(*) OVER (PARTITION BY s."workspaceId"))::int AS "totalCount",
-              ROW_NUMBER() OVER (PARTITION BY s."workspaceId" ORDER BY s."name", s."id") AS "position"
-            FROM "Survey" s
-            JOIN "Segment" seg ON seg."id" = s."segmentId"
-            WHERE s."workspaceId" IN (${Prisma.join(workspaces.map(({ id }) => id))})
-              AND s."type" = 'app'
-              AND s."archivedAt" IS NULL
-              AND seg."filters" <> '[]'::jsonb
-              AND (s."status" = 'inProgress' OR (s."status" = 'paused' AND s."publishOn" IS NOT NULL))
-          ) ranked
-          WHERE "position" <= ${CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT}
-          ORDER BY "workspaceId", "position"
-        `;
-
-  return {
-    workspaces: workspaces.map(({ id }) => {
-      const ofWorkspace = surveys.filter((survey) => survey.workspaceId === id);
-      return {
-        workspaceId: id,
-        surveys: ofWorkspace.map((survey) => ({
-          id: survey.id,
-          name: survey.name,
-          status: survey.status === "inProgress" ? ("inProgress" as const) : ("scheduled" as const),
-        })),
-        totalCount: ofWorkspace[0]?.totalCount ?? 0,
-      };
-    }),
-  };
-};
-
 /** The organization a directory belongs to, so a route can authorize against it. */
 export const getContactDirectoryOrganizationId = async (directoryId: string): Promise<string | null> => {
   const directory = await prisma.contactDirectory.findUnique({
@@ -216,53 +200,10 @@ export const getContactDirectoryOrganizationId = async (directoryId: string): Pr
   return directory?.organizationId ?? null;
 };
 
-const runDirectoryTransaction = async <T>(operation: (tx: TClient) => Promise<T>): Promise<T> => {
-  try {
-    return await retryOnTransactionConflict(() => prisma.$transaction(operation));
-  } catch (error) {
-    if (isUniqueConstraintError(error)) throw new ContactDirectoryNameTakenError();
-    throw error;
-  }
-};
-
-const DIRECTORY_NAME_LOCK_PREFIX = "contact-directory-name:";
-
-/**
- * Serializes the organization's directory name checks with their writes. Without it, two saves naming
- * different directories "Northwind" and "NORTHWIND" at once would each find the name free. Taken first in
- * the transaction, before the directory and workspace row locks, so the lock order stays the same.
- */
-const lockDirectoryNames = async (tx: TClient, organizationId: string): Promise<void> => {
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${DIRECTORY_NAME_LOCK_PREFIX + organizationId}))`;
-};
-
-/**
- * Names are unique in an organization whatever their case, so "northwind" can't sit next to "Northwind"
- * and look like the same directory. The database's unique index only catches the exact same spelling; a
- * case-insensitive one would fail the upgrade for workspaces named "Alpha" and "alpha". Run it under
- * {@link lockDirectoryNames}.
- */
-const assertDirectoryNameFree = async (
-  tx: TClient,
-  organizationId: string,
-  name: string,
-  exceptDirectoryId?: string
-): Promise<void> => {
-  const clash = await tx.contactDirectory.findFirst({
-    where: {
-      organizationId,
-      name: { equals: name, mode: "insensitive" },
-      ...(exceptDirectoryId ? { id: { not: exceptDirectoryId } } : {}),
-    },
-    select: { id: true },
-  });
-  if (clash) throw new ContactDirectoryNameTakenError();
-};
-
 /**
  * Creates a directory with its default keys (spec decision 25) and adds the picked workspaces to it, all in
- * one transaction. Each must have no directory (decision 3). An active directory always has at least one
- * workspace: the route's schema requires one.
+ * one transaction. Each must have no directory (decision 3). The app's route asks for at least one
+ * workspace; v3 may create a directory with none, as an active directory may be left with none (ADR 0064).
  */
 export const createContactDirectory = async ({
   organizationId,
@@ -298,61 +239,18 @@ export const createContactDirectory = async ({
   });
 };
 
-type TDirectorySnapshot = { name: string; workspaceIds: string[]; isArchived: boolean };
-
-/**
- * Whether the directory ends up archived (ADR 0064). Archiving is always asked for, never implied by a
- * save that leaves no workspaces, and only a directory with no workspaces can be archived. An archived
- * directory gets workspaces only by being unarchived in the same save; unarchiving needs none.
- */
-const getNextArchived = ({
-  wasArchived,
-  isArchived,
-  nextWorkspaceCount,
-  addedCount,
-}: {
-  wasArchived: boolean;
-  isArchived: boolean | undefined;
-  nextWorkspaceCount: number;
-  addedCount: number;
-}): boolean => {
-  if (wasArchived) {
-    if (isArchived === false) return false;
-    if (addedCount > 0) throw new ContactDirectoryArchivedError();
-    return true;
-  }
-  if (isArchived === true) {
-    if (nextWorkspaceCount > 0) throw new ContactDirectoryArchiveHasWorkspacesError();
-    return true;
-  }
-  return false;
-};
-
-/**
- * Pauses the surveys of the given workspaces that their removal cuts off (decision 2): an in-progress one
- * is paused, a scheduled one loses its publish date so it stays paused. One statement, so a survey that
- * completed meanwhile is left alone. Returns the ids it paused, for the audit log.
- */
-const pauseTargetedSurveys = async (tx: TClient, workspaceIds: string[]): Promise<string[]> => {
-  if (workspaceIds.length === 0) return [];
-  const paused = await tx.survey.updateManyAndReturn({
-    where: getTargetedSurveysWhere(workspaceIds),
-    data: { status: "paused", publishOn: null },
-    select: { id: true },
-  });
-  return paused.map(({ id }) => id);
-};
-
 /**
  * Renames a directory, sets its workspaces and archives or unarchives it. `workspaceIds` is the full list:
- * a workspace left out is removed, which only clears its `contactDirectoryId` (decision 1). Its contacts,
- * keys, segments and its surveys' segments all stay, so adding it back restores everything. A workspace
- * added must have no directory (decision 3). `pauseSurveysInWorkspaceIds` names removed workspaces whose
- * targeted surveys are paused in the same transaction; any other id there is ignored.
+ * a workspace left out is removed, which only clears its `contactDirectoryId` (decision 1, ADR 0063). Its
+ * contacts, keys, segments and its surveys' segments all stay, so adding it back restores everything. A
+ * workspace added must have no directory (decision 3). `pauseSurveysInWorkspaceIds` names removed
+ * workspaces whose targeted surveys are paused in the same transaction; any other id there is ignored.
+ * Returns the directory before and after, read under its lock, for the audit log.
  *
- * Runs under the directory's row lock, then the affected workspaces' row locks in id order, so two saves
- * of one directory run one after the other and a workspace can't join two directories at once. Returns
- * the directory before and after, read under its lock, for the audit log.
+ * `expectedUpdatedAt` (ADR 0035) is checked under the directory's lock: a directory whose `updatedAt`
+ * differs throws {@link ContactDirectoryChangedError} before anything is written. Every save that changes
+ * the directory moves its `updatedAt`, a change of its workspaces included, since they are part of the
+ * resource; a save that changes nothing leaves it.
  */
 export const updateContactDirectory = async ({
   organizationId,
@@ -360,7 +258,8 @@ export const updateContactDirectory = async ({
   name,
   workspaceIds,
   isArchived,
-  pauseSurveysInWorkspaceIds = [],
+  pauseSurveysInWorkspaceIds,
+  expectedUpdatedAt,
 }: {
   organizationId: string;
   directoryId: string;
@@ -368,69 +267,17 @@ export const updateContactDirectory = async ({
   workspaceIds?: string[];
   isArchived?: boolean;
   pauseSurveysInWorkspaceIds?: string[];
-}): Promise<{
-  previous: TDirectorySnapshot;
-  next: TDirectorySnapshot & { pausedSurveyIds: string[] };
-}> => {
-  const nameChange = name === undefined ? undefined : normalizeName(name);
-
-  return runDirectoryTransaction(async (tx) => {
-    if (nameChange !== undefined) await lockDirectoryNames(tx, organizationId);
-    const [directory] = await tx.$queryRaw<{ id: string; name: string; isArchived: boolean }[]>`
-      SELECT "id", "name", "isArchived" FROM "ContactDirectory"
-      WHERE "organizationId" = ${organizationId} AND "id" = ${directoryId}
-      FOR UPDATE
-    `;
-    if (!directory) throw new ContactDirectoryNotFoundError();
-
-    const current = await tx.workspace.findMany({
-      where: { contactDirectoryId: directoryId, organizationId },
-      select: { id: true },
-    });
-    const currentIds = current.map(({ id }) => id).sort((a, b) => a.localeCompare(b));
-    const nextIds = workspaceIds ? [...new Set(workspaceIds)].sort((a, b) => a.localeCompare(b)) : currentIds;
-    const adding = nextIds.filter((id) => !currentIds.includes(id));
-    const removing = currentIds.filter((id) => !nextIds.includes(id));
-
-    const nextArchived = getNextArchived({
-      wasArchived: directory.isArchived,
-      isArchived,
-      nextWorkspaceCount: nextIds.length,
-      addedCount: adding.length,
-    });
-
-    const nextName = nameChange ?? directory.name;
-    if (nextName !== directory.name) {
-      await assertDirectoryNameFree(tx, organizationId, nextName, directoryId);
-    }
-
-    const locked = await lockWorkspaces(tx, organizationId, [...adding, ...removing]);
-
-    const pausedSurveyIds = await pauseTargetedSurveys(
-      tx,
-      removing.filter((id) => pauseSurveysInWorkspaceIds.includes(id))
-    );
-    if (removing.length > 0) {
-      await tx.workspace.updateMany({
-        where: { id: { in: removing }, organizationId, contactDirectoryId: directoryId },
-        data: { contactDirectoryId: null },
-      });
-    }
-    await addWorkspacesToDirectory(tx, { organizationId, directoryId, workspaceIds: adding, locked });
-
-    if (nextName !== directory.name || nextArchived !== directory.isArchived) {
-      await tx.contactDirectory.update({
-        where: { id: directoryId },
-        data: { name: nextName, isArchived: nextArchived },
-      });
-    }
-
-    return {
-      previous: { name: directory.name, workspaceIds: currentIds, isArchived: directory.isArchived },
-      next: { name: nextName, workspaceIds: nextIds, isArchived: nextArchived, pausedSurveyIds },
-    };
+  expectedUpdatedAt?: Date;
+}): Promise<TDirectorySave> =>
+  saveContactDirectory({
+    organizationId,
+    directoryId,
+    name,
+    nextWorkspaceIds: (currentIds) => workspaceIds ?? currentIds,
+    isArchived,
+    pauseSurveysInWorkspaceIds,
+    expectedUpdatedAt,
   });
-};
 
 /** The directory a CSV upload in this workspace writes to, with the workspaces that share it, by name. */
 export const getContactDirectoryUploadDestination = async (

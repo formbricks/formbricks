@@ -1,30 +1,37 @@
 import "server-only";
+import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { InvalidInputError } from "@formbricks/types/errors";
-import { requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
-import { assertV3ContactDirectory, assertV3ContactsEnabled } from "@/app/api/v3/lib/contacts-entitlement";
+import { requireV3ContactDirectoryContents } from "@/app/api/v3/lib/contact-directory-contents";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
 import { problemBadRequest, successListResponse } from "@/app/api/v3/lib/response";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
-import { getContactAttributeKeys } from "@/modules/ee/contacts/lib/contact-attribute-keys";
+import { whereAttributeKeysOfDirectory } from "@/modules/ee/contacts/lib/attribute-key-scope";
+import { selectContactAttributeKey } from "@/modules/ee/contacts/lib/contact-attribute-keys";
 import { serializeV3ContactAttributeKey } from "../serializers";
 import { listContactAttributeKeysPage } from "./list";
 import { parseV3ContactAttributeKeysListQuery } from "./parse-v3-contact-attribute-keys-list-query";
 
 type TListV3ContactAttributeKeysParams = {
+  contactDirectoryId: string;
   searchParams: URLSearchParams;
   authentication: TV3Authentication;
   requestId: string;
   instance: string;
 };
 
+/**
+ * `GET /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys`: the directory's keys,
+ * searched, filtered, sorted and paged. Read on any workspace linked to the directory.
+ */
 export async function listV3ContactAttributeKeys({
+  contactDirectoryId,
   searchParams,
   authentication,
   requestId,
   instance,
 }: TListV3ContactAttributeKeysParams): Promise<Response> {
-  const log = logger.withContext({ requestId });
+  const log = logger.withContext({ requestId, contactDirectoryId });
 
   try {
     const query = parseV3ContactAttributeKeysListQuery(searchParams);
@@ -36,26 +43,25 @@ export async function listV3ContactAttributeKeys({
       });
     }
 
-    const authResult = await requireV3WorkspaceAccess(
+    // Contact attribute keys belong to the enterprise Contacts feature: the gate checks the licence
+    // after authorization, as the UI and management API do.
+    const access = await requireV3ContactDirectoryContents(
       authentication,
-      query.workspaceId,
+      contactDirectoryId,
       "read",
       requestId,
       instance
     );
-    if (authResult instanceof Response) return authResult;
+    if (access instanceof Response) return access;
 
-    // Contact attribute keys belong to the enterprise Contacts feature — gate the list the same way
-    // the UI and management API do, so an unentitled organization can't enumerate them through v3.
-    const denied = await assertV3ContactsEnabled(authResult.organizationId, requestId, instance);
-    if (denied) return denied;
-    const directory = await assertV3ContactDirectory(authResult.workspaceId, requestId, instance);
-    if (directory instanceof Response) return directory;
-
-    const keys = await getContactAttributeKeys(authResult.workspaceId);
+    // A directory's keys are a bounded reference set, filtered and paged in memory (`list.ts`).
+    const keys = await prisma.contactAttributeKey.findMany({
+      where: whereAttributeKeysOfDirectory(access.contactDirectoryId),
+      select: selectContactAttributeKey,
+    });
     const { page, nextCursor, totalCount } = listContactAttributeKeysPage(
       keys,
-      authResult.workspaceId,
+      access.contactDirectoryId,
       query
     );
 

@@ -91,10 +91,6 @@ export const getRemoveBrandingPermission = async (organizationId: string): Promi
   return getFeaturePermission(organizationId, "removeBranding");
 };
 
-export const getWhiteLabelPermission = async (organizationId: string): Promise<boolean> => {
-  return getFeaturePermission(organizationId, "whitelabel");
-};
-
 export const getBiggerUploadFileSizePermission = async (organizationId: string): Promise<boolean> => {
   const entitlementsContext = await getOrganizationEntitlementsContext(organizationId);
 

@@ -13,6 +13,8 @@ The link can stand in an email body in two ways. Inserted with @, it is sent as 
 
 > Update: an email that is not fixed may also take a Response completed run's `response.responseLink` as a link's whole target, or insert it with @ as a clickable address. The server builds that link from the app's address, and the runner sends the one it built, never a survey field of the same name, so a respondent can't choose where it leads. A fixed email still takes invite links only. Its subject may insert Variables, filled in as plain text; a fixed email's subject still inserts nothing.
 
+> Update (10 Dec 2026, Brand Kits for Emails): a fixed email may also link to a web address the author typed, as a link or a button. That address is fixed text, like the rest of the body, so whoever calls a Webhook Secret URL still picks neither where the link leads nor its wording. The server never refused it; only the body's link button left it out. A link whose target is a Variable still takes an invite link only.
+
 ## Considered Options
 
 - **The email stays fully fixed**: no new rule, but a workflow with a Webhook trigger could email no survey link at all.

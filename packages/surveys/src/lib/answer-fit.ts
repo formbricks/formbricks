@@ -17,7 +17,7 @@ type TLabelled = { id: string; label?: TI18nString };
 /** The slice of a question this module reads. */
 export interface TFitElement {
   id: string;
-  type: string;
+  type: TSurveyElementTypeEnum;
   required?: boolean;
   range?: number;
   allowMulti?: boolean;

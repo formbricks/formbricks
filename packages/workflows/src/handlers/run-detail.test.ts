@@ -155,6 +155,34 @@ describe("describeWorkflowRunSteps", () => {
       kind: "send_email",
       recipient: "ana@example.com",
       subject: "Welcome",
+      // Recorded before the step kept its brand kit (ENG-7915).
+      brandKit: null,
+    });
+  });
+
+  test("shows the brand kit an email was sent in, as it was named then (ENG-7915)", () => {
+    const [step] = describeWorkflowRunSteps(
+      [
+        log({
+          stepId: "mail",
+          stepType: "send_email",
+          input: { to: "#recall:payload.email#", subject: "Welcome" },
+          output: {
+            messageId: "<x@y>",
+            provider: "smtp",
+            recipient: "ana@example.com",
+            brandKit: { id: "clkit0000000000000000001", name: "Retail Banking" },
+          },
+        }),
+      ],
+      undefined
+    );
+
+    expect(ZWorkflowRunStep.parse(step).detail).toEqual({
+      kind: "send_email",
+      recipient: "ana@example.com",
+      subject: "Welcome",
+      brandKit: { id: "clkit0000000000000000001", name: "Retail Banking" },
     });
   });
 

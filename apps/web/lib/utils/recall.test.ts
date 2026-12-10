@@ -8,9 +8,7 @@ import {
   createRecallTokenPattern,
   extractCompleteRecallIds,
   extractFallbackValue,
-  extractId,
   extractIds,
-  extractRecallInfo,
   fallbacks,
   findRecallInfoById,
   getElementsWithEmptyFallbackValue,
@@ -21,6 +19,7 @@ import {
   recallToHeadline,
   replaceHeadlineRecall,
   replaceRecallInfoWithUnderline,
+  replaceRecallTokens,
 } from "./recall";
 
 // Mock dependencies
@@ -67,26 +66,6 @@ const embeddedField = (
 });
 
 describe("recall utility functions", () => {
-  describe("extractId", () => {
-    test("extracts ID correctly from a string with recall pattern", () => {
-      const text = "This is a #recall:question123 example";
-      const result = extractId(text);
-      expect(result).toBe("question123");
-    });
-
-    test("returns null when no ID is found", () => {
-      const text = "This has no recall pattern";
-      const result = extractId(text);
-      expect(result).toBeNull();
-    });
-
-    test("returns null for malformed recall pattern", () => {
-      const text = "This is a #recall: malformed pattern";
-      const result = extractId(text);
-      expect(result).toBeNull();
-    });
-  });
-
   describe("extractIds", () => {
     test("extracts multiple IDs from a string with multiple recall patterns", () => {
       const text = "This has #recall:id1 and #recall:id2 and #recall:id3";
@@ -117,6 +96,24 @@ describe("recall utility functions", () => {
         "#recall:payload.customer.tier/fallback:#",
       ]);
       expect(text.split(pattern)).toEqual(["Hi ", " from ", " #recall:open"]);
+    });
+  });
+
+  describe("replaceRecallTokens", () => {
+    test("hands the replacer the id, the fallback and the token as written", () => {
+      expect(
+        replaceRecallTokens("Hi #recall:q1/fallback:there# and #recall:open", (id, fallback, token) => {
+          return `<${id}|${fallback}|${token}>`;
+        })
+      ).toBe("Hi <q1|there|#recall:q1/fallback:there#> and #recall:open");
+    });
+
+    test("does not rescan what it inserted, so a later token completes nothing", () => {
+      // One pass: the `#recall:b/fallback:y#` is matched first, and the `___` it becomes does not turn
+      // the text around it into a complete token.
+      expect(replaceRecallTokens("#recall:a#recall:b/fallback:y#/fallback:z#", () => "___")).toBe(
+        "#recall:a___/fallback:z#"
+      );
     });
   });
 
@@ -161,35 +158,13 @@ describe("recall utility functions", () => {
     });
   });
 
-  describe("extractRecallInfo", () => {
-    test("extracts complete recall info from text", () => {
-      const text = "This is #recall:id1/fallback:default# text";
-      const result = extractRecallInfo(text);
-      expect(result).toBe("#recall:id1/fallback:default#");
-    });
-
-    test("returns null when no recall info is found", () => {
-      const text = "This has no recall info";
-      const result = extractRecallInfo(text);
-      expect(result).toBeNull();
-    });
-
-    test("extracts recall info for a specific ID when provided", () => {
-      const text = "This has #recall:id1/fallback:default1# and #recall:id2/fallback:default2#";
-      const result = extractRecallInfo(text, "id2");
-      expect(result).toBe("#recall:id2/fallback:default2#");
-    });
-  });
-
   describe("workflow Variable paths (ENG-7165)", () => {
     const text =
       "Hi #recall:payload.customer.name/fallback:there# from #recall:steps.http-1.body.id/fallback:#";
 
     test("a token holding a payload, steps or response path is one recall id", () => {
-      expect(extractId(text)).toBe("payload.customer.name");
       expect(extractIds(text)).toEqual(["payload.customer.name", "steps.http-1.body.id"]);
       expect(extractCompleteRecallIds(text)).toEqual(["payload.customer.name", "steps.http-1.body.id"]);
-      expect(extractRecallInfo(text)).toBe("#recall:payload.customer.name/fallback:there#");
       expect(getFallbackValues(text)).toEqual({
         "payload.customer.name": "there",
         "steps.http-1.body.id": "",
@@ -203,9 +178,9 @@ describe("recall utility functions", () => {
     });
 
     test("other dotted ids are not paths, so survey recall reads them as before", () => {
-      expect(extractId("#recall:q1.x/fallback:a#")).toBe("q1");
-      expect(extractRecallInfo("#recall:q1.x/fallback:a#")).toBeNull();
-      expect(extractId("#recall:payload/fallback:a#")).toBe("payload");
+      expect(extractIds("#recall:q1.x/fallback:a#")).toEqual(["q1"]);
+      expect(extractCompleteRecallIds("#recall:q1.x/fallback:a#")).toEqual([]);
+      expect(extractIds("#recall:payload/fallback:a#")).toEqual(["payload"]);
     });
 
     test("parseRecallInfo uses the fallback for a path, since a response has no such answer", () => {
@@ -300,6 +275,97 @@ describe("recall utility functions", () => {
       const result = recallToHeadline(headline, survey, false, "en");
       expect(result.en).toBe("This is @Inner with @outer");
     });
+
+    // ENG-7858: a recalled question whose own headline holds an incomplete token (`#recall:` with no
+    // `<id>/fallback:<x>#` tail, e.g. a token broken by one keystroke). Before the fix the call never
+    // returned.
+    describe("a recalled headline whose text could read as a token (ENG-7858)", () => {
+      const surveyWith = (recalledHeadline: string) =>
+        ({
+          id: "test-survey",
+          blocks: [
+            {
+              id: "b1",
+              elements: [
+                { id: "aaa", headline: { en: "Hi #recall:bbb/fallback:x# there" } },
+                { id: "bbb", headline: { en: recalledHeadline } },
+              ],
+            },
+          ],
+          hiddenFields: { fieldIds: [] },
+          variables: [],
+        }) as unknown as Parameters<typeof recallToHeadline>[1];
+      const headline = { en: "Hi #recall:bbb/fallback:x# there" };
+
+      test.each([
+        ["a bare token", "Name #recall:", "Hi @Name #recall: there"],
+        ["a token with no fallback tail", "Name #recall:ccc", "Hi @Name #recall:ccc there"],
+        [
+          "a token with an unclosed fallback",
+          "Name #recall:ccc/fallback:x",
+          "Hi @Name #recall:ccc/fallback:x there",
+        ],
+      ])("returns, leaving %s as typed", (_label, recalledHeadline, expected) => {
+        expect(recallToHeadline(headline, surveyWith(recalledHeadline), false, "en").en).toBe(expected);
+      });
+
+      test("blanks the complete tokens and leaves the incomplete one, with a slash too", () => {
+        const survey = surveyWith("A #recall:ccc/fallback:y# B #recall:");
+
+        expect(recallToHeadline(headline, survey, false, "en").en).toBe("Hi @A ___ B #recall: there");
+        expect(recallToHeadline(headline, survey, true, "en").en).toBe("Hi /A ___ B #recall:\\ there");
+      });
+
+      test("control: a recalled headline with a complete nested token still blanks it", () => {
+        const survey = surveyWith("Name #recall:ccc/fallback:y#");
+
+        expect(recallToHeadline(headline, survey, false, "en").en).toBe("Hi @Name ___ there");
+      });
+
+      // An unclosed fallback in the label must not pair with a `#` later in the headline and swallow
+      // the text, and the recall after it, up to there.
+      test("leaves an unclosed fallback as typed when the headline has a later #", () => {
+        const survey = {
+          id: "test-survey",
+          blocks: [
+            {
+              id: "b1",
+              elements: [
+                { id: "bbb", headline: { en: "Name #recall:ccc/fallback:y" } },
+                { id: "ddd", headline: { en: "Email" } },
+              ],
+            },
+          ],
+        } as unknown as Parameters<typeof recallToHeadline>[1];
+        const text = "Hi #recall:bbb/fallback:x# and #recall:ddd/fallback:q# end";
+
+        expect(recallToHeadline({ en: text }, survey, false, "en").en).toBe(
+          "Hi @Name #recall:ccc/fallback:y and @Email end"
+        );
+      });
+
+      // What is inserted is never scanned again. A rescan would pair this label's unclosed tail with
+      // each `#` that follows, one full pass per `#`.
+      test("does not rescan an inserted label", () => {
+        const survey = surveyWith("Name #recall:bbb/fallback:");
+        const tail = "#".repeat(50_000);
+
+        expect(recallToHeadline({ en: `#recall:bbb/fallback:x#${tail}` }, survey, false, "en").en).toBe(
+          `@Name #recall:bbb/fallback:${tail}`
+        );
+      });
+
+      // A replacement string reads `$&`, `` $` ``, `$'` and `$$` as patterns: `$&` put the token back
+      // for the loop to find again, the others rendered the wrong text. A label goes in as written.
+      test.each(["$&", "Cost $& total", "a $` b", "a $' b", "$$"])(
+        "inserts a recalled headline of %s literally",
+        (recalledHeadline) => {
+          expect(recallToHeadline(headline, surveyWith(recalledHeadline), false, "en").en).toBe(
+            `Hi @${recalledHeadline} there`
+          );
+        }
+      );
+    });
   });
 
   describe("replaceRecallInfoWithUnderline", () => {
@@ -319,6 +385,31 @@ describe("recall utility functions", () => {
       const text = "This has no recall info";
       const result = replaceRecallInfoWithUnderline(text);
       expect(result).toBe(text);
+    });
+
+    // ENG-7858: before the fix the call never returned when a token did not complete.
+    test.each([
+      ["a bare token", "Name #recall:", "Name #recall:"],
+      ["a token with no fallback tail", "Name #recall:abc", "Name #recall:abc"],
+      [
+        "a complete token before an incomplete one",
+        "A #recall:id1/fallback:v# B #recall:",
+        "A ___ B #recall:",
+      ],
+      [
+        "an incomplete token before a complete one",
+        "A #recall: B #recall:id1/fallback:v#",
+        "A #recall: B ___",
+      ],
+    ])("returns for %s, blanking only the complete tokens", (_label, text, expected) => {
+      expect(replaceRecallInfoWithUnderline(text)).toBe(expected);
+    });
+
+    // One pass: a `___` that completes a token with the text around it is not blanked again.
+    test("does not rescan what it inserted", () => {
+      expect(replaceRecallInfoWithUnderline("#recall:a#recall:b/fallback:y#/fallback:z#")).toBe(
+        "#recall:a___/fallback:z#"
+      );
     });
   });
 
@@ -392,6 +483,30 @@ describe("recall utility functions", () => {
       expect(result).not.toBe(survey); // Should be a clone
       expect(result.blocks[0].elements[0].headline).not.toEqual(survey.blocks[0].elements[0].headline);
       expect(result.blocks[0].elements[1].headline).not.toEqual(survey.blocks[0].elements[1].headline);
+    });
+
+    // ENG-7858: the whole-survey pass. Before the fix it never returned.
+    test("returns for a survey whose recalled headline holds an incomplete token", () => {
+      const survey = {
+        blocks: [
+          {
+            id: "b1",
+            elements: [
+              { id: "aaa", headline: { en: "Hi #recall:bbb/fallback:x# there" } },
+              { id: "bbb", headline: { en: "Name #recall:" } },
+            ],
+          },
+        ],
+        hiddenFields: { fieldIds: [] },
+        variables: [],
+      } as unknown as TSurvey;
+
+      const result = replaceHeadlineRecall(survey, "en");
+
+      expect(result.blocks[0].elements.map((element) => element.headline.en)).toEqual([
+        "Hi @Name #recall: there",
+        "Name #recall:",
+      ]);
     });
   });
 
@@ -478,6 +593,50 @@ describe("recall utility functions", () => {
       const intact = "Hi #recall:q1/fallback:there# welcome";
       expect(recallToHeadline({ en: intact }, survey, false, "en").en).toBe("Hi @Name welcome");
       expect(getRecallItems(intact, survey, "en")).toHaveLength(1);
+    });
+
+    // ENG-7858: the label of a recalled headline that holds an incomplete token is built by
+    // `replaceRecallInfoWithUnderline`, which never returned before the fix.
+    test("labels a recalled headline that holds an incomplete token, leaving it as typed", () => {
+      const survey: TSurvey = {
+        blocks: [{ id: "b1", elements: [{ id: "q1", headline: { en: "Name #recall:" } }] }],
+        hiddenFields: { fieldIds: [] },
+        variables: [],
+      } as unknown as TSurvey;
+      const text = "Hi #recall:q1/fallback:there# welcome";
+
+      expect(getRecallItems(text, survey, "en")).toEqual([
+        { id: "q1", label: "Name #recall:", type: "element" },
+      ]);
+      // The rendered text carries `@` and the same label, so the editor keeps the item.
+      expect(recallToHeadline({ en: text }, survey, false, "en").en).toBe("Hi @Name #recall: welcome");
+    });
+
+    // ENG-7858: `___` inserted where an incomplete token stood can complete it (`#recall:a` + `___` +
+    // `/fallback:z#`). The one-pass label keeps that text as typed, and the editor's chip has to be
+    // built from the label as resolved: parsing it again would look up an id (`a___`) nobody declared
+    // and drop the chip.
+    test("keeps the label as printed when blanking a nested token makes it token-shaped", () => {
+      const survey: TSurvey = {
+        blocks: [
+          {
+            id: "b1",
+            elements: [
+              { id: "a", headline: { en: "First" } },
+              { id: "b", headline: { en: "Second" } },
+              { id: "q1", headline: { en: "#recall:a#recall:b/fallback:y#/fallback:z#" } },
+            ],
+          },
+        ],
+        hiddenFields: { fieldIds: [] },
+        variables: [],
+      } as unknown as TSurvey;
+      const text = "Hi #recall:q1/fallback:there#";
+
+      const [item] = getRecallItems(text, survey, "en");
+      expect(item.label).toBe("#recall:a___/fallback:z#");
+      // The editor prints `@` and exactly this label, so its chip lines up with the rendered text.
+      expect(recallToHeadline({ en: text }, survey, false, "en").en).toBe(`Hi @${item.label}`);
     });
 
     test("ignores a token that has lost its fallback tail but keeps a later complete one", () => {
@@ -701,6 +860,15 @@ describe("recall utility functions", () => {
   });
 
   describe("headlineToRecall", () => {
+    // A replacement string would read `$&` in the fallback as the matched `@Label`.
+    test("stores a fallback holding $ patterns as typed", () => {
+      const recallItems: TSurveyRecallItem[] = [{ id: "q1", label: "Name", type: "element" }];
+
+      expect(headlineToRecall("Hi @Name", recallItems, { q1: "$& $$" })).toBe(
+        "Hi #recall:q1/fallback:$& $$#"
+      );
+    });
+
     test("transforms headlines to recall info", () => {
       const text = "What do you think of @Product?";
       const recallItems: TSurveyRecallItem[] = [{ id: "product", label: "Product", type: "element" }];
@@ -731,6 +899,35 @@ describe("recall utility functions", () => {
   });
 
   describe("parseRecallInfo", () => {
+    // ENG-7933: an answer is data, inserted as typed and never read as a token. Before the fix an answer
+    // that recalled its own question was substituted forever. The case that fails fast comes first: a
+    // regression of the others hangs the file instead of failing.
+    test.each([
+      [
+        "recalls another answer",
+        { q1: "#recall:q2/fallback:#", q2: "secret" },
+        "Thanks #recall:q2/fallback:#!",
+      ],
+      ["recalls its own question", { q1: "#recall:q1/fallback:#" }, "Thanks #recall:q1/fallback:#!"],
+      [
+        "holds the same token twice",
+        { q1: "#recall:q1/fallback:##recall:q1/fallback:#" },
+        "Thanks #recall:q1/fallback:##recall:q1/fallback:#!",
+      ],
+    ])("inserts an answer that %s as typed", (_label, responseData, expected) => {
+      expect(parseRecallInfo("Thanks #recall:q1/fallback:there#!", responseData)).toBe(expected);
+    });
+
+    test("inserts a token-shaped answer as typed with a slash and escaped", () => {
+      const text = "Thanks #recall:q1/fallback:there#!";
+      const responseData = { q1: "#recall:q1/fallback:#" };
+
+      expect(parseRecallInfo(text, responseData, undefined, true)).toBe("Thanks #/#recall:q1/fallback:#\\#!");
+      expect(
+        parseRecallInfo(text, { q1: "<b>#recall:q1/fallback:#</b>" }, {}, false, "en-US", undefined, true)
+      ).toBe("Thanks &lt;b&gt;#recall:q1/fallback:#&lt;/b&gt;!");
+    });
+
     test("replaces recall info with response data", () => {
       const text = "Your answer was #recall:q1/fallback:not-provided#";
       const responseData: TResponseData = {

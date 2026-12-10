@@ -102,46 +102,80 @@ export const BRAND_KIT_RELATIONS = {
  */
 export const TEAM_DASHBOARD_LIMITED_RELATION = "dashboard_limited";
 
-/**
- * An API key's organization-level access rights.
- *
- * Unlike the role ladders these two flags are independent: a key may hold both, either, or neither.
- */
-export type TOrganizationAccessSnapshot = Readonly<{
+/** One organization-level access group of an API key: two independent flags, read and write. */
+export type TOrganizationAccessFlagsSnapshot = Readonly<{
   read: boolean;
   write: boolean;
 }>;
 
+/** The organization-level access groups an API key can hold (`ApiKey.organizationAccess`). */
+export type TOrganizationAccessGroup = "accessControl" | "contactDirectories";
+
 /**
- * `ApiKey.organizationAccess.accessControl.{read,write}` → `organization#<relation>@api_key`.
+ * An API key's organization-level access rights.
+ *
+ * Unlike the role ladders these flags are independent: a key may hold any combination of them.
+ */
+export type TOrganizationAccessSnapshot = Readonly<
+  Record<TOrganizationAccessGroup, TOrganizationAccessFlagsSnapshot>
+>;
+
+/**
+ * `ApiKey.organizationAccess.<group>.{read,write}` → `organization#<relation>@api_key`.
  *
  * Note the inverted direction relative to the workspace relations: the organization is the resource
- * and the API key is the subject.
+ * and the API key is the subject. `contactDirectories` gates the organization's contact directories
+ * themselves (ADR 0096), never their contacts.
  */
 export const ORGANIZATION_ACCESS_RELATIONS = {
-  read: "api_key_reader",
-  write: "api_key_writer",
-} as const satisfies Record<keyof TOrganizationAccessSnapshot, string>;
+  accessControl: { read: "api_key_reader", write: "api_key_writer" },
+  contactDirectories: {
+    read: "api_key_contact_directory_reader",
+    write: "api_key_contact_directory_writer",
+  },
+} as const satisfies Record<TOrganizationAccessGroup, Record<keyof TOrganizationAccessFlagsSnapshot, string>>;
+
+const ORGANIZATION_ACCESS_GROUPS = Object.keys(ORGANIZATION_ACCESS_RELATIONS) as TOrganizationAccessGroup[];
+const ORGANIZATION_ACCESS_LEVELS = ["read", "write"] as const;
+
+/** Every `organization#…@api_key` relation the API-key projector owns. */
+export const ORGANIZATION_ACCESS_RELATION_NAMES: ReadonlyArray<string> = ORGANIZATION_ACCESS_GROUPS.flatMap(
+  (group) => ORGANIZATION_ACCESS_LEVELS.map((level) => ORGANIZATION_ACCESS_RELATIONS[group][level])
+);
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+const normalizeFlags = (value: unknown): TOrganizationAccessFlagsSnapshot =>
+  isRecord(value)
+    ? { read: value.read === true, write: value.write === true }
+    : { read: false, write: false };
 
 /**
  * Read an API key's organization access out of its untyped JSON column.
  *
  * Strictly `=== true`, so a missing, malformed, or non-boolean value denies — matching the current
- * evaluator rather than guessing at intent.
+ * evaluator rather than guessing at intent. A key minted before a group existed has no entry for it,
+ * which reads as no access.
  */
 export const normalizeOrganizationAccess = (value: unknown): TOrganizationAccessSnapshot => {
-  if (!isRecord(value) || !isRecord(value.accessControl)) {
-    return { read: false, write: false };
-  }
-
+  const access = isRecord(value) ? value : {};
   return {
-    read: value.accessControl.read === true,
-    write: value.accessControl.write === true,
+    accessControl: normalizeFlags(access.accessControl),
+    contactDirectories: normalizeFlags(access.contactDirectories),
   };
 };
+
+/** Each organization access relation, in a fixed order, with whether the key holds it. */
+export const listOrganizationAccessRelations = (
+  access: TOrganizationAccessSnapshot
+): ReadonlyArray<Readonly<{ relation: string; granted: boolean }>> =>
+  ORGANIZATION_ACCESS_GROUPS.flatMap((group) =>
+    ORGANIZATION_ACCESS_LEVELS.map((level) => ({
+      relation: ORGANIZATION_ACCESS_RELATIONS[group][level],
+      granted: access[group][level],
+    }))
+  );
 
 /**
  * An MCP grant's organization & workspace access (ENG-7153, ADR-0042): `organization#mcp_grant@mcp_grant`

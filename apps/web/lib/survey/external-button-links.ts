@@ -1,4 +1,5 @@
 import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import type { TSurveyEnding } from "@formbricks/types/surveys/types";
 import { isDefaultEndingCardButtonLink } from "@/lib/survey/default-ending-card";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
@@ -42,10 +43,10 @@ export const addsExternalCtaUrl = (
   const oldElements = oldSurvey?.blocks ? getElementsFromBlocks(oldSurvey.blocks) : [];
 
   return newElements.some((newElement) => {
-    if (newElement.type !== "cta" || !newElement.buttonExternal) return false;
+    if (newElement.type !== TSurveyElementTypeEnum.CTA || !newElement.buttonExternal) return false;
     const oldElement = oldElements.find((e) => e.id === newElement.id);
     return (
-      oldElement?.type !== "cta" ||
+      oldElement?.type !== TSurveyElementTypeEnum.CTA ||
       !oldElement.buttonExternal ||
       oldElement.buttonUrl !== newElement.buttonUrl
     );

@@ -16,6 +16,8 @@ export const getChoiceTypeSwitchUpdate = (
   card: { type: string; choices?: unknown },
   type: TSurveyElementTypeEnum
 ) => {
-  if (card.type === type || !CHOICE_TYPES.has(card.type) || !CHOICE_TYPES.has(type)) return null;
+  // A card can also be an ending, so its type is a plain string and is matched against the member's value.
+  const newType: string = type;
+  if (card.type === newType || !CHOICE_TYPES.has(card.type) || !CHOICE_TYPES.has(newType)) return null;
   return { choices: card.choices, type, logic: undefined, validation: undefined };
 };

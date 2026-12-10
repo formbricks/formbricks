@@ -40,3 +40,17 @@ export const WORKFLOW_HTTP_RUN_LIMITS = {
   /** Request and response body bytes run detail and samples keep. */
   loggedBodyBytes: 64 * 1024,
 } as const;
+
+/**
+ * What a Send email step's Preview may take besides the step itself (ENG-7915): the editor's names for the
+ * Variables in its subject and body, which only become placeholder text. A body names each Variable once;
+ * far above what a person writes, low enough to bound the lookups. Over a limit, the request answers 400.
+ */
+export const WORKFLOW_EMAIL_PREVIEW_LIMITS = {
+  /** Variable names sent with one preview. */
+  maxLabels: 500,
+  /** Characters of one Variable's name. */
+  maxLabelLength: 200,
+  /** Characters of one Variable's token id. */
+  maxTokenIdLength: 512,
+} as const;

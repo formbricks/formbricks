@@ -72,6 +72,9 @@ Changes on `main` that need an action when you upgrade are listed here until the
   [6.3: Envoy rate-limit backend: Bitnami Redis to Valkey](/self-hosting/upgrade/versions/envoy-valkey).
 - <span id="session-cookie-writes-need-the-formbricks-app-action-required-only-for-scripts-using-a-session-cookie" />[Unreleased: Session-cookie writes need the Formbricks app](/self-hosting/upgrade/versions/session-cookie-writes)
 - <span id="mcp-access-per-organization-and-workspace" />[Unreleased: MCP access per organization and workspace](/self-hosting/upgrade/versions/mcp-access)
+- [Unreleased: Contact directories](/self-hosting/upgrade/versions/contact-directories). Scripts that create a
+  workspace and then use contacts must give it a contact directory first. The API v3 contact and segment reads
+  moved under the contact directory, and survey `targeting` can be a `segmentId`.
 - <span id="dashboard-access-control" />**Dashboard access control needs a maintenance window.** The permission schema changes,
   and there is no rolling upgrade. Stop every writer, run the database migrations, run
   `formbricks-authzed upgrade prepare` with `--expected-current-digest`, then start the new version and run

@@ -25,6 +25,8 @@ programming or UI concepts, and no implementation details.
 
 **Category** — A group of permissions shown as one expandable row, such as Surveys (Surveys, Creatives, Survey styling). _Avoid_: area, permission group.
 
+**Audience** — The category for contacts, their attribute keys, segments and action classes. It names only this category, never a contact directory. _Avoid_: contacts (for the category).
+
 **Preset** — A one-click setting for every permission at once: Read-only, Select all (the highest level each permission offers) or Deselect all. _Avoid_: shortcut, template.
 
 **Scope** — The OAuth string an MCP client requests, such as `surveys:write`. It caps what a grant can give that client; it is not the grant itself. _Avoid_ (in UI copy): scope, for anything the user picks.
@@ -211,11 +213,17 @@ programming or UI concepts, and no implementation details.
 
 ## Brand kits
 
-**Brand kit** — An organization-level look for surveys: a theme, a logo, custom CSS, a favicon and a link preview image, with an "Allow survey-level styling" lock. It is available in all workspaces or in selected ones, and every survey uses exactly one. _Avoid_: theme, look & feel, workspace styling, brand.
+**Brand kit** — An organization-level look for surveys and respondent emails: a theme, a logo, custom CSS, a favicon, a link preview image and an email style, with an "Allow survey-level styling" lock. It is available in all workspaces or in selected ones; every survey and every Send email step uses exactly one. _Avoid_: theme, look & feel, workspace styling, brand.
 
-**Workspace default kit** — The brand kit a workspace's new surveys start with. Changing it does not move existing surveys. _Avoid_: workspace theme, workspace kit.
+**Workspace default kit** — The brand kit a workspace's new surveys and new Send email steps start with. Changing it does not move existing surveys or steps. _Avoid_: workspace theme, workspace kit.
 
 **Organization default kit** — The brand kit a new workspace starts with as its Workspace default kit. An organization has at most one; without one, a new workspace gets a fresh kit. _Avoid_: global kit, main kit.
+
+**Email style** — The part of a brand kit that sets how respondent emails look: a logo, six colors (Buttons and links, Button text, Card background, Card text, Canvas background, Canvas text), an email-safe font and footer text. Each field but the font and the footer text follows the kit's survey style until an owner sets it. _Avoid_: email theme, email template, email branding.
+
+**Respondent email** — An email sent to someone who answers or is invited to answer a survey: a workflow's Send email, a follow-up and the verification email of a link survey. It wears its brand kit's email style. _Avoid_: customer email, survey email.
+
+**Team email** — An email sent to an organization's members about their work: member invites, invite accepted, response notifications, export notices, retention notices and the survey embed preview email, which goes to the member who asked for it. It shows the organization default kit's email logo and otherwise keeps the Formbricks look. Sign-in and account emails are neither team nor respondent emails. _Avoid_: internal email, notification email.
 
 **Survey-level styling** — A survey's own styling, logo and custom CSS, turned on with "Use custom styling for this survey". It applies only while the survey's brand kit allows it; a locked kit ignores it but keeps it. _Avoid_: survey theme, style overwrite, override styling.
 

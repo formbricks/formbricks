@@ -297,6 +297,8 @@ describe("authenticateMcpRequest", () => {
           "feedbackRecords:write",
           "responses:write",
           "dashboards:write",
+          "audience:write",
+          "organization:write",
         ].sort()
       );
     }
@@ -331,6 +333,34 @@ describe("authenticateMcpRequest", () => {
         ].sort()
       );
     }
+  });
+
+  test("grants the write scopes to a key whose only write is Contact directories (ENG-7746)", async () => {
+    vi.mocked(authenticateApiKeyFromHeaders).mockResolvedValue({
+      ...apiKeyAuth,
+      organizationAccess: {
+        accessControl: { read: false, write: false },
+        contactDirectories: { read: true, write: true },
+      },
+      workspacePermissions: [],
+    });
+
+    const result = await authenticateMcpRequest(
+      createRequest("http://localhost/api/mcp", { "x-api-key": "fbk_test" })
+    );
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.authInfo.scopes).toEqual(
+        expect.arrayContaining(["organization:read", "organization:write"])
+      );
+    }
+    // The real authenticator refuses a key with no workspace permission unless the caller opts in,
+    // and only admits one that held no workspace grant at all.
+    expect(authenticateApiKeyFromHeaders).toHaveBeenCalledWith(expect.anything(), {
+      allowOrganizationOnlyApiKey: true,
+      requireNoWorkspaceGrants: true,
+    });
   });
 
   test("returns 429 when rate limited", async () => {
@@ -783,7 +813,7 @@ describe("authenticateMcpRequest", () => {
       // added, the baseline auth gate has been widened and MCP is accepting a token that grants no
       // resource access.
       expect(result.response.headers.get("WWW-Authenticate")).toContain(
-        'scope="surveys:read surveys:write workflows:read workflows:write feedbackRecords:read feedbackRecords:write responses:read responses:write dashboards:read dashboards:write audience:read organization:read"'
+        'scope="surveys:read surveys:write workflows:read workflows:write feedbackRecords:read feedbackRecords:write responses:read responses:write dashboards:read dashboards:write audience:read audience:write organization:read organization:write"'
       );
     }
     expect(applyRateLimit).not.toHaveBeenCalled();

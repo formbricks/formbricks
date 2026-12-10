@@ -1,9 +1,9 @@
 import { z } from "zod";
+import type { TResolvedEmailStyle } from "@formbricks/email";
 import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
 import { Result, err } from "@formbricks/types/error-handlers";
 import { ValidationError } from "@formbricks/types/errors";
-import { TOrganization } from "@formbricks/types/organizations";
 import { TResponse } from "@formbricks/types/responses";
 import { TSurveyFollowUp } from "@formbricks/types/surveys/follow-up";
 import { TSurvey } from "@formbricks/types/surveys/types";
@@ -13,9 +13,9 @@ import { getResponse } from "@/lib/response/service";
 import { getSurvey } from "@/lib/survey/service";
 import { normalizeEmailForComparison } from "@/lib/utils/email";
 import { validateInputs } from "@/lib/utils/validate";
+import { getSurveyEmailStyle } from "@/modules/brand-kits/lib/survey-email-style";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
-import { getEmailLogo } from "@/modules/ee/whitelabel/email-customization/lib/email-logo";
 import { getOrganizationMemberEmails, resolveEmailActorUserId } from "@/modules/email/lib/email-actor";
 import { sendFollowUpEmail } from "@/modules/survey/follow-ups/lib/email";
 import { getSurveyFollowUpsPermission } from "@/modules/survey/follow-ups/lib/utils";
@@ -25,7 +25,7 @@ const evaluateFollowUp = async (
   followUp: TSurveyFollowUp,
   survey: TSurvey,
   response: TResponse,
-  organization: TOrganization,
+  emailStyle: TResolvedEmailStyle,
   rateLimit: { organizationId: string; actorUserId: string | null },
   organizationMemberEmails: ReadonlySet<string>,
   locale?: TUserLocale
@@ -34,8 +34,6 @@ const evaluateFollowUp = async (
     const { properties } = followUp.action;
     const { to, replyTo } = properties;
     const toValueFromResponse = response.data[to];
-    const logoUrl = organization.whitelabel?.logoUrl ?? "";
-    const { hideLogo } = getEmailLogo(organization.whitelabel);
 
     // Check if 'to' is a direct email address (team member or user email)
     const parsedEmailTo = z.email().safeParse(to);
@@ -50,8 +48,7 @@ const evaluateFollowUp = async (
         attachResponseData: properties.attachResponseData,
         includeVariables: properties.includeVariables,
         includeHiddenFields: properties.includeHiddenFields,
-        logoUrl,
-        hideLogo,
+        emailStyle,
         locale,
         // The author can type any address, so only a member's counts as the organization's own mail.
         rateLimit: {
@@ -84,8 +81,7 @@ const evaluateFollowUp = async (
           followUp,
           to: parsedResult.data,
           replyTo,
-          logoUrl,
-          hideLogo,
+          emailStyle,
           survey,
           response,
           attachResponseData: properties.attachResponseData,
@@ -122,8 +118,7 @@ const evaluateFollowUp = async (
           followUp,
           to: parsedResult.data,
           replyTo,
-          logoUrl,
-          hideLogo,
+          emailStyle,
           survey,
           response,
           attachResponseData: properties.attachResponseData,
@@ -233,7 +228,7 @@ export const sendFollowUpsForResponse = async (
 
     // The only addresses this run classifies are the literal ones each follow-up names, and the actor is only
     // looked up for a survey without an owner; the two reads are independent, so they run together.
-    const [organizationMemberEmails, actorUserId] = await Promise.all([
+    const [organizationMemberEmails, actorUserId, emailStyle] = await Promise.all([
       getOrganizationMemberEmails(
         organization.id,
         survey.followUps.flatMap((followUp) => {
@@ -244,6 +239,8 @@ export const sendFollowUpsForResponse = async (
       // The respondent is anonymous, so the survey's organization and owner carry the email limits. The owner,
       // not `createdBy`, which an API caller can set to anyone.
       resolveEmailActorUserId(survey.ownerId, organization.id),
+      // Follow-ups are respondent emails: they wear the survey's kit email style, read once per response.
+      getSurveyEmailStyle(survey.id, organization.id),
     ]);
 
     const rateLimit = {
@@ -272,7 +269,7 @@ export const sendFollowUpsForResponse = async (
         followUp,
         survey,
         response,
-        organization,
+        emailStyle,
         rateLimit,
         organizationMemberEmails,
         locale

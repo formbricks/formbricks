@@ -20,6 +20,7 @@ import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { getWorkspaceMemberEmails } from "@/lib/workspace/service";
 import { getIsWorkflowsEnabled } from "@/modules/ee/license-check/lib/utils";
+import { workflowBrandKitStore } from "@/modules/ee/workflows/lib/brand-kit-store";
 import { loadWorkflowCreateInviteChecks } from "@/modules/ee/workflows/lib/create-invite/survey-facts";
 import { workflowSecretStore } from "@/modules/ee/workflows/lib/secret-headers/workflow-secret-store";
 import { webhookTokenIssuer } from "@/modules/ee/workflows/lib/webhook/token";
@@ -35,7 +36,11 @@ import { toWorkflowsLogger } from "./workflows-logger";
  * authenticated request. The real Prisma client structurally satisfies the package's narrow
  * `WorkflowsDb` port, so no cast is needed; the package never imports `@formbricks/database`.
  */
-export const workflowsService = createWorkflowsService({ prisma, webhookTokens: webhookTokenIssuer });
+export const workflowsService = createWorkflowsService({
+  prisma,
+  webhookTokens: webhookTokenIssuer,
+  brandKits: workflowBrandKitStore,
+});
 
 /** Singleton handlers; they are stateless and only close over the injected service. */
 export const workflowsHandlers = createWorkflowsHandlers(workflowsService);

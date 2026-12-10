@@ -1,13 +1,17 @@
 type: object
 description: >-
   What still uses a kit, in the `details` of a **409** `brand_kit_in_use` or
-  `brand_kit_availability_in_use`: up to 20 of its surveys and how many there are, the workspaces whose
-  Workspace default kit it is, and whether it is the Organization default kit. For a narrowing, only what
-  the removed workspaces use.
+  `brand_kit_availability_in_use`: up to 20 of its surveys and how many there are, up to 20 of its
+  workflows and how many there are, the workspaces whose Workspace default kit it is, and whether it is
+  the Organization default kit. A workflow uses the kit when its draft or its live version (the highest
+  version of an enabled workflow) has a Send email step on it; an archived workflow does not. For a
+  narrowing, only what the removed workspaces use.
 additionalProperties: false
 required:
   - surveys
   - surveyCount
+  - workflows
+  - workflowCount
   - workspaces
   - isOrganizationDefault
 properties:
@@ -32,6 +36,29 @@ properties:
         workspaceName:
           type: string
   surveyCount:
+    type: integer
+    minimum: 0
+  workflows:
+    type: array
+    maxItems: 20
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - workspaceId
+        - workspaceName
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        workspaceId:
+          type: string
+        workspaceName:
+          type: string
+  workflowCount:
     type: integer
     minimum: 0
   workspaces:
