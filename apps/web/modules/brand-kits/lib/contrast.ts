@@ -356,3 +356,13 @@ export const getContrastFixes = (styling: TWorkspaceStyling): TContrastFix[] => 
   }
   return [...fixes].map(([path, color]) => ({ path, color }));
 };
+
+/** What the kit's contrast warning offers besides its list of warned colors. */
+export interface TContrastAdjustment {
+  /** Whether "Adjust colors for readability" is shown. */
+  canAdjust: boolean;
+}
+
+export const getContrastAdjustment = (styling: TWorkspaceStyling): TContrastAdjustment => ({
+  canAdjust: getKitContrastWarnings(styling).length > 0,
+});

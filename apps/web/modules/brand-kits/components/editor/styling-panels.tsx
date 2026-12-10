@@ -13,6 +13,7 @@ import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 import { cn } from "@/lib/cn";
 import { COLOR_DEFAULTS, STYLE_DEFAULTS, getSuggestedColors } from "@/lib/styling/constants";
 import type { TStylingAppearance } from "@/lib/styling/dark-mode";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { CustomCssCard } from "@/modules/custom-css/components/custom-css-card";
 import { CustomCssPlanNotice } from "@/modules/custom-css/components/custom-css-plan-notice";
 import {
@@ -38,7 +39,13 @@ import {
 import { ColorField, PageFontField } from "@/modules/ui/components/styling-fields";
 import { ColorFieldAttentionProvider } from "@/modules/ui/components/styling-fields/color-field-attention";
 import { uploadBrandKitImage } from "../../lib/api-client";
-import { type TKitContrastWarning, getContrastFixes, getKitContrastWarnings } from "../../lib/contrast";
+import {
+  type TContrastAdjustment,
+  type TKitContrastWarning,
+  getContrastAdjustment,
+  getContrastFixes,
+  getKitContrastWarnings,
+} from "../../lib/contrast";
 import {
   type TStylePanelId,
   getBackgroundSummary,
@@ -54,7 +61,7 @@ import { KitLogoField } from "./kit-logo-field";
 import { KitLogoPlacementField } from "./kit-logo-placement-field";
 import { StylePanel, Swatch } from "./style-panel";
 import { SurveyLogoField } from "./survey-logo-field";
-import { useContrastMessages } from "./use-contrast-messages";
+import { CONTRAST_SETTLE_MS, useContrastMessages } from "./use-contrast-messages";
 
 type TStylingForm = UseFormReturn<TWorkspaceStyling | TSurveyStyling>;
 
@@ -166,6 +173,14 @@ export const StylingPanels = (props: Readonly<StylingPanelsProps>) => {
     isKit ? getKitContrastWarnings(styling as TWorkspaceStyling) : [],
     (warning) => warning.appearance === appearance
   );
+  // What the warning offers settles with its list, so the button doesn't come and go mid-drag.
+  const noAdjustment: TContrastAdjustment = { canAdjust: false };
+  const contrastAdjustment = JSON.parse(
+    useDebouncedValue(
+      JSON.stringify(isKit ? getContrastAdjustment(styling as TWorkspaceStyling) : noAdjustment),
+      CONTRAST_SETTLE_MS
+    )
+  ) as TContrastAdjustment;
 
   const [focusKey, setFocusKey] = useState<TStylingColorKey | null>(null);
   const clearFocusKey = useCallback(() => setFocusKey(null), []);
@@ -257,7 +272,7 @@ export const StylingPanels = (props: Readonly<StylingPanelsProps>) => {
         <KitContrastWarning
           warnings={contrastWarnings}
           onSelect={handleSelectContrastWarning}
-          onAdjust={isKit ? handleAdjustContrast : undefined}
+          onAdjust={contrastAdjustment.canAdjust ? handleAdjustContrast : undefined}
         />
         {onAppearanceChange && (
           <StylingAppearanceToggle appearance={appearance} onChange={onAppearanceChange} />

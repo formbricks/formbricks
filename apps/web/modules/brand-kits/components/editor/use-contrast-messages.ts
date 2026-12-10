@@ -5,7 +5,7 @@ import type { TKitContrastWarning } from "../../lib/contrast";
 import { useContrastFieldMessage } from "./kit-contrast-warning";
 
 /** Long enough to outlast a drag in the color picker, as the survey's dark contrast warnings wait. */
-const CONTRAST_SETTLE_MS = 400;
+export const CONTRAST_SETTLE_MS = 400;
 
 type TContrastMessageWarning = Pick<TKitContrastWarning, "ratio" | "minimum" | "direction" | "against"> & {
   key: string;
