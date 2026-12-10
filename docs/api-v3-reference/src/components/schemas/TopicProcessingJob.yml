@@ -1,0 +1,153 @@
+type: object
+additionalProperties: false
+properties:
+  budget:
+    type: object
+    additionalProperties: false
+    description: >-
+      Frozen limits and admitted work for the current explicit processing window; totals span Resume
+      windows. Batch admissions include interrupted attempts, not monetary spend. Active time includes
+      admitted compute and conservatively charged expired leases.
+    properties:
+      compute_batch_limit:
+        type: integer
+        minimum: 1
+      active_compute_milliseconds_limit:
+        type: integer
+        minimum: 1
+      compute_batches:
+        type: integer
+        minimum: 0
+      active_compute_milliseconds:
+        type: integer
+        minimum: 0
+      total_compute_batches:
+        type: integer
+        minimum: 0
+      total_active_compute_milliseconds:
+        type: integer
+        minimum: 0
+      resume_count:
+        type: integer
+        minimum: 0
+    required:
+      - compute_batch_limit
+      - active_compute_milliseconds_limit
+      - compute_batches
+      - active_compute_milliseconds
+      - total_compute_batches
+      - total_active_compute_milliseconds
+      - resume_count
+  id:
+    type: string
+    format: uuid
+  run_id:
+    type: string
+    format: uuid
+  kind:
+    type: string
+    enum:
+      - incoming
+      - refresh
+      - weekly
+      - initial
+  state:
+    type: string
+    enum:
+      - queued
+      - running
+      - completed
+      - failed
+      - stale
+      - incomplete
+      - unsupported
+  phase:
+    type: string
+    enum:
+      - discovery
+      - classification
+  discovery_record_count:
+    type: integer
+    minimum: 0
+    maximum: 10000
+  discovery_completed_count:
+    type: integer
+    minimum: 0
+    maximum: 10000
+  discovery_candidate_count:
+    type: integer
+    minimum: 0
+  tree_id:
+    type: string
+    format: uuid
+  tree_revision:
+    type: integer
+    minimum: 1
+  context:
+    type: object
+    additionalProperties: false
+    properties:
+      graph_id:
+        type:
+          - string
+          - 'null'
+      revision:
+        type: integer
+        minimum: 0
+      configuration_revision:
+        type: integer
+        minimum: 0
+    required:
+      - graph_id
+      - revision
+      - configuration_revision
+  record_count:
+    type: integer
+    minimum: 0
+  completed_count:
+    type: integer
+    minimum: 0
+  failed_count:
+    type: integer
+    minimum: 0
+  excluded_count:
+    type: integer
+    minimum: 0
+  reason:
+    type:
+      - string
+      - 'null'
+    maxLength: 64
+  cutoff:
+    type: string
+    format: date-time
+  created_at:
+    type: string
+    format: date-time
+  updated_at:
+    type: string
+    format: date-time
+required:
+  - budget
+  - id
+  - run_id
+  - kind
+  - state
+  - phase
+  - discovery_record_count
+  - discovery_completed_count
+  - discovery_candidate_count
+  - tree_id
+  - tree_revision
+  - context
+  - record_count
+  - completed_count
+  - failed_count
+  - excluded_count
+  - reason
+  - cutoff
+  - created_at
+  - updated_at
+description: >-
+  Durable public processing progress for the authorized Feedback Dataset. Private Start over work is
+  unavailable.

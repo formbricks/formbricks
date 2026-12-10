@@ -33,6 +33,7 @@ export const ZAuditTarget = z.enum([
   "cubeQuery",
   "feedbackDirectory",
   "feedbackRecord",
+  "taxonomyTopic",
   "feedbackSource",
   "embeddedData",
   "creative",

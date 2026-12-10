@@ -1,0 +1,16 @@
+type: object
+additionalProperties: false
+required:
+  - workspaceId
+  - datasetId
+  - enabled
+properties:
+  workspaceId:
+    type: string
+    format: cuid2
+  datasetId:
+    type: string
+    format: cuid2
+  enabled:
+    type: boolean
+    description: Desired automation state. This sets only Topic automation and preserves other enrichment settings.

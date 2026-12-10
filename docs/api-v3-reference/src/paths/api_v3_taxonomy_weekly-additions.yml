@@ -1,0 +1,103 @@
+get:
+  operationId: getTaxonomyWeeklyAdditionsV3
+  summary: Read weekly Topic additions
+  description: >-
+    Page current visible names from the latest completed weekly publication for an authorized assigned
+    dataset. Pending and failed work never appears. Continue with jobId and after together; a changed
+    notice returns409 so callers reload its first page.
+  tags:
+    - V3 Taxonomy
+  parameters:
+    - in: query
+      name: workspaceId
+      required: true
+      schema:
+        type: string
+        format: cuid2
+      description: Workspace with access to the Feedback Dataset.
+    - in: query
+      name: datasetId
+      required: true
+      schema:
+        type: string
+        format: cuid2
+      description: Explicit assigned Feedback Dataset identity; the server derives the Hub tenant.
+    - in: query
+      name: jobId
+      schema:
+        type: string
+        format: uuid
+      description: Publication job identity from the first page.
+    - in: query
+      name: after
+      schema:
+        type: string
+        format: uuid
+      description: next_after from the previous page; supply its jobId too.
+    - in: query
+      name: limit
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+      description: Page size; defaults to20.
+  responses:
+    '200':
+      description: Current publication metadata and one page of visible Topic additions.
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID.
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/TopicWeeklyAdditions.yml
+    '400':
+      $ref: ../components/responses/V3BadRequest.yml
+    '401':
+      $ref: ../components/responses/V3Unauthorized.yml
+    '403':
+      $ref: ../components/responses/V3Forbidden.yml
+    '404':
+      description: No active taxonomy exists in the authorized dataset.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+    '409':
+      $ref: ../components/responses/V3Conflict.yml
+    '429':
+      $ref: ../components/responses/V3TooManyRequests.yml
+    '500':
+      $ref: ../components/responses/V3InternalServerError.yml
+    '502':
+      description: The feedback store is unavailable or returned an invalid response.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+    '503':
+      description: The feedback store is not configured on this deployment.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

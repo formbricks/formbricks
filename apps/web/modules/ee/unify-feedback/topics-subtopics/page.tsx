@@ -2,10 +2,10 @@ import { notFound } from "next/navigation";
 import { can } from "@/lib/authorization";
 import { ENTERPRISE_LICENSE_REQUEST_FORM_URL, IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { getTranslate } from "@/lingodotdev/server";
-import { getIsFeedbackDirectoriesEnabled } from "@/modules/ee/license-check/lib/utils";
 import { FeedbackDataEmptyState } from "@/modules/ee/unify-feedback/components/feedback-data-empty-state";
 import { UnifyConfigNavigation } from "@/modules/ee/unify-feedback/components/unify-config-navigation";
 import { getAuthorizedWorkspaceFeedbackDirectories } from "@/modules/ee/unify-feedback/lib/access";
+import { getIsTopicLabelingEnabled } from "@/modules/ee/unify-feedback/topics-subtopics/lib/entitlement";
 import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper";
 import { PageHeader } from "@/modules/ui/components/page-header";
 import { UpgradePrompt } from "@/modules/ui/components/upgrade-prompt";
@@ -30,8 +30,8 @@ export const UnifyTopicsSubtopicsPage = async (
     return notFound();
   }
 
-  const isFeedbackDirectoriesAllowed = await getIsFeedbackDirectoriesEnabled(organization.id);
-  if (!isFeedbackDirectoriesAllowed) {
+  const isTopicLabelingAllowed = await getIsTopicLabelingEnabled(organization.id);
+  if (!isTopicLabelingAllowed) {
     return (
       <PageContentWrapper>
         <PageHeader pageTitle={t("workspace.unify.feedback_data")}>
@@ -39,8 +39,8 @@ export const UnifyTopicsSubtopicsPage = async (
         </PageHeader>
         <div className="flex items-center justify-center">
           <UpgradePrompt
-            title={t("workspace.unify.upgrade_prompt_title")}
-            description={t("workspace.unify.upgrade_prompt_description")}
+            title={t("workspace.unify.taxonomy_upgrade_title")}
+            description={t("workspace.unify.taxonomy_upgrade_description")}
             feature="feedback-directories"
             buttons={[
               {
@@ -80,15 +80,24 @@ export const UnifyTopicsSubtopicsPage = async (
   }
 
   const directoryMap = Object.fromEntries(directories.map((directory) => [directory.id, directory.name]));
-  // A directory's taxonomy is one tree shared by every workspace the directory is assigned to, and it
-  // carries no workspace of its own — so changing it (generate, rename, remove) is an org-level act
-  // and stays with owners and managers (ENG-1770). Everyone else gets the read-only view.
-  const canWrite = await can({ type: "user", id: session.user.id }, "organization.manage", {
-    type: "organization",
-    id: organization.id,
+  // Workspace managers curate the shared tree. Start over has a separate organization-admin guard.
+  const canWrite = await can({ type: "user", id: session.user.id }, "workspace.manage", {
+    type: "workspace",
+    id: params.workspaceId,
   });
+  const canStartOver =
+    canWrite &&
+    (await can({ type: "user", id: session.user.id }, "organization.manage", {
+      type: "organization",
+      id: organization.id,
+    }));
 
   return (
-    <TopicsSubtopicsPage workspaceId={params.workspaceId} directoryMap={directoryMap} canWrite={canWrite} />
+    <TopicsSubtopicsPage
+      workspaceId={params.workspaceId}
+      directoryMap={directoryMap}
+      canWrite={canWrite}
+      canStartOver={canStartOver}
+    />
   );
 };

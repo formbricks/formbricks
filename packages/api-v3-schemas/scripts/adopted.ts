@@ -11,7 +11,21 @@
  * shrink the scope silently, and the freshness check would happily compare one empty file to another.
  */
 export const ADOPTED_OPERATIONS: Readonly<Record<string, readonly string[]>> = {
-  "V3 Taxonomy": ["getFeedbackRecordTopicAssignmentsV3"],
+  "V3 Taxonomy": [
+    "getTaxonomyAutomationV3",
+    "updateTaxonomyAutomationV3",
+    "getTaxonomyWeeklyAdditionsV3",
+    "getTaxonomyJobV3",
+    "resumeTaxonomyJobV3",
+    "refreshTaxonomyV3",
+    "getFeedbackRecordTopicAssignmentsV3",
+    "getTaxonomyTopicsV3",
+    "createTaxonomyTopicV3",
+    "renameTaxonomyTopicV3",
+    "moveTaxonomyTopicV3",
+    "mergeTaxonomyTopicV3",
+    "removeTaxonomyTopicV3",
+  ],
   "V3 Knowledge Graphs": [
     "previewKnowledgeGraphAssignmentGroupV3",
     "reassignKnowledgeGraphAssignmentGroupV3",

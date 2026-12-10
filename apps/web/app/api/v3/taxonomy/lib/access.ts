@@ -5,14 +5,17 @@ import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { getIsTopicLabelingEnabled } from "@/modules/ee/unify-feedback/topics-subtopics/lib/entitlement";
 
 /** Resolve the assigned dataset first, then require the shared combined Topic labeling entitlement. */
-export async function requireTopicDirectoryAccess(params: {
-  authentication: TV3Authentication;
-  workspaceId: string;
-  datasetId: string;
-  requestId: string;
-  instance: string;
-}) {
-  const result = await resolveWorkspaceFeedbackTenant({ ...params, minPermission: "read" });
+export async function requireTopicDirectoryAccess(
+  params: {
+    authentication: TV3Authentication;
+    workspaceId: string;
+    datasetId: string;
+    requestId: string;
+    instance: string;
+  },
+  minPermission: "read" | "manage" = "read"
+) {
+  const result = await resolveWorkspaceFeedbackTenant({ ...params, minPermission });
   if (!result.ok) return result;
   if (!(await getIsTopicLabelingEnabled(result.organizationId))) {
     return {

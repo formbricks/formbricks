@@ -1,0 +1,86 @@
+post:
+  operationId: resumeTaxonomyJobV3
+  summary: Resume unfinished Topic processing
+  description: >-
+    Explicitly grant one new configured processing window to a processing-budget incomplete public job.
+    Keeps the frozen cutoff, roster, completed checkpoints and attempts. Requires current management;
+    rechecks tree, applied context and source versions. Reuse mutationId only for identical retries.
+    Private Start over jobs remain app-only.
+  tags:
+    - V3 Taxonomy
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/ResumeTaxonomyRequest.yml
+  responses:
+    '202':
+      description: Same frozen job queued with one explicit new processing window, or current progress on retry.
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID.
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/TopicProcessingJob.yml
+    '400':
+      $ref: ../components/responses/V3BadRequest.yml
+    '401':
+      $ref: ../components/responses/V3Unauthorized.yml
+    '403':
+      $ref: ../components/responses/V3Forbidden.yml
+    '404':
+      description: No active taxonomy exists in the authorized dataset.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+    '409':
+      $ref: ../components/responses/V3TaxonomyConflict.yml
+    '422':
+      $ref: ../components/responses/V3UnprocessableContent.yml
+    '429':
+      $ref: ../components/responses/V3TooManyRequests.yml
+    '500':
+      $ref: ../components/responses/V3InternalServerError.yml
+    '502':
+      description: The feedback store is unavailable or returned an invalid response.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+    '503':
+      description: The feedback store is not configured on this deployment.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []
+  parameters:
+    - in: path
+      name: jobId
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Public processing job in the authorized dataset.

@@ -43,6 +43,24 @@ security:
   - bearerAuth: []
   - sessionAuth: []
 paths:
+  /api/v3/taxonomy/automation:
+    $ref: paths/api_v3_taxonomy_automation.yml
+  /api/v3/taxonomy/weekly-additions:
+    $ref: paths/api_v3_taxonomy_weekly-additions.yml
+  /api/v3/taxonomy/jobs/{jobId}:
+    $ref: paths/api_v3_taxonomy_jobs_{jobId}.yml
+  /api/v3/taxonomy/jobs/{jobId}/resume:
+    $ref: paths/api_v3_taxonomy_jobs_{jobId}_resume.yml
+  /api/v3/taxonomy/refresh:
+    $ref: paths/api_v3_taxonomy_refresh.yml
+  /api/v3/taxonomy/topics:
+    $ref: paths/api_v3_taxonomy_topics.yml
+  /api/v3/taxonomy/topics/{topicId}:
+    $ref: paths/api_v3_taxonomy_topics_{topicId}.yml
+  /api/v3/taxonomy/topics/{topicId}/move:
+    $ref: paths/api_v3_taxonomy_topics_{topicId}_move.yml
+  /api/v3/taxonomy/topics/{topicId}/merge:
+    $ref: paths/api_v3_taxonomy_topics_{topicId}_merge.yml
   /api/v3/taxonomy/assignments/{recordId}:
     $ref: paths/api_v3_taxonomy_assignments_{recordId}.yml
   /api/v3/surveys:

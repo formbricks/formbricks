@@ -10,6 +10,7 @@ import { Badge } from "@/modules/ui/components/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
 import { TranslatedBadge } from "../../../components/translated-badge";
 import { formatFieldType, resolveFeedbackDisplayText } from "../../../lib/utils";
+import { RecordTopicAssignments } from "./record-topic-assignments";
 
 type SentimentValue = NonNullable<FeedbackRecordData["sentiment"]>;
 type BadgeType = "warning" | "success" | "error" | "gray" | "info";
@@ -55,12 +56,19 @@ const MetaItem = ({ label, children }: Readonly<{ label: string; children: React
 );
 
 interface FeedbackRecordCardProps {
+  workspaceId: string;
+  datasetId: string;
   record: FeedbackRecordData;
   /** When true, show the untranslated source text instead of the translation. */
   showOriginal?: boolean;
 }
 
-export const FeedbackRecordCard = ({ record, showOriginal = false }: Readonly<FeedbackRecordCardProps>) => {
+export const FeedbackRecordCard = ({
+  record,
+  showOriginal = false,
+  workspaceId,
+  datasetId,
+}: Readonly<FeedbackRecordCardProps>) => {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? i18n.language ?? "en-US";
   // Prefer the consolidated-language (translated) text; keep the original reachable via the badge tooltip.
@@ -141,6 +149,7 @@ export const FeedbackRecordCard = ({ record, showOriginal = false }: Readonly<Fe
             </span>
           )}
         </div>
+        <RecordTopicAssignments scope={{ workspaceId, datasetId }} recordId={record.id} />
       </div>
     </TooltipProvider>
   );

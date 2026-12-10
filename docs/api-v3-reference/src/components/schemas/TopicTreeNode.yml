@@ -1,0 +1,17 @@
+type: object
+additionalProperties: false
+required: [id, parent_id, label, node_type, level, sort_order]
+properties:
+  id: { type: string, format: uuid }
+  parent_id:
+    type: [string, "null"]
+    format: uuid
+    description: Parent identity; null only for the hidden root.
+  label:
+    type: string
+    description: Stored label, treated as data. Historical labels have no new write-size cap on reads.
+  node_type:
+    type: string
+    enum: [root, branch, leaf]
+  level: { type: integer, minimum: 0, maximum: 4 }
+  sort_order: { type: integer }

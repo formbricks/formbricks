@@ -35,7 +35,10 @@ feedback store. Their public route runs with a real workspace API key, PostgreSQ
 `apps/web/app/api/v3/taxonomy/lib/assignment-operations.integration.test.ts`; real OAuth/MCP dispatch
 runs in `apps/web/modules/mcp/taxonomy-tools.integration.test.ts`. Both use a loopback Hub receiver
 at the external service boundary and parse successful responses through the generated public
-schema. The Hub's native suite separately covers the tenant-scoped assignment query, current paths,
+schema. Topic-tree reads also run through the real API-key wrapper in
+`apps/web/app/api/v3/taxonomy/lib/topic-operations.integration.test.ts` and the OAuth/MCP suite above,
+using Hub's bare response shape, generated flat metadata contracts and current dataset permissions.
+The Hub's native suite separately covers the tenant-scoped assignment query, current paths,
 plural matches and processing states. These checks do not establish live-provider quality or load
 acceptance.
 

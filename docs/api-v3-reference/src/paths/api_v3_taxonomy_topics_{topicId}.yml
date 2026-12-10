@@ -1,0 +1,170 @@
+patch:
+  operationId: renameTaxonomyTopicV3
+  summary: Rename a Topic in the live tree
+  description: >-
+    Changes future matching vocabulary while preserving the topic identity and existing assignments. Requires
+    current management of the named workspace and assigned dataset plus Topic labeling. A stale curation
+    revision conflicts. Reuse the same mutation ID only for an identical retry.
+  tags:
+    - V3 Taxonomy
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/RenameTaxonomyTopicRequest.yml
+  parameters:
+    - in: path
+      name: topicId
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Visible topic identity in the named dataset's live tree.
+  responses:
+    "200":
+      description: Topic renamed, or the original successful result replayed.
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID.
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/TopicMutation.yml
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "404":
+      description: Topic or live tree not found in the authorized dataset.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+    "409":
+      $ref: ../components/responses/V3TaxonomyConflict.yml
+    "422":
+      $ref: ../components/responses/V3UnprocessableContent.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+    "502":
+      description: The feedback store is unavailable or returned an invalid response.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+    "503":
+      description: The feedback store is not configured on this deployment.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []
+delete:
+  operationId: removeTaxonomyTopicV3
+  summary: Remove a Topic and its subtree
+  description: >-
+    Removes the subtree and its visible assignments while retaining the original feedback. Equivalent rejected
+    meaning stays excluded for this tree lifetime. Requires management of the workspace and assigned dataset,
+    the current revision and a stable mutation retry ID. The invisible root cannot be removed.
+  tags:
+    - V3 Taxonomy
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/RemoveTaxonomyTopicRequest.yml
+  parameters:
+    - in: path
+      name: topicId
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Visible topic identity in the named dataset's live tree.
+  responses:
+    "200":
+      description: Subtree removed, or the original successful result replayed.
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID.
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/TopicMutation.yml
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "404":
+      description: Topic or live tree not found in the authorized dataset.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+    "409":
+      $ref: ../components/responses/V3TaxonomyConflict.yml
+    "422":
+      $ref: ../components/responses/V3UnprocessableContent.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+    "502":
+      description: The feedback store is unavailable or returned an invalid response.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+    "503":
+      description: The feedback store is not configured on this deployment.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

@@ -32,6 +32,1008 @@ security:
   - bearerAuth: []
   - sessionAuth: []
 paths:
+  /api/v3/taxonomy/automation:
+    get:
+      operationId: getTaxonomyAutomationV3
+      summary: Read Topic automation policy
+      description: Read whether incoming classification and weekly Topic additions are enabled for the currently authorized assigned dataset. Unset policy defaults to disabled.
+      tags:
+        - V3 Taxonomy
+      parameters:
+        - in: query
+          name: workspaceId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Workspace with access to the Feedback Dataset.
+        - in: query
+          name: datasetId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Explicit assigned Feedback Dataset identity; the server derives the Hub tenant.
+      responses:
+        '200':
+          description: Current Topic automation state.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TopicAutomation'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: No active taxonomy exists in the authorized dataset.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    patch:
+      operationId: updateTaxonomyAutomationV3
+      summary: Set Topic automation policy
+      description: Requires current workspace and assigned dataset management. Sets only incoming classification and weekly Topic discovery; other enrichment settings are preserved. Pausing preserves the published tree and fences late automatic work. Setting the same state is idempotent. This policy is independent of the curation revision.
+      tags:
+        - V3 Taxonomy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTaxonomyAutomationRequest'
+      responses:
+        '200':
+          description: Current Topic automation state after the update.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TopicAutomation'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: No active taxonomy exists in the authorized dataset.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          $ref: '#/components/responses/V3TaxonomyConflict'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/taxonomy/weekly-additions:
+    get:
+      operationId: getTaxonomyWeeklyAdditionsV3
+      summary: Read weekly Topic additions
+      description: Page current visible names from the latest completed weekly publication for an authorized assigned dataset. Pending and failed work never appears. Continue with jobId and after together; a changed notice returns409 so callers reload its first page.
+      tags:
+        - V3 Taxonomy
+      parameters:
+        - in: query
+          name: workspaceId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Workspace with access to the Feedback Dataset.
+        - in: query
+          name: datasetId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Explicit assigned Feedback Dataset identity; the server derives the Hub tenant.
+        - in: query
+          name: jobId
+          schema:
+            type: string
+            format: uuid
+          description: Publication job identity from the first page.
+        - in: query
+          name: after
+          schema:
+            type: string
+            format: uuid
+          description: next_after from the previous page; supply its jobId too.
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          description: Page size; defaults to20.
+      responses:
+        '200':
+          description: Current publication metadata and one page of visible Topic additions.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TopicWeeklyAdditions'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: No active taxonomy exists in the authorized dataset.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          $ref: '#/components/responses/V3Conflict'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/taxonomy/jobs/{jobId}:
+    get:
+      operationId: getTaxonomyJobV3
+      summary: Read durable Topic processing progress
+      description: Read current progress for initial, Refresh, incoming or weekly work in the explicitly authorized dataset. Private Start over and catch-up job IDs return 404.
+      tags:
+        - V3 Taxonomy
+      parameters:
+        - in: path
+          name: jobId
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Public processing job in the named dataset.
+        - in: query
+          name: workspaceId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Workspace with access to the Feedback Dataset.
+        - in: query
+          name: datasetId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Explicit assigned Feedback Dataset identity; the server derives the Hub tenant.
+      responses:
+        '200':
+          description: Durable phase, original-answer coverage and processing-window progress.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TopicProcessingJob'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: No active taxonomy exists in the authorized dataset.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/taxonomy/jobs/{jobId}/resume:
+    post:
+      operationId: resumeTaxonomyJobV3
+      summary: Resume unfinished Topic processing
+      description: Explicitly grant one new configured processing window to a processing-budget incomplete public job. Keeps the frozen cutoff, roster, completed checkpoints and attempts. Requires current management; rechecks tree, applied context and source versions. Reuse mutationId only for identical retries. Private Start over jobs remain app-only.
+      tags:
+        - V3 Taxonomy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResumeTaxonomyRequest'
+      responses:
+        '202':
+          description: Same frozen job queued with one explicit new processing window, or current progress on retry.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TopicProcessingJob'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: No active taxonomy exists in the authorized dataset.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          $ref: '#/components/responses/V3TaxonomyConflict'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: jobId
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Public processing job in the authorized dataset.
+  /api/v3/taxonomy/refresh:
+    post:
+      operationId: refreshTaxonomyV3
+      summary: Refresh the shared live Topic tree
+      description: Scans all eligible history up to a frozen cutoff, adds supported topics and matches, and preserves curated structure and established assignments. Requires current workspace and assigned dataset management. Identical mutation retries coalesce. An unchanged paused snapshot requires explicit Resume; Start over remains app-only.
+      tags:
+        - V3 Taxonomy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTaxonomyRequest'
+      responses:
+        '202':
+          description: Durable Refresh job accepted or coalesced.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TopicProcessingJob'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: No active taxonomy exists in the authorized dataset.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          $ref: '#/components/responses/V3TaxonomyConflict'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/taxonomy/topics:
+    get:
+      operationId: getTaxonomyTopicsV3
+      summary: Read the shared live Topic tree
+      description: Returns every visible topic and its stable identity on the live dataset tree. Parent IDs reconstruct current paths, and the revision guards edits. Requires read access to the named workspace and its assigned Feedback Dataset, plus Feedback Datasets and Topic labeling. Empty curated topics remain visible. Start over drafts stay private and are unavailable through public API or MCP operations.
+      tags:
+        - V3 Taxonomy
+      parameters:
+        - in: query
+          name: workspaceId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Workspace with access to the Feedback Dataset.
+        - in: query
+          name: datasetId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Explicit assigned Feedback Dataset identity; the server derives the Hub tenant.
+      responses:
+        '200':
+          description: Complete current live tree.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TopicTree'
+              example:
+                data:
+                  tree_id: 00000000-0000-4000-8000-000000000001
+                  run_id: 00000000-0000-4000-8000-000000000002
+                  revision: 1
+                  nodes:
+                    - id: 00000000-0000-4000-8000-000000000001
+                      parent_id: null
+                      label: All feedback
+                      node_type: root
+                      level: 0
+                      sort_order: 0
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: No active taxonomy exists in the authorized dataset.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    post:
+      operationId: createTaxonomyTopicV3
+      summary: Add an empty Topic to the live tree
+      description: Requires management of the workspace and its assigned Feedback Dataset, Feedback Datasets and Topic labeling. Adds a stable topic identity without reclassifying existing answers. The parent must be visible in that dataset's live tree. Concurrent edits require reloading its revision. An identical mutation retry returns its original result; reusing its ID for another actor or payload conflicts.
+      tags:
+        - V3 Taxonomy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTaxonomyTopicRequest'
+      responses:
+        '201':
+          description: Empty topic added, or the original successful result replayed.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+            Location:
+              required: true
+              schema:
+                type: string
+              description: Public identity of the created topic.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TopicMutation'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: No active taxonomy exists in the authorized dataset.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          $ref: '#/components/responses/V3TaxonomyConflict'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/taxonomy/topics/{topicId}:
+    patch:
+      operationId: renameTaxonomyTopicV3
+      summary: Rename a Topic in the live tree
+      description: Changes future matching vocabulary while preserving the topic identity and existing assignments. Requires current management of the named workspace and assigned dataset plus Topic labeling. A stale curation revision conflicts. Reuse the same mutation ID only for an identical retry.
+      tags:
+        - V3 Taxonomy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenameTaxonomyTopicRequest'
+      parameters:
+        - in: path
+          name: topicId
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Visible topic identity in the named dataset's live tree.
+      responses:
+        '200':
+          description: Topic renamed, or the original successful result replayed.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TopicMutation'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: Topic or live tree not found in the authorized dataset.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          $ref: '#/components/responses/V3TaxonomyConflict'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    delete:
+      operationId: removeTaxonomyTopicV3
+      summary: Remove a Topic and its subtree
+      description: Removes the subtree and its visible assignments while retaining the original feedback. Equivalent rejected meaning stays excluded for this tree lifetime. Requires management of the workspace and assigned dataset, the current revision and a stable mutation retry ID. The invisible root cannot be removed.
+      tags:
+        - V3 Taxonomy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemoveTaxonomyTopicRequest'
+      parameters:
+        - in: path
+          name: topicId
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Visible topic identity in the named dataset's live tree.
+      responses:
+        '200':
+          description: Subtree removed, or the original successful result replayed.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TopicMutation'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: Topic or live tree not found in the authorized dataset.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          $ref: '#/components/responses/V3TaxonomyConflict'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/taxonomy/topics/{topicId}/move:
+    post:
+      operationId: moveTaxonomyTopicV3
+      summary: Move a Topic and its subtree
+      description: Moves the whole subtree under a visible parent while preserving topic identities and assignments. Requires management of the workspace and assigned dataset. Cycles, excessive depth and conflicting child names are rejected atomically. Use the current revision and a stable mutation retry ID.
+      tags:
+        - V3 Taxonomy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MoveTaxonomyTopicRequest'
+      parameters:
+        - in: path
+          name: topicId
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Visible topic identity in the named dataset's live tree.
+      responses:
+        '200':
+          description: Topic moved, or the original successful result replayed.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TopicMutation'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: Topic or live tree not found in the authorized dataset.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          $ref: '#/components/responses/V3TaxonomyConflict'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/taxonomy/topics/{topicId}/merge:
+    post:
+      operationId: mergeTaxonomyTopicV3
+      summary: Merge a Topic into a surviving Topic
+      description: Keeps the destination identity, redirects the source, preserves children and combines assignments without duplicates. Requires management of the workspace and assigned dataset, the current revision and a stable mutation retry ID. Invalid cycles, depth and child-name conflicts reject the entire edit.
+      tags:
+        - V3 Taxonomy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MergeTaxonomyTopicRequest'
+      parameters:
+        - in: path
+          name: topicId
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Visible topic identity in the named dataset's live tree.
+      responses:
+        '200':
+          description: Topics merged, or the original result replayed; topic_id is the surviving destination.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TopicMutation'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: Topic or live tree not found in the authorized dataset.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          $ref: '#/components/responses/V3TaxonomyConflict'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
   /api/v3/taxonomy/assignments/{recordId}:
     get:
       operationId: getFeedbackRecordTopicAssignmentsV3
@@ -11562,147 +12564,15 @@ components:
         The same management API key, presented as `Authorization: Bearer <key>` instead of `x-api-key`. Equivalent in every way — same key, same workspace permissions — and offered because it is what most HTTP clients and SDK generators reach for by default.
         A **401** from any operation that accepts it carries `WWW-Authenticate: Bearer realm="formbricks"`. Session-only operations accept neither this nor `x-api-key`.
   schemas:
-    FeedbackRecordTaxonomyPath:
-      type: array
-      description: Currently visible non-root nodes in root-to-leaf order; empty unless classified.
-      items:
-        type: object
-        additionalProperties: false
-        required:
-          - id
-          - label
-          - level
-          - node_type
-        properties:
-          id:
-            type: string
-            format: uuid
-          label:
-            type: string
-          level:
-            type: integer
-          node_type:
-            type: string
-            enum:
-              - branch
-              - leaf
-    FeedbackRecordTopicAssignments:
+    TopicAutomation:
       type: object
-      description: All direct matches on the live dataset tree. Multiple assignments are equally valid; ancestors are inferred in each current path.
       additionalProperties: false
       required:
-        - status
-        - run_id
-        - tree_revision
-        - processing_state
-        - reason
-        - assignments
+        - enabled
       properties:
-        status:
-          type: string
-          enum:
-            - classified
-            - unmatched
-            - pending
-            - failed
-            - incomplete
-            - unsupported
-            - excluded
-            - no_active_taxonomy
-        run_id:
-          type:
-            - string
-            - 'null'
-          format: uuid
-        tree_revision:
-          type:
-            - integer
-            - 'null'
-          minimum: 1
-        processing_state:
-          type:
-            - string
-            - 'null'
-          enum:
-            - pending
-            - completed
-            - failed
-            - incomplete
-            - unsupported
-            - excluded
-            - null
-        reason:
-          type:
-            - string
-            - 'null'
-        assignments:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required:
-              - topic_id
-              - path
-              - provenance
-              - evidence
-              - source_hash
-              - matched_tree_revision
-              - graph_id
-              - context_revision
-              - provider
-              - model
-            properties:
-              topic_id:
-                type: string
-                format: uuid
-              path:
-                $ref: '#/components/schemas/FeedbackRecordTaxonomyPath'
-              provenance:
-                type: string
-                enum:
-                  - legacy
-                  - verified
-              evidence:
-                type: array
-                description: Unicode code-point offsets in the original answer, never copied answer text. Legacy links may have no evidence.
-                items:
-                  type: object
-                  additionalProperties: false
-                  required:
-                    - start
-                    - end
-                  properties:
-                    start:
-                      type: integer
-                      minimum: 0
-                    end:
-                      type: integer
-                      minimum: 1
-              source_hash:
-                type: string
-                pattern: ^[a-f0-9]{64}$
-              matched_tree_revision:
-                type:
-                  - integer
-                  - 'null'
-                minimum: 1
-              graph_id:
-                type:
-                  - string
-                  - 'null'
-              context_revision:
-                type:
-                  - integer
-                  - 'null'
-                minimum: 0
-              provider:
-                type:
-                  - string
-                  - 'null'
-              model:
-                type:
-                  - string
-                  - 'null'
+        enabled:
+          type: boolean
+          description: Whether automatic incoming classification and weekly additions are enabled. Pausing retains the live tree.
     InvalidParam:
       type: object
       description: |
@@ -11877,6 +12747,644 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InvalidParam'
+    UpdateTaxonomyAutomationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - workspaceId
+        - datasetId
+        - enabled
+      properties:
+        workspaceId:
+          type: string
+          format: cuid2
+        datasetId:
+          type: string
+          format: cuid2
+        enabled:
+          type: boolean
+          description: Desired automation state. This sets only Topic automation and preserves other enrichment settings.
+    TopicWeeklyAdditions:
+      type: object
+      additionalProperties: false
+      properties:
+        job_id:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        tree_id:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        completed_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        topics:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              id:
+                type: string
+                format: uuid
+              label:
+                type: string
+            required:
+              - id
+              - label
+        next_after:
+          type:
+            - string
+            - 'null'
+          format: uuid
+      required:
+        - job_id
+        - tree_id
+        - completed_at
+        - topics
+        - next_after
+    TopicProcessingJob:
+      type: object
+      additionalProperties: false
+      properties:
+        budget:
+          type: object
+          additionalProperties: false
+          description: Frozen limits and admitted work for the current explicit processing window; totals span Resume windows. Batch admissions include interrupted attempts, not monetary spend. Active time includes admitted compute and conservatively charged expired leases.
+          properties:
+            compute_batch_limit:
+              type: integer
+              minimum: 1
+            active_compute_milliseconds_limit:
+              type: integer
+              minimum: 1
+            compute_batches:
+              type: integer
+              minimum: 0
+            active_compute_milliseconds:
+              type: integer
+              minimum: 0
+            total_compute_batches:
+              type: integer
+              minimum: 0
+            total_active_compute_milliseconds:
+              type: integer
+              minimum: 0
+            resume_count:
+              type: integer
+              minimum: 0
+          required:
+            - compute_batch_limit
+            - active_compute_milliseconds_limit
+            - compute_batches
+            - active_compute_milliseconds
+            - total_compute_batches
+            - total_active_compute_milliseconds
+            - resume_count
+        id:
+          type: string
+          format: uuid
+        run_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - incoming
+            - refresh
+            - weekly
+            - initial
+        state:
+          type: string
+          enum:
+            - queued
+            - running
+            - completed
+            - failed
+            - stale
+            - incomplete
+            - unsupported
+        phase:
+          type: string
+          enum:
+            - discovery
+            - classification
+        discovery_record_count:
+          type: integer
+          minimum: 0
+          maximum: 10000
+        discovery_completed_count:
+          type: integer
+          minimum: 0
+          maximum: 10000
+        discovery_candidate_count:
+          type: integer
+          minimum: 0
+        tree_id:
+          type: string
+          format: uuid
+        tree_revision:
+          type: integer
+          minimum: 1
+        context:
+          type: object
+          additionalProperties: false
+          properties:
+            graph_id:
+              type:
+                - string
+                - 'null'
+            revision:
+              type: integer
+              minimum: 0
+            configuration_revision:
+              type: integer
+              minimum: 0
+          required:
+            - graph_id
+            - revision
+            - configuration_revision
+        record_count:
+          type: integer
+          minimum: 0
+        completed_count:
+          type: integer
+          minimum: 0
+        failed_count:
+          type: integer
+          minimum: 0
+        excluded_count:
+          type: integer
+          minimum: 0
+        reason:
+          type:
+            - string
+            - 'null'
+          maxLength: 64
+        cutoff:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - budget
+        - id
+        - run_id
+        - kind
+        - state
+        - phase
+        - discovery_record_count
+        - discovery_completed_count
+        - discovery_candidate_count
+        - tree_id
+        - tree_revision
+        - context
+        - record_count
+        - completed_count
+        - failed_count
+        - excluded_count
+        - reason
+        - cutoff
+        - created_at
+        - updated_at
+      description: Durable public processing progress for the authorized Feedback Dataset. Private Start over work is unavailable.
+    ResumeTaxonomyRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - workspaceId
+        - datasetId
+        - expectedRevision
+        - mutationId
+      properties:
+        workspaceId:
+          type: string
+          format: cuid2
+          description: Workspace the principal must currently manage.
+        datasetId:
+          type: string
+          format: cuid2
+          description: Assigned Feedback Dataset the principal must currently manage.
+        expectedRevision:
+          type: integer
+          minimum: 1
+          description: Current curation revision.
+        mutationId:
+          type: string
+          format: uuid
+          description: Reuse only for a retry of this exact request by the same principal.
+    RefreshTaxonomyRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - workspaceId
+        - datasetId
+        - expectedRevision
+        - mutationId
+        - treeId
+      properties:
+        workspaceId:
+          type: string
+          format: cuid2
+          description: Workspace the principal must currently manage.
+        datasetId:
+          type: string
+          format: cuid2
+          description: Assigned Feedback Dataset the principal must currently manage.
+        expectedRevision:
+          type: integer
+          minimum: 1
+          description: Current curation revision.
+        mutationId:
+          type: string
+          format: uuid
+          description: Reuse only for a retry of this exact request by the same principal.
+        treeId:
+          type: string
+          format: uuid
+          description: Live tree identity reviewed by the caller.
+    TopicTreeNode:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - parent_id
+        - label
+        - node_type
+        - level
+        - sort_order
+      properties:
+        id:
+          type: string
+          format: uuid
+        parent_id:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: Parent identity; null only for the hidden root.
+        label:
+          type: string
+          description: Stored label, treated as data. Historical labels have no new write-size cap on reads.
+        node_type:
+          type: string
+          enum:
+            - root
+            - branch
+            - leaf
+        level:
+          type: integer
+          minimum: 0
+          maximum: 4
+        sort_order:
+          type: integer
+    TopicTree:
+      type: object
+      additionalProperties: false
+      required:
+        - tree_id
+        - run_id
+        - revision
+        - nodes
+      description: The complete live curated tree as a flat node roster. Parent IDs reconstruct paths; an empty tree still includes its root. No draft tree or answer text is returned.
+      properties:
+        tree_id:
+          type: string
+          format: uuid
+          description: Stable root identity. The root is not editable.
+        run_id:
+          type: string
+          format: uuid
+        revision:
+          type: integer
+          minimum: 1
+          description: Current curation token for compare-and-set edits.
+        nodes:
+          type: array
+          minItems: 1
+          description: Every current visible node, including the hidden root; no business-level read cap.
+          items:
+            $ref: '#/components/schemas/TopicTreeNode'
+    CreateTaxonomyTopicRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - workspaceId
+        - datasetId
+        - parentId
+        - label
+        - expectedRevision
+        - mutationId
+      properties:
+        workspaceId:
+          type: string
+          format: cuid2
+          description: Workspace the principal must currently manage.
+        datasetId:
+          type: string
+          format: cuid2
+          description: Assigned Feedback Dataset the principal must currently manage.
+        parentId:
+          type: string
+          format: uuid
+          description: Visible parent in the live tree including its root.
+        label:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          pattern: ^[^\x00]*$
+          description: Topic name treated as data.
+        expectedRevision:
+          type: integer
+          minimum: 1
+          description: Current curation revision.
+        mutationId:
+          type: string
+          format: uuid
+          description: Reuse only for a retry of this exact request by the same principal.
+    TopicMutation:
+      type: object
+      additionalProperties: false
+      required:
+        - topic_id
+        - revision
+      properties:
+        topic_id:
+          type: string
+          format: uuid
+          description: Stable identity of the resulting topic.
+        revision:
+          type: integer
+          minimum: 1
+          description: Resulting curation revision; retries return their original result.
+    RemoveTaxonomyTopicRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - workspaceId
+        - datasetId
+        - expectedRevision
+        - mutationId
+      properties:
+        workspaceId:
+          type: string
+          format: cuid2
+          description: Workspace the principal must currently manage.
+        datasetId:
+          type: string
+          format: cuid2
+          description: Assigned Feedback Dataset the principal must currently manage.
+        expectedRevision:
+          type: integer
+          minimum: 1
+          description: Current curation revision.
+        mutationId:
+          type: string
+          format: uuid
+          description: Reuse only for a retry of this exact request by the same principal.
+    RenameTaxonomyTopicRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - workspaceId
+        - datasetId
+        - label
+        - expectedRevision
+        - mutationId
+      properties:
+        workspaceId:
+          type: string
+          format: cuid2
+          description: Workspace the principal must currently manage.
+        datasetId:
+          type: string
+          format: cuid2
+          description: Assigned Feedback Dataset the principal must currently manage.
+        label:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          pattern: ^[^\x00]*$
+          description: New Topic name; changes future matching and preserves existing assignments.
+        expectedRevision:
+          type: integer
+          minimum: 1
+          description: Current curation revision.
+        mutationId:
+          type: string
+          format: uuid
+          description: Reuse only for a retry of this exact request by the same principal.
+    MoveTaxonomyTopicRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - workspaceId
+        - datasetId
+        - parentId
+        - expectedRevision
+        - mutationId
+      properties:
+        workspaceId:
+          type: string
+          format: cuid2
+          description: Workspace the principal must currently manage.
+        datasetId:
+          type: string
+          format: cuid2
+          description: Assigned Feedback Dataset the principal must currently manage.
+        expectedRevision:
+          type: integer
+          minimum: 1
+          description: Current curation revision.
+        mutationId:
+          type: string
+          format: uuid
+          description: Reuse only for a retry of this exact request by the same principal.
+        parentId:
+          type: string
+          format: uuid
+          description: Visible destination parent in the same live tree, including its root.
+    MergeTaxonomyTopicRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - workspaceId
+        - datasetId
+        - targetId
+        - expectedRevision
+        - mutationId
+      properties:
+        workspaceId:
+          type: string
+          format: cuid2
+          description: Workspace the principal must currently manage.
+        datasetId:
+          type: string
+          format: cuid2
+          description: Assigned Feedback Dataset the principal must currently manage.
+        expectedRevision:
+          type: integer
+          minimum: 1
+          description: Current curation revision.
+        mutationId:
+          type: string
+          format: uuid
+          description: Reuse only for a retry of this exact request by the same principal.
+        targetId:
+          type: string
+          format: uuid
+          description: Visible destination topic in the same live tree; its identity survives the merge.
+    FeedbackRecordTaxonomyPath:
+      type: array
+      description: Currently visible non-root nodes in root-to-leaf order; empty unless classified.
+      items:
+        type: object
+        additionalProperties: false
+        required:
+          - id
+          - label
+          - level
+          - node_type
+        properties:
+          id:
+            type: string
+            format: uuid
+          label:
+            type: string
+          level:
+            type: integer
+          node_type:
+            type: string
+            enum:
+              - branch
+              - leaf
+    FeedbackRecordTopicAssignments:
+      type: object
+      description: All direct matches on the live dataset tree. Multiple assignments are equally valid; ancestors are inferred in each current path.
+      additionalProperties: false
+      required:
+        - status
+        - run_id
+        - tree_revision
+        - processing_state
+        - reason
+        - assignments
+      properties:
+        status:
+          type: string
+          enum:
+            - classified
+            - unmatched
+            - pending
+            - failed
+            - incomplete
+            - unsupported
+            - excluded
+            - no_active_taxonomy
+        run_id:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        tree_revision:
+          type:
+            - integer
+            - 'null'
+          minimum: 1
+        processing_state:
+          type:
+            - string
+            - 'null'
+          enum:
+            - pending
+            - completed
+            - failed
+            - incomplete
+            - unsupported
+            - excluded
+            - null
+        reason:
+          type:
+            - string
+            - 'null'
+        assignments:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - topic_id
+              - path
+              - provenance
+              - evidence
+              - source_hash
+              - matched_tree_revision
+              - graph_id
+              - context_revision
+              - provider
+              - model
+            properties:
+              topic_id:
+                type: string
+                format: uuid
+              path:
+                $ref: '#/components/schemas/FeedbackRecordTaxonomyPath'
+              provenance:
+                type: string
+                enum:
+                  - legacy
+                  - verified
+              evidence:
+                type: array
+                description: Unicode code-point offsets in the original answer, never copied answer text. Legacy links may have no evidence.
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                    - start
+                    - end
+                  properties:
+                    start:
+                      type: integer
+                      minimum: 0
+                    end:
+                      type: integer
+                      minimum: 1
+              source_hash:
+                type: string
+                pattern: ^[a-f0-9]{64}$
+              matched_tree_revision:
+                type:
+                  - integer
+                  - 'null'
+                minimum: 1
+              graph_id:
+                type:
+                  - string
+                  - 'null'
+              context_revision:
+                type:
+                  - integer
+                  - 'null'
+                minimum: 0
+              provider:
+                type:
+                  - string
+                  - 'null'
+              model:
+                type:
+                  - string
+                  - 'null'
     SurveyVisibility:
       type: string
       enum:
@@ -24809,6 +26317,63 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    V3TaxonomyConflict:
+      description: The live tree or curation revision changed, the requested edit conflicts with the current tree, or a mutation ID was reused for a different actor, target or payload. Reload and review the live tree before a new edit. Retry the identical request with its original mutation ID after a lost response.
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    V3UnprocessableContent:
+      description: Unprocessable Content — semantic validation failed or the requested lifecycle transition is invalid.
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    V3Conflict:
+      description: Conflict — an `Idempotency-Key` retry arrived while the original request was still being processed (IETF `draft-ietf-httpapi-idempotency-key-header` semantics). Retry after the original request completes to receive its stored result.
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     V3BrandKitNotFound:
       description: Not Found — no such brand kit, or a kit of an organization the caller is not in (an API key reaches only its own organization). Both answer the same, so kit ids can't be probed.
       headers:
@@ -24976,25 +26541,6 @@ components:
             detail: The visibility change is queued but not yet enforced. Re-read the survey's visibility.
             code: projection_pending
             requestId: req_01j8z7
-    V3UnprocessableContent:
-      description: Unprocessable Content — semantic validation failed or the requested lifecycle transition is invalid.
-      headers:
-        X-Request-Id:
-          required: true
-          schema:
-            type: string
-          description: Request correlation ID
-        Cache-Control:
-          required: true
-          schema:
-            type: string
-            enum:
-              - private, no-store
-          example: private, no-store
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
     V3InvalidInviteState:
       description: Conflict — the invite's status doesn't allow this change (`invalid_invite_state`). `details.status` is the invite's status and `details.field` what can't change (`embeddedData`, `expiresAt`, `revoke` or `delete`). Nothing was written.
       headers:
@@ -25047,25 +26593,6 @@ components:
             properties:
               data:
                 $ref: '#/components/schemas/WorkflowResource'
-    V3Conflict:
-      description: Conflict — an `Idempotency-Key` retry arrived while the original request was still being processed (IETF `draft-ietf-httpapi-idempotency-key-header` semantics). Retry after the original request completes to receive its stored result.
-      headers:
-        X-Request-Id:
-          required: true
-          schema:
-            type: string
-          description: Request correlation ID
-        Cache-Control:
-          required: true
-          schema:
-            type: string
-            enum:
-              - private, no-store
-          example: private, no-store
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
     WorkflowResourceResponse:
       description: Workflow returned successfully
       headers:
