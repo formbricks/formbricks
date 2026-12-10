@@ -91,6 +91,14 @@ describe("excelExportFromBook, on an export 6.2 wrote (format 1, ENG-7065)", () 
       { code: "de", column: 6 },
       { code: "internal", column: 7 },
     ]);
+    // A copy of the text column under 6.2's own header names no code: never read, and reported.
+    const textCopy = read(
+      earlier(
+        editExcelExport(bytes, (rows) => rows.map((row, index) => [...row, index === 0 ? "Text" : "x"]))
+      )
+    );
+    expect(textCopy.languages).toEqual([{ code: "default", column: 3 }]);
+    expect(textCopy.ignoredColumns).toEqual(["Text"]);
     // Its Logic column deleted.
     expect(
       read(earlier(editExcelExport(bytes, (rows) => rows.map((row) => row.slice(0, 4))))).languages

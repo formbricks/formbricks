@@ -231,8 +231,8 @@ const chooseEarlierColumns = (
  *
  * - a survey without languages: column D while its header is still 6.2's for it (`Text`, in the export's
  *   language), read as `default`, when no header carries the default marker: 6.2 wrote one or the other,
- *   so a `Text` column beside a marked one is a reviewer's, left unread. Every column naming a code is
- *   then one a reviewer added;
+ *   so a `Text` column beside a marked one is a reviewer's, left unread, as is any `Text` column past D.
+ *   Every column naming a code is then one a reviewer added;
  * - a survey with languages: the one header ending in 6.2's default marker (` — default`, in the export's
  *   language), then every other header naming a code.
  *
@@ -263,7 +263,14 @@ export const findEarlierLanguageColumns = (
   const textOf = (column: number): string => (header[column] ?? "").trim();
   const { byCode, noLanguage } = readEarlierCandidates(header);
   const { languages, unread } = chooseEarlierColumns(byCode);
-  const ignoredColumns = [...noLanguage, ...unread];
+  // A `Text` header past D names no code: a copy of the default text's column a reviewer added, unread.
+  const textCopies = header
+    .map((_, column) => column)
+    .filter(
+      (column) =>
+        column > EARLIER_FIRST_LANGUAGE_COLUMN && EXCEL_EXPORT_EARLIER_TEXT_HEADERS.has(textOf(column))
+    );
+  const ignoredColumns = [...noLanguage, ...unread, ...textCopies];
   const defaults = languages.filter(({ isDefault }) => isDefault);
   const others = languages
     .filter(({ isDefault }) => !isDefault)
