@@ -3982,6 +3982,7 @@ describe("updateSurveyDraftAction", () => {
         // Create a draft with missing translations
         const incompleteSurvey = {
           ...updateSurveyInput,
+          blocks: [],
           questions: [
             {
               id: "q1",
@@ -3989,14 +3990,15 @@ describe("updateSurveyDraftAction", () => {
               required: false,
               inputType: "text",
               charLimit: { enabled: false },
-              // Missing headline: the only field this question lacks, so it is what questions.0 fails on.
+              // A translation but no default one: the only thing wrong with this question.
+              headline: { de: "Frage" },
             },
           ],
         } as unknown as TSurvey;
 
         // Expect validation error (skipValidation = false)
         await expect(updateSurveyInternal(incompleteSurvey, false)).rejects.toThrow(
-          "Validation failed: questions.0Invalid input"
+          "questions.0.headlineI18n string must have a 'default' key"
         );
       },
       SURVEY_SERVICE_TEST_TIMEOUT_MS
