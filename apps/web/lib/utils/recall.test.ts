@@ -8,9 +8,7 @@ import {
   createRecallTokenPattern,
   extractCompleteRecallIds,
   extractFallbackValue,
-  extractId,
   extractIds,
-  extractRecallInfo,
   fallbacks,
   findRecallInfoById,
   getElementsWithEmptyFallbackValue,
@@ -68,26 +66,6 @@ const embeddedField = (
 });
 
 describe("recall utility functions", () => {
-  describe("extractId", () => {
-    test("extracts ID correctly from a string with recall pattern", () => {
-      const text = "This is a #recall:question123 example";
-      const result = extractId(text);
-      expect(result).toBe("question123");
-    });
-
-    test("returns null when no ID is found", () => {
-      const text = "This has no recall pattern";
-      const result = extractId(text);
-      expect(result).toBeNull();
-    });
-
-    test("returns null for malformed recall pattern", () => {
-      const text = "This is a #recall: malformed pattern";
-      const result = extractId(text);
-      expect(result).toBeNull();
-    });
-  });
-
   describe("extractIds", () => {
     test("extracts multiple IDs from a string with multiple recall patterns", () => {
       const text = "This has #recall:id1 and #recall:id2 and #recall:id3";
@@ -180,35 +158,13 @@ describe("recall utility functions", () => {
     });
   });
 
-  describe("extractRecallInfo", () => {
-    test("extracts complete recall info from text", () => {
-      const text = "This is #recall:id1/fallback:default# text";
-      const result = extractRecallInfo(text);
-      expect(result).toBe("#recall:id1/fallback:default#");
-    });
-
-    test("returns null when no recall info is found", () => {
-      const text = "This has no recall info";
-      const result = extractRecallInfo(text);
-      expect(result).toBeNull();
-    });
-
-    test("extracts recall info for a specific ID when provided", () => {
-      const text = "This has #recall:id1/fallback:default1# and #recall:id2/fallback:default2#";
-      const result = extractRecallInfo(text, "id2");
-      expect(result).toBe("#recall:id2/fallback:default2#");
-    });
-  });
-
   describe("workflow Variable paths (ENG-7165)", () => {
     const text =
       "Hi #recall:payload.customer.name/fallback:there# from #recall:steps.http-1.body.id/fallback:#";
 
     test("a token holding a payload, steps or response path is one recall id", () => {
-      expect(extractId(text)).toBe("payload.customer.name");
       expect(extractIds(text)).toEqual(["payload.customer.name", "steps.http-1.body.id"]);
       expect(extractCompleteRecallIds(text)).toEqual(["payload.customer.name", "steps.http-1.body.id"]);
-      expect(extractRecallInfo(text)).toBe("#recall:payload.customer.name/fallback:there#");
       expect(getFallbackValues(text)).toEqual({
         "payload.customer.name": "there",
         "steps.http-1.body.id": "",
@@ -222,9 +178,9 @@ describe("recall utility functions", () => {
     });
 
     test("other dotted ids are not paths, so survey recall reads them as before", () => {
-      expect(extractId("#recall:q1.x/fallback:a#")).toBe("q1");
-      expect(extractRecallInfo("#recall:q1.x/fallback:a#")).toBeNull();
-      expect(extractId("#recall:payload/fallback:a#")).toBe("payload");
+      expect(extractIds("#recall:q1.x/fallback:a#")).toEqual(["q1"]);
+      expect(extractCompleteRecallIds("#recall:q1.x/fallback:a#")).toEqual([]);
+      expect(extractIds("#recall:payload/fallback:a#")).toEqual(["payload"]);
     });
 
     test("parseRecallInfo uses the fallback for a path, since a response has no such answer", () => {

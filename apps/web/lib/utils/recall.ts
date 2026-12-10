@@ -35,17 +35,6 @@ const RECALL_ID_SOURCE = String.raw`(?:payload|steps|response|schedule)(?:\.[A-Z
 const recallTokenSource = ({ id = RECALL_ID_SOURCE, capture = true } = {}): string =>
   capture ? `#recall:(${id})/fallback:([^#]*)#` : `#recall:(?:${id})/fallback:[^#]*#`;
 
-// Extracts the ID of recall question from a string containing the "recall" pattern.
-export const extractId = (text: string): string | null => {
-  const pattern = new RegExp(`#recall:(${RECALL_ID_SOURCE})`);
-  const match = text.match(pattern);
-  if (match?.[1]) {
-    return match[1];
-  } else {
-    return null;
-  }
-};
-
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 
 // If there are multiple recall infos in a string extracts all recall question IDs from that string and construct an array out of it.
@@ -59,9 +48,9 @@ export const extractIds = (text: string): string[] => {
 };
 
 /**
- * The ids of the *complete* `#recall:<id>/fallback:<x>#` tokens in a text — the same shape
- * `extractRecallInfo` matches, so what this returns is exactly what `recallToHeadline` will turn
- * into an `@Label`.
+ * The ids of the *complete* `#recall:<id>/fallback:<x>#` tokens in a text — the shape
+ * `recallTokenSource` builds and `recallToHeadline` renders, so what this returns is exactly what
+ * `recallToHeadline` turns into an `@Label`.
  *
  * ENG-2931: `getRecallItems` used to be built on the lax `extractIds`, so a token the operator had
  * broken by one keystroke (deleting the closing `#`) still produced a recall item whose `@Label`
@@ -113,13 +102,6 @@ export const extractFallbackValue = (text: string): string => {
   const valueStart = markerStart + FALLBACK_MARKER.length;
   const valueEnd = text.indexOf("#", valueStart);
   return valueEnd === -1 ? "" : text.slice(valueStart, valueEnd);
-};
-
-// Extracts the complete recall information (ID and fallback) from a headline string.
-export const extractRecallInfo = (headline: string, id?: string): string | null => {
-  const pattern = new RegExp(recallTokenSource(id ? { id: escapeRegExp(id) } : {}));
-  const match = headline.match(pattern);
-  return match ? match[0] : null;
 };
 
 // Finds the recall information by a specific recall question ID within a text.
