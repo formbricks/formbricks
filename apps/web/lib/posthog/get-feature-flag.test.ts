@@ -146,7 +146,7 @@ describe("getPostHogFeatureFlag", () => {
 
     await expect(getPostHogFeatureFlag("user123", "experiment-flag")).resolves.toBe(false);
     expect(mocks.loggerWarn).toHaveBeenCalledWith(
-      { error: expect.any(Error), flagKey: "experiment-flag" },
+      { error: expect.objectContaining({ errName: "Error" }), flagKey: "experiment-flag" },
       "Failed to evaluate PostHog feature flag"
     );
   });
@@ -250,6 +250,32 @@ describe("getPostHogFeatureFlag", () => {
       await expect(
         getPostHogFeatureFlag("user123", "experiment-flag", undefined, { cache: true })
       ).resolves.toBe("variant-a");
+    });
+
+    test("logs a cache write that Redis reports as failed and still returns the variant", async () => {
+      mocks.cacheGet.mockResolvedValue({ ok: true, data: null });
+      mocks.cacheSet.mockResolvedValue({ ok: false, error: { code: "redis_connection_error" } });
+      mocks.getFeatureFlag.mockResolvedValue("variant-a");
+      const { getPostHogFeatureFlag } = await loadWithPostHog();
+
+      await expect(
+        getPostHogFeatureFlag("user123", "experiment-flag", undefined, { cache: true })
+      ).resolves.toBe("variant-a");
+      expect(mocks.loggerWarn).toHaveBeenCalledWith(
+        { errorCode: "redis_connection_error", key: expect.any(String) },
+        "Failed to cache PostHog feature flag"
+      );
+    });
+
+    test("calls PostHog without the cache when no cache key can be built", async () => {
+      mocks.getFeatureFlag.mockResolvedValue(true);
+      const { getPostHogFeatureFlag } = await loadWithPostHog();
+
+      await expect(getPostHogFeatureFlag("", "experiment-flag", undefined, { cache: true })).resolves.toBe(
+        true
+      );
+      expect(mocks.cacheGet).not.toHaveBeenCalled();
+      expect(mocks.getFeatureFlag).toHaveBeenCalledTimes(1);
     });
 
     test("returns false and stores nothing when PostHog throws", async () => {

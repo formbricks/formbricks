@@ -27,6 +27,10 @@ const buildPostHogGroups = (context?: TPostHogFeatureFlagContext): Record<string
   return Object.keys(groups).length > 0 ? groups : undefined;
 };
 
+// The read and write are explicit rather than `cache.withCache`: that stores whatever the function returns,
+// including the `false` a failed evaluation turns into, which would pin a user to the control variant for
+// the whole TTL.
+
 /** The cached variant, or `undefined` on a miss or any cache failure, so the caller asks PostHog instead. */
 const readCachedVariant = async (key: string): Promise<TPostHogFeatureFlagValue | undefined> => {
   try {
@@ -42,7 +46,10 @@ const readCachedVariant = async (key: string): Promise<TPostHogFeatureFlagValue 
 
 const writeCachedVariant = async (key: string, value: TPostHogFeatureFlagValue): Promise<void> => {
   try {
-    await cache.set(key, value, FEATURE_FLAG_CACHE_TTL_MS);
+    const result = await cache.set(key, value, FEATURE_FLAG_CACHE_TTL_MS);
+    if (!result.ok) {
+      logger.warn({ errorCode: result.error.code, key }, "Failed to cache PostHog feature flag");
+    }
   } catch (error) {
     logger.warn({ error: loggableError(error), key }, "Failed to cache PostHog feature flag");
   }
@@ -94,7 +101,7 @@ export const getPostHogFeatureFlag = async (
 
     return featureFlagValue;
   } catch (error) {
-    logger.warn({ error, flagKey }, "Failed to evaluate PostHog feature flag");
+    logger.warn({ error: loggableError(error), flagKey }, "Failed to evaluate PostHog feature flag");
     return false;
   }
 };
