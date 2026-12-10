@@ -47,8 +47,10 @@ Rewrite the `envoyRedis` block in your values:
 | `image.digest`, `sentinel.image`, `kubectl.image`, `global.security.allowInsecureImages` | remove them |
 | `image.registry`, `image.repository`, `image.tag` | now name the Valkey image; remove a Bitnami image, and to mirror Valkey keep the digest in `image.tag` as the chart's default does |
 
-Then set `envoy.config.envoyGateway.rateLimit.backend.redis.url` if you had overridden it: to
-`<fullnameOverride>:6379`, or to `<fullnameOverride>-haproxy:6379` with failover. The
+Then set `envoy.config.envoyGateway.rateLimit.backend.redis.url`. If you keep failover, set it to
+`<fullnameOverride>-haproxy:6379` even if you never set it before: the default names the plain Service, and the
+chart refuses that with Sentinel. Without failover, change it only if you had overridden it, to
+`<fullnameOverride>:6379`. The
 [gateway setup](/self-hosting/configuration/envoy#bundled-valkey) has a full example of each.
 
 ## During

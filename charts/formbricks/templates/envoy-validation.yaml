@@ -52,8 +52,9 @@
 {{- $name := lower (include "valkey.fullname" $valkey) -}}
 {{- $redisUrl := lower $configuredRedisUrl -}}
 {{- $redisService := regexReplaceAll "^([a-z][a-z0-9+.-]*://)?([^@/]*@)?" $redisUrl "" | splitList ":" | first | splitList "." | first -}}
-{{- $bundled := or (eq $redisService $name) (hasPrefix (printf "%s-" $name) $redisService) -}}
 {{- $haproxyService := lower (include "valkey.fullnameWithSuffix" (list $valkey "haproxy")) -}}
+{{- /* The shortened HAProxy name of a long fullnameOverride does not start with the full name. */ -}}
+{{- $bundled := or (eq $redisService $name) (eq $redisService $haproxyService) (hasPrefix (printf "%s-" $name) $redisService) -}}
 {{- if eq $redisService (printf "%s-master" $name) -}}
 {{- fail (printf "envoy.config.envoyGateway.rateLimit.backend.redis.url points at %s-master, the Bitnami Redis chart's Service. The bundled Valkey listens at %s:6379, or at %s:6379 with failover" $name $name $haproxyService) -}}
 {{- end -}}

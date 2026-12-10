@@ -287,6 +287,12 @@ helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_failover[@]}"
   --set envoy.config.envoyGateway.rateLimit.backend.redis.url="${long_haproxy}:6379" \
   >"${render_dir}/envoy-redis-long-failover.yaml"
 grep -A3 '^kind: Service$' "${render_dir}/envoy-redis-long-failover.yaml" | grep -q "^  name: ${long_haproxy}\$"
+expect_render_failure "admits only pods labelled ${short_label}=" "${envoy_redis_failover[@]}" "${envoy_redis_policy[@]}" \
+  --set envoyRedis.fullnameOverride="${long_name}" \
+  --set envoy.config.envoyGateway.rateLimit.backend.redis.url="${long_haproxy}:6379"
+expect_render_failure 'envoyRedis.auth.enabled requires a REDIS_AUTH entry' "${envoy_redis_failover[@]}" "${envoy_redis_auth[@]}" \
+  --set envoyRedis.fullnameOverride="${long_name}" \
+  --set envoy.config.envoyGateway.rateLimit.backend.redis.url="${long_haproxy}:6379"
 expect_render_failure "use ${long_haproxy}:6379" "${envoy_redis_failover[@]}" \
   --set envoyRedis.fullnameOverride="${long_name}" \
   --set envoy.config.envoyGateway.rateLimit.backend.redis.url="${long_name}-haproxy:6379"
