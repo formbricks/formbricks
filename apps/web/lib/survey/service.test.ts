@@ -34,7 +34,7 @@ import {
   CONTACT_DIRECTORY_MISSING_MESSAGE,
   getWorkspaceContactDirectoryId,
 } from "@/modules/ee/contacts/lib/contact-directory";
-import { lockSegmentFilterAttributeKeys } from "@/modules/ee/contacts/segments/lib/attribute-key-use";
+import { holdSegmentFilterAttributeKeys } from "@/modules/ee/contacts/segments/lib/attribute-key-use";
 import { getIsContactsEnabled, getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { handleTriggerUpdates } from "@/modules/survey/lib/trigger-updates";
 import { testInputValidation } from "@/vitestSetup";
@@ -105,7 +105,7 @@ vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
 
 // ENG-7746: the keys a save's filters name, held in its transaction; every key exists unless a test says so.
 vi.mock("@/modules/ee/contacts/segments/lib/attribute-key-use", () => ({
-  lockSegmentFilterAttributeKeys: vi.fn(async () => []),
+  holdSegmentFilterAttributeKeys: vi.fn(async () => undefined),
 }));
 
 vi.mock("@/lib/actionClass/service", () => ({
@@ -858,20 +858,20 @@ describe("Tests for updateSurvey", () => {
       test("holds them in the save's transaction before writing the filters", async () => {
         await save();
 
-        expect(lockSegmentFilterAttributeKeys).toHaveBeenCalledWith(prisma, {
+        expect(holdSegmentFilterAttributeKeys).toHaveBeenCalledWith(prisma, {
           directoryId: mockDirectoryId,
           filters: planFilters,
-          storedFilters: [],
+          segmentId: expect.any(String),
         });
-        expect(vi.mocked(lockSegmentFilterAttributeKeys).mock.invocationCallOrder[0]).toBeLessThan(
+        expect(vi.mocked(holdSegmentFilterAttributeKeys).mock.invocationCallOrder[0]).toBeLessThan(
           vi.mocked(prisma.segment.updateMany).mock.invocationCallOrder[0]
         );
       });
 
       test("refuses a key deleted since, and writes nothing", async () => {
-        vi.mocked(lockSegmentFilterAttributeKeys).mockResolvedValueOnce([
-          { kind: "attributeKey", value: "plan", path: "filters[0]" },
-        ] as never);
+        vi.mocked(holdSegmentFilterAttributeKeys).mockRejectedValueOnce(
+          new InvalidInputError("Contact attribute key 'plan' was not found in this contact directory")
+        );
 
         await expect(save()).rejects.toThrow(InvalidInputError);
         expect(prisma.segment.updateMany).not.toHaveBeenCalled();
@@ -3111,9 +3111,9 @@ describe("Tests for createSurvey", () => {
     test("refuses to seed the private segment with a key deleted since (ENG-7746)", async () => {
       vi.mocked(getOrganizationByWorkspaceId).mockResolvedValueOnce(mockOrganizationOutput);
       prisma.survey.create.mockResolvedValueOnce({ ...mockSurveyOutput, type: "app" });
-      vi.mocked(lockSegmentFilterAttributeKeys).mockResolvedValueOnce([
-        { kind: "attributeKey", value: "plan", path: "filters[0]" },
-      ] as never);
+      vi.mocked(holdSegmentFilterAttributeKeys).mockRejectedValueOnce(
+        new InvalidInputError("Contact attribute key 'plan' was not found in this contact directory")
+      );
       const filters = [
         {
           id: "clf01234567890123456789012",

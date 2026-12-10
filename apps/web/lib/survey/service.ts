@@ -84,7 +84,7 @@ import {
   CONTACT_DIRECTORY_MISSING_MESSAGE,
   getWorkspaceContactDirectoryId,
 } from "@/modules/ee/contacts/lib/contact-directory";
-import { lockSegmentFilterAttributeKeys } from "@/modules/ee/contacts/segments/lib/attribute-key-use";
+import { holdSegmentFilterAttributeKeys } from "@/modules/ee/contacts/segments/lib/attribute-key-use";
 import {
   assertAddedSegmentSurveyFiltersVisible,
   assertNoAddedPrivateSegmentReferences,
@@ -1821,12 +1821,15 @@ const planAppSurveySegmentWrite = async (
             where: { id: segmentId },
             select: { directoryId: true },
           });
-          await holdTargetingAttributeKeys(
-            client,
-            stored?.directoryId ?? null,
-            segment.filters,
-            storedFilters ?? []
-          );
+          // ENG-7746: hold the keys the filters name, so a key delete waits for the save and then refuses; a
+          // key the save adds that is gone refuses it (stored, it would target nobody).
+          if (stored?.directoryId) {
+            await holdSegmentFilterAttributeKeys(client, {
+              directoryId: stored.directoryId,
+              filters: segment.filters,
+              segmentId,
+            });
+          }
         }
         let written: { count: number };
         try {
@@ -2059,27 +2062,6 @@ const assertCreateTargetingVisible = async (
 };
 
 /**
- * ENG-7746: holds the attribute keys `filters` name (`FOR KEY SHARE`) in the save's transaction, so a key
- * delete waits for the save and then refuses, as it does for a v3 segment write. A key already gone, and not
- * among `storedFilters` (what the segment stored when the save read it), refuses the save: stored, it would
- * target nobody. Outside a contact directory there are no keys to hold.
- */
-const holdTargetingAttributeKeys = async (
-  tx: Prisma.TransactionClient,
-  directoryId: string | null,
-  filters: TBaseFilters,
-  storedFilters: TBaseFilters = []
-): Promise<void> => {
-  if (!directoryId) return;
-  const gone = await lockSegmentFilterAttributeKeys(tx, { directoryId, filters, storedFilters });
-  if (gone.length > 0) {
-    throw new InvalidInputError(
-      `Contact attribute key '${gone[0].value}' was not found in this workspace's contact directory`
-    );
-  }
-};
-
-/**
  * The private targeting segment an app survey is created with, written in the survey's transaction, in
  * the workspace's contact directory (`directoryId`, null while the workspace has none).
  */
@@ -2092,7 +2074,7 @@ const createPrivateSegmentForSurvey = async (
     filters,
   }: { surveyId: string; workspaceId: string; directoryId: string | null; filters: TBaseFilters }
 ): Promise<void> => {
-  await holdTargetingAttributeKeys(tx, directoryId, filters);
+  if (directoryId) await holdSegmentFilterAttributeKeys(tx, { directoryId, filters });
   const newSegment = await tx.segment.create({
     data: {
       title: surveyId,
