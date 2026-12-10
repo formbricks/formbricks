@@ -355,9 +355,11 @@ describe("authenticateMcpRequest", () => {
         expect.arrayContaining(["organization:read", "organization:write"])
       );
     }
-    // The real authenticator refuses a key with no workspace permission unless the caller opts in.
+    // The real authenticator refuses a key with no workspace permission unless the caller opts in,
+    // and only admits one that held no workspace grant at all.
     expect(authenticateApiKeyFromHeaders).toHaveBeenCalledWith(expect.anything(), {
       allowOrganizationOnlyApiKey: true,
+      requireNoWorkspaceGrants: true,
     });
   });
 

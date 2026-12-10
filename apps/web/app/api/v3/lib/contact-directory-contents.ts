@@ -81,6 +81,20 @@ export async function requireV3ContactDirectoryContents(
     return problemForbidden(requestId, undefined, instance);
   }
 
+  // A key belongs to one organization and never reaches another directory, whatever workspace
+  // relationships SpiceDB still holds for it: the metadata gate (`requireV3ContactDirectoriesAccess`)
+  // makes the same check, and the contents gate must not be the weaker way in.
+  if (
+    authentication &&
+    "apiKeyId" in authentication &&
+    authentication.organizationId !== directory.organizationId
+  ) {
+    logger
+      .withContext({ requestId, contactDirectoryId })
+      .warn({ statusCode: 403 }, "Contact directory of another organization");
+    return problemForbidden(requestId, undefined, instance);
+  }
+
   const notEntitled = await assertV3ContactsEnabled(directory.organizationId, requestId, instance);
   if (notEntitled) return notEntitled;
 

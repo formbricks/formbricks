@@ -374,6 +374,7 @@ describe("withV3ApiWrapper", () => {
     expect(handler).toHaveBeenCalledOnce();
     expect(mockAuthenticateRequest).toHaveBeenCalledWith(expect.anything(), {
       allowOrganizationOnlyApiKey: true,
+      requireNoWorkspaceGrants: true,
     });
   });
 

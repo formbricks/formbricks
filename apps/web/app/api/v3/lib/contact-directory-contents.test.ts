@@ -18,7 +18,7 @@ vi.mock("@formbricks/logger", () => ({
 }));
 
 const contactDirectoryId = "clcd0000000000000000000001";
-const apiKey = { apiKeyId: "key_1" } as never;
+const apiKey = { apiKeyId: "key_1", organizationId: "clorg000000000000000000001" } as never;
 const directory = {
   id: contactDirectoryId,
   organizationId: "clorg000000000000000000001",
@@ -73,6 +73,16 @@ describe("requireV3ContactDirectoryContents", () => {
     vi.mocked(prisma.contactDirectory.findUnique).mockResolvedValue(found as never);
 
     const response = (await gate()) as Response;
+
+    expect(response.status).toBe(403);
+    expect(getIsContactsEnabled).not.toHaveBeenCalled();
+  });
+
+  test("403 for a key of another organization, even when the workspace lookup holds one", async () => {
+    const response = (await gate({
+      apiKeyId: "key_2",
+      organizationId: "clorg000000000000000000002",
+    } as never)) as Response;
 
     expect(response.status).toBe(403);
     expect(getIsContactsEnabled).not.toHaveBeenCalled();

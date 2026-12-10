@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, test, vi } from "vitest";
+import { prisma } from "@formbricks/database";
 import { GET as getContactDirectory } from "@/app/api/v3/contact-directories/[contactDirectoryId]/route";
 import {
   POST as createContactDirectory,
@@ -31,6 +32,12 @@ vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
 
 let owner: TApiOwner;
 let directoryOnlyKey: string;
+let crossOrganizationOnlyKey: string;
+
+const contactDirectoryOnlyAccess = {
+  accessControl: { read: false, write: false },
+  contactDirectories: { read: true, write: true },
+};
 
 beforeAll(async () => {
   await resetDb();
@@ -39,13 +46,32 @@ beforeAll(async () => {
     await createApiKey(owner.organizationId, owner.userId, {
       label: "contact directories only",
       workspacePermissions: [],
-      organizationAccess: {
-        accessControl: { read: false, write: false },
-        contactDirectories: { read: true, write: true },
-      },
+      organizationAccess: contactDirectoryOnlyAccess,
     })
   ).actualKey;
+
+  // A key whose only workspace grant is on another organization's workspace: the shape a pre-ENG-1749
+  // row leaves behind. Its grant is filtered from the permission list, but a later reconciliation projects
+  // the row into SpiceDB, where the operations' checks read relations without that filter; it must not
+  // pass for an organization-only key on MCP or a route that opts in.
+  const foreignOrganization = await prisma.organization.create({ data: { name: "foreign organization" } });
+  const foreignWorkspace = await prisma.workspace.create({
+    data: { name: "foreign workspace", organizationId: foreignOrganization.id },
+  });
+  const crossOrganizationKey = await createApiKey(owner.organizationId, owner.userId, {
+    label: "cross-organization only",
+    workspacePermissions: [],
+    organizationAccess: contactDirectoryOnlyAccess,
+  });
+  crossOrganizationOnlyKey = crossOrganizationKey.actualKey;
+
   await synchronizeAuthzedIntegrationFixture();
+
+  // The legacy row is written after the fixture converges: the backfill reports it as invalid and never
+  // projects it, while the guard under test reads it from PostgreSQL.
+  await prisma.apiKeyWorkspace.create({
+    data: { apiKeyId: crossOrganizationKey.id, workspaceId: foreignWorkspace.id, permission: "manage" },
+  });
 }, 120_000);
 
 describe("an API key whose only access is Contact directories", () => {
@@ -102,5 +128,17 @@ describe("an API key whose only access is Contact directories", () => {
     });
 
     expect(workspace.status).toBe(401);
+  });
+
+  test("a key whose only workspace grants are of another organization is not organization-only", async () => {
+    const directories = await callRoute(listContactDirectories, {
+      path: "/api/v3/contact-directories",
+      query: { organizationId: owner.organizationId },
+      apiKey: crossOrganizationOnlyKey,
+    });
+
+    // Refused at authentication: its grant is filtered from the permission list, and a later
+    // reconciliation would project the row into SpiceDB, where checks read relations without it.
+    expect(directories.status).toBe(401);
   });
 });

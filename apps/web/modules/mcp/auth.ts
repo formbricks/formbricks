@@ -504,9 +504,12 @@ async function authenticateMcpApiKey(
   const instance = request.nextUrl.pathname;
   // A key whose only access is its organization's Contact directories (ENG-7746) has no workspace
   // permission and must still reach the directory tools; every tool behind them checks its own
-  // permission, exactly as the REST routes do.
+  // permission, exactly as the REST routes do. It must hold no workspace grant at all: MCP opens every
+  // tool from one authentication, so a key whose grants were only filtered as cross-organization must
+  // stay out.
   const authentication = await authenticateApiKeyFromHeaders(request.headers, {
     allowOrganizationOnlyApiKey: true,
+    requireNoWorkspaceGrants: true,
   });
 
   if (!authentication) {
