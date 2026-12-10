@@ -49,8 +49,8 @@ directory needs neither.
 
 ## API and MCP changes
 
-API v3 is in private beta, so these changes ship without a major release. The v2 management API keeps its
-requests and responses.
+API v3 is in private beta, so these changes ship without a major release. The v1 and v2 management APIs keep
+their request and response shapes; their attribute-key delete gains a refusal (see below).
 
 **API v3: contacts, attribute keys and segments are read through their contact directory.** These reads took
 `?workspaceId=` and are removed:
