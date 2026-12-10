@@ -1072,15 +1072,6 @@ describe("5xx reporting", () => {
   });
 });
 
-/**
- * `formatZodIssues` changed every v3 400 — an unsupported key is now named instead of the body — and
- * nothing exercised it. The one "Unsupported field" case in this file builds a `custom` issue through
- * `superRefine`, which never reaches the expansion, so reverting the function to Zod's base `map`
- * kept the suite green.
- *
- * Driven through a real `.strict()` parse rather than a hand-built issue: the expansion reads
- * `issue.keys`, which Zod populates and a fixture would only assert the shape of.
- */
 describe("formatZodIssues — the reference a refusal names (ENG-7264)", () => {
   // `POST /api/v3/surveys` parses its body in the wrapper, so this formatter, not the survey one, shapes
   // that 400: a create must name the reference a fill could not resolve, as a PATCH does.
@@ -1114,6 +1105,15 @@ describe("formatZodIssues — the reference a refusal names (ENG-7264)", () => {
   });
 });
 
+/**
+ * `formatZodIssues` changed every v3 400 — an unsupported key is now named instead of the body — and
+ * nothing exercised it. The one "Unsupported field" case in this file builds a `custom` issue through
+ * `superRefine`, which never reaches the expansion, so reverting the function to Zod's base `map`
+ * kept the suite green.
+ *
+ * Driven through a real `.strict()` parse rather than a hand-built issue: the expansion reads
+ * `issue.keys`, which Zod populates and a fixture would only assert the shape of.
+ */
 describe("formatZodIssues — the unknown-key expansion", () => {
   const strictBody = z.object({ kept: z.string() }).strict();
 
