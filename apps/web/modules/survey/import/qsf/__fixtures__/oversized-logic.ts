@@ -55,7 +55,7 @@ export function buildOversizedLogicQsf(shape: Partial<TLogicShape> = {}): Record
         {
           Type: "If",
           ...Object.fromEntries(
-            Array.from({ length: conditions }, (_condition, i) => [String(i), condition(target, i)])
+            Array.from({ length: conditions }, (_slot, i) => [String(i), condition(target, i)])
           ),
         },
       ])

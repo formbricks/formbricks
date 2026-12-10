@@ -244,7 +244,8 @@ export default defineConfig(
           },
           {
             // A shadowed name makes a closure read a different variable than it appears to (ENG-7868).
-            // Tests still have a backlog (ENG-7869), so the shared config keeps the rule off there.
+            // Tests still have a backlog (ENG-7869), so they fall back to the shared "off" in
+            // packages/config-oxlint/base.mjs. The Playwright specs are in ignorePatterns above anyway.
             files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
             excludeFiles: [...TEST_FILES, "**/playwright/**"],
             rules: { "eslint/no-shadow": "error" },

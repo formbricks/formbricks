@@ -102,7 +102,7 @@ export const deleteSurvey = async (
         include: options?.purgeCutoff ? "all" : "archived",
       });
 
-      const { drainNowIds: cleanupIdsToDrain } = await enqueueSurveyDeletionCleanups(tx, {
+      const { drainNowIds: enqueuedDrainNowIds } = await enqueueSurveyDeletionCleanups(tx, {
         organizationId: locked.organizationId,
         workspaceId: locked.workspaceId,
         surveyId,
@@ -133,7 +133,7 @@ export const deleteSurvey = async (
 
       return {
         deletedSurvey: removedSurvey,
-        drainNowIds: cleanupIdsToDrain,
+        drainNowIds: enqueuedDrainNowIds,
         unlinked: { creatives: unlinkedCreatives, organizationId: locked.organizationId },
       };
     });

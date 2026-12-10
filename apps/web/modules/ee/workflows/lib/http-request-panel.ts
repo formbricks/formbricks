@@ -324,15 +324,15 @@ export const settleSentSecretValues = (
     if (node.type !== "action" || node.actionType !== "http_request") return node;
     let nodeChanged = false;
     const headers = node.config.headers.map((header) => {
-      const sentHeader = sentValues.get(`${node.id}\u0000${header.name.toLowerCase()}`);
-      if (header.secret !== true || sentHeader === undefined || header.value !== sentHeader.value)
+      const sentSecret = sentValues.get(`${node.id}\u0000${header.name.toLowerCase()}`);
+      if (header.secret !== true || sentSecret === undefined || header.value !== sentSecret.value)
         return header;
       nodeChanged = true;
       return {
         name: header.name,
         secret: true,
         isSet: true,
-        ...(sentHeader.boundOrigin ? { boundOrigin: sentHeader.boundOrigin } : {}),
+        ...(sentSecret.boundOrigin ? { boundOrigin: sentSecret.boundOrigin } : {}),
       };
     });
     if (!nodeChanged) return node;
