@@ -60,9 +60,9 @@ const mergeAttributeKey = async (tx: TClient, fromId: string, toId: string): Pro
  *   may take (ENG-7561), though one written before that check fails the join;
  * - a key joins unless the directory already has one by that name, which then takes over its attribute
  *   values and survey filters (the directory's own defaults always do: `email`, `userId`, ...);
- * - a public segment titled with a survey id of the organization joins renamed (`<title>-<ms>`), as a copy
- *   would rename it: that title is the survey's private-segment key (ENG-7561), and joining keeps the
- *   segments that nest it resolving;
+ * - a public segment titled with a survey id of the organization joins renamed to `<title>-<segment id>`:
+ *   that title is the survey's private-segment key (ENG-7561), joining keeps the segments that nest it
+ *   resolving, and the id keeps two such segments of different workspaces apart;
  * - any other public segment joins unless the directory already has one by that title; such a segment
  *   stays where it is, still linked to its surveys.
  * Rows that already carry a directory (a workspace removed from one keeps them there) are left alone here;
@@ -107,7 +107,7 @@ const adoptDirectorylessRows = async (
   });
   if (orphanSegments.length > 0) {
     // ENG-7561: a title that is the id of a survey of the organization (the scope segment titles are checked
-    // in) is that survey's private-segment key; the segment joins renamed, like a copy.
+    // in) is that survey's private-segment key; the segment joins renamed.
     const surveysNamed = await tx.survey.findMany({
       where: {
         id: { in: orphanSegments.map(({ title }) => title) },
@@ -116,10 +116,9 @@ const adoptDirectorylessRows = async (
       select: { id: true },
     });
     const surveyIdTitles = new Set(surveysNamed.map(({ id }) => id));
-    const renamedAt = Date.now();
     const surveyIdTitled = orphanSegments.filter(({ title }) => surveyIdTitles.has(title));
     for (const { id, title } of surveyIdTitled) {
-      await tx.segment.update({ where: { id }, data: { directoryId, title: `${title}-${renamedAt}` } });
+      await tx.segment.update({ where: { id }, data: { directoryId, title: `${title}-${id}` } });
     }
 
     const others = orphanSegments.filter(({ title }) => !surveyIdTitles.has(title));

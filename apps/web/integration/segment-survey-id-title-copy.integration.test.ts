@@ -516,16 +516,33 @@ describe("a workspace with no directory joining one", () => {
       data: { title: "Power users", isPrivate: false, filters: [], workspaceId: s.bare },
       select: { id: true },
     });
+    // A second directoryless workspace with a segment of the same title (the legacy unique index is per
+    // workspace): both join in one call, so their new titles must differ.
+    const { id: bare2 } = await prisma.workspace.create({
+      data: { name: "Bare 2", organizationId: s.organizationId },
+      select: { id: true },
+    });
+    const plantedToo = await prisma.segment.create({
+      data: { title: victim, isPrivate: false, filters: [], workspaceId: bare2 },
+      select: { id: true },
+    });
 
     await updateContactDirectory({
       organizationId: s.organizationId,
       directoryId: s.b.directoryId,
-      workspaceIds: [s.b.workspaceId, s.bare],
+      workspaceIds: [s.b.workspaceId, s.bare, bare2],
     });
 
-    const adopted = await readSegment(planted.id);
-    expect(adopted).toMatchObject({ directoryId: s.b.directoryId });
-    expect(adopted.title).toMatch(new RegExp(String.raw`^${victim}-\d+$`));
+    expect(await readSegment(planted.id)).toMatchObject({
+      directoryId: s.b.directoryId,
+      title: `${victim}-${planted.id}`,
+    });
+    expect(await readSegment(plantedToo.id)).toMatchObject({
+      directoryId: s.b.directoryId,
+      title: `${victim}-${plantedToo.id}`,
+    });
+    // A nested segment resolves only within the nesting segment's directory (`prisma-query.ts`, the
+    // segment filter's directory check): both now share it.
     expect(await readSegment(nesting.id)).toMatchObject({ directoryId: s.b.directoryId });
     expect(await readSegment(ordinary.id)).toMatchObject({ directoryId: s.b.directoryId });
     await switchToApp(victim, true);
