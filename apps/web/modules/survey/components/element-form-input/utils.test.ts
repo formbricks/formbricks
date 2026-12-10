@@ -16,6 +16,7 @@ import {
   getPlaceHolderById,
   getWelcomeCardText,
   isValueIncomplete,
+  segmentRecallChips,
 } from "./utils";
 
 vi.mock("@/lib/i18n/utils", async () => {
@@ -493,5 +494,40 @@ describe("computeRecallItemRemoval", () => {
     computeRecallItemRemoval([{ ...nameItem }], "gone", "gone", fallbacks);
 
     expect(fallbacks).toEqual({ q1: "a", q2: "b" });
+  });
+});
+
+// The editor paints a rendered headline as a transparent overlay behind the input; every character of
+// it has to line up, so the chip must cover exactly the `@Label` that `recallToHeadline` printed.
+describe("segmentRecallChips", () => {
+  test("splits the rendered text into the runs around each chip", () => {
+    expect(segmentRecallChips("Hi @Name from @City!", ["Name", "City"])).toEqual([
+      { kind: "text", value: "Hi " },
+      { kind: "recall", value: "@Name" },
+      { kind: "text", value: " from " },
+      { kind: "recall", value: "@City" },
+      { kind: "text", value: "!" },
+    ]);
+  });
+
+  test("chips a label that only reads as a token after its nested blanking", () => {
+    // ENG-7858: `replaceRecallInfoWithUnderline` inserted `___` where an incomplete token stood and did
+    // not rescan it, so the label the editor prints is this token-shaped text. A matcher that re-parsed
+    // it would look up `a___` and paint no chip, leaving the overlay a character short.
+    expect(segmentRecallChips("Hi @#recall:a___/fallback:z# there", ["#recall:a___/fallback:z#"])).toEqual([
+      { kind: "text", value: "Hi " },
+      { kind: "recall", value: "@#recall:a___/fallback:z#" },
+      { kind: "text", value: " there" },
+    ]);
+  });
+
+  test("keeps the whole text when no label is in it", () => {
+    expect(segmentRecallChips("Nothing recalled", ["Name"])).toEqual([
+      { kind: "text", value: "Nothing recalled" },
+    ]);
+  });
+
+  test("returns nothing to paint for an empty text", () => {
+    expect(segmentRecallChips("", ["Name"])).toEqual([]);
   });
 });
