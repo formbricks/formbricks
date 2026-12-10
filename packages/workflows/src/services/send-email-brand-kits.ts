@@ -11,14 +11,15 @@ export interface WorkflowBrandKitStore {
   /** The workspace's Workspace default kit, which every workspace has. */
   getWorkspaceDefaultBrandKitId: (tx: WorkflowsTransaction, workspaceId: string) => Promise<string>;
   /**
-   * Takes the kit's share lock for this write, so it serializes with a kit delete or a narrowing of its
-   * availability. False for a kit that is unknown, of another organization, or not available in the
-   * workspace.
+   * Takes the share lock of each kit for this write, in id order as a kit delete locks its kits, so it
+   * serializes with a kit delete or a narrowing of a kit's availability without a lock-order deadlock.
+   * Resolves to the kits usable in the workspace: one left out is unknown, of another organization, or
+   * not available in the workspace.
    */
-  lockBrandKitForUse: (
+  lockBrandKitsForUse: (
     tx: WorkflowsTransaction,
-    use: { brandKitId: string; workspaceId: string }
-  ) => Promise<boolean>;
+    use: { brandKitIds: readonly string[]; workspaceId: string }
+  ) => Promise<ReadonlySet<string>>;
 }
 
 /** What a write does with a step whose kit is not available in the workspace. */
@@ -41,7 +42,7 @@ const getStoredKits = (stored: TWorkflowDefinition | null | undefined): Map<stri
 /**
  * The definition a write stores, with every Send email step on a kit usable in the workspace (ADR 0096): a
  * step written without a kit keeps the one it has in `stored`, and a new one gets the Workspace default kit;
- * each kit stored is share-locked in `tx`. A step
+ * each kit it may store, the default included, is share-locked in `tx` in id order. A step
  * whose kit is not available in the workspace is refused or moved, as `onUnavailable` says. Reads nothing
  * when the definition has no Send email step.
  */
@@ -64,17 +65,18 @@ export const settleSendEmailBrandKits = async (
   if (!definition.nodes.some(isSendEmailStep)) return definition;
 
   const defaultKitId = await store.getWorkspaceDefaultBrandKitId(tx, workspaceId);
-  const usable = new Map<string, boolean>();
-  // In order, one lock per kit: a definition's kits are a handful, and the same kit is locked once.
-  const isUsable = async (brandKitId: string): Promise<boolean> => {
-    const known = usable.get(brandKitId);
-    if (known !== undefined) return known;
-    const locked = await store.lockBrandKitForUse(tx, { brandKitId, workspaceId });
-    usable.set(brandKitId, locked);
-    return locked;
-  };
-
   const storedKits = getStoredKits(stored);
+  // Left out, a step keeps the kit it has (a client that never names kits, an editor whose new step was
+  // saved since); only a new step gets the Workspace default kit.
+  const requestedKitId = (node: { id: string; config: { brandKitId?: string } }) =>
+    node.config.brandKitId ?? storedKits.get(node.id) ?? defaultKitId;
+  // Every kit the write may store, the default a step falls back to included, locked at once in id order:
+  // one lock and one availability read for the lot, whatever the number of steps.
+  const kitIds = [
+    ...new Set([defaultKitId, ...definition.nodes.filter(isSendEmailStep).map(requestedKitId)]),
+  ].sort((a, b) => a.localeCompare(b));
+  const usable = await store.lockBrandKitsForUse(tx, { brandKitIds: kitIds, workspaceId });
+
   const invalidParams: WorkflowInvalidParam[] = [];
   const nodes: TWorkflowDefinition["nodes"] = [];
   let usesDefaultKit = false;
@@ -83,13 +85,10 @@ export const settleSendEmailBrandKits = async (
       nodes.push(node);
       continue;
     }
-    // Left out, a step keeps the kit it has (a client that never names kits, an editor whose new step was
-    // saved since); only a new step gets the Workspace default kit.
-    const storedKitId = storedKits.get(node.id);
-    const requested = node.config.brandKitId ?? storedKitId ?? defaultKitId;
+    const requested = requestedKitId(node);
     let brandKitId = requested;
-    if (!(await isUsable(requested))) {
-      const keptFromStored = storedKitId === requested;
+    if (!usable.has(requested)) {
+      const keptFromStored = storedKits.get(node.id) === requested;
       if (onUnavailable === "refuse" && !keptFromStored) {
         invalidParams.push({
           name: `definition.nodes.${index.toString()}.config.brandKitId`,
@@ -109,9 +108,9 @@ export const settleSendEmailBrandKits = async (
   if (invalidParams.length > 0) {
     throw new WorkflowInvalidInputError(UNAVAILABLE_KIT_REASON, invalidParams);
   }
-  // A step moved to the Workspace default kit stores it too, so it is locked like any other kit the write
-  // stores. It is available in its own workspace, so a refusal here is a broken invariant (500).
-  if (usesDefaultKit && !(await isUsable(defaultKitId))) {
+  // The Workspace default kit is available in its own workspace, so a step on it that is refused is a
+  // broken invariant (500).
+  if (usesDefaultKit && !usable.has(defaultKitId)) {
     throw new Error("The workspace's default brand kit is not usable in its workspace");
   }
   return { ...definition, nodes };

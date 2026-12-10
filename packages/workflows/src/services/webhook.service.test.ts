@@ -84,7 +84,9 @@ const service = createWorkflowsService({
   webhookTokens,
   brandKits: {
     getWorkspaceDefaultBrandKitId: vi.fn(() => Promise.resolve("clkitdefault0000000000001")),
-    lockBrandKitForUse: vi.fn(() => Promise.resolve(true)),
+    lockBrandKitsForUse: vi.fn((_tx, { brandKitIds }: { brandKitIds: readonly string[] }) =>
+      Promise.resolve(new Set(brandKitIds))
+    ),
   },
 });
 

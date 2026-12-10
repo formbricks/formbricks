@@ -97,11 +97,11 @@ const DEFAULT_KIT = "clkitdefault0000000000001";
 const OTHER_KIT = "clkitother000000000000002";
 const UNAVAILABLE_KIT = "clkitunavailable000000003";
 const getWorkspaceDefaultBrandKitId = vi.fn<WorkflowBrandKitStore["getWorkspaceDefaultBrandKitId"]>();
-const lockBrandKitForUse = vi.fn<WorkflowBrandKitStore["lockBrandKitForUse"]>();
+const lockBrandKitsForUse = vi.fn<WorkflowBrandKitStore["lockBrandKitsForUse"]>();
 const service = createWorkflowsService({
   prisma,
   webhookTokens: { issue: () => ({ hash: "hash", encrypted: "encrypted" }), reveal: () => "token" },
-  brandKits: { getWorkspaceDefaultBrandKitId, lockBrandKitForUse },
+  brandKits: { getWorkspaceDefaultBrandKitId, lockBrandKitsForUse },
 });
 
 const runId = "cm9zr4w9d000308l8c5n8xk7e";
@@ -150,8 +150,8 @@ const makeRunDetail = (overrides: Partial<WorkflowRunWithLogsRow> = {}): Workflo
 beforeEach(() => {
   vi.clearAllMocks();
   getWorkspaceDefaultBrandKitId.mockResolvedValue(DEFAULT_KIT);
-  lockBrandKitForUse.mockImplementation((_tx, { brandKitId }) =>
-    Promise.resolve(brandKitId !== UNAVAILABLE_KIT)
+  lockBrandKitsForUse.mockImplementation((_tx, { brandKitIds }) =>
+    Promise.resolve(new Set(brandKitIds.filter((brandKitId) => brandKitId !== UNAVAILABLE_KIT)))
   );
 });
 
@@ -181,14 +181,18 @@ describe("Send email steps' brand kits (ADR 0096)", () => {
     expect(storedKits(create.mock.calls[0][0].data.definition)).toEqual([DEFAULT_KIT, OTHER_KIT]);
   });
 
-  test("every kit a save stores is share-locked in the write's transaction", async () => {
+  test("every kit a save may store, the default included, is share-locked at once in id order in the write's transaction", async () => {
     update.mockResolvedValue(makeRow());
 
-    await service.updateWorkflow(scope, { definition: withEmailKits(undefined, OTHER_KIT, OTHER_KIT) });
+    // Steps in the opposite of id order: locking them step by step could deadlock with a kit delete,
+    // which locks its kits in id order.
+    await service.updateWorkflow(scope, {
+      definition: withEmailKits(UNAVAILABLE_KIT, OTHER_KIT, OTHER_KIT),
+      storedDefinition: withEmailKits(UNAVAILABLE_KIT),
+    });
 
-    expect(lockBrandKitForUse.mock.calls.map(([tx, use]) => [tx, use.brandKitId, use.workspaceId])).toEqual([
-      [transaction, DEFAULT_KIT, workspaceId],
-      [transaction, OTHER_KIT, workspaceId],
+    expect(lockBrandKitsForUse.mock.calls).toEqual([
+      [transaction, { brandKitIds: [DEFAULT_KIT, OTHER_KIT, UNAVAILABLE_KIT], workspaceId }],
     ]);
   });
 
@@ -239,7 +243,7 @@ describe("Send email steps' brand kits (ADR 0096)", () => {
     await service.updateWorkflow(scope, { name: "Renamed" });
 
     expect(getWorkspaceDefaultBrandKitId).not.toHaveBeenCalled();
-    expect(lockBrandKitForUse).not.toHaveBeenCalled();
+    expect(lockBrandKitsForUse).not.toHaveBeenCalled();
   });
 
   test("a duplicate keeps its steps' kits, and a kit no longer available becomes the Workspace default kit", async () => {
