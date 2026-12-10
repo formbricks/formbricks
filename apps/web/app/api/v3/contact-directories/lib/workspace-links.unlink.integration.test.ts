@@ -91,7 +91,7 @@ describe("unlinking a workspace", () => {
 
   test.each([
     [undefined, 1],
-    ["pause", 0],
+    ["pause", 1],
     ["keep", 0],
   ] as const)("with targetedSurveys %s, resolves the refusal's viewer %i times", async (choice, calls) => {
     const workspaceId = await createWorkspace();
@@ -166,6 +166,25 @@ describe("unlinking a workspace", () => {
       totalCount: 2,
       hiddenCount: 0,
     });
+  });
+
+  test("pause is a 403 that changes nothing while a survey it would pause is one the caller can't change", async () => {
+    const workspaceId = await createWorkspace();
+    const directory = await createDirectory([workspaceId]);
+    const shared = await createTargetedSurvey(workspaceId, directory.id, "Shared");
+    const restricted = await createTargetedSurvey(workspaceId, directory.id, "Restricted");
+    await restrict(restricted.surveyId);
+    const writer = apiKeyAuth(await makeKey("pauser", WRITE, [{ workspaceId, permission: "manage" }]));
+
+    const response = await unlink(writer, directory.id, workspaceId, "pause");
+
+    expect(response.status).toBe(403);
+    expect(await directoryOf(workspaceId)).toBe(directory.id);
+    for (const { surveyId } of [shared, restricted]) {
+      expect((await surveyOf(surveyId)).status).toBe("inProgress");
+    }
+    // `keep` pauses nothing, so the same key may unlink with it.
+    expect((await unlink(writer, directory.id, workspaceId, "keep")).status).toBe(204);
   });
 
   test("pause pauses the targeted surveys in the same write and audits each as a survey update", async () => {
