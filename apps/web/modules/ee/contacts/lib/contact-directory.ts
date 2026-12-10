@@ -1,7 +1,6 @@
 import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
 import type { ContactDirectoryMatchingKey, ContactWhereInput, Prisma } from "@formbricks/database/prisma";
-import { lookupAuthorizedWorkspaceIdsAmong } from "@/lib/authorization/resource-list";
 
 /** The message every contact API and `setUserId` answers with when the workspace has no directory. */
 export const CONTACT_DIRECTORY_MISSING_MESSAGE =
@@ -173,22 +172,4 @@ export const getWorkspacesOnDirectory = async (
     orderBy: { id: "asc" },
   });
   return workspaces.map((workspace) => workspace.id);
-};
-
-/**
- * The workspaces linked to `directoryId` that `userId` can read, sorted: the scope a shared segment's
- * surveys are listed in for that user, the one the directory's segment list reads (ADR 0096).
- */
-export const getUserReadableLinkedWorkspaceIds = async (
-  userId: string,
-  directoryId: string
-): Promise<string[]> => {
-  const readable = await lookupAuthorizedWorkspaceIdsAmong(
-    { type: "user", id: userId },
-    "read",
-    prisma.workspace
-      .findMany({ where: { contactDirectoryId: directoryId }, select: { id: true } })
-      .then((rows) => rows.map(({ id }) => id))
-  );
-  return readable.toSorted((a, b) => Number(a > b) - Number(a < b));
 };

@@ -3,11 +3,9 @@ import { getTranslate } from "@/lingodotdev/server";
 import { ContactsPageLayout } from "@/modules/ee/contacts/components/contacts-page-layout";
 import { getSharedContactDirectoryName } from "@/modules/ee/contacts/directories/lib/directory-service";
 import { getContactAttributeKeys } from "@/modules/ee/contacts/lib/contact-attribute-keys";
-import {
-  getUserReadableLinkedWorkspaceIds,
-  getWorkspaceContactDirectory,
-} from "@/modules/ee/contacts/lib/contact-directory";
+import { getWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
 import { SegmentTable } from "@/modules/ee/contacts/segments/components/segment-table";
+import { getUserReadableLinkedWorkspaceIds } from "@/modules/ee/contacts/segments/lib/readable-linked-workspaces";
 import { getSegments } from "@/modules/ee/contacts/segments/lib/segments";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { getWorkspaceAuth } from "@/modules/workspaces/lib/utils";
