@@ -35,13 +35,13 @@ The **Send to** options are grouped:
   [Send to an address from the payload](#send-to-an-address-from-the-payload).
 
 To send to an address collected from a response, the survey needs at least one compatible recipient source, such
-as an email question, contact information, email verification, or a hidden field.
+as an email question, contact information, email verification, or a passed-in field.
 
 ### Personalize the body
 
 Type `@` in the **Body** editor to insert a value:
 
-- **Response completed workflows** insert recall values from the linked survey (answers, Embedded Data and hidden
+- **Response completed workflows** insert recall values from the linked survey (answers, Embedded Data and passed-in
   fields; see [Recall Data](/surveys/general-features/recall)), and the outputs of earlier steps, such as an HTTP
   request's response or a Create survey invite step's link.
 - **Webhook and Schedule workflows** insert [Variables](/workflows/variables), such as a payload value or a Create

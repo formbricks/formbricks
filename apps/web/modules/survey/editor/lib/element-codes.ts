@@ -5,6 +5,7 @@ import {
   TCodeIssue,
   validateSurveyCodes,
 } from "@formbricks/types/surveys/codes";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { collectDeclaredFieldNames } from "@formbricks/types/surveys/declared-field-guard";
 import { TSurveyElement } from "@formbricks/types/surveys/elements";
 import { TSurvey } from "@formbricks/types/surveys/types";
@@ -45,7 +46,8 @@ export const getOptionCodeLists = (
   }));
 
 /** Whether the element has a question code at all: every answerable element, not CTA. */
-export const hasQuestionCode = (element: TSurveyElement): boolean => element.type !== "cta";
+export const hasQuestionCode = (element: TSurveyElement): boolean =>
+  element.type !== TSurveyElementTypeEnum.CTA;
 
 /**
  * A clash between two questions is reported on the later one only. The earlier one is marked too, with the

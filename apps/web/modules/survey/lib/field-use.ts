@@ -47,14 +47,15 @@ export const isUsedInRightOperand = (
 export const findElementIndexByShowIf = (
   survey: TSurvey,
   isUsedInGroup: (group: TConditionGroup) => boolean,
-  skipElementId?: string
+  skipElementId?: string,
+  skipOption?: (element: TSurveyElement, item: { id: string; showIf?: TConditionGroup }) => boolean
 ): number =>
   getElementsFromBlocks(survey.blocks).findIndex((element) => {
     if (element.id === skipElementId) return false;
     if (element.showIf && isUsedInGroup(element.showIf)) return true;
     // ENG-6937: an option, matrix row or matrix column show-if depends on things the same way.
     const usedByOption = getOptionLists(element).some(({ items }) =>
-      items.some((item) => item.showIf && isUsedInGroup(item.showIf))
+      items.some((item) => item.showIf && !skipOption?.(element, item) && isUsedInGroup(item.showIf))
     );
     if (usedByOption) return true;
     const block = blockOfElement(survey, element.id);

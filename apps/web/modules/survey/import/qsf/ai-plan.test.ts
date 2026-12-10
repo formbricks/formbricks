@@ -852,7 +852,9 @@ describe("planQsfImport retrying a call itself", () => {
   /** Settle after `ms` of fake time, or reject at once when the request's signal aborts. */
   const after = <T>(request: TQsfPlanRequest, ms: number, outcome: () => Promise<T>): Promise<T> =>
     new Promise((resolve, reject) => {
-      const timer = setTimeout(() => outcome().then(resolve, reject), ms);
+      const timer = setTimeout(() => {
+        outcome().then(resolve, reject);
+      }, ms);
       request.abortSignal.addEventListener(
         "abort",
         () => {

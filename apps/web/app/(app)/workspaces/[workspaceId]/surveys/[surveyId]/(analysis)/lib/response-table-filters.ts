@@ -217,7 +217,10 @@ const fieldIcon = (
 
 type TBuildContext = {
   t: TFunction;
-  filterOptionFor: (type: string, id: string) => ElementFilterOptions | undefined;
+  filterOptionFor: (
+    type: TSurveyElementTypeEnum | OptionsType,
+    id: string
+  ) => ElementFilterOptions | undefined;
   surveyElements: ReturnType<typeof getElementsFromBlocks>;
 };
 

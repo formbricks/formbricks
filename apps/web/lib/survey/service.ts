@@ -25,6 +25,7 @@ import {
   ZSegmentSurveyIds,
   getSegmentFilterTreeBoundsViolation,
 } from "@formbricks/types/segment";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import {
   type TDeclaredFieldSource,
   describeDeclaredFieldNameErrors,
@@ -72,6 +73,7 @@ import {
   SurveyWriteAfterCommitError,
   type TSurveyWriteTransaction,
 } from "@/lib/survey/write-transaction";
+import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
 import { lockBrandKitForUse } from "@/modules/brand-kits/lib/kit-use";
 import {
@@ -910,7 +912,7 @@ const assertDateFormatsAreEditable = async (
   updatedSurvey: TSurvey
 ): Promise<void> => {
   const sendsDateQuestion = (updatedSurvey.blocks ?? []).some((block) =>
-    block.elements.some((element) => element.type === "date")
+    block.elements.some((element) => element.type === TSurveyElementTypeEnum.Date)
   );
   if (!sendsDateQuestion) return;
 
@@ -1331,8 +1333,7 @@ const writeSurveyRow = async (
       select: { id: true },
     });
   } catch (error) {
-    const matchedNoRow =
-      error instanceof Prisma.PrismaClientKnownRequestError && error.code === PrismaErrorType.RecordNotFound;
+    const matchedNoRow = isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound);
     if (skipValidation && matchedNoRow) {
       throw new OperationNotAllowedError("Only draft surveys can be updated without validation");
     }
@@ -2325,7 +2326,7 @@ export const createSurvey = async (
       ...(survey.segment && {
         segment: {
           ...survey.segment,
-          surveys: survey.segment.surveys.map((survey) => survey.id),
+          surveys: survey.segment.surveys.map((segmentSurvey) => segmentSurvey.id),
         },
       }),
     };

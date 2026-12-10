@@ -143,12 +143,12 @@ export const BrandKitEditor = ({
     (id: TStylePanelId, open: boolean) => setOpenPanels((current) => withPanelsOpen(current, [id], open)),
     []
   );
-  const styling = form.watch();
+  const watchedStyling = form.watch();
   const emailTab = useBrandKitEmailTab({
     organizationId,
     brandKitId: initialKit.id,
     initialEmail: initialKit.email,
-    styling,
+    styling: watchedStyling,
     logo,
     isShown: activeTab === "email",
     show: () => setActiveTab("email"),
@@ -343,7 +343,7 @@ export const BrandKitEditor = ({
                   onEmailChange={emailTab.setEmail}
                   inherited={emailTab.rendered?.inherited}
                   surveyLogo={logo}
-                  isSurveyLogoHidden={!!styling.isLogoHidden}
+                  isSurveyLogoHidden={!!watchedStyling.isLogoHidden}
                   uploadTarget={{ organizationId, brandKitId: kit.id }}
                   isStorageConfigured={isStorageConfigured}
                   onUploadingChange={setUploading}
@@ -417,7 +417,7 @@ export const BrandKitEditor = ({
             ) : (
               <KitSurveyPreview
                 surveyName={name || kit.name}
-                styling={styling}
+                styling={watchedStyling}
                 logo={logo}
                 logoPlacement={logoPlacement}
                 images={images}

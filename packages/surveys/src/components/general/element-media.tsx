@@ -52,8 +52,14 @@ export function ElementMedia({ imgUrl, videoUrl, altText, className }: Readonly<
       {safeVideoUrl ? (
         <div className="relative">
           <div className="rounded-custom bg-black">
+            {/* Only YouTube, Vimeo and Loom embed URLs reach this src (getVideoUrlWithParams). The players
+                load blank without scripts and their own origin, so they get both: the pair lets a frame
+                lift its sandbox only when it shares the host page's origin, and these never do. The
+                popup tokens keep "Watch on YouTube" and similar links opening, as normal tabs. */}
             <iframe
               src={safeVideoUrl}
+              // eslint-disable-next-line react/iframe-missing-sandbox -- third-party player origin, see above
+              sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
               title={t("common.question_video")}
               // eslint-disable-next-line typescript/no-deprecated -- removes the iframe border on host pages whose CSS does not
               frameBorder="0"

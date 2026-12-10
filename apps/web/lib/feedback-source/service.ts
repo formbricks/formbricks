@@ -18,7 +18,11 @@ import {
   ZFeedbackSourceCreateInput,
   ZFeedbackSourceUpdateInput,
 } from "@formbricks/types/feedback-source";
-import { isPrismaKnownRequestError, isUniqueConstraintError } from "@/lib/utils/prisma-error";
+import {
+  hasPrismaErrorCode,
+  isPrismaKnownRequestError,
+  isUniqueConstraintError,
+} from "@/lib/utils/prisma-error";
 import { ITEMS_PER_PAGE } from "../constants";
 import { getUniqueConstraintFields } from "../utils/prisma-constraint";
 import { validateInputs } from "../utils/validate";
@@ -320,7 +324,7 @@ const collectMetaStrings = (value: unknown): string[] => {
  * caller's generic handling.
  */
 export const isDirectoryWorkspaceFkViolation = (error: PrismaClientKnownRequestError): boolean => {
-  if (error.code !== PrismaErrorType.ForeignKeyConstraintViolation) {
+  if (!hasPrismaErrorCode(error, PrismaErrorType.ForeignKeyConstraintViolation)) {
     return false;
   }
   const haystack = collectMetaStrings(error.meta).join(" ");

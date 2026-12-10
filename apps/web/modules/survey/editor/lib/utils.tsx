@@ -13,7 +13,7 @@ import {
 import { TSurveyQuota } from "@formbricks/types/quota";
 import { TSurveyBlockLogic, TSurveyBlockLogicAction } from "@formbricks/types/surveys/blocks";
 import { NONE_OPTION_ID, OTHER_OPTION_ID } from "@formbricks/types/surveys/codes";
-import { getOptionsCopiedFrom } from "@formbricks/types/surveys/copied-options";
+import { getOptionsCopiedFrom, isPickedInSourceShowIf } from "@formbricks/types/surveys/copied-options";
 import {
   TSurveyElement,
   TSurveyElementTypeEnum,
@@ -497,7 +497,7 @@ export const getElementOperatorOptions = (
 ): TComboboxOption[] => {
   let options: TLogicRuleOption;
 
-  if (element.type === "openText") {
+  if (element.type === TSurveyElementTypeEnum.OpenText) {
     const inputType = element.inputType === "number" ? "number" : "text";
     options = getLogicRules(t).element[`openText.${inputType}`].options;
   } else if (element.type === TSurveyElementTypeEnum.Matrix && condition) {
@@ -628,12 +628,12 @@ export const getConditionOperatorOptions = (
   } else if (condition.leftOperand.type === "element") {
     // Derive elements from blocks
     const elements = getElementsFromBlocks(localSurvey.blocks);
-    const element = elements.find((element) => {
+    const element = elements.find((candidateElement) => {
       let leftOperandElementId = condition.leftOperand.value;
-      if (element.type === TSurveyElementTypeEnum.Matrix) {
+      if (candidateElement.type === TSurveyElementTypeEnum.Matrix) {
         leftOperandElementId = condition.leftOperand.value.split(".")[0];
       }
-      return element.id === leftOperandElementId;
+      return candidateElement.id === leftOperandElementId;
     });
 
     if (!element) return [];
@@ -1360,14 +1360,15 @@ export const findElementUse = (survey: TSurvey, elementId: string): TUse | null 
   const elements = getElementsFromBlocks(survey.blocks);
 
   const logicIndex = elements.findIndex((element) => {
-    const { block } = findElementLocation(survey, element.id);
+    const { block: elementBlock } = findElementLocation(survey, element.id);
 
-    if (!block) {
+    if (!elementBlock) {
       return false;
     }
 
     return (
-      block.logicFallback === elementId || (element.id !== elementId && block.logic?.some(isUsedInLogicRule))
+      elementBlock.logicFallback === elementId ||
+      (element.id !== elementId && elementBlock.logic?.some(isUsedInLogicRule))
     );
   });
 
@@ -1517,7 +1518,7 @@ export const findOptionUse = (
           return optionIdInMeta;
         }
       }
-      if (!checkInLeftOperand && condition.rightOperand && condition.rightOperand.type === "static") {
+      if (!checkInLeftOperand && condition.rightOperand?.type === "static") {
         if (Array.isArray(condition.rightOperand.value)) {
           return condition.rightOperand.value.includes(optionId);
         } else {
@@ -1542,11 +1543,20 @@ export const findOptionUse = (
     return isUsedInCondition(logicRule.conditions) || preselectsOption(logicRule);
   };
 
+  // ENG-7427: the copy of this option in a question that carries options forward from this one goes
+  // with it (the editor keeps carried options in sync), so it does not stop the removal.
+  const source = getElementsFromBlocks(survey.blocks).find((element) => element.id === elementId);
+  const isCarriedCopy = (element: TSurveyElement, item: { id: string; showIf?: TConditionGroup }) =>
+    source !== undefined &&
+    getOptionsCopiedFrom(element) === elementId &&
+    item.id === optionId &&
+    isPickedInSourceShowIf(item.showIf, source, optionId);
+
   return firstUse(usageAt("logic", findElementIndexByBlockLogic(survey, isUsedInLogicRule)), () =>
     firstUse(startLogicUse(survey, preselectsOption), () =>
       usageAt(
         "showIf",
-        findElementIndexByShowIf(survey, (group) => isUsedInCondition(group))
+        findElementIndexByShowIf(survey, (group) => isUsedInCondition(group), undefined, isCarriedCopy)
       )
     )
   );

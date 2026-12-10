@@ -29,8 +29,8 @@ const convertRecallElement = (domNode: Node): null | DOMConversionOutput => {
         type: recallType as TSurveyRecallItem["type"],
       };
 
-      const node = $createRecallNode({ recallItem, fallbackValue });
-      return { node };
+      const recallNode = $createRecallNode({ recallItem, fallbackValue });
+      return { node: recallNode };
     }
   }
   return null;
