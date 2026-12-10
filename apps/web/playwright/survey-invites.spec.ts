@@ -109,7 +109,8 @@ test.describe("Survey invites @slow", () => {
 
     await test.step("open the link and answer the first block", async () => {
       await page.goto(invite.path);
-      await expect(page.getByText(WELCOME)).toBeVisible({ timeout: 30000 });
+      // A heading, not text: under load Next streams the <title>, which starts with WELCOME, into the body.
+      await expect(page.getByRole("heading", { name: WELCOME })).toBeVisible({ timeout: 30000 });
       await page.getByRole("button", { name: "Start" }).click();
       await card(page, 0).getByPlaceholder(PLACEHOLDER).fill("A blue bicycle");
       await card(page, 0).getByRole("button", { name: "Next" }).click();
@@ -121,7 +122,7 @@ test.describe("Survey invites @slow", () => {
     const expectContinued = async (respondentPage: Page) => {
       await respondentPage.goto(invite.path);
       await expect(card(respondentPage, 1).getByText(DELIVERY_QUESTION)).toBeVisible({ timeout: 30000 });
-      await expect(respondentPage.getByText(WELCOME)).toBeHidden();
+      await expect(respondentPage.getByRole("heading", { name: WELCOME })).toBeHidden();
       await card(respondentPage, 1).getByRole("button", { name: "Back" }).click();
       await expect(card(respondentPage, 0).getByPlaceholder(PLACEHOLDER)).toHaveValue("A blue bicycle");
       await card(respondentPage, 0).getByRole("button", { name: "Next" }).click();
