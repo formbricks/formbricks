@@ -4860,6 +4860,7 @@ checksums:
     workspace/surveys/edit/hide_logo: eef4de2e3fffe8cbe32bff4f6f7250d8
     workspace/surveys/edit/hide_logo_from_survey: 9d44321539cc2b397376a35bb8b3d1cd
     workspace/surveys/edit/hide_option_tooltip: a015097387ba124becf3924d838afa48
+    workspace/surveys/edit/hide_preview: 1b912aa266a97f63f1d2e8f6a2148182
     workspace/surveys/edit/hide_progress_bar: 7eefe7db6a051105bded521d94204933
     workspace/surveys/edit/hide_row_tooltip: 441f252b9d13d9ebf5d548930cb60a2c
     workspace/surveys/edit/hostname: 9bdaa7692869999df51bb60d58d9ef62
@@ -5202,6 +5203,7 @@ checksums:
     workspace/surveys/edit/show_language_switch: b6915a7f26d7079f2d4d844d74440413
     workspace/surveys/edit/show_multiple_times: 05239c532c9c05ef5d2990ba6ce12f60
     workspace/surveys/edit/show_only_once: 31858baf60ebcf193c7e35d9084af0af
+    workspace/surveys/edit/show_preview: 2e28a3706e4a53fb9e6594dfe2e775a8
     workspace/surveys/edit/show_survey_maximum_of_n_times: 8f298b567cdd1c31db9ad56fc0c985aa
     workspace/surveys/edit/show_survey_to_users: d5e90fd17babfea978fce826e9df89b0
     workspace/surveys/edit/show_to_x_percentage_of_targeted_users: b745169011fa7e8ca475baa5500c5197

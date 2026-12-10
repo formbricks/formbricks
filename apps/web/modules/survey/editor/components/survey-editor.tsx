@@ -56,6 +56,7 @@ import type { TSurveyDataRetentionContext } from "@/modules/ee/data-retention/ty
 import { TTeamPermission } from "@/modules/ee/teams/workspace-teams/types/team";
 import { EditPublicSurveyAlertDialog } from "@/modules/survey/components/edit-public-survey-alert-dialog";
 import type { TRevealRequest } from "@/modules/survey/editor/components/block-card";
+import { CollapsiblePreviewPanel } from "@/modules/survey/editor/components/collapsible-preview-panel";
 import { EditorErrorBadge } from "@/modules/survey/editor/components/editor-error-badge";
 import { EditorIssueBar } from "@/modules/survey/editor/components/editor-issue-bar";
 import { EditorIssuesProvider } from "@/modules/survey/editor/components/editor-issues-context";
@@ -685,7 +686,7 @@ export const SurveyEditor = ({
       />
       <div className="relative z-0 flex flex-1 overflow-hidden">
         <main
-          className="relative z-0 w-full overflow-y-auto bg-slate-50 focus:outline-hidden md:w-2/3"
+          className="relative z-0 w-full min-w-0 flex-1 overflow-y-auto bg-slate-50 focus:outline-hidden"
           ref={surveyEditorRef}>
           <SurveyEditorTabs
             activeId={activeView}
@@ -818,7 +819,7 @@ export const SurveyEditor = ({
           )}
         </main>
 
-        <aside className="group hidden w-1/3 shrink-0 items-center justify-center overflow-hidden border-l border-slate-200 bg-slate-100 shadow-inner md:flex md:flex-col">
+        <CollapsiblePreviewPanel>
           <MemoizedPreviewSurvey
             survey={previewSurvey}
             // The Flow tab's preview is for trying the flow: editing a rule there must not pull it
@@ -838,7 +839,7 @@ export const SurveyEditor = ({
             customCss={previewCustomCss}
             describeStartRule={describeStartRule}
           />
-        </aside>
+        </CollapsiblePreviewPanel>
       </div>
       <EditPublicSurveyAlertDialog open={isCautionDialogOpen} setOpen={setIsCautionDialogOpen} />
     </div>
