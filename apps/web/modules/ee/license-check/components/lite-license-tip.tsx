@@ -94,14 +94,12 @@ export const LiteLicenseTip = ({
         )}
       </div>
       <div className="flex flex-col items-start gap-3">
-        <div className="flex flex-wrap items-center gap-5">
+        <div className="flex flex-wrap items-center gap-3">
           {requestButton}
           {secondaryLink && (
-            <Link
-              href={secondaryLink.href}
-              className="text-sm font-medium text-teal-700 underline-offset-4 hover:underline">
-              {secondaryLink.label}
-            </Link>
+            <Button asChild variant="secondary">
+              <Link href={secondaryLink.href}>{secondaryLink.label}</Link>
+            </Button>
           )}
         </div>
         <p className="text-xs text-slate-500">{t("common.lite_license_key_by_email")}</p>

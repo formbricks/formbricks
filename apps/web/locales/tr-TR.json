@@ -3897,7 +3897,7 @@
         "set_organization_default_kit": "Marka kitleri bölümünde bir Kuruluş varsayılan kiti belirle",
         "survey_count": "{count, plural, =0 {Anket yok} one {# anket} other {# anket}}",
         "title": "Marka kitleri",
-        "upgrade_title": "Daha fazla marka kiti",
+        "upgrade_title": "Bir marka kiti daha ekle",
         "upsell_description": "Her markan için bir marka kiti oluştur.",
         "used_by_surveys": "Bu anketlerde kullanılıyor:",
         "used_by_workflows": "Bu iş akışlarında kullanılıyor:",

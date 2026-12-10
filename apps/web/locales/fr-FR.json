@@ -3897,7 +3897,7 @@
         "set_organization_default_kit": "Définis un kit par défaut de l'organisation dans Kits de marque",
         "survey_count": "{count, plural, =0 {Aucun sondage} one {# sondage} many {# de sondages} other {# sondages}}",
         "title": "Kits de marque",
-        "upgrade_title": "Plus de kits de marque",
+        "upgrade_title": "Ajoute un autre kit de marque",
         "upsell_description": "Crée un kit de marque pour chacune de tes marques.",
         "used_by_surveys": "Utilisé par ces sondages :",
         "used_by_workflows": "Utilisé par ces workflows :",

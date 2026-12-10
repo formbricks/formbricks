@@ -3758,7 +3758,7 @@ checksums:
     workspace/settings/brand_kits/set_organization_default_kit: 18b2195b4dd90c0242ce25462d2388b9
     workspace/settings/brand_kits/survey_count: 811b88e0fbe228f9574ff055a7aeeb62
     workspace/settings/brand_kits/title: 428dd8f57768558d5aca86b1bf84f1f6
-    workspace/settings/brand_kits/upgrade_title: 22147de5a42db3c9cae9047d86d327cb
+    workspace/settings/brand_kits/upgrade_title: 263c10008d30df830c70c1ec431cc594
     workspace/settings/brand_kits/upsell_description: 0d2239d2c0b48f855904470e777f8ba6
     workspace/settings/brand_kits/used_by_surveys: 95cf8caa281942ece14334d3925e2566
     workspace/settings/brand_kits/used_by_workflows: cbdb850252e6f5d668790a7628abb85e

@@ -3897,7 +3897,7 @@
         "set_organization_default_kit": "Kérjük, állítson be szervezeti alapértelmezett készletet az Arculati készletek között",
         "survey_count": "{count, plural, =0 {Nincs felmérés} one {# felmérés} other {# felmérés}}",
         "title": "Márkakészletek",
-        "upgrade_title": "További márkakészletek",
+        "upgrade_title": "További arculati készlet hozzáadása",
         "upsell_description": "Hozzon létre külön márkaarculati készletet minden egyes márkájához.",
         "used_by_surveys": "Az alábbi felmérések használják:",
         "used_by_workflows": "Az alábbi munkafolyamatok használják:",

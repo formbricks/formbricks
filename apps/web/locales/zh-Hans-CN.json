@@ -3897,7 +3897,7 @@
         "set_organization_default_kit": "在“品牌套件”中设置组织默认套件",
         "survey_count": "{count, plural, =0 {没有问卷} other {# 个问卷}}",
         "title": "品牌套件",
-        "upgrade_title": "更多品牌套件",
+        "upgrade_title": "再添加一个品牌套件",
         "upsell_description": "为你的每个品牌创建专属品牌套件。",
         "used_by_surveys": "以下问卷正在使用：",
         "used_by_workflows": "以下工作流正在使用此套件：",

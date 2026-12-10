@@ -3897,7 +3897,7 @@
         "set_organization_default_kit": "Define um kit predefinido da organização em Kits de marca",
         "survey_count": "{count, plural, =0 {Nenhum inquérito} one {# inquérito} other {# inquéritos}}",
         "title": "Kits de marca",
-        "upgrade_title": "Mais kits de marca",
+        "upgrade_title": "Adiciona outro kit de marca",
         "upsell_description": "Cria um kit de marca para cada uma das tuas marcas.",
         "used_by_surveys": "Utilizado por estes inquéritos:",
         "used_by_workflows": "Utilizado por estes fluxos de trabalho:",

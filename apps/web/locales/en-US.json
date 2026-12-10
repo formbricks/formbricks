@@ -3897,7 +3897,7 @@
         "set_organization_default_kit": "Set an Organization default kit in Brand kits",
         "survey_count": "{count, plural, =0 {No surveys} one {# survey} other {# surveys}}",
         "title": "Brand kits",
-        "upgrade_title": "More brand kits",
+        "upgrade_title": "Add another brand kit",
         "upsell_description": "Create a brand kit for each of your brands.",
         "used_by_surveys": "Used by these surveys:",
         "used_by_workflows": "Used by these workflows:",

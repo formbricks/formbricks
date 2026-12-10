@@ -3897,7 +3897,7 @@
         "set_organization_default_kit": "ブランドキットで組織のデフォルトキットを設定してください",
         "survey_count": "{count, plural, =0 {アンケートなし} other {#件のアンケート}}",
         "title": "ブランドキット",
-        "upgrade_title": "ブランドキットを増やす",
+        "upgrade_title": "ブランドキットをもう1つ追加",
         "upsell_description": "ブランドごとにブランドキットを作成できます。",
         "used_by_surveys": "次のアンケートで使用されています：",
         "used_by_workflows": "使用中のワークフロー：",

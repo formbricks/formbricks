@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TOrganization } from "@formbricks/types/organizations";
+import { Button } from "@/modules/ui/components/button";
 import { UsageMeter } from "@/modules/upsell/components/upsell-parts";
 
 interface LimitsReachedBannerProps {
@@ -42,11 +43,11 @@ export const LimitsReachedBanner = ({ organization, responseCount }: LimitsReach
                   count: orgBillingResponseLimit,
                 })}
               </p>
-              <Link
-                href={`/organizations/${organization.id}/settings/billing`}
-                className="w-fit text-sm font-medium text-teal-700 underline-offset-4 hover:underline">
-                {t("common.see_billing")}
-              </Link>
+              <Button asChild size="sm" className="w-fit">
+                <Link href={`/organizations/${organization.id}/settings/billing`}>
+                  {t("common.see_billing")}
+                </Link>
+              </Button>
               <button
                 type="button"
                 className="absolute top-3 right-3 inline-flex rounded-md bg-white text-slate-400 hover:text-slate-500 focus:ring-2 focus:ring-slate-400 focus:outline-hidden"

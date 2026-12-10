@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { capturePostHogClientEvent, capturePostHogClientEventWhenReady } from "@/lib/posthog/client";
@@ -59,6 +59,39 @@ export const UsageMeter = ({
       barColor={tone === "warning" ? "bg-amber-500" : "bg-slate-900"}
       height={2}
     />
+  </div>
+);
+
+/**
+ * A read-only field drawn like a real input, for pictures of a feature with sample data (UpsellCard's
+ * `preview`, a locked editor card). It is not a control: the picture around it is `inert`.
+ */
+export const PreviewField = ({
+  children,
+  className,
+}: {
+  readonly children?: ReactNode;
+  readonly className?: string;
+}) => (
+  <div
+    className={cn(
+      "flex h-9 items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700",
+      className
+    )}>
+    {children}
+  </div>
+);
+
+/** Wraps a picture of a feature: faded, and nothing in it can be reached, focused or clicked. */
+export const PreviewPicture = ({
+  children,
+  className,
+}: {
+  readonly children: ReactNode;
+  readonly className?: string;
+}) => (
+  <div inert className={cn("pointer-events-none opacity-60 select-none", className)}>
+    {children}
   </div>
 );
 

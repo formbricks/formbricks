@@ -3897,7 +3897,7 @@
         "set_organization_default_kit": "Ange en standardprofil för organisationen under Varumärkesprofiler",
         "survey_count": "{count, plural, =0 {Inga enkäter} one {# enkät} other {# enkäter}}",
         "title": "Varumärkespaket",
-        "upgrade_title": "Fler varumärkespaket",
+        "upgrade_title": "Lägg till ytterligare ett varumärkespaket",
         "upsell_description": "Skapa ett varumärkespaket för varje varumärke du har.",
         "used_by_surveys": "Används av dessa enkäter:",
         "used_by_workflows": "Används av dessa arbetsflöden:",

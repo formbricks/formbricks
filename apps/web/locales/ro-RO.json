@@ -3897,7 +3897,7 @@
         "set_organization_default_kit": "Setează un kit implicit pentru organizație în Kituri de brand",
         "survey_count": "{count, plural, =0 {Niciun chestionar} one {# chestionar} few {# chestionare} other {# de chestionare}}",
         "title": "Kituri de brand",
-        "upgrade_title": "Mai multe kituri de brand",
+        "upgrade_title": "Adaugă încă un kit de brand",
         "upsell_description": "Creează un kit de brand pentru fiecare dintre brandurile tale.",
         "used_by_surveys": "Folosit de aceste chestionare:",
         "used_by_workflows": "Folosit de aceste fluxuri de lucru:",
