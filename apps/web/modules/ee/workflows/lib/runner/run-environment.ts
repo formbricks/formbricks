@@ -1,5 +1,4 @@
 import "server-only";
-import type { TResolvedEmailStyle } from "@formbricks/email";
 import type { TResponse, TResponseWithQuotas } from "@formbricks/types/responses";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import {
@@ -22,7 +21,7 @@ import { loadWorkflowSecretValues } from "@/modules/ee/workflows/lib/secret-head
 import { resolveEmailActorUserId } from "@/modules/email/lib/email-actor";
 import { recordSurveyOutboundSkipped } from "@/modules/response-pipeline/lib/outbound-visibility-metrics";
 import { buildWorkflowResponseRunData } from "../response-variables";
-import { loadSendEmailStyles } from "./send-email-styles";
+import { type TSendEmailStepStyle, loadSendEmailStyles } from "./send-email-styles";
 
 /** Thrown when the run cannot be executed at all (definition, survey or response unusable). Fails the run. */
 export class WorkflowRunNotExecutableError extends Error {
@@ -54,9 +53,10 @@ export interface WorkflowRunEnvironment {
   schedule?: { scheduledAt: string; date: string };
   /**
    * The email style each Send email step sends in, by step id (ADR 0096): its brand kit, or the Workspace
-   * default kit when that kit is gone. Loaded only when the run has a Send email step.
+   * default kit when that kit is gone, with that kit's id and name. Loaded only when the run has a Send
+   * email step.
    */
-  emailStyles: ReadonlyMap<string, TResolvedEmailStyle>;
+  emailStyles: ReadonlyMap<string, TSendEmailStepStyle>;
   /**
    * Lowercased emails of everyone who can access this run's workspace. A literal `to` recipient must
    * be in this set (ENG-2029, ENG-2186). Loaded only when a step has a literal recipient; empty

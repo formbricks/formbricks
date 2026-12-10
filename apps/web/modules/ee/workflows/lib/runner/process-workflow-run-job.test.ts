@@ -62,6 +62,7 @@ vi.mock("./run-step-gate", async (importOriginal) => ({
 
 // Each Send email step's kit is read from Postgres (send-email-styles.test.ts covers the fallback); here
 // every step gets one resolved style.
+const runBrandKit = vi.hoisted(() => ({ id: "clkitretail0000000000001", name: "Retail Banking" }));
 const runEmailStyle = vi.hoisted(() => ({
   brandColor: "#0f766e",
   brandTextColor: "#ffffff",
@@ -79,7 +80,7 @@ vi.mock("./send-email-styles", () => ({
       new Map(
         definition.nodes
           .filter((node) => node.actionType === "send_email")
-          .map((node) => [node.id, runEmailStyle])
+          .map((node) => [node.id, { style: runEmailStyle, brandKit: runBrandKit }])
       )
   ),
 }));
@@ -417,7 +418,12 @@ describe("processWorkflowRunJob", () => {
         where: { runId_stepId: { runId: baseRun.id, stepId: "send-email" } },
         data: expect.objectContaining({
           status: "succeeded",
-          output: { provider: "smtp", messageId: sendArgs.messageId, recipient: "jane@example.com" },
+          output: {
+            provider: "smtp",
+            messageId: sendArgs.messageId,
+            recipient: "jane@example.com",
+            brandKit: runBrandKit,
+          },
         }),
       })
     );
@@ -1333,6 +1339,7 @@ describe("processWorkflowRunJob", () => {
         messageId: expect.any(String),
         provider: "smtp",
         recipient: "lena@example.com",
+        brandKit: runBrandKit,
       });
     });
 

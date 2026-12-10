@@ -63,13 +63,16 @@ const stepStyle: TResolvedEmailStyle = {
   showFormbricksBranding: true,
 };
 
+// The kit the style came from, as it is named when the step sends (ENG-7915).
+const stepBrandKit = { id: "clkitretail0000000000001", name: "Retail Banking" };
+
 const environment = (overrides: Partial<WorkflowRunEnvironment> = {}): WorkflowRunEnvironment => ({
   runId: "run_1",
   workflowId: "wf_1",
   workspaceId: "ws_1",
   configuredByUserId: "creator-1",
   surveyResponse: null,
-  emailStyles: new Map([["email", stepStyle]]),
+  emailStyles: new Map([["email", { style: stepStyle, brandKit: stepBrandKit }]]),
   allowedRecipientEmails: new Set(["team@example.com"]),
   secretValues: new Map(),
   rateLimit: { organizationId: "org_1", actorUserId: "creator-1" },
@@ -122,6 +125,23 @@ describe("send_email in its brand kit (ADR 0096)", () => {
     expect(outcome.status).toBe("failed");
     expect(sendEmail).not.toHaveBeenCalled();
   });
+
+  test("the sent email keeps the kit it went out in, by id and name as named then (ENG-7915)", async () => {
+    const outcome = await run(node(), webhookContext({ email: "lena@example.com" }));
+
+    expect(outcome).toMatchObject({ status: "succeeded", output: { brandKit: stepBrandKit } });
+  });
+
+  test("a kit whose name could not be read keeps no kit, and the email still goes out", async () => {
+    const outcome = await run(
+      node(),
+      webhookContext({ email: "lena@example.com" }),
+      environment({ emailStyles: new Map([["email", { style: stepStyle, brandKit: null }]]) })
+    );
+
+    expect(outcome.status).toBe("succeeded");
+    expect(outcome.output).not.toHaveProperty("brandKit");
+  });
 });
 
 describe("send_email to an address from the payload (ENG-7180)", () => {
@@ -132,7 +152,12 @@ describe("send_email to an address from the payload (ENG-7180)", () => {
     expect(outcome).toEqual({
       status: "succeeded",
       error: null,
-      output: { messageId: expect.any(String), provider: "smtp", recipient: "lena@example.com" },
+      output: {
+        messageId: expect.any(String),
+        provider: "smtp",
+        recipient: "lena@example.com",
+        brandKit: stepBrandKit,
+      },
     });
     expect(buildFixedHtml).toHaveBeenCalledWith(
       expect.objectContaining({

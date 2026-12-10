@@ -176,7 +176,8 @@ const renderEmailHtml = async (
  * with its Variables and Create invite links filled in, plus optional response-data blocks, or the
  * fixed body of a run without a response), and sends HTML-only through the effects port. The subject
  * has its Variables filled in as text and is sanitized (control chars stripped) and a stable RFC `Message-ID` is recorded on both the sent
- * header and the step output, with the recipient, so run detail shows who got it (ENG-7117). No body
+ * header and the step output, with the recipient and the brand kit, so run detail shows who got it
+ * (ENG-7117) in which kit (ENG-7915). No body
  * is recorded, so no invite link is stored (ADR 0081).
  */
 export const sendEmailStepExecutor: WorkflowStepExecutor<"send_email"> = {
@@ -188,7 +189,6 @@ export const sendEmailStepExecutor: WorkflowStepExecutor<"send_email"> = {
     const recipient = resolveRecipient(config.to, context, environment);
     if (!recipient.ok) return recipient.outcome;
 
-    const sentTo = { recipient: recipient.email };
     const messageId = buildMessageId(environment.runId, node.id, config.from);
     // Variables go in as plain text (a survey answer's bare-id token stays as written).
     const subject = stripControlChars(
@@ -196,11 +196,18 @@ export const sendEmailStepExecutor: WorkflowStepExecutor<"send_email"> = {
     );
 
     // The step's brand kit, or the Workspace default kit when it is gone (ADR 0096), loaded with the run.
-    const emailStyle = environment.emailStyles.get(node.id);
-    if (!emailStyle) return failed("No email style was loaded for this step");
+    const stepStyle = environment.emailStyles.get(node.id);
+    if (!stepStyle) return failed("No email style was loaded for this step");
+
+    // Whom it went to and the kit it went out in, by name as it was then (a kit can be renamed or deleted
+    // later), so run detail shows which look was sent (ENG-7915).
+    const sentTo = {
+      recipient: recipient.email,
+      ...(stepStyle.brandKit ? { brandKit: stepStyle.brandKit } : {}),
+    };
 
     try {
-      const html = await renderEmailHtml(config, context, environment, emailStyle);
+      const html = await renderEmailHtml(config, context, environment, stepStyle.style);
 
       // No `from` — the deployment MAIL_FROM default applies, exactly like survey Follow-Ups.
       // `config.from` is only used to derive the stable Message-ID domain, never as the actual sender.
