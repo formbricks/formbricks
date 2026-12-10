@@ -276,7 +276,7 @@ Every response payload carries the answers twice, inside the response object (`d
 - `data.data` holds the answers keyed by **Question ID**, as before. Existing receivers keep working.
 - `data.dataByQuestionCode` holds the same answers keyed by **question code**, such as `visit_reason`. Codes are readable, you choose them in the survey editor, and they do not change once the survey is active.
 
-Every question that has a question code is listed. A question the respondent has not answered yet has the value `null`, so the keys are the same in all three events. Cards that are not questions, such as the welcome card, and hidden fields stay in `data.data` only. Hidden fields and variables keep their own names.
+Every question that has a question code is listed. A question the respondent has not answered yet has the value `null`, so the keys are the same in all three events. Cards that are not questions, such as the welcome card, and passed-in fields stay in `data.data` only. Passed-in fields and variables keep their own names.
 
 Tools such as Make only show the first level of the response object, so `dataByQuestionCode` gives them readable keys without digging into `data`.
 
