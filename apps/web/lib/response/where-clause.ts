@@ -802,7 +802,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
 
     dataEntries.forEach(([key, val]) => {
       const elements = getElementsFromBlocks(survey.blocks);
-      const element = elements.find((element) => element.id === key);
+      const element = elements.find((surveyElement) => surveyElement.id === key);
 
       switch (val.op) {
         case "submitted":

@@ -64,20 +64,20 @@ export const SingleResponseCard = ({
   // response that ended before the first question never showed the welcome card either (ENG-7030).
   const { rows, endedBeforeFirstQuestion } = useMemo(() => {
     const elements = getElementsFromBlocks(survey.blocks);
-    const endedBeforeFirstQuestion = hasEndedBeforeFirstQuestion({
+    const responseEndedBeforeFirstQuestion = hasEndedBeforeFirstQuestion({
       elements,
       data: response.data,
       ttc: response.ttc,
       finished: response.finished,
     });
     return {
-      endedBeforeFirstQuestion,
+      endedBeforeFirstQuestion: responseEndedBeforeFirstQuestion,
       rows: getResponseCardRows({
         elements,
         data: response.data,
         finished: response.finished,
         notShownElementIds: getNotShownElementIds(response.notShown, survey.blocks),
-        endedBeforeFirstQuestion,
+        endedBeforeFirstQuestion: responseEndedBeforeFirstQuestion,
       }),
     };
   }, [response.finished, response.data, response.ttc, response.notShown, survey.blocks]);

@@ -628,12 +628,12 @@ export const getConditionOperatorOptions = (
   } else if (condition.leftOperand.type === "element") {
     // Derive elements from blocks
     const elements = getElementsFromBlocks(localSurvey.blocks);
-    const element = elements.find((element) => {
+    const element = elements.find((candidateElement) => {
       let leftOperandElementId = condition.leftOperand.value;
-      if (element.type === TSurveyElementTypeEnum.Matrix) {
+      if (candidateElement.type === TSurveyElementTypeEnum.Matrix) {
         leftOperandElementId = condition.leftOperand.value.split(".")[0];
       }
-      return element.id === leftOperandElementId;
+      return candidateElement.id === leftOperandElementId;
     });
 
     if (!element) return [];
@@ -1360,14 +1360,15 @@ export const findElementUse = (survey: TSurvey, elementId: string): TUse | null 
   const elements = getElementsFromBlocks(survey.blocks);
 
   const logicIndex = elements.findIndex((element) => {
-    const { block } = findElementLocation(survey, element.id);
+    const { block: elementBlock } = findElementLocation(survey, element.id);
 
-    if (!block) {
+    if (!elementBlock) {
       return false;
     }
 
     return (
-      block.logicFallback === elementId || (element.id !== elementId && block.logic?.some(isUsedInLogicRule))
+      elementBlock.logicFallback === elementId ||
+      (element.id !== elementId && elementBlock.logic?.some(isUsedInLogicRule))
     );
   });
 
@@ -1517,7 +1518,7 @@ export const findOptionUse = (
           return optionIdInMeta;
         }
       }
-      if (!checkInLeftOperand && condition.rightOperand && condition.rightOperand.type === "static") {
+      if (!checkInLeftOperand && condition.rightOperand?.type === "static") {
         if (Array.isArray(condition.rightOperand.value)) {
           return condition.rightOperand.value.includes(optionId);
         } else {
