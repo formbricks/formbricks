@@ -5701,8 +5701,8 @@
         },
         "errors": {
           "ai_busy": "De AI-provider is bezig. Probeer het over {seconds, plural, one {# seconde} other {# seconden}} opnieuw.",
-          "already_importing": "Er loopt al een import. Wacht tot die klaar is en probeer het dan opnieuw.",
-          "busy": "Formbricks is bezig met andere imports. Probeer het over een paar seconden opnieuw.",
+          "already_importing": "Er loopt al een upload van je. Wacht tot die klaar is en probeer het dan opnieuw.",
+          "busy": "Formbricks is bezig met andere uploads. Probeer het over een paar seconden opnieuw.",
           "document_limits": {
             "cell_size": "Een cel in dit bestand bevat meer tekst dan de import kan lezen.",
             "columns": "Een rij in dit bestand heeft meer dan 100 kolommen. Verwijder de kolommen die de enquête niet nodig heeft en importeer het opnieuw.",
@@ -6340,6 +6340,7 @@
           "description": "Bekijk wat dit bestand wijzigt. Met ‘Toepassen’ voer je de wijzigingen door in de editor. Sla de enquête op om ze te bewaren.",
           "download_failed": "Het vertaalbestand kon niet worden aangemaakt",
           "errors": {
+            "busy": "Formbricks is bezig met andere uploads. Probeer het over een paar seconden opnieuw.",
             "duplicate_default": "In het bestand is meer dan één taalkolom als standaard gemarkeerd. Behoud er één en probeer het opnieuw.",
             "duplicate_language": "Het bestand bevat meerdere kolommen voor dezelfde taal. Behoud er één en probeer het opnieuw.",
             "duplicate_locator": "Het bestand bevat meerdere Locator-kolommen. Behoud er één en probeer het opnieuw.",
@@ -6356,7 +6357,8 @@
             "other_survey": "Dit vertaalbestand is geëxporteerd vanuit een andere enquête.",
             "survey_export": "Dit is een Excel-export van een enquête, geen vertaalbestand.",
             "too_large": "De cellen in het bestand bevatten meer tekst dan een enquête kan bevatten. Exporteer de enquête opnieuw en gebruik dat bestand.",
-            "unreadable": "Het bestand kon niet als Excel-werkmap worden gelezen."
+            "unreadable": "Het bestand kon niet als Excel-werkmap worden gelezen.",
+            "upload_running": "Er loopt al een upload van je. Wacht tot die klaar is en probeer het dan opnieuw."
           },
           "flagged_more": "{count, plural, one {Nog # probleem wordt niet weergegeven.} other {Nog # problemen worden niet weergegeven.}}",
           "issues": {

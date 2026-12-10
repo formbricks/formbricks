@@ -47,6 +47,11 @@ export const getTranslationsErrorMessage = (error: unknown, t: TFunction): strin
   }
 
   switch (error.code) {
+    // The preview shares the survey import's upload pool: one upload per user, a few per server.
+    case "concurrency_limit_reached":
+      return t("workspace.surveys.translations.import.errors.upload_running");
+    case "capacity_reached":
+      return t("workspace.surveys.translations.import.errors.busy");
     case "translations_file_is_survey_export":
       return t("workspace.surveys.translations.import.errors.survey_export");
     case "translations_file_not_recognized":

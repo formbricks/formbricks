@@ -5701,8 +5701,8 @@
         },
         "errors": {
           "ai_busy": "El proveedor de IA está ocupado. Inténtalo de nuevo en {seconds, plural, one {# segundo} other {# segundos}}.",
-          "already_importing": "Ya tienes una importación en curso. Espera a que termine y vuelve a intentarlo.",
-          "busy": "Formbricks está ocupado con otras importaciones. Inténtalo de nuevo en unos segundos.",
+          "already_importing": "Ya tienes una carga en curso. Espera a que termine y vuelve a intentarlo.",
+          "busy": "Formbricks está procesando otras cargas. Vuelve a intentarlo en unos segundos.",
           "document_limits": {
             "cell_size": "Una celda de este archivo contiene más texto del que la importación puede leer.",
             "columns": "Una fila de este archivo tiene más de 100 columnas. Elimina las columnas que la encuesta no necesite e impórtalo de nuevo.",
@@ -6340,6 +6340,7 @@
           "description": "Revisa los cambios que introduce este archivo. Al pulsar «Aplicar traducciones», los cambios se incorporan al editor; guarda la encuesta para conservarlos.",
           "download_failed": "No se ha podido crear el archivo de traducciones",
           "errors": {
+            "busy": "Formbricks está procesando otras cargas. Vuelve a intentarlo en unos segundos.",
             "duplicate_default": "El archivo marca más de una columna de idioma como predeterminada. Deja solo una y vuelve a intentarlo.",
             "duplicate_language": "El archivo tiene más de una columna para el mismo idioma. Deja solo una y vuelve a intentarlo.",
             "duplicate_locator": "El archivo tiene más de una columna de localizador. Deja solo una y vuelve a intentarlo.",
@@ -6356,7 +6357,8 @@
             "other_survey": "Este archivo de traducciones se ha exportado desde otra encuesta.",
             "survey_export": "Este archivo es una exportación de la encuesta en Excel, no un archivo de traducciones.",
             "too_large": "Las celdas del archivo contienen más texto del que admite una encuesta. Vuelve a exportar la encuesta y usa ese archivo.",
-            "unreadable": "No se ha podido leer el archivo como un libro de Excel."
+            "unreadable": "No se ha podido leer el archivo como un libro de Excel.",
+            "upload_running": "Ya tienes una carga en curso. Espera a que termine y vuelve a intentarlo."
           },
           "flagged_more": "{count, plural, one {# incidencia más sin mostrar.} many {# incidencias más sin mostrar.} other {# incidencias más sin mostrar.}}",
           "issues": {

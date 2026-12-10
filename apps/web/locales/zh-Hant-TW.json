@@ -5701,8 +5701,8 @@
         },
         "errors": {
           "ai_busy": "AI 供應商目前忙碌中,請在 {seconds, plural, other {# 秒}}後再試一次。",
-          "already_importing": "你已經有一項匯入正在進行中。請等它完成後再試一次。",
-          "busy": "Formbricks 正忙於處理其他匯入作業。請幾秒後再試一次。",
+          "already_importing": "你已經有一項上傳作業正在進行。請等上傳完成後再試一次。",
+          "busy": "Formbricks 正在處理其他上傳作業。請稍等幾秒後再試一次。",
           "document_limits": {
             "cell_size": "此檔案中有儲存格的文字量超出匯入功能可讀取的範圍。",
             "columns": "此檔案中有一列的欄位超過 100 個。請移除問卷不需要的欄位，然後再重新匯入。",
@@ -6340,6 +6340,7 @@
           "description": "確認此檔案帶來的變更。按下「套用」會將變更套用至編輯器；請儲存問卷以保留變更。",
           "download_failed": "無法建立翻譯檔案",
           "errors": {
+            "busy": "Formbricks 正在處理其他上傳作業。請稍等幾秒後再試一次。",
             "duplicate_default": "檔案中有多個語言欄被標記為預設語言。請只保留一個預設語言欄，然後再試一次。",
             "duplicate_language": "檔案中有多個欄位對應同一種語言。請只保留一個，然後再試一次。",
             "duplicate_locator": "檔案中有多個定位碼欄位。請只保留一個，然後再試一次。",
@@ -6356,7 +6357,8 @@
             "other_survey": "這個翻譯檔案是從另一份問卷匯出的。",
             "survey_export": "這是問卷匯出的 Excel 檔案，不是翻譯檔案。",
             "too_large": "檔案儲存格中的文字總量超過問卷可容納的上限。請重新匯出問卷，並使用新匯出的檔案。",
-            "unreadable": "無法將這個檔案讀取為 Excel 活頁簿。"
+            "unreadable": "無法將這個檔案讀取為 Excel 活頁簿。",
+            "upload_running": "你已經有一項上傳作業正在進行。請等上傳完成後再試一次。"
           },
           "flagged_more": "{count, plural, other {還有 # 個問題未顯示。}}",
           "issues": {

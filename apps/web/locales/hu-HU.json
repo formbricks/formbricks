@@ -5701,8 +5701,8 @@
         },
         "errors": {
           "ai_busy": "Az MI-szolgáltató jelenleg túlterhelt. Kérjük, próbálkozzon újra {seconds, plural, one {# másodperc} other {# másodperc}} múlva.",
-          "already_importing": "Önnél már folyamatban van egy importálás. Kérjük, várja meg annak befejezését, majd próbálja újra.",
-          "busy": "A Formbricks jelenleg más importálásokat dolgoz fel. Kérjük, néhány másodperc múlva próbálja újra.",
+          "already_importing": "Önnek már folyamatban van egy feltöltése. Kérjük, várja meg annak befejezését, majd próbálkozzon újra.",
+          "busy": "A Formbricks jelenleg más feltöltések feldolgozásával van elfoglalva. Kérjük, néhány másodperc múlva próbálkozzon újra.",
           "document_limits": {
             "cell_size": "A fájl egyik cellája több szöveget tartalmaz, mint amennyit az import beolvasni képes.",
             "columns": "A fájl egyik sora több mint 100 oszlopot tartalmaz. Kérjük, távolítsa el a felméréshez nem szükséges oszlopokat, majd importálja újra a fájlt.",
@@ -6340,6 +6340,7 @@
           "description": "Kérjük, tekintse át, milyen módosításokat eredményez ez a fájl. Az alkalmazás a szerkesztőben érvényesíti a módosításokat; megőrzésükhöz kérjük, mentse a kérdőívet.",
           "download_failed": "A fordítási fájl létrehozása nem sikerült",
           "errors": {
+            "busy": "A Formbricks jelenleg más feltöltések feldolgozásával van elfoglalva. Kérjük, néhány másodperc múlva próbálkozzon újra.",
             "duplicate_default": "A fájlban egynél több nyelvi oszlop van alapértelmezettként megjelölve. Kérjük, csak egy oszlop esetében tartsa meg ezt a jelölést, majd próbálja meg újra.",
             "duplicate_language": "A fájl ugyanahhoz a nyelvhez egynél több oszlopot tartalmaz. Kérjük, csak egyet tartson meg, majd próbálja újra.",
             "duplicate_locator": "A fájl egynél több „Locator” oszlopot tartalmaz. Kérjük, csak egyet tartson meg, majd próbálja újra.",
@@ -6356,7 +6357,8 @@
             "other_survey": "Ezt a fordítási fájlt egy másik kérdőívből exportálták.",
             "survey_export": "Ez egy kérdőív Excel-exportja, nem pedig fordítási fájl.",
             "too_large": "A fájl cellái több szöveget tartalmaznak, mint amennyit egy kérdőív tárolhat. Kérjük, exportálja újra a kérdőívet, és az így létrehozott fájlt használja.",
-            "unreadable": "A fájlt nem sikerült Excel-munkafüzetként beolvasni."
+            "unreadable": "A fájlt nem sikerült Excel-munkafüzetként beolvasni.",
+            "upload_running": "Önnek már folyamatban van egy feltöltése. Kérjük, várja meg annak befejezését, majd próbálkozzon újra."
           },
           "flagged_more": "{count, plural, one {További # probléma nincs megjelenítve.} other {További # probléma nincs megjelenítve.}}",
           "issues": {

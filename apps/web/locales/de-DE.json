@@ -5701,8 +5701,8 @@
         },
         "errors": {
           "ai_busy": "Der KI-Anbieter ist gerade ausgelastet. Versuch es in {seconds, plural, one {# Sekunde} other {# Sekunden}} noch einmal.",
-          "already_importing": "Es läuft bereits ein Import. Warte, bis er abgeschlossen ist, und versuche es dann erneut.",
-          "busy": "Formbricks ist gerade mit anderen Importen beschäftigt. Versuche es in ein paar Sekunden erneut.",
+          "already_importing": "Bei dir läuft bereits ein Upload. Warte, bis er abgeschlossen ist, und versuche es dann erneut.",
+          "busy": "Formbricks ist gerade mit anderen Uploads beschäftigt. Versuche es in ein paar Sekunden erneut.",
           "document_limits": {
             "cell_size": "Eine Zelle in dieser Datei enthält mehr Text, als der Import lesen kann.",
             "columns": "Eine Zeile in dieser Datei hat mehr als 100 Spalten. Entferne die Spalten, die die Umfrage nicht braucht, und importiere die Datei erneut.",
@@ -6340,6 +6340,7 @@
           "description": "Prüfe, was diese Datei ändert. Mit „Übersetzungen übernehmen“ werden die Änderungen in den Editor übernommen. Speichere die Umfrage, um sie beizubehalten.",
           "download_failed": "Die Übersetzungsdatei konnte nicht erstellt werden",
           "errors": {
+            "busy": "Formbricks ist gerade mit anderen Uploads beschäftigt. Versuche es in ein paar Sekunden erneut.",
             "duplicate_default": "In der Datei ist mehr als eine Sprachspalte als Standard markiert. Lass nur eine als Standard markiert und versuche es erneut.",
             "duplicate_language": "Die Datei enthält mehrere Spalten für dieselbe Sprache. Behalte nur eine davon und versuche es erneut.",
             "duplicate_locator": "Die Datei enthält mehrere Locator-Spalten. Behalte nur eine davon und versuche es erneut.",
@@ -6356,7 +6357,8 @@
             "other_survey": "Diese Übersetzungsdatei wurde aus einer anderen Umfrage exportiert.",
             "survey_export": "Dies ist ein Excel-Export einer Umfrage, keine Übersetzungsdatei.",
             "too_large": "Die Zellen der Datei enthalten mehr Text, als eine Umfrage aufnehmen kann. Exportiere die Umfrage erneut und verwende diese Datei.",
-            "unreadable": "Die Datei konnte nicht als Excel-Arbeitsmappe gelesen werden."
+            "unreadable": "Die Datei konnte nicht als Excel-Arbeitsmappe gelesen werden.",
+            "upload_running": "Bei dir läuft bereits ein Upload. Warte, bis er abgeschlossen ist, und versuche es dann erneut."
           },
           "flagged_more": "{count, plural, one {# weiteres Problem wird nicht angezeigt.} other {# weitere Probleme werden nicht angezeigt.}}",
           "issues": {

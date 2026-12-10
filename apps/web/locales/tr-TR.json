@@ -5701,8 +5701,8 @@
         },
         "errors": {
           "ai_busy": "Yapay zekâ sağlayıcısı şu an meşgul. {seconds, plural, one {# saniye} other {# saniye}} sonra tekrar dene.",
-          "already_importing": "Zaten devam eden bir içe aktarma işlemin var. Bitmesini bekle, sonra tekrar dene.",
-          "busy": "Formbricks şu anda başka içe aktarmalarla meşgul. Birkaç saniye sonra tekrar dene.",
+          "already_importing": "Zaten devam eden bir yüklemen var. Tamamlanmasını bekle, sonra tekrar dene.",
+          "busy": "Formbricks şu anda başka yüklemelerle meşgul. Birkaç saniye sonra tekrar dene.",
           "document_limits": {
             "cell_size": "Bu dosyadaki bir hücre, içe aktarmanın okuyabileceğinden daha fazla metin içeriyor.",
             "columns": "Bu dosyadaki bir satırda 100'den fazla sütun var. Anketin ihtiyaç duymadığı sütunları kaldır ve yeniden içe aktar.",
@@ -6340,6 +6340,7 @@
           "description": "Bu dosyanın neleri değiştirdiğini gözden geçir. Uygula düğmesi, değişiklikleri düzenleyiciye aktarır. Değişiklikleri korumak için anketi kaydet.",
           "download_failed": "Çeviri dosyası oluşturulamadı",
           "errors": {
+            "busy": "Formbricks şu anda başka yüklemelerle meşgul. Birkaç saniye sonra tekrar dene.",
             "duplicate_default": "Dosyada birden fazla dil sütunu varsayılan olarak işaretlenmiş. Yalnızca birini varsayılan olarak bırakıp tekrar dene.",
             "duplicate_language": "Dosyada aynı dil için birden fazla sütun var. Yalnızca birini bırakıp tekrar dene.",
             "duplicate_locator": "Dosyada birden fazla Locator sütunu var. Yalnızca birini bırakıp tekrar dene.",
@@ -6356,7 +6357,8 @@
             "other_survey": "Bu çeviri dosyası başka bir anketten dışa aktarılmış.",
             "survey_export": "Bu, bir çeviri dosyası değil, Excel biçiminde dışa aktarılmış bir anket.",
             "too_large": "Dosyanın hücreleri, bir anketin alabileceğinden daha fazla metin içeriyor. Anketi tekrar dışa aktar ve o dosyayı kullan.",
-            "unreadable": "Dosya bir Excel çalışma kitabı olarak okunamadı."
+            "unreadable": "Dosya bir Excel çalışma kitabı olarak okunamadı.",
+            "upload_running": "Zaten devam eden bir yüklemen var. Tamamlanmasını bekle, sonra tekrar dene."
           },
           "flagged_more": "{count, plural, one {# sorun daha gösterilmiyor.} other {# sorun daha gösterilmiyor.}}",
           "issues": {

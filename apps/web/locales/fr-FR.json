@@ -5701,8 +5701,8 @@
         },
         "errors": {
           "ai_busy": "Le fournisseur d'IA est occupé. Réessaie dans {seconds, plural, one {# seconde} other {# secondes}}.",
-          "already_importing": "Tu as déjà un import en cours. Attends qu'il se termine, puis réessaie.",
-          "busy": "Formbricks est occupé par d'autres imports. Réessaie dans quelques secondes.",
+          "already_importing": "Tu as déjà un import en cours. Attends qu’il soit terminé, puis réessaie.",
+          "busy": "Formbricks traite actuellement d’autres imports. Réessaie dans quelques secondes.",
           "document_limits": {
             "cell_size": "Une cellule de ce fichier contient plus de texte que l’import ne peut en lire.",
             "columns": "Une ligne de ce fichier comporte plus de 100 colonnes. Supprime les colonnes inutiles pour l’enquête et relance l’import.",
@@ -6340,6 +6340,7 @@
           "description": "Vérifie les modifications apportées par ce fichier. Appliquer les intègre dans l’éditeur ; enregistre l’enquête pour les conserver.",
           "download_failed": "Impossible de créer le fichier de traductions",
           "errors": {
+            "busy": "Formbricks traite actuellement d’autres imports. Réessaie dans quelques secondes.",
             "duplicate_default": "Le fichier définit plusieurs colonnes de langue comme langue par défaut. N’en garde qu’une et réessaie.",
             "duplicate_language": "Le fichier contient plusieurs colonnes pour la même langue. Garde-en une seule et réessaie.",
             "duplicate_locator": "Le fichier contient plusieurs colonnes Locator. Garde-en une seule et réessaie.",
@@ -6356,7 +6357,8 @@
             "other_survey": "Ce fichier de traductions a été exporté depuis une autre enquête.",
             "survey_export": "Il s’agit d’un export Excel d’une enquête, et non d’un fichier de traductions.",
             "too_large": "Les cellules du fichier contiennent plus de texte qu’une enquête ne peut en contenir. Exporte à nouveau l’enquête et utilise ce fichier.",
-            "unreadable": "Le fichier n’a pas pu être lu comme un classeur Excel."
+            "unreadable": "Le fichier n’a pas pu être lu comme un classeur Excel.",
+            "upload_running": "Tu as déjà un import en cours. Attends qu’il soit terminé, puis réessaie."
           },
           "flagged_more": "{count, plural, one {# problème supplémentaire non affiché.} many {# problèmes supplémentaires non affichés.} other {# problèmes supplémentaires non affichés.}}",
           "issues": {

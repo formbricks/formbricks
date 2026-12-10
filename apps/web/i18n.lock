@@ -5509,8 +5509,8 @@ checksums:
     workspace/surveys/import/encodings/utf_8: 7816fd618244062e677e7ad23c0b3e43
     workspace/surveys/import/encodings/windows_1252: 2a7b7947065df8960c6cc5e7e5daff35
     workspace/surveys/import/errors/ai_busy: 0ad540112b9a550f62fc162beea8d78c
-    workspace/surveys/import/errors/already_importing: 7429d095a49c34e7419506d33c111c72
-    workspace/surveys/import/errors/busy: cb134d432d026c10312c0bd6805b2126
+    workspace/surveys/import/errors/already_importing: 0b51d980bc94ce652296105791525748
+    workspace/surveys/import/errors/busy: d2adf18ecc10f3dbc02a89204e84631b
     workspace/surveys/import/errors/document_limits/cell_size: 64d3ffa78a5fb2b9dfd20af59af39650
     workspace/surveys/import/errors/document_limits/columns: 67bcccc17f6ef79ed15daf0968da364a
     workspace/surveys/import/errors/document_limits/other: 548020a9924294b9c3f2148d1ddd9796
@@ -6089,6 +6089,7 @@ checksums:
     workspace/surveys/translations/import/create_failed: f8ae8dddf9fa3aaca1b8f00392e3e8e8
     workspace/surveys/translations/import/description: ab506f67922ac002234c4d9b7b7e8c75
     workspace/surveys/translations/import/download_failed: 2676d0b395a7d64f6ff7828cdd22cf64
+    workspace/surveys/translations/import/errors/busy: d2adf18ecc10f3dbc02a89204e84631b
     workspace/surveys/translations/import/errors/duplicate_default: e23f59d998515383b233b0c887e5bd50
     workspace/surveys/translations/import/errors/duplicate_language: 86a821fdb9611524d06f23484a74f858
     workspace/surveys/translations/import/errors/duplicate_locator: 622962c1d23b8152831b8f4c4a195764
@@ -6106,6 +6107,7 @@ checksums:
     workspace/surveys/translations/import/errors/survey_export: d406f503c16d83b978b1dba64cd7cd1b
     workspace/surveys/translations/import/errors/too_large: 98572a19725c93b2e3ce45fa8483f1b2
     workspace/surveys/translations/import/errors/unreadable: 6ba369f49c0dc80e0af788659897b789
+    workspace/surveys/translations/import/errors/upload_running: 0b51d980bc94ce652296105791525748
     workspace/surveys/translations/import/flagged_more: b1b9a9b44bd54fb18e692d914d700f13
     workspace/surveys/translations/import/issues/cell_emptied: af92a8ba19ad4363eef5b446131f7780
     workspace/surveys/translations/import/issues/cell_too_long: 2137a4576a9c3a276cd40d8af980dac5

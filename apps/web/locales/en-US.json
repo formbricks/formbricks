@@ -5701,8 +5701,8 @@
         },
         "errors": {
           "ai_busy": "The AI provider is busy. Try again in {seconds, plural, one {# second} other {# seconds}}.",
-          "already_importing": "You already have an import running. Wait for it to finish, then try again.",
-          "busy": "Formbricks is busy with other imports. Try again in a few seconds.",
+          "already_importing": "You already have an upload running. Wait for it to finish, then try again.",
+          "busy": "Formbricks is busy with other uploads. Try again in a few seconds.",
           "document_limits": {
             "cell_size": "A cell in this file holds more text than the import can read.",
             "columns": "A row in this file has more than 100 columns. Remove the columns the survey does not need and import it again.",
@@ -6340,6 +6340,7 @@
           "description": "Review what this file changes. Apply puts the changes in the editor; save the survey to keep them.",
           "download_failed": "Could not create the translations file",
           "errors": {
+            "busy": "Formbricks is busy with other uploads. Try again in a few seconds.",
             "duplicate_default": "The file marks more than one language column as the default. Keep one and try again.",
             "duplicate_language": "The file has more than one column for the same language. Keep one and try again.",
             "duplicate_locator": "The file has more than one Locator column. Keep one and try again.",
@@ -6356,7 +6357,8 @@
             "other_survey": "This translations file was exported from another survey.",
             "survey_export": "This is a survey Excel export, not a translations file.",
             "too_large": "The file's cells hold more text than a survey can. Export the survey again and use that file.",
-            "unreadable": "The file could not be read as an Excel workbook."
+            "unreadable": "The file could not be read as an Excel workbook.",
+            "upload_running": "You already have an upload running. Wait for it to finish, then try again."
           },
           "flagged_more": "{count, plural, one {# more issue} other {# more issues}} not shown.",
           "issues": {

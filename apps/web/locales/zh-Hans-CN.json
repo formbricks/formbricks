@@ -5701,8 +5701,8 @@
         },
         "errors": {
           "ai_busy": "AI 服务商当前繁忙,请在 {seconds, plural, other {# 秒}}后重试。",
-          "already_importing": "你已有一个正在进行的导入。请等待其完成后再试。",
-          "busy": "Formbricks 正忙于处理其他导入任务。请几秒钟后再试。",
+          "already_importing": "你已有一个上传任务正在进行。请等它完成后再试。",
+          "busy": "Formbricks 正在处理其他上传任务，请稍等几秒后再试。",
           "document_limits": {
             "cell_size": "此文件中有单元格的文本量超出了导入功能可读取的范围。",
             "columns": "此文件中有一行的列数超过 100 列。请删除问卷不需要的列，然后重新导入。",
@@ -6340,6 +6340,7 @@
           "description": "查看此文件会带来哪些更改。点击“应用”会将更改载入编辑器；保存问卷后才能保留这些更改。",
           "download_failed": "无法创建翻译文件",
           "errors": {
+            "busy": "Formbricks 正在处理其他上传任务，请稍等几秒后再试。",
             "duplicate_default": "文件中有多个语言列被标记为默认语言列。请只保留一个默认语言列，然后重试。",
             "duplicate_language": "文件中有多个列对应同一种语言。请只保留一列后重试。",
             "duplicate_locator": "文件中有多个定位符列。请只保留一列后重试。",
@@ -6356,7 +6357,8 @@
             "other_survey": "此翻译文件是从另一份问卷导出的。",
             "survey_export": "这是问卷导出的 Excel 文件，不是翻译文件。",
             "too_large": "文件单元格中的文本总量超出了问卷可容纳的上限。请重新导出问卷，并使用新导出的文件。",
-            "unreadable": "无法将此文件读取为 Excel 工作簿。"
+            "unreadable": "无法将此文件读取为 Excel 工作簿。",
+            "upload_running": "你已有一个上传任务正在进行。请等它完成后再试。"
           },
           "flagged_more": "{count, plural, other {还有 # 个问题未显示。}}",
           "issues": {

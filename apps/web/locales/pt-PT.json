@@ -5701,8 +5701,8 @@
         },
         "errors": {
           "ai_busy": "O fornecedor de IA está ocupado. Tenta novamente dentro de {seconds, plural, one {# segundo} other {# segundos}}.",
-          "already_importing": "Já tens uma importação em curso. Aguarda que termine e tenta novamente.",
-          "busy": "O Formbricks está ocupado com outras importações. Tenta novamente dentro de alguns segundos.",
+          "already_importing": "Já tens um carregamento em curso. Espera que termine e tenta novamente.",
+          "busy": "O Formbricks está ocupado com outros carregamentos. Tenta novamente dentro de alguns segundos.",
           "document_limits": {
             "cell_size": "Uma célula deste ficheiro contém mais texto do que a importação consegue ler.",
             "columns": "Uma linha deste ficheiro tem mais de 100 colunas. Remove as colunas de que o inquérito não precisa e importa-o novamente.",
@@ -6340,6 +6340,7 @@
           "description": "Revê as alterações que este ficheiro introduz. Ao aplicar, as alterações são introduzidas no editor; guarda o inquérito para as manter.",
           "download_failed": "Não foi possível criar o ficheiro de traduções",
           "errors": {
+            "busy": "O Formbricks está ocupado com outros carregamentos. Tenta novamente dentro de alguns segundos.",
             "duplicate_default": "O ficheiro tem mais de uma coluna de idioma marcada como predefinida. Mantém apenas uma e tenta novamente.",
             "duplicate_language": "O ficheiro tem mais de uma coluna para o mesmo idioma. Mantém apenas uma e tenta novamente.",
             "duplicate_locator": "O ficheiro tem mais de uma coluna de localização. Mantém apenas uma e tenta novamente.",
@@ -6356,7 +6357,8 @@
             "other_survey": "Este ficheiro de traduções foi exportado de outro inquérito.",
             "survey_export": "Este ficheiro é uma exportação de um inquérito para Excel, não um ficheiro de traduções.",
             "too_large": "As células do ficheiro contêm mais texto do que um inquérito pode conter. Exporta novamente o inquérito e usa esse ficheiro.",
-            "unreadable": "Não foi possível ler o ficheiro como um livro do Excel."
+            "unreadable": "Não foi possível ler o ficheiro como um livro do Excel.",
+            "upload_running": "Já tens um carregamento em curso. Espera que termine e tenta novamente."
           },
           "flagged_more": "{count, plural, one {Mais # problema não apresentado} many {Mais # problemas não apresentados} other {Mais # problemas não apresentados}}.",
           "issues": {

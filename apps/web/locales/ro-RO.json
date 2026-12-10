@@ -5701,8 +5701,8 @@
         },
         "errors": {
           "ai_busy": "Furnizorul de AI este ocupat. Încearcă din nou peste {seconds, plural, one {# secundă} few {# secunde} other {# de secunde}}.",
-          "already_importing": "Ai deja un import în desfășurare. Așteaptă să se termine, apoi încearcă din nou.",
-          "busy": "Formbricks este ocupat cu alte importuri. Încearcă din nou peste câteva secunde.",
+          "already_importing": "Ai deja o încărcare în curs. Așteaptă să se termine, apoi încearcă din nou.",
+          "busy": "Formbricks procesează alte încărcări. Încearcă din nou peste câteva secunde.",
           "document_limits": {
             "cell_size": "O celulă din acest fișier conține mai mult text decât poate citi importul.",
             "columns": "Un rând din acest fișier are mai mult de 100 de coloane. Elimină coloanele de care sondajul nu are nevoie și importă fișierul din nou.",
@@ -6340,6 +6340,7 @@
           "description": "Verifică ce modificări aduce acest fișier. Aplicarea transferă modificările în editor; salvează sondajul pentru a le păstra.",
           "download_failed": "Nu s-a putut crea fișierul de traduceri",
           "errors": {
+            "busy": "Formbricks procesează alte încărcări. Încearcă din nou peste câteva secunde.",
             "duplicate_default": "Fișierul marchează mai multe coloane de limbă ca fiind implicite. Păstrează una singură și încearcă din nou.",
             "duplicate_language": "Fișierul conține mai multe coloane pentru aceeași limbă. Păstrează una singură și încearcă din nou.",
             "duplicate_locator": "Fișierul conține mai multe coloane de localizare. Păstrează una singură și încearcă din nou.",
@@ -6356,7 +6357,8 @@
             "other_survey": "Acest fișier de traduceri a fost exportat din alt sondaj.",
             "survey_export": "Acesta este un sondaj exportat în format Excel, nu un fișier de traduceri.",
             "too_large": "Celulele fișierului conțin mai mult text decât poate conține un sondaj. Exportă din nou sondajul și folosește fișierul obținut.",
-            "unreadable": "Fișierul nu a putut fi citit ca registru de lucru Excel."
+            "unreadable": "Fișierul nu a putut fi citit ca registru de lucru Excel.",
+            "upload_running": "Ai deja o încărcare în curs. Așteaptă să se termine, apoi încearcă din nou."
           },
           "flagged_more": "{count, plural, one {Încă # problemă nu este afișată.} few {Încă # probleme nu sunt afișate.} other {Încă # de probleme nu sunt afișate.}}",
           "issues": {

@@ -64,6 +64,15 @@ describe("getTranslationsErrorMessage", () => {
     ).toBe("workspace.surveys.translations.import.errors.too_large");
   });
 
+  test("says an upload is already running or the server is busy, from the shared upload pool", () => {
+    expect(messageOf(apiError(429, "concurrency_limit_reached"))).toBe(
+      "workspace.surveys.translations.import.errors.upload_running"
+    );
+    expect(messageOf(apiError(503, "capacity_reached"))).toBe(
+      "workspace.surveys.translations.import.errors.busy"
+    );
+  });
+
   test("returns null for an unknown failure", () => {
     expect(messageOf(apiError(500, undefined))).toBeNull();
     expect(messageOf(new Error("network"))).toBeNull();
