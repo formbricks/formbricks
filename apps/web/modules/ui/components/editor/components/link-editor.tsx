@@ -21,6 +21,7 @@ import { Switch } from "@/modules/ui/components/switch";
 import { focusOnOpen } from "@/modules/ui/lib/focus-on-open";
 import { $isSelectionInButtonLink, $setSelectedLinksShownAsButton } from "../lib/button-link";
 import { $insertLinkAtCursor } from "../lib/insert-link";
+import { $getSelectedLinkText, $setSelectedLinkText } from "../lib/link-text";
 import { isMailtoUrl, isValidEditorLinkUrl } from "../lib/link-url";
 import type { TEditorLinkTargets } from "./editor";
 
@@ -54,36 +55,49 @@ interface LinkEditorProps {
   readonly allowLinkButtons?: boolean;
 }
 
-/** The URL of the link the selection is in, or null when it is in none, and whether it is a button. */
+/**
+ * The URL of the link the selection is in, or null when it is in none, whether it is a button, and the text
+ * the "Text" field opens on: that link's label, or the selected text a new link is made of.
+ */
 const readSelectedLinkUrl = (
   editor: LexicalEditor
-): { url: string | null; hasSelectedText: boolean; isButton: boolean } =>
+): { url: string | null; hasSelectedText: boolean; isButton: boolean; text: string } =>
   editor.getEditorState().read(() => {
     const selection = $getSelection();
-    if (!$isRangeSelection(selection)) return { url: null, hasSelectedText: false, isButton: false };
+    if (!$isRangeSelection(selection))
+      return { url: null, hasSelectedText: false, isButton: false, text: "" };
     const node = getSelectedNode(selection);
     const parent = node.getParent();
     let url: string | null = null;
     if ($isLinkNode(parent)) url = parent.getURL();
     else if ($isLinkNode(node)) url = node.getURL();
-    return { url, hasSelectedText: !selection.isCollapsed(), isButton: $isSelectionInButtonLink() };
+    return {
+      url,
+      hasSelectedText: !selection.isCollapsed(),
+      isButton: $isSelectionInButtonLink(),
+      text: $getSelectedLinkText(),
+    };
   });
 
 /**
  * Links the selection to `url`, or, when nothing was selected (`text` given), inserts a new link with
- * that text at the cursor. `asButton` (where the editor offers buttons) shows the link as a button or as
- * a plain link; without it a link keeps the kind it has.
+ * that text at the cursor. `editedText` gives the selected link a new label. `asButton` (where the editor
+ * offers buttons) shows the link as a button or as a plain link; without it a link keeps the kind it has.
  */
 const applyLink = (
   editor: LexicalEditor,
   url: string,
   attributes: { target: string | null; rel: string | null; title: string | null },
-  text: string | null,
+  { text, editedText }: { text: string | null; editedText: string | null },
   asButton?: boolean
 ): void => {
   if (text === null) {
     editor.dispatchCommand(TOGGLE_LINK_COMMAND, { url, ...attributes });
-    if (asButton !== undefined) editor.update(() => $setSelectedLinksShownAsButton(asButton));
+    if (editedText === null && asButton === undefined) return;
+    editor.update(() => {
+      if (editedText !== null) $setSelectedLinkText(editedText);
+      if (asButton !== undefined) $setSelectedLinksShownAsButton(asButton);
+    });
   } else {
     editor.update(() => $insertLinkAtCursor(text, url, attributes, { asButton }));
   }
@@ -173,11 +187,15 @@ const LinkEditorContent = ({
   allowLinkButtons = false,
 }: LinkEditorProps) => {
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const textInputRef = useRef<HTMLInputElement | null>(null);
   const [linkUrl, setLinkUrl] = useState("");
   const [error, setError] = useState("");
-  // With link targets: which one ("Links to"), and the text of a new link when nothing was selected.
+  // With link targets: which one ("Links to").
   const [target, setTarget] = useState(WEB_ADDRESS);
+  // The link's text: the selected link's label or the selected text, edited; a new link's when nothing was
+  // selected (`needsText`). `initialText` tells whether it was edited.
   const [linkText, setLinkText] = useState("");
+  const [initialText, setInitialText] = useState("");
   const [needsText, setNeedsText] = useState(false);
   const [isButton, setIsButton] = useState(false);
   const { t } = useTranslation();
@@ -190,7 +208,8 @@ const LinkEditorContent = ({
       setTarget(initialTarget);
       setLinkUrl(initialTarget === WEB_ADDRESS && selected.url ? selected.url : "https://");
       setNeedsText(selected.url === null && !selected.hasSelectedText);
-      setLinkText("");
+      setLinkText(selected.text);
+      setInitialText(selected.text.trim());
       setIsButton(selected.isButton);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- read once per opening; the targets are fixed while it is open
@@ -198,8 +217,12 @@ const LinkEditorContent = ({
 
   const isWebAddress = target === WEB_ADDRESS;
 
-  // The text of a new link; null when the link goes on the selection.
-  const newLinkText = needsText ? linkText : null;
+  const trimmedText = linkText.trim();
+  // A new link's text when nothing was selected; else the selected link's new label, when it was edited.
+  const linkTextChange = {
+    text: needsText ? trimmedText : null,
+    editedText: !needsText && trimmedText !== initialText ? trimmedText : null,
+  };
   // Only an editor that offers buttons changes a link's kind.
   const asButton = allowLinkButtons ? isButton : undefined;
 
@@ -211,14 +234,19 @@ const LinkEditorContent = ({
       editor,
       option.url,
       { target: "_blank", rel: "noopener noreferrer", title: option.label },
-      newLinkText,
+      linkTextChange,
       asButton
     );
     setOpen(false);
   };
 
   const handleSubmit = () => {
-    if (newLinkText?.trim() === "") return;
+    // A link needs text to click: an empty one is refused at the field, as an empty web address is.
+    if (trimmedText === "") {
+      textInputRef.current?.setCustomValidity(t("common.required"));
+      textInputRef.current?.reportValidity();
+      return;
+    }
     if (!isWebAddress) {
       handleTargetSubmit();
       return;
@@ -235,7 +263,7 @@ const LinkEditorContent = ({
       const linkAttributes = isMailtoUrl(linkUrl)
         ? { target: null, rel: null, title: null }
         : { target: "_blank", rel: "noopener noreferrer", title: null };
-      applyLink(editor, linkUrl, linkAttributes, newLinkText, asButton);
+      applyLink(editor, linkUrl, linkAttributes, linkTextChange, asButton);
       setOpen(false);
     }
   };
@@ -279,6 +307,27 @@ const LinkEditorContent = ({
 
   const hasNoTarget = targetOptions.length === 0 && !isWebAddressAllowed;
 
+  // The link's text, above where it goes. It takes focus on opening only for a new link to a target.
+  const textField = (
+    <div className="flex flex-col gap-1">
+      <Label htmlFor="editor-link-text">{t("common.text")}</Label>
+      <Input
+        id="editor-link-text"
+        ref={(element) => {
+          textInputRef.current = element;
+          if (needsText && !isWebAddress) inputRef.current = element;
+        }}
+        className="h-9 bg-white"
+        required
+        value={linkText}
+        onChange={(event) => {
+          event.target.setCustomValidity("");
+          setLinkText(event.target.value);
+        }}
+      />
+    </div>
+  );
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -291,26 +340,14 @@ const LinkEditorContent = ({
         sideOffset={4}
         onOpenAutoFocus={(event) => focusOnOpen(event, inputRef.current)}>
         {linkTargets ? (
-          // Targets besides a web address: the link's text when nothing was selected, then where it goes.
+          // Targets besides a web address: the link's text, then where it goes.
           <form
             className="flex w-80 flex-col gap-3"
             onSubmit={(e) => {
               e.preventDefault();
               submitIfValid();
             }}>
-            {needsText ? (
-              <div className="flex flex-col gap-1">
-                <Label htmlFor="editor-link-text">{t("common.text")}</Label>
-                <Input
-                  id="editor-link-text"
-                  ref={isWebAddress ? undefined : inputRef}
-                  className="h-9 bg-white"
-                  required
-                  value={linkText}
-                  onChange={(event) => setLinkText(event.target.value)}
-                />
-              </div>
-            ) : null}
+            {textField}
             <LinkTargetFields
               targetOptions={targetOptions}
               emptyHint={linkTargets.emptyHint}
@@ -340,6 +377,7 @@ const LinkEditorContent = ({
               e.preventDefault();
               submitIfValid();
             }}>
+            {textField}
             <div className="flex gap-2">
               {urlInput}
               <Button type="submit" className="h-9">
