@@ -80,8 +80,8 @@ describe("data retention schema backstops (real Postgres)", () => {
       VALUES (${`clclean${kind}`}, now(), ${kind}::"DeletionCleanupKind", ${organizationId}, 'clwsp', ${surveyId}, NULL, NULL)
     `;
 
-    await expect(insert("hubResponses")).rejects.toThrow(/DeletionCleanup_(kind|values)_check/);
-    await expect(insert("storageFiles")).rejects.toThrow(/DeletionCleanup_(kind|values)_check/);
+    await expect(insert("hubResponses")).rejects.toThrow(/DeletionCleanup_kind_check/);
+    await expect(insert("storageFiles")).rejects.toThrow(/DeletionCleanup_kind_check/);
     // Even a kind that needs no list: the drain reads every list as an array.
     await expect(insert("hubSurvey")).rejects.toThrow(/DeletionCleanup_values_check/);
   });

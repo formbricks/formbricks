@@ -81,7 +81,7 @@ describe("Organization", () => {
       await expect(getOrganizationsByUserId("user1")).rejects.toThrow(unknownError);
     });
 
-    test("should validate inputs correctly", async () => {
+    test("rejects a missing userId", async () => {
       await expect(
         getOrganizationsByUserId(null as unknown as Parameters<typeof getOrganizationsByUserId>[0])
       ).rejects.toThrow(ValidationError);

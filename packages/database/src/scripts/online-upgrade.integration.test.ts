@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { Client } from "pg";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { getPgConnectionConfig } from "../pg-connection-config";
 import { ensureOnlineIndexes } from "./online-indexes";
 import {
@@ -80,9 +80,10 @@ test.skipIf(!connection)("serializes coordinators and detects a terminated lock 
   expect(await readOnlineUpgradeCheckpoint(url, "6.1")).toEqual({ release: "6.1", phase: "finalizing" });
   const { rows } = await session.client.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
   await client.query("SELECT pg_terminate_backend($1)", [rows[0].pid]);
-  await expect(session.assertLock()).rejects.toThrow(
-    /upgrade_lock_lost|terminating connection due to administrator command/
-  );
+  // The terminated connection's error event marks the lock lost; wait for it so the next check is
+  // the lost-lock path rather than a query racing the dead socket.
+  await vi.waitFor(() => expect(session.signal.aborted).toBe(true));
+  await expect(session.assertLock()).rejects.toThrow("upgrade_lock_lost");
   await session.close().catch(() => {});
 });
 
