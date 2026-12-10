@@ -81,13 +81,12 @@ const buildWorkflowPatch = (state: {
 }):
   | { patch: TWorkflowSavePatch; trimmedName: string; trimmedDescription: string | null }
   | { invalid: TInvalidWorkflowDraft } => {
-  // Whether it can be sent at all is checkWorkflowDraft's, which the save pill reads too.
-  // Only include the definition in the PATCH when the API will accept it. Sending it while the
-  // workflow is enabled would return a 422; disable first.
+  // Whether it can be sent at all is checkWorkflowDraft's, which the save pill reads too. It leaves the
+  // definition out while the workflow is enabled: the API would answer 422; disable first.
   const checked = checkWorkflowDraft({
     workflowName: state.workflowName,
     definition: state.definition,
-    includeDefinition: state.workflow.status !== "enabled",
+    status: state.workflow.status,
   });
   if ("invalid" in checked) return checked;
   const trimmedName = state.workflowName.trim();

@@ -2,6 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { type Node } from "@xyflow/react";
 import { produce } from "immer";
 import { atom } from "jotai";
+import { selectAtom } from "jotai/utils";
 import type { SetStateAction } from "react";
 import {
   type TWorkflowCreateInviteActionNode,
@@ -39,7 +40,12 @@ import {
   pasteSteps,
 } from "@/modules/ee/workflows/lib/step-clipboard";
 import { type TMoveStepResult, moveStep } from "@/modules/ee/workflows/lib/step-move";
-import { type TInvalidWorkflowDraft, checkWorkflowDraft } from "@/modules/ee/workflows/lib/workflow-draft";
+import {
+  type TInvalidWorkflowDraft,
+  checkWorkflowDraftDefinition,
+  isSameInvalidWorkflowDraft,
+  isWorkflowNameMissing,
+} from "@/modules/ee/workflows/lib/workflow-draft";
 import {
   type TAddableWorkflowStepType,
   createDefaultWorkflowStep,
@@ -588,7 +594,7 @@ export const deriveWorkflowValidation = ({
 }): TWorkflowValidation => {
   const problems: TWorkflowValidationProblem[] = [];
 
-  const isNameValid = workflowName.trim().length > 0;
+  const isNameValid = !isWorkflowNameMissing(workflowName);
   if (!isNameValid) {
     problems.push({ code: "name_missing", field: workflowProblemFields.name });
   }
@@ -674,18 +680,28 @@ const workflowValidationAtom = atom<TWorkflowValidation>((get) => {
 
 export const workflowValidityAtom = atom((get) => get(workflowValidationAtom).validity);
 
-// Why autosave can't send the draft at all, or null: the same check the save runs (checkWorkflowDraft),
-// so the save pill says "Not saved" instead of "Saving…" for a draft no save will ever send.
-export const workflowDraftInvalidAtom = atom<TInvalidWorkflowDraft | null>((get) => {
-  const { workflow, workflowName, definition } = get(workflowEditorAtom);
-  if (!workflow || !definition) return null;
-  const checked = checkWorkflowDraft({
-    workflowName,
-    definition,
-    includeDefinition: workflow.status !== "enabled",
-  });
-  return "invalid" in checked ? checked.invalid : null;
+// The definition half of the save's check, null before hydration. Reads only the definition and the status,
+// so a keystroke in the name, or any other editor state, never parses the definition again.
+const workflowDraftDefinitionCheckAtom = atom((get) => {
+  const status = get(workflowStatusAtom);
+  const definition = get(workflowDefinitionAtom);
+  if (!status || !definition) return null;
+  return checkWorkflowDraftDefinition({ definition, status });
 });
+
+// Why autosave can't send the draft at all, or null: the same check the save runs (checkWorkflowDraft: the
+// name, then the definition), so the save pill says "Not saved" instead of "Saving…" for a draft no save will
+// ever send. The same reason keeps its object, so the pill doesn't re-render on every keystroke.
+export const workflowDraftInvalidAtom = selectAtom(
+  atom<TInvalidWorkflowDraft | null>((get) => {
+    const definitionCheck = get(workflowDraftDefinitionCheckAtom);
+    if (!definitionCheck) return null;
+    if (isWorkflowNameMissing(get(workflowNameAtom))) return { code: "name_required" };
+    return "invalid" in definitionCheck ? definitionCheck.invalid : null;
+  }),
+  (invalid) => invalid,
+  isSameInvalidWorkflowDraft
+);
 
 // The problem list behind the canvas's validation status indicator and its dialog.
 export const workflowValidationProblemsAtom = atom((get) => get(workflowValidationAtom).problems);
