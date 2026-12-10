@@ -91,10 +91,14 @@ export function CsvFeedbackSourceUI({
     onMappingsChange(newMappings);
   };
 
-  const applyAutoMapping = (fields: TSourceField[], sampleRow: Record<string, string>, fileName: string) => {
+  const applyAutoMapping = (
+    fields: TSourceField[],
+    parsedSampleRow: Record<string, string>,
+    fileName: string
+  ) => {
     const { mappings: autoMappings, confidence } = autoMapCsvSourceFields({
       sourceFields: fields,
-      sampleRow,
+      sampleRow: parsedSampleRow,
       fileName,
     });
 

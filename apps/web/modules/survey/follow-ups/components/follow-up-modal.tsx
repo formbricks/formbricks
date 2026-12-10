@@ -307,11 +307,11 @@ export const FollowUpModal = ({
     wasOpen.current = open;
   }, [open, defaultValues, emailSendToOptions, form, userEmail, locale, t]);
 
-  const handleModalClose = (open: boolean) => {
-    if (!open) {
+  const handleModalClose = (isOpen: boolean) => {
+    if (!isOpen) {
       form.reset();
     }
-    setOpen(open);
+    setOpen(isOpen);
   };
 
   const emailSendToVerifiedEmailOptions = emailSendToOptions.filter(

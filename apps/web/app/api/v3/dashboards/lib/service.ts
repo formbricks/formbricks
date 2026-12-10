@@ -305,21 +305,21 @@ export const duplicateDashboardRow = ({
         : [{ name: DEFAULT_DASHBOARD_PAGE_NAME, teamLimited: false, teamLimits: [], widgets: [] }]
     ).map((page) => ({ ...page, id: createId() }));
     await tx.dashboardPage.createMany({
-      data: pages.map(({ id, name, teamLimited, teamLimits }, order) => ({
+      data: pages.map(({ id, name: pageName, teamLimited, teamLimits }, order) => ({
         id,
         dashboardId: copy.id,
-        name,
+        name: pageName,
         order,
         // A page limited to no team stays limited in the copy.
         teamLimited: teamLimited || teamLimits.length > 0,
       })),
     });
-    const teamLimits = pages.flatMap(({ id, teamLimits }) =>
-      teamLimits.map(({ teamId }) => ({ pageId: id, teamId }))
+    const teamLimits = pages.flatMap(({ id, teamLimits: pageTeamLimits }) =>
+      pageTeamLimits.map(({ teamId }) => ({ pageId: id, teamId }))
     );
     if (teamLimits.length > 0) await tx.dashboardPageTeam.createMany({ data: teamLimits });
-    const widgets = pages.flatMap(({ id, widgets }) =>
-      widgets.map((widget, order) => ({
+    const widgets = pages.flatMap(({ id, widgets: pageWidgets }) =>
+      pageWidgets.map((widget, order) => ({
         dashboardId: copy.id,
         pageId: id,
         kind: widget.kind,
