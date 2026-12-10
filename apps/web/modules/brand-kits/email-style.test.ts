@@ -92,10 +92,11 @@ describe("getHtmlTextOutsideTags", () => {
     expect(getHtmlTextOutsideTags("a <b")).toBe("a <b");
   });
 
-  test("matches the tag regex it replaces on nested and repeated brackets", () => {
-    for (const html of ["<<script>script>", "<a<b>c>", "x<>y", "<p>a</p><<p>>b"]) {
-      expect(getHtmlTextOutsideTags(html)).toBe(html.replaceAll(/<[^>]*>/g, ""));
-    }
+  test("drops from each '<' to the next '>', also on nested and repeated brackets", () => {
+    expect(getHtmlTextOutsideTags("<<script>script>")).toBe("script>");
+    expect(getHtmlTextOutsideTags("<a<b>c>")).toBe("c>");
+    expect(getHtmlTextOutsideTags("x<>y")).toBe("xy");
+    expect(getHtmlTextOutsideTags("<p>a</p><<p>>b")).toBe("a>b");
   });
 });
 
