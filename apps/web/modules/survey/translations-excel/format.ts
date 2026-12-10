@@ -30,6 +30,13 @@ export const TRANSLATIONS_MAX_CELL_CHARS = 32_767;
  */
 export const TRANSLATIONS_MAX_ROWS = 50_000;
 
+/**
+ * The number of per-cell warnings one preview may carry. A maximum-size file can hold a quarter of a
+ * million cells, each with a warning; the preview shows the first hundred, so the rest is response bulk
+ * no one reads. The changes themselves are not capped: every applied cell is in the preview's rows.
+ */
+export const TRANSLATIONS_MAX_REPORTED_ISSUES = 20_000;
+
 /** What a warning may echo of a file value: its own text, bounded, since the file is not trusted. */
 export const MAX_ECHOED_TEXT_CHARS = 200;
 

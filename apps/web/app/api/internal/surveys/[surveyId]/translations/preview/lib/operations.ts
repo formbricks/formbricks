@@ -21,7 +21,7 @@ import { readSurveyImportUploadAs } from "@/modules/survey/import/core/upload-th
 import { documentLimitExceeded } from "@/modules/survey/import/document/errors";
 import { SURVEY_IMPORT_DEADLINE_MS } from "@/modules/survey/import/limits";
 import { getExternalUrlsPermission } from "@/modules/survey/lib/permission";
-import { clipEcho } from "@/modules/survey/translations-excel/format";
+import { TRANSLATIONS_MAX_REPORTED_ISSUES, clipEcho } from "@/modules/survey/translations-excel/format";
 import { isRichTextLocator } from "@/modules/survey/translations-excel/locator";
 import { sanitizeTranslationCell } from "@/modules/survey/translations-excel/sanitize";
 import type {
@@ -70,13 +70,6 @@ const invalidFile = (
     ],
   });
 
-/**
- * The number of per-cell warnings one preview may carry. A maximum-size file can hold a quarter of a
- * million cells, each with a warning; the preview shows the first hundred, so the rest is response bulk
- * no one reads. The changes themselves are not capped: every applied cell is in `rows`.
- */
-const MAX_REPORTED_ISSUES = 20_000;
-
 const sanitizeRow = async ({
   row,
   issues,
@@ -86,7 +79,10 @@ const sanitizeRow = async ({
   row: TTranslationsRead["rows"][number];
   issues: TTranslationsIssue[];
   allowExternalUrls: boolean;
-  /** Yields the event loop; a wide row can hold a hundred cells, each its own sanitizer pass. */
+  /**
+   * Yields the event loop and throws once the deadline has passed. A wide row can hold a hundred cells,
+   * each its own sanitizer pass, so the deadline is checked before every cell, not only every row.
+   */
   slice: () => Promise<void>;
 }): Promise<TTranslationsSanitizedRow> => {
   const cells: TTranslationsSanitizedRow["cells"] = {};
@@ -106,14 +102,14 @@ const sanitizeRow = async ({
     if ("tooLong" in sanitized) {
       // One cell past the reader's budget (a long rich text with many tags, or a cell the export cut)
       // leaves the rest of the workbook readable: skip that cell and say so, rather than refusing the file.
-      if (issues.length < MAX_REPORTED_ISSUES) {
+      if (issues.length < TRANSLATIONS_MAX_REPORTED_ISSUES) {
         issues.push({ code: "cell_too_long", severity: "warning", row: row.row, locator, language: code });
       }
       continue;
     }
     cells[code] = sanitized.value === raw ? { raw } : { raw, value: sanitized.value };
     for (const issue of sanitized.issues) {
-      if (issues.length >= MAX_REPORTED_ISSUES) break;
+      if (issues.length >= TRANSLATIONS_MAX_REPORTED_ISSUES) break;
       issues.push({ ...issue, row: row.row, locator, language: code });
     }
   }
@@ -138,13 +134,16 @@ const sanitizeReadRows = async ({
 }): Promise<{ rows: TTranslationsSanitizedRow[]; issues: TTranslationsIssue[] }> => {
   const issues = [...read.issues];
   const rows: TTranslationsSanitizedRow[] = [];
-  const slice = createSlicer(signal);
+  const yieldLoop = createSlicer(signal);
   const deadline = performance.now() + SURVEY_IMPORT_DEADLINE_MS;
-  for (const row of read.rows) {
-    await slice();
+  const slice = async () => {
+    await yieldLoop();
     if (performance.now() > deadline) {
       throw documentLimitExceeded("text_size", "file", "Reading the file's cells took too long.");
     }
+  };
+  for (const row of read.rows) {
+    await slice();
     rows.push(await sanitizeRow({ row, issues, allowExternalUrls, slice }));
   }
   return { rows, issues };
