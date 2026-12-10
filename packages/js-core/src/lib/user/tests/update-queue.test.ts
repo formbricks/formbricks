@@ -79,6 +79,24 @@ describe("UpdateQueue", () => {
     });
   });
 
+  test("updateUserId drops attributes queued for a different previous user", () => {
+    updateQueue.updateUserId(mockUserId1);
+    updateQueue.updateAttributes({ department: "sales" });
+    updateQueue.updateUserId(mockUserId2);
+
+    expect(updateQueue.getUpdates()).toEqual({ userId: mockUserId2, attributes: {} });
+  });
+
+  test("updateUserId keeps attributes queued before the first user id", () => {
+    vi.mocked(Config.getInstance).mockReturnValueOnce({
+      get: () => ({ user: { data: { userId: null } } }),
+    } as unknown as Config);
+    updateQueue.updateAttributes({ plan: "free" });
+    updateQueue.updateUserId(mockUserId1);
+
+    expect(updateQueue.getUpdates()).toEqual({ userId: mockUserId1, attributes: { plan: "free" } });
+  });
+
   test("updateAttributes sets attributes correctly when updates is null", () => {
     const attributes = mockAttributes;
     updateQueue.updateAttributes(attributes);
@@ -386,6 +404,27 @@ describe("UpdateQueue", () => {
       expect(sendUpdates).toHaveBeenLastCalledWith({
         updates: { userId: mockUserId2, attributes: { plan: "free" } },
       });
+    });
+
+    test("does not send the previous user's attributes for a user set during the send", async () => {
+      vi.useFakeTimers();
+      const firstSend = deferred();
+      vi.mocked(sendUpdates).mockReturnValueOnce(firstSend.promise).mockResolvedValue(okResult);
+
+      updateQueue.updateUserId(mockUserId1);
+      updateQueue.updateAttributes({ plan: "free" });
+      const firstFlush = updateQueue.processUpdates();
+      await vi.advanceTimersByTimeAsync(500);
+
+      updateQueue.updateAttributes({ department: "sales" });
+      updateQueue.updateUserId(mockUserId2);
+
+      firstSend.resolve(okResult);
+      await vi.advanceTimersByTimeAsync(500);
+      await firstFlush;
+
+      expect(sendUpdates).toHaveBeenCalledTimes(2);
+      expect(sendUpdates).toHaveBeenLastCalledWith({ updates: { userId: mockUserId2, attributes: {} } });
     });
 
     test("a caller waiting on the flush also waits for the follow-up send", async () => {

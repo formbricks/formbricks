@@ -20,17 +20,11 @@ export class UpdateQueue {
   }
 
   public updateUserId(userId: string): void {
-    if (!this.updates) {
-      this.updates = {
-        userId,
-        attributes: {},
-      };
-    } else {
-      this.updates = {
-        ...this.updates,
-        userId,
-      };
-    }
+    const queued = this.updates;
+    // Attributes queued for a previous user are that user's and must not be sent for the next one;
+    // attributes queued before any user id was set go to the first one.
+    const keepAttributes = !queued?.userId || queued.userId === userId;
+    this.updates = { userId, attributes: keepAttributes ? (queued?.attributes ?? {}) : {} };
   }
 
   public updateAttributes(attributes: TAttributes): void {
@@ -140,7 +134,8 @@ export class UpdateQueue {
     const queued = this.updates;
     if (!queued || !sent) return;
 
-    // After a user switch every queued attribute belongs to the new user, so none of them was sent.
+    // After a user switch `updateUserId` dropped the previous user's attributes, so every queued
+    // attribute belongs to the new user and none of them was sent.
     const sameUser = queued.userId === sent.userId;
     const attributes: TAttributes = {};
     for (const [key, value] of Object.entries(queued.attributes ?? {})) {
