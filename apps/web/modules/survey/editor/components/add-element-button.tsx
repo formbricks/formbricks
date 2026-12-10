@@ -16,6 +16,7 @@ import {
   getElementCategories,
   getElementTypes,
 } from "@/modules/survey/lib/elements";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 interface AddElementButtonProps {
   readonly addElement: (element: TSurveyElement) => void;
@@ -65,21 +66,21 @@ export const AddElementButton = ({ addElement, workspace, isCxMode }: AddElement
           {category.label}
         </p>
         {elements.map((elementType) => (
-          <button
-            type="button"
-            key={elementType.id}
-            title={elementType.description}
-            className="group flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900"
-            onClick={() => handleAddElement(elementType)}>
-            <span
-              className={cn(
-                "flex size-7 shrink-0 items-center justify-center rounded-md",
-                category.iconClassName
-              )}>
-              <elementType.icon className="size-4" aria-hidden="true" />
-            </span>
-            <span>{elementType.label}</span>
-          </button>
+          <TooltipRenderer key={elementType.id} tooltipContent={elementType.description} triggerClass="block">
+            <button
+              type="button"
+              className="group flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+              onClick={() => handleAddElement(elementType)}>
+              <span
+                className={cn(
+                  "flex size-7 shrink-0 items-center justify-center rounded-md",
+                  category.iconClassName
+                )}>
+                <elementType.icon className="size-4" aria-hidden="true" />
+              </span>
+              <span>{elementType.label}</span>
+            </button>
+          </TooltipRenderer>
         ))}
       </div>
     );

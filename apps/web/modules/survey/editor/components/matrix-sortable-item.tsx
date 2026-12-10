@@ -11,19 +11,16 @@ import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { cn } from "@/lib/cn";
 import { ElementFormInput } from "@/modules/survey/components/element-form-input";
+import { LockedActionTooltip } from "@/modules/survey/editor/components/locked-action-tooltip";
 import {
   HiddenOptionBadge,
   OptionHideButton,
   type TSetOptionHidden,
 } from "@/modules/survey/editor/components/option-hide-button";
 import { useOptionTextUnlocks } from "@/modules/survey/editor/components/option-text-unlocks-context";
-import {
-  LOCK_TOOLTIP_DELAY_MS,
-  PublishedLockNotice,
-} from "@/modules/survey/editor/components/published-lock-notice";
+import { PublishedLockNotice } from "@/modules/survey/editor/components/published-lock-notice";
 import { NO_ELEMENT_LOCK, TElementLock } from "@/modules/survey/editor/lib/published-lock";
 import { Button } from "@/modules/ui/components/button";
-import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 interface MatrixSortableItemProps {
   readonly choice: TSurveyMatrixElementChoice;
@@ -127,13 +124,11 @@ export const MatrixSortableItem = ({
           />
         )}
         {canDelete && (
-          <TooltipRenderer
-            data-testid="tooltip-renderer"
+          <LockedActionTooltip
+            isLocked={isDeleteLocked}
             tooltipContent={
               isDeleteLocked ? t("workspace.surveys.edit.lock_explanation_option_delete") : t("common.delete")
-            }
-            delayDuration={isDeleteLocked ? LOCK_TOOLTIP_DELAY_MS : undefined}
-            className={isDeleteLocked ? "max-w-xs text-xs" : undefined}>
+            }>
             <Button
               variant="secondary"
               size="icon"
@@ -145,7 +140,7 @@ export const MatrixSortableItem = ({
               }}>
               <TrashIcon />
             </Button>
-          </TooltipRenderer>
+          </LockedActionTooltip>
         )}
       </div>
     </div>
