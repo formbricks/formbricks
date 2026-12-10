@@ -139,7 +139,7 @@ export class UpdateQueue {
     const sameUser = queued.userId === sent.userId;
     const attributes: TAttributes = {};
     for (const [key, value] of Object.entries(queued.attributes ?? {})) {
-      if (!sameUser || sent.attributes?.[key] !== value) attributes[key] = value;
+      if (!sameUser || !Object.is(sent.attributes?.[key], value)) attributes[key] = value;
     }
 
     this.updates = sameUser && Object.keys(attributes).length === 0 ? null : { ...queued, attributes };

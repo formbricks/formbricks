@@ -455,6 +455,17 @@ describe("UpdateQueue", () => {
       expect(updateQueue.hasPendingWork()).toBe(false);
     });
 
+    test("does not resend a NaN attribute after its send", async () => {
+      vi.mocked(sendUpdates).mockResolvedValue(okResult);
+
+      updateQueue.updateUserId(mockUserId1);
+      updateQueue.updateAttributes({ score: Number.NaN });
+      await updateQueue.processUpdates();
+
+      expect(updateQueue.getUpdates()).toBeNull();
+      expect(sendUpdates).toHaveBeenCalledTimes(1);
+    });
+
     test("empties the queue when nothing was queued during the send", async () => {
       vi.mocked(sendUpdates).mockResolvedValue(okResult);
 
