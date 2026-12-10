@@ -527,15 +527,20 @@ describe("a workspace with no directory joining one", () => {
       select: { id: true },
     });
 
-    // A segment of the directory already holding the second one's new title: it gets a random suffix.
+    // The first one's new title already held in the directory, the second one's in its own workspace (a
+    // directoryless segment, unique per workspace): each gets a random suffix instead.
     await prisma.segment.create({
       data: {
-        title: `${victim}-${plantedToo.id}`,
+        title: `${victim}-${planted.id}`,
         isPrivate: false,
         filters: [],
         workspaceId: s.b.workspaceId,
         directoryId: s.b.directoryId,
       },
+    });
+    const holder = await prisma.segment.create({
+      data: { title: `${victim}-${plantedToo.id}`, isPrivate: false, filters: [], workspaceId: bare2 },
+      select: { id: true },
     });
 
     await updateContactDirectory({
@@ -544,9 +549,12 @@ describe("a workspace with no directory joining one", () => {
       workspaceIds: [s.b.workspaceId, s.bare, bare2],
     });
 
-    expect(await readSegment(planted.id)).toMatchObject({
+    const renamed = await readSegment(planted.id);
+    expect(renamed.directoryId).toBe(s.b.directoryId);
+    expect(renamed.title).toMatch(new RegExp(String.raw`^${victim}-${planted.id}-[a-z0-9]+$`));
+    expect(await readSegment(holder.id)).toMatchObject({
       directoryId: s.b.directoryId,
-      title: `${victim}-${planted.id}`,
+      title: `${victim}-${plantedToo.id}`,
     });
     const renamedToo = await readSegment(plantedToo.id);
     expect(renamedToo.directoryId).toBe(s.b.directoryId);
