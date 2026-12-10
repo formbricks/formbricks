@@ -16,5 +16,22 @@ envoy:
   enabled: true
   controller:
     enabled: true
+  config:
+    envoyGateway:
+      rateLimit:
+        backend:
+          redis:
+            url: formbricks-envoy-redis-haproxy:6379
+# Failover adds the HAProxy image; Sentinel reuses Valkey's.
 envoyRedis:
   enabled: true
+  replica:
+    enabled: true
+  sentinel:
+    enabled: true
+    password: render-only
+  haproxy:
+    enabled: true
+  persistence:
+    enabled: true
+    size: 1Gi
