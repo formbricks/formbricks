@@ -16,6 +16,7 @@ import {
   Select,
   SelectContent,
   SelectItem,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/modules/ui/components/select";
@@ -241,10 +242,19 @@ export const EmailTab = ({
               aria-labelledby={fontLabelId}
               aria-describedby={`${fontLabelId}-description`}
               className="bg-white">
-              <SelectValue />
+              {/* The closed field shows the font's name only, without the list's "Default" label. */}
+              <SelectValue>{fontName(email.font ?? "system")}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              {BRAND_KIT_EMAIL_FONTS.map((font) => (
+              {/* The reader's own font, set apart from the named fonts as the default. */}
+              <SelectItem value="system">
+                <span className="flex items-center gap-2">
+                  {fontName("system")}
+                  <span className="text-xs text-slate-500">{t("common.default")}</span>
+                </span>
+              </SelectItem>
+              <SelectSeparator />
+              {BRAND_KIT_EMAIL_FONTS.filter((font) => font !== "system").map((font) => (
                 <SelectItem key={font} value={font}>
                   <span style={{ fontFamily: getEmailFontStack(font) }}>{fontName(font)}</span>
                 </SelectItem>
