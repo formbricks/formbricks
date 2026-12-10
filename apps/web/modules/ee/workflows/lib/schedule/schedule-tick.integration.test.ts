@@ -308,11 +308,17 @@ describe("enabling and disabling a Schedule workflow (real Postgres)", () => {
       })
     ).id;
 
-  const enable = (workflowId: string) =>
-    service.enableWorkflow(
+  // Enables the draft as the handler does: with the `updatedAt` it was read at.
+  const enable = async (workflowId: string) => {
+    const { updatedAt } = await prisma.workflow.findUniqueOrThrow({
+      where: { id: workflowId },
+      select: { updatedAt: true },
+    });
+    return service.enableWorkflow(
       { workflowId, workspaceId },
-      { definition: scheduleDefinition as never, publishedBy: null }
+      { definition: scheduleDefinition as never, publishedBy: null, expectedUpdatedAt: updatedAt }
     );
+  };
 
   beforeEach(async () => {
     await resetDb();
