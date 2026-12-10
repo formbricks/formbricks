@@ -76,9 +76,10 @@ const OLDER_SUPPORTED_LINES = ["release/6.1", "release/6.0", "release/5.4"];
 //    the other repositories); every other repository is `[Dependabot <name>#N]`.
 //  - `releaseGate: { olderLines }`: the repository releases from `release/X.Y` branches whose root
 //    pnpm-lock.yaml the gate can read with the automatic token, so it must be public; `olderLines` are the
-//    older branches to label. Not gated: ee, hub and taxonomy release from `main`; ios, android and
-//    flutter keep other lockfiles; react-native's tags (3.x) do not map to its release branches (v2.2.0),
-//    so the gate would be off for it. Where the gate cannot read a lockfile it would fail closed daily.
+//    older branches to label. Not gated: ee, hub and taxonomy release from `main`; ios, android and flutter
+//    have a release branch for their latest tag but no root pnpm-lock.yaml (Package.resolved, Gradle,
+//    pubspec.lock), where the gate would fail closed daily; react-native fits the gate (release/3.3 has
+//    the lockfile) but is not enabled yet.
 // Not synced, on purpose:
 //  - formbricks/infra: Terraform bumps can be destructive, and Bhagya handles that repository's
 //    Dependabot work by hand.
