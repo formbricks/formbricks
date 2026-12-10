@@ -4,12 +4,12 @@ import { getTranslate } from "@/lingodotdev/server";
 import { EditBranding } from "@/modules/ee/whitelabel/remove-branding/components/edit-branding";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { ModalButton, UpgradePrompt } from "@/modules/ui/components/upgrade-prompt";
-import type { TOrganizationBranding } from "../lib/organization-branding";
+import type { TOrganizationBrandingSettings } from "../lib/organization-branding";
 
 interface BrandingSettingsCardProps {
   canRemoveBranding: boolean;
   organizationId: string;
-  branding: TOrganizationBranding;
+  branding: TOrganizationBrandingSettings;
   isReadOnly: boolean;
 }
 
@@ -46,6 +46,12 @@ export const BrandingSettingsCard = async ({
         <EditBranding
           type="appSurvey"
           isEnabled={branding.inAppSurveyBranding}
+          organizationId={organizationId}
+          isReadOnly={isReadOnly}
+        />
+        <EditBranding
+          type="respondentEmail"
+          isEnabled={branding.emailBranding}
           organizationId={organizationId}
           isReadOnly={isReadOnly}
         />

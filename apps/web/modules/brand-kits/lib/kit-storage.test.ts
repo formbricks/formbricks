@@ -33,8 +33,11 @@ const kit = (overrides: Partial<Parameters<typeof brandKitImageKeys>[0]> = {}) =
   faviconUrl: null,
   linkPreviewImageUrl: null,
   styling: {},
+  email: null,
   ...overrides,
 });
+
+const emailLogo = (url: string) => ({ logo: { type: "custom", url } });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -79,6 +82,18 @@ describe("brandKitImageKeys", () => {
       )
     ).toEqual(new Set());
   });
+
+  test("names the email style's own logo, and nothing else of the email style", () => {
+    expect(brandKitImageKeys(kit({ email: emailLogo(`/storage/${WS}/public/email.png`) }))).toEqual(
+      new Set([`${WS}/public/email.png`])
+    );
+    // A footer is text, even one that reads like a storage path.
+    expect(
+      brandKitImageKeys(
+        kit({ email: { logo: { type: "none" }, footer: `/storage/${WS}/public/footer.png` } })
+      )
+    ).toEqual(new Set());
+  });
 });
 
 describe("kitImageStorageIds", () => {
@@ -95,6 +110,11 @@ describe("kitImageStorageIds", () => {
       })
     ).toEqual([ENV, WS].sort());
     expect(kitImageStorageIds(KIT, {})).toEqual([]);
+  });
+
+  test("names the folder of a new email logo", () => {
+    expect(kitImageStorageIds(KIT, { email: emailLogo(`/storage/${WS}/public/email.png`) })).toEqual([WS]);
+    expect(kitImageStorageIds(KIT, { email: { footer: `/storage/${WS}/public/x.png` } })).toEqual([]);
   });
 });
 
@@ -174,6 +194,33 @@ describe("findUnplaceableKitImageField", () => {
         LOCKED
       )
     ).toBe("linkPreviewImageUrl");
+  });
+
+  test("checks an email logo like the kit's other images", () => {
+    const withEmailLogo = kit({ email: emailLogo(`/storage/${ENV}/public/email.png`) });
+    expect(
+      findUnplaceableKitImageField(
+        KIT,
+        stored,
+        { email: emailLogo(`/storage/${WS}/public/other.png`) },
+        LOCKED
+      )
+    ).toBe("email");
+    expect(
+      findUnplaceableKitImageField(KIT, stored, { email: emailLogo(`/storage/${KIT}/private/x.png`) }, LOCKED)
+    ).toBe("email");
+    // The email logo the kit already shows, its own uploads, a locked workspace's file, other logo states.
+    for (const email of [
+      emailLogo(`/storage/${ENV}/public/email.png`),
+      emailLogo(`/storage/${KIT}/public/email.png`),
+      emailLogo("/storage/clws222222222222222222222/public/email.png"),
+      emailLogo("https://cdn.example.com/email.png"),
+      { logo: { type: "none" } },
+      { footer: `/storage/${WS}/private/x.png` },
+      null,
+    ]) {
+      expect(findUnplaceableKitImageField(KIT, withEmailLogo, { email }, LOCKED)).toBeNull();
+    }
   });
 });
 
@@ -302,6 +349,19 @@ describe("isBrandKitImageFile", () => {
 
     prisma.brandKitRetainedFile.findMany.mockResolvedValueOnce([{ brandKit: kit() }] as never);
     expect(await isBrandKitImageFile(WS, "logo.png")).toBe(false);
+  });
+
+  test("serves a retained file a kit shows as its email logo", async () => {
+    prisma.brandKitRetainedFile.findMany.mockResolvedValue([
+      { brandKit: kit({ email: emailLogo(`/storage/${WS}/public/email.png`) }) },
+    ] as never);
+
+    expect(await isBrandKitImageFile(WS, "email.png")).toBe(true);
+    expect(prisma.brandKitRetainedFile.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: { brandKit: { select: expect.objectContaining({ email: true }) } },
+      })
+    );
   });
 });
 

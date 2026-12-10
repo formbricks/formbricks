@@ -3,6 +3,7 @@
  */
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
+import { toBrandKitEmail } from "../../email-style";
 import type { TBrandKit } from "../../types";
 import { hasUnsavedKitChanges, usePendingUploads } from "./kit-editor-state";
 
@@ -18,8 +19,10 @@ const baseline: TBrandKit = {
   isOrganizationDefault: false,
   defaultForWorkspaces: [],
   surveyCount: 0,
+  workflowCount: 0,
   customCss: null,
   logoPlacement: "topLeft",
+  email: toBrandKitEmail(null),
   updatedAt: "2026-11-01T10:00:00.000Z",
 };
 
@@ -29,6 +32,7 @@ const unchanged = {
   logoPlacement: baseline.logoPlacement,
   images: { faviconUrl: null, linkPreviewImageUrl: null },
   availability: { type: "all" as const },
+  email: baseline.email,
 };
 const noCss = { light: "", dark: "" };
 
@@ -43,6 +47,7 @@ describe("hasUnsavedKitChanges", () => {
     ["placement", { logoPlacement: "card" as const }],
     ["favicon", { images: { faviconUrl: "https://cdn.example.com/f.ico", linkPreviewImageUrl: null } }],
     ["availability", { availability: { type: "workspaces" as const, workspaceIds: ["ws1"] } }],
+    ["email style", { email: { ...baseline.email, canvasText: "#333333" } }],
   ])("is true once the %s differs", (_field, change) => {
     expect(hasUnsavedKitChanges(baseline, { ...unchanged, ...change }, noCss)).toBe(true);
   });
@@ -65,6 +70,30 @@ describe("usePendingUploads", () => {
     expect(result.current.isUploading).toBe(true);
 
     act(() => result.current.setUploading("favicon", false));
+    expect(result.current.isUploading).toBe(false);
+  });
+
+  test("stays uploading until every upload under one key has ended", () => {
+    // A field remounted mid-upload (a tab switch) starts a second upload under the same key.
+    const { result } = renderHook(() => usePendingUploads());
+
+    act(() => result.current.setUploading("emailLogo", true));
+    act(() => result.current.setUploading("emailLogo", true));
+    act(() => result.current.setUploading("emailLogo", false));
+    expect(result.current.isUploading).toBe(true);
+
+    act(() => result.current.setUploading("emailLogo", false));
+    expect(result.current.isUploading).toBe(false);
+  });
+
+  test("an end without a start leaves nothing pending", () => {
+    const { result } = renderHook(() => usePendingUploads());
+
+    act(() => result.current.setUploading("logo", false));
+    act(() => result.current.setUploading("logo", true));
+    expect(result.current.isUploading).toBe(true);
+
+    act(() => result.current.setUploading("logo", false));
     expect(result.current.isUploading).toBe(false);
   });
 });

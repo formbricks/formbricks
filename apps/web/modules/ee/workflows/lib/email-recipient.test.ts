@@ -1,9 +1,27 @@
 import { describe, expect, test } from "vitest";
 import {
   fromRecipientSelectValue,
+  getPreviewRecipient,
   getRecipientVariableOptions,
   toRecipientSelectValue,
 } from "./email-recipient";
+
+describe("the Preview's To row (ENG-7915)", () => {
+  const options = [
+    { type: "openTextElement" as const, id: "q_email", label: "Your email" },
+    { type: "user" as const, id: "jane@example.com", label: "Jane" },
+    { type: "verifiedEmail" as const, id: "verifiedEmail", label: "Verified Email" },
+  ];
+
+  test("an address shows as it is; a survey field or a Variable as its name in brackets, never an answer", () => {
+    expect(getPreviewRecipient("jane@example.com", options)).toBe("jane@example.com");
+    expect(getPreviewRecipient("q_email", options)).toBe("[Your email]");
+    expect(getPreviewRecipient("verifiedEmail", options)).toBe("[Verified Email]");
+    expect(getPreviewRecipient({ type: "variable", ref: "payload.customer.email" }, options)).toBe(
+      "[customer.email]"
+    );
+  });
+});
 
 describe("recipient select value", () => {
   test("keeps a literal or survey-field recipient as it is", () => {

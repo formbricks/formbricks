@@ -1,3 +1,4 @@
+import type { TResolvedEmailStyle } from "@formbricks/email";
 import { TResponse } from "@formbricks/types/responses";
 import { TSurveyFollowUp } from "@formbricks/types/surveys/follow-up";
 import { TSurvey } from "@formbricks/types/surveys/types";
@@ -15,8 +16,7 @@ export const sendFollowUpEmail = async ({
   attachResponseData = false,
   includeVariables = false,
   includeHiddenFields = false,
-  logoUrl,
-  hideLogo = false,
+  emailStyle,
   locale,
   rateLimit,
 }: {
@@ -28,8 +28,8 @@ export const sendFollowUpEmail = async ({
   includeHiddenFields?: boolean;
   survey: TSurvey;
   response: TResponse;
-  logoUrl?: string;
-  hideLogo?: boolean;
+  /** The survey's kit email style (`getSurveyEmailStyle`): a follow-up is a respondent email. */
+  emailStyle: TResolvedEmailStyle;
   locale?: TUserLocale;
   rateLimit: TEmailRateLimitContext;
 }): Promise<void> => {
@@ -46,8 +46,7 @@ export const sendFollowUpEmail = async ({
     attachResponseData,
     includeVariables,
     includeHiddenFields,
-    logoUrl,
-    hideLogo,
+    emailStyle,
     locale,
   });
 
