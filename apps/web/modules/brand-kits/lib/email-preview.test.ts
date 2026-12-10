@@ -45,12 +45,12 @@ const draft = (email: Partial<TBrandKitEmail> = {}): TBrandKitEmailDraft => ({
 const sampleButton = (html: string) =>
   html.match(/<td\b[^>]*>(?:(?!<\/td>).)*emails\.brand_kit_preview_email_button(?:(?!<\/td>).)*<\/td>/s)?.[0];
 
-/** The fill of the sample button's cell, and the color of its label. */
+/** The fill of the sample button's link, and the color of its label. */
 const buttonColors = (html: string) => {
   const button = sampleButton(html) ?? "";
   return {
-    fill: button.match(/<td\b[^>]*background-color:(#[\da-f]{6})/i)?.[1],
-    text: button.match(/<a\b[^>]*style="[^"]*color:(#[\da-f]{6})/i)?.[1],
+    fill: button.match(/<a\b[^>]*style="[^"]*background-color:(#[\da-f]{6})/i)?.[1],
+    text: button.match(/<a\b[^>]*style="(?:[^"]*;)?color:(#[\da-f]{6})/i)?.[1],
   };
 };
 

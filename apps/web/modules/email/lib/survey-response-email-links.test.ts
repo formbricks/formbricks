@@ -1,3 +1,4 @@
+import { createElement } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { TResolvedEmailStyle } from "@formbricks/email";
 import {
@@ -151,12 +152,53 @@ describe("buttons in an email body (ENG-7920)", () => {
     showFormbricksBranding: true,
   };
 
-  /** The button the server writes, as Outlook needs it: the padding and the fill on a table cell. */
+  /**
+   * The button the server writes: the fill, padding and radius on the link, so all of it is clickable, in
+   * react-email's `Button` markup (Outlook's padding included), and the fill again on the cell as a fallback.
+   */
   const button = (anchorAttributes: string, label: string, fill: string, text: string) =>
     '<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin:16px 0"><tr>' +
-    `<td align="center" bgcolor="${fill}" style="background-color:${fill};border-radius:6px;padding:12px 24px">` +
-    `<a data-button ${anchorAttributes} style="color:${text};text-decoration:none">${label}</a>` +
-    "</td></tr></table>";
+    `<td align="center" bgcolor="${fill}" style="border-radius:6px">` +
+    `<a data-button ${anchorAttributes} style="line-height:100%;text-decoration:none;display:inline-block;max-width:100%;mso-padding-alt:0px;background-color:${fill};color:${text};border-radius:6px;padding:12px 24px">` +
+    '<span><!--[if mso]><i style="mso-font-width:400%;mso-text-raise:18px" hidden>&#8202;&#8202;&#8202;</i><![endif]--></span>' +
+    `<span style="max-width:100%;display:inline-block;line-height:120%;mso-padding-alt:0px;mso-text-raise:9px">${label}</span>` +
+    '<span><!--[if mso]><i style="mso-font-width:400%" hidden>&#8202;&#8202;&#8202;&#8203;</i><![endif]--></span>' +
+    "</a></td></tr></table>";
+
+  /** The inline style of the button's link. */
+  const linkStyle = (html: string): string => /<a data-button[^>]* style="([^"]*)"/.exec(html)?.[1] ?? "";
+
+  test("puts the fill, the padding and the radius on the link itself, so the whole button is clickable", () => {
+    const html = sanitizeEmailHtml('<a data-button href="https://a.example.com">Go</a>', emailStyle);
+    const style = linkStyle(html);
+
+    expect(style).toContain("display:inline-block");
+    expect(style).toContain("background-color:#e11d48");
+    expect(style).toContain("border-radius:6px");
+    expect(style).toContain("padding:12px 24px");
+    // The cell keeps only a fallback fill for clients that ignore the link's.
+    expect(html).toContain('<td align="center" bgcolor="#e11d48" style="border-radius:6px">');
+  });
+
+  test("writes the same Outlook padding markup as the team emails' EmailButton", async () => {
+    const { EmailButton, Tailwind, render } =
+      await vi.importActual<typeof import("@formbricks/email")>("@formbricks/email");
+    // Inside Tailwind, as `EmailTemplate` renders it: its padding comes from Tailwind classes.
+    const teamEmail = await render(
+      createElement(
+        Tailwind,
+        null,
+        createElement(EmailButton, { label: "Go", href: "https://a.example.com", emailStyle })
+      )
+    );
+    const outlookPadding = (html: string): string[] =>
+      html.match(/<!--\[if mso\]>[\s\S]*?<!\[endif\]-->/g) ?? [];
+
+    const html = sanitizeEmailHtml('<a data-button href="https://a.example.com">Go</a>', emailStyle);
+
+    expect(outlookPadding(teamEmail)).toHaveLength(2);
+    expect(outlookPadding(html)).toEqual(outlookPadding(teamEmail));
+  });
 
   test("sends a marked link as a button in Brand and Brand text", () => {
     const html = sanitizeEmailHtml(

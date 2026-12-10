@@ -53,10 +53,10 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
     li: ["value"],
     "*": ["dir", "class"],
   },
-  // A second gate on the server-written style: a plain 6-digit hex color, nothing a URL can hide in, the
-  // button's undecorated label and a canvas link's underline.
+  // A second gate on the server-written style: a plain 6-digit hex color, nothing a URL can hide in, and a
+  // canvas link's underline. A button's style is written after this gate (`writeEmailButtons`).
   allowedStyles: {
-    a: { color: [HEX_COLOR], "text-decoration": [/^(none|underline)$/] },
+    a: { color: [HEX_COLOR], "text-decoration": [/^underline$/] },
   },
   allowedSchemes: ["http", "https"],
   allowedSchemesByTag: {
@@ -79,65 +79,73 @@ const getButtonColors = (emailStyle?: TEmailLinkStyle): TEmailLinkStyle =>
 /**
  * The one rule for `<a>` in an email body or the kit's footer text (ENG-7910). Links are raw HTML that the
  * layout's props never reach, so the server writes their inline style here, from the resolved email style:
- * `linkStyle` for a link (what it is depends on where the HTML sits); Brand text, undecorated, for a link
- * marked `data-button` (ENG-7920), whose fill {@link writeEmailButtons} adds. The author's `style` never
+ * `linkStyle` for a link (what it is depends on where the HTML sits); none yet for a link marked
+ * `data-button` (ENG-7920), which {@link writeEmailButtons} styles as a whole. The author's `style` never
  * survives, styled or not; without a style a plain link carries none, as it always has.
  */
 const styleEmailLink =
-  (linkStyle: string | undefined, buttonTextColor: string): sanitizeHtml.Transformer =>
+  (linkStyle: string | undefined): sanitizeHtml.Transformer =>
   (tagName, attribs) => {
     const { style: _authorStyle, "data-button": isButton, ...attributes } = attribs;
     if (isButton !== undefined) {
       // The marker first: `writeEmailButtons` finds a button by the tag's start.
-      return {
-        tagName,
-        attribs: {
-          "data-button": "",
-          ...attributes,
-          style: `color:${buttonTextColor};text-decoration:none`,
-        },
-      };
+      return { tagName, attribs: { "data-button": "", ...attributes } };
     }
     return { tagName, attribs: linkStyle ? { ...attributes, style: linkStyle } : attributes };
   };
 
 /**
- * A button link in sanitized HTML. `styleEmailLink` wrote its marker first (the sanitizer writes an empty
- * attribute bare), no other allowed attribute starts with that name, and sanitized text holds no `</a>`.
+ * A button link in sanitized HTML: its attributes after the marker, and its content. `styleEmailLink` wrote
+ * the marker first and no style (the sanitizer writes an empty attribute bare), no other allowed attribute
+ * starts with that name, and sanitized text holds no `</a>`.
  */
-const BUTTON_LINK = /<a data-button[\s>][^>]*>[\s\S]*?<\/a>/g;
+const BUTTON_LINK = /<a data-button(?=[\s>])([^>]*)>([\s\S]*?)<\/a>/g;
 const BUTTON_LINK_START = /<a data-button[\s>]/;
 /** A paragraph in sanitized HTML: the sanitizer closes every one and never nests them. */
 const PARAGRAPH = /<p(\s[^>]*)?>([\s\S]*?)<\/p>/g;
 
 /**
- * Wraps each button link in the markup email clients show as a button. Outlook ignores padding on a link,
- * so the fill and padding sit on a table cell around it. A paragraph holding a button becomes a `<div>`,
- * since a table cannot sit in a paragraph. Runs on sanitized HTML: the author cannot write a table or a
- * style, so all of this markup is the server's, in colors that are plain hex.
+ * The link's content inside the markup react-email's `Button` writes (`EmailButton`, the team emails'
+ * button) at the same 12px by 24px padding, so both kinds of button look and click alike. Outlook on Windows
+ * ignores padding on a link: the conditional comments widen the label with hair spaces and raise it, as
+ * `Button` computes for that padding (3 spaces at 400% font width = 24px; 18pt raise = 24px vertically).
+ */
+const BUTTON_CONTENT_BEFORE =
+  '<span><!--[if mso]><i style="mso-font-width:400%;mso-text-raise:18px" hidden>&#8202;&#8202;&#8202;</i><![endif]--></span>' +
+  '<span style="max-width:100%;display:inline-block;line-height:120%;mso-padding-alt:0px;mso-text-raise:9px">';
+const BUTTON_CONTENT_AFTER =
+  '</span><span><!--[if mso]><i style="mso-font-width:400%" hidden>&#8202;&#8202;&#8202;&#8203;</i><![endif]--></span>';
+
+/**
+ * Wraps each button link in the markup email clients show as a button. The fill, padding and radius sit on
+ * the link (`inline-block`), so the whole button is clickable, not only its label; the cell repeats the fill
+ * for clients that ignore the link's. A paragraph holding a button becomes a `<div>`, since a table cannot
+ * sit in a paragraph. Runs on sanitized HTML: the author cannot write a table or a style, so all of this
+ * markup is the server's, in colors that are plain hex.
  */
 const writeEmailButtons = (html: string, emailStyle?: TEmailLinkStyle): string => {
   if (!BUTTON_LINK_START.test(html)) return html;
-  const { brandColor } = getButtonColors(emailStyle);
+  const { brandColor, brandTextColor } = getButtonColors(emailStyle);
+  const linkStyle =
+    "line-height:100%;text-decoration:none;display:inline-block;max-width:100%;mso-padding-alt:0px;" +
+    `background-color:${brandColor};color:${brandTextColor};border-radius:6px;padding:12px 24px`;
   return html
     .replace(PARAGRAPH, (paragraph, attributes: string | undefined, content: string) =>
       BUTTON_LINK_START.test(content) ? `<div${attributes ?? ""}>${content}</div>` : paragraph
     )
     .replace(
       BUTTON_LINK,
-      (link) =>
+      (_link, attributes: string, content: string) =>
         '<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin:16px 0"><tr>' +
-        `<td align="center" bgcolor="${brandColor}" style="background-color:${brandColor};border-radius:6px;padding:12px 24px">` +
-        `${link}</td></tr></table>`
+        `<td align="center" bgcolor="${brandColor}" style="border-radius:6px">` +
+        `<a data-button${attributes} style="${linkStyle}">` +
+        `${BUTTON_CONTENT_BEFORE}${content}${BUTTON_CONTENT_AFTER}</a></td></tr></table>`
     );
 };
 
 const cleanEmailHtml = (html: string, linkStyle: string | undefined, emailStyle?: TEmailLinkStyle): string =>
   writeEmailButtons(
-    sanitizeHtml(html, {
-      ...SANITIZE_OPTIONS,
-      transformTags: { a: styleEmailLink(linkStyle, getButtonColors(emailStyle).brandTextColor) },
-    }),
+    sanitizeHtml(html, { ...SANITIZE_OPTIONS, transformTags: { a: styleEmailLink(linkStyle) } }),
     emailStyle
   );
 
