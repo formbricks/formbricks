@@ -2325,7 +2325,7 @@ export const createSurvey = async (
       ...(survey.segment && {
         segment: {
           ...survey.segment,
-          surveys: survey.segment.surveys.map((survey) => survey.id),
+          surveys: survey.segment.surveys.map((segmentSurvey) => segmentSurvey.id),
         },
       }),
     };
