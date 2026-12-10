@@ -3615,6 +3615,7 @@ checksums:
     workspace/settings/brand_kits/editor/colors_and_text: e4ee91cc1e33233d104ae7273c8ac070
     workspace/settings/brand_kits/editor/contrast_adjust: 54e8fb11cdbfdb3dec23722f456ee057
     workspace/settings/brand_kits/editor/contrast_adjusted: ea90066ab8490d9fecc2071ceb95ebdb
+    workspace/settings/brand_kits/editor/contrast_brand_color_left: f720f3061fee965b82bf40bd7f372d92
     workspace/settings/brand_kits/editor/contrast_entry_background: e60932aab3abb69654483cc495a59324
     workspace/settings/brand_kits/editor/contrast_entry_button: 3cbdf08ceb346ce4d6ec1940c162d8e2
     workspace/settings/brand_kits/editor/contrast_entry_card: 25840e019888d2e4e484a9825812f3d9
@@ -3631,8 +3632,9 @@ checksums:
     workspace/settings/brand_kits/editor/css_none: d163ad01ba50118a86047c8b73fbe922
     workspace/settings/brand_kits/editor/custom_css: d43a2cc2f8f47dd96d03099dcc6e68bb
     workspace/settings/brand_kits/editor/drop_zone_primary: 884da2669dec7f70b0d08b174f8841b7
-    workspace/settings/brand_kits/editor/email_brand: e009d8cd169c0093133ee5484cb6066b
-    workspace/settings/brand_kits/editor/email_brand_text: 751999fcb01433199adfa01c60715f3e
+    workspace/settings/brand_kits/editor/email_brand: 1474536adf9f06f80f5060d0db458306
+    workspace/settings/brand_kits/editor/email_brand_text: 4cae591a46c28378587b9df3df5bd565
+    workspace/settings/brand_kits/editor/email_branding_change: c99dcd4b772f5cdf60efa9f08c2c339d
     workspace/settings/brand_kits/editor/email_branding_hidden: 76f23fa5d8eb00420328b2f086c45a18
     workspace/settings/brand_kits/editor/email_branding_shown: d528375b17cbab41fed1e68b3f5512d1
     workspace/settings/brand_kits/editor/email_canvas_background: fdd64108c4947fa045e6f3b3b27cc645
@@ -4830,8 +4832,8 @@ checksums:
     workspace/surveys/edit/follow_ups_item_not_sending_tag: d19c018123712170081ea37868494dad
     workspace/surveys/edit/follow_ups_item_response_tag: 4b63073494e2224e1333624c6cee4240
     workspace/surveys/edit/follow_ups_item_send_email_tag: 0ef83c0bb40de25921a9ee7fa05babec
-    workspace/surveys/edit/follow_ups_modal_action_attach_response_data_description: 901a493d60331420da61d0e76bf07eae
-    workspace/surveys/edit/follow_ups_modal_action_attach_response_data_label: 32eff1a88e1a044fc22b0bff54f3c683
+    workspace/surveys/edit/follow_ups_modal_action_attach_response_data_description: 409f7773733fd695b80397e126005c29
+    workspace/surveys/edit/follow_ups_modal_action_attach_response_data_label: 7980f541a04e566d13bea7b0aab084b3
     workspace/surveys/edit/follow_ups_modal_action_body_label: e88eb1ea71f5ef886aa43ea6ba292d87
     workspace/surveys/edit/follow_ups_modal_action_body_placeholder: 4a658fa2f0af640a07f956551043eb88
     workspace/surveys/edit/follow_ups_modal_action_email_already_added: 14fdaf283e2f26c7fca18c803a1afd58
@@ -6611,8 +6613,8 @@ checksums:
     workspace/workflows/edit_blocked_archived: c288a75c4825cb3aac3b692fe15c9090
     workspace/workflows/edit_blocked_read_only: a02dfe4051f2125159a305919d8ad6c0
     workspace/workflows/email_addresses_card: d56bb20869dd57b64486a53922201f94
-    workspace/workflows/email_attach_response_data_description: 7d312092941888d63361690ee8706102
-    workspace/workflows/email_attach_response_data_label: 32eff1a88e1a044fc22b0bff54f3c683
+    workspace/workflows/email_attach_response_data_description: 1fb2d2d819d7630c992c1ba5a046c42d
+    workspace/workflows/email_attach_response_data_label: 7980f541a04e566d13bea7b0aab084b3
     workspace/workflows/email_body_help_invite_links: 466c5834530c8071d4c3a53c7d892c2d
     workspace/workflows/email_body_help_variables: bfc32f81251b9a7e4a08414c5ab3fca0
     workspace/workflows/email_body_label: e88eb1ea71f5ef886aa43ea6ba292d87
@@ -6811,6 +6813,7 @@ checksums:
     workspace/workflows/run_condition_not_matched: d992b2c21c2f13271617844ce44dcc7a
     workspace/workflows/run_condition_unknown: 238715573afbfcef32714ca128a401e2
     workspace/workflows/run_details_deleted: e7a1e2260a0d373209541886c6de42b4
+    workspace/workflows/run_email_brand_kit: ccc842c90acdfa013a379960e98192d4
     workspace/workflows/run_email_recipient: cccd041f08a57c1ae658324b5073fc7d
     workspace/workflows/run_email_subject: de5b885eb327b2f233f3b67aab4c4c0a
     workspace/workflows/run_filter_ended: 62f6c287ee9760f2a4499ec968ba8749
