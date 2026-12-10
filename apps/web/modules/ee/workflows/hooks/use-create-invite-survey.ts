@@ -12,8 +12,8 @@ import {
 import { type TV3InviteSurvey, isInviteSurveyGone } from "@/modules/ee/workflows/lib/create-invite-panel";
 
 /** No labels: what the Create invite panel reads while its survey is loading or unreadable. Shared so
- * the card's prop identity stays put from render to render. */
-const EMPTY_RECALL_LABELS: TRecallLabels = new Map();
+ * the card's prop identity stays put from render to render, and read-only so no caller writes to it. */
+const EMPTY_RECALL_LABELS: ReadonlyMap<string, string> = new Map();
 
 /** What the Create invite panel reads of a fetched survey. */
 export const selectInviteSurvey = (
