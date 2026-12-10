@@ -116,7 +116,7 @@ updates:
   # Patch and minor releases of the workspace's npm dependencies, one grouped PR a week, so fixes land
   # before they become advisories. Majors need a deliberate migration and get a ticket instead. `allow`
   # narrows version updates only, so security updates for a major still arrive.
-  # The cooldown matches pnpm's minimumReleaseAge (4320 minutes), so a PR never proposes a version that
+  # The cooldown matches pnpm's minimumReleaseAge (2880 minutes), so a PR never proposes a version that
   # `pnpm install` would refuse.
   - package-ecosystem: npm
     directory: "/"
@@ -124,7 +124,7 @@ updates:
       interval: weekly
       day: monday
     cooldown:
-      default-days: 3
+      default-days: 2
     # Four package PRs can sit here at once (see the exclusion below) and stay open until someone bumps the
     # package and re-checks its patch by hand, so the default limit of 5 would let them crowd out the weekly
     # group PR they are deliberately kept out of.
