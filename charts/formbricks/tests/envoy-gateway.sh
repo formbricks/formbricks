@@ -236,6 +236,27 @@ helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_auth[@]}" \
 expect_render_failure 'must read the password with valueFrom.secretKeyRef' "${envoy_redis_auth[@]}" \
   --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].name=REDIS_AUTH' \
   --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].value=render-only'
+expect_render_failure 'must read the password with valueFrom.secretKeyRef' "${envoy_redis_auth[@]}" \
+  --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].name=REDIS_AUTH' \
+  --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].valueFrom.configMapKeyRef.name=envoy-redis' \
+  --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].valueFrom.configMapKeyRef.key=password'
+expect_render_failure 'envoyRedis.sentinel.enabled requires' "${envoy_redis_failover[@]}" \
+  --set 'envoy.config.envoyGateway.rateLimit.backend.redis.url=mymaster\,formbricks-envoy-redis-sentinel:26379'
+# Auth with failover: replication, Sentinel and HAProxy sign in as `default`, and every password comes from
+# the Secret, none from the values.
+helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_failover[@]}" \
+  --set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis-haproxy:6379 \
+  --set envoyRedis.auth.enabled=true --set envoyRedis.auth.usersExistingSecret=envoy-redis-users \
+  --set envoyRedis.auth.aclUsers.default.permissions='~* &* +@all' \
+  --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].name=REDIS_AUTH' \
+  --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].valueFrom.secretKeyRef.name=envoy-redis-users' \
+  --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].valueFrom.secretKeyRef.key=default' \
+  >"${render_dir}/envoy-redis-auth-failover.yaml"
+grep -q 'masteruser default' "${render_dir}/envoy-redis-auth-failover.yaml"
+grep -qF 'tcp-check send AUTH\ default\ "${VALKEY_CHECK_PASSWORD}"' "${render_dir}/envoy-redis-auth-failover.yaml"
+test "$(grep -c 'name: envoy-redis-users' "${render_dir}/envoy-redis-auth-failover.yaml")" -ge 3
+expect_render_failure 'envoyRedis.auth.enabled requires a REDIS_AUTH entry' "${envoy_redis_failover[@]}" "${envoy_redis_auth[@]}" \
+  --set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis-haproxy:6379
 # Turning the policy on is enough: the chart's default admits labelled clients only.
 envoy_redis_policy=(--set envoyRedis.networkPolicy.enabled=true)
 expect_render_failure 'admits only pods labelled formbricks-envoy-redis-client' "${envoy_redis_policy[@]}" \

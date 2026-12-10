@@ -62,7 +62,7 @@ unlimited until the new backend is ready. Requests are not rejected in the meant
 
 ## After
 
-- Check that the backend is running: `kubectl rollout status -n "$ns" deployment/formbricks-envoy-redis`, or
+- Check that the backend is running, with `ns` set as in the Kubernetes upgrade guide: `kubectl rollout status -n "$ns" deployment/formbricks-envoy-redis`, or
   `kubectl rollout status -n "$ns" statefulset/formbricks-envoy-redis` with replication.
 - Helm keeps the old volume claims. Their names start with `redis-data-formbricks-envoy-redis-`
   (`-node-<n>` on the old default, `-master-0` and `-replicas-<n>` without Sentinel). Once the upgrade is

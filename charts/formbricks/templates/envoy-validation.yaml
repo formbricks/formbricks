@@ -53,10 +53,17 @@
 {{- $redisUrl := lower $configuredRedisUrl -}}
 {{- $redisService := regexReplaceAll "^([a-z][a-z0-9+.-]*://)?([^@/]*@)?" $redisUrl "" | splitList ":" | first | splitList "." | first -}}
 {{- $haproxyService := lower (include "valkey.fullnameWithSuffix" (list $valkey "haproxy")) -}}
-{{- /* The Valkey chart cuts a long name before it adds a suffix, to 51 characters at the least (`-sentinel-hl`),
-       so those Services start with that stem and not with the full name. */ -}}
-{{- $stem := $name | trunc 51 | trimSuffix "-" -}}
-{{- $bundled := or (eq $redisService $name) (eq $redisService $haproxyService) (hasPrefix (printf "%s-" $name) $redisService) (and (gt (len $name) 51) (hasPrefix $stem $redisService)) -}}
+{{- /* The Valkey chart cuts a long name before it adds a suffix, to 43 characters at the least (`-sentinel`),
+       so those Services start with that stem and not with the full name. A URL in Sentinel form lists several
+       hosts after the master's name: one of the backend's is enough. */ -}}
+{{- $stem := $name | trunc 43 | trimSuffix "-" -}}
+{{- $bundled := false -}}
+{{- range $part := splitList "," $redisUrl -}}
+{{- $host := regexReplaceAll "^([a-z][a-z0-9+.-]*://)?([^@/]*@)?" $part "" | splitList ":" | first | splitList "." | first -}}
+{{- if or (eq $host $name) (eq $host $haproxyService) (hasPrefix (printf "%s-" $name) $host) (and (gt (len $name) 43) (hasPrefix $stem $host)) -}}
+{{- $bundled = true -}}
+{{- end -}}
+{{- end -}}
 {{- if eq $redisService (printf "%s-master" $name) -}}
 {{- fail (printf "envoy.config.envoyGateway.rateLimit.backend.redis.url points at %s-master, the Bitnami Redis chart's Service. The bundled Valkey listens at %s:6379, or at %s:6379 with failover" $name $name $haproxyService) -}}
 {{- end -}}
@@ -76,7 +83,7 @@
 {{- if eq (toString $env.name) "REDIS_AUTH" -}}
 {{- $hasRedisAuth = true -}}
 {{- /* An inline value would be written into Envoy Gateway's ConfigMap. */ -}}
-{{- if or (hasKey $env "value") (not (dig "valueFrom" "secretKeyRef" "name" "" $env)) -}}
+{{- if or (hasKey $env "value") (not (dig "valueFrom" "secretKeyRef" "name" "" $env)) (not (dig "valueFrom" "secretKeyRef" "key" "" $env)) -}}
 {{- fail "REDIS_AUTH in envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env must read the password with valueFrom.secretKeyRef, not carry it as a value" -}}
 {{- end -}}
 {{- end -}}

@@ -90,7 +90,8 @@ envoy:
 ```
 
 The Secret must be readable where the rate-limit service runs, the Envoy Gateway controller's namespace. With
-failover the Valkey chart needs further users for replication, Sentinel and HAProxy: see its
+failover, replication, Sentinel and HAProxy's health check sign in as `default` too, with the password from the
+same Secret. To give them users of their own, see the Valkey chart's
 [values](https://github.com/valkey-io/valkey-helm/tree/main/valkey).
 
 <Warning>
