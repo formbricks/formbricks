@@ -23,7 +23,13 @@ export type TBrandKitEmailSource = TEmailStyleKit & {
 };
 
 /** Prisma select for a kit's email source. */
-export const brandKitEmailSourceSelect = { id: true, name: true, styling: true, logo: true, email: true } as const;
+export const brandKitEmailSourceSelect = {
+  id: true,
+  name: true,
+  styling: true,
+  logo: true,
+  email: true,
+} as const;
 
 type TEmailSourceRow = BrandKitGetPayload<{ select: typeof brandKitEmailSourceSelect }>;
 
