@@ -1,5 +1,6 @@
 import "server-only";
 import { isDeepStrictEqual } from "node:util";
+import { prisma } from "@formbricks/database";
 import { InvalidInputError, OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { type TBaseFilters, type TSegment, type TSegmentUpdateInput } from "@formbricks/types/segment";
 import { forbidOnRefusal, refusalResponse } from "@/app/api/internal/lib/refusal";
@@ -22,6 +23,7 @@ import {
   getOrganizationIdFromWorkspaceId,
   getWorkspaceIdFromSurveyId,
 } from "@/lib/utils/helper";
+import { retryOnDeadlock } from "@/lib/utils/prisma-deadlock";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { getDistinctAttributeValues } from "@/modules/ee/contacts/lib/contact-attributes";
 import {
@@ -37,7 +39,9 @@ import {
 import {
   assertNoAddedPrivateSegmentReferences,
   assertSegmentSurveyFiltersVisible,
+  checkForRecursiveSegmentFilter,
   isPrivateSegmentOfHiddenSurvey,
+  lockSegmentForFilterEdit,
 } from "@/modules/ee/contacts/segments/lib/helper";
 import {
   SEGMENT_TITLE_TAKEN_ERROR_MESSAGE,
@@ -301,6 +305,29 @@ export async function createSegmentOperation({
 }
 
 /**
+ * ENG-7746: a filter change re-checks recursion under the locks a v3 edit takes, so an app edit and a v3
+ * edit that would nest each other never both commit (the caller's check read before any lock).
+ */
+async function writeSegmentUpdate(
+  segmentId: string,
+  workspaceId: string,
+  data: TSegmentUpdateInput,
+  guards: Parameters<typeof updateSegment>[2]
+): Promise<TSegment> {
+  const { filters } = data;
+  if (!filters) return updateSegment(segmentId, data, guards);
+  return retryOnDeadlock(
+    () =>
+      prisma.$transaction(async (tx) => {
+        await lockSegmentForFilterEdit(tx, segmentId, filters);
+        await checkForRecursiveSegmentFilter(filters, segmentId, workspaceId, tx);
+        return updateSegment(segmentId, data, guards, tx);
+      }),
+    { operation: "updateSegment", segmentId }
+  );
+}
+
+/**
  * `PATCH /api/internal/segments/{segmentId}?workspaceId=`: change a segment the workspace can use, or connect
  * surveys to it. A survey the edit connects must be in the caller's workspace (ENG-1920). Every survey of the
  * caller's workspace the segment is, or becomes, connected to, or reaches through a segment that nests it,
@@ -410,10 +437,11 @@ export async function updateSegmentOperation({
     // A filter change, or any write that (re)connects surveys, was checked against `oldObject.filters`:
     // the write lands only while they are still stored. A survey sent again from the read can have been
     // disconnected, and the filters changed, since; reconnecting it then would skip the visibility check.
-    updated = await updateSegment(segmentId, data, {
+    const guards = {
       connectedSurveyIds,
       ...(Boolean(data.filters || body.surveys?.length) && { expectedFilters: oldObject.filters }),
-    });
+    };
+    updated = await writeSegmentUpdate(segmentId, workspaceId, data, guards);
   } catch (error) {
     return updateRefusalOrThrow(error, context);
   }

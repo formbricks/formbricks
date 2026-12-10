@@ -14,6 +14,7 @@ import {
   createWorkspaceWithContactDirectory,
 } from "@/integration/contact-directory-fixture";
 import { sessionOf } from "@/integration/dashboards-fixture";
+import { waitForBlockOn } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
 import { getWorkspaceContactDirectoryId } from "@/modules/ee/contacts/lib/contact-directory";
 import {
@@ -346,5 +347,46 @@ describe("ENG-7756: which private segments the guard counts", () => {
     await expect(
       assertNoAddedPrivateSegmentReferences(nesting(otherPrivate), [], ids.workspaceA, ids.directory)
     ).resolves.toBeUndefined();
+  });
+});
+
+describe("an app edit and a v3 edit that would nest each other (ENG-7746)", () => {
+  const nests = (segmentId: string) =>
+    [
+      {
+        id: createId(),
+        connector: null,
+        resource: {
+          id: createId(),
+          root: { type: "segment", segmentId },
+          value: segmentId,
+          qualifier: { operator: "userIsIn" },
+        },
+      },
+    ] as TBaseFilters;
+
+  test("the app edit waits on the segment a v3 edit holds, then refuses the cycle", async () => {
+    const first = await insertSharedSegment([]);
+    const second = await insertSharedSegment([]);
+    let edit: Promise<Response> | undefined;
+
+    // A v3 edit of `second` nesting `first`: it holds `second` FOR UPDATE until it commits. The app edit of
+    // `first` nesting `second` read `second` without that filter, so only a check under its locks sees it.
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "Segment" WHERE "id" = ${second} FOR UPDATE`;
+        await tx.segment.update({ where: { id: second }, data: { filters: nests(first) } });
+        edit = updateFilters(first, nests(second));
+        await waitForBlockOn(tx);
+      },
+      { timeout: 25_000, maxWait: 25_000 }
+    );
+
+    const response = await edit!;
+    expect(await response.json()).toMatchObject({
+      detail: expect.stringContaining("Recursive segment filter"),
+    });
+    expect(response.status).toBe(422);
+    expect((await prisma.segment.findUnique({ where: { id: first } }))?.filters).toEqual([]);
   });
 });

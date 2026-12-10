@@ -193,6 +193,26 @@ export const checkReferencedSegmentsForRecursion = async (
 };
 
 /**
+ * ENG-7746: the locks a segment filter edit takes before its recursion check, in the order a v3 edit takes
+ * them (`app/api/v3/segments/lib/segment-operations.ts`): the segment `FOR UPDATE`, then the segments its
+ * filters nest `FOR KEY SHARE`, in id order. `FOR UPDATE` conflicts with another edit's `FOR KEY SHARE` on
+ * this segment, so of two edits that would nest each other one waits for the other (and its check then
+ * reads the other's committed filters) or one deadlocks and is retried: never both commit.
+ */
+export const lockSegmentForFilterEdit = async (
+  tx: Prisma.TransactionClient,
+  segmentId: string,
+  filters: TBaseFilters
+): Promise<void> => {
+  await tx.$queryRaw`SELECT "id" FROM "Segment" WHERE "id" = ${segmentId} FOR UPDATE`;
+  const nested = [...collectReferencedSegmentIds(filters)].filter((id) => id !== segmentId).sort();
+  if (nested.length > 0) {
+    await tx.$queryRaw`
+      SELECT "id" FROM "Segment" WHERE "id" = ANY(${nested}::TEXT[]) ORDER BY "id" FOR KEY SHARE`;
+  }
+};
+
+/**
  * Checks if a segment filter contains a recursive reference to itself
  * @param filters - The filters to check for recursive references
  * @param segmentId - The ID of the segment being checked
