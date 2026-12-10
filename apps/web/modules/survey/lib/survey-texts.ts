@@ -82,7 +82,14 @@ export interface TSurveyText {
   isRichText: boolean;
 }
 
-const RICH_TEXT_PROPERTIES = new Set<TSurveyTextProperty>(["headline", "subheader", "html"]);
+const RICH_TEXT_PROPERTIES = new Set<string>([
+  "headline",
+  "subheader",
+  "html",
+] satisfies TSurveyTextProperty[]);
+
+/** Whether a text property is stored as HTML from the rich-text editor (`TSurveyText.isRichText`). */
+export const isRichTextProperty = (property: string): boolean => RICH_TEXT_PROPERTIES.has(property);
 
 /** An id as a text key holds it: percent-encoded, dots included, so a key splits back into its segments. */
 export const encodeKeySegment = (id: string): string => encodeURIComponent(id).replaceAll(".", "%2E");

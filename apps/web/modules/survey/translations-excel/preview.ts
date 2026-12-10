@@ -300,7 +300,7 @@ const buildChanges = (
         code: "locator_skipped",
         row: row.row,
         locator: row.locator,
-        params: { reason: index.duplicates.includes(row.locator) ? "duplicate" : "unknown" },
+        params: { reason: index.duplicates.has(row.locator) ? "duplicate" : "unknown" },
       });
       continue;
     }

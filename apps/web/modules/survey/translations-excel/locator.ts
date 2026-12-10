@@ -1,6 +1,6 @@
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import type { TSurveyText } from "@/modules/survey/lib/survey-texts";
-import { walkSurveyTexts } from "@/modules/survey/lib/survey-texts";
+import { isRichTextProperty, walkSurveyTexts } from "@/modules/survey/lib/survey-texts";
 
 /**
  * The translations workbook's visible row identifier (ENG-4009). A locator names the text by the ids of
@@ -144,7 +144,7 @@ export const canonicalLocator = (locator: string): string | null => {
 export interface TTranslationsLocatorIndex {
   byLocator: Map<string, TSurveyText>;
   /** Locators more than one walked text produced: an id collides, so no row can say which text it means. */
-  duplicates: string[];
+  duplicates: ReadonlySet<string>;
 }
 
 /**
@@ -153,23 +153,23 @@ export interface TTranslationsLocatorIndex {
  */
 export const indexSurveyTextsByLocator = (survey: TSurvey): TTranslationsLocatorIndex => {
   const byLocator = new Map<string, TSurveyText>();
-  const duplicates: string[] = [];
+  const duplicates = new Set<string>();
   for (const text of walkSurveyTexts(survey)) {
     const locator = locatorOf(text);
     if (byLocator.has(locator)) {
       byLocator.delete(locator);
-      if (!duplicates.includes(locator)) duplicates.push(locator);
+      duplicates.add(locator);
       continue;
     }
-    if (duplicates.includes(locator)) continue;
+    if (duplicates.has(locator)) continue;
     byLocator.set(locator, text);
   }
   return { byLocator, duplicates };
 };
 
-/** Whether a locator names a stored rich text (`headline`, `subheader`, `html`). */
-export const isRichTextLocator = (locator: string): boolean => {
-  const parts = locator.split(">").map((part) => part.trim());
-  const last = parts.at(-1);
-  return last === "headline" || last === "subheader" || last === "html";
-};
+/**
+ * Whether a locator names a stored rich text. A locator ends with the text's own property name, so this
+ * is the same rule `walkSurveyTexts` sets `isRichText` by: the server picks the sanitizer from it.
+ */
+export const isRichTextLocator = (locator: string): boolean =>
+  isRichTextProperty(locator.split(">").at(-1)?.trim() ?? "");

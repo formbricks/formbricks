@@ -92,7 +92,7 @@ describe("translations locator", () => {
     const index = indexSurveyTextsByLocator(SURVEY);
 
     expect(index.byLocator.size).toBe(walkSurveyTexts(SURVEY).length);
-    expect(index.duplicates).toEqual([]);
+    expect(index.duplicates.size).toBe(0);
     expect(index.byLocator.get("survey > elements[open] > headline")?.key).toBe("element.open.headline");
   });
 
@@ -106,7 +106,7 @@ describe("translations locator", () => {
     const index = indexSurveyTextsByLocator(survey);
 
     expect(index.byLocator.has("survey > elements[open] > headline")).toBe(false);
-    expect(index.duplicates).toContain("survey > elements[open] > headline");
+    expect(index.duplicates.has("survey > elements[open] > headline")).toBe(true);
   });
 
   test("knows which locators name stored rich text", () => {
@@ -116,5 +116,14 @@ describe("translations locator", () => {
     expect(isRichTextLocator("survey > elements[open] > placeholder")).toBe(false);
     expect(isRichTextLocator("survey > elements[single] > choices[no] > label")).toBe(false);
     expect(isRichTextLocator("survey > elements[address] > addressLine1 > placeholder")).toBe(false);
+  });
+
+  test("agrees with every text's own isRichText, so the server sanitizes each field as the editor stores it", () => {
+    for (const text of walkSurveyTexts(EVERY_TEXT_SURVEY)) {
+      expect({ locator: locatorOf(text), rich: isRichTextLocator(locatorOf(text)) }).toEqual({
+        locator: locatorOf(text),
+        rich: text.isRichText,
+      });
+    }
   });
 });
