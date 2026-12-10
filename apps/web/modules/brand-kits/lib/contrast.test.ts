@@ -3,6 +3,7 @@ import { getContrastRatio } from "@formbricks/types/colors";
 import type { TWorkspaceStyling } from "@formbricks/types/workspace";
 import {
   adjustForContrast,
+  getContrastAdjustment,
   getContrastFixes,
   getKitContrastWarnings as getWarningsWithDirection,
   measureContrast,
@@ -269,5 +270,39 @@ describe("getContrastFixes", () => {
         ({ path }) => path !== "brandColor.dark"
       )
     ).toBe(true);
+  });
+});
+
+describe("getContrastAdjustment", () => {
+  // A navy brand: readable on the white card, too dark on the dark card. The button's text is white,
+  // so the only warning is the brand color's in Dark.
+  const navyBrand: TWorkspaceStyling = {
+    ...readable,
+    brandColor: { light: "#1e3a8a" },
+    buttonBgColor: undefined,
+    buttonTextColor: { light: "#ffffff" },
+  };
+  const greyDescription: TWorkspaceStyling["elementDescriptionColor"] = { light: "#8c8c8c" };
+
+  test("offers no adjustment when only the brand color's Dark warning is left, and leaves it to the user", () => {
+    expect(getWarningsWithDirection(navyBrand).map(({ key, appearance }) => `${key}.${appearance}`)).toEqual([
+      "brandColor.dark",
+    ]);
+    expect(getContrastAdjustment(navyBrand)).toEqual({ canAdjust: false, isBrandColorLeft: true });
+  });
+
+  test("offers the adjustment while it has a color to change, and says what it leaves", () => {
+    expect(getContrastAdjustment({ ...readable, elementDescriptionColor: greyDescription })).toEqual({
+      canAdjust: true,
+      isBrandColorLeft: false,
+    });
+    expect(getContrastAdjustment({ ...navyBrand, elementDescriptionColor: greyDescription })).toEqual({
+      canAdjust: true,
+      isBrandColorLeft: true,
+    });
+  });
+
+  test("offers nothing for a readable kit", () => {
+    expect(getContrastAdjustment(readable)).toEqual({ canAdjust: false, isBrandColorLeft: false });
   });
 });

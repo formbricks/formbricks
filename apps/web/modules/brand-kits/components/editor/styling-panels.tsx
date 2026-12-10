@@ -174,7 +174,7 @@ export const StylingPanels = (props: Readonly<StylingPanelsProps>) => {
     (warning) => warning.appearance === appearance
   );
   // What the warning offers settles with its list, so the button doesn't come and go mid-drag.
-  const noAdjustment: TContrastAdjustment = { canAdjust: false };
+  const noAdjustment: TContrastAdjustment = { canAdjust: false, isBrandColorLeft: false };
   const contrastAdjustment = JSON.parse(
     useDebouncedValue(
       JSON.stringify(isKit ? getContrastAdjustment(styling as TWorkspaceStyling) : noAdjustment),
@@ -198,7 +198,10 @@ export const StylingPanels = (props: Readonly<StylingPanelsProps>) => {
   };
 
   const handleAdjustContrast = () => {
-    for (const { path, color } of getContrastFixes(form.getValues() as TWorkspaceStyling)) {
+    const fixes = getContrastFixes(form.getValues() as TWorkspaceStyling);
+    // Nothing changed, nothing to report (the colors may have moved since the button last settled).
+    if (fixes.length === 0) return;
+    for (const { path, color } of fixes) {
       form.setValue(path as keyof TWorkspaceStyling, color, { shouldDirty: true });
     }
     toast.success(t("workspace.settings.brand_kits.editor.contrast_adjusted"));
@@ -273,6 +276,7 @@ export const StylingPanels = (props: Readonly<StylingPanelsProps>) => {
           warnings={contrastWarnings}
           onSelect={handleSelectContrastWarning}
           onAdjust={contrastAdjustment.canAdjust ? handleAdjustContrast : undefined}
+          isBrandColorLeft={contrastAdjustment.isBrandColorLeft}
         />
         {onAppearanceChange && (
           <StylingAppearanceToggle appearance={appearance} onChange={onAppearanceChange} />

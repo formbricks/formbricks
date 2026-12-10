@@ -359,10 +359,15 @@ export const getContrastFixes = (styling: TWorkspaceStyling): TContrastFix[] => 
 
 /** What the kit's contrast warning offers besides its list of warned colors. */
 export interface TContrastAdjustment {
-  /** Whether "Adjust colors for readability" is shown. */
+  /** Whether "Adjust colors for readability" is shown: only while it has a color to change. */
   canAdjust: boolean;
+  /** Whether the brand color has a Dark warning, which the button leaves for the user to fix. */
+  isBrandColorLeft: boolean;
 }
 
 export const getContrastAdjustment = (styling: TWorkspaceStyling): TContrastAdjustment => ({
-  canAdjust: getKitContrastWarnings(styling).length > 0,
+  canAdjust: getContrastFixes(styling).length > 0,
+  isBrandColorLeft: getKitContrastWarnings(styling).some(
+    (warning) => warning.appearance === "dark" && SHARED_KEYS.has(warning.key)
+  ),
 });

@@ -3751,6 +3751,7 @@
           "colors_and_text": "Colors and text",
           "contrast_adjust": "Adjust colors for readability",
           "contrast_adjusted": "Colors adjusted for readability. Save the kit to keep them.",
+          "contrast_brand_color_left": "Change the brand color yourself: it's used in Light and Dark.",
           "contrast_entry_background": "{field} on the background · {appearance}",
           "contrast_entry_button": "{field} on the button · {appearance}",
           "contrast_entry_card": "{field} on the card · {appearance}",
