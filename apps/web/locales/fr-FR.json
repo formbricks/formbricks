@@ -5761,7 +5761,6 @@
             "xml_depth": "La structure de ce document est trop imbriquée pour être lue. Enregistre-le à nouveau dans Word et réessaie l’import.",
             "xml_elements": "Ce document contient plus de contenu que l’import ne peut en lire. Divise-le en plusieurs fichiers plus petits et importe-les un par un."
           },
-          "earlier_excel_export": "Ce fichier Excel a été exporté par une version antérieure de Formbricks, qui ne permet pas de mettre à jour une enquête. Exportez à nouveau l'enquête et importez le nouveau fichier.",
           "empty_file": "Ce fichier est vide.",
           "excel_export_other_survey": "Aucune ligne de cette feuille n'appartient à l'enquête dont elle a été exportée. Exporte à nouveau l'enquête, modifie ce fichier, puis importe-le.",
           "failed": "L'import a échoué. Réessaie.",
@@ -5870,7 +5869,9 @@
           "scale_changed": "L'échelle est passée de {from} à {to} points : une note Formbricks peut avoir 3, 4, 5, 6, 7 ou 10 points.",
           "script_dropped": "Un script a été supprimé du texte.",
           "sheet_formatting_dropped": "La ligne {row} ({language}) contenait une mise en forme, comme du gras ou des liens. Le texte modifié est en texte brut.",
+          "sheet_language_skipped_ambiguous": "Plusieurs colonnes indiquent la langue {code} ({headers}), donc aucune n’a été lue. Renomme ou supprime la colonne que tu as ajoutée.",
           "sheet_language_skipped_column_missing": "La colonne {code} est introuvable, ses textes ont donc été ignorés. Son en-tête a-t-il été modifié ?",
+          "sheet_language_skipped_duplicate": "Une autre colonne contient déjà les textes que la colonne {code} aurait écrits, elle a donc été ignorée.",
           "sheet_language_skipped_not_in_survey": "Cette enquête ne contient plus la langue {code}, sa colonne a donc été ignorée.",
           "sheet_option_added": "La ligne {row} ajoute une option ou un champ à une question.",
           "sheet_question_added": "La ligne {row} ajoute une question, dans un nouveau bloc placé après la question qui la précède. Vérifie ses paramètres et sa logique dans l'éditeur.",
