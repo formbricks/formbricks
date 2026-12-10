@@ -110,7 +110,7 @@ const addPreviewLanguages = ({
 const applyChanges = (
   survey: TSurvey,
   changes: TTranslationsPreviewChange[],
-  failedCodes: ReadonlySet<string>
+  createdLanguages: TTranslationsCreatedLanguages
 ): { translations: number; source: number; skipped: number } => {
   const applied = { translations: 0, source: 0, skipped: 0 };
   // A change names its text by locator, never by the index path the preview saw: the editor's survey may
@@ -118,13 +118,16 @@ const applyChanges = (
   // would write the cell into another text. A text the survey no longer has is skipped and counted.
   const index = indexSurveyTextsByLocator(survey);
   for (const change of changes) {
-    if (failedCodes.has(change.textKey)) continue;
+    if (createdLanguages.failedCodes.has(change.textKey)) continue;
     const text = index.byLocator.get(change.locator);
     if (!text) {
       applied.skipped += 1;
       continue;
     }
-    setTranslationAtPathMutable(survey, text.path, change.textKey, change.next, change.defaultValue);
+    // A language another editor created first is the workspace's copy, whose stored code may be spelled
+    // differently from the preview's canonical one: write under the code the survey now holds.
+    const textKey = createdLanguages.created.get(change.textKey)?.code ?? change.textKey;
+    setTranslationAtPathMutable(survey, text.path, textKey, change.next, change.defaultValue);
     if (change.isSource) applied.source += 1;
     else applied.translations += 1;
   }
@@ -164,7 +167,7 @@ export const applyTranslationsPreview = ({
   const applied = applyChanges(
     survey,
     [...(includeSource ? preview.sourceChanges : []), ...preview.translationChanges],
-    createdLanguages.failedCodes
+    createdLanguages
   );
 
   // Carried-forward options copy their source's texts, translations included: bring them in line, as

@@ -140,6 +140,38 @@ describe("applyTranslationsPreview", () => {
     expect(headlineOf(result.survey)["ar-SA"]).toBe("ما الذي يجب تحسينه؟");
   });
 
+  test("writes a created language's cells under the code the workspace stores it by", async () => {
+    // Another editor created the language first, spelled differently: the 409 path resolves to that copy.
+    const existing = { ...languageOf("ar-SA"), code: "ar-sa" };
+    const preview = previewOf(
+      readOf(
+        [
+          row("survey > elements[open] > headline", {
+            en: { raw: "What should we improve?" },
+            "ar-SA": { raw: "ما الذي يجب تحسينه؟" },
+          }),
+        ],
+        columns([{ code: "en", isDefault: true, canonical: "en-US" }, { code: "ar-SA" }])
+      ),
+      { canManageWorkspace: true }
+    );
+
+    const createdLanguages = await createPreviewLanguages({
+      preview,
+      createWorkspaceLanguage: vi.fn().mockResolvedValue(existing),
+    });
+    const result = applyTranslationsPreview({
+      localSurvey: SURVEY,
+      preview,
+      includeSource: false,
+      createdLanguages,
+    });
+
+    expect(result.survey.languages.map(({ language }) => language.code)).toEqual(["en", "de", "ar-sa"]);
+    expect(headlineOf(result.survey)["ar-sa"]).toBe("ما الذي يجب تحسينه؟");
+    expect(headlineOf(result.survey)).not.toHaveProperty("ar-SA");
+  });
+
   test("reports a workspace language that could not be created and skips its cells", async () => {
     const createWorkspaceLanguage = vi.fn().mockRejectedValue(new Error("conflict"));
     const preview = previewOf(
