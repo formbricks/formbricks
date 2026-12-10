@@ -24,10 +24,11 @@ import { build } from "vite";
  * table is the one the renderer reads, shared from `@formbricks/types/visit` rather than copied.
  * Raised from 21 200 for brand kits (ENG-7663; ~21.2 KB): a survey renders its own kit's CSS rather
  * than the Workspace default kit's (~20 B).
- * Raised from 21 300 for ENG-7951 (~21.3 KB): the update queue clears only the attributes a send carried
- * and sends the ones set while it was in flight in a follow-up request, instead of dropping them (~90 B).
+ * Raised from 21 300 for ENG-7951 (~21.35 KB): the update queue clears only the attributes a send carried
+ * and sends the ones set while it was in flight in a follow-up request, instead of dropping them, and a
+ * user switch drops the previous user's queued attributes (~105 B).
  */
-const JS_CORE_MAX_GZIP_BYTES = 21_350;
+const JS_CORE_MAX_GZIP_BYTES = 21_400;
 
 /**
  * The creatives renderer on its own: `resolve`, `render` and their helpers (about 6 KB gz).
