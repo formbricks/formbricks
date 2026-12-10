@@ -12,13 +12,16 @@ keep `envoyRedis.enabled: false`, which is the default, or deploy with Docker.
 - **The bundled backend is the [official Valkey chart](https://github.com/valkey-io/valkey-helm),** version 1.1.1
   with Valkey 9.2. It replaces Bitnami's Redis chart, whose images (`bitnami/redis`, `bitnami/redis-sentinel`
   and `bitnami/kubectl`) are no longer published.
-- **The default is one pod without a volume.** The old default was a master, two replicas and Sentinel, each with
-  an 8Gi volume. Failover is now something you turn on.
+- **The default is one pod without a volume.** The old default was two Redis nodes, each with a Sentinel sidecar
+  and an 8Gi volume. Failover is now something you turn on, and Sentinel runs as three pods of its own.
 - **The Service is `formbricks-envoy-redis`.** The `formbricks-envoy-redis-master` Service is gone. With failover,
   Envoy uses `formbricks-envoy-redis-haproxy`.
-- **The `envoyRedis` values follow the Valkey chart.** `helm upgrade` stops with a message if it finds
-  `architecture`, `master`, `kubectl`, `commonConfiguration`, `rbac` or `replica.replicaCount` under `envoyRedis`,
-  or a rate-limit URL that still ends in `-master:6379`.
+- **The `envoyRedis` values follow the Valkey chart.** `helm upgrade` stops with a message if it finds a value
+  of the Bitnami chart under `envoyRedis` (`architecture`, `master`, `kubectl`, `commonConfiguration`, `rbac`,
+  `pdb`, `replica.replicaCount`, `image.digest`, `sentinel.image`, `sentinel.masterService`, `tls.authClients`,
+  `global.security`), a Bitnami image, or a rate-limit URL that still names the `-master` Service. For
+  `replica.persistence` and `auth.password` the message comes from the Valkey chart and points at its own
+  upgrade notes; the table below covers both.
 
 ## Before
 
@@ -28,14 +31,20 @@ Rewrite the `envoyRedis` block in your values:
 | --- | --- |
 | `architecture: standalone` | the default; remove it |
 | `architecture: replication` | `replica.enabled: true` |
-| `replica.replicaCount: 2` | `replica.replicas: 3` (the count includes the master) |
-| `master.resources`, `replica.resources` | `resources` (one setting for every Valkey pod) |
+| `replica.replicaCount` | `replica.replicas`, the number of Valkey pods with the master included: at least 2 with Sentinel |
+| `master.resources`, `replica.resources` | `resources` for every Valkey pod; `sentinel.resources` and `haproxy.resources` for the others |
+| `replica.nodeSelector`, `replica.tolerations` | `nodeSelector`, `tolerations` |
+| `pdb` | `podDisruptionBudget`, `sentinel.podDisruptionBudget`, `haproxy.podDisruptionBudget` |
 | `master.persistence`, `replica.persistence` | `persistence` |
 | `master.podAntiAffinityPreset`, `master.topologySpreadConstraints` | `affinity`, `topologySpreadConstraints` |
 | `sentinel.enabled: true` | `sentinel.enabled: true`, a Sentinel password, and `haproxy.enabled: true` |
+| `sentinel.masterService` | remove it; `haproxy.enabled: true` provides the Service that follows the master |
 | `sentinel.masterSet` | `sentinel.masterSet` |
 | `commonConfiguration` | `extraConfig` |
-| `image.registry`, `image.digest`, `kubectl.image`, `global.security.allowInsecureImages` | remove them; to pin or mirror the image, set `image.registry`, `image.repository` and `image.tag` |
+| `auth.password`, `auth.existingSecret` | `auth.aclUsers.default`, with the password in `auth.usersExistingSecret` |
+| `tls.authClients` | `tls.requireClientCertificate` |
+| `image.digest`, `sentinel.image`, `kubectl.image`, `global.security.allowInsecureImages` | remove them |
+| `image.registry`, `image.repository`, `image.tag` | now name the Valkey image; remove a Bitnami image, and to mirror Valkey keep the digest in `image.tag` as the chart's default does |
 
 Then set `envoy.config.envoyGateway.rateLimit.backend.redis.url` if you had overridden it: to
 `<fullnameOverride>:6379`, or to `<fullnameOverride>-haproxy:6379` with failover. The
@@ -51,6 +60,6 @@ unlimited until the new backend is ready. Requests are not rejected in the meant
 
 - Check that the backend is running: `kubectl rollout status deployment/formbricks-envoy-redis`, or
   `statefulset/formbricks-envoy-redis` with replication.
-- Helm keeps the old volume claims, named `redis-data-formbricks-envoy-redis-master-0` and
-  `redis-data-formbricks-envoy-redis-replicas-<n>`. Once the upgrade is confirmed, delete them. They held only
-  rate-limit counters.
+- Helm keeps the old volume claims. Their names start with `redis-data-formbricks-envoy-redis-`
+  (`-node-<n>` on the old default, `-master-0` and `-replicas-<n>` without Sentinel). Once the upgrade is
+  confirmed, delete them. They held only rate-limit counters.

@@ -112,6 +112,7 @@ Omit PostgreSQL, Valkey or authorization images only when their external replace
 | `docker.io/envoyproxy/ratelimit` | Controller-created rate-limit service |
 | `docker.io/valkey/valkey` | Bundled Envoy rate-limit backend and its Sentinels (`envoyRedis.enabled`) |
 | `docker.io/library/haproxy` | Bundled backend with failover only (`envoyRedis.haproxy.enabled`) |
+| `ghcr.io/oliver006/redis_exporter` | Bundled backend metrics only (`envoyRedis.metrics.enabled`) |
 
 External Redis/Valkey removes the bundled backend images. Set its `maxmemory-policy` to
 `noeviction` and configure authentication/TLS. See the

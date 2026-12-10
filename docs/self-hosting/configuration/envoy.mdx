@@ -39,7 +39,31 @@ envoyRedis:
 
 Rate-limit counters expire within their window, and Envoy lets requests through while the backend is away
 (`rateLimit.failClosed: false`). A restart of the pod therefore resets the counters and leaves the routes
-unlimited until it is back.
+unlimited until it is back. The store is capped at 192 MB; when it is full it refuses new counters, and Envoy
+lets those requests through as well. Set `rateLimit.failClosed: true` to reject them instead.
+
+Without a password, any pod that can reach the Service can read and reset the counters. On a cluster you share
+with other workloads, restrict it:
+
+```yaml
+envoyRedis:
+  networkPolicy:
+    enabled: true
+    allowExternal: false
+
+envoy:
+  config:
+    envoyGateway:
+      provider:
+        kubernetes:
+          rateLimitDeployment:
+            pod:
+              labels:
+                formbricks-envoy-redis-client: "true"
+```
+
+The policy admits only pods with that label. It covers the Valkey pods, not the HAProxy pods of the failover
+setup below; there, set `envoyRedis.auth` with a `default` user and put the password in the rate-limit URL.
 
 <Warning>
   Charts up to 6.2 bundled Bitnami's Redis chart here, and its images are no longer published. If you enabled
@@ -67,15 +91,33 @@ envoyRedis:
   replica:
     enabled: true
     replicas: 3
+    # Keep one master and one replica through a node drain.
+  podDisruptionBudget:
+    enabled: true
+    maxUnavailable: 1
   sentinel:
     enabled: true
     existingSecret: envoy-redis-sentinel # holds the Sentinel password under the key `sentinel`
+    podDisruptionBudget:
+      enabled: true
+      maxUnavailable: 1
   haproxy:
     enabled: true
+    podDisruptionBudget:
+      enabled: true
+      maxUnavailable: 1
   persistence:
     enabled: true
     size: 8Gi
+  # The default turns snapshots off; with volumes, keep an append-only file so a restarted node has its data.
+  extraConfig: |-
+    maxmemory 192mb
+    maxmemory-policy noeviction
+    save ""
+    appendonly yes
 ```
+
+Give the Sentinel and HAProxy pods requests and limits too, with `sentinel.resources` and `haproxy.resources`.
 
 Replication needs a volume per pod, and Sentinel needs a password of its own. The chart refuses to render
 without either, and refuses Sentinel while Envoy still points at the plain `formbricks-envoy-redis` Service,
