@@ -170,7 +170,7 @@ export const FormStylingSettings = ({
             title={t("workspace.look.advanced_styling_section_headlines")}
             open={headlinesOpen}
             setOpen={setHeadlinesOpen}>
-            <div className={cn("grid gap-4", fieldGridCols)}>
+            <div className={cn("grid items-end gap-4", fieldGridCols)}>
               <ColorField
                 form={form}
                 name="elementHeadlineColor.light"
@@ -248,7 +248,7 @@ export const FormStylingSettings = ({
             title={t("workspace.look.advanced_styling_section_inputs")}
             open={inputsOpen}
             setOpen={setInputsOpen}>
-            <div className={cn("grid gap-4", fieldGridCols)}>
+            <div className={cn("grid items-end gap-4", fieldGridCols)}>
               <ColorField
                 form={form}
                 name="inputBgColor.light"
@@ -320,7 +320,7 @@ export const FormStylingSettings = ({
             title={t("workspace.look.advanced_styling_section_buttons")}
             open={buttonsOpen}
             setOpen={setButtonsOpen}>
-            <div className={cn("grid gap-4", fieldGridCols)}>
+            <div className={cn("grid items-end gap-4", fieldGridCols)}>
               <ColorField
                 form={form}
                 name="buttonBgColor.light"
@@ -380,7 +380,7 @@ export const FormStylingSettings = ({
             title={t("workspace.look.advanced_styling_section_options")}
             open={optionsOpen}
             setOpen={setOptionsOpen}>
-            <div className={cn("grid gap-4", fieldGridCols)}>
+            <div className={cn("grid items-end gap-4", fieldGridCols)}>
               <ColorField
                 form={form}
                 name="optionBgColor.light"
