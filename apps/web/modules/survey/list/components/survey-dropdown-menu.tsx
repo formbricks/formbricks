@@ -134,16 +134,16 @@ export const SurveyDropDownMenu = ({
   // Anyone who sees the survey may export it, read-only members and drafts included: no gate below.
   const exportSurvey = useExportSurvey();
 
-  const getStatusLabel = (t: TFunction, status: TSurveyStatus): string => {
+  const getStatusLabel = (translate: TFunction, status: TSurveyStatus): string => {
     switch (status) {
       case "inProgress":
-        return t("common.in_progress");
+        return translate("common.in_progress");
       case "paused":
-        return t("common.paused");
+        return translate("common.paused");
       case "completed":
-        return t("common.closed");
+        return translate("common.closed");
       case "draft":
-        return t("common.draft");
+        return translate("common.draft");
       default:
         return "";
     }
