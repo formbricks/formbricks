@@ -38,6 +38,20 @@ import { convertFloatTo2Decimal } from "./utils";
 type TSummaryEntry = TSurveySummary["summary"][number];
 type TSummaryResponse = Parameters<typeof getElementSummary>[2][number];
 
+/** The summary's first entry, narrowed to a Ranking summary; throws when it is another type. */
+const getRankingSummary = (summary: TSummaryEntry[]): TSurveyElementSummaryRanking => {
+  const [first] = summary;
+  if (first?.type !== TSurveyElementTypeEnum.Ranking) throw new Error("Expected a Ranking summary first");
+  return first;
+};
+
+/** The summary's first entry, narrowed to a Signature summary; throws when it is another type. */
+const getSignatureSummary = (summary: TSummaryEntry[]): TSurveyElementSummarySignature => {
+  const [first] = summary;
+  if (first?.type !== TSurveyElementTypeEnum.Signature) throw new Error("Expected a Signature summary first");
+  return first;
+};
+
 /** Response rows holding values `TResponseData` does not allow, for tests of how the summary copes. */
 const malformedResponses = (responses: unknown[]) => responses as TSummaryResponse[];
 
@@ -802,7 +816,7 @@ describe("getQuestionSummary", () => {
         dropOff
       );
 
-      const choices = (summary[0] as TSurveyElementSummaryRanking).choices;
+      const choices = getRankingSummary(summary).choices;
       expect(choices.map((c) => c.value)).toEqual(["Item 1", "Item 2", "Other"]);
 
       const other = choices[2];
@@ -871,7 +885,7 @@ describe("getQuestionSummary", () => {
         { elementId: "ranking-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
       ] as unknown as TSurveySummary["dropOff"]);
 
-      const other = (summary[0] as TSurveyElementSummaryRanking).choices.at(-1);
+      const other = getRankingSummary(summary).choices.at(-1);
       expect(other).toEqual(expected);
     });
 
@@ -912,7 +926,7 @@ describe("getQuestionSummary", () => {
         { elementId: "ranking-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
       ] as unknown as TSurveySummary["dropOff"]);
 
-      const choices = (summary[0] as TSurveyElementSummaryRanking).choices;
+      const choices = getRankingSummary(summary).choices;
       expect(choices.map((c) => c.value)).toEqual(["Item 1", "Item 2"]);
       expect(choices[0].avgRanking).toBe(2);
     });
@@ -4648,12 +4662,7 @@ describe("Signature question type tests", () => {
       { ...base, id: "r3", data: {}, ttc: {} },
     ];
 
-    const summary = (await getElementSummary(
-      survey,
-      getElementsFromBlocks(survey.blocks),
-      responses,
-      []
-    )) as TSurveyElementSummarySignature[];
+    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, []);
 
     expect(summary).toHaveLength(1);
     expect(summary[0]).toMatchObject({
@@ -4662,7 +4671,9 @@ describe("Signature question type tests", () => {
       skippedCount: 1,
       responseCount: 2,
     });
-    expect(summary[0].signatures).toEqual([expect.objectContaining({ id: "r1", value: url })]);
+    expect(getSignatureSummary(summary).signatures).toEqual([
+      expect.objectContaining({ id: "r1", value: url }),
+    ]);
   });
 });
 

@@ -228,7 +228,8 @@ describe("getAvailableRuleTypes", () => {
   });
 
   test("should handle unknown element type gracefully", () => {
-    const elementType = "unknown" as TSurveyElementTypeEnum;
+    // A type the enum does not have, as a stored survey from a newer version could hold.
+    const elementType = "unknown" as unknown as TSurveyElementTypeEnum;
     const existingRules: TValidationRule[] = [];
 
     const available = getAvailableRuleTypes(elementType, existingRules);
