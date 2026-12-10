@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import type { TEmbeddedDataType } from "@formbricks/types/embedded-data";
 import { getSurveyEmbeddedFields } from "@formbricks/types/embedded-data-resolver";
+import { isSurveyElementType } from "@formbricks/types/surveys/constants";
 import { type TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TSurvey, TSurveyRecallItem } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
@@ -452,13 +453,6 @@ export const getSurveyVariableLabels = (
       : []
   );
 
-const ELEMENT_TYPES: ReadonlySet<string> = new Set(Object.values(TSurveyElementTypeEnum));
-
-/** A Response Variable's icon key that names a question type, as the Questions section sets it. */
-const isElementTypeIconKey = (
-  iconKey: TWorkflowVariableOption["iconKey"]
-): iconKey is TSurveyElementTypeEnum => iconKey !== undefined && ELEMENT_TYPES.has(iconKey);
-
 /**
  * How a survey's `response.<id>` Variables draw as chips in canvas summaries, as the survey flow
  * editor draws them: a question by its code with its type icon, a hidden field outlined, an Embedded
@@ -479,7 +473,7 @@ export const getSurveyVariableRefs = (
                 {
                   kind: "question",
                   label: option.code ?? option.label,
-                  elementType: isElementTypeIconKey(option.iconKey) ? option.iconKey : undefined,
+                  elementType: isSurveyElementType(option.iconKey) ? option.iconKey : undefined,
                 },
               ];
             case "hiddenFields":

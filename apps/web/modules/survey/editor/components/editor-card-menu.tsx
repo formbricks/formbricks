@@ -89,13 +89,7 @@ export const EditorCardMenu = ({
   const menuId = useId();
   // An ending card has no element fields; this is the card as an element card, or `undefined`.
   const elementCard = card.type === "endScreen" || card.type === "redirectToUrl" ? undefined : card;
-  const [changeToType, setChangeToType] = useState(() => {
-    if (card.type !== "endScreen" && card.type !== "redirectToUrl") {
-      return card.type;
-    }
-
-    return undefined;
-  });
+  const [changeToType, setChangeToType] = useState(elementCard?.type);
 
   const elements = getElementsFromBlocks(survey.blocks);
   const isDeleteDisabled =
