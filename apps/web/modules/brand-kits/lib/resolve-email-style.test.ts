@@ -239,32 +239,33 @@ describe("resolveEmailStyle: footer and branding", () => {
 });
 
 describe("getEmailPickerLook", () => {
-  test("gives the resolved Brand, Card background and Canvas background, front to back", () => {
-    // Brand set for emails; the card and canvas follow the survey style.
-    expect(getEmailPickerLook(kit({ email: { brand: "#7C3AED" } })).emailColors).toEqual([
-      "#7c3aed",
-      "#f0fdfa",
-      "#ccfbf1",
-    ]);
+  test("names the resolved Brand, Brand text, Card background and Canvas background", () => {
+    // Brand and Brand text set for emails; the card and canvas follow the survey style.
+    expect(getEmailPickerLook(kit({ email: { brand: "#7C3AED", brandText: "#FEF08A" } }))).toEqual({
+      brand: "#7c3aed",
+      brandText: "#fef08a",
+      cardBackground: "#f0fdfa",
+      canvasBackground: "#ccfbf1",
+    });
   });
 
-  test("drops an exact duplicate, keeping the color in front", () => {
+  test("a kit with nothing set gets the email defaults", () => {
+    expect(getEmailPickerLook({ styling: styling(), logo: null, email: null })).toEqual({
+      brand: "#1e40af",
+      brandText: "#ffffff",
+      cardBackground: "#ffffff",
+      canvasBackground: "#e2e8f0",
+    });
+  });
+
+  test("keeps colors that are the same: each has its place in the swatch", () => {
     expect(
       getEmailPickerLook(kit({ email: { cardBackground: "#ffffff", canvasBackground: "#FFFFFF" } }))
-        .emailColors
-    ).toEqual(["#0f766e", "#ffffff"]);
+    ).toMatchObject({ cardBackground: "#ffffff", canvasBackground: "#ffffff" });
   });
 
-  test("gives the Brand text a button wears, as the email resolves it", () => {
-    // Set for emails: taken as is.
-    expect(getEmailPickerLook(kit({ email: { brand: "#7C3AED", brandText: "#FEF08A" } }))).toEqual({
-      emailColors: ["#7c3aed", "#f0fdfa", "#ccfbf1"],
-      emailBrandTextColor: "#fef08a",
-    });
-    // Unset: what the email itself resolves.
-    const brandOnly = kit({ email: { brand: "#fde047" } });
-    expect(getEmailPickerLook(brandOnly).emailBrandTextColor).toBe(
-      resolveEmailStyle(brandOnly, true).brandTextColor
-    );
+  test("gives the Brand text the email itself resolves when none is set", () => {
+    // The survey's white button text doesn't read on a yellow Brand: black does.
+    expect(getEmailPickerLook(kit({ email: { brand: "#fde047" } })).brandText).toBe("#000000");
   });
 });
