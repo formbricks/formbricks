@@ -140,6 +140,48 @@ export const TSX_UNIT_TEST_ALLOWLIST = [
 ];
 
 /*
+ * Test helpers that assert, so `vitest/expect-expect` counts a call to one as the test's assertion. A
+ * new helper either goes here or asserts with `expect` inside the test.
+ */
+const ASSERTION_HELPERS = [
+  "expectAccepted",
+  "expectApiError",
+  "expectCap",
+  "expectCsvValidationError",
+  "expectDeniedWithReason",
+  "expectDocumentLane",
+  "expectElementIssue",
+  "expectExactlyAdmitted",
+  "expectFollowUpsOnce",
+  "expectIssue",
+  "expectIssues",
+  "expectMissingSecretsError",
+  "expectNestingRefused",
+  "expectNoDrift",
+  "expectNoSegmentWrite",
+  "expectNotEntitled",
+  "expectNotPermitted",
+  "expectNothingWritten",
+  "expectOnlyIssue",
+  "expectRefusal",
+  "expectRefused",
+  "expectRefusedBeforeAuthorization",
+  "expectRefusedBeforeSigning",
+  "expectRefusedWith",
+  "expectRejected",
+  "expectSanitized",
+  "expectSingleJsonFailure",
+  "expectStartedOnce",
+  "expectSurveyGone",
+  "expectTooLarge",
+  "expectUnauthenticated",
+  "expectUnprovenRejection",
+  "expectUnreadable",
+  "expectUnsupported",
+  "expectWordForWord",
+];
+
+/*
  * Turbo checks + test conventions + oxlint's correctness and suspicious categories + Sonar parity.
  * Every tier composes this first.
  */
@@ -175,8 +217,12 @@ export const base = compose(
       "no-unused-vars": ["error", unusedVarsOptions],
       // Vitest's `expect` takes a failure message as its second argument.
       "vitest/valid-expect": ["error", { maxArgs: 2 }],
-      // A test may assert through a helper; the repo names those `expect<What>` (`expectRefused`).
-      "vitest/expect-expect": ["error", { assertFunctionNames: ["expect", "expect*"] }],
+      // A test may assert through a helper the rule cannot see into. They are listed by name: a
+      // pattern like `expect*` would also pass a test that only calls a builder such as `expectedQuery`.
+      "vitest/expect-expect": [
+        "error",
+        { assertFunctionNames: ["expect", "expectTypeOf", "assert", "assertType", ...ASSERTION_HELPERS] },
+      ],
       // A table-driven or wrapped test takes its title from a variable, which the rule cannot type.
       "vitest/valid-title": ["error", { allowArguments: true }],
     },
