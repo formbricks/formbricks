@@ -7,7 +7,7 @@ import { isCutToFitCell, toCellText } from "@/modules/survey/excel-export/cell-t
 import { EXCEL_EXPORT_MAX_CELL_CHARS } from "@/modules/survey/excel-export/limits";
 import { type TSurveyText, isOtherOptionPlaceholder } from "@/modules/survey/lib/survey-texts";
 import { isTranslationPathLocked } from "@/modules/survey/multi-language-surveys/lib/published-translation-lock";
-import { createCarriedOptionCheck } from "./carried-options";
+import { type TCarriedOptions, createCarriedOptions } from "./carried-options";
 import { buildLanguageMappings, languageKeyOf } from "./languages";
 import { indexSurveyTextsByLocator } from "./locator";
 import { validateDuplicateLabels } from "./preview-duplicates";
@@ -71,8 +71,8 @@ type TPreviewBuildContext = {
   unlockedOptionTexts: readonly TUnlockedOptionText[];
   /** Names a recalled item as the editor does, once per id for the whole preview. */
   nameRecall: (id: string) => string;
-  /** Whether a text is an option carried forward from an earlier question: changed there, not here. */
-  isCarriedOption: (text: TSurveyText) => boolean;
+  /** Options carried forward from an earlier question: changed there, and synced to their copies. */
+  carried: TCarriedOptions;
 };
 
 const pushIssue = (
@@ -212,8 +212,13 @@ const buildCellChange = ({
     isSource: mapping.isDefault,
   };
 
+  // Apply syncs an option's change to its carried copies, and the published lock holds for each copy too:
+  // the change goes through only when none of them is locked.
+  const lockedPaths = [text.path, ...context.carried.copyPathsOf(text)];
   if (
-    isTranslationPathLocked(localSurvey, persistedSurvey, text.path, textKey, context.unlockedOptionTexts)
+    lockedPaths.some((path) =>
+      isTranslationPathLocked(localSurvey, persistedSurvey, path, textKey, context.unlockedOptionTexts)
+    )
   ) {
     pushIssue(issues, {
       code: "translation_locked",
@@ -286,7 +291,7 @@ const buildChanges = (
       });
       continue;
     }
-    if (context.isCarriedOption(text)) {
+    if (context.carried.isCarriedOption(text)) {
       pushIssue(context.issues, {
         code: "locator_skipped",
         row: row.row,
@@ -393,7 +398,7 @@ export const buildTranslationsPreview = ({
     fileFallback: read.fallbackDefault,
     unlockedOptionTexts,
     nameRecall: createRecallNamer(localSurvey),
-    isCarriedOption: createCarriedOptionCheck(localSurvey),
+    carried: createCarriedOptions(localSurvey),
   };
   const { sourceChanges, translationChanges } = buildChanges(context, index, includeSource);
   // A workbook from another survey shares the welcome card, whose Locator has no id to tell surveys apart,

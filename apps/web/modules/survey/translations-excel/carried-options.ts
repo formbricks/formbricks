@@ -1,22 +1,63 @@
 import type { TSurvey } from "@formbricks/types/surveys/types";
-import { getCarriedOptionIds } from "@/modules/survey/editor/lib/carry-forward";
+import { getCarriedOptionIds, getCarryForwardSource } from "@/modules/survey/editor/lib/carry-forward";
 import type { TSurveyText } from "@/modules/survey/lib/survey-texts";
 
 /**
  * Options a question carries forward from an earlier one (ENG-7427) are read-only copies of the source's:
- * the editor keeps them in sync, so their text is changed on the source. The workbook leaves them out,
- * and the preview skips them, as the editor does.
+ * the editor keeps them in sync, so their text is changed on the source. The workbook leaves them out, the
+ * preview skips them, and Apply syncs the copies as the editor does after every change.
  */
-export const createCarriedOptionCheck = (survey: TSurvey): ((text: TSurveyText) => boolean) => {
+export type TCarriedOptions = {
+  /** Whether a text is a carried copy of an earlier question's option. */
+  isCarriedOption: (text: TSurveyText) => boolean;
+  /**
+   * The index paths of the same field on every copy of a source option, through chains (C carries from B,
+   * which carries from A): where Apply's sync writes a change to that option.
+   */
+  copyPathsOf: (text: TSurveyText) => string[];
+};
+
+type TCopy = { elementId: string; path: (choiceIndex: number, property: string) => string };
+
+export const createCarriedOptions = (survey: TSurvey): TCarriedOptions => {
   const carriedByElement = new Map<string, ReadonlySet<string>>();
-  return (text) => {
-    if (text.owner.kind !== "element" || text.field.kind !== "choice") return false;
-    const { element } = text.owner;
-    let carried = carriedByElement.get(element.id);
-    if (!carried) {
-      carried = getCarriedOptionIds(survey, element);
+  // Who carries from whom: source id → the questions carrying its options, with where their choices sit.
+  const copiesBySource = new Map<string, (TCopy & { choiceIds: string[] })[]>();
+  survey.blocks.forEach((block, blockIndex) =>
+    block.elements.forEach((element, elementIndex) => {
+      const carried = getCarriedOptionIds(survey, element);
       carriedByElement.set(element.id, carried);
-    }
-    return carried.has(text.field.choiceId);
+      const source = carried.size > 0 ? getCarryForwardSource(survey, element) : null;
+      if (!source || !("choices" in element)) return;
+      const copies = copiesBySource.get(source.id) ?? [];
+      copies.push({
+        elementId: element.id,
+        choiceIds: element.choices.map(({ id }) => id),
+        path: (choiceIndex, property) =>
+          `blocks.${blockIndex}.elements.${elementIndex}.choices.${choiceIndex}.${property}`,
+      });
+      copiesBySource.set(source.id, copies);
+    })
+  );
+
+  const isCarried = (elementId: string, choiceId: string) =>
+    carriedByElement.get(elementId)?.has(choiceId) ?? false;
+
+  const copyPaths = (elementId: string, choiceId: string, property: string): string[] =>
+    (copiesBySource.get(elementId) ?? []).flatMap((copy) => {
+      if (!isCarried(copy.elementId, choiceId)) return [];
+      const choiceIndex = copy.choiceIds.indexOf(choiceId);
+      return [copy.path(choiceIndex, property), ...copyPaths(copy.elementId, choiceId, property)];
+    });
+
+  return {
+    isCarriedOption: (text) =>
+      text.owner.kind === "element" &&
+      text.field.kind === "choice" &&
+      isCarried(text.owner.element.id, text.field.choiceId),
+    copyPathsOf: (text) =>
+      text.owner.kind === "element" && text.field.kind === "choice"
+        ? copyPaths(text.owner.element.id, text.field.choiceId, text.field.property)
+        : [],
   };
 };

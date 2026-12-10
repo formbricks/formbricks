@@ -9,12 +9,20 @@ import { applyTranslationsPreview } from "./apply";
 import { TRANSLATIONS_SHEET } from "./format";
 import { writeTranslationsWorkbook } from "./write";
 
-/** "Pick many" carries forward the options picked in "Pick one" (ENG-7427), as the editor sets it up. */
-const carriedSurvey = (): TSurvey => {
+/**
+ * "Pick many" carries forward the options picked in "Pick one" (ENG-7427), as the editor sets it up; with
+ * `chain`, "ranking" carries forward "Pick many" in turn.
+ */
+const carriedSurvey = ({ chain = false }: { chain?: boolean } = {}): TSurvey => {
   const survey = structuredClone(SURVEY);
-  const elements = survey.blocks.flatMap((block) => block.elements);
-  const multi = elements.find(({ id }) => id === "multi") as TSurveyElement;
+  const elementOf = (id: string) =>
+    survey.blocks.flatMap((block) => block.elements).find((element) => element.id === id) as TSurveyElement;
+  const multi = elementOf("multi");
   Object.assign(multi, getCarryForwardUpdate(survey, multi, "single", createId));
+  if (chain) {
+    const ranking = elementOf("ranking");
+    Object.assign(ranking, getCarryForwardUpdate(survey, ranking, "multi", createId));
+  }
   // A round trip, as the survey reaches the editor: the copies share no objects with their source.
   return JSON.parse(JSON.stringify(survey)) as TSurvey;
 };
@@ -93,6 +101,98 @@ describe("options carried forward from an earlier question", () => {
     expect(choiceLabelsOf(applied, "multi")).toContainEqual({
       id: "red",
       label: { default: "Red", de: "Rot" },
+    });
+  });
+
+  const yesInGerman = (de: string) =>
+    readOf(
+      [row("survey > elements[single] > choices[yes] > label", { en: { raw: "Yes" }, de: { raw: de } })],
+      DE_COLUMNS
+    );
+
+  test("warn when a translated source would repeat an option of a question carrying it", () => {
+    const survey = carriedSurvey();
+    // "Rot" is the German of "Pick many"'s own option "Red": synced, "yes" would repeat it there.
+    const preview = previewOf(yesInGerman("Rot"), { localSurvey: survey, persistedSurvey: survey });
+
+    expect(preview.issues).toContainEqual(
+      expect.objectContaining({
+        code: "duplicate_labels",
+        params: expect.objectContaining({ elementId: "multi" }),
+      })
+    );
+  });
+
+  test("lock a published source option while any copy of it is locked", () => {
+    const survey = carriedSurvey({ chain: true });
+    const persisted = { ...survey, status: "inProgress" } as TSurvey;
+    const unlock = (elementId: string) => ({
+      elementId,
+      list: "choices" as const,
+      optionId: "yes",
+      language: "de",
+    });
+
+    const sourceOnly = previewOf(yesInGerman("Jawohl"), {
+      localSurvey: survey,
+      persistedSurvey: persisted,
+      unlockedOptionTexts: [unlock("single"), unlock("multi")],
+    });
+    expect(sourceOnly.translationChanges).toEqual([]);
+    expect(sourceOnly.issues).toContainEqual(expect.objectContaining({ code: "translation_locked" }));
+
+    const everyCopy = previewOf(yesInGerman("Jawohl"), {
+      localSurvey: survey,
+      persistedSurvey: persisted,
+      unlockedOptionTexts: [unlock("single"), unlock("multi"), unlock("ranking")],
+    });
+    expect(everyCopy.translationChanges).toEqual([expect.objectContaining({ next: "Jawohl" })]);
+  });
+
+  test("follow their source through a chain, own options kept at each step", () => {
+    const survey = carriedSurvey({ chain: true });
+    const book = XLSX.read(writeTranslationsWorkbook({ survey, t, locale: "en-US" }), { type: "array" });
+    const locators = XLSX.utils
+      .sheet_to_json<string[]>(book.Sheets[TRANSLATIONS_SHEET], { header: 1 })
+      .map(([locator]) => locator);
+    expect(locators).not.toContain("survey > elements[ranking] > choices[yes] > label");
+    expect(locators).not.toContain("survey > elements[ranking] > choices[red] > label");
+    expect(locators).toContain("survey > elements[ranking] > choices[speed] > label");
+
+    const preview = previewOf(yesInGerman("Jawohl"), { localSurvey: survey, persistedSurvey: survey });
+    const { survey: applied } = applyTranslationsPreview({
+      localSurvey: survey,
+      preview,
+      includeSource: false,
+    });
+    expect(choiceLabelsOf(applied, "ranking")).toContainEqual({
+      id: "yes",
+      label: { default: "Yes", de: "Jawohl" },
+    });
+  });
+
+  test("take an applied source text change to the copies", () => {
+    const survey = carriedSurvey();
+    const read = readOf(
+      [
+        row("survey > elements[single] > choices[yes] > label", {
+          en: { raw: "Yes, please" },
+          de: { raw: "Ja" },
+        }),
+      ],
+      DE_COLUMNS
+    );
+    const preview = previewOf(read, { localSurvey: survey, persistedSurvey: survey, includeSource: true });
+
+    const { survey: applied } = applyTranslationsPreview({
+      localSurvey: survey,
+      preview,
+      includeSource: true,
+    });
+
+    expect(choiceLabelsOf(applied, "multi")).toContainEqual({
+      id: "yes",
+      label: { default: "Yes, please", de: "Ja" },
     });
   });
 });

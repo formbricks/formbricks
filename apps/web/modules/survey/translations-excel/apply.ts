@@ -168,7 +168,8 @@ export const applyTranslationsPreview = ({
   );
 
   // Carried-forward options copy their source's texts, translations included: bring them in line, as
-  // the editor does after every change, so a translated source reaches its copies before Save.
+  // the editor does after every change, so a translated source reaches its copies before Save. Like any
+  // editor change, this also settles copies the survey had left out of sync (e.g. after an API write).
   return {
     survey: syncCarriedForwardOptions(survey, createId),
     applied: { ...applied, languagesAdded: addedCodes.length },

@@ -3,6 +3,7 @@ import type { TSurveyElement } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { findLanguageCodesForDuplicateLabels } from "@formbricks/types/surveys/validation";
 import { addMultiLanguageLabels, extractLanguageCodes } from "@/lib/i18n/utils";
+import { syncCarriedForwardOptions } from "@/modules/survey/editor/lib/carry-forward";
 import { setTranslationAtPathMutable } from "@/modules/survey/multi-language-surveys/lib/utils";
 import type { TTranslationsIssue, TTranslationsPreviewChange, TTranslationsPreviewLanguage } from "./types";
 
@@ -87,6 +88,9 @@ const applyValidationChanges = (survey: TSurvey, changes: TTranslationsPreviewCh
   }
 };
 
+// The check only reads labels, so the ids a sync would give new show-if conditions do not matter.
+const syncCarried = (survey: TSurvey): TSurvey => syncCarriedForwardOptions(survey, () => "check");
+
 export const validateDuplicateLabels = (
   localSurvey: TSurvey,
   finalLanguages: TTranslationsPreviewLanguage[],
@@ -98,12 +102,14 @@ export const validateDuplicateLabels = (
   const sourceLanguages = new Set(sourceChanges.map(({ textKey }) => textKey));
   if (changedLanguages.size === 0 && sourceLanguages.size === 0) return;
 
-  const validationSurvey = structuredClone(localSurvey);
+  let validationSurvey = structuredClone(localSurvey);
   addValidationLanguages(validationSurvey, finalLanguages, localSurvey.workspaceId);
   if (validationSurvey.languages.length > localSurvey.languages.length) {
     addMultiLanguageLabels(validationSurvey, extractLanguageCodes(validationSurvey.languages));
   }
   applyValidationChanges(validationSurvey, translationChanges);
+  // Apply syncs carried-forward copies to their source, so a change can collide with a copy's own options.
+  validationSurvey = syncCarried(validationSurvey);
   issues.push(...duplicateLabelsFor(validationSurvey, changedLanguages));
 
   // A source edit is only applied when the user ticks its checkbox, but it can create a duplicate in
@@ -112,6 +118,7 @@ export const validateDuplicateLabels = (
   if (sourceLanguages.size === 0) return;
   const baseline = new Set(duplicateLabelsFor(validationSurvey, sourceLanguages).map(duplicateKey));
   applyValidationChanges(validationSurvey, sourceChanges);
+  validationSurvey = syncCarried(validationSurvey);
   for (const issue of duplicateLabelsFor(validationSurvey, sourceLanguages)) {
     if (baseline.has(duplicateKey(issue))) continue;
     issues.push({ ...issue, params: { ...issue.params, source: 1 } });
