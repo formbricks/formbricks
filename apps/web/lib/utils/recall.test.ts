@@ -300,6 +300,72 @@ describe("recall utility functions", () => {
       const result = recallToHeadline(headline, survey, false, "en");
       expect(result.en).toBe("This is @Inner with @outer");
     });
+
+    // ENG-7858: a recalled question whose own headline holds an incomplete token (`#recall:` with no
+    // `<id>/fallback:<x>#` tail, e.g. a token broken by one keystroke) used to spin the inner
+    // blanking loop forever. Red on main: the call never returns.
+    describe("a recalled headline that holds an incomplete token (ENG-7858)", () => {
+      const surveyWith = (recalledHeadline: string) =>
+        ({
+          id: "test-survey",
+          blocks: [
+            {
+              id: "b1",
+              elements: [
+                { id: "aaa", headline: { en: "Hi #recall:bbb/fallback:x# there" } },
+                { id: "bbb", headline: { en: recalledHeadline } },
+              ],
+            },
+          ],
+          hiddenFields: { fieldIds: [] },
+          variables: [],
+        }) as unknown as Parameters<typeof recallToHeadline>[1];
+      const headline = { en: "Hi #recall:bbb/fallback:x# there" };
+
+      test.each([
+        ["a bare token", "Name #recall:", "Hi @Name #recall: there"],
+        ["a token with no fallback tail", "Name #recall:ccc", "Hi @Name #recall:ccc there"],
+        [
+          "a token with an unclosed fallback",
+          "Name #recall:ccc/fallback:x",
+          "Hi @Name #recall:ccc/fallback:x there",
+        ],
+      ])("returns, leaving %s as typed", (_label, recalledHeadline, expected) => {
+        expect(recallToHeadline(headline, surveyWith(recalledHeadline), false, "en").en).toBe(expected);
+      });
+
+      test("blanks the complete tokens and leaves the incomplete one, with a slash too", () => {
+        const survey = surveyWith("A #recall:ccc/fallback:y# B #recall:");
+
+        expect(recallToHeadline(headline, survey, false, "en").en).toBe("Hi @A ___ B #recall: there");
+        expect(recallToHeadline(headline, survey, true, "en").en).toBe("Hi /A ___ B #recall:\\ there");
+      });
+
+      test("control: a recalled headline with a complete nested token still blanks it", () => {
+        const survey = surveyWith("Name #recall:ccc/fallback:y#");
+
+        expect(recallToHeadline(headline, survey, false, "en").en).toBe("Hi @Name ___ there");
+      });
+    });
+
+    // The recalled label goes in through `String.prototype.replace`, where a replacement string reads
+    // `$&`, `` $` `` and `$'` as patterns: a label holding one spliced the token back into the text
+    // and the outer loop met it again, forever. Red on main.
+    test.each(["$&", "Cost $& total", "a $` b", "a $' b", "$$"])(
+      "inserts a recalled headline of %s literally and returns",
+      (recalledHeadline) => {
+        const survey = {
+          id: "test-survey",
+          blocks: [{ id: "b1", elements: [{ id: "bbb", headline: { en: recalledHeadline } }] }],
+          hiddenFields: { fieldIds: [] },
+          variables: [],
+        } as unknown as Parameters<typeof recallToHeadline>[1];
+
+        const result = recallToHeadline({ en: "Hi #recall:bbb/fallback:x# there" }, survey, false, "en");
+
+        expect(result.en).toBe(`Hi @${recalledHeadline} there`);
+      }
+    );
   });
 
   describe("replaceRecallInfoWithUnderline", () => {
@@ -319,6 +385,24 @@ describe("recall utility functions", () => {
       const text = "This has no recall info";
       const result = replaceRecallInfoWithUnderline(text);
       expect(result).toBe(text);
+    });
+
+    // ENG-7858: no exit when the token never completes. Red on main: the call never returns.
+    test.each([
+      ["a bare token", "Name #recall:", "Name #recall:"],
+      ["a token with no fallback tail", "Name #recall:abc", "Name #recall:abc"],
+      [
+        "a complete token before an incomplete one",
+        "A #recall:id1/fallback:v# B #recall:",
+        "A ___ B #recall:",
+      ],
+      [
+        "an incomplete token before a complete one",
+        "A #recall: B #recall:id1/fallback:v#",
+        "A #recall: B ___",
+      ],
+    ])("returns for %s, blanking only the complete tokens", (_label, text, expected) => {
+      expect(replaceRecallInfoWithUnderline(text)).toBe(expected);
     });
   });
 
@@ -392,6 +476,30 @@ describe("recall utility functions", () => {
       expect(result).not.toBe(survey); // Should be a clone
       expect(result.blocks[0].elements[0].headline).not.toEqual(survey.blocks[0].elements[0].headline);
       expect(result.blocks[0].elements[1].headline).not.toEqual(survey.blocks[0].elements[1].headline);
+    });
+
+    // ENG-7858: the whole-survey pass the export routes run. Red on main: never returns.
+    test("returns for a survey whose recalled headline holds an incomplete token", () => {
+      const survey = {
+        blocks: [
+          {
+            id: "b1",
+            elements: [
+              { id: "aaa", headline: { en: "Hi #recall:bbb/fallback:x# there" } },
+              { id: "bbb", headline: { en: "Name #recall:" } },
+            ],
+          },
+        ],
+        hiddenFields: { fieldIds: [] },
+        variables: [],
+      } as unknown as TSurvey;
+
+      const result = replaceHeadlineRecall(survey, "en");
+
+      expect(result.blocks[0].elements.map((element) => element.headline.en)).toEqual([
+        "Hi @Name #recall: there",
+        "Name #recall:",
+      ]);
     });
   });
 

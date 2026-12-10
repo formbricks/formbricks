@@ -195,15 +195,14 @@ export const recallToHeadline = <T extends TSurvey>(
       let recallItemLabel =
         resolveRecallItemLabel(recallItemId, elements, languageCode, embeddedFields) || recallItemId;
 
-      while (recallItemLabel.includes("#recall:")) {
-        const nestedRecallInfo = extractRecallInfo(recallItemLabel);
-        if (nestedRecallInfo) {
-          recallItemLabel = recallItemLabel.replace(nestedRecallInfo, "___");
-        }
-      }
+      // An incomplete token left in the label stays as typed, as in the outer loop: nothing
+      // matches it, so the scan ends (ENG-7858).
+      recallItemLabel = replaceRecallInfoWithUnderline(recallItemLabel);
 
       const replacement = withSlash ? `/${recallItemLabel}\\` : `@${recallItemLabel}`;
-      text = text.replace(recallInfo, replacement);
+      // A replacer function, not a string: the label is author text, and `$&` in a replacement string
+      // would splice the token back in for the loop to find again (ENG-7858).
+      text = text.replace(recallInfo, () => replacement);
     }
     return text;
   };
@@ -212,14 +211,14 @@ export const recallToHeadline = <T extends TSurvey>(
   return newHeadline;
 };
 
-// Replaces recall information in a survey question's headline with an ___.
+// Replaces recall information in a survey question's headline with an ___. An incomplete token
+// (`#recall:` with no `<id>/fallback:<x>#` tail) is left as typed, and the scan ends there (ENG-7858).
 export const replaceRecallInfoWithUnderline = (label: string): string => {
   let newLabel = label;
   while (newLabel.includes("#recall:")) {
     const recallInfo = extractRecallInfo(newLabel);
-    if (recallInfo) {
-      newLabel = newLabel.replace(recallInfo, "___");
-    }
+    if (!recallInfo) break;
+    newLabel = newLabel.replace(recallInfo, "___");
   }
   return newLabel;
 };
