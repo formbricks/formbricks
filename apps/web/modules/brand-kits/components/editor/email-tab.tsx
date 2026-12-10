@@ -255,6 +255,8 @@ export const EmailTab = ({
             disableLists
             excludedToolbarItems={FOOTER_EXCLUDED_TOOLBAR_ITEMS}
             isExternalUrlsAllowed
+            // The server parses the footer as HTML again: a typed "<Acme>" must stay text, not become a tag.
+            keepEscapedText
             getText={() => email.footer ?? ""}
             setText={(html) => set("footer", toFooterDraft(html))}
             firstRender={footerFirstRender}
