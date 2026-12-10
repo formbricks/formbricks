@@ -152,8 +152,8 @@ export const LoadSegmentModal = ({
   return (
     <Dialog
       open={open}
-      onOpenChange={(open) => {
-        if (!open) {
+      onOpenChange={(isOpen) => {
+        if (!isOpen) {
           handleResetState();
         }
       }}>

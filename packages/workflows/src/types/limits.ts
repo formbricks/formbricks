@@ -27,8 +27,12 @@ export const WORKFLOW_LIMITS = {
  * in one place.
  */
 export const WORKFLOW_HTTP_RUN_LIMITS = {
-  /** Per attempt. */
-  timeoutMs: 10_000,
+  /**
+   * The one try of "Send test request" in the step's panel. A try inside a run waits
+   * `WORKFLOW_HTTP_REQUEST_TIMEOUT_MS` (30 s by default) or what the run has left (ADR 0088), so a slow
+   * target can pass in a run and time out in the test.
+   */
+  testRequestTimeoutMs: 10_000,
   /** Response bytes read; the rest is never downloaded. */
   maxResponseBytes: 1024 * 1024,
   /** Retries after the first attempt, for timeouts, network errors, 429 and 5xx. */

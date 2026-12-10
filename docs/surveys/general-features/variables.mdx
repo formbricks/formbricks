@@ -37,19 +37,19 @@ The `score` row above is a calculated field: **Calculated** as its source, `0` a
 
 - **Personalisation**: You can use variables to store user data and personalise the survey experience. For example, you can add a variable `full_name` and update it every time a user fills in their first name and last name. You can use the variable to personalise the survey experience by addressing the user with their full name.
 
-## How is it different from Hidden Fields?
+## How is it different from Passed-in Fields?
 
-Variables are different from hidden fields in the following ways:
+Variables are different from passed-in fields in the following ways:
 
 1. **Setting**: a passed-in field is filled from a URL parameter or the SDK; a calculated field can only be set at creation or updated by logic actions as the survey runs.
 
-2. **Updating**: Hidden fields cannot be set again, but the value of variables can be updated while the user fills the survey.
+2. **Updating**: Passed-in fields cannot be set again, but the value of variables can be updated while the user fills the survey.
 
 3. **Type**: a passed-in field can be text, number, true/false or a date; a calculated field is text, number, a date or true/false, the types survey logic can produce. A calculated date is set with an [expression](/surveys/general-features/set-value), such as `now()`; a calculated true/false field is set to True, False or another true/false field.
 
 ## How to use Variables
 
-1. Once you have added variables to your survey, open the [Flow tab](/surveys/general-features/flow-tab) and a rule. The list of what a condition can test has an **Embedded Data** group with your variables, between the hidden fields and the survey info.
+1. Once you have added variables to your survey, open the [Flow tab](/surveys/general-features/flow-tab) and a rule. The list of what a condition can test has an **Embedded Data** group with your variables, between the passed-in fields and the survey info.
 
 ![The If list of a rule, scrolled to the Embedded Data group with the variables fee_score, tenure_days and segment](/images/surveys/general-features/variables/variables-usage.webp)
 

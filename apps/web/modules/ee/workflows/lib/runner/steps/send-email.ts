@@ -6,12 +6,12 @@ import { type TUserLocale, ZUserLocale } from "@formbricks/types/user";
 import {
   type TWorkflowRunContext,
   type TWorkflowSendEmailActionConfig,
-  buildWorkflowSurveyLink,
+  WORKFLOW_EMAIL_MAX_SUBJECT_LENGTH,
   getIncludeEmbeddedData,
-  insertWorkflowSurveyLink,
   isLiteralEmailRecipient,
   isVariableEmailRecipient,
   renderWorkflowEmailBody,
+  renderWorkflowSubject,
   resolveWorkflowVariable,
 } from "@formbricks/workflows";
 import { normalizeEmailForComparison } from "@/lib/utils/email";
@@ -20,6 +20,7 @@ import {
   buildWorkflowEmailHtml,
   resolveResponseRecipient,
 } from "@/modules/email/lib/survey-response-email";
+import { buildWorkflowResponseLink, pickWorkflowResponseValues } from "../../response-variables";
 import type { WorkflowRunEnvironment } from "../run-environment";
 import type { WorkflowStepExecutor, WorkflowStepOutcome } from "./types";
 
@@ -130,45 +131,25 @@ const resolveRecipient = (
   return { ok: true, email: recipient.email, fromVariable: false, external: true };
 };
 
-type TResolvedSurveyLink = { ok: true; url: string | null } | { ok: false; outcome: WorkflowStepOutcome };
-
-/** The link the email carries (ENG-7117 D2), or `null` when the step links no survey. */
-const resolveSurveyLink = (
-  surveyLink: TWorkflowSendEmailActionConfig["surveyLink"],
-  context: TWorkflowRunContext,
-  environment: WorkflowRunEnvironment
-): TResolvedSurveyLink => {
-  if (!surveyLink) return { ok: true, url: null };
-  const check = environment.surveyLinkSurveys.get(surveyLink.surveyId);
-  if (check?.status !== "ok") {
-    return {
-      ok: false,
-      outcome: failedForGood(`Survey ${surveyLink.surveyId} is not a link survey in this workspace`),
-    };
-  }
-  return {
-    ok: true,
-    url: buildWorkflowSurveyLink({
-      publicDomain: environment.publicDomain,
-      surveyId: surveyLink.surveyId,
-      embeddedData: surveyLink.embeddedData,
-      acceptedKeys: check.acceptedEmbeddedDataKeys,
-      context,
-    }),
-  };
-};
-
 /** The email's HTML: rendered against the run's response when it has one, else as a fixed email. */
 const renderEmailHtml = async (
   config: TWorkflowSendEmailActionConfig,
   context: TWorkflowRunContext,
-  environment: WorkflowRunEnvironment,
-  surveyLinkUrl: string | null
+  environment: WorkflowRunEnvironment
 ): Promise<string> => {
-  // Variables go in first (HTML-escaped), then the survey link, whose URL encoding keeps any `#` in
-  // an inserted value from reading as a recall token afterwards.
-  const renderedBody = renderWorkflowEmailBody(config.body, context);
-  const body = surveyLinkUrl ? insertWorkflowSurveyLink(renderedBody, surveyLinkUrl) : renderedBody;
+  // Variables go in HTML-escaped and a Create invite link as a link (ADR 0082), before the body's
+  // HTML is cleaned. The response's link is the one built here from the app's address, never a value
+  // of the run's data, where a survey field of the same name could stand in for it.
+  const surveyResponse = environment.surveyResponse;
+  const responseLink = surveyResponse
+    ? buildWorkflowResponseLink({
+        webappUrl: environment.webappUrl,
+        workspaceId: environment.workspaceId,
+        surveyId: surveyResponse.response.surveyId,
+        responseId: surveyResponse.response.id,
+      })
+    : undefined;
+  const body = renderWorkflowEmailBody(config.body, context, { responseLink });
 
   if (!environment.surveyResponse) {
     return buildWorkflowEmailHtml({
@@ -188,16 +169,18 @@ const renderEmailHtml = async (
     logoUrl: environment.logoUrl,
     hideLogo: environment.hideLogo,
     locale: toResponseLocale(response.language),
+    workflowValues: pickWorkflowResponseValues(context.response?.data),
   });
 };
 
 /**
  * Resolves and sends one `send_email` step, Follow-Ups parity: resolves the recipient (a Variable, a
- * literal email, or a question/hidden-field id of the response), places the survey link, renders the
- * branded HTML (recall body + optional response-data blocks, or the fixed body of a run without a
- * response), and sends HTML-only through the effects port. The subject is sanitized (control chars
- * stripped) and a stable RFC `Message-ID` is recorded on both the sent header and the step output,
- * with the recipient and the survey link sent, so run detail shows who got what (ENG-7117).
+ * literal email, or a question/hidden-field id of the response), renders the branded HTML (the body
+ * with its Variables and Create invite links filled in, plus optional response-data blocks, or the
+ * fixed body of a run without a response), and sends HTML-only through the effects port. The subject
+ * has its Variables filled in as text and is sanitized (control chars stripped) and a stable RFC `Message-ID` is recorded on both the sent
+ * header and the step output, with the recipient, so run detail shows who got it (ENG-7117). No body
+ * is recorded, so no invite link is stored (ADR 0081).
  */
 export const sendEmailStepExecutor: WorkflowStepExecutor<"send_email"> = {
   hasEffects: true,
@@ -208,18 +191,15 @@ export const sendEmailStepExecutor: WorkflowStepExecutor<"send_email"> = {
     const recipient = resolveRecipient(config.to, context, environment);
     if (!recipient.ok) return recipient.outcome;
 
-    const surveyLink = resolveSurveyLink(config.surveyLink, context, environment);
-    if (!surveyLink.ok) return surveyLink.outcome;
-
-    const sentTo = {
-      recipient: recipient.email,
-      ...(surveyLink.url ? { surveyLink: surveyLink.url } : {}),
-    };
+    const sentTo = { recipient: recipient.email };
     const messageId = buildMessageId(environment.runId, node.id, config.from);
-    const subject = stripControlChars(config.subject);
+    // Variables go in as plain text (a survey answer's bare-id token stays as written).
+    const subject = stripControlChars(
+      renderWorkflowSubject(config.subject, context, WORKFLOW_EMAIL_MAX_SUBJECT_LENGTH)
+    );
 
     try {
-      const html = await renderEmailHtml(config, context, environment, surveyLink.url);
+      const html = await renderEmailHtml(config, context, environment);
 
       // No `from` — the deployment MAIL_FROM default applies, exactly like survey Follow-Ups.
       // `config.from` is only used to derive the stable Message-ID domain, never as the actual sender.

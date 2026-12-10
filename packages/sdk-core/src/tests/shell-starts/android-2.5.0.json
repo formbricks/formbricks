@@ -1,0 +1,10 @@
+{
+  "type": "start",
+  "protocol": 1,
+  "features": ["memory"],
+  "platform": "android",
+  "sdkVersion": "2.5.0",
+  "saved": null,
+  "logLevel": "error",
+  "debug": false
+}

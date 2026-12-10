@@ -2,6 +2,7 @@ import { z } from "zod";
 import { sendToPipeline } from "@/app/lib/pipelines";
 import { can } from "@/lib/authorization";
 import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/permission-action";
+import { keepCountryCode } from "@/lib/response/country";
 import { RESPONSE_ACTION_FOR_METHOD, canApiKeyReachSurveyResource } from "@/lib/survey/visibility/api-key";
 import { getWorkspaceLegacyStoragePrefixes } from "@/lib/workspace/service";
 import { formatValidationErrorsForV2Api, validateResponseData } from "@/modules/api/lib/validation";
@@ -270,7 +271,8 @@ export const PUT = (request: Request, props: { params: Promise<{ responseId: str
       const response = await updateResponseWithQuotaEvaluation(
         params.responseId,
         { workspaceId: workspaceIdResult.data.workspaceId, surveyId: existingResponse.data.surveyId },
-        body
+        // A caller-set country is kept only as a two-letter code, as the create call keeps it.
+        { ...body, meta: keepCountryCode(body.meta) ?? body.meta }
       );
 
       if (!response.ok) {

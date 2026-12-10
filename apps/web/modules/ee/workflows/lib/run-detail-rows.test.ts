@@ -49,6 +49,7 @@ const step = (overrides: Partial<TWorkflowRunStep> & Pick<TWorkflowRunStep, "ste
   error: null,
   startedAt: null,
   finishedAt: null,
+  outcomeUnknown: false,
   detail: null,
   ...overrides,
 });
@@ -68,6 +69,50 @@ const buildRun = (overrides: Partial<TWorkflowRunResource> = {}): TWorkflowRunRe
     ...overrides,
   }) as TWorkflowRunResource;
 
+describe("toRunDetailRows for a Schedule run", () => {
+  const schedulePayload = {
+    type: "schedule",
+    workspaceId: "ws",
+    scheduledAt: "2026-12-07T09:00:00+01:00",
+    date: "2026-12-07",
+    timeZone: "Europe/Berlin",
+    triggeredAt: "2026-12-07T08:00:20.000Z",
+  } as const;
+
+  test("the trigger row carries the scheduled time and date the steps read", () => {
+    const [trigger] = toRunDetailRows(
+      buildRun({ triggerType: "schedule", triggerPayload: schedulePayload }),
+      definition
+    );
+    expect(trigger).toMatchObject({
+      kind: "trigger",
+      payload: null,
+      schedule: { scheduledAt: "2026-12-07T09:00:00+01:00", date: "2026-12-07", timeZone: "Europe/Berlin" },
+    });
+  });
+
+  test("a skipped firing has no rows: no trigger fired a run and no step ran", () => {
+    expect(
+      toRunDetailRows(
+        buildRun({
+          status: "skipped",
+          triggerType: "schedule",
+          triggerPayload: {
+            ...schedulePayload,
+            skip: {
+              reason: "previous_run_unfinished",
+              count: 1,
+              firstScheduledAt: schedulePayload.scheduledAt,
+              lastScheduledAt: schedulePayload.scheduledAt,
+            },
+          },
+        }),
+        definition
+      )
+    ).toEqual([]);
+  });
+});
+
 describe("toRunDetailRows", () => {
   test("starts with the trigger and its payload, then the steps in order, numbered from 2", () => {
     const rows = toRunDetailRows(
@@ -81,7 +126,7 @@ describe("toRunDetailRows", () => {
           }),
           step({
             stepId: "email",
-            detail: { kind: "send_email", recipient: null, subject: null, surveyLink: null },
+            detail: { kind: "send_email", recipient: null, subject: null },
           }),
         ],
       }),
@@ -247,7 +292,7 @@ describe("toRunDetailRows", () => {
     expect(onGold).toMatchObject({ switchBranch: { isDefault: false, name: "Gold", number: 1 } });
   });
 
-  test("a sent email shows its recipient, subject and survey link", () => {
+  test("a sent email shows its recipient and subject", () => {
     const [, email] = toRunDetailRows(
       buildRun({
         steps: [
@@ -257,7 +302,6 @@ describe("toRunDetailRows", () => {
               kind: "send_email",
               recipient: "lena@example.com",
               subject: "How was your call?",
-              surveyLink: "https://app.example/s/abc?agent_id=A-42",
             },
           }),
         ],
@@ -270,7 +314,6 @@ describe("toRunDetailRows", () => {
       badge: "succeeded",
       recipient: "lena@example.com",
       subject: "How was your call?",
-      surveyLink: "https://app.example/s/abc?agent_id=A-42",
     });
   });
 
@@ -289,6 +332,38 @@ describe("toRunDetailRows", () => {
 
     expect(rows.slice(1).map((row) => badgeOf(row))).toEqual(["would_send", "would_call", "failed"]);
     expect(rows[3]).toMatchObject({ error: "No recipient" });
+  });
+
+  test("a Create invite step shows what it filled in and its link as kept, masked; a Test run's reads 'would create'", () => {
+    const detail = {
+      kind: "create_invite" as const,
+      surveyId: "srv_1",
+      inviteId: "inv_1",
+      created: false,
+      contactId: null,
+      externalReference: "apt_58213",
+      expiresAt: null,
+      link: "https://surveys.example.com/i/••••••?lang=de",
+      embeddedData: { branch: "Munich Central" },
+    };
+    const [, invite] = toRunDetailRows(
+      buildRun({ steps: [step({ stepId: "invite", stepType: "create_invite", detail })] }),
+      definition
+    );
+    expect(invite).toMatchObject({
+      kind: "create_invite",
+      badge: "succeeded",
+      inviteId: "inv_1",
+      created: false,
+      link: "https://surveys.example.com/i/••••••?lang=de",
+      embeddedData: [["branch", "Munich Central"]],
+    });
+
+    const [, testRun] = toRunDetailRows(
+      buildRun({ isDryRun: true, steps: [step({ stepId: "invite", stepType: "create_invite", detail })] }),
+      definition
+    );
+    expect(badgeOf(testRun)).toBe("would_create");
   });
 
   test("an HTTP request shows the request as sent, secret header values as recorded, and the response", () => {
@@ -431,6 +506,23 @@ describe("toRunDetailRows", () => {
     expect(trigger).toMatchObject({ kind: "trigger", triggerType: "response.completed", payload: null });
   });
 
+  test("a step that was in progress when the run was interrupted reads 'Outcome unknown' with what may have happened", () => {
+    const message =
+      "This step was in progress when the run was interrupted. The email may or may not have been sent, and the step is never run again.";
+    const rows = toRunDetailRows(
+      buildRun({
+        steps: [
+          step({ stepId: "email", status: "skipped", outcomeUnknown: true, error: message }),
+          step({ stepId: "http", stepType: "http_request", status: "skipped" }),
+        ],
+      }),
+      definition
+    );
+
+    expect(rows.slice(1).map((row) => badgeOf(row))).toEqual(["outcome_unknown", "skipped"]);
+    expect(rows[1]).toMatchObject({ error: message });
+  });
+
   test("a step type without a detail is shown with its status only", () => {
     const [, other] = toRunDetailRows(
       buildRun({ steps: [step({ stepId: "x", stepType: "future_step", status: "skipped" })] }),
@@ -507,7 +599,7 @@ describe("a run whose details were deleted", () => {
 
   test("shows only the trigger, without a payload, instead of its steps", () => {
     expect(toRunDetailRows(deleted, definition)).toEqual([
-      { kind: "trigger", position: 1, stepId: null, triggerType: "webhook", payload: null },
+      { kind: "trigger", position: 1, stepId: null, triggerType: "webhook", payload: null, schedule: null },
     ]);
   });
 

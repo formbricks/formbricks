@@ -79,7 +79,9 @@ export const TemplateTags = ({ template, selectedFilter }: TemplateTagsProps) =>
     (industries: TWorkspaceConfigIndustry[] | undefined): string | undefined => {
       // if user selects an industry e.g. eCommerce than the tag should not say "Multiple industries" anymore but "E-Commerce".
       if (selectedFilter[1] !== null) {
-        const industry = getIndustryMapping(t).find((industry) => industry.value === selectedFilter[1]);
+        const industry = getIndustryMapping(t).find(
+          (industryOption) => industryOption.value === selectedFilter[1]
+        );
         if (industry) return industry.label;
       }
       if (!industries || industries.length === 0) return undefined;

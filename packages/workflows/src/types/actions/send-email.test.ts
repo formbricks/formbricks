@@ -1,13 +1,14 @@
 import { describe, expect, test } from "vitest";
-import { ZWorkflowDefinition, ZWorkflowDefinitionInput, ZWorkflowExecutableDefinition } from "../document";
 import {
-  type TWorkflowSendEmailActionConfig,
-  WORKFLOW_SURVEY_LINK_TOKEN,
-  ZWorkflowSendEmailActionConfig,
-} from "./send-email";
+  ZWorkflowDefinitionInput,
+  ZWorkflowDefinitionInputStrict,
+  ZWorkflowEnableDefinition,
+  ZWorkflowExecutableDefinition,
+} from "../document";
+import { type TWorkflowSendEmailActionConfig, ZWorkflowSendEmailActionConfig } from "./send-email";
 
 const surveyId = "cm9zr4mps000008l8btfy1vtz";
-const linkSurveyId = "cm9zr4q7i000108l84gozfggr";
+const inviteSurveyId = "cm9zr4q7i000108l84gozfggr";
 
 const baseConfig: TWorkflowSendEmailActionConfig = {
   from: "noreply@example.com",
@@ -53,6 +54,26 @@ describe("send_email recipient", () => {
   });
 });
 
+describe("a Response completed email", () => {
+  test("may put the response's link behind a text", () => {
+    expect(
+      executableIssues({
+        ...baseConfig,
+        body: '<p><a href="#recall:response.responseLink/fallback:#">Open the response</a></p>',
+      })
+    ).toEqual([]);
+  });
+
+  test("may insert Variables in its subject, each one the email can see", () => {
+    expect(
+      executableIssues({ ...baseConfig, subject: "Feedback #recall:response.responseId/fallback:#" })
+    ).toEqual([]);
+    expect(
+      executableIssues({ ...baseConfig, subject: "Order #recall:payload.order/fallback:#" })
+    ).toHaveLength(1);
+  });
+});
+
 describe("Embedded Data option names", () => {
   test("accepts includeEmbeddedData and the deprecated includeVariables, stored as written", () => {
     expect(ZWorkflowSendEmailActionConfig.parse({ ...baseConfig, includeEmbeddedData: true })).toMatchObject({
@@ -71,64 +92,6 @@ describe("Embedded Data option names", () => {
     });
     expect(result.success).toBe(false);
     expect(result.error?.issues[0]?.message).toMatch(/includeEmbeddedData.*includeVariables|not both/i);
-  });
-});
-
-describe("survey link", () => {
-  test("refuses an Embedded Data key twice", () => {
-    expect(
-      ZWorkflowSendEmailActionConfig.safeParse({
-        ...baseConfig,
-        surveyLink: {
-          surveyId: linkSurveyId,
-          embeddedData: [
-            { key: "agent_id", value: "a" },
-            { key: "Agent_Id", value: "b" },
-          ],
-        },
-      }).success
-    ).toBe(false);
-  });
-
-  test("a draft may hold the link token without a survey, but Enable refuses it", () => {
-    const config = { ...baseConfig, body: `<p>${WORKFLOW_SURVEY_LINK_TOKEN}</p>` };
-    expect(ZWorkflowDefinition.safeParse(definitionWith(config)).success).toBe(true);
-    expect(executableIssues(config).join(" ")).toMatch(/survey link/i);
-  });
-
-  test("Enable refuses a survey link the body never places", () => {
-    expect(
-      executableIssues({
-        ...baseConfig,
-        surveyLink: { surveyId: linkSurveyId, embeddedData: [] },
-      }).join(" ")
-    ).toMatch(new RegExp(WORKFLOW_SURVEY_LINK_TOKEN));
-  });
-
-  test("Enable checks the Variables in Embedded Data values", () => {
-    expect(
-      executableIssues({
-        ...baseConfig,
-        body: `<p>${WORKFLOW_SURVEY_LINK_TOKEN}</p>`,
-        surveyLink: {
-          surveyId: linkSurveyId,
-          embeddedData: [{ key: "agent_id", value: "#recall:steps.nope.body.id/fallback:#" }],
-        },
-      }).join(" ")
-    ).toMatch(/never runs before this step/);
-  });
-
-  test("a placed survey link with valid Embedded Data is executable", () => {
-    expect(
-      executableIssues({
-        ...baseConfig,
-        body: `<p>Tell us: ${WORKFLOW_SURVEY_LINK_TOKEN}</p>`,
-        surveyLink: {
-          surveyId: linkSurveyId,
-          embeddedData: [{ key: "q1_answer", value: "#recall:response.q1/fallback:none#" }],
-        },
-      })
-    ).toEqual([]);
   });
 });
 
@@ -169,52 +132,6 @@ describe("fixed body for a Variable recipient", () => {
     ).toMatch(/attachResponseData/);
   });
 
-  test("a fixed body with a survey link carrying Variables is executable", () => {
-    expect(
-      executableIssues({
-        ...baseConfig,
-        to: variableRecipient,
-        body: `<p>Thanks for calling. ${WORKFLOW_SURVEY_LINK_TOKEN}</p>`,
-        surveyLink: {
-          surveyId: linkSurveyId,
-          embeddedData: [{ key: "call_id", value: "#recall:response.q1/fallback:#" }],
-        },
-      })
-    ).toEqual([]);
-  });
-
-  test("Enable refuses a step's output in the survey link's Embedded Data", () => {
-    // trigger → first (an email) → email: the second email's link would carry the first step's output
-    // to an address the caller picked.
-    const definition = {
-      ...definitionWith({}),
-      nodes: [
-        { id: "first", type: "action", actionType: "send_email", config: baseConfig },
-        {
-          id: "email",
-          type: "action",
-          actionType: "send_email",
-          config: {
-            ...baseConfig,
-            to: variableRecipient,
-            body: `<p>Thanks for calling. ${WORKFLOW_SURVEY_LINK_TOKEN}</p>`,
-            surveyLink: {
-              surveyId: linkSurveyId,
-              embeddedData: [{ key: "crm", value: "#recall:steps.first.status/fallback:#" }],
-            },
-          },
-        },
-      ],
-      edges: [
-        { id: "trigger-first", source: "trigger", target: "first" },
-        { id: "first-email", source: "first", target: "email" },
-      ],
-    };
-    const result = ZWorkflowExecutableDefinition.safeParse(definition);
-    const messages = result.success ? [] : result.error.issues.map((issue) => issue.message);
-    expect(messages.join(" ")).toMatch(/may not insert a step's output/);
-  });
-
   test("a literal recipient may still use Variables in the body", () => {
     expect(
       executableIssues({ ...baseConfig, body: "<p>Hi #recall:response.name/fallback:there#</p>" })
@@ -226,11 +143,7 @@ describe("fixed body for a Variable recipient", () => {
       ...definitionWith({
         ...baseConfig,
         to: { type: "variable", ref: "payload.customer.email" },
-        body: `<p>Thanks for calling. ${WORKFLOW_SURVEY_LINK_TOKEN}</p>`,
-        surveyLink: {
-          surveyId: linkSurveyId,
-          embeddedData: [{ key: "call_id", value: "#recall:payload.call.id/fallback:#" }],
-        },
+        body: "<p>Thanks for calling.</p>",
       }),
       trigger: { id: "trigger", type: "trigger", triggerType: "webhook", config: {} },
     };
@@ -241,5 +154,193 @@ describe("fixed body for a Variable recipient", () => {
     expect(
       executableIssues({ ...baseConfig, to: { type: "variable", ref: "payload.customer.email" } }).join(" ")
     ).toMatch(/does not provide/);
+  });
+});
+
+describe("the Survey link chip is gone", () => {
+  test("a definition that still sends surveyLink is refused for the unknown key", () => {
+    expect(ZWorkflowSendEmailActionConfig.shape).not.toHaveProperty("surveyLink");
+    const result = ZWorkflowDefinitionInputStrict.safeParse(
+      definitionWith({ ...baseConfig, surveyLink: { surveyId: inviteSurveyId, embeddedData: [] } })
+    );
+    expect(result.error?.issues.map((issue) => [issue.code, issue.path.join(".")])).toEqual([
+      ["unrecognized_keys", "nodes.0.config"],
+    ]);
+  });
+});
+
+/** Webhook trigger → steps in `order` (invite, http, email by default), each feeding the next. */
+const inviteDefinition = ({
+  email,
+  linkParameters = [{ key: "lang", value: "#recall:payload.customer.language/fallback:#" }],
+  order = ["invite", "http", "email"],
+}: {
+  email: Record<string, unknown>;
+  linkParameters?: { key: string; value: string }[];
+  order?: string[];
+}) => {
+  const nodes: Record<string, unknown> = {
+    invite: {
+      id: "invite",
+      type: "action",
+      actionType: "create_invite",
+      config: {
+        surveyId: inviteSurveyId,
+        embeddedData: [],
+        contact: null,
+        onContactNotFound: "reject",
+        externalReference: "",
+        expiry: { type: "never" },
+        linkParameters,
+      },
+    },
+    http: {
+      id: "http",
+      type: "action",
+      actionType: "http_request",
+      config: {
+        method: "GET",
+        url: "https://api.example.com/customer",
+        queryParameters: [],
+        headers: [],
+        body: "",
+        responseMode: "wait",
+        continueOnError: false,
+      },
+    },
+    email: { id: "email", type: "action", actionType: "send_email", config: { ...baseConfig, ...email } },
+  };
+  const ids = ["trigger", ...order];
+  return {
+    schemaVersion: 1,
+    trigger: { id: "trigger", type: "trigger", triggerType: "webhook", config: {} },
+    nodes: order.map((id) => nodes[id]),
+    edges: ids.slice(1).map((id, index) => ({ id: `e${index}`, source: ids[index], target: id })),
+    entryNodeId: "trigger",
+  };
+};
+
+const enableIssues = (definition: unknown): { message: string; path: string }[] => {
+  const result = ZWorkflowEnableDefinition.safeParse(definition);
+  return result.success
+    ? []
+    : result.error.issues.map((issue) => ({ message: issue.message, path: issue.path.join(".") }));
+};
+const enableMessages = (definition: unknown): string[] =>
+  enableIssues(definition).map((problem) => problem.message);
+
+const payloadRecipient = { type: "variable", ref: "payload.customer.email" };
+const linkToken = "#recall:steps.invite.surveyInviteLink/fallback:#";
+
+describe("an invite link as a link's target", () => {
+  test("a link whose target is an earlier Create invite step's link is accepted", () => {
+    expect(
+      enableIssues(
+        inviteDefinition({ email: { body: `<p><a href="${linkToken}">Start the survey</a></p>` } })
+      )
+    ).toEqual([]);
+  });
+
+  test("an ordinary web link stays accepted", () => {
+    expect(
+      enableIssues(
+        inviteDefinition({ email: { body: '<p><a href="https://example.com/help">Help</a></p>' } })
+      )
+    ).toEqual([]);
+  });
+
+  test("another Variable as a link's target is refused", () => {
+    const problems = enableIssues(
+      inviteDefinition({ email: { body: '<p><a href="#recall:payload.redirect/fallback:#">Open</a></p>' } })
+    );
+    expect(problems.map((problem) => problem.path)).toEqual(["nodes.2.config.body"]);
+    expect(problems[0].message).toMatch(/only a Create survey invite step's link or the response's link/i);
+  });
+
+  test("a step output that is not an invite link, or a survey answer, is refused as a target", () => {
+    for (const target of ["#recall:steps.http.status/fallback:#", "#recall:q1/fallback:#"]) {
+      expect(
+        enableMessages(inviteDefinition({ email: { body: `<p><a href='${target}'>x</a></p>` } }))
+      ).toEqual([expect.stringMatching(/only a Create survey invite step's link or the response's link/i)]);
+    }
+  });
+
+  test("a target with anything around the Variable is refused", () => {
+    for (const href of [`https://example.com/?next=${linkToken}`, `${linkToken}&lang=de`]) {
+      expect(
+        enableMessages(inviteDefinition({ email: { body: `<p><a href="${href}">Start</a></p>` } }))
+      ).toEqual([expect.stringMatching(/nothing before or after/i)]);
+    }
+  });
+
+  test("a target naming a step that doesn't exist, or one that runs after the email, is refused", () => {
+    expect(
+      enableMessages(
+        inviteDefinition({
+          email: { body: '<p><a href="#recall:steps.gone.surveyInviteLink/fallback:#">x</a></p>' },
+        })
+      )
+    ).toEqual([expect.stringMatching(/never runs before this step/)]);
+
+    expect(
+      enableMessages(
+        inviteDefinition({
+          email: { body: `<p><a href="${linkToken}">Start</a></p>` },
+          order: ["email", "http", "invite"],
+        })
+      )
+    ).toEqual([expect.stringMatching(/never runs before this step/)]);
+  });
+});
+
+describe("a fixed email may insert an invite link, and nothing else", () => {
+  test("the link inserted with @ or behind a text is accepted in a fixed email", () => {
+    expect(
+      enableIssues(
+        inviteDefinition({
+          email: {
+            to: payloadRecipient,
+            body: `<p>Your survey: ${linkToken}</p><p><a href="${linkToken}">Start the survey</a></p>`,
+          },
+        })
+      )
+    ).toEqual([]);
+  });
+
+  test("any other Variable in a fixed email's body is refused", () => {
+    const problems = enableIssues(
+      inviteDefinition({
+        email: { to: payloadRecipient, body: `<p>Hi #recall:payload.name/fallback:# ${linkToken}</p>` },
+      })
+    );
+    expect(problems.map((problem) => problem.path)).toEqual(["nodes.2.config.body"]);
+    expect(problems[0].message).toMatch(/may insert a Create invite link and nothing else/);
+  });
+
+  test("a step's output in the invite's link parameters is refused, on the Create invite step", () => {
+    const problems = enableIssues(
+      inviteDefinition({
+        email: { to: payloadRecipient, body: `<p>${linkToken}</p>` },
+        linkParameters: [
+          { key: "lang", value: "#recall:payload.customer.language/fallback:#" },
+          { key: "source", value: "crm-#recall:steps.http.body.source/fallback:#" },
+        ],
+        order: ["http", "invite", "email"],
+      })
+    );
+    expect(problems.map((problem) => problem.path)).toEqual(["nodes.1.config.linkParameters.1.value"]);
+    expect(problems[0].message).toMatch(/fixed email.*no step's output/i);
+  });
+
+  test("the same parameters are fine when the link goes into an email to a fixed address", () => {
+    expect(
+      enableIssues(
+        inviteDefinition({
+          email: { body: `<p>${linkToken}</p>` },
+          linkParameters: [{ key: "source", value: "#recall:steps.http.body.source/fallback:#" }],
+          order: ["http", "invite", "email"],
+        })
+      )
+    ).toEqual([]);
   });
 });

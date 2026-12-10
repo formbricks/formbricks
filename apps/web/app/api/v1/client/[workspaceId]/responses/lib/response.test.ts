@@ -78,6 +78,8 @@ vi.mock("@/modules/ee/quotas/lib/evaluation-service", () => ({
   loadQuotaEvaluationContext: vi.fn(),
 }));
 
+vi.mock("@/modules/survey-invites/lib/link", () => ({ recordSurveyInviteCompletion: vi.fn() }));
+
 const workspaceId = "test-workspace-id";
 const surveyId = "test-survey-id";
 const organizationId = "test-organization-id";

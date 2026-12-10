@@ -247,9 +247,9 @@ export const ShareSurveyModal = ({
   const isActiveTabDisabled = linkTabs.find((tab) => tab.id === activeId)?.disabled ?? false;
   const visibleActiveId = isActiveTabDisabled ? getDefaultActiveId() : activeId;
 
-  const handleOpenChange = (open: boolean) => {
-    setOpen(open);
-    if (!open) {
+  const handleOpenChange = (isOpen: boolean) => {
+    setOpen(isOpen);
+    if (!isOpen) {
       setShowView("start");
       setActiveId(getDefaultActiveId());
     }
