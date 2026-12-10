@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { EyeIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { TWorkflowSendEmailActionConfig } from "@formbricks/workflows";
+import { type TWorkflowSendEmailActionConfig, WORKFLOW_EMAIL_PREVIEW_LIMITS } from "@formbricks/workflows";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import {
@@ -19,9 +19,8 @@ import { EmailPreviewFrame } from "@/modules/ui/components/email-preview-frame";
 
 /** The pause after the last edit before the Preview renders again (the spec's ~300 ms). */
 const PREVIEW_DEBOUNCE_MS = 300;
-// The Preview endpoint's caps on the names the editor sends (`ZWorkflowEmailPreviewInput`).
-const MAX_PREVIEW_LABELS = 500;
-const MAX_PREVIEW_LABEL_LENGTH = 200;
+// The Preview endpoint's caps on the names the editor sends, which it answers 400 over.
+const { maxLabels, maxLabelLength } = WORKFLOW_EMAIL_PREVIEW_LIMITS;
 
 interface WorkflowEmailPreviewDialogProps {
   open: boolean;
@@ -106,8 +105,8 @@ export const WorkflowEmailPreviewButton = ({
       body,
       ...(brandKitId ? { brandKitId } : {}),
       labels: (recallSource?.getRecallItems(`${subject} ${body}`) ?? [])
-        .slice(0, MAX_PREVIEW_LABELS)
-        .map(({ id, label }) => ({ id, label: label.slice(0, MAX_PREVIEW_LABEL_LENGTH) })),
+        .slice(0, maxLabels)
+        .map(({ id, label }) => ({ id, label: label.slice(0, maxLabelLength) })),
     }),
     [subject, body, brandKitId, recallSource]
   );
