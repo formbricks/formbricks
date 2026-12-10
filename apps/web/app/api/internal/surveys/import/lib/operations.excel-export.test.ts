@@ -244,7 +244,7 @@ describe("streamSurveyImport: an Excel export of a survey the user may update", 
 });
 
 describe("streamSurveyImport: a translations workbook", () => {
-  test("is refused with a message pointing at the Languages card, before the AI gate", async () => {
+  test("is refused with a message pointing at the Language tab, before the AI gate", async () => {
     const bytes = writeTranslationsWorkbook({ survey: SURVEY, t, locale: "en-US" });
 
     const response = await importFile(sheetFile(bytes, "translations.xlsx"));
@@ -252,7 +252,7 @@ describe("streamSurveyImport: a translations workbook", () => {
     expect(response.status).toBe(422);
     await expect(response.json()).resolves.toMatchObject({
       code: "translations_workbook_elsewhere",
-      detail: "This is a translations file. Use the Languages card in the survey editor to apply it.",
+      detail: "This is a translations file. Upload it from the survey editor's Language tab.",
     });
     expect(mocks.assertOrganizationAIConfigured).not.toHaveBeenCalled();
     expect(mocks.findUpdatableSurvey).not.toHaveBeenCalled();

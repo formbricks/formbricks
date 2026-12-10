@@ -5822,7 +5822,7 @@
           "too_complex": "Den här filen är för stor eller för komplex för att importeras. Dela upp enkäten i mindre delar och försök igen.",
           "too_large_for_ai": "Den här enkäten är för stor för att Formbricks AI ska kunna importera den på en gång. Importera den med Claude eller ChatGPT via MCP i stället.",
           "too_many_questions": "Den här enkäten har fler än 200 frågor, vilket är fler än en import kan bygga. Importera den med Claude eller ChatGPT via MCP i stället.",
-          "translations_workbook": "Det här är en översättningsfil. Använd kortet Språk i enkätredigeraren för att tillämpa den.",
+          "translations_workbook": "Det här är en översättningsfil. Ladda upp den från fliken Språk i enkätredigeraren.",
           "unreadable": "Den här filen kunde inte läsas. Exportera den igen och försök en gång till.",
           "wrong_extension": "Välj en Formbricks-fil (.json), en Qualtrics-export (.qsf) eller ett frågeformulär i Word (.docx), Excel (.xlsx), CSV (.csv) eller Markdown (.md)."
         },
@@ -6410,7 +6410,7 @@
             "not_xlsx": "Endast .xlsx-filer kan laddas upp som översättningsfiler.",
             "other_survey": "Den här översättningsfilen exporterades från en annan enkät.",
             "survey_export": "Det här är en enkät exporterad till Excel, inte en översättningsfil.",
-            "too_large": "Filens celler innehåller mer text än en enkät kan rymma. Exportera enkäten igen och använd den filen.",
+            "too_large": "Filens celler innehåller mer text än vad en enkät kan rymma. Korta ner de längsta texterna eller ladda ner översättningsfilen igen.",
             "unreadable": "Det gick inte att läsa filen som en Excel-arbetsbok.",
             "upload_running": "Du har redan en uppladdning som pågår. Vänta tills den är klar och försök sedan igen."
           },

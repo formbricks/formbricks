@@ -5822,7 +5822,7 @@
           "too_complex": "Este arquivo é grande ou complexo demais para ser importado. Divida a pesquisa em pesquisas menores e tente novamente.",
           "too_large_for_ai": "Esta pesquisa é grande demais para a Formbricks AI importar de uma só vez. Importe-a com o Claude ou o ChatGPT por meio do MCP.",
           "too_many_questions": "Esta pesquisa tem mais de 200 perguntas, mais do que uma importação consegue criar. Importe-a com o Claude ou o ChatGPT por meio do MCP.",
-          "translations_workbook": "Este é um arquivo de traduções. Use o cartão Idiomas no editor de pesquisas para aplicá-lo.",
+          "translations_workbook": "Este é um arquivo de traduções. Envie-o pela aba Idioma do editor de pesquisas.",
           "unreadable": "Não foi possível ler este arquivo. Exporte-o novamente e tente mais uma vez.",
           "wrong_extension": "Escolha um arquivo do Formbricks (.json), uma exportação do Qualtrics (.qsf) ou uma pesquisa em Word (.docx), Excel (.xlsx), CSV (.csv) ou Markdown (.md)."
         },
@@ -6410,7 +6410,7 @@
             "not_xlsx": "O upload de traduções aceita apenas arquivos .xlsx.",
             "other_survey": "Este arquivo de traduções foi exportado de outra pesquisa.",
             "survey_export": "Este é um arquivo de pesquisa exportado para Excel, não um arquivo de traduções.",
-            "too_large": "As células do arquivo contêm mais texto do que uma pesquisa pode comportar. Exporte a pesquisa novamente e use esse arquivo.",
+            "too_large": "As células do arquivo contêm mais texto do que uma pesquisa comporta. Encurte os textos mais longos ou baixe o arquivo de traduções novamente.",
             "unreadable": "Não foi possível ler o arquivo como uma pasta de trabalho do Excel.",
             "upload_running": "Você já tem um upload em andamento. Aguarde a conclusão e tente novamente."
           },

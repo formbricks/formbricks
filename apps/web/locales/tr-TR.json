@@ -5822,7 +5822,7 @@
           "too_complex": "Bu dosya içe aktarılamayacak kadar büyük veya karmaşık. Anketi daha küçük anketlere bölüp tekrar dene.",
           "too_large_for_ai": "Bu anket, Formbricks AI'ın tek seferde içe aktarması için çok büyük. Bunun yerine MCP üzerinden Claude ya da ChatGPT ile içe aktar.",
           "too_many_questions": "Bu ankette 200'den fazla soru var; bu, tek bir içe aktarmanın oluşturabileceğinden fazla. Bunun yerine MCP üzerinden Claude veya ChatGPT ile içe aktar.",
-          "translations_workbook": "Bu bir çeviri dosyası. Dosyayı uygulamak için anket düzenleyicisindeki Diller kartını kullan.",
+          "translations_workbook": "Bu bir çeviri dosyası. Dosyayı anket düzenleyicisinin Dil sekmesinden yükle.",
           "unreadable": "Bu dosya okunamadı. Tekrar dışa aktar ve bir kez daha dene.",
           "wrong_extension": "Bir Formbricks dosyası (.json), bir Qualtrics dışa aktarımı (.qsf) ya da Word (.docx), Excel (.xlsx), CSV (.csv) veya Markdown (.md) formatında bir anket formu seç."
         },
@@ -6410,7 +6410,7 @@
             "not_xlsx": "Çeviri yükleme özelliği yalnızca .xlsx dosyalarını okuyabilir.",
             "other_survey": "Bu çeviri dosyası başka bir anketten dışa aktarılmış.",
             "survey_export": "Bu, bir çeviri dosyası değil, Excel biçiminde dışa aktarılmış bir anket.",
-            "too_large": "Dosyanın hücreleri, bir anketin alabileceğinden daha fazla metin içeriyor. Anketi tekrar dışa aktar ve o dosyayı kullan.",
+            "too_large": "Dosyadaki hücreler, bir anketin alabileceğinden daha fazla metin içeriyor. En uzun metinleri kısalt veya çeviri dosyasını yeniden indir.",
             "unreadable": "Dosya bir Excel çalışma kitabı olarak okunamadı.",
             "upload_running": "Zaten devam eden bir yüklemen var. Tamamlanmasını bekle, sonra tekrar dene."
           },

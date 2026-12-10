@@ -5622,7 +5622,7 @@ checksums:
     workspace/surveys/import/errors/too_complex: 2b316d4c04fd3331c8f6b0ca1aabb7d8
     workspace/surveys/import/errors/too_large_for_ai: 0bccd395bf4c35ef21c2d32f163c7b90
     workspace/surveys/import/errors/too_many_questions: 2b3a9711584f778f5dc8442d1163dc2d
-    workspace/surveys/import/errors/translations_workbook: d8b90f14fdeceaf68f48b37dda176af1
+    workspace/surveys/import/errors/translations_workbook: da0d987ecf09b00d3c9bca650a4c607f
     workspace/surveys/import/errors/unreadable: 9f36969ffb0d34e8aa091d75e2b9ab61
     workspace/surveys/import/errors/wrong_extension: c216845c1fd2e71a76a892925438d69b
     workspace/surveys/import/facts/blocks: 0f577d8577c21b39dd3fac7a4f28aa5f
@@ -6157,7 +6157,7 @@ checksums:
     workspace/surveys/translations/import/errors/not_xlsx: 2517118d898a101bd70ad11db3312c99
     workspace/surveys/translations/import/errors/other_survey: a35ed438a7db62d139b2c69c72a03f71
     workspace/surveys/translations/import/errors/survey_export: d406f503c16d83b978b1dba64cd7cd1b
-    workspace/surveys/translations/import/errors/too_large: 98572a19725c93b2e3ce45fa8483f1b2
+    workspace/surveys/translations/import/errors/too_large: 00060f0ef4843d9df28c9b6b1701ce07
     workspace/surveys/translations/import/errors/unreadable: 6ba369f49c0dc80e0af788659897b789
     workspace/surveys/translations/import/errors/upload_running: 0b51d980bc94ce652296105791525748
     workspace/surveys/translations/import/flagged_more: b1b9a9b44bd54fb18e692d914d700f13

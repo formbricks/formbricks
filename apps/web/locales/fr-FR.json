@@ -5822,7 +5822,7 @@
           "too_complex": "Ce fichier est trop volumineux ou trop complexe pour être importé. Divisez l'enquête en plusieurs enquêtes plus petites, puis réessayez.",
           "too_large_for_ai": "Cette enquête est trop volumineuse pour que Formbricks AI l'importe en une seule fois. Importe-la plutôt avec Claude ou ChatGPT via MCP.",
           "too_many_questions": "Cette enquête compte plus de 200 questions, soit plus que ce qu’un seul import peut créer. Importe-la plutôt avec Claude ou ChatGPT via MCP.",
-          "translations_workbook": "Ceci est un fichier de traductions. Utilise la carte Langues dans l’éditeur d’enquête pour l’appliquer.",
+          "translations_workbook": "C’est un fichier de traduction. Importe-le depuis l’onglet Langue de l’éditeur de questionnaire.",
           "unreadable": "Ce fichier n’a pas pu être lu. Exporte-le à nouveau et réessaie.",
           "wrong_extension": "Choisis un fichier Formbricks (.json), un export Qualtrics (.qsf) ou un questionnaire Word (.docx), Excel (.xlsx), CSV (.csv) ou Markdown (.md)."
         },
@@ -6410,7 +6410,7 @@
             "not_xlsx": "Seuls les fichiers .xlsx peuvent être importés pour les traductions.",
             "other_survey": "Ce fichier de traductions a été exporté depuis une autre enquête.",
             "survey_export": "Il s’agit d’un export Excel d’une enquête, et non d’un fichier de traductions.",
-            "too_large": "Les cellules du fichier contiennent plus de texte qu’une enquête ne peut en contenir. Exporte à nouveau l’enquête et utilise ce fichier.",
+            "too_large": "Les cellules du fichier contiennent plus de texte qu’un questionnaire ne peut en contenir. Raccourcis les textes les plus longs ou télécharge à nouveau le fichier de traduction.",
             "unreadable": "Le fichier n’a pas pu être lu comme un classeur Excel.",
             "upload_running": "Tu as déjà un import en cours. Attends qu’il soit terminé, puis réessaie."
           },

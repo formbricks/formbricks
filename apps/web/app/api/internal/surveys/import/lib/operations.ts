@@ -278,7 +278,7 @@ const streamSpreadsheetImport = async ({
   if (translations?.status === "read" || (translations?.status === "invalid" && translations.recognized)) {
     return problemUnprocessableContent(
       lane.requestId,
-      "This is a translations file. Use the Languages card in the survey editor to apply it.",
+      "This is a translations file. Upload it from the survey editor's Language tab.",
       { instance: lane.instance, code: "translations_workbook_elsewhere" }
     );
   }

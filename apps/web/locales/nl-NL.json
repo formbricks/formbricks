@@ -5822,7 +5822,7 @@
           "too_complex": "Dit bestand is te groot of te complex om te importeren. Splits de enquête op in kleinere enquêtes en probeer het opnieuw.",
           "too_large_for_ai": "Deze enquête is te groot om in één keer met Formbricks AI te importeren. Importeer hem in plaats daarvan met Claude of ChatGPT via MCP.",
           "too_many_questions": "Deze enquête bevat meer dan 200 vragen, meer dan één import kan aanmaken. Importeer hem in plaats daarvan met Claude of ChatGPT via MCP.",
-          "translations_workbook": "Dit is een vertaalbestand. Gebruik de kaart Talen in de enquête-editor om het toe te passen.",
+          "translations_workbook": "Dit is een vertaalbestand. Upload het via het tabblad Taal in de enquête-editor.",
           "unreadable": "Dit bestand kon niet worden gelezen. Exporteer het opnieuw en probeer het nog een keer.",
           "wrong_extension": "Kies een Formbricks-bestand (.json), een Qualtrics-export (.qsf) of een vragenlijst in Word (.docx), Excel (.xlsx), CSV (.csv) of Markdown (.md)."
         },
@@ -6410,7 +6410,7 @@
             "not_xlsx": "Je kunt alleen .xlsx-bestanden uploaden voor vertalingen.",
             "other_survey": "Dit vertaalbestand is geëxporteerd vanuit een andere enquête.",
             "survey_export": "Dit is een Excel-export van een enquête, geen vertaalbestand.",
-            "too_large": "De cellen in het bestand bevatten meer tekst dan een enquête kan bevatten. Exporteer de enquête opnieuw en gebruik dat bestand.",
+            "too_large": "De cellen in het bestand bevatten meer tekst dan in een enquête past. Kort de langste teksten in of download het vertaalbestand opnieuw.",
             "unreadable": "Het bestand kon niet als Excel-werkmap worden gelezen.",
             "upload_running": "Er loopt al een upload van je. Wacht tot die klaar is en probeer het dan opnieuw."
           },

@@ -49,7 +49,8 @@ const INVALID_FILE_MESSAGES: Record<
   missing_sheet:
     "The file's translations sheet could not be found. Keep the sheet name or download the file again.",
   no_data: "The file has no translation rows.",
-  too_large: "The file's cells hold more text than a survey can. Export the survey again and use that file.",
+  too_large:
+    "The file's cells hold more text than a survey can. Shorten the longest texts, or download the translations file again.",
   unreadable: "The file could not be read as an Excel workbook.",
 };
 

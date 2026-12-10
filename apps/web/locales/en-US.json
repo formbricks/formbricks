@@ -5822,7 +5822,7 @@
           "too_complex": "This file is too large or too complex to import. Split the survey into smaller ones and try again.",
           "too_large_for_ai": "This survey is too large for Formbricks AI to import in one go. Import it with Claude or ChatGPT through MCP instead.",
           "too_many_questions": "This survey has more than 200 questions, more than one import can build. Import it with Claude or ChatGPT through MCP instead.",
-          "translations_workbook": "This is a translations file. Use the Languages card in the survey editor to apply it.",
+          "translations_workbook": "This is a translations file. Upload it from the survey editor's Language tab.",
           "unreadable": "This file could not be read. Export it again and try once more.",
           "wrong_extension": "Choose a Formbricks file (.json), a Qualtrics export (.qsf), or a Word (.docx), Excel (.xlsx), CSV (.csv) or Markdown (.md) questionnaire."
         },
@@ -6410,7 +6410,7 @@
             "not_xlsx": "The translations upload reads .xlsx files only.",
             "other_survey": "This translations file was exported from another survey.",
             "survey_export": "This is a survey Excel export, not a translations file.",
-            "too_large": "The file's cells hold more text than a survey can. Export the survey again and use that file.",
+            "too_large": "The file's cells hold more text than a survey can. Shorten the longest texts, or download the translations file again.",
             "unreadable": "The file could not be read as an Excel workbook.",
             "upload_running": "You already have an upload running. Wait for it to finish, then try again."
           },

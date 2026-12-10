@@ -5822,7 +5822,7 @@
           "too_complex": "這個檔案太大或太複雜,無法匯入。請將問卷拆分成較小的部分,然後再試一次。",
           "too_large_for_ai": "這份問卷太大，Formbricks AI 無法一次匯入。請改用 Claude 或 ChatGPT 並透過 MCP 來匯入。",
           "too_many_questions": "這份問卷的問題超過 200 題,超出單次匯入可建立的數量。請改用 Claude 或 ChatGPT 透過 MCP 匯入。",
-          "translations_workbook": "這是翻譯檔案。請使用問卷編輯器中的「語言」卡片來套用此檔案。",
+          "translations_workbook": "這是翻譯檔案。請從問卷編輯器的「語言」分頁上傳。",
           "unreadable": "無法讀取這個檔案。請重新匯出後再試一次。",
           "wrong_extension": "請選擇 Formbricks 檔案 (.json)、Qualtrics 匯出檔 (.qsf)，或 Word (.docx)、Excel (.xlsx)、CSV (.csv)、Markdown (.md) 問卷。"
         },
@@ -6410,7 +6410,7 @@
             "not_xlsx": "翻譯上傳功能只支援 .xlsx 檔案。",
             "other_survey": "這個翻譯檔案是從另一份問卷匯出的。",
             "survey_export": "這是問卷匯出的 Excel 檔案，不是翻譯檔案。",
-            "too_large": "檔案儲存格中的文字總量超過問卷可容納的上限。請重新匯出問卷，並使用新匯出的檔案。",
+            "too_large": "檔案儲存格中的文字量超過問卷可容納的上限。請縮短最長的文字，或重新下載翻譯檔案。",
             "unreadable": "無法將這個檔案讀取為 Excel 活頁簿。",
             "upload_running": "你已經有一項上傳作業正在進行。請等上傳完成後再試一次。"
           },

@@ -5822,7 +5822,7 @@
           "too_complex": "Diese Datei ist zu groß oder zu komplex für den Import. Teile die Umfrage in kleinere Umfragen auf und versuche es erneut.",
           "too_large_for_ai": "Diese Umfrage ist zu umfangreich, als dass Formbricks AI sie in einem Durchgang importieren könnte. Importiere sie stattdessen über MCP mit Claude oder ChatGPT.",
           "too_many_questions": "Diese Umfrage hat mehr als 200 Fragen – mehr, als ein Import erstellen kann. Importiere sie stattdessen mit Claude oder ChatGPT über MCP.",
-          "translations_workbook": "Dies ist eine Übersetzungsdatei. Verwende die Karte „Sprachen“ im Umfrage-Editor, um sie anzuwenden.",
+          "translations_workbook": "Dies ist eine Übersetzungsdatei. Lade sie im Umfrageeditor über den Tab „Sprache“ hoch.",
           "unreadable": "Diese Datei konnte nicht gelesen werden. Exportiere sie erneut und versuche es noch einmal.",
           "wrong_extension": "Wähle eine Formbricks-Datei (.json), einen Qualtrics-Export (.qsf) oder einen Fragebogen in Word (.docx), Excel (.xlsx), CSV (.csv) oder Markdown (.md)."
         },
@@ -6410,7 +6410,7 @@
             "not_xlsx": "Beim Hochladen von Übersetzungen werden nur .xlsx-Dateien unterstützt.",
             "other_survey": "Diese Übersetzungsdatei wurde aus einer anderen Umfrage exportiert.",
             "survey_export": "Dies ist ein Excel-Export einer Umfrage, keine Übersetzungsdatei.",
-            "too_large": "Die Zellen der Datei enthalten mehr Text, als eine Umfrage aufnehmen kann. Exportiere die Umfrage erneut und verwende diese Datei.",
+            "too_large": "Die Zellen der Datei enthalten mehr Text, als eine Umfrage aufnehmen kann. Kürze die längsten Texte oder lade die Übersetzungsdatei erneut herunter.",
             "unreadable": "Die Datei konnte nicht als Excel-Arbeitsmappe gelesen werden.",
             "upload_running": "Bei dir läuft bereits ein Upload. Warte, bis er abgeschlossen ist, und versuche es dann erneut."
           },

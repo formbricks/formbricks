@@ -5822,7 +5822,7 @@
           "too_complex": "Ez a fájl túl nagy vagy túl összetett az importáláshoz. Kérjük, ossza fel a felmérést kisebb részekre, majd próbálja meg újra.",
           "too_large_for_ai": "Ez a kérdőív túl nagy ahhoz, hogy a Formbricks AI egy lépésben importálni tudja. Kérjük, importálja inkább a Claude vagy a ChatGPT segítségével az MCP-n keresztül.",
           "too_many_questions": "Ez a felmérés több mint 200 kérdést tartalmaz, ami meghaladja az egyetlen importálással létrehozható mennyiséget. Kérjük, importálja inkább a Claude vagy a ChatGPT segítségével, MCP-n keresztül.",
-          "translations_workbook": "Ez egy fordítási fájl. Alkalmazásához kérjük, használja a kérdőívszerkesztő Nyelvek kártyáját.",
+          "translations_workbook": "Ez egy fordítási fájl. Kérjük, a kérdőívszerkesztő Nyelv lapján töltse fel.",
           "unreadable": "Ezt a fájlt nem sikerült beolvasni. Kérjük, exportálja újra, majd próbálkozzon ismét.",
           "wrong_extension": "Kérjük, válasszon egy Formbricks-fájlt (.json), egy Qualtrics-exportot (.qsf), illetve egy Word (.docx), Excel (.xlsx), CSV (.csv) vagy Markdown (.md) formátumú kérdőívet."
         },
@@ -6410,7 +6410,7 @@
             "not_xlsx": "A fordítások feltöltése során kizárólag .xlsx formátumú fájlok olvashatók be.",
             "other_survey": "Ezt a fordítási fájlt egy másik kérdőívből exportálták.",
             "survey_export": "Ez egy kérdőív Excel-exportja, nem pedig fordítási fájl.",
-            "too_large": "A fájl cellái több szöveget tartalmaznak, mint amennyit egy kérdőív tárolhat. Kérjük, exportálja újra a kérdőívet, és az így létrehozott fájlt használja.",
+            "too_large": "A fájl cellái több szöveget tartalmaznak, mint amennyit egy kérdőív megenged. Kérjük, rövidítse le a leghosszabb szövegeket, vagy töltse le ismét a fordítási fájlt.",
             "unreadable": "A fájlt nem sikerült Excel-munkafüzetként beolvasni.",
             "upload_running": "Önnek már folyamatban van egy feltöltése. Kérjük, várja meg annak befejezését, majd próbálkozzon újra."
           },
