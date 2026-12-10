@@ -6,7 +6,7 @@ import posthog from "posthog-js";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/modules/ui/components/button";
-import { Dialog, DialogContent } from "@/modules/ui/components/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/modules/ui/components/dialog";
 import { type TResponseWarning, getResponseWarningCookieName } from "../lib/cloud-plan";
 
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
@@ -61,16 +61,16 @@ export const TrialResponseWarningModal = ({
             </div>
 
             <div className="space-y-1.5">
-              <h2 className="text-lg font-semibold text-slate-900">
+              <DialogTitle className="text-lg leading-7 font-semibold text-slate-900">
                 {isLimitReached
                   ? t("workspace.settings.billing.response_warning_limit_reached_title")
                   : t("workspace.settings.billing.response_warning_80_percent_title")}
-              </h2>
-              <p className="text-sm text-slate-500">
+              </DialogTitle>
+              <DialogDescription>
                 {isLimitReached
                   ? t("workspace.settings.billing.response_warning_limit_reached_description", counts)
                   : t("workspace.settings.billing.response_warning_80_percent_description", counts)}
-              </p>
+              </DialogDescription>
             </div>
           </div>
 
