@@ -369,7 +369,7 @@ const chunkOpenTextRows = (rows: TExampleResponsePlanRow[]): TExampleResponsePla
   return chunks;
 };
 
-const buildOpenTextResponsesSchema = (): z.ZodTypeAny =>
+const buildOpenTextResponsesSchema = (): z.ZodType =>
   z.object({
     responses: z
       .array(
@@ -390,7 +390,7 @@ const buildOpenTextResponsesSchema = (): z.ZodTypeAny =>
 
 export const buildExampleResponsesSchema = (
   survey: TSurvey
-): { schema: z.ZodTypeAny; ctx: TExampleResponseSchemaContext } => {
+): { schema: z.ZodType; ctx: TExampleResponseSchemaContext } => {
   const supportedElements = collectSurveyElements(survey).filter(
     (element) => SUPPORTED_ELEMENT_TYPES.has(element.type) && isElementSupportedForGeneration(element)
   );

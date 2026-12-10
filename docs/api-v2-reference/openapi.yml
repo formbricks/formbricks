@@ -369,12 +369,14 @@ paths:
                     type: boolean
                     description: Main database connection status - true if database is reachable and
                       running
-                    example: true
+                    examples:
+                      - true
                   cache_database:
                     type: boolean
                     description: Cache database connection status - true if cache database is
                       reachable and running
-                    example: true
+                    examples:
+                      - true
                 title: Health Check Response
                 description: Health check status for critical application dependencies
   /roles:
@@ -3714,12 +3716,14 @@ components:
           type: boolean
           description: Main database connection status - true if database is reachable and
             running
-          example: true
+          examples:
+            - true
         cache_database:
           type: boolean
           description: Cache database connection status - true if cache database is
             reachable and running
-          example: true
+          examples:
+            - true
       required:
         - main_database
         - cache_database

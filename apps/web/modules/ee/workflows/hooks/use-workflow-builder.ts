@@ -423,6 +423,7 @@ export const useWorkflowBuilder = ({
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       if (!store.get(isWorkflowDirtyAtom)) return;
       event.preventDefault();
+      // oxlint-disable-next-line typescript/no-deprecated -- legacy Chromium shows no unload dialog without returnValue
       event.returnValue = ""; // NOSONAR(typescript:S1874) -- legacy Chromium still requires returnValue for the confirm dialog
     };
     window.addEventListener("beforeunload", handleBeforeUnload);

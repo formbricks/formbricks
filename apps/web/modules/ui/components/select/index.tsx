@@ -13,7 +13,7 @@ const SelectGroup: React.ComponentType<SelectPrimitive.SelectGroupProps> = Selec
 const SelectValue: React.ComponentType<SelectPrimitive.SelectValueProps> = SelectPrimitive.Value;
 
 const SelectTrigger = React.forwardRef<
-  React.ElementRef<typeof SelectPrimitive.Trigger>,
+  React.ComponentRef<typeof SelectPrimitive.Trigger>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger> & { readonly hideArrow?: boolean }
 >(({ className, hideArrow, children, ...props }, ref) => (
   <SelectPrimitive.Trigger
@@ -30,7 +30,7 @@ const SelectTrigger = React.forwardRef<
 SelectTrigger.displayName = SelectPrimitive.Trigger.displayName;
 
 const SelectContent: React.ComponentType<SelectPrimitive.SelectContentProps> = React.forwardRef<
-  React.ElementRef<typeof SelectPrimitive.Content>,
+  React.ComponentRef<typeof SelectPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>
 >(({ className, children, position = "popper", ...props }, ref) => {
   const nonce = useCspNonce();
@@ -63,7 +63,7 @@ const SelectContent: React.ComponentType<SelectPrimitive.SelectContentProps> = R
 SelectContent.displayName = SelectPrimitive.Content.displayName;
 
 const SelectLabel: React.ComponentType<SelectPrimitive.SelectLabelProps> = React.forwardRef<
-  React.ElementRef<typeof SelectPrimitive.Label>,
+  React.ComponentRef<typeof SelectPrimitive.Label>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Label>
 >(({ className, ...props }, ref) => (
   <SelectPrimitive.Label
@@ -75,7 +75,7 @@ const SelectLabel: React.ComponentType<SelectPrimitive.SelectLabelProps> = React
 SelectLabel.displayName = SelectPrimitive.Label.displayName;
 
 const SelectItem: React.ComponentType<SelectPrimitive.SelectItemProps> = React.forwardRef<
-  React.ElementRef<typeof SelectPrimitive.Item>,
+  React.ComponentRef<typeof SelectPrimitive.Item>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Item>
 >(({ className, children, ...props }, ref) => (
   <SelectPrimitive.Item
@@ -91,7 +91,7 @@ const SelectItem: React.ComponentType<SelectPrimitive.SelectItemProps> = React.f
 SelectItem.displayName = SelectPrimitive.Item.displayName;
 
 const SelectSeparator: React.ComponentType<SelectPrimitive.SelectSeparatorProps> = React.forwardRef<
-  React.ElementRef<typeof SelectPrimitive.Separator>,
+  React.ComponentRef<typeof SelectPrimitive.Separator>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Separator>
 >(({ className, ...props }, ref) => (
   <SelectPrimitive.Separator ref={ref} className={cn("-mx-1 my-1 h-px bg-slate-100", className)} {...props} />

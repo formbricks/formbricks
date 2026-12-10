@@ -9,7 +9,7 @@ export const Slider: React.ForwardRefExoticComponent<
     // The thumb carries role="slider", so it is what needs the accessible name; a label on Root names
     // nothing a screen reader announces.
     thumbAriaLabel?: string;
-  } & React.RefAttributes<React.ElementRef<typeof SliderPrimitive.Root>>
+  } & React.RefAttributes<React.ComponentRef<typeof SliderPrimitive.Root>>
 > = React.forwardRef(({ className, thumbAriaLabel, ...props }, ref) => (
   <SliderPrimitive.Root
     ref={ref}

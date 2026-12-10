@@ -6,11 +6,11 @@ import { cn } from "@/lib/cn";
 
 type LabelType = React.ForwardRefExoticComponent<
   React.PropsWithoutRef<React.ComponentPropsWithoutRef<typeof LabelPrimitive.Root>> &
-    React.RefAttributes<React.ElementRef<typeof LabelPrimitive.Root>>
+    React.RefAttributes<React.ComponentRef<typeof LabelPrimitive.Root>>
 >;
 
 const Label: LabelType = React.forwardRef<
-  React.ElementRef<typeof LabelPrimitive.Root>,
+  React.ComponentRef<typeof LabelPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof LabelPrimitive.Root>
 >(({ className, ...props }, ref) => (
   <LabelPrimitive.Root

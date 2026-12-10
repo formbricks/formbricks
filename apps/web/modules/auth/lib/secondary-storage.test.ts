@@ -39,7 +39,7 @@ describe("redisSecondaryStorage", () => {
 
   test("set with a ttl uses EX", async () => {
     await redisSecondaryStorage.set("k", "v", 60);
-    expect(mockClient.set).toHaveBeenCalledWith("k", "v", { EX: 60 });
+    expect(mockClient.set).toHaveBeenCalledWith("k", "v", { expiration: { type: "EX", value: 60 } });
   });
 
   test("set without a ttl omits EX", async () => {
@@ -49,7 +49,7 @@ describe("redisSecondaryStorage", () => {
 
   test("set passes a 0 ttl through (not silently dropped)", async () => {
     await redisSecondaryStorage.set("k", "v", 0);
-    expect(mockClient.set).toHaveBeenCalledWith("k", "v", { EX: 0 });
+    expect(mockClient.set).toHaveBeenCalledWith("k", "v", { expiration: { type: "EX", value: 0 } });
   });
 
   test("delete reads through to the client", async () => {

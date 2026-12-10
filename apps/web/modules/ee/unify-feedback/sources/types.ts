@@ -295,7 +295,7 @@ export const createFeedbackCSVDataSchema = (t: TFunction) =>
     if (issue) {
       const { code, ...values } = issue;
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message: getTranslatedFeedbackSourceError(code, t, values),
       });
     }

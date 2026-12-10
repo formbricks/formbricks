@@ -33,7 +33,7 @@ export const CreateTeamModal = ({ open, setOpen, organizationId, onCreate }: Cre
   const { t } = useTranslation();
   const router = useRouter();
 
-  const handleTeamCreation = async (e: React.FormEvent) => {
+  const handleTeamCreation = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     setIsLoading(true);
 

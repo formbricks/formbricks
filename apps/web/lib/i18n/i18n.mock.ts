@@ -1,19 +1,17 @@
-import { TSurveyCTAElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import {
-  TSurvey,
-  TSurveyCalQuestion,
-  TSurveyConsentQuestion,
-  TSurveyDateQuestion,
-  TSurveyEndScreenCard,
-  TSurveyFileUploadQuestion,
-  TSurveyMultipleChoiceQuestion,
-  TSurveyNPSQuestion,
-  TSurveyOpenTextQuestion,
-  TSurveyPictureSelectionQuestion,
-  TSurveyQuestionTypeEnum,
-  TSurveyRatingQuestion,
-  TSurveyWelcomeCard,
-} from "@formbricks/types/surveys/types";
+  TSurveyCTAElement,
+  TSurveyCalElement,
+  TSurveyConsentElement,
+  TSurveyDateElement,
+  TSurveyElementTypeEnum,
+  TSurveyFileUploadElement,
+  TSurveyMultipleChoiceElement,
+  TSurveyNPSElement,
+  TSurveyOpenTextElement,
+  TSurveyPictureSelectionElement,
+  TSurveyRatingElement,
+} from "@formbricks/types/surveys/elements";
+import { TSurvey, TSurveyEndScreenCard, TSurveyWelcomeCard } from "@formbricks/types/surveys/types";
 import { mockSurveyLanguages } from "@/lib/survey/__mock__/survey.mock";
 
 export const mockWelcomeCard: TSurveyWelcomeCard = {
@@ -29,9 +27,9 @@ export const mockWelcomeCard: TSurveyWelcomeCard = {
   showResponseCount: false,
 } as unknown as TSurveyWelcomeCard;
 
-export const mockOpenTextQuestion: TSurveyOpenTextQuestion = {
+export const mockOpenTextQuestion: TSurveyOpenTextElement = {
   id: "lqht9sj5s6andjkmr9k1n54q",
-  type: TSurveyQuestionTypeEnum.OpenText,
+  type: TSurveyElementTypeEnum.OpenText,
   headline: {
     default: "What would you like to know?",
   },
@@ -51,9 +49,9 @@ export const mockOpenTextQuestion: TSurveyOpenTextQuestion = {
   },
 };
 
-export const mockSingleSelectQuestion: TSurveyMultipleChoiceQuestion = {
+export const mockSingleSelectQuestion: TSurveyMultipleChoiceElement = {
   id: "mvqx8t90np6isb6oel9eamzc",
-  type: TSurveyQuestionTypeEnum.MultipleChoiceSingle,
+  type: TSurveyElementTypeEnum.MultipleChoiceSingle,
   choices: [
     {
       id: "r52sul8ag19upaicit0fyqzo",
@@ -79,7 +77,7 @@ export const mockSingleSelectQuestion: TSurveyMultipleChoiceQuestion = {
   shuffleOption: "none",
 };
 
-export const mockMultiSelectQuestion: TSurveyMultipleChoiceQuestion = {
+export const mockMultiSelectQuestion: TSurveyMultipleChoiceElement = {
   required: true,
   headline: {
     default: "What's important on vacay?",
@@ -106,11 +104,11 @@ export const mockMultiSelectQuestion: TSurveyMultipleChoiceQuestion = {
   ],
   shuffleOption: "none",
   id: "cpydxgsmjg8q9iwfa8wj4ida",
-  type: TSurveyQuestionTypeEnum.MultipleChoiceMulti,
+  type: TSurveyElementTypeEnum.MultipleChoiceMulti,
   isDraft: true,
 };
 
-export const mockPictureSelectQuestion: TSurveyPictureSelectionQuestion = {
+export const mockPictureSelectQuestion: TSurveyPictureSelectionElement = {
   required: true,
   headline: {
     default: "Which is the cutest puppy?",
@@ -130,11 +128,11 @@ export const mockPictureSelectQuestion: TSurveyPictureSelectionQuestion = {
     },
   ],
   id: "a8monbe8hq0mivh3irfhd3i5",
-  type: TSurveyQuestionTypeEnum.PictureSelection,
+  type: TSurveyElementTypeEnum.PictureSelection,
   isDraft: true,
 };
 
-export const mockRatingQuestion: TSurveyRatingQuestion = {
+export const mockRatingQuestion: TSurveyRatingElement = {
   required: true,
   headline: {
     default: "How would you rate My Product",
@@ -152,11 +150,11 @@ export const mockRatingQuestion: TSurveyRatingQuestion = {
     default: "Very good",
   },
   id: "waldsboahjtgqhg5p18d1awz",
-  type: TSurveyQuestionTypeEnum.Rating,
+  type: TSurveyElementTypeEnum.Rating,
   isDraft: true,
 };
 
-export const mockNpsQuestion: TSurveyNPSQuestion = {
+export const mockNpsQuestion: TSurveyNPSElement = {
   required: true,
   headline: {
     default: "How likely are you to recommend My Product to a friend or colleague?",
@@ -168,7 +166,7 @@ export const mockNpsQuestion: TSurveyNPSQuestion = {
     default: "Extremely likely",
   },
   id: "m9pemgdih2p4exvkmeeqq6jf",
-  type: TSurveyQuestionTypeEnum.NPS,
+  type: TSurveyElementTypeEnum.NPS,
   isDraft: true,
   isColorCodingEnabled: false,
 };
@@ -187,7 +185,7 @@ export const mockCtaQuestion: TSurveyCTAElement = {
   isDraft: true,
 };
 
-export const mockConsentQuestion: TSurveyConsentQuestion = {
+export const mockConsentQuestion: TSurveyConsentElement = {
   required: true,
   headline: {
     default: "Terms and Conditions",
@@ -196,44 +194,41 @@ export const mockConsentQuestion: TSurveyConsentQuestion = {
     default: "I agree to the terms and conditions",
   },
   id: "av561aoif3i2hjlsl6krnsfm",
-  type: TSurveyQuestionTypeEnum.Consent,
+  type: TSurveyElementTypeEnum.Consent,
   isDraft: true,
 };
 
-export const mockDateQuestion: TSurveyDateQuestion = {
+export const mockDateQuestion: TSurveyDateElement = {
   required: true,
   headline: {
     default: "When is your birthday?",
   },
   format: "M-d-y",
   id: "ts2f6v2oo9jfmfli9kk6lki9",
-  type: TSurveyQuestionTypeEnum.Date,
+  type: TSurveyElementTypeEnum.Date,
   isDraft: true,
 };
 
-export const mockFileUploadQuestion: TSurveyFileUploadQuestion = {
+export const mockFileUploadQuestion: TSurveyFileUploadElement = {
   required: true,
   headline: {
     default: "File Upload",
   },
   allowMultipleFiles: false,
   id: "ozzxo2jj1s6mj56c79q8pbef",
-  type: TSurveyQuestionTypeEnum.FileUpload,
+  type: TSurveyElementTypeEnum.FileUpload,
   isDraft: true,
 };
 
-export const mockCalQuestion: TSurveyCalQuestion = {
+export const mockCalQuestion: TSurveyCalElement = {
   required: true,
   headline: {
     default: "Schedule a call with me",
   },
-  buttonLabel: {
-    default: "Skip",
-  },
   calUserName: "rick/get-rick-rolled",
   calHost: "cal.com",
   id: "o3bnux6p42u9ew9d02l14r26",
-  type: TSurveyQuestionTypeEnum.Cal,
+  type: TSurveyElementTypeEnum.Cal,
   isDraft: true,
 };
 

@@ -368,6 +368,7 @@ const reverseLogicFallback = (
  * what is left; a positional fill here would hand it codes that were never sent (ENG-6782).
  */
 export const transformQuestionsToBlocksWithoutCodeFill = (
+  // oxlint-disable-next-line typescript/no-deprecated -- the v1 API still sends and reads questions; this layer converts them
   questions: TSurveyQuestion[],
   endings: TSurveyEnding[] = []
 ): TSurveyBlock[] => {
@@ -495,6 +496,7 @@ const applyBlockAttributesToElement = (
 export const transformBlocksToQuestions = (
   blocks: TSurveyBlock[],
   endings: TSurveyEnding[] = []
+  // oxlint-disable-next-line typescript/no-deprecated -- the v1 API still sends and reads questions; this layer converts them
 ): TSurveyQuestion[] => {
   if (blocks.length === 0) {
     return [];
@@ -530,6 +532,7 @@ export const transformBlocksToQuestions = (
     });
   }
 
+  // oxlint-disable-next-line typescript/no-deprecated -- the v1 API still sends and reads questions; this layer converts them
   return questions as TSurveyQuestion[];
 };
 
@@ -540,6 +543,7 @@ export const transformBlocksToQuestions = (
  * (no blocks yet) are returned unchanged.
  */
 export const withDerivedQuestions = <
+  // oxlint-disable-next-line typescript/no-deprecated -- the v1 API still sends and reads questions; this layer converts them
   T extends { blocks?: TSurveyBlock[]; questions?: TSurveyQuestion[]; endings?: TSurveyEnding[] },
 >(
   survey: T
@@ -592,6 +596,7 @@ export const withoutInternalSurveyProjections = <T extends object>(
 };
 
 export const validateSurveyInput = (input: {
+  // oxlint-disable-next-line typescript/no-deprecated -- the v1 API still sends and reads questions; this layer converts them
   questions?: TSurveyQuestion[];
   blocks?: TSurveyBlock[];
   updateOnly?: boolean;

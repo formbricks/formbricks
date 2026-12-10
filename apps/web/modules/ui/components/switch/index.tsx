@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 const Switch: React.ForwardRefExoticComponent<
   SwitchPrimitives.SwitchProps & React.RefAttributes<HTMLButtonElement>
 > = React.forwardRef<
-  React.ElementRef<typeof SwitchPrimitives.Root>,
+  React.ComponentRef<typeof SwitchPrimitives.Root>,
   React.ComponentPropsWithoutRef<typeof SwitchPrimitives.Root>
 >(({ className, ...props }, ref) => (
   <SwitchPrimitives.Root

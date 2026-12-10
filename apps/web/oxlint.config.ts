@@ -232,12 +232,10 @@ export default defineConfig(
               "typescript/no-base-to-string": "off",
               // 19, nearly all rejecting with an AbortSignal's `reason`, which is passed on as received.
               "typescript/prefer-promise-reject-errors": "off",
-              // The Sonar-parity type-aware rules (`sonarParityTyped()` in the `next` tier) with a
+              // The Sonar-parity type-aware rule (`sonarParityTyped()` in the `next` tier) with a
               // backlog, counted outside tests on 2026-12-09 (ENG-7882).
               // 361, S6606 (ENG-7415, parked).
               "typescript/prefer-nullish-coalescing": "off",
-              // 71, S1874 (ENG-7883).
-              "typescript/no-deprecated": "off",
             },
           },
           {
