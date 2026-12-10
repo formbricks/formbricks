@@ -333,6 +333,16 @@ describe("jsonByteLength", () => {
       "emoji 😀",
       { label: { default: "Ünïcödé 😀" } },
       'quo"te\n',
+      // Byte-width boundaries, and lone or reversed surrogates (JSON.stringify escapes those).
+      "\u007f",
+      "\u0080",
+      "\u07ff",
+      "\u0800",
+      "\uffff",
+      "\ud800",
+      "\udc00",
+      "\udc00\ud800",
+      "😀\ud83d",
     ]) {
       expect(jsonByteLength(value)).toBe(new TextEncoder().encode(JSON.stringify(value)).length);
     }

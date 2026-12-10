@@ -86,12 +86,14 @@ export const jsonByteLength = (value: unknown): number => {
   const json = JSON.stringify(value) as string | undefined;
   if (json === undefined) return 0;
   let bytes = json.length;
+  // `bytes` starts at one per UTF-16 unit; add what UTF-8 needs on top. A code point below 0x80 is one
+  // byte, below 0x800 two, below 0x10000 three, and above that four (two units, so two more).
   for (let index = 0; index < json.length; index++) {
-    const code = json.charCodeAt(index);
-    // A UTF-16 unit below 0x80 is one byte; below 0x800 two; any other three, and a surrogate pair
-    // (two units, four bytes) is counted as two units of two each.
-    if (code >= 0xd800 && code <= 0xdfff) bytes += 1;
-    else if (code >= 0x800) bytes += 2;
+    const code = json.codePointAt(index) ?? 0;
+    if (code > 0xffff) {
+      bytes += 2;
+      index++;
+    } else if (code >= 0x800) bytes += 2;
     else if (code >= 0x80) bytes += 1;
   }
   return bytes;

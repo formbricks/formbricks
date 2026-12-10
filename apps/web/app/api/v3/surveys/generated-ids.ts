@@ -30,7 +30,7 @@ const withId = (value: TRecord, createId: TCreateId): TRecord =>
   value.id === undefined ? { ...value, id: createId() } : value;
 
 const mapRecords = (value: unknown, map: (record: TRecord) => TRecord): unknown =>
-  Array.isArray(value) ? value.map((item) => (isRecord(item) ? map(item) : item)) : value;
+  Array.isArray(value) ? value.map((item: unknown): unknown => (isRecord(item) ? map(item) : item)) : value;
 
 /** A condition group and everything nested in it: groups have `conditions`, single conditions do not. */
 const fillConditionGroup = (group: TRecord, createId: TCreateId): TRecord => {
