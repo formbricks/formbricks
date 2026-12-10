@@ -261,6 +261,35 @@ describe("ZV3CreateSurveyBody", () => {
     ]);
   });
 
+  test("a create reports the reference a failed copy could not resolve, as PATCH does (ENG-7264)", () => {
+    const result = ZV3CreateSurveyBody.safeParse({
+      ...validCreateBody,
+      blocks: [
+        {
+          name: "Favourite",
+          elements: [
+            {
+              id: "favourite",
+              type: "multipleChoiceSingle",
+              headline: { "en-US": "Which one?" },
+              required: true,
+              optionsCopiedFrom: "nowhere",
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(result.success).toBe(false);
+    expect(formatV3ZodInvalidParams(result.error as z.ZodError, "body")).toEqual([
+      expect.objectContaining({
+        name: "blocks.0.elements.0.optionsCopiedFrom",
+        code: "dangling_reference",
+        missingId: "nowhere",
+      }),
+    ]);
+  });
+
   test.each([
     ["a missing", "nowhere", "dangling_reference"],
     ["a later", "later", "misordered_reference"],
@@ -300,7 +329,7 @@ describe("ZV3CreateSurveyBody", () => {
       expect(result.success).toBe(false);
       const paths = result.error?.issues.map((issue) => issue.path.join("."));
       expect(paths).toEqual(["blocks.1.elements.0.optionsCopiedFrom"]);
-      expect(JSON.stringify(result.error?.issues[0])).toContain(code);
+      expect(formatV3ZodInvalidParams(result.error as z.ZodError, "body")[0]).toMatchObject({ code });
     }
   );
 
@@ -340,7 +369,7 @@ describe("ZV3CreateSurveyBody", () => {
       const result = ZV3CreateSurveyBody.safeParse(budgetBody(targets));
       if (result.success) return null;
       expect(result.error.issues).toHaveLength(1);
-      expect(JSON.stringify(result.error.issues[0])).toContain("limit_exceeded");
+      expect(formatV3ZodInvalidParams(result.error, "body")[0]).toMatchObject({ code: "limit_exceeded" });
       return result.error.issues[0].path.join(".");
     };
 

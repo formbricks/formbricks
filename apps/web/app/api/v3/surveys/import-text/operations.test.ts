@@ -190,6 +190,13 @@ describe("importV3SurveyText (ENG-7264)", () => {
     expect((await run()).status).toBe(200);
   });
 
+  test("frees its slot when the import fails, so the next call is not refused as concurrent", async () => {
+    vi.mocked(runDocumentImport).mockRejectedValueOnce(new Error("planner down"));
+
+    expect((await run()).status).toBe(500);
+    expect((await run()).status).toBe(200);
+  });
+
   test("refuses text the import does not read as Markdown or CSV", async () => {
     vi.mocked(openSurveyImportUpload).mockResolvedValue({ type: "qsf", read: vi.fn(), close } as never);
 

@@ -1996,11 +1996,19 @@ export function formatV3ZodInvalidParams(error: z.ZodError, fallbackName: string
     invalidParams.push(() => {
       const params = "params" in issue && isPlainObject(issue.params) ? issue.params : {};
       const code = isInvalidParamCode(params.code) ? params.code : undefined;
+      // The fields a custom issue carries from `addInvalidParamZodIssue` (a server fill refusal names the
+      // reference it could not resolve), so a create reports them as PATCH and block edits do.
+      const { identifier, referenceType, missingId } = params;
 
       return {
         name: issue.path.length > 0 ? issue.path.join(".") : fallbackName,
         reason: toV3InvalidParamReason(issue.message),
         ...(code ? { code } : {}),
+        ...(typeof identifier === "string" ? { identifier } : {}),
+        ...(typeof referenceType === "string"
+          ? { referenceType: referenceType as NonNullable<InvalidParam["referenceType"]> }
+          : {}),
+        ...(typeof missingId === "string" ? { missingId } : {}),
       };
     });
   }

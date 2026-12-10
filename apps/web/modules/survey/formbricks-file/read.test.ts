@@ -744,7 +744,8 @@ describe("readFormbricksFileUpdateContent (ENG-7264)", () => {
     const refusal = refusalOf(() =>
       readFormbricksFileUpdateContent({ survey: withoutIds(), references: references() })
     );
-    // Block ids stay optional in the file shape; the patch the update becomes refuses a missing one.
+    // Only the element id is refused at read. A block id stays optional in the file shape; the patch the
+    // update becomes refuses a missing one (`schemas.test.ts`).
     expect(refusal.invalidParams.map((param) => param.name)).toContain("survey.blocks.0.elements.0.id");
   });
 });

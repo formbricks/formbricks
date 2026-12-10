@@ -24,6 +24,7 @@ import * as memberAttributeSchemas from "./member-attribute-schemas";
 import * as surveyAndFeedbackSchemas from "./schemas";
 import * as segmentSchemas from "./segment-schemas";
 import { SURVEY_BLOCK_EXAMPLE, SURVEY_SHOW_IF_EXAMPLE } from "./survey-document-description";
+import * as surveyImportTextSchemas from "./survey-import-text-schemas";
 import * as tagSchemas from "./tag-schemas";
 import * as workflowSchemas from "./workflow-schemas";
 import * as workflowTestRequestSchemas from "./workflow-test-request-schemas";
@@ -138,6 +139,7 @@ function classifyObjectNodes(name: string, schema: z.ZodType): Walked {
  */
 const allExports: [string, unknown][] = Object.entries({
   ...surveyAndFeedbackSchemas,
+  ...surveyImportTextSchemas,
   ...workflowSchemas,
   ...workflowWebhookSchemas,
   ...workflowTestRequestSchemas,

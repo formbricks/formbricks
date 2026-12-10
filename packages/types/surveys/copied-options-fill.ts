@@ -40,8 +40,9 @@ const asksForCopies = (element: TRecord): boolean => element.choices === undefin
  * Most options one write may have the server fill in for the caller: copied options here, and the row
  * show-ifs `rowsShownIf` expands to (`matrix-rows-shown-if.ts`), from one shared budget. The fill runs
  * while the body is parsed, before the workspace is authorized, so it is bounded whoever sends it.
- * 10,000 is far past a real questionnaire (a 500-brand list copied into 20 follow-up questions) and
- * keeps the fill to milliseconds.
+ * A ceiling, far past a real questionnaire, that keeps the fill to milliseconds. The byte budget below is
+ * reached first: each item is charged at least `FILLED_ITEM_OVERHEAD_BYTES`, so 2 MiB holds about 6,500
+ * items at the very most.
  */
 export const MAX_SERVER_FILLED_OPTIONS = 10_000;
 
@@ -52,8 +53,9 @@ export const MAX_SERVER_FILLED_OPTIONS = 10_000;
  * long label or id asked for 10,000 times is gigabytes. 2 MiB keeps what the write stores saveable in the
  * editor: a v3 body (`DEFAULT_REQUEST_BODY_LIMIT_BYTES`, 2 MiB) plus this fill plus 1 MiB for what the
  * editor adds stays inside its save cap (`SURVEY_SAVE_MAX_BODY_BYTES`, 5 MiB), which
- * `apps/web/app/api/v3/surveys/server-fill.test.ts` holds. That is still about 5,000 copies, a 250-brand
- * list copied into 20 questions; it runs while the body is parsed, before authorization (ENG-7264).
+ * `apps/web/app/api/v3/surveys/server-fill.test.ts` holds. With typical labels and 24-character ids that
+ * is about 4,500 copies (a 100-brand list copied into 20 questions is well inside it); it runs while the
+ * body is parsed, before authorization (ENG-7264).
  */
 export const MAX_SERVER_FILLED_BYTES = 2 * 1024 * 1024;
 

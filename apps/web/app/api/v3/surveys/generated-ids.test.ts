@@ -145,3 +145,26 @@ describe("fillMissingSurveyDocumentIds", () => {
     expect(fillMissingSurveyDocumentIds({ name: "Renamed" }, "new", counter())).toEqual({ name: "Renamed" });
   });
 });
+
+describe("matrix rows under rowsShownIf (ENG-7264)", () => {
+  const matrix = (extra: Record<string, unknown>) => ({
+    name: "Page",
+    elements: [{ type: "matrix", rows: [{ label: "Row" }], columns: [{ label: "Col" }], ...extra }],
+  });
+
+  test("leaves a row without an id alone, so the fill can name the missing id", () => {
+    const filled = fillMissingBlockIds(
+      matrix({ rowsShownIf: { element: "q1", columnId: "c1" } }),
+      "new",
+      counter()
+    );
+    expect(idAt(filled, "elements.0.rows.0")).toBeUndefined();
+    // Columns and the element itself are still minted.
+    expect(idAt(filled, "elements.0.columns.0")).toBeDefined();
+    expect(idAt(filled, "elements.0")).toBeDefined();
+  });
+
+  test("mints a row id as usual without rowsShownIf", () => {
+    expect(idAt(fillMissingBlockIds(matrix({}), "new", counter()), "elements.0.rows.0")).toBeDefined();
+  });
+});

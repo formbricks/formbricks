@@ -840,9 +840,10 @@ operation owns both — so the MCP surface follows the v3 API rather than growin
   <Step title="Start from the operation">
     Find or add the operation in `apps/web/app/api/v3/<resource>/lib/operations.ts`, with its REST route and
     OpenAPI entry. Operations **return** a `Response` for every outcome, errors included, and never throw: MCP
-    calls them without the route wrapper. Two families differ: workflow tools call the `@formbricks/workflows`
-    handlers through `app/api/v3/workflows/lib/context.ts`, and feedback-record tools call operations over the
-    Hub service while the REST route proxies straight to the Hub, so they have no one-to-one REST twin.
+    calls them without the route wrapper. Three families differ: workflow tools call the `@formbricks/workflows`
+    handlers through `app/api/v3/workflows/lib/context.ts`, feedback-record tools call operations over the
+    Hub service while the REST route proxies straight to the Hub, and `import_survey_text` is MCP-only by
+    agreement (see its section), so none of them has a one-to-one REST twin.
   </Step>
   <Step title="Declare the input">
     In `tools/schemas.ts` (or `tools/<resource>-schemas.ts`). Use `.strict()` on the object and
@@ -1430,7 +1431,10 @@ an agent that cannot write the document, and the editor has its internal upload 
 
 The text is untrusted. The import copies every survey text from the source word for word and never from
 the model's output, so an instruction hidden in the text can at most mistype or misplace a question, which
-the create's checks or the agent's review catch (`document/prompt.ts`).
+the create's checks or the agent's review catch (`document/prompt.ts`). The `report` is the exception: its
+skip reasons and logic notes are written by the model from that text (cleaned of links and markup, cut to
+300 characters each), so an instruction in the text can come back in them. They are data for the agent to
+read, never instructions to follow, and the tool description says so.
 
 ### patch_survey
 

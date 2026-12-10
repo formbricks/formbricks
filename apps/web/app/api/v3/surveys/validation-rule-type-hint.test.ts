@@ -23,6 +23,7 @@ describe("unknownValidationRuleTypeReason (ENG-7264)", () => {
 
   test("says when the element type takes no rules", () => {
     const none = Object.entries(APPLICABLE_RULES).find(([, rules]) => rules.length === 0)?.[0];
+    expect(none).toBeDefined();
     if (!none) return;
     expect(unknownValidationRuleTypeReason({ type: "nope" }, none)).toBe(
       `Unknown validation rule type 'nope'. A ${none} element takes no validation rules`

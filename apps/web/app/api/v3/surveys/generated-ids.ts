@@ -68,10 +68,14 @@ const fillElement = (element: TRecord, reach: TV3SurveyIdReach, createId: TCreat
 
   for (const key of OPTION_LIST_KEYS) {
     if (Array.isArray(filled[key])) {
+      // A matrix that sends `rowsShownIf` shows each row by the source's row of the same id, so a row
+      // without an id is the caller's mistake to report, not an item to mint an id for: a minted one
+      // matches nothing in the source and the error would name an id the caller never sent.
+      const mintsIds = reach === "new" && !(key === "rows" && filled.rowsShownIf !== undefined);
       filled = {
         ...filled,
         [key]: mapRecords(filled[key], (option) =>
-          fillShowIf(reach === "new" ? withId(option, createId) : option, createId)
+          fillShowIf(mintsIds ? withId(option, createId) : option, createId)
         ),
       };
     }

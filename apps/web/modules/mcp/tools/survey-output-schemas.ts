@@ -4,6 +4,15 @@ import type { TV3SurveyGenerateResult } from "@/app/api/v3/surveys/generate/serv
 import type { TV3SurveyImportTextResult } from "@/app/api/v3/surveys/import-text/operations";
 import { mcpToolOutput } from "./output-schemas";
 
+/** The create's verdict on a draft: shared by every tool that returns one. */
+const ZMcpDraftValidation = z
+  .object({
+    valid: z.boolean(),
+    invalid_params: z.array(z.object({ name: z.string(), reason: z.string() }).loose()),
+    languages: z.array(z.object({ code: z.string(), default: z.boolean(), enabled: z.boolean() }).loose()),
+  })
+  .loose();
+
 /**
  * Output schemas for the survey tools, apart from the inputs so the strict-input test covers only inputs.
  *
@@ -16,26 +25,10 @@ export const ZMcpGeneratedSurveyOutput = mcpToolOutput(
     .object({
       language: z.string(),
       payload: z.record(z.string(), z.unknown()),
-      validation: z
-        .object({
-          valid: z.boolean(),
-          invalid_params: z.array(z.object({ name: z.string(), reason: z.string() }).loose()),
-          languages: z.array(
-            z.object({ code: z.string(), default: z.boolean(), enabled: z.boolean() }).loose()
-          ),
-        })
-        .loose(),
+      validation: ZMcpDraftValidation,
     })
     .loose() satisfies z.ZodType<Omit<TV3SurveyGenerateResult, "payload"> & { payload: unknown }>
 );
-
-const ZMcpDraftValidation = z
-  .object({
-    valid: z.boolean(),
-    invalid_params: z.array(z.object({ name: z.string(), reason: z.string() }).loose()),
-    languages: z.array(z.object({ code: z.string(), default: z.boolean(), enabled: z.boolean() }).loose()),
-  })
-  .loose();
 
 /**
  * `import_survey_text`'s draft (ENG-7264): the same opaque create body and verdict as a generated draft,

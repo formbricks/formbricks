@@ -26,6 +26,7 @@ import {
   SurveyImportUnsupportedFileError,
   toRefusalResponse,
 } from "@/modules/survey/import/core/errors";
+import { yieldToOthers } from "@/modules/survey/import/core/event-loop";
 import { openSurveyImportUpload, readSurveyImportUploadAs } from "@/modules/survey/import/core/upload-thread";
 import { runDocumentImport } from "@/modules/survey/import/document/pipeline";
 import type { TPreparedDocumentImport } from "@/modules/survey/import/document/prepare";
@@ -276,6 +277,8 @@ export async function importV3SurveyText({
   // person cannot import twice over. An API key's share is its organization's, not the key's own: a
   // principal that mints several keys would otherwise take every slot in the pool the editor's uploads
   // share and starve other tenants on this pod (ENG-7264 security review).
+  // Read before the slot is taken: nothing between taking it and the `try` below may throw.
+  const deadlineMs = getAITimeoutMs(V3_SURVEY_IMPORT_TEXT_DEADLINE_MS);
   const signedIn = authentication && "user" in authentication && Boolean(authentication.user?.id);
   const slot = surveyImportConcurrency.tryAcquire(
     signedIn ? (getV3RateLimitPrincipal(authentication) ?? undefined) : `organization:${organizationId}`
@@ -286,7 +289,6 @@ export async function importV3SurveyText({
       : problemCapacityReached(requestId, SURVEY_IMPORT_RETRY_AFTER_SECONDS, instance);
   }
 
-  const deadlineMs = getAITimeoutMs(V3_SURVEY_IMPORT_TEXT_DEADLINE_MS);
   const abort = planAbort(signal, deadlineMs);
   const startedAt = performance.now();
   try {
@@ -317,6 +319,9 @@ export async function importV3SurveyText({
       deadlineMs: planDeadlineMs,
       onProgress: () => undefined,
     });
+    // The create's own parse of the whole draft is one synchronous block (~1 s on a 2 MB draft): let the
+    // pod's other requests in first, as the import's own checks do between theirs.
+    await yieldToOthers(abort.signal);
     log.info(
       {
         durationMs: Math.round(performance.now() - startedAt),
