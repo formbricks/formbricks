@@ -147,8 +147,16 @@ test "$(rate_limit_env --set envoy.enabled=true --set envoy.formbricks.policies.
 helm template qa "${chart_dir}" "${common_args[@]}" > "${render_dir}/envoy-redis.yaml"
 grep -q 'url: formbricks-envoy-redis:6379' "${render_dir}/envoy-redis.yaml"
 grep -A3 '^kind: Deployment$' "${render_dir}/envoy-redis.yaml" | grep -q '^  name: formbricks-envoy-redis$'
-grep -Eq 'image: docker.io/valkey/valkey:[0-9.]+@sha256:[0-9a-f]{64}$' "${render_dir}/envoy-redis.yaml"
+# The pins in values.yaml must name the versions the vendored Valkey chart ships.
+valkey_chart="$(find "${chart_dir}/charts" -maxdepth 1 -name 'valkey-*.tgz')"
+valkey_version="$(helm show chart "${valkey_chart}" | awk '$1 == "appVersion:" { gsub(/"/, "", $2); print $2 }')"
+haproxy_version="$(helm show values "${valkey_chart}" | awk '/^haproxy:/ { found = 1 } found && $1 == "tag:" { gsub(/"/, "", $2); print $2; exit }')"
+exporter_version="$(helm show values "${valkey_chart}" | awk '/^metrics:/ { found = 1 } found && $1 == "tag:" { gsub(/"/, "", $2); print $2; exit }')"
+[[ -n "${valkey_version}" && -n "${haproxy_version}" && -n "${exporter_version}" ]]
+grep -Eq "image: docker.io/valkey/valkey:${valkey_version}@sha256:[0-9a-f]{64}\$" "${render_dir}/envoy-redis.yaml"
 grep -q 'maxmemory 192mb' "${render_dir}/envoy-redis.yaml"
+grep -q 'maxmemory-policy allkeys-lru' "${render_dir}/envoy-redis.yaml"
+grep -q 'formbricks-envoy-redis-client: "true"' "${render_dir}/envoy-redis.yaml"
 if grep -qi 'bitnami.*redis' "${render_dir}/envoy-redis.yaml"; then
   echo "The bundled Envoy backend must not render Bitnami Redis images" >&2
   exit 1
@@ -168,7 +176,7 @@ helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_failover[@]}"
   > "${render_dir}/envoy-redis-failover.yaml"
 grep -A3 '^kind: StatefulSet$' "${render_dir}/envoy-redis-failover.yaml" | grep -q '^  name: formbricks-envoy-redis-sentinel$'
 grep -A3 '^kind: Service$' "${render_dir}/envoy-redis-failover.yaml" | grep -q '^  name: formbricks-envoy-redis-haproxy$'
-grep -Eq 'image: docker.io/haproxy:[0-9a-z.-]+@sha256:[0-9a-f]{64}$' "${render_dir}/envoy-redis-failover.yaml"
+grep -Eq "image: docker.io/haproxy:${haproxy_version}@sha256:[0-9a-f]{64}\$" "${render_dir}/envoy-redis-failover.yaml"
 
 # Values that would be dropped in silence, or leave Envoy dialling a Service that is gone, fail the render.
 expect_render_failure() {
@@ -178,7 +186,7 @@ expect_render_failure() {
     echo "Expected the render to fail with: ${message}" >&2
     exit 1
   fi
-  grep -q "${message}" "${render_dir}/rejected.log"
+  grep -qF "${message}" "${render_dir}/rejected.log"
 }
 expect_render_failure 'envoyRedis.master is a value of the Bitnami Redis chart' \
   --set envoyRedis.master.persistence.size=10Gi
@@ -200,7 +208,36 @@ expect_render_failure 'envoyRedis.global.security is a value of the Bitnami Redi
   --set envoyRedis.global.security.allowInsecureImages=true
 expect_render_failure 'envoyRedis.image.repository is bitnamilegacy/redis' \
   --set envoyRedis.image.repository=bitnamilegacy/redis
+for legacy_key in kubectl.enabled commonConfiguration rbac.create pdb.create sentinel.masterService \
+  replica.resources.limits.memory replica.nodeSelector.pool auth.password auth.existingSecret \
+  tls.certFilename metrics.image.tag; do
+  expect_render_failure 'is a value of the Bitnami Redis chart' --set "envoyRedis.${legacy_key}=x"
+done
+for master_url in redis://formbricks-envoy-redis-master:6379 :pw@formbricks-envoy-redis-master:6379 \
+  Formbricks-Envoy-Redis-Master:6379; do
+  expect_render_failure "the Bitnami Redis chart's Service" \
+    --set "envoy.config.envoyGateway.rateLimit.backend.redis.url=${master_url}"
+done
 expect_render_failure 'envoyRedis.sentinel.enabled requires' "${envoy_redis_failover[@]}"
+for replica_url in default:pw@formbricks-envoy-redis:6379 redis://formbricks-envoy-redis:6379 \
+  formbricks-envoy-redis-read:6379 formbricks-envoy-redis-headless:6379 \
+  formbricks-envoy-redis-0.formbricks-envoy-redis-headless:6379; do
+  expect_render_failure 'envoyRedis.sentinel.enabled requires' "${envoy_redis_failover[@]}" \
+    --set "envoy.config.envoyGateway.rateLimit.backend.redis.url=${replica_url}"
+done
+envoy_redis_auth=(--set envoyRedis.auth.enabled=true --set envoyRedis.auth.aclUsers.default.permissions='~* +@all'
+  --set envoyRedis.auth.aclUsers.default.password=render-only)
+expect_render_failure 'envoyRedis.auth.enabled requires a REDIS_AUTH entry' "${envoy_redis_auth[@]}"
+helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_auth[@]}" \
+  --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].name=REDIS_AUTH' \
+  --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].valueFrom.secretKeyRef.name=envoy-redis' \
+  --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].valueFrom.secretKeyRef.key=default-password' \
+  >/dev/null
+envoy_redis_policy=(--set envoyRedis.networkPolicy.enabled=true --set envoyRedis.networkPolicy.allowExternal=false)
+helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_policy[@]}" >"${render_dir}/envoy-redis-policy.yaml"
+grep -q '^kind: NetworkPolicy$' "${render_dir}/envoy-redis-policy.yaml"
+expect_render_failure 'admits only pods labelled formbricks-envoy-redis-client' "${envoy_redis_policy[@]}" \
+  --set envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod.labels.formbricks-envoy-redis-client=false
 expect_render_failure 'envoyRedis.sentinel.enabled requires' "${envoy_redis_failover[@]}" \
   --set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis.qa.svc:6379
 expect_render_failure 'which exists only with envoyRedis.haproxy.enabled=true' \

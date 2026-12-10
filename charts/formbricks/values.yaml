@@ -877,6 +877,10 @@ envoy:
             type: GatewayNamespace
           rateLimitDeployment:
             replicas: 1
+            # Admits these pods when envoyRedis.networkPolicy restricts the bundled backend to labelled clients.
+            pod:
+              labels:
+                formbricks-envoy-redis-client: "true"
             container:
               env:
                 - name: CACHE_KEY_PREFIX
@@ -984,15 +988,18 @@ envoyRedis:
   # `registry/repository:tag`, so the digest rides on the tag. Bump both with the chart version.
   image:
     tag: "9.2.2@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91"
-  # No password by default: any pod that reaches the Service can read and reset the counters.
-  # On a shared cluster turn on networkPolicy below, or auth with a `default` user in auth.aclUsers.
+  # No password by default: any pod that reaches the Service can read, change and delete the counters,
+  # and their keys identify the clients being counted.
+  # On a shared cluster turn on networkPolicy below, or auth with a `default` user in auth.aclUsers and
+  # REDIS_AUTH in rateLimitDeployment.container.env.
   auth:
     enabled: false
-  # A full store refuses new counters, and Envoy then lets those requests through, instead of the
-  # kernel killing the pod. Nothing is written to disk: the default pod has no volume to keep.
+  # A full store drops the counters used least recently and keeps counting. With noeviction it would
+  # refuse every increment, and Envoy, which fails open, would stop limiting for everyone.
+  # Nothing is written to disk: the default pod has no volume to keep.
   extraConfig: |-
     maxmemory 192mb
-    maxmemory-policy noeviction
+    maxmemory-policy allkeys-lru
     save ""
   resources:
     requests:
@@ -1000,12 +1007,13 @@ envoyRedis:
       memory: 64Mi
     limits:
       memory: 256Mi
-  # With enabled and allowExternal: false, only pods labelled
-  # `<fullnameOverride>-client: "true"` reach Valkey. The Envoy rate-limit pods need that label.
+  # With enabled and allowExternal: false, only pods labelled `<fullnameOverride>-client: "true"`
+  # reach Valkey. rateLimitDeployment.pod.labels above gives the Envoy rate-limit pods that label.
   networkPolicy:
     enabled: false
   # Failover: set replica.enabled, sentinel.enabled and haproxy.enabled together,
-  # give Sentinel a password and persistence a size, and point
+  # give Sentinel a password and persistence a size, add `appendonly yes` to extraConfig
+  # so the volumes hold the counters, and point
   # envoy.config.envoyGateway.rateLimit.backend.redis.url at
   # `<fullnameOverride>-haproxy:6379`, the Service that follows the current master.
   # See docs/self-hosting/configuration/envoy.
@@ -1013,10 +1021,27 @@ envoyRedis:
     enabled: false
   sentinel:
     enabled: false
+    resources:
+      requests:
+        cpu: 25m
+        memory: 32Mi
+      limits:
+        memory: 64Mi
   haproxy:
     enabled: false
     image:
       tag: "3.4.7-alpine@sha256:b9fe316f718d5015c5cfebd8ca019591f3e44656f61d93cb8b59a1028961e530"
+    resources:
+      requests:
+        cpu: 25m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
+  metrics:
+    enabled: false
+    exporter:
+      image:
+        tag: "v1.88.0@sha256:2c8c55c63ce4d915389f03d337b8acef56aaaca9fab8728291287e612d4d6398"
 
 ##########################################################
 # Valkey Configuration

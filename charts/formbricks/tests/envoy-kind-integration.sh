@@ -266,17 +266,20 @@ check_envoy() {
     fi
     sleep 2
   done
-  # The token callback allows 10 POSTs an hour per client address. Envoy answers 429 only when its
-  # rate-limit service can count in the backend: with the backend away it lets every request through.
-  local limited=false status
+  # The token callback allows 10 POSTs an hour per client address. Envoy marks its own refusals with
+  # x-envoy-ratelimited, and refuses only when its rate-limit service can count in the backend: with the
+  # backend away it lets every request through. The first requests after an install can go uncounted
+  # while the rate-limit service starts, and the hour can turn mid-run, so keep asking for a while.
+  local limited=false status=none
   if [[ "$success" == true ]]; then
-    for attempt in {1..15}; do
-      status="$(curl --silent --output /dev/null --max-time 10 --write-out '%{http_code}' \
-        --request POST "http://127.0.0.1:${local_port}/api/auth/callback/token" || true)"
-      if [[ "$status" == 429 ]]; then
+    for attempt in {1..60}; do
+      status="$(curl --silent --output /dev/null --max-time 10 --dump-header "${temp_dir}/limit-headers.log" \
+        --write-out '%{http_code}' --request POST "http://127.0.0.1:${local_port}/api/auth/callback/token" || true)"
+      if [[ "$status" == 429 ]] && grep -qi '^x-envoy-ratelimited:' "${temp_dir}/limit-headers.log"; then
         limited=true
         break
       fi
+      if (( attempt > 11 )); then sleep 1; fi
     done
   fi
   stop_port_forward
