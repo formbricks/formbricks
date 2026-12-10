@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useStore } from "jotai";
 import type { TWorkflowSampleList, TWorkflowWebhookResource } from "@formbricks/workflows";
 import {
+  MUTATION_TIMEOUT_MS,
   getWorkflow,
   getWorkflowWebhook,
   listWorkflowSamples,
@@ -49,8 +50,11 @@ export const useWorkflowWebhookMutations = (workflowId: string) => {
       queryClient.setQueryData<TWorkflowWebhookResource>(queryKey, resource);
       // A new token moves the workflow's `updatedAt`, which the editor's next definition save sends as
       // its precondition: take the new one, or that save would be refused as changed elsewhere. Best
-      // effort: if this read fails, that save says the workflow changed and a reload settles it.
-      const workflow = await getWorkflow(workflowId).catch(() => null);
+      // effort: if this read fails, that save says the workflow changed and a reload settles it. Bounded
+      // like the request before it, so a stalled read can't keep the regeneration pending.
+      const workflow = await getWorkflow(workflowId, AbortSignal.timeout(MUTATION_TIMEOUT_MS)).catch(
+        () => null
+      );
       if (workflow && store.get(workflowAtom)?.id === workflowId) store.set(setWorkflowAtom, workflow);
     },
   });
