@@ -527,6 +527,17 @@ describe("a workspace with no directory joining one", () => {
       select: { id: true },
     });
 
+    // A segment of the directory already holding the second one's new title: it gets a random suffix.
+    await prisma.segment.create({
+      data: {
+        title: `${victim}-${plantedToo.id}`,
+        isPrivate: false,
+        filters: [],
+        workspaceId: s.b.workspaceId,
+        directoryId: s.b.directoryId,
+      },
+    });
+
     await updateContactDirectory({
       organizationId: s.organizationId,
       directoryId: s.b.directoryId,
@@ -537,10 +548,9 @@ describe("a workspace with no directory joining one", () => {
       directoryId: s.b.directoryId,
       title: `${victim}-${planted.id}`,
     });
-    expect(await readSegment(plantedToo.id)).toMatchObject({
-      directoryId: s.b.directoryId,
-      title: `${victim}-${plantedToo.id}`,
-    });
+    const renamedToo = await readSegment(plantedToo.id);
+    expect(renamedToo.directoryId).toBe(s.b.directoryId);
+    expect(renamedToo.title).toMatch(new RegExp(String.raw`^${victim}-${plantedToo.id}-[a-z0-9]+$`));
     // A nested segment resolves only within the nesting segment's directory (`prisma-query.ts`, the
     // segment filter's directory check): both now share it.
     expect(await readSegment(nesting.id)).toMatchObject({ directoryId: s.b.directoryId });

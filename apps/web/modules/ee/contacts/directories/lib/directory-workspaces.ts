@@ -1,4 +1,5 @@
 import "server-only";
+import { createId } from "@paralleldrive/cuid2";
 import { Prisma } from "@formbricks/database/prisma";
 import { surveysSharingTitles } from "@/modules/ee/contacts/segments/lib/segment-titles";
 import {
@@ -62,12 +63,46 @@ const mergeAttributeKey = async (tx: TClient, fromId: string, toId: string): Pro
  *   values and survey filters (the directory's own defaults always do: `email`, `userId`, ...);
  * - a public segment titled with a survey id of the organization joins renamed to `<title>-<segment id>`:
  *   that title is the survey's private-segment key (ENG-7561), joining keeps the segments that nest it
- *   resolving, and the id keeps two such segments of different workspaces apart;
+ *   resolving, and the id keeps two such segments of different workspaces apart (a title held already
+ *   gets a random suffix instead);
  * - any other public segment joins unless the directory already has one by that title; such a segment
  *   stays where it is, still linked to its surveys.
  * Rows that already carry a directory (a workspace removed from one keeps them there) are left alone here;
  * {@link releaseOtherDirectoryRows} handles them.
  */
+/**
+ * Moves `segments` into the directory as `<title>-<segment id>`, keeping their ids so the segments nesting
+ * them still resolve, in one statement. A title some segment already holds in the directory or in a joining
+ * workspace (both unique indexes) gets a random suffix instead, so a planted title can't fail the join.
+ */
+const adoptRenamed = async (
+  tx: TClient,
+  directoryId: string,
+  workspaceIds: string[],
+  segments: { id: string; title: string }[]
+): Promise<void> => {
+  if (segments.length === 0) return;
+  const renamed = segments.map(({ id, title }) => ({ id, title: `${title}-${id}` }));
+  const held = await tx.segment.findMany({
+    where: {
+      title: { in: renamed.map(({ title }) => title) },
+      OR: [{ directoryId }, { workspaceId: { in: workspaceIds } }],
+    },
+    select: { title: true },
+  });
+  const heldTitles = new Set(held.map(({ title }) => title));
+  const rows = renamed.map(({ id, title }) => {
+    const free = heldTitles.has(title) ? `${title}-${createId()}` : title;
+    return Prisma.sql`(${id}, ${free})`;
+  });
+  await tx.$executeRaw`
+    UPDATE "Segment" AS s
+    SET "title" = v.title, "directoryId" = ${directoryId}, "updated_at" = now()
+    FROM (VALUES ${Prisma.join(rows)}) AS v(id, title)
+    WHERE s.id = v.id
+  `;
+};
+
 const adoptDirectorylessRows = async (
   tx: TClient,
   directoryId: string,
@@ -116,10 +151,12 @@ const adoptDirectorylessRows = async (
       select: { id: true },
     });
     const surveyIdTitles = new Set(surveysNamed.map(({ id }) => id));
-    const surveyIdTitled = orphanSegments.filter(({ title }) => surveyIdTitles.has(title));
-    for (const { id, title } of surveyIdTitled) {
-      await tx.segment.update({ where: { id }, data: { directoryId, title: `${title}-${id}` } });
-    }
+    await adoptRenamed(
+      tx,
+      directoryId,
+      workspaceIds,
+      orphanSegments.filter(({ title }) => surveyIdTitles.has(title))
+    );
 
     const others = orphanSegments.filter(({ title }) => !surveyIdTitles.has(title));
     const taken = await tx.segment.findMany({
