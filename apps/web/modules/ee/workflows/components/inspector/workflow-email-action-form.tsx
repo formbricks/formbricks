@@ -293,21 +293,24 @@ export const WorkflowEmailActionForm = ({
     });
   }, [survey, hasNoSurvey, authoringContext, t]);
 
-  // The body editor shows button links in the step kit's Brand and Brand text, as the email does (ENG-7920).
-  // The same query and pick as the Brand kit card below, so the two never disagree.
+  // The step's kit, picked once for the Brand kit card and for the body editor, which shows button links in
+  // its Brand and Brand text as the email does (ENG-7920), so the two never disagree.
   const brandKits = useWorkspaceBrandKits({
     workspaceId: workflow?.workspaceId ?? "",
     enabled: !!workflow?.workspaceId,
   });
-  const bodyButtonColorVars = getSendEmailButtonColorVars(
-    getSendEmailBrandKitPicker({ usable: brandKits.data, brandKitId: node.config.brandKitId })?.selected
-  );
+  const brandKitPicker = getSendEmailBrandKitPicker({
+    usable: brandKits.data,
+    brandKitId: node.config.brandKitId,
+  });
+  const bodyButtonColorVars = getSendEmailButtonColorVars(brandKitPicker?.selected);
 
   // The step's brand kit (ADR 0096) does not depend on the survey, so it can be picked before one is set.
   const brandKitCard = (
     <WorkflowEmailBrandKitCard
       workspaceId={workflow?.workspaceId}
-      brandKitId={node.config.brandKitId}
+      picker={brandKitPicker}
+      brandKitsStatus={{ isSuccess: brandKits.isSuccess, isError: brandKits.isError }}
       isEditable={isEditable}
       onChange={(brandKitId) => updateConfig({ brandKitId })}
     />
