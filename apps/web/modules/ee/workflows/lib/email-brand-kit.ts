@@ -29,10 +29,9 @@ export const getSendEmailBrandKitPicker = ({
 export const getSendEmailButtonColorVars = (
   kit: TBrandKitOption | undefined
 ): Record<"--editor-button-bg" | "--editor-button-text", string> | undefined => {
-  const brand = kit?.emailColors?.[0];
-  const brandText = kit?.emailBrandTextColor;
-  if (!brand || !brandText) return undefined;
-  return { "--editor-button-bg": brand, "--editor-button-text": brandText };
+  const look = kit?.emailLook;
+  if (!look) return undefined;
+  return { "--editor-button-bg": look.brand, "--editor-button-text": look.brandText };
 };
 
 /**

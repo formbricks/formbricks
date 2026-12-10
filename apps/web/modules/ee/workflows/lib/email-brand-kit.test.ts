@@ -48,8 +48,12 @@ describe("getSendEmailButtonColorVars (ENG-7920)", () => {
     expect(
       getSendEmailButtonColorVars({
         ...AEG,
-        emailColors: ["#7c3aed", "#ffffff", "#e2e8f0"],
-        emailBrandTextColor: "#fef08a",
+        emailLook: {
+          brand: "#7c3aed",
+          brandText: "#fef08a",
+          cardBackground: "#ffffff",
+          canvasBackground: "#e2e8f0",
+        },
       })
     ).toEqual({ "--editor-button-bg": "#7c3aed", "--editor-button-text": "#fef08a" });
   });
@@ -57,9 +61,6 @@ describe("getSendEmailButtonColorVars (ENG-7920)", () => {
   test("leaves the editor's own button colors while the kits load or without the kit's email colors", () => {
     expect(getSendEmailButtonColorVars(undefined)).toBeUndefined();
     expect(getSendEmailButtonColorVars(AEG)).toBeUndefined();
-    expect(getSendEmailButtonColorVars({ ...AEG, emailColors: [], emailBrandTextColor: "#ffffff" })).toBe(
-      undefined
-    );
   });
 });
 

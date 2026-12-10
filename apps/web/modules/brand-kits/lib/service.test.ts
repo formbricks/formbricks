@@ -79,10 +79,13 @@ describe("listUsableBrandKitLooks", () => {
         logo: { url: "https://cdn.example.com/aeg.png" },
         // The logo its emails show (a Send email step's kit picker): here it follows the survey logo.
         emailLogoUrl: "https://cdn.example.com/aeg.png",
-        // Its resolved email Brand, Card and Canvas background: all follow the defaults here.
-        emailColors: ["#1e40af", "#ffffff", "#e2e8f0"],
-        // The text on that Brand, which a button link in the step's body shows.
-        emailBrandTextColor: "#ffffff",
+        // Its resolved main email colors: all follow the defaults here.
+        emailLook: {
+          brand: "#1e40af",
+          brandText: "#ffffff",
+          cardBackground: "#ffffff",
+          canvasBackground: "#e2e8f0",
+        },
         isWorkspaceDefault: false,
       },
       {
@@ -91,8 +94,12 @@ describe("listUsableBrandKitLooks", () => {
         styling: { allowStyleOverwrite: false },
         logo: null,
         emailLogoUrl: "https://cdn.example.com/pro-email.png",
-        emailColors: ["#0f766e", "#ffffff", "#e2e8f0"],
-        emailBrandTextColor: "#ffffff",
+        emailLook: {
+          brand: "#0f766e",
+          brandText: "#ffffff",
+          cardBackground: "#ffffff",
+          canvasBackground: "#e2e8f0",
+        },
         isWorkspaceDefault: true,
       },
     ]);

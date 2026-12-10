@@ -6,6 +6,7 @@ import { getSuggestedColors } from "@/lib/styling/constants";
 import { getFooterLinkStyle, getFooterLinkSurface } from "@/lib/styling/footer-link-color";
 import { AA_CONTRAST_RATIO, getContrastRatio, normalizeHex } from "@/lib/utils/colors";
 import type { TBrandKitEmailStyle } from "@/modules/brand-kits/email-style";
+import type { TBrandKitEmailLook } from "@/modules/brand-kits/lib/kit-look";
 import type { TBrandKitSummary } from "@/modules/brand-kits/types";
 import { sanitizeEmailHtml } from "@/modules/email/lib/survey-response-email";
 import { resolveStorageUrl } from "@/modules/storage/utils";
@@ -113,20 +114,19 @@ export const resolveEmailStyle = (
 };
 
 /**
- * A kit's email colors as a Send email step shows them (ENG-7915, ENG-7920), resolved as its emails are:
- * `emailColors`, what its kit picker shows, front to back: the Brand, Card background and Canvas background,
- * exact duplicates dropped (1 to 3, Brand always first); `emailBrandTextColor`, the text on the Brand fill,
- * with which the body editor paints a link shown as a button.
+ * A kit's main email colors as a Send email step shows them (ENG-7915, ENG-7920), resolved as its emails are:
+ * its kit picker draws them as a tiny email, and its body editor paints a link shown as a button in Brand and
+ * Brand text.
  */
-export const getEmailPickerLook = (
-  kit: TEmailStyleKit
-): { emailColors: string[]; emailBrandTextColor: string } => {
+export const getEmailPickerLook = (kit: TEmailStyleKit): TBrandKitEmailLook => {
   const { brandColor, brandTextColor, cardBackgroundColor, canvasBackgroundColor } = resolveEmailStyle(
     kit,
     true
   );
   return {
-    emailColors: [...new Set([brandColor, cardBackgroundColor, canvasBackgroundColor])],
-    emailBrandTextColor: brandTextColor,
+    brand: brandColor,
+    brandText: brandTextColor,
+    cardBackground: cardBackgroundColor,
+    canvasBackground: canvasBackgroundColor,
   };
 };

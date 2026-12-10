@@ -100,7 +100,7 @@ export const listUsableBrandKitLooks = async ({
         logo,
         logoPlacement: look.logoPlacement,
         emailLogoUrl: getEmailLogoUrl(emailKit),
-        ...getEmailPickerLook(emailKit),
+        emailLook: getEmailPickerLook(emailKit),
         isWorkspaceDefault: id === workspace.defaultBrandKitId,
       },
     ];
