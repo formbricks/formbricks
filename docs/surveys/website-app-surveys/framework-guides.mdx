@@ -694,7 +694,7 @@ formbricks.setAppearance("light");
 - `"system"` follows the visitor's browser setting and updates if it changes. If your app has its own light/dark toggle, pass `"light"` or `"dark"` from that toggle instead, because the SDK cannot see your app's theme.
 - A survey that is already open switches in place. Answers, progress and focus are kept.
 - `setAppearance` can be called before `setup`. The value is kept for the page session and survives `logout`.
-- The dark colors are derived from your brand color, which is the same in light and dark. Override any other color in **Look & Feel** (or a survey's **Styling** tab) with the **Light / Dark** toggle at the top of the styling settings.
+- The dark colors are derived from your brand color, which is the same in light and dark. Override any other color in the brand kit (**Organization settings → Brand kits**) or a survey's **Styling** tab with the **Light / Dark** toggle at the top of the styling settings.
 - Link surveys always render light: they do not follow dark mode. For a dark link survey, design it dark in the light theme: pick a dark color in **Background styling**, set light text, input and button colors, and use the **Cardless** card arrangement so the background fills the page.
 - `setAppearance` needs a recent SDK. If you support older SDK versions, check `typeof formbricks.setAppearance === "function"` before calling it.
 
@@ -711,7 +711,7 @@ If your app serves a strict `Content-Security-Policy` header, the browser can bl
 
 ### Allowing scripts and API calls
 
-The SDK loads two scripts from your Formbricks instance: `formbricks.umd.cjs` (the SDK) and `surveys.umd.cjs` (the survey renderer). By default, setup adds a prefetch hint so the browser can fetch the renderer early; the renderer executes when a survey is first triggered. The SDK also talks to the client API on the same host. Both directives need to point at your `appUrl`:
+The SDK loads two scripts from your Formbricks instance: `formbricks.umd.cjs` (the SDK) and `surveys.umd.cjs` (the survey renderer). By default, the SDK adds a prefetch hint once a survey can show to the visitor, so the browser can fetch the renderer early; the renderer executes when a survey is first triggered. The SDK also talks to the client API on the same host. Both directives need to point at your `appUrl`:
 
 ```text
 script-src 'self' https://app.formbricks.com;
@@ -722,7 +722,7 @@ The SDK does not put a nonce on the script tags it creates, so allowlisting the 
 
 ### Disabling survey prefetch on strict host pages
 
-By default, SDK setup adds a `<link rel="prefetch">` to warm the survey renderer cache. Browsers can check this resource hint against `default-src`, even when `script-src-elem` and `connect-src` allow your Formbricks host. With `default-src 'none'`, this can produce a CSP violation while surveys still display through the allowed script load.
+By default, the SDK adds a `<link rel="prefetch">` to warm the survey renderer cache as soon as a survey can show to the visitor: at setup, or later when identifying the user or setting attributes makes a survey eligible. Visitors with no eligible survey never download the renderer. Browsers can check this resource hint against `default-src`, even when `script-src-elem` and `connect-src` allow your Formbricks host. With `default-src 'none'`, this can produce a CSP violation while surveys still display through the allowed script load.
 
 For the script-tag SDK, disable the hint instead of broadening `default-src`:
 

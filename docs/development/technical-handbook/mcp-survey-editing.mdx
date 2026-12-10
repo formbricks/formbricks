@@ -76,9 +76,10 @@ successful write that processed CSS returns the removed constructs as a top-leve
 `custom_css_plan_required`, clearing it never is. `get_survey` returns the source in `customCss`.
 
 
-### get_workspace_custom_css
+### get_workspace_custom_css (deprecated)
 
-Reads a workspace's shared survey CSS: `customCss` and `previous` (the one recoverable revision) as
+Deprecated: use `get_brand_kit`. The CSS lives on the workspace's default brand kit, which may be shared
+with other workspaces. Reads a workspace's shared survey CSS: `customCss` and `previous` (the one recoverable revision) as
 source, `status` (`ok`, `stale` — recompiled from source because the processor changed — or `withheld`,
 when that source no longer passes and respondents get none of it), and `canEdit` / `planAllowed` for the
 caller. Read-only and idempotent; `surveys:read` plus read access to the workspace.
@@ -92,17 +93,19 @@ Input:
 ```
 
 
-### patch_workspace_custom_css
+### patch_workspace_custom_css (deprecated)
 
-Saves or clears the workspace's shared survey CSS. `customCss` replaces both fields; `null` clears all of
+Deprecated: use `patch_brand_kit`. Writes the CSS of the workspace's default brand kit, so the change
+reaches every survey using that kit, in every workspace it is available in. Saves or clears the workspace's shared survey CSS. `customCss` replaces both fields; `null` clears all of
 it, and unchanged source writes nothing. Removed constructs come back as top-level `warnings`; CSS the
 processor rejects is a `422` with `details.errors`, and the saved CSS stays in effect. The replaced value
 becomes `previous`, restored by sending its source back.
 
 The scope is `surveys:write` because this is shared survey CSS, but the scope is only the first gate:
 the operation still requires an **organization owner or manager** (OAuth or session user) or an API key
-with **`manage`** on the workspace — a `write` grant is refused — and, on Cloud, the Scale plan to add or
-edit. Both refusals, like a scope refusal, are audited.
+with **Access Control write** on the workspace's organization — a `write` or `manage` grant on the
+workspace is refused — and, on Cloud, the Scale plan to add or edit. Both refusals, like a scope refusal,
+are audited.
 
 Input:
 
@@ -118,6 +121,34 @@ Input:
 
 Both tools declare an `outputSchema`: the workspace custom CSS resource under `data`, plus `warnings` on
 a write.
+
+### Brand kit tools
+
+Seven tools over the v3 Brand Kits operations (`modules/mcp/tools/brand-kits.ts`, ENG-7674), all on the
+existing Survey styling permission: Read for the two reads, Write for the rest. No new permission or scope,
+so no grant needed migrating.
+
+| Tool                              | Does                                                                                     | Permission           |
+| --------------------------------- | ---------------------------------------------------------------------------------------- | -------------------- |
+| `list_brand_kits`                 | One page of an organization's kits by name (`limit`, `cursor`), each in full            | Survey styling: Read  |
+| `get_brand_kit`                   | One kit                                                                                  | Survey styling: Read  |
+| `create_brand_kit`                | A new kit with the default theme, available in all workspaces                            | Survey styling: Write |
+| `patch_brand_kit`                 | Name, styling and its lock, logo, CSS, images, availability; `data` is the v3 patch body | Survey styling: Write |
+| `delete_brand_kit`                | Confirms first; a kit in use is the v3 `409 brand_kit_in_use` with its usage             | Survey styling: Write |
+| `set_workspace_default_brand_kit` | The Workspace default kit; a kit available in the workspace                              | Survey styling: Write |
+| `set_organization_default_brand_kit` | The Organization default kit new workspaces start with; one of the organization's kits | Survey styling: Write |
+
+A survey's kit is set with `patch_survey` (`data.brandKitId`), checked as a use of the kit in the survey's
+workspace. The tools declare no `outputSchema`: the v3 kit resource has no Zod schema to build one from.
+
+- **Who.** Organization owners and managers, or an API key with Access Control access to the kit's
+  organization (ADR-0068).
+- **Workspace-limited grants.** A grant limited to selected workspaces reads the kits available in them, an
+  all-workspaces kit included, and of each only those workspaces and their surveys. It changes no kit: a kit
+  applies across workspaces, so a kit write needs a grant that reaches the organization, and answers not
+  found otherwise. It can still set a Workspace default kit or a survey's kit in its workspaces.
+- **Untrusted text.** Kit names, CSS and image URLs are written by people. They come back as data; the read
+  descriptions say so, and `brand-kits.test.ts` carries an injection fixture.
 
 
 ### edit_survey_blocks

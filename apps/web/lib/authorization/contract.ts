@@ -12,6 +12,7 @@ export const AUTHORIZATION_PERMISSION_MAP = {
   apiKey: ["read", "manage"],
   knowledgeGraph: ["read", "manage"],
   knowledgeGraphOrganization: ["read", "create"],
+  brandKit: ["manage"],
   organization: [
     "read",
     "write",

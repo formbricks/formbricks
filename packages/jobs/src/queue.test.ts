@@ -13,6 +13,7 @@ import {
   JOB_NAMES,
   TAXONOMY_CONTEXT_QUEUE_NAME,
   WEBHOOK_DELIVERY_JOB_OPTIONS,
+  WORKFLOW_RUNS_QUEUE_NAME,
 } from "./constants";
 import { backgroundJobDefinitions } from "./definitions";
 import {
@@ -20,6 +21,7 @@ import {
   enqueueAttachmentExportJob,
   enqueueResponsePipelineJob,
   enqueueTestLogJob,
+  enqueueTwoFactorSessionRevocationJob,
   enqueueWebhookDeliveryJob,
   enqueueWorkflowRunJob,
   getBackgroundJobProducer,
@@ -109,7 +111,7 @@ describe("@formbricks/jobs queue helpers", () => {
   // A delivery queued behind a long sweep makes every authorization check fail closed, and the sweeps
   // themselves would hold up every default-queue job, so this pins the routing of every job: those have
   // queues of their own, everything else shares the default one.
-  test("routes AuthZed delivery, the AuthZed audits, the data retention sweep and attachment exports to their own queues, and only them", () => {
+  test("routes AuthZed delivery, the AuthZed audits, the data retention sweep, attachment exports and workflow runs to their own queues, and only them", () => {
     const queueNameByJob = Object.fromEntries(
       Object.values(backgroundJobDefinitions).map((definition) => [definition.name, definition.queueName])
     );
@@ -120,6 +122,8 @@ describe("@formbricks/jobs queue helpers", () => {
       [JOB_NAMES.authzedSurveyAudit]: AUTHZED_RECONCILIATION_QUEUE_NAME,
       [JOB_NAMES.dataRetentionSweep]: DATA_RETENTION_QUEUE_NAME,
       [JOB_NAMES.attachmentExport]: ATTACHMENT_EXPORT_QUEUE_NAME,
+      [JOB_NAMES.workflowRun]: WORKFLOW_RUNS_QUEUE_NAME,
+      [JOB_NAMES.workflowHttpRequestDelivery]: WORKFLOW_RUNS_QUEUE_NAME,
     };
 
     for (const [jobName, queueName] of Object.entries(queueNameByJob)) {
@@ -190,6 +194,100 @@ describe("@formbricks/jobs queue helpers", () => {
       )
     ).rejects.toThrow();
     expect(mockQueueAdd).not.toHaveBeenCalled();
+  });
+
+  test("enqueues a two-factor sign-out retry with bounded backoff and an id per user and change", async () => {
+    const data = {
+      userId: "cm8cmpnjj000108jfdr9usr01",
+      sessionIds: ["session_a", "session_b"],
+      keepSessionTokenHash: "a".repeat(64),
+    };
+    mockQueueAdd.mockResolvedValue({ id: "two-factor-sessions" });
+
+    await enqueueTwoFactorSessionRevocationJob(data);
+
+    const [name, payload, options] = mockQueueAdd.mock.calls[0] as [string, unknown, Record<string, unknown>];
+    expect([name, payload]).toEqual([JOB_NAMES.twoFactorSessionRevocation, data]);
+    expect(options).toMatchObject({ attempts: 8, backoff: { type: "exponential", delay: 10_000 } });
+    expect(options.jobId).toMatch(
+      /^two-factor-sessions-cm8cmpnjj000108jfdr9usr01-[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/
+    );
+  });
+
+  // An id from the payload would let a later change with the same sessions reuse the id of a failed job BullMQ
+  // kept, and the later job would be dropped.
+  test("gives every two-factor sign-out retry an id of its own, even for the same payload", async () => {
+    const data = {
+      userId: "cm8cmpnjj000108jfdr9usr01",
+      sessionIds: ["session_a"],
+      keepSessionTokenHash: null,
+    };
+    mockQueueAdd.mockResolvedValue({ id: "two-factor-sessions" });
+
+    await enqueueTwoFactorSessionRevocationJob(data);
+    await enqueueTwoFactorSessionRevocationJob(data);
+
+    const jobIds = mockQueueAdd.mock.calls.map(([, , options]) => (options as { jobId?: string }).jobId);
+    expect(new Set(jobIds).size).toBe(2);
+    expect(jobIds.join(" ")).not.toContain("session_a");
+  });
+
+  test("accepts a two-factor sign-out retry with no recorded sessions", async () => {
+    mockQueueAdd.mockResolvedValue({ id: "two-factor-sessions" });
+
+    await enqueueTwoFactorSessionRevocationJob({
+      userId: "cm8cmpnjj000108jfdr9usr01",
+      sessionIds: null,
+      keepSessionTokenHash: null,
+    });
+
+    expect(mockQueueAdd).toHaveBeenCalledTimes(1);
+  });
+
+  // Someone holding the password can grow the session count; past the bound the retry still runs, for all.
+  test("queues a two-factor sign-out retry past the session bound as one for every session but the kept", async () => {
+    mockQueueAdd.mockResolvedValue({ id: "two-factor-sessions" });
+    const data = {
+      userId: "cm8cmpnjj000108jfdr9usr01",
+      sessionIds: Array.from({ length: 10_001 }, (_, index) => `session_${index}`),
+      keepSessionTokenHash: "a".repeat(64),
+    };
+
+    await enqueueTwoFactorSessionRevocationJob(data);
+
+    expect(mockQueueAdd.mock.calls[0]?.[1]).toEqual({ ...data, sessionIds: null });
+  });
+
+  test("keeps a two-factor sign-out retry at the session bound as recorded", async () => {
+    mockQueueAdd.mockResolvedValue({ id: "two-factor-sessions" });
+    const sessionIds = Array.from({ length: 10_000 }, (_, index) => `session_${index}`);
+
+    await enqueueTwoFactorSessionRevocationJob({
+      userId: "cm8cmpnjj000108jfdr9usr01",
+      sessionIds,
+      keepSessionTokenHash: null,
+    });
+
+    expect(mockQueueAdd.mock.calls[0]?.[1]).toMatchObject({ sessionIds });
+  });
+
+  test("refuses a two-factor sign-out retry that carries a raw session token instead of its hash", async () => {
+    await expect(
+      enqueueTwoFactorSessionRevocationJob({
+        userId: "cm8cmpnjj000108jfdr9usr01",
+        sessionIds: ["session_a"],
+        keepSessionTokenHash: "raw-session-token",
+      })
+    ).rejects.toThrow();
+    expect(mockQueueAdd).not.toHaveBeenCalled();
+    expect(mockLoggerError).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "cm8cmpnjj000108jfdr9usr01", errName: "ZodError" }),
+      "Failed to enqueue BullMQ two-factor session revocation job"
+    );
+    // Logged without the error itself or its message, which can echo the job's data.
+    const logged: unknown = mockLoggerError.mock.calls[0]?.[0];
+    expect(logged).not.toHaveProperty("err");
+    expect(JSON.stringify(logged)).not.toContain("raw-session-token");
   });
 
   test("enqueues a webhook delivery with its own retry policy and the caller's deterministic jobId", async () => {

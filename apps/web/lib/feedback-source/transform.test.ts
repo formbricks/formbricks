@@ -866,6 +866,52 @@ describe("transformResponseToFeedbackRecords", () => {
         language,
       }) as unknown as TResponse;
 
+    test("an answer given with an option's earlier text keeps that option's id and current label (ADR 0069)", () => {
+      const renamed = structuredClone(bilingualSurvey) as unknown as {
+        blocks: { elements: { choices: Record<string, unknown>[] }[] }[];
+      };
+      renamed.blocks[0].elements[0].choices[0] = {
+        id: "c-male",
+        label: { default: "Man", ar: "رجل" },
+        earlierLabels: { ar: ["ذكر"] },
+      };
+      const response = buildResponse({ "el-gender": "ذكر" }, "ar");
+      const mappings = [createMapping({ elementId: "el-gender", hubFieldType: "categorical" })];
+
+      const result = transformResponseToFeedbackRecords(
+        response,
+        renamed as unknown as TSurvey,
+        mappings,
+        mockTenantId
+      );
+
+      expect(result[0].value_text).toBe("Man");
+      expect(result[0].value_id).toBe("c-male");
+    });
+
+    test("an answer in an untranslated option's earlier default text keeps the option in any response language (ADR 0069)", () => {
+      const renamed = structuredClone(bilingualSurvey) as unknown as {
+        blocks: { elements: { choices: Record<string, unknown>[] }[] }[];
+      };
+      // No Arabic text: the Arabic respondent saw, and stored, the default text it had then.
+      renamed.blocks[0].elements[0].choices[0] = {
+        id: "c-male",
+        label: { default: "Man" },
+        earlierLabels: { default: ["Male"] },
+      };
+      const response = buildResponse({ "el-gender": "Male" }, "ar");
+      const mappings = [createMapping({ elementId: "el-gender", hubFieldType: "categorical" })];
+
+      const result = transformResponseToFeedbackRecords(
+        response,
+        renamed as unknown as TSurvey,
+        mappings,
+        mockTenantId
+      );
+
+      expect(result[0].value_id).toBe("c-male");
+    });
+
     test("stores the default-language label for a single select answered in another language, with the choice id as identity", () => {
       const response = buildResponse({ "el-gender": "ذكر" }, "ar");
       const mappings = [createMapping({ elementId: "el-gender", hubFieldType: "categorical" })];

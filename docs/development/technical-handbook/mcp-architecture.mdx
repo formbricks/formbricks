@@ -32,6 +32,20 @@ framework-agnostic `@formbricks/workflows` handlers used by the v3 REST routes:
 | `run_test` | `POST /api/v3/workflows/{workflowId}/test-runs` |
 
 
+## Relationship to V3 Survey Invites API
+
+The invite tools call the same operations as the REST routes
+(`app/api/v3/surveys/[surveyId]/invites/lib/operations.ts`):
+
+| MCP Tool                | REST Contract                                                 |
+| ----------------------- | ------------------------------------------------------------- |
+| `list_survey_invites`   | `GET /api/v3/surveys/{surveyId}/invites`                      |
+| `get_survey_invite`     | `GET /api/v3/surveys/{surveyId}/invites/{inviteId}`           |
+| `create_survey_invites` | `POST /api/v3/surveys/{surveyId}/invites`                     |
+| `update_survey_invite`  | `PATCH /api/v3/surveys/{surveyId}/invites/{inviteId}`         |
+| `revoke_survey_invite`  | `POST /api/v3/surveys/{surveyId}/invites/{inviteId}/revoke`   |
+| `delete_survey_invite`  | `DELETE /api/v3/surveys/{surveyId}/invites/{inviteId}`        |
+
 ## Relationship to V3 Creatives API
 
 The creative tools call the same operations as the REST routes (`app/api/v3/creatives/lib/operations.ts`):
@@ -74,6 +88,13 @@ survey operations used by the REST routes:
 | `delete_survey` | `DELETE /api/v3/surveys/{surveyId}` |
 | `get_workspace_custom_css` | `GET /api/v3/workspaces/{workspaceId}/custom-css` |
 | `patch_workspace_custom_css` | `PATCH /api/v3/workspaces/{workspaceId}/custom-css` |
+| `list_brand_kits` | `GET /api/v3/brand-kits?organizationId=…` |
+| `get_brand_kit` | `GET /api/v3/brand-kits/{brandKitId}` |
+| `create_brand_kit` | `POST /api/v3/brand-kits` |
+| `patch_brand_kit` | `PATCH /api/v3/brand-kits/{brandKitId}` |
+| `delete_brand_kit` | `DELETE /api/v3/brand-kits/{brandKitId}` |
+| `set_workspace_default_brand_kit` | `PATCH /api/v3/workspaces/{workspaceId}` (`defaultBrandKitId`) |
+| `set_organization_default_brand_kit` | `PATCH /api/v3/organizations/{organizationId}` (`defaultBrandKitId`) |
 
 When the v3 OpenAPI contract changes, update the MCP schemas and this page together. The v3 spec is
 hand-authored under `docs/api-v3-reference/src/` and bundled to `docs/api-v3-reference/openapi.yml`. For

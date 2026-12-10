@@ -12,6 +12,7 @@ import {
   getActiveAuthorizationUserIds,
   getApiKeyOrganizationId,
   getAuthorizationOrganizationId,
+  getBrandKitOrganizationId,
   getDashboardAuthorizationWorkspaceScope,
   getDashboardPageAuthorizationWorkspaceScope,
   getFeedbackDirectoryAssignmentAuthorizationScope,
@@ -142,14 +143,17 @@ const resolveResponseScope = async (responseId: string): Promise<TResourceScope 
   return surveyId ? resolveSurveyScope(surveyId) : null;
 };
 
+const toOrganizationResourceScope = (
+  organizationId: string | null | undefined,
+  permissionResource: TResolvedPermissionResource
+): TResourceScope | null => (organizationId ? { organizationId, permissionResource } : null);
+
 const resolveResourceScope = async (resource: TAuthorizationResource): Promise<TResourceScope | null> => {
   switch (resource.type) {
     case "organization":
     case "knowledgeGraphOrganization": {
       const organizationId = await getAuthorizationOrganizationId(resource.id);
-      return organizationId
-        ? { organizationId, permissionResource: { type: resource.type, id: resource.id } }
-        : null;
+      return toOrganizationResourceScope(organizationId, { type: resource.type, id: resource.id });
     }
     case "knowledgeGraph": {
       const graph = await getKnowledgeGraphAuthorizationScope(resource.id);
@@ -164,14 +168,19 @@ const resolveResourceScope = async (resource: TAuthorizationResource): Promise<T
       return resolveWorkspaceScope(resource.id);
     case "team": {
       const organizationId = await getTeamOrganizationId(resource.id);
-      return organizationId
-        ? { organizationId, permissionResource: { type: resource.type, id: resource.id } }
-        : null;
+      return toOrganizationResourceScope(organizationId, { type: resource.type, id: resource.id });
     }
     case "apiKey": {
       const organizationId = await getApiKeyOrganizationId(resource.id);
+      return toOrganizationResourceScope(organizationId, { type: resource.type, id: resource.id });
+    }
+    case "brandKit": {
+      // ADR-0068: decided on the kit's organization node (`organization#manage`), which is exactly what
+      // `brand_kit#manage` resolves to, so a kit created a moment ago is manageable before its projection
+      // lands. The kit's own node answers the lookups (`lookupManageableBrandKitIds`).
+      const organizationId = await getBrandKitOrganizationId(resource.id);
       return organizationId
-        ? { organizationId, permissionResource: { type: resource.type, id: resource.id } }
+        ? { organizationId, permissionResource: { type: "organization", id: organizationId } }
         : null;
     }
     case "survey":

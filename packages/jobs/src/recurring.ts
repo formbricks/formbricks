@@ -163,6 +163,13 @@ export const recurringJobDescriptors = {
     name: JOB_NAMES.workflowRunRetention,
     scheduleId: "workflow-run-retention",
   }),
+  // Fires the Schedule triggers that are due (ENG-7795, ADR 0083): once a minute, on the shared queue.
+  // One transaction per firing, guarded by the next-run time it read, so an overlap is harmless.
+  workflowScheduleTick: defineRecurringJob({
+    label: "workflow schedule tick",
+    name: JOB_NAMES.workflowScheduleTick,
+    scheduleId: "workflow-schedule-tick",
+  }),
   workflowsUsageSnapshot: defineRecurringJob({
     label: "workflows usage snapshot",
     name: JOB_NAMES.workflowsUsageSnapshot,

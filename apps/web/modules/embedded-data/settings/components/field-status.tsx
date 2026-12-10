@@ -48,19 +48,33 @@ import {
 export const StatusIcon = ({
   icon: Icon,
   label,
+  title,
   iconClassName = "size-4",
-}: Readonly<{ icon: LucideIcon; label: string; iconClassName?: string }>) => (
+}: Readonly<{
+  icon: LucideIcon;
+  label: string;
+  /** A heading above `label` in the tooltip, for a label that is a sentence or two. */
+  title?: string;
+  iconClassName?: string;
+}>) => (
   <TooltipProvider delayDuration={0}>
     <Tooltip>
       <TooltipTrigger asChild>
         <button
           type="button"
-          aria-label={label}
+          aria-label={title ?? label}
           className="-m-1 inline-flex w-fit items-center justify-center rounded-md p-1 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-hidden">
           <Icon className={`${iconClassName} shrink-0`} aria-hidden="true" />
         </button>
       </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
+      {title ? (
+        <TooltipContent className="max-w-96">
+          <span className="block text-sm font-medium text-slate-800">{title}</span>
+          {label}
+        </TooltipContent>
+      ) : (
+        <TooltipContent>{label}</TooltipContent>
+      )}
     </Tooltip>
   </TooltipProvider>
 );
@@ -118,11 +132,16 @@ export const FieldCapturedWhen = ({
     );
   }
 
-  if (capturedWhen.kind === "hostOrCdnCountry") {
+  // Latitude and longitude read exactly like country, so a self-hoster sees the same two routes: pass
+  // the value yourself, or put Cloudflare or CloudFront in front. One sentence, one translation.
+  if (capturedWhen.kind === "hostOrCdnCountry" || capturedWhen.kind === "hostOrCdnLocation") {
     return (
       <Trans
         i18nKey="workspace.embedded_data.captured_host_or_cdn_country"
-        values={{ param: "?country=", sdkCall: "setEmbeddedData" }}
+        values={{
+          param: capturedWhen.kind === "hostOrCdnCountry" ? "?country=" : "?latitude=&longitude=",
+          sdkCall: "setEmbeddedData",
+        }}
         components={{ code: CODE_TOKEN }}
       />
     );

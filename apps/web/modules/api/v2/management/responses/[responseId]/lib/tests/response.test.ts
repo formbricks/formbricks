@@ -47,6 +47,8 @@ const existingResponseRow = {
   contactId: responseInput.contactId,
   survey: { workspaceId: responseWorkspaceId },
 };
+// The tenant anchor the PUT route resolves before calling the update.
+const anchor = { workspaceId: responseWorkspaceId, surveyId: existingResponseRow.surveyId };
 const validDisplay = {
   surveyId: responseInput.surveyId,
   workspaceId: responseWorkspaceId,
@@ -74,6 +76,8 @@ vi.mock("@/modules/ee/quotas/lib/evaluation-service", () => ({
   evaluateResponseQuotas: vi.fn(),
   loadQuotaEvaluationContext: vi.fn(),
 }));
+
+vi.mock("@/modules/survey-invites/lib/link", () => ({ recordSurveyInviteCompletion: vi.fn() }));
 
 vi.mock("@/lib/display/service", () => ({
   getDisplayForResponseValidation: vi.fn(),
@@ -453,7 +457,7 @@ describe("Response Lib", () => {
         vi.mocked(prisma.response.findUnique, { partial: true }).mockResolvedValue(storedRow);
         vi.mocked(prisma.response.update).mockResolvedValue(response);
 
-        await updateResponse(responseId, responseInput);
+        await updateResponse(responseId, anchor, responseInput);
 
         expect(enqueueReplacedSignatureFileCleanup).toHaveBeenCalledExactlyOnceWith(
           prisma,
@@ -469,7 +473,7 @@ describe("Response Lib", () => {
         vi.mocked(prisma.response.findUnique, { partial: true }).mockResolvedValue(storedRow);
         vi.mocked(prisma.response.update).mockRejectedValue(new Error("write failed"));
 
-        const result = await updateResponse(responseId, responseInput);
+        const result = await updateResponse(responseId, anchor, responseInput);
 
         expect(result.ok).toBe(false);
         expect(enqueueReplacedSignatureFileCleanup).not.toHaveBeenCalled();
@@ -480,11 +484,11 @@ describe("Response Lib", () => {
         const { data: _data, ...withoutData } = responseInput;
         vi.mocked(prisma.response.findUnique).mockClear();
 
-        await updateResponse(responseId, {
+        await updateResponse(responseId, anchor, {
           ...withoutData,
           contactId: null,
           displayId: null,
-        } as unknown as Parameters<typeof updateResponse>[1]);
+        } as unknown as Parameters<typeof updateResponse>[2]);
 
         expect(prisma.response.findUnique).not.toHaveBeenCalled();
         expect(enqueueReplacedSignatureFileCleanup).not.toHaveBeenCalled();
@@ -494,7 +498,7 @@ describe("Response Lib", () => {
     test("update the response and revalidate caches including singleUseId", async () => {
       vi.mocked(prisma.response.update).mockResolvedValue(response);
 
-      const result = await updateResponse(responseId, responseInput);
+      const result = await updateResponse(responseId, anchor, responseInput);
       expect(prisma.response.update).toHaveBeenCalledWith({
         where: { id: responseId },
         data: { ...responseInput, language: "en-US" }, // language canonicalized on write
@@ -510,7 +514,7 @@ describe("Response Lib", () => {
       const responseWithoutSingleUseId = { ...response, singleUseId: null };
       vi.mocked(prisma.response.update).mockResolvedValue(responseWithoutSingleUseId);
 
-      const result = await updateResponse(responseId, responseInput);
+      const result = await updateResponse(responseId, anchor, responseInput);
       expect(prisma.response.update).toHaveBeenCalledWith({
         where: { id: responseId },
         data: { ...responseInput, language: "en-US" }, // language canonicalized on write
@@ -533,7 +537,7 @@ describe("Response Lib", () => {
         })
       );
 
-      const result = await updateResponse(responseId, responseInput);
+      const result = await updateResponse(responseId, anchor, responseInput);
       expect(result.ok).toBe(false);
       if (!result.ok) {
         expect(result.error).toEqual({
@@ -543,30 +547,58 @@ describe("Response Lib", () => {
       }
     });
 
-    // ENG-1923 perf: when the update sets no contact/display link (both null) there is no FK to
-    // validate, so the tenant lookup is skipped entirely — a missing response is still surfaced as
-    // a 404 by the update's Prisma handler. Guards against reintroducing an unconditional
-    // round-trip when neither link is being (re)assigned.
-    test("skips the tenant lookup when neither contactId nor displayId is set", async () => {
-      const inputWithoutLinks = { ...responseInput, contactId: null, displayId: null };
+    // ENG-2241: the PUT route has already resolved the response's workspace and survey, so the link
+    // checks run against that anchor and never re-read the response row for it (it used to be the third
+    // read of the same row in one request). The only response read left is the stored data for the
+    // replaced-signature cleanup.
+    test("validates the links against the caller's anchor without reading the response row for it", async () => {
       vi.mocked(prisma.response.update).mockResolvedValue(response);
 
-      const result = await updateResponse(responseId, inputWithoutLinks);
+      const result = await updateResponse(responseId, anchor, responseInput);
 
       expect(result.ok).toBe(true);
-      // The only read is the stored data for the replaced-signature cleanup, not the tenant anchor.
       expect(prisma.response.findUnique).toHaveBeenCalledExactlyOnceWith({
         where: { id: responseId },
         select: { surveyId: true, data: true },
       });
+      expect(prisma.contact.findUnique).toHaveBeenCalledWith({
+        where: { id: responseInput.contactId, workspaceId: anchor.workspaceId },
+        select: { id: true },
+      });
+      expect(getDisplayForResponseValidation).toHaveBeenCalledWith(responseInput.displayId, prisma);
+      expect(prisma.response.update).toHaveBeenCalledTimes(1);
+    });
+
+    test("skips the link lookups when neither contactId nor displayId is set", async () => {
+      const inputWithoutLinks = { ...responseInput, contactId: null, displayId: null };
+      vi.mocked(prisma.response.update).mockResolvedValue(response);
+
+      const result = await updateResponse(responseId, anchor, inputWithoutLinks);
+
+      expect(result.ok).toBe(true);
       expect(prisma.contact.findUnique).not.toHaveBeenCalled();
       expect(getDisplayForResponseValidation).not.toHaveBeenCalled();
       expect(prisma.response.update).toHaveBeenCalledTimes(1);
     });
 
+    test("rejects a displayId of another survey in the same workspace", async () => {
+      vi.mocked(getDisplayForResponseValidation).mockResolvedValue({
+        ...validDisplay,
+        surveyId: "clqkr8dlv000308jybb08evgs",
+      });
+
+      const result = await updateResponse(responseId, anchor, responseInput);
+
+      expect(result).toEqual({
+        ok: false,
+        error: { type: "not_found", details: [{ field: "displayId", issue: "not found" }] },
+      });
+      expect(prisma.response.update).not.toHaveBeenCalled();
+    });
+
     test("return an error when prisma.response.update throws", async () => {
       vi.mocked(prisma.response.update).mockRejectedValue(new Error("Update failed"));
-      const result = await updateResponse(responseId, responseInput);
+      const result = await updateResponse(responseId, anchor, responseInput);
       expect(result.ok).toBe(false);
       if (!result.ok) {
         expect(result.error).toEqual({
@@ -581,7 +613,7 @@ describe("Response Lib", () => {
     test("rejects a contactId that does not belong to the response's workspace (ENG-1923)", async () => {
       vi.mocked(prisma.contact.findUnique).mockResolvedValue(null);
 
-      const result = await updateResponse(responseId, responseInput);
+      const result = await updateResponse(responseId, anchor, responseInput);
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
@@ -605,7 +637,7 @@ describe("Response Lib", () => {
         workspaceId: "another-workspace",
       });
 
-      const result = await updateResponse(responseId, responseInput);
+      const result = await updateResponse(responseId, anchor, responseInput);
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
@@ -629,7 +661,7 @@ describe("Response Lib", () => {
       });
       vi.mocked(prisma.response.update).mockResolvedValue(response);
 
-      const result = await updateResponse(responseId, { ...responseInput, contactId: null });
+      const result = await updateResponse(responseId, anchor, { ...responseInput, contactId: null });
 
       expect(result.ok).toBe(true);
       // No contact lookup is needed when the caller is clearing the link.
@@ -643,7 +675,7 @@ describe("Response Lib", () => {
         responseId: "some-other-response",
       });
 
-      const result = await updateResponse(responseId, responseInput);
+      const result = await updateResponse(responseId, anchor, responseInput);
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
@@ -664,30 +696,15 @@ describe("Response Lib", () => {
         ...validDisplay,
         workspaceId: "another-workspace",
       });
-      const foreign = await updateResponse(responseId, responseInput);
+      const foreign = await updateResponse(responseId, anchor, responseInput);
 
       vi.mocked(getDisplayForResponseValidation).mockResolvedValue(null);
-      const missing = await updateResponse(responseId, responseInput);
+      const missing = await updateResponse(responseId, anchor, responseInput);
 
       expect(foreign.ok).toBe(false);
       expect(missing.ok).toBe(false);
       if (!foreign.ok && !missing.ok) {
         expect(missing.error).toEqual(foreign.error);
-      }
-      expect(prisma.response.update).not.toHaveBeenCalled();
-    });
-
-    test("returns not_found when the response does not exist (ENG-1923)", async () => {
-      vi.mocked(prisma.response.findUnique).mockResolvedValue(null);
-
-      const result = await updateResponse(responseId, responseInput);
-
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
-          type: "not_found",
-          details: [{ field: "response", issue: "not found" }],
-        });
       }
       expect(prisma.response.update).not.toHaveBeenCalled();
     });
@@ -713,7 +730,7 @@ describe("Response Lib", () => {
 
       mockTx = {
         response: {
-          // ENG-1923: updateResponse loads the response's tenant + validates links before writing.
+          // The stored data read for the replaced-signature cleanup (the tenant anchor comes from the caller).
           findUnique: vi.fn().mockResolvedValue(existingResponseRow),
           update: vi.fn(),
         },
@@ -731,7 +748,7 @@ describe("Response Lib", () => {
       vi.mocked(mockTx.response.update).mockResolvedValue(response);
       vi.mocked(evaluateResponseQuotas).mockResolvedValue({ shouldEndSurvey: false });
 
-      await updateResponseWithQuotaEvaluation(responseId, response.surveyId, responseInput);
+      await updateResponseWithQuotaEvaluation(responseId, anchor, responseInput);
 
       expect(loadQuotaEvaluationContext).toHaveBeenCalledWith(response.surveyId);
       expect(vi.mocked(loadQuotaEvaluationContext).mock.invocationCallOrder[0]).toBeLessThan(
@@ -747,7 +764,7 @@ describe("Response Lib", () => {
         refreshedResponse: null,
       });
 
-      const result = await updateResponseWithQuotaEvaluation(responseId, response.surveyId, responseInput);
+      const result = await updateResponseWithQuotaEvaluation(responseId, anchor, responseInput);
 
       expect(mockTx.response.update).toHaveBeenCalledWith({
         where: { id: responseId },
@@ -780,7 +797,7 @@ describe("Response Lib", () => {
         refreshedResponse: null,
       });
 
-      const result = await updateResponseWithQuotaEvaluation(responseId, response.surveyId, responseInput);
+      const result = await updateResponseWithQuotaEvaluation(responseId, anchor, responseInput);
 
       expect(evaluateResponseQuotas).toHaveBeenCalledWith({
         surveyId: responseWithoutLanguage.surveyId,
@@ -806,7 +823,7 @@ describe("Response Lib", () => {
         refreshedResponse: refreshedResponse,
       });
 
-      const result = await updateResponseWithQuotaEvaluation(responseId, response.surveyId, responseInput);
+      const result = await updateResponseWithQuotaEvaluation(responseId, anchor, responseInput);
 
       expect(result.ok).toBe(true);
       if (result.ok) {
@@ -822,7 +839,7 @@ describe("Response Lib", () => {
         refreshedResponse: null,
       });
 
-      const result = await updateResponseWithQuotaEvaluation(responseId, response.surveyId, responseInput);
+      const result = await updateResponseWithQuotaEvaluation(responseId, anchor, responseInput);
 
       expect(result.ok).toBe(true);
       if (result.ok) {
@@ -842,7 +859,7 @@ describe("Response Lib", () => {
         refreshedResponse: null,
       });
 
-      const result = await updateResponseWithQuotaEvaluation(responseId, response.surveyId, responseInput);
+      const result = await updateResponseWithQuotaEvaluation(responseId, anchor, responseInput);
 
       expect(result.ok).toBe(true);
       if (result.ok) {
@@ -864,7 +881,7 @@ describe("Response Lib", () => {
         })
       );
 
-      const result = await updateResponseWithQuotaEvaluation(responseId, response.surveyId, responseInput);
+      const result = await updateResponseWithQuotaEvaluation(responseId, anchor, responseInput);
 
       expect(result.ok).toBe(false);
       if (!result.ok) {

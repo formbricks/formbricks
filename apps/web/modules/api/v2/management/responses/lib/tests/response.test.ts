@@ -76,13 +76,20 @@ vi.mock("@/lib/constants", async () => {
   };
 });
 
+// The row `getDisplayForResponseValidation` selects.
+const displayRow = (overrides: { surveyId?: string; response?: { id: string } | null } = {}) => ({
+  surveyId: responseInput.surveyId,
+  contactId: null,
+  response: null,
+  survey: { workspaceId },
+  ...overrides,
+});
+
 describe("Response Lib", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // Default: the display named by the fixtures belongs to the survey under test.
-    vi.mocked(prisma.display.findUnique).mockResolvedValue({
-      surveyId: responseInput.surveyId,
-    } as never);
+    // Default: the display named by the fixtures belongs to the survey under test and is unclaimed.
+    vi.mocked(prisma.display.findUnique).mockResolvedValue(displayRow() as never);
   });
 
   describe("createResponse", () => {
@@ -100,13 +107,29 @@ describe("Response Lib", () => {
     // Regression: displayId was connected with no ownership check, and Display<->Response is 1:1, so
     // naming another workspace's display moved it onto this response and corrupted that tenant's counts.
     test("reject a displayId that belongs to a different survey", async () => {
-      vi.mocked(prisma.display.findUnique).mockResolvedValue({
-        surveyId: "someothersurveyid00000000",
-      } as never);
+      vi.mocked(prisma.display.findUnique).mockResolvedValue(
+        displayRow({ surveyId: "someothersurveyid00000000" }) as never
+      );
 
       const result = await createResponse(responseInput, resolvedContext);
 
       expect(result.ok).toBe(false);
+      expect(prisma.response.create).not.toHaveBeenCalled();
+    });
+
+    // ENG-2241: Display<->Response is 1:1, so connecting a display another response of the same survey
+    // already claims silently moved it off that response instead of answering not-found.
+    test("reject a displayId already linked to another response", async () => {
+      vi.mocked(prisma.display.findUnique).mockResolvedValue(
+        displayRow({ response: { id: "clqnfg59i000208i426pb4wcv" } }) as never
+      );
+
+      const result = await createResponse(responseInput, resolvedContext);
+
+      expect(result).toEqual({
+        ok: false,
+        error: { type: "not_found", details: [{ field: "display", issue: "not found" }] },
+      });
       expect(prisma.response.create).not.toHaveBeenCalled();
     });
 
@@ -122,24 +145,27 @@ describe("Response Lib", () => {
     // The anti-enumeration property, not just the rejection: a foreign display and a nonexistent one
     // must be indistinguishable, or the endpoint confirms which display ids are real. Asserted as one
     // test comparing the two errors so a future edit cannot make only one of them more specific.
-    test("report a foreign and a nonexistent displayId identically", async () => {
-      vi.mocked(prisma.display.findUnique).mockResolvedValue({
-        surveyId: "someothersurveyid00000000",
-      } as never);
+    test("report a foreign, a linked and a nonexistent displayId identically", async () => {
+      vi.mocked(prisma.display.findUnique).mockResolvedValue(
+        displayRow({ surveyId: "someothersurveyid00000000" }) as never
+      );
       const foreign = await createResponse(responseInput, resolvedContext);
+
+      vi.mocked(prisma.display.findUnique).mockResolvedValue(
+        displayRow({ response: { id: "clqnfg59i000208i426pb4wcv" } }) as never
+      );
+      const linked = await createResponse(responseInput, resolvedContext);
 
       vi.mocked(prisma.display.findUnique).mockResolvedValue(null);
       const missing = await createResponse(responseInput, resolvedContext);
 
-      expect(foreign.ok).toBe(false);
-      expect(missing.ok).toBe(false);
-      if (!foreign.ok && !missing.ok) {
-        expect(foreign.error).toEqual({
-          type: "not_found",
-          details: [{ field: "display", issue: "not found" }],
-        });
-        expect(missing.error).toEqual(foreign.error);
-      }
+      const notFound = {
+        ok: false,
+        error: { type: "not_found", details: [{ field: "display", issue: "not found" }] },
+      };
+      expect(foreign).toEqual(notFound);
+      expect(linked).toEqual(notFound);
+      expect(missing).toEqual(notFound);
     });
 
     test.each([

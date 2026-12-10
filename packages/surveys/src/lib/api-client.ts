@@ -99,6 +99,7 @@ export class ApiClient {
     variables,
     language,
     pinAuthToken,
+    inviteToken,
     markLowQuality,
     notShown,
     choiceIds,
@@ -113,6 +114,7 @@ export class ApiClient {
       variables,
       language,
       pinAuthToken,
+      inviteToken,
       markLowQuality,
       notShown,
       choiceIds,
@@ -130,6 +132,7 @@ export class ApiClient {
       surveyId,
       elementId,
       pinAuthToken,
+      inviteToken,
       singleUseId,
       url,
     }: (TUploadFileConfig & TUploadFileAccess) | undefined = {}
@@ -145,6 +148,7 @@ export class ApiClient {
       surveyId,
       elementId,
       pinAuthToken,
+      inviteToken,
       singleUseId,
       url,
     };

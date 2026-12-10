@@ -17,6 +17,9 @@ export const API_KEY_KNOWLEDGE_GRAPH_SCOPE_INDEX: OnlineIndex = {
   unique: true,
 };
 
+// Every entry is built by `ensureOnlineIndexes` after the last migration has run. Tests that call it on a
+// fixture schema (online-upgrade.integration.test.ts, the contact-directory migration test) create the
+// columns this list reads: a new entry adds its columns there too.
 export const ONLINE_INDEXES: readonly OnlineIndex[] = [
   API_KEY_KNOWLEDGE_GRAPH_SCOPE_INDEX,
   {
@@ -64,6 +67,13 @@ export const ONLINE_INDEXES: readonly OnlineIndex[] = [
     unique: true,
   },
   { name: "Workspace_contactDirectoryId_idx", table: "Workspace", columns: ["contactDirectoryId"] },
+  // Brand kits (ENG-7660): built after the backfill has filled `brandKitId`.
+  { name: "Survey_brandKitId_idx", table: "Survey", columns: ["brandKitId"] },
+  { name: "Workspace_defaultBrandKitId_idx", table: "Workspace", columns: ["defaultBrandKitId"] },
+  // Survey invites (ENG-7789, ADR 0094): built concurrently by its own migration,
+  // 20261209120002_add_response_invite_id_unique_index. Listed so an interrupted build, which leaves an
+  // INVALID index that the migration's `IF NOT EXISTS` would skip on a retry, is rebuilt here.
+  { name: "Response_inviteId_key", table: "Response", columns: ["inviteId"], unique: true },
 ];
 
 const quote = (identifier: string): string => `"${identifier.replaceAll('"', '""')}"`;

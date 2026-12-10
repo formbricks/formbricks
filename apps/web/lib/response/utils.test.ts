@@ -119,12 +119,49 @@ describe("Response Utils", () => {
       expect(getChoiceIdByValue("Nein", clash, "de")).toBe("second");
     });
 
+    test("prefers a translation over another choice's default label standing in for a blank one", () => {
+      const blank = {
+        ...element,
+        choices: [
+          { id: "a", label: { default: "Old", de: "" } },
+          { id: "b", label: { default: "B", de: "Old" } },
+        ],
+      } as Parameters<typeof getChoiceIdByValue>[1];
+      expect(getChoiceIdByValue("Old", blank, "de")).toBe("b");
+    });
+
     test("falls back to the default label when the choice has no translation", () => {
       const untranslated = {
         ...element,
         choices: [{ id: "c", label: { default: "Maybe" } }],
       } as Parameters<typeof getChoiceIdByValue>[1];
       expect(getChoiceIdByValue("Maybe", untranslated, "de")).toBe("c");
+    });
+
+    test("an answer given with an earlier text keeps the option's id (ADR 0069)", () => {
+      const renamed = {
+        ...element,
+        choices: [
+          {
+            id: "no",
+            label: { default: "Nope", de: "Nö" },
+            earlierLabels: { de: ["Nein"], default: ["No"] },
+          },
+        ],
+      } as Parameters<typeof getChoiceIdByValue>[1];
+      expect(getChoiceIdByValue("Nein", renamed, "de")).toBe("no");
+      expect(getChoiceIdByValue("No", renamed, "de")).toBe("no");
+    });
+
+    test("an earlier text in the response language beats another option's default text", () => {
+      const renamed = {
+        ...element,
+        choices: [
+          { id: "a", label: { default: "A", ar: "جديد" }, earlierLabels: { ar: ["Old"] } },
+          { id: "b", label: { default: "Old", ar: "ب" } },
+        ],
+      } as Parameters<typeof getChoiceIdByValue>[1];
+      expect(getChoiceIdByValue("Old", renamed, "ar")).toBe("a");
     });
 
     test("does not match other languages' labels as free text", () => {
@@ -930,12 +967,47 @@ describe("Response Utils", () => {
       });
     });
 
+    // ADR 0079: the invite's ID is a column of its own, not a `meta` path.
+    test.each([
+      [{ op: "isSet" } as const, { inviteId: { not: null } }],
+      [{ op: "isNotSet" } as const, { inviteId: null }],
+      [{ op: "equals", value: "clin1" } as const, { inviteId: "clin1" }],
+      [
+        { op: "notEquals", value: "clin1" } as const,
+        { OR: [{ inviteId: { not: "clin1" } }, { inviteId: null }] },
+      ],
+      [{ op: "startsWith", value: "clin" } as const, { inviteId: { startsWith: "clin" } }],
+      [{ op: "doesNotContain", value: "x" } as const, { NOT: { inviteId: { contains: "x" } } }],
+    ])("inviteId filters its own column: %o", (condition, expected) => {
+      const result = buildWhereClause(reservedSurvey, { reserved: { inviteId: condition } });
+      expect(result.AND).toContainEqual({ AND: [expected] });
+    });
+
+    test("inviteId takes no comparison, which a string can't have", () => {
+      const result = buildWhereClause(reservedSurvey, {
+        reserved: { inviteId: { op: "greaterThan", value: 3 } },
+      });
+      expect(JSON.stringify(result)).not.toContain("inviteId");
+    });
+
     test("number-typed reserved field compares numerically", () => {
       const result = buildWhereClause(reservedSurvey, {
         reserved: { screenWidth: { op: "greaterThan", value: 1000 } },
       });
       expect(result.AND).toContainEqual({
         AND: [{ meta: { path: ["screenWidth"], gt: 1000 } }],
+      });
+    });
+
+    test("latitude and longitude filter numerically on their own meta keys (ENG-7817)", () => {
+      const result = buildWhereClause(reservedSurvey, {
+        reserved: {
+          latitude: { op: "greaterThan", value: 38 },
+          longitude: { op: "lessThan", value: -77 },
+        },
+      });
+      expect(result.AND).toContainEqual({
+        AND: [{ meta: { path: ["latitude"], gt: 38 } }, { meta: { path: ["longitude"], lt: -77 } }],
       });
     });
 
@@ -2183,6 +2255,21 @@ describe("Response Utils", () => {
 });
 
 describe("extractChoiceIdsFromResponse", () => {
+  test("an answer given with an earlier text keeps the option's id (ADR 0069)", () => {
+    const renamed = {
+      id: "q",
+      type: TSurveyElementTypeEnum.MultipleChoiceMulti as typeof TSurveyElementTypeEnum.MultipleChoiceMulti,
+      headline: { default: "Pick" },
+      required: false,
+      choices: [
+        { id: "c1", label: { default: "Great", es: "Genial" }, earlierLabels: { es: ["Bueno"] } },
+        { id: "c2", label: { default: "Bad", es: "Malo" } },
+      ],
+      shuffleOption: "none" as const,
+    };
+    expect(extractChoiceIdsFromResponse(["Bueno", "Malo"], renamed, "es")).toEqual(["c1", "c2"]);
+  });
+
   const multipleChoiceMultiQuestion = {
     id: "multi-choice-id",
     type: TSurveyElementTypeEnum.MultipleChoiceMulti as typeof TSurveyElementTypeEnum.MultipleChoiceMulti,

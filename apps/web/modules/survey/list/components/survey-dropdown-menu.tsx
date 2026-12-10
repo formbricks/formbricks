@@ -1,7 +1,6 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import type { TFunction } from "i18next";
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
@@ -38,6 +37,7 @@ import type { TSurveyExportFormat } from "@/modules/survey/export/lib/formats";
 import { CopySurveyModal } from "@/modules/survey/list/components/copy-survey-modal";
 import { RenameSurveyModal } from "@/modules/survey/list/components/rename-survey-modal";
 import { copySurvey } from "@/modules/survey/list/lib/api-client";
+import { getBrandKitCopyNotice } from "@/modules/survey/list/lib/brand-kit-notice";
 import { getCustomCssCopyNotice } from "@/modules/survey/list/lib/custom-css-notice";
 import { surveyKeys } from "@/modules/survey/list/lib/query";
 import { shouldWarnBeforeEditing } from "@/modules/survey/list/lib/utils";
@@ -133,7 +133,7 @@ export const SurveyDropDownMenu = ({
   // Anyone who sees the survey may export it, read-only members and drafts included: no gate below.
   const exportSurvey = useExportSurvey();
 
-  const getStatusLabel = (t: TFunction, status: TSurveyStatus): string => {
+  const getStatusLabel = (status: TSurveyStatus): string => {
     switch (status) {
       case "inProgress":
         return t("common.in_progress");
@@ -261,6 +261,8 @@ export const SurveyDropDownMenu = ({
       toast.success(t("workspace.surveys.survey_duplicated_successfully"));
       const customCssNotice = getCustomCssCopyNotice(copy, t);
       if (customCssNotice) toast.error(customCssNotice, { duration: 8000 });
+      const brandKitNotice = getBrandKitCopyNotice(copy, t);
+      if (brandKitNotice) toast(brandKitNotice, { duration: 8000 });
       await queryClient.invalidateQueries({ queryKey: surveyKeys.lists() });
     } catch (error) {
       logger.error(error);
@@ -431,7 +433,7 @@ export const SurveyDropDownMenu = ({
                         }}>
                         <span className="flex items-center gap-2">
                           <SurveyStatusIndicator status={status} />
-                          {getStatusLabel(t, status)}
+                          {getStatusLabel(status)}
                         </span>
                       </DropdownMenuRadioItem>
                     ))}

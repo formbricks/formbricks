@@ -23,6 +23,7 @@ import {
 } from "@/lib/survey/visibility/creation";
 import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
 import { SurveyWriteAfterCommitError } from "@/lib/survey/write-transaction";
+import { BrandKitNotUsableError } from "@/modules/brand-kits/lib/kit-errors";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { previewCustomCss } from "@/modules/custom-css/lib/service";
@@ -35,7 +36,12 @@ import { V3SurveyCreatePermissionError, V3SurveyInputValidationError, createV3Su
 import { V3SurveyEmbeddedFieldsError } from "../embedded-fields";
 import { resolveV3EmbeddedFieldLibraryKeys } from "../embedded-fields-library";
 import { parseV3SurveysListQuery } from "../parse-v3-surveys-list-query";
-import { V3SurveyStaleError, V3SurveyStoredDocumentError, patchV3Survey } from "../patch";
+import {
+  V3SurveyBrandKitChangedError,
+  V3SurveyStaleError,
+  V3SurveyStoredDocumentError,
+  patchV3Survey,
+} from "../patch";
 import { prepareV3SurveyCreateInput, prepareV3SurveyPatchInput } from "../prepare";
 import { V3SurveyReferenceValidationError } from "../reference-validation";
 import { ZV3CreateSurveyBody } from "../schemas";
@@ -56,6 +62,8 @@ import {
   editV3SurveyBlocksResponse,
   getV3Survey,
   listV3Surveys,
+  mapV3SurveyCreateError,
+  mapV3SurveyPatchError,
   patchV3SurveyResponse,
   restoreV3Survey,
   setV3SurveyBlockOrderResponse,
@@ -170,6 +178,12 @@ vi.mock("../patch", () => {
       }
     },
     V3SurveyStaleError,
+    V3SurveyBrandKitChangedError: class V3SurveyBrandKitChangedError extends Error {
+      constructor() {
+        super("The survey's brand kit changed since it was read. Re-read the survey and retry.");
+        this.name = "V3SurveyBrandKitChangedError";
+      }
+    },
     // Real behaviour, not a stub: the no-write path depends on this to reject a stale caller, so a
     // no-op mock here would let that regression back in without failing a test.
     assertV3SurveyPrecondition: (
@@ -1447,6 +1461,7 @@ describe("patchV3SurveyResponse", () => {
       report: {},
       // The custom CSS budget's principal: this fixture's authentication names no user or key.
       customCssPrincipal: "api_key_1",
+      actor: { type: "apiKey", id: "api_key_1" },
     });
     expect(auditLog).toMatchObject({
       organizationId: "org_1",
@@ -1507,6 +1522,7 @@ describe("patchV3SurveyResponse", () => {
       report: {},
       // The custom CSS budget's principal: this fixture's authentication names no user or key.
       customCssPrincipal: "api_key_1",
+      actor: { type: "apiKey", id: "api_key_1" },
     });
   });
 
@@ -2132,6 +2148,8 @@ describe("validateV3Survey", () => {
       { name: "" },
       {
         reportedVisibility: expect.objectContaining({ visibility: "workspace" }),
+        // A body without blocks cannot change a date question's order, so responses are not read.
+        hasResponses: false,
       }
     );
     expect(await readJson(response)).toEqual({
@@ -2257,6 +2275,7 @@ describe("editV3SurveyBlocksResponse", () => {
         report: {},
         // The custom CSS budget's principal: this fixture's authentication names no user or key.
         customCssPrincipal: "api_key_1",
+        actor: { type: "apiKey", id: "api_key_1" },
       }
     );
     expect(auditLog).toMatchObject({
@@ -2265,6 +2284,15 @@ describe("editV3SurveyBlocksResponse", () => {
       oldObject: serializedWithBlocks,
       newObject: serializedUpdatedSurvey,
     });
+  });
+
+  test("hands the option texts it unlocked to the patch (ADR 0069)", async () => {
+    const unlockedOptionTexts = [{ elementId: "q1", list: "choices", optionId: "c1", language: "en" }];
+
+    const response = await call({ ops: [{ op: "remove", id: "blk_b" }], unlockedOptionTexts });
+
+    expect(response.status).toBe(200);
+    expect(vi.mocked(patchV3Survey).mock.calls[0][1]).toMatchObject({ unlockedOptionTexts });
   });
 
   test("generates an id for an inserted block that omits one, like create does", async () => {
@@ -2317,6 +2345,7 @@ describe("editV3SurveyBlocksResponse", () => {
         report: {},
         // The custom CSS budget's principal: this fixture's authentication names no user or key.
         customCssPrincipal: "api_key_1",
+        actor: { type: "apiKey", id: "api_key_1" },
       }
     );
   });
@@ -2500,6 +2529,17 @@ describe("editV3SurveyBlocksResponse", () => {
       "The survey's targeting changed since it was read. Re-read the survey and retry."
     );
   });
+
+  test("maps a brand kit change made since the read to 409 (ENG-7670)", async () => {
+    vi.mocked(patchV3Survey).mockRejectedValue(new V3SurveyBrandKitChangedError());
+
+    const response = await call({ ops: [{ op: "remove", id: "blk_b" }] });
+
+    expect(response.status).toBe(409);
+    expect((await response.json()).detail).toBe(
+      "The survey's brand kit changed since it was read. Re-read the survey and retry."
+    );
+  });
 });
 
 describe("setV3SurveyBlockOrderResponse", () => {
@@ -2557,6 +2597,7 @@ describe("setV3SurveyBlockOrderResponse", () => {
         report: {},
         // The custom CSS budget's principal: this fixture's authentication names no user or key.
         customCssPrincipal: "api_key_1",
+        actor: { type: "apiKey", id: "api_key_1" },
       }
     );
   });
@@ -3178,5 +3219,28 @@ describe("custom CSS (ENG-3641)", () => {
       expect(refused.status).toBe(403);
       expect(await readJson(refused)).toMatchObject({ code: "custom_css_plan_required" });
     });
+  });
+});
+
+// ENG-7661: a survey's kit answers 403/404 as the kit itself does, not 422.
+describe("a survey's brand kit the caller can't use", () => {
+  const log = { warn: vi.fn(), error: vi.fn(), info: vi.fn() } as never;
+  const kitId = "clkit00000000000000000002";
+
+  test.each([
+    ["not_found", 404],
+    ["not_available", 403],
+  ] as const)("%s answers %i on create and patch", async (reason, status) => {
+    const error = new BrandKitNotUsableError(reason, kitId);
+    const created = mapV3SurveyCreateError(error, { log, requestId: "req_1", instance: "/api/v3/surveys" });
+    const patched = mapV3SurveyPatchError(error, {
+      log,
+      requestId: "req_1",
+      instance: "/api/v3/surveys/s1",
+      workspaceId: "ws_1",
+    });
+
+    expect(created.status).toBe(status);
+    expect(patched.status).toBe(status);
   });
 });

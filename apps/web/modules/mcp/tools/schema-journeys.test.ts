@@ -10,6 +10,8 @@ import {
   V3_SURVEY_MAX_LANGUAGES,
   V3_SURVEY_MAX_VARIABLES,
 } from "@/app/api/v3/surveys/schemas";
+import { SURVEY_INVITES_EXTERNAL_REFERENCE_FILTER_MAX } from "@/modules/survey-invites/lib/limits";
+import * as inviteSchemas from "./invite-schemas";
 import * as surveyAndFeedbackSchemas from "./schemas";
 import * as tagSchemas from "./tag-schemas";
 import * as workflowSchemas from "./workflow-schemas";
@@ -251,6 +253,24 @@ describe("array arguments are length-bounded (ENG-3384)", () => {
       workflowSchemas.ZMcpListWorkflowsInput,
       { workspaceId, filter: { status: { in: Array.from({ length: 11 }, () => "draft") } } },
       ["filter", "status", "in"],
+    ],
+    [
+      "list_survey_invites externalReference",
+      inviteSchemas.ZMcpListSurveyInvitesInput,
+      {
+        surveyId: "clsv1234567890123456789012",
+        externalReference: Array.from(
+          { length: SURVEY_INVITES_EXTERNAL_REFERENCE_FILTER_MAX + 1 },
+          () => "x"
+        ),
+      },
+      ["externalReference"],
+    ],
+    [
+      "list_survey_invites status",
+      inviteSchemas.ZMcpListSurveyInvitesInput,
+      { surveyId: "clsv1234567890123456789012", status: Array.from({ length: 7 }, () => "created") },
+      ["status"],
     ],
   ];
 

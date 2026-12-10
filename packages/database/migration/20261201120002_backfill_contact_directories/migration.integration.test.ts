@@ -76,7 +76,9 @@ const SCHEMA_6_2 = `
     "segmentId" text REFERENCES "Segment"("id") ON UPDATE CASCADE ON DELETE SET NULL,
     "ownerId" text, "visibilityPending" boolean NOT NULL DEFAULT false
   );
-  CREATE TABLE "Response" ("id" text PRIMARY KEY, "created_at" timestamp(3), "surveyId" text, "contactId" text);
+  CREATE TABLE "Response" (
+    "id" text PRIMARY KEY, "created_at" timestamp(3), "surveyId" text, "contactId" text, "inviteId" text
+  );
 `;
 
 // 30,000 contacts, ids interleaved across workspaces: three large workspaces hold 80%. Four workspaces
@@ -326,6 +328,10 @@ describe.runIf(databaseUrl)("contact directory migration against PostgreSQL", ()
   });
 
   test("the indexes and foreign keys complete, and the old per-workspace rules still hold", async () => {
+    // The online index list is built after the last migration, so it also reads columns later
+    // migrations add (brand kits, ENG-7660). Stand in for those here.
+    await client.query(`ALTER TABLE "Survey" ADD COLUMN "brandKitId" text;
+      ALTER TABLE "Workspace" ADD COLUMN "defaultBrandKitId" text`);
     await ensureOnlineIndexes(scopedUrl);
     const validate = await readSql("20261201120003_validate_contact_directory_foreign_keys");
     await client.query(validate);

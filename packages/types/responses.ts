@@ -10,6 +10,7 @@ import {
   MAX_RESPONSE_VARIABLE_KEYS,
 } from "./response-limits";
 import { ZResponseChoiceIds, ZResponseChoiceIdsInput } from "./response-provenance";
+import { ZSurveyInviteToken } from "./survey-invite";
 import { MAX_NOT_SHOWN_ID_LENGTH, ZResponseNotShown, ZResponseNotShownInput } from "./surveys/not-shown";
 import { ZSurvey } from "./surveys/types";
 import { ZTag } from "./tags";
@@ -786,6 +787,14 @@ export const ZResponseMeta = ZAutoCapturedResponseMeta.extend({
     })
     .optional(),
   country: z.string().optional(),
+  /**
+   * Where the respondent is, in decimal degrees: a pair the host set (`?latitude=` and `?longitude=`
+   * on a link survey, or both in `setEmbeddedData`), else the CDN's estimate from the IP address
+   * (see `resolveResponseLocation`). Roughly city-level, never GPS. Always both or neither.
+   */
+  // Anything but a number is dropped rather than refusing the response; the routes re-check the pair.
+  latitude: z.number().optional().catch(undefined),
+  longitude: z.number().optional().catch(undefined),
   action: z.string().optional(),
   ipAddress: z.string().optional(),
   /**
@@ -815,8 +824,9 @@ const ZResponseMetaInput = ZResponseMeta.omit({ choiceIds: true });
  * cannot fall behind the shape it is supposed to mirror.
  *
  * Only the keys a browser can honestly observe live here. `country`, `userAgent` and `ipAddress`
- * stay out: the routes derive those from the request itself. `country` is the one a client may also
- * set (see {@link normalizeCountryCode}), and the routes handle that explicitly.
+ * stay out: the routes derive those from the request itself. `country` and the `latitude`/`longitude`
+ * pair are the ones a client may also set (see {@link normalizeCountryCode} and
+ * {@link normalizeCoordinates}), and the routes handle those explicitly.
  */
 export const pickAutoCapturedResponseMeta = (meta: TResponseMeta | undefined): TAutoCapturedResponseMeta =>
   ZAutoCapturedResponseMeta.parse(meta ?? {});
@@ -832,6 +842,34 @@ export const normalizeCountryCode = (value: unknown): string | undefined => {
   if (typeof value !== "string") return undefined;
   const code = value.trim().toUpperCase();
   return ISO_COUNTRY_CODES.has(code) ? code : undefined;
+};
+
+/** A coordinate pair in decimal degrees, as `normalizeCoordinates` keeps it. */
+export interface TResponseCoordinates {
+  latitude: number;
+  longitude: number;
+}
+
+const toCoordinate = (value: unknown, limit: number): number | undefined => {
+  let parsed: number | undefined;
+  if (typeof value === "number") parsed = value;
+  else if (typeof value === "string" && value.trim() !== "") parsed = Number(value);
+  return parsed !== undefined && Number.isFinite(parsed) && Math.abs(parsed) <= limit ? parsed : undefined;
+};
+
+/**
+ * A latitude and longitude set from outside, or read from a CDN header, as one pair of numbers in
+ * decimal degrees: latitude within ±90, longitude within ±180, a number or a numeric string. The pair
+ * is kept only when **both** halves are valid, so a response never carries a latitude from one source
+ * and a longitude from another, and a half-set pair falls back to the CDN as a whole.
+ */
+export const normalizeCoordinates = (
+  latitude: unknown,
+  longitude: unknown
+): TResponseCoordinates | undefined => {
+  const lat = toCoordinate(latitude, 90);
+  const lng = toCoordinate(longitude, 180);
+  return lat === undefined || lng === undefined ? undefined : { latitude: lat, longitude: lng };
 };
 
 export const ZResponse = z.object({
@@ -906,6 +944,7 @@ export const ZClientResponseInput = ZResponseInput.extend({
   choiceIds: ZResponseChoiceIdsInput.optional(),
   markLowQuality: ZResponseMarkLowQuality.optional(),
   notShown: ZResponseNotShownInput.optional(),
+  inviteToken: ZSurveyInviteToken.nullish(),
 });
 
 export type TClientResponseInput = z.infer<typeof ZClientResponseInput> & TWithCalBookings;
@@ -934,6 +973,7 @@ export const ZClientResponseUpdateInput = ZResponseUpdateInput.extend({
   choiceIds: ZResponseChoiceIdsInput.optional(),
   markLowQuality: ZResponseMarkLowQuality.optional(),
   notShown: ZResponseNotShownInput.optional(),
+  inviteToken: ZSurveyInviteToken.nullish(),
 });
 
 export type TClientResponseUpdateInput = z.infer<typeof ZClientResponseUpdateInput> & TWithCalBookings;
@@ -957,14 +997,16 @@ export const ZResponseUpdate = z.object({
   language: z.string().optional(),
   variables: ZResponseVariables.optional(),
   ttc: ZResponseTtcInput.optional(),
-  // Only what a browser can actually observe, plus `country` when the host set one explicitly. The
-  // other server-derived keys (`userAgent`, `ipAddress`) stay out on purpose: this is the
-  // renderer-to-queue shape, and the renderer has no business claiming a value the ingest route
-  // derives from the request itself.
+  // Only what a browser can actually observe, plus `country` and the `latitude`/`longitude` pair when
+  // the host set them explicitly. The other server-derived keys (`userAgent`, `ipAddress`) stay out
+  // on purpose: this is the renderer-to-queue shape, and the renderer has no business claiming a
+  // value the ingest route derives from the request itself.
   meta: ZAutoCapturedResponseMeta.extend({
     url: z.string().optional(),
     source: z.string().optional(),
     country: z.string().optional(),
+    latitude: z.number().optional(),
+    longitude: z.number().optional(),
     action: z.string().optional(),
     // The id only: the ingest routes check it and stamp the name (ENG-4001).
     openedByCreativeId: z.string().optional(),
@@ -1021,6 +1063,12 @@ export const ZResponseWithQuotas = ZResponse.extend({
    * exactly as before.
    */
   notShown: ZResponseNotShown.nullish(),
+  /**
+   * The survey invite the response came from (ADR 0079); `null` without one. Read for the app's own
+   * results, the export and Workflows, and served by the webhook body and API v3 through their own
+   * reads. Not on `ZResponse` for the reason `notShown` isn't: the v1 and v2 payloads stay as they were.
+   */
+  inviteId: z.string().nullish(),
 });
 
 export type TResponseWithQuotas = z.infer<typeof ZResponseWithQuotas>;

@@ -1,10 +1,18 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
+import { getApiData } from "@/modules/api/lib/internal-api-client";
 import {
   DESTINATION_SURVEY_PAGE_SIZE,
   buildDestinationSurveySearchQuery,
+  destinationSurveyBrandKitQuery,
+  destinationSurveyKeys,
   toDestinationSurveyOption,
   toLanguageCheckLanguages,
 } from "./destination-survey-api";
+
+vi.mock("@/modules/api/lib/internal-api-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/api/lib/internal-api-client")>()),
+  getApiData: vi.fn(),
+}));
 
 const workspaceId = "clseedworkspace000000000";
 
@@ -71,5 +79,19 @@ describe("toLanguageCheckLanguages", () => {
     expect(toLanguageCheckLanguages([{ code: "fr-FR", default: true, enabled: true }])).toEqual([
       { default: true, enabled: true, language: { code: "fr-FR", alias: null } },
     ]);
+  });
+});
+
+describe("destinationSurveyBrandKitQuery", () => {
+  test("reads the survey's kit look live, under the survey's own key", async () => {
+    const look = { id: "kit-1", styling: {}, logo: null, logoPlacement: "topLeft" };
+    vi.mocked(getApiData).mockResolvedValue(look);
+    const query = destinationSurveyBrandKitQuery("survey/1");
+    const signal = new AbortController().signal;
+
+    expect(query.queryKey).toEqual(["creatives", "destinationSurveys", "brandKit", "survey/1"]);
+    expect(query.queryKey).toEqual(destinationSurveyKeys.brandKit("survey/1"));
+    expect(await query.queryFn?.({ signal } as never)).toBe(look);
+    expect(getApiData).toHaveBeenCalledWith("/api/internal/surveys/survey%2F1/brand-kit", { signal });
   });
 });

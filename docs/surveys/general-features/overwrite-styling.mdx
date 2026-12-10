@@ -1,32 +1,42 @@
 ---
 title: "Custom Styling"
-description: "Overwrite the global styling theme for individual surveys to create unique styles for each survey."
+description: "Pick the brand kit a survey uses, and give a single survey its own styling when the kit allows it."
 icon: "palette"
 ---
 
-Overwrite the global styling theme for individual surveys to create unique styles for each survey.
+Every survey uses one [brand kit](/platform/features/styling-theme). You can pick another kit for a survey, and give a single survey its own styling, logo and CSS when its kit allows it. This is called Survey-level styling.
 
 <Note>
-  To set a styling theme for all surveys, please see the [Styling Theme](/platform/features/styling-theme) manual.
+  To change the look of every survey that uses a kit, edit the kit instead. See [Brand kits and
+  styling](/platform/features/styling-theme).
 </Note>
 
-## Overwrite Styling Theme
+## Pick the brand kit
 
-1. In the **Survey Editor** of the survey you want to style, open the **Styling** tab. The sections below are greyed out. Until you override it, this survey follows the workspace theme.
+1. In the **Survey Editor**, open the **Styling** tab. **Brand kit** at the top shows the kits this survey can use: the kits available in its workspace. A new survey starts with its workspace's Workspace default kit.
+2. Pick a kit and choose **Save**. The survey now looks like that kit.
 
-   ![The Styling tab of the survey editor](/images/surveys/general-features/overwrite-styling/styling-tab.webp)
+Only people who can edit the survey can pick a kit. Organization owners and managers also get a link to edit the kits in **Organization settings → Brand kits**.
 
-2. Switch on **Use custom styling for this survey**. The sections become editable, and every change applies to this survey alone.
+When you copy a survey to another workspace, the copy keeps its kit if the kit is available there. Otherwise it uses that workspace's Workspace default kit, and Formbricks tells you so. An imported survey uses the Workspace default kit.
+
+## Overwrite the brand kit
+
+1. In the **Styling** tab, switch on **Use custom styling for this survey**. The sections below become editable, and every change applies to this survey alone.
 
    ![The Styling tab with custom styles switched on](/images/surveys/general-features/overwrite-styling/custom-styles.webp)
 
    - **Survey styling** — question text, descriptions and input fields.
    - **Card styling** — the card the survey sits on.
    - **Background styling** — a colour, an image or an animation behind it.
-   - **Logo settings** — whether the workspace logo shows on this survey.
-   - **Custom CSS** — your own CSS for this survey, on top of the workspace CSS. See [Custom CSS](/surveys/general-features/custom-css).
+   - **Logo settings** — whether the kit's logo shows on this survey, or a logo of its own.
+   - **Custom CSS** — your own CSS for this survey, on top of the kit's CSS. See [Custom CSS](/surveys/general-features/custom-css).
 
-3. Hit **Save**. To change the theme for *every* survey instead, use [Styling Theme](/platform/features/styling-theme).
+2. Choose **Save**. **Reset to kit styles** drops the survey's own styles and uses the kit again.
+
+### When the kit is locked
+
+A brand kit can turn off **Allow survey-level styling** in its **Settings** tab. Such a kit is locked: the **Styling** tab says the kit doesn't allow custom styling in surveys, and every survey using the kit looks exactly like it, even surveys that already have their own styling, logo or CSS. Nothing is deleted. The survey's own styling applies again when the kit allows it, or when you pick a kit that does.
 
 ## Overwrite CSS Styles for App & Website Surveys
 

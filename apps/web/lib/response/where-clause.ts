@@ -10,13 +10,30 @@ import {
 } from "@formbricks/types/embedded-data-resolver";
 import { InvalidInputError } from "@formbricks/types/errors";
 import { TResponseFilterCriteria, TResponseStatusFilter } from "@formbricks/types/responses";
+import { localizedLabelIndex } from "@formbricks/types/surveys/localized-label";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
+import {
+  type TFilterElement,
+  type TStoredText,
+  containsEachClauses,
+  filterLanguagesOf,
+  matrixClauses,
+  notStoredAt,
+  optionTexts,
+  storedTextsResolverOf,
+  textOptionsOf,
+  textsOfOptionsOtherThan,
+  whereStored,
+} from "./option-text-filter";
 import { buildShownFilterClauses } from "./shown-filter";
 
 type TTypedFieldFilterCondition = NonNullable<TResponseFilterCriteria["reserved"]>[string];
 
-type TReservedFilterLocator = { kind: "meta"; path: string[] } | { kind: "ttcTotalMs" };
+type TReservedFilterLocator =
+  | { kind: "meta"; path: string[] }
+  | { kind: "ttcTotalMs" }
+  | { kind: "inviteIdColumn" };
 
 /**
  * Where each filterable reserved field physically lives on the Response row. The catalog carries
@@ -24,12 +41,15 @@ type TReservedFilterLocator = { kind: "meta"; path: string[] } | { kind: "ttcTot
  * embedded-data-resolver.ts), so the DB layer owns this map; the anti-drift test in utils.test.ts
  * pins that every entry `getReservedFilterEntries` can offer has a locator. `durationSeconds` is
  * the one computed entry — it filters the stored `ttc._total` milliseconds through windows that
- * reproduce the read seam's `Math.round(ms / 1000)` projection exactly.
+ * reproduce the read seam's `Math.round(ms / 1000)` projection exactly. `inviteId` is the one entry
+ * stored in a column of its own (ADR 0079).
  */
 export const RESERVED_FILTER_LOCATORS: Record<string, TReservedFilterLocator> = {
   source: { kind: "meta", path: ["source"] },
   url: { kind: "meta", path: ["url"] },
   country: { kind: "meta", path: ["country"] },
+  latitude: { kind: "meta", path: ["latitude"] },
+  longitude: { kind: "meta", path: ["longitude"] },
   action: { kind: "meta", path: ["action"] },
   browser: { kind: "meta", path: ["userAgent", "browser"] },
   os: { kind: "meta", path: ["userAgent", "os"] },
@@ -56,6 +76,7 @@ export const RESERVED_FILTER_LOCATORS: Record<string, TReservedFilterLocator> = 
   openedByCreativeId: { kind: "meta", path: ["openedByCreativeId"] },
   openedByCreativeName: { kind: "meta", path: ["openedByCreativeName"] },
   durationSeconds: { kind: "ttcTotalMs" },
+  inviteId: { kind: "inviteIdColumn" },
 };
 
 const mkJsonColumnFilter = (
@@ -63,14 +84,22 @@ const mkJsonColumnFilter = (
   filter: Prisma.ResponseWhereInput["meta"]
 ): Prisma.ResponseWhereInput => (column === "meta" ? { meta: filter } : { variables: filter });
 
-// Negated text ops share their Prisma key with the positive op and wrap in NOT.
-const TEXT_OP_TO_PRISMA: Record<string, { key: string; negated: boolean }> = {
-  contains: { key: "string_contains", negated: false },
-  doesNotContain: { key: "string_contains", negated: true },
-  startsWith: { key: "string_starts_with", negated: false },
-  doesNotStartWith: { key: "string_starts_with", negated: true },
-  endsWith: { key: "string_ends_with", negated: false },
-  doesNotEndWith: { key: "string_ends_with", negated: true },
+// Each text op's Prisma key on a JSON path (`string_` prefixed) and on a plain column. Negated text ops share
+// their keys with the positive op and wrap in NOT.
+const TEXT_OP_TO_PRISMA: Record<
+  string,
+  {
+    jsonKey: "string_contains" | "string_starts_with" | "string_ends_with";
+    columnKey: "contains" | "startsWith" | "endsWith";
+    negated: boolean;
+  }
+> = {
+  contains: { jsonKey: "string_contains", columnKey: "contains", negated: false },
+  doesNotContain: { jsonKey: "string_contains", columnKey: "contains", negated: true },
+  startsWith: { jsonKey: "string_starts_with", columnKey: "startsWith", negated: false },
+  doesNotStartWith: { jsonKey: "string_starts_with", columnKey: "startsWith", negated: true },
+  endsWith: { jsonKey: "string_ends_with", columnKey: "endsWith", negated: false },
+  doesNotEndWith: { jsonKey: "string_ends_with", columnKey: "endsWith", negated: true },
 };
 
 const COMPARISON_OP_TO_PRISMA: Record<string, string> = {
@@ -155,7 +184,7 @@ const buildJsonPathCondition = (
     // The dynamic Prisma key needs one cast; the three keys above are all valid string filters.
     const filter = mkJsonColumnFilter(column, {
       path,
-      [textOp.key]: val.value,
+      [textOp.jsonKey]: val.value,
     } as Prisma.ResponseWhereInput["meta"]);
     return textOp.negated ? { NOT: filter } : filter;
   }
@@ -209,6 +238,23 @@ const buildDurationSecondsCondition = (val: TTypedFieldFilterCondition): Prisma.
 };
 
 /**
+ * `inviteId` filters its own text column (ADR 0079): "is set" is what separates responses that came
+ * from invites from the rest. `notEquals` lets a response without an invite match, as on `meta`;
+ * comparisons emit nothing, since the value is a string.
+ */
+const buildInviteIdCondition = (val: TTypedFieldFilterCondition): Prisma.ResponseWhereInput | null => {
+  if (val.op === "isSet") return { inviteId: { not: null } };
+  if (val.op === "isNotSet") return { inviteId: null };
+  if (!("value" in val) || typeof val.value !== "string") return null;
+  if (val.op === "equals") return { inviteId: val.value };
+  if (val.op === "notEquals") return { OR: [{ inviteId: { not: val.value } }, { inviteId: null }] };
+  const textOp = TEXT_OP_TO_PRISMA[val.op];
+  if (!textOp) return null;
+  const filter: Prisma.ResponseWhereInput = { inviteId: { [textOp.columnKey]: val.value } };
+  return textOp.negated ? { NOT: filter } : filter;
+};
+
+/**
  * The `reserved` criteria group → conditions. Fails closed (ENG-1848): a name the survey's declared
  * fields or element ids shadow filters the declared value elsewhere, never the reserved read — and
  * an unknown name emits nothing. `Object.hasOwn` because the keys come from a z.record: a crafted
@@ -229,10 +275,10 @@ const buildReservedConditions = (
     const entry = catalogEntriesByName.get(name);
     if (!entry) return;
     const locator = RESERVED_FILTER_LOCATORS[name];
-    const condition =
-      locator.kind === "ttcTotalMs"
-        ? buildDurationSecondsCondition(val)
-        : buildJsonPathCondition("meta", locator.path, val, entry.dataType);
+    let condition: Prisma.ResponseWhereInput | null;
+    if (locator.kind === "ttcTotalMs") condition = buildDurationSecondsCondition(val);
+    else if (locator.kind === "inviteIdColumn") condition = buildInviteIdCondition(val);
+    else condition = buildJsonPathCondition("meta", locator.path, val, entry.dataType);
     if (condition) conditions.push(condition);
   });
 
@@ -455,19 +501,36 @@ const createClauseBudget = (): ((count: number) => void) => {
 const writeInEntryClause = (
   key: string,
   choiceCount: number,
-  predefinedLabels: readonly string[],
+  predefinedTexts: readonly TStoredText<string>[],
   spend: (count: number) => void
 ): Prisma.ResponseWhereInput => {
   const positions = choiceCount + OTHER_WRITE_IN_PROBE_SLACK;
-  spend(positions * (predefinedLabels.length + 1));
+  spend(positions * (predefinedTexts.length + 1));
   return {
     OR: Array.from({ length: positions }, (_unused, index) => ({
       AND: [
         { data: { path: [key, String(index)], not: Prisma.DbNull } },
-        ...predefinedLabels.map((label) => ({ data: { path: [key, String(index)], not: label } })),
+        ...predefinedTexts.map((stored) =>
+          stored.where
+            ? notStoredAt([key, String(index)], stored)
+            : { data: { path: [key, String(index)], not: stored.text } }
+        ),
       ],
     })),
   };
+};
+
+/**
+ * The ids of the options a filter's values name, each by any of its texts (`findByLocalizedLabel` in the
+ * default language, indexed once): Other is selected by an earlier text too (ADR 0069).
+ */
+const selectedOptionIdsOf = (
+  element: Extract<TFilterElement, { type: "multipleChoiceMulti" | "multipleChoiceSingle" }> | null,
+  values: ReadonlySet<string>
+): Set<string | undefined> => {
+  if (!element) return new Set();
+  const optionNamedBy = localizedLabelIndex(element.choices, "default");
+  return new Set([...values].map((value) => optionNamedBy(value)?.id));
 };
 
 /**
@@ -477,27 +540,24 @@ const writeInEntryClause = (
  */
 const includesAllClauses = (
   key: string,
-  element: ReturnType<typeof getElementsFromBlocks>[number] | undefined,
+  element: TFilterElement,
   values: (string | number)[],
+  languages: readonly string[],
   spend: (count: number) => void
 ): Prisma.ResponseWhereInput[] => {
+  if (values.length === 0) return [{ data: { path: [key], array_contains: values } }];
+  if (element?.type === "ranking") return containsEachClauses(key, element.choices, values, languages, spend);
   if (element?.type !== "multipleChoiceMulti") return [{ data: { path: [key], array_contains: values } }];
   const otherChoice = element.choices.find((choice) => choice.id === "other");
-  const otherLabels = new Set(otherChoice ? Object.values(otherChoice.label) : []);
+  const otherLabels = new Set(otherChoice ? optionTexts(otherChoice) : []);
   const predefined = values.filter((value) => !otherLabels.has(String(value)));
-  if (predefined.length === values.length) return [{ data: { path: [key], array_contains: values } }];
+  const options = element.choices.filter((choice) => choice.id !== "other");
+  const containsEach = containsEachClauses(key, options, predefined, languages, spend);
+  if (predefined.length === values.length) return containsEach;
 
-  const predefinedLabels = [
-    ...new Set(
-      element.choices
-        .filter((choice) => choice.id !== "other")
-        .flatMap((choice) => Object.values(choice.label))
-    ),
-  ];
-  return [
-    ...(predefined.length > 0 ? [{ data: { path: [key], array_contains: predefined } }] : []),
-    writeInEntryClause(key, element.choices.length, predefinedLabels, spend),
-  ];
+  // An earlier text is a predefined option's, not a write-in (ADR 0069).
+  const predefinedTexts = [...new Set(options.flatMap(optionTexts))].map((text) => ({ text }));
+  return [...containsEach, writeInEntryClause(key, element.choices.length, predefinedTexts, spend)];
 };
 
 /** Whether the filter selects Low quality responses, by `outcome` or as one of several `statuses`. */
@@ -543,6 +603,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
   const whereClause: Prisma.ResponseWhereInput["AND"] = [];
 
   const spend = createClauseBudget();
+  const languages = filterLanguagesOf(survey);
 
   if (filterCriteria?.finished !== undefined) {
     whereClause.push({
@@ -741,7 +802,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
 
     dataEntries.forEach(([key, val]) => {
       const elements = getElementsFromBlocks(survey.blocks);
-      const element = elements.find((element) => element.id === key);
+      const element = elements.find((surveyElement) => surveyElement.id === key);
 
       switch (val.op) {
         case "submitted":
@@ -847,38 +908,29 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
           data.push(...buildDataRangeConditions(key, val, rangeableIngestedKeys));
           break;
         case "includesAll":
-          data.push(...includesAllClauses(key, element, val.value, spend));
+          data.push(...includesAllClauses(key, element, val.value, languages, spend));
           break;
         case "includesOne": {
           const values = new Set(val.value.map((v) => v.toString()));
-          const otherChoice =
+          const choiceElement =
             element && (element.type === "multipleChoiceMulti" || element.type === "multipleChoiceSingle")
-              ? element.choices.find((choice) => choice.id === "other")
+              ? element
               : null;
+          const selectedIds = selectedOptionIdsOf(choiceElement, values);
 
-          if (
-            element &&
-            (element.type === "multipleChoiceMulti" || element.type === "multipleChoiceSingle") &&
-            element.choices.map((choice) => choice.id).includes("other") &&
-            otherChoice &&
-            values.has(otherChoice.label.default)
-          ) {
+          if (choiceElement && selectedIds.has("other")) {
             // Deduplicated: a choice left untranslated carries the same text under every language
             // key, and `{ not: label }` twice is the same clause twice. Charging it once per language
             // spent the budget on nothing (ENG-3161 review).
-            const predefinedLabelSet = new Set<string>();
+            //
+            // A selected option drops out with every text it has, so an answer holding it in another
+            // language or by an earlier text matches; any other option's earlier text is predefined,
+            // not a write-in (ADR 0069). Each text excludes an answer only in the response languages
+            // where it names an unselected option: "Rot" may be a selected option's German text and
+            // another option's default one.
+            const predefinedLabels = textsOfOptionsOtherThan(choiceElement.choices, selectedIds, languages);
 
-            element.choices.forEach((choice) => {
-              Object.values(choice.label).forEach((label) => {
-                if (!values.has(label)) {
-                  predefinedLabelSet.add(label);
-                }
-              });
-            });
-
-            const predefinedLabels = [...predefinedLabelSet];
-
-            if (element.type === "multipleChoiceMulti") {
+            if (choiceElement.type === "multipleChoiceMulti") {
               // A multi answer is a string[] of the chosen labels, with the "Other" write-in stored
               // as the raw typed text. "Other was chosen" therefore means: at least one entry is
               // not a predefined label. Prisma's JSON filters have no subset operator, so each
@@ -899,44 +951,36 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
               // The slack covers both at realistic sizes. It cannot close the class — an array with
               // more than SLACK duplicates still escapes — because a positional probe cannot bound an
               // unbounded array. Bounding the stored array on write is the real fix and its own ticket.
-              data.push(writeInEntryClause(key, element.choices.length, predefinedLabels, spend));
+              data.push(writeInEntryClause(key, choiceElement.choices.length, predefinedLabels, spend));
             } else {
               // A single answer is a scalar string, so "not any predefined label" is directly
               // expressible and stays linear in the label count.
               spend(predefinedLabels.length);
 
-              data.push({
-                AND: predefinedLabels.map((label) => ({
-                  NOT: {
-                    data: {
-                      path: [key],
-                      equals: label,
-                    },
-                  },
-                })),
-              });
+              data.push({ AND: predefinedLabels.map((stored) => notStoredAt([key], stored)) });
             }
           } else {
-            // Two clauses per selected value: the array shape and the scalar shape.
-            spend(val.value.length * 2);
+            // Every text of each selected option (ADR 0069), two clauses per text: the array shape
+            // and the scalar shape.
+            const storedTextsOf = storedTextsResolverOf(textOptionsOf(element), languages);
+            const texts = [
+              ...new Map(
+                val.value
+                  .flatMap((value) => storedTextsOf(value))
+                  .map((stored) => [JSON.stringify(stored), stored])
+              ).values(),
+            ];
+            spend(texts.length * 2);
 
             data.push({
-              OR: val.value.map((value: string | number) => ({
-                OR: [
-                  {
-                    data: {
-                      path: [key],
-                      array_contains: [value],
-                    },
-                  },
-                  {
-                    data: {
-                      path: [key],
-                      equals: value,
-                    },
-                  },
-                ],
-              })),
+              OR: texts.map((stored) =>
+                whereStored(stored, {
+                  OR: [
+                    { data: { path: [key], array_contains: [stored.text] } },
+                    { data: { path: [key], equals: stored.text } },
+                  ],
+                })
+              ),
             });
           }
 
@@ -992,14 +1036,9 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
             },
           });
           break;
-        case "matrix": {
-          const rows = Object.entries(val.value);
-          spend(rows.length);
-          for (const [rowLabel, column] of rows) {
-            data.push({ data: { path: [key, rowLabel], equals: column } });
-          }
+        case "matrix":
+          data.push(...matrixClauses(key, element, val.value, languages, spend));
           break;
-        }
         // Text ops for string-typed ingested Embedded Data fields (ENG-1848).
         case "contains":
           data.push({

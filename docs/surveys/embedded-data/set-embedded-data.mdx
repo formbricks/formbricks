@@ -14,7 +14,7 @@ formbricks.setEmbeddedData({ pageType: "product", plan: "pro" });
 
 <Note>
   This is for **website & app surveys** only, where the JavaScript SDK runs. Link surveys have no SDK on the
-  page and are filled from [URL parameters](/surveys/general-features/hidden-fields#set-hidden-field-via-url)
+  page and are filled from [URL parameters](/surveys/general-features/hidden-fields#set-passed-in-field-via-url)
   instead. For React Native, iOS, Android and Flutter see [Mobile SDKs](/surveys/embedded-data/mobile-sdks).
 </Note>
 
@@ -24,10 +24,12 @@ The bag reaches a response only through the survey's **declared ingested fields*
 
 That means the workflow is always: declare the field on the survey first, then push a value under the same name.
 
-One reserved field is the exception: **`country`**. Pass a two-letter ISO code, such as
-`formbricks.setEmbeddedData({ country: "DE" })`, and it becomes the response's `country`, ahead of anything your
-CDN reports. Formbricks has no GeoIP lookup, so this is how a site that knows the visitor's country, or a
-self-hosted instance with no CDN in front, records one. See [Reserved Fields](/surveys/embedded-data/reserved-fields).
+The reserved fields **`country`**, **`latitude`** and **`longitude`** are the exception. Pass a two-letter ISO code,
+such as `formbricks.setEmbeddedData({ country: "DE" })`, and it becomes the response's `country`, ahead of anything
+your CDN reports. Pass both coordinates in decimal degrees, such as
+`formbricks.setEmbeddedData({ latitude: 38.9, longitude: -77.04 })`, and they become the response's location the
+same way. Formbricks has no GeoIP lookup, so this is how a site that knows where the visitor is, or a self-hosted
+instance with no CDN in front, records it. See [Reserved Fields](/surveys/embedded-data/reserved-fields).
 
 Values are scoped to the response. They are **never** written to the contact record, so this is not a back door into contact attributes.
 

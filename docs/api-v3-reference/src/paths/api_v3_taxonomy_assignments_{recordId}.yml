@@ -4,42 +4,57 @@ get:
   description: >-
     Returns all direct assignments, their current ancestor paths and honest processing/provenance
     metadata on the live dataset tree. Requires read access to the named workspace and its assigned
-    Feedback Dataset, plus Feedback Datasets and Topic labeling. The existing feedback-record detail's
-    single taxonomy path remains a compatibility projection, not a primary topic. Missing and foreign
-    records in the resolved dataset both answer 404. A failed provider call is never successful unmatched.
-  tags: [V3 Taxonomy]
+    Feedback Dataset, plus Feedback Datasets and Topic labeling. The existing feedback-record
+    detail's single taxonomy path remains a compatibility projection, not a primary topic. Missing
+    and foreign records in the resolved dataset both answer 404. A failed provider call is never
+    successful unmatched.
+  tags:
+    - V3 Taxonomy
   parameters:
     - in: path
       name: recordId
       required: true
-      schema: { type: string, format: uuid }
+      schema:
+        type: string
+        format: uuid
       description: Feedback record identity.
     - in: query
       name: workspaceId
       required: true
-      schema: { type: string, format: cuid2 }
+      schema:
+        type: string
+        format: cuid2
       description: Workspace with access to the Feedback Dataset.
     - in: query
       name: datasetId
       required: true
-      schema: { type: string, format: cuid2 }
+      schema:
+        type: string
+        format: cuid2
       description: Explicit assigned Feedback Dataset identity; the server derives the Hub tenant.
   responses:
     "200":
       description: Current assignments and processing state.
       headers:
         X-Request-Id:
-          schema: { type: string }
+          schema:
+            type: string
           description: Request correlation ID.
+          required: true
         Cache-Control:
-          schema: { type: string }
+          schema:
+            type: string
+            enum:
+              - private, no-store
           example: private, no-store
+          required: true
       content:
         application/json:
           schema:
             type: object
             additionalProperties: false
-            required: [data]
+            required:
+              - data
             properties:
               data:
                 $ref: ../components/schemas/FeedbackRecordTopicAssignments.yml

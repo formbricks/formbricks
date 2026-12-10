@@ -499,9 +499,9 @@ describe("storage service", () => {
 
       expect(result).toEqual(mockSuccessResult);
       expect(deleteFilesByPrefix).toHaveBeenCalledTimes(3);
-      expect(deleteFilesByPrefix).toHaveBeenCalledWith("ws-456");
-      expect(deleteFilesByPrefix).toHaveBeenCalledWith("env-123");
-      expect(deleteFilesByPrefix).toHaveBeenCalledWith("env-789");
+      expect(deleteFilesByPrefix).toHaveBeenCalledWith("ws-456", { keep: undefined });
+      expect(deleteFilesByPrefix).toHaveBeenCalledWith("env-123", { keep: undefined });
+      expect(deleteFilesByPrefix).toHaveBeenCalledWith("env-789", { keep: undefined });
     });
 
     test("should return error if any prefix deletion fails", async () => {
@@ -538,9 +538,19 @@ describe("storage service", () => {
       await deleteWorkspaceFilesBestEffort({ id: "ws-456", legacyEnvironmentId: "env-123" });
 
       expect(deleteFilesByPrefix).toHaveBeenCalledTimes(2);
-      expect(deleteFilesByPrefix).toHaveBeenCalledWith("ws-456");
-      expect(deleteFilesByPrefix).toHaveBeenCalledWith("env-123");
+      expect(deleteFilesByPrefix).toHaveBeenCalledWith("ws-456", { keep: undefined });
+      expect(deleteFilesByPrefix).toHaveBeenCalledWith("env-123", { keep: undefined });
       expect(logger.error).not.toHaveBeenCalled();
+    });
+
+    test("keeps the files a surviving brand kit still shows, under both prefixes", async () => {
+      vi.mocked(deleteFilesByPrefix).mockResolvedValue(mockSuccessResult);
+      const keep = new Set(["ws-456/public/logo.png", "env-123/public/old.png"]);
+
+      await deleteWorkspaceFilesBestEffort({ id: "ws-456", legacyEnvironmentId: "env-123" }, keep);
+
+      expect(deleteFilesByPrefix).toHaveBeenCalledWith("ws-456", { keep });
+      expect(deleteFilesByPrefix).toHaveBeenCalledWith("env-123", { keep });
     });
 
     test.each([
@@ -552,7 +562,7 @@ describe("storage service", () => {
       await deleteWorkspaceFilesBestEffort({ id: "ws-456", legacyEnvironmentId: legacyId });
 
       expect(deleteFilesByPrefix).toHaveBeenCalledTimes(1);
-      expect(deleteFilesByPrefix).toHaveBeenCalledWith("ws-456");
+      expect(deleteFilesByPrefix).toHaveBeenCalledWith("ws-456", { keep: undefined });
     });
 
     test("should log and report failure when the storage call returns an error", async () => {
@@ -745,6 +755,79 @@ describe("storage service", () => {
       expect(result.ok).toBe(true);
       expect(getFileStream).toHaveBeenNthCalledWith(1, "ws-456/private/Test%20tiara--fid--1.png");
       expect(getFileStream).toHaveBeenNthCalledWith(2, "env-123/private/Test%20tiara--fid--1.png");
+    });
+
+    // Regression (ENG-7751): editor uploads were linked with their name encoded twice, so `My logo.png`
+    // arrives as `My%20logo.png`. Once the name as given misses on every id, it is tried decoded once more.
+    test("should find a double-encoded link's object under the name decoded once more", async () => {
+      const notFound = { ok: false, error: { code: StorageErrorCode.FileNotFoundError } } as const;
+      vi.mocked(getFileStream)
+        .mockResolvedValueOnce(notFound)
+        .mockResolvedValueOnce(notFound)
+        .mockResolvedValueOnce({
+          ok: true,
+          data: { body: new ReadableStream(), contentType: "image/png", contentLength: 1 },
+        });
+
+      const result = await getFileStreamForDownload("My%20logo--fid--1.png", "ws-456", "public", "env-123");
+
+      expect(result.ok).toBe(true);
+      expect(vi.mocked(getFileStream).mock.calls.map(([key]) => key)).toEqual([
+        "ws-456/public/My%20logo--fid--1.png",
+        "env-123/public/My%20logo--fid--1.png",
+        "ws-456/public/My logo--fid--1.png",
+      ]);
+    });
+
+    test("should not retry a name that does not decode or decodes to itself", async () => {
+      vi.mocked(getFileStream).mockResolvedValue({
+        ok: false,
+        error: { code: StorageErrorCode.FileNotFoundError },
+      });
+
+      await getFileStreamForDownload("100%--fid--1.png", "ws-456", "public");
+      await getFileStreamForDownload("plain--fid--1.png", "ws-456", "public");
+
+      expect(vi.mocked(getFileStream).mock.calls.map(([key]) => key)).toEqual([
+        "ws-456/public/100%--fid--1.png",
+        "ws-456/public/plain--fid--1.png",
+      ]);
+    });
+
+    // A private download is authorized on the survey scope read from the name as given; a decoded retry could
+    // name another scope (`%73urveys` → `surveys`, `%2F` → `/`) that check never saw.
+    test.each([
+      ["a private name with an encoded scope", "private", "%73urveys/srv-1/elements/el-1/file--fid--1.png"],
+      [
+        "a private name with an encoded separator",
+        "private",
+        "surveys%2Fsrv-1%2Felements%2Fel-1%2Ff--fid--1.png",
+      ],
+      ["a private name with an encoded space", "private", "My%20logo--fid--1.png"],
+      ["a public twice-encoded dot segment", "public", "%252e%252e/file--fid--1.png"],
+    ] as const)("should not retry %s", async (_label, accessType, fileName) => {
+      vi.mocked(getFileStream).mockResolvedValue({
+        ok: false,
+        error: { code: StorageErrorCode.FileNotFoundError },
+      });
+
+      await getFileStreamForDownload(fileName, "ws-456", accessType);
+
+      expect(
+        vi
+          .mocked(getFileStream)
+          .mock.calls.map(([key]) => key)
+          .every((key) => key.includes(fileName))
+      ).toBe(true);
+    });
+
+    test("should not retry the decoded name after an error other than not found", async () => {
+      vi.mocked(getFileStream).mockResolvedValue({ ok: false, error: { code: StorageErrorCode.Unknown } });
+
+      const result = await getFileStreamForDownload("My%20logo--fid--1.png", "ws-456", "public");
+
+      expect(result.ok).toBe(false);
+      expect(getFileStream).toHaveBeenCalledTimes(1);
     });
 
     test("should return error when getFileStream fails with FileNotFoundError and no fallback", async () => {

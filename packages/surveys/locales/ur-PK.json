@@ -6,10 +6,12 @@
     "close_enlarged_image": "بڑی کی گئی تصویر بند کریں",
     "close_survey": "سروے بند کریں",
     "company_logo": "کمپنی کا لوگو",
+    "day": "دن",
     "enlarge_image_of": "{option} کی تصویر بڑی کریں",
     "finish": "ختم کریں",
     "language_switch": "زبان تبدیل کریں",
     "language_switch_current": "زبان: {language}",
+    "month": "مہینہ",
     "next": "اگلا",
     "no_results_found": "کوئی نتائج نہیں ملے",
     "open_in_new_tab": "نئے ٹیب میں کھولیں",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "انہیں فوری طور پر ری ڈائریکٹ کیا جائے گا",
     "time_remaining_before_the_survey_closes": "سروے بند ہونے سے پہلے باقی وقت",
     "welcome_video": "خوش آمدید کارڈ ویڈیو",
+    "year": "سال",
     "your_feedback_is_stuck": "آپ کی رائے پھنس گئی ہے :("
   },
   "errors": {

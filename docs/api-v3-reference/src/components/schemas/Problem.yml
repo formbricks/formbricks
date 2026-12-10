@@ -42,6 +42,15 @@ properties:
       - ai_smart_tools_disabled
       - bad_gateway
       - bad_request
+      - brand_kit_availability_in_use
+      - brand_kit_changed
+      - brand_kit_image_location
+      - brand_kit_images_plan_required
+      - brand_kit_in_use
+      - brand_kit_limit_reached
+      - brand_kit_name_required
+      - brand_kit_name_taken
+      - brand_kits_plan_required
       - chart_in_use
       - conflict
       - creatives_not_entitled
@@ -50,6 +59,7 @@ properties:
       - dashboards_plan_required
       - forbidden
       - internal_server_error
+      - invalid_invite_state
       - invalid_workflow_state
       - member_attribute_key_in_use
       - member_attributes_plan_required
@@ -59,6 +69,7 @@ properties:
       - projection_pending
       - service_unavailable
       - stored_survey_invalid
+      - survey_archived
       - survey_has_linked_creatives
       - survey_not_workspace_visible
       - too_many_requests

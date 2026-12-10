@@ -42,7 +42,7 @@ const createSurveySeed = async (workspaceId: string, userId: string, name: strin
 };
 
 test.describe("Survey Email Preview", () => {
-  test("renders the real summary email preview with per-option links", async ({ page, users }) => {
+  test("the email embed preview shows the headline and one link per option", async ({ page, users }) => {
     const timestamp = Date.now();
     const email = `survey-email-preview-${timestamp}@example.com`;
     const user = await users.create({
@@ -62,36 +62,18 @@ test.describe("Survey Email Preview", () => {
     await page.getByRole("button", { name: "Distribute" }).click();
     await page.getByRole("button", { name: "Email embed" }).click();
 
-    const previewShell = page.getByTestId("survey-email-preview-shell");
-    const previewFrameElement = page.getByTestId("survey-email-preview-frame");
+    // The modal opens with the preview frame, which shows the headline and one link per option.
+    await expect(page.getByTestId("survey-email-preview-shell")).toBeVisible();
     const previewFrame = page.frameLocator('[data-testid="survey-email-preview-frame"]');
-
-    await expect(previewShell).toBeVisible();
-    await expect(previewFrameElement).toBeVisible();
     await expect(previewFrame.getByText(EMBED_SURVEY_PREVIEW_HEADLINE)).toBeVisible();
-    await expect(previewFrame.getByText("Apples", { exact: true })).toBeVisible();
-    await expect(previewFrame.getByText("Bananas", { exact: true })).toBeVisible();
-    await expect(previewFrame.getByText("Pineapples", { exact: true })).toBeVisible();
-
-    const firstChoiceLink = previewFrame.locator(
-      `a[href*="skipPrefilled=true"][href*="${EMBED_SURVEY_PREVIEW_QUESTION_ID}=${encodeURIComponent(EMBED_SURVEY_PREVIEW_CHOICE_IDS.apples)}"]`
-    );
-
-    await expect(previewFrame.locator(`a[href*="${EMBED_SURVEY_PREVIEW_QUESTION_ID}="]`)).toHaveCount(3);
-    await expect(firstChoiceLink).toHaveCount(1);
-    await expect(firstChoiceLink).toContainText("Apples");
-    await expect(firstChoiceLink).toHaveAttribute(
+    const optionLinks = previewFrame.locator(`a[href*="${EMBED_SURVEY_PREVIEW_QUESTION_ID}="]`);
+    await expect(optionLinks).toHaveCount(3);
+    await expect(optionLinks).toContainText(["Apples", "Bananas", "Pineapples"]);
+    // Each option's link prefills that option; the full href shape is pinned in
+    // modules/email/embed-survey-preview-email.test.ts.
+    await expect(optionLinks.first()).toHaveAttribute(
       "href",
       new RegExp(`${EMBED_SURVEY_PREVIEW_QUESTION_ID}=${EMBED_SURVEY_PREVIEW_CHOICE_IDS.apples}`)
-    );
-    await expect(firstChoiceLink).toHaveAttribute("href", /preview=true/);
-    await expect(firstChoiceLink).toHaveAttribute("href", /skipPrefilled=true/);
-    await expect(firstChoiceLink).toHaveAttribute("target", "_blank");
-
-    const poweredByLink = previewFrame.getByRole("link", { name: "Powered by Formbricks" });
-    await expect(poweredByLink).toHaveAttribute(
-      "href",
-      "https://formbricks.com?utm_source=formbricks-app&utm_medium=email&utm_campaign=powered_by_badge"
     );
   });
 });

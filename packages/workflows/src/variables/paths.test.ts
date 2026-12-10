@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { type TWorkflowRunContext } from "./context";
-import { parseWorkflowVariablePath, resolveWorkflowVariable } from "./paths";
+import { getWorkflowStepOutputProblem, parseWorkflowVariablePath, resolveWorkflowVariable } from "./paths";
 
 const context: TWorkflowRunContext = {
   payload: {
@@ -56,6 +56,61 @@ describe("parseWorkflowVariablePath", () => {
     expect(parseWorkflowVariablePath("steps.check.branch")).toMatchObject({ ok: false });
     expect(parseWorkflowVariablePath("steps.http1.status.code")).toMatchObject({ ok: false });
     expect(parseWorkflowVariablePath("steps.http1")).toMatchObject({ ok: false });
+  });
+
+  test("a step path also reads a Create survey invite step's five outputs, each one value with nothing under it", () => {
+    for (const output of ["surveyInviteLink", "surveyInviteId", "contactId", "contactEmail", "isNewInvite"]) {
+      expect(parseWorkflowVariablePath(`steps.invite1.${output}`)).toMatchObject({ ok: true });
+      expect(parseWorkflowVariablePath(`steps.invite1.${output}.more`)).toMatchObject({ ok: false });
+    }
+    // The refusal names the outputs that exist, so whoever follows it (an MCP agent) gets a working path.
+    const refused = parseWorkflowVariablePath("steps.invite1.link");
+    expect(refused.ok).toBe(false);
+    expect(refused.ok ? "" : refused.error).toContain(
+      "surveyInviteLink, surveyInviteId, contactId, contactEmail or isNewInvite"
+    );
+  });
+});
+
+describe("schedule Variables", () => {
+  test("a schedule path names scheduledAt or date and nothing else", () => {
+    expect(parseWorkflowVariablePath("schedule.scheduledAt")).toEqual({
+      ok: true,
+      source: "schedule",
+      segments: ["scheduledAt"],
+    });
+    expect(parseWorkflowVariablePath("schedule.date")).toMatchObject({ ok: true, source: "schedule" });
+    expect(parseWorkflowVariablePath("schedule.now")).toMatchObject({ ok: false });
+    expect(parseWorkflowVariablePath("schedule.date.year")).toMatchObject({ ok: false });
+    expect(parseWorkflowVariablePath("schedule")).toMatchObject({ ok: false });
+  });
+
+  test("a scheduled run reads them from its firing", () => {
+    const scheduled: TWorkflowRunContext = {
+      schedule: { scheduledAt: "2026-12-07T09:00:00+01:00", date: "2026-12-07" },
+      steps: {},
+    };
+    expect(resolveWorkflowVariable(scheduled, "schedule.scheduledAt")).toEqual({
+      found: true,
+      value: "2026-12-07T09:00:00+01:00",
+    });
+    expect(resolveWorkflowVariable(scheduled, "schedule.date")).toEqual({ found: true, value: "2026-12-07" });
+    expect(resolveWorkflowVariable(context, "schedule.date")).toEqual({ found: false, reason: "missing" });
+  });
+});
+
+describe("getWorkflowStepOutputProblem", () => {
+  test("each step type gives its own outputs", () => {
+    expect(getWorkflowStepOutputProblem("http_request", ["status"])).toBeNull();
+    expect(getWorkflowStepOutputProblem("http_request", ["body", "id"])).toBeNull();
+    expect(getWorkflowStepOutputProblem("create_invite", ["surveyInviteLink"])).toBeNull();
+    expect(getWorkflowStepOutputProblem("create_invite", ["isNewInvite"])).toBeNull();
+  });
+
+  test("an output of another step type is refused, naming it", () => {
+    expect(getWorkflowStepOutputProblem("http_request", ["link"])).toMatch(/link/);
+    expect(getWorkflowStepOutputProblem("create_invite", ["body", "id"])).toMatch(/body/);
+    expect(getWorkflowStepOutputProblem("create_invite", ["status"])).toMatch(/status/);
   });
 });
 

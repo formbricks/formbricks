@@ -147,6 +147,23 @@ x-environment: &environment
     # Days after a workflow run finished that its content is cleared (the run record stays)
     # WORKFLOW_RUN_DATA_RETENTION_DAYS: 90
 
+    # Workflow runs one web process works on at once on the workflow-runs queue (1 to 50)
+    # WORKFLOW_RUN_WORKER_CONCURRENCY: 5
+
+    # Workflow runs plus "Don't wait" HTTP requests one organization may have in progress at once (1 to 1000)
+    # WORKFLOW_RUN_ORG_CONCURRENCY: 5
+
+    # Time limit of one workflow run in milliseconds, from its first start (10000 to 3600000)
+    # WORKFLOW_RUN_TIME_LIMIT_MS: 300000
+
+    # How long a workflow HTTP request step waits for an answer per try, in milliseconds (1000 to 120000)
+    # WORKFLOW_HTTP_REQUEST_TIMEOUT_MS: 30000
+
+    # Deprecated, temporary: live app surveys the SDK's environment endpoint sends per workspace, newest
+    # first (1 to 150). Surveys a creative opens are sent on top of it. Removed in the minor release where
+    # SDKs fetch surveys on demand
+    # SDK_SURVEY_LIMIT: 30
+
     # Set the below if you want to ship JS & CSS files from a complete URL instead of the current domain
     # ASSET_PREFIX_URL:
 
@@ -448,11 +465,15 @@ services:
     image: ghcr.io/formbricks/formbricks:latest
     entrypoint: ["formbricks-authzed"]
     command: ["health"]
+    # Upgrade preparation (`--entrypoint formbricks-authzed-prepare`) runs the app's database migrations, and
+    # the 6.3 copy of legacy two-factor setups reads ENCRYPTION_KEY and the auth secret. This service therefore
+    # takes the app's own environment and .env; only the values below override it.
+    env_file:
+      - path: .env
+        required: false
     environment:
-      # Backfill is the only operation that reads Formbricks PostgreSQL. The other required values are
-      # inert placeholders for the shared server environment validator and are not application secrets.
-      <<: *formbricks-database
-      ENCRYPTION_KEY: authzed-ops-unused
+      <<: *app-environment
+      # Inert placeholders for the shared server environment validator: no operation here calls these.
       CUBEJS_API_SECRET: authzed-ops-unused
       CUBEJS_API_URL: http://localhost
       HUB_API_KEY: authzed-ops-unused
@@ -640,7 +661,7 @@ services:
   # "CUBEJS_API_SECRET is required to run Cube" when the secret is empty.
   cube:
     restart: always
-    image: ghcr.io/formbricks/cube:1.8.35-1
+    image: ghcr.io/formbricks/cube:1.8.35-2
     depends_on:
       hub-migrate:
         condition: service_completed_successfully

@@ -5,6 +5,13 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/modules/ui/components/button";
 import { Input } from "@/modules/ui/components/input";
 import { Label } from "@/modules/ui/components/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/modules/ui/components/select";
 import { Textarea } from "@/modules/ui/components/textarea";
 import { KNOWLEDGE_GRAPH_LIMITS, type TKnowledgeGraphDocument } from "../lib/document";
 
@@ -157,17 +164,18 @@ export const KnowledgeGraphDocumentEditor = ({
       {section && (
         <>
           <Label htmlFor={selectId}>{t("knowledge_graphs.select_section")}</Label>
-          <select
-            id={selectId}
-            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2"
-            value={section.id}
-            onChange={(event) => setSelectedId(event.target.value)}>
-            {document.sections.map((entry, index) => (
-              <option key={entry.id} value={entry.id}>
-                {entry.name || t("knowledge_graphs.unnamed_section", { number: index + 1 })}
-              </option>
-            ))}
-          </select>
+          <Select value={section.id} onValueChange={setSelectedId} disabled={disabled}>
+            <SelectTrigger id={selectId}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {document.sections.map((entry, index) => (
+                <SelectItem key={entry.id} value={entry.id}>
+                  {entry.name || t("knowledge_graphs.unnamed_section", { number: index + 1 })}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <SectionEditor
             key={section.id}
             section={section}

@@ -1,7 +1,11 @@
+// Next internals: the merge test below runs Next's own `appendMutableCookies`, so follow them on a Next upgrade.
+import { ResponseCookies } from "next/dist/compiled/@edge-runtime/cookies";
+import { appendMutableCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
 import { describe, expect, test } from "vitest";
 import {
   deletedAccountResponse,
   expiredSessionCookies,
+  expiredSessionCookiesFor,
   isCommittedChangeOn,
   resetPasswordResponse,
 } from "./committed-change-response";
@@ -40,7 +44,9 @@ describe("expiredSessionCookies", () => {
       ].sort()
     );
     for (const cookie of expired)
-      expect(cookie).toMatch(/=; Max-Age=0; Path=\/; HttpOnly; SameSite=Lax; Secure$/);
+      expect(cookie).toMatch(
+        /=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=\/; HttpOnly; SameSite=Lax; Secure$/
+      );
   });
 
   test("carries SameSite=Strict for `sameSite: true`, and Partitioned with the Secure it requires", () => {
@@ -51,7 +57,9 @@ describe("expiredSessionCookies", () => {
       dontRememberToken: { name: "r", attributes: strict },
     });
 
-    expect(expired[0]).toBe("t=; Max-Age=0; Path=/; HttpOnly; SameSite=Strict; Secure; Partitioned");
+    expect(expired[0]).toBe(
+      "t=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; HttpOnly; SameSite=Strict; Secure; Partitioned"
+    );
   });
 
   test.each([
@@ -90,9 +98,25 @@ describe("expiredSessionCookies", () => {
     });
 
     expect(expired).toEqual([
-      "better-auth.session_token=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax",
-      "better-auth.session_data=; Max-Age=0; Path=/app; Domain=example.test; HttpOnly; SameSite=None; Secure",
+      "better-auth.session_token=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; HttpOnly; SameSite=Lax",
+      "better-auth.session_data=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/app; Domain=example.test; HttpOnly; SameSite=None; Secure",
     ]);
+  });
+});
+
+describe("expiredSessionCookiesFor", () => {
+  // A route that also set cookies through Next's `cookies()` (Better Auth's `nextCookies`) has its response's
+  // cookies re-serialized by Next, which drops a zero `Max-Age`: the expiry must still reach the browser.
+  test("still expires the session after Next merges a session cookie set through cookies()", () => {
+    const mirrored = new ResponseCookies(new Headers());
+    mirrored.set({ name: names.sessionToken, value: "new.sig", ...secure, sameSite: "lax" });
+    const headers = new Headers();
+    for (const cookie of expiredSessionCookiesFor(null, cookies)) headers.append("Set-Cookie", cookie);
+
+    appendMutableCookies(headers, { [Symbol.for("next.mutated.cookies")]: mirrored.getAll() } as never);
+
+    const token = headers.getSetCookie().find((cookie) => cookie.startsWith(`${names.sessionToken}=`));
+    expect(token).toMatch(/^__Secure-better-auth\.session_token=; .*Expires=Thu, 01 Jan 1970 00:00:00 GMT/);
   });
 });
 

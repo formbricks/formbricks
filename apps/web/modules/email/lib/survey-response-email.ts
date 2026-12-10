@@ -54,7 +54,13 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   },
 };
 
-const sanitizeBody = (body: string, survey: TSurvey, response: TResponse, locale?: TUserLocale): string =>
+const sanitizeBody = (
+  body: string,
+  survey: TSurvey,
+  response: TResponse,
+  locale?: TUserLocale,
+  workflowValues: Record<string, string | number> = {}
+): string =>
   sanitizeHtml(
     // Pass the resolved locale rather than letting it default to "en-US": recall values include date
     // answers, which parseRecallInfo formats per locale, so defaulting would render US dates in an
@@ -63,8 +69,9 @@ const sanitizeBody = (body: string, survey: TSurvey, response: TResponse, locale
       body,
       // ENG-2538: the survey's readable reserved values merged under the answers, so a body
       // recalling `country` or `durationSeconds` resolves instead of rendering its fallback. The
-      // values are escaped as they are substituted, exactly like an answer.
-      buildServerEmbeddedValues(response, survey),
+      // values are escaped as they are substituted, exactly like an answer. A workflow's own values
+      // (`responseLink`, `contactId`) sit under them, so a survey field of the same name wins.
+      { ...workflowValues, ...buildServerEmbeddedValues(response, survey) },
       response.variables,
       false,
       locale ?? DEFAULT_LOCALE,
@@ -164,6 +171,7 @@ export const buildSurveyResponseEmailHtml = async ({
   logoUrl,
   hideLogo = false,
   locale,
+  workflowValues,
 }: {
   body: string;
   survey: TSurvey;
@@ -175,13 +183,18 @@ export const buildSurveyResponseEmailHtml = async ({
   /** The organization removed its logo: the email shows none. */
   hideLogo?: boolean;
   locale?: TUserLocale;
+  /**
+   * Values a workflow run reads that the survey itself doesn't have (`responseLink`, and `contactId`
+   * with the contacts licence), so a Send email body recalling them doesn't render its fallback.
+   */
+  workflowValues?: Record<string, string | number>;
 }): Promise<string> => {
   // Worker context (no request scope) — pass explicit locale to skip headers()/cookies().
   // Falls back to DEFAULT_LOCALE when the respondent locale wasn't captured at submission.
   const t = await getTranslate(locale ?? DEFAULT_LOCALE);
 
   return renderFollowUpEmail({
-    body: sanitizeBody(body, survey, response, locale),
+    body: sanitizeBody(body, survey, response, locale, workflowValues),
     responseData: buildResponseData(survey, response, attachResponseData),
     variables: buildVariables(survey, response, attachResponseData, includeVariables),
     hiddenFields: buildHiddenFields(survey, response, attachResponseData, includeHiddenFields),

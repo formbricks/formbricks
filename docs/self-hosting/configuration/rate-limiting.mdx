@@ -9,8 +9,8 @@ Formbricks applies request rate limits to protect against abuse and keep API usa
 Starting with Formbricks v5, rate limiting is split across two layers:
 
 - Envoy Gateway for public and API-key routes that can be enforced at ingress
-- The application server for remaining session-authenticated routes, server actions, and other flows Envoy does
-  not currently cover
+- The application server for remaining session-authenticated routes and other flows Envoy does not currently
+  cover
 
 <Warning>
   Formbricks v5 moves rate limiting for several routes to Envoy Gateway. The application skips its own limiter
@@ -28,7 +28,7 @@ Rate limits are scoped by identifier, depending on the endpoint and enforcement 
 
 - IP hash (for unauthenticated/client-side routes and public actions)
 - API key ID (for Envoy-managed and app-managed authenticated API calls)
-- User ID (for authenticated session-based calls and server actions)
+- User ID (for authenticated session-based calls)
 - Organization ID (for follow-up email dispatch and invitation budgets)
 - Email type, organization, sender and recipient address (for every outgoing email; see [Email Limits](#email-limits))
 
@@ -87,6 +87,9 @@ These are the limits that still run inside the Formbricks application server:
 | `auth.forgotPassword`         | 5 requests   | 60 minutes | IP hash                       | `POST /api/internal/password-reset-requests` |
 | `auth.forgotPasswordPerAccount` | 3 emails | 60 minutes | User ID | Password-reset and SSO sign-in-hint emails to one account, however many IPs ask; once spent, further requests get the same answer but no email |
 | `auth.verifyEmail`            | 10 requests  | 60 minutes | IP hash                       | `POST /api/internal/verification-emails` and `POST /api/internal/email-change-verifications` |
+| `auth.verifyEmailPerAccount` | 3 emails     | 60 minutes | User ID                       | Verification and SSO recovery emails resent to one account through `POST /api/internal/verification-emails`, however many IPs ask. The emails sent at sign-up and password sign-in don't count |
+| `auth.resetPassword`          | 5 requests   | 60 minutes | IP hash                       | `POST /api/internal/password-resets`, setting a new password from a reset link |
+| `auth.samlCallback`           | 120 requests | 1 minute   | IP hash                       | The SAML callback, which parses the posted XML before it can check the sender. Skipped when Formbricks can't trust the forwarded client IP |
 | `api.v1`                      | 100 requests | 1 minute   | Session user ID               | Session-authenticated v1 management routes, `/api/v1/management/me`, and `/api/v1/integrations/*`                                                         |
 | `api.v2`                      | 100 requests | 1 minute   | API key ID                    | Authenticated v2 API wrapper outside the Envoy-managed `/api/v2/client/*` subset                                                                          |
 | `api.v3`                      | 100 requests | 1 minute   | API key ID or session user ID | `/api/v3` routes, including those the dashboard calls                                                                                                                                            |
@@ -111,7 +114,7 @@ These are the limits that still run inside the Formbricks application server:
 | `actions.licenseRecheck`      | 5 requests   | 1 minute   | User ID                       | `POST /api/internal/license-checks`                                                                                                                         |
 | `auth.loginFailuresPerAccount` | 10 failures | 15 minutes | Hash of the email address | Wrong passwords at password sign-in, however many IPs they come from. A correct password never spends it; once spent, password sign-in for that address is refused until the window passes (SSO and password reset are unaffected) |
 | `actions.validateSurveyPinFailuresPerSurvey` | 20 failures | 15 minutes | Survey ID | Wrong PINs on a PIN-protected link survey, on top of the per-IP limit. A right PIN never spends it; once spent, every PIN attempt on that survey is refused until the window passes |
-| `actions.twoFactorManage`     | 10 requests  | 60 minutes | User ID                       | Setting up, enabling and disabling two-factor authentication (each checks a password or a code) |
+| `actions.twoFactorManage`     | 10 requests  | 60 minutes | User ID                       | Starting, confirming and turning off two-factor authentication in the profile settings (each checks a password or a code). The only limit on codes checked there: Better Auth's lockout counts sign-in attempts only |
 
 Invite limits count successfully created or refreshed invites. A bulk request for 25 people consumes 25 units
 only when all 25 invites are created; recipients who are already members, already invited, or otherwise fail do

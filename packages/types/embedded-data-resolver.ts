@@ -38,7 +38,14 @@ export type TEmbeddedValueResponse = Pick<
   | "variables"
   | "ttc"
   | "meta"
->;
+> & {
+  /**
+   * The survey invite the response came from (ADR 0079). Not on `TResponse`: the shared response read
+   * leaves the column out so the v1 and v2 payloads stay as they were, and only the reads that show it
+   * select it. Optional, so a caller that doesn't hold it reads the value as unset.
+   */
+  inviteId?: string | null;
+};
 
 /**
  * The slice a client holds **mid-survey**, while the respondent is still answering.
@@ -139,22 +146,29 @@ export type TReservedFieldDisplay = "primary" | "secondary" | "none";
  *   `setEmbeddedData` or `track({ hiddenFields })` on an app survey), or the request passed through
  *   Cloudflare (`CF-IPCountry`) or AWS CloudFront (`CloudFront-Viewer-Country`). Formbricks runs no
  *   GeoIP lookup of its own, so with neither the field stays empty.
+ * - `hostOrCdnLocation` — the same two routes for a latitude/longitude pair: the host set both
+ *   (`?latitude=` and `?longitude=` on a link survey, both in `setEmbeddedData` on an app survey), or
+ *   the request passed through Cloudflare (`CF-IPLatitude`/`CF-IPLongitude`, sent only when the zone
+ *   adds visitor location headers) or AWS CloudFront (`CloudFront-Viewer-Latitude`/`-Longitude`).
  * - `appSurvey` — only an app survey has a triggering action.
  * - `ipCapture` — the survey has Capture IP address on.
  * - `websiteVisit` — the web SDK's visit store: app surveys on websites, not link surveys or mobile.
  * - `creative` — a creative opened the survey.
  * - `finishedResponse` — set on finished responses only.
+ * - `surveyInvite` — the response came from a survey invite's link.
  */
 export type TReservedFieldCapturedWhen =
   | { kind: "always" }
   | { kind: "urlParam"; param: string }
   | { kind: "referrer" }
   | { kind: "hostOrCdnCountry" }
+  | { kind: "hostOrCdnLocation" }
   | { kind: "appSurvey" }
   | { kind: "ipCapture" }
   | { kind: "websiteVisit" }
   | { kind: "creative" }
-  | { kind: "finishedResponse" };
+  | { kind: "finishedResponse" }
+  | { kind: "surveyInvite" };
 
 /**
  * What every reserved field declares regardless of which side can read it.
@@ -285,6 +299,30 @@ export const RESERVED_FIELD_CATALOG: readonly TReservedFieldCatalogEntry[] = [
     display: "primary",
     capturedWhen: { kind: "hostOrCdnCountry" },
     read: (r) => r.meta.country,
+  },
+  /**
+   * Where the respondent is, in decimal degrees: a pair the host set (`?latitude=` and `?longitude=`,
+   * or both in `setEmbeddedData`), else the CDN's estimate from the IP address. Resolved in the ingest
+   * routes like `country`, so `server`. `drop`: a point on a map says more about a person than a
+   * country does. `secondary`, so a survey behind no CDN does not grow two empty default columns.
+   */
+  {
+    name: "latitude",
+    dataType: "number",
+    availability: "server",
+    privacy: "drop",
+    display: "secondary",
+    capturedWhen: { kind: "hostOrCdnLocation" },
+    read: (r) => r.meta.latitude,
+  },
+  {
+    name: "longitude",
+    dataType: "number",
+    availability: "server",
+    privacy: "drop",
+    display: "secondary",
+    capturedWhen: { kind: "hostOrCdnLocation" },
+    read: (r) => r.meta.longitude,
   },
   /** The action that triggered an app survey. */
   {
@@ -683,6 +721,22 @@ export const RESERVED_FIELD_CATALOG: readonly TReservedFieldCatalogEntry[] = [
     display: "secondary",
     capturedWhen: { kind: "creative" },
     read: (r) => r.meta.openedByCreativeName,
+  },
+  /**
+   * **The survey invite the response came from (ADR 0079).** Its ID and nothing else of the invite: the
+   * external reference, status and link stay on the invite. `server`: the response calls tie it on the
+   * server, from the invite's token. `keep`: an ID of the workspace's own record, which it already holds.
+   * `secondary`, so a survey without invites grows no default column; "has a value" is the filter that
+   * separates responses that came from invites from the rest.
+   */
+  {
+    name: "inviteId",
+    dataType: "string",
+    availability: "server",
+    privacy: "keep",
+    display: "secondary",
+    capturedWhen: { kind: "surveyInvite" },
+    read: (r) => r.inviteId ?? undefined,
   },
 ];
 

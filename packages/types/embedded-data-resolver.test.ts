@@ -32,7 +32,7 @@ import {
   resolveEmbeddedValue,
 } from "./embedded-data-resolver";
 import type { TI18nString } from "./i18n";
-import { RESERVED_FIELD_NAMES } from "./reserved-field-names";
+import { RESERVED_FIELD_NAMES, WORKFLOW_RESPONSE_VALUE_NAMES } from "./reserved-field-names";
 import type { TResponseData, TResponseVariables } from "./responses";
 import type { TSurveyBlocks } from "./surveys/blocks";
 import { TSurveyElementTypeEnum } from "./surveys/elements";
@@ -777,6 +777,22 @@ describe("RESERVED_FIELD_CATALOG", () => {
         capturedWhen: { kind: "hostOrCdnCountry" },
       },
       {
+        name: "latitude",
+        dataType: "number",
+        availability: "server",
+        privacy: "drop",
+        display: "secondary",
+        capturedWhen: { kind: "hostOrCdnLocation" },
+      },
+      {
+        name: "longitude",
+        dataType: "number",
+        availability: "server",
+        privacy: "drop",
+        display: "secondary",
+        capturedWhen: { kind: "hostOrCdnLocation" },
+      },
+      {
         name: "action",
         dataType: "string",
         availability: "client",
@@ -1039,7 +1055,24 @@ describe("RESERVED_FIELD_CATALOG", () => {
         display: "secondary",
         capturedWhen: { kind: "creative" },
       },
+      {
+        name: "inviteId",
+        dataType: "string",
+        availability: "server",
+        privacy: "keep",
+        display: "secondary",
+        capturedWhen: { kind: "surveyInvite" },
+      },
     ]);
+  });
+
+  // ADR 0079: the only fact about a survey invite that travels with its response.
+  test("reads the survey invite the response came from, and nothing without one", () => {
+    expect(projectCatalog({ ...historicalResponse, inviteId: "clin1234567890123456789012" })).toEqual(
+      expect.objectContaining({ inviteId: "clin1234567890123456789012" })
+    );
+    expect(projectCatalog({ ...historicalResponse, inviteId: null })).not.toHaveProperty("inviteId");
+    expect(projectCatalog(historicalResponse)).not.toHaveProperty("inviteId");
   });
 
   test("reads the creative that opened the survey off its meta, and nothing when none did", () => {
@@ -1202,12 +1235,14 @@ describe("RESERVED_FIELD_CATALOG", () => {
     });
   });
 
-  test("RESERVED_FIELD_NAMES is exactly the catalog's names, lowercased", () => {
+  test("RESERVED_FIELD_NAMES is exactly the catalog's names and the Workflows-only names, lowercased", () => {
     // The blocklist is a hand-written leaf module (it cannot import the catalog without closing an
     // import cycle — see reserved-field-names.ts), so this is the only thing keeping the two in
     // step. A name added to one side and not the other fails here.
     expect([...RESERVED_FIELD_NAMES].sort()).toStrictEqual(
-      RESERVED_FIELD_CATALOG.map((entry) => entry.name.toLowerCase()).sort()
+      [...RESERVED_FIELD_CATALOG.map((entry) => entry.name), ...WORKFLOW_RESPONSE_VALUE_NAMES]
+        .map((name) => name.toLowerCase())
+        .sort()
     );
   });
 });
@@ -2034,7 +2069,10 @@ describe("listDisplayableReservedFields", () => {
       visitUrls: "/ · /pricing · /plans · /pricing",
       openedByCreativeId: "clh7m1qkx0000qwer1234abcd",
       openedByCreativeName: "Feedback tab",
+      latitude: 38.9,
+      longitude: -77.04,
     },
+    inviteId: "clin1234567890123456789012",
   };
 
   const names = (display: "primary" | "secondary" | "none", response = captured): string[] =>
@@ -2055,8 +2093,10 @@ describe("listDisplayableReservedFields", () => {
     ]);
   });
 
-  test("secondary carries the browser-runtime context and the visit, plus ipAddress and the opening creative", () => {
+  test("secondary carries the location, the browser-runtime context and the visit, plus ipAddress, the opening creative and the invite", () => {
     expect(names("secondary")).toStrictEqual([
+      "latitude",
+      "longitude",
       "ipAddress",
       "pagePath",
       "pageReferrer",
@@ -2078,6 +2118,7 @@ describe("listDisplayableReservedFields", () => {
       "visitUrls",
       "openedByCreativeId",
       "openedByCreativeName",
+      "inviteId",
     ]);
   });
 
@@ -2090,7 +2131,7 @@ describe("listDisplayableReservedFields", () => {
   test("a response that carries nothing yields nothing — no empty rows, no placeholders", () => {
     // The pre-ENG-1841 case, and the acceptance criterion: such a response must render exactly as it
     // did before. Values are omitted, not blanked, so the surfaces need no rule of their own.
-    const sparse = { ...captured, meta: {} };
+    const sparse = { ...captured, meta: {}, inviteId: null };
 
     expect(names("secondary", sparse)).toStrictEqual([]);
     // The primary group survives on whatever is not in `meta`: nothing here, since all seven read it.
@@ -2106,7 +2147,8 @@ describe("listDisplayableReservedFields", () => {
     };
 
     expect(names("primary", anonymized)).toStrictEqual(["source", "url"]);
-    expect(names("secondary", anonymized)).toStrictEqual(["pagePath"]);
+    // The invite's ID is not respondent context, and it is not in `meta`: anonymizing keeps it.
+    expect(names("secondary", anonymized)).toStrictEqual(["pagePath", "inviteId"]);
   });
 
   test("values are rendered strings, and inherit the projection's redaction", () => {

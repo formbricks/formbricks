@@ -74,6 +74,34 @@ To fill it from your CDN:
   URL, so treat `country` as analytics, not proof of location.
 </Warning>
 
+## Respondent location
+
+`latitude` and `longitude` work exactly like `country`, as a pair in decimal degrees. Formbricks runs no GeoIP
+lookup of its own. The pair is either set by you, with `?latitude=38.9&longitude=-77.04` on a link survey or both
+in `setEmbeddedData` for an app survey (see [Reserved Fields](/surveys/embedded-data/reserved-fields)), or read
+from the CDN's request headers on the public client API routes. A pair you set wins. With neither, both stay empty
+and the **Latitude** and **Longitude** columns in the response table, filters and exports are blank.
+
+A CDN's location is an estimate from the respondent's IP address, roughly city-level and often off for mobile
+networks and VPNs. It is never a GPS position.
+
+To fill it from your CDN:
+
+- **Cloudflare** adds `CF-IPLatitude` and `CF-IPLongitude` only when the **Add visitor location headers** Managed
+  Transform is on for the zone. It is off by default, unlike `CF-IPCountry`.
+- **CloudFront** adds `CloudFront-Viewer-Latitude` and `CloudFront-Viewer-Longitude` only when your origin request
+  policy includes them.
+- **Any other CDN or proxy** needs to set `CF-IPLatitude` and `CF-IPLongitude` itself, in decimal degrees, on
+  requests to `/api/v1/client/*` and `/api/v2/client/*`.
+
+Both halves have to come from the same place and be valid (latitude between -90 and 90, longitude between -180
+and 180), or that source is skipped as a whole.
+
+<Warning>
+  The same trust rule as for `country` applies: strip these headers at your reverse proxy unless a CDN in front
+  sets them, or anyone can send their own. Treat the location as analytics, not proof of where a respondent is.
+</Warning>
+
 ## What is safe to cache
 
 In most setups, you should only cache static public assets aggressively:

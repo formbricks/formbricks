@@ -40,6 +40,7 @@ const getSurveyState: () => SurveyState = () => ({
   surveyId: "survey1",
   singleUseId: "single1",
   pinAuthToken: null,
+  inviteToken: null,
   shouldCreateResponseFromState: false,
   responseAcc: { finished: false, data: {}, ttc: {}, variables: {} },
   updateResponseId: vi.fn(),
@@ -88,7 +89,7 @@ describe("ResponseQueue across instances of one survey", () => {
   // ending card stayed on "Sending responses..." for good.
   test("sends an answer added to a newer instance while an older one is mid-request", async () => {
     _syncLocks.clear();
-    const state = new SurveyState("s1", null, null, "display1", null);
+    const state = new SurveyState("s1", { userId: "display1" });
     const first = new ResponseQueue(getConfig({ surveyId: "s1" }), state);
     const second = new ResponseQueue(getConfig({ surveyId: "s1" }), state);
     let finishCreate: () => void = () => {};
@@ -122,7 +123,7 @@ describe("ResponseQueue without offline persistence", () => {
   // Yielding before the flag let both send the queue head, and each shift() then dropped an unsent answer.
   test("sends each of two answers added in the same tick exactly once, in order", async () => {
     _syncLocks.clear();
-    const state = new SurveyState("s-tick", null, null, "display1", null);
+    const state = new SurveyState("s-tick", { userId: "display1" });
     state.updateResponseId("r1");
     const queue = new ResponseQueue(getConfig({ surveyId: "s-tick" }), state);
     vi.mocked(queue.api.updateResponse).mockResolvedValue(ok({}) as never);
@@ -143,7 +144,7 @@ describe("ResponseQueue across displays of one survey", () => {
   // "already finished" and be lost.
   test("a new display starts with an empty queue, the one it was built for keeps sharing", () => {
     _syncLocks.clear();
-    const state = new SurveyState("s1", null, null, "display1", null);
+    const state = new SurveyState("s1", { userId: "display1" });
     const first = new ResponseQueue(getConfig({ surveyId: "s1", displayKey: "1" }), state);
     const rebuilt = new ResponseQueue(getConfig({ surveyId: "s1", displayKey: "1" }), state);
     const next = new ResponseQueue(getConfig({ surveyId: "s1", displayKey: "2" }), state);
@@ -419,6 +420,28 @@ describe("ResponseQueue", () => {
     expect(apiMock.updateResponse).toHaveBeenCalledWith(
       expect.objectContaining({ responseId: "resp1", markLowQuality: true })
     );
+  });
+
+  test("an invite link's token rides on the create and on every update (ADR 0094)", async () => {
+    surveyState.inviteToken = "aB3dE5gH7jK9mN1pQ3sT5v";
+    apiMock.createResponse.mockResolvedValue({ ok: true, data: { id: "newid" } });
+    await queue.sendResponse(responseUpdate);
+    expect(apiMock.createResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ inviteToken: "aB3dE5gH7jK9mN1pQ3sT5v" })
+    );
+
+    surveyState.responseId = "resp1";
+    apiMock.updateResponse.mockResolvedValue({ ok: true, data: { quotaFull: false } });
+    await queue.sendResponse(responseUpdate);
+    expect(apiMock.updateResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ responseId: "resp1", inviteToken: "aB3dE5gH7jK9mN1pQ3sT5v" })
+    );
+  });
+
+  test("without an invite, no token is sent", async () => {
+    apiMock.createResponse.mockResolvedValue({ ok: true, data: { id: "newid" } });
+    await queue.sendResponse(responseUpdate);
+    expect(apiMock.createResponse).toHaveBeenCalledWith(expect.objectContaining({ inviteToken: undefined }));
   });
 
   test("a create from the accumulated response carries the flag an earlier submit asked for (ENG-6933)", async () => {

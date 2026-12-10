@@ -6,7 +6,7 @@ import { getWorkspaceState } from "./environmentState";
 
 /**
  * ENG-3552 payload budget: a workspace at the custom CSS limits, as the SDK downloads it. 30 app surveys
- * (the endpoint's `take`), workspace CSS at its 100 KB budget, every survey at its 20 KB budget — all
+ * (the endpoint's default `take`), workspace CSS at its 100 KB budget, every survey at its 20 KB budget — all
  * compiled output, which the processor holds to the same per-scope budget as the source.
  *
  * The real environment-state assembly runs (data shaping, delivery, legacy aliases); only the database,
@@ -32,7 +32,11 @@ vi.mock("@/lib/cache", () => ({
     withCache: vi.fn((fn: () => Promise<unknown>) => fn()),
   },
 }));
-vi.mock("@/lib/constants", () => ({ IS_RECAPTCHA_CONFIGURED: false, POSTHOG_KEY: undefined }));
+vi.mock("@/lib/constants", () => ({
+  IS_RECAPTCHA_CONFIGURED: false,
+  POSTHOG_KEY: undefined,
+  SDK_SURVEY_LIMIT: 30,
+}));
 vi.mock("@/lib/posthog", () => ({ capturePostHogEvent: vi.fn() }));
 vi.mock("@/lib/utils/helper", () => ({ getOrganizationIdFromWorkspaceId: vi.fn() }));
 vi.mock("@/lib/utils/validate", () => ({ validateInputs: vi.fn() }));
@@ -123,6 +127,7 @@ const survey = (index: number) => ({
   delay: 0,
   workspaceOverwrites: null,
   customCss: storedAtBudget("survey", `survey-${index}-css`),
+  brandKit: { styling: { allowStyleOverwrite: true } },
 });
 
 describe("environment state payload at the custom CSS limits", () => {
@@ -139,9 +144,9 @@ describe("environment state payload at the custom CSS limits", () => {
       overlayColor: null,
       overlayOpacity: null,
       placement: "bottomRight",
-      inAppSurveyBranding: true,
-      styling: { allowStyleOverwrite: true },
-      customCss: workspaceCss,
+      organization: { inAppSurveyBranding: true },
+      // The Workspace default kit, which every survey here uses (ADR-0067).
+      defaultBrandKit: { styling: { allowStyleOverwrite: true }, customCss: workspaceCss },
       actionClasses: [],
       surveys: Array.from({ length: SURVEY_COUNT }, (_, index) => survey(index)),
       creatives: [],

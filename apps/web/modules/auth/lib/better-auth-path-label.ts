@@ -1,4 +1,5 @@
 import "server-only";
+import { trimTrailingSlashes } from "@/lib/utils/strings";
 
 /**
  * Reduce a Better Auth request URL to a label that is safe to put in a Sentry tag and an application
@@ -41,21 +42,6 @@ const AUTH_BASE_PATH = "/api/auth";
 export const UNKNOWN_AUTH_PATH_LABEL = "unknown";
 
 const getFirstSegment = (path: string): string | undefined => path.split("/")[1] || undefined;
-
-/**
- * Linear-time trailing-slash trim.
- *
- * Not `replace(/\/+$/, "")`: that pattern is super-linear. The leading `\/+` is greedy and
- * unanchored at the start, so on a run of N slashes the engine retries from every offset and
- * backtracks the whole run each time — O(N^2). `pathname` here comes straight off the request URL,
- * which is attacker-controlled, so `/api/auth` + a few thousand slashes would burn CPU per request.
- * A single reverse scan does the same job in one pass and one allocation.
- */
-const trimTrailingSlashes = (path: string): string => {
-  let end = path.length;
-  while (end > 0 && path[end - 1] === "/") end--;
-  return path.slice(0, end);
-};
 
 export const createAuthPathLabeller = (declaredPaths: Iterable<unknown>): ((url: string) => string) => {
   // Only parameter-free declared paths may be emitted verbatim. Patterns still contribute their first

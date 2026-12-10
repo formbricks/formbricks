@@ -1,0 +1,16 @@
+type: object
+description: >-
+  A logo: an uploaded image's storage path (`/storage/…`) or an http(s) URL, up to 4096 characters, and
+  an optional background color behind it. Upload the file first with the existing upload flow, to a
+  workspace of the kit's organization; a new storage path of another organization's workspace is a
+  **422** `brand_kit_image_location`.
+additionalProperties: false
+properties:
+  url:
+    type: string
+    maxLength: 4096
+    example: https://cdn.example.com/aeg-logo.png
+  bgColor:
+    type: string
+    maxLength: 64
+    example: "#ffffff"

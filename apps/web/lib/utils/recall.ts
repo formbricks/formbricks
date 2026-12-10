@@ -21,17 +21,17 @@ export interface fallbacks {
 
 /**
  * A recall id: a survey element / Embedded Data id, or a workflow Variable path (ADR 0045) —
- * `payload.…`, `steps.…` or `response.…`, dot-separated. Only those three prefixes take dots, so a
- * survey token reads exactly as before. Mirrors `WORKFLOW_VARIABLE_PATH_PATTERN_SOURCE` in
+ * `payload.…`, `steps.…`, `response.…` or `schedule.…`, dot-separated. Only those four prefixes take
+ * dots, so a survey token reads exactly as before. Mirrors `WORKFLOW_VARIABLE_PATH_PATTERN_SOURCE` in
  * `@formbricks/workflows`, kept local so survey bundles don't pull in the workflows package.
  */
-const RECALL_ID_SOURCE = String.raw`(?:payload|steps|response)(?:\.[A-Za-z0-9_-]+)+|[A-Za-z0-9_-]+`;
+const RECALL_ID_SOURCE = String.raw`(?:payload|steps|response|schedule)(?:\.[A-Za-z0-9_-]+)+|[A-Za-z0-9_-]+`;
 
 // Extracts the ID of recall question from a string containing the "recall" pattern.
 export const extractId = (text: string): string | null => {
   const pattern = new RegExp(`#recall:(${RECALL_ID_SOURCE})`);
   const match = text.match(pattern);
-  if (match && match[1]) {
+  if (match?.[1]) {
     return match[1];
   } else {
     return null;

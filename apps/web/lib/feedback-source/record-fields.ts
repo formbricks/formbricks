@@ -1,6 +1,7 @@
 import "server-only";
 import { THubFieldType } from "@formbricks/types/feedback-source";
 import { TResponseDataValue } from "@formbricks/types/responses";
+import { earlierTextsIn } from "@formbricks/types/surveys/earlier-labels";
 import { TSurveyElement, TSurveyElementChoice } from "@formbricks/types/surveys/elements";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { getLocalizedValue } from "@/lib/i18n/utils";
@@ -20,12 +21,18 @@ export const getChoiceLabel = (
   return getTextContent(getLocalizedValue(choice.label, language));
 };
 
-export const findChoiceByLabel = <T extends { id: string; label: TSurveyElementChoice["label"] }>(
+export const findChoiceByLabel = <
+  T extends { id: string; label: TSurveyElementChoice["label"]; earlierLabels?: Record<string, string[]> },
+>(
   choices: T[],
   label: string,
   language: string
 ): T | undefined => {
-  return choices.find((choice) => getChoiceLabel(choice, language) === label);
+  return (
+    choices.find((choice) => getChoiceLabel(choice, language) === label) ??
+    choices.find((choice) => earlierTextsIn(choice.earlierLabels, language).includes(label)) ??
+    choices.find((choice) => earlierTextsIn(choice.earlierLabels, "default").includes(label))
+  );
 };
 
 type THubValueFields = Partial<

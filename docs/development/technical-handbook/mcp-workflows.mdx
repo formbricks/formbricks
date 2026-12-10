@@ -78,9 +78,10 @@ as it is.
 #### test_workflow
 
 Dry-runs a workflow: validates its live definition would execute and resolves the trigger's survey +
-ending cards, and checks that every `send_email` survey link points to a link survey in the workspace. No
-run is persisted and no side effects occur; the result reports `{ ok, problems, warnings }`. Warnings
-(such as survey link Embedded Data keys the survey doesn't accept) never make `ok` false.
+ending cards, and checks every `create_invite` step's survey, fields, questions, expiry and contacts
+licence. A `send_email` whose recipient is a Variable may insert a `create_invite` step's link and
+nothing else (ADR 0082). No run is persisted and no side effects occur; the result reports
+`{ ok, problems }`.
 Annotated read-only (no world mutation). **Drafts are testable** — checking the setup before going
 live is the point of a dry run — so a workflow can be tested straight after `create_workflow`. Only
 **archived** workflows are rejected, with `422 invalid_workflow_state`, since they are soft-deleted.
@@ -209,7 +210,8 @@ workflow the caller can already write. Hostile text in it can only name Variable
 an editor sees in the step's Expected response body card; it reaches no other workspace or user, and the tool
 calls nothing outside Formbricks.
 
-- `run_test` — `{ "workflowId", "payload"? }`. Runs a Webhook workflow's current draft once, at once,
+- `run_test` — `{ "workflowId", "payload"?, "responseId"?, "scheduledAt"? }`. Runs a workflow's current
+  draft once, at once (a Schedule workflow with the next time its schedule would fire, or `scheduledAt`),
   with fake effects (ADR 0049): If/else conditions are evaluated for real, emails record whom they would
   go to, HTTP requests record what they would call and, in "Wait and use it", answer with the step's
   expected response body. Nothing is sent or called. Returns the finished run (`isDryRun: true`, no

@@ -20,6 +20,7 @@ import {
   mockUpsertUsageTelemetry,
   mockUpsertWorkflowRunReconcile,
   mockUpsertWorkflowRunRetention,
+  mockUpsertWorkflowScheduleTick,
   mockUpsertWorkflowsUsageSnapshot,
   mockWarn,
   online,
@@ -55,6 +56,7 @@ describe("instrumentation-jobs", () => {
     const emailAudit = RECURRING_JOB_REGISTRATIONS_BY_KEY.emailAuditMaintenance.job.upsert;
     const creativeStats = RECURRING_JOB_REGISTRATIONS_BY_KEY.creativeStatsFlush.job.upsert;
     const runRetention = RECURRING_JOB_REGISTRATIONS_BY_KEY.workflowRunRetention.job.upsert;
+    const scheduleTick = RECURRING_JOB_REGISTRATIONS_BY_KEY.workflowScheduleTick.job.upsert;
     const delivery = RECURRING_JOB_REGISTRATIONS_BY_KEY.authzedProjectionDelivery.job.upsert;
     const contextDelivery = RECURRING_JOB_REGISTRATIONS_BY_KEY.taxonomyContextDelivery.job.upsert;
 
@@ -66,6 +68,7 @@ describe("instrumentation-jobs", () => {
     expect(creativeStats).not.toHaveBeenCalled();
     // It deletes data, and replicas of the previous release have no handler for it.
     expect(runRetention).not.toHaveBeenCalled();
+    expect(scheduleTick).not.toHaveBeenCalled();
     // Revocations must keep reaching SpiceDB throughout the upgrade, or every check fails closed.
     expect(delivery).toHaveBeenCalled();
     expect(contextDelivery).not.toHaveBeenCalled();
@@ -77,6 +80,7 @@ describe("instrumentation-jobs", () => {
     expect(emailAudit).toHaveBeenCalledOnce();
     expect(creativeStats).toHaveBeenCalledOnce();
     expect(runRetention).toHaveBeenCalledOnce();
+    expect(scheduleTick).toHaveBeenCalledOnce();
     expect(contextDelivery).toHaveBeenCalledOnce();
   });
 
@@ -189,6 +193,10 @@ describe("instrumentation-jobs", () => {
       expect(mockUpsertWorkflowRunRetention).toHaveBeenCalledOnce();
       expect(mockUpsertWorkflowRunRetention).toHaveBeenCalledWith({
         everyMs: WORKFLOW_RUN_RETENTION_INTERVAL_MS,
+        kind: "every",
+      });
+      expect(mockUpsertWorkflowScheduleTick).toHaveBeenCalledExactlyOnceWith({
+        everyMs: 60_000,
         kind: "every",
       });
       expect(mockUpsertWorkflowsUsageSnapshot).toHaveBeenCalledTimes(1);

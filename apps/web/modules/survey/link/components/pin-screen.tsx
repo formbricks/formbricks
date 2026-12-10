@@ -11,6 +11,7 @@ import { TUserLocale } from "@formbricks/types/user";
 import { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { cn } from "@/lib/cn";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import type { TKitLookFields } from "@/modules/brand-kits/lib/kit-look";
 import { SurveyClientWrapper } from "@/modules/survey/link/components/survey-client-wrapper";
 import { useAppLocale } from "@/modules/survey/link/hooks/use-app-locale";
 import { isLinkSurveyGoneApiError, verifyLinkSurveyPin } from "@/modules/survey/link/lib/api-client";
@@ -18,7 +19,7 @@ import { OTPInput } from "@/modules/ui/components/otp-input";
 
 interface PinScreenProps {
   surveyId: string;
-  workspace: Pick<Workspace, "styling" | "logo" | "linkSurveyBranding" | "customHeadScripts">;
+  workspace: Pick<Workspace, "customHeadScripts"> & { linkSurveyBranding: boolean } & TKitLookFields;
   singleUseId?: string;
   /** The single-use link as it appears in the URL, which the PIN check checks again. */
   suId?: string;
@@ -112,14 +113,14 @@ export const PinScreen = (props: Readonly<PinScreenProps>) => {
           setSurvey(result.survey);
           setPinAuthToken(result.pinAuthToken);
           setCustomCss(result.customCss);
-        } catch (error) {
+        } catch (verifyError) {
           // Only its presence is shown (a red border), so the text is never rendered. A rejected call
           // (offline, a wrong PIN, a spent budget) must still release the PIN boxes, or they stay disabled.
-          setError(getV3ApiErrorMessage(error, "UNEXPECTED_ERROR"));
+          setError(getV3ApiErrorMessage(verifyError, "UNEXPECTED_ERROR"));
           // "Not found" means the survey stopped taking responses (closed, archived or gone) after this
           // page loaded (ENG-4032), so no PIN can ever be accepted here. The boxes only show an error as a
           // red border, so re-render the page and let the server show what a fresh load would.
-          if (isLinkSurveyGoneApiError(error)) {
+          if (isLinkSurveyGoneApiError(verifyError)) {
             router.refresh();
           }
         } finally {

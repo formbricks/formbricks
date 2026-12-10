@@ -47,7 +47,7 @@ Which capture channel is available depends on the survey type, and this is the p
 | Computed by **survey logic**                                           | Yes          | Yes                        | Yes                       |
 | Reserved — **page and campaign** (`pagePath`, `pageReferrer`, `utm*`, `url`, `source`) | Yes          | Yes                        | No                        |
 | Reserved — **device** (`screenWidth`, `viewportWidth`, `timezone`, `locale`, …)         | Yes          | Yes                        | Yes                       |
-| Reserved — **server-derived** (`country`, `browser`, `os`, `deviceType`, `ipAddress`, timings) | Yes          | Yes                        | Yes                       |
+| Reserved — **server-derived** (`country`, `latitude`, `longitude`, `browser`, `os`, `deviceType`, `ipAddress`, timings) | Yes          | Yes                        | Yes                       |
 
 <Note>
   Mobile SDKs render the survey inside a WebView that has no host page, so `location` and `document.referrer`
@@ -70,7 +70,7 @@ Reserved fields are never declared, they are always available.
 
 A passed-in field carries two things you type, and they do different jobs. Its **name** is what you call it — what the response table, the summary and your exports show, renameable at any time. Its **key** is the address the value lives under: the URL parameter, the SDK key, and what recall and logic resolve. The key fills itself in from the name, and cannot change once the field exists, because responses are already stored under it. A calculated field added on a survey has a name only; one in the [library](/surveys/embedded-data/library) also takes a key, because that is how other surveys find it. Either way its storage address is generated.
 
-Keys follow one rule everywhere, and reserved names are refused for new fields in any casing. The full rule and the refused list live on the [Hidden Fields](/surveys/general-features/hidden-fields#naming) page.
+Keys follow one rule everywhere, and reserved names are refused for new fields in any casing. The full rule and the refused list live on the [Passed-in Fields](/surveys/general-features/hidden-fields#naming) page.
 
 A field also carries a **type** that decides how its value is read back and compared. In this release:
 
@@ -137,7 +137,7 @@ When two sources offer the same field on the same response, the more explicit on
 4. the field's default value;
 5. otherwise the field is unset.
 
-Reserved fields sit outside this list because they are not written from outside. The exception is `country`, which you can set with `?country=` or `setEmbeddedData`; see [Reserved Fields](/surveys/embedded-data/reserved-fields). The one interaction is **shadowing**: if a survey declares its own field named `url` or `country`, that name resolves to the declared field everywhere, and the reserved field of the same name is not offered, listed or exported for that survey.
+Reserved fields sit outside this list because they are not written from outside. The exceptions are `country`, `latitude` and `longitude`, which you can set with URL parameters or `setEmbeddedData`; see [Reserved Fields](/surveys/embedded-data/reserved-fields). The one interaction is **shadowing**: if a survey declares its own field named `url` or `country`, that name resolves to the declared field everywhere, and the reserved field of the same name is not offered, listed or exported for that survey.
 
 ## Reading the Values Back
 

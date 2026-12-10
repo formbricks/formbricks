@@ -23,13 +23,13 @@ beforeAll(async () => {
   client = new Client(getPgConnectionConfig(url));
   await client.connect();
   await client.query(`CREATE SCHEMA "${schema}"`);
-  await client.query(`CREATE TABLE "Response" (id text, created_at timestamp, "surveyId" text, "contactId" text);
+  await client.query(`CREATE TABLE "Response" (id text, created_at timestamp, "surveyId" text, "contactId" text, "inviteId" text);
     CREATE TABLE "User" ("isBootstrapAdmin" boolean);
-    CREATE TABLE "Survey" ("workspaceId" text, "ownerId" text, "visibilityPending" boolean);
+    CREATE TABLE "Survey" ("workspaceId" text, "ownerId" text, "visibilityPending" boolean, "brandKitId" text);
     CREATE TABLE "Contact" ("directoryId" text);
     CREATE TABLE "ContactAttributeKey" ("directoryId" text, "key" text);
     CREATE TABLE "Segment" ("directoryId" text, "title" text);
-    CREATE TABLE "Workspace" ("contactDirectoryId" text);
+    CREATE TABLE "Workspace" ("contactDirectoryId" text, "defaultBrandKitId" text);
     CREATE TABLE _prisma_migrations (id text, checksum text, migration_name text, started_at timestamp, finished_at timestamp, rolled_back_at timestamp, applied_steps_count integer)`);
 });
 afterAll(async () => {

@@ -6,10 +6,12 @@
     "close_enlarged_image": "Sulge suurendatud pilt",
     "close_survey": "Sulge küsitlus",
     "company_logo": "Ettevõtte logo",
+    "day": "Päev",
     "enlarge_image_of": "Suurenda pilti: {option}",
     "finish": "Lõpeta",
     "language_switch": "Keele vahetamine",
     "language_switch_current": "Keel: {language}",
+    "month": "Kuu",
     "next": "Edasi",
     "no_results_found": "Tulemusi ei leitud",
     "open_in_new_tab": "Ava uuel vahelehel",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "Nad suunatakse kohe ümber",
     "time_remaining_before_the_survey_closes": "Aega jäänud enne küsitluse sulgemist",
     "welcome_video": "Tervituskaardi video",
+    "year": "Aasta",
     "your_feedback_is_stuck": "Sinu tagasiside on kinni jäänud :("
   },
   "errors": {

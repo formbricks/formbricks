@@ -47,16 +47,50 @@ describe("getRecipientVariableOptions", () => {
     },
   ];
 
-  test("offers the text Variables of the payload", () => {
+  test("offers the text Variables of the payload, under the payload's heading", () => {
     expect(getRecipientVariableOptions(groups, "")).toEqual([
-      { value: "variable:payload.customer.email", label: "@customer.email" },
+      { group: groups[0], options: [{ value: "variable:payload.customer.email", label: "@customer.email" }] },
     ]);
   });
 
-  test("keeps the current Variable listed when the sample no longer has it", () => {
+  test("keeps the current Variable listed in its group when the sample no longer has it", () => {
     expect(getRecipientVariableOptions(groups, { type: "variable", ref: "payload.contact.email" })).toEqual([
-      { value: "variable:payload.customer.email", label: "@customer.email" },
-      { value: "variable:payload.contact.email", label: "@contact.email" },
+      {
+        group: groups[0],
+        options: [
+          { value: "variable:payload.customer.email", label: "@customer.email" },
+          { value: "variable:payload.contact.email", label: "@contact.email" },
+        ],
+      },
+    ]);
+  });
+
+  test("lists an earlier step's Variables under that step, not under the payload (#10349 review)", () => {
+    const inviteGroup = {
+      kind: "step" as const,
+      stepId: "invite",
+      stepType: "create_invite" as const,
+      stepLabel: "Invite",
+      options: [
+        {
+          path: "steps.invite.surveyInviteLink",
+          label: "Survey invite link",
+          typeHint: "text" as const,
+          isPickable: true,
+        },
+        {
+          path: "steps.invite.isNewInvite",
+          label: "New invite",
+          typeHint: "boolean" as const,
+          isPickable: true,
+        },
+      ],
+    };
+    expect(getRecipientVariableOptions([inviteGroup], "")).toEqual([
+      {
+        group: inviteGroup,
+        options: [{ value: "variable:steps.invite.surveyInviteLink", label: "@Survey invite link" }],
+      },
     ]);
   });
 });

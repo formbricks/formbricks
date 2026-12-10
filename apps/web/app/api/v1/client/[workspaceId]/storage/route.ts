@@ -16,14 +16,15 @@ import { getBiggerUploadFileSizePermission } from "@/modules/ee/license-check/li
 import { getSignedUrlForUpload } from "@/modules/storage/service";
 import { getSurveyUploadElementMaxFileSize } from "@/modules/storage/survey-upload-elements";
 import { getErrorResponseFromStorageError, validateSurveyAllowsUpload } from "@/modules/storage/utils";
+import { checkSurveyInviteCreate } from "@/modules/survey-invites/lib/client-responses";
 import { verifyLinkSurveyPinToken } from "@/modules/survey/link/lib/pin-token";
 
 export const OPTIONS = async (): Promise<Response> => {
   return responses.successResponse(
     {},
     true,
-    // Cache CORS preflight responses for 1 hour (conservative approach)
-    // Balances performance gains with flexibility for CORS policy changes
+    // HTTP caching of this OPTIONS response (1 h in the browser and at Cloudflare). Browsers cache
+    // the preflight result itself through Access-Control-Max-Age, which the CORS headers set.
     "public, s-maxage=3600, max-age=3600"
   );
 };
@@ -55,7 +56,14 @@ const getUploadSurveyRefusal = (
     pinAuthToken,
     singleUseId,
     url,
-  }: { pinAuthToken?: string | null; singleUseId?: string | null; url?: string | null }
+    viaSurveyInvite,
+  }: {
+    pinAuthToken?: string | null;
+    singleUseId?: string | null;
+    url?: string | null;
+    /** The gate let the call's invite token through: the PIN and single-use link don't apply (ADR 0094). */
+    viaSurveyInvite: boolean;
+  }
 ): { response: Response } | null => {
   if (survey.workspaceId !== workspaceId) {
     return {
@@ -80,6 +88,8 @@ const getUploadSurveyRefusal = (
     };
   }
 
+  if (viaSurveyInvite) return null;
+
   // Same gates the client response APIs apply: an upload URL is only useful to someone who could
   // go on to submit, so a caller without the PIN token or a valid single-use link gets neither.
   if (survey.pin && !verifyLinkSurveyPinToken(pinAuthToken, survey.id)) {
@@ -98,6 +108,27 @@ const getUploadSurveyRefusal = (
   }
 
   return null;
+};
+
+/**
+ * An invite link's upload (ADR 0094), checked as a save through the link would be: the gate's refusal, or
+ * null when the call carries no token or the gate let it through.
+ */
+const getUploadSurveyInviteRefusal = async (
+  inviteToken: string | null | undefined,
+  survey: TSurvey,
+  workspaceId: string,
+  singleUseId: string | null | undefined
+): Promise<{ response: Response } | null> => {
+  if (inviteToken == null) return null;
+  const checked = await checkSurveyInviteCreate({
+    token: inviteToken,
+    survey,
+    workspaceId,
+    carriesIdentity: Boolean(singleUseId),
+    surface: "client_upload",
+  });
+  return "response" in checked ? { response: checked.response } : null;
 };
 
 /** The largest file this element takes: the plan's limit, or the element's own when lower. */
@@ -155,7 +186,8 @@ export const POST = withV1ApiWrapper({
       };
     }
 
-    const { fileName, surveyId, elementId, pinAuthToken, singleUseId, url } = parsedInputResult.data;
+    const { fileName, surveyId, elementId, pinAuthToken, singleUseId, url, inviteToken } =
+      parsedInputResult.data;
 
     const [survey, organizationId] = await Promise.all([
       getSurvey(surveyId),
@@ -175,7 +207,15 @@ export const POST = withV1ApiWrapper({
       };
     }
 
-    const surveyRefusal = getUploadSurveyRefusal(survey, workspaceId, { pinAuthToken, singleUseId, url });
+    const inviteRefusal = await getUploadSurveyInviteRefusal(inviteToken, survey, workspaceId, singleUseId);
+    if (inviteRefusal) return inviteRefusal;
+
+    const surveyRefusal = getUploadSurveyRefusal(survey, workspaceId, {
+      pinAuthToken,
+      singleUseId,
+      url,
+      viaSurveyInvite: inviteToken != null,
+    });
     if (surveyRefusal) return surveyRefusal;
 
     try {

@@ -7,5 +7,5 @@ export const getKnowledgeGraphAuthorizationScope = async (id: string) => {
     where: { id },
     select: { organizationId: true, archivedAt: true },
   });
-  return graph && graph.archivedAt === null ? { organizationId: graph.organizationId } : null;
+  return graph?.archivedAt === null ? { organizationId: graph.organizationId } : null;
 };

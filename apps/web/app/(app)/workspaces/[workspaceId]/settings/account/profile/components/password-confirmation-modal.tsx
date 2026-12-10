@@ -69,7 +69,7 @@ export const PasswordConfirmationModal = ({
           <DialogDescription>{t("auth.email-change.confirm_password_description")}</DialogDescription>
         </DialogHeader>
         <FormProvider {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
             <DialogBody>
               <div className="space-y-4">
                 <div className="flex flex-col gap-2 text-sm sm:flex-row sm:justify-between sm:gap-4">

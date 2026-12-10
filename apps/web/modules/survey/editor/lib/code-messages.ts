@@ -1,6 +1,7 @@
 import { TFunction } from "i18next";
 import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { TCodeIssue } from "@formbricks/types/surveys/codes";
+import { MAX_EARLIER_LABELS_PER_LANGUAGE } from "@formbricks/types/surveys/earlier-labels";
 import { TSurveyElement } from "@formbricks/types/surveys/elements";
 import {
   TPublishedLockViolation,
@@ -9,6 +10,7 @@ import {
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { getLocalizedValue } from "@/lib/i18n/utils";
+import { getElementTypeLabel } from "@/modules/survey/lib/element-type-labels";
 import { type TOptionListKey, getElementCodeIssues, optionIssueKey } from "./element-codes";
 
 /**
@@ -60,16 +62,24 @@ export const describeCodeIssue = (
   }
 };
 
-/** A question as a reader would name it: by its text (its ID when it has none) and its block. */
-const describeQuestionInBlock = (block: TSurveyBlock, element: TSurveyElement, t: TFunction): string =>
-  t("workspace.surveys.edit.code_clash_question_in_block", {
-    question: getTextContent(getLocalizedValue(element.headline, "default")) || element.id,
+/**
+ * A question as a reader would name it: its text in quotes and its block, or, while it has no text yet,
+ * its type ("an untitled Multi-Select in Block 3"). Never its ID, which no author recognises.
+ */
+const describeQuestionInBlock = (block: TSurveyBlock, element: TSurveyElement, t: TFunction): string => {
+  const question = getTextContent(getLocalizedValue(element.headline, "default"));
+  if (question) {
+    return t("workspace.surveys.edit.code_clash_question_in_block", { question, block: block.name });
+  }
+  return t("workspace.surveys.edit.code_clash_untitled_question_in_block", {
+    type: getElementTypeLabel(element.type, t),
     block: block.name,
   });
+};
 
 /**
  * Why a name cannot be taken when it is a question's code, in the Recode section's words for a clash
- * ("q2 is already used by How are you? in Block 1"). `undefined` when no question has that code.
+ * ("q2 is already used by “How are you?” in Block 1"). `undefined` when no question has that code.
  * Case-insensitive, like `validateId`, which refuses such a name for an Embedded Data field.
  */
 export const describeQuestionCodeClash = (
@@ -94,7 +104,7 @@ export const describeQuestionCodeClash = (
 
 /**
  * What a duplicate code clashes with, as a reader would name it: a question by its text and block
- * ("How are you? in Block 1"), an answer by its label. `undefined` for the other kinds.
+ * ("“How are you?” in Block 1", or "an untitled Multi-Select in Block 3" without text), an answer by its label. `undefined` for the other kinds.
  */
 export const getCodeClashLabel = (survey: TSurvey, issue: TCodeIssue, t: TFunction): string | undefined => {
   if (!issue.clashesWith) return undefined;
@@ -161,12 +171,24 @@ export const describeLockRefusal = (
   survey: TSurvey,
   t: TFunction
 ): string => {
-  const explanation: Record<TPublishedLockViolationKind, string> = {
-    question_code_changed: t("workspace.surveys.edit.lock_explanation_code"),
-    answer_code_changed: t("workspace.surveys.edit.lock_explanation_code"),
-    question_type_changed: t("workspace.surveys.edit.lock_explanation_type"),
-    option_text_changed: t("workspace.surveys.edit.lock_explanation_option_text"),
-    option_deleted: t("workspace.surveys.edit.lock_explanation_option_delete"),
+  const explanation: Record<TPublishedLockViolationKind, (violation: TPublishedLockViolation) => string> = {
+    question_code_changed: () => t("workspace.surveys.edit.lock_explanation_code"),
+    answer_code_changed: () => t("workspace.surveys.edit.lock_explanation_code"),
+    question_type_changed: () => t("workspace.surveys.edit.lock_explanation_type"),
+    option_text_changed: () => t("workspace.surveys.edit.lock_explanation_option_text"),
+    option_text_emptied: () => t("workspace.surveys.edit.lock_explanation_option_text_emptied"),
+    // ADR 0069: the one place the editor shows an earlier text.
+    option_text_reused: (violation) =>
+      t("workspace.surveys.edit.lock_explanation_option_text_reused", {
+        text: violation.text ?? "",
+        option: violation.otherOptionText ?? "",
+      }),
+    option_text_rename_limit: () =>
+      t("workspace.surveys.edit.lock_explanation_option_text_rename_limit", {
+        max: MAX_EARLIER_LABELS_PER_LANGUAGE,
+      }),
+    option_deleted: () => t("workspace.surveys.edit.lock_explanation_option_delete"),
+    date_format_changed: () => t("workspace.surveys.edit.date_order_locked_with_responses"),
   };
   const questionName = (elementId: string): string => {
     for (const block of survey.blocks) {
@@ -180,7 +202,7 @@ export const describeLockRefusal = (
 
   const namesByExplanation = new Map<string, Set<string>>();
   for (const violation of violations) {
-    const text = explanation[violation.kind];
+    const text = explanation[violation.kind](violation);
     const names = namesByExplanation.get(text) ?? new Set<string>();
     names.add(questionName(violation.elementId));
     namesByExplanation.set(text, names);

@@ -83,7 +83,7 @@ These remain review checks until their enforcement handles the repository's exis
   files, locale files and lockfiles are exempt, and an existing file already over the limit is not a
   reason to refactor it unless the change touches it.
 - Context providers should guard against missing provider usage and use cleanup patterns that snapshot refs inside `useEffect` to avoid React hooks warnings.
-- A control's enabled state comes from the permission the server action checks, passed down from the server,
+- A control's enabled state comes from the permission the route checks, passed down from the server,
   not recomputed on the client. A control that looks editable and then fails on save is a finding.
 - A change that replaces a mechanism (a tool, a library, a data-fetching path, a refactor) keeps every
   behaviour the old one carried, implicit ones included, or lists what it drops under Open gaps: config
@@ -101,8 +101,12 @@ These remain review checks until their enforcement handles the repository's exis
 - Before designing a piece, find the feature that already does something similar and build the new one the
   same way: module layout, API shape, UI components, tests.
 - Extend what nearly fits (a prop, an option, a parameter) rather than copying it. UI reuses the components of
-  similar-looking screens, guided by `.agents/formbricks-context/DESIGN.md` when it exists, so the design stays
-  consistent.
+  similar-looking screens, found through the map in `docs/agents/ui-components.md`, so the design stays
+  consistent. The pre-commit hook fails a new raw `<button>`, `<input>`, `<select>`, `<textarea>`, `<table>`
+  or `<dialog>` in feature code (`formbricks/shared-ui-control`), except `<input type="hidden">` with no
+  spread after it; review catches what it cannot see: a `div`
+  acting as a control, a second modal, popover, tooltip or spinner, a copy of a shared component, and a file
+  exempted in `RAW_CONTROL_FILES` whose reason does not hold.
 - Add a new component or design pattern only when no existing one can carry the interaction. Say why in the
   plan and the PR.
 - A bad pattern is the exception: name what is wrong with it and fix it. When the change already touches that
@@ -327,9 +331,9 @@ raises them too — but that is a second pair of eyes, and its silence is not a 
   serialized across workers or replaced by one atomic write, or one conditional on the value it read (a
   lock alone does not do this once its lease can expire); idempotency makes a retry safe but does not
   prevent a lost update.
-- `ON DELETE CASCADE` reaches only Postgres. Deleting a survey, response, workspace, organization or account
-  also deletes its storage objects (under the `workspaceId` prefix and the legacy `environmentId` one), its
-  Hub records and its pending invites, and its test asserts those deletes.
+- `ON DELETE CASCADE` reaches only Postgres. Deleting a survey, response, contact, workspace, organization or
+  account also deletes its storage objects (under the `workspaceId` prefix and the legacy `environmentId`
+  one), its Hub records and its pending invites, and its test asserts those deletes.
 - A query on a model with an `isActive` or `deletedAt` column filters on that column, unless it is meant to
   read inactive or deleted rows.
 - `prisma.response.count()` takes a `where` only, never `skip` or `offset`.
@@ -517,15 +521,15 @@ Do not:
 
 ## Survey Bundles
 
-- Code in `packages/surveys`, `packages/js-core` and `packages/survey-ui` runs inside customer pages, so it
-  assumes a hostile host: no global CSS (`*`, `:root`, `@property`), `type="button"` on every button that
-  does not submit the survey, nothing that needs `eval` under a strict CSP, and no reliance on host globals
-  (`define`, CSS custom properties such as `--spacing`).
+- Code in `packages/surveys`, `packages/js-core`, `packages/sdk-core`, `packages/web-shell` and `packages/survey-ui` runs inside
+  customer pages, so it assumes a hostile host: no global CSS (`*`, `:root`, `@property`), `type="button"` on
+  every button that does not submit the survey, nothing that needs `eval` under a strict CSP, and no reliance
+  on host globals (`define`, CSS custom properties such as `--spacing`).
 - A strict `style-src` reports every element the browser parses with a `style` attribute, even one discarded
   afterwards, and every `<style>` without the host's nonce. Survey text is rich-text HTML full of `style`
   attributes, so markup is never parsed or injected raw: pass it through `stripInlineStyles` or
   `sanitizeSurveyHtml` from `@formbricks/survey-ui`, and write CSS with `textContent`. The `csp-safe`
-  lint rules in those four packages flag `DOMParser`, `innerHTML`, `dangerouslySetInnerHTML`,
+  lint rules in those packages flag `DOMParser`, `innerHTML`, `dangerouslySetInnerHTML`,
   `setAttribute("style")` and `createElement("style")`; an exception is disabled on its line with the reason.
   Lint cannot see data, so `apps/web/playwright/survey-csp.spec.ts` renders the built bundle under the
   customer policy with styled text in every rich-text field. A new question type goes into the kitchen sink

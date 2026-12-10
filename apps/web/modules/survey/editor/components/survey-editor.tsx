@@ -15,6 +15,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { ActionClass, Language, OrganizationRole } from "@formbricks/database/prisma-browser";
+import { logger } from "@formbricks/logger";
 import { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
 import { TSurveyQuota } from "@formbricks/types/quota";
 import { TSegment } from "@formbricks/types/segment";
@@ -33,12 +34,22 @@ import { type TStylingAppearance } from "@/lib/styling/dark-mode";
 import type { TSurveyAccess } from "@/lib/survey/visibility/access";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useDocumentVisibility } from "@/lib/useDocumentVisibility";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { isDeepEqual } from "@/lib/utils/object";
+import {
+  useBrandKitPreviewCss,
+  useWorkspaceBrandKits,
+} from "@/modules/brand-kits/hooks/use-workspace-brand-kits";
+import { type TBrandKitOption } from "@/modules/brand-kits/lib/kit-look";
+import {
+  getPickedBrandKitPreviewCss,
+  getPickerBrandKits,
+  withBrandKitLook,
+} from "@/modules/brand-kits/lib/picker";
 import { useCustomCssValidation } from "@/modules/custom-css/components/hooks/use-custom-css-validation";
 import { useLiveWorkspaceCustomCss } from "@/modules/custom-css/components/hooks/use-live-workspace-custom-css";
 import { getCustomCssSource, toCustomCssDraft } from "@/modules/custom-css/components/lib/draft";
 import { type TSurveyCustomCssEditorConfig } from "@/modules/custom-css/components/types";
-import { isSurveyCustomCssApplied } from "@/modules/custom-css/lib/survey-css-gate";
 import { useSurveyLinkedCreatives } from "@/modules/ee/creatives/hooks/use-survey-linked-creatives";
 import type { TSurveyLinkedCreative } from "@/modules/ee/creatives/lib/survey-side";
 import type { TSurveyDataRetentionContext } from "@/modules/ee/data-retention/types";
@@ -52,6 +63,10 @@ import { ElementsView } from "@/modules/survey/editor/components/elements-view";
 import { EMBEDDED_DATA_CARD_ID } from "@/modules/survey/editor/components/embedded-data-card";
 import { FlowView } from "@/modules/survey/editor/components/flow-view";
 import { LoadingSkeleton } from "@/modules/survey/editor/components/loading-skeleton";
+import {
+  OptionTextUnlocksProvider,
+  useOptionTextUnlocksState,
+} from "@/modules/survey/editor/components/option-text-unlocks-context";
 import { SettingsView } from "@/modules/survey/editor/components/settings-view";
 import { StylingView } from "@/modules/survey/editor/components/styling-view";
 import { SurveyEditorTabs } from "@/modules/survey/editor/components/survey-editor-tabs";
@@ -87,6 +102,7 @@ import { type TEditorWorkspace } from "@/modules/survey/editor/lib/workspace";
 import { TFollowUpEmailToUser } from "@/modules/survey/editor/types/survey-follow-up";
 import { FollowUpsView } from "@/modules/survey/follow-ups/components/follow-ups-view";
 import { shouldShowFollowUpsTab } from "@/modules/survey/follow-ups/lib/deprecation";
+import { isSurveyStylingApplied } from "@/modules/survey/lib/survey-look";
 import { LanguageView } from "@/modules/survey/multi-language-surveys/components/language-view";
 import { type TSurveySchedulingConfig } from "@/modules/survey/scheduling/lib/config";
 import { RestrictedSurveyBanner } from "@/modules/survey/visibility/components/restricted-survey-banner";
@@ -156,6 +172,10 @@ interface SurveyEditorProps {
   dataRetention: TSurveyDataRetentionContext;
   /** The creatives that open this survey, read on the server (a survey they open publishes without a trigger). */
   linkedCreatives: TSurveyLinkedCreative[];
+  /** The brand kit the survey is saved with (ENG-7663), read on the server. */
+  brandKit: TBrandKitOption;
+  /** Whether the viewer may edit the organization's kits (owners and managers): the Styling tab links there. */
+  canEditBrandKits: boolean;
 }
 
 export const SurveyEditor = ({
@@ -197,6 +217,8 @@ export const SurveyEditor = ({
   customCssEditor,
   dataRetention,
   linkedCreatives: initialLinkedCreatives,
+  brandKit,
+  canEditBrandKits,
 }: Readonly<SurveyEditorProps>) => {
   const linkedCreatives = useSurveyLinkedCreatives({
     workspaceId: survey.workspaceId,
@@ -235,6 +257,8 @@ export const SurveyEditor = ({
   // Fields cards edit it and every editor surface reads it — so it must arrive here exactly as the
   // server sent it and be sent back the same way, which is also what keeps that comparison honest.
   const [localSurvey, setLocalSurvey] = useState<TSurvey | null>(() => structuredClone(survey));
+  // ADR 0069: option texts unlocked on a published survey stay unlocked until the editor reloads.
+  const optionTextUnlocks = useOptionTextUnlocksState();
   // Only the preview trails; the editor panes keep reading `localSurvey` so input stays immediate.
   const debouncedPreviewSurvey = useDebouncedValue(localSurvey, PREVIEW_DEBOUNCE_MS);
   const { t, i18n } = useTranslation();
@@ -307,6 +331,25 @@ export const SurveyEditor = ({
   const [localWorkspace, setLocalWorkspace] = useState<TEditorWorkspace>(workspace);
   const [localWorkspaceLanguages, setLocalWorkspaceLanguages] = useState<Language[]>(workspaceLanguages);
 
+  // ENG-7663: the survey renders with its own brand kit (ADR-0067). The picker in the Styling tab moves the
+  // draft to another kit; the save sends `brandKitId`, which the server checks. The editor, the Styling tab
+  // and the preview read the picked kit's look through a workspace-shaped object.
+  const brandKitsQuery = useWorkspaceBrandKits({ workspaceId: workspace.id });
+  const { kits: pickerBrandKits, selected: savedBrandKit } = getPickerBrandKits({
+    usable: brandKitsQuery.data,
+    current: brandKit,
+  });
+  const selectedBrandKitId = localSurvey?.brandKitId ?? brandKit.id;
+  const selectedBrandKit = pickerBrandKits.find((kit) => kit.id === selectedBrandKitId) ?? savedBrandKit;
+  const editorWorkspace = useMemo(
+    () => withBrandKitLook(localWorkspace, selectedBrandKit),
+    [localWorkspace, selectedBrandKit]
+  );
+  const handleBrandKitChange = useCallback(
+    (brandKitId: string) => setLocalSurvey((prev) => (prev ? { ...prev, brandKitId } : prev)),
+    []
+  );
+
   const [styling, setStyling] = useState<TSurveyStyling | null>(localSurvey?.styling ?? null);
   const [localStylingChanges, setLocalStylingChanges] = useState<TSurveyStyling | null>(null);
   // Light / Dark selector of the Styling tab (D14). The preview follows it while that tab is open.
@@ -322,28 +365,38 @@ export const SurveyEditor = ({
     draft: toCustomCssDraft(getCustomCssSource(localSurvey?.customCss)),
     enabled: true,
   });
-  // Workspace CSS saved in another tab reaches the preview and the inherited panel without a reload.
+  // The saved kit's CSS, read by the page. When that kit is the Workspace default kit, CSS saved in another
+  // tab reaches the preview and the inherited panel without a reload (the live read is the default kit's).
   const liveWorkspaceCss = useLiveWorkspaceCustomCss({
     workspaceId: workspace.id,
-    enabled: true,
+    enabled: brandKit.isWorkspaceDefault,
     initial: { source: customCssEditor.workspace.source, compiled: customCssEditor.workspace.compiled },
   });
-  const workspaceCompiledCss = liveWorkspaceCss.compiled;
+  // A kit picked but not saved yet: its CSS is not on the page, so the preview reads its compiled CSS
+  // from the server (none while that is pending, never the previous kit's). Its source stays there.
+  const isSavedBrandKitSelected = selectedBrandKit.id === brandKit.id;
+  const pickedBrandKitCss = useBrandKitPreviewCss({
+    workspaceId: workspace.id,
+    brandKitId: selectedBrandKit.id,
+    enabled: !isSavedBrandKitSelected,
+  });
+  const workspaceCompiledCss = getPickedBrandKitPreviewCss({
+    isSavedKitPicked: isSavedBrandKitSelected,
+    savedKitCss: liveWorkspaceCss.compiled,
+    pickedKitCss: pickedBrandKitCss.data?.compiled,
+  });
   const liveCustomCssEditor = useMemo(
     () => ({
       ...customCssEditor,
       workspace: {
         ...customCssEditor.workspace,
-        source: liveWorkspaceCss.source,
+        source: isSavedBrandKitSelected ? liveWorkspaceCss.source : null,
         compiled: workspaceCompiledCss,
       },
     }),
-    [customCssEditor, liveWorkspaceCss.source, workspaceCompiledCss]
+    [customCssEditor, isSavedBrandKitSelected, liveWorkspaceCss.source, workspaceCompiledCss]
   );
-  const isSurveyCssApplied = isSurveyCustomCssApplied({
-    allowStyleOverwrite: workspace.styling.allowStyleOverwrite,
-    overwriteThemeStyling: localSurvey?.styling?.overwriteThemeStyling,
-  });
+  const isSurveyCssApplied = isSurveyStylingApplied(selectedBrandKit.styling, localSurvey?.styling);
   const surveyPreviewCss = isSurveyCssApplied ? surveyCustomCssValidation.previewCss : null;
   // Stable, so the memoized preview re-mounts the survey only when the validated CSS changes.
   const previewCustomCss = useMemo(
@@ -375,7 +428,14 @@ export const SurveyEditor = ({
 
   const [isCautionDialogOpen, setIsCautionDialogOpen] = useState(false);
 
-  useDocumentVisibility(fetchLatestWorkspaceData);
+  // Both reads are settled, so this rejects only on a bug in the state updates; log that one.
+  const refreshOnVisible = useCallback(() => {
+    fetchLatestWorkspaceData().catch((error: unknown) => {
+      logger.error(loggableError(error), "Failed to refresh the editor's workspace data");
+    });
+  }, [fetchLatestWorkspaceData]);
+
+  useDocumentVisibility(refreshOnVisible);
 
   // Recovery only: `localSurvey` is seeded from `survey` in its `useState` initializer, so this is a
   // no-op unless something ever resets it to null (the `LoadingSkeleton` guard below is the state it
@@ -448,9 +508,9 @@ export const SurveyEditor = ({
     // instead of replacing it, so the other markers stay until they are fixed.
     if (targetStatus === "draft" && current && current.targetStatus !== "draft") {
       const known = new Set(current.issues.map((issue) => issue.key));
-      const issues = [...current.issues, ...found.filter((issue) => !known.has(issue.key))];
+      const mergedIssues = [...current.issues, ...found.filter((issue) => !known.has(issue.key))];
       const flaggedPlaces = new Set([...current.flaggedPlaces, ...getFlaggedPlaces(found)]);
-      setIssueReport({ ...current, issues, flaggedPlaces });
+      setIssueReport({ ...current, issues: mergedIssues, flaggedPlaces });
     } else {
       setIssueReport({ issues: found, flaggedPlaces: getFlaggedPlaces(found), targetStatus });
       setValidationPass((count) => count + 1);
@@ -466,16 +526,17 @@ export const SurveyEditor = ({
     if (message) setSummaryFocusRequest((count) => count + 1);
   }, []);
 
-  const collectFor = (survey: TSurvey, targetStatus: TSurveyStatus) =>
+  const collectFor = (editedSurvey: TSurvey, targetStatus: TSurveyStatus) =>
     collectEditorIssues(
       {
-        survey,
+        survey: editedSurvey,
         selectedLanguageCode,
         finishedResponseCount,
         targetStatus,
         isOpenedByCreative: linkedCreatives.length > 0,
         isCustomCssBlocking: isCustomCssBlockingManualSave(surveyCustomCssValidation.status),
         locale,
+        publishedLock: { storedSurvey: survey, unlockedOptionTexts: optionTextUnlocks.unlockedOptionTexts },
       },
       t
     );
@@ -630,7 +691,6 @@ export const SurveyEditor = ({
             activeId={activeView}
             setActiveId={setActiveView}
             isCxMode={isCxMode}
-            isStylingTabVisible={!!workspace.styling.allowStyleOverwrite}
             isFollowUpsTabVisible={isFollowUpsTabVisible}
             hasLanguageErrors={hasIncompleteTranslations}
           />
@@ -671,13 +731,18 @@ export const SurveyEditor = ({
             />
           )}
 
-          {activeView === "styling" && workspace.styling.allowStyleOverwrite && (
+          {activeView === "styling" && (
             <StylingView
               colors={colors}
               workspaceId={workspace.id}
               localSurvey={localSurvey}
               setLocalSurvey={setLocalSurveyNonNull}
-              workspace={localWorkspace}
+              workspace={editorWorkspace}
+              brandKits={pickerBrandKits}
+              selectedBrandKit={selectedBrandKit}
+              onBrandKitChange={handleBrandKitChange}
+              isBrandKitListFailed={brandKitsQuery.isError}
+              canEditBrandKits={canEditBrandKits}
               styling={styling ?? null}
               setStyling={setStyling}
               localStylingChanges={localStylingChanges}
@@ -697,6 +762,7 @@ export const SurveyEditor = ({
             <LanguageView
               localSurvey={localSurvey}
               persistedSurvey={survey}
+              responseCount={responseCount}
               setLocalSurvey={setLocalSurveyNonNull}
               workspaceLanguages={localWorkspaceLanguages}
               locale={locale}
@@ -758,7 +824,7 @@ export const SurveyEditor = ({
             // The Flow tab's preview is for trying the flow: editing a rule there must not pull it
             // back to the question last active on the Questions tab.
             elementId={activeView === "flow" ? null : activeElementId}
-            workspace={localWorkspace}
+            workspace={editorWorkspace}
             previewType={previewSurvey.type === "app" ? "modal" : "fullwidth"}
             languageCode={selectedLanguageCode}
             setLanguageCode={setSelectedLanguageCode}
@@ -778,5 +844,9 @@ export const SurveyEditor = ({
     </div>
   );
 
-  return <EditorIssuesProvider value={issues}>{editor}</EditorIssuesProvider>;
+  return (
+    <EditorIssuesProvider value={issues}>
+      <OptionTextUnlocksProvider value={optionTextUnlocks}>{editor}</OptionTextUnlocksProvider>
+    </EditorIssuesProvider>
+  );
 };

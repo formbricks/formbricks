@@ -1,5 +1,6 @@
 import type { TWorkflowStepNode, TWorkflowStepType } from "@formbricks/workflows";
 import { getWorkflowStepType } from "@formbricks/workflows";
+import { createInviteStepExecutor } from "./create-invite";
 import { filterStepExecutor } from "./filter";
 import { httpRequestStepExecutor } from "./http-request";
 import { ifElseStepExecutor } from "./if-else";
@@ -14,6 +15,7 @@ import type { WorkflowStepExecutor } from "./types";
 export const WORKFLOW_STEP_EXECUTORS: { [T in TWorkflowStepType]: WorkflowStepExecutor<T> } = {
   send_email: sendEmailStepExecutor,
   http_request: httpRequestStepExecutor,
+  create_invite: createInviteStepExecutor,
   if_else: ifElseStepExecutor,
   filter: filterStepExecutor,
   switch: switchStepExecutor,

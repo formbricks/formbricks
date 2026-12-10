@@ -1,20 +1,22 @@
-import { TWorkspace } from "@formbricks/types/workspace";
 import { SettingsCard } from "@/app/(app)/workspaces/[workspaceId]/settings/components/SettingsCard";
 import { ENTERPRISE_LICENSE_REQUEST_FORM_URL, IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { getTranslate } from "@/lingodotdev/server";
 import { EditBranding } from "@/modules/ee/whitelabel/remove-branding/components/edit-branding";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { ModalButton, UpgradePrompt } from "@/modules/ui/components/upgrade-prompt";
+import type { TOrganizationBranding } from "../lib/organization-branding";
 
 interface BrandingSettingsCardProps {
   canRemoveBranding: boolean;
-  workspace: TWorkspace;
+  organizationId: string;
+  branding: TOrganizationBranding;
   isReadOnly: boolean;
 }
 
 export const BrandingSettingsCard = async ({
   canRemoveBranding,
-  workspace,
+  organizationId,
+  branding,
   isReadOnly,
 }: Readonly<BrandingSettingsCardProps>) => {
   const t = await getTranslate();
@@ -22,7 +24,7 @@ export const BrandingSettingsCard = async ({
     {
       text: IS_FORMBRICKS_CLOUD ? t("common.upgrade_plan") : t("common.request_trial_license"),
       href: IS_FORMBRICKS_CLOUD
-        ? `/organizations/${workspace.organizationId}/settings/billing`
+        ? `/organizations/${organizationId}/settings/billing`
         : ENTERPRISE_LICENSE_REQUEST_FORM_URL,
     },
     {
@@ -37,14 +39,14 @@ export const BrandingSettingsCard = async ({
       <div className="space-y-4">
         <EditBranding
           type="linkSurvey"
-          isEnabled={workspace.linkSurveyBranding}
-          workspaceId={workspace.id}
+          isEnabled={branding.linkSurveyBranding}
+          organizationId={organizationId}
           isReadOnly={isReadOnly}
         />
         <EditBranding
           type="appSurvey"
-          isEnabled={workspace.inAppSurveyBranding}
-          workspaceId={workspace.id}
+          isEnabled={branding.inAppSurveyBranding}
+          organizationId={organizationId}
           isReadOnly={isReadOnly}
         />
       </div>

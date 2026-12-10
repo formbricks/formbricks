@@ -2,7 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
-import type { TBaseFilters } from "@formbricks/types/segment";
+import type { TBaseFilters, TSegmentCreateInput } from "@formbricks/types/segment";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import {
   createWorkspaceOnContactDirectory,
@@ -11,6 +11,7 @@ import {
 import { resetDb } from "@/integration/reset-db";
 import { selectSurvey, updateSurveyInternal } from "@/lib/survey/service";
 import { transformPrismaSurvey } from "@/lib/survey/utils";
+import { getWorkspaceContactDirectoryId } from "@/modules/ee/contacts/lib/contact-directory";
 import { segmentFilterToPrismaQuery } from "@/modules/ee/contacts/segments/lib/filter/prisma-query";
 import { assertNewSegmentSurveyInteractionSurveyIds } from "@/modules/ee/contacts/segments/lib/helper";
 import {
@@ -47,8 +48,12 @@ let workspaceC: string;
 let directoryD: string;
 let directoryC: string;
 
+/** ENG-7756: a create writes into the directory its reference guard checked, so it is passed here. */
+const createFor = async (input: TSegmentCreateInput) =>
+  createSegment(input, { expectedDirectoryId: await getWorkspaceContactDirectoryId(input.workspaceId) });
+
 const publicSegmentIn = (workspaceId: string, title: string) =>
-  createSegment({ workspaceId, title, isPrivate: false, filters: ageOver(30), surveyId: "" });
+  createFor({ workspaceId, title, isPrivate: false, filters: ageOver(30), surveyId: "" });
 
 /**
  * A contact with an `age` attribute as a 6.2 pod left it: the number only in `value`, `valueNumber`
@@ -123,7 +128,7 @@ describe("public segments of a shared directory", () => {
       data: { name: "App survey", type: "app", status: "inProgress", workspaceId: workspaceA },
       select: { id: true },
     });
-    const privateSegment = await createSegment({
+    const privateSegment = await createFor({
       workspaceId: workspaceA,
       title: surveyInA.id,
       isPrivate: true,
@@ -133,7 +138,7 @@ describe("public segments of a shared directory", () => {
 
     // A second save of the survey's targeting updates the same row, found by (directory, title).
     const newerFilters = ageOver(40);
-    const saved = await createSegment({
+    const saved = await createFor({
       workspaceId: workspaceA,
       title: surveyInA.id,
       isPrivate: true,
@@ -241,7 +246,7 @@ describe("a workspace with no contact directory", () => {
     // "Reset all filters" and a private save find that same segment.
     await expect(resetSegmentInSurvey(survey.id)).resolves.toMatchObject({ id: created.id });
     await expect(
-      createSegment({
+      createFor({
         workspaceId: bareWorkspace,
         title: survey.id,
         isPrivate: true,
@@ -324,7 +329,7 @@ describe("a new segment copied from a shared one", () => {
 
   test("keeps a survey of another workspace that a segment of the directory already names", async () => {
     const surveyInA = await surveyIn(workspaceA);
-    await createSegment({
+    await createFor({
       workspaceId: workspaceA,
       title: "Saw A's survey",
       isPrivate: false,
@@ -347,7 +352,7 @@ describe("a new segment copied from a shared one", () => {
 
   test("refuses a survey of another directory, even one its segments name", async () => {
     const surveyInC = await surveyIn(workspaceC);
-    await createSegment({
+    await createFor({
       workspaceId: workspaceC,
       title: "Saw C's survey",
       isPrivate: false,

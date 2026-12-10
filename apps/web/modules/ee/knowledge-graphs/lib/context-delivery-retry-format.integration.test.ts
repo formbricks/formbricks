@@ -19,13 +19,13 @@ test.each([
     data: { organizationId: org.id, name: "Dataset" },
   });
   let requests = 0;
-  const server = createServer(async (request, response) => {
-    for await (const _chunk of request) {
-      /* consume the dispatched request */
-    }
-    requests++;
-    response.writeHead(503, { "Content-Type": "application/json", "Retry-After": header });
-    response.end("{}");
+  const server = createServer((request, response) => {
+    request.once("end", () => {
+      requests++;
+      response.writeHead(503, { "Content-Type": "application/json", "Retry-After": header });
+      response.end("{}");
+    });
+    request.resume();
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();

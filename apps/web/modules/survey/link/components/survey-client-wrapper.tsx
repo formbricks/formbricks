@@ -2,14 +2,18 @@
 
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Workspace } from "@formbricks/database/prisma-browser";
 import type { TRendererCustomCss } from "@formbricks/types/custom-css";
 import { getIngestedStorageKeys } from "@formbricks/types/embedded-data-fields";
-import { TResponseData } from "@formbricks/types/responses";
+import type { TSurveyContinuedResponse } from "@formbricks/types/formbricks-surveys";
+import { TResponseData, TResponseHiddenFieldValue } from "@formbricks/types/responses";
 import { findElementByIdOrCode } from "@formbricks/types/surveys/element-lookup";
 import { TSurvey, TSurveyStyling } from "@formbricks/types/surveys/types";
 import { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { toJsWorkspaceStateSurvey } from "@/lib/survey/client-utils";
+import type { TKitLookFields } from "@/modules/brand-kits/lib/kit-look";
+import { getSurveyCardLogo } from "@/modules/brand-kits/lib/logo-placement";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { CustomScriptsInjector } from "@/modules/survey/link/components/custom-scripts-injector";
 import { LinkSurveyWrapper } from "@/modules/survey/link/components/link-survey-wrapper";
@@ -26,9 +30,9 @@ import { getUserIdFromSearchParams } from "@/modules/survey/link/lib/user-id";
 import { getSurveyLanguageTag, getWebAppLocale, isRTLLanguage } from "@/modules/survey/link/lib/utils";
 import { SurveyInline } from "@/modules/ui/components/survey";
 
-interface SurveyClientWrapperProps {
+export interface SurveyClientWrapperProps {
   readonly survey: TSurvey;
-  readonly workspace: Pick<Workspace, "styling" | "logo" | "linkSurveyBranding" | "customHeadScripts">;
+  readonly workspace: Pick<Workspace, "customHeadScripts"> & { linkSurveyBranding: boolean } & TKitLookFields;
   readonly styling: TWorkspaceStyling | TSurveyStyling;
   readonly publicDomain: string;
   readonly responseCount?: number;
@@ -47,6 +51,18 @@ interface SurveyClientWrapperProps {
   readonly TERMS_URL?: string;
   readonly IS_FORMBRICKS_CLOUD: boolean;
   readonly pinAuthToken?: string;
+  /** The survey invite's token on an `/i/` page (ADR 0094), which every save carries. */
+  readonly inviteToken?: string;
+  /**
+   * The invite's Embedded Data the browser reads, from the call that opened it (ADR 0095). It wins over
+   * a link parameter of the same field. Offline support is off on an invite page.
+   */
+  readonly inviteEmbeddedData?: TResponseHiddenFieldValue;
+  /**
+   * An unfinished invite's earlier answers, from the call that opened it (ADR 0090). The survey opens
+   * where they stop, in the response's language, and ignores the link's `startAt` and prefill.
+   */
+  readonly continuedResponse?: TSurveyContinuedResponse;
   /** Compiled workspace + survey custom CSS, resolved server-side (ENG-3552). Never the source. */
   readonly customCss?: TRendererCustomCss;
   /** The creative that opened this survey, already checked server-side from `?creativeId=` (ENG-4001). */
@@ -79,10 +95,14 @@ export const SurveyClientWrapper = ({
   TERMS_URL,
   IS_FORMBRICKS_CLOUD,
   pinAuthToken,
+  inviteToken,
+  inviteEmbeddedData,
+  continuedResponse,
   customCss,
   creativeId,
   rendererVersion,
 }: SurveyClientWrapperProps) => {
+  const { t } = useTranslation();
   const searchParams = useSearchParams();
 
   // The survey's active language: starts at the server-provided code, then follows the
@@ -98,7 +118,9 @@ export const SurveyClientWrapper = ({
   useAppLocale(getWebAppLocale(currentLanguageCode, survey));
 
   const skipPrefilled = searchParams.get("skipPrefilled") === "true";
-  const offlineSupport = searchParams.get("offlineSupport") === "true";
+  // An invite link ignores offline support (spec 5.1): the offline store is per survey and browser, so two
+  // invites would share it, and its queue would keep the token where scripts can read it.
+  const offlineSupport = !inviteToken && searchParams.get("offlineSupport") === "true";
   const userId = canReadUserIdFromUrl ? getUserIdFromSearchParams(searchParams) : undefined;
   const elements = useMemo(() => getElementsFromBlocks(survey.blocks), [survey.blocks]);
 
@@ -201,6 +223,17 @@ export const SurveyClientWrapper = ({
   const jsSurvey = useMemo(() => toJsWorkspaceStateSurvey(survey), [survey]);
   const isCardless = styling.cardArrangement?.linkSurveys === "cardless";
   const hasLogo = !styling.isLogoHidden && !!(styling.logo?.url || workspace.logo?.url);
+  // The kit's logo placement (ENG-7668): "On the card" hands the logo to the survey card. Embedded surveys
+  // show no logo, as before.
+  const cardLogo = isEmbed
+    ? null
+    : getSurveyCardLogo({
+        placement: workspace.logoPlacement,
+        styling,
+        kitLogo: workspace.logo,
+        isCardless,
+        alt: t("workspace.surveys.edit.company_logo"),
+      });
 
   // Determine text direction based on language code for logo positioning only
   // which checks both language code and survey content. This is only for logo UI positioning.
@@ -265,7 +298,6 @@ export const SurveyClientWrapper = ({
       )}
       <LinkSurveyWrapper
         workspace={workspace}
-        workspaceId={survey.workspaceId}
         surveyId={survey.id}
         isWelcomeCardEnabled={survey.welcomeCard.enabled}
         isPreview={isPreview}
@@ -310,10 +342,13 @@ export const SurveyClientWrapper = ({
           hiddenFieldsRecord={{
             ...hiddenFieldsRecord,
             ...getVerifiedEmail,
+            ...inviteEmbeddedData,
           }}
           singleUseId={singleUseId}
           singleUseResponseId={singleUseResponseId}
           pinAuthToken={pinAuthToken}
+          inviteToken={inviteToken}
+          continuedResponse={continuedResponse}
           getSetIsResponseSendingFinished={(_f: (value: boolean) => void) => {}}
           contactId={contactId}
           userId={userId}
@@ -322,6 +357,7 @@ export const SurveyClientWrapper = ({
           offlineSupport={offlineSupport}
           onOfflineStatusChange={offlineSupport ? handleOfflineStatusChange : undefined}
           showCardlessPreviewLogoSlot={isCardless && hasLogo}
+          cardLogo={cardLogo}
         />
       </LinkSurveyWrapper>
       {offlineSupport && !isEmbed && (

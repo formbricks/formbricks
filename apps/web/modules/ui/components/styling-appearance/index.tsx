@@ -66,7 +66,7 @@ interface PreviewAppearanceSwitchProps extends StylingAppearanceToggleProps {
 export const PreviewAppearanceSwitch = ({
   appearance,
   onChange,
-  optionClassName = "px-3 py-1",
+  optionClassName = "h-7 px-3",
 }: Readonly<PreviewAppearanceSwitchProps>) => {
   const { t } = useTranslation();
 
@@ -85,7 +85,7 @@ export const PreviewAppearanceSwitch = ({
           aria-pressed={appearance === value}
           title={label}
           className={cn(
-            "cursor-pointer rounded-full text-slate-700",
+            "flex cursor-pointer items-center justify-center rounded-full text-slate-700",
             optionClassName,
             appearance === value && "bg-slate-200"
           )}

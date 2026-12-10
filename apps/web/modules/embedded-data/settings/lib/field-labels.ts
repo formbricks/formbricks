@@ -70,11 +70,15 @@ export const getPrivacyLabel = (privacy: TReservedFieldPrivacy, t: TFunction): s
  * Written for the reader whose column is empty: each label names the one thing that has to be true,
  * so a link-survey team can tell "Source needs ?source= on the link" from "Country needs the hosting".
  *
- * `urlParam` and `hostOrCdnCountry` are not here: their labels set a parameter or an SDK call as code,
- * so `FieldCapturedWhen` (field-status.tsx) renders them through `<Trans>` rather than as a string.
+ * `urlParam`, `hostOrCdnCountry` and `hostOrCdnLocation` are not here: their labels set a parameter or
+ * an SDK call as code, so `FieldCapturedWhen` (field-status.tsx) renders them through `<Trans>` rather
+ * than as a string.
  */
 export const getCapturedWhenLabel = (
-  capturedWhen: Exclude<TReservedFieldCapturedWhen, { kind: "urlParam" | "hostOrCdnCountry" }>,
+  capturedWhen: Exclude<
+    TReservedFieldCapturedWhen,
+    { kind: "urlParam" | "hostOrCdnCountry" | "hostOrCdnLocation" }
+  >,
   t: TFunction
 ): string => {
   switch (capturedWhen.kind) {
@@ -92,6 +96,8 @@ export const getCapturedWhenLabel = (
       return t("workspace.embedded_data.captured_creative");
     case "finishedResponse":
       return t("workspace.embedded_data.captured_finished_response");
+    case "surveyInvite":
+      return t("workspace.embedded_data.captured_survey_invite");
   }
 };
 

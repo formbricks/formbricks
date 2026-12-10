@@ -372,8 +372,7 @@ describe("feedbackRecordsGatewayAuthorizer", () => {
     expect(can).not.toHaveBeenCalled();
   });
 
-  // The directory-not-found half of the combined guard (!feedbackDirectory ||
-  // feedbackDirectory.isArchived) — only the isArchived half is exercised above.
+  // The directory-not-found guard — only the archived one is exercised above.
   test("denies everything when the directory cannot be resolved", async () => {
     vi.mocked(getFeedbackDirectoryAuthContext).mockResolvedValue(null);
 
@@ -396,6 +395,98 @@ describe("feedbackRecordsGatewayAuthorizer", () => {
     expect(JSON.stringify(vi.mocked(logger.info).mock.calls)).not.toContain(recordId);
     expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain(directoryId);
     expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain(recordId);
+  });
+
+  // ENG-2248: every refusal used to log the same bare line, so a cross-tenant probe looked exactly like
+  // a member who lacks the permission. Each cause now carries its own reason.
+  describe("denial reasons", () => {
+    const expectDeniedWithReason = (
+      decision: Awaited<ReturnType<typeof authorize>>,
+      principalType: "user" | "apiKey",
+      operation: string,
+      reason: string
+    ) => {
+      expect(decision.status).toBe("deny");
+      expect(logger.info).toHaveBeenCalledWith(
+        { requestId: "req_1", principalType, operation, verdict: "deny", reason },
+        "Feedback records gateway authorization denied"
+      );
+    };
+
+    test("directory_not_found when the directory cannot be resolved", async () => {
+      vi.mocked(getFeedbackDirectoryAuthContext).mockResolvedValue(null);
+
+      const decision = await authorize("GET", `/api/v3/feedbackRecords/${recordId}`, userPrincipal);
+
+      expectDeniedWithReason(decision, "user", "retrieve", "directory_not_found");
+    });
+
+    test("directory_archived when the directory is archived", async () => {
+      vi.mocked(getFeedbackDirectoryAuthContext).mockResolvedValue({
+        organizationId,
+        workspaceIds: [workspaceA],
+        isArchived: true,
+      });
+
+      const decision = await authorize("GET", `/api/v3/feedbackRecords/${recordId}`, userPrincipal);
+
+      expectDeniedWithReason(decision, "user", "retrieve", "directory_archived");
+    });
+
+    test("entitlement_missing when the organization lacks feedback directories", async () => {
+      vi.mocked(getIsFeedbackDirectoriesEnabled).mockResolvedValue(false);
+
+      const decision = await authorize("GET", `/api/v3/feedbackRecords/${recordId}`, userPrincipal);
+
+      expectDeniedWithReason(decision, "user", "retrieve", "entitlement_missing");
+    });
+
+    test("organization_mismatch for an API key from another organization", async () => {
+      const foreignKey = apiKey({
+        organizationId: "clorg987654321098765432109",
+        workspacePermissions: [{ workspaceId: workspaceA, workspaceName: "A", permission: "manage" }],
+      });
+
+      const decision = await authorize("GET", `/api/v3/feedbackRecords/${recordId}`, foreignKey);
+
+      expectDeniedWithReason(decision, "apiKey", "retrieve", "organization_mismatch");
+      expect(can).not.toHaveBeenCalled();
+    });
+
+    test("shared_directory_mutation for an API key changing records in a shared directory", async () => {
+      const manageKey = apiKey({
+        workspacePermissions: [{ workspaceId: workspaceB, workspaceName: "B", permission: "manage" }],
+      });
+
+      const decision = await authorize("DELETE", `/api/v3/feedbackRecords/${recordId}`, manageKey);
+
+      expectDeniedWithReason(decision, "apiKey", "delete", "shared_directory_mutation");
+    });
+
+    test("insufficient_workspace_permission for an API key without a matching workspace permission", async () => {
+      const decision = await authorize("GET", `/api/v3/feedbackRecords/${recordId}`, apiKey({}));
+
+      expectDeniedWithReason(decision, "apiKey", "retrieve", "insufficient_workspace_permission");
+    });
+
+    test("insufficient_permission when the central evaluator refuses an API key", async () => {
+      vi.mocked(can).mockResolvedValue(false);
+      const readKey = apiKey({
+        workspacePermissions: [{ workspaceId: workspaceA, workspaceName: "A", permission: "read" }],
+      });
+
+      const decision = await authorize("GET", `/api/v3/feedbackRecords/${recordId}`, readKey);
+
+      expectDeniedWithReason(decision, "apiKey", "retrieve", "insufficient_permission");
+    });
+
+    test("insufficient_permission when the central evaluator refuses a session user", async () => {
+      vi.mocked(can).mockResolvedValue(false);
+
+      const decision = await authorize("DELETE", `/api/v3/feedbackRecords/${recordId}`, userPrincipal);
+
+      expectDeniedWithReason(decision, "user", "delete", "insufficient_permission");
+    });
   });
 
   test("propagates central evaluator failures instead of converting them to denial", async () => {

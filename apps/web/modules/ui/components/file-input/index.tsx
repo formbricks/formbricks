@@ -40,7 +40,12 @@ interface FileInputProps {
   readonly renderImageAction?: (url: string) => ReactNode;
   // When it returns text for an image, that image's remove button is disabled and the text explains why.
   readonly getRemoveLockReason?: (url: string) => string | undefined;
+  // Uploads a file somewhere other than the workspace's storage, e.g. a brand kit's own uploads.
+  readonly uploadFile?: TFileInputUpload;
 }
+
+/** An upload the caller provides instead of the workspace storage route. */
+export type TFileInputUpload = (file: File) => ReturnType<typeof handleFileUpload>;
 
 interface SelectedFile {
   url: string;
@@ -63,6 +68,7 @@ export const FileInput = ({
   isStorageConfigured = true,
   renderImageAction,
   getRemoveLockReason,
+  uploadFile,
 }: FileInputProps) => {
   const { t } = useTranslation();
   const options = [
@@ -102,7 +108,9 @@ export const FileInput = ({
     );
 
     const uploadedFiles = await Promise.all(
-      allowedFiles.map((file) => handleFileUpload(file, workspaceId, allowedFileExtensions))
+      allowedFiles.map((file) =>
+        uploadFile ? uploadFile(file) : handleFileUpload(file, workspaceId, allowedFileExtensions)
+      )
     );
 
     if (uploadedFiles.length < allowedFiles.length || uploadedFiles.some((file) => file.error)) {
@@ -119,7 +127,7 @@ export const FileInput = ({
     const uploadedUrls: string[] = [];
     uploadedFiles.forEach((file) => {
       if (file.url) {
-        uploadedUrls.push(encodeURI(file.url));
+        uploadedUrls.push(file.url);
       }
     });
 
@@ -176,7 +184,9 @@ export const FileInput = ({
     ]);
 
     const uploadedFiles = await Promise.all(
-      allowedFiles.map((file) => handleFileUpload(file, workspaceId, allowedFileExtensions))
+      allowedFiles.map((file) =>
+        uploadFile ? uploadFile(file) : handleFileUpload(file, workspaceId, allowedFileExtensions)
+      )
     );
 
     if (uploadedFiles.length < allowedFiles.length || uploadedFiles.some((file) => file.error)) {
@@ -193,7 +203,7 @@ export const FileInput = ({
     const uploadedUrls: string[] = [];
     uploadedFiles.forEach((file) => {
       if (file.url) {
-        uploadedUrls.push(encodeURI(file.url));
+        uploadedUrls.push(file.url);
       }
     });
 

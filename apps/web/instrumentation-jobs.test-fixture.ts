@@ -23,6 +23,7 @@ export const mockRemoveWorkflowRunReconcile = vi.fn();
 export const mockUpsertWorkflowRunReconcile = vi.fn();
 
 export const mockUpsertWorkflowRunRetention = vi.fn();
+export const mockUpsertWorkflowScheduleTick = vi.fn();
 
 export const mockRemoveWorkflowsUsageSnapshot = vi.fn();
 
@@ -63,6 +64,8 @@ export const mockProcessWorkflowRunJob = vi.fn();
 export const mockProcessWorkflowRunReconcileJob = vi.fn();
 
 export const mockProcessWorkflowRunRetentionJob = vi.fn();
+export const mockProcessWorkflowScheduleTickJob = vi.fn();
+export const mockProcessTwoFactorSessionRevocationJob = vi.fn();
 
 export const mockProcessWorkflowsUsageSnapshotJob = vi.fn();
 
@@ -98,6 +101,7 @@ vi.mock("@formbricks/jobs", () => ({
     responsePipeline: "response-pipeline.process",
     webhookDelivery: "webhook-delivery.process",
     workflowRun: "workflow-run.process",
+    twoFactorSessionRevocation: "two-factor-session-revocation.process",
     workflowHttpRequestDelivery: "workflow-http-request.deliver",
   },
   recurringJobs: {
@@ -195,6 +199,12 @@ vi.mock("@formbricks/jobs", () => ({
       scope: "global",
       upsert: mockUpsertWorkflowRunRetention,
     },
+    workflowScheduleTick: {
+      name: "workflow-schedule.tick",
+      scheduleId: "workflow-schedule-tick",
+      scope: "global",
+      upsert: mockUpsertWorkflowScheduleTick,
+    },
     workflowsUsageSnapshot: {
       name: "workflows-usage.snapshot",
       remove: mockRemoveWorkflowsUsageSnapshot,
@@ -254,6 +264,13 @@ vi.mock("@/modules/ee/workflows/lib/runner/process-workflow-run-reconcile-job", 
 
 vi.mock("@/modules/ee/workflows/lib/retention/process-workflow-run-retention-job", () => ({
   processWorkflowRunRetentionJob: mockProcessWorkflowRunRetentionJob,
+}));
+
+vi.mock("@/modules/ee/workflows/lib/schedule/process-workflow-schedule-tick-job", () => ({
+  processWorkflowScheduleTickJob: mockProcessWorkflowScheduleTickJob,
+}));
+vi.mock("@/modules/auth/lib/two-factor-session-revocation-job", () => ({
+  processTwoFactorSessionRevocationJob: mockProcessTwoFactorSessionRevocationJob,
 }));
 
 vi.mock("@/modules/ee/workflows/lib/analytics/process-workflows-usage-snapshot-job", () => ({

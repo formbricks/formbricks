@@ -101,6 +101,30 @@ export const ZAttachmentExportReconcileJobData = ZGlobalScopeJobData;
 
 export type TAttachmentExportReconcileJobData = TGlobalScopeJobData;
 
+export const TWO_FACTOR_SESSION_REVOCATION_MAX_SESSION_IDS = 10_000;
+
+/**
+ * Signs out the sessions a two-factor change read after it committed, after the synchronous sign-out failed
+ * (ENG-1825). Sessions are named by row id and the kept one by its SHA-256, so no usable token sits in Redis.
+ */
+export const ZTwoFactorSessionRevocationJobData = z.object({
+  userId: z.string().min(1),
+  // The sessions to sign out, by row id: a session created since, such as a new sign-in, isn't among them.
+  // `null` when the change couldn't read them; then every session but the kept one goes. The bound only
+  // keeps a payload finite; a larger set is queued as `null` (see `enqueueTwoFactorSessionRevocationJob`).
+  sessionIds: z
+    .array(z.string().min(1).max(64))
+    .max(TWO_FACTOR_SESSION_REVOCATION_MAX_SESSION_IDS)
+    .nullable(),
+  // The session the change kept, never signed out; null when it kept none.
+  keepSessionTokenHash: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .nullable(),
+});
+
+export type TTwoFactorSessionRevocationJobData = z.infer<typeof ZTwoFactorSessionRevocationJobData>;
+
 export const ZWorkflowRunJobData = z.object({
   workflowRunId: z.cuid2(),
   workflowId: z.cuid2(),
@@ -171,6 +195,9 @@ export const ZWebhookDeliveryJobData = z.object({
   // element or the response holds no booking, and for a job queued before the deploy, so such a webhook
   // body is byte-identical to what it was.
   calBookings: ZCalBookingsByQuestionId.optional(),
+  // The survey invite the response came from (ADR 0079), read from the response when the event fired, for
+  // the body's `inviteId`; `null` without one. Optional so a job queued before the deploy still parses.
+  inviteId: z.string().nullish(),
 });
 
 export type TWebhookDeliveryJobData = z.infer<typeof ZWebhookDeliveryJobData>;

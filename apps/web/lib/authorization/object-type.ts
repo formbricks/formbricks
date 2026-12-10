@@ -7,6 +7,7 @@ const SPICEDB_OBJECT_TYPE_MAP = {
   apiKey: "api_key",
   knowledgeGraph: "knowledge_graph",
   knowledgeGraphOrganization: "knowledge_graph_organization",
+  brandKit: "brand_kit",
   dashboardPage: "dashboard_page",
   feedbackDirectory: "feedback_directory",
   feedbackDirectoryAssignment: "feedback_directory_assignment",

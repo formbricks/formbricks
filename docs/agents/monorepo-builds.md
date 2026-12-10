@@ -30,6 +30,10 @@ and `docker/` needs that config's `include` widened, or it never runs.
 package — it is in Sonar's scope (ENG-2432), so treat it as covered code, not as a types-only
 workspace.
 
+Migration suites import the Prisma facade even when their database tests are disabled. Run them after
+the database build: the build cleans and regenerates the client, so waiting only for a preceding
+generation task leaves a race. Both database test tasks wait for the build.
+
 Consuming one of those source-only packages from another package's build config
 (`../vite-plugins/node-next-dts`, `.../postcss-scope-fbjs.cjs`, `.../copy-compiled-assets`) takes two
 things: declare it in `devDependencies`, and give every build task that reads it a `^build` /

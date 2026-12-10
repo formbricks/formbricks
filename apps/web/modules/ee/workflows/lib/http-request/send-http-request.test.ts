@@ -152,6 +152,86 @@ describe("sendWorkflowHttpRequest", () => {
     expect(result.error).toMatch(/timed out/i);
   });
 
+  describe("inside a run's time limit and on a stopping server (ADR 0088)", () => {
+    const T0 = Date.parse("2026-12-04T10:00:00.000Z");
+    /** A clock that reads each value in turn, then stays on the last. */
+    const clock = (...offsetsMs: number[]) => {
+      const queue = [...offsetsMs];
+      return () => new Date(T0 + (queue.length > 1 ? queue.shift()! : queue[0]));
+    };
+    const timedOut = () => new DOMException("timed out", "TimeoutError");
+
+    test("a try waits the time the run has left when that is less, and a cut try is reported as cut at the deadline", async () => {
+      const timeout = vi.spyOn(AbortSignal, "timeout");
+      stubFetch(timedOut());
+
+      const result = await sendWorkflowHttpRequest(call(), {
+        retries: 3,
+        timeoutMs: 30_000,
+        deadline: new Date(T0 + 3_000),
+        now: clock(0, 3_000),
+        sleep,
+      });
+
+      expect(timeout).toHaveBeenCalledWith(3_000);
+      expect(result).toMatchObject({ response: null, attempts: 1, cutAtDeadline: true });
+      expect(sleep).not.toHaveBeenCalled();
+    });
+
+    test("a try with time to spare waits its full timeout and is retried as before", async () => {
+      const timeout = vi.spyOn(AbortSignal, "timeout");
+      stubFetch(timedOut(), response(200));
+
+      const result = await sendWorkflowHttpRequest(call(), {
+        retries: 3,
+        timeoutMs: 30_000,
+        deadline: new Date(T0 + 300_000),
+        now: clock(0),
+        sleep,
+      });
+
+      expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([30_000, 30_000]);
+      expect(result.response?.status).toBe(200);
+      expect(result.cutAtDeadline).toBeUndefined();
+    });
+
+    test("no further try starts when its wait would end past the deadline; the last answer is the result", async () => {
+      const fetchMock = stubFetch(response(503), response(200));
+
+      const result = await sendWorkflowHttpRequest(call(), {
+        retries: 3,
+        timeoutMs: 30_000,
+        deadline: new Date(T0 + 10_000),
+        // The first answer comes at 9.5 s: the 1 s wait before a retry would end past the deadline.
+        now: clock(0, 9_500),
+        sleep,
+      });
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(result).toMatchObject({ attempts: 1, response: { status: 503 } });
+      expect(result.cutAtDeadline).toBeUndefined();
+    });
+
+    test("on a stopping server the try in flight finishes and no further try is made", async () => {
+      const fetchMock = stubFetch(response(503), response(200));
+      let stopping = false;
+      fetchMock.mockImplementationOnce(async () => {
+        stopping = true;
+        return response(503);
+      });
+
+      const result = await sendWorkflowHttpRequest(call(), {
+        retries: 3,
+        timeoutMs: 30_000,
+        isStopping: () => stopping,
+        sleep,
+      });
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(result).toMatchObject({ attempts: 1, response: { status: 503 } });
+    });
+  });
+
   test("refuses a private address unless internal URLs are allowed, and never retries it", async () => {
     const fetchMock = stubFetch(response(200));
 

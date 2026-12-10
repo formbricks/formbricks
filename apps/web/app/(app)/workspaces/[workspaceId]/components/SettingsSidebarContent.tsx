@@ -18,6 +18,7 @@ import {
   LanguagesIcon,
   LibraryIcon,
   ListChecksIcon,
+  PaletteIcon,
   ShieldIcon,
   TagIcon,
   UnplugIcon,
@@ -360,6 +361,13 @@ export const SettingsSidebarContent = ({
       label: t("common.api_keys"),
       href: organizationSettingsPath(organizationId, "api-keys"),
       icon: <KeyIcon className={iconClassName} />,
+      hidden: !isOwnerOrManager,
+    },
+    {
+      id: "org-brand-kits",
+      label: t("workspace.settings.brand_kits.nav_label"),
+      href: organizationSettingsPath(organizationId, "brand-kits"),
+      icon: <PaletteIcon className={iconClassName} />,
       hidden: !isOwnerOrManager,
     },
     {

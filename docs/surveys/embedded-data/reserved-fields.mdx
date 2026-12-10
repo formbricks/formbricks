@@ -40,6 +40,8 @@ Reserved fields are the auto-captured half of [Embedded Data](/surveys/embedded-
 | `visitUrls`              | `string`  | Browser (website) | The paths taken in this visit, in order, joined by ` · ` (the first page and the last 49 steps). Lowercase, without a trailing slash |
 | `language`        | `string`  | Browser, Server | The language the respondent is **answering in**                               |
 | `country`         | `string`  | Server          | Two-letter code you set, else the CDN request header. No GeoIP lookup         |
+| `latitude`        | `number`  | Server          | Decimal degrees you set, else the CDN request header. No GeoIP lookup         |
+| `longitude`       | `number`  | Server          | Decimal degrees you set, else the CDN request header. No GeoIP lookup         |
 | `browser`         | `string`  | Server          | Parsed from the `user-agent` request header                                   |
 | `os`              | `string`  | Server          | Parsed from the `user-agent` request header                                   |
 | `deviceType`      | `string`  | Server          | Parsed from the `user-agent` request header                                   |
@@ -52,6 +54,7 @@ Reserved fields are the auto-captured half of [Embedded Data](/surveys/embedded-
 | `surveyId`        | `string`  | Server          | The survey id                                                                 |
 | `openedByCreativeId` | `string` | Server | The creative whose click opened the survey, once Formbricks has checked that creative opens it |
 | `openedByCreativeName` | `string` | Server | That creative's name when the response was created, shown as **Opened by creative** |
+| `inviteId`        | `string`  | Server          | The [survey invite](/surveys/link-surveys/invite-links) the response came from, shown as **Invite ID**. Empty for every other response |
 
 <Note>
   `locale` and `language` are different questions. `locale` is how the respondent's device is configured;
@@ -68,6 +71,17 @@ Reserved fields are the auto-captured half of [Embedded Data](/surveys/embedded-
   (Cloudflare) or `CloudFront-Viewer-Country` (AWS CloudFront) request header, and with neither `country`
   stays empty. A value you set wins over the CDN's, and a respondent can edit a URL, so treat `country` as
   analytics rather than proof of location. See [CDN](/self-hosting/configuration/cdn#respondent-country).
+</Note>
+
+<Note>
+  **Where `latitude` and `longitude` come from.** The same way as `country`, as one pair in decimal degrees. A
+  pair you set yourself comes first: `?latitude=38.9&longitude=-77.04` on a link survey's URL, or both passed to
+  `setEmbeddedData` or `track({ hiddenFields })` for an app survey. Both must be set and in range (latitude -90
+  to 90, longitude -180 to 180); anything else is ignored with a console warning. Without one, Formbricks reads
+  `CF-IPLatitude`/`CF-IPLongitude` (Cloudflare, with the **Add visitor location headers** Managed Transform on)
+  or `CloudFront-Viewer-Latitude`/`-Longitude` (AWS CloudFront), and with neither both stay empty. A CDN's pair
+  is an estimate from the IP address, roughly city-level, never GPS. See
+  [CDN](/self-hosting/configuration/cdn#respondent-location).
 </Note>
 
 <Note>
@@ -93,9 +107,9 @@ Mobile SDKs render the survey in a WebView with no host page, so the page and ca
 
 ## Name Collisions
 
-A survey may already declare a hidden field called `url`, `country` or `source`. When it does, that name **resolves to the survey's own field** everywhere: in recall, in logic, in the response table and in exports. The reserved field of the same name is not offered and not exported for that survey, so there is never a column that could mean two things.
+A survey may already declare a passed-in field called `url`, `country` or `source`. When it does, that name **resolves to the survey's own field** everywhere: in recall, in logic, in the response table and in exports. The reserved field of the same name is not offered and not exported for that survey, so there is never a column that could mean two things.
 
-New fields cannot be created under a reserved name in any casing, which is what keeps this to the surveys that already had one. The rule and the full refused list live on the [Hidden Fields](/surveys/general-features/hidden-fields#naming) page.
+New fields cannot be created under a reserved name in any casing, which is what keeps this to the surveys that already had one. The rule and the full refused list live on the [Passed-in Fields](/surveys/general-features/hidden-fields#naming) page.
 
 For filling from the URL, the spelling decides:
 
@@ -109,9 +123,9 @@ The **Anonymize responses** toggle in the survey editor's **Settings** tab, unde
 
 | With the toggle on         | Fields                                                                                                                                                                                    |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Not captured**           | `country`, `ipAddress`, `browser`, `os`, `deviceType`                                                                                                                                     |
+| **Not captured**           | `country`, `latitude`, `longitude`, `ipAddress`, `browser`, `os`, `deviceType`                                                                                                            |
 | **Query string stripped**  | `url`, `pageReferrer`, `visitEntryReferrer`                                                                                                                                               |
-| **Captured unchanged**     | `source`, `action`, `pagePath`, all five `utm*`, `screenWidth`, `screenHeight`, `viewportWidth`, `viewportHeight`, `timezone`, `locale`, `visitPagesViewed`, `visitUniquePagesViewed`, `visitTimeOnSite`, `visitUrls`, `language`, `finished`, `durationSeconds`, `startedAt`, `finishedAt`, `responseId`, `surveyId`, `openedByCreativeId`, `openedByCreativeName` |
+| **Captured unchanged**     | `source`, `action`, `pagePath`, all five `utm*`, `screenWidth`, `screenHeight`, `viewportWidth`, `viewportHeight`, `timezone`, `locale`, `visitPagesViewed`, `visitUniquePagesViewed`, `visitTimeOnSite`, `visitUrls`, `language`, `finished`, `durationSeconds`, `startedAt`, `finishedAt`, `responseId`, `surveyId`, `openedByCreativeId`, `openedByCreativeName`, `inviteId` |
 
 A suppressed field resolves as **unset**, never as an empty string or a stale value, so `#recall:country/fallback:unknown#` shows `unknown` and a logic condition on it simply does not match.
 
@@ -121,7 +135,7 @@ Turning the toggle on also disables **Capture IP address** for that survey, beca
 
 <Warning>
   **"Anonymize" here means "no direct identifiers", not "not re-identifiable".** The toggle removes the IP
-  address, the country and the parsed device details, and strips query strings from captured URLs. It does
+  address, the country and location, and the parsed device details, and strips query strings from captured URLs. It does
   **not** coarsen the fields it keeps, and `screenWidth` + `screenHeight` + `viewportWidth` +
   `viewportHeight` + `timezone` + `locale` taken together are a browser fingerprint that can narrow a
   respondent down further than `browser: "Chrome"` ever could. Those fields are kept because they are what

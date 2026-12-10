@@ -439,6 +439,30 @@ describe("references as chips in rule summaries (ENG-6969 T3)", () => {
     ]);
   });
 
+  // The shared fixture's CTA, `learn_more`, has no question code, as every CTA.
+  const ctaClicked: TConditionGroup = {
+    id: "g",
+    connector: "and",
+    conditions: [{ id: "c1", leftOperand: { type: "element", value: "learn_more" }, operator: "isClicked" }],
+  };
+
+  test("a CTA, which has no question code, is named by its headline instead of its ID (ENG-7036)", () => {
+    const parts = describeConditionGroupParts(ctaClicked, surveyFlowFixture, t);
+
+    expect(chips(parts)).toEqual([{ kind: "question", label: "Read about our panel", elementType: "cta" }]);
+    expect(toPlainText(parts)).toBe("“Read about our panel” is_clicked");
+  });
+
+  test("a CTA with an empty headline falls back to its ID, so the chip is never blank", () => {
+    const survey = structuredClone(surveyFlowFixture);
+    const cta = survey.blocks.flatMap((block) => block.elements).find(({ id }) => id === "learn_more")!;
+    cta.headline = { default: "" };
+
+    expect(chips(describeConditionGroupParts(ctaClicked, survey, t))).toEqual([
+      { kind: "question", label: "learn_more", elementType: "cta" },
+    ]);
+  });
+
   test("a Set value step: the field set and the formula's references are chips", () => {
     const parts = describeFirstStepParts(rule(1, 1).actions, surveyFlowFixture, t);
     expect(chips(parts)).toEqual([

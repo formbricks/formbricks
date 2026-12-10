@@ -23,6 +23,7 @@ type TExpectedAuthorizationAction =
   | "knowledgeGraph.manage"
   | "knowledgeGraphOrganization.read"
   | "knowledgeGraphOrganization.create"
+  | "brandKit.manage"
   | "organization.read"
   | "organization.write"
   | "organization.manage"

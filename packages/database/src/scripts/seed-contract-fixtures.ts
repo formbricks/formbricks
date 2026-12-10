@@ -12,7 +12,7 @@
  * id map is written to docs/api-v3-reference/contract-tests/fixtures.json unless `--out` says
  * otherwise.
  */
-import { createHash } from "node:crypto";
+import { createCipheriv, createHash, randomBytes } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,6 +23,7 @@ import type { TWorkflowDefinition } from "@formbricks/workflows";
 import { PrismaClient } from "../prisma";
 import { createPrismaPgAdapter } from "../prisma-adapter";
 import { SEED_CREDENTIALS, SEED_IDS } from "../seed/constants";
+import { getWorkspaceDefaultBrandKitId, seedContractBrandKits } from "./contract-brand-kits";
 import { seedContractFeedbackRecords } from "./contract-feedback-records";
 
 const prisma = new PrismaClient({ adapter: createPrismaPgAdapter().adapter });
@@ -107,6 +108,18 @@ const CONTRACT_IDS = {
   CREATIVE_RESTORE: "clctcreativerestore00001",
   CREATIVE_DUPLICATE: "clctcreativeduplicate001",
   CREATIVE_PAUSE: "clctcreativepause0000001",
+  // Survey invites (ENG-7789): one per write operation, plus an opened, a completed and a revoked one on
+  // the read survey, so the reads return every status shape.
+  INVITE_READ: "clctinviteread0000000001",
+  INVITE_UPDATE: "clctinviteupdate00000001",
+  INVITE_REVOKE: "clctinviterevoke00000001",
+  INVITE_DELETE: "clctinvitedelete00000001",
+  INVITE_OPENED: "clctinviteopened00000001",
+  INVITE_COMPLETED: "clctinvitecompleted00001",
+  INVITE_REVOKED: "clctinviterevoked0000001",
+  RESPONSE_INVITE_COMPLETED: "clctresponseinvitecmp001",
+  BRAND_KIT_PATCH: "clctbrandkitpatch0000001",
+  BRAND_KIT_DELETE: "clctbrandkitdelete000001",
 } as const;
 
 /** The custom attribute the contact list and the distinct-values endpoint are exercised against. */
@@ -392,8 +405,9 @@ async function seedCustomCss(readSurveyId: string): Promise<void> {
     where: { id: readSurveyId },
     data: { customCss: CONTRACT_CUSTOM_CSS, updatedAt: CONTRACT_FIXTURE_UPDATED_AT },
   });
-  await prisma.workspace.update({
-    where: { id: SEED_IDS.WORKSPACE },
+  // The workspace CSS is its Workspace default kit's (ADR-0067).
+  await prisma.brandKit.update({
+    where: { id: await getWorkspaceDefaultBrandKitId(prisma, SEED_IDS.WORKSPACE) },
     data: {
       customCss: {
         ...CONTRACT_CUSTOM_CSS,
@@ -782,6 +796,75 @@ async function seedCreative(
   }
 }
 
+/**
+ * The token's encrypted copy, in the format `symmetricEncrypt` in apps/web/lib/crypto.ts writes (AES-256-GCM,
+ * `iv:ciphertext:tag` in hex, the key read as latin1 when it is 32 characters and as hex otherwise). This
+ * package can't import the app's crypto module, and unlike the Webhook fixture (hash only) an invite needs
+ * the copy: every read by the seed key, which can write, returns the link, so a missing copy would answer 500.
+ */
+function encryptLikeTheApp(text: string): string {
+  const key = process.env.ENCRYPTION_KEY;
+  if (!key) throw new Error("ENCRYPTION_KEY is not set; the invite fixtures need it to store their links.");
+  const iv = randomBytes(16);
+  const cipher = createCipheriv("aes-256-gcm", Buffer.from(key, key.length === 32 ? "latin1" : "hex"), iv);
+  const ciphered = cipher.update(text, "utf8", "hex") + cipher.final("hex");
+  return `${iv.toString("hex")}:${ciphered}:${cipher.getAuthTag().toString("hex")}`;
+}
+
+/**
+ * One survey invite on the read survey, with a token of the shape the app issues (22 letters and digits).
+ * The timestamps say which status it reads; a completed invite gets the response its link created.
+ */
+async function seedInvite(
+  id: string,
+  timestamps: { openedAt?: Date; startedAt?: Date; completedAt?: Date; revokedAt?: Date } = {}
+): Promise<void> {
+  const token = `ct${id.slice(-20)}`
+    .replaceAll(/[^0-9A-Za-z]/g, "0")
+    .padEnd(22, "0")
+    .slice(0, 22);
+  const fields = {
+    surveyId: CONTRACT_IDS.SURVEY_READ,
+    workspaceId: SEED_IDS.WORKSPACE,
+    tokenHash: createHash("sha256").update(token).digest("hex"),
+    tokenEncrypted: encryptLikeTheApp(token),
+    embeddedData: {},
+    externalReference: `contract-${id}`,
+    source: "api" as const,
+    openedAt: timestamps.openedAt ?? null,
+    startedAt: timestamps.startedAt ?? null,
+    completedAt: timestamps.completedAt ?? null,
+    revokedAt: timestamps.revokedAt ?? null,
+  };
+  await prisma.surveyInvite.upsert({ where: { id }, update: fields, create: { id, ...fields } });
+}
+
+async function seedInvites(): Promise<void> {
+  const at = new Date("2026-04-21T10:00:00.000Z");
+  for (const id of [
+    CONTRACT_IDS.INVITE_READ,
+    CONTRACT_IDS.INVITE_UPDATE,
+    CONTRACT_IDS.INVITE_REVOKE,
+    CONTRACT_IDS.INVITE_DELETE,
+  ]) {
+    await seedInvite(id);
+  }
+  await seedInvite(CONTRACT_IDS.INVITE_OPENED, { openedAt: at });
+  await seedInvite(CONTRACT_IDS.INVITE_COMPLETED, { openedAt: at, startedAt: at, completedAt: at });
+  await seedInvite(CONTRACT_IDS.INVITE_REVOKED, { revokedAt: at });
+  await prisma.response.upsert({
+    where: { id: CONTRACT_IDS.RESPONSE_INVITE_COMPLETED },
+    update: { inviteId: CONTRACT_IDS.INVITE_COMPLETED },
+    create: {
+      id: CONTRACT_IDS.RESPONSE_INVITE_COMPLETED,
+      surveyId: CONTRACT_IDS.SURVEY_READ,
+      inviteId: CONTRACT_IDS.INVITE_COMPLETED,
+      finished: true,
+      data: {},
+    },
+  });
+}
+
 async function main(): Promise<void> {
   const outPath = getOutPath();
 
@@ -881,6 +964,16 @@ async function main(): Promise<void> {
 
   await seedContactsAndSegment();
   await seedDashboards(workspace.organizationId);
+  // The read kit is the seed workspace's default kit (`read.brandKitId`); the seed key has no Access
+  // Control grant, so the kit operations answer their documented 403 on real kits.
+  const readBrandKitId = await seedContractBrandKits(prisma, {
+    organizationId: workspace.organizationId,
+    workspaceId: SEED_IDS.WORKSPACE,
+    kits: [
+      { id: CONTRACT_IDS.BRAND_KIT_PATCH, name: "Contract fixture — brand kit patch" },
+      { id: CONTRACT_IDS.BRAND_KIT_DELETE, name: "Contract fixture — brand kit delete" },
+    ],
+  });
   await seedContractFeedbackRecords(prisma, CONTRACT_IDS.DATASET);
 
   // After the read survey's languages, which seed the workspace's en-US and de-DE. The read creative opens
@@ -968,6 +1061,8 @@ async function main(): Promise<void> {
     surveyId: CONTRACT_IDS.SURVEY_PAUSE_CREATIVES,
   });
 
+  await seedInvites();
+
   // No tag fixtures: every /api/v3/tags operation is `auth: "session"`, so an API key is rejected
   // with a documented 401 before a handler ever looks for a row. Seeding them would read as coverage
   // that does not exist. Add them here if tags ever accept an API key.
@@ -989,6 +1084,7 @@ async function main(): Promise<void> {
       surveyId: CONTRACT_IDS.SURVEY_READ,
       workflowId: SEED_IDS.WORKFLOW_RESPONSE_FOLLOW_UP,
       creativeId: CONTRACT_IDS.CREATIVE_READ,
+      inviteId: CONTRACT_IDS.INVITE_READ,
       ...(workflowRun ? { runId: workflowRun.id } : {}),
       datasetId: CONTRACT_IDS.DATASET,
       chartId: CONTRACT_IDS.CHART_READ,
@@ -999,6 +1095,10 @@ async function main(): Promise<void> {
       // Access Control grant (seed.ts), so they are checked against their documented 403 on a real
       // organization rather than a generated id.
       organizationId: SEED_IDS.ORGANIZATION,
+      // Brand kits (ENG-7670): the seed workspace's default kit, so a workspace or survey write naming it
+      // changes nothing and answers 200; the kit operations answer the seed key's documented 403.
+      brandKitId: readBrandKitId,
+      defaultBrandKitId: readBrandKitId,
     },
     operations: {
       getResponseV3: { path: { responseId: CONTRACT_IDS.RESPONSE_READ } },
@@ -1110,6 +1210,14 @@ async function main(): Promise<void> {
       restoreCreativeV3: { path: { creativeId: CONTRACT_IDS.CREATIVE_RESTORE } },
       duplicateCreativeV3: { path: { creativeId: CONTRACT_IDS.CREATIVE_DUPLICATE } },
       pauseCreativesV3: { body: { surveyId: CONTRACT_IDS.SURVEY_PAUSE_CREATIVES } },
+      // Survey invites (ENG-7789), all on the read survey. The create's rows carry no reference and no
+      // Embedded Data, so every call makes an invite (201) whatever fields the read survey declares.
+      createSurveyInvitesV3: { body: { invites: [{}] } },
+      updateSurveyInviteV3: { path: { inviteId: CONTRACT_IDS.INVITE_UPDATE } },
+      revokeSurveyInviteV3: { path: { inviteId: CONTRACT_IDS.INVITE_REVOKE } },
+      deleteSurveyInviteV3: { path: { inviteId: CONTRACT_IDS.INVITE_DELETE } },
+      patchBrandKitV3: { path: { brandKitId: CONTRACT_IDS.BRAND_KIT_PATCH } },
+      deleteBrandKitV3: { path: { brandKitId: CONTRACT_IDS.BRAND_KIT_DELETE } },
     },
   };
 

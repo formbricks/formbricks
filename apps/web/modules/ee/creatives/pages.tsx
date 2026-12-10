@@ -7,6 +7,7 @@ import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { resolveDefaultSurveyLanguage } from "@/lib/i18n/default-survey-language";
 import { getUserLocale } from "@/lib/user/service";
 import { getTranslate } from "@/lingodotdev/server";
+import { getSurveyBrandKitLook } from "@/modules/brand-kits/lib/service";
 import { getCustomCssPlanAllowed } from "@/modules/custom-css/lib/access";
 import { getWorkspaceLanguages } from "@/modules/survey/editor/lib/workspace";
 import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper";
@@ -101,11 +102,15 @@ export const CreativeEditorPage = async ({ params }: Readonly<{ params: TCreativ
   if (!canWriteCreatives(creativesAccess)) redirect(getCreativeSummaryPath(workspaceId, creativeId));
   const { workspace, organization, record } = authorized;
 
-  const [actionClasses, isCustomCssPlanAllowed, workspaceLanguages] = await Promise.all([
-    getActionClasses(workspaceId),
-    getCustomCssPlanAllowed(organization.id),
-    getWorkspaceLanguages(workspaceId),
-  ]);
+  const [actionClasses, isCustomCssPlanAllowed, workspaceLanguages, linkedSurveyBrandKit] = await Promise.all(
+    [
+      getActionClasses(workspaceId),
+      getCustomCssPlanAllowed(organization.id),
+      getWorkspaceLanguages(workspaceId),
+      // The kit of the survey it opens gives its style defaults (ENG-7665).
+      record.survey ? getSurveyBrandKitLook(record.survey.id) : null,
+    ]
+  );
 
   // Creative texts are keyed by canonical codes only, as the v3 API takes them (ENG-4003).
   const workspaceLanguageCodes = workspaceLanguages
@@ -120,7 +125,8 @@ export const CreativeEditorPage = async ({ params }: Readonly<{ params: TCreativ
       // Only the survey it already opens: the picker searches the ones the editor can read (ENG-3868).
       linkedSurvey={record.survey ? toLinkedSurveyOption(record.survey) : null}
       actionOptions={actionClasses.map(({ id, name }) => ({ id, name }))}
-      workspaceStyling={workspace.styling}
+      defaultKitStyling={workspace.styling}
+      linkedSurveyBrandKit={linkedSurveyBrandKit}
       customCss={{
         planAllowed: isCustomCssPlanAllowed,
         billingHref: IS_FORMBRICKS_CLOUD ? `/organizations/${organization.id}/settings/billing` : null,

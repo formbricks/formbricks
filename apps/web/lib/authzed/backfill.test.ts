@@ -32,6 +32,7 @@ const apply = {
   reconcileKnowledgeGraphs: vi.fn(),
   deleteFeedbackDirectoryAssignmentResources: vi.fn(),
   reconcileApiKeys: vi.fn(),
+  reconcileBrandKits: vi.fn(),
   reconcileDashboards: vi.fn(),
   reconcileFeedbackDirectories: vi.fn(),
   reconcileMcpGrants: vi.fn(),
@@ -51,6 +52,7 @@ const emptySource: TAuthzedOrganizationSource = {
   knowledgeGraphOrganizationIds: [],
   apiKeyIds: [],
   apiKeyWorkspaceGrants: [],
+  brandKitIds: [],
   dashboardIds: [],
   dashboardPageIds: [],
   expectedRelationships: [],
@@ -87,6 +89,7 @@ beforeEach(() => {
   vi.mocked(source.readKnowledgeGraphApiKeySource).mockResolvedValue([]);
   apply.reconcileKnowledgeGraphs.mockResolvedValue(PROJECTED);
   apply.reconcileApiKeys.mockResolvedValue(PROJECTED);
+  apply.reconcileBrandKits.mockResolvedValue(PROJECTED);
   apply.reconcileDashboards.mockResolvedValue(PROJECTED);
   apply.deleteFeedbackDirectoryAssignmentResources.mockResolvedValue(PROJECTED);
   apply.reconcileFeedbackDirectories.mockResolvedValue(PROJECTED);
@@ -740,6 +743,7 @@ describe("scope and observation completeness", () => {
     expect(result.orphanScope).toBe("all");
     expect(readRelationships.mock.calls.map(([query]) => query.filter)).toEqual([
       { resourceType: "api_key" },
+      { resourceType: "brand_kit" },
       { resourceType: "dashboard" },
       { resourceType: "dashboard_page" },
       { resourceType: "feedback_directory" },
@@ -1425,5 +1429,51 @@ describe("survey scope (ENG-3282)", () => {
 
     expect(result.status).toBe("failed");
     expect(result.counters.failed).toBe(1);
+  });
+});
+
+describe("brand kits (ADR-0068)", () => {
+  test("reconciles and observes the organization's kits", async () => {
+    vi.mocked(source.readOrganizationSource).mockResolvedValue({ ...emptySource, brandKitIds: ["kit-1"] });
+
+    const result = await runAuthzedBackfill(request(), dependencies);
+
+    expect(result.status).toBe("reconciled");
+    expect(apply.reconcileBrandKits).toHaveBeenCalledWith({ brandKitIds: ["kit-1"] });
+    expect(readRelationships.mock.calls.map(([query]) => query.filter)).toContainEqual({
+      resourceId: "kit-1",
+      resourceType: "brand_kit",
+    });
+  });
+
+  test("a dry run reports a kit the graph does not hold yet as missing", async () => {
+    vi.mocked(source.readOrganizationSource).mockResolvedValue({ ...emptySource, brandKitIds: ["kit-1"] });
+
+    const result = await runAuthzedBackfill(request({ mode: "dry_run" }), dependencies);
+
+    expect(result.counters.missing).toBe(1);
+    expect(apply.reconcileBrandKits).not.toHaveBeenCalled();
+  });
+
+  test("feeds an orphaned kit to the kit reconciler when pruning", async () => {
+    readRelationships.mockResolvedValue({
+      cursor: null,
+      relationships: [
+        {
+          relation: "organization",
+          resource: { objectId: "ghost-kit", objectType: "brand_kit" },
+          subject: { objectId: "org-1", objectType: "organization" },
+        },
+      ],
+      snapshot: { token: "revision-1" },
+    });
+    vi.mocked(source.findMissingSourceRefs).mockResolvedValue([
+      { brandKitId: "ghost-kit", kind: "brandKit" },
+    ]);
+
+    const result = await runAuthzedBackfill(request({ prune: true }), dependencies);
+
+    expect(result.counters.pruned).toBe(1);
+    expect(apply.reconcileBrandKits).toHaveBeenCalledWith({ brandKitIds: ["ghost-kit"] });
   });
 });

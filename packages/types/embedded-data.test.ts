@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { ZEmbeddedData, ZSurveyEmbeddedData, isLocalEmbeddedData } from "./embedded-data";
-import { RESERVED_FIELD_NAMES } from "./reserved-field-names";
+import {
+  ZEmbeddedData,
+  ZSurveyEmbeddedData,
+  getEmbeddedDataRowIssues,
+  isLocalEmbeddedData,
+} from "./embedded-data";
+import { RESERVED_FIELD_NAMES, isWorkflowResponseValueName } from "./reserved-field-names";
 import { RESERVED_DECLARED_FIELD_NAMES } from "./surveys/validation";
 
 const localField = {
@@ -104,6 +109,25 @@ describe("ZEmbeddedData", () => {
         expect(failedPaths({ ...sharedField, key: reserved })).toContain("key");
         expect(result.error?.issues.map((issue) => issue.message)).toContain("Key is reserved");
       }
+    });
+
+    test("grandfathers a stored key that has since become reserved, and only that key", () => {
+      // A library field keyed `latitude` may predate the name joining the catalog (ENG-7817). Editing it
+      // must not be refused for a key the author cannot change.
+      const stored = { ...sharedField, key: "latitude" };
+
+      expect(getEmbeddedDataRowIssues(stored, "latitude")).toEqual([]);
+      expect(getEmbeddedDataRowIssues(stored).map((issue) => issue.message)).toContain("Key is reserved");
+      expect(getEmbeddedDataRowIssues({ ...sharedField, key: "longitude" }, "latitude")).not.toEqual([]);
+    });
+
+    test("grandfathering keeps every other rule", () => {
+      const issues = getEmbeddedDataRowIssues(
+        { ...sharedField, key: "latitude", dataType: "number", defaultValue: "seven" },
+        "latitude"
+      );
+
+      expect(issues.map((issue) => issue.path[0])).toEqual(["defaultValue"]);
     });
 
     test("accepts a name that merely contains a reserved word", () => {
@@ -238,5 +262,13 @@ describe("ZSurveyEmbeddedData", () => {
     // The ceiling is `isLegacyIdCharset`, which the survey load path already enforces on hidden
     // field ids — so no survey that still loads can hold a name this rejects.
     expect(ZSurveyEmbeddedData.safeParse({ ...link, storageKey }).success).toBe(false);
+  });
+});
+
+describe("isWorkflowResponseValueName", () => {
+  test("names the two values workflows read from every response, in any case, and no catalog field", () => {
+    expect(isWorkflowResponseValueName("contactId")).toBe(true);
+    expect(isWorkflowResponseValueName("RESPONSELINK")).toBe(true);
+    expect(isWorkflowResponseValueName("country")).toBe(false);
   });
 });

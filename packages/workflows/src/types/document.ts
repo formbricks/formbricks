@@ -21,7 +21,8 @@ import { MAX_WORKFLOW_NODE_ID_LENGTH } from "./node-ids";
 import { validateWorkflowDefinitionSaveRules } from "./save-rules";
 import { getWorkflowStepType } from "./steps";
 import { toStrictSchema } from "./strict";
-import { ZWorkflowTriggerNode } from "./triggers";
+import { WORKFLOW_TRIGGERS, ZWorkflowTriggerNode } from "./triggers";
+import { WORKFLOW_SCHEDULE_NO_DAYS_MESSAGE } from "./triggers/schedule";
 
 export const WORKFLOW_SCHEMA_VERSION = 1;
 export const ZWorkflowSchemaVersion = z
@@ -32,7 +33,10 @@ export const ZWorkflowSchemaVersion = z
   .default(WORKFLOW_SCHEMA_VERSION)
   .describe("Workflow definition schema version understood by this package.");
 
-export const ZWorkflowChildNode = z.union([
+// Discriminated on `type` so a malformed node is checked against the variant its `type` names and the
+// error points inside it (`nodes.0.config.condition`), rather than one "Invalid input" for the whole
+// node from trying every variant (ENG-3081).
+export const ZWorkflowChildNode = z.discriminatedUnion("type", [
   ZWorkflowActionNode,
   ZWorkflowIfElseNode,
   ZWorkflowFilterNode,
@@ -40,7 +44,7 @@ export const ZWorkflowChildNode = z.union([
 ]);
 export type TWorkflowChildNode = z.infer<typeof ZWorkflowChildNode>;
 
-export const ZWorkflowNode = z.union([ZWorkflowChildNode, ZWorkflowTriggerNode]);
+export const ZWorkflowNode = z.discriminatedUnion("type", [ZWorkflowChildNode, ZWorkflowTriggerNode]);
 export type TWorkflowNode = z.infer<typeof ZWorkflowNode>;
 
 export const ZWorkflowIfElseBranch = z.enum(["then", "else"]);
@@ -334,6 +338,25 @@ const validateNoFanOut = (
   }
 };
 
+/** A Schedule trigger runs only on a weekday schedule with at least one day (a draft may have none). */
+const validateExecutableTrigger = (
+  definition: TWorkflowExecutableDefinitionBase,
+  ctx: z.RefinementCtx
+): void => {
+  const { trigger } = definition;
+  if (
+    trigger.triggerType === WORKFLOW_TRIGGERS.SCHEDULE &&
+    trigger.config.schedule.type === "days_of_week" &&
+    trigger.config.schedule.days.length === 0
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      message: WORKFLOW_SCHEDULE_NO_DAYS_MESSAGE,
+      path: ["trigger", "config", "schedule", "days"],
+    });
+  }
+};
+
 const validateExecutableGraph = (
   definition: TWorkflowExecutableDefinitionBase,
   ctx: z.RefinementCtx
@@ -460,10 +483,14 @@ const validateExecutableNodes = (
 ): void => {
   const upstream = getUpstreamStepIds(definition);
   const availableSources = new Set(WORKFLOW_TRIGGER_VARIABLE_SOURCES[definition.trigger.triggerType]);
+  const stepTypes = new Map(definition.nodes.map((node) => [node.id, getWorkflowStepType(node)]));
+  const steps = new Map(definition.nodes.map((node) => [node.id, node]));
 
   for (const [index, node] of definition.nodes.entries()) {
     const context: TWorkflowExecutableCheckContext = {
       upstreamStepIds: upstream.get(node.id) ?? new Set(),
+      stepTypes,
+      steps,
       availableSources,
       addIssue: (message, path = []) =>
         ctx.addIssue({ code: "custom", message, path: ["nodes", index, ...path] }),
@@ -480,6 +507,7 @@ export const ZWorkflowExecutableDefinition = ZWorkflowExecutableDefinitionBase.s
   (definition, ctx) => {
     validateWorkflowGraph(definition, ctx);
     validateBranchesNeverJoin(definition, ctx);
+    validateExecutableTrigger(definition, ctx);
     validateExecutableGraph(definition, ctx);
     validateExecutableNodes(definition, ctx);
   }

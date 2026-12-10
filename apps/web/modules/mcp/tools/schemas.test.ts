@@ -2,7 +2,9 @@ import { describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { CREATIVE_TEXTS, type TCreativeTextSpec } from "@/modules/ee/creatives/lib/creative-texts";
 import * as audienceSchemas from "./audience-schemas";
+import * as brandKitSchemas from "./brand-kit-schemas";
 import * as creativeSchemas from "./creative-schemas";
+import * as inviteSchemas from "./invite-schemas";
 import * as knowledgeGraphSchemas from "./knowledge-graph-schemas";
 import * as memberAttributeSchemas from "./member-attribute-schemas";
 import * as surveyAndFeedbackSchemas from "./schemas";
@@ -129,6 +131,8 @@ const allExports: [string, unknown][] = Object.entries({
   ...audienceSchemas,
   ...knowledgeGraphSchemas,
   ...memberAttributeSchemas,
+  ...inviteSchemas,
+  ...brandKitSchemas,
 });
 
 const allSchemas = allExports.filter((entry): entry is [string, z.ZodType] => entry[1] instanceof z.ZodType);
@@ -151,13 +155,16 @@ const creativeTextMapPaths = (content: string): string[] =>
  * type, per step type (the action union first, then If/else, Filter and Switch), and the definition's own.
  */
 const workflowDefinitionUiPaths = (definition: string): string[] => [
-  `${definition}.nodes[].anyOf|0.oneOf|0.ui`,
-  `${definition}.nodes[].anyOf|0.oneOf|1.ui`,
-  `${definition}.nodes[].anyOf|1.ui`,
-  `${definition}.nodes[].anyOf|2.ui`,
-  `${definition}.nodes[].anyOf|3.ui`,
+  `${definition}.nodes[].oneOf|0.oneOf|0.ui`,
+  `${definition}.nodes[].oneOf|0.oneOf|1.ui`,
+  // The Create invite step (ENG-7792): its builder metadata, like every step's.
+  `${definition}.nodes[].oneOf|0.oneOf|2.ui`,
+  `${definition}.nodes[].oneOf|1.ui`,
+  `${definition}.nodes[].oneOf|2.ui`,
+  `${definition}.nodes[].oneOf|3.ui`,
   `${definition}.trigger.anyOf|0.oneOf|0.ui`,
   `${definition}.trigger.anyOf|0.oneOf|1.ui`,
+  `${definition}.trigger.anyOf|0.oneOf|2.ui`,
   `${definition}.ui`,
 ];
 
@@ -211,6 +218,10 @@ const EXPECTED_FREE_FORM_PATHS: Record<string, string[]> = {
   // Everything else in the definition is strict (ENG-2437).
   ZMcpCreateWorkflowInput: workflowDefinitionUiPaths("ZMcpCreateWorkflowInput.definition"),
   ZMcpPatchWorkflowInput: workflowDefinitionUiPaths("ZMcpPatchWorkflowInput.data.definition"),
+  // An invite's Embedded Data is keyed by the survey's field names: the keys are data, not declared
+  // fields. The operation checks each against the survey, so a misspelled field is refused (422).
+  ZMcpCreateSurveyInvitesInput: ["ZMcpCreateSurveyInvitesInput.invites[].embeddedData"],
+  ZMcpUpdateSurveyInviteInput: ["ZMcpUpdateSurveyInviteInput.embeddedData"],
 };
 
 describe("MCP tool input schemas reject undeclared arguments (ENG-2256)", () => {

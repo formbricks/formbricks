@@ -63,6 +63,12 @@ paths:
     $ref: paths/api_v3_surveys_{surveyId}_restore.yml
   /api/v3/surveys/{surveyId}/visibility:
     $ref: paths/api_v3_surveys_{surveyId}_visibility.yml
+  /api/v3/surveys/{surveyId}/invites:
+    $ref: paths/api_v3_surveys_{surveyId}_invites.yml
+  /api/v3/surveys/{surveyId}/invites/{inviteId}:
+    $ref: paths/api_v3_surveys_{surveyId}_invites_{inviteId}.yml
+  /api/v3/surveys/{surveyId}/invites/{inviteId}/revoke:
+    $ref: paths/api_v3_surveys_{surveyId}_invites_{inviteId}_revoke.yml
   /api/v3/responses:
     $ref: paths/api_v3_responses.yml
   /api/v3/responses/count:
@@ -173,8 +179,16 @@ paths:
     $ref: paths/api_v3_tags_{tagId}.yml
   /api/v3/tags/{tagId}/merge:
     $ref: paths/api_v3_tags_{tagId}_merge.yml
+  /api/v3/workspaces/{workspaceId}:
+    $ref: paths/api_v3_workspaces_{workspaceId}.yml
   /api/v3/workspaces/{workspaceId}/custom-css:
     $ref: paths/api_v3_workspaces_{workspaceId}_custom-css.yml
+  /api/v3/organizations/{organizationId}:
+    $ref: paths/api_v3_organizations_{organizationId}.yml
+  /api/v3/brand-kits:
+    $ref: paths/api_v3_brand-kits.yml
+  /api/v3/brand-kits/{brandKitId}:
+    $ref: paths/api_v3_brand-kits_{brandKitId}.yml
   /api/v3/organizations/{organizationId}/member-attribute-keys:
     $ref: paths/api_v3_organizations_{organizationId}_member-attribute-keys.yml
   /api/v3/organizations/{organizationId}/member-attribute-keys/{keyId}:

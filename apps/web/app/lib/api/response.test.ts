@@ -24,6 +24,8 @@ describe("API Response Utilities", () => {
       expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
       expect(response.headers.get("Access-Control-Allow-Methods")).toBe("GET, POST, PUT, DELETE, OPTIONS");
       expect(response.headers.get("Access-Control-Allow-Headers")).toBe("Content-Type, Authorization");
+      // Without Max-Age a browser keeps a preflight result for ~5 s (ENG-3775).
+      expect(response.headers.get("Access-Control-Max-Age")).toBe("7200");
     });
 
     test("should use custom cache control header when provided", () => {

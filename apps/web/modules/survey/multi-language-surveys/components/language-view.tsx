@@ -22,6 +22,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
+import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
 import { Label } from "@/modules/ui/components/label";
 import {
   Select,
@@ -41,13 +42,18 @@ import {
   makeLanguageSoleDefault,
   removeAllTranslations,
   removeLanguageKeysFromSurvey,
+  swapDefaultLanguage,
 } from "../lib/utils";
 import { ManageTranslationsModal } from "./manage-translations-modal";
+
+const DEFAULT_CHANGE_TOOLTIP_DELAY_MS = 500;
 
 interface LanguageViewProps {
   readonly localSurvey: TSurvey;
   /** The survey as stored: what the published lock compares the translations against. */
   readonly persistedSurvey: TSurvey;
+  /** How many responses the survey has: a default swap is only lossless while there are none. */
+  readonly responseCount: number;
   readonly setLocalSurvey: (survey: TSurvey) => void;
   readonly workspaceLanguages: Language[];
   readonly locale: TUserLocale;
@@ -58,6 +64,8 @@ interface ConfirmationModalInfo {
   title: string;
   open: boolean;
   body: string;
+  /** Replaces the dialog's default "cannot be undone" line, for a change that can be. */
+  description?: string;
   buttonText: string;
   buttonVariant?: "default" | "destructive";
   onConfirm: () => void;
@@ -66,6 +74,7 @@ interface ConfirmationModalInfo {
 export const LanguageView = ({
   localSurvey,
   persistedSurvey,
+  responseCount,
   setLocalSurvey,
   workspaceLanguages,
   locale,
@@ -144,7 +153,7 @@ export const LanguageView = ({
   // removing a language, or changing the default (which removes them all), would be refused on save.
   const isRemovalLocked = (languageCode?: string): boolean => {
     if (!hasLockedTranslations(persistedSurvey, languageCode)) return false;
-    toast.error(t("workspace.surveys.edit.lock_explanation_option_text"));
+    toast.error(t("workspace.surveys.edit.lock_explanation_language_removal"));
     return true;
   };
 
@@ -263,8 +272,9 @@ export const LanguageView = ({
     });
   };
 
-  // Changing the default means removing every translation first, so both entry points share one
-  // confirmation that says so. From the default row the survey drops back to no languages; from
+  // The fallback when a swap is not possible (live survey, responses, or a language the survey does not
+  // hold yet): changing the default means removing every translation first, so both entry points share
+  // one confirmation that says so. From the default row the survey drops back to no languages; from
   // "Make default" on a language, that language becomes the sole default in the same step.
   const openChangeDefaultConfirmation = (onConfirm: () => void) => {
     setConfirmationModalInfo({
@@ -291,7 +301,68 @@ export const LanguageView = ({
     });
   };
 
+  // A draft nobody has answered can swap its default with a translation: no response, Hub record or
+  // lock has recorded a language against the texts yet, so every text stays where a reader finds it.
+  const canSwapDefault = persistedSurvey.status === "draft" && responseCount === 0;
+
+  // Without the swap, changing the default removes every translation, which the published lock refuses on
+  // save. Offering it would only end in an error, so the menu item is disabled and explains why.
+  const isDefaultChangeLocked = !canSwapDefault && hasLockedTranslations(persistedSurvey);
+
+  const renderDefaultChangeItem = (label: string, onSelect: () => void) => (
+    <InfoTooltipRenderer
+      shouldRender={isDefaultChangeLocked}
+      delayDuration={DEFAULT_CHANGE_TOOLTIP_DELAY_MS}
+      triggerClass="block"
+      tooltipContent={t("workspace.surveys.edit.change_default_locked")}>
+      <DropdownMenuItem disabled={isDefaultChangeLocked} onClick={onSelect}>
+        {label}
+      </DropdownMenuItem>
+    </InfoTooltipRenderer>
+  );
+
+  const openSwapDefaultConfirmation = (code: string, oldDefaultCode: string, swapped: TSurvey) => {
+    setConfirmationModalInfo({
+      open: true,
+      title: t("workspace.surveys.edit.change_default"),
+      body: t("workspace.surveys.edit.change_default_swap_body", {
+        newDefault: getLanguageLabel(code, locale) ?? code,
+        oldDefault: getLanguageLabel(oldDefaultCode, locale) ?? oldDefaultCode,
+      }),
+      description: t("workspace.surveys.edit.change_default_swap_description"),
+      buttonText: t("workspace.surveys.edit.change_default"),
+      buttonVariant: "default",
+      onConfirm: () => {
+        setConfirmationModalInfo((prev) => ({ ...prev, open: false }));
+        updateLocalSurvey(swapped);
+      },
+    });
+  };
+
+  // Returns true when the swap path handled the request (confirmation opened, or refused with a toast), so
+  // the caller does not fall back to removing translations.
+  const swapDefaultIfPossible = (code: string): boolean => {
+    if (!canSwapDefault || !defaultLanguage) return false;
+    if (!localSurvey.languages.some((surveyLanguage) => surveyLanguage.language.code === code)) return false;
+    // Nothing translated yet: there is no text to promote, so it keeps the remove-and-change flow.
+    if (computeTranslationProgress(translatableStrings, code).translated === 0) return false;
+
+    const result = swapDefaultLanguage(localSurvey, code);
+    if (result.ok) {
+      openSwapDefaultConfirmation(code, defaultLanguage.code, result.survey);
+    } else if (result.reason === "incomplete") {
+      toast.error(
+        t("workspace.surveys.edit.change_default_incomplete", {
+          language: getLanguageLabel(code, locale) ?? code,
+          count: result.missingCount,
+        })
+      );
+    }
+    return true;
+  };
+
   const handleMakeDefault = (code: string) => {
+    if (swapDefaultIfPossible(code)) return;
     const language =
       workspaceLanguages.find((l) => l.code === code) ??
       localSurvey.languages.find((sl) => sl.language.code === code)?.language;
@@ -417,9 +488,10 @@ export const LanguageView = ({
                           </button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={handleChangeDefault}>
-                            {t("workspace.surveys.edit.change_default")}
-                          </DropdownMenuItem>
+                          {renderDefaultChangeItem(
+                            t("workspace.surveys.edit.change_default"),
+                            handleChangeDefault
+                          )}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </td>
@@ -482,9 +554,9 @@ export const LanguageView = ({
                               </button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={() => handleMakeDefault(code)}>
-                                {t("workspace.surveys.edit.make_default")}
-                              </DropdownMenuItem>
+                              {renderDefaultChangeItem(t("workspace.surveys.edit.make_default"), () =>
+                                handleMakeDefault(code)
+                              )}
                               {inSurvey && (
                                 <>
                                   <DropdownMenuItem onClick={() => openTranslationModal(code)}>
@@ -569,6 +641,7 @@ export const LanguageView = ({
           setConfirmationModalInfo((prev) => ({ ...prev, open }));
         }}
         body={confirmationModalInfo.body}
+        description={confirmationModalInfo.description}
         title={confirmationModalInfo.title}
       />
 

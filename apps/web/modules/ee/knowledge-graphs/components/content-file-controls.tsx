@@ -30,8 +30,8 @@ export const KnowledgeGraphContentFiles = ({
     onBusyChange(true);
     try {
       onImport(await readKnowledgeGraphContentFile(file));
-    } catch (error) {
-      setError(error instanceof KnowledgeGraphContentFileError ? error.code : "invalid_content");
+    } catch (importError) {
+      setError(importError instanceof KnowledgeGraphContentFileError ? importError.code : "invalid_content");
     } finally {
       onBusyChange(false);
     }

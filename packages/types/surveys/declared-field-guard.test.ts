@@ -44,6 +44,14 @@ describe("validateNewDeclaredFieldNames", () => {
       expect(refusedNames({ existing: ["other_field"], incoming: ["country"] })).toEqual(["country"]);
     });
 
+    test("latitude and longitude (ENG-7817): refused as new names, kept where a survey already has them", () => {
+      expect(refusedNames({ existing: [], incoming: ["latitude", "Longitude"] })).toEqual([
+        "latitude",
+        "Longitude",
+      ]);
+      expect(refusedNames({ existing: ["latitude"], incoming: ["latitude"] })).toEqual([]);
+    });
+
     test("a grandfathered survey may still not add a *different* reserved name", () => {
       expect(refusedNames({ existing: ["country"], incoming: ["country", "browser"] })).toEqual(["browser"]);
     });
@@ -95,6 +103,16 @@ describe("validateNewDeclaredFieldNames", () => {
       for (const name of ["source", "url", "country", "browser", "os", "finished", "language"]) {
         expect(refusedNames({ existing: [], incoming: [name] })).toEqual([name]);
       }
+    });
+
+    test("refuses the names of the values only Workflows read from a response (ADR 0089)", () => {
+      for (const name of ["contactId", "responseLink", "contactid", "ResponseLink"]) {
+        expect(refusedNames({ existing: [], incoming: [name] })).toEqual([name]);
+      }
+    });
+
+    test("a survey that already declares contactId keeps it", () => {
+      expect(refusedNames({ existing: ["contactId"], incoming: ["contactId"] })).toEqual([]);
     });
 
     test("refuses link-survey system params and forbidden ids (RESERVED_DECLARED_FIELD_NAMES)", () => {
@@ -181,6 +199,13 @@ describe("describeDeclaredFieldNameError", () => {
 
     expect(reason).toContain("auto-captured system field");
     expect(reason).not.toContain("URL contract");
+  });
+
+  test("a Workflows-only name is described as a value workflows read, not as auto-captured", () => {
+    const reason = reasonFor("responseLink");
+
+    expect(reason).toContain("workflows read from every response");
+    expect(reason).not.toContain("auto-captured");
   });
 
   test("a link-survey system param is described as the URL contract's own, because it is", () => {

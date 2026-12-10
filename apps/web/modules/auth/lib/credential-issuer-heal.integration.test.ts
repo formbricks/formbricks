@@ -1,9 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import { POST as postPasswordResetRequest } from "@/app/api/internal/password-reset-requests/route";
 import { completePasswordResetOperation } from "@/app/api/internal/password-resets/lib/operations";
-import { flushAfter } from "@/integration/after";
-import { postToPreLoginRoute } from "@/integration/pre-login-routes";
+import { requestPasswordResetToken } from "@/integration/password-reset";
 import { resetDb } from "@/integration/reset-db";
 import { auth } from "@/modules/auth/lib/auth";
 import { sendPasswordResetLinkEmail } from "@/modules/email";
@@ -39,26 +37,12 @@ vi.mock("@/modules/ee/audit-logs/lib/handler", async (importOriginal) => {
   return { ...actual, queueAuditEventBackground: vi.fn(async () => undefined) };
 });
 
-/** The forgot-password form's request, through the real `POST /api/internal/password-reset-requests`. */
-const forgotPassword = (body: { email: string }) =>
-  postToPreLoginRoute(postPasswordResetRequest, "/api/internal/password-reset-requests", body);
-
 const EMAIL = "null-issuer@example.com";
 const PASSWORD = "Passw0rd!";
 const NEW_PASSWORD = "N3wPassw0rd!";
 
 const dropCredentialIssuer = () =>
   prisma.account.updateMany({ where: { provider: "credential" }, data: { issuer: null } });
-
-/** Requests a reset link through the real route and returns the token from the captured mail. */
-const requestResetToken = async (): Promise<string> => {
-  await forgotPassword({ email: EMAIL });
-  await flushAfter(); // the route mails after its response (ENG-3639)
-  const link = vi.mocked(sendPasswordResetLinkEmail).mock.calls.at(-1)?.[0].verifyLink ?? "";
-  const token = /\/reset-password\/([^?]+)/.exec(link)?.[1];
-  if (!token) throw new Error(`No reset token in the captured mail link: "${link}"`);
-  return token;
-};
 
 beforeEach(async () => {
   await resetDb();
@@ -92,7 +76,7 @@ describe("credential row with a NULL issuer (real Postgres + Better Auth)", () =
   });
 
   test("resets the password from a newly requested link, and the new password signs in", async () => {
-    const token = await requestResetToken();
+    const token = await requestPasswordResetToken(EMAIL);
 
     const response = await completePasswordResetOperation({
       body: { token, password: NEW_PASSWORD },
@@ -107,7 +91,7 @@ describe("credential row with a NULL issuer (real Postgres + Better Auth)", () =
   test("a link mailed while the row had a NULL issuer still resets the password", async () => {
     // Requesting the link heals the row; put it back as it was when the link went out. 1.7.0 rejected
     // this as an invalid link, 1.7.7 does not look at the issuer at all.
-    const token = await requestResetToken();
+    const token = await requestPasswordResetToken(EMAIL);
     await dropCredentialIssuer();
 
     const response = await completePasswordResetOperation({

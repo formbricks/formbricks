@@ -35,10 +35,14 @@ post:
           schema:
             type: string
           description: Request correlation ID
+          required: true
         Cache-Control:
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
+          required: true
       content:
         application/json:
           schema:

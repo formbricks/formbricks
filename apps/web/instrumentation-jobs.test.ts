@@ -6,6 +6,7 @@ import {
   mockObserveAuthzedOutboxHealth,
   mockProcessResponsePipelineJob,
   mockProcessSurveySchedulingJob,
+  mockProcessTwoFactorSessionRevocationJob,
   mockProcessUsageTelemetryJob,
   mockProcessWorkflowRunJob,
   mockProcessWorkflowRunReconcileJob,
@@ -83,6 +84,7 @@ describe("instrumentation-jobs", () => {
     expect(mockStartJobsRuntime).toHaveBeenCalledTimes(1);
     expect(mockStartJobsRuntime).toHaveBeenCalledWith({
       manageSignals: true,
+      isStopping: expect.any(Function),
       concurrency: 4,
       jobHandlerOverrides: {
         "attachment-export.process": expect.any(Function),
@@ -99,6 +101,7 @@ describe("instrumentation-jobs", () => {
         "response-pipeline.process": expect.any(Function),
         "survey-scheduling.reconcile": expect.any(Function),
         "survey-archive-purge.process": expect.any(Function),
+        "two-factor-session-revocation.process": expect.any(Function),
         "webhook-delivery.process": expect.any(Function),
         "workflow-http-request.deliver": expect.any(Function),
         "workflow-run.process": expect.any(Function),
@@ -106,6 +109,7 @@ describe("instrumentation-jobs", () => {
         "usage-telemetry.process": expect.any(Function),
         "workflow-run.reconcile": expect.any(Function),
         "workflow-run.retention": expect.any(Function),
+        "workflow-schedule.tick": expect.any(Function),
         "workflows-usage.snapshot": expect.any(Function),
       },
       redisUrl: "redis://localhost:6379",
@@ -243,6 +247,21 @@ describe("instrumentation-jobs", () => {
         queueName: "background-jobs",
       }
     );
+
+    const revocation = {
+      userId: "user_123",
+      cutoff: "2026-12-03T12:00:00.000Z",
+      keepSessionTokenHash: "a".repeat(64),
+    };
+    const revocationContext = {
+      attempt: 2,
+      jobId: "job_2fa",
+      jobName: "two-factor-session-revocation.process",
+      maxAttempts: 5,
+      queueName: "background-jobs",
+    };
+    await overrides?.["two-factor-session-revocation.process"]?.(revocation, revocationContext);
+    expect(mockProcessTwoFactorSessionRevocationJob).toHaveBeenCalledWith(revocation, revocationContext);
   });
 
   slowTest("reuses the in-flight startup promise", async () => {

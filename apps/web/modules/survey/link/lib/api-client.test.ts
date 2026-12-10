@@ -1,11 +1,17 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { jsonResponse as json, routeFetch } from "@/modules/api/lib/hook-test-utils";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
-import { isLinkSurveyGoneApiError, sendLinkSurveyVerificationEmail, verifyLinkSurveyPin } from "./api-client";
+import {
+  isLinkSurveyGoneApiError,
+  openSurveyInvite,
+  sendLinkSurveyVerificationEmail,
+  verifyLinkSurveyPin,
+} from "./api-client";
 
 const surveyId = "clsurvey00000000000000000";
 const PIN_ROUTE = "POST /api/internal/link-survey-pin-verifications";
 const EMAIL_ROUTE = "POST /api/internal/link-survey-verification-emails";
+const OPEN_ROUTE = "POST /api/internal/survey-invite-opens";
 
 const problem = (status: number, extra: Record<string, unknown> = {}) =>
   json({ status, detail: `problem ${status}`, ...extra }, status);
@@ -94,6 +100,30 @@ describe("verifyLinkSurveyPin", () => {
       status: 422,
       detail: "INVALID_PIN",
     });
+  });
+});
+
+describe("openSurveyInvite", () => {
+  test("returns the survey with its timestamps as Dates, beside the invite's Embedded Data", async () => {
+    routeFetch({
+      [OPEN_ROUTE]: [json({ data: { survey: wireSurvey, embeddedData: { plan: "pro" } } })],
+    });
+
+    const result = await openSurveyInvite({ token: "Q8xT2mVb7LpZ4nRc9KdWfA" });
+
+    expect(result.embeddedData).toEqual({ plan: "pro" });
+    expect(result.survey.createdAt).toEqual(new Date("2026-01-02T03:04:05.000Z"));
+    expect(result.survey.closeOn).toEqual(new Date("2026-12-31T00:00:00.000Z"));
+  });
+
+  test("throws a link that can't be answered any more as gone", async () => {
+    routeFetch({ [OPEN_ROUTE]: [problem(404, { code: "not_found" })] });
+
+    const error = await openSurveyInvite({ token: "Q8xT2mVb7LpZ4nRc9KdWfA" }).catch(
+      (thrown: unknown) => thrown
+    );
+
+    expect(isLinkSurveyGoneApiError(error)).toBe(true);
   });
 });
 

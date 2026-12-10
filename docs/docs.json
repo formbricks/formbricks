@@ -77,13 +77,17 @@
                   "platform/features/integrations/activepieces",
                   "platform/features/integrations/airtable",
                   "platform/features/integrations/attio",
+                  "platform/features/integrations/contentful",
+                  "platform/features/integrations/databricks",
                   "platform/features/integrations/google-sheets",
                   "platform/features/integrations/hubspot",
                   "platform/features/integrations/make",
                   "platform/features/integrations/n8n",
                   "platform/features/integrations/notion",
+                  "platform/features/integrations/power-bi",
                   "platform/features/integrations/salesforce",
                   "platform/features/integrations/slack",
+                  "platform/features/integrations/snowflake",
                   "platform/features/integrations/wordpress",
                   "platform/features/integrations/zapier",
                   "platform/features/integrations/webhooks"
@@ -114,8 +118,7 @@
             "pages": [
               "surveys/overview",
               "surveys/analysis/reading-results",
-              "surveys/analysis/export-responses",
-              "surveys/analysis/question-codes"
+              "surveys/analysis/export-responses"
             ]
           },
           {
@@ -134,6 +137,7 @@
                   "surveys/general-features/overwrite-styling",
                   "surveys/general-features/custom-css",
                   "surveys/general-features/hidden-fields",
+                  "surveys/general-features/recoding",
                   "surveys/general-features/limit-submissions",
                   "surveys/general-features/survey-scheduling",
                   "surveys/general-features/multi-language-surveys",
@@ -185,6 +189,7 @@
                       "surveys/link-surveys/link-settings",
                       "surveys/link-surveys/pretty-url",
                       "surveys/link-surveys/personal-links",
+                      "surveys/link-surveys/invite-links",
                       "surveys/link-surveys/single-use-links",
                       "surveys/link-surveys/source-tracking",
                       "surveys/link-surveys/start-at-block",
@@ -342,7 +347,11 @@
               {
                 "group": "Triggers",
                 "icon": "bolt",
-                "pages": ["workflows/response-completed", "workflows/webhook-trigger"]
+                "pages": [
+                  "workflows/response-completed",
+                  "workflows/webhook-trigger",
+                  "workflows/schedule-trigger"
+                ]
               },
               {
                 "group": "Logic",
@@ -352,7 +361,7 @@
               {
                 "group": "Actions",
                 "icon": "play",
-                "pages": ["workflows/send-email", "workflows/http-request"]
+                "pages": ["workflows/send-email", "workflows/http-request", "workflows/create-invite"]
               }
             ]
           },
@@ -417,7 +426,8 @@
                       "self-hosting/upgrade/versions/valkey-9",
                       "self-hosting/upgrade/versions/cube-memory",
                       "self-hosting/upgrade/versions/helm-bundled-database",
-                      "self-hosting/upgrade/versions/6.3-security-hardening"
+                      "self-hosting/upgrade/versions/6.3-security-hardening",
+                      "self-hosting/upgrade/versions/6.3-workflows"
                     ]
                   },
                   {
@@ -456,7 +466,8 @@
                       "self-hosting/upgrade/versions/session-cookie-writes",
                       "self-hosting/upgrade/versions/mcp-access",
                       "self-hosting/upgrade/versions/contact-directories",
-                      "self-hosting/upgrade/versions/dashboard-access-control"
+                      "self-hosting/upgrade/versions/dashboard-access-control",
+                      "self-hosting/upgrade/versions/brand-kits"
                     ]
                   }
                 ]
@@ -569,6 +580,8 @@
               "development/technical-handbook/mcp-survey-creation",
               "development/technical-handbook/mcp-survey-editing",
               "development/technical-handbook/mcp-creatives",
+              "development/technical-handbook/mcp-brand-kits",
+              "development/technical-handbook/mcp-survey-invites",
               "development/technical-handbook/mcp-workflows",
               "development/technical-handbook/mcp-responses",
               "development/technical-handbook/mcp-dashboards",
@@ -698,6 +711,10 @@
     ]
   },
   "redirects": [
+    {
+      "destination": "/docs/surveys/general-features/recoding",
+      "source": "/docs/surveys/analysis/question-codes"
+    },
     {
       "destination": "/docs/workflows/send-email#send-to-an-address-from-the-payload",
       "source": "/docs/workflows/email-payload-address"

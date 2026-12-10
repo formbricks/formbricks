@@ -18,17 +18,21 @@ get:
         format: cuid2
       description: Stable Knowledge Graph identity.
   responses:
-    '200':
+    "200":
       description: Read a Knowledge Graph succeeded
       headers:
         X-Request-Id:
           schema:
             type: string
           description: Request correlation ID
+          required: true
         Cache-Control:
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
+          required: true
       content:
         application/json:
           schema:
@@ -44,20 +48,20 @@ get:
               id: clgraph000000000000000001
               name: Customer context
               revision: 1
-              updatedAt: '2026-12-07T00:00:00.000Z'
+              updatedAt: "2026-12-07T00:00:00.000Z"
               isDefault: false
               document:
                 schemaVersion: 1
                 sections: []
-    '400':
+    "400":
       $ref: ../components/responses/V3BadRequest.yml
-    '401':
+    "401":
       $ref: ../components/responses/V3Unauthorized.yml
-    '403':
+    "403":
       $ref: ../components/responses/V3Forbidden.yml
-    '429':
+    "429":
       $ref: ../components/responses/V3TooManyRequests.yml
-    '500':
+    "500":
       $ref: ../components/responses/V3InternalServerError.yml
   security:
     - sessionAuth: []
@@ -91,20 +95,24 @@ patch:
         schema:
           $ref: ../components/schemas/KnowledgeGraphUpdateRequest.yml
         example:
-          expectedUpdatedAt: '2026-12-07T00:00:00.000Z'
+          expectedUpdatedAt: "2026-12-07T00:00:00.000Z"
           name: Updated context
   responses:
-    '200':
+    "200":
       description: Update a Knowledge Graph succeeded
       headers:
         X-Request-Id:
           schema:
             type: string
           description: Request correlation ID
+          required: true
         Cache-Control:
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
+          required: true
       content:
         application/json:
           schema:
@@ -120,24 +128,24 @@ patch:
               id: clgraph000000000000000001
               name: Customer context
               revision: 1
-              updatedAt: '2026-12-07T00:00:00.000Z'
+              updatedAt: "2026-12-07T00:00:00.000Z"
               isDefault: false
               document:
                 schemaVersion: 1
                 sections: []
-    '400':
+    "400":
       $ref: ../components/responses/V3BadRequest.yml
-    '401':
+    "401":
       $ref: ../components/responses/V3Unauthorized.yml
-    '403':
+    "403":
       $ref: ../components/responses/V3Forbidden.yml
-    '409':
+    "409":
       $ref: ../components/responses/V3KnowledgeGraphConflict.yml
-    '413':
+    "413":
       $ref: ../components/responses/V3KnowledgeGraphPayloadTooLarge.yml
-    '429':
+    "429":
       $ref: ../components/responses/V3TooManyRequests.yml
-    '500':
+    "500":
       $ref: ../components/responses/V3InternalServerError.yml
   security:
     - sessionAuth: []

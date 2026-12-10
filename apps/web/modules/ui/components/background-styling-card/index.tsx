@@ -7,11 +7,13 @@ import { useTranslation } from "react-i18next";
 import { TSurveyStyling } from "@formbricks/types/surveys/types";
 import { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { cn } from "@/lib/cn";
+import type { TBackgroundImageUpload } from "@/modules/survey/editor/components/image-survey-bg";
 import { SurveyBgSelectorTab } from "@/modules/ui/components/background-styling-card/survey-bg-selector-tab";
 import { Badge } from "@/modules/ui/components/badge";
 import { ColorPicker } from "@/modules/ui/components/color-picker";
 import { FormControl, FormDescription, FormField, FormItem, FormLabel } from "@/modules/ui/components/form";
 import { Slider } from "@/modules/ui/components/slider";
+import { useColorFieldAttention } from "@/modules/ui/components/styling-fields/color-field-attention";
 
 interface BackgroundStylingCardProps {
   open: boolean;
@@ -25,6 +27,10 @@ interface BackgroundStylingCardProps {
   isUnsplashConfigured: boolean;
   form: UseFormReturn<TWorkspaceStyling | TSurveyStyling>;
   isStorageConfigured: boolean;
+  /** Only the settings, open and without this card's header: a folding panel of its own holds them. */
+  embedded?: boolean;
+  /** Where an uploaded background goes instead of the workspace's storage (a brand kit's own uploads). */
+  imageUpload?: TBackgroundImageUpload;
 }
 
 export const BackgroundStylingCard = ({
@@ -38,12 +44,15 @@ export const BackgroundStylingCard = ({
   isUnsplashConfigured,
   form,
   isStorageConfigured = true,
+  embedded = false,
+  imageUpload,
 }: Readonly<BackgroundStylingCardProps>) => {
   const { t } = useTranslation();
+  const footerLinkAttention = useColorFieldAttention("footerLinkColor");
 
   return (
     <Collapsible.Root
-      open={open}
+      open={embedded || open}
       onOpenChange={(openState) => {
         if (disabled) return;
         setOpen(openState);
@@ -51,10 +60,12 @@ export const BackgroundStylingCard = ({
       className={cn(
         // No hover effect while disabled: the card cannot be opened.
         open || disabled ? "" : "hover:bg-slate-50",
-        "w-full space-y-2 rounded-lg border border-slate-300 bg-white"
+        "w-full space-y-2 rounded-lg border border-slate-300 bg-white",
+        embedded && "border-none bg-transparent [&>div>div]:px-0"
       )}>
       <Collapsible.CollapsibleTrigger
         asChild
+        hidden={embedded}
         disabled={disabled}
         data-testid="background-styling-card-trigger"
         className={cn(
@@ -89,7 +100,7 @@ export const BackgroundStylingCard = ({
         </div>
       </Collapsible.CollapsibleTrigger>
       <Collapsible.CollapsibleContent className="flex flex-col overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
-        <hr className="pt-1 text-slate-600" />
+        <hr className={cn("pt-1 text-slate-600", embedded && "hidden")} />
         <div className="flex flex-col gap-6 p-6 pt-2">
           <FormField
             control={form.control}
@@ -119,6 +130,7 @@ export const BackgroundStylingCard = ({
                     workspaceId={workspaceId}
                     isUnsplashConfigured={isUnsplashConfigured}
                     isStorageConfigured={isStorageConfigured}
+                    imageUpload={imageUpload}
                   />
                 </FormControl>
               </FormItem>
@@ -162,7 +174,7 @@ export const BackgroundStylingCard = ({
             control={form.control}
             name="footerLinkColor"
             render={({ field }) => (
-              <FormItem className="space-y-1">
+              <FormItem ref={footerLinkAttention.ref} className="space-y-1">
                 <FormLabel>{t("workspace.look.advanced_styling_field_link_color")}</FormLabel>
                 <FormDescription>
                   {t("workspace.look.advanced_styling_field_link_color_description")}
@@ -177,8 +189,12 @@ export const BackgroundStylingCard = ({
                     }}
                     containerClass="w-full"
                     placeholder={t("workspace.look.advanced_styling_field_link_color_placeholder")}
+                    hasWarning={footerLinkAttention.message !== undefined}
                   />
                 </FormControl>
+                {footerLinkAttention.message && (
+                  <p className="text-xs text-amber-700">{footerLinkAttention.message}</p>
+                )}
               </FormItem>
             )}
           />

@@ -1,6 +1,5 @@
 import "server-only";
 import { createAuthMiddleware } from "better-auth/api";
-import { PASSWORD_RESET_DISABLED } from "@/lib/constants";
 import { requireDeletionConfirmationBeforeHandler } from "@/modules/account/lib/better-auth-account-deletion";
 import { type AuthHookContext, ssoLicenseGateBeforeHandler } from "@/modules/ee/sso/lib/better-auth-hooks";
 import { runAfterAuthHooks } from "./after-auth-hooks";
@@ -9,6 +8,7 @@ import { passwordByteLimitBeforeHandler } from "./better-auth-password-bytes";
 import { requirePasswordResetEnabledBeforeHandler } from "./better-auth-password-reset-gate";
 import { signInBudgetBeforeHandler } from "./better-auth-sign-in-budget";
 import { trustDeviceBeforeHandler } from "./better-auth-trust-device-gate";
+import { twoFactorBeforeHandler } from "./better-auth-two-factor";
 import { healCredentialAccountIssuerBeforeHandler } from "./credential-issuer-heal";
 import { restrictDashboardViewerConsentBeforeHandler } from "./dashboard-viewer-oauth-consent";
 import { requireValidMcpGrantOnConsentBeforeHandler } from "./mcp-grant-consent";
@@ -40,7 +40,7 @@ export const runBeforeAuthHooks = async (ctx: AuthHookContext) => {
   await requireDeletionConfirmationBeforeHandler(ctx);
   // ENG-2105: reject password-reset requests at the native Better Auth layer when the operator
   // has disabled password resets (PASSWORD_RESET_DISABLED=1). See better-auth-password-reset-gate.ts.
-  await requirePasswordResetEnabledBeforeHandler(ctx, PASSWORD_RESET_DISABLED);
+  requirePasswordResetEnabledBeforeHandler(ctx);
   // ENG-2293: enforce the closed-sign-up policy on Better Auth's native /sign-up/email, which used
   // to be served beside the sign-up route and bypassed it entirely. The HTTP route is now closed
   // (`disabledPaths`, ENG-3988), so this guards in-process callers other than the action. Runs
@@ -69,6 +69,11 @@ export const runBeforeAuthHooks = async (ctx: AuthHookContext) => {
   // below (verify / sign-in vs consent). See better-auth-trust-device-gate.ts.
   const trustDevice = trustDeviceBeforeHandler(ctx);
   if (trustDevice) return trustDevice;
+  // ENG-1825, ENG-7599: on the 2FA verify paths, the refusal of HTTP checks that carry a session, then
+  // the code checks, after the trust-device gate. Nothing below matches those paths. See
+  // better-auth-two-factor.ts.
+  const verifyPatch = await twoFactorBeforeHandler(ctx);
+  if (verifyPatch) return verifyPatch;
   // GHSA-fvxx-76fc-893x: authorize, consent and continue read the session store, not the 5-minute cookie
   // cache, so a revoked session mints no authorization code. Ahead of the consent hooks below, which read
   // the session themselves. See oauth-grant-session-store.ts.

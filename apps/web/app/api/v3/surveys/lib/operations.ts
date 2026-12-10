@@ -4,6 +4,7 @@ import { z } from "zod";
 import { logger } from "@formbricks/logger";
 import { InvalidInputError } from "@formbricks/types/errors";
 import type { TSurvey as TInternalSurvey } from "@formbricks/types/surveys/types";
+import { brandKitNotUsableToProblem } from "@/app/api/v3/brand-kits/lib/problems";
 import { queueV3AuditLog, skipV3AuditLog } from "@/app/api/v3/lib/audit";
 import { getV3AuthorizationActor, requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
 import {
@@ -41,6 +42,7 @@ import type { V3WorkspaceContext } from "@/app/api/v3/lib/workspace-context";
 import { recordSurveyListPredicateMismatch } from "@/lib/authorization/metrics";
 import { filterReadableSurveyIds } from "@/lib/authorization/resource-list";
 import { capturePostHogEvent } from "@/lib/posthog";
+import { hasResponsesLockingDateFormats, patchSendsBlocks } from "@/lib/survey/date-format-lock";
 import { getSurveysWithCustomCssAndOwnerName } from "@/lib/survey/service";
 import {
   SurveyCreationVisibilityNotAllowedError,
@@ -83,6 +85,7 @@ import { type TV3SurveysListQueryParseResult, parseV3SurveysListQuery } from "..
 import {
   type TV3SurveyWritePrecondition,
   V3SurveyArchivedError,
+  V3SurveyBrandKitChangedError,
   V3SurveyStaleError,
   V3SurveyStoredDocumentError,
   assertV3SurveyPrecondition,
@@ -559,6 +562,11 @@ export function mapV3SurveyCreateError(
     instance,
   }: { log: ReturnType<typeof logger.withContext>; requestId: string; instance: string }
 ): Response {
+  const kitProblem = brandKitNotUsableToProblem(err, requestId, instance);
+  if (kitProblem) {
+    log.warn({ statusCode: kitProblem.status }, "Survey brand kit not usable in the workspace");
+    return kitProblem;
+  }
   const customCssProblem = mapV3CustomCssError(err, { requestId, instance });
   if (customCssProblem) {
     log.warn(
@@ -1043,6 +1051,11 @@ export function mapV3SurveyPatchError(
     workspaceId: string | undefined;
   }
 ): Response {
+  const kitProblem = brandKitNotUsableToProblem(err, requestId, instance);
+  if (kitProblem) {
+    log.warn({ statusCode: kitProblem.status, workspaceId }, "Survey brand kit not usable in the workspace");
+    return kitProblem;
+  }
   const customCssProblem = mapV3CustomCssError(err, { requestId, instance });
   if (customCssProblem) {
     log.warn(
@@ -1104,6 +1117,11 @@ export function mapV3SurveyPatchError(
 
   if (err instanceof V3SurveyTargetingChangedError) {
     log.warn({ statusCode: 409, workspaceId }, "Survey targeting changed while the request was in flight");
+    return problemConflict(requestId, err.message, instance);
+  }
+
+  if (err instanceof V3SurveyBrandKitChangedError) {
+    log.warn({ statusCode: 409, workspaceId }, "Survey brand kit changed while the request was in flight");
     return problemConflict(requestId, err.message, instance);
   }
 
@@ -1410,6 +1428,7 @@ async function runV3SurveyDocumentMutation({
       visibleSurveyWhere: buildVisibleSurveyWhere(visibility.actorContext),
       report,
       customCssPrincipal: getV3CustomCssPrincipal(authentication),
+      actor: getV3AuthorizationActor(authentication) ?? undefined,
     });
     // Visibility is unchanged by a document write (it is never writable through one), so the
     // request's context still describes the updated survey.
@@ -1566,7 +1585,7 @@ export async function editV3SurveyBlocksResponse({
     });
   }
 
-  const { ops, expectedUpdatedAt } = parsed.data;
+  const { ops, expectedUpdatedAt, unlockedOptionTexts } = parsed.data;
 
   return runV3SurveyDocumentMutation({
     ...params,
@@ -1591,7 +1610,7 @@ export async function editV3SurveyBlocksResponse({
 
       return {
         ok: true,
-        input: { blocks: result.blocks },
+        input: { blocks: result.blocks, ...(unlockedOptionTexts ? { unlockedOptionTexts } : {}) },
         logFields: { ...result.summary, blockCount: result.blocks.length },
         remapInvalidParam: (param) => remapBlockInvalidParamPath(param, result.blockPathByIndex),
       };
@@ -1805,6 +1824,8 @@ export async function validateV3Survey({
         resolved.ok
           ? prepareV3SurveyPatchInput(survey, resolved.input, {
               reportedVisibility: serializeV3SurveyVisibilityFields(survey, visibility.ownerName, visibility),
+              hasResponses:
+                patchSendsBlocks(resolved.input) && (await hasResponsesLockingDateFormats(survey)),
             })
           : { ok: false, validation: { valid: false, invalidParams: resolved.invalidParams } },
         previewPayloadCustomCss(validationBody.data)

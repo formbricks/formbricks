@@ -45,4 +45,12 @@ export const ADOPTED_OPERATIONS: Readonly<Record<string, readonly string[]>> = {
     "updateResponseV3",
     "deleteResponseV3",
   ],
+  "V3 Survey Invites": [
+    "getSurveyInvitesV3",
+    "createSurveyInvitesV3",
+    "getSurveyInviteV3",
+    "updateSurveyInviteV3",
+    "deleteSurveyInviteV3",
+    "revokeSurveyInviteV3",
+  ],
 };

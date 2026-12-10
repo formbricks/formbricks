@@ -63,7 +63,7 @@ describe("v3 response contract", () => {
     expect(fieldIds).toEqual([...V3_ADDRESS_FIELD_IDS, ...V3_CONTACT_INFO_FIELD_IDS]);
   });
 
-  test("the two views differ by exactly the four fields the detail read adds", () => {
+  test("the two views differ by exactly the five fields the detail read adds", () => {
     const list = new Set(Object.keys(ZV3ResponseListItem.shape));
     const detail = new Set(Object.keys(ZV3ResponseResource.shape));
 
@@ -71,6 +71,8 @@ describe("v3 response contract", () => {
       "contact",
       "data",
       "displayId",
+      // ADR 0079: the survey invite the response came from, on the detail read only.
+      "inviteId",
       "singleUseId",
     ]);
     expect([...list].filter((key) => !detail.has(key))).toEqual([]);

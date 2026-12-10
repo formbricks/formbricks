@@ -2,7 +2,11 @@
 
 import { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import { TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import {
+  type TSurveyDateElement,
+  TSurveyElement,
+  TSurveyElementTypeEnum,
+} from "@formbricks/types/surveys/elements";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
 import {
   ColorCodingToggle,
@@ -21,6 +25,8 @@ interface ElementSettingsProps {
   /** Only the file upload question reads these: its size limit depends on the plan. */
   workspace?: TWorkspaceWithoutCustomCss;
   isFormbricksCloud?: boolean;
+  /** The date question's order can no longer change: the survey has responses (ENG-3944). */
+  isDateFormatLocked?: boolean;
 }
 
 const OptionOrder = ({
@@ -87,6 +93,76 @@ const getShuffleOptionsTypes = (element: TSurveyElement, t: TFunction) => {
 };
 
 /**
+ * Display type (Calendar / Dropdowns) of a date question and, for Dropdowns, the order of the Day,
+ * Month and Year selects, which is the question's stored `format`. The order locks once the survey
+ * has responses, because answers from before ISO dates are read back by `format`.
+ */
+const DateDisplaySettings = ({
+  element,
+  elementIdx,
+  updateElement,
+  isFormatLocked,
+}: Readonly<{
+  element: TSurveyDateElement;
+  elementIdx: number;
+  updateElement: ElementSettingsProps["updateElement"];
+  isFormatLocked: boolean;
+}>) => {
+  const { t } = useTranslation();
+  const displayType = element.displayType ?? "calendar";
+  const displayTypeLabelId = `${element.id}-date-display-type`;
+  const orderLabelId = `${element.id}-date-order`;
+
+  const orderOptions: { value: TSurveyDateElement["format"]; label: string }[] = [
+    { value: "M-d-y", label: t("workspace.surveys.edit.month_day_year") },
+    { value: "d-M-y", label: t("workspace.surveys.edit.day_month_year") },
+    { value: "y-M-d", label: t("workspace.surveys.edit.year_month_day") },
+  ];
+
+  return (
+    <>
+      <div>
+        <Label id={displayTypeLabelId}>{t("workspace.surveys.edit.display_type")}</Label>
+        <div className="mt-2">
+          <OptionsSwitch
+            aria-labelledby={displayTypeLabelId}
+            options={[
+              { value: "calendar", label: t("workspace.surveys.edit.calendar") },
+              { value: "dropdowns", label: t("workspace.surveys.edit.dropdowns") },
+            ]}
+            currentOption={displayType}
+            handleOptionChange={(value: string) => updateElement(elementIdx, { displayType: value })}
+          />
+        </div>
+      </div>
+      {displayType === "dropdowns" && (
+        <div>
+          <Label id={orderLabelId}>{t("workspace.surveys.edit.date_order")}</Label>
+          <div className="mt-2">
+            <OptionsSwitch
+              aria-labelledby={orderLabelId}
+              options={orderOptions.map((option) => ({
+                ...option,
+                disabled: isFormatLocked && option.value !== element.format,
+              }))}
+              currentOption={element.format}
+              handleOptionChange={(value: string) => {
+                if (!isFormatLocked) updateElement(elementIdx, { format: value });
+              }}
+            />
+          </div>
+          {isFormatLocked && (
+            <p className="mt-2 text-xs text-slate-500">
+              {t("workspace.surveys.edit.date_order_locked_with_responses")}
+            </p>
+          )}
+        </div>
+      )}
+    </>
+  );
+};
+
+/**
  * The question settings that used to sit at the bottom of each question form: option order, display
  * options and validation rules. They are the first part of a question's Settings tab; the Recode
  * section follows.
@@ -97,6 +173,7 @@ export const ElementSettings = ({
   updateElement,
   workspace,
   isFormbricksCloud = false,
+  isDateFormatLocked = false,
 }: Readonly<ElementSettingsProps>) => {
   const { t } = useTranslation();
 
@@ -210,8 +287,24 @@ export const ElementSettings = ({
         />
       );
 
-    case TSurveyElementTypeEnum.ContactInfo:
     case TSurveyElementTypeEnum.Date:
+      return (
+        <div className="flex flex-col gap-4">
+          <DateDisplaySettings
+            element={element}
+            elementIdx={elementIdx}
+            updateElement={updateElement}
+            isFormatLocked={isDateFormatLocked}
+          />
+          <ValidationRulesEditor
+            elementType={element.type}
+            validation={element.validation}
+            onUpdateValidation={updateValidation}
+          />
+        </div>
+      );
+
+    case TSurveyElementTypeEnum.ContactInfo:
       return (
         <ValidationRulesEditor
           elementType={element.type}

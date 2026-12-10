@@ -1,14 +1,11 @@
 import type { TFunction } from "i18next";
 import type { TEmbeddedDataType } from "@formbricks/types/embedded-data";
-import {
-  RESERVED_FIELD_CATALOG,
-  getSurveyEmbeddedFields,
-  listMidSurveyReservedEntries,
-} from "@formbricks/types/embedded-data-resolver";
+import { getSurveyEmbeddedFields } from "@formbricks/types/embedded-data-resolver";
 import { type TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TSurvey, TSurveyRecallItem } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import {
+  type TWorkflowCreateInviteOutput,
   type TWorkflowDefinition,
   type TWorkflowEmailRecipient,
   type TWorkflowSampleVariables,
@@ -16,9 +13,12 @@ import {
   type TWorkflowStepNodeOfType,
   type TWorkflowStepType,
   type TWorkflowWebhookTriggerNode,
+  WORKFLOW_CREATE_INVITE_OUTPUTS,
   WORKFLOW_LIMITS,
+  WORKFLOW_RESPONSE_LINK_PATH,
   WORKFLOW_TRIGGERS,
   detectWebhookVariables,
+  getWorkflowInviteLinkStepId,
   getWorkflowStepType,
   isResponseCompletedTrigger,
   isVariableEmailRecipient,
@@ -26,6 +26,15 @@ import {
 } from "@formbricks/workflows";
 import { getLocalizedValue } from "@/lib/i18n/utils";
 import { extractCompleteRecallIds, replaceRecallInfoWithUnderline } from "@/lib/utils/recall";
+import {
+  getWorkflowSurveyDeclaredKeys,
+  getWorkflowSurveyInfoExample,
+  listWorkflowSurveyInfo,
+} from "@/modules/ee/workflows/lib/response-variables";
+import {
+  formatStepOutputChipLabel,
+  getCreateInviteOutputLabel,
+} from "@/modules/ee/workflows/lib/step-output-labels";
 import { getVariableDisplayName } from "@/modules/ee/workflows/lib/variable-name";
 import { getReservedFieldLabel } from "@/modules/embedded-data/lib/field-display";
 import { isRecallExcludedElementType } from "@/modules/survey/components/element-form-input/utils";
@@ -48,6 +57,11 @@ export interface TWorkflowVariableOption {
   path: string;
   /** What the picker and the chip show, e.g. `customer.id` or a question's headline. */
   label: string;
+  /**
+   * Step outputs only: what the chip shows, the label and the step's name (`link · Invite the
+   * customer`), since the chip has no group heading to say which step it reads.
+   */
+  chipLabel?: string;
   typeHint: TWorkflowVariableTypeHint;
   /**
    * False for a payload or step-output list: shown so the author sees why it is missing, but it
@@ -66,6 +80,11 @@ export interface TWorkflowVariableOption {
   section?: TWorkflowResponseSection;
   /** A survey question's code (or id), which a canvas chip shows, as in the survey flow editor. */
   code?: string;
+  /**
+   * Survey info only: an example value in the form a run reads it, shown under the picker with the
+   * highlighted Variable's path.
+   */
+  example?: string;
 }
 
 /** The survey editor's field groups, in its order. */
@@ -102,10 +121,35 @@ export interface TWorkflowResponseVariableGroup {
   options: TWorkflowVariableOption[];
 }
 
+/** A Schedule run's own Variables (ADR 0086): the firing's scheduled time and date. */
+export interface TWorkflowScheduleVariableGroup {
+  kind: "schedule";
+  options: TWorkflowVariableOption[];
+}
+
 export type TWorkflowVariableGroup =
   | TWorkflowPayloadVariableGroup
   | TWorkflowStepVariableGroup
-  | TWorkflowResponseVariableGroup;
+  | TWorkflowResponseVariableGroup
+  | TWorkflowScheduleVariableGroup;
+
+/** `schedule.scheduledAt` and `schedule.date`, with the form a run reads them in as the example. */
+const getScheduleOptions = (t: TFunction | undefined): TWorkflowVariableOption[] => [
+  {
+    path: "schedule.scheduledAt",
+    label: t ? t("workspace.workflows.run_scheduled_time") : "scheduledAt",
+    typeHint: "text",
+    isPickable: true,
+    example: "2026-12-07T09:00:00+01:00",
+  },
+  {
+    path: "schedule.date",
+    label: t ? t("workspace.workflows.run_scheduled_date") : "date",
+    typeHint: "text",
+    isPickable: true,
+    example: "2026-12-07",
+  },
+];
 
 /** What a step-type provider may read besides the node, filled in by the editor. */
 export interface TWorkflowStepVariableContext {
@@ -114,6 +158,8 @@ export interface TWorkflowStepVariableContext {
    * step type whose output shape is only known from an example.
    */
   stepSamples: Readonly<Record<string, Record<string, unknown>>>;
+  /** For outputs with a translated name (Create invite's); without it they read by their key. */
+  t?: TFunction;
 }
 
 /** Lists the `steps.<id>.…` Variables a step of one type gives the steps after it. */
@@ -149,6 +195,37 @@ const getHttpRequestVariables: TWorkflowStepVariableProvider<"http_request">["ge
   return getStepOutputOptionsFromSample(node.id, { status: sample.status, body: sample.body });
 };
 
+const CREATE_INVITE_TYPE_HINTS: Record<TWorkflowCreateInviteOutput, TWorkflowVariableTypeHint> = {
+  surveyInviteLink: "text",
+  surveyInviteId: "text",
+  contactId: "text",
+  contactEmail: "text",
+  isNewInvite: "boolean",
+};
+
+/** The outputs about the invite's contact: always empty when the step names no contact. */
+const CONTACT_OUTPUTS: ReadonlySet<TWorkflowCreateInviteOutput> = new Set(["contactId", "contactEmail"]);
+
+/**
+ * A Create survey invite step's outputs as `steps.<id>.<output>` Variables, named Survey invite link,
+ * Survey invite ID, Formbricks Contact ID, Contact email and New invite (by their key without `t`). The
+ * contact's ID and email only when the step names a contact: without one they are always empty. The
+ * picker, the Send to field (the email is how a Schedule run reaches the contact) and the panel's
+ * Variables card list them.
+ */
+export const getCreateInviteVariables = (
+  node: Pick<TWorkflowStepNodeOfType<"create_invite">, "id" | "config">,
+  t?: TFunction
+): TWorkflowVariableOption[] =>
+  WORKFLOW_CREATE_INVITE_OUTPUTS.filter(
+    (output) => !CONTACT_OUTPUTS.has(output) || node.config.contact !== null
+  ).map((output) => ({
+    path: `steps.${node.id}.${output}`,
+    label: t ? getCreateInviteOutputLabel(output, t) : output,
+    typeHint: CREATE_INVITE_TYPE_HINTS[output],
+    isPickable: true,
+  }));
+
 /**
  * One provider per step type, so a new step type fails to compile until it says what later steps
  * can read from it. Send email's output (`messageId`, `provider`) and If/else's branch are
@@ -163,6 +240,11 @@ export const WORKFLOW_STEP_VARIABLE_PROVIDERS: TWorkflowStepVariableProviders = 
   http_request: {
     getTypeLabel: (t) => t("workspace.workflows.http_request"),
     getVariables: getHttpRequestVariables,
+  },
+  // "Create survey invite · <step name>": its four outputs (ADR 0080), Formbricks Contact ID only with a contact.
+  create_invite: {
+    getTypeLabel: (t) => t("workspace.workflows.create_invite"),
+    getVariables: (node, { t }) => getCreateInviteVariables(node, t),
   },
 };
 
@@ -179,6 +261,8 @@ export interface TBuildWorkflowVariableGroupsInput {
   stepContext?: TWorkflowStepVariableContext;
   /** For the built-in (Survey info) fields' labels; without it they read by their key. */
   t?: TFunction;
+  /** The organization has the contacts licence: Survey info then lists the contact's ID (ADR 0076). */
+  isContactsEnabled?: boolean;
 }
 
 const SAMPLE_VALUE_TYPE_HINTS = {
@@ -257,12 +341,19 @@ const getStepGroups = (
   definition: TWorkflowDefinition,
   nodeId: string,
   providers: TWorkflowStepVariableProviders,
-  context: TWorkflowStepVariableContext
+  context: TWorkflowStepVariableContext,
+  t: TFunction | undefined
 ): TWorkflowStepVariableGroup[] =>
   getEarlierWorkflowSteps(definition, nodeId).flatMap((step) => {
     const stepType = getWorkflowStepType(step);
     const provider = providers[stepType] as TWorkflowStepVariableProvider<TWorkflowStepType>;
-    const options = provider.getVariables(step, context);
+    // The step's name as its canvas card shows it: its own, else its type's.
+    const stepName = step.label ?? (t ? provider.getTypeLabel(t) : null);
+    const options = provider
+      .getVariables(step, { ...context, t })
+      .map((option) =>
+        stepName ? { ...option, chipLabel: formatStepOutputChipLabel(option.label, stepName) } : option
+      );
     if (options.length === 0) return [];
     return [{ kind: "step" as const, stepId: step.id, stepType, stepLabel: step.label ?? null, options }];
   });
@@ -294,11 +385,15 @@ const getElementTypeHint = (element: TSurveyElement): TWorkflowVariableTypeHint 
 /**
  * The survey's fields as the survey editor's field pickers list them (toSentenceFieldGroups):
  * Questions ("q1 · text", type icon), Hidden fields (links, URL parameters, the SDK) and Embedded Data
- * (computed by Set value rules) with their data type icon, then Survey info, the built-in fields
- * Formbricks captures itself (URL, language, device, …) that a survey's own field doesn't shadow. A
- * run reads all of them under `response.<id>` (createInitialRunContext).
+ * (computed by Set value rules) with their data type icon, then Survey info, the built-in values
+ * (the response's ID and link, timings, URL, device, …) that a survey's own field doesn't shadow, in
+ * their fixed order (ADR 0089). A run reads all of them under `response.<id>` (createInitialRunContext).
  */
-const getResponseOptions = (survey: TSurvey, t?: TFunction): TWorkflowVariableOption[] => {
+const getResponseOptions = (
+  survey: TSurvey,
+  t?: TFunction,
+  isContactsEnabled = false
+): TWorkflowVariableOption[] => {
   const questions = getElementsFromBlocks(survey.blocks)
     .filter((element) => !isRecallExcludedElementType(element))
     .map(
@@ -327,19 +422,20 @@ const getResponseOptions = (survey: TSurvey, t?: TFunction): TWorkflowVariableOp
       section: field.source === "ingested" ? "hiddenFields" : "embeddedData",
     })
   );
-  const declaredKeys = [
-    ...getElementsFromBlocks(survey.blocks).map((element) => element.id),
-    ...getSurveyEmbeddedFields(survey).map(({ link }) => link.storageKey),
-  ];
-  const surveyInfo = listMidSurveyReservedEntries(RESERVED_FIELD_CATALOG, declaredKeys).map(
-    (entry): TWorkflowVariableOption => ({
-      path: `response.${entry.name}`,
-      label: t ? getReservedFieldLabel(entry.name, t) : entry.name,
-      typeHint: EMBEDDED_DATA_TYPE_HINTS[entry.dataType],
-      isPickable: true,
-      iconKey: `reserved:${entry.name}`,
-      section: "surveyInfo",
-    })
+  const declaredKeys = getWorkflowSurveyDeclaredKeys(survey);
+  const surveyInfo = listWorkflowSurveyInfo({ declaredKeys, isContactsEnabled }).map(
+    (entry): TWorkflowVariableOption => {
+      const example = getWorkflowSurveyInfoExample(entry.name);
+      return {
+        path: `response.${entry.name}`,
+        label: t ? getReservedFieldLabel(entry.name, t) : entry.name,
+        typeHint: EMBEDDED_DATA_TYPE_HINTS[entry.dataType],
+        isPickable: true,
+        iconKey: `reserved:${entry.name}`,
+        section: "surveyInfo",
+        ...(example === undefined ? {} : { example }),
+      };
+    }
   );
   return [...questions, ...embedded, ...surveyInfo];
 };
@@ -347,9 +443,14 @@ const getResponseOptions = (survey: TSurvey, t?: TFunction): TWorkflowVariableOp
 /** A survey's `response.<id>` Variables by path, with their labels, for anywhere they show as text. */
 export const getSurveyVariableLabels = (
   survey: TSurvey | null | undefined,
-  t?: TFunction
+  t?: TFunction,
+  isContactsEnabled = false
 ): Map<string, string> =>
-  new Map(survey ? getResponseOptions(survey, t).map((option) => [option.path, option.label] as const) : []);
+  new Map(
+    survey
+      ? getResponseOptions(survey, t, isContactsEnabled).map((option) => [option.path, option.label] as const)
+      : []
+  );
 
 /**
  * How a survey's `response.<id>` Variables draw as chips in canvas summaries, as the survey flow
@@ -358,11 +459,12 @@ export const getSurveyVariableLabels = (
  */
 export const getSurveyVariableRefs = (
   survey: TSurvey | null | undefined,
-  t?: TFunction
+  t?: TFunction,
+  isContactsEnabled = false
 ): Map<string, TReferenceChip> =>
   new Map(
     survey
-      ? getResponseOptions(survey, t).map((option): [string, TReferenceChip] => {
+      ? getResponseOptions(survey, t, isContactsEnabled).map((option): [string, TReferenceChip] => {
           switch (option.section) {
             case "questions":
               return [
@@ -388,11 +490,18 @@ const isWebhookTrigger = (
   trigger: TWorkflowDefinition["trigger"] | undefined
 ): trigger is TWorkflowWebhookTriggerNode => trigger?.triggerType === WORKFLOW_TRIGGERS.WEBHOOK;
 
+/**
+ * A Webhook or Schedule trigger: its runs have no survey and no response, so a Send email goes to team
+ * members or to an address in a Variable, and its body inserts Variables.
+ */
+export const isTriggerWithoutSurvey = (trigger: TWorkflowDefinition["trigger"] | undefined): boolean =>
+  trigger?.triggerType === WORKFLOW_TRIGGERS.WEBHOOK || trigger?.triggerType === WORKFLOW_TRIGGERS.SCHEDULE;
+
 const EMPTY_STEP_CONTEXT: TWorkflowStepVariableContext = { stepSamples: {} };
 
 /**
- * The picker's groups for a field of `nodeId`, in order: Payload (Webhook trigger), one group per
- * earlier step that gives Variables, Response (Response completed trigger).
+ * The picker's groups for a field of `nodeId`, in order: Payload (Webhook trigger) or Schedule trigger,
+ * one group per earlier step that gives Variables, Response (Response completed trigger).
  */
 export const buildWorkflowVariableGroups = ({
   definition,
@@ -402,6 +511,7 @@ export const buildWorkflowVariableGroups = ({
   stepProviders = WORKFLOW_STEP_VARIABLE_PROVIDERS,
   stepContext = EMPTY_STEP_CONTEXT,
   t,
+  isContactsEnabled = false,
 }: TBuildWorkflowVariableGroupsInput): TWorkflowVariableGroup[] => {
   const groups: TWorkflowVariableGroup[] = [];
 
@@ -414,13 +524,17 @@ export const buildWorkflowVariableGroups = ({
     });
   }
 
+  if (definition?.trigger?.triggerType === WORKFLOW_TRIGGERS.SCHEDULE) {
+    groups.push({ kind: "schedule", options: getScheduleOptions(t) });
+  }
+
   if (definition) {
-    groups.push(...getStepGroups(definition, nodeId, stepProviders, stepContext));
+    groups.push(...getStepGroups(definition, nodeId, stepProviders, stepContext, t));
   }
 
   if (isResponseCompletedTrigger(definition?.trigger) && survey) {
     // One group per survey editor field group, in its order; an empty one is left out.
-    const options = getResponseOptions(survey, t);
+    const options = getResponseOptions(survey, t, isContactsEnabled);
     for (const section of WORKFLOW_RESPONSE_SECTIONS) {
       const sectionOptions = options.filter((option) => option.section === section);
       if (sectionOptions.length > 0) groups.push({ kind: "response", section, options: sectionOptions });
@@ -430,12 +544,31 @@ export const buildWorkflowVariableGroups = ({
   return groups;
 };
 
-/** A Variable's label from the groups; undefined for a path they don't offer. */
+/** What a Variable's chip shows: a step output also names its step (`chipLabel`). */
+export const getWorkflowVariableChipLabel = (option: TWorkflowVariableOption): string =>
+  option.chipLabel ?? option.label;
+
+/** A Variable's chip label from the groups; undefined for a path they don't offer. */
 export const getWorkflowVariableLabel = (
   groups: readonly TWorkflowVariableGroup[],
   path: string
-): string | undefined =>
-  groups.flatMap((group) => group.options).find((option) => option.path === path)?.label;
+): string | undefined => {
+  const option = groups.flatMap((group) => group.options).find((candidate) => candidate.path === path);
+  return option && getWorkflowVariableChipLabel(option);
+};
+
+/**
+ * What a fixed email's body may insert (ADR 0082): the link of each earlier Create invite step, and
+ * nothing else. The picker says why (`variable_picker_invite_links_only`).
+ */
+export const getInviteLinkVariableGroups = (
+  groups: readonly TWorkflowVariableGroup[]
+): TWorkflowVariableGroup[] =>
+  groups.flatMap((group) => {
+    if (group.kind !== "step" || group.stepType !== "create_invite") return [];
+    const options = group.options.filter((option) => getWorkflowInviteLinkStepId(option.path) !== null);
+    return options.length > 0 ? [{ ...group, options }] : [];
+  });
 
 /**
  * Adds Variable chips to another recall source, keeping its items and picker: a Response completed
@@ -449,24 +582,74 @@ export const withWorkflowVariableItems = (
   getRecallItems: (text) => [...source.getRecallItems(text), ...getWorkflowVariableRecallItems(text, groups)],
   getRecallItemLabel: (id) => source.getRecallItemLabel(id) ?? getWorkflowVariableLabel(groups, id),
   renderPicker: source.renderPicker,
+  // Workflows only: a run fills in nothing for a missing value, so no fallback is required.
+  isFallbackOptional: true,
 });
 
 /**
+ * The trigger's own Variables, no step's output (ADR 0082): what the link parameters of a Create invite
+ * step take when its link goes into a fixed email. Every group but a step's is the trigger's.
+ */
+export const getTriggerOwnVariableGroups = (
+  groups: readonly TWorkflowVariableGroup[]
+): TWorkflowVariableGroup[] => groups.filter((group) => group.kind !== "step");
+
+/** A step group's heading, e.g. "Create invite · Invite the customer", or the type alone without a name. */
+export const getWorkflowStepGroupLabel = (
+  group: Pick<TWorkflowStepVariableGroup, "stepType" | "stepLabel">,
+  t: TFunction
+): string => {
+  const typeLabel = WORKFLOW_STEP_VARIABLE_PROVIDERS[group.stepType].getTypeLabel(t);
+  return group.stepLabel ? `${typeLabel} · ${group.stepLabel}` : typeLabel;
+};
+
+/** A Variable as the @ picker writes it into a text (ADR 0045): `#recall:<path>/fallback:#`. */
+export const toWorkflowVariableToken = (path: string): string => `#recall:${path}/fallback:#`;
+
+/**
+ * The targets the email body's link button offers besides a web address (ADR 0082): each earlier
+ * Create invite step's link, "Create invite · <step name> · Link". The target is the bare Variable.
+ */
+export const getWorkflowInviteLinkTargets = (
+  groups: readonly TWorkflowVariableGroup[],
+  t: TFunction,
+  { withResponseLink = false }: Readonly<{ withResponseLink?: boolean }> = {}
+): { url: string; label: string }[] => {
+  const inviteLinks = getInviteLinkVariableGroups(groups).flatMap((group) => {
+    if (group.kind !== "step") return [];
+    const groupLabel = getWorkflowStepGroupLabel(group, t);
+    return group.options.map((option) => ({
+      url: toWorkflowVariableToken(option.path),
+      label: `${groupLabel} · ${t("workspace.workflows.create_invite_output_link")}`,
+    }));
+  });
+  if (!withResponseLink) return inviteLinks;
+  // The response's link in the app, which the server builds (ADR 0089): offered where the run has one.
+  const responseLink = groups
+    .flatMap((group) => (group.kind === "response" ? group.options : []))
+    .find((option) => option.path === WORKFLOW_RESPONSE_LINK_PATH);
+  return responseLink
+    ? [...inviteLinks, { url: toWorkflowVariableToken(responseLink.path), label: responseLink.label }]
+    : inviteLinks;
+};
+
+/**
  * Which `@` picker a Send email body gets:
- * - `none` when a Variable chooses the recipient: the caller then picks who gets the email, so its
- *   content must be fixed and takes no recall at all (ENG-7169, checked on Enable); also before
- *   there is a trigger.
- * - `survey` for a Response completed trigger: the recall picker it has always had, which also
- *   offers Embedded Data and auto-captured fields a `response.` path can't reach.
- * - `variables` for a Webhook trigger: the Variable picker.
+ * - `inviteLinks` when a Variable chooses the recipient: the caller then picks who gets the email, so
+ *   its content must be fixed, and its body inserts Create invite links and nothing else (ENG-7169,
+ *   ADR 0082, checked on Enable);
+ * - `none` before there is a trigger.
+ * - `survey` for a Response completed trigger: the recall picker it has always had (answers,
+ *   Embedded Data, auto-captured fields), with the earlier steps' outputs added as groups.
+ * - `variables` for a Webhook or Schedule trigger: the Variable picker.
  */
 export const getSendEmailBodyRecall = (
   trigger: TWorkflowDefinition["trigger"] | undefined,
   to: TWorkflowEmailRecipient
-): "none" | "survey" | "variables" => {
-  if (isVariableEmailRecipient(to)) return "none";
+): "none" | "inviteLinks" | "survey" | "variables" => {
+  if (isVariableEmailRecipient(to)) return "inviteLinks";
   if (isResponseCompletedTrigger(trigger)) return "survey";
-  if (isWebhookTrigger(trigger)) return "variables";
+  if (isTriggerWithoutSurvey(trigger)) return "variables";
   return "none";
 };
 
@@ -512,6 +695,22 @@ export const filterWorkflowVariableGroups = (
 };
 
 /**
+ * The row the line under the picker describes: the one the author points at or moved to with the
+ * arrow keys while it is still listed, else the first row that can be picked.
+ */
+export const getHighlightedWorkflowVariable = (
+  list: TWorkflowVariableList,
+  activePath: string | null
+): TWorkflowVariableListOption | null => {
+  const options = list.groups.flatMap((group) => group.options);
+  return (
+    options.find((option) => option.path === activePath) ??
+    options.find((option) => option.isPickable) ??
+    null
+  );
+};
+
+/**
  * The recall items for the Variable tokens complete in a text, so the editor shows them as chips.
  * A path the picker no longer offers (the sample changed, a step went away) still gets a chip named
  * after its path: the token stays in the text, and an editor that can't label a token drops it.
@@ -523,7 +722,9 @@ export const getWorkflowVariableRecallItems = (
 ): TSurveyRecallItem[] => {
   if (!text.includes("#recall:")) return [];
   const labels = new Map(
-    groups.flatMap((group) => group.options.map((option) => [option.path, option.label] as const))
+    groups.flatMap((group) =>
+      group.options.map((option) => [option.path, getWorkflowVariableChipLabel(option)] as const)
+    )
   );
   return extractCompleteRecallIds(text)
     .filter((id) => isWorkflowVariablePath(id))

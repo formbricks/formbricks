@@ -304,9 +304,16 @@ export const ZSurveySlug = z
 
 export type TSurveySlug = z.infer<typeof ZSurveySlug>;
 
+/** Read nowhere since per-survey styling replaced them (ENG-7488); a later release removes them. */
+const deprecatedWorkspaceOverwrite = {
+  deprecated: true,
+  description:
+    "Deprecated: no survey reads it; use the survey's styling or its brand kit. Still accepted and stored; a later release removes it.",
+};
+
 export const ZSurveyWorkspaceOverwrites = z.object({
-  brandColor: ZColor.nullish(),
-  highlightBorderColor: ZColor.nullish(),
+  brandColor: ZColor.nullish().meta(deprecatedWorkspaceOverwrite),
+  highlightBorderColor: ZColor.nullish().meta(deprecatedWorkspaceOverwrite),
   placement: ZPlacement.nullish(),
   clickOutsideClose: z.boolean().nullish(),
   overlay: ZOverlay.nullish(),
@@ -1009,6 +1016,10 @@ export const ZSurveyBase = z.object({
   visibilityProjectedVersion: z.number().int(),
   visibilityChangedAt: z.date().nullable(),
   visibilityChangedById: z.string().nullable(),
+  // ADR-0067: the survey's brand kit. Optional because surveys built in memory (templates, previews) have
+  // none yet; the database gives every stored survey one. A save that changes it checks the kit can be
+  // used in the survey's workspace (ADR-0068); a create never sets it (the workspace default applies).
+  brandKitId: z.cuid2().optional(),
   status: ZSurveyStatus,
   displayOption: ZSurveyDisplayOption,
   autoClose: z.number().nullable(),
@@ -4518,6 +4529,8 @@ export const ZSurveyCreateInput = makeSchemaOptional(ZSurveyBase)
     // ENG-2949: custom CSS is stripped from generic create payloads. Only callers that ran the shared
     // custom CSS save service may set it, through `createSurvey`'s options.
     customCss: true,
+    // ADR-0068: a new survey takes its workspace's default kit; choosing another is a checked save.
+    brandKitId: true,
   })
   .extend({
     name: z.string(), // Keep name required
@@ -4579,6 +4592,8 @@ export const ZSurveyCreateInputWithWorkspaceId = makeSchemaOptional(ZSurveyBase)
     // ENG-2949: custom CSS is stripped from generic create payloads. Only callers that ran the shared
     // custom CSS save service may set it, through `createSurvey`'s options.
     customCss: true,
+    // ADR-0068: a new survey takes its workspace's default kit; choosing another is a checked save.
+    brandKitId: true,
   })
   .extend({
     name: z.string(), // Keep name required
@@ -4658,6 +4673,13 @@ export const ZSurveyElementSummaryOpenText = z.object({
 export type TSurveyElementSummaryOpenText = z.infer<typeof ZSurveyElementSummaryOpenText>;
 
 /**
+ * ADR 0069: how many answers (values, ranked entries or matrix cells) match no option of a question
+ * that has no Other option, so the summary can say they exist and point to the export. Left out when
+ * there are none. They still count towards the totals and percentages.
+ */
+const ZSummaryUnmappedCount = z.number().int().positive().optional();
+
+/**
  * Option bases (ENG-6937). `shownCount`: how many of the respondents in the element's base were shown
  * the option (or matrix row), set only when that is fewer than all of them; percentages are over it.
  * `hidden`: the option is Hidden (retired on a live survey) and stays in results labelled so.
@@ -4675,6 +4697,7 @@ export const ZSurveyElementSummaryMultipleChoice = z.object({
   element: ZSurveyMultipleChoiceElement,
   responseCount: z.number(),
   selectionCount: z.number(),
+  unmappedCount: ZSummaryUnmappedCount,
   choices: z.array(
     z.object({
       value: z.string(),
@@ -4912,6 +4935,7 @@ export const ZSurveyElementSummaryMatrix = z.object({
   type: z.literal(TSurveyElementTypeEnum.Matrix),
   element: ZSurveyMatrixElement,
   responseCount: z.number(),
+  unmappedCount: ZSummaryUnmappedCount,
   data: z.array(
     z.object({
       rowLabel: z.string(),
@@ -4986,6 +5010,7 @@ export const ZSurveyElementSummaryRanking = z.object({
   type: z.literal(TSurveyElementTypeEnum.Ranking),
   element: ZSurveyRankingElement,
   responseCount: z.number(),
+  unmappedCount: ZSummaryUnmappedCount,
   choices: z.array(
     z.object({
       value: z.string(),

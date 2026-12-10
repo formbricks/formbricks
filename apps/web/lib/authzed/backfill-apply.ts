@@ -1,6 +1,7 @@
 import "server-only";
 import { reconcileApiKeyRelationships } from "./api-key";
 import type { TAuthzedBackfillApply } from "./backfill";
+import { reconcileBrandKitRelationships } from "./brand-kit";
 import { reconcileDashboardRelationships } from "./dashboard";
 import {
   deleteFeedbackDirectoryAssignmentRelationships,
@@ -25,6 +26,7 @@ export const createAuthzedBackfillNoopApply = (): TAuthzedBackfillApply => ({
   reconcileKnowledgeGraphApiKeys: inert,
   reconcileKnowledgeGraphMcpGrants: inert,
   reconcileKnowledgeGraphs: inert,
+  reconcileBrandKits: inert,
   reconcileDashboards: inert,
   reconcileFeedbackDirectories: inert,
   reconcileMcpGrants: inert,
@@ -41,6 +43,7 @@ export const createAuthzedBackfillApply = (): TAuthzedBackfillApply => ({
   reconcileKnowledgeGraphApiKeys: repairKnowledgeGraphApiKeyRelationships,
   reconcileKnowledgeGraphMcpGrants: repairKnowledgeGraphMcpRelationships,
   reconcileKnowledgeGraphs: repairKnowledgeGraphRelationships,
+  reconcileBrandKits: reconcileBrandKitRelationships,
   reconcileDashboards: reconcileDashboardRelationships,
   reconcileFeedbackDirectories: reconcileFeedbackDirectoryRelationships,
   reconcileMcpGrants: reconcileMcpGrantRelationships,

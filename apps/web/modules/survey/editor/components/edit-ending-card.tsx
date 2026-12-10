@@ -20,11 +20,11 @@ import { EndScreenForm } from "@/modules/survey/editor/components/end-screen-for
 import { RedirectUrlForm } from "@/modules/survey/editor/components/redirect-url-form";
 import { getEndingCardTypeChangePatch } from "@/modules/survey/editor/lib/ending-card";
 import {
-  START_LOGIC_USE_INDEX,
   findEndingCardUsedInLogic,
   formatTextWithSlashes,
   isUsedInQuota,
 } from "@/modules/survey/editor/lib/utils";
+import { START_LOGIC_USE_INDEX } from "@/modules/survey/lib/field-use";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
 import { OptionsSwitch } from "@/modules/ui/components/options-switch";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";

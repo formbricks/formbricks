@@ -30,6 +30,12 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   AttachmentExport: "parent_derived_or_data_integrity",
   AuthzedProjectionOutbox: "authentication_or_application",
   AuthzedProjectionScopeState: "authentication_or_application",
+  // Projected into SpiceDB as `brand_kit` (ADR-0068): managed by the organisation's owners and managers,
+  // used in the workspaces it is available in. `BrandKitWorkspace` sources its `workspace` edges.
+  BrandKit: "direct_authorization_resource",
+  // Files a kit keeps after their workspace is deleted; read only through the kit (ENG-7667).
+  BrandKitRetainedFile: "parent_derived_or_data_integrity",
+  BrandKitWorkspace: "relationship_or_grant_source",
   Chart: "workspace_inherited_resource",
   Contact: "workspace_inherited_resource",
   ContactAttribute: "parent_derived_or_data_integrity",
@@ -85,10 +91,15 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   McpGrant: "relationship_or_grant_source",
   McpGrantOrganization: "relationship_or_grant_source",
   McpGrantWorkspace: "relationship_or_grant_source",
+  McpKnowledgeGraphAccess: "relationship_or_grant_source",
+  McpKnowledgeGraphGrant: "relationship_or_grant_source",
   Membership: "relationship_or_grant_source",
   OnlineUpgradeState: "authentication_or_application",
   Organization: "direct_authorization_resource",
   OrganizationBilling: "authentication_or_application",
+  // Marks a setup Checkout session as finalized, so it upgrades the organization once (ENG-7090). Written
+  // only by the server while finalizing; never read or listed for a user.
+  OrganizationSetupCheckout: "authentication_or_application",
   OutboundEmailAudit: "authentication_or_application",
   OutboundEmailAuditErasureIntent: "authentication_or_application",
   // This is a Prisma model name and a classification label, not a credential or credential value.
@@ -109,6 +120,9 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   SurveyAttributeFilter: "parent_derived_or_data_integrity",
   SurveyEmbeddedData: "parent_derived_or_data_integrity",
   SurveyFollowUp: "parent_derived_or_data_integrity",
+  // Survey invites have no SpiceDB definition of their own: every read and write is authorized through
+  // the survey they belong to (`read` to list and read, `write` to create, change, revoke and delete).
+  SurveyInvite: "parent_derived_or_data_integrity",
   SurveyLanguage: "parent_derived_or_data_integrity",
   SurveyQuota: "parent_derived_or_data_integrity",
   SurveyTrigger: "parent_derived_or_data_integrity",
@@ -127,6 +141,7 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   WorkflowRun: "parent_derived_or_data_integrity",
   WorkflowRunLog: "parent_derived_or_data_integrity",
   WorkflowSample: "parent_derived_or_data_integrity",
+  WorkflowSchedule: "parent_derived_or_data_integrity",
   WorkflowSecret: "parent_derived_or_data_integrity",
   WorkflowVersion: "parent_derived_or_data_integrity",
   Workspace: "direct_authorization_resource",
@@ -145,6 +160,8 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
 export const AUDIT_TARGET_AUTHORIZATION_RESOURCE_INVENTORY = {
   actionClass: "workspace_inherited_resource",
   apiKey: "relationship_or_grant_source",
+  // Audits writes to a brand kit, projected into SpiceDB like its Prisma model above (ADR-0068).
+  brandKit: "direct_authorization_resource",
   chart: "workspace_inherited_resource",
   contact: "workspace_inherited_resource",
   contactAttributeKey: "workspace_inherited_resource",
@@ -165,6 +182,7 @@ export const AUDIT_TARGET_AUTHORIZATION_RESOURCE_INVENTORY = {
   file: "workspace_inherited_resource",
   integration: "workspace_inherited_resource",
   invite: "authentication_or_application",
+  knowledgeGraph: "direct_authorization_resource",
   language: "parent_derived_or_data_integrity",
   mcpGrant: "relationship_or_grant_source",
   memberAttributeKey: "parent_derived_or_data_integrity",
@@ -178,6 +196,8 @@ export const AUDIT_TARGET_AUTHORIZATION_RESOURCE_INVENTORY = {
   retentionRun: "parent_derived_or_data_integrity",
   segment: "workspace_inherited_resource",
   survey: "direct_authorization_resource",
+  // Authorized through the invite's survey, like its Prisma model above.
+  surveyInvite: "parent_derived_or_data_integrity",
   tag: "workspace_inherited_resource",
   team: "direct_authorization_resource",
   twoFactorAuth: "authentication_or_application",

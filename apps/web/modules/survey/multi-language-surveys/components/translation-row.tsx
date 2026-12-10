@@ -17,6 +17,8 @@ interface TranslationRowProps {
   readonly disabled?: boolean;
   /** An option text the published survey already has in this language: shown, not editable. */
   readonly locked?: boolean;
+  /** Unlocks the locked option text once the editor confirms (ADR 0069). */
+  readonly onUnlock?: () => void;
 }
 
 const DefaultTextCell = ({
@@ -54,6 +56,7 @@ export const TranslationRow = ({
   languageCode,
   disabled,
   locked,
+  onUnlock,
 }: TranslationRowProps) => {
   const { t } = useTranslation();
 
@@ -96,7 +99,7 @@ export const TranslationRow = ({
               disabled={disabled || locked}
             />
           )}
-          {locked && <PublishedLockNotice kind="optionText" className="mt-1" />}
+          {locked && <PublishedLockNotice kind="optionText" className="mt-1" onUnlock={onUnlock} />}
         </div>
       </td>
     </tr>

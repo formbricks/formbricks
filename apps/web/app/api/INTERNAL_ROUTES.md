@@ -86,8 +86,14 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/organizations/{organizationId}/billing/setup-checkout-upgrades` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/billing/setup-checkout-upgrades/route.ts` |
 | `/api/internal/organizations/{organizationId}/billing/stripe-setups` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/billing/stripe-setups/route.ts` |
 | `/api/internal/organizations/{organizationId}/billing/upgrade-charge-preview` | GET | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/billing/upgrade-charge-preview/route.ts` |
+| `/api/internal/organizations/{organizationId}/brand-kits` | GET, POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/brand-kits/route.ts` |
+| `/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}` | GET, PATCH, DELETE | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/brand-kits/[brandKitId]/route.ts` |
+| `/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}/copies` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/brand-kits/[brandKitId]/copies/route.ts` |
+| `/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}/image-uploads` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/brand-kits/[brandKitId]/image-uploads/route.ts` |
+| `/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}/workspaces` | GET | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/brand-kits/[brandKitId]/workspaces/route.ts` |
+| `/api/internal/organizations/{organizationId}/branding` | PATCH | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/branding/route.ts` |
+| `/api/internal/organizations/{organizationId}/default-brand-kit` | PUT | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/default-brand-kit/route.ts` |
 | `/api/internal/organizations/{organizationId}/email-logo` | PUT, DELETE | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/email-logo/route.ts` |
-| `/api/internal/organizations/{organizationId}/favicon` | PUT, DELETE | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/favicon/route.ts` |
 | `/api/internal/organizations/{organizationId}/test-emails` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/test-emails/route.ts` |
 | `/api/internal/password-reset-requests` | POST | none | dashboard | `/api/internal` | `app/api/internal/password-reset-requests/route.ts` |
 | `/api/internal/password-resets` | POST | none | dashboard | `/api/internal` | `app/api/internal/password-resets/route.ts` |
@@ -110,8 +116,10 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/segments/{segmentId}` | PATCH, DELETE | session | dashboard | `/api/internal` | `app/api/internal/segments/[segmentId]/route.ts` |
 | `/api/internal/segments/{segmentId}/copies` | POST | session | dashboard | `/api/internal` | `app/api/internal/segments/[segmentId]/copies/route.ts` |
 | `/api/internal/signups` | POST | none | dashboard | `/api/internal` | `app/api/internal/signups/route.ts` |
+| `/api/internal/survey-invite-opens` | POST | none | dashboard | `/api/internal` | `app/api/internal/survey-invite-opens/route.ts` |
 | `/api/internal/survey-retention/{surveyId}` | GET | session | dashboard | `/api/internal` | `app/api/internal/survey-retention/[surveyId]/route.ts` |
 | `/api/internal/surveys/{surveyId}` | PUT | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/route.ts` |
+| `/api/internal/surveys/{surveyId}/brand-kit` | GET | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/brand-kit/route.ts` |
 | `/api/internal/surveys/{surveyId}/content` | PUT | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/content/route.ts` |
 | `/api/internal/surveys/{surveyId}/copies` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/copies/route.ts` |
 | `/api/internal/surveys/{surveyId}/displays` | GET | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/displays/route.ts` |
@@ -142,6 +150,9 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/users/me/deletion-requests` | POST | session | dashboard | `/api/internal` | `app/api/internal/users/me/deletion-requests/route.ts` |
 | `/api/internal/users/me/notification-settings` | GET, PATCH | session | dashboard | `/api/internal` | `app/api/internal/users/me/notification-settings/route.ts` |
 | `/api/internal/users/me/password-resets` | POST | session | dashboard | `/api/internal` | `app/api/internal/users/me/password-resets/route.ts` |
+| `/api/internal/users/me/two-factor/enrollment` | POST | session | dashboard | `/api/internal` | `app/api/internal/users/me/two-factor/enrollment/route.ts` |
+| `/api/internal/users/me/two-factor/enrollment/confirmation` | POST | session | dashboard | `/api/internal` | `app/api/internal/users/me/two-factor/enrollment/confirmation/route.ts` |
+| `/api/internal/users/me/two-factor/removal` | POST | session | dashboard | `/api/internal` | `app/api/internal/users/me/two-factor/removal/route.ts` |
 | `/api/internal/verification-emails` | POST | none | dashboard | `/api/internal` | `app/api/internal/verification-emails/route.ts` |
 | `/api/internal/webhooks` | POST | session | dashboard | `/api/internal` | `app/api/internal/webhooks/route.ts` |
 | `/api/internal/webhooks/{webhookId}` | PUT, DELETE | session | dashboard | `/api/internal` | `app/api/internal/webhooks/[webhookId]/route.ts` |
@@ -155,7 +166,9 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/workflows/{workflowId}/webhook-sample` | DELETE | session | dashboard | `/api/internal` | `app/api/internal/workflows/[workflowId]/webhook-sample/route.ts` |
 | `/api/internal/workspaces` | GET, POST | session | dashboard | `/api/internal` | `app/api/internal/workspaces/route.ts` |
 | `/api/internal/workspaces/{workspaceId}` | GET, PATCH | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/route.ts` |
-| `/api/internal/workspaces/{workspaceId}/branding` | PATCH | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/branding/route.ts` |
+| `/api/internal/workspaces/{workspaceId}/brand-kits` | GET | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/brand-kits/route.ts` |
+| `/api/internal/workspaces/{workspaceId}/brand-kits/{brandKitId}/css` | GET | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/brand-kits/[brandKitId]/css/route.ts` |
+| `/api/internal/workspaces/{workspaceId}/default-brand-kit` | PUT | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/default-brand-kit/route.ts` |
 | `/api/internal/workspaces/{workspaceId}/deletions` | POST | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/deletions/route.ts` |
 | `/api/internal/workspaces/{workspaceId}/file-upload-limit` | GET | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/file-upload-limit/route.ts` |
 | `/api/internal/workspaces/{workspaceId}/segment-filter-surveys` | GET | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/segment-filter-surveys/route.ts` |

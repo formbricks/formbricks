@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { UNKNOWN_DATA } from "@/modules/ee/audit-logs/types/audit-log";
 import { LINKED_SSO_LOOKUP_SELECT } from "./account-linking";
 import { type TSsoIdentityProvider, normalizeSsoProvider } from "./provider-normalization";
@@ -210,6 +211,30 @@ export const recordLostSsoRecoveryClaim = (
 };
 
 /**
+ * The account the recovery's identity is linked to, if any. A failed read is a refusal that keeps the session
+ * and leaves the intent live (the claim is released by the caller), so the account holder can cancel again.
+ */
+const findLinkedAccount = async (
+  provider: TSsoIdentityProvider,
+  intent: TSsoRecoveryIntent
+): Promise<{ userId: string } | null> => {
+  try {
+    return await prisma.account.findUnique({
+      where: {
+        provider_providerAccountId: { provider, providerAccountId: intent.providerAccountId },
+      },
+      select: { userId: true },
+    });
+  } catch (error) {
+    getSsoRecoveryLogger("sso_recovery_failed").error(
+      { ...loggableError(error), userId: intent.userId, provider },
+      "SSO recovery cancel could not read the linked account"
+    );
+    throw new SsoRecoveryError("intent_unusable");
+  }
+};
+
+/**
  * The account holder declined on the confirmation page (ENG-7395). Spends the intent so the link can no
  * longer complete anything, from this browser or any other, and records why. Runs the same guards as a
  * completion, so only the browser that could have linked can cancel.
@@ -226,6 +251,16 @@ export const cancelSsoRecovery = async (args: TSsoRecoveryAccess): Promise<void>
   }
 
   try {
+    // A Link that committed but could not spend the intent keeps its claim only until the claim's TTL, and
+    // the intent outlives that. The identity it linked is what says the recovery is over: a cancellation
+    // recorded now would contradict the account. No lock is needed for this read: the claim outlasts the
+    // linking transaction's ceiling, so a Link that claimed before this cancel has committed or rolled back.
+    const linked = await findLinkedAccount(provider, intent);
+    if (linked?.userId === intent.userId) {
+      recordLostSsoRecoveryClaim(intent, provider, "spent");
+      throw new SsoRecoveryError("intent_unusable");
+    }
+
     // A Redis failure on the delete leaves the intent until it expires; the user is told it is unusable.
     if (!(await consumeSsoRecoveryIntent(args.stateId))) {
       throw new SsoRecoveryError("intent_unusable");
