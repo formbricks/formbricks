@@ -25,6 +25,7 @@ import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types"
 import { findReservedFieldUse } from "@/modules/survey/lib/field-use";
 import { resolveSurveyLook } from "@/modules/survey/lib/survey-look";
 import { isRTLLanguage } from "@/modules/survey/link/lib/utils";
+import { Button } from "@/modules/ui/components/button";
 import { CardlessPreviewLogo } from "@/modules/ui/components/cardless-preview-logo";
 import { ClientLogo } from "@/modules/ui/components/client-logo";
 import {
@@ -603,30 +604,12 @@ export const PreviewSurvey = ({
     <div className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden">
       <PreviewWindowBar
         leading={collapseButton}
-        title={previewType === "modal" ? t("workspace.surveys.edit.your_web_app") : t("common.preview")}
-        expand={{
-          isExpanded: isFullScreenPreview,
-          onToggle: () => setIsFullScreenPreview(!isFullScreenPreview),
-          label: isFullScreenPreview
-            ? t("workspace.surveys.edit.shrink_preview")
-            : t("workspace.surveys.edit.expand_preview"),
-        }}>
+        title={previewType === "modal" ? t("workspace.surveys.edit.your_web_app") : t("common.preview")}>
         {renderLanguageSelector()}
-        {isFullScreenPreview ? (
-          <ShrinkIcon
-            className="mr-1 size-[22px] cursor-pointer rounded-md bg-white p-1 text-slate-500 hover:text-slate-700"
-            onClick={() => {
-              setIsFullScreenPreview(false);
-            }}
-          />
-        ) : (
-          <ExpandIcon
-            className="mr-1 size-[22px] cursor-pointer rounded-md bg-white p-1 text-slate-500 hover:text-slate-700"
-            onClick={() => {
-              setIsFullScreenPreview(true);
-            }}
-          />
-        )}
+        <FullScreenToggle
+          isFullScreen={isFullScreenPreview}
+          onToggle={() => setIsFullScreenPreview(!isFullScreenPreview)}
+        />
         {renderTestValuesControl()}
         <ResetProgressButton onClick={resetProgress} />
       </PreviewWindowBar>
@@ -713,6 +696,28 @@ export const PreviewSurvey = ({
         />
       </div>
     </MotionConfig>
+  );
+};
+
+// The full-screen toggle in the window bar; it took over the green dot's job and label.
+const FullScreenToggle = ({
+  isFullScreen,
+  onToggle,
+}: Readonly<{ isFullScreen: boolean; onToggle: () => void }>) => {
+  const { t } = useTranslation();
+  const label = isFullScreen
+    ? t("workspace.surveys.edit.shrink_preview")
+    : t("workspace.surveys.edit.expand_preview");
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      className="mr-1 size-[22px] rounded-md bg-white p-1 text-slate-500 hover:text-slate-700"
+      aria-label={label}
+      title={label}
+      onClick={onToggle}>
+      {isFullScreen ? <ShrinkIcon /> : <ExpandIcon />}
+    </Button>
   );
 };
 

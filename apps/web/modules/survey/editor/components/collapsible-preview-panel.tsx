@@ -11,6 +11,10 @@ import { Button } from "@/modules/ui/components/button";
  * and animates its width both ways. The preview stays mounted while collapsed, so its progress, device
  * mode and test values survive a collapse. The hide button lives in the preview's own window bar, so
  * the column hands its children a stable `collapse`; the rail holds the show button.
+ *
+ * The column is deliberately not positioned: the preview's full-screen frame is absolute and must size
+ * against the whole editor, not this column. The rail pins itself to the editor's right edge instead,
+ * which is where this column ends.
  */
 export const CollapsiblePreviewPanel = ({
   children,
@@ -23,7 +27,7 @@ export const CollapsiblePreviewPanel = ({
   return (
     <aside
       className={cn(
-        "group relative hidden shrink-0 overflow-hidden border-l border-slate-200 bg-slate-100 shadow-inner transition-[width] duration-300 ease-in-out motion-reduce:transition-none md:flex md:flex-col",
+        "group hidden shrink-0 overflow-hidden border-l border-slate-200 bg-slate-100 shadow-inner transition-[width] duration-300 ease-in-out motion-reduce:transition-none md:flex md:flex-col",
         isCollapsed ? "w-12" : "w-1/3"
       )}>
       <div
@@ -38,7 +42,7 @@ export const CollapsiblePreviewPanel = ({
       <div
         inert={!isCollapsed}
         className={cn(
-          "absolute inset-x-0 top-3 flex flex-col items-center gap-3 transition-opacity motion-reduce:transition-none",
+          "absolute top-3 right-0 flex w-12 flex-col items-center gap-3 transition-opacity motion-reduce:transition-none",
           isCollapsed ? "opacity-100 delay-200 duration-200" : "pointer-events-none opacity-0 duration-100"
         )}>
         <Button
