@@ -26,7 +26,11 @@ const key = () => `test:set-max:${randomUUID()}`;
 const afterSetMax = async (stored: string | null, storedTtlSeconds?: number) => {
   const name = key();
   if (stored !== null) {
-    await inspector.set(name, stored, storedTtlSeconds ? { EX: storedTtlSeconds } : undefined);
+    await inspector.set(
+      name,
+      stored,
+      storedTtlSeconds ? { expiration: { type: "EX", value: storedTtlSeconds } } : undefined
+    );
   }
   await redisSecondaryStorage.setMax(name, 2_000, TTL_SECONDS);
   const [value, ttl] = await Promise.all([inspector.get(name), inspector.ttl(name)]);

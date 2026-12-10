@@ -100,6 +100,28 @@ describe("initClientSentryFromRuntimeConfig", () => {
     expect(options).not.toHaveProperty("dataCollection");
   });
 
+  test("leaves the real SDK collecting what sendDefaultPii: false collected", async () => {
+    window[SENTRY_CLIENT_RUNTIME_CONFIG_KEY] = CONFIG;
+    (await importInit())();
+    const { sendDefaultPii, dataCollection } = mockInit.mock.calls[0][0] as Record<string, unknown>;
+
+    // The real SDK resolves the data-collection options the same way in the browser and in Node.
+    const { NodeClient, defaultStackParser } =
+      await vi.importActual<typeof import("@sentry/nextjs")>("@sentry/nextjs");
+    const resolve = (options: Record<string, unknown>) =>
+      new NodeClient({
+        integrations: [],
+        stackParser: defaultStackParser,
+        transport: () => ({ send: async () => ({}), flush: async () => true }),
+        ...options,
+      }).getDataCollectionOptions();
+
+    const collected = resolve({ sendDefaultPii, dataCollection });
+    expect(collected).toEqual(resolve({ sendDefaultPii: false }));
+    expect(collected.userInfo).toBe(false);
+    expect(collected.httpBodies).toEqual([]);
+  });
+
   test("adds Replay once the page is idle instead of at init", async () => {
     let runIdle = () => {};
     window.requestIdleCallback = vi.fn((callback: IdleRequestCallback) => {
