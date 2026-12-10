@@ -53,6 +53,11 @@ interface WorkflowEmailBodyFieldProps {
   buttonColorVars: ReturnType<typeof getSendEmailButtonColorVars>;
   /** The workflow's id, for the Preview; none until the editor has loaded the workflow. */
   workflowId: string | undefined;
+  /**
+   * Whether the viewer may call the Preview, which needs edit rights on the workspace (the member's
+   * server-resolved access, not the step's `isEditable`: an enabled or archived workflow still previews).
+   */
+  canPreview: boolean;
   /** Who the Preview shows the email going to (`getPreviewRecipient`). */
   previewRecipient: string;
 }
@@ -74,6 +79,7 @@ export const WorkflowEmailBodyField = ({
   wrapperRef,
   buttonColorVars,
   workflowId,
+  canPreview,
   previewRecipient,
 }: Readonly<WorkflowEmailBodyFieldProps>) => {
   const { t } = useTranslation();
@@ -157,7 +163,7 @@ export const WorkflowEmailBodyField = ({
       <EmailBodyHelp bodyRecall={bodyRecall} />
       {/* The unsaved subject and body in the step's kit, with placeholders (ENG-7915). The wrapper keeps
           the button its own width in the column. */}
-      {workflowId === undefined ? null : (
+      {workflowId === undefined || !canPreview ? null : (
         <div>
           <WorkflowEmailPreviewButton
             workflowId={workflowId}

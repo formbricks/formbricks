@@ -46,6 +46,7 @@ import {
   withWorkflowVariableItems,
 } from "@/modules/ee/workflows/lib/variable-picker";
 import {
+  isWorkflowReadOnlyAtom,
   openWorkflowNodeConfigModalAtom,
   workflowAtom,
   workflowDefinitionAtom,
@@ -88,6 +89,8 @@ export const WorkflowEmailActionForm = ({
   const authoringContext = useWorkflowEmailAuthoringContext();
   const definition = useAtomValue(workflowDefinitionAtom);
   const workflow = useAtomValue(workflowAtom);
+  // Server-resolved: a read-only member may open the step but not call the Preview, which needs edit rights.
+  const isReadOnly = useAtomValue(isWorkflowReadOnlyAtom);
   const openNodeConfigModal = useSetAtom(openWorkflowNodeConfigModalAtom);
 
   // Which required fields may show their error. A freshly added node stays clean until the user
@@ -356,6 +359,7 @@ export const WorkflowEmailActionForm = ({
           wrapperRef={bodyWrapperRef}
           buttonColorVars={bodyButtonColorVars}
           workflowId={workflow?.id}
+          canPreview={!isReadOnly}
           previewRecipient={getPreviewRecipient(node.config.to, emailSendToOptions)}
         />
       </InspectorCard>
