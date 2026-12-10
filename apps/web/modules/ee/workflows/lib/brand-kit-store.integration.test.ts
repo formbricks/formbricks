@@ -7,7 +7,7 @@ import { createWorkspace } from "@/modules/workspaces/settings/lib/workspace";
 import { workflowBrandKitStore } from "./brand-kit-store";
 
 /**
- * ADR 0096 against real PostgreSQL: a workflow save stores a brand kit on each Send email step, the
+ * ADR 0097 against real PostgreSQL: a workflow save stores a brand kit on each Send email step, the
  * Workspace default kit when the step has none, and refuses a kit not available in the workspace.
  */
 describe("Send email steps' brand kits on a workflow save", () => {

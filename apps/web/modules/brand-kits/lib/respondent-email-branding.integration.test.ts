@@ -7,7 +7,7 @@ import { getShowFormbricksBrandingInRespondentEmails } from "./respondent-email-
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getRemoveBrandingPermission: vi.fn() }));
 
 /**
- * ENG-7912 (ADR 0097): whether respondent emails print "This email was sent via Formbricks" is the
+ * ENG-7912 (ADR 0098): whether respondent emails print "This email was sent via Formbricks" is the
  * organization's switch, honored only while the plan can remove branding. Against real PostgreSQL.
  */
 describe("getShowFormbricksBrandingInRespondentEmails", () => {

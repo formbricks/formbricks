@@ -16,7 +16,7 @@ vi.mock("@/lib/organization/service", () => ({ getOrganizationByWorkspaceId: vi.
 
 const rateLimit = { organizationId: "organization", actorUserId: "owner", externalRecipient: true };
 
-// The survey's kit email style (ADR 0098), with the organization's respondent-email branding (ADR 0097).
+// The survey's kit email style (ADR 0099), with the organization's respondent-email branding (ADR 0098).
 const emailStyle: TResolvedEmailStyle = {
   brandColor: "#cc0000",
   brandTextColor: "#ffffff",
@@ -74,7 +74,7 @@ describe("sendLinkSurveyToVerifiedEmail survey name", () => {
   });
 });
 
-// ENG-7912: the verification email is a respondent email (ADR 0097, 0098).
+// ENG-7912: the verification email is a respondent email (ADR 0098, 0099).
 describe("sendLinkSurveyToVerifiedEmail email style", () => {
   beforeEach(() => {
     vi.clearAllMocks();

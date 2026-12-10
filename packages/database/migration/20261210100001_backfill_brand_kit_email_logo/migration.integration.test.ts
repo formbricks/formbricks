@@ -10,7 +10,7 @@ import { backfillBrandKitEmailLogo } from "./migration";
 vi.mock("@formbricks/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
 /**
- * ENG-7911 (ADR 0098): every brand kit's email style starts empty, except the logo, which comes from the
+ * ENG-7911 (ADR 0099): every brand kit's email style starts empty, except the logo, which comes from the
  * organization's former email logo. The schema step and the backfill on a database shaped like the
  * previous release, each run twice. Opt-in against an isolated database, like the other migration
  * integration tests: each run works in a schema of its own and drops it.

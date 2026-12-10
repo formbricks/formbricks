@@ -62,7 +62,7 @@ export interface WorkflowUpdateInput {
   /**
    * The definition `definition` replaces, as the caller read it. A Send email step that keeps its stored
    * brand kit is not refused when that kit has since become unavailable: it moves to the Workspace default
-   * kit, so an open editor can always save (ADR 0096).
+   * kit, so an open editor can always save (ADR 0097).
    */
   storedDefinition?: TWorkflowDefinition;
   /** Issue a Webhook Secret URL token with this write: the first save of a Webhook trigger. */
@@ -319,7 +319,7 @@ export const createWorkflowsService = ({
 }: {
   prisma: WorkflowsDb;
   webhookTokens: WebhookTokenIssuer;
-  /** Fills and locks each Send email step's brand kit on every write of a definition (ADR 0096). */
+  /** Fills and locks each Send email step's brand kit on every write of a definition (ADR 0097). */
   brandKits: WorkflowBrandKitStore;
 }): WorkflowsService => ({
   async listWorkflows(input) {
@@ -402,7 +402,7 @@ export const createWorkflowsService = ({
     try {
       const { definition } = data;
       if (definition === undefined) return await write(prisma.workflow, undefined);
-      // A definition's kits are filled and locked in the write's own transaction (ADR 0096).
+      // A definition's kits are filled and locked in the write's own transaction (ADR 0097).
       return await prisma.$transaction(async (tx) =>
         write(
           tx.workflow,
@@ -431,7 +431,7 @@ export const createWorkflowsService = ({
 
   async duplicateWorkflow(source, { name, createdBy }) {
     // A copy keeps its steps' kits; one no longer available in the workspace gets the Workspace default
-    // kit instead of failing the copy (ADR 0096).
+    // kit instead of failing the copy (ADR 0097).
     const createCopy = (copyName: string): Promise<WorkflowRowWithLastRun> =>
       prisma.$transaction(async (tx) =>
         tx.workflow.create({

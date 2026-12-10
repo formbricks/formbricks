@@ -365,7 +365,7 @@ describe("processWorkflowRunJob", () => {
     expect(mockGetSurvey).toHaveBeenCalledWith(triggerPayload.surveyId);
     expect(mockGetOrganizationByWorkspaceId).toHaveBeenCalledWith(data.workspaceId);
 
-    // Branded HTML built from the recall body + gating flags, in the step's brand kit (ADR 0096).
+    // Branded HTML built from the recall body + gating flags, in the step's brand kit (ADR 0097).
     expect(mockBuildHtml).toHaveBeenCalledWith(
       expect.objectContaining({
         body: "<p>Hi #recall:name/fallback:there#</p>",

@@ -8,8 +8,8 @@ import { getSurveyEmailStyle } from "./survey-email-style";
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getRemoveBrandingPermission: vi.fn() }));
 
 /**
- * ENG-7912: follow-ups and the verification email wear their survey's kit email style (ADR 0098), with the
- * organization's respondent-email branding switch (ADR 0097). Against real PostgreSQL.
+ * ENG-7912: follow-ups and the verification email wear their survey's kit email style (ADR 0099), with the
+ * organization's respondent-email branding switch (ADR 0098). Against real PostgreSQL.
  */
 describe("getSurveyEmailStyle", () => {
   let organizationId: string;

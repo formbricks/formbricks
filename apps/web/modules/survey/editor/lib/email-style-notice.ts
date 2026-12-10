@@ -16,7 +16,7 @@ export type TEmailStyleNotice = Readonly<{
 }>;
 
 /**
- * The Styling tab's note that a survey's own styling never reaches its emails (ADR-0098): they use the
+ * The Styling tab's note that a survey's own styling never reaches its emails (ADR-0099): they use the
  * email style of the survey's kit. Shown only while the survey uses its own styling.
  */
 export const getEmailStyleNotice = ({

@@ -59,7 +59,7 @@ export const getEmailLogoUrl = (kit: Pick<TEmailStyleKit, "email" | "styling" | 
 
 /**
  * Turns a brand kit and the organization's respondent-email branding setting into the props a respondent
- * email renders with (ADR 0097, 0098). Each field the owner left unset follows the kit's survey style, with
+ * email renders with (ADR 0098, 0099). Each field the owner left unset follows the kit's survey style, with
  * the survey's own fallbacks; a survey's own styling never reaches emails. Preview, test and every send use it.
  *
  * @param showFormbricksBranding The organization shows "sent via Formbricks" in respondent emails.

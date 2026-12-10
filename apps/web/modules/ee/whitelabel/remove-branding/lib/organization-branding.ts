@@ -3,7 +3,7 @@ export type TOrganizationBranding = { linkSurveyBranding: boolean; inAppSurveyBr
 
 /**
  * Every Formbricks branding switch of the organization, as Organization settings › General edits them: the
- * survey badges, and whether respondent emails print "This email was sent via Formbricks" (ADR 0097). Survey
+ * survey badges, and whether respondent emails print "This email was sent via Formbricks" (ADR 0098). Survey
  * surfaces read only `TOrganizationBranding`; emails read theirs through `getShowFormbricksBrandingInRespondentEmails`.
  */
 export type TOrganizationBrandingSettings = TOrganizationBranding & { emailBranding: boolean };

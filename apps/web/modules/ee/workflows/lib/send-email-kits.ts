@@ -9,7 +9,7 @@ import {
 export type TSendEmailStepKit = { kit: TBrandKitEmailSource; isFallback: boolean };
 
 /**
- * The brand kit Send email steps send in, one per step's `brandKitId`, in order (ADR 0096): the step's own
+ * The brand kit Send email steps send in, one per step's `brandKitId`, in order (ADR 0097): the step's own
  * kit when that kit belongs to the workspace's organization and is available in the workspace; otherwise
  * (gone, unavailable, or none picked, as a step saved by an earlier release) the Workspace default kit,
  * which every workspace has. The one rule for a send and for the step's Preview. One query for the steps'

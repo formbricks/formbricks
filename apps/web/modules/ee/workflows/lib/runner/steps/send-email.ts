@@ -195,7 +195,7 @@ export const sendEmailStepExecutor: WorkflowStepExecutor<"send_email"> = {
       renderWorkflowSubject(config.subject, context, WORKFLOW_EMAIL_MAX_SUBJECT_LENGTH)
     );
 
-    // The step's brand kit, or the Workspace default kit when it is gone (ADR 0096), loaded with the run.
+    // The step's brand kit, or the Workspace default kit when it is gone (ADR 0097), loaded with the run.
     const stepStyle = environment.emailStyles.get(node.id);
     if (!stepStyle) return failed("No email style was loaded for this step");
 

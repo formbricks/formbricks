@@ -26,7 +26,7 @@ interface EmailTemplateProps extends TEmailTemplateLegalProps {
   readonly hideLogo?: boolean;
   readonly t: TFunction;
   /**
-   * A respondent email's look from its brand kit (ADR 0098). It decides the colors, the font, the logo
+   * A respondent email's look from its brand kit (ADR 0099). It decides the colors, the font, the logo
    * (`logoUrl` and `hideLogo` are then ignored) and the footer. Without it the email keeps Formbricks' look.
    */
   readonly emailStyle?: TResolvedEmailStyle;

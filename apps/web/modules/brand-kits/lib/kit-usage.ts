@@ -40,7 +40,7 @@ export const countBrandKitSurveysInWorkspaces = async (
 };
 
 /**
- * What uses the kit, in every workspace or only in `workspaceIds`: its surveys, its workflows (ADR 0096:
+ * What uses the kit, in every workspace or only in `workspaceIds`: its surveys, its workflows (ADR 0097:
  * a draft or live version on it, archived ones not), and the Workspace default kits.
  */
 export const readUsage = async (
@@ -94,7 +94,7 @@ export const isBrandKitUsed = (usage: TBrandKitUsage): boolean =>
  * be the organization's. The workspaces the kit leaves (every other workspace when it was available in all)
  * must not use it: their surveys, workflows and Workspace default kits are listed in the refusal. Steps
  * there that don't count as use, of archived workflows and of versions that aren't live, move to their
- * workspace's default kit in the same transaction (ADR 0096), so a restored workflow never names a kit it
+ * workspace's default kit in the same transaction (ADR 0097), so a restored workflow never names a kit it
  * can't use. The Organization
  * default kit may be narrowed too: setting it never widened it, and new workspaces are added on creation.
  * A survey, workflow or Workspace default write that picks the kit takes a share lock on the kit row and re-reads

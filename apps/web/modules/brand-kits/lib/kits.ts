@@ -529,7 +529,7 @@ const lockKitAndReplacement = async (
 /**
  * Move everything that uses the deleted kit to the replacement, in the delete's transaction and with one
  * statement per kind of use, whatever the count. Workflows move in every draft and version, archived ones
- * too (ADR 0096), and each one whose draft moved has its `updatedAt` moved on, so an open editor sees a
+ * too (ADR 0097), and each one whose draft moved has its `updatedAt` moved on, so an open editor sees a
  * conflict instead of saving the deleted kit back. A kit available in selected workspaces (an upgraded kit
  * is available only in its own workspace) is made available in every workspace that moved to it, so no
  * survey, workflow or Workspace default kit ends up with a kit unavailable there. Both kits are locked.
@@ -581,7 +581,7 @@ const moveUsesToReplacement = async (
 
 /**
  * Delete a kit, and answer what it was; its images filed under it go too. A kit nothing uses is deleted
- * as is. A kit used by a survey, a workflow (ADR 0096) or as a Workspace default kit, or the Organization
+ * as is. A kit used by a survey, a workflow (ADR 0097) or as a Workspace default kit, or the Organization
  * default kit, throws `BrandKitInUseError` with what uses it, unless `replacementBrandKitId` names another
  * kit of the organization: its surveys, workflows, Workspace defaults and Organization default move to
  * that kit in the same transaction (`moveUsesToReplacement`), so no survey is left without a kit. Without

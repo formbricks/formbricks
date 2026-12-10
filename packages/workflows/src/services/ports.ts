@@ -256,7 +256,7 @@ export interface WorkflowsTransaction {
   workflowRun: WorkflowScheduleRunDelegate;
   /** Raw statement, for the transaction-scoped advisory lock that serializes a workspace's enables. */
   $executeRaw: (query: TemplateStringsArray, ...values: unknown[]) => PromiseLike<number>;
-  /** Raw query, for the adapter's brand kit reads and share locks in a save's transaction (ADR 0096). */
+  /** Raw query, for the adapter's brand kit reads and share locks in a save's transaction (ADR 0097). */
   $queryRaw: <T = unknown>(query: TemplateStringsArray, ...values: unknown[]) => PromiseLike<T>;
 }
 

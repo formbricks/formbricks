@@ -77,6 +77,6 @@ export const ZOrganization = z.object({
   /** Whether link and in-app surveys show the "Powered by Formbricks" badge. */
   linkSurveyBranding: z.boolean().default(true),
   inAppSurveyBranding: z.boolean().default(true),
-  /** Whether respondent emails print "This email was sent via Formbricks" (ADR 0097). */
+  /** Whether respondent emails print "This email was sent via Formbricks" (ADR 0098). */
   emailBranding: z.boolean().default(true),
 }) satisfies z.ZodType<Organization>;

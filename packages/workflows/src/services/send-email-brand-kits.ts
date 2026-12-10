@@ -4,7 +4,7 @@ import type { TWorkflowDefinition } from "../types/document";
 import type { WorkflowsTransaction } from "./ports";
 
 /**
- * The brand kit reads a workflow write needs (ADR 0096), injected by the adapter so this package stays
+ * The brand kit reads a workflow write needs (ADR 0097), injected by the adapter so this package stays
  * free of brand kits and of `@formbricks/database`. Both run inside the write's transaction.
  */
 export interface WorkflowBrandKitStore {
@@ -40,7 +40,7 @@ const getStoredKits = (stored: TWorkflowDefinition | null | undefined): Map<stri
   );
 
 /**
- * The definition a write stores, with every Send email step on a kit usable in the workspace (ADR 0096): a
+ * The definition a write stores, with every Send email step on a kit usable in the workspace (ADR 0097): a
  * step written without a kit keeps the one it has in `stored`, and a new one gets the Workspace default kit;
  * each kit it may store, the default included, is share-locked in `tx` in id order. A step
  * whose kit is not available in the workspace is refused or moved, as `onUnavailable` says. Reads nothing

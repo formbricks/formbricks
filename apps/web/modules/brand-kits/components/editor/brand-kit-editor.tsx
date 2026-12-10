@@ -79,7 +79,7 @@ export interface BrandKitEditorProps {
   initialTab: TBrandKitEditorTab;
   /** The signed-in user's address: the email preview's To row and where the test email goes. */
   userEmail: string;
-  /** The organization shows "sent via Formbricks" in respondent emails (ADR 0097). */
+  /** The organization shows "sent via Formbricks" in respondent emails (ADR 0098). */
   showFormbricksBranding: boolean;
 }
 

@@ -133,7 +133,7 @@ vi.mock("@/lib/organization/service", () => ({
   getOrganizationByWorkspaceId: mockGetOrganizationByWorkspaceId,
 }));
 vi.mock("@/lib/workspace/service", () => ({ getWorkspaceMemberEmails: mockGetWorkspaceMemberEmails }));
-// The step's brand kit (ADR 0096) is a data edge too: the step names none, so it sends in the Workspace
+// The step's brand kit (ADR 0097) is a data edge too: the step names none, so it sends in the Workspace
 // default kit, whose look the real resolver and renderer then put into the email.
 vi.mock("@/modules/brand-kits/lib/email-source", () => ({
   getUsableBrandKitEmailSources: vi.fn(async () => new Map()),
@@ -153,7 +153,7 @@ vi.mock("@/modules/brand-kits/lib/email-source", () => ({
     },
   })),
 }));
-// The organization's respondent-email branding setting (ADR 0097), read from the database: shown.
+// The organization's respondent-email branding setting (ADR 0098), read from the database: shown.
 vi.mock("@/modules/brand-kits/lib/respondent-email-branding", () => ({
   getShowFormbricksBrandingInRespondentEmails: vi.fn(async () => true),
 }));

@@ -1,6 +1,6 @@
 /**
  * The look of a respondent email, resolved on the server from a brand kit and the organization's
- * respondent-email branding setting (ADR 0097, 0098). The layout, the button and the respondent templates
+ * respondent-email branding setting (ADR 0098, 0099). The layout, the button and the respondent templates
  * take it as props instead of Formbricks' own look; an email rendered without it looks as it always has.
  *
  * Every color is a 6-digit hex the server already resolved, and the font a stack the server wrote from a fixed

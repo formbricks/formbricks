@@ -9,7 +9,7 @@ export interface TSendEmailBrandKitPicker {
 }
 
 /**
- * What a Send email step's kit picker shows (ENG-7915, ADR 0096): the kits usable in the workspace, with the
+ * What a Send email step's kit picker shows (ENG-7915, ADR 0097): the kits usable in the workspace, with the
  * step's kit picked. A step without a kit (new, not saved yet) or whose kit is no longer offered shows the
  * Workspace default kit: the server saves a new step with it, and a step whose kit is gone sends in it. Null
  * while the kits load, or when none is offered (a viewer without edit rights gets an empty list).

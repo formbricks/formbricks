@@ -3,7 +3,7 @@ import { Prisma } from "@formbricks/database/prisma";
 import { BRAND_KIT_IN_USE_WORKFLOWS_LIMIT } from "../types";
 
 /**
- * Which workflows use a brand kit (ADR 0096). A workflow uses a kit when its draft (`Workflow.definition`)
+ * Which workflows use a brand kit (ADR 0097). A workflow uses a kit when its draft (`Workflow.definition`)
  * or its live version (the highest `WorkflowVersion` of an enabled workflow) has a Send email step whose
  * `config.brandKitId` is the kit. An archived workflow uses none. A step without a `brandKitId` (written by
  * an older pod during a rolling upgrade) uses none.

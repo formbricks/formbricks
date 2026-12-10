@@ -105,7 +105,7 @@ describe("Follow-ups", () => {
     },
   } as unknown as TOrganization;
 
-  // The survey's kit email style (ADR 0098), with the organization's respondent-email branding (ADR 0097).
+  // The survey's kit email style (ADR 0099), with the organization's respondent-email branding (ADR 0098).
   const mockEmailStyle: TResolvedEmailStyle = {
     brandColor: "#cc0000",
     brandTextColor: "#ffffff",

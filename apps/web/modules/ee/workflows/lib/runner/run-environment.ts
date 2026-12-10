@@ -52,7 +52,7 @@ export interface WorkflowRunEnvironment {
   /** Only for Schedule runs: the firing's scheduled time and date (ADR 0086), never the clock's. */
   schedule?: { scheduledAt: string; date: string };
   /**
-   * The email style each Send email step sends in, by step id (ADR 0096): its brand kit, or the Workspace
+   * The email style each Send email step sends in, by step id (ADR 0097): its brand kit, or the Workspace
    * default kit when that kit is gone, with that kit's id and name. Loaded only when the run has a Send
    * email step.
    */

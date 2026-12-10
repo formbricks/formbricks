@@ -8,7 +8,7 @@ import { backfillSendEmailStepBrandKit } from "./migration";
 vi.mock("@formbricks/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
 /**
- * ENG-7915 (ADR 0096): every existing Send email step gets its workspace's default brand kit, in drafts and
+ * ENG-7915 (ADR 0097): every existing Send email step gets its workspace's default brand kit, in drafts and
  * in every published version. On a database shaped like the previous release, run twice. Opt-in against an
  * isolated database, like the other migration integration tests: each run works in a schema of its own and
  * drops it.

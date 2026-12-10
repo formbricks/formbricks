@@ -11,7 +11,7 @@ import {
 } from "./email-source";
 
 /**
- * ENG-7911: what server code building an email reads of a kit (ADR 0098): its survey look, which the
+ * ENG-7911: what server code building an email reads of a kit (ADR 0099): its survey look, which the
  * email style follows, and the email style with every field named. Against real PostgreSQL.
  */
 describe("brand kit email sources", () => {
@@ -72,7 +72,7 @@ describe("brand kit email sources", () => {
     );
   });
 
-  test("a Send email step's kits read only when available in its workspace (ADR 0096)", async () => {
+  test("a Send email step's kits read only when available in its workspace (ADR 0097)", async () => {
     const germany = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
     const austria = await createWorkspace(organizationId, { name: "Austria" }, { workspaceLimit: null });
     const everywhere = await prisma.brandKit.create({

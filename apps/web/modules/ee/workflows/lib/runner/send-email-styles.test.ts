@@ -67,7 +67,7 @@ const definitionWith = (...nodes: ReturnType<typeof emailStep>[]) =>
 const load = (definition: TWorkflowExecutableDefinition) =>
   loadSendEmailStyles({ workflowId: "wf", workspaceId: "ws", organizationId: "org", definition });
 
-describe("loadSendEmailStyles (ADR 0096)", () => {
+describe("loadSendEmailStyles (ADR 0097)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockGetUsable.mockResolvedValue(new Map([[PICKED.id, PICKED]]));

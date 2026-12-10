@@ -59,7 +59,7 @@ interface WorkflowEmailBrandKitCardProps {
 }
 
 /**
- * The Send email step's brand kit (ADR 0096, ENG-7915): the kit its email is sent in, picked from the kits
+ * The Send email step's brand kit (ADR 0097, ENG-7915): the kit its email is sent in, picked from the kits
  * usable in the workspace. Shows nothing for a viewer who may use no kit (a reader gets an empty list).
  * Owners and managers also get "Edit email style", to the picked kit's Email tab (the server-resolved
  * `canEditBrandKits` of the authoring context).

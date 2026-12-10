@@ -29,7 +29,7 @@ vi.mock("@formbricks/storage", async (importOriginal) => ({
 }));
 
 /**
- * ADR 0096 against real PostgreSQL: a workflow uses a kit when its draft or its live version (the highest
+ * ADR 0097 against real PostgreSQL: a workflow uses a kit when its draft or its live version (the highest
  * version of an enabled workflow) has a Send email step on it. Those workflows count, block a delete
  * without replacement and a narrowing, and move with a replacement; archived workflows block nothing and
  * move with the kit, to the replacement or their workspace's default kit.

@@ -1,7 +1,7 @@
 import type { MigrationScript } from "../../src/scripts/migration-runner";
 
 /**
- * Brand kits store an email style (20261210100000, ADR 0098), and respondent emails stop reading the
+ * Brand kits store an email style (20261210100000, ADR 0099), and respondent emails stop reading the
  * organization's email logo (`Organization.whitelabel`). Every kit's email style starts empty, so it follows
  * its survey style, except the logo: an organization with its own email logo gives it to every kit as the
  * kit's own email logo, and one that removed its email logo (`hideLogo`) gives every kit "none". A removal

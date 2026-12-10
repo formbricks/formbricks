@@ -49,7 +49,7 @@ const webhookContext = (customer: Record<string, unknown>): TWorkflowRunContext 
   steps: { invite: { surveyInviteLink: inviteLink, surveyInviteId: "inv_1", isNewInvite: true } },
 });
 
-// The step's brand kit, resolved (ADR 0096).
+// The step's brand kit, resolved (ADR 0097).
 const stepStyle: TResolvedEmailStyle = {
   brandColor: "#0f766e",
   brandTextColor: "#ffffff",
@@ -108,7 +108,7 @@ beforeEach(() => {
   sendEmail.mockResolvedValue(true);
 });
 
-describe("send_email in its brand kit (ADR 0096)", () => {
+describe("send_email in its brand kit (ADR 0097)", () => {
   test("the email is built in the step's own email style", async () => {
     await run(node(), webhookContext({ email: "lena@example.com" }));
 

@@ -66,7 +66,7 @@ const prisma = {
   workflowVersion: {},
   workflowRun: {},
   workflowSample: { findUnique: sampleFindUnique, upsert: sampleUpsert },
-  // Definition writes run in a transaction, for the Send email steps' kit locks (ADR 0096).
+  // Definition writes run in a transaction, for the Send email steps' kit locks (ADR 0097).
   $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn({ workflow }),
 } as unknown as WorkflowsDb;
 

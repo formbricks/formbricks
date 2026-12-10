@@ -16,7 +16,7 @@ export type TSendEmailStepStyle = {
 };
 
 /**
- * The email style each Send email step of a run sends in, by step id (ADR 0096): the kit
+ * The email style each Send email step of a run sends in, by step id (ADR 0097): the kit
  * `getSendEmailStepKits` picks, resolved with the organization's respondent-email branding setting, with
  * that kit's id and name. A step that falls back to the Workspace default kit is logged, so an email is
  * never blocked by a missing kit. Reads nothing for a run without a Send email step.

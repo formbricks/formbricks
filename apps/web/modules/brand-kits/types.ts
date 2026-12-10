@@ -47,7 +47,7 @@ export type TBrandKitWorkspaceRow = {
   defaultBrandKit: { id: string; name: string };
   /** How many of the workspace's surveys use this kit. */
   surveyCount: number;
-  /** How many of the workspace's workflows use this kit (ADR 0096: draft or live version, not archived). */
+  /** How many of the workspace's workflows use this kit (ADR 0097: draft or live version, not archived). */
   workflowCount: number;
 };
 export type TBrandKitLogoPlacement = "topLeft" | "topCenter" | "topRight" | "card";
@@ -76,7 +76,7 @@ export type TBrandKit = TBrandKitSummary & {
   customCss: TCustomCssInput | null;
   linkPreviewImageUrl: string | null;
   logoPlacement: TBrandKitLogoPlacement;
-  /** The email style (ADR 0098), every field named; `null` follows the survey style. */
+  /** The email style (ADR 0099), every field named; `null` follows the survey style. */
   email: TBrandKitEmail;
   updatedAt: string;
 };

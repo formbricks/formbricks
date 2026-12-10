@@ -126,7 +126,7 @@ export const StylingView = ({
   const overwriteThemeStyling = form.watch("overwriteThemeStyling");
   const showPanels = !isKitLocked && !!overwriteThemeStyling;
   const setOverwriteThemeStyling = (value: boolean) => form.setValue("overwriteThemeStyling", value);
-  // A survey's own styling never reaches its emails (ADR-0098): they keep the kit's email style.
+  // A survey's own styling never reaches its emails (ADR-0099): they keep the kit's email style.
   const emailStyleNotice = getEmailStyleNotice({
     isCustomStylingOn: showPanels,
     organizationId: workspace.organizationId,

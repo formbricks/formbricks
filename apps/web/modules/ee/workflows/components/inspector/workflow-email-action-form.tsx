@@ -228,7 +228,7 @@ export const WorkflowEmailActionForm = ({
   });
   const bodyButtonColorVars = getSendEmailButtonColorVars(brandKitPicker?.selected);
 
-  // The step's brand kit (ADR 0096) does not depend on the survey, so it can be picked before one is set.
+  // The step's brand kit (ADR 0097) does not depend on the survey, so it can be picked before one is set.
   const brandKitCard = (
     <WorkflowEmailBrandKitCard
       workspaceId={workflow?.workspaceId}

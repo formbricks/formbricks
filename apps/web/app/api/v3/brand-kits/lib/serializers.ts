@@ -15,7 +15,7 @@ export type TV3BrandKitResource = {
   customCss: TCustomCssInput | null;
   faviconUrl: string | null;
   linkPreviewImageUrl: string | null;
-  /** The email style (ADR 0098); `null` fields follow the survey style. */
+  /** The email style (ADR 0099); `null` fields follow the survey style. */
   email: TBrandKitEmail;
   availability: { type: "all" } | { type: "workspaces"; workspaceIds: string[] };
   isOrganizationDefault: boolean;

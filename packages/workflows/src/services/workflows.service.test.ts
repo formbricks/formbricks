@@ -92,7 +92,7 @@ const prisma: WorkflowsDb = {
   $transaction: (fn) => fn(transaction),
 };
 
-// The workspace's kits (ADR 0096): the default and one more are available there, a third is not.
+// The workspace's kits (ADR 0097): the default and one more are available there, a third is not.
 const DEFAULT_KIT = "clkitdefault0000000000001";
 const OTHER_KIT = "clkitother000000000000002";
 const UNAVAILABLE_KIT = "clkitunavailable000000003";
@@ -167,7 +167,7 @@ const withEmailKits = (...kits: (string | undefined)[]) => ({
 const storedKits = (written: { nodes: { config: unknown }[] }) =>
   written.nodes.map((node) => (node.config as { brandKitId?: string }).brandKitId);
 
-describe("Send email steps' brand kits (ADR 0096)", () => {
+describe("Send email steps' brand kits (ADR 0097)", () => {
   const scope = { workflowId: "cm9zr4t2b000208l8h2m1aq3c", workspaceId };
 
   test("a create stores the Workspace default kit on a step without one and keeps a picked kit", async () => {

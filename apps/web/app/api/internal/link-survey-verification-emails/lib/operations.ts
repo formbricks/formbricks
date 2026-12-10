@@ -51,7 +51,7 @@ export async function sendLinkSurveyVerificationEmailOperation({
   ]);
   // Independent reads on the hot path of an unauthenticated route: run them together. `ownerId` stays out
   // of the survey the page loads, which reaches the browser, so it is read here instead.
-  // The verification email is a respondent email: it wears the survey's kit email style (ADR 0098).
+  // The verification email is a respondent email: it wears the survey's kit email style (ADR 0099).
   // A survey deleted since the gate is gone the same way, so the page re-renders.
   const [emailStyle, actorUserId] = await Promise.all([
     getSurveyEmailStyle(body.surveyId, organizationId).catch((error: unknown) => {

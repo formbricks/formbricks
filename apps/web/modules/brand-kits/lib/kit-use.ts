@@ -3,7 +3,7 @@ import { BrandKitNotUsableError } from "./kit-errors";
 
 /**
  * What the lock needs of a transaction: raw queries. A Prisma transaction client satisfies it, and so does
- * the `@formbricks/workflows` transaction port a workflow save runs in (ADR 0096).
+ * the `@formbricks/workflows` transaction port a workflow save runs in (ADR 0097).
  */
 export type TBrandKitLockTransaction = {
   $queryRaw: <T = unknown>(query: TemplateStringsArray, ...values: unknown[]) => PromiseLike<T>;
@@ -14,7 +14,7 @@ export type TBrandKitUseVerdict = "usable" | BrandKitNotUsableError["reason"];
 
 /**
  * `lockBrandKitForUse` for several kits at once, as a workflow save that stores a kit on each Send email
- * step needs (ADR 0096): two statements whatever the number of kits. The share locks are taken in id
+ * step needs (ADR 0097): two statements whatever the number of kits. The share locks are taken in id
  * order, the order a kit delete locks the deleted kit and its replacement (`lockKitAndReplacement`), so a
  * write and a delete holding one kit each cannot deadlock. Resolves to each kit's verdict; nothing throws
  * for a kit that is not usable, so the caller decides what to do with it.

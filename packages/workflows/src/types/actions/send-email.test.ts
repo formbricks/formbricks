@@ -359,7 +359,7 @@ describe("a fixed email may insert an invite link, and nothing else", () => {
   });
 });
 
-describe("brand kit (ADR 0096)", () => {
+describe("brand kit (ADR 0097)", () => {
   test("stores the step's brand kit, and saves a step without one for the server to fill in", () => {
     const brandKitId = "clxk3p7cd000108l2a1b2c3d4";
     expect(ZWorkflowSendEmailActionConfig.parse({ ...baseConfig, brandKitId })).toMatchObject({ brandKitId });

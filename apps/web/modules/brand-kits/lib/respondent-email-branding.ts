@@ -3,7 +3,7 @@ import { prisma } from "@formbricks/database";
 import { getRemoveBrandingPermission } from "@/modules/ee/license-check/lib/utils";
 
 /**
- * Whether respondent emails of an organization print "This email was sent via Formbricks" (ADR 0097).
+ * Whether respondent emails of an organization print "This email was sent via Formbricks" (ADR 0098).
  * Every respondent email (sends, the kit preview and test email, the step preview) asks here, so the
  * organization setting is read in one place.
  *

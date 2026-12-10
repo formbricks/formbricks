@@ -9,7 +9,7 @@ import { type TBrandKitEmail, toBrandKitEmail } from "../email-style";
 import type { TEmailStyleKit } from "./resolve-email-style";
 
 /**
- * What server code building an email reads of a brand kit (ADR 0098): its survey look, which an email
+ * What server code building an email reads of a brand kit (ADR 0099): its survey look, which an email
  * style field left unset follows (theme values that could add CSS dropped, ENG-2950), and the email style
  * with every field named. What `resolveEmailStyle` takes as its kit.
  */
@@ -42,7 +42,7 @@ export const toBrandKitEmailSource = (row: TEmailSourceRow): TBrandKitEmailSourc
 });
 
 /**
- * The email sources of the kits a workflow run's Send email steps name, by id (ADR 0096): only the kits of
+ * The email sources of the kits a workflow run's Send email steps name, by id (ADR 0097): only the kits of
  * the workspace's organization that are available in the workspace. A kit that is gone, of another
  * organization or no longer available there is left out, and its steps send in the Workspace default kit.
  */

@@ -3,7 +3,7 @@ import { ZColor, ZStorageUrl } from "@formbricks/types/common";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 
 /**
- * A brand kit's email style as stored in `BrandKit.email` (ADR 0098). It holds only what an owner set:
+ * A brand kit's email style as stored in `BrandKit.email` (ADR 0099). It holds only what an owner set:
  * an absent or null field follows the kit's survey style, resolved each time an email is built.
  * Write-side checks (footer sanitizing and limits, the custom logo's location) sit on the write paths.
  */

@@ -73,7 +73,7 @@ const ZCssSource = z.string().max(CUSTOM_CSS_MAX_SOURCE_BYTES.workspace).nullabl
 const ZKitImageUrl = ZStorageUrl.max(WHITELABEL_IMAGE_URL_MAX_LENGTH).nullable().optional();
 
 /**
- * The kit's email style (ADR 0098), merged into the stored one: each field left out stays, `null` follows
+ * The kit's email style (ADR 0099), merged into the stored one: each field left out stays, `null` follows
  * the survey style again, and `email: null` resets every field. Colors are hex; an own logo has the same
  * URL rules and bound as the kit's other images.
  */

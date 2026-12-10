@@ -80,7 +80,7 @@ export class BrandKitImageLocationError extends Error {
 /**
  * What still uses a kit: its surveys and its workflows (the first few of each, and how many), its
  * Workspace defaults, the org default. A workflow uses the kit through its draft or its live version;
- * an archived one doesn't (ADR 0096).
+ * an archived one doesn't (ADR 0097).
  */
 export type TBrandKitUsage = {
   surveys: { id: string; name: string; workspaceId: string; workspaceName: string }[];

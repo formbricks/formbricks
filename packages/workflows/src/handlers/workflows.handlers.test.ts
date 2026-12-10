@@ -528,7 +528,7 @@ describe("patch with a body round-tripped from GET (ENG-3080)", () => {
         name: row.name,
         description: row.description,
         definition: row.definition,
-        // What the step's kits are kept from (ADR 0096).
+        // What the step's kits are kept from (ADR 0097).
         storedDefinition: row.definition,
         expectedUpdatedAt: row.updatedAt,
         issueWebhookToken: false,

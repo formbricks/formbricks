@@ -5,7 +5,7 @@ type TMigrationTx = {
 };
 
 /**
- * A workflow's Send email step stores the brand kit its email is sent in (ADR 0096). Every existing step
+ * A workflow's Send email step stores the brand kit its email is sent in (ADR 0097). Every existing step
  * gets its workspace's Workspace default kit, in each draft (`Workflow.definition`) and in every published
  * version (`WorkflowVersion.definition`), so a step sends in the look its workspace's surveys start with.
  *
