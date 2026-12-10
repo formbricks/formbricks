@@ -1,6 +1,6 @@
 import "server-only";
 import { resolveSurveyLanguage } from "@formbricks/i18n-utils/survey-language-match";
-import { TooManyRequestsError } from "@formbricks/types/errors";
+import { ResourceNotFoundError, TooManyRequestsError } from "@formbricks/types/errors";
 import type { TRequestMeta } from "@/app/api/internal/lib/types";
 import { applyIPRateLimitOrRespond, rateLimitedResponse } from "@/app/api/v3/lib/operation-rate-limit";
 import { noContentResponse, problemNotFound, problemUnprocessableContent } from "@/app/api/v3/lib/response";
@@ -52,10 +52,15 @@ export async function sendLinkSurveyVerificationEmailOperation({
   // Independent reads on the hot path of an unauthenticated route: run them together. `ownerId` stays out
   // of the survey the page loads, which reaches the browser, so it is read here instead.
   // The verification email is a respondent email: it wears the survey's kit email style (ADR 0098).
+  // A survey deleted since the gate is gone the same way, so the page re-renders.
   const [emailStyle, actorUserId] = await Promise.all([
-    getSurveyEmailStyle(body.surveyId, organizationId),
+    getSurveyEmailStyle(body.surveyId, organizationId).catch((error: unknown) => {
+      if (error instanceof ResourceNotFoundError) return null;
+      throw error;
+    }),
     resolveEmailActorUserId(surveyOwnerId, organizationId),
   ]);
+  if (!emailStyle) return problemNotFound(requestId, "Survey", body.surveyId, instance);
 
   // The language arrives from the client, and it ends up as `?lang=` in the link we email out — so
   // resolve it against this survey's own enabled languages here rather than trusting the payload.

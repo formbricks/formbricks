@@ -225,6 +225,13 @@ describe("POST /api/internal/link-survey-verification-emails — the open-survey
     await expectSurveyGone(await sendEmail());
   });
 
+  test("a survey deleted after the gate, before its kit email style is read, is not found the same way", async () => {
+    vi.mocked(getSurveyEmailStyle).mockRejectedValue(new ResourceNotFoundError("Survey", surveyId));
+
+    await expectSurveyGone(await sendEmail());
+    expect(sendLinkSurveyToVerifiedEmail).not.toHaveBeenCalled();
+  });
+
   test("an in-progress survey without email verification answers EMAIL_VERIFICATION_NOT_ENABLED", async () => {
     mockSurvey({ isVerifyEmailEnabled: false });
 

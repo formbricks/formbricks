@@ -26,7 +26,11 @@ const source = {
   faviconUrl: `/storage/${KIT}/public/favicon.ico`,
   linkPreviewImageUrl: null,
   logoPlacement: "topLeft",
-  email: { logo: { type: "custom", url: `/storage/${KIT}/public/email.png` }, brand: "#0f766e" },
+  email: {
+    logo: { type: "custom", url: `/storage/${KIT}/public/email.png` },
+    brand: "#0f766e",
+    footer: `<p><a href="https://example.com/storage/${KIT}/public/policy">Policy</a></p>`,
+  },
   availability: "workspaces",
   workspaces: [{ workspaceId: WS }],
 };
@@ -34,6 +38,7 @@ const source = {
 const tx = {
   $queryRaw: vi.fn(),
   brandKit: { count: vi.fn(), findMany: vi.fn(), create: vi.fn() },
+  brandKitRetainedFile: { findMany: vi.fn(), createMany: vi.fn() },
 };
 
 beforeEach(() => {
@@ -44,6 +49,7 @@ beforeEach(() => {
   tx.brandKit.count.mockResolvedValue(1);
   tx.brandKit.findMany.mockResolvedValue([{ name: "Acme (copy)" }]);
   tx.brandKit.create.mockResolvedValue({ id: COPY });
+  tx.brandKitRetainedFile.findMany.mockResolvedValue([]);
   // A fresh stream per read: a stream can only be consumed once.
   vi.mocked(getFileStream).mockImplementation(async () => ({
     ok: true,
@@ -73,10 +79,49 @@ describe("duplicateBrandKit", () => {
       styling: { background: { bg: `/storage/${COPY}/public/bg.jpg` } },
       // Filed under the workspace, not the kit: shared, not copied.
       logo: { url: `/storage/${WS}/public/logo.png` },
-      email: { logo: { type: "custom", url: `/storage/${COPY}/public/email.png` }, brand: "#0f766e" },
+      email: {
+        logo: { type: "custom", url: `/storage/${COPY}/public/email.png` },
+        brand: "#0f766e",
+        // The footer is the user's HTML: kept as written, even where it names the source kit's folder.
+        footer: `<p><a href="https://example.com/storage/${KIT}/public/policy">Policy</a></p>`,
+      },
       availability: "workspaces",
       workspaces: { create: [{ workspaceId: WS }] },
     });
+    expect(tx.brandKitRetainedFile.createMany).not.toHaveBeenCalled();
+  });
+
+  test("keeps the source's retained files for the copy, so they stay served once the source is deleted", async () => {
+    // The workspace was deleted while the source showed its logo: the file was kept for the source.
+    prisma.brandKit.findFirst.mockResolvedValue({
+      ...source,
+      email: { logo: { type: "custom", url: `/storage/${WS}/public/email-logo.png` } },
+    } as never);
+    tx.brandKitRetainedFile.findMany.mockResolvedValue([
+      { storageKey: `${WS}/public/logo.png` },
+      { storageKey: `${WS}/public/email-logo.png` },
+    ]);
+
+    await duplicateBrandKit({ organizationId: ORG, brandKitId: KIT, isMultipleKitsAllowed: true });
+
+    expect(tx.brandKitRetainedFile.findMany).toHaveBeenCalledWith({
+      where: {
+        brandKitId: KIT,
+        storageKey: { in: expect.arrayContaining([`${WS}/public/logo.png`, `${WS}/public/email-logo.png`]) },
+      },
+      select: { storageKey: true },
+    });
+    expect(tx.brandKitRetainedFile.createMany).toHaveBeenCalledWith({
+      data: [
+        { storageKey: `${WS}/public/logo.png`, brandKitId: COPY },
+        { storageKey: `${WS}/public/email-logo.png`, brandKitId: COPY },
+      ],
+      skipDuplicates: true,
+    });
+    // The kit is created first: a retained file row references it.
+    expect(tx.brandKit.create.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.brandKitRetainedFile.createMany.mock.invocationCallOrder[0]
+    );
   });
 
   test("refuses a second kit without the plan and removes the copied images", async () => {

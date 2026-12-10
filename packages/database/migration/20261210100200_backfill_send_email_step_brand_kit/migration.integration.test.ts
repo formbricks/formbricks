@@ -118,6 +118,8 @@ describe.runIf(databaseUrl)("Send email step brand kit backfill against PostgreS
   });
 
   test("running it again changes nothing, also for a step whose kit was changed since", async () => {
+    // The first run, here too, so this test holds on its own.
+    await runBackfill();
     await client.query(
       `UPDATE "Workflow" SET "definition" = jsonb_set("definition", '{nodes,0,config,brandKitId}', '"kit_aeg"') WHERE "id" = 'wf_two_steps'`
     );
