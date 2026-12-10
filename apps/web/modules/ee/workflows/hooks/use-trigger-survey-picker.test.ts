@@ -310,6 +310,10 @@ describe("useWorkflowSurveyEndings", () => {
     await waitFor(() => expect(result.current.invite.survey).not.toBeNull());
     await waitFor(() => expect(result.current.endings.isSuccess).toBe(true));
     expect(result.current.invite.survey).toMatchObject({ id: "survey_1", type: "link", questionIds: ["q1"] });
+    expect(result.current.invite.questionLabels.get("q1")).toBe("How was it?");
+    // A label lookup is a `Map` read: an id naming an Object prototype member is simply unknown, so the
+    // Create invite card falls back to showing the id rather than a function's source text.
+    expect(result.current.invite.questionLabels.get("constructor")).toBeUndefined();
     expect(result.current.endings.resolvedSurveyId).toBe("survey_1");
     expect(fetchMock).toHaveBeenCalledOnce();
   });
