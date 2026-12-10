@@ -26,6 +26,8 @@ interface TranslationsWorkbookActionsProps {
   readonly isWritePending: boolean;
   readonly locale: TUserLocale;
   readonly onApply: (survey: TSurvey) => void;
+  /** Whether to offer the buttons. The upload dialog stays mounted either way, so an open preview survives. */
+  readonly showButtons: boolean;
 }
 
 /**
@@ -41,6 +43,7 @@ export const TranslationsWorkbookActions = ({
   isWritePending,
   locale,
   onApply,
+  showButtons,
 }: TranslationsWorkbookActionsProps) => {
   const { t } = useTranslation();
   const [uploadFile, setUploadFile] = useState<File | null>(null);
@@ -64,7 +67,7 @@ export const TranslationsWorkbookActions = ({
 
   return (
     <>
-      <div className="flex items-center gap-2">
+      <div className={showButtons ? "flex items-center gap-2" : "hidden"}>
         <Button
           variant="secondary"
           size="sm"
