@@ -147,13 +147,25 @@ describe("releaseLineHold", () => {
     });
   });
 
-  test.each(["apps/web/package.json", "package.json", "packages/surveys/package.json"])(
-    "holds a direct dependency that Dependabot reports against %s",
+  test.each([
+    "apps/web/package.json",
+    "package.json",
+    "packages/surveys/package.json",
+    "docker/package.json",
+  ])("holds a direct dependency that Dependabot reports against %s", (manifest_path) => {
+    const direct = alert({
+      dependency: { scope: "runtime", manifest_path, package: { name: "cross-spawn", ecosystem: "npm" } },
+    });
+    expect(releaseLineHold(direct, releaseLine)?.versions).toEqual(["7.0.6"]);
+  });
+
+  test.each(["docker/cube-image/package.json", "docker/cube-image/package-lock.json"])(
+    "does not gate %s, which resolves through its own lockfile",
     (manifest_path) => {
-      const direct = alert({
+      const other = alert({
         dependency: { scope: "runtime", manifest_path, package: { name: "cross-spawn", ecosystem: "npm" } },
       });
-      expect(releaseLineHold(direct, releaseLine)?.versions).toEqual(["7.0.6"]);
+      expect(releaseLineHold(other, releaseLine)).toBeNull();
     }
   );
 
