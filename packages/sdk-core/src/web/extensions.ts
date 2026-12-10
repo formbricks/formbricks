@@ -1,6 +1,7 @@
 import { getClockOffset } from "@formbricks/creatives";
 import { Config } from "@/lib/common/config";
 import type { TWebExtensions } from "@/lib/common/extensions";
+import { getActiveState } from "@/lib/workspace/active-state";
 import {
   isOpenedByCreative,
   reconcileCreatives,
@@ -17,7 +18,7 @@ export const webExtensions: TWebExtensions = {
   onSetupStarted: startVisitTracking,
   onCachedStateLoaded: () => {
     const config = Config.getInstance().peek();
-    if (config) sendClickActions(config.workspace);
+    if (config) sendClickActions(getActiveState(config));
     showCachedCreatives();
   },
   onRefreshFailed: removeCreatives,

@@ -350,6 +350,8 @@ describe("events", () => {
   test("in debug mode a late formbricks_debug subscriber first gets what already happened", async () => {
     window.history.replaceState(null, "", "/?formbricksDebug=true");
     window.formbricksSurveys = createFakeRenderer();
+    // A server older than 6.3: debug mode sends no header that needs a CORS preflight, so the browser
+    // shows SDK Core the `/targeting` 404 and it falls back to `/environment`.
     const page = await openPage({ workspace: workspaceWith() });
     await page.setup();
     await page.formbricks.track("checkout");
@@ -374,6 +376,8 @@ describe("logs", () => {
 
   test("debug mode logs SDK Core's lines and the bundled version", async () => {
     window.history.replaceState(null, "", "/?formbricksDebug=true");
+    // A server older than 6.3: debug mode sends no header that needs a CORS preflight, so the browser
+    // shows SDK Core the `/targeting` 404 and it falls back to `/environment`.
     const page = await openPage({ workspace: workspaceWith() });
     await page.setup();
 
