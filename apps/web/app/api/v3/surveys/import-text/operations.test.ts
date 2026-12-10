@@ -97,7 +97,7 @@ const apiKey = (id: string): TAuthenticationApiKey => ({
   apiKeyId: id,
   organizationId: "org_1",
   workspacePermissions: [],
-  organizationAccess: {},
+  organizationAccess: { accessControl: { read: false, write: false } },
 });
 
 const close = vi.fn();
