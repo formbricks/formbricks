@@ -27,8 +27,15 @@ export const useContrastMessages = <TWarning extends TContrastMessageWarning>(
   const settled = useDebouncedValue(JSON.stringify(warnings), CONTRAST_SETTLE_MS);
   const getFieldMessage = useContrastFieldMessage();
   const settledWarnings = JSON.parse(settled) as TWarning[];
+  // A field has one line: a color warned on two surfaces (a headline on the card and on the background)
+  // names the one with the lowest ratio.
+  const worstByKey = new Map<string, TWarning>();
+  for (const warning of settledWarnings.filter(isShown)) {
+    const current = worstByKey.get(warning.key);
+    if (!current || warning.ratio < current.ratio) worstByKey.set(warning.key, warning);
+  }
   const messages = Object.fromEntries(
-    settledWarnings.filter(isShown).map((warning) => [warning.key, getFieldMessage(warning)])
+    [...worstByKey].map(([key, warning]) => [key, getFieldMessage(warning)])
   ) as Partial<Record<TWarning["key"], string>>;
   return { warnings: settledWarnings, messages };
 };

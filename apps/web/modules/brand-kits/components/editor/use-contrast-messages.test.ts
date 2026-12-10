@@ -87,4 +87,27 @@ describe("useContrastMessages", () => {
     expect(Object.keys(result.current.messages)).toEqual(["buttonTextColor"]);
     expect(result.current.warnings).toEqual([light, dark]);
   });
+
+  test("a color warned on two surfaces gets the line of the worse one, whichever comes first", () => {
+    const onCard: TKitContrastWarning = {
+      key: "elementHeadlineColor",
+      appearance: "light",
+      against: "card",
+      ratio: 2.3,
+      minimum: 4.5,
+      direction: "darker",
+    };
+    const onBackground: TKitContrastWarning = { ...onCard, against: "background", ratio: 4.1 };
+
+    for (const warnings of [
+      [onCard, onBackground],
+      [onBackground, onCard],
+    ]) {
+      const { result } = renderHook(() => useContrastMessages(warnings));
+      expect(result.current.messages).toEqual({
+        elementHeadlineColor: "workspace.settings.brand_kits.editor.contrast_on_card:2.3:4.5:darker",
+      });
+      expect(result.current.warnings).toHaveLength(2);
+    }
+  });
 });
