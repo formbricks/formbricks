@@ -1,13 +1,12 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
-import { requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
-import { assertV3ContactDirectory, assertV3ContactsEnabled } from "@/app/api/v3/lib/contacts-entitlement";
+import { requireV3ContactDirectoryContents } from "@/app/api/v3/lib/contact-directory-contents";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
 import { buildKeysetPage } from "@/app/api/v3/lib/keyset-cursor";
 import { problemBadRequest, successListResponse } from "@/app/api/v3/lib/response";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
-import { whereAttributeKeysOfWorkspace } from "@/modules/ee/contacts/lib/attribute-key-scope";
+import { whereAttributeKeysOfDirectory } from "@/modules/ee/contacts/lib/attribute-key-scope";
 import { V3_CONTACT_SELECT, serializeV3Contact } from "../serializers";
 import { buildV3ContactsCursorWhere, buildV3ContactsOrderBy, buildV3ContactsWhere } from "./contacts-where";
 import {
@@ -20,6 +19,7 @@ import {
 } from "./parse-v3-contacts-list-query";
 
 type TListV3ContactsParams = {
+  contactDirectoryId: string;
   searchParams: URLSearchParams;
   authentication: TV3Authentication;
   requestId: string;
@@ -39,41 +39,42 @@ const badRequest = (
   });
 };
 
+/**
+ * `GET /api/v3/contact-directories/{contactDirectoryId}/contacts`: the directory's contacts, filtered,
+ * searched, sorted and counted on the server. Read on any workspace linked to the directory.
+ */
 export async function listV3Contacts({
+  contactDirectoryId,
   searchParams,
   authentication,
   requestId,
   instance,
 }: TListV3ContactsParams): Promise<Response> {
-  const log = logger.withContext({ requestId });
+  const log = logger.withContext({ requestId, contactDirectoryId });
 
   try {
     const query = parseV3ContactsListQuery(searchParams);
     if (!query.ok) return badRequest(log, requestId, instance, query.invalid_params);
 
-    const authResult = await requireV3WorkspaceAccess(
+    const access = await requireV3ContactDirectoryContents(
       authentication,
-      query.workspaceId,
+      contactDirectoryId,
       "read",
       requestId,
       instance
     );
-    if (authResult instanceof Response) return authResult;
+    if (access instanceof Response) return access;
 
-    const denied = await assertV3ContactsEnabled(authResult.organizationId, requestId, instance);
-    if (denied) return denied;
-    const directory = await assertV3ContactDirectory(authResult.workspaceId, requestId, instance);
-    if (directory instanceof Response) return directory;
-
-    const { workspaceId } = authResult;
-
-    // Only the keys the request names, and only inside the authorized workspace: a key from another
-    // workspace answers exactly like an unknown one.
+    // Only the keys the request names, and only inside the authorized directory: a key from another
+    // directory answers exactly like an unknown one.
     const requestedKeys = [...new Set(query.attributeFilters.map((filter) => filter.key))];
     const attributeKeys =
       requestedKeys.length > 0
         ? await prisma.contactAttributeKey.findMany({
-            where: { ...whereAttributeKeysOfWorkspace(workspaceId), key: { in: requestedKeys } },
+            where: {
+              ...whereAttributeKeysOfDirectory(access.contactDirectoryId),
+              key: { in: requestedKeys },
+            },
             select: { id: true, key: true, dataType: true },
           })
         : [];
@@ -82,7 +83,7 @@ export async function listV3Contacts({
     if (!resolved.ok) return badRequest(log, requestId, instance, resolved.invalid_params);
 
     const filterInput = {
-      workspaceId,
+      contactDirectoryId: access.contactDirectoryId,
       search: query.search,
       createdAtGte: query.createdAtGte,
       createdAtLte: query.createdAtLte,

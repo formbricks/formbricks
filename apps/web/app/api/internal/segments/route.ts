@@ -4,7 +4,8 @@ import { ZSegmentCreateBody } from "./schemas";
 
 /**
  * `POST /api/internal/segments`: create a segment in the workspace the body names, optionally for one
- * survey. Licence-gated (advanced targeting). Listing segments is `GET /api/v3/segments`.
+ * survey. Licence-gated (advanced targeting). Listing segments is
+ * `GET /api/v3/contact-directories/{contactDirectoryId}/segments`.
  */
 export const POST = withV3ApiWrapper({
   auth: "session",

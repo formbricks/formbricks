@@ -86,6 +86,7 @@ import {
   CONTACT_DIRECTORY_MISSING_MESSAGE,
   getWorkspaceContactDirectoryId,
 } from "@/modules/ee/contacts/lib/contact-directory";
+import { holdSegmentFilterAttributeKeys } from "@/modules/ee/contacts/segments/lib/attribute-key-use";
 import {
   assertAddedSegmentSurveyFiltersVisible,
   assertNoAddedPrivateSegmentReferences,
@@ -1815,6 +1816,22 @@ const planAppSurveySegmentWrite = async (
     return {
       phase: "beforeSurveyRow",
       run: async (client) => {
+        if (!isDeepStrictEqual(segment.filters, storedFilters ?? [])) {
+          // The segment's own directory, read in the save's transaction: the keys its filters name live there.
+          const stored = await client.segment.findUnique({
+            where: { id: segmentId },
+            select: { directoryId: true },
+          });
+          // ENG-7746: hold the keys the filters name, so a key delete waits for the save and then refuses; a
+          // key the save adds that is gone refuses it (stored, it would target nobody).
+          if (stored?.directoryId) {
+            await holdSegmentFilterAttributeKeys(client, {
+              directoryId: stored.directoryId,
+              filters: segment.filters,
+              segmentId,
+            });
+          }
+        }
         let written: { count: number };
         try {
           // Only the filters: the title names the survey (`connectOrCreate` finds the segment by it), and a
@@ -2058,6 +2075,7 @@ const createPrivateSegmentForSurvey = async (
     filters,
   }: { surveyId: string; workspaceId: string; directoryId: string | null; filters: TBaseFilters }
 ): Promise<void> => {
+  if (directoryId) await holdSegmentFilterAttributeKeys(tx, { directoryId, filters });
   const newSegment = await tx.segment.create({
     data: {
       title: surveyId,

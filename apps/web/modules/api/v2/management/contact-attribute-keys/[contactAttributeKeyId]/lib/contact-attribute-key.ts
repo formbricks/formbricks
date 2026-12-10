@@ -4,10 +4,13 @@ import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import type { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
 import { Result, err, ok } from "@formbricks/types/error-handlers";
+import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { isPrismaKnownRequestError, isUniqueConstraintError } from "@/lib/utils/prisma-error";
 import { TContactAttributeKeyUpdateSchema } from "@/modules/api/v2/management/contact-attribute-keys/[contactAttributeKeyId]/types/contact-attribute-keys";
 import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
 import {
+  ContactAttributeKeyInUseError,
+  deleteContactAttributeKey as deleteKeyOfWorkspaceDirectory,
   selectContactAttributeKey,
   withCallerWorkspace,
 } from "@/modules/ee/contacts/lib/contact-attribute-keys";
@@ -121,27 +124,19 @@ export const deleteContactAttributeKey = async (
   workspaceId: string
 ): Promise<Result<TContactAttributeKey, ApiErrorResponseV2>> => {
   try {
-    // As in update: only while the key is still in the workspace's directory, under its lock.
-    const deletedKey = await withWorkspaceDirectory(workspaceId, (tx, directory) =>
-      tx.contactAttributeKey.delete({
-        where: { id: contactAttributeKeyId, directoryId: directory.id },
-        select: selectContactAttributeKey,
-      })
-    );
-
-    await prisma.contactAttribute.findMany({
-      where: {
-        attributeKeyId: deletedKey.id,
-      },
-      select: {
-        id: true,
-        contactId: true,
-      },
-    });
-
-    return ok(withCallerWorkspace(deletedKey, workspaceId));
+    // The shared delete holds the key's row under the workspace's lock and refuses while a segment of
+    // the directory names it (ENG-7746), so a v2 delete can't leave a segment naming a gone key.
+    const deletedKey = await deleteKeyOfWorkspaceDirectory(contactAttributeKeyId, workspaceId);
+    return ok(deletedKey);
   } catch (error) {
+    if (error instanceof ContactAttributeKeyInUseError) {
+      return err({
+        type: "conflict",
+        details: [{ field: "contactAttributeKey", issue: error.message }],
+      });
+    }
     if (
+      error instanceof ResourceNotFoundError ||
       error instanceof ContactDirectoryMissingError ||
       isPrismaKnownRequestError(error, PrismaErrorType.RelatedRecordNotFound) ||
       isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound)

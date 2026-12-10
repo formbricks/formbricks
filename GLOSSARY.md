@@ -25,6 +25,8 @@ programming or UI concepts, and no implementation details.
 
 **Category** — A group of permissions shown as one expandable row, such as Surveys (Surveys, Creatives, Survey styling). _Avoid_: area, permission group.
 
+**Audience** — The category for contacts, their attribute keys, segments and action classes. It names only this category, never a contact directory. _Avoid_: contacts (for the category).
+
 **Preset** — A one-click setting for every permission at once: Read-only, Select all (the highest level each permission offers) or Deselect all. _Avoid_: shortcut, template.
 
 **Scope** — The OAuth string an MCP client requests, such as `surveys:write`. It caps what a grant can give that client; it is not the grant itself. _Avoid_ (in UI copy): scope, for anything the user picks.

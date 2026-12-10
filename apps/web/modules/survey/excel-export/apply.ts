@@ -6,7 +6,7 @@ import { type TSurveyElement, ZSurveyElement, ZSurveyElementId } from "@formbric
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { V3_SURVEY_MAX_BLOCKS } from "@/app/api/v3/surveys/schemas";
 import { escapeHtml } from "@/lib/utils/escape-html";
-import { recallToHeadline } from "@/lib/utils/recall";
+import { createRecallTokenPattern, recallToHeadline } from "@/lib/utils/recall";
 import { addBlock, renumberAutoNamedBlocks, withFilledCodes } from "@/modules/survey/editor/lib/blocks";
 import { SurveyImportInputError } from "@/modules/survey/import/core/errors";
 import { createSlicer } from "@/modules/survey/import/core/event-loop";
@@ -54,8 +54,10 @@ export const excelExportOtherSurvey = (): SurveyImportInputError =>
 // Inline formatting a plain cell cannot carry: a text that had any of it loses it when edited.
 const FORMATTING_TAG = /<(?:a|b|strong|i|em|u|s|strike|del|code|mark|sub|sup|ul|ol|li|h[1-6]|blockquote)\b/i;
 
-// A complete recall token, as the survey stores it and `recallToHeadline` renders it.
-const RECALL_TOKEN = /#recall:[A-Za-z0-9_-]+\/fallback:[^#]*#/g;
+// A complete recall token, the shape the editor reads and `recallToHeadline` renders — one source with
+// the rest of recall (workflow Variable paths included). `.replace()`/`.matchAll()` only: `.test()`/
+// `.exec()` would carry `lastIndex` across calls on this shared instance.
+const RECALL_TOKEN = createRecallTokenPattern();
 
 // A row's Question ID becomes a new question's id when the element schema takes it.
 const isNewElementId = (id: string): boolean => ZSurveyElementId.safeParse(id).success;

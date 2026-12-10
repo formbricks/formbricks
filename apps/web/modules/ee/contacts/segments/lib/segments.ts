@@ -30,22 +30,27 @@ import {
   ContactDirectoryMissingError,
   getWorkspaceContactDirectory,
   getWorkspaceContactDirectoryId,
+  lockWorkspaceDirectory,
   withWorkspaceDirectory,
 } from "@/modules/ee/contacts/lib/contact-directory";
 import {
   SURVEY_WORKSPACE_LOOKUP_BATCH_SIZE,
   searchForAttributeKeyInSegment,
 } from "@/modules/ee/contacts/segments/lib/utils";
+import { holdSegmentFilterAttributeKeys } from "./attribute-key-use";
 import {
   PRIVATE_SEGMENT_NESTED_ELSEWHERE_MESSAGE,
   PRIVATE_SEGMENT_SHARED_WITH_OTHER_SURVEYS_MESSAGE,
   SegmentSurveysChangedError,
 } from "./segment-errors";
 import {
+  type TSegmentWorkspaceScope,
   isSegmentVisibleToWorkspace,
   privateSegmentKey,
   whereSegmentsOfDirectoryOrWorkspace,
   whereSegmentsOfWorkspace,
+  whereWorkspaceInScope,
+  workspaceIdsOfScope,
 } from "./segment-scope";
 import {
   assertPrivateSegmentKeepsTitle,
@@ -76,16 +81,20 @@ export const selectSegment = {
 export type PrismaSegment = Prisma.SegmentGetPayload<{ select: typeof selectSegment }>;
 
 /**
- * `selectSegment` for a list `workspaceId` reads: the segment's surveys are only that workspace's, through
- * the viewer's visibility clause. A shared segment can target surveys of every workspace on its directory
- * (decision 24); the names and ids of another workspace's surveys never leave the server.
+ * `selectSegment` for a read whose segments list the surveys of `workspaceIds` only, through the viewer's
+ * visibility clause: one workspace for the survey editor, or the linked workspaces the caller can read for
+ * a read through a contact directory (ADR 0096). A shared segment can target surveys of every workspace on
+ * its directory (decision 24); the names and ids of the other workspaces' surveys never leave the server.
  */
-export const selectSegmentForWorkspace = (workspaceId: string, visibleSurveyWhere: Prisma.SurveyWhereInput) =>
+export const selectSegmentForWorkspaces = (
+  workspaceIds: readonly string[],
+  visibleSurveyWhere: Prisma.SurveyWhereInput
+) =>
   ({
     ...selectSegment,
     surveys: {
       ...selectSegment.surveys,
-      where: { workspaceId, ...andVisibleSurveys(visibleSurveyWhere) },
+      where: { workspaceId: { in: [...workspaceIds] }, ...andVisibleSurveys(visibleSurveyWhere) },
     },
   }) satisfies Prisma.SegmentSelect;
 
@@ -237,8 +246,8 @@ const privateSegmentOfVisibleSurveys = (visibleSurveyWhere: Prisma.SurveyWhereIn
 });
 
 /**
- * Each segment's `surveys` / `activeSurveys` / `inactiveSurveys` are the workspace's own surveys only
- * (`selectSegmentForWorkspace`).
+ * Each segment's `surveys` / `activeSurveys` / `inactiveSurveys` are the surveys of `surveyWorkspaceIds`
+ * only, the workspace's own by default (`selectSegmentForWorkspaces`).
  * @param visibleSurveyWhere ENG-3282: the `Survey` clause each segment's `activeSurveys` /
  *   `inactiveSurveys` are read through. Required, so no page can forget it and ship restricted survey
  *   names and ids to the browser: pass `getUserVisibleSurveyWhere(...)` for anything a viewer sees, and
@@ -248,9 +257,14 @@ const privateSegmentOfVisibleSurveys = (visibleSurveyWhere: Prisma.SurveyWhereIn
 export const getSegments = reactCache(
   async (
     workspaceId: string,
-    visibleSurveyWhere: Prisma.SurveyWhereInput
+    visibleSurveyWhere: Prisma.SurveyWhereInput,
+    /**
+     * The workspaces whose surveys each segment lists; the workspace alone by default. The Segments page
+     * passes every linked workspace the viewer can read, the scope its table reads from the directory.
+     */
+    surveyWorkspaceIds: readonly string[] = [workspaceId]
   ): Promise<TSegmentWithDirectory[]> => {
-    validateInputs([workspaceId, ZId]);
+    validateInputs([workspaceId, ZId], [surveyWorkspaceIds, z.array(ZId)]);
     const isScoped = Object.keys(visibleSurveyWhere).length > 0;
     try {
       const directory = await getWorkspaceContactDirectory(workspaceId);
@@ -265,7 +279,7 @@ export const getSegments = reactCache(
               ],
             }
           : whereSegmentsOfWorkspace(workspaceId, directory.id),
-        select: selectSegmentForWorkspace(workspaceId, visibleSurveyWhere),
+        select: selectSegmentForWorkspaces(surveyWorkspaceIds, visibleSurveyWhere),
       });
 
       if (!segments) {
@@ -326,7 +340,8 @@ export const getSurveyRefsForWorkspace = reactCache(
 );
 
 /**
- * Returns the subset of `surveyIds` that actually belong to `workspaceId`. Unlike
+ * Returns the subset of `surveyIds` that actually belong to `workspaceScope` (one workspace, or several of
+ * one directory, see `TSegmentWorkspaceScope`). Unlike
  * {@link getSurveyRefsForWorkspace} (which caps at {@link SURVEY_FILTER_REF_LIMIT} for the picker),
  * this queries by the exact ids being validated, so it stays correct for workspaces with more than
  * that many surveys — a referenced-but-valid survey outside the picker's recent window is no longer
@@ -340,11 +355,12 @@ export const getSurveyRefsForWorkspace = reactCache(
  */
 export const getExistingWorkspaceSurveyIds = reactCache(
   async (
-    workspaceId: string,
+    workspaceScope: TSegmentWorkspaceScope,
     surveyIds: string[],
     visibleSurveyWhere: Prisma.SurveyWhereInput
   ): Promise<Set<string>> => {
-    validateInputs([workspaceId, ZId], [surveyIds, z.array(ZId)]);
+    validateInputs([workspaceIdsOfScope(workspaceScope), z.array(ZId)], [surveyIds, z.array(ZId)]);
+    const workspaceId = whereWorkspaceInScope(workspaceScope);
     const uniqueSurveyIds = Array.from(new Set(surveyIds));
     const existingSurveyIds = new Set<string>();
     if (uniqueSurveyIds.length === 0) return existingSurveyIds;
@@ -415,19 +431,22 @@ export const isSegmentOfWorkspace = async (
 };
 
 /**
- * The subset of `surveyIds` that are surveys of another workspace on `workspaceId`'s contact directory. A
+ * The subset of `surveyIds` that are surveys of another workspace on the scope's contact directory (one
+ * outside `workspaceScope`, see `TSegmentWorkspaceScope`). A
  * shared segment's survey-interaction filters can name them (decision 24); the editor shows each as
  * "Survey in another workspace" and keeps it. Ids only: the caller may not see those surveys, so their
  * names never leave the server. Empty for a workspace with no directory.
  */
 export const getOtherWorkspaceSurveyIds = async (
-  workspaceId: string,
+  workspaceScope: TSegmentWorkspaceScope,
   surveyIds: string[]
 ): Promise<string[]> => {
-  validateInputs([workspaceId, ZId], [surveyIds, z.array(ZId)]);
+  const workspaceIds = workspaceIdsOfScope(workspaceScope);
+  validateInputs([workspaceIds, z.array(ZId)], [surveyIds, z.array(ZId)]);
   const uniqueSurveyIds = Array.from(new Set(surveyIds));
   if (uniqueSurveyIds.length === 0) return [];
-  const directory = await getWorkspaceContactDirectory(workspaceId);
+  // Every workspace of a scope is on the same directory.
+  const directory = await getWorkspaceContactDirectory(workspaceIds[0]);
   if (!directory) return [];
   try {
     const otherWorkspaceSurveyIds: string[] = [];
@@ -437,7 +456,7 @@ export const getOtherWorkspaceSurveyIds = async (
       const surveys = await prisma.survey.findMany({
         where: {
           id: { in: batch },
-          workspaceId: { not: workspaceId },
+          workspaceId: { notIn: workspaceIds },
           workspace: { contactDirectoryId: directory.id },
         },
         select: { id: true },
@@ -490,6 +509,18 @@ const upsertPrivateSegment = async (
     (await isNestedByAnotherSegment(existing.id, client))
   ) {
     throw new InvalidInputError(PRIVATE_SEGMENT_NESTED_ELSEWHERE_MESSAGE);
+  }
+
+  // ENG-7746: the attribute keys the filters name are held until the commit, so a key delete can't land
+  // between the write and its own check for segments using the key; one gone since refuses the save. The
+  // stored filters are re-read under the segment's row lock, not taken from `existing`. A shared segment
+  // holding the title is never rewritten (the create below clashes), so it exempts nothing.
+  if (directoryId) {
+    await holdSegmentFilterAttributeKeys(client, {
+      directoryId,
+      filters,
+      segmentId: existing?.isPrivate ? existing.id : undefined,
+    });
   }
 
   const row = await client.segment.upsert({
@@ -588,14 +619,22 @@ const createPrivateSegment = async (
     throw new Error("expectedFilters needs the directory the stored tree was read from");
   }
 
-  const write = async () =>
+  const write = () =>
     expectedDirectoryId
       ? withWorkspaceDirectory(
           workspaceId,
           (tx, directory) => upsertPrivateSegment(segmentCreateInput, directory.id, tx, expectedFilters),
           { expectedDirectoryId }
         )
-      : upsertPrivateSegment(segmentCreateInput, await getWorkspaceContactDirectoryId(workspaceId));
+      : // Checked while the workspace had none: whatever directory it has now, the write holds it and the
+        // keys the filters name in one transaction (ENG-7746).
+        prisma.$transaction(async (tx) =>
+          upsertPrivateSegment(
+            segmentCreateInput,
+            (await lockWorkspaceDirectory(tx, workspaceId))?.id ?? null,
+            tx
+          )
+        );
 
   try {
     return transformPrismaSegment(await write());
@@ -625,28 +664,23 @@ export const createSegment = async (
 
     // A shared segment belongs to the directory, so a workspace with none cannot make one (decision 13).
     // Written under the workspace's directory lock, with the directory the guard checked expected: a
-    // workspace that joined another one since is refused rather than written into unchecked.
-    const segment = await withWorkspaceDirectory(
+    // workspace that joined another one since is refused rather than written into unchecked. ENG-7746: the
+    // keys the filters name are held until the commit, as a private segment's save does.
+    return await withWorkspaceDirectory(
       workspaceId,
       async (tx, directory) => {
-        await assertTitleIsNotSurveyId(directory.id, workspaceId, title, tx);
-        return tx.segment.create({
-          data: {
-            workspaceId,
-            directoryId: directory.id,
-            title,
-            description,
-            isPrivate,
-            filters,
-            ...surveyConnect,
-          },
-          select: selectSegment,
+        await holdSegmentFilterAttributeKeys(tx, { directoryId: directory.id, filters });
+        return insertSharedSegment(tx, {
+          directoryId: directory.id,
+          workspaceId,
+          title,
+          description,
+          filters,
+          ...surveyConnect,
         });
       },
       options.expectedDirectoryId === null ? undefined : { expectedDirectoryId: options.expectedDirectoryId }
     );
-
-    return transformPrismaSegment(segment);
   } catch (error) {
     throwSegmentTitleTaken(error);
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
@@ -655,6 +689,90 @@ export const createSegment = async (
 
     throw error;
   }
+};
+
+type TSharedSegmentInsert = {
+  directoryId: string;
+  /** The workspace the segment is made from, recorded as its origin. */
+  workspaceId: string;
+  title: string;
+  description?: string;
+  filters: TBaseFilters;
+  surveys?: { connect: { id: string } };
+};
+
+/** The shared-segment insert both creates share: the title rule (ENG-6956), then the row. */
+const insertSharedSegment = async (
+  client: Prisma.TransactionClient,
+  { directoryId, workspaceId, title, description, filters, surveys }: TSharedSegmentInsert
+): Promise<TSegmentWithDirectory> => {
+  await assertTitleIsNotSurveyId(directoryId, workspaceId, title, client);
+  const segment = await client.segment.create({
+    data: { workspaceId, directoryId, title, description, isPrivate: false, filters, surveys },
+    select: selectSegment,
+  });
+  return transformPrismaSegment(segment);
+};
+
+/**
+ * ENG-7746: a shared segment of `directoryId`, written in the caller's transaction (the v3 create holds the
+ * workspace on the directory with `withWorkspaceDirectory`, so it can't land in a directory the workspace
+ * moved to meanwhile). The rules of `createSegment`'s shared branch; a title the directory holds throws
+ * `InvalidInputError` with `SEGMENT_TITLE_TAKEN_ERROR_MESSAGE`.
+ */
+export const createSharedSegment = async (
+  client: Prisma.TransactionClient,
+  input: Omit<TSharedSegmentInsert, "surveys">
+): Promise<TSegmentWithDirectory> => {
+  validateInputs([input.filters, ZSegmentFilters]);
+  try {
+    return await insertSharedSegment(client, input);
+  } catch (error) {
+    throwSegmentTitleTaken(error);
+    return rethrowAsDatabaseError(error);
+  }
+};
+
+/**
+ * ENG-7746: locks a shared segment of `directoryId` for the rest of the caller's transaction (`FOR
+ * UPDATE`), so the write that follows runs on a fresh snapshot and sees any survey a concurrent attach
+ * connected (the attach holds the segment `FOR SHARE` until it commits). False when the directory has no
+ * such shared segment.
+ */
+export const lockSharedSegmentOfDirectory = async (
+  tx: Prisma.TransactionClient,
+  segmentId: string,
+  directoryId: string
+): Promise<boolean> => {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "Segment"
+    WHERE "id" = ${segmentId} AND "directoryId" = ${directoryId} AND "isPrivate" = false
+    FOR UPDATE`;
+  return rows.length > 0;
+};
+
+/**
+ * ENG-7746: locks the segments of `directoryId` whose filters directly nest `segmentId` (`FOR UPDATE`, in
+ * id order), for a filter write of `segmentId` that re-checks the surveys it targets through nesting. The
+ * lock conflicts with every way a survey gets attached to a nesting segment: the `KEY SHARE` an app, v1 or
+ * v2 save takes on it through `Survey.segmentId`, the `FOR SHARE` a v3 attach holds, and an edit of it. So
+ * a survey attached to a parent either committed before the re-check reads it or waits for the write.
+ * Answers the ids locked. A segment nesting it further up (a grandparent) is not locked: a v3 attach to one
+ * holds its whole nested subtree `FOR SHARE`, `segmentId` included, so it waits on the write's own lock.
+ */
+export const lockSegmentsNestingSegment = async (
+  tx: Prisma.TransactionClient,
+  segmentId: string,
+  directoryId: string
+): Promise<string[]> => {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "Segment"
+    WHERE "directoryId" = ${directoryId}
+      AND "id" <> ${segmentId}
+      AND jsonb_path_exists("filters", ${NESTS_SEGMENT_PATH}::jsonpath, jsonb_build_object('id', ${segmentId}::text))
+    ORDER BY "id"
+    FOR UPDATE`;
+  return rows.map(({ id }) => id);
 };
 
 /**
@@ -858,17 +976,21 @@ export const deletePrivateSegmentIfUnused = async (
 /**
  * ENG-7269: the surveys a segment targets through nesting. A `segment` filter is resolved when it is
  * evaluated, so a segment's filters are also part of the targeting of every survey on a segment that nests
- * it, directly or through other segments. The nesting edges of the segment's directory (or of its workspace
+ * it, directly or through other segments. Pass `client` to read inside a transaction that holds the
+ * nesting segments locked. The nesting edges of the segment's directory (or of its workspace
  * while it has none) are read once (one JSON-path pass per segment), then walked with an equality join
  * (O(depth × edges)); `UNION` stops at a segment already reached, so a cycle ends. Surveys are not scoped
  * to a workspace here: a shared segment reaches surveys of every workspace on its directory, and a legacy
  * link to another workspace stays in the set. The caller decides which of them its write check covers.
  */
-export const getSurveyIdsTargetedThroughNesting = async (segmentId: string): Promise<string[]> => {
+export const getSurveyIdsTargetedThroughNesting = async (
+  segmentId: string,
+  client: Prisma.TransactionClient = prisma
+): Promise<string[]> => {
   validateInputs([segmentId, ZId]);
 
   try {
-    const rows = await prisma.$queryRaw<{ id: string }[]>`
+    const rows = await client.$queryRaw<{ id: string }[]>`
       WITH RECURSIVE "edges" AS MATERIALIZED (
         SELECT DISTINCT "parent"."id" AS "parentId", "child" #>> '{}' AS "childId"
         FROM "Segment" AS "parent",
@@ -895,11 +1017,20 @@ export const getSurveyIdsTargetedThroughNesting = async (segmentId: string): Pro
  * Deletes a segment no survey uses and no other segment nests (ENG-7269), with both conditions in the
  * DELETE's own `WHERE` (`deleteSegmentIfUnused`). A refusal names the condition that held.
  */
-export const deleteSegment = async (segmentId: string): Promise<TSegment> => {
+export const deleteSegment = async (
+  segmentId: string,
+  client: Prisma.TransactionClient = prisma
+): Promise<TSegment> => {
   validateInputs([segmentId, ZId]);
 
   try {
-    const currentSegment = await getSegment(segmentId);
+    // Read through `client`, so a caller's transaction (which may hold the segment locked) sees it as of now.
+    const currentSegment =
+      client === prisma
+        ? await getSegment(segmentId)
+        : await client.segment
+            .findUnique({ where: { id: segmentId }, select: selectSegment })
+            .then((row) => (row ? transformPrismaSegment(row) : null));
     if (!currentSegment) {
       throw new ResourceNotFoundError("segment", segmentId);
     }
@@ -907,12 +1038,12 @@ export const deleteSegment = async (segmentId: string): Promise<TSegment> => {
       throw new OperationNotAllowedError(SEGMENT_ASSOCIATED_WITH_SURVEY_MESSAGE);
     }
 
-    if (await deleteSegmentIfUnused(segmentId, currentSegment.workspaceId, { privateOnly: false })) {
+    if (await deleteSegmentIfUnused(segmentId, currentSegment.workspaceId, { privateOnly: false }, client)) {
       return currentSegment;
     }
 
     // Nothing deleted: say why, as of now.
-    const now = await prisma.segment.findUnique({
+    const now = await client.segment.findUnique({
       where: { id: segmentId },
       select: { _count: { select: { surveys: true } } },
     });
@@ -1067,6 +1198,11 @@ export type TSegmentUpdateOptions = Readonly<{
    * still stored, so an edit made since the check (a reference removed, say) isn't silently overwritten.
    */
   expectedFilters?: TBaseFilters;
+  /**
+   * ENG-7746: the `updatedAt` the caller read (the v3 `expectedUpdatedAt` precondition, ADR 0035). The
+   * write lands only while it is still stored.
+   */
+  expectedUpdatedAt?: Date;
 }>;
 
 /**
@@ -1075,9 +1211,10 @@ export type TSegmentUpdateOptions = Readonly<{
  */
 const guardedSegmentWhere = (
   segmentId: string,
-  { connectedSurveyIds, expectedFilters }: TSegmentUpdateOptions
+  { connectedSurveyIds, expectedFilters, expectedUpdatedAt }: TSegmentUpdateOptions
 ): SegmentWhereUniqueInput => ({
   id: segmentId,
+  ...(expectedUpdatedAt && { updatedAt: expectedUpdatedAt }),
   ...(expectedFilters && { filters: { equals: expectedFilters as unknown as Prisma.InputJsonValue } }),
   ...(connectedSurveyIds && {
     surveys: { every: { id: { in: [...new Set(connectedSurveyIds)] } } },
@@ -1085,16 +1222,34 @@ const guardedSegmentWhere = (
 });
 
 /** A guarded update that matched no row: the segment is gone (404), or it changed under the caller (409). */
-const throwGuardedUpdateMiss = async (segmentId: string): Promise<never> => {
-  const existing = await prisma.segment.findUnique({ where: { id: segmentId }, select: { id: true } });
+const throwGuardedUpdateMiss = async (
+  segmentId: string,
+  client: Prisma.TransactionClient = prisma
+): Promise<never> => {
+  const existing = await client.segment.findUnique({ where: { id: segmentId }, select: { id: true } });
   if (!existing) throw new ResourceNotFoundError("segment", segmentId);
   throw new SegmentSurveysChangedError();
+};
+
+/** The segment as the caller's transaction reads it; `getSegment` is react-cached and reads the pool. */
+const readSegmentForUpdate = async (
+  client: Prisma.TransactionClient,
+  segmentId: string
+): Promise<TSegmentWithDirectory> => {
+  const row = await client.segment.findUnique({ where: { id: segmentId }, select: selectSegment });
+  if (!row) throw new ResourceNotFoundError("segment", segmentId);
+  return transformPrismaSegment(row);
 };
 
 export const updateSegment = async (
   segmentId: string,
   data: TSegmentUpdateInput,
-  guards: TSegmentUpdateOptions = {}
+  guards: TSegmentUpdateOptions = {},
+  /**
+   * Where the write runs: a caller's transaction (the v3 update, which holds the segment locked). Without
+   * one, a filter change runs in a transaction of its own, to hold the attribute keys it names.
+   */
+  client?: Prisma.TransactionClient
 ): Promise<TSegment> => {
   validateInputs([segmentId, ZId], [data, ZSegmentUpdateInput]);
 
@@ -1113,10 +1268,11 @@ export const updateSegment = async (
       };
     }
 
-    const currentSegment = await getSegment(segmentId);
-    if (!currentSegment) {
-      throw new ResourceNotFoundError("segment", segmentId);
-    }
+    // Every query of a caller's transaction goes through it (CODING_STANDARDS, Prisma): a read on the
+    // global client would take a second pool connection while the transaction holds its locks.
+    const currentSegment = client
+      ? await readSegmentForUpdate(client, segmentId)
+      : await getSegment(segmentId);
 
     assertPrivateSegmentKeepsTitle(data, currentSegment);
     assertPrivateSegmentKeepsOwnSurvey(data, currentSegment);
@@ -1124,22 +1280,38 @@ export const updateSegment = async (
       await assertTitleIsNotSurveyId(
         currentSegment.directoryId,
         currentSegment.workspaceId,
-        data.title ?? currentSegment.title
+        data.title ?? currentSegment.title,
+        client ?? prisma
       );
     }
 
-    const segment = await prisma.segment.update({
-      where: guardedSegmentWhere(segmentId, guards),
-      data: updatedInput,
-      select: selectSegment,
-    });
+    // ENG-7746: a filter change holds the attribute keys it names until the commit, so a key delete waits
+    // and then sees this segment using the key (409); a key the change adds that is gone refuses it.
+    const { directoryId } = currentSegment;
+    const write = async (tx: Prisma.TransactionClient) => {
+      if (data.filters && directoryId) {
+        await holdSegmentFilterAttributeKeys(tx, { directoryId, filters: data.filters, segmentId });
+      }
+      return tx.segment.update({
+        where: guardedSegmentWhere(segmentId, guards),
+        data: updatedInput,
+        select: selectSegment,
+      });
+    };
+    const segment =
+      client || !data.filters || !directoryId
+        ? await write(client ?? prisma)
+        : await prisma.$transaction(write);
 
     return transformPrismaSegment(segment);
   } catch (error) {
     throwSegmentTitleTaken(error);
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (error.code === "P2025" && (guards.connectedSurveyIds || guards.expectedFilters)) {
-        await throwGuardedUpdateMiss(segmentId);
+      if (
+        error.code === "P2025" &&
+        (guards.connectedSurveyIds || guards.expectedFilters || guards.expectedUpdatedAt)
+      ) {
+        await throwGuardedUpdateMiss(segmentId, client);
       }
       throw new DatabaseError(error.message);
     }

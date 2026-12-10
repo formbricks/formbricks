@@ -18,6 +18,7 @@ import {
   type TMcpGrantPermissions,
   parseMcpGrantPermissions,
   readMcpGrantAccessSelection,
+  restrictMcpGrantPermissionsToAccess,
 } from "./grant";
 import { getMcpGrantSelectedIds } from "./grant-access";
 
@@ -267,7 +268,7 @@ export const writeMcpGrant = async (
     userId,
     clientId,
     before,
-    permissions,
+    permissions: requestedPermissions,
     access,
   }: {
     userId: string;
@@ -278,6 +279,7 @@ export const writeMcpGrant = async (
   }
 ): Promise<{ before: TStoredMcpGrant | null; after: TStoredMcpGrant }> => {
   const mode = access?.access ?? before?.access ?? "all";
+  const permissions = restrictMcpGrantPermissionsToAccess(requestedPermissions, mode);
   const row = await tx.mcpGrant.upsert({
     where: { userId_clientId: { userId, clientId } },
     create: { userId, clientId, access: mode, permissions },

@@ -4,7 +4,7 @@ import { V3_LIST_DEFAULT_LIMIT, V3_LIST_MAX_LIMIT } from "@/app/api/v3/lib/curso
 import { zPostgresText } from "@/lib/utils/postgres-text";
 
 /**
- * Query parsing for `GET /api/v3/contact-attribute-keys`.
+ * Query parsing for `GET /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys`.
  *
  * Every addition is optional and the defaults reproduce the original endpoint exactly — `id` order,
  * no `totalCount`, the original id cursor — so an existing caller sees no change beyond the additive
@@ -15,7 +15,6 @@ const FILTER_DATA_TYPE_IN = "filter[dataType][in]" as const;
 const FILTER_TYPE_IN = "filter[type][in]" as const;
 
 const SUPPORTED_QUERY_PARAMS = [
-  "workspaceId",
   "limit",
   "cursor",
   "includeTotalCount",
@@ -42,7 +41,6 @@ export const V3_CONTACT_ATTRIBUTE_KEY_DEFAULT_SORT = "id" as const;
 export type TV3InvalidParam = { name: string; reason: string };
 
 export type TV3ContactAttributeKeysListQuery = {
-  workspaceId: string;
   limit: number;
   cursor?: string;
   includeTotalCount: boolean;
@@ -53,7 +51,6 @@ export type TV3ContactAttributeKeysListQuery = {
 };
 
 const ZQuery = z.object({
-  workspaceId: z.cuid2(),
   limit: z.coerce.number().int().min(1).max(V3_LIST_MAX_LIMIT).default(V3_LIST_DEFAULT_LIMIT),
   cursor: z.string().min(1).optional(),
   // Off by default here (unlike surveys/contacts) so the original response is unchanged.
@@ -105,7 +102,6 @@ export function parseV3ContactAttributeKeysListQuery(
   }
 
   const parsed = ZQuery.safeParse({
-    workspaceId: searchParams.get("workspaceId") ?? undefined,
     limit: searchParams.get("limit") ?? undefined,
     cursor: searchParams.get("cursor")?.trim() || undefined,
     includeTotalCount: searchParams.get("includeTotalCount")?.trim() || undefined,
@@ -128,7 +124,6 @@ export function parseV3ContactAttributeKeysListQuery(
   const q = parsed.data;
   return {
     ok: true,
-    workspaceId: q.workspaceId,
     limit: q.limit,
     cursor: q.cursor,
     includeTotalCount: q.includeTotalCount,

@@ -82,6 +82,7 @@ const FILTER_ID = "clfi000000000000000000001";
 
 let fixture: TDashboardsFixture;
 const ids = {
+  contactDirectory: "",
   viewer: "",
   manageViewer: "",
   ungrantedViewer: "",
@@ -133,6 +134,13 @@ beforeAll(async () => {
     data: { name: "No dashboards", organizationId: fixture.organizationId },
   });
   ids.emptyDashboardWorkspace = emptyWorkspace.id;
+  // The granted workspace's contact directory, whose contents follow workspace read (ADR 0096).
+  const { contactDirectoryId } = await prisma.workspace.findUniqueOrThrow({
+    where: { id: fixture.workspaceId },
+    select: { contactDirectoryId: true },
+  });
+  if (!contactDirectoryId) throw new Error("The dashboards fixture's workspace has no contact directory");
+  ids.contactDirectory = contactDirectoryId;
 
   ids.viewer = await addViewer("viewer", fixture.organizationId, [
     { workspaceId: fixture.workspaceId, permission: "read" },
@@ -569,10 +577,11 @@ describe("everything else refuses a viewer", () => {
     ],
     ["GET /responses/{id}", () => getV3Response({ responseId: ids.response, ...ctx(ids.viewer) })],
     [
-      "GET /contacts",
+      "GET /contact-directories/{id}/contacts",
       () =>
         listV3Contacts({
-          searchParams: new URLSearchParams({ workspaceId: fixture.workspaceId }),
+          contactDirectoryId: ids.contactDirectory,
+          searchParams: new URLSearchParams(),
           ...ctx(ids.viewer),
         }),
     ],
