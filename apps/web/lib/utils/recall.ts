@@ -56,6 +56,24 @@ export const extractCompleteRecallIds = (text: string): string[] => {
   return Array.from(text.matchAll(pattern), (match) => match[1]);
 };
 
+/**
+ * Replaces each complete recall token in `text` with what `replacer` returns for it, in one
+ * left-to-right pass. The returned text is never scanned again, so the cost is linear in the input and
+ * the output, an inserted label that holds a token reads as it is, and an incomplete token cannot keep
+ * the pass going (ENG-7858). A replacer function, so `$` patterns in the returned text are literal.
+ */
+const COMPLETE_RECALL_TOKEN_SOURCE = "#recall:([A-Za-z0-9_-]+)/fallback:([^#]*)#";
+
+export const replaceRecallTokens = (
+  text: string,
+  replacer: (id: string, token: string) => string
+): string => {
+  if (!text.includes("#recall:")) return text;
+  return text.replace(new RegExp(COMPLETE_RECALL_TOKEN_SOURCE, "g"), (token, id: string) =>
+    replacer(id, token)
+  );
+};
+
 // Extracts the fallback value from a string containing the "fallback" pattern.
 // An index scan, not `/fallback:([^#]*)#/`: that pattern is O(N^2) on a long run of `fallback:`
 // with no `#` after it, because the engine rescans to the end from every occurrence. Identical
@@ -159,7 +177,7 @@ export const recallToHeadline = <T extends TSurvey>(
   withSlash: boolean,
   languageCode: string
 ): TI18nString => {
-  let newHeadline = structuredClone(headline);
+  const newHeadline = structuredClone(headline);
   const localizedHeadline = newHeadline[languageCode];
 
   if (!localizedHeadline?.includes("#recall:")) return headline;
@@ -167,45 +185,30 @@ export const recallToHeadline = <T extends TSurvey>(
   const embeddedFields = getSurveyEmbeddedFields(survey);
   const elements = getElementsFromBlocks(survey.blocks);
 
-  const replaceNestedRecalls = (text: string): string => {
-    while (text.includes("#recall:")) {
-      const recallInfo = extractRecallInfo(text);
-      if (!recallInfo) break;
-
-      const recallItemId = extractId(recallInfo);
-      if (!recallItemId) break;
-
-      let recallItemLabel =
-        resolveRecallItemLabel(recallItemId, elements, languageCode, embeddedFields) || recallItemId;
-
-      while (recallItemLabel.includes("#recall:")) {
-        const nestedRecallInfo = extractRecallInfo(recallItemLabel);
-        if (nestedRecallInfo) {
-          recallItemLabel = recallItemLabel.replace(nestedRecallInfo, "___");
-        }
-      }
-
-      const replacement = withSlash ? `/${recallItemLabel}\\` : `@${recallItemLabel}`;
-      text = text.replace(recallInfo, replacement);
+  // One label per id: a headline that recalls the same item several times resolves it, and strips its
+  // HTML, once.
+  const labels = new Map<string, string>();
+  const labelOf = (recallItemId: string): string => {
+    let label = labels.get(recallItemId);
+    if (label === undefined) {
+      // A recall inside the recalled headline reads `___`.
+      label = replaceRecallInfoWithUnderline(
+        resolveRecallItemLabel(recallItemId, elements, languageCode, embeddedFields) || recallItemId
+      );
+      labels.set(recallItemId, label);
     }
-    return text;
+    return label;
   };
 
-  newHeadline[languageCode] = replaceNestedRecalls(localizedHeadline);
+  newHeadline[languageCode] = replaceRecallTokens(localizedHeadline, (recallItemId) =>
+    withSlash ? `/${labelOf(recallItemId)}\\` : `@${labelOf(recallItemId)}`
+  );
   return newHeadline;
 };
 
 // Replaces recall information in a survey question's headline with an ___.
-export const replaceRecallInfoWithUnderline = (label: string): string => {
-  let newLabel = label;
-  while (newLabel.includes("#recall:")) {
-    const recallInfo = extractRecallInfo(newLabel);
-    if (recallInfo) {
-      newLabel = newLabel.replace(recallInfo, "___");
-    }
-  }
-  return newLabel;
-};
+export const replaceRecallInfoWithUnderline = (label: string): string =>
+  replaceRecallTokens(label, () => "___");
 
 // Checks for survey questions with a "recall" pattern but no fallback value.
 export const checkForEmptyFallBackValue = (survey: TSurvey, language: string): TSurveyElement | null => {

@@ -253,6 +253,45 @@ describe("recall utility functions", () => {
       const result = recallToHeadline(headline, survey, false, "en");
       expect(result.en).toBe("This is @Inner with @outer");
     });
+
+    // ENG-7858: a recalled headline whose own text holds an incomplete token (`#recall:` with no
+    // `<id>/fallback:<x>#` tail, e.g. a token broken by one keystroke). Before the fix the nested loop
+    // never returned.
+    test.each([
+      ["a bare token", "Name #recall:", "Hi @Name #recall: there"],
+      ["a token with no fallback tail", "Name #recall:ccc", "Hi @Name #recall:ccc there"],
+      [
+        "a token with an unclosed fallback",
+        "Name #recall:ccc/fallback:x",
+        "Hi @Name #recall:ccc/fallback:x there",
+      ],
+    ])("returns, leaving %s in a recalled headline as typed", (_label, recalledHeadline, expected) => {
+      const survey = {
+        id: "test-survey",
+        blocks: [{ id: "b1", elements: [{ id: "bbb", headline: { en: recalledHeadline } }] }],
+        hiddenFields: { fieldIds: [] },
+        variables: [],
+      } as unknown as TSurvey;
+
+      expect(recallToHeadline({ en: "Hi #recall:bbb/fallback:x# there" }, survey, false, "en").en).toBe(
+        expected
+      );
+    });
+
+    test("blanks the complete tokens in a recalled headline and leaves the incomplete one, with a slash too", () => {
+      const survey = {
+        id: "test-survey",
+        blocks: [
+          { id: "b1", elements: [{ id: "bbb", headline: { en: "A #recall:ccc/fallback:y# B #recall:" } }] },
+        ],
+        hiddenFields: { fieldIds: [] },
+        variables: [],
+      } as unknown as TSurvey;
+      const headline = { en: "Hi #recall:bbb/fallback:x# there" };
+
+      expect(recallToHeadline(headline, survey, false, "en").en).toBe("Hi @A ___ B #recall: there");
+      expect(recallToHeadline(headline, survey, true, "en").en).toBe("Hi /A ___ B #recall:\\ there");
+    });
   });
 
   describe("replaceRecallInfoWithUnderline", () => {
@@ -272,6 +311,26 @@ describe("recall utility functions", () => {
       const text = "This has no recall info";
       const result = replaceRecallInfoWithUnderline(text);
       expect(result).toBe(text);
+    });
+
+    // ENG-7858: before the fix the call never returned when a token did not complete.
+    test.each([
+      ["a bare token", "Name #recall:", "Name #recall:"],
+      ["a token with no fallback tail", "Name #recall:abc", "Name #recall:abc"],
+      [
+        "a complete token before an incomplete one",
+        "A #recall:id1/fallback:v# B #recall:",
+        "A ___ B #recall:",
+      ],
+    ])("returns for %s, blanking only the complete tokens", (_label, text, expected) => {
+      expect(replaceRecallInfoWithUnderline(text)).toBe(expected);
+    });
+
+    // One pass: a `___` that completes a token with the text around it is not blanked again.
+    test("does not rescan what it inserted", () => {
+      expect(replaceRecallInfoWithUnderline("#recall:a#recall:b/fallback:y#/fallback:z#")).toBe(
+        "#recall:a___/fallback:z#"
+      );
     });
   });
 
