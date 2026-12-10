@@ -23,7 +23,6 @@ const NO_EMAIL_STYLE: TBrandKitEmail = {
   canvasText: null,
   footer: null,
   font: null,
-  styleSurveyEmails: null,
 };
 
 const surveyStyle: TWorkspaceStyling = {

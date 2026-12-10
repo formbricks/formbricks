@@ -29,7 +29,6 @@ const kit = (overrides: Partial<TBrandKitEmailSource> = {}): TBrandKitEmailSourc
     canvasText: null,
     footer: null,
     font: null,
-    styleSurveyEmails: null,
   },
   ...overrides,
 });

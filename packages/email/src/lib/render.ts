@@ -227,7 +227,6 @@ export async function renderLinkSurveyEmail(
     logoUrl: string;
     hideLogo?: boolean;
     emailStyle?: TResolvedEmailStyle;
-    showFormbricksBranding?: boolean;
     t: TFunction;
   } & TEmailTemplateLegalProps
 ): Promise<string> {

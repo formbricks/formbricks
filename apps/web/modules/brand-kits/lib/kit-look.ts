@@ -50,11 +50,6 @@ export type TBrandKitOption = TBrandKitLook & {
    * and left out with `emailLogoUrl`.
    */
   emailLook?: TBrandKitEmailLook;
-  /**
-   * Whether the survey's follow-ups and verification email use the kit's email style (`isSurveyEmailStyled`);
-   * `false` keeps them in Formbricks' look. Set where the survey editor reads its kits; left out elsewhere.
-   */
-  styleSurveyEmails?: boolean;
 };
 
 /** Whether a kit lets its surveys use Survey-level styling ("Allow survey-level styling", ADR-0067). */

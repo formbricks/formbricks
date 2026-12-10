@@ -173,9 +173,7 @@ describe("arguments reach the operation as the v3 request", () => {
   });
 
   test("patch_brand_kit sends an email style, and refuses a footer over its limit before the operation", async () => {
-    const data = {
-      email: { brand: "#0f766e", logo: null, footer: "<p><b>Acme</b></p>", styleSurveyEmails: false },
-    };
+    const data = { email: { brand: "#0f766e", logo: null, footer: "<p><b>Acme</b></p>" } };
     await call("patch_brand_kit", { brandKitId, data }, WRITE);
     expect(vi.mocked(patchV3BrandKit).mock.calls[0][0]).toMatchObject({ brandKitId, body: data });
 
@@ -186,7 +184,6 @@ describe("arguments reach the operation as the v3 request", () => {
     expect(patchV3BrandKit).not.toHaveBeenCalled();
     const schema = createToolServer().get("patch_brand_kit")?.config.inputSchema as z.ZodObject;
     expect(schema.shape.data.description).toMatch(/bold, italic and links/);
-    expect(schema.shape.data.description).toMatch(/styleSurveyEmails/);
   });
 
   test("set_workspace_default_brand_kit patches the workspace's defaultBrandKitId", async () => {

@@ -133,7 +133,7 @@ export function registerBrandKitTools(server: McpServer): void {
     "patch_brand_kit",
     {
       title: "Update brand kit",
-      description: `Change a brand kit's name, styling, logo, CSS, images, email style or availability. Applies at once to every survey using the kit, and the email style to every respondent email sent with it (to the survey's follow-ups and verification email only while its styleSurveyEmails isn't false). Narrowing availability while a removed workspace still uses the kit is a 409 that saves nothing. ${ORGANIZATION_WRITE_NOTE}`,
+      description: `Change a brand kit's name, styling, logo, CSS, images, email style or availability. Applies at once to every survey using the kit, and the email style to every respondent email sent with it. Narrowing availability while a removed workspace still uses the kit is a 409 that saves nothing. ${ORGANIZATION_WRITE_NOTE}`,
       inputSchema: ZMcpPatchBrandKitInput,
       audit: { action: "updated", targetType: "brandKit", targetIdArg: "brandKitId" },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },

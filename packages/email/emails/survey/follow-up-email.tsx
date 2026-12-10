@@ -18,8 +18,6 @@ export interface FollowUpEmailProps extends TEmailTemplateLegalProps {
   readonly hideLogo?: boolean;
   /** The kit's look; its links in the body are styled by the sanitizer, the rest here. */
   readonly emailStyle?: TResolvedEmailStyle;
-  /** Without a style: show the "sent via Formbricks" line (the organization's respondent-email branding). */
-  readonly showFormbricksBranding?: boolean;
   readonly t?: TFunction;
 }
 
@@ -31,7 +29,6 @@ export function FollowUpEmail({
   logoUrl,
   hideLogo,
   emailStyle,
-  showFormbricksBranding,
   t = mockT,
   ...legalProps
 }: FollowUpEmailProps): React.JSX.Element {
@@ -42,13 +39,7 @@ export function FollowUpEmail({
   const valueClass = cn("mt-0 text-sm break-words whitespace-pre-wrap", !cardText && "text-slate-700");
 
   return (
-    <EmailTemplate
-      logoUrl={logoUrl}
-      hideLogo={hideLogo}
-      emailStyle={emailStyle}
-      showFormbricksBranding={showFormbricksBranding}
-      t={t}
-      {...legalProps}>
+    <EmailTemplate logoUrl={logoUrl} hideLogo={hideLogo} emailStyle={emailStyle} t={t} {...legalProps}>
       <>
         {/* The body is run through sanitize-html before it gets here (survey-response-email.ts). */}
         {/* nosemgrep: javascript.react.dangerouslysetinnerhtml */}

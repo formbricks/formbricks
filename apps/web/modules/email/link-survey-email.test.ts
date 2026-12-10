@@ -35,7 +35,7 @@ const request: TVerifiedLinkSurveyEmailData = {
   email: "respondent@example.com",
   locale: "en-US",
   surveyName: "Customer Satisfaction",
-  look: { emailStyle },
+  emailStyle,
 };
 
 const sentHtml = async (surveyName: string): Promise<string> => {
@@ -81,7 +81,7 @@ describe("sendLinkSurveyToVerifiedEmail email style", () => {
   });
 
   const send = async (style: TResolvedEmailStyle): Promise<string> => {
-    await sendLinkSurveyToVerifiedEmail({ ...request, look: { emailStyle: style } }, rateLimit);
+    await sendLinkSurveyToVerifiedEmail({ ...request, emailStyle: style }, rateLimit);
     const [args] = mocks.sendEmail.mock.calls.at(-1) as unknown as [{ html: string }];
     return args.html;
   };
@@ -109,50 +109,5 @@ describe("sendLinkSurveyToVerifiedEmail email style", () => {
 
   test("shows no logo, not the Formbricks one, when the kit's resolves to none", async () => {
     expect(imageSources(await send({ ...emailStyle, logoUrl: null }))).toEqual([]);
-  });
-});
-
-// A kit can keep its survey's verification email in Formbricks' look (ADR 0098 update): as it was before
-// email styles, with the kit's email logo in place of the organization's.
-describe("sendLinkSurveyToVerifiedEmail in Formbricks' look", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  type TClassicLook = { logoUrl: string | undefined; hideLogo: boolean; showFormbricksBranding: boolean };
-  const classic: TClassicLook = {
-    logoUrl: "https://cdn.example.com/kit-email-logo.png",
-    hideLogo: false,
-    showFormbricksBranding: true,
-  };
-  const send = async (look: TClassicLook): Promise<string> => {
-    await sendLinkSurveyToVerifiedEmail({ ...request, look }, rateLimit);
-    const [args] = mocks.sendEmail.mock.calls.at(-1) as unknown as [{ html: string }];
-    return args.html;
-  };
-  const imageSources = (html: string): string[] =>
-    [...html.matchAll(/<img\b[^>]*\bsrc="([^"]*)"/g)].map(([, src]) => src);
-
-  test("keeps Formbricks' look and its Formbricks Team sign-off, with the kit's email logo", async () => {
-    const html = await send(classic);
-
-    expect(imageSources(html)).toEqual(["https://cdn.example.com/kit-email-logo.png"]);
-    expect(html).toContain("Jost");
-    expect(html).toContain("emails.email_footer_text_2");
-    expect(html).toContain("emails.email_template_text_1");
-  });
-
-  test("shows the Formbricks logo when the kit gives none of its own, and no logo when it hides it", async () => {
-    expect(imageSources(await send({ ...classic, logoUrl: undefined }))).toEqual([
-      "https://app.formbricks.com/logo-transparent.png",
-    ]);
-    expect(imageSources(await send({ ...classic, logoUrl: undefined, hideLogo: true }))).toEqual([]);
-  });
-
-  test("leaves out the Formbricks line when the organization switched it off", async () => {
-    const html = await send({ ...classic, showFormbricksBranding: false });
-
-    expect(html).not.toContain("emails.email_template_text_1");
-    expect(html).toContain("emails.email_footer_text_2");
   });
 });

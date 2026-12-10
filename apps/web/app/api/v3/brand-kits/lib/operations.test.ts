@@ -100,7 +100,6 @@ const kit: TBrandKit = {
     canvasText: null,
     footer: "<p><b>AEG</b></p>",
     font: "georgia",
-    styleSurveyEmails: false,
   },
   updatedAt: "2026-12-01T10:00:00.000Z",
 };
@@ -157,7 +156,6 @@ describe("brand kit resource", () => {
         canvasText: null,
         footer: "<p><b>AEG</b></p>",
         font: "georgia",
-        styleSurveyEmails: false,
       },
       availability: { type: "workspaces", workspaceIds: [workspaceId] },
       isOrganizationDefault: false,

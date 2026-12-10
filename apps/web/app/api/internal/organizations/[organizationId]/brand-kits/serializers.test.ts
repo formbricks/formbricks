@@ -27,7 +27,6 @@ const KIT: TBrandKit = {
     canvasText: null,
     footer: "<p><b>Acme</b></p>",
     font: "verdana",
-    styleSurveyEmails: false,
   },
   updatedAt: "2026-12-01T00:00:00.000Z",
 };

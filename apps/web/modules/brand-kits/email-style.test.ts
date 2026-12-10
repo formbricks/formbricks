@@ -3,7 +3,6 @@ import {
   BRAND_KIT_EMAIL_FONTS,
   getEmailFontStack,
   getEmailFooterVisibleLength,
-  isSurveyEmailStyled,
   mergeBrandKitEmail,
   toBrandKitEmail,
 } from "./email-style";
@@ -18,7 +17,6 @@ const UNSET = {
   canvasText: null,
   footer: null,
   font: null,
-  styleSurveyEmails: null,
 };
 
 describe("toBrandKitEmail", () => {
@@ -46,22 +44,6 @@ describe("toBrandKitEmail", () => {
     ).toEqual({ ...UNSET, cardText: "#111111" });
     expect(toBrandKitEmail("not an object")).toEqual(UNSET);
   });
-
-  test("names whether survey emails use the style, and a value that is not a boolean counts as unset", () => {
-    expect(toBrandKitEmail({ styleSurveyEmails: false })).toEqual({ ...UNSET, styleSurveyEmails: false });
-    expect(toBrandKitEmail({ styleSurveyEmails: "no" })).toEqual(UNSET);
-  });
-});
-
-describe("isSurveyEmailStyled", () => {
-  // ADR 0098 update: kits that existed at the upgrade store `false`; every other kit styles its survey emails.
-  test("only an explicit false keeps survey emails in the Formbricks look", () => {
-    expect(isSurveyEmailStyled(null)).toBe(true);
-    expect(isSurveyEmailStyled({})).toBe(true);
-    expect(isSurveyEmailStyled({ styleSurveyEmails: null })).toBe(true);
-    expect(isSurveyEmailStyled({ styleSurveyEmails: true })).toBe(true);
-    expect(isSurveyEmailStyled({ styleSurveyEmails: false })).toBe(false);
-  });
 });
 
 describe("mergeBrandKitEmail", () => {
@@ -76,16 +58,6 @@ describe("mergeBrandKitEmail", () => {
       footer: "<p>Hi</p>",
     });
     expect(mergeBrandKitEmail({ brand: "#000000" }, { brand: null })).toBeNull();
-  });
-
-  test("the survey-email switch is kept off, and null turns it back on", () => {
-    expect(mergeBrandKitEmail({ brand: "#000000" }, { styleSurveyEmails: false })).toEqual({
-      brand: "#000000",
-      styleSurveyEmails: false,
-    });
-    expect(
-      mergeBrandKitEmail({ brand: "#000000", styleSurveyEmails: false }, { styleSurveyEmails: null })
-    ).toEqual({ brand: "#000000" });
   });
 
   test("a null patch resets every field", () => {

@@ -264,7 +264,6 @@ export const buildSurveyResponseEmailHtml = async ({
   logoUrl,
   hideLogo = false,
   emailStyle,
-  showFormbricksBranding,
   locale,
   workflowValues,
 }: {
@@ -279,8 +278,6 @@ export const buildSurveyResponseEmailHtml = async ({
   hideLogo?: boolean;
   /** The kit's look (`resolveEmailStyle`). It decides the logo, so `logoUrl` and `hideLogo` are then ignored. */
   emailStyle?: TResolvedEmailStyle;
-  /** Without a style: show "sent via Formbricks" (the organization's respondent-email branding, default shown). */
-  showFormbricksBranding?: boolean;
   locale?: TUserLocale;
   /**
    * Values a workflow run reads that the survey itself doesn't have (`responseLink`, and `contactId`
@@ -303,7 +300,6 @@ export const buildSurveyResponseEmailHtml = async ({
     logoUrl: logoUrl ? resolveStorageUrl(logoUrl) : undefined,
     hideLogo,
     emailStyle,
-    showFormbricksBranding,
     t,
     privacyUrl: PRIVACY_URL || undefined,
     termsUrl: TERMS_URL || undefined,

@@ -12,7 +12,7 @@ import { cache } from "@/lib/cache";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { toDeliveredCustomCss } from "@/modules/custom-css/lib/delivery";
 import { parseStoredCustomCss } from "@/modules/custom-css/lib/service";
-import { isSurveyEmailStyled, toBrandKitEmail } from "../email-style";
+import { toBrandKitEmail } from "../email-style";
 import { listUsableBrandKits } from "./authorization";
 import { DefaultBrandKitOwnerChangedError } from "./kit-errors";
 import { type TBrandKitLook, type TBrandKitOption, brandKitLookSelect } from "./kit-look";
@@ -43,7 +43,7 @@ export const getSurveyBrandKit = reactCache(
       where: { id: surveyId },
       select: {
         workspace: { select: { defaultBrandKitId: true } },
-        brandKit: { select: { ...brandKitLookSelect, name: true, customCss: true, email: true } },
+        brandKit: { select: { ...brandKitLookSelect, name: true, customCss: true } },
       },
     });
     if (!survey) throw new ResourceNotFoundError("Survey", surveyId);
@@ -55,7 +55,6 @@ export const getSurveyBrandKit = reactCache(
       logo: brandKit.logo as TLogo | null,
       logoPlacement: brandKit.logoPlacement,
       isWorkspaceDefault: brandKit.id === survey.workspace.defaultBrandKitId,
-      styleSurveyEmails: isSurveyEmailStyled(toBrandKitEmail(brandKit.email)),
       customCss: brandKit.customCss,
     };
   }
@@ -79,7 +78,7 @@ export const listUsableBrandKitLooks = async ({
     prisma.brandKit.findMany({
       where: { id: { in: usable.map((kit) => kit.id) } },
       // The email style too, for the email logo and colors a Send email step's picker and body editor show
-      // (ENG-7915, ENG-7920), and whether the survey editor's Styling tab says its emails use the style.
+      // (ENG-7915, ENG-7920).
       select: { ...brandKitLookSelect, email: true },
     }),
   ]);
@@ -92,8 +91,7 @@ export const listUsableBrandKitLooks = async ({
     if (!look) return [];
     const styling = sanitizeThemeStyling(look.styling as TWorkspaceStyling);
     const logo = look.logo as TLogo | null;
-    const email = toBrandKitEmail(look.email);
-    const emailKit = { styling, logo, email };
+    const emailKit = { styling, logo, email: toBrandKitEmail(look.email) };
     return [
       {
         id,
@@ -103,7 +101,6 @@ export const listUsableBrandKitLooks = async ({
         logoPlacement: look.logoPlacement,
         emailLogoUrl: getEmailLogoUrl(emailKit),
         emailLook: getEmailPickerLook(emailKit),
-        styleSurveyEmails: isSurveyEmailStyled(email),
         isWorkspaceDefault: id === workspace.defaultBrandKitId,
       },
     ];
