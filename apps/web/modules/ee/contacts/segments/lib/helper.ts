@@ -192,18 +192,38 @@ export const checkReferencedSegmentsForRecursion = async (
   }
 };
 
+const SEGMENT_NESTING_LOCK_PREFIX = "segment-nesting:";
+
+/**
+ * ENG-7746: serializes the filter edits of a contact directory that nest a segment, so a recursion check
+ * run after this lock reads every such edit committed before it. Row locks only order edits that share a
+ * segment: two edits closing a longer cycle (S1 nests S2 while S3 nests S4, with S2→S3 and S4→S1 stored)
+ * touch disjoint rows, and each check would read the other's old filters. Take it first in the
+ * transaction, before any row lock, so it never waits while holding one. A filter tree nesting no segment
+ * can't close a cycle and skips it. `scopeId` is the directory, or the workspace of a segment that has none
+ * (only segments of its workspace can nest it then).
+ */
+export const lockSegmentNestingInDirectory = async (
+  tx: Prisma.TransactionClient,
+  scopeId: string,
+  filters: TBaseFilters
+): Promise<void> => {
+  if (collectReferencedSegmentIds(filters).size === 0) return;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${SEGMENT_NESTING_LOCK_PREFIX + scopeId}))`;
+};
+
 /**
  * ENG-7746: the locks a segment filter edit takes before its recursion check, in the order a v3 edit takes
- * them (`app/api/v3/segments/lib/segment-operations.ts`): the segment `FOR UPDATE`, then the segments its
- * filters nest `FOR KEY SHARE`, in id order. `FOR UPDATE` conflicts with another edit's `FOR KEY SHARE` on
- * this segment, so of two edits that would nest each other one waits for the other (and its check then
- * reads the other's committed filters) or one deadlocks and is retried: never both commit.
+ * them (`app/api/v3/segments/lib/segment-operations.ts`): the directory's nesting lock
+ * ({@link lockSegmentNestingInDirectory}), the segment `FOR UPDATE`, then the segments its filters nest
+ * `FOR KEY SHARE`, in id order. With the check run after them, two edits that together close a cycle never
+ * both commit.
  */
 export const lockSegmentForFilterEdit = async (
   tx: Prisma.TransactionClient,
-  segmentId: string,
-  filters: TBaseFilters
+  { segmentId, scopeId, filters }: { segmentId: string; scopeId: string; filters: TBaseFilters }
 ): Promise<void> => {
+  await lockSegmentNestingInDirectory(tx, scopeId, filters);
   await tx.$queryRaw`SELECT "id" FROM "Segment" WHERE "id" = ${segmentId} FOR UPDATE`;
   const nested = [...collectReferencedSegmentIds(filters)].filter((id) => id !== segmentId).sort();
   if (nested.length > 0) {

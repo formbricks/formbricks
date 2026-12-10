@@ -12,7 +12,10 @@ import {
   successResponse,
 } from "@/app/api/v3/lib/response";
 import { withWorkspaceDirectory } from "@/modules/ee/contacts/lib/contact-directory";
-import { checkForRecursiveSegmentFilter } from "@/modules/ee/contacts/segments/lib/helper";
+import {
+  checkForRecursiveSegmentFilter,
+  lockSegmentNestingInDirectory,
+} from "@/modules/ee/contacts/segments/lib/helper";
 import { SegmentSurveysChangedError } from "@/modules/ee/contacts/segments/lib/segment-errors";
 import {
   TARGETS_UNWRITABLE_SURVEYS_MESSAGE,
@@ -231,6 +234,8 @@ const staleSegmentProblem = (
  * checks before it covered the surveys connected when they ran and, for a filter change, the filters
  * stored then: the write lands only while both still hold (and, when the caller sent it, `updatedAt`).
  *
+ * A filter that nests a segment first takes the directory's nesting lock (`lockSegmentNestingInDirectory`),
+ * so its recursion re-check sees every nesting edit committed before it.
  * A filter change also locks, in this order, the segments that directly nest this one (`FOR UPDATE`, which
  * also waits for an app, v1 or v2 survey save attaching one through `Survey.segmentId`) and re-checks every
  * survey it targets through nesting under that lock, so a survey the caller can't write attached to a
@@ -249,6 +254,8 @@ const writeGuardedSegmentUpdate = (
   withWorkspaceDirectory(
     workspaceId,
     async (tx) => {
+      // Before any segment row lock: edits closing a cycle of three or more segments share no row.
+      if (data.filters) await lockSegmentNestingInDirectory(tx, directoryId, data.filters);
       if (!(await lockSharedSegmentOfDirectory(tx, stored.id, directoryId))) {
         throw new SegmentSurveysChangedError();
       }

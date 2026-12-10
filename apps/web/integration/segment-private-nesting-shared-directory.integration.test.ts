@@ -20,6 +20,7 @@ import { getWorkspaceContactDirectoryId } from "@/modules/ee/contacts/lib/contac
 import {
   PRIVATE_SEGMENT_NESTED_MESSAGE,
   assertNoAddedPrivateSegmentReferences,
+  lockSegmentNestingInDirectory,
 } from "@/modules/ee/contacts/segments/lib/helper";
 import { createSegment } from "@/modules/ee/contacts/segments/lib/segments";
 
@@ -388,5 +389,32 @@ describe("an app edit and a v3 edit that would nest each other (ENG-7746)", () =
     });
     expect(response.status).toBe(422);
     expect((await prisma.segment.findUnique({ where: { id: first } }))?.filters).toEqual([]);
+  });
+
+  test("edits closing a four-segment cycle through disjoint rows never both commit", async () => {
+    // S2 nests S3 and S4 nests S1 already. One edit makes S1 nest S2, the other S3 nest S4: they lock no
+    // common row, so only the directory's nesting lock orders them and lets the second check see the cycle.
+    const s1 = await insertSharedSegment([]);
+    const s3 = await insertSharedSegment([]);
+    const s2 = await insertSharedSegment(nests(s3));
+    const s4 = await insertSharedSegment(nests(s1));
+    let edit: Promise<Response> | undefined;
+
+    await prisma.$transaction(
+      async (tx) => {
+        await lockSegmentNestingInDirectory(tx, ids.directory, nests(s2));
+        await tx.segment.update({ where: { id: s1 }, data: { filters: nests(s2) } });
+        edit = updateFilters(s3, nests(s4));
+        await waitForBlockOn(tx);
+      },
+      { timeout: 25_000, maxWait: 25_000 }
+    );
+
+    const response = await edit!;
+    expect(await response.json()).toMatchObject({
+      detail: expect.stringContaining("Recursive segment filter"),
+    });
+    expect(response.status).toBe(422);
+    expect((await prisma.segment.findUnique({ where: { id: s3 } }))?.filters).toEqual([]);
   });
 });

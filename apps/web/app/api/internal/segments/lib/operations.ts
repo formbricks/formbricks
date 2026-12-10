@@ -309,17 +309,17 @@ export async function createSegmentOperation({
  * edit that would nest each other never both commit (the caller's check read before any lock).
  */
 async function writeSegmentUpdate(
-  segmentId: string,
-  workspaceId: string,
+  segment: { id: string; workspaceId: string; directoryId: string | null },
   data: TSegmentUpdateInput,
   guards: Parameters<typeof updateSegment>[2]
 ): Promise<TSegment> {
+  const { id: segmentId, workspaceId, directoryId } = segment;
   const { filters } = data;
   if (!filters) return updateSegment(segmentId, data, guards);
   return retryOnDeadlock(
     () =>
       prisma.$transaction(async (tx) => {
-        await lockSegmentForFilterEdit(tx, segmentId, filters);
+        await lockSegmentForFilterEdit(tx, { segmentId, scopeId: directoryId ?? workspaceId, filters });
         await checkForRecursiveSegmentFilter(filters, segmentId, workspaceId, tx);
         return updateSegment(segmentId, data, guards, tx);
       }),
@@ -441,7 +441,11 @@ export async function updateSegmentOperation({
       connectedSurveyIds,
       ...(Boolean(data.filters || body.surveys?.length) && { expectedFilters: oldObject.filters }),
     };
-    updated = await writeSegmentUpdate(segmentId, workspaceId, data, guards);
+    updated = await writeSegmentUpdate(
+      { id: segmentId, workspaceId, directoryId: oldObject.directoryId },
+      data,
+      guards
+    );
   } catch (error) {
     return updateRefusalOrThrow(error, context);
   }

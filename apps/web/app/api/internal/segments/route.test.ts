@@ -702,7 +702,11 @@ describe("PATCH /api/internal/segments/{segmentId}", () => {
       FILTER_TX
     );
     // ENG-7746: under the locks a v3 edit takes, recursion is checked again in the write's transaction.
-    expect(mocks.lockSegmentForFilterEdit).toHaveBeenCalledWith(FILTER_TX, SEGMENT_ID, EDITED_FILTERS);
+    expect(mocks.lockSegmentForFilterEdit).toHaveBeenCalledWith(FILTER_TX, {
+      segmentId: SEGMENT_ID,
+      scopeId: expect.any(String),
+      filters: EDITED_FILTERS,
+    });
     expect(mocks.checkForRecursiveSegmentFilter).toHaveBeenLastCalledWith(
       EDITED_FILTERS,
       SEGMENT_ID,
