@@ -961,39 +961,38 @@ const fillOpenTextAnswers = async (
   if (rowsNeedingText.length === 0) return planRows;
   const elementsById = new Map(collectSurveyElements(survey).map((element) => [element.id, element]));
 
-  const chunkResponses = await mapWithConcurrency(
-    chunkOpenTextRows(rowsNeedingText),
-    OPEN_TEXT_AI_MAX_CONCURRENT_CHUNKS,
-    async (rowsChunk): Promise<TOpenTextAIResponse[]> => {
-      try {
-        const result = await generateOrganizationAIObject<TOpenTextAIResult>({
-          organizationId,
-          aiTracing: {
-            distinctId: userId,
-            feature: AI_TRACING_FEATURE.ExampleResponses,
-            workspaceId,
-            traceId,
-          },
-          schema: buildOpenTextResponsesSchema() as z.ZodType<TOpenTextAIResult>,
-          system: SYSTEM_PROMPT,
-          prompt: `Write one short answer for each requestedOpenTextAnswers entry in every row below. Every requested elementId must map to a non-empty string in your output. Stay grounded in the actual question headline for each elementId.
+  const generateChunkAnswers = async (
+    rowsChunk: TExampleResponsePlanRow[]
+  ): Promise<TOpenTextAIResponse[]> => {
+    try {
+      const result = await generateOrganizationAIObject<TOpenTextAIResult>({
+        organizationId,
+        aiTracing: { distinctId: userId, feature: AI_TRACING_FEATURE.ExampleResponses, workspaceId, traceId },
+        schema: buildOpenTextResponsesSchema() as z.ZodType<TOpenTextAIResult>,
+        system: SYSTEM_PROMPT,
+        prompt: `Write one short answer for each requestedOpenTextAnswers entry in every row below. Every requested elementId must map to a non-empty string in your output. Stay grounded in the actual question headline for each elementId.
 
 Survey context (JSON):
 ${JSON.stringify(buildOpenTextLlmContext(survey, rowsChunk), null, 2)}`,
-          temperature: 0,
-          maxOutputTokens: OPEN_TEXT_AI_MAX_OUTPUT_TOKENS,
-          timeout: getAITimeoutMs(OPEN_TEXT_AI_TIMEOUT_MS),
-        });
-        return result.object.responses;
-      } catch (error) {
-        // Name, frames and provider status only: the prompt carries the survey's questions.
-        logger.error(
-          { ...loggableAIError(error), organizationId },
-          "Failed to generate open-text example responses with AI; using fallback answers"
-        );
-        return [];
-      }
+        temperature: 0,
+        maxOutputTokens: OPEN_TEXT_AI_MAX_OUTPUT_TOKENS,
+        timeout: getAITimeoutMs(OPEN_TEXT_AI_TIMEOUT_MS),
+      });
+      return result.object.responses;
+    } catch (error) {
+      // Name, frames and provider status only: the prompt carries the survey's questions.
+      logger.error(
+        { ...loggableAIError(error), organizationId },
+        "Failed to generate open-text example responses with AI; using fallback answers"
+      );
+      return [];
     }
+  };
+
+  const chunkResponses = await mapWithConcurrency(
+    chunkOpenTextRows(rowsNeedingText),
+    OPEN_TEXT_AI_MAX_CONCURRENT_CHUNKS,
+    generateChunkAnswers
   );
 
   const answersByRowId = new Map(

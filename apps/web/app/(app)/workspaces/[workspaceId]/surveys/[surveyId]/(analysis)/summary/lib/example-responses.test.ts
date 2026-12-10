@@ -284,7 +284,7 @@ describe("generateExampleResponseDataset", () => {
     expect(call.timeout).toBe(45_000 * multiplier);
   });
 
-  test("chunks large open-text batches and falls back only for failed chunks", async () => {
+  test("chunks large open-text batches, runs three at once and falls back only for failed chunks", async () => {
     const survey = makeSurvey(
       Array.from({ length: 4 }, (_, index) => ({
         ...baseQuestion,
@@ -295,10 +295,18 @@ describe("generateExampleResponseDataset", () => {
     );
     const providerError = new Error("provider failed");
     let callIndex = 0;
+    let inFlight = 0;
+    let maxInFlight = 0;
 
     vi.mocked(mocks.generateOrganizationAIObject).mockImplementation(async (call) => {
       callIndex += 1;
-      if (callIndex === 2) throw providerError;
+      const thisCall = callIndex;
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      // Hold each call open briefly so overlapping calls are observable.
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      inFlight -= 1;
+      if (thisCall === 2) throw providerError;
 
       const rows = getOpenTextRowsFromPrompt(String(call.prompt));
       return {
@@ -322,6 +330,7 @@ describe("generateExampleResponseDataset", () => {
     });
 
     expect(mocks.generateOrganizationAIObject).toHaveBeenCalledTimes(4);
+    expect(maxInFlight).toBe(3);
     expect(result.responses[2].data.q_text_1).toBe("AI row_2 q_text_1");
     expect(result.responses[7].data.q_text_1).not.toBe("AI row_7 q_text_1");
     expect(result.responses[7].data.q_text_1).toBeTypeOf("string");
@@ -333,76 +342,6 @@ describe("generateExampleResponseDataset", () => {
       },
       "Failed to generate open-text example responses with AI; using fallback answers"
     );
-  });
-
-  test("runs at most three open-text chunks at once and isolates a failed chunk", async () => {
-    // 6 open-text questions per row and at most 20 requested answers per chunk: several chunks.
-    const survey = makeSurvey(
-      Array.from({ length: 6 }, (_, index) => ({
-        ...baseQuestion,
-        id: `q_text_${index + 1}`,
-        type: TSurveyElementTypeEnum.OpenText,
-        headline: i18n(`Question ${index + 1}`),
-      })) as unknown as TSurvey["questions"]
-    );
-    let inFlight = 0;
-    let maxInFlight = 0;
-    let callIndex = 0;
-    const failedRowIds = new Set<string>();
-    const answeredRowIds = new Set<string>();
-
-    vi.mocked(mocks.generateOrganizationAIObject).mockImplementation(async (call) => {
-      callIndex += 1;
-      const thisCall = callIndex;
-      const rows = getOpenTextRowsFromPrompt(String(call.prompt));
-      inFlight += 1;
-      maxInFlight = Math.max(maxInFlight, inFlight);
-      // Hold every call open for a few macrotasks so overlapping calls are observable.
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      inFlight -= 1;
-
-      if (thisCall === 2) {
-        for (const row of rows) failedRowIds.add(row.rowId);
-        throw new Error("provider failed");
-      }
-
-      for (const row of rows) answeredRowIds.add(row.rowId);
-      return {
-        object: {
-          responses: rows.map((row) => ({
-            rowId: row.rowId,
-            answers: row.requestedOpenTextAnswers.map(({ elementId }) => ({
-              elementId,
-              answer: `AI ${row.rowId} ${elementId}`,
-            })),
-          })),
-        },
-      };
-    });
-
-    const result = await generateExampleResponseDataset({
-      survey,
-      organizationId: "org_1",
-      workspaceId: "workspace_1",
-      userId: "user_1",
-    });
-
-    expect(callIndex).toBeGreaterThan(3);
-    expect(maxInFlight).toBe(3);
-    expect(failedRowIds.size).toBeGreaterThan(0);
-    expect(answeredRowIds.size).toBeGreaterThan(0);
-    // Answers are matched by rowId, so every row a successful chunk covered keeps its AI answers,
-    // and only the failed chunk's rows fall back.
-    result.responses.forEach((response, index) => {
-      const rowId = `row_${index}`;
-      const answer = response.data.q_text_1;
-      if (answeredRowIds.has(rowId)) expect(answer).toBe(`AI ${rowId} q_text_1`);
-      if (failedRowIds.has(rowId)) {
-        expect(answer).toBeTypeOf("string");
-        expect(answer).not.toMatch(/^AI /);
-      }
-    });
-    expect(mocks.loggerError).toHaveBeenCalledTimes(1);
   });
 
   test("uses question-aware fallback text when the LLM omits open-text answers", async () => {
