@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { isRichTextLocator } from "@/modules/survey/translations-excel/locator";
 import type { TTranslationsPreviewChange } from "@/modules/survey/translations-excel/preview";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/modules/ui/components/table";
 import { describeSurveyText, toDisplayText } from "../lib/translations-display";
 
 const DISPLAY_CHARS = 140;
@@ -39,47 +40,49 @@ export const TranslationsPreviewTable = ({
 
   return (
     <div className="space-y-1">
-      <div className="overflow-auto rounded-md border border-slate-200">
-        <table className="w-full text-xs" data-testid={testId}>
-          <thead className="bg-slate-50 text-left text-slate-600">
-            <tr>
-              <th className="px-2 py-1.5 font-medium">
+      <div className="rounded-md border border-slate-200">
+        <Table className="text-xs" data-testid={testId}>
+          <TableHeader className="text-slate-600">
+            <TableRow className="bg-slate-50">
+              <TableHead className="h-auto px-2 py-1.5 font-medium">
                 {t("workspace.surveys.translations.import.table.row")}
-              </th>
-              <th className="px-2 py-1.5 font-medium">
+              </TableHead>
+              <TableHead className="h-auto px-2 py-1.5 font-medium">
                 {t("workspace.surveys.translations.import.table.question")}
-              </th>
-              <th className="px-2 py-1.5 font-medium">
+              </TableHead>
+              <TableHead className="h-auto px-2 py-1.5 font-medium">
                 {t("workspace.surveys.translations.import.table.language")}
-              </th>
-              <th className="px-2 py-1.5 font-medium">
+              </TableHead>
+              <TableHead className="h-auto px-2 py-1.5 font-medium">
                 {t("workspace.surveys.translations.import.table.current")}
-              </th>
-              <th className="px-2 py-1.5 font-medium">
+              </TableHead>
+              <TableHead className="h-auto px-2 py-1.5 font-medium">
                 {t("workspace.surveys.translations.import.table.next")}
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 text-slate-700">
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody className="text-slate-700">
             {shown.map((change) => (
-              <tr
+              <TableRow
                 key={`${change.row}-${change.path}-${change.textKey}`}
                 data-testid="translations-preview-row">
-                <td className="px-2 py-1.5 align-top text-slate-500">{change.row}</td>
-                <td className="max-w-[18rem] px-2 py-1.5 align-top break-words text-slate-600">
+                <TableCell className="px-2 py-1.5 align-top text-slate-500">{change.row}</TableCell>
+                <TableCell className="max-w-[18rem] px-2 py-1.5 align-top break-words text-slate-600">
                   {describeSurveyText(change.text, survey, t)}
-                </td>
-                <td className="px-2 py-1.5 align-top whitespace-nowrap">{nameLanguage(change.language)}</td>
-                <td className="max-w-[16rem] px-2 py-1.5 align-top break-words text-slate-500">
+                </TableCell>
+                <TableCell className="px-2 py-1.5 align-top whitespace-nowrap">
+                  {nameLanguage(change.language)}
+                </TableCell>
+                <TableCell className="max-w-[16rem] px-2 py-1.5 align-top break-words text-slate-500">
                   {displayText(change.current, change.locator, survey) || "—"}
-                </td>
-                <td className="max-w-[16rem] px-2 py-1.5 align-top break-words">
+                </TableCell>
+                <TableCell className="max-w-[16rem] px-2 py-1.5 align-top break-words">
                   {displayText(change.next, change.locator, survey) || "—"}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       {changes.length > maxRows ? (
         <p className="text-xs text-slate-500">
