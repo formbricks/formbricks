@@ -18,6 +18,7 @@ import {
   TRANSLATIONS_SHEET,
   hasDefaultMarker,
 } from "@/modules/survey/translations-excel/format";
+import { closeXmlElements, xmlBeforeElement } from "./xml-head";
 
 /**
  * Whether an `.xlsx` is laid out as a Formbricks Excel export (ENG-6809), told in the browser from a few
@@ -46,11 +47,61 @@ const RELATIONSHIPS_NS = "http://schemas.openxmlformats.org/officeDocument/2006/
 const OFFICE_DOCUMENT_TYPE = `${RELATIONSHIPS_NS}/officeDocument`;
 const SHARED_STRINGS_TYPE = `${RELATIONSHIPS_NS}/sharedStrings`;
 
-const parseXml = (archive: TZipArchive, path: string): Document | null => {
+/** Shared strings parsed at least this many at a time, so a sheet's lookups cost few re-reads. */
+const SHARED_STRINGS_MIN_BATCH = 64;
+
+const readXmlText = (archive: TZipArchive, path: string): string | null => {
   const bytes = archive.read(path);
-  if (!bytes) return null;
-  const document = new DOMParser().parseFromString(new TextDecoder().decode(bytes), "application/xml");
+  return bytes ? new TextDecoder().decode(bytes) : null;
+};
+
+const parseXmlText = (text: string): Document | null => {
+  const document = new DOMParser().parseFromString(text, "application/xml");
   return document.getElementsByTagName("parsererror").length > 0 ? null : document;
+};
+
+const parseXml = (archive: TZipArchive, path: string): Document | null => {
+  const text = readXmlText(archive, path);
+  return text === null ? null : parseXmlText(text);
+};
+
+/**
+ * A sheet's first `rows` row elements, parsed without the rest. Rows are stored in order, so these hold
+ * every cell of the first `rows` rows.
+ */
+const parseSheetHead = (archive: TZipArchive, path: string, rows: number): Document | null => {
+  const text = readXmlText(archive, path);
+  if (text === null) return null;
+  const { head, cut } = xmlBeforeElement(text, "row", rows);
+  return parseXmlText(cut ? closeXmlElements(head, ["worksheet", "sheetData"]) : text);
+};
+
+/**
+ * A workbook's shared strings by index, parsed only as far as a lookup reaches: a sheet's first rows use
+ * the first strings, and a large questionnaire's table must not be parsed whole to read them.
+ */
+const createSharedStrings = (archive: TZipArchive, part: string | null): ((index: number) => string) => {
+  let text: string | null | undefined;
+  let items: string[] = [];
+  let complete = false;
+  const load = (count: number) => {
+    text ??= part ? readXmlText(archive, part) : null;
+    if (text === null) {
+      complete = true;
+      return;
+    }
+    const { head, cut } = xmlBeforeElement(text, "si", count);
+    const document = parseXmlText(cut ? closeXmlElements(head, ["sst"]) : text);
+    items = document ? elements(document, "si").map(itemText) : [];
+    complete = !cut || !document;
+  };
+  return (index) => {
+    if (!Number.isSafeInteger(index) || index < 0) return "";
+    if (index >= items.length && !complete) {
+      load(Math.max(index + 1, items.length * 2, SHARED_STRINGS_MIN_BATCH));
+    }
+    return items[index] ?? "";
+  };
 };
 
 const elements = (node: Document | Element, localName: string): Element[] =>
@@ -101,12 +152,11 @@ const parseReference = (reference: string): { column: number; row: number } | nu
 
 /**
  * A sheet's cells by reference (`A1`), as text; shared strings read only when a cell needs them. `maxRow`
- * bounds the cells collected: the translations markers live in the header, and a large workbook's sheet
- * must not be walked cell by cell just to tell what it is.
+ * bounds the cells collected.
  */
 const readCells = (
   sheet: Document,
-  sharedStrings: () => string[],
+  sharedString: (index: number) => string,
   maxRow = Number.POSITIVE_INFINITY
 ): Map<string, string> => {
   const cells = new Map<string, string>();
@@ -116,7 +166,7 @@ const readCells = (
     const type = cell.getAttribute("t");
     const value = elements(cell, "v")[0]?.textContent ?? "";
     if (type === "s") {
-      cells.set(reference, sharedStrings()[Number(value)] ?? "");
+      cells.set(reference, sharedString(Number(value)));
     } else if (type === "inlineStr") {
       const item = elements(cell, "is")[0];
       cells.set(reference, item ? itemText(item) : "");
@@ -129,7 +179,7 @@ const readCells = (
 
 /**
  * What an `.xlsx` is to the import dialog: an Excel export, this version's or 6.2's, a translations
- * workbook (which belongs in the editor's Languages card), or any other workbook.
+ * workbook (which belongs in the editor's Language tab), or any other workbook.
  */
 export type TExcelExportFileKind = "export" | "translations" | "other";
 
@@ -166,7 +216,7 @@ const readHeaderRow = (cells: Map<string, string>): string[] | null => {
   return Array.from(header, (text) => text ?? "");
 };
 
-type TCellsOfSheet = (sheet: Element, maxRow?: number) => Map<string, string> | null;
+type TCellsOfSheet = (sheet: Element, maxRow: number) => Map<string, string> | null;
 
 /** Whether a workbook's Info sheet names this file's kind as translations. */
 const infoSaysTranslations = (sheets: Element[], cellsOfSheet: TCellsOfSheet): boolean => {
@@ -217,19 +267,14 @@ export const getExcelExportArchiveKind = (archive: TZipArchive): TExcelExportFil
   const sheets = elements(workbook, "sheet");
   const relationships = readRelationships(archive, workbookPart);
 
-  let sharedStrings: string[] | null = null;
-  const sharedStringsOf = () => {
-    if (sharedStrings) return sharedStrings;
-    const part = relationships.byType(SHARED_STRINGS_TYPE);
-    const document = part ? parseXml(archive, part) : null;
-    sharedStrings = document ? elements(document, "si").map(itemText) : [];
-    return sharedStrings;
-  };
+  const sharedStringsOf = createSharedStrings(archive, relationships.byType(SHARED_STRINGS_TYPE));
 
-  const cellsOfSheet = (sheet: Element, maxRow?: number): Map<string, string> | null => {
+  // Only the rows up to `maxRow` are parsed: the translations markers live in the header, and telling
+  // what a workbook is must not parse a large questionnaire's sheet whole.
+  const cellsOfSheet = (sheet: Element, maxRow: number): Map<string, string> | null => {
     const relationshipId = sheet.getAttributeNS(RELATIONSHIPS_NS, "id");
     const part = relationshipId ? relationships.byId(relationshipId) : null;
-    const document = part ? parseXml(archive, part) : null;
+    const document = part ? parseSheetHead(archive, part, maxRow + 1) : null;
     return document ? readCells(document, sharedStringsOf, maxRow) : null;
   };
 

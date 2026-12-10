@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import * as XLSX from "xlsx";
 import { toEarlierExcelExport } from "@/modules/survey/excel-export/__fixtures__/earlier-export";
 import { editExcelExport } from "@/modules/survey/excel-export/__fixtures__/edit-sheet";
@@ -33,12 +33,12 @@ const editMeta = (
   return new Uint8Array(XLSX.write(book, { type: "buffer", bookType: "xlsx", ...options }) as Buffer);
 };
 
-const workbookOf = (sheets: Record<string, string[][]>): Uint8Array => {
+const workbookOf = (sheets: Record<string, string[][]>, options: XLSX.WritingOptions = {}): Uint8Array => {
   const book = XLSX.utils.book_new();
   for (const [name, rows] of Object.entries(sheets)) {
     XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(rows), name);
   }
-  return new Uint8Array(XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer);
+  return new Uint8Array(XLSX.write(book, { type: "buffer", bookType: "xlsx", ...options }) as Buffer);
 };
 
 const setCell = (rows: string[][], row: number, column: number, text: string) =>
@@ -178,6 +178,59 @@ describe("getExcelExportArchiveKind: the translations workbook", () => {
   test("does not call a survey export or a random Locator sheet a translations file", () => {
     expect(kindOf(exported())).toBe("export");
     expect(kindOf(workbookOf({ Sheet1: [["Locator"], ["Just a note"]] }))).toBe("other");
+  });
+
+  /** The workbook's Translations rows, each a row of text. */
+  const translationRows = (): string[][] =>
+    XLSX.utils.sheet_to_json<string[]>(XLSX.read(translations(), { type: "array" }).Sheets.Translations, {
+      header: 1,
+      raw: false,
+      defval: "",
+    });
+
+  /** Every XML text the classifier parses, by length. */
+  const parsedLengths = (run: () => void): number[] => {
+    const lengths: number[] = [];
+    const parse = DOMParser.prototype.parseFromString;
+    const spy = vi.spyOn(DOMParser.prototype, "parseFromString").mockImplementation(function (
+      this: DOMParser,
+      text: string,
+      type: DOMParserSupportedType
+    ) {
+      lengths.push(text.length);
+      return parse.call(this, text, type);
+    });
+    try {
+      run();
+    } finally {
+      spy.mockRestore();
+    }
+    return lengths;
+  };
+
+  test("reads a large workbook's header without parsing its sheet or shared strings whole", () => {
+    const [header, ...rows] = translationRows();
+    const filler = Array.from({ length: 20_000 }, (_, index) => [`survey > note${index}`, `Text ${index}`]);
+    const large = workbookOf({ Translations: [header ?? [], ...rows, ...filler] }, { bookSST: true });
+
+    let kind = "";
+    const lengths = parsedLengths(() => {
+      kind = kindOf(large);
+    });
+
+    expect(kind).toBe("translations");
+    expect(Math.max(...lengths)).toBeLessThan(50_000);
+  });
+
+  test("finds header texts stored past the first shared strings it parses", () => {
+    const [header] = translationRows();
+    const preamble = Array.from({ length: 14 }, (_, row) =>
+      Array.from({ length: 10 }, (_, column) => `Note ${row}-${column}`)
+    );
+
+    expect(kindOf(workbookOf({ Translations: [...preamble, header ?? []] }, { bookSST: true }))).toBe(
+      "translations"
+    );
   });
 });
 
