@@ -288,7 +288,7 @@ describe("with the network stubbed", () => {
     );
   });
 
-  test("loadReleaseLine turns the gate off without a token, a release or a release branch", async () => {
+  test("loadReleaseLine turns the gate off without a token or a release branch; a 404 on the latest release fails", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     await expect(loadReleaseLine("formbricks/ee", undefined)).resolves.toBeNull();
@@ -298,7 +298,9 @@ describe("with the network stubbed", () => {
       "fetch",
       vi.fn(async () => json({}, 404))
     );
-    await expect(loadReleaseLine("formbricks/ee", "token")).resolves.toBeNull();
+    // A 404 on the latest release is a token that cannot read the repository: it fails, it does not
+    // switch the gate off.
+    await expect(loadReleaseLine("formbricks/ee", "token")).rejects.toThrow("GitHub API 404");
 
     vi.stubGlobal(
       "fetch",

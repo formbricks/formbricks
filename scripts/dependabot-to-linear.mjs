@@ -557,10 +557,8 @@ async function loadReleaseLine(repo, token, olderBranches = []) {
     return null;
   }
   const latest = await githubRequest(token, `repos/${repo}/releases/latest`);
-  if (latest.status === 404) {
-    console.log("Release-line gate off: no published release (or the token cannot read this repository).");
-    return null;
-  }
+  // Only repositories configured with a release gate get here, and each has published releases, so a 404
+  // means the token cannot read the repository: fail closed instead of switching the gate off quietly.
   if (!latest.ok) throw new Error(`GitHub API ${latest.status} reading the latest release`);
   const tag = (await latest.json()).tag_name;
   const branch = releaseBranchFor(tag);
