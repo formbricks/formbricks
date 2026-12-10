@@ -146,7 +146,7 @@ function EmailTemplateFooter({
   imprintUrl,
   imprintAddress,
   emailStyle,
-}: Pick<EmailTemplateProps, "t" | "privacyUrl" | "imprintUrl" | "imprintAddress" | "emailStyle">) {
+}: Readonly<Pick<EmailTemplateProps, "t" | "privacyUrl" | "imprintUrl" | "imprintAddress" | "emailStyle">>) {
   const canvasText = emailStyle ? { color: emailStyle.canvasTextColor } : undefined;
   const legalLink = emailStyle ? { color: emailStyle.brandColor } : undefined;
   const lineClass = cn("m-0 text-sm font-normal", !emailStyle && "text-slate-500 opacity-50");

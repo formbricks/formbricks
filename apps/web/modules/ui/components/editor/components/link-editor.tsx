@@ -139,7 +139,7 @@ const LinkTargetLabel = ({
   icon: Icon,
   children,
 }: {
-  readonly icon?: TEditorLinkTargetOption["icon"];
+  readonly icon?: NonNullable<TEditorLinkTargetOption["icon"]>;
   readonly children: string;
 }) => (
   <span className="flex min-w-0 items-center gap-2">

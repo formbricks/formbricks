@@ -68,23 +68,27 @@ export const registerLinkClick = (
     );
   };
 
+  // Lexical dispatches the click (also when read-only) inside an update, after the browser moved the caret.
+  const $openClickedLink = (event: MouseEvent): void => {
+    const anchor = getClickedAnchor(editor, event.target);
+    if (!anchor) return;
+    event.preventDefault();
+    if (isDrag(event) || !onLinkClick || !editor.isEditable() || !isPlainClick(event)) return;
+    const node = $getNearestNodeFromDOMNode(anchor);
+    const link = node && $findMatchingParent(node, $isLinkNode);
+    if (!link) return;
+    $selectLink(link);
+    // Only once the selection is committed: committing puts it in the page, which focuses the editor in
+    // Chrome. A popover open by then would lose its focus to the editor and close.
+    $onUpdate(onLinkClick);
+  };
+
   return mergeRegister(
     editor.registerCommand(
       CLICK_COMMAND,
-      // Lexical dispatches the click (also when read-only) inside an update, after the browser moved the caret.
       (event) => {
-        const anchor = getClickedAnchor(editor, event.target);
-        if (!anchor) return false;
-        event.preventDefault();
-        if (isDrag(event) || !onLinkClick || !editor.isEditable() || !isPlainClick(event)) return false;
-        const node = $getNearestNodeFromDOMNode(anchor);
-        const link = node && $findMatchingParent(node, $isLinkNode);
-        if (!link) return false;
-        $selectLink(link);
-        // Only once the selection is committed: committing puts it in the page, which focuses the editor in
-        // Chrome. A popover open by then would lose its focus to the editor and close.
-        $onUpdate(onLinkClick);
-        // Other click handlers (a recall chip's) still see it.
+        $openClickedLink(event);
+        // Never handled here: other click handlers (a recall chip's) still see it.
         return false;
       },
       COMMAND_PRIORITY_LOW

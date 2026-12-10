@@ -48,10 +48,12 @@ export const OverridableField = ({
     </>
   );
 
+  // A field without one input to label groups its controls: a fieldset, with the browser's own box reset.
+  const Container = isGroup ? "fieldset" : "div";
+
   return (
-    <div
-      className="space-y-1.5"
-      role={isGroup ? "group" : undefined}
+    <Container
+      className={isGroup ? "m-0 min-w-0 space-y-1.5 border-0 p-0" : "space-y-1.5"}
       aria-labelledby={isGroup ? labelId : undefined}>
       <div className="flex min-h-5 items-center justify-between gap-2">
         {isGroup ? (
@@ -77,6 +79,6 @@ export const OverridableField = ({
         )}
       </div>
       {children}
-    </div>
+    </Container>
   );
 };

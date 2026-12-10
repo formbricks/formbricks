@@ -610,7 +610,7 @@ export const toWorkflowVariableToken = (path: string): string => `#recall:${path
 /** A "Links to" target of a Send email body, with what the @ picker shows it by (its group's kind, its icon). */
 export type TWorkflowEmailLinkTarget = TEditorLinkTargetOption & {
   groupKind: TWorkflowVariableGroup["kind"];
-  iconKey?: TWorkflowVariableOption["iconKey"];
+  iconKey?: NonNullable<TWorkflowVariableOption["iconKey"]>;
 };
 
 /**
