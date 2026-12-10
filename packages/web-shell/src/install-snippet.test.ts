@@ -14,7 +14,9 @@ import {
 /*
  * The install snippet customers paste into their pages, run as a browser runs it: an inline script that
  * adds the SDK's <script> tag, which jsdom fetches and runs. Both scripts the server serves until 7.0
- * (ADR 0072) are checked with both snippets.
+ * (ADR 0072) are checked, since a customer's snippet may point at either. The onload snippet runs too: it is
+ * the control that shows this page loads and sets up the SDK at all, so a red setTimeout case means the old
+ * snippet broke, not the harness.
  *
  * Until ENG-3657 the snippet called `setup()` from `setTimeout(..., 500)` instead of the script's `onload`.
  * Customers still have that snippet on their pages, so it has to keep working (ENG-7957). It throws when
@@ -38,23 +40,25 @@ const SNIPPETS = [
   { name: "the old setTimeout snippet", build: setTimeoutSnippet },
 ];
 
-const scripts: { name: string; path: string; file: string }[] = [
-  { name: "the old JS Core", path: "/js/formbricks.umd.cjs", file: "" },
-  { name: "the web shell", path: "/js/sdk/web.umd.cjs", file: "" },
+const SCRIPTS = [
+  { name: "the old JS Core", path: "/js/formbricks.umd.cjs", build: buildOldJsCoreFile },
+  { name: "the web shell", path: "/js/sdk/web.umd.cjs", build: buildWebShellFile },
 ];
 
+/** Each script's built file, by its path on the app's origin. */
+const builtFiles = new Map<string, string>();
+
 beforeAll(async () => {
-  scripts[0].file = await buildOldJsCoreFile();
-  scripts[1].file = await buildWebShellFile();
+  for (const script of SCRIPTS) builtFiles.set(APP_URL + script.path, await script.build());
 }, 60_000);
 
 /** Serves each SDK file at its URL on the app's origin, records each load, and fails every other request. */
 const serveSdkFiles = (fetched: string[]) =>
   requestInterceptor((request) => {
-    const script = scripts.find((candidate) => request.url === APP_URL + candidate.path);
-    if (!script) return new Response("", { status: 404 });
+    const file = builtFiles.get(request.url);
+    if (file === undefined) return new Response("", { status: 404 });
     fetched.push(request.url);
-    return new Response(script.file, { headers: { "Content-Type": "application/javascript" } });
+    return new Response(file, { headers: { "Content-Type": "application/javascript" } });
   });
 
 /** A customer's page with the snippet in its <head>, the fake server behind `fetch`. */
@@ -102,7 +106,7 @@ const loadCustomerPage = (snippet: string) => {
   };
 };
 
-describe.each(scripts)("the install snippet with $name", (script) => {
+describe.each(SCRIPTS)("the install snippet with $name", (script) => {
   test.each(SNIPPETS)("$name loads the script and completes setup", async (snippet) => {
     const page = loadCustomerPage(snippet.build(script.path));
 
