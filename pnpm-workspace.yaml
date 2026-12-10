@@ -248,6 +248,11 @@ overrides:
   # nor Ed25519, so none of the four is reachable, but the pin keeps the tree clean.
   # load-bearing: @boxyhq/saml-jackson resolves 1.3.3, still vulnerable (GHSA-2328-f5f3-gj25 + GHSA-5m6q-g25r-mvwx).
   node-forge: 1.4.3
+  # ENG-7878 / GHSA-qmhq-mh7j-xr7c (CVE-2026-126837, SRV validation) and ENG-7879 / GHSA-77w5-j825-v4qm
+  # (CVE-2026-119179, timeoutMS reply mix-up): mongodb <7.8.0 is vulnerable, patched in 7.8.0. Formbricks never
+  # creates a MongoClient (Jackson runs on `engine: "sql"`), so neither is reachable; the pin clears the image scanners.
+  # load-bearing: @boxyhq/saml-jackson 26.2.0 (the latest) depends on mongodb 7.1.0 exactly.
+  mongodb: 7.8.0
   # Webpack / linting / schema validation chains.
   minimatch@10: 10.2.5 # GHSA-7r86-cg39-jmmj + GHSA-23c5-xmqv-rm74: 10.0.0–10.2.2 vulnerable, patched in 10.2.3. load-bearing: @microsoft/api-extractor pins 10.2.1.
   # GHSA-r28c-9q8g-f849 and GHSA-fxqj-rqcc-2cmp: postcss path traversal and parser
