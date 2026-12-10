@@ -233,7 +233,14 @@ helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_auth[@]}" \
   --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].valueFrom.secretKeyRef.name=envoy-redis' \
   --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].valueFrom.secretKeyRef.key=default-password' \
   >/dev/null
-envoy_redis_policy=(--set envoyRedis.networkPolicy.enabled=true --set envoyRedis.networkPolicy.allowExternal=false)
+expect_render_failure 'must read the password with valueFrom.secretKeyRef' "${envoy_redis_auth[@]}" \
+  --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].name=REDIS_AUTH' \
+  --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].value=render-only'
+# Turning the policy on is enough: the chart's default admits labelled clients only.
+envoy_redis_policy=(--set envoyRedis.networkPolicy.enabled=true)
+expect_render_failure 'admits only pods labelled formbricks-envoy-redis-client' "${envoy_redis_policy[@]}" \
+  --set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis-headless:6379 \
+  --set envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod.labels.formbricks-envoy-redis-client=false
 helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_policy[@]}" >"${render_dir}/envoy-redis-policy.yaml"
 grep -q '^kind: NetworkPolicy$' "${render_dir}/envoy-redis-policy.yaml"
 expect_render_failure 'admits only pods labelled formbricks-envoy-redis-client' "${envoy_redis_policy[@]}" \
@@ -252,7 +259,8 @@ if grep -q 'podSelector: {}' <<<"${haproxy_policy}"; then
   exit 1
 fi
 helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_failover[@]}" "${envoy_redis_haproxy_url[@]}" \
-  --set envoyRedis.networkPolicy.enabled=true >"${render_dir}/envoy-redis-failover-open.yaml"
+  --set envoyRedis.networkPolicy.enabled=true --set envoyRedis.networkPolicy.allowExternal=true \
+  >"${render_dir}/envoy-redis-failover-open.yaml"
 if grep -A3 '^kind: NetworkPolicy$' "${render_dir}/envoy-redis-failover-open.yaml" | grep -q 'name: formbricks-envoy-redis-haproxy$'; then
   echo "The HAProxy NetworkPolicy must follow networkPolicy.allowExternal" >&2
   exit 1

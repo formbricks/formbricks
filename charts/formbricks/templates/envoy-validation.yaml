@@ -70,7 +70,13 @@
 {{- if and .Values.envoyRedis.auth.enabled $bundled -}}
 {{- $hasRedisAuth := false -}}
 {{- range $env := dig "container" "env" list $rateLimitDeployment -}}
-{{- if eq (toString $env.name) "REDIS_AUTH" -}}{{- $hasRedisAuth = true -}}{{- end -}}
+{{- if eq (toString $env.name) "REDIS_AUTH" -}}
+{{- $hasRedisAuth = true -}}
+{{- /* An inline value would be written into Envoy Gateway's ConfigMap. */ -}}
+{{- if or (hasKey $env "value") (not (dig "valueFrom" "secretKeyRef" "name" "" $env)) -}}
+{{- fail "REDIS_AUTH in envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env must read the password with valueFrom.secretKeyRef, not carry it as a value" -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}
 {{- if not $hasRedisAuth -}}
 {{- fail "envoyRedis.auth.enabled requires a REDIS_AUTH entry, read from a Secret, in envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env" -}}
@@ -80,7 +86,7 @@
        or on HAProxy's. Read from the Valkey chart: its defaults and its label, which it shortens for a long name. */ -}}
 {{- $networkPolicy := $valkey.Values.networkPolicy -}}
 {{- $clientLabel := include "valkey.networkPolicy.clientLabel" $valkey -}}
-{{- if and $networkPolicy.enabled (not $networkPolicy.allowExternal) (or (eq $redisService $name) (eq $redisService $haproxyService)) (ne (toString (dig "pod" "labels" $clientLabel "" $rateLimitDeployment)) "true") -}}
+{{- if and $networkPolicy.enabled (not $networkPolicy.allowExternal) $bundled (ne (toString (dig "pod" "labels" $clientLabel "" $rateLimitDeployment)) "true") -}}
 {{- fail (printf "envoyRedis.networkPolicy with allowExternal=false admits only pods labelled %s=\"true\": set that label in envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod.labels" $clientLabel) -}}
 {{- end -}}
 {{- end -}}

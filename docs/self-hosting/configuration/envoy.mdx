@@ -50,12 +50,13 @@ pods, which the chart already labels `formbricks-envoy-redis-client: "true"`:
 envoyRedis:
   networkPolicy:
     enabled: true
-    allowExternal: false
 ```
 
 The policy needs a network plugin that enforces NetworkPolicy. In the failover setup below the clients go
 through HAProxy, and the chart adds a second policy that admits the same labelled pods to it. The Sentinel pods
-have no policy; they require their password.
+have no policy; they require their password. With `metrics.enabled`, the exporter's port stays open to every
+pod. The label only matches pods in the release's namespace: if your Envoy Gateway controller runs elsewhere,
+admit its namespace with `networkPolicy.ingressNSMatchLabels`.
 
 To require a password instead, give Valkey a `default` user and hand the same password to Envoy's rate-limit
 service as `REDIS_AUTH`. With `auth.enabled`, the chart refuses to render unless the rate-limit deployment has a
