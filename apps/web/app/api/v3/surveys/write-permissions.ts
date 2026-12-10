@@ -19,7 +19,7 @@ import { getExternalUrlsPermission } from "@/modules/survey/lib/permission";
 import type { TV3SurveyDocument } from "./schemas";
 import {
   V3_CONTACTS_NOT_ENABLED_MESSAGE,
-  areV3SurveyTargetingFiltersEqual,
+  getV3SurveyTargetingChange,
   resolveV3ContactsEntitlement,
 } from "./targeting";
 
@@ -119,10 +119,11 @@ export async function assertV3SurveyWritePermissions(
 }
 
 /**
- * Contact targeting (segment filters) is an enterprise feature. Only gate when the patch actually
- * changes the stored filters, so an unentitled organization can still patch other app-survey fields.
- * Filters also need a contact directory: without one they match nobody, so they get the same 403 the
- * contact routes give a workspace with no directory. Clearing them is always allowed.
+ * Contact targeting (segment filters, or a saved segment) is an enterprise feature. Only gate when the
+ * patch actually changes the stored targeting, so an unentitled organization can still patch other
+ * app-survey fields. Filters, and a saved segment, also need a contact directory: without one they match
+ * nobody, so they get the same 403 the contact routes give a workspace with no directory. Clearing the
+ * filters is always allowed.
  */
 export async function assertV3SurveyTargetingWritePermission(
   currentSurvey: TSurvey,
@@ -133,9 +134,8 @@ export async function assertV3SurveyTargetingWritePermission(
     return;
   }
 
-  const currentFilters = currentSurvey.segment?.filters ?? [];
-  const nextFilters = document.targeting?.filters ?? [];
-  if (areV3SurveyTargetingFiltersEqual(currentFilters, nextFilters)) {
+  const change = getV3SurveyTargetingChange(currentSurvey, document.targeting);
+  if (change.kind === "none") {
     return;
   }
 
@@ -151,7 +151,8 @@ export async function assertV3SurveyTargetingWritePermission(
   if (!isContactsEnabled) {
     throw new V3SurveyWritePermissionError(V3_CONTACTS_NOT_ENABLED_MESSAGE);
   }
-  if (nextFilters.length > 0 && !(await getWorkspaceContactDirectory(currentSurvey.workspaceId))) {
+  const needsDirectory = change.kind === "segment" || change.filters.length > 0;
+  if (needsDirectory && !(await getWorkspaceContactDirectory(currentSurvey.workspaceId))) {
     throw new V3SurveyWritePermissionError(CONTACT_DIRECTORY_MISSING_MESSAGE);
   }
 }

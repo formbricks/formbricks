@@ -1,31 +1,17 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
-import { queueV3AuditLog } from "@/app/api/v3/lib/audit";
-import {
-  createdResponse,
-  problemConflict,
-  problemForbidden,
-  problemUnprocessableContent,
-  successResponse,
-} from "@/app/api/v3/lib/response";
+import { queuePausedSurveyAudits } from "@/app/api/v3/contact-directories/lib/audit";
+import { contactDirectoryErrorToProblem } from "@/app/api/v3/contact-directories/lib/errors";
+import { resolveV3TargetedSurveysViewer } from "@/app/api/v3/contact-directories/lib/targeted-surveys-viewer";
+import { createdResponse, problemForbidden, successResponse } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
-import {
-  ContactDirectoryArchiveHasWorkspacesError,
-  ContactDirectoryArchivedError,
-  ContactDirectoryNameRequiredError,
-  ContactDirectoryNameTakenError,
-  ContactDirectoryNotFoundError,
-  ContactDirectoryWorkspacesInOtherDirectoryError,
-  ContactDirectoryWorkspacesNotFoundError,
-  ContactDirectoryWorkspacesNotMovableError,
-} from "@/modules/ee/contacts/directories/lib/directory-errors";
 import {
   createContactDirectory,
   getContactDirectory,
-  getContactDirectoryTargetedSurveys,
   listContactDirectories,
   updateContactDirectory,
 } from "@/modules/ee/contacts/directories/lib/directory-service";
+import { getContactDirectoryTargetedSurveys } from "@/modules/ee/contacts/directories/lib/directory-workspace-links";
 import type {
   TContactDirectoriesQuery,
   TContactDirectoryCreateBody,
@@ -43,45 +29,8 @@ const BASE_PATH = "/api/internal/contact-directories";
 
 /** Maps the directory service's rule errors to problems; anything else propagates as a 500. */
 const toProblem = (error: unknown, requestId: string, instance?: string): Response => {
-  if (error instanceof ContactDirectoryNameRequiredError) {
-    return problemUnprocessableContent(requestId, error.message, {
-      instance,
-      code: "contact_directory_name_required",
-      invalid_params: [{ name: "name", reason: error.message, code: "missing_required_field" }],
-    });
-  }
-  if (error instanceof ContactDirectoryNameTakenError) {
-    return problemConflict(requestId, error.message, instance, { code: "contact_directory_name_taken" });
-  }
-  if (error instanceof ContactDirectoryWorkspacesNotFoundError) {
-    return problemUnprocessableContent(requestId, error.message, {
-      instance,
-      invalid_params: [{ name: "workspaceIds", reason: error.message, code: "invalid_reference" }],
-    });
-  }
-  if (error instanceof ContactDirectoryWorkspacesNotMovableError) {
-    return problemConflict(requestId, error.message, instance, {
-      code: "contact_directory_workspace_not_movable",
-      details: { workspaceIds: error.workspaceIds },
-    });
-  }
-  if (error instanceof ContactDirectoryWorkspacesInOtherDirectoryError) {
-    return problemConflict(requestId, error.message, instance, {
-      code: "contact_directory_workspace_in_other_directory",
-      details: { workspaceIds: error.workspaceIds },
-    });
-  }
-  if (error instanceof ContactDirectoryArchivedError) {
-    return problemConflict(requestId, error.message, instance, { code: "contact_directory_archived" });
-  }
-  if (error instanceof ContactDirectoryArchiveHasWorkspacesError) {
-    return problemConflict(requestId, error.message, instance, {
-      code: "contact_directory_archive_has_workspaces",
-    });
-  }
-  if (error instanceof ContactDirectoryNotFoundError) {
-    return problemForbidden(requestId, undefined, instance);
-  }
+  const problem = contactDirectoryErrorToProblem(error, requestId, instance);
+  if (problem) return problem;
   throw error;
 };
 
@@ -192,25 +141,11 @@ export async function updateContactDirectoryOperation({
   if (auditLog) {
     auditLog.oldObject = change.previous;
     auditLog.newObject = change.next;
-    // Each paused survey also gets its own "updated" entry, by the same actor, so its history shows it.
-    const log = logger.withContext({ requestId: context.requestId, directoryId });
-    await Promise.all(
-      change.next.pausedSurveyIds.map((surveyId) =>
-        queueV3AuditLog(
-          {
-            ...auditLog,
-            eventId: undefined,
-            action: "updated",
-            targetType: "survey",
-            targetId: surveyId,
-            status: "success",
-            oldObject: undefined,
-            newObject: { status: "paused", publishOn: null },
-          },
-          context.requestId,
-          log
-        )
-      )
+    await queuePausedSurveyAudits(
+      auditLog,
+      change.next.pausedSurveyIds,
+      context.requestId,
+      logger.withContext({ requestId: context.requestId, directoryId })
     );
   }
 
@@ -220,7 +155,10 @@ export async function updateContactDirectoryOperation({
   return successResponse(directory, { requestId: context.requestId });
 }
 
-/** The surveys each workspace's removal would cut off, for the Manage dialog's confirm step. */
+/**
+ * The surveys each workspace's removal would cut off, for the Manage dialog's confirm step: named only
+ * when the caller could read them anyway, as the v3 list does.
+ */
 export async function getContactDirectoryTargetedSurveysOperation({
   directoryId,
   ...context
@@ -228,7 +166,9 @@ export async function getContactDirectoryTargetedSurveysOperation({
   const access = await requireContactDirectoryAccess({ ...context, directoryId });
   if (access instanceof Response) return access;
 
-  const targeted = await getContactDirectoryTargetedSurveys(access.organizationId, directoryId);
+  const targeted = await getContactDirectoryTargetedSurveys(access.organizationId, directoryId, (ids) =>
+    resolveV3TargetedSurveysViewer(context.authentication, access.organizationId, ids)
+  );
   if (!targeted) return problemForbidden(context.requestId, undefined, context.instance);
 
   return successResponse(targeted, { requestId: context.requestId });

@@ -172,6 +172,8 @@ const ISSUE_MESSAGES: Record<
   },
   option_removed: (issue, t) =>
     t("workspace.surveys.import.issues.option_removed", { option: param(issue, "option") }),
+  targeting_detached: (issue, t) =>
+    t("workspace.surveys.import.issues.targeting_detached", { segment: param(issue, "segment") }),
   texts_updated: (issue, t) => t("workspace.surveys.import.issues.texts_updated", { count: count(issue) }),
   sheet_row_skipped: (issue, t) => getSkippedRowMessage(issue, t),
   sheet_language_skipped: (issue, t) =>

@@ -28,6 +28,15 @@ const PROCESS_ENV_MESSAGE =
 // is part of the schema, and server code should read it via `@/lib/constants`.
 const FRAMEWORK_INJECTED_ENV_VARS = "^(NEXT_RUNTIME|NEXT_PHASE)$";
 
+// Imports served code may not make; see the override that applies them.
+const SERVED_CODE_RESTRICTED_IMPORTS = [
+  nextCacheRestriction,
+  {
+    name: "@formbricks/api-v3-schemas/testing",
+    message: "Test-only entry point; import the generated schemas from @formbricks/api-v3-schemas.",
+  },
+];
+
 const PROCESS_ENV_ACCESS = '[object.object.name="process"][object.property.name="env"]';
 
 const noDirectProcessEnv = [
@@ -289,16 +298,30 @@ export default defineConfig(
             // code takes the generated schemas from the package root.
             files: ["**/*.{ts,tsx,mts,mjs,js}"],
             excludeFiles: ["**/*.test.{ts,tsx}", "**/__mocks__/**", "integration/**", "scripts/**"],
+            rules: { "no-restricted-imports": ["error", { paths: SERVED_CODE_RESTRICTED_IMPORTS }] },
+          },
+          {
+            // The contact directory save is internal to the directory service (ENG-7746): everything
+            // else changes a directory through its wrappers. The same rule as above, since a later
+            // override replaces an earlier one's options, plus the module.
+            files: ["**/*.{ts,tsx,mts,mjs,js}"],
+            excludeFiles: [
+              "**/*.test.{ts,tsx}",
+              "**/__mocks__/**",
+              "integration/**",
+              "scripts/**",
+              "modules/ee/contacts/directories/lib/**",
+            ],
             rules: {
               "no-restricted-imports": [
                 "error",
                 {
-                  paths: [
-                    nextCacheRestriction,
+                  paths: SERVED_CODE_RESTRICTED_IMPORTS,
+                  patterns: [
                     {
-                      name: "@formbricks/api-v3-schemas/testing",
+                      group: ["**/directory-save"],
                       message:
-                        "Test-only entry point; import the generated schemas from @formbricks/api-v3-schemas.",
+                        "Internal to the contact directory service: use updateContactDirectory, linkWorkspaceToContactDirectory or unlinkWorkspaceFromContactDirectory.",
                     },
                   ],
                 },

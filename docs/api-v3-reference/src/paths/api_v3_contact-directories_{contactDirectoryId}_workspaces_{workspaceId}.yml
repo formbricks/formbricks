@@ -1,0 +1,223 @@
+put:
+  operationId: linkContactDirectoryWorkspaceV3
+  summary: Link a workspace to a contact directory
+  description: >
+    Links a workspace to the contact directory, so it uses the directory's contacts, attribute keys and
+    segments at once. The directory's other workspaces stay linked. Linking a workspace the directory
+    already has changes nothing and answers the directory as it is, so a retry is safe.
+
+
+    A workspace uses one contact directory at most and is never moved between them: one that uses another
+    directory answers **409** `contact_directory_workspace_in_other_directory`; unlink it there first. An
+    archived directory takes no workspace (**409** `contact_directory_archived`); restore it first. A
+    workspace that still holds contacts a previous release wrote, which would merge with the directory's
+    own contacts, answers **409** `contact_directory_workspace_not_movable`. Nothing changes on a 409.
+
+
+    Needs the Contact directories permission (write) in the directory's organization, and manage on the
+    workspace. The link gives write on the directory's contacts, attribute keys and segments through the
+    new workspace, so only a caller who can already write them may add one. A directory that already has
+    workspaces needs write on one of them. A directory with no workspaces keeps what it held when its
+    workspaces were unlinked or it was archived; one that still holds contacts, custom attribute keys or
+    shared segments needs access covering the whole organization: an Owner or Manager session (or an MCP
+    grant selecting the whole organization whose user is one), or an API key with write on every
+    workspace of the organization. Only a directory holding none of them needs just the first two. An
+    unknown or unreachable directory, a workspace you can't manage, a directory whose contents you can't
+    write, and a workspace of another organization all answer **403**, as does an organization without
+    Contacts on its plan. Takes no body; a body sent is ignored.
+  tags:
+    - V3 Contact Directories
+  parameters:
+    - $ref: ../components/parameters/ContactDirectoryIdPath.yml
+    - $ref: ../components/parameters/WorkspaceIdPath.yml
+  responses:
+    "200":
+      description: The workspace is linked; the contact directory as it is now
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/ContactDirectoryResource.yml
+          examples:
+            linked:
+              summary: The directory with the workspace linked
+              value:
+                data:
+                  id: clcd1234567890123456789012
+                  organizationId: clorg123456789012345678901
+                  name: Northwind EU
+                  matchingKey: email
+                  isArchived: false
+                  workspaces:
+                    - id: clws1234567890123456789012
+                      name: HCP portal
+                  contactCount: 0
+                  createdAt: "2026-11-02T09:00:00.000Z"
+                  updatedAt: "2026-11-20T14:12:00.000Z"
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3ContactDirectoriesForbidden.yml
+    "409":
+      description: >-
+        Conflict: the workspace uses another contact directory
+        (`contact_directory_workspace_in_other_directory`, `details.workspaceIds` names it), the directory
+        is archived (`contact_directory_archived`), or the workspace brings contacts that can't join the
+        directory (`contact_directory_workspace_not_movable`). Nothing changed.
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+          example:
+            title: Conflict
+            status: 409
+            detail: Some workspaces already use another contact directory
+            code: contact_directory_workspace_in_other_directory
+            details:
+              workspaceIds:
+                - clws1234567890123456789012
+            requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []
+delete:
+  operationId: unlinkContactDirectoryWorkspaceV3
+  summary: Unlink a workspace from a contact directory
+  description: >
+    Unlinks a workspace from the contact directory, which only clears the link (ADR 0063): the contacts,
+    attribute keys and segments stay in the directory, and the workspace's surveys keep their segments, so
+    linking the workspace again restores its contacts and targeting. Surveys paused with
+    `targetedSurveys=pause` stay paused and scheduled ones lose their publish date, so resume or
+    reschedule them. Unlinking a workspace the directory doesn't have
+    changes nothing and answers **204**, so a retry is safe. A directory left with no workspace stays
+    active; archive it with **POST …/archive**.
+
+
+    Once unlinked, the workspace can identify no one, so its in-progress or scheduled app surveys whose
+    segment has filters reach nobody. While it has such surveys, say what happens to them with
+    `targetedSurveys`: `pause` pauses them in the same write, `keep` leaves them as they are. `pause`
+    answers **403** and changes nothing while one of them is a survey you can't change (an API key can't
+    change a member's restricted survey); `keep` it, or have someone who can change it unlink. Without it
+    the request answers **409** `contact_directory_workspace_has_targeted_surveys` and nothing changes;
+    `details` lists those surveys (`workspaceId`, `targetedSurveys`: the first 100 by name, `totalCount`,
+    `hiddenCount`). Only surveys you could read anyway are named; a restricted survey you don't own (an API
+    key never sees one) is counted in `hiddenCount` instead. **GET …/targeted-surveys** lists them
+    beforehand.
+
+
+    Needs the Contact directories permission (write) in the directory's organization, and manage on the
+    workspace. An unknown or unreachable directory, a workspace you can't manage, and a workspace of
+    another organization all answer **403**, as does an organization without Contacts on its plan. Takes
+    no body.
+  tags:
+    - V3 Contact Directories
+  parameters:
+    - $ref: ../components/parameters/ContactDirectoryIdPath.yml
+    - $ref: ../components/parameters/WorkspaceIdPath.yml
+    - $ref: ../components/parameters/TargetedSurveysQuery.yml
+  responses:
+    "204":
+      description: The workspace is not linked to the contact directory
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3ContactDirectoriesForbidden.yml
+    "409":
+      description: >-
+        Conflict, `contact_directory_workspace_has_targeted_surveys`: surveys of the workspace target the
+        directory and `targetedSurveys` was not given. `details` carries `workspaceId`, `targetedSurveys`
+        (the first 100 by name of those you can read, each `id`, `name` and `status`), `totalCount` (all
+        of them) and `hiddenCount` (those you can't read, counted but not named). Nothing changed.
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+          example:
+            title: Conflict
+            status: 409
+            detail: >-
+              Surveys of this workspace target the contact directory. Choose whether to pause or keep
+              them to unlink it
+            code: contact_directory_workspace_has_targeted_surveys
+            details:
+              workspaceId: clws1234567890123456789012
+              targetedSurveys:
+                - id: clsv1234567890123456789012
+                  name: Onboarding NPS
+                  status: inProgress
+              totalCount: 2
+              hiddenCount: 1
+            requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []
