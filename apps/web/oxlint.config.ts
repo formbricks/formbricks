@@ -257,6 +257,7 @@ export default defineConfig(
           {
             // `integration/` is test support outside tsconfig.json, so its imports resolve to `any` and
             // every call through them is "unsafe" (775 when ENG-7880 turned the rule on everywhere else).
+            // ENG-7923 puts it in a TypeScript program and removes this override.
             files: ["integration/**"],
             rules: { "typescript/no-unsafe-call": "off" },
           },

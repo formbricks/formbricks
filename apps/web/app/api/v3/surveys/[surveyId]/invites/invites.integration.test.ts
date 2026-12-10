@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import type { InvalidParam } from "@/app/api/v3/lib/problem-response";
 import { POST as revokeRoute } from "@/app/api/v3/surveys/[surveyId]/invites/[inviteId]/revoke/route";
 import {
   DELETE as deleteRoute,
@@ -411,7 +412,7 @@ describe("limits at their boundary", () => {
     ]);
     expect(over.body.invalid_params[0].reason).toContain(String(SURVEY_INVITE_EXTERNAL_REFERENCE_MAX_LENGTH));
     // A length is a limit; a control character or an edge space is a reference that can't be used.
-    expect((over.body.invalid_params as { code?: string }[]).map((param) => param.code)).toEqual([
+    expect((over.body.invalid_params as InvalidParam[]).map((param) => param.code)).toEqual([
       "limit_exceeded",
       "limit_exceeded",
       "forbidden_identifier",

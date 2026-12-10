@@ -1,5 +1,6 @@
 import { mockValidateFileUploads } from "./__mocks__/storage-utils";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { InvalidParam } from "@/app/api/v3/lib/problem-response";
 import { problemForbidden } from "@/app/api/v3/lib/response";
 import { can } from "@/lib/authorization";
 import { createV3Response, updateV3Response } from "./operations";
@@ -283,7 +284,7 @@ describe("createV3Response — 422s", () => {
       },
     });
 
-    const names = ((await bodyOf(response)).invalid_params as { name: string }[]).map((param) => param.name);
+    const names = ((await bodyOf(response)).invalid_params as InvalidParam[]).map((param) => param.name);
     expect(names).toEqual(expect.arrayContaining(["language", "endingId", "q1"]));
   });
 });

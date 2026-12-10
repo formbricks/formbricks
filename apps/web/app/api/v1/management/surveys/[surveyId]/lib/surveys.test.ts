@@ -61,7 +61,8 @@ describe("deleteSurvey", () => {
 
     await deleteSurvey(surveyId, { ...auditLog });
     const options: Parameters<typeof deleteSharedSurvey>[1] = mockDeleteSharedSurvey.mock.calls[0][1];
-    await options?.onCreativesUnlinked?.([{ id: "cr_1", name: "Old tab" }], { organizationId: "org_1" });
+    if (!options?.onCreativesUnlinked) throw new Error("deleteSurvey was called without onCreativesUnlinked");
+    await options.onCreativesUnlinked([{ id: "cr_1", name: "Old tab" }], { organizationId: "org_1" });
 
     expect(queueAuditEvent).toHaveBeenCalledWith({
       userId: "key_1",

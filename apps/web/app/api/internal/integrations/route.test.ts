@@ -9,6 +9,7 @@ import {
 } from "@formbricks/types/errors";
 import { V3_REQUEST_ARRAY_MAX_ITEMS } from "@/app/api/v3/lib/array-budget";
 import { V3_INVALID_PARAMS_MAX } from "@/app/api/v3/lib/invalid-params";
+import type { InvalidParam } from "@/app/api/v3/lib/problem-response";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { SlackApiError } from "@/lib/slack/errors";
 import { SURVEY_NOT_WORKSPACE_VISIBLE_MESSAGE } from "@/lib/survey/visibility/outbound";
@@ -251,7 +252,7 @@ describe("PUT /api/internal/integrations/{type}", () => {
     const body = await response.json();
 
     expect(response.status).toBe(400);
-    expect((body.invalid_params as { name: string }[]).map((param) => param.name)).toContain(field);
+    expect((body.invalid_params as InvalidParam[]).map((param) => param.name)).toContain(field);
     expect(mocks.saveIntegrationKeepingStoredKey).not.toHaveBeenCalled();
   });
 
@@ -289,7 +290,7 @@ describe("PUT /api/internal/integrations/{type}", () => {
     const body = await response.json();
 
     expect(response.status).toBe(400);
-    expect((body.invalid_params as { name: string }[]).map((param) => param.name)).toContain(field);
+    expect((body.invalid_params as InvalidParam[]).map((param) => param.name)).toContain(field);
     expect(mocks.getIntegrationByType).not.toHaveBeenCalled();
     expect(mocks.saveIntegrationKeepingStoredKey).not.toHaveBeenCalled();
   });
@@ -352,7 +353,7 @@ describe("PUT /api/internal/integrations/{type}", () => {
     const body = await response.json();
 
     expect(response.status).toBe(400);
-    expect((body.invalid_params as { name: string }[]).map((param) => param.name)).toContain(
+    expect((body.invalid_params as InvalidParam[]).map((param) => param.name)).toContain(
       "config.data.0.channelId"
     );
     expect(mocks.saveIntegrationKeepingStoredKey).not.toHaveBeenCalled();
@@ -383,7 +384,7 @@ describe("PUT /api/internal/integrations/{type}", () => {
     // At the cap the envelope passes, and the type's own schema refuses the unknown keys by name.
     const tooBig = `Too big: expected object to have <=${INTEGRATION_CONFIG_MAX_ENTRIES} entries`;
     const atCap = await (await put({ config: config(INTEGRATION_CONFIG_MAX_ENTRIES) })).json();
-    expect((atCap.invalid_params as { reason: string }[]).map((param) => param.reason)).not.toContain(tooBig);
+    expect((atCap.invalid_params as InvalidParam[]).map((param) => param.reason)).not.toContain(tooBig);
 
     const response = await put({ config: config(INTEGRATION_CONFIG_MAX_ENTRIES + 1) });
     expect(response.status).toBe(400);
