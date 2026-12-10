@@ -61,7 +61,7 @@ export const SaveAsNewSegmentModal = ({
   };
 
   const handleSaveSegment: SubmitHandler<SaveAsNewSegmentModalForm> = async (data) => {
-    if (!segment || !segment?.filters.length) return;
+    if (!segment?.filters.length) return;
 
     const createSegment = async () => {
       setIsLoading(true);
