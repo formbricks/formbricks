@@ -39,8 +39,8 @@ export const isLabelValidForAllLanguages = (
   label: TI18nString,
   surveyLanguages: TSurveyLanguage[]
 ): boolean => {
-  const filteredLanguages = surveyLanguages.filter((surveyLanguages) => {
-    return surveyLanguages.enabled;
+  const filteredLanguages = surveyLanguages.filter((surveyLanguage) => {
+    return surveyLanguage.enabled;
   });
   const languageCodes = extractLanguageCodes(filteredLanguages);
   const languages = languageCodes.length === 0 ? ["default"] : languageCodes;

@@ -87,17 +87,20 @@ const getElementColumnsData = (
     return ElementHeader;
   };
 
-  const getElementHeadline = (element: TSurveyElement, survey: TSurvey) => {
+  const getElementHeadline = (headlineElement: TSurveyElement, headlineSurvey: TSurvey) => {
     return getTextContent(
-      getLocalizedValue(recallToHeadline(element.headline, survey, false, "default"), "default")
+      getLocalizedValue(
+        recallToHeadline(headlineElement.headline, headlineSurvey, false, "default"),
+        "default"
+      )
     );
   };
 
   // Helper function to render choice ID badges
-  const renderChoiceIdBadges = (choiceIds: string[], isExpanded: boolean) => {
+  const renderChoiceIdBadges = (choiceIds: string[], isBadgeListExpanded: boolean) => {
     if (choiceIds.length === 0) return null;
 
-    const containerClasses = cn("flex gap-x-1 w-full", isExpanded && "flex-wrap gap-y-1");
+    const containerClasses = cn("flex gap-x-1 w-full", isBadgeListExpanded && "flex-wrap gap-y-1");
 
     return (
       <div className={containerClasses}>
