@@ -4,11 +4,10 @@ import { SurveyImportInputError } from "@/modules/survey/import/core/errors";
 import { SURVEY_IMPORT_SHEET_MAX_CELL_CHARS } from "@/modules/survey/import/limits";
 import { EVERY_TEXT_SURVEY } from "@/modules/survey/lib/__fixtures__/every-text-survey";
 import { editExcelExport } from "./__fixtures__/edit-sheet";
-import { readExportBytes } from "./__fixtures__/read-export";
+import { readExportBytes, refusalOf } from "./__fixtures__/read-export";
 import { createIcuTranslate } from "./__fixtures__/translate";
 import { EXCEL_EXPORT_META_SHEET } from "./format";
 import { EXCEL_EXPORT_IMPORT_MAX_TEXT_CHARS } from "./limits";
-import { ExcelExportNotRecognizedError } from "./read";
 import { writeExcelExport } from "./write";
 
 const t = createIcuTranslate("en-US");
@@ -34,22 +33,12 @@ const editMeta = (bytes: Uint8Array, edit: (rows: string[][]) => string[][] | nu
   return new Uint8Array(XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer);
 };
 
-const refusalOf = (run: () => unknown): string | undefined => {
-  try {
-    run();
-  } catch (error) {
-    if (error instanceof ExcelExportNotRecognizedError) return "not_recognized";
-    if (error instanceof SurveyImportInputError) return String(error.invalidParams[0]?.code);
-    throw error;
-  }
-  return undefined;
-};
-
 describe("excelExportFromBook", () => {
   test("reads every row of an export with its key, Question ID, Type and one cell per language", () => {
     const sheet = read(exported());
 
-    expect(sheet.locale).toBe("en-US");
+    expect(sheet.locales).toEqual(["en-US"]);
+    expect(sheet.listsLanguages).toBe(true);
     expect(sheet.surveyId).toBe(EVERY_TEXT_SURVEY.id);
     expect(sheet.updatedAt).toBe("2026-10-30T12:00:00.000Z");
     expect(sheet.languages).toEqual([
@@ -161,14 +150,14 @@ describe("excelExportFromBook", () => {
     expect(
       refusalOf(() => read(editExcelExport(exported(), (rows) => rows.map(([, ...rest]) => ["", ...rest]))))
     ).toBe("not_recognized");
-    // 6.2's export, format 1: its meta sheet names the survey but maps no column.
+    // A meta sheet laid out as 6.2's, of a format it never wrote.
     expect(
       refusalOf(() =>
         read(
           editMeta(exported(), () => [
             ["surveyId", "clsurvey0000000000000001"],
             ["updatedAt", "2026-11-01T00:00:00.000Z"],
-            ["format", "1"],
+            ["format", "2"],
           ])
         )
       )
