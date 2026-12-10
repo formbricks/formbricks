@@ -71,8 +71,9 @@ interface EmailTabProps {
 }
 
 /**
- * The kit editor's Email tab (ENG-7914): the kit's email style in three panels. Every field follows the
- * kit's survey style until it is set here, which `OverridableField` says, and hands back with its reset.
+ * The kit editor's Email tab (ENG-7914): the kit's email style in three panels. The logo and colors follow
+ * the kit's survey style until they are set here, which `OverridableField` says, and hand back with its
+ * reset; the font and the footer text have nothing to follow.
  */
 export const EmailTab = ({
   organizationId,
@@ -97,8 +98,6 @@ export const EmailTab = ({
     font === null ? t("workspace.settings.brand_kits.editor.email_font_system") : EMAIL_FONT_NAMES[font];
   const fromSurveyStyle = t("workspace.settings.brand_kits.editor.email_from_survey_style");
   const useSurveyStyle = t("workspace.settings.brand_kits.editor.email_use_survey_style");
-  // The footer editor loads its text once; a reset remounts it empty.
-  const [footerEditorKey, setFooterEditorKey] = useState(0);
   const [footerFirstRender, setFooterFirstRender] = useState(true);
 
   const panel = (id: TEmailPanelId) => ({
@@ -125,12 +124,6 @@ export const EmailTab = ({
       const shown = getEmailLogoShown(current.logo, surveyLogo, isSurveyLogoHidden);
       return { ...current, logo: toEmailLogo(typeof next === "function" ? next(shown) : next) };
     });
-
-  const resetFooter = () => {
-    set("footer", null);
-    setFooterFirstRender(true);
-    setFooterEditorKey((key) => key + 1);
-  };
 
   return (
     <>
@@ -240,17 +233,11 @@ export const EmailTab = ({
         title={t("workspace.settings.brand_kits.editor.email_footer")}
         icon={PanelBottomIcon}
         {...panel("footer")}>
-        <OverridableField
-          label={t("workspace.settings.brand_kits.editor.email_footer_text")}
-          hint={fromSurveyStyle}
-          resetLabel={useSurveyStyle}
-          onReset={email.footer === null ? undefined : resetFooter}>
+        {/* Not an OverridableField: a survey style has no footer to follow. Clearing the text removes it. */}
+        <div className="space-y-1">
           {/* The editor's contenteditable takes its accessible name from this id. */}
-          <span id={footerLabelId} className="sr-only">
-            {t("workspace.settings.brand_kits.editor.email_footer_text")}
-          </span>
+          <Label id={footerLabelId}>{t("workspace.settings.brand_kits.editor.email_footer_text")}</Label>
           <Editor
-            key={footerEditorKey}
             id={footerLabelId}
             disableLists
             excludedToolbarItems={FOOTER_EXCLUDED_TOOLBAR_ITEMS}
@@ -264,7 +251,7 @@ export const EmailTab = ({
             characterLimit={BRAND_KIT_EMAIL_FOOTER_TEXT_MAX_LENGTH}
             onCharacterCountChange={onFooterCountChange}
           />
-        </OverridableField>
+        </div>
         <Alert variant="info" size="small" alertRole="status">
           <AlertTitle>
             {showFormbricksBranding

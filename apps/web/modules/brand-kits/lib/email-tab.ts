@@ -37,7 +37,7 @@ export const getEmailLogoShown = (
 export const toEmailLogo = (logo: TLogo | null): TBrandKitEmailLogo =>
   logo?.url ? { type: "custom", url: logo.url } : { type: "none" };
 
-/** The footer HTML the editor wrote, or `null` (follow the survey style) once it has no visible text. */
+/** The footer HTML the editor wrote, or `null` (no footer) once it has no visible text. */
 export const toFooterDraft = (html: string): string | null => {
   const text = getHtmlTextOutsideTags(html)
     .replaceAll(/&nbsp;/gi, " ")

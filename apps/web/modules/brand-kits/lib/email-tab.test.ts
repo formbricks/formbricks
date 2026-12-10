@@ -42,7 +42,7 @@ describe("toFooterDraft", () => {
     expect(toFooterDraft("<p>&lt;Acme&gt;</p>")).toBe("<p>&lt;Acme&gt;</p>");
   });
 
-  test("an emptied editor follows the survey style again", () => {
+  test("an emptied editor removes the footer", () => {
     expect(toFooterDraft("<p><br></p>")).toBeNull();
     expect(toFooterDraft('<p class="x">&nbsp; </p>')).toBeNull();
     expect(toFooterDraft("")).toBeNull();
