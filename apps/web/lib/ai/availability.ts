@@ -23,7 +23,7 @@ export const getAIUnavailableAction = (
     return { type: "enable_ai", href: organizationSettingsPath(organizationId, "general") };
   }
 
-  // An offer only while AI smart tools are for sale (ADR 0099): a contract without them reads Hidden
+  // An offer only while AI smart tools are for sale (ADR 0100): a contract without them reads Hidden
   // and sees no offer.
   if (reason === "not_in_plan" && aiSmartToolsAccess === "upsell") {
     return { type: "upsell" };

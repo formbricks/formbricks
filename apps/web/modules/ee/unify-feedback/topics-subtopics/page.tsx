@@ -29,7 +29,7 @@ export const UnifyTopicsSubtopicsPage = async (
   }
 
   // Feedback Data is never for sale online, so not On is Hidden: not found, with no upgrade prompt
-  // (ADR 0098, ENG-7846). The unify layout answers the same; pages render in parallel with it.
+  // (ADR 0102, ENG-7846). The unify layout answers the same; pages render in parallel with it.
   if (!(await getIsFeedbackDirectoriesEnabled(organization.id))) notFound();
 
   const directories = await getAuthorizedWorkspaceFeedbackDirectories(session.user.id, params.workspaceId);

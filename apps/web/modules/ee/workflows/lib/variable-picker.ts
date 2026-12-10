@@ -42,6 +42,7 @@ import type { TReferenceChip } from "@/modules/survey/editor/lib/reference-chips
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { formatCodedLabel, getElementBadgeText } from "@/modules/survey/lib/element-code-label";
 import type { TEditorRecallSource } from "@/modules/ui/components/editor/components/recall-source";
+import type { TEditorLinkTargetOption } from "@/modules/ui/components/editor/lib/link-targets";
 
 /**
  * What the Variable picker (ENG-7113) offers in a step field: the Variables a run will have when it
@@ -606,21 +607,33 @@ export const getWorkflowStepGroupLabel = (
 /** A Variable as the @ picker writes it into a text (ADR 0045): `#recall:<path>/fallback:#`. */
 export const toWorkflowVariableToken = (path: string): string => `#recall:${path}/fallback:#`;
 
+/** A "Links to" target of a Send email body, with what the @ picker shows it by (its group's kind, its icon). */
+export type TWorkflowEmailLinkTarget = TEditorLinkTargetOption & {
+  groupKind: TWorkflowVariableGroup["kind"];
+  iconKey?: NonNullable<TWorkflowVariableOption["iconKey"]>;
+};
+
 /**
  * The targets the email body's link button offers besides a web address (ADR 0082): each earlier
- * Create invite step's link, "Create invite · <step name> · Link". The target is the bare Variable.
+ * Create invite step's link, listed as the @ picker lists it (the step as the heading, the link's own label),
+ * and named "<link label> · <step name>" once picked. The target is the bare Variable.
  */
 export const getWorkflowInviteLinkTargets = (
   groups: readonly TWorkflowVariableGroup[],
   t: TFunction,
   { withResponseLink = false }: Readonly<{ withResponseLink?: boolean }> = {}
-): { url: string; label: string }[] => {
+): TWorkflowEmailLinkTarget[] => {
+  // As the @ picker lists them: under the step's heading, each with the Variable's own label and icon.
   const inviteLinks = getInviteLinkVariableGroups(groups).flatMap((group) => {
     if (group.kind !== "step") return [];
-    const groupLabel = getWorkflowStepGroupLabel(group, t);
+    const stepName = group.stepLabel || getWorkflowStepGroupLabel(group, t);
     return group.options.map((option) => ({
       url: toWorkflowVariableToken(option.path),
-      label: `${groupLabel} · ${t("workspace.workflows.create_invite_output_link")}`,
+      label: option.label,
+      group: getWorkflowStepGroupLabel(group, t),
+      selectedLabel: `${option.label} · ${stepName}`,
+      groupKind: group.kind,
+      iconKey: option.iconKey,
     }));
   });
   if (!withResponseLink) return inviteLinks;
@@ -629,7 +642,15 @@ export const getWorkflowInviteLinkTargets = (
     .flatMap((group) => (group.kind === "response" ? group.options : []))
     .find((option) => option.path === WORKFLOW_RESPONSE_LINK_PATH);
   return responseLink
-    ? [...inviteLinks, { url: toWorkflowVariableToken(responseLink.path), label: responseLink.label }]
+    ? [
+        ...inviteLinks,
+        {
+          url: toWorkflowVariableToken(responseLink.path),
+          label: responseLink.label,
+          groupKind: "response" as const,
+          iconKey: responseLink.iconKey,
+        },
+      ]
     : inviteLinks;
 };
 

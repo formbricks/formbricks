@@ -6,7 +6,7 @@ import type { TCloudBillingCatalog, TOrganizationStripeBilling } from "@formbric
  * The synced snapshot carries `plan` and `catalog`. The app sells only Free and Pro of the current catalog;
  * any other plan is a legacy plan (GLOSSARY "Legacy plan"): it keeps its features and limits, which the
  * billing sync reads from Stripe like any plan's. Hobby reads as Free. A contract is read from the
- * `contract` feature (ADR 0097), not from here.
+ * `contract` feature (ADR 0101), not from here.
  */
 
 /** The catalog the app sells. Products of any other catalog, or of none, are legacy plans. */

@@ -3,7 +3,7 @@ import { ApiQueryClientProvider } from "@/modules/api/components/api-query-clien
 import { notFoundWhenFeatureHidden } from "@/modules/entitlements/lib/hidden-feature";
 
 /**
- * Dashboards and charts answer not found when the organization has Dashboards Hidden (ADR 0098).
+ * Dashboards and charts answer not found when the organization has Dashboards Hidden (ADR 0102).
  *
  * One query cache for everything under the analysis routes, so the chart list, the dashboards and the chart
  * builder dialogs read and invalidate the same entries: a chart saved in a dialog updates the list behind it

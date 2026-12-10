@@ -78,7 +78,7 @@ interface NavigationProps {
   // upgrade notice: Creatives doesn't exist for that workspace.
   isCreativesVisible: boolean;
   // The organization's access to every feature, worked out once per request on the server
-  // (ADR 0099). A Hidden feature's item leaves the navigation (ADR 0098, ENG-7846).
+  // (ADR 0100). A Hidden feature's item leaves the navigation (ADR 0102, ENG-7846).
   featureAccess: TFeatureAccessMap;
 }
 
@@ -197,7 +197,7 @@ export const MainNavigation = ({
   // while it only manages billing, and the greyed items say what the organization has. A Dashboard viewer
   // never had any of it — no route behind those items is reachable for it (ADR-0025) — so they are hidden,
   // and a section left with nothing loses its header too. A Hidden feature's item goes for everyone
-  // (ADR 0098): an organization without Analyze or Act no longer sees them at all.
+  // (ADR 0102): an organization without Analyze or Act no longer sees them at all.
   const hiddenModules = useMemo(() => getHiddenNavigationModules(featureAccess), [featureAccess]);
   const mainNavigationSections = useMemo(
     () => [

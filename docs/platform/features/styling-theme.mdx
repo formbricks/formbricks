@@ -1,16 +1,16 @@
 ---
 title: "Brand kits and styling"
-description: "Brand kits keep the look of your surveys consistent: a theme, a logo, custom CSS, a favicon and a link preview image, shared by the workspaces and surveys of an organization."
+description: "Brand kits keep the look of your surveys and respondent emails consistent: a theme, a logo, custom CSS, a favicon, a link preview image and an email style, shared by the workspaces, surveys and workflows of an organization."
 icon: "palette"
 ---
 
 <Note>
-  **Self-Hosting Requirements**: Uploading custom background images, logos, favicons and link preview images
-  requires file upload storage to be configured. If you're self-hosting Formbricks, make sure to [configure
+  **Self-Hosting Requirements**: Uploading custom background images, logos, email logos, favicons and link
+  preview images requires file upload storage to be configured. If you're self-hosting Formbricks, make sure to [configure
   file uploads](/self-hosting/configuration/file-uploads) before using these features.
 </Note>
 
-A **brand kit** is the look of your surveys: a theme (colors, fonts, buttons, inputs, card and background), a logo, [custom CSS](/surveys/general-features/custom-css), a favicon and a link preview image. Brand kits belong to the organization, so several workspaces can share one, and one workspace can use several. Every survey uses exactly one brand kit.
+A **brand kit** is the look of your surveys and of the emails your respondents get: a theme (colors, fonts, buttons, inputs, card and background), a logo, [custom CSS](/surveys/general-features/custom-css), a favicon, a link preview image and an [email style](#email-style). Brand kits belong to the organization, so several workspaces can share one, and one workspace can use several. Every survey and every workflow [Send email](/workflows/send-email) step uses exactly one brand kit.
 
 <iframe
   className="w-full aspect-video rounded-xl"
@@ -27,6 +27,7 @@ Open **Organization settings → Brand kits**. Only organization owners and mana
 
 - **Settings → Workspace → Appearance** shows the workspace's [Workspace default kit](#workspace-default-kit). People who can manage the workspace can pick another one.
 - The survey editor's **Styling** tab, where people who can edit a survey pick its kit. See [Custom Styling](/surveys/general-features/overwrite-styling).
+- A workflow's **Send email** step, where people who can edit the workflow pick the kit its email wears. See [Pick a brand kit](/workflows/send-email#pick-a-brand-kit).
 
 Each kit's card shows its look, the workspaces it is the default of, and how many surveys use it.
 
@@ -42,16 +43,17 @@ Choose **New brand kit** and give it a name. A new kit starts with Formbricks' d
 
 ### Edit a brand kit
 
-Choose **Edit** in a kit's menu. The editor has two tabs, and a live preview of a link survey, an app survey and a shared link:
+Choose **Edit** in a kit's menu. The editor has three tabs:
 
-- **Survey Style**: **Logo and images**, **Colors and text**, **Card**, **Background** and **Custom CSS**. The sections below describe each setting.
+- **Survey**: **Logo and images**, **Colors and text**, **Card**, **Background** and **Custom CSS**, with a live preview of a link survey, an app survey and a shared link. The sections below describe each setting.
+- **Email**: the kit's [email style](#email-style), with a live preview of an email.
 - **Settings**: the workspaces the kit is available in, and the [lock](#allow-survey-level-styling).
 
-The header shows how many surveys a save changes. **Save** applies the kit to every survey that uses it.
+The header shows how many surveys and workflows a save changes. **Save** applies the kit to every survey and Send email step that uses it.
 
 ### Workspace default kit
 
-Every workspace has one Workspace default kit. New surveys in the workspace start with it, and creatives without a destination survey use it. Changing it doesn't move existing surveys: each keeps the kit it has.
+Every workspace has one Workspace default kit. New surveys and new Send email steps in the workspace start with it, and creatives without a destination survey use it. Changing it doesn't move existing surveys or steps: each keeps the kit it has.
 
 Change it under **Default brand kit** on the workspace's **Appearance** page. Existing surveys keep their current brand kits, so update them one by one if they should switch too. A kit can only be the default of a workspace it is available in.
 
@@ -73,8 +75,10 @@ In the **Settings** tab, **Available in** decides where surveys can pick the kit
 
 Deleting a kit never leaves a survey without a look, and a workspace that uses a kit can't be removed from its availability:
 
-- **Delete** on a kit nothing uses asks you to confirm. On a kit that surveys use, that is a Workspace default kit, or that is the Organization default kit, the dialog first asks which kit its surveys and workspaces switch to. Pick one and delete: every survey and Workspace default kit moves to that kit in one step, and if the deleted kit was the Organization default kit, the kit you picked becomes the Organization default kit. If the kit you picked is available only in selected workspaces, it becomes available in every workspace that moved to it. **Delete** stays disabled until you pick a kit, and when the kit is the only one, create another first.
-- Saving **Selected workspaces** is refused when a workspace you removed has surveys on the kit or uses it as its default. Nothing is saved, and the **Settings** tab lists those surveys and workspaces. Formbricks never changes a survey's kit on its own.
+- **Delete** on a kit nothing uses asks you to confirm. On a kit that surveys or workflows use, that is a Workspace default kit, or that is the Organization default kit, the dialog lists them and first asks which kit they switch to. Pick one and delete: every survey, Send email step and Workspace default kit moves to that kit in one step, and if the deleted kit was the Organization default kit, the kit you picked becomes the Organization default kit. If the kit you picked is available only in selected workspaces, it becomes available in every workspace that moved to it. **Delete** stays disabled until you pick a kit, and when the kit is the only one, create another first.
+- Saving **Selected workspaces** is refused when a workspace you removed has surveys or workflows on the kit or uses it as its default. Nothing is saved, and the **Settings** tab lists what still uses the kit there. Formbricks never moves a survey, or a workflow that uses the kit, to another kit on its own; only steps that don't count as use move, as described below.
+
+A workflow uses a kit when its draft or its live version has a Send email step on the kit. Steps that don't count as use block neither a delete nor a narrowing: those of an archived workflow, of a workflow's older versions, and of a disabled workflow's versions. They move with the kit, to the kit you picked or, without one, to their workspace's default kit, so a restored or re-enabled workflow never names a kit that is gone or no longer available.
 
 ### From Appearance to brand kits
 
@@ -82,7 +86,7 @@ Before brand kits, each workspace had its own theme, logo and custom CSS in **Ap
 
 ## Theme
 
-The rest of this page describes the theme settings in a kit's **Style** tab.
+The next sections describe the theme settings in a kit's **Survey** tab.
 
 ### Light And Dark
 
@@ -195,7 +199,7 @@ Customize your survey with your brand's logo.
 
 <Note>Brand logos are only visible on Link Survey pages.</Note>
 
-1. Edit the brand kit and open **Logo and images** in the **Style** tab.
+1. Edit the brand kit and open **Logo and images** in the **Survey** tab.
 2. Upload your logo. Logos must be 5 MB or less.
 3. Optionally turn on **Add background color** — useful for a transparent logo that needs a solid backdrop.
 4. Under **Logo placement on link surveys**, choose **Top left**, **Top center**, **Top right** or **On the card**.
@@ -212,7 +216,7 @@ A brand kit can also set what link surveys show outside the page:
 - **Favicon**: the icon in the browser tab. PNG, JPG, WebP or ICO, 100 KB or less; square images work best.
 - **Link preview image**: the image shown when a survey link is shared, for example on WhatsApp or Slack. Landscape, 1200 × 630 px works best. A survey with its own link preview image keeps it. Without an image, links show a card in the kit's brand color.
 
-Set both in **Logo and images** in the kit's **Style** tab. The **Link preview** button above the preview shows how a shared link looks.
+Set both in **Logo and images** in the kit's **Survey** tab. The **Link preview** button above the preview shows how a shared link looks.
 
 The logo, favicon and link preview image you upload in a kit belong to the kit: deleting a workspace leaves them, and deleting the kit removes them. The Brand kits page shows a kit's favicon only where link surveys show it.
 
@@ -247,21 +251,80 @@ Under the hood, every styling property maps to a CSS variable prefixed with `--f
 
 See the full [CSS Variables Reference](/surveys/general-features/overwrite-styling#overwrite-css-styles-for-app-&-website-surveys) in the Custom Styling guide.
 
-To go beyond the theme editor, add [Custom CSS](/surveys/general-features/custom-css) to a brand kit in its **Style** tab, or to a single survey in its **Styling** tab.
+To go beyond the theme editor, add [Custom CSS](/surveys/general-features/custom-css) to a brand kit in its **Survey** tab, or to a single survey in its **Styling** tab.
+
+## Email style
+
+The kit's **Email** tab sets how respondent emails look: a logo, six colors, a font and a footer text. Every field but the font and the footer text starts from the kit's survey style, so a kit looks the same in surveys and in emails until you change something.
+
+<Frame>
+  <img
+    src="/images/platform/features/styling-theme/email-tab.webp"
+    alt="The Email tab of a brand kit editor: Logo, Colors and text and Footer panels on the left, a preview of the email on the right"
+  />
+</Frame>
+
+### Which emails use it
+
+| Email | Kit |
+| --- | --- |
+| A workflow's [Send email](/workflows/send-email) step | The kit picked in the step |
+| [Email follow-ups](/surveys/general-features/email-followups) | The survey's kit |
+| The verification email of a link survey with [email verification](/surveys/link-surveys/verify-email-before-survey) | The survey's kit |
+
+Emails to your team, such as member invites and response notifications, keep the Formbricks look. Only their logo comes from a kit. See [Email branding](/platform/features/email-branding#team-emails).
+
+A survey's own styling never reaches its emails. When a survey uses **Use custom styling for this survey**, its follow-ups and verification email still wear its kit's email style. For a different email look, give the survey another kit. The survey's **Styling** tab says so, with an **Edit email style** link for people who can edit the kit.
+
+### From survey style
+
+A field you haven't changed shows **From survey style** and the value it takes from the **Survey** tab. It is read each time an email is built, so a later change to the survey style reaches emails too. Change a field and it keeps your value; **Use survey style** brings the survey value back.
+
+| Panel | Field | What it styles | From survey style |
+| --- | --- | --- | --- |
+| **Logo** | **Logo** | The top of the email | The kit's logo |
+| **Colors and text** | **Buttons and links** | The buttons and the links in the message | Brand color |
+| | **Button text** | The text on the buttons | Button text color |
+| | **Card background** | The card that holds the message | Card background color, or white |
+| | **Card text** | The message | Headline color, or what the survey derives from its brand color |
+| | **Canvas background** | The page around the card | Background color, when it is a plain color; otherwise the survey's default page color |
+| | **Canvas text** | The footer text and its links, the Formbricks line and the legal lines | Footer link color |
+| **Footer** | **Footer text** | Your text at the bottom of the email | Nothing: no footer text until you write one |
+
+A few rules keep emails readable:
+
+- Upload a logo for emails only, or remove it for no logo. An email whose logo comes out empty shows no logo, never the Formbricks logo.
+- Emails can't show background images or animations, so a survey with one gives the email its default page color.
+- A text color taken from the survey style (Button text, Card text, Canvas text) is used only when it reads well on its background. Otherwise the email takes black or white. A color you set is always used as you set it, and **Colors and text** warns when it is hard to read on its background, as the **Survey** tab does. When the brand color can't be read in Light and Dark at once, **Adjust colors for readability** leaves it and says so: change it yourself.
+- **Footer text** takes bold, italic and links, up to 2,000 characters. Its links sit on the canvas, so they take the Canvas text color, underlined, as the imprint and privacy links do. Links in the message take Buttons and links.
+- **Font** in **Colors and text** picks an email-safe font, such as Arial, Georgia or Verdana. It doesn't follow the survey style, because mail clients don't load survey fonts; **System font**, the reader's own, is the default.
+
+Under your footer text, an email shows "This email was sent via Formbricks" unless your organization [hid it](#hide-formbricks-branding), then the instance's imprint and privacy links where they are set. The **Footer** panel says whether the Formbricks line is shown and links to the setting.
+
+### Preview and test email
+
+The preview next to the tab shows a sample email in your unsaved changes, with a **Start the survey** button. It updates as you edit.
+
+**Send test email** sends that sample, unsaved changes included, to your own address. It can't send to anyone else, and you can send up to 10 test emails an hour.
+
+The **Email** tab is open to organization owners and managers, like the rest of the editor, on every plan.
 
 ## Hide Formbricks branding
 
 With a plan or self-hosted [license](/self-hosting/advanced/license) that includes branding removal:
 
 1. Open **Organization settings → General**. Owners and managers can change it.
-2. Under **Formbricks Branding**, turn off **Show Formbricks Branding** separately for Link Surveys and App Surveys.
-3. The changes save automatically. Open a survey of each type to check the footer.
+2. Under **Formbricks Branding**, turn off **Show Formbricks Branding** separately for link surveys, app surveys
+   and respondent emails.
+3. The changes save automatically. Open a survey of each type, or send a test email from a kit, to check the footer.
 
-Branding is an organization setting: it applies to the surveys of every workspace, and it is not part of a brand
-kit. The same plan also lets brand kits set their own [favicon and link preview image](#favicon-and-link-preview-image).
+Branding is an organization setting: it applies to the surveys and respondent emails of every workspace, and it is
+not part of a brand kit. Emails to your team keep it; see [Email branding](/platform/features/email-branding). The same plan also lets brand kits set their own [favicon and link preview image](#favicon-and-link-preview-image).
 
 ## API and MCP
 
-The [Management API v3](/api-v3-reference/introduction) manages brand kits under `/brand-kits`, and sets the Workspace default kit and the Organization default kit with `defaultBrandKitId` on `PATCH /workspaces/{workspaceId}` and `PATCH /organizations/{organizationId}`. A survey's kit is its `brandKitId`. Brand kits are managed by organization owners and managers, and by API keys with organization access. `DELETE /brand-kits/{brandKitId}` still refuses a kit that surveys or workspaces use, and answers with what uses it: switch them to another kit first, as the dialog does for you.
+The [Management API v3](/api-v3-reference/introduction) manages brand kits under `/brand-kits`, and sets the Workspace default kit and the Organization default kit with `defaultBrandKitId` on `PATCH /workspaces/{workspaceId}` and `PATCH /organizations/{organizationId}`. A survey's kit is its `brandKitId`. Brand kits are managed by organization owners and managers, and by API keys with organization access. `DELETE /brand-kits/{brandKitId}` still refuses a kit that surveys, workflows or workspaces use, and answers with what uses it: switch them to another kit first, as the dialog does for you.
+
+A kit's email style is its `email` object: `logo` (`{ "type": "survey" }`, `{ "type": "custom", "url": … }` or `{ "type": "none" }`), the six colors `brand`, `brandText`, `cardBackground`, `cardText`, `canvasBackground` and `canvasText`, `footer` (HTML), and `font` (`arial`, `helvetica`, `verdana`, `tahoma`, `trebuchet`, `georgia`, `times` or `courier`; `null` is the reader's system font). For the other fields, `null` means **From survey style**. `PATCH` merges the fields you send, and `"email": null` sets them all back to the survey style. A Send email step's kit is its `brandKitId`; see [Send an email](/workflows/send-email#pick-a-brand-kit).
 
 A few theme fields are deprecated because surveys don't use them: `isDarkModeEnabled`, `fontFamily`, the `dark` value of `brandColor` and `footerLinkColor`, and a survey's `workspaceOverwrites.brandColor` and `workspaceOverwrites.highlightBorderColor`. Requests that send them still succeed, and the values are stored. They are removed in a later major release.

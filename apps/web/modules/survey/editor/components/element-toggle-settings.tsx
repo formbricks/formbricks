@@ -155,7 +155,7 @@ export const FileUploadSettings = ({
         </label>
       </AdvancedOptionToggle>
 
-      {/* Files up to 1 GB, while they are for sale (ADR 0099). It renders only for "upsell". */}
+      {/* Files up to 1 GB, while they are for sale (ADR 0100). It renders only for "upsell". */}
       <FeatureUpsellInline
         feature="uploads-1gb"
         description={t("workspace.surveys.edit.uploads_1gb_upsell_description")}

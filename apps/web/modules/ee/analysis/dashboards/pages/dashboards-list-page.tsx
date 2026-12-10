@@ -18,7 +18,7 @@ export const DashboardsListPage = async ({ workspaceId }: Readonly<DashboardsLis
     await getDashboardsPageAuth(workspaceId);
 
   // Dashboards is never for sale online, so not On is Hidden: not found, with no upgrade prompt
-  // (ADR 0098, ENG-7846). The (analysis) layout answers the same; pages render in parallel with it.
+  // (ADR 0102, ENG-7846). The (analysis) layout answers the same; pages render in parallel with it.
   if (!(await getIsDashboardsEnabled(organizationId))) notFound();
 
   // A Dashboard viewer sees the workspace's dashboards and nothing about its Feedback Datasets, which

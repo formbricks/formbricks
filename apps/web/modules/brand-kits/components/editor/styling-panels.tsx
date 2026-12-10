@@ -39,7 +39,13 @@ import {
 import { ColorField, PageFontField } from "@/modules/ui/components/styling-fields";
 import { ColorFieldAttentionProvider } from "@/modules/ui/components/styling-fields/color-field-attention";
 import { uploadBrandKitImage } from "../../lib/api-client";
-import { type TKitContrastWarning, getContrastFixes, getKitContrastWarnings } from "../../lib/contrast";
+import {
+  type TContrastAdjustment,
+  type TKitContrastWarning,
+  getContrastAdjustment,
+  getContrastFixes,
+  getKitContrastWarnings,
+} from "../../lib/contrast";
 import {
   type TStylePanelId,
   getBackgroundSummary,
@@ -49,20 +55,18 @@ import {
   getInheritedPanels,
 } from "../../lib/editor-panels";
 import type { TBrandKitLogoPlacement } from "../../types";
-import { KitContrastWarning, useContrastFieldMessage } from "./kit-contrast-warning";
+import { KitContrastWarning } from "./kit-contrast-warning";
 import { KitImagesField, type KitImagesFieldProps } from "./kit-images-field";
 import { KitLogoField } from "./kit-logo-field";
 import { KitLogoPlacementField } from "./kit-logo-placement-field";
 import { StylePanel, Swatch } from "./style-panel";
 import { SurveyLogoField } from "./survey-logo-field";
+import { CONTRAST_SETTLE_MS, useContrastMessages } from "./use-contrast-messages";
 
 type TStylingForm = UseFormReturn<TWorkspaceStyling | TSurveyStyling>;
 
-// Long enough to outlast a drag in the color picker, as the survey's dark contrast warnings wait.
-const CONTRAST_SETTLE_MS = 400;
 // How long a warning entry's focus request waits for its field to render (a panel opening).
 const FOCUS_REQUEST_MS = 1000;
-const NO_CONTRAST_WARNINGS = "[]";
 
 export interface TKitCustomCssEditor {
   draft: TCustomCssDraft;
@@ -163,19 +167,19 @@ export const StylingPanels = (props: Readonly<StylingPanelsProps>) => {
   });
 
   // The kit's contrast warning (ENG-7669); the survey editor keeps its dark contrast warnings instead.
-  // Debounce a string, not the array: the form hands over a new object on every render. Recomputed on
-  // every picker move, an entry crossing its threshold would appear and vanish mid-drag.
-  const settled = useDebouncedValue(
-    isKit ? JSON.stringify(getKitContrastWarnings(styling as TWorkspaceStyling)) : NO_CONTRAST_WARNINGS,
-    CONTRAST_SETTLE_MS
+  // Each field's line is for the appearance on show; the warning box lists both.
+  const { warnings: contrastWarnings, messages: fieldMessages } = useContrastMessages(
+    isKit ? getKitContrastWarnings(styling as TWorkspaceStyling) : [],
+    (warning) => warning.appearance === appearance
   );
-  const contrastWarnings: TKitContrastWarning[] = JSON.parse(settled);
-  const getFieldMessage = useContrastFieldMessage();
-  const fieldMessages: Partial<Record<TStylingColorKey, string>> = Object.fromEntries(
-    contrastWarnings
-      .filter((warning) => warning.appearance === appearance)
-      .map((warning) => [warning.key, getFieldMessage(warning)])
-  );
+  // What the warning offers settles with its list, so the button doesn't come and go mid-drag.
+  const noAdjustment: TContrastAdjustment = { canAdjust: false, isBrandColorLeft: false };
+  const contrastAdjustment = JSON.parse(
+    useDebouncedValue(
+      JSON.stringify(isKit ? getContrastAdjustment(styling as TWorkspaceStyling) : noAdjustment),
+      CONTRAST_SETTLE_MS
+    )
+  ) as TContrastAdjustment;
 
   const [focusKey, setFocusKey] = useState<TStylingColorKey | null>(null);
   const clearFocusKey = useCallback(() => setFocusKey(null), []);
@@ -193,7 +197,10 @@ export const StylingPanels = (props: Readonly<StylingPanelsProps>) => {
   };
 
   const handleAdjustContrast = () => {
-    for (const { path, color } of getContrastFixes(form.getValues() as TWorkspaceStyling)) {
+    const fixes = getContrastFixes(form.getValues() as TWorkspaceStyling);
+    // Nothing changed, nothing to report (the colors may have moved since the button last settled).
+    if (fixes.length === 0) return;
+    for (const { path, color } of fixes) {
       form.setValue(path as keyof TWorkspaceStyling, color, { shouldDirty: true });
     }
     toast.success(t("workspace.settings.brand_kits.editor.contrast_adjusted"));
@@ -267,7 +274,8 @@ export const StylingPanels = (props: Readonly<StylingPanelsProps>) => {
         <KitContrastWarning
           warnings={contrastWarnings}
           onSelect={handleSelectContrastWarning}
-          onAdjust={isKit ? handleAdjustContrast : undefined}
+          onAdjust={contrastAdjustment.canAdjust ? handleAdjustContrast : undefined}
+          isBrandColorLeft={contrastAdjustment.isBrandColorLeft}
         />
         {onAppearanceChange && (
           <StylingAppearanceToggle appearance={appearance} onChange={onAppearanceChange} />

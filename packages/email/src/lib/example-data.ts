@@ -3,6 +3,7 @@ import { TOrganization } from "@formbricks/types/organizations";
 import { TResponse } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurvey } from "@formbricks/types/surveys/types";
+import { TResolvedEmailStyle } from "../types/email-style";
 import { embedSurveyPreviewEmailHtml } from "./fixtures/embed-survey-preview-email-html";
 
 export const exampleData = {
@@ -256,9 +257,21 @@ export const exampleData = {
     ],
   },
 
-  emailCustomizationPreviewEmail: {
-    userName: "Alex Johnson",
-  },
+  /** A brand kit's resolved email style with a dark card, so readable card text is visible in previews. */
+  emailStyle: {
+    brandColor: "#e11d48",
+    brandTextColor: "#ffffff",
+    cardBackgroundColor: "#1f2937",
+    cardTextColor: "#f9fafb",
+    canvasBackgroundColor: "#fef3c7",
+    canvasTextColor: "#78350f",
+    logoUrl: "https://example.com/acme-logo.png",
+    footerHtml:
+      '<p>Acme Inc., <b>Main Street 1</b> · <a href="https://acme.example.com" style="color:#78350f;text-decoration:underline">acme.example.com</a></p>',
+    fontFamily:
+      "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji'",
+    showFormbricksBranding: true,
+  } satisfies TResolvedEmailStyle,
 
   legalProps: {
     privacyUrl: "https://formbricks.com/privacy",

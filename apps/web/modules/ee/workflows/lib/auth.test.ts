@@ -86,7 +86,7 @@ describe("getWorkflowsRouteAuth", () => {
 
   test("answers not found when the organization does not have Workflows (Hidden, ENG-7846)", async () => {
     // Workflows is never for sale online, so an organization without it has it Hidden: no upgrade
-    // prompt, the pages are not found (ADR 0098).
+    // prompt, the pages are not found (ADR 0102).
     vi.mocked(getWorkspaceAuth).mockResolvedValue(buildAuth({ isOwner: true }));
     vi.mocked(getIsWorkflowsEnabled).mockResolvedValue(false);
 

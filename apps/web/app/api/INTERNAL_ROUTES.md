@@ -87,12 +87,12 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/organizations/{organizationId}/brand-kits` | GET, POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/brand-kits/route.ts` |
 | `/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}` | GET, PATCH, DELETE | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/brand-kits/[brandKitId]/route.ts` |
 | `/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}/copies` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/brand-kits/[brandKitId]/copies/route.ts` |
+| `/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}/email-previews` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/brand-kits/[brandKitId]/email-previews/route.ts` |
 | `/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}/image-uploads` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/brand-kits/[brandKitId]/image-uploads/route.ts` |
+| `/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}/test-emails` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/brand-kits/[brandKitId]/test-emails/route.ts` |
 | `/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}/workspaces` | GET | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/brand-kits/[brandKitId]/workspaces/route.ts` |
 | `/api/internal/organizations/{organizationId}/branding` | PATCH | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/branding/route.ts` |
 | `/api/internal/organizations/{organizationId}/default-brand-kit` | PUT | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/default-brand-kit/route.ts` |
-| `/api/internal/organizations/{organizationId}/email-logo` | PUT, DELETE | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/email-logo/route.ts` |
-| `/api/internal/organizations/{organizationId}/test-emails` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/test-emails/route.ts` |
 | `/api/internal/password-reset-requests` | POST | none | dashboard | `/api/internal` | `app/api/internal/password-reset-requests/route.ts` |
 | `/api/internal/password-resets` | POST | none | dashboard | `/api/internal` | `app/api/internal/password-resets/route.ts` |
 | `/api/internal/quotas` | POST | session | dashboard | `/api/internal` | `app/api/internal/quotas/route.ts` |
@@ -156,6 +156,7 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/webhooks/{webhookId}` | PUT, DELETE | session | dashboard | `/api/internal` | `app/api/internal/webhooks/[webhookId]/route.ts` |
 | `/api/internal/webhooks/{webhookId}/secret` | GET | session | dashboard | `/api/internal` | `app/api/internal/webhooks/[webhookId]/secret/route.ts` |
 | `/api/internal/webhooks/test-deliveries` | POST | session | dashboard | `/api/internal` | `app/api/internal/webhooks/test-deliveries/route.ts` |
+| `/api/internal/workflows/{workflowId}/email-previews` | POST | session | dashboard | `/api/internal` | `app/api/internal/workflows/[workflowId]/email-previews/route.ts` |
 | `/api/internal/workflows/{workflowId}/published-version` | GET | session | dashboard | `/api/internal` | `app/api/internal/workflows/[workflowId]/published-version/route.ts` |
 | `/api/internal/workflows/{workflowId}/runs/{runId}/definition` | GET | session | dashboard | `/api/internal` | `app/api/internal/workflows/[workflowId]/runs/[runId]/definition/route.ts` |
 | `/api/internal/workflows/{workflowId}/samples` | GET | session | dashboard | `/api/internal` | `app/api/internal/workflows/[workflowId]/samples/route.ts` |

@@ -9,6 +9,7 @@ import {
   UNSPLASH_ACCESS_KEY,
 } from "@/lib/constants";
 import { getPublicDomain } from "@/lib/getPublicUrl";
+import { getUser } from "@/lib/user/service";
 import { getWorkspace } from "@/lib/workspace/service";
 import { getTranslate } from "@/lingodotdev/server";
 import { getFeatureAccessMap } from "@/modules/entitlements/lib/feature-access";
@@ -19,17 +20,24 @@ import { FeatureUpsellProvider } from "@/modules/upsell/components/feature-upsel
 import { BrandKitsQueryClientProvider } from "../components/brand-kits-query-client-provider";
 import { BrandKitEditor } from "../components/editor/brand-kit-editor";
 import { assertCanManageBrandKit } from "../lib/authorization";
+import { getInitialEditorTab } from "../lib/email-tab";
 import { getBrandKit, getBrandKitPreviewWorkspaceId } from "../lib/kits";
+import { getShowFormbricksBrandingInRespondentEmails } from "../lib/respondent-email-branding";
 
 /**
  * The full-page kit editor (ENG-7662), outside the settings shell like the survey editor. Owners and
  * managers only (`brandKit.manage`); a kit of another organization is not found. The kit is read here once
- * as the query's initial data; later reads and the save go through the internal kit endpoints.
+ * as the query's initial data; later reads and the save go through the internal kit endpoints. `?tab=email`
+ * opens the Email tab (`brandKitEditorPath`).
  */
 export const BrandKitEditorPage = async (
-  props: Readonly<{ params: Promise<{ organizationId: string; brandKitId: string }> }>
+  props: Readonly<{
+    params: Promise<{ organizationId: string; brandKitId: string }>;
+    searchParams: Promise<Record<string, string | string[] | undefined>>;
+  }>
 ) => {
   const { organizationId, brandKitId } = await props.params;
+  const { tab } = await props.searchParams;
   const t = await getTranslate();
 
   await redirectBillingRoleFromRestrictedOrgSettings(organizationId);
@@ -55,7 +63,12 @@ export const BrandKitEditorPage = async (
     );
   }
 
-  const featureAccess = await getFeatureAccessMap(organization.id);
+  const [featureAccess, showFormbricksBranding, user] = await Promise.all([
+    getFeatureAccessMap(organization.id),
+    getShowFormbricksBrandingInRespondentEmails(organization.id),
+    // The Email tab's preview is addressed to the signed-in user, as its test email is.
+    getUser(session.user.id),
+  ]);
 
   return (
     <div className="h-screen bg-slate-50">
@@ -81,6 +94,9 @@ export const BrandKitEditorPage = async (
             publicDomain={getPublicDomain()}
             isCustomCssPlanAllowed={featureAccess["custom-css"] === "on"}
             isRemoveBrandingAllowed={featureAccess["hide-branding"] === "on"}
+            initialTab={getInitialEditorTab(tab)}
+            userEmail={user?.email ?? ""}
+            showFormbricksBranding={showFormbricksBranding}
           />
         </FeatureUpsellProvider>
       </BrandKitsQueryClientProvider>

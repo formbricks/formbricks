@@ -56,8 +56,11 @@ export class BrandKitImagesPlanRequiredError extends Error {
   }
 }
 
-/** A kit's image fields: the logo, favicon, link preview image, and the styling (its background). */
-export type TBrandKitImageField = "logo" | "faviconUrl" | "linkPreviewImageUrl" | "styling";
+/**
+ * A kit's image fields: the logo, favicon, link preview image, the styling (its background) and the
+ * email style (its own logo).
+ */
+export type TBrandKitImageField = "logo" | "faviconUrl" | "linkPreviewImageUrl" | "styling" | "email";
 
 /**
  * A save sets a new stored image outside the kit's own folder (`/storage/{brandKitId}/public/…`) and
@@ -74,15 +77,24 @@ export class BrandKitImageLocationError extends Error {
   }
 }
 
-/** What still uses a kit: its surveys (the first few, and how many), its Workspace defaults, the org default. */
+/**
+ * What still uses a kit: its surveys and its workflows (the first few of each, and how many), its
+ * Workspace defaults, the org default. A workflow uses the kit through its draft or its live version;
+ * an archived one doesn't (ADR 0097).
+ */
 export type TBrandKitUsage = {
   surveys: { id: string; name: string; workspaceId: string; workspaceName: string }[];
   surveyCount: number;
+  workflows: { id: string; name: string; workspaceId: string; workspaceName: string }[];
+  workflowCount: number;
   workspaces: { id: string; name: string }[];
   isOrganizationDefault: boolean;
 };
 
-/** A kit is deleted only when nothing uses it: no survey, no Workspace default, not the org default. */
+/**
+ * A kit is deleted only when nothing uses it: no survey, no workflow, no Workspace default, not the org
+ * default.
+ */
 export class BrandKitInUseError extends Error {
   readonly usage: TBrandKitUsage;
 
@@ -106,8 +118,9 @@ export class BrandKitReplacementInvalidError extends Error {
 
 /**
  * Narrowing a kit's availability is refused while a workspace it would leave still uses it: that
- * workspace's surveys, or its Workspace default kit (ENG-7666). Nothing is reassigned automatically.
- * `usage` lists only what the removed workspaces use.
+ * workspace's surveys or workflows, or its Workspace default kit (ENG-7666). Nothing in use is reassigned
+ * automatically (only archived workflows' steps move, to their workspace's default kit, on a narrowing that
+ * goes through). `usage` lists only what the removed workspaces use.
  */
 export class BrandKitAvailabilityInUseError extends Error {
   readonly usage: TBrandKitUsage;

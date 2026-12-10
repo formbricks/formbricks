@@ -5,6 +5,7 @@ import { WORKFLOW_SCHEDULE_LIMITS } from "@formbricks/workflows";
 import { createWorkflowsService } from "@formbricks/workflows/server";
 import { resetDb } from "@/integration/reset-db";
 import { recordWorkflowRunCreatedMeterEvent } from "@/modules/ee/billing/lib/metering";
+import { workflowBrandKitStore } from "../brand-kit-store";
 import { runWorkflowScheduleTick } from "./schedule-tick";
 
 vi.mock("@/modules/ee/billing/lib/metering", () => ({
@@ -297,6 +298,7 @@ describe("enabling and disabling a Schedule workflow (real Postgres)", () => {
   const service = createWorkflowsService({
     prisma,
     webhookTokens: { issue: () => ({ hash: "hash", encrypted: "encrypted" }), reveal: () => "token" },
+    brandKits: workflowBrandKitStore,
   });
 
   const createDraft = async () =>
@@ -306,11 +308,17 @@ describe("enabling and disabling a Schedule workflow (real Postgres)", () => {
       })
     ).id;
 
-  const enable = (workflowId: string) =>
-    service.enableWorkflow(
+  // Enables the draft as the handler does: with the `updatedAt` it was read at.
+  const enable = async (workflowId: string) => {
+    const { updatedAt } = await prisma.workflow.findUniqueOrThrow({
+      where: { id: workflowId },
+      select: { updatedAt: true },
+    });
+    return service.enableWorkflow(
       { workflowId, workspaceId },
-      { definition: scheduleDefinition as never, publishedBy: null }
+      { definition: scheduleDefinition as never, publishedBy: null, expectedUpdatedAt: updatedAt }
     );
+  };
 
   beforeEach(async () => {
     await resetDb();

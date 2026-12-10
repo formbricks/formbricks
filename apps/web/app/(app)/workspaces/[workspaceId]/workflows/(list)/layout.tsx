@@ -13,7 +13,7 @@ const WorkspaceWorkflowsLayout = async (
   props: Readonly<{ params: Promise<{ workspaceId: string }>; children: ReactNode }>
 ) => {
   const params = await props.params;
-  // Not found when the organization does not have Workflows (ADR 0098).
+  // Not found when the organization does not have Workflows (ADR 0102).
   const { isReadOnly, organizationId } = await getWorkflowsRouteAuth(params.workspaceId);
   const t = await getTranslate();
 

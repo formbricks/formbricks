@@ -3,6 +3,7 @@
  */
 import { describe, expect, test } from "vitest";
 import * as XLSX from "xlsx";
+import { toEarlierExcelExport } from "@/modules/survey/excel-export/__fixtures__/earlier-export";
 import { editExcelExport } from "@/modules/survey/excel-export/__fixtures__/edit-sheet";
 import { createIcuTranslate } from "@/modules/survey/excel-export/__fixtures__/translate";
 import { EXCEL_EXPORT_META_SHEET } from "@/modules/survey/excel-export/format";
@@ -77,12 +78,21 @@ describe("getExcelExportArchiveKind: this version's export", () => {
 
   test("tells apart a meta sheet of another format, with a label missing or moved, or no survey id", () => {
     expect(isExport(editMeta(exported(), (rows) => setCell(rows, 0, 1, "3")))).toBe(false);
-    // 6.2's export, format 1: the survey id and export time, no column map.
+    // 6.2's export, format 1, is one (ENG-7065); its layout with labels out of order is not.
     expect(
       isExport(
         editMeta(exported(), () => [
           ["surveyId", "clsurvey0000000000000001"],
           ["updatedAt", "2026-11-01T00:00:00.000Z"],
+          ["format", "1"],
+        ])
+      )
+    ).toBe(true);
+    expect(
+      isExport(
+        editMeta(exported(), () => [
+          ["updatedAt", "2026-11-01T00:00:00.000Z"],
+          ["surveyId", "clsurvey0000000000000001"],
           ["format", "1"],
         ])
       )
@@ -103,9 +113,14 @@ describe("getExcelExportArchiveKind", () => {
   ];
   const kindOf = (bytes: Uint8Array) => getExcelExportArchiveKind(openZipArchive(bytes));
 
-  test("tells this version's export, an export 6.2 wrote, and any other workbook apart", () => {
+  test("tells an export, this version's or one 6.2 wrote, from any other workbook", () => {
     expect(kindOf(exported())).toBe("export");
-    expect(kindOf(editMeta(exported(), () => META_62))).toBe("earlier_export");
+    expect(kindOf(editMeta(exported(), () => META_62))).toBe("export");
+    // 6.2's layout naming no survey id, or a format 6.2 never wrote.
+    expect(kindOf(editMeta(exported(), () => [META_62[0].with(1, "../surveys"), ...META_62.slice(1)]))).toBe(
+      "other"
+    );
+    expect(kindOf(editMeta(exported(), () => [...META_62.slice(0, 2), ["format", "2"]]))).toBe("other");
     // A sheet named like the meta sheet but laid out as neither.
     expect(
       kindOf(
@@ -120,6 +135,44 @@ describe("getExcelExportArchiveKind", () => {
   });
 });
 
+describe("getExcelExportArchiveKind: an export 6.2 wrote, by its header row (ENG-7065)", () => {
+  const kindOf = (bytes: Uint8Array) => getExcelExportArchiveKind(openZipArchive(bytes));
+  const earlier = (bytes: Uint8Array) =>
+    toEarlierExcelExport(bytes, { surveyId: EVERY_TEXT_SURVEY.id, updatedAt: "2026-11-01T00:00:00.000Z" });
+  const plain = () =>
+    writeExcelExport({
+      survey: { ...structuredClone(EVERY_TEXT_SURVEY), languages: [] },
+      t,
+      locale: "en-US",
+    });
+  const withHeader = (bytes: Uint8Array, edit: (header: string[]) => string[]) =>
+    editExcelExport(bytes, (rows) => rows.map((row, index) => (index === 0 ? edit(row) : row)));
+
+  test("is one whose header still marks the default text's column, whatever a reviewer added past column Z", () => {
+    expect(kindOf(earlier(exported()))).toBe("export");
+    expect(kindOf(earlier(plain()))).toBe("export");
+    const wide = withHeader(exported(), (header) => [
+      ...header,
+      ...Array.from({ length: 30 }, (_, index) => `Notes ${index}`),
+      "Notes (internal) by Anna",
+    ]);
+    expect(kindOf(earlier(wide))).toBe("export");
+    // A copy of the default column, or a second column for a language: still the export, as the server reads it.
+    expect(kindOf(earlier(withHeader(exported(), (header) => header.toSpliced(4, 0, header[3]))))).toBe(
+      "export"
+    );
+    expect(kindOf(earlier(withHeader(exported(), (header) => header.toSpliced(4, 0, "Comments (de)"))))).toBe(
+      "export"
+    );
+  });
+
+  test("is any other workbook once the server could not tell the default text's column", () => {
+    // The default language's marker removed, or the Text column of a survey without languages renamed.
+    expect(kindOf(earlier(withHeader(exported(), (header) => header.with(3, "English (en)"))))).toBe("other");
+    expect(kindOf(earlier(withHeader(plain(), (header) => header.with(3, "Texts"))))).toBe("other");
+  });
+});
+
 describe("getExcelExportFileKind", () => {
   test("reads a picked file, and answers any other workbook for one that is not a workbook", async () => {
     expect(await getExcelExportFileKind(new Blob([exported()]))).toBe("export");
@@ -129,14 +182,14 @@ describe("getExcelExportFileKind", () => {
           // A copy, on an ArrayBuffer: a Blob takes no view of a shared buffer.
           new Uint8Array(
             editMeta(exported(), () => [
-              ["surveyId", "s"],
-              ["updatedAt", ""],
+              ["surveyId", "clsurvey0000000000000001"],
+              ["updatedAt", "2026-11-01T00:00:00.000Z"],
               ["format", "1"],
             ])
           ),
         ])
       )
-    ).toBe("earlier_export");
+    ).toBe("export");
     expect(await getExcelExportFileKind(new Blob(["not a zip"]))).toBe("other");
   });
 });

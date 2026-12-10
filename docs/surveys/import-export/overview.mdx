@@ -200,7 +200,7 @@ The report counts the texts the sheet changes and lists every row it added or le
 
 **Create a new survey** saves a copy of this survey with the sheet's changes, as a new draft.
 
-An Excel export from Formbricks 6.2 can't update its survey: it doesn't say which column holds which language. It imports as any spreadsheet does, as a new survey through Formbricks AI; without AI, the dialog says to export the survey again. Export the survey again to edit it in place.
+An Excel export from Formbricks 6.2 imports the same way, without AI. Its language columns are found by the language code in their headers, such as `(de)`, so keep the codes when you rename a column, and keep the default language's header ending as exported (such as "— default"). In a survey without languages, keep the **Text** column's header and place. Its Question ID and Type columns must stay where they were exported. Don't add a column whose header ends in a language's code, such as "Comments (de)": when two columns look alike for one language, neither is read, and the report names both. A question type in a row you add is read in the language the export was made in, which its headers tell, and in English.
 
 ## Import a document
 

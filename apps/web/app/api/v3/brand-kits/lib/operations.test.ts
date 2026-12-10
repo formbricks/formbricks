@@ -83,16 +83,30 @@ const kit: TBrandKit = {
   isOrganizationDefault: false,
   defaultForWorkspaces: [{ id: workspaceId, name: "Germany" }],
   surveyCount: 3,
+  workflowCount: 0,
   availableWorkspaceIds: [workspaceId],
   customCss: { light: ".a{}", dark: null },
   linkPreviewImageUrl: null,
   logoPlacement: "topCenter",
+  email: {
+    logo: { type: "none" },
+    brand: "#0f766e",
+    brandText: null,
+    cardBackground: null,
+    cardText: null,
+    canvasBackground: null,
+    canvasText: null,
+    footer: "<p><b>AEG</b></p>",
+    font: "georgia",
+  },
   updatedAt: "2026-12-01T10:00:00.000Z",
 };
 
 const usage = {
   surveys: [{ id: "clsrv00000000000000000001", name: "NPS", workspaceId, workspaceName: "Germany" }],
   surveyCount: 1,
+  workflows: [],
+  workflowCount: 0,
   workspaces: [{ id: workspaceId, name: "Germany" }],
   isOrganizationDefault: false,
 };
@@ -130,6 +144,17 @@ describe("brand kit resource", () => {
       customCss: { light: ".a{}", dark: null },
       faviconUrl: null,
       linkPreviewImageUrl: null,
+      email: {
+        logo: { type: "none" },
+        brand: "#0f766e",
+        brandText: null,
+        cardBackground: null,
+        cardText: null,
+        canvasBackground: null,
+        canvasText: null,
+        footer: "<p><b>AEG</b></p>",
+        font: "georgia",
+      },
       availability: { type: "workspaces", workspaceIds: [workspaceId] },
       isOrganizationDefault: false,
       defaultForWorkspaces: [{ id: workspaceId, name: "Germany" }],
@@ -353,6 +378,39 @@ describe("patch", () => {
     const body = await json(response);
     expect(body.data?.id).toBe(brandKitId);
     expect(body.warnings).toEqual([]);
+  });
+
+  test("passes an email style patch to the kit service as sent, null resets included", async () => {
+    vi.mocked(updateBrandKit).mockResolvedValue({ kit, customCssWarnings: [], previous: {} as never });
+
+    const response = await patchV3BrandKit({
+      ...base,
+      authentication: session,
+      brandKitId,
+      body: { email: { brand: null, footer: "<p>Hi</p>" } },
+    });
+
+    expect(response.status).toBe(200);
+    expect(updateBrandKit).toHaveBeenCalledWith(
+      expect.objectContaining({ email: { brand: null, footer: "<p>Hi</p>" } })
+    );
+    expect((await json(response)).data?.email).toEqual(kit.email);
+  });
+
+  test("an email logo filed outside the organization answers 422 brand_kit_image_location naming email", async () => {
+    vi.mocked(updateBrandKit).mockRejectedValue(new BrandKitImageLocationError("email"));
+
+    const response = await patchV3BrandKit({
+      ...base,
+      authentication: session,
+      brandKitId,
+      body: { email: { logo: { type: "custom", url: "/storage/clws111111111111111111111/public/e.png" } } },
+    });
+
+    expect(response.status).toBe(422);
+    expect((await json(response)).invalid_params).toEqual([
+      expect.objectContaining({ name: "email", code: "invalid_reference" }),
+    ]);
   });
 
   test("narrowing a kit that removed workspaces still use answers 409 with what uses it", async () => {
