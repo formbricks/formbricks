@@ -1008,7 +1008,9 @@ envoyRedis:
     limits:
       memory: 256Mi
   # With enabled and allowExternal: false, only pods labelled `<fullnameOverride>-client: "true"`
-  # reach Valkey. rateLimitDeployment.pod.labels above gives the Envoy rate-limit pods that label.
+  # reach Valkey, or HAProxy with failover: the chart adds a policy for the HAProxy pods, which the
+  # Valkey chart's own does not select. rateLimitDeployment.pod.labels above gives the Envoy rate-limit
+  # pods that label.
   networkPolicy:
     enabled: false
   # Failover: set replica.enabled, sentinel.enabled and haproxy.enabled together,

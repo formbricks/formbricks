@@ -74,10 +74,12 @@
 {{- fail "envoyRedis.auth.enabled requires a REDIS_AUTH entry, read from a Secret, in envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env" -}}
 {{- end -}}
 {{- end -}}
-{{- /* A policy that admits only labelled clients must not lock out the rate-limit pods. HAProxy is admitted by the policy itself. */ -}}
-{{- $networkPolicy := .Values.envoyRedis.networkPolicy -}}
-{{- $clientLabel := printf "%s-client" .Values.envoyRedis.fullnameOverride -}}
-{{- if and $networkPolicy.enabled (not $networkPolicy.allowExternal) (eq $redisService $name) (ne (toString (dig "pod" "labels" $clientLabel "" $rateLimitDeployment)) "true") -}}
+{{- /* A policy that admits only labelled clients must not lock out the rate-limit pods, on the Valkey Service
+       or on HAProxy's. Read from the Valkey chart: its defaults and its label, which it shortens for a long name. */ -}}
+{{- $valkey := .Subcharts.envoyRedis -}}
+{{- $networkPolicy := $valkey.Values.networkPolicy -}}
+{{- $clientLabel := include "valkey.networkPolicy.clientLabel" $valkey -}}
+{{- if and $networkPolicy.enabled (not $networkPolicy.allowExternal) (or (eq $redisService $name) (eq $redisService $haproxyService)) (ne (toString (dig "pod" "labels" $clientLabel "" $rateLimitDeployment)) "true") -}}
 {{- fail (printf "envoyRedis.networkPolicy with allowExternal=false admits only pods labelled %s=\"true\": set that label in envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod.labels" $clientLabel) -}}
 {{- end -}}
 {{- end -}}

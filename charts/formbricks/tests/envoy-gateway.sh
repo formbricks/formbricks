@@ -238,6 +238,40 @@ helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_policy[@]}" >
 grep -q '^kind: NetworkPolicy$' "${render_dir}/envoy-redis-policy.yaml"
 expect_render_failure 'admits only pods labelled formbricks-envoy-redis-client' "${envoy_redis_policy[@]}" \
   --set envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod.labels.formbricks-envoy-redis-client=false
+# With failover the clients go through HAProxy, which the Valkey chart's policy does not select: the chart
+# adds one that admits the same labelled pods, and only with a policy that restricts clients.
+envoy_redis_haproxy_url=(--set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis-haproxy:6379)
+helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_failover[@]}" "${envoy_redis_haproxy_url[@]}" \
+  "${envoy_redis_policy[@]}" >"${render_dir}/envoy-redis-failover-policy.yaml"
+haproxy_policy="$(awk -v RS='\n---\n' '/kind: NetworkPolicy/ && /name: formbricks-envoy-redis-haproxy\n/' \
+  "${render_dir}/envoy-redis-failover-policy.yaml")"
+grep -q 'app.kubernetes.io/component: haproxy' <<<"${haproxy_policy}"
+grep -q 'formbricks-envoy-redis-client: "true"' <<<"${haproxy_policy}"
+if grep -q 'podSelector: {}' <<<"${haproxy_policy}"; then
+  echo "The HAProxy NetworkPolicy must not admit every pod" >&2
+  exit 1
+fi
+helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_failover[@]}" "${envoy_redis_haproxy_url[@]}" \
+  --set envoyRedis.networkPolicy.enabled=true >"${render_dir}/envoy-redis-failover-open.yaml"
+if grep -A3 '^kind: NetworkPolicy$' "${render_dir}/envoy-redis-failover-open.yaml" | grep -q 'name: formbricks-envoy-redis-haproxy$'; then
+  echo "The HAProxy NetworkPolicy must follow networkPolicy.allowExternal" >&2
+  exit 1
+fi
+expect_render_failure 'admits only pods labelled formbricks-envoy-redis-client' "${envoy_redis_failover[@]}" \
+  "${envoy_redis_haproxy_url[@]}" "${envoy_redis_policy[@]}" \
+  --set envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod.labels.formbricks-envoy-redis-client=false
+# The Valkey chart shortens the label for a long name; the guard asks for the label the policy admits.
+long_name="envoy-redis-$(printf 'a%.0s' {1..45})b"
+short_label="${long_name:0:56}-client"
+helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_policy[@]}" \
+  --set envoyRedis.fullnameOverride="${long_name}" \
+  --set envoy.config.envoyGateway.rateLimit.backend.redis.url="${long_name}:6379" \
+  --set "envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod.labels.${short_label}=true" \
+  >"${render_dir}/envoy-redis-long-name.yaml"
+grep -q "${short_label}: \"true\"" "${render_dir}/envoy-redis-long-name.yaml"
+expect_render_failure "admits only pods labelled ${short_label}=" "${envoy_redis_policy[@]}" \
+  --set envoyRedis.fullnameOverride="${long_name}" \
+  --set envoy.config.envoyGateway.rateLimit.backend.redis.url="${long_name}:6379"
 expect_render_failure 'envoyRedis.sentinel.enabled requires' "${envoy_redis_failover[@]}" \
   --set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis.qa.svc:6379
 expect_render_failure 'which exists only with envoyRedis.haproxy.enabled=true' \

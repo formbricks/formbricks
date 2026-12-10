@@ -53,11 +53,13 @@ envoyRedis:
     allowExternal: false
 ```
 
-The policy needs a network plugin that enforces NetworkPolicy. It guards the Valkey pods only: in the failover
-setup below it admits HAProxy, and HAProxy admits everyone.
+The policy needs a network plugin that enforces NetworkPolicy. In the failover setup below the clients go
+through HAProxy, and the chart adds a second policy that admits the same labelled pods to it. The Sentinel pods
+have no policy; they require their password.
 
 To require a password instead, give Valkey a `default` user and hand the same password to Envoy's rate-limit
-service as `REDIS_AUTH`. The chart refuses to render with one and not the other:
+service as `REDIS_AUTH`. With `auth.enabled`, the chart refuses to render unless the rate-limit deployment has a
+`REDIS_AUTH` entry. It does not check the value, so make both read the same Secret:
 
 ```yaml
 envoyRedis:
@@ -119,17 +121,42 @@ envoyRedis:
   podDisruptionBudget:
     enabled: true
     maxUnavailable: 1
+  # One Valkey pod per node. `formbricks` is the Helm release name.
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: DoNotSchedule
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/name: envoyRedis
+          app.kubernetes.io/instance: formbricks
   sentinel:
     enabled: true
     existingSecret: envoy-redis-sentinel # holds the Sentinel password under the key `sentinel`
     podDisruptionBudget:
       enabled: true
       maxUnavailable: 1
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: DoNotSchedule
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: envoyRedis-sentinel
+            app.kubernetes.io/instance: formbricks
   haproxy:
     enabled: true
     podDisruptionBudget:
       enabled: true
       maxUnavailable: 1
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: DoNotSchedule
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: envoyRedis-haproxy
+            app.kubernetes.io/instance: formbricks
   persistence:
     enabled: true
     size: 8Gi
@@ -147,6 +174,10 @@ envoyRedis:
     limits:
       memory: 512Mi
 ```
+
+The spread constraints put each of the three Valkey, Sentinel and HAProxy pods on a node of its own, so the
+loss of one node leaves two Sentinels, enough to elect a new master. They need at least three nodes the pods
+can run on; with fewer, the extra pods stay pending. The disruption budgets cover drains only.
 
 Replication needs a volume per pod, and Sentinel needs a password of its own. The chart refuses to render
 without either, and refuses Sentinel while Envoy points at any Service of the backend other than `-haproxy`,
