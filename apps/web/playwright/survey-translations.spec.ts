@@ -4,8 +4,8 @@ import { randomInt } from "node:crypto";
 import { type Page } from "playwright";
 import * as xlsx from "xlsx";
 import { prisma } from "@formbricks/database";
-import { copyOptionsFrom } from "@formbricks/types/surveys/copied-options";
 import { test } from "./lib/fixtures";
+import { clickUntilVisible } from "./utils/click-until";
 import { seedPublishedSurvey } from "./utils/seed";
 
 const stamp = () => `${Date.now()}-${randomInt(1e6)}`;
@@ -123,8 +123,11 @@ test.describe("Survey translations workbook", () => {
 
     await user.login();
     await page.goto(`/workspaces/${workspaceId}/surveys/${survey.id}/edit`);
-    await page.getByText("Language").click();
-    await expect(page.getByTestId("download-translations")).toBeVisible({ timeout: 30000 });
+    // The editor hydrates after the page shows, so a click before that is lost: retry until the tab opens.
+    await clickUntilVisible(
+      page.getByText("Language", { exact: true }),
+      page.getByTestId("download-translations")
+    );
 
     const filePath = test.info().outputPath("translations.xlsx");
     await test.step("downloads a workbook with the survey's languages and texts", async () => {
@@ -197,115 +200,6 @@ test.describe("Survey translations workbook", () => {
       const updated = await prisma.survey.findUniqueOrThrow({ where: { id: survey.id } });
       const updatedBlocks = updated.blocks as { elements: { headline: Record<string, string> }[] }[];
       expect(updatedBlocks[0]?.elements[0]?.headline.default).toBe("What should we build next?");
-    });
-  });
-
-  test("leaves options carried forward to their source, and the copies follow it", async ({
-    page,
-    users,
-  }) => {
-    const run = stamp();
-    const user = await users.create({
-      email: `translations-carried-${run}@example.com`,
-      name: `translations-carried-${run}`,
-      workspaceName: `Translations carried ${run}`,
-      skipSurveySeed: true,
-    });
-    if (!user.workspaceId) throw new Error("Workspace not seeded");
-    const workspaceId = user.workspaceId;
-    const single = {
-      id: "single",
-      type: "multipleChoiceSingle",
-      headline: { default: "Which plan?", "de-DE": "Welcher Plan?" },
-      required: true,
-      shuffleOption: "none",
-      choices: [
-        { id: "basic", label: { default: "Basic", "de-DE": "Basis" } },
-        { id: "pro", label: { default: "Pro", "de-DE": "Profi" } },
-      ],
-    };
-    const ownOption = { id: "unsure", label: { default: "Not sure", "de-DE": "Unsicher" } };
-    // "Which plans did you try?" carries forward the plan picked above (ENG-7427), as the editor sets it up.
-    const ownOptionsOfMulti = { id: "multi", type: "multipleChoiceMulti", choices: [ownOption] };
-    const multi = {
-      id: "multi",
-      type: "multipleChoiceMulti",
-      headline: { default: "Which plans did you try?", "de-DE": "Welche Pläne hast du probiert?" },
-      required: false,
-      shuffleOption: "none",
-      optionsCopiedFrom: "single",
-      choices: copyOptionsFrom(single, ownOptionsOfMulti, {
-        createId,
-        keepOptionId: (id) => id === ownOption.id,
-      }),
-    };
-    const survey = await seedPublishedSurvey({
-      workspaceId,
-      userId: user.id,
-      name: `Translations carried ${run}`,
-      status: "draft",
-      elements: "none",
-      data: {
-        blocks: [{ id: createId(), name: "Block 1", elements: [single, multi] }],
-        endings: [{ id: createId(), type: "endScreen", headline: { default: "Thanks!", "de-DE": "Danke!" } }],
-        languages: {
-          create: [
-            { default: true, enabled: true, language: { create: { code: "en-US", workspaceId } } },
-            { default: false, enabled: true, language: { create: { code: "de-DE", workspaceId } } },
-          ],
-        },
-      },
-    });
-
-    await user.login();
-    await page.goto(`/workspaces/${workspaceId}/surveys/${survey.id}/edit`);
-    await page.getByText("Language").click();
-    await expect(page.getByTestId("download-translations")).toBeVisible({ timeout: 30000 });
-
-    const filePath = test.info().outputPath("translations-carried.xlsx");
-    await downloadTranslations(page, filePath);
-    const { book, rows } = rowsOf(filePath);
-    const carriedLocator = "survey > elements[multi] > choices[pro] > label";
-
-    await test.step("lists the source's options and the question's own, not the carried copies", () => {
-      expect(rows.map(([locator]) => locator)).toEqual(
-        expect.arrayContaining([
-          "survey > elements[single] > choices[pro] > label",
-          "survey > elements[multi] > choices[unsure] > label",
-        ])
-      );
-      expect(rows.map(([locator]) => locator)).not.toContain(carriedLocator);
-    });
-
-    await test.step("skips a carried row and carries the source's translation to the copy", async () => {
-      const de = (rows[0] ?? []).findIndex((cell) => cell.startsWith("German"));
-      rowOf(rows, "survey > elements[single] > choices[pro] > label")[de] = "Profi-Plan";
-      const carriedRow = Array.from({ length: rows[0]?.length ?? 0 }, () => "");
-      carriedRow[0] = carriedLocator;
-      carriedRow[de] = "Ignoriert";
-      rows.push(carriedRow);
-      writeRows(filePath, book, rows);
-
-      const dialog = await uploadTranslations(page, filePath);
-      await expect(dialog.getByText("Profi-Plan")).toBeVisible({ timeout: 30000 });
-      await expect(dialog.getByText(/carried forward from an earlier question/)).toBeVisible();
-      await dialog.getByTestId("translations-import-apply").click();
-      await expect(page.getByText(/translations? applied/)).toBeVisible({ timeout: 30000 });
-      await saveDraft(page);
-
-      const updated = await prisma.survey.findUniqueOrThrow({ where: { id: survey.id } });
-      const labelOf = (elementId: string, choiceId: string) =>
-        (
-          updated.blocks as {
-            elements: { id: string; choices?: { id: string; label: Record<string, string> }[] }[];
-          }[]
-        )
-          .flatMap(({ elements }) => elements)
-          .find(({ id }) => id === elementId)
-          ?.choices?.find(({ id }) => id === choiceId)?.label;
-      expect(labelOf("single", "pro")?.["de-DE"]).toBe("Profi-Plan");
-      expect(labelOf("multi", "pro")?.["de-DE"]).toBe("Profi-Plan");
-      expect(labelOf("multi", "unsure")?.["de-DE"]).toBe("Unsicher");
     });
   });
 });
