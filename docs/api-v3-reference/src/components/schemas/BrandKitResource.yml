@@ -116,6 +116,7 @@ example:
     canvasBackground: null
     canvasText: null
     footer: null
+    font: null
   availability:
     type: workspaces
     workspaceIds:

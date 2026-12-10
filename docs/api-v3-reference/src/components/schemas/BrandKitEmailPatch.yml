@@ -1,7 +1,7 @@
 type: object
 description: >-
-  Merged into the kit's email style: each field left out stays as it is, `null` follows the kit's survey
-  style again.
+  Merged into the kit's email style: each field left out stays as it is. `null` follows the kit's survey
+  style again, except `footer` (no footer text) and `font` (the reader's system font).
 additionalProperties: false
 properties:
   logo:

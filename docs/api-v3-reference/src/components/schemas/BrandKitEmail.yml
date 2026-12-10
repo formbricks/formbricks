@@ -1,8 +1,8 @@
 type: object
 description: >-
   The kit's style for respondent emails (workflow Send email, follow-ups, the link-survey verification
-  email). Every field is named; `null` follows the kit's survey style, resolved each time an email is
-  built.
+  email). Every field is named. `null` follows the kit's survey style, resolved each time an email is
+  built, except `footer` (no footer text) and `font` (the reader's system font).
 additionalProperties: false
 required:
   - logo
