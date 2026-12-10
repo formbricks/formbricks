@@ -70,14 +70,20 @@ export const UpsellInline = ({
         )}
         <div className="flex min-w-0 flex-col gap-1">
           {title ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-medium text-slate-800">{title}</span>
-              <ProBadge />
-            </div>
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-medium text-slate-800">{title}</span>
+                <ProBadge />
+              </div>
+              <p className="text-sm text-slate-500">{description}</p>
+            </>
           ) : (
-            <ProBadge />
+            // No setting name: the badge and the line share one row.
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <ProBadge />
+              <p className="text-sm text-slate-600">{description}</p>
+            </div>
           )}
-          <p className="text-sm text-slate-500">{description}</p>
           {!canBuy && <UpsellAction action={action} feature={feature} />}
         </div>
       </div>
