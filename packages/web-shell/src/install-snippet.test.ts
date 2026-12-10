@@ -14,7 +14,8 @@ import {
 /*
  * The install snippet customers paste into their pages, run as a browser runs it: an inline script that
  * adds the SDK's <script> tag, which jsdom fetches and runs. Both scripts the server serves until 7.0
- * (ADR 0072) are checked, since a customer's snippet may point at either. The onload snippet runs too: it is
+ * (ADR 0072) are checked: a site switches to the web shell by changing the snippet's URL, and at 7.0 the old
+ * URL serves the web shell, so the old snippet must set up either one. The onload snippet runs too: it is
  * the control that shows this page loads and sets up the SDK at all, so a red setTimeout case means the old
  * snippet broke, not the harness.
  *
