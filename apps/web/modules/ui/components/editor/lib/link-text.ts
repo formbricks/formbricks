@@ -1,6 +1,14 @@
 import { $isLinkNode, type LinkNode } from "@lexical/link";
 import { $findMatchingParent } from "@lexical/utils";
-import { $createTextNode, $getSelection, $isRangeSelection, $isTextNode, type LexicalNode } from "lexical";
+import {
+  $createTextNode,
+  $getSelection,
+  $isDecoratorNode,
+  $isLineBreakNode,
+  $isRangeSelection,
+  $isTextNode,
+  type LexicalNode,
+} from "lexical";
 import { $getSelectedLinks } from "./button-link";
 
 const $getLinkOf = (node: LexicalNode): LinkNode | null => $findMatchingParent(node, $isLinkNode);
@@ -14,6 +22,21 @@ const $getTheSelectedLink = (): LinkNode | null => {
   const [link] = links;
   const inLink = (node: LexicalNode) => $getLinkOf(node)?.is(link) ?? false;
   return inLink(selection.anchor.getNode()) && inLink(selection.focus.getNode()) ? link : null;
+};
+
+/** Only text a single-line field can show and give back: an @ recall chip or a line break would be lost. */
+const isPlainLabelPart = (node: LexicalNode): boolean => !$isDecoratorNode(node) && !$isLineBreakNode(node);
+
+/**
+ * Whether the popover may edit the text of the link the selection is in, or of the new link the selection
+ * becomes: not when it holds an @ recall chip (a Variable) or a line break, which a text field would drop.
+ * Call inside `editor.read` or `editor.update`.
+ */
+export const $canEditSelectedLinkText = (): boolean => {
+  const link = $getTheSelectedLink();
+  if (link) return link.getChildren().every(isPlainLabelPart);
+  const selection = $getSelection();
+  return !$isRangeSelection(selection) || selection.getNodes().every(isPlainLabelPart);
 };
 
 /**
@@ -31,11 +54,12 @@ export const $getSelectedLinkText = (): string => {
 /**
  * Gives the one link the selection is in `text` as its label, with the format of its first text (bold
  * stays bold), and selects that label, so a later change (the button switch) still finds the link. A
- * selection across several links is left alone. Call inside `editor.update`, after the link is set.
+ * selection across several links, and a link holding a chip or a line break ({@link $canEditSelectedLinkText}),
+ * are left alone. Call inside `editor.update`, after the link is set.
  */
 export const $setSelectedLinkText = (text: string): void => {
   const link = $getTheSelectedLink();
-  if (!link || link.getTextContent() === text) return;
+  if (!link || link.getTextContent() === text || !link.getChildren().every(isPlainLabelPart)) return;
   const label = $createTextNode(text);
   const first = link.getFirstDescendant();
   if ($isTextNode(first)) {
