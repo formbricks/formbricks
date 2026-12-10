@@ -66,8 +66,9 @@ const parseXml = (archive: TZipArchive, path: string): Document | null => {
 };
 
 /**
- * A sheet's first `rows` row elements, parsed without the rest. Rows are stored in order, so these hold
- * every cell of the first `rows` rows.
+ * A sheet's first `rows` row elements, parsed without the rest. The format stores rows in ascending
+ * order, so these hold every cell of the first `rows` rows; a writer that broke the order could hide its
+ * header past them, and this hint would then call the file "other" while the server still reads it.
  */
 const parseSheetHead = (archive: TZipArchive, path: string, rows: number): Document | null => {
   const text = readXmlText(archive, path);
@@ -80,7 +81,10 @@ const parseSheetHead = (archive: TZipArchive, path: string, rows: number): Docum
  * A workbook's shared strings by index, parsed only as far as a lookup reaches: a sheet's first rows use
  * the first strings, and a large questionnaire's table must not be parsed whole to read them.
  */
-const createSharedStrings = (archive: TZipArchive, part: string | null): ((index: number) => string) => {
+const createSharedStrings = (
+  archive: TZipArchive,
+  part: string | null
+): { at: (index: number) => string; loadAll: () => void } => {
   let text: string | null | undefined;
   let items: string[] = [];
   let complete = false;
@@ -91,16 +95,25 @@ const createSharedStrings = (archive: TZipArchive, part: string | null): ((index
       return;
     }
     const { head, cut } = xmlBeforeElement(text, "si", count);
-    const document = parseXmlText(cut ? closeXmlElements(head, ["sst"]) : text);
+    // A cut that lands somewhere the count misread (a tag inside a comment, say) leaves a head that does
+    // not parse: read the whole table then, as before this bound.
+    const headDocument = cut ? parseXmlText(closeXmlElements(head, ["sst"])) : null;
+    const document = headDocument ?? parseXmlText(text);
     items = document ? elements(document, "si").map(itemText) : [];
-    complete = !cut || !document;
+    complete = headDocument === null;
   };
-  return (index) => {
-    if (!Number.isSafeInteger(index) || index < 0) return "";
-    if (index >= items.length && !complete) {
-      load(Math.max(index + 1, items.length * 2, SHARED_STRINGS_MIN_BATCH));
-    }
-    return items[index] ?? "";
+  return {
+    at: (index) => {
+      if (!Number.isSafeInteger(index) || index < 0) return "";
+      if (index >= items.length && !complete) {
+        load(Math.max(index + 1, items.length * 2, SHARED_STRINGS_MIN_BATCH));
+      }
+      return items[index] ?? "";
+    },
+    // A reader that walks a whole sheet needs most of the table: one parse beats growing it by halves.
+    loadAll: () => {
+      if (!complete) load(Number.POSITIVE_INFINITY);
+    },
   };
 };
 
@@ -267,7 +280,7 @@ export const getExcelExportArchiveKind = (archive: TZipArchive): TExcelExportFil
   const sheets = elements(workbook, "sheet");
   const relationships = readRelationships(archive, workbookPart);
 
-  const sharedStringsOf = createSharedStrings(archive, relationships.byType(SHARED_STRINGS_TYPE));
+  const sharedStrings = createSharedStrings(archive, relationships.byType(SHARED_STRINGS_TYPE));
 
   // Only the rows up to `maxRow` are parsed: the translations markers live in the header, and telling
   // what a workbook is must not parse a large questionnaire's sheet whole.
@@ -275,7 +288,7 @@ export const getExcelExportArchiveKind = (archive: TZipArchive): TExcelExportFil
     const relationshipId = sheet.getAttributeNS(RELATIONSHIPS_NS, "id");
     const part = relationshipId ? relationships.byId(relationshipId) : null;
     const document = part ? parseSheetHead(archive, part, maxRow + 1) : null;
-    return document ? readCells(document, sharedStringsOf, maxRow) : null;
+    return document ? readCells(document, sharedStrings.at, maxRow) : null;
   };
 
   const hasMetaSheet = sheets.some((sheet) => sheet.getAttribute("name") === EXCEL_EXPORT_META_SHEET);
@@ -289,7 +302,8 @@ export const getExcelExportArchiveKind = (archive: TZipArchive): TExcelExportFil
   const meta = metaPart ? parseXml(archive, metaPart) : null;
   if (!meta) return "other";
 
-  const cells = readCells(meta, sharedStringsOf);
+  sharedStrings.loadAll();
+  const cells = readCells(meta, sharedStrings.at);
 
   const cellAt = (row: number, column: number) => cells.get(`${COLUMNS[column]}${row + 1}`) ?? "";
   const layout = metaLayoutOf(cellAt);
@@ -300,7 +314,7 @@ export const getExcelExportArchiveKind = (archive: TZipArchive): TExcelExportFil
   const textsPart = textsId ? relationships.byId(textsId) : null;
   const texts = textsPart ? parseXml(archive, textsPart) : null;
   if (!texts) return "other";
-  const header = readHeaderRow(readCells(texts, sharedStringsOf));
+  const header = readHeaderRow(readCells(texts, sharedStrings.at));
   if (!header) return "other";
   return layout.isEarlier && !findEarlierLanguageColumns(header) ? "other" : "export";
 };

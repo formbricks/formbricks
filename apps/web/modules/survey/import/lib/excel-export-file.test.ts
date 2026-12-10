@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, test, vi } from "vitest";
 import * as XLSX from "xlsx";
 import { toEarlierExcelExport } from "@/modules/survey/excel-export/__fixtures__/earlier-export";
@@ -220,6 +221,18 @@ describe("getExcelExportArchiveKind: the translations workbook", () => {
 
     expect(kind).toBe("translations");
     expect(Math.max(...lengths)).toBeLessThan(50_000);
+  });
+
+  test("reads the whole shared strings table when a cut through it does not parse", () => {
+    // A comment holding a string item: counting start tags lands the cut inside it.
+    const bytes = workbookOf({ Translations: translationRows() }, { bookSST: true });
+    const files = unzipSync(bytes);
+    const path = "xl/sharedStrings.xml";
+    const xml = strFromU8(files[path] ?? new Uint8Array());
+    const commented = xml.replace(/(<sst[^>]*>)/, `$1${"<!-- <si><t>x</t></si> -->".repeat(70)}`);
+    files[path] = strToU8(commented);
+
+    expect(kindOf(zipSync(files))).toBe("translations");
   });
 
   test("finds header texts stored past the first shared strings it parses", () => {
