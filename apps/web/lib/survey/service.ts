@@ -73,7 +73,7 @@ import {
   SurveyWriteAfterCommitError,
   type TSurveyWriteTransaction,
 } from "@/lib/survey/write-transaction";
-import { hasPrismaErrorCode } from "@/lib/utils/prisma-error";
+import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
 import { lockBrandKitForUse } from "@/modules/brand-kits/lib/kit-use";
 import {
@@ -1333,9 +1333,7 @@ const writeSurveyRow = async (
       select: { id: true },
     });
   } catch (error) {
-    const matchedNoRow =
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      hasPrismaErrorCode(error, PrismaErrorType.RecordNotFound);
+    const matchedNoRow = isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound);
     if (skipValidation && matchedNoRow) {
       throw new OperationNotAllowedError("Only draft surveys can be updated without validation");
     }

@@ -26,6 +26,23 @@ describe("isPrismaKnownRequestError", () => {
     expect(isPrismaKnownRequestError(recordNotFound, PrismaErrorType.UniqueConstraintViolation)).toBe(false);
   });
 
+  test("narrows to any of several codes", () => {
+    expect(
+      isPrismaKnownRequestError(
+        recordNotFound,
+        PrismaErrorType.RecordNotFound,
+        PrismaErrorType.RelatedRecordNotFound
+      )
+    ).toBe(true);
+    expect(
+      isPrismaKnownRequestError(
+        uniqueViolation,
+        PrismaErrorType.RecordNotFound,
+        PrismaErrorType.RelatedRecordNotFound
+      )
+    ).toBe(false);
+  });
+
   test("is false for non-Prisma errors and look-alikes", () => {
     expect(isPrismaKnownRequestError(new Error("plain"))).toBe(false);
     expect(isPrismaKnownRequestError({ code: "P2002" })).toBe(false);
@@ -46,9 +63,8 @@ describe("hasPrismaErrorCode", () => {
     ).toBe(true);
   });
 
-  test("is false when the error carries none of them, or no code is given", () => {
+  test("is false when the error carries none of them", () => {
     expect(hasPrismaErrorCode(recordNotFound, PrismaErrorType.UniqueConstraintViolation)).toBe(false);
-    expect(hasPrismaErrorCode(uniqueViolation)).toBe(false);
   });
 });
 

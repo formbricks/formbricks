@@ -1,10 +1,8 @@
 import { prisma } from "@formbricks/database";
-import { Prisma } from "@formbricks/database/prisma";
-import { PrismaErrorType } from "@formbricks/database/types/error";
 import { logger } from "@formbricks/logger";
 import { type TWorkflowTriggerRunPayload, ZWorkflowTriggerRunPayload } from "@formbricks/workflows";
 import { isDatabasePoolExhaustionError } from "@/lib/jobs/pool-exhaustion";
-import { hasPrismaErrorCode } from "@/lib/utils/prisma-error";
+import { isUniqueConstraintError } from "@/lib/utils/prisma-error";
 import { recordWorkflowRunCreatedMeterEvent } from "@/modules/ee/billing/lib/metering";
 import { getIsWorkflowsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { type DispatchWorkflowRun } from "./dispatch";
@@ -36,10 +34,6 @@ interface EnqueueResponseCompletedWorkflowRunsInput {
   dispatch: DispatchWorkflowRun;
   logContext?: Record<string, unknown>;
 }
-
-const isUniqueConstraintError = (error: unknown): boolean =>
-  error instanceof Prisma.PrismaClientKnownRequestError &&
-  hasPrismaErrorCode(error, PrismaErrorType.UniqueConstraintViolation);
 
 /**
  * Load the enabled workflows for a workspace as match candidates, each carrying its current published

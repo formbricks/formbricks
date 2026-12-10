@@ -10,7 +10,7 @@ import {
   UnknownError,
 } from "@formbricks/types/errors";
 import { generateWebhookSecret } from "@/lib/crypto";
-import { hasPrismaErrorCode } from "@/lib/utils/prisma-error";
+import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { validateWebhookUrl } from "@/lib/utils/validate-webhook-url";
 import { getTranslate } from "@/lingodotdev/server";
@@ -93,10 +93,7 @@ export const deleteWebhook = async (id: string): Promise<boolean> => {
 
     return true;
   } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      hasPrismaErrorCode(error, PrismaErrorType.RecordNotFound)
-    ) {
+    if (isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound)) {
       throw new ResourceNotFoundError("Webhook", id);
     }
     throw new DatabaseError(`Database error when deleting webhook with ID ${id}`);

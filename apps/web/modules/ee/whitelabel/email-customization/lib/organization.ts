@@ -5,7 +5,7 @@ import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { ZId, ZStorageUrl } from "@formbricks/types/common";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
-import { hasPrismaErrorCode } from "@/lib/utils/prisma-error";
+import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { type TOrganizationEmailLogo, getEmailLogo } from "./email-logo";
 
@@ -45,10 +45,7 @@ export const updateOrganizationEmailLogoUrl = async (
 
     return true;
   } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      hasPrismaErrorCode(error, PrismaErrorType.RecordNotFound)
-    ) {
+    if (isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound)) {
       throw new ResourceNotFoundError("Organization", organizationId);
     }
 
@@ -91,10 +88,7 @@ export const removeOrganizationEmailLogoUrl = async (organizationId: string): Pr
 
     return true;
   } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      hasPrismaErrorCode(error, PrismaErrorType.RecordNotFound)
-    ) {
+    if (isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound)) {
       throw new ResourceNotFoundError("Organization", organizationId);
     }
 

@@ -3,7 +3,7 @@ import type { PrismaClientKnownRequestError } from "@formbricks/database/prisma"
 import { PrismaErrorType } from "@formbricks/database/types/error";
 
 /**
- * Type guard for Prisma "known request" errors, optionally narrowed to a specific error code.
+ * Type guard for Prisma "known request" errors, optionally narrowed to one of the given error codes.
  * Returns a type predicate so callers can read `error.code`/`error.meta` after the check.
  *
  * Note: the predicate uses the named `PrismaClientKnownRequestError` type (not the namespaced
@@ -12,20 +12,21 @@ import { PrismaErrorType } from "@formbricks/database/types/error";
  */
 export const isPrismaKnownRequestError = (
   error: unknown,
-  code?: PrismaErrorType
+  ...codes: PrismaErrorType[]
 ): error is PrismaClientKnownRequestError =>
   error instanceof Prisma.PrismaClientKnownRequestError &&
-  (code === undefined || hasPrismaErrorCode(error, code));
+  (codes.length === 0 || codes.some((code) => hasPrismaErrorCode(error, code)));
 
 /**
- * Whether a Prisma known request error carries one of `codes`. Prisma types `error.code` as a plain
- * string, so it is looked up among the enum members rather than compared with one.
+ * Whether a Prisma known request error carries one of the given codes. Prisma types `error.code` as a
+ * plain string, so it is looked up among the enum members' values rather than compared with one.
  */
 export function hasPrismaErrorCode(
   error: PrismaClientKnownRequestError,
-  ...codes: PrismaErrorType[]
+  code: PrismaErrorType,
+  ...moreCodes: PrismaErrorType[]
 ): boolean {
-  const expected: readonly string[] = codes;
+  const expected: readonly string[] = [code, ...moreCodes];
   return expected.includes(error.code);
 }
 
