@@ -73,6 +73,22 @@ export const extractCompleteRecallIds = (text: string): string[] => {
 export const createRecallTokenPattern = (): RegExp =>
   new RegExp(`#recall:(?:${RECALL_ID_SOURCE})/fallback:[^#]*#`, "g");
 
+/**
+ * Replaces each complete recall token in `text` with what `replacer` returns for it, in one
+ * left-to-right pass. The returned text is never scanned again, so the cost is linear in the input and
+ * the output, and an inserted label that holds a token, or completes one with the text after it, reads
+ * as it is. Incomplete tokens are left as typed (ENG-7858). A replacer function, so `$` patterns in
+ * the returned text are inserted literally.
+ */
+export const replaceRecallTokens = (
+  text: string,
+  replacer: (id: string, token: string) => string
+): string => {
+  if (!text.includes("#recall:")) return text;
+  const pattern = new RegExp(`#recall:(${RECALL_ID_SOURCE})/fallback:[^#]*#`, "g");
+  return text.replace(pattern, (token, id: string) => replacer(id, token));
+};
+
 // Extracts the fallback value from a string containing the "fallback" pattern.
 // An index scan, not `/fallback:([^#]*)#/`: that pattern is O(N^2) on a long run of `fallback:`
 // with no `#` after it, because the engine rescans to the end from every occurrence. Identical
@@ -184,44 +200,30 @@ export const recallToHeadline = <T extends TSurvey>(
   const embeddedFields = getSurveyEmbeddedFields(survey);
   const elements = getElementsFromBlocks(survey.blocks);
 
-  const replaceNestedRecalls = (text: string): string => {
-    while (text.includes("#recall:")) {
-      const recallInfo = extractRecallInfo(text);
-      if (!recallInfo) break;
-
-      const recallItemId = extractId(recallInfo);
-      if (!recallItemId) break;
-
-      let recallItemLabel =
-        resolveRecallItemLabel(recallItemId, elements, languageCode, embeddedFields) || recallItemId;
-
-      // An incomplete token left in the label stays as typed, as in the outer loop: nothing
-      // matches it, so the scan ends (ENG-7858).
-      recallItemLabel = replaceRecallInfoWithUnderline(recallItemLabel);
-
-      const replacement = withSlash ? `/${recallItemLabel}\\` : `@${recallItemLabel}`;
-      // A replacer function, not a string: the label is author text, and `$&` in a replacement string
-      // would splice the token back in for the loop to find again (ENG-7858).
-      text = text.replace(recallInfo, () => replacement);
+  // One label per id: a headline that recalls the same item several times resolves it, and strips its
+  // HTML, once.
+  const labels = new Map<string, string>();
+  const labelOf = (recallItemId: string): string => {
+    let label = labels.get(recallItemId);
+    if (label === undefined) {
+      // A recall inside the recalled headline reads `___`.
+      label = replaceRecallInfoWithUnderline(
+        resolveRecallItemLabel(recallItemId, elements, languageCode, embeddedFields) || recallItemId
+      );
+      labels.set(recallItemId, label);
     }
-    return text;
+    return label;
   };
 
-  newHeadline[languageCode] = replaceNestedRecalls(localizedHeadline);
+  newHeadline[languageCode] = replaceRecallTokens(localizedHeadline, (recallItemId) =>
+    withSlash ? `/${labelOf(recallItemId)}\\` : `@${labelOf(recallItemId)}`
+  );
   return newHeadline;
 };
 
-// Replaces recall information in a survey question's headline with an ___. An incomplete token
-// (`#recall:` with no `<id>/fallback:<x>#` tail) is left as typed, and the scan ends there (ENG-7858).
-export const replaceRecallInfoWithUnderline = (label: string): string => {
-  let newLabel = label;
-  while (newLabel.includes("#recall:")) {
-    const recallInfo = extractRecallInfo(newLabel);
-    if (!recallInfo) break;
-    newLabel = newLabel.replace(recallInfo, "___");
-  }
-  return newLabel;
-};
+// Replaces recall information in a survey question's headline with an ___.
+export const replaceRecallInfoWithUnderline = (label: string): string =>
+  replaceRecallTokens(label, () => "___");
 
 // Checks for survey questions with a "recall" pattern but no fallback value.
 export const getElementsWithEmptyFallbackValue = (survey: TSurvey, language: string): TSurveyElement[] => {
@@ -316,7 +318,8 @@ export const headlineToRecall = (
 
   recallItems.forEach((recallItem) => {
     const recallInfo = `#recall:${recallItem.id}/fallback:${fallbacks[recallItem.id]}#`;
-    text = text?.replace(`@${recallItem.label}`, recallInfo);
+    // A replacer function: the fallback is author text, and `$` patterns in it must be stored as typed.
+    text = text?.replace(`@${recallItem.label}`, () => recallInfo);
   });
   return text;
 };

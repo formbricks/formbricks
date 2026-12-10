@@ -1459,8 +1459,8 @@ describe("Response Utils", () => {
       expect(result.userAttributes).toContain("email");
     });
 
-    // ENG-7858: the server path of the export. A recalled question whose headline holds an incomplete
-    // recall token used to spin the headline pass forever, stopping the whole Node process. Red on main.
+    // ENG-7858: a recalled question whose headline holds an incomplete recall token. Before the fix the
+    // headline pass never returned.
     test("returns when a recalled question's headline holds an incomplete recall token", () => {
       const openText = (id: string, headline: string) => ({
         id,

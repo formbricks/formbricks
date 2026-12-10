@@ -152,7 +152,8 @@ export const RecallWrapper = ({
         const updatedFallbacks = { ...fallbacks };
         updatedFallbacks[item.id] = fallbackValue;
         setFallbacks(updatedFallbacks);
-        newVal = newVal.replace(recallInfo, `#recall:${item.id}/fallback:${fallbackValue}#`);
+        // A replacer function: `$` patterns in the fallback are stored as typed.
+        newVal = newVal.replace(recallInfo, () => `#recall:${item.id}/fallback:${fallbackValue}#`);
 
         onChange(newVal, recallItems, updatedFallbacks);
       }
