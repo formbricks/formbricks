@@ -1005,7 +1005,7 @@ Include this ONCE per render and reuse the value: the final branch is `randAlpha
 {{- end }}
 
 {{- define "formbricks.envoy.defaultRedisUrl" -}}
-{{- printf "%s-master:6379" .Values.envoyRedis.fullnameOverride -}}
+{{- printf "%s:6379" .Values.envoyRedis.fullnameOverride -}}
 {{- end }}
 
 {{/*

@@ -193,7 +193,7 @@ check_application() {
   kubectl_test -n "$NAMESPACE" rollout status deployment/formbricks-cube --timeout=10m
   kubectl_test -n "$NAMESPACE" rollout status statefulset/formbricks-postgresql --timeout=10m
   kubectl_test -n "$NAMESPACE" rollout status statefulset/formbricks-redis-master --timeout=10m
-  kubectl_test -n "$NAMESPACE" rollout status statefulset/formbricks-envoy-redis-master --timeout=10m
+  kubectl_test -n "$NAMESPACE" rollout status deployment/formbricks-envoy-redis --timeout=10m
   kubectl_test -n "$NAMESPACE" rollout status deployment/formbricks-spicedb-spicedb --timeout=10m
   kubectl_test -n "$NAMESPACE" wait --for=condition=complete --timeout=10m job/formbricks-migration
   for attempt in {1..60}; do

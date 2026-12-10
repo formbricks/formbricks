@@ -21,7 +21,7 @@ version at `0.0.0-dev`; the release workflow stamps the requested chart version 
 | ----------------------------------------------- | ------------ | ------- |
 | oci://registry-1.docker.io/bitnamicharts        | postgresql   | 16.4.16 |
 | oci://docker.io/envoyproxy                      | gateway-helm | v1.8.4  |
-| oci://registry-1.docker.io/bitnamicharts        | envoyRedis   | 20.11.2 |
+| oci://ghcr.io/valkey-io/valkey-helm             | envoyRedis   | 1.1.1   |
 | https://vllm-project.github.io/production-stack | vllm-stack   | 0.1.11  |
 
 ## Envoy CRD ownership
