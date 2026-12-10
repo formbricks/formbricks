@@ -511,13 +511,32 @@ describe("segmentRecallChips", () => {
   });
 
   test("chips a label that only reads as a token after its nested blanking", () => {
-    // ENG-7858: `replaceRecallInfoWithUnderline` inserted `___` where an incomplete token stood and did
-    // not rescan it, so the label the editor prints is this token-shaped text. A matcher that re-parsed
-    // it would look up `a___` and paint no chip, leaving the overlay a character short.
+    // ENG-7858: `replaceRecallInfoWithUnderline` blanks a complete nested token, and the `___` it
+    // inserts does not get rescanned, so a label can hold `#recall:a` + `___` + `/fallback:z#` — text
+    // that only reads as a complete token afterwards. A matcher that re-parsed it would look up `a___`
+    // and paint no chip, leaving the overlay a character short.
     expect(segmentRecallChips("Hi @#recall:a___/fallback:z# there", ["#recall:a___/fallback:z#"])).toEqual([
       { kind: "text", value: "Hi " },
       { kind: "recall", value: "@#recall:a___/fallback:z#" },
       { kind: "text", value: " there" },
+    ]);
+  });
+
+  test("chips a label at the very start, with no empty run before it", () => {
+    expect(segmentRecallChips("@Name and @City", ["Name", "City"])).toEqual([
+      { kind: "recall", value: "@Name" },
+      { kind: "text", value: " and " },
+      { kind: "recall", value: "@City" },
+    ]);
+  });
+
+  test("chips each occurrence when the same label is held for both", () => {
+    // `extractCompleteRecallIds` yields one id per token occurrence, so a text that recalls the same
+    // element twice carries the label twice; the second occurrence must not stay unpainted.
+    expect(segmentRecallChips("@Name vs @Name", ["Name", "Name"])).toEqual([
+      { kind: "recall", value: "@Name" },
+      { kind: "text", value: " vs " },
+      { kind: "recall", value: "@Name" },
     ]);
   });
 
