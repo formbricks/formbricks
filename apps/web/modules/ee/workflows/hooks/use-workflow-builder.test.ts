@@ -11,6 +11,7 @@ import {
   hasWorkflowSaveFailedAtom,
   hydrateWorkflowEditorAtom,
   isWorkflowDirtyAtom,
+  setWorkflowAtom,
   setWorkflowNameAtom,
   workflowNameAtom,
   workflowSaveErrorAtom,
@@ -290,6 +291,58 @@ describe("save", () => {
       ["2026-12-09T10:00:00.000Z", "2026-12-09T10:00:01.000Z"]
     );
     expect(store.get(workflowSaveErrorAtom)).toBeNull();
+  });
+
+  test("a refresh that brings another editor's definition leaves the precondition on the version this draft was read at", async () => {
+    getWorkflow.mockResolvedValue({ ...apiWorkflow, updatedAt: "2026-12-09T10:00:00.000Z" });
+    updateWorkflow.mockResolvedValue(apiWorkflow);
+
+    const { result, store } = renderBuilder({ workflowId: "wf-api", isReadOnly: false });
+    await waitFor(() => expect(result.current.workflow?.id).toBe("wf-api"));
+
+    // Another editor saved a different definition, then a webhook regeneration reread the workflow
+    // (use-workflow-webhook): the snapshot moves on, the draft here still holds the old definition.
+    await act(async () => {
+      store.set(setWorkflowAtom, {
+        ...apiWorkflow,
+        updatedAt: "2026-12-09T10:00:05.000Z",
+        definition: { ...apiWorkflow.definition, nodes: [{ id: "their-step" }] },
+      } as unknown as TWorkflowResource);
+    });
+    await act(async () => {
+      await result.current.save({ silent: true });
+    });
+
+    // The save is refused as changed elsewhere instead of writing over the other editor's steps.
+    expect(updateWorkflow).toHaveBeenCalledWith(
+      "wf-api",
+      expect.objectContaining({ updatedAt: "2026-12-09T10:00:00.000Z" })
+    );
+  });
+
+  test("a refresh that only moved the workflow's metadata takes its version, so the next save doesn't conflict", async () => {
+    getWorkflow.mockResolvedValue({ ...apiWorkflow, updatedAt: "2026-12-09T10:00:00.000Z" });
+    updateWorkflow.mockResolvedValue(apiWorkflow);
+
+    const { result, store } = renderBuilder({ workflowId: "wf-api", isReadOnly: false });
+    await waitFor(() => expect(result.current.workflow?.id).toBe("wf-api"));
+
+    // A webhook regeneration moves `updatedAt` and leaves the definition as it was.
+    await act(async () => {
+      store.set(setWorkflowAtom, {
+        ...apiWorkflow,
+        updatedAt: "2026-12-09T10:00:05.000Z",
+        definition: structuredClone(apiWorkflow.definition),
+      });
+    });
+    await act(async () => {
+      await result.current.save({ silent: true });
+    });
+
+    expect(updateWorkflow).toHaveBeenCalledWith(
+      "wf-api",
+      expect.objectContaining({ updatedAt: "2026-12-09T10:00:05.000Z" })
+    );
   });
 
   test("sends a name change on an enabled workflow without a precondition", async () => {

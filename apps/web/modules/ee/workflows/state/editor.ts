@@ -193,6 +193,13 @@ type TWorkflowEditorState = {
   workflowName: string;
   workflowDescription: string;
   definition: TWorkflowDefinition | null;
+  /**
+   * The server version the editable definition is based on, with the definition stored at it: a
+   * definition save sends its `updatedAt` as the precondition (ENG-7917). It moves with hydration and a
+   * definition save, and with a refresh of `workflow` only while the stored definition is still this
+   * one, so a refresh that brings a definition saved elsewhere can't make a stale draft overwrite it.
+   */
+  definitionBase: { updatedAt: string; definition: TWorkflowDefinition } | null;
   lastSavedDraft: TWorkflowSavedDraft | null;
   /** Epoch ms of the last successful save this session; drives the "Changes saved" flash. */
   lastSavedAt: number | null;
@@ -212,6 +219,7 @@ const initialWorkflowEditorState: TWorkflowEditorState = {
   workflowName: "",
   workflowDescription: "",
   definition: null,
+  definitionBase: null,
   lastSavedDraft: null,
   lastSavedAt: null,
   saveError: null,
@@ -801,6 +809,7 @@ export const hydrateWorkflowEditorAtom = atom(
         draft.workflowName = workflow.name;
         draft.workflowDescription = workflow.description ?? "";
         draft.definition = workflow.definition;
+        draft.definitionBase = { updatedAt: workflow.updatedAt, definition: workflow.definition };
         // Freshly hydrated means nothing is dirty yet; the saved snapshot is the loaded state.
         draft.lastSavedDraft = {
           workflowName: workflow.name.trim(),
@@ -816,14 +825,34 @@ export const hydrateWorkflowEditorAtom = atom(
 // Updates the server-owned workflow snapshot only; leaves the editable draft fields
 // (workflowName, workflowDescription, definition) intact so unsaved edits aren't wiped
 // out by save responses or lifecycle transitions that race with the user's typing.
-export const setWorkflowAtom = atom(null, (get, set, workflow: TWorkflowResource) => {
-  set(
-    workflowEditorAtom,
-    produce(get(workflowEditorAtom), (draft) => {
-      draft.workflow = workflow;
-    })
-  );
-});
+// `definitionSaved`: the workflow a save of this editor's definition answered, which becomes the base
+// the next definition save is sent over. Any other refresh moves that base only while the stored
+// definition is unchanged (a webhook regeneration, a rename, a lifecycle transition); one that brings a
+// definition changed elsewhere leaves it, so the next save is refused as changed elsewhere.
+export const setWorkflowAtom = atom(
+  null,
+  (
+    get,
+    set,
+    workflow: TWorkflowResource,
+    { definitionSaved = false }: { definitionSaved?: boolean } = {}
+  ) => {
+    set(
+      workflowEditorAtom,
+      produce(get(workflowEditorAtom), (draft) => {
+        draft.workflow = workflow;
+        const base = draft.definitionBase;
+        if (
+          definitionSaved ||
+          !base ||
+          JSON.stringify(base.definition) === JSON.stringify(workflow.definition)
+        ) {
+          draft.definitionBase = { updatedAt: workflow.updatedAt, definition: workflow.definition };
+        }
+      })
+    );
+  }
+);
 
 export const setWorkflowNameAtom = atom(null, (get, set, workflowName: string) => {
   set(

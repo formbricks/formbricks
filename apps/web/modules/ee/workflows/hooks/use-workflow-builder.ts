@@ -75,6 +75,8 @@ interface UseWorkflowBuilderArgs {
  */
 const buildWorkflowPatch = (state: {
   workflow: TWorkflowResource;
+  /** The version the draft's definition was read at (`definitionBase`): the save's precondition. */
+  definitionUpdatedAt: string;
   workflowName: string;
   workflowDescription: string;
   definition: TWorkflowDefinition;
@@ -98,9 +100,11 @@ const buildWorkflowPatch = (state: {
     // A definition is only written over the one this editor last read (ENG-3080): one changed
     // elsewhere since (another editor, a kit delete moving its Send email steps, ENG-7917) answers 409
     // instead of being overwritten. Each save hands back the new `updatedAt`, and saves never overlap,
-    // so the editor's own saves never conflict. A name or description alone is sent without it, as
-    // writes that leave the definition alone (a secret header Replace) move `updatedAt` too.
-    patch.updatedAt = state.workflow.updatedAt;
+    // so the editor's own saves never conflict. It is the definition's version, not the snapshot's: a
+    // refresh (a webhook regeneration) can bring a newer `updatedAt` along with a definition saved
+    // elsewhere. A name or description alone is sent without it, as writes that leave the definition
+    // alone (a secret header Replace) move `updatedAt` too.
+    patch.updatedAt = state.definitionUpdatedAt;
   }
 
   return { patch, trimmedName, trimmedDescription };
@@ -261,6 +265,7 @@ export const useWorkflowBuilder = ({
       // silently — and a title rename committed with Enter would look like it did nothing.
       const built = buildWorkflowPatch({
         workflow: currentWorkflow,
+        definitionUpdatedAt: state.definitionBase?.updatedAt ?? currentWorkflow.updatedAt,
         workflowName: state.workflowName,
         workflowDescription: state.workflowDescription,
         definition: currentDefinition,
@@ -285,7 +290,7 @@ export const useWorkflowBuilder = ({
       setIsSaving(true);
       try {
         const savedWorkflow = await updateWorkflow(currentWorkflow.id, patch);
-        setWorkflow(savedWorkflow);
+        setWorkflow(savedWorkflow, { definitionSaved: patch.definition !== undefined });
         // Snapshot the EDITOR STATE captured at send time (not re-read, so edits that landed
         // while the PATCH was in flight still count as dirty). Deliberately the raw
         // currentDefinition rather than the parsed payload: dirty tracking asks "did the user
