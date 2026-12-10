@@ -36,6 +36,16 @@ describe("setup", () => {
     await page.setup();
 
     expect(page.server.requests).toEqual([
+      // SDK Core asks for the Targeting list first (ADR 0101); this fake server is older than 6.3 and answers
+      // 404, so SDK Core falls back to the environment.
+      expect.objectContaining({
+        method: "GET",
+        url: expect.stringMatching(
+          new RegExp(
+            String.raw`^${APP_URL}/api/v2/client/${WORKSPACE_ID}/targeting\?sdk=web-shell&core=\d+\.\d+\.\d+$`
+          )
+        ),
+      }),
       // SDK Core adds `?sdk=<platform>&core=<version>` to the environment request (spec section 3, Diagnostics).
       expect.objectContaining({
         method: "GET",
@@ -137,7 +147,8 @@ describe("setup", () => {
 
     await page.setup();
 
-    expect(page.server.requests).toHaveLength(1);
+    // The Targeting list's 404, then the environment.
+    expect(page.server.requests).toHaveLength(2);
     expect(document.getElementById("formbricks-live-region")).not.toBeNull();
   });
 
