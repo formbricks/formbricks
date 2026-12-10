@@ -7,8 +7,6 @@ import { useTranslation } from "react-i18next";
 import { TSurvey, TSurveyRecallItem } from "@formbricks/types/surveys/types";
 import { structuredClone } from "@/lib/pollyfills/structuredClone";
 import {
-  extractId,
-  extractRecallInfo,
   findRecallInfoById,
   getFallbackValues,
   getRecallItems,
@@ -19,7 +17,6 @@ import {
 import { FallbackInput } from "@/modules/survey/components/element-form-input/components/fallback-input";
 import { RecallItemSelect } from "@/modules/survey/components/element-form-input/components/recall-item-select";
 import { computeRecallItemRemoval } from "@/modules/survey/components/element-form-input/utils";
-import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { Button } from "@/modules/ui/components/button";
 
 interface RecallWrapperRenderProps {
@@ -183,22 +180,11 @@ export const RecallWrapper = ({
   );
 
   useEffect(() => {
-    const recallItemLabels = recallItems.flatMap((recallItem) => {
-      if (!recallItem.label.includes("#recall:")) {
-        return [recallItem.label];
-      }
-      const info = extractRecallInfo(recallItem.label);
-      if (info) {
-        const recallItemId = extractId(info);
-        const elements = getElementsFromBlocks(localSurvey.blocks);
-        const recallElement = elements.find((e) => e.id === recallItemId);
-        if (recallElement) {
-          // replace nested recall with "___"
-          return [recallItem.label.replace(info, "___")];
-        }
-      }
-      return [];
-    });
+    // `getRecallItems` and `addRecallItem` blank a label's complete nested tokens in one pass that never
+    // rescans what it inserted, so a label can itself read as a token afterwards (`#recall:a` + `___` +
+    // `/fallback:z#`, ENG-7858). Match the label as they normalized it; re-parsing it here would look up
+    // the id its text now spells and drop the chip.
+    const recallItemLabels = recallItems.map((recallItem) => recallItem.label);
 
     const processInput = (): JSX.Element[] => {
       const parts: JSX.Element[] = [];
