@@ -22,6 +22,21 @@ const languageNotInWorkspaceLine = (
   }
 };
 
+const locatorSkippedLine = (reason: unknown, row: string, t: TFunction): string => {
+  switch (reason) {
+    case "missing":
+      return t("workspace.surveys.translations.import.issues.locator_missing", { row });
+    case "duplicate":
+      return t("workspace.surveys.translations.import.issues.locator_duplicate", { row });
+    case "unknown":
+      return t("workspace.surveys.translations.import.issues.locator_unknown", { row });
+    case "carried":
+      return t("workspace.surveys.translations.import.issues.locator_carried", { row });
+    default:
+      return t("workspace.surveys.translations.import.issues.locator_invalid", { row });
+  }
+};
+
 /**
  * One report line for a translations preview (ENG-4009). Params can come from the file, so every line is
  * rendered as text by React; nothing here builds HTML. `nameLanguage` turns a code into what people read
@@ -48,19 +63,8 @@ export const getTranslationsIssueLine = (
       return t("workspace.surveys.translations.import.issues.language_empty", { code: codeParam() });
     case "language_not_applied":
       return t("workspace.surveys.translations.import.issues.language_not_applied", { code: codeParam() });
-    case "locator_skipped": {
-      const reason = String(params.reason ?? "invalid");
-      if (reason === "missing") {
-        return t("workspace.surveys.translations.import.issues.locator_missing", { row });
-      }
-      if (reason === "duplicate") {
-        return t("workspace.surveys.translations.import.issues.locator_duplicate", { row });
-      }
-      if (reason === "unknown") {
-        return t("workspace.surveys.translations.import.issues.locator_unknown", { row });
-      }
-      return t("workspace.surveys.translations.import.issues.locator_invalid", { row });
-    }
+    case "locator_skipped":
+      return locatorSkippedLine(params.reason, row, t);
     case "translation_locked":
       return t("workspace.surveys.translations.import.issues.translation_locked", {
         row,

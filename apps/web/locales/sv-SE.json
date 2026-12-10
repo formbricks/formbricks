@@ -6420,6 +6420,7 @@
             "language_survey_default": "Kolumnen {header} motsvarar enkätens nuvarande standardspråk, så innehållet i dess celler användes inte som översättningar.",
             "link_stripped": "Rad {row} ({language}): en länk togs bort eftersom externa länkar inte är tillåtna med det här abonnemanget.",
             "link_unsafe_removed": "Rad {row} ({language}): en osäker länk togs bort.",
+            "locator_carried": "Rad {row}: det här svarsalternativet har hämtats från en tidigare fråga, så raden hoppades över. Översätt det i den frågan.",
             "locator_duplicate": "Rad {row}: den här lokaliseraren förekom tidigare, så raden hoppades över.",
             "locator_invalid": "Rad {row}: lokaliseraren kunde inte läsas, så raden hoppades över.",
             "locator_missing": "Rad {row}: cellen för lokaliseraren är tom, så raden hoppades över.",

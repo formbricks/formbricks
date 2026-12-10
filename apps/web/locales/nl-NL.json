@@ -6420,6 +6420,7 @@
             "language_survey_default": "De kolom {header} bevat de huidige standaardtaal van de enquête. Daarom zijn de cellen in deze kolom niet als vertalingen toegepast.",
             "link_stripped": "Rij {row} ({language}): er is een link verwijderd omdat externe links niet zijn toegestaan binnen dit abonnement.",
             "link_unsafe_removed": "Rij {row} ({language}): een onveilige link is verwijderd.",
+            "locator_carried": "Rij {row}: deze optie is overgenomen uit een eerdere vraag, dus deze rij is overgeslagen. Vertaal de optie bij die vraag.",
             "locator_duplicate": "Rij {row}: deze locator kwam al eerder voor, dus de rij is overgeslagen.",
             "locator_invalid": "Rij {row}: de locator kon niet worden gelezen, dus de rij is overgeslagen.",
             "locator_missing": "Rij {row}: de locatorcel is leeg, dus de rij is overgeslagen.",

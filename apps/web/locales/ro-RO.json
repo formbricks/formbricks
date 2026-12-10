@@ -6420,6 +6420,7 @@
             "language_survey_default": "Coloana {header} corespunde limbii implicite actuale a sondajului, așa că celulele sale nu au fost aplicate ca traduceri.",
             "link_stripped": "Rândul {row} ({language}): un link a fost eliminat deoarece linkurile externe nu sunt permise în acest abonament.",
             "link_unsafe_removed": "Rândul {row} ({language}): a fost eliminat un link nesigur.",
+            "locator_carried": "Rândul {row}: această opțiune este preluată dintr-o întrebare anterioară, așa că rândul a fost omis. Tradu-o la întrebarea respectivă.",
             "locator_duplicate": "Rândul {row}: acest localizator a mai apărut anterior, așa că rândul a fost omis.",
             "locator_invalid": "Rândul {row}: localizatorul nu a putut fi citit, așa că rândul a fost omis.",
             "locator_missing": "Rândul {row}: celula localizatorului este goală, așa că rândul a fost omis.",

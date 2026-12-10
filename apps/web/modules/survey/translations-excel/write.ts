@@ -4,6 +4,7 @@ import { getLanguageLabel } from "@formbricks/i18n-utils/utils";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { toTextSheet } from "@/modules/survey/excel-export/sheet";
 import { hasDefaultText, isOtherOptionPlaceholder, walkSurveyTexts } from "@/modules/survey/lib/survey-texts";
+import { createCarriedOptionCheck } from "./carried-options";
 import {
   TRANSLATIONS_FORMAT,
   TRANSLATIONS_INFO_SHEET,
@@ -58,8 +59,10 @@ const getLanguageColumns = (
 };
 
 /** The rows the file lists: the same texts Manage translations shows, with the "Other" fallback. */
-const getTextRows = (survey: TSurvey, t: TFunction, columns: TTranslationsColumn[]): string[][] =>
-  walkSurveyTexts(survey).flatMap((text) => {
+const getTextRows = (survey: TSurvey, t: TFunction, columns: TTranslationsColumn[]): string[][] => {
+  const isCarriedOption = createCarriedOptionCheck(survey);
+  return walkSurveyTexts(survey).flatMap((text) => {
+    if (isCarriedOption(text)) return [];
     if (isOtherOptionPlaceholder(text)) {
       const fallback = text.value?.default?.trim()
         ? text.value.default
@@ -79,6 +82,7 @@ const getTextRows = (survey: TSurvey, t: TFunction, columns: TTranslationsColumn
       ],
     ];
   });
+};
 
 const getInfoRows = ({
   survey,

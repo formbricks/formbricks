@@ -6420,6 +6420,7 @@
             "language_survey_default": "{header} 欄是問卷目前的預設語言，因此該欄的儲存格內容未套用為翻譯。",
             "link_stripped": "第 {row} 列（{language}）：目前方案不允許使用外部連結，因此已移除一個連結。",
             "link_unsafe_removed": "第 {row} 列（{language}）：已移除一個不安全的連結。",
+            "locator_carried": "第 {row} 列：這個選項沿用自先前的題目，因此已略過此列。請到該題翻譯這個選項。",
             "locator_duplicate": "第 {row} 列：此定位識別碼先前已出現，因此已略過此列。",
             "locator_invalid": "第 {row} 列：無法讀取定位識別碼，因此已略過此列。",
             "locator_missing": "第 {row} 列：定位識別碼儲存格為空白，因此已略過此列。",

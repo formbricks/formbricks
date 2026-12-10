@@ -6420,6 +6420,7 @@
             "language_survey_default": "{header} sütunu anketin şu anki varsayılan diline ait olduğundan bu sütundaki hücreler çeviri olarak uygulanmadı.",
             "link_stripped": "Satır {row} ({language}): bu planda harici bağlantılara izin verilmediği için bir bağlantı kaldırıldı.",
             "link_unsafe_removed": "Satır {row} ({language}): güvenli olmayan bir bağlantı kaldırıldı.",
+            "locator_carried": "Satır {row}: Bu seçenek önceki bir sorudan aktarıldığı için bu satır atlandı. Çeviriyi seçeneğin alındığı soruda yap.",
             "locator_duplicate": "Satır {row}: bu konum belirteci daha önce yer aldığı için satır atlandı.",
             "locator_invalid": "Satır {row}: konum belirteci okunamadığı için satır atlandı.",
             "locator_missing": "Satır {row}: konum belirteci hücresi boş olduğu için satır atlandı.",

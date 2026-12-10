@@ -6420,6 +6420,7 @@
             "language_survey_default": "La columna {header} corresponde al idioma predeterminado actual de la encuesta, por lo que sus celdas no se han aplicado como traducciones.",
             "link_stripped": "Fila {row} ({language}): se ha eliminado un enlace porque este plan no permite enlaces externos.",
             "link_unsafe_removed": "Fila {row} ({language}): se ha eliminado un enlace no seguro.",
+            "locator_carried": "Fila {row}: esta opción se ha arrastrado de una pregunta anterior, por lo que se ha omitido la fila. Tradúcela en esa pregunta.",
             "locator_duplicate": "Fila {row}: este localizador ya aparecía antes, por lo que se ha omitido la fila.",
             "locator_invalid": "Fila {row}: no se ha podido leer el localizador, por lo que se ha omitido la fila.",
             "locator_missing": "Fila {row}: la celda del localizador está vacía, por lo que se ha omitido la fila.",

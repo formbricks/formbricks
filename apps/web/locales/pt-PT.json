@@ -6420,6 +6420,7 @@
             "language_survey_default": "A coluna {header} corresponde ao idioma predefinido atual do inquérito, pelo que o conteúdo das suas células não foi aplicado como tradução.",
             "link_stripped": "Linha {row} ({language}): foi removida uma ligação porque este plano não permite ligações externas.",
             "link_unsafe_removed": "Linha {row} ({language}): foi removida uma ligação não segura.",
+            "locator_carried": "Linha {row}: esta opção foi transferida de uma pergunta anterior, pelo que a linha foi ignorada. Traduz a opção nessa pergunta.",
             "locator_duplicate": "Linha {row}: este localizador já apareceu anteriormente, pelo que a linha foi ignorada.",
             "locator_invalid": "Linha {row}: não foi possível ler o localizador, pelo que a linha foi ignorada.",
             "locator_missing": "Linha {row}: a célula do localizador está vazia, pelo que a linha foi ignorada.",

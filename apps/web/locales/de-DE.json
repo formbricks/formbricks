@@ -6420,6 +6420,7 @@
             "language_survey_default": "Die Spalte {header} entspricht der aktuellen Standardsprache der Umfrage. Deshalb wurden ihre Zellen nicht als Übersetzungen übernommen.",
             "link_stripped": "Zeile {row} ({language}): Ein Link wurde entfernt, da externe Links in diesem Tarif nicht erlaubt sind.",
             "link_unsafe_removed": "Zeile {row} ({language}): Ein unsicherer Link wurde entfernt.",
+            "locator_carried": "Zeile {row}: Diese Option wird aus einer vorherigen Frage übernommen, daher wurde die Zeile übersprungen. Übersetze sie bei der ursprünglichen Frage.",
             "locator_duplicate": "Zeile {row}: Dieser Locator kam bereits zuvor vor, daher wurde die Zeile übersprungen.",
             "locator_invalid": "Zeile {row}: Der Locator konnte nicht gelesen werden, daher wurde die Zeile übersprungen.",
             "locator_missing": "Zeile {row}: Die Locator-Zelle ist leer, daher wurde die Zeile übersprungen.",

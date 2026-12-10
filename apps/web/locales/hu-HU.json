@@ -6420,6 +6420,7 @@
             "language_survey_default": "A(z) {header} oszlop a kérdőív jelenlegi alapértelmezett nyelvéhez tartozik, ezért a celláinak tartalma nem került alkalmazásra fordításként.",
             "link_stripped": "{row}. sor ({language}): egy hivatkozás eltávolításra került, mivel a jelenlegi előfizetési csomag nem engedélyezi a külső hivatkozásokat.",
             "link_unsafe_removed": "{row}. sor ({language}): egy nem biztonságos hivatkozás eltávolításra került.",
+            "locator_carried": "{row}. sor: ez a válaszlehetőség egy korábbi kérdésből került átvételre, ezért a sor kihagyásra került. Kérjük, a fordítást az eredeti kérdésnél adja meg.",
             "locator_duplicate": "{row}. sor: ez a helyazonosító korábban már előfordult, ezért a sor kihagyásra került.",
             "locator_invalid": "{row}. sor: a helyazonosító nem volt értelmezhető, ezért a sor kihagyásra került.",
             "locator_missing": "{row}. sor: a helyazonosítót tartalmazó cella üres, ezért a sor kihagyásra került.",

@@ -6420,6 +6420,7 @@
             "language_survey_default": "The {header} column is the survey's current default language, so its cells were not applied as translations.",
             "link_stripped": "Row {row} ({language}): a link was removed because external links are not allowed on this plan.",
             "link_unsafe_removed": "Row {row} ({language}): an unsafe link was removed.",
+            "locator_carried": "Row {row}: this option is carried forward from an earlier question, so the row was skipped. Translate it on that question.",
             "locator_duplicate": "Row {row}: this Locator appeared earlier, so the row was skipped.",
             "locator_invalid": "Row {row}: the Locator could not be read, so the row was skipped.",
             "locator_missing": "Row {row}: the Locator cell is empty, so the row was skipped.",

@@ -121,6 +121,18 @@ describe("getTranslationsIssueLine", () => {
     );
   });
 
+  test("sends a carried-forward option's row to the question it comes from", () => {
+    const issue: TTranslationsIssue = {
+      code: "locator_skipped",
+      severity: "warning",
+      row: 4,
+      params: { reason: "carried" },
+    };
+    expect(getTranslationsIssueLine(issue, t)).toBe(
+      "Row 4: this option is carried forward from an earlier question, so the row was skipped. Translate it on that question."
+    );
+  });
+
   test("says what the per-cell limits are when a cell is too long", () => {
     const issue: TTranslationsIssue = { code: "cell_too_long", severity: "warning", row: 3, language: "de" };
     expect(getTranslationsIssueLine(issue, t, name)).toBe(

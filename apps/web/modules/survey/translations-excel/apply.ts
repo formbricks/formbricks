@@ -1,6 +1,8 @@
+import { createId } from "@paralleldrive/cuid2";
 import type { Language } from "@formbricks/database/prisma-browser";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { addMultiLanguageLabels, extractLanguageCodes } from "@/lib/i18n/utils";
+import { syncCarriedForwardOptions } from "@/modules/survey/editor/lib/carry-forward";
 import { setTranslationAtPathMutable } from "@/modules/survey/multi-language-surveys/lib/utils";
 import { indexSurveyTextsByLocator } from "./locator";
 import type { TTranslationsIssue, TTranslationsPreview, TTranslationsPreviewChange } from "./types";
@@ -165,5 +167,11 @@ export const applyTranslationsPreview = ({
     createdLanguages.failedCodes
   );
 
-  return { survey, applied: { ...applied, languagesAdded: addedCodes.length }, issues };
+  // Carried-forward options copy their source's texts, translations included: bring them in line, as
+  // the editor does after every change, so a translated source reaches its copies before Save.
+  return {
+    survey: syncCarriedForwardOptions(survey, createId),
+    applied: { ...applied, languagesAdded: addedCodes.length },
+    issues,
+  };
 };
