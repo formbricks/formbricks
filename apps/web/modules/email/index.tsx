@@ -7,7 +7,6 @@ import {
   renderAccountDeletionEmail,
   renderAttachmentExportFailedEmail,
   renderAttachmentExportReadyEmail,
-  renderEmailCustomizationPreviewEmail,
   renderEmbedSurveyPreviewEmail,
   renderForgotPasswordEmail,
   renderInviteAcceptedEmail,
@@ -641,36 +640,6 @@ export const sendEmbedSurveyPreviewEmail = async ({
     to,
     subject: t("emails.embed_survey_preview_email_subject"),
     html,
-    rateLimit: { actorUserId },
-  });
-};
-
-export const sendEmailCustomizationPreviewEmail = async (
-  to: string,
-  userName: string,
-  locale: TUserLocale,
-  actorUserId: string,
-  logoUrl?: string,
-  organizationId?: string,
-  hideLogo = false
-): Promise<boolean> => {
-  const t = await getTranslate(locale);
-  // Resolve relative storage URLs to absolute URLs for email rendering
-  const resolvedLogoUrl = logoUrl ? resolveStorageUrl(logoUrl) : undefined;
-  const emailHtmlBody = await renderEmailCustomizationPreviewEmail({
-    userName,
-    logoUrl: resolvedLogoUrl,
-    hideLogo,
-    t,
-    ...legalProps,
-  });
-
-  return await sendEmail({
-    emailType: "customization_preview",
-    auditContext: { trigger: "user", actorUserId, organizationId },
-    to,
-    subject: t("emails.email_customization_preview_email_subject"),
-    html: emailHtmlBody,
     rateLimit: { actorUserId },
   });
 };

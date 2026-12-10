@@ -25,7 +25,6 @@ export { InviteAcceptedEmail } from "../emails/invite/invite-accepted-email";
 export { LinkSurveyEmail } from "../emails/survey/link-survey-email";
 export { EmbedSurveyPreviewEmail } from "../emails/survey/embed-survey-preview-email";
 export { ResponseFinishedEmail } from "../emails/survey/response-finished-email";
-export { EmailCustomizationPreviewEmail } from "../emails/general/email-customization-preview-email";
 export { FollowUpEmail } from "../emails/survey/follow-up-email";
 
 export { EmailButton } from "./components/email-button";
@@ -54,7 +53,6 @@ export {
   renderLinkSurveyEmail,
   renderEmbedSurveyPreviewEmail,
   renderResponseFinishedEmail,
-  renderEmailCustomizationPreviewEmail,
   renderFollowUpEmail,
 } from "./lib/render";
 

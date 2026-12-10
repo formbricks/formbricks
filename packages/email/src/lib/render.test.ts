@@ -13,7 +13,6 @@ import {
   renderAccountDeletionEmail,
   renderAttachmentExportFailedEmail,
   renderAttachmentExportReadyEmail,
-  renderEmailCustomizationPreviewEmail,
   renderEmbedSurveyPreviewEmail,
   renderFollowUpEmail,
   renderForgotPasswordEmail,
@@ -118,11 +117,6 @@ const renderers: [string, () => Promise<string>][] = [
         ...legal,
         t,
       }),
-  ],
-  [
-    "renderEmailCustomizationPreviewEmail",
-    () =>
-      renderEmailCustomizationPreviewEmail({ ...exampleData.emailCustomizationPreviewEmail, ...legal, t }),
   ],
   ["renderFollowUpEmail", () => renderFollowUpEmail({ ...exampleData.followUpEmail, ...legal, t })],
 ];
@@ -424,16 +418,6 @@ describe("removed logo (ENG-545)", () => {
         }),
     ],
     [
-      "renderEmailCustomizationPreviewEmail",
-      (logo) =>
-        renderEmailCustomizationPreviewEmail({
-          ...exampleData.emailCustomizationPreviewEmail,
-          ...logo,
-          ...legal,
-          t,
-        }),
-    ],
-    [
       "renderFollowUpEmail",
       (logo) => renderFollowUpEmail({ ...exampleData.followUpEmail, ...logo, ...legal, t }),
     ],
@@ -482,8 +466,8 @@ describe("logo centering (ENG-2438)", () => {
   };
 
   test("the default logo sits in a center-aligned cell and carries a pixel width", async () => {
-    const html = await renderEmailCustomizationPreviewEmail({
-      ...exampleData.emailCustomizationPreviewEmail,
+    const html = await renderEmbedSurveyPreviewEmail({
+      ...exampleData.embedSurveyPreviewEmail,
       logoUrl: undefined,
       ...legal,
       t,
@@ -500,8 +484,8 @@ describe("logo centering (ENG-2438)", () => {
   });
 
   test("a custom logo sits in a center-aligned cell and carries a pixel width", async () => {
-    const html = await renderEmailCustomizationPreviewEmail({
-      ...exampleData.emailCustomizationPreviewEmail,
+    const html = await renderEmbedSurveyPreviewEmail({
+      ...exampleData.embedSurveyPreviewEmail,
       logoUrl: "https://example.com/custom-logo.png",
       ...legal,
       t,

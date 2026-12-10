@@ -5,7 +5,6 @@ import type { TTeamEmailLogo } from "@/modules/brand-kits/lib/team-email-logo";
 import {
   sendAttachmentExportFailedEmail,
   sendAttachmentExportReadyEmail,
-  sendEmailCustomizationPreviewEmail,
   sendEmbedSurveyPreviewEmail,
   sendInviteAcceptedEmail,
   sendInviteMemberEmail,
@@ -38,38 +37,6 @@ const sentHtml = (): string => {
 // Logo images are the only `<img>` the email chrome renders here, so their sources are the logo.
 const imageSources = (): string[] =>
   [...sentHtml().matchAll(/<img\b[^>]*\bsrc="([^"]*)"/g)].map(([, src]) => src);
-
-const senders: [string, (logo: { logoUrl: string; hideLogo?: boolean }) => Promise<unknown>][] = [
-  [
-    "sendEmailCustomizationPreviewEmail",
-    ({ logoUrl, hideLogo }) =>
-      sendEmailCustomizationPreviewEmail("ada@example.com", "Ada", "en-US", "user", logoUrl, "org", hideLogo),
-  ],
-];
-
-describe.each(senders)("%s logo (ENG-545)", (_name, send) => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  test("renders no logo when the organization removed it", async () => {
-    await send({ logoUrl: "", hideLogo: true });
-
-    expect(imageSources()).toEqual([]);
-  });
-
-  test("falls back to the Formbricks logo when none was ever set", async () => {
-    await send({ logoUrl: "" });
-
-    expect(imageSources()).toEqual([expect.stringContaining("logo-transparent.png")]);
-  });
-
-  test("renders the organization's own logo", async () => {
-    await send({ logoUrl: "https://cdn.example.com/logo.png" });
-
-    expect(imageSources()).toEqual(["https://cdn.example.com/logo.png"]);
-  });
-});
 
 const survey = {
   id: "survey",

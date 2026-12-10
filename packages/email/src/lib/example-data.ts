@@ -257,10 +257,6 @@ export const exampleData = {
     ],
   },
 
-  emailCustomizationPreviewEmail: {
-    userName: "Alex Johnson",
-  },
-
   /** A brand kit's resolved email style with a dark card, so readable card text is visible in previews. */
   emailStyle: {
     brandColor: "#e11d48",

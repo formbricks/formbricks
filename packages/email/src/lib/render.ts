@@ -10,7 +10,6 @@ import { SsoRecoveryFactorsRemovedEmail } from "../../emails/auth/sso-recovery-f
 import { SsoSignInHintEmail } from "../../emails/auth/sso-sign-in-hint-email";
 import { type TTwoFactorChange, TwoFactorChangedEmail } from "../../emails/auth/two-factor-changed-email";
 import { VerificationEmail } from "../../emails/auth/verification-email";
-import { EmailCustomizationPreviewEmail } from "../../emails/general/email-customization-preview-email";
 import { InviteAcceptedEmail } from "../../emails/invite/invite-accepted-email";
 import { InviteEmail } from "../../emails/invite/invite-email";
 import { MemberRetentionNoticeEmail } from "../../emails/retention/member-retention-notice-email";
@@ -249,17 +248,6 @@ export async function renderResponseFinishedEmail(
   props: ResponseFinishedEmailProps & TEmailTemplateLegalProps
 ): Promise<string> {
   return await render(ResponseFinishedEmail(props));
-}
-
-export async function renderEmailCustomizationPreviewEmail(
-  props: {
-    userName: string;
-    logoUrl?: string;
-    hideLogo?: boolean;
-    t: TFunction;
-  } & TEmailTemplateLegalProps
-): Promise<string> {
-  return await render(EmailCustomizationPreviewEmail(props));
 }
 
 export async function renderFollowUpEmail(

@@ -9,7 +9,6 @@ import {
   sendAttachmentExportFailedEmail,
   sendAttachmentExportReadyEmail,
   sendDeleteAccountConfirmationEmail,
-  sendEmailCustomizationPreviewEmail,
   sendEmbedSurveyPreviewEmail,
   sendInviteAcceptedEmail,
   sendInviteMemberEmail,
@@ -78,7 +77,6 @@ vi.mock("@formbricks/email", () => ({
   renderAccountDeletionEmail: async () => "html",
   renderAttachmentExportFailedEmail: async () => "html",
   renderAttachmentExportReadyEmail: async () => "html",
-  renderEmailCustomizationPreviewEmail: async () => "html",
   renderEmbedSurveyPreviewEmail: async () => "html",
   renderForgotPasswordEmail: async () => "html",
   renderInviteAcceptedEmail: vi.fn(async () => "html"),
@@ -233,7 +231,6 @@ const senders: [string, () => Promise<unknown>][] = [
         organizationId: "organization",
       }),
   ],
-  ["customization_preview", () => sendEmailCustomizationPreviewEmail(email, "User", locale, "user")],
   [
     "verified_survey_link",
     () =>
@@ -256,7 +253,6 @@ describe("email source attribution", () => {
     const trigger = [
       "email_change_verification",
       "survey_preview",
-      "customization_preview",
       "attachment_export",
       "two_factor_enabled",
       "two_factor_disabled",
@@ -275,7 +271,6 @@ describe("email source attribution", () => {
     ["email_change_verification", { actorUserId: "user" }],
     ["data_retention_notice", { organizationId: "organization" }],
     ["response_notification", { organizationId: "org", surveyId: "survey", responseId: "response" }],
-    ["customization_preview", { actorUserId: "user" }],
     ["verified_survey_link", { surveyId: "survey", organizationId: "organization" }],
     ["attachment_export", { actorUserId: "user", organizationId: "organization", surveyId: "survey" }],
   ] as const)("preserves %s source identifiers", async (emailType, expectedContext) => {
@@ -321,7 +316,6 @@ describe("email source attribution", () => {
     ["invite", { organizationId: "organization" }],
     ["response_notification", { organizationId: "org" }],
     ["survey_preview", { actorUserId: "user" }],
-    ["customization_preview", { actorUserId: "user" }],
     [
       "verified_survey_link",
       { organizationId: "organization", actorUserId: "creator", externalRecipient: true },
