@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
 import { AuthorizationError } from "@formbricks/types/errors";
+import { waitForBlockOn } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
 import { createWorkspace } from "@/modules/workspaces/settings/lib/workspace";
+import { lockBrandKitsForUse } from "./kit-use";
 import { setWorkspaceDefaultBrandKit } from "./service";
 
 /**
@@ -107,5 +109,51 @@ describe("using a kit inside the write", () => {
     expect((await prisma.workspace.findUniqueOrThrow({ where: { id: austria.id } })).defaultBrandKitId).toBe(
       austria.defaultBrandKitId
     );
+  });
+
+  test("a save that locks several kits takes them in id order, so a delete locking them in id order can't deadlock with it", async () => {
+    const germany = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
+    // Created in the opposite order of their ids, so a save that locked them as the rows are stored would
+    // take the higher id first.
+    const higher = (
+      await prisma.brandKit.create({
+        data: { id: "clkitzzzzzzzzzzzzzzzzzzzz", organizationId, name: "Zanussi", styling: {} },
+      })
+    ).id;
+    const lower = (
+      await prisma.brandKit.create({
+        data: { id: "clkitaaaaaaaaaaaaaaaaaaaa", organizationId, name: "AEG", styling: {} },
+      })
+    ).id;
+
+    let save: Promise<unknown> | undefined;
+    try {
+      // What a delete with a replacement does (`lockKitAndReplacement`): both kits FOR UPDATE, in id order.
+      await prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT "id" FROM "BrandKit" WHERE "id" = ${lower} FOR UPDATE`;
+          // A workflow save with Send email steps on both kits, higher id first.
+          save = prisma
+            .$transaction(async (saveTx) => {
+              // A primary key scan happens to return the kits in id order; a plan that reads them as stored
+              // (a bigger organization's, or a sequential scan) does not, and only `ORDER BY` holds then.
+              await saveTx.$executeRaw`SET LOCAL enable_indexscan = off`;
+              return lockBrandKitsForUse(saveTx, { brandKitIds: [higher, lower], workspaceId: germany.id });
+            })
+            .then(
+              (verdicts) => Object.fromEntries(verdicts),
+              (error: unknown) => error
+            );
+          await waitForBlockOn(tx);
+          // Waiting on the lower id, the save holds no lock on the higher one, so this doesn't wait on it.
+          await tx.$queryRaw`SELECT "id" FROM "BrandKit" WHERE "id" = ${higher} FOR UPDATE`;
+        },
+        { timeout: 15_000 }
+      );
+    } finally {
+      await save;
+    }
+
+    expect(await save).toEqual({ [higher]: "usable", [lower]: "usable" });
   });
 });

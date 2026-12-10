@@ -8,9 +8,9 @@ import {
   hasWorkflowSaveFailedAtom,
   isWorkflowDirtyAtom,
   isWorkflowSavingAtom,
+  workflowDraftInvalidAtom,
   workflowLastSavedAtAtom,
   workflowSaveErrorAtom,
-  workflowValidityAtom,
 } from "@/modules/ee/workflows/state/editor";
 import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
 
@@ -18,7 +18,7 @@ const SAVED_FLASH_MS = 3000;
 
 // Same palette as Badge's "success" / "error" / "gray" types, which is what the survey editor's
 // equivalent pill matches. "blocked" borrows the "warning" amber: not an error the app hit, but a
-// draft the user has to fix (a missing name) before anything can be saved.
+// draft the user has to fix (a missing name, an invalid step) before anything can be saved.
 const PILL_CLASSES = {
   failed: "border-red-200 bg-red-100 text-red-800",
   blocked: "border-amber-200 bg-amber-100 text-amber-800",
@@ -41,13 +41,13 @@ export const WorkflowAutoSaveIndicator = () => {
   const saveError = useAtomValue(workflowSaveErrorAtom);
   const isDirty = useAtomValue(isWorkflowDirtyAtom);
   const isSaving = useAtomValue(isWorkflowSavingAtom);
-  const { isNameValid } = useAtomValue(workflowValidityAtom);
+  const draftInvalid = useAtomValue(workflowDraftInvalidAtom);
   const [showSaved, setShowSaved] = useState(false);
 
-  // A dirty draft the autosave can't send at all — the name is empty, so buildWorkflowPatch bails
-  // before any request and no save is ever attempted. Without this the pill fell through to the
-  // "Saving…" branch and claimed a save was in flight that never was.
-  const isBlocked = isDirty && !isNameValid;
+  // A dirty draft the autosave can't send at all (an empty name, or a definition the API would refuse,
+  // such as a Variable path that no longer exists): no save is ever attempted. Without this the pill
+  // fell through to the "Saving…" branch and claimed a save was in flight that never was.
+  const isBlocked = isDirty && draftInvalid !== null;
 
   // Each new save (and one already on record at mount) flashes "Saved": shown from the render that
   // sees it, hidden by the timer below.
@@ -91,7 +91,12 @@ export const WorkflowAutoSaveIndicator = () => {
 
   let tooltipContent = t("workspace.workflows.autosave_failed_tooltip");
   if (isBlocked) {
-    tooltipContent = t("workspace.workflows.autosave_blocked_tooltip");
+    tooltipContent =
+      draftInvalid?.code === "definition"
+        ? t("workspace.workflows.autosave_blocked_tooltip_definition", {
+            detail: draftInvalid.detail ?? t("workspace.workflows.validation_failed"),
+          })
+        : t("workspace.workflows.autosave_blocked_tooltip");
   } else if (saveError?.detail) {
     tooltipContent = t("workspace.workflows.autosave_failed_tooltip_rejected", { detail: saveError.detail });
   }

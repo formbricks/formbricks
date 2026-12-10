@@ -7,6 +7,9 @@ export const brandKitKeys = {
   /** The kit editor's Settings tab rows: every workspace with its default and survey count. */
   workspaces: (organizationId: string, brandKitId: string) =>
     [...brandKitKeys.all, "workspaces", organizationId, brandKitId] as const,
+  /** The Email tab's preview of one unsaved draft (its JSON), so each draft renders once. */
+  emailPreview: (organizationId: string, brandKitId: string, draftJson: string) =>
+    [...brandKitKeys.all, "emailPreview", organizationId, brandKitId, draftJson] as const,
   workspaceLists: () => [...brandKitKeys.all, "workspace"] as const,
   /** The kit a survey uses, by survey. */
   survey: (surveyId: string) => [...brandKitKeys.all, "survey", surveyId] as const,

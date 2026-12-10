@@ -9091,8 +9091,8 @@ paths:
         custom CSS, favicon, link preview image or availability. Every survey using the kit shows the change
         at once, and the cached configuration the SDKs receive is refreshed for every workspace it reaches.
 
-        Narrowing the availability while a workspace it would leave still uses the kit — its surveys, or as
-        its Workspace default kit — answers **409** `brand_kit_availability_in_use` with what uses it in
+        Narrowing the availability while a workspace it would leave still uses the kit — its surveys or
+        workflows, or as its Workspace default kit — answers **409** `brand_kit_availability_in_use` with what uses it in
         `details`, and nothing is saved. A workspace id that is not the organization's is a **422**. Images
         are uploaded first with the existing upload flow, to a workspace of the kit's organization: a new
         image stored under another organization's workspace (the logo, favicon, link preview image or styling
@@ -9151,10 +9151,13 @@ paths:
       operationId: deleteBrandKitV3
       summary: Delete a brand kit
       description: |
-        Deletes a kit nothing uses. While any survey or Workspace default kit uses it, and always for the
-        Organization default kit, it answers **409** `brand_kit_in_use` with what uses it in `details`. There
-        is no reassign option: move the surveys (`PATCH /api/v3/surveys/{surveyId}` with `brandKitId`) and
-        the defaults first. Same access as update. Audited.
+        Deletes a kit nothing uses. While any survey, workflow or Workspace default kit uses it, and always for
+        the Organization default kit, it answers **409** `brand_kit_in_use` with what uses it in `details`. A
+        workflow uses the kit when its draft or its live version has a Send email step on it; an archived
+        workflow does not, and its steps on the kit move to its workspace's Workspace default kit. There is no
+        reassign option: move the surveys (`PATCH /api/v3/surveys/{surveyId}` with `brandKitId`), the
+        workflows' Send email steps (`PATCH /api/v3/workflows/{workflowId}`) and the defaults first. Same
+        access as update. Audited.
       tags:
         - V3 Brand Kits
       parameters:
@@ -18923,6 +18926,8 @@ components:
             and it is wrapped in the branded Follow-ups email template — identical rendering to survey Follow-ups.
 
             A Create survey invite step's link (`#recall:steps.<stepId>.surveyInviteLink/fallback:#`) is sent as a clickable address. As a link's whole target (`<a href="#recall:steps.<stepId>.surveyInviteLink/fallback:#">Start the survey</a>`) it is sent behind the author's text. Enabling refuses a link whose target holds any other Variable, text around the Variable, or a step that is not a Create survey invite step running before this one. When `to` is a Variable, the body may insert a Create survey invite link and nothing else.
+
+            A link is sent in the brand kit's Brand color. A link marked `data-button` (`<a data-button href="https://example.com">Start the survey</a>`) is sent as a button in Brand, its text in Brand text; it takes the same targets as a link. A `style` attribute on any tag is removed.
         attachResponseData:
           type: boolean
         includeEmbeddedData:
@@ -18939,6 +18944,10 @@ components:
         includeHiddenFields:
           type: boolean
           default: false
+        brandKitId:
+          type: string
+          format: cuid2
+          description: 'The brand kit the email is sent in: its logo, colors and footer. Optional on create and update: left out, a step keeps the kit it has, and a new step gets the workspace''s default brand kit; a later change of that default does not move it. Always returned. It must be one of the organization''s kits available in the workflow''s workspace; any other kit is a **400** naming the step''s `brandKitId`. A step that keeps a kit which has since become unavailable is moved to the workspace''s default kit, and a run whose kit is gone sends in the workspace''s default kit.'
       additionalProperties: false
     WorkflowSendEmailActionNode:
       type: object
@@ -20074,6 +20083,7 @@ components:
         - kind
         - recipient
         - subject
+        - brandKit
       properties:
         kind:
           type: string
@@ -20088,6 +20098,20 @@ components:
           type:
             - string
             - 'null'
+        brandKit:
+          type:
+            - object
+            - 'null'
+          description: 'The brand kit whose email style the email was sent (or would be sent) in, as it was named then: a kit can since have been renamed or deleted. Null for a run recorded before kits were kept.'
+          required:
+            - id
+            - name
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          additionalProperties: false
       additionalProperties: false
     WorkflowRunHttpRequestDetail:
       type: object
@@ -24134,6 +24158,112 @@ components:
             - $ref: '#/components/schemas/BrandKitLogo'
             - type: 'null'
           description: A logo inside the theme, kept for themes copied from workspaces; prefer the kit's own `logo`.
+    BrandKitEmailLogo:
+      description: 'The logo at the top of respondent emails: the kit''s own logo (`survey`), a logo of the email''s own (`custom`), or none (`none`). A `custom` URL follows the same rules as the kit''s other images: a storage path (`/storage/…`) of a workspace of the kit''s organization or an http(s) URL, up to 4096 characters; a new storage path of another organization''s workspace is a **422** `brand_kit_image_location` naming `email`.'
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required:
+            - type
+          properties:
+            type:
+              type: string
+              const: survey
+        - type: object
+          additionalProperties: false
+          required:
+            - type
+            - url
+          properties:
+            type:
+              type: string
+              const: custom
+            url:
+              type: string
+              maxLength: 4096
+              example: https://cdn.example.com/aeg-email-logo.png
+        - type: object
+          additionalProperties: false
+          required:
+            - type
+          properties:
+            type:
+              type: string
+              const: none
+    BrandKitEmailColor:
+      type:
+        - string
+        - 'null'
+      description: A hex color; `null` follows the kit's survey style.
+      pattern: ^#(?:[A-Fa-f0-9]{3}|[A-Fa-f0-9]{4}|[A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$
+      example: '#0f766e'
+    BrandKitEmail:
+      type: object
+      description: The kit's style for respondent emails (workflow Send email, follow-ups, the link-survey verification email). Every field is named. `null` follows the kit's survey style, resolved each time an email is built, except `footer` (no footer text) and `font` (the reader's system font).
+      additionalProperties: false
+      required:
+        - logo
+        - brand
+        - brandText
+        - cardBackground
+        - cardText
+        - canvasBackground
+        - canvasText
+        - footer
+        - font
+      properties:
+        logo:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitEmailLogo'
+            - type: 'null'
+        brand:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+          description: The button and links.
+        brandText:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+          description: Text on the button.
+        cardBackground:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+        cardText:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+        canvasBackground:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+        canvasText:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+          description: Text around the card, such as the footer and the legal lines.
+        footer:
+          type:
+            - string
+            - 'null'
+          maxLength: 10000
+          description: 'Footer text as sanitized HTML: bold, italic, links to web addresses and line breaks only. `null` for none.'
+        font:
+          type:
+            - string
+            - 'null'
+          enum:
+            - arial
+            - helvetica
+            - verdana
+            - tahoma
+            - trebuchet
+            - georgia
+            - times
+            - courier
+            - null
+          description: 'An email-safe font, by key. It doesn''t follow the survey style (survey fonts are web fonts mail clients don''t load): `null` is the reader''s system font.'
+      example:
+        logo:
+          type: custom
+          url: https://cdn.example.com/aeg-email-logo.png
+        brand: '#cc0000'
+        brandText: null
+        cardBackground: null
+        cardText: null
+        canvasBackground: null
+        canvasText: null
+        footer: <p><b>AEG</b> · <a href="https://aeg.example.com">aeg.example.com</a></p>
+        font: georgia
     BrandKitResourceAvailability:
       description: 'Where the kit can be picked: every workspace of its organization, later ones included (`all`), or the selected workspaces (`workspaces`). The selection can be empty when every selected workspace was deleted while the kit was still in use (the Organization default kit, or a kit some survey uses); a write must still select at least one workspace (`BrandKitAvailability`).'
       oneOf:
@@ -24175,6 +24305,7 @@ components:
         - customCss
         - faviconUrl
         - linkPreviewImageUrl
+        - email
         - availability
         - isOrganizationDefault
         - defaultForWorkspaces
@@ -24220,6 +24351,8 @@ components:
             - string
             - 'null'
           description: The image link previews of the kit's link surveys show, unless a survey sets its own. Shown only on plans that can remove branding.
+        email:
+          $ref: '#/components/schemas/BrandKitEmail'
         availability:
           $ref: '#/components/schemas/BrandKitResourceAvailability'
         isOrganizationDefault:
@@ -24261,6 +24394,17 @@ components:
         customCss: null
         faviconUrl: null
         linkPreviewImageUrl: null
+        email:
+          logo:
+            type: none
+          brand: '#cc0000'
+          brandText: null
+          cardBackground: null
+          cardText: null
+          canvasBackground: null
+          canvasText: null
+          footer: null
+          font: null
         availability:
           type: workspaces
           workspaceIds:
@@ -24296,11 +24440,13 @@ components:
         name: AEG
     BrandKitUsage:
       type: object
-      description: 'What still uses a kit, in the `details` of a **409** `brand_kit_in_use` or `brand_kit_availability_in_use`: up to 20 of its surveys and how many there are, the workspaces whose Workspace default kit it is, and whether it is the Organization default kit. For a narrowing, only what the removed workspaces use.'
+      description: 'What still uses a kit, in the `details` of a **409** `brand_kit_in_use` or `brand_kit_availability_in_use`: up to 20 of its surveys and how many there are, up to 20 of its workflows and how many there are, the workspaces whose Workspace default kit it is, and whether it is the Organization default kit. A workflow uses the kit when its draft or its live version (the highest version of an enabled workflow) has a Send email step on it; an archived workflow does not. For a narrowing, only what the removed workspaces use.'
       additionalProperties: false
       required:
         - surveys
         - surveyCount
+        - workflows
+        - workflowCount
         - workspaces
         - isOrganizationDefault
       properties:
@@ -24325,6 +24471,29 @@ components:
               workspaceName:
                 type: string
         surveyCount:
+          type: integer
+          minimum: 0
+        workflows:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - name
+              - workspaceId
+              - workspaceName
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              workspaceId:
+                type: string
+              workspaceName:
+                type: string
+        workflowCount:
           type: integer
           minimum: 0
         workspaces:
@@ -24370,9 +24539,54 @@ components:
               items:
                 type: string
                 format: cuid2
+    BrandKitEmailPatch:
+      type: object
+      description: 'Merged into the kit''s email style: each field left out stays as it is. `null` follows the kit''s survey style again, except `footer` (no footer text) and `font` (the reader''s system font).'
+      additionalProperties: false
+      properties:
+        logo:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitEmailLogo'
+            - type: 'null'
+        brand:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+          description: The button and links.
+        brandText:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+          description: Text on the button.
+        cardBackground:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+        cardText:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+        canvasBackground:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+        canvasText:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+          description: Text around the card, such as the footer and the legal lines.
+        footer:
+          type:
+            - string
+            - 'null'
+          maxLength: 10000
+          description: Footer text as HTML. Sanitized on write to bold, italic, links (http and https only) and line breaks; anything else is removed. At most 2000 visible characters and 10000 characters of HTML, also once sanitized, else a **400** naming `email.footer`. `null`, or HTML with no visible text, removes it.
+        font:
+          type:
+            - string
+            - 'null'
+          enum:
+            - arial
+            - helvetica
+            - verdana
+            - tahoma
+            - trebuchet
+            - georgia
+            - times
+            - courier
+            - null
+          description: An email-safe font, by key; any other value is a **400** naming `email.font`. `null` is the reader's system font.
     BrandKitPatchRequest:
       type: object
-      description: Each field left out stays as it is; send at least one field besides `expectedUpdatedAt`. `styling` replaces the whole theme, its lock included. `null` removes the logo, the custom CSS, the favicon or the link preview image.
+      description: Each field left out stays as it is; send at least one field besides `expectedUpdatedAt`. `styling` replaces the whole theme, its lock included. `null` removes the logo, the custom CSS, the favicon or the link preview image. `email` is merged into the kit's email style.
       additionalProperties: false
       anyOf:
         - required:
@@ -24391,6 +24605,8 @@ components:
             - linkPreviewImageUrl
         - required:
             - availability
+        - required:
+            - email
       properties:
         name:
           type: string
@@ -24428,6 +24644,11 @@ components:
           description: Same rules as `faviconUrl`.
         availability:
           $ref: '#/components/schemas/BrandKitAvailability'
+        email:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitEmailPatch'
+            - type: 'null'
+          description: The style of respondent emails sent with the kit, merged field by field. `null` resets every field to follow the survey style.
         expectedUpdatedAt:
           type: string
           format: date-time
@@ -26711,7 +26932,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     V3BrandKitConflict:
-      description: 'Conflict — `brand_kit_name_taken` (another kit of the organization has the name), `brand_kit_in_use` (a delete while surveys, Workspace default kits or the Organization default kit use the kit) or `brand_kit_availability_in_use` (a narrowing while workspaces it would leave still use it). The in-use codes carry what uses the kit in `details` (`BrandKitUsage`); nothing was changed and nothing is reassigned: move the surveys and defaults first. `brand_kit_changed` (a patch whose `expectedUpdatedAt` is not the kit''s `updatedAt`) carries both timestamps in `details`; nothing was written: re-read the kit and retry.'
+      description: 'Conflict — `brand_kit_name_taken` (another kit of the organization has the name), `brand_kit_in_use` (a delete while surveys, workflows, Workspace default kits or the Organization default kit use the kit) or `brand_kit_availability_in_use` (a narrowing while workspaces it would leave still use it). The in-use codes carry what uses the kit in `details` (`BrandKitUsage`); nothing was changed and nothing is reassigned: move the surveys, workflow steps and defaults first. `brand_kit_changed` (a patch whose `expectedUpdatedAt` is not the kit''s `updatedAt`) carries both timestamps in `details`; nothing was written: re-read the kit and retry.'
       headers:
         X-Request-Id:
           required: true
@@ -26759,6 +26980,12 @@ components:
                   workspaceId: clwsp000000000000000000001
                   workspaceName: Germany
               surveyCount: 40
+              workflows:
+                - id: clwfl000000000000000000001
+                  name: Thank-you email
+                  workspaceId: clwsp000000000000000000001
+                  workspaceName: Germany
+              workflowCount: 1
               workspaces:
                 - id: clwsp000000000000000000001
                   name: Germany
