@@ -67,19 +67,28 @@ const PRIORITY_BY_SEVERITY = {
 const LINEAR_API_URL = "https://api.linear.app/graphql";
 const GITHUB_API_ORIGIN = "https://api.github.com";
 
+// Older release lines the gate labels (`backport-X.Y`) without holding tickets open. When a new minor
+// ships, edit this list: add the newly deployed minor's predecessor and drop lines that left support.
+const OLDER_SUPPORTED_LINES = ["release/6.1", "release/6.0", "release/5.4"];
+
 // The repositories this job syncs: every one that has Dependabot alerts, in one place.
 //  - `bareTitlePrefix`: tickets are titled `[Dependabot #N]` (formbricks/formbricks, whose tickets predate
 //    the other repositories); every other repository is `[Dependabot <name>#N]`.
-//  - `releaseGate`: the repository has `release/X.Y` branches whose root pnpm-lock.yaml the gate can read
-//    with the automatic token, so it must be public. The others release from `main` (ee, hub, taxonomy)
-//    or keep another lockfile layout on their release branches (SDKs), where the gate would fail closed
-//    every day.
+//  - `releaseGate: { olderLines }`: the repository releases from `release/X.Y` branches whose root
+//    pnpm-lock.yaml the gate can read with the automatic token, so it must be public; `olderLines` are the
+//    older branches to label. Not gated: ee, hub and taxonomy release from `main`; ios, android and
+//    flutter keep other lockfiles; react-native's tags (3.x) do not map to its release branches (v2.2.0),
+//    so the gate would be off for it. Where the gate cannot read a lockfile it would fail closed daily.
 // Not synced, on purpose:
 //  - formbricks/infra: Terraform bumps can be destructive, and Bhagya handles that repository's
 //    Dependabot work by hand.
 //  - formbricks/license-app: to be archived (ENG-7861).
 const REPOSITORIES = [
-  { repo: "formbricks/formbricks", bareTitlePrefix: true, releaseGate: true },
+  {
+    repo: "formbricks/formbricks",
+    bareTitlePrefix: true,
+    releaseGate: { olderLines: OLDER_SUPPORTED_LINES },
+  },
   { repo: "formbricks/ee" },
   { repo: "formbricks/hub" },
   { repo: "formbricks/taxonomy" },
@@ -87,7 +96,8 @@ const REPOSITORIES = [
   { repo: "formbricks/ios" },
   { repo: "formbricks/android" },
   { repo: "formbricks/flutter" },
-  { repo: "formbricks/js" },
+  // An SDK: no deployed image, so the latest release line is the one that holds tickets; no older lines.
+  { repo: "formbricks/js", releaseGate: { olderLines: [] } },
   { repo: "formbricks/react-native" },
 ];
 
@@ -95,10 +105,6 @@ const REPOSITORIES = [
 // `pending`, not `failed`, so the daily run is not red while access is being granted. Empty by default:
 // remove a repository from here once the token can read it, and add one only with a ticket for the grant.
 const PENDING_ACCESS = new Set([]);
-
-// Older release lines the gate labels (`backport-X.Y`) without holding tickets open. When a new minor
-// ships, edit this list: add the newly deployed minor's predecessor and drop lines that left support.
-const OLDER_SUPPORTED_LINES = ["release/6.1", "release/6.0", "release/5.4"];
 
 // The part of every title prefix of one repository before its number, for the Linear `startsWith` filter.
 const ticketStemFor = (config) => `[Dependabot ${config.bareTitlePrefix ? "" : config.repo.split("/")[1]}#`;
@@ -830,7 +836,7 @@ async function syncRepository(config, linearKey, ghToken) {
       linearKey,
       resolvedAlerts,
       config.releaseGate
-        ? () => loadReleaseLine(repo, process.env.GITHUB_TOKEN, OLDER_SUPPORTED_LINES)
+        ? () => loadReleaseLine(repo, process.env.GITHUB_TOKEN, config.releaseGate.olderLines)
         : async () => {
             console.log("Release-line gate off: not configured for this repository.");
             return null;

@@ -623,7 +623,12 @@ describe("repositories and ticket titles", () => {
       expect.arrayContaining(["formbricks/formbricks", "formbricks/ee", "formbricks/hub"])
     );
     // Only public repositories can be gated: the automatic token reads nothing private.
-    expect(REPOSITORIES.filter((c) => c.releaseGate).map((c) => c.repo)).toEqual(["formbricks/formbricks"]);
+    expect(REPOSITORIES.filter((c) => c.releaseGate).map((c) => c.repo)).toEqual([
+      "formbricks/formbricks",
+      "formbricks/js",
+    ]);
+    expect(byRepo("formbricks/formbricks").releaseGate?.olderLines).toBe(OLDER_SUPPORTED_LINES);
+    expect(byRepo("formbricks/js").releaseGate?.olderLines).toEqual([]);
   });
 
   test("the ticket names the repository and links the alert there", () => {
@@ -675,6 +680,14 @@ describe("syncing every repository", () => {
             issues: { nodes, pageInfo: { hasNextPage: next < matching.length, endCursor: String(next) } },
           },
         });
+      }
+      if (query.includes("query HoldMarks")) {
+        return json({ data: { issue: { labels: { nodes: [] }, comments: { nodes: [] } } } });
+      }
+      if (query.includes("query Label")) return json({ data: { issueLabels: { nodes: [] } } });
+      if (query.includes("mutation HoldComment")) {
+        created.push(`comment: ${String(variables.body).split("\n")[0]}`);
+        return json({ data: { commentCreate: { success: true } } });
       }
       if (query.includes("mutation CreateIssue")) {
         created.push(variables.input.title);
@@ -784,6 +797,38 @@ describe("syncing every repository", () => {
     await expect(fetchAllAlerts("formbricks/hub", "token")).rejects.toThrow("non-GitHub-API link");
   });
 
+  test("js is gated on its latest release branch and reads no older lines", async () => {
+    const linear = linearWith(["[Dependabot js#7] ws — x"]);
+    const jsAlert = {
+      ...dependabotAlert(7, "fixed"),
+      security_vulnerability: { severity: "high", vulnerable_version_range: "< 8.0.0" },
+    };
+    const urls: string[] = [];
+    vi.stubEnv("GITHUB_TOKEN", "automatic");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init: RequestInit) => {
+        if (url.startsWith("https://api.linear.app")) return linear.fetchLinear(init);
+        urls.push(url);
+        if (url.includes("/dependabot/alerts")) return json([jsAlert]);
+        if (url.endsWith("/releases/latest")) return json({ tag_name: "5.3.0" });
+        if (url.includes("/branches/")) return json({});
+        return new Response("packages:\n\n  ws@7.5.0:\n    resolution: {}\n");
+      })
+    );
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    const counts = await syncRepository(config("formbricks/js"), "lin", "gh");
+
+    expect(counts).toMatchObject({ held: 1, failed: 0 });
+    expect(urls.filter((u) => u.includes("/branches/"))).toEqual([
+      "https://api.github.com/repos/formbricks/js/branches/release%2F5.3",
+    ]);
+    expect(linear.created[0]).toContain("Fixed on main, still open on release/5.3 (latest release 5.3.0)");
+    log.mockRestore();
+    vi.unstubAllEnvs();
+  });
+
   test("a repository without a release gate closes as before and does not read branches", async () => {
     const linear = linearWith(["[Dependabot hub#7] ws — x"]);
     const seen = stub({ "formbricks/hub": [dependabotAlert(7, "fixed")] }, linear);
@@ -821,7 +866,7 @@ describe("syncing every repository", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     const exploding = {
       repo: "formbricks/ee",
-      get releaseGate(): boolean {
+      get releaseGate(): never {
         throw new Error("config exploded");
       },
     };
