@@ -86,14 +86,17 @@ export const createRecallTokenPattern = (): RegExp => new RegExp(recallTokenSour
  * the output, and an inserted label that holds a token, or completes one with the text after it, reads
  * as it is. Incomplete tokens are left as typed (ENG-7858). A replacer function, so `$` patterns in
  * the returned text are inserted literally.
+ *
+ * `replacer` gets the token's id, its fallback and the token as written, so a caller that needs the
+ * fallback reads it here instead of parsing the token a second time.
  */
 export const replaceRecallTokens = (
   text: string,
-  replacer: (id: string, token: string) => string
+  replacer: (id: string, fallback: string, token: string) => string
 ): string => {
   if (!text.includes("#recall:")) return text;
   const pattern = new RegExp(recallTokenSource(), "g");
-  return text.replace(pattern, (token, id: string) => replacer(id, token));
+  return text.replace(pattern, (token, id: string, fallback: string) => replacer(id, fallback, token));
 };
 
 // Extracts the fallback value from a string containing the "fallback" pattern.
@@ -408,12 +411,12 @@ export const parseRecallInfo = (
 ) =>
   // One pass over the tokens the text was written with: an answer is inserted as data and never read as
   // a token, so an answer that holds one cannot recall anything or keep the pass going (ENG-7933).
-  replaceRecallTokens(text, (recallItemId, recallInfo) => {
+  replaceRecallTokens(text, (recallItemId, fallback) => {
     let value = getRecalledValue(recallItemId, responseData, variables, locale, dateFormats);
 
     // If no value was found, use the fallback
     if (value === undefined || value === null || value === "") {
-      value = extractFallbackValue(recallInfo).replaceAll("nbsp", " ");
+      value = fallback.replaceAll("nbsp", " ");
     }
 
     // Stringify unconditionally, escape only when asked. Gating the stringify on `escapeValues` left the
