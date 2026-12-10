@@ -12,6 +12,7 @@ import { listV3ContactDirectoryTargetedSurveys } from "../../lib/workspace-link-
 
 export const GET = withV3ApiWrapper({
   auth: "both",
+  allowOrganizationOnlyApiKey: true,
   schemas: { params: ZV3ContactDirectoryIdParams, query: ZV3EmptyQuery },
   handler: async ({ authentication, parsedInput, requestId, instance }) =>
     listV3ContactDirectoryTargetedSurveys({

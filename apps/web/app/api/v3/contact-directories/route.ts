@@ -12,6 +12,7 @@ import { ZV3ContactDirectoryListQuery, ZV3CreateContactDirectoryBody } from "./l
 
 export const GET = withV3ApiWrapper({
   auth: "both",
+  allowOrganizationOnlyApiKey: true,
   schemas: { query: ZV3ContactDirectoryListQuery },
   handler: async ({ authentication, parsedInput, requestId, instance }) =>
     listV3ContactDirectories({ query: parsedInput.query, authentication, requestId, instance }),
@@ -19,6 +20,7 @@ export const GET = withV3ApiWrapper({
 
 export const POST = withV3ApiWrapper({
   auth: "both",
+  allowOrganizationOnlyApiKey: true,
   action: "created",
   targetType: "contactDirectory",
   schemas: { body: ZV3CreateContactDirectoryBody, query: ZV3EmptyQuery },

@@ -11,6 +11,7 @@ import { ZV3WorkspacesListQuery } from "./lib/schemas";
 
 export const GET = withV3ApiWrapper({
   auth: "both",
+  allowOrganizationOnlyApiKey: true,
   schemas: { query: ZV3WorkspacesListQuery },
   handler: async ({ authentication, parsedInput, requestId, instance }) =>
     listV3Workspaces({ authentication, query: parsedInput.query, requestId, instance }),

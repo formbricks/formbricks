@@ -321,6 +321,62 @@ describe("withV3ApiWrapper", () => {
     expect(mockGetSession).not.toHaveBeenCalled();
   });
 
+  test("refuses an organization-only API key by default", async () => {
+    mockAuthenticateRequest.mockResolvedValue(null);
+
+    const wrapped = withV3ApiWrapper({
+      auth: "both",
+      handler: vi.fn(async () => Response.json({ ok: true })),
+    });
+
+    const response = await wrapped(
+      new NextRequest("http://localhost/api/v3/surveys", { headers: { "x-api-key": "fbk_test" } }),
+      {}
+    );
+
+    expect(response.status).toBe(401);
+    expect(mockAuthenticateRequest).toHaveBeenCalledWith(expect.anything(), {
+      allowOrganizationOnlyApiKey: false,
+    });
+  });
+
+  test("admits an organization-only API key on a route that opts in (ENG-7746)", async () => {
+    mockAuthenticateRequest.mockResolvedValue({
+      type: "apiKey",
+      apiKeyId: "key_org",
+      organizationId: "org_1",
+      organizationAccess: {
+        accessControl: { read: false, write: false },
+        contactDirectories: { read: true, write: true },
+      },
+      workspacePermissions: [],
+    });
+
+    const handler = vi.fn(async ({ authentication }) => {
+      expect(authentication).toMatchObject({ apiKeyId: "key_org", workspacePermissions: [] });
+      return Response.json({ ok: true });
+    });
+
+    const wrapped = withV3ApiWrapper({
+      auth: "both",
+      allowOrganizationOnlyApiKey: true,
+      handler,
+    });
+
+    const response = await wrapped(
+      new NextRequest("http://localhost/api/v3/contact-directories", {
+        headers: { "x-api-key": "fbk_test" },
+      }),
+      {}
+    );
+
+    expect(response.status).toBe(200);
+    expect(handler).toHaveBeenCalledOnce();
+    expect(mockAuthenticateRequest).toHaveBeenCalledWith(expect.anything(), {
+      allowOrganizationOnlyApiKey: true,
+    });
+  });
+
   test("returns 401 problem response when authentication is required but missing", async () => {
     const handler = vi.fn(async () => Response.json({ ok: true }));
     const wrapped = withV3ApiWrapper({

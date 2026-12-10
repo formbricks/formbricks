@@ -13,6 +13,7 @@ import { ZV3ContactDirectoryIdParams, ZV3PatchContactDirectoryBody } from "../li
 
 export const GET = withV3ApiWrapper({
   auth: "both",
+  allowOrganizationOnlyApiKey: true,
   schemas: { params: ZV3ContactDirectoryIdParams, query: ZV3EmptyQuery },
   handler: async ({ authentication, parsedInput, requestId, instance }) =>
     getV3ContactDirectory({
@@ -25,6 +26,7 @@ export const GET = withV3ApiWrapper({
 
 export const PATCH = withV3ApiWrapper({
   auth: "both",
+  allowOrganizationOnlyApiKey: true,
   action: "updated",
   targetType: "contactDirectory",
   schemas: { params: ZV3ContactDirectoryIdParams, body: ZV3PatchContactDirectoryBody, query: ZV3EmptyQuery },

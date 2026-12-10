@@ -502,7 +502,12 @@ async function authenticateMcpApiKey(
   log: ReturnType<typeof logger.withContext>
 ): Promise<TMcpAuthenticationResult> {
   const instance = request.nextUrl.pathname;
-  const authentication = await authenticateApiKeyFromHeaders(request.headers);
+  // A key whose only access is its organization's Contact directories (ENG-7746) has no workspace
+  // permission and must still reach the directory tools; every tool behind them checks its own
+  // permission, exactly as the REST routes do.
+  const authentication = await authenticateApiKeyFromHeaders(request.headers, {
+    allowOrganizationOnlyApiKey: true,
+  });
 
   if (!authentication) {
     return await rejectUnauthenticatedMcpRequest({

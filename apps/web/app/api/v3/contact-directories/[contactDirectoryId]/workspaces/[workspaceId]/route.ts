@@ -21,6 +21,7 @@ import {
 
 export const PUT = withV3ApiWrapper({
   auth: "both",
+  allowOrganizationOnlyApiKey: true,
   action: "updated",
   targetType: "contactDirectory",
   schemas: { params: ZV3ContactDirectoryWorkspaceParams, query: ZV3EmptyQuery },
@@ -36,6 +37,7 @@ export const PUT = withV3ApiWrapper({
 
 export const DELETE = withV3ApiWrapper({
   auth: "both",
+  allowOrganizationOnlyApiKey: true,
   action: "updated",
   targetType: "contactDirectory",
   schemas: { params: ZV3ContactDirectoryWorkspaceParams, query: ZV3UnlinkContactDirectoryWorkspaceQuery },

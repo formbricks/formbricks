@@ -91,6 +91,14 @@ export type TV3HandlerParams<TParsedInput = Record<string, never>, TProps = unkn
 
 export type TWithV3ApiWrapperParams<S extends TV3Schemas | undefined, TProps = unknown> = {
   auth?: TV3AuthMode;
+  /**
+   * Admits an API key that holds no workspace permission, for a route whose own gate authorizes on
+   * something else: the organization-level routes (`/contact-directories`, `/workspaces`). Without it an
+   * organization-only key answers 401 before the route's gate runs. Never set it on a route that
+   * authorizes through `requireV3*WorkspaceAccess`: such a key would reach the route only to be refused
+   * there, and every other route would have to be audited again for the widened credential.
+   */
+  allowOrganizationOnlyApiKey?: boolean;
   schemas?: S;
   rateLimit?: boolean;
   customRateLimitConfig?: TRateLimitConfig;
@@ -319,13 +327,19 @@ async function getRouteParams<TProps>(props: TProps): Promise<Record<string, unk
     : {};
 }
 
-async function authenticateV3Request(req: NextRequest, authMode: TV3AuthMode): Promise<TV3Authentication> {
+async function authenticateV3Request(
+  req: NextRequest,
+  authMode: TV3AuthMode,
+  allowOrganizationOnlyApiKey: boolean
+): Promise<TV3Authentication> {
   if (authMode === "none") {
     return null;
   }
 
+  const options = { allowOrganizationOnlyApiKey };
+
   if (authMode === "both" && getApiKeyFromHeaders(req.headers)) {
-    return await authenticateRequest(req);
+    return await authenticateRequest(req, options);
   }
 
   if (authMode === "session" || authMode === "both") {
@@ -340,7 +354,7 @@ async function authenticateV3Request(req: NextRequest, authMode: TV3AuthMode): P
   }
 
   if (authMode === "apiKey" || authMode === "both") {
-    return await authenticateRequest(req);
+    return await authenticateRequest(req, options);
   }
 
   return null;
@@ -697,12 +711,13 @@ function refuseNonJsonSessionBody(
 async function authenticateV3RequestOrRespond(
   req: NextRequest,
   authMode: TV3AuthMode,
+  allowOrganizationOnlyApiKey: boolean,
   requestId: string,
   instance: string
 ): Promise<
   { authentication: TV3Authentication; response: null } | { authentication: null; response: Response }
 > {
-  const authentication = await authenticateV3Request(req, authMode);
+  const authentication = await authenticateV3Request(req, authMode, allowOrganizationOnlyApiKey);
 
   if (!authentication && authMode !== "none") {
     const unauthorized = problemUnauthorized(requestId, getUnauthenticatedDetail(authMode), instance);
@@ -897,6 +912,7 @@ export const withV3ApiWrapper = <S extends TV3Schemas | undefined, TProps = unkn
     redactPath,
     handlerReadsBody,
     allowCrossOrigin = false,
+    allowOrganizationOnlyApiKey = false,
   } = params;
 
   // A misconfigured limit is a programming error in the route module, so fail when the module loads
@@ -949,7 +965,13 @@ export const withV3ApiWrapper = <S extends TV3Schemas | undefined, TProps = unkn
     let releaseSlot: TReleaseSlot | undefined;
 
     try {
-      const authResult = await authenticateV3RequestOrRespond(req, auth, requestId, instance);
+      const authResult = await authenticateV3RequestOrRespond(
+        req,
+        auth,
+        allowOrganizationOnlyApiKey,
+        requestId,
+        instance
+      );
       if (authResult.response) {
         log.warn(
           { statusCode: authResult.response.status, detail: getUnauthenticatedDetail(auth) },

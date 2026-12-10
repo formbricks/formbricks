@@ -9,6 +9,7 @@ import { ZV3ContactDirectoryIdParams } from "../../lib/schemas";
 
 export const POST = withV3ApiWrapper({
   auth: "both",
+  allowOrganizationOnlyApiKey: true,
   action: "archived",
   targetType: "contactDirectory",
   schemas: { params: ZV3ContactDirectoryIdParams, query: ZV3EmptyQuery },
