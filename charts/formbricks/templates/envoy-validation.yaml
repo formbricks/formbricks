@@ -20,20 +20,35 @@
 {{- /* The bundled backend was Bitnami's Redis chart until 6.3. Its values and its `-master` Service are gone;
        Helm would drop the old keys without a word and Envoy would keep dialling a Service that no longer exists. */ -}}
 {{- if .Values.envoyRedis.enabled -}}
-{{- range $legacyKey := list "architecture" "master" "kubectl" "commonConfiguration" "rbac" -}}
-{{- if hasKey $.Values.envoyRedis $legacyKey -}}
-{{- fail (printf "envoyRedis.%s is a value of the Bitnami Redis chart, which the official Valkey chart replaced. Rewrite the envoyRedis values: see https://formbricks.com/docs/self-hosting/upgrade/versions/envoy-valkey" $legacyKey) -}}
+{{- $upgradeGuide := "Rewrite the envoyRedis values: see https://formbricks.com/docs/self-hosting/upgrade/versions/envoy-valkey" -}}
+{{- $legacyKeys := list -}}
+{{- range $key := list "architecture" "master" "kubectl" "commonConfiguration" "rbac" "pdb" -}}
+{{- if hasKey $.Values.envoyRedis $key -}}{{- $legacyKeys = append $legacyKeys $key -}}{{- end -}}
 {{- end -}}
+{{- /* The Valkey chart has no image.digest, and calls tls.authClients tls.requireClientCertificate. */ -}}
+{{- range $path := list (list "replica" "replicaCount") (list "image" "digest") (list "sentinel" "image") (list "sentinel" "masterService") (list "tls" "authClients") (list "global" "security") -}}
+{{- if hasKey (get $.Values.envoyRedis (first $path) | default dict) (last $path) -}}{{- $legacyKeys = append $legacyKeys (join "." $path) -}}{{- end -}}
 {{- end -}}
-{{- if hasKey .Values.envoyRedis.replica "replicaCount" -}}
-{{- fail "envoyRedis.replica.replicaCount is a value of the Bitnami Redis chart, which the official Valkey chart replaced. Rewrite the envoyRedis values: see https://formbricks.com/docs/self-hosting/upgrade/versions/envoy-valkey" -}}
+{{- if $legacyKeys -}}
+{{- fail (printf "envoyRedis.%s is a value of the Bitnami Redis chart, which the official Valkey chart replaced. %s" (first $legacyKeys) $upgradeGuide) -}}
 {{- end -}}
-{{- if and .Values.envoy.controller.enabled (eq $configuredRedisUrl (printf "%s-master:6379" .Values.envoyRedis.fullnameOverride)) -}}
-{{- fail (printf "envoy.config.envoyGateway.rateLimit.backend.redis.url points at %s-master, the Bitnami Redis chart's Service. The bundled Valkey listens at %s:6379, or at %s-haproxy:6379 with failover" .Values.envoyRedis.fullnameOverride .Values.envoyRedis.fullnameOverride .Values.envoyRedis.fullnameOverride) -}}
+{{- if contains "bitnami" (toString .Values.envoyRedis.image.repository) -}}
+{{- fail (printf "envoyRedis.image.repository is %s, a Redis image for the Bitnami chart; the bundled backend now runs valkey/valkey. %s" .Values.envoyRedis.image.repository $upgradeGuide) -}}
+{{- end -}}
+{{- if .Values.envoy.controller.enabled -}}
+{{- /* The Service the URL names: its host up to the first dot, so `name.namespace.svc` forms are judged too. */ -}}
+{{- $name := .Values.envoyRedis.fullnameOverride -}}
+{{- $redisService := $configuredRedisUrl | splitList ":" | first | splitList "." | first -}}
+{{- if eq $redisService (printf "%s-master" $name) -}}
+{{- fail (printf "envoy.config.envoyGateway.rateLimit.backend.redis.url points at %s-master, the Bitnami Redis chart's Service. The bundled Valkey listens at %s:6379, or at %s-haproxy:6379 with failover" $name $name $name) -}}
 {{- end -}}
 {{- /* With Sentinel the plain Service reaches every node, replicas included, and a replica refuses writes. */ -}}
-{{- if and .Values.envoy.controller.enabled .Values.envoyRedis.sentinel.enabled (eq $configuredRedisUrl $defaultRedisUrl) -}}
-{{- fail (printf "envoyRedis.sentinel.enabled requires envoy.config.envoyGateway.rateLimit.backend.redis.url to follow the current master: enable envoyRedis.haproxy and use %s-haproxy:6379" .Values.envoyRedis.fullnameOverride) -}}
+{{- if and .Values.envoyRedis.sentinel.enabled (eq $redisService $name) -}}
+{{- fail (printf "envoyRedis.sentinel.enabled requires envoy.config.envoyGateway.rateLimit.backend.redis.url to follow the current master: enable envoyRedis.haproxy and use %s-haproxy:6379" $name) -}}
+{{- end -}}
+{{- if and (not .Values.envoyRedis.haproxy.enabled) (eq $redisService (printf "%s-haproxy" $name)) -}}
+{{- fail (printf "envoy.config.envoyGateway.rateLimit.backend.redis.url points at %s-haproxy, which exists only with envoyRedis.haproxy.enabled=true" $name) -}}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 

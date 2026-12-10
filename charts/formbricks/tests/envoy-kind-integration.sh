@@ -266,10 +266,28 @@ check_envoy() {
     fi
     sleep 2
   done
+  # The token callback allows 10 POSTs an hour per client address. Envoy answers 429 only when its
+  # rate-limit service can count in the backend: with the backend away it lets every request through.
+  local limited=false status
+  if [[ "$success" == true ]]; then
+    for attempt in {1..15}; do
+      status="$(curl --silent --output /dev/null --max-time 10 --write-out '%{http_code}' \
+        --request POST "http://127.0.0.1:${local_port}/api/auth/callback/token" || true)"
+      if [[ "$status" == 429 ]]; then
+        limited=true
+        break
+      fi
+    done
+  fi
   stop_port_forward
   if [[ "$success" != true ]]; then
     cat "${temp_dir}/port-forward.log" >&2
     echo 'No successful /health response through the Envoy proxy' >&2
+    return 1
+  fi
+  if [[ "$limited" != true ]]; then
+    printf 'Envoy never rate limited the token callback (last status %s): is the rate-limit backend reachable?\n' \
+      "$status" >&2
     return 1
   fi
 }

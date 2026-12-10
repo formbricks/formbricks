@@ -147,7 +147,8 @@ test "$(rate_limit_env --set envoy.enabled=true --set envoy.formbricks.policies.
 helm template qa "${chart_dir}" "${common_args[@]}" > "${render_dir}/envoy-redis.yaml"
 grep -q 'url: formbricks-envoy-redis:6379' "${render_dir}/envoy-redis.yaml"
 grep -A3 '^kind: Deployment$' "${render_dir}/envoy-redis.yaml" | grep -q '^  name: formbricks-envoy-redis$'
-grep -q 'image: docker.io/valkey/valkey:' "${render_dir}/envoy-redis.yaml"
+grep -Eq 'image: docker.io/valkey/valkey:[0-9.]+@sha256:[0-9a-f]{64}$' "${render_dir}/envoy-redis.yaml"
+grep -q 'maxmemory 192mb' "${render_dir}/envoy-redis.yaml"
 if grep -qi 'bitnami.*redis' "${render_dir}/envoy-redis.yaml"; then
   echo "The bundled Envoy backend must not render Bitnami Redis images" >&2
   exit 1
@@ -167,6 +168,7 @@ helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_failover[@]}"
   > "${render_dir}/envoy-redis-failover.yaml"
 grep -A3 '^kind: StatefulSet$' "${render_dir}/envoy-redis-failover.yaml" | grep -q '^  name: formbricks-envoy-redis-sentinel$'
 grep -A3 '^kind: Service$' "${render_dir}/envoy-redis-failover.yaml" | grep -q '^  name: formbricks-envoy-redis-haproxy$'
+grep -Eq 'image: docker.io/haproxy:[0-9a-z.-]+@sha256:[0-9a-f]{64}$' "${render_dir}/envoy-redis-failover.yaml"
 
 # Values that would be dropped in silence, or leave Envoy dialling a Service that is gone, fail the render.
 expect_render_failure() {
@@ -182,11 +184,31 @@ expect_render_failure 'envoyRedis.master is a value of the Bitnami Redis chart' 
   --set envoyRedis.master.persistence.size=10Gi
 expect_render_failure 'envoyRedis.architecture is a value of the Bitnami Redis chart' \
   --set envoyRedis.architecture=replication
+expect_render_failure 'envoyRedis.tls.authClients is a value of the Bitnami Redis chart' \
+  --set envoyRedis.tls.authClients=true
 expect_render_failure 'envoyRedis.replica.replicaCount is a value of the Bitnami Redis chart' \
   --set envoyRedis.replica.replicaCount=2
 expect_render_failure "points at formbricks-envoy-redis-master, the Bitnami Redis chart's Service" \
   --set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis-master:6379
+expect_render_failure "points at formbricks-envoy-redis-master, the Bitnami Redis chart's Service" \
+  --set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis-master.qa.svc.cluster.local:6379
+expect_render_failure 'envoyRedis.image.digest is a value of the Bitnami Redis chart' \
+  --set envoyRedis.image.digest=sha256:0000
+expect_render_failure 'envoyRedis.sentinel.image is a value of the Bitnami Redis chart' \
+  --set envoyRedis.sentinel.image.registry=mirror.example.com
+expect_render_failure 'envoyRedis.global.security is a value of the Bitnami Redis chart' \
+  --set envoyRedis.global.security.allowInsecureImages=true
+expect_render_failure 'envoyRedis.image.repository is bitnamilegacy/redis' \
+  --set envoyRedis.image.repository=bitnamilegacy/redis
 expect_render_failure 'envoyRedis.sentinel.enabled requires' "${envoy_redis_failover[@]}"
+expect_render_failure 'envoyRedis.sentinel.enabled requires' "${envoy_redis_failover[@]}" \
+  --set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis.qa.svc:6379
+expect_render_failure 'which exists only with envoyRedis.haproxy.enabled=true' \
+  --set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis-haproxy:6379
+
+# None of this may reach a release that leaves the bundled backend off.
+helm template qa "${chart_dir}" --set formbricks.webappUrl=https://qa.example.com \
+  --set envoyRedis.architecture=replication --set envoyRedis.master.persistence.size=10Gi >/dev/null
 expect_render_failure 'When overriding envoyRedis.fullnameOverride' --set envoyRedis.fullnameOverride=other
 
 echo "Envoy Gateway Helm validation passed"

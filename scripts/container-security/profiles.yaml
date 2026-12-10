@@ -22,9 +22,11 @@ envoy:
         backend:
           redis:
             url: formbricks-envoy-redis-haproxy:6379
-# Failover adds the HAProxy image; Sentinel reuses Valkey's.
+# Failover adds the HAProxy image and metrics the exporter; Sentinel reuses Valkey's.
 envoyRedis:
   enabled: true
+  metrics:
+    enabled: true
   replica:
     enabled: true
   sentinel:

@@ -40,7 +40,7 @@ Gateway CRDs. The optional safe-upgrade policy remains disabled by default becau
 | Platform | Platform | Shared platform controller | [Shared controller](examples/envoy/shared-controller.yaml) |
 
 All examples enable Formbricks rate-limit policies. Bundled-controller examples use a dedicated external
-Redis/Valkey backend because chart 6.1.0's bundled Envoy Redis images are unavailable upstream. Replace
+Redis/Valkey backend; `envoyRedis.enabled=true` installs a bundled Valkey instead. Replace
 `redis.example.internal:6379` with your backend and set `maxmemory-policy noeviction`. A shared controller
 must supply a compatible Redis backend itself. Configure the public ingress or load balancer to send traffic
 to the Envoy proxy before exposing the app. The shared controller's `controllerName` must own the named
