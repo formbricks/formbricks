@@ -395,11 +395,12 @@ export const buildTranslationsPreview = ({
     translationChanges,
     defaultMatches ? issues : collapseDefaultLanguageIssues(issues)
   );
+  // Source edits are checked only once the user ticks them: until then Apply leaves the source text alone.
   validateDuplicateLabels(
     localSurvey,
     finalised.finalLanguages,
     translationChanges,
-    sourceChanges,
+    includeSource ? sourceChanges : [],
     finalised.issues
   );
 

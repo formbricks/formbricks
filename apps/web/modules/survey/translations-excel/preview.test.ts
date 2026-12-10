@@ -260,12 +260,11 @@ describe("buildTranslationsPreview", () => {
   });
 
   test("warns when updating the source text would make two options identical", () => {
-    const preview = previewOf(
-      readOf([
-        row("survey > elements[single] > choices[yes] > label", { en: { raw: "Yes" } }),
-        row("survey > elements[single] > choices[no] > label", { en: { raw: "Yes" } }),
-      ])
-    );
+    const read = readOf([
+      row("survey > elements[single] > choices[yes] > label", { en: { raw: "Yes" } }),
+      row("survey > elements[single] > choices[no] > label", { en: { raw: "Yes" } }),
+    ]);
+    const preview = previewOf(read, { includeSource: true });
 
     expect(preview.sourceChanges).toHaveLength(1);
     expect(preview.issues).toContainEqual(
@@ -275,6 +274,18 @@ describe("buildTranslationsPreview", () => {
         params: expect.objectContaining({ elementId: "single", source: 1 }),
       })
     );
+  });
+
+  test("does not warn about a source duplicate while the source update is unticked", () => {
+    const read = readOf([
+      row("survey > elements[single] > choices[yes] > label", { en: { raw: "Yes" } }),
+      row("survey > elements[single] > choices[no] > label", { en: { raw: "Yes" } }),
+    ]);
+    const preview = previewOf(read, { includeSource: false });
+
+    // The source edit is still offered; only the note about what it would do waits for the tick.
+    expect(preview.sourceChanges).toHaveLength(1);
+    expect(preview.issues).not.toContainEqual(expect.objectContaining({ code: "duplicate_labels" }));
   });
 
   test("reports a duplicate option label before the user applies it", () => {
