@@ -707,6 +707,25 @@ describe("recall utility functions", () => {
   });
 
   describe("parseRecallInfo", () => {
+    // ENG-7933: an answer is data, inserted as typed and never read as a token. Before the fix an answer
+    // that recalled its own question was substituted forever. The case that fails fast comes first: a
+    // regression of the others hangs instead of failing.
+    test.each([
+      [
+        "recalls another answer",
+        { q1: "#recall:q2/fallback:#", q2: "secret" },
+        "Thanks #recall:q2/fallback:#!",
+      ],
+      ["recalls its own question", { q1: "#recall:q1/fallback:#" }, "Thanks #recall:q1/fallback:#!"],
+      [
+        "holds the same token twice",
+        { q1: "#recall:q1/fallback:##recall:q1/fallback:#" },
+        "Thanks #recall:q1/fallback:##recall:q1/fallback:#!",
+      ],
+    ])("inserts an answer that %s as typed", (_label, responseData, expected) => {
+      expect(parseRecallInfo("Thanks #recall:q1/fallback:there#!", responseData)).toBe(expected);
+    });
+
     test("replaces recall info with response data", () => {
       const text = "Your answer was #recall:q1/fallback:not-provided#";
       const responseData: TResponseData = {
