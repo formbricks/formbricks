@@ -37,6 +37,9 @@ import { KitLogoField } from "./kit-logo-field";
 import { StylePanel, Swatch } from "./style-panel";
 import { useContrastMessages } from "./use-contrast-messages";
 
+/** The Select value of "System font": no font is stored for it, and a Select item needs a value. */
+const SYSTEM_FONT_OPTION = "system";
+
 /** The footer editor's toolbar: bold, italic and links only (no lists, headings, underline or recall). */
 const FOOTER_EXCLUDED_TOOLBAR_ITEMS = [
   "blockType",
@@ -90,8 +93,8 @@ export const EmailTab = ({
   const idPrefix = useId();
   const footerLabelId = `${idPrefix}-footer`;
   const fontLabelId = `${idPrefix}-font`;
-  const fontName = (font: TBrandKitEmailFont): string =>
-    font === "system" ? t("workspace.settings.brand_kits.editor.email_font_system") : EMAIL_FONT_NAMES[font];
+  const fontName = (font: TBrandKitEmailFont | null): string =>
+    font === null ? t("workspace.settings.brand_kits.editor.email_font_system") : EMAIL_FONT_NAMES[font];
   const fromSurveyStyle = t("workspace.settings.brand_kits.editor.email_from_survey_style");
   const useSurveyStyle = t("workspace.settings.brand_kits.editor.email_use_survey_style");
   // The footer editor loads its text once; a reset remounts it empty.
@@ -191,25 +194,27 @@ export const EmailTab = ({
             {t("workspace.settings.brand_kits.editor.email_font_description")}
           </p>
           <Select
-            value={email.font ?? "system"}
-            onValueChange={(font) => set("font", font === "system" ? null : (font as TBrandKitEmailFont))}>
+            value={email.font ?? SYSTEM_FONT_OPTION}
+            onValueChange={(font) =>
+              set("font", font === SYSTEM_FONT_OPTION ? null : (font as TBrandKitEmailFont))
+            }>
             <SelectTrigger
               aria-labelledby={fontLabelId}
               aria-describedby={`${fontLabelId}-description`}
               className="bg-white">
               {/* The closed field shows the font's name only, without the list's "Default" label. */}
-              <SelectValue>{fontName(email.font ?? "system")}</SelectValue>
+              <SelectValue>{fontName(email.font)}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               {/* The reader's own font, set apart from the named fonts as the default. */}
-              <SelectItem value="system">
+              <SelectItem value={SYSTEM_FONT_OPTION}>
                 <span className="flex items-center gap-2">
-                  {fontName("system")}
+                  {fontName(null)}
                   <span className="text-xs text-slate-500">{t("common.default")}</span>
                 </span>
               </SelectItem>
               <SelectSeparator />
-              {BRAND_KIT_EMAIL_FONTS.filter((font) => font !== "system").map((font) => (
+              {BRAND_KIT_EMAIL_FONTS.map((font) => (
                 <SelectItem key={font} value={font}>
                   <span style={{ fontFamily: getEmailFontStack(font) }}>{fontName(font)}</span>
                 </SelectItem>

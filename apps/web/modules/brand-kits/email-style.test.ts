@@ -84,10 +84,6 @@ describe("getEmailFooterVisibleLength", () => {
 describe("getEmailFontStack", () => {
   // Email-safe fonts only: a mail client doesn't load web fonts, so each stack ends in its generic family.
   test.each([
-    [
-      "system",
-      "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji'",
-    ],
     ["arial", "Arial, Helvetica, sans-serif"],
     ["helvetica", "Helvetica, Arial, sans-serif"],
     ["verdana", "Verdana, Geneva, sans-serif"],
@@ -101,12 +97,15 @@ describe("getEmailFontStack", () => {
   });
 
   test("names every font the kit can store", () => {
-    expect(BRAND_KIT_EMAIL_FONTS).toHaveLength(9);
+    expect(BRAND_KIT_EMAIL_FONTS).toHaveLength(8);
   });
 
-  test("no font chosen is the system font", () => {
-    expect(getEmailFontStack(null)).toBe(getEmailFontStack("system"));
-    expect(getEmailFontStack(undefined)).toBe(getEmailFontStack("system"));
+  test("no font chosen, or a value that is not a font key, is the system font", () => {
+    const systemStack =
+      "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji'";
+    expect(getEmailFontStack(null)).toBe(systemStack);
+    expect(getEmailFontStack(undefined)).toBe(systemStack);
+    expect(getEmailFontStack("system")).toBe(systemStack);
   });
 });
 
@@ -114,6 +113,8 @@ describe("toBrandKitEmail font", () => {
   test("keeps a known font key and drops anything else, CSS included", () => {
     expect(toBrandKitEmail({ font: "georgia" }).font).toBe("georgia");
     expect(toBrandKitEmail({ font: "Comic Sans MS" }).font).toBeNull();
+    // No font is the system font, so it has no key of its own.
+    expect(toBrandKitEmail({ font: "system" }).font).toBeNull();
     expect(toBrandKitEmail({ font: "x; } body { display: none" }).font).toBeNull();
   });
 });
