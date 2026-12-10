@@ -51,6 +51,13 @@ const SECTION_OF: Partial<Record<string, "headlines" | "inputs" | "buttons" | "o
 
 const getSectionOf = (key: string | null) => (key ? SECTION_OF[key] : undefined);
 
+/**
+ * A styling panel's field grid. Each field fills its cell as a column and its description takes the spare
+ * height, so a row's titles line up at the top and its inputs at the bottom when a description wraps.
+ */
+// `:not(.hidden)` keeps a hidden placeholder hidden instead of turning it into an empty cell.
+const STYLING_FIELD_GRID = "grid gap-4 [&>*:not(.hidden)]:flex [&>*]:flex-col [&>*>p:nth-child(2)]:flex-1";
+
 export const FormStylingSettings = ({
   open,
   isSettingsPage = false,
@@ -170,7 +177,7 @@ export const FormStylingSettings = ({
             title={t("workspace.look.advanced_styling_section_headlines")}
             open={headlinesOpen}
             setOpen={setHeadlinesOpen}>
-            <div className={cn("grid items-end gap-4", fieldGridCols)}>
+            <div className={cn(STYLING_FIELD_GRID, fieldGridCols)}>
               <ColorField
                 form={form}
                 name="elementHeadlineColor.light"
@@ -248,7 +255,7 @@ export const FormStylingSettings = ({
             title={t("workspace.look.advanced_styling_section_inputs")}
             open={inputsOpen}
             setOpen={setInputsOpen}>
-            <div className={cn("grid items-end gap-4", fieldGridCols)}>
+            <div className={cn(STYLING_FIELD_GRID, fieldGridCols)}>
               <ColorField
                 form={form}
                 name="inputBgColor.light"
@@ -311,6 +318,8 @@ export const FormStylingSettings = ({
                 name="inputShadow"
                 label={t("workspace.look.advanced_styling_field_shadow")}
                 description={t("workspace.look.advanced_styling_field_input_shadow_description")}
+                // A shadow value (`0 1px 2px 0 rgb(0 0 0 / 0.05)`) doesn't fit one column.
+                className="col-span-2"
               />
             </div>
           </StylingSection>
@@ -320,7 +329,7 @@ export const FormStylingSettings = ({
             title={t("workspace.look.advanced_styling_section_buttons")}
             open={buttonsOpen}
             setOpen={setButtonsOpen}>
-            <div className={cn("grid items-end gap-4", fieldGridCols)}>
+            <div className={cn(STYLING_FIELD_GRID, fieldGridCols)}>
               <ColorField
                 form={form}
                 name="buttonBgColor.light"
@@ -380,7 +389,7 @@ export const FormStylingSettings = ({
             title={t("workspace.look.advanced_styling_section_options")}
             open={optionsOpen}
             setOpen={setOptionsOpen}>
-            <div className={cn("grid items-end gap-4", fieldGridCols)}>
+            <div className={cn(STYLING_FIELD_GRID, fieldGridCols)}>
               <ColorField
                 form={form}
                 name="optionBgColor.light"
