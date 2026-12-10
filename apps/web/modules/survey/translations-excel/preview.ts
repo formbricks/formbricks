@@ -352,7 +352,10 @@ export const buildTranslationsPreview = ({
   workspaceLanguages: readonly Language[];
   canManageWorkspace: boolean;
   fallbackDefault: string;
-  /** Whether the preview's source edits are approved: a translation's recalls are checked against them. */
+  /**
+   * Whether the preview's source edits are approved: a translation's recalls are checked against them, and
+   * only approved edits are checked for duplicate option labels.
+   */
   includeSource: boolean;
   /** The option texts the editor unlocked on a published survey (ADR 0069). */
   unlockedOptionTexts?: readonly TUnlockedOptionText[];
