@@ -14,15 +14,16 @@ import {
 } from "lexical";
 import { describe, expect, test } from "vitest";
 import { ButtonLinkNode } from "../components/button-link-node";
+import { $createRecallNode, RecallNode } from "../components/recall-node";
 import { $setSelectedLinksShownAsButton } from "./button-link";
 import { toEditorOutputHtml } from "./exported-html";
-import { $getSelectedLinkText, $setSelectedLinkText } from "./link-text";
+import { $canEditSelectedLinkText, $getSelectedLinkText, $setSelectedLinkText } from "./link-text";
 import { $generateRootNodesFromHtml } from "./root-nodes";
 
 const createEditorWith = (html: string): LexicalEditor => {
   const editor = createEditor({
     namespace: "test",
-    nodes: [ParagraphNode, TextNode, LinkNode, ButtonLinkNode],
+    nodes: [ParagraphNode, TextNode, LinkNode, ButtonLinkNode, RecallNode],
     onError: (error) => {
       throw error;
     },
@@ -157,5 +158,66 @@ describe("$setSelectedLinkText: the popover saves the Text field", () => {
     editor.update(() => $setSelectedLinkText("Both"), { discrete: true });
 
     expect(editor.getEditorState().read(() => $getRoot().getTextContent())).toBe("One and Two");
+  });
+});
+
+describe("a link whose text holds an @ recall chip (a Variable)", () => {
+  const CHIP = {
+    recallItem: { id: "customer.name", label: "customer.name", type: "variable" },
+    fallbackValue: "",
+  };
+
+  /** "Hi <a>Welcome, [chip]</a>" with the caret in the link's text, as a click or the toolbar leaves it. */
+  const editorWithChipInLink = () => {
+    const editor = createEditorWith('<p>Hi <a data-button href="https://a.example.com">Welcome, </a></p>');
+    editor.update(
+      () => {
+        const link = $getRoot().getAllTextNodes()[1].getParentOrThrow();
+        link.append($createRecallNode(CHIP as never));
+      },
+      { discrete: true }
+    );
+    select(editor, [1, 0], [1, 3]);
+    return editor;
+  };
+
+  test("is not offered for text editing, so its chip can't be lost", () => {
+    const editor = editorWithChipInLink();
+
+    expect(editor.getEditorState().read($canEditSelectedLinkText)).toBe(false);
+  });
+
+  test("keeps its chip and text if a text is saved anyway", () => {
+    const editor = editorWithChipInLink();
+    const before = editor.getEditorState().read(() => $getRoot().getTextContent());
+
+    editor.update(() => $setSelectedLinkText("Welcome"), { discrete: true });
+
+    expect(editor.getEditorState().read(() => $getRoot().getTextContent())).toBe(before);
+    expect(before).toContain("#recall:customer.name/fallback:#");
+  });
+
+  test("a new link made from a selection holding a chip is not offered either", () => {
+    const editor = createEditorWith("<p>Dear </p>");
+    editor.update(
+      () => {
+        const paragraph = $getRoot().getFirstChildOrThrow<ParagraphNode>();
+        paragraph.append($createRecallNode(CHIP as never));
+        paragraph.select(0, paragraph.getChildrenSize());
+      },
+      { discrete: true }
+    );
+
+    expect(editor.getEditorState().read($canEditSelectedLinkText)).toBe(false);
+  });
+
+  test("plain links and plain selections are offered", () => {
+    const link = createEditorWith('<p><a href="https://a.example.com">Start</a></p>');
+    select(link, [0, 1], [0, 1]);
+    const plain = createEditorWith("<p>Read the guide</p>");
+    select(plain, [0, 0], [0, 4]);
+
+    expect(link.getEditorState().read($canEditSelectedLinkText)).toBe(true);
+    expect(plain.getEditorState().read($canEditSelectedLinkText)).toBe(true);
   });
 });

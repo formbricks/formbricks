@@ -21,7 +21,7 @@ import { Switch } from "@/modules/ui/components/switch";
 import { focusOnOpen } from "@/modules/ui/lib/focus-on-open";
 import { $isSelectionInButtonLink, $setSelectedLinksShownAsButton } from "../lib/button-link";
 import { $insertLinkAtCursor } from "../lib/insert-link";
-import { $getSelectedLinkText, $setSelectedLinkText } from "../lib/link-text";
+import { $canEditSelectedLinkText, $getSelectedLinkText, $setSelectedLinkText } from "../lib/link-text";
 import { isMailtoUrl, isValidEditorLinkUrl } from "../lib/link-url";
 import type { TEditorLinkTargets } from "./editor";
 
@@ -57,11 +57,12 @@ interface LinkEditorProps {
 
 /**
  * The URL of the link the selection is in, or null when it is in none, whether it is a button, and the text
- * the "Text" field opens on: that link's label, or the selected text a new link is made of.
+ * the "Text" field opens on: that link's label, or the selected text a new link is made of; null when that
+ * text holds an @ recall chip, which the field cannot show or keep.
  */
 const readSelectedLinkUrl = (
   editor: LexicalEditor
-): { url: string | null; hasSelectedText: boolean; isButton: boolean; text: string } =>
+): { url: string | null; hasSelectedText: boolean; isButton: boolean; text: string | null } =>
   editor.getEditorState().read(() => {
     const selection = $getSelection();
     if (!$isRangeSelection(selection))
@@ -75,7 +76,7 @@ const readSelectedLinkUrl = (
       url,
       hasSelectedText: !selection.isCollapsed(),
       isButton: $isSelectionInButtonLink(),
-      text: $getSelectedLinkText(),
+      text: $canEditSelectedLinkText() ? $getSelectedLinkText() : null,
     };
   });
 
@@ -193,9 +194,11 @@ const LinkEditorContent = ({
   // With link targets: which one ("Links to").
   const [target, setTarget] = useState(WEB_ADDRESS);
   // The link's text: the selected link's label or the selected text, edited; a new link's when nothing was
-  // selected (`needsText`). `initialText` tells whether it was edited.
+  // selected (`needsText`). `initialText` tells whether it was edited. A text holding an @ recall chip is
+  // not offered (`canEditText`): the field would drop the chip.
   const [linkText, setLinkText] = useState("");
   const [initialText, setInitialText] = useState("");
+  const [canEditText, setCanEditText] = useState(true);
   const [needsText, setNeedsText] = useState(false);
   const [isButton, setIsButton] = useState(false);
   const { t } = useTranslation();
@@ -208,8 +211,9 @@ const LinkEditorContent = ({
       setTarget(initialTarget);
       setLinkUrl(initialTarget === WEB_ADDRESS && selected.url ? selected.url : "https://");
       setNeedsText(selected.url === null && !selected.hasSelectedText);
-      setLinkText(selected.text);
-      setInitialText(selected.text.trim());
+      setCanEditText(selected.text !== null);
+      setLinkText(selected.text ?? "");
+      setInitialText(selected.text?.trim() ?? "");
       setIsButton(selected.isButton);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- read once per opening; the targets are fixed while it is open
@@ -221,7 +225,7 @@ const LinkEditorContent = ({
   // A new link's text when nothing was selected; else the selected link's new label, when it was edited.
   const linkTextChange = {
     text: needsText ? trimmedText : null,
-    editedText: !needsText && trimmedText !== initialText ? trimmedText : null,
+    editedText: canEditText && !needsText && trimmedText !== initialText ? trimmedText : null,
   };
   // Only an editor that offers buttons changes a link's kind.
   const asButton = allowLinkButtons ? isButton : undefined;
@@ -242,7 +246,7 @@ const LinkEditorContent = ({
 
   const handleSubmit = () => {
     // A link needs text to click: an empty one is refused at the field, as an empty web address is.
-    if (trimmedText === "") {
+    if (canEditText && trimmedText === "") {
       textInputRef.current?.setCustomValidity(t("common.required"));
       textInputRef.current?.reportValidity();
       return;
@@ -307,8 +311,9 @@ const LinkEditorContent = ({
 
   const hasNoTarget = targetOptions.length === 0 && !isWebAddressAllowed;
 
-  // The link's text, above where it goes. It takes focus on opening only for a new link to a target.
-  const textField = (
+  // The link's text, above where it goes. It takes focus on opening only for a new link to a target. Hidden
+  // for a text holding an @ recall chip, which is edited in the body (a disabled field couldn't show the chip).
+  const textField = canEditText && (
     <div className="flex flex-col gap-1">
       <Label htmlFor="editor-link-text">{t("common.text")}</Label>
       <Input
