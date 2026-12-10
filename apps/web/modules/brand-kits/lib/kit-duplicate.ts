@@ -78,13 +78,24 @@ export const duplicateBrandKit = async ({
 
   try {
     await prisma.$transaction(async (tx) => {
-      // The workspaces the copy links to first, in id order: a workspace delete locks them (FOR UPDATE)
-      // before deleting a kit it orphans, so taking them before the kit keeps one order. Key share only:
-      // a kit delete that moves workspace defaults updates these rows and must not wait for this copy.
-      const workspaceIds = source.workspaces.map(({ workspaceId }) => workspaceId);
+      // Workspaces first, in id order, as a workspace delete locks them (FOR UPDATE) before it deletes the
+      // kits it orphans and retains the files kits still show: those the copy links to, and those whose
+      // storage folder (its id, or the environment id it was migrated from) holds a shared image, so the
+      // retained files read below can't change under the copy. Key share only: a kit delete that moves
+      // workspace defaults updates these rows and must not wait for this copy.
+      const linkedIds = source.workspaces.map(({ workspaceId }) => workspaceId);
+      const sharedStorageIds = [...new Set(sharedKeys.map((key) => key.slice(0, key.indexOf("/"))))];
+      const workspaceIds = [...new Set([...linkedIds, ...sharedStorageIds])];
       if (workspaceIds.length > 0) {
+        const legacyMatch =
+          sharedStorageIds.length > 0
+            ? Prisma.sql`OR "legacyEnvironmentId" IN (${Prisma.join(sharedStorageIds)})`
+            : Prisma.empty;
         await tx.$queryRaw`
-          SELECT "id" FROM "Workspace" WHERE "id" IN (${Prisma.join(workspaceIds)}) ORDER BY "id" FOR KEY SHARE
+          SELECT "id" FROM "Workspace"
+          WHERE "organizationId" = ${organizationId} AND ("id" IN (${Prisma.join(workspaceIds)}) ${legacyMatch})
+          ORDER BY "id"
+          FOR KEY SHARE
         `;
       }
       // Then the source, share-locked: a kit delete locks the kit before anything else, so it waits for

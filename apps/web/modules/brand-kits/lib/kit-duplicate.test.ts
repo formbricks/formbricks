@@ -150,6 +150,34 @@ describe("duplicateBrandKit", () => {
     expect(deleteFilesByPrefix).toHaveBeenCalledWith(`${COPY}/`);
   });
 
+  test("locks the workspaces whose storage holds its shared images, also with no workspace links", async () => {
+    // Available everywhere, so linked to no workspace, but its email logo lives under another workspace's
+    // folder: a delete of that workspace retains the file for the kits showing it, so the copy must not
+    // slip between that delete reading the kits and committing.
+    const OTHER_WS = "clws222222222222222222222";
+    prisma.brandKit.findFirst.mockResolvedValue({
+      ...source,
+      logo: null,
+      availability: "all",
+      workspaces: [],
+      email: { logo: { type: "custom", url: `/storage/${OTHER_WS}/public/email-logo.png` } },
+    } as never);
+
+    await duplicateBrandKit({ organizationId: ORG, brandKitId: KIT, isMultipleKitsAllowed: true });
+
+    const [strings, ...values] = tx.$queryRaw.mock.calls[0] as [TemplateStringsArray, ...unknown[]];
+    // The query text with its nested fragments (the legacy-folder match is one); a fragment's text and
+    // values are getters, which JSON leaves out.
+    const toText = (value: unknown): string =>
+      typeof value === "object" && value !== null && "sql" in value && "values" in value
+        ? `${String(value.sql)} ${JSON.stringify(value.values)}`
+        : JSON.stringify(value);
+    const sql = [strings.join("?"), ...values.map(toText)].join(" ");
+    expect(sql).toContain('FROM "Workspace"');
+    expect(sql).toContain('"legacyEnvironmentId"');
+    expect(sql).toContain(OTHER_WS);
+  });
+
   test("fails without copying anything when the kit is not the organization's", async () => {
     prisma.brandKit.findFirst.mockResolvedValue(null);
     await expect(
