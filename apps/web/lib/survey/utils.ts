@@ -11,7 +11,10 @@ import {
   TSurveyElementTypeEnum,
   TSurveyPictureChoice,
 } from "@formbricks/types/surveys/elements";
-import { TSurvey, TSurveyQuestionTypeEnum } from "@formbricks/types/surveys/types";
+import {
+  TSurvey,
+  TSurveyQuestionTypeEnum /* NOSONAR(typescript:S1874) */,
+} from "@formbricks/types/surveys/types";
 import { withInlinedEmbeddedFields } from "@/lib/embedded-data/survey-fields";
 import { isValidVideoUrl } from "@/lib/utils/video-upload";
 import { isValidImageFile } from "@/modules/storage/utils";
@@ -80,7 +83,9 @@ export const checkForInvalidImagesInQuestions = (questions: TSurvey["questions"]
       );
     }
 
-    if (question.type === TSurveyQuestionTypeEnum.PictureSelection) {
+    // A legacy v1 question's type is the deprecated question enum, not the element enum.
+    const isPictureSelection = question.type === TSurveyQuestionTypeEnum.PictureSelection; // NOSONAR(typescript:S1874)
+    if (isPictureSelection) {
       if (!Array.isArray(question.choices)) {
         throw new InvalidInputError(`Choices missing for question ${String(qIndex + 1)}`);
       }
