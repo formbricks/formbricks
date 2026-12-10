@@ -225,7 +225,9 @@ export const lockSegmentForFilterEdit = async (
 ): Promise<void> => {
   await lockSegmentNestingInDirectory(tx, scopeId, filters);
   await tx.$queryRaw`SELECT "id" FROM "Segment" WHERE "id" = ${segmentId} FOR UPDATE`;
-  const nested = [...collectReferencedSegmentIds(filters)].filter((id) => id !== segmentId).sort();
+  // The array only selects the rows; the statement's own `ORDER BY "id"` is what takes the locks in one
+  // order for every writer, so its order here is irrelevant.
+  const nested = [...collectReferencedSegmentIds(filters)].filter((id) => id !== segmentId);
   if (nested.length > 0) {
     await tx.$queryRaw`
       SELECT "id" FROM "Segment" WHERE "id" = ANY(${nested}::TEXT[]) ORDER BY "id" FOR KEY SHARE`;
