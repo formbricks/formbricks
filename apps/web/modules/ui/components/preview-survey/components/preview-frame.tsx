@@ -26,15 +26,15 @@ interface PreviewWindowBarProps {
 }
 
 export const PreviewWindowBar = ({ title, leading, children }: Readonly<PreviewWindowBarProps>) => (
-  <div className="@container flex h-8 w-full items-center rounded-t-lg bg-slate-100">
+  <div className="flex h-8 w-full items-center rounded-t-lg bg-slate-100">
     {leading ? <div className="ml-1 flex shrink-0 items-center">{leading}</div> : null}
     <div
       className={cn(
         "flex w-full min-w-0 items-center justify-between gap-x-2 font-mono text-sm text-slate-400",
         leading ? "ml-1" : "ml-3"
       )}>
-      {/* A narrow bar drops the title rather than crowding it against the controls. */}
-      {title && <p className="hidden min-w-0 truncate text-slate-600 @min-[26rem]:block">{title}</p>}
+      {/* A narrow bar truncates the title rather than dropping it, so the frame always says what it is. */}
+      {title && <p className="min-w-0 truncate text-slate-600">{title}</p>}
       <div className="ml-auto flex shrink-0 items-center">{children}</div>
     </div>
   </div>
