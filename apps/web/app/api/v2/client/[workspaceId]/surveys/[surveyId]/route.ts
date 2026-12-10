@@ -14,7 +14,7 @@ export { OPTIONS } from "@/app/api/v1/client/[workspaceId]/environment/route";
 
 /**
  * One live app survey, which SDK Core fetches when it decides to show it from the Targeting list
- * (ADR 0073). The survey object is the one `/environment` carries for it (plus its kit's CSS, see
+ * (ADR 0096). The survey object is the one `/environment` carries for it (plus its kit's CSS, see
  * `getAppSurveyData`), so the shell and the renderer get what they get today. It opens nothing new: `/environment` already serves its newest app surveys
  * in full to anyone with the workspace id.
  */

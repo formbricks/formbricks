@@ -20,7 +20,7 @@ import {
 import type { TWorkspaceStateSettings, TWorkspaceStateSurvey } from "@/types/config";
 
 /*
- * ENG-7905, ADR 0073: SDK Core decides from the Targeting list and fetches a survey in full only when it
+ * ENG-7905, ADR 0096: SDK Core decides from the Targeting list and fetches a survey in full only when it
  * shows. The fake server here is 6.3+ unless a test leaves the Targeting list unserved (404).
  */
 

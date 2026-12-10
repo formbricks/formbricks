@@ -23,10 +23,10 @@ export const createCacheKey = {
   // Workspace-related keys
   workspace: {
     state: (workspaceId: string): CacheKey => makeCacheKey("env", workspaceId, "state"),
-    /** The Targeting list SDK Core reads (ADR 0073). Cleared wherever `state` is. */
+    /** The Targeting list SDK Core reads (ADR 0096). Cleared wherever `state` is. */
     targeting: (workspaceId: string): CacheKey => makeCacheKey("env", workspaceId, "targeting"),
     /**
-     * One app survey as SDK Core fetches it when it shows (ADR 0073), or the 404 for an id that isn't one.
+     * One app survey as SDK Core fetches it when it shows (ADR 0096), or the 404 for an id that isn't one.
      * Never cleared: it expires after 60 s, no later than the CDN copy of the response does.
      */
     appSurvey: (workspaceId: string, surveyId: string): CacheKey =>

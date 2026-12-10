@@ -134,7 +134,7 @@ export interface TWorkspaceStateSurvey {
 }
 
 /**
- * A survey as the Targeting list carries it (ADR 0073): only what SDK Core reads to decide whether it
+ * A survey as the Targeting list carries it (ADR 0096): only what SDK Core reads to decide whether it
  * shows, no content. The survey is fetched in full when it shows. On the `/environment` fallback the list
  * holds full surveys, which fit this type too.
  */
@@ -208,7 +208,7 @@ export interface TConfig {
    * read the state SDK Core targets from with `getActiveState`.
    */
   workspace: TWorkspaceState;
-  /** The Targeting list (ADR 0073), on a 6.3+ server. Its surveys have no content. */
+  /** The Targeting list (ADR 0096), on a 6.3+ server. Its surveys have no content. */
   targeting?: TWorkspaceState;
   user: TUserState;
   filteredSurveys: TTargetingSurvey[];

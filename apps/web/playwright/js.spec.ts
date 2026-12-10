@@ -242,7 +242,7 @@ for (const sdkScript of SDK_SCRIPTS) {
       });
 
       // The old JS Core reads both CSS kinds from `/environment`. The web shell reads the workspace CSS
-      // from the Targeting list and the survey CSS from the survey it fetches to show (ADR 0073).
+      // from the Targeting list and the survey CSS from the survey it fetches to show (ADR 0096).
       const isWebShell = sdkScript.path === "/js/sdk/web.umd.cjs";
       const stateResponse = page.waitForResponse((response) =>
         new RegExp(`/api/v[12]/client/[^/]+/${isWebShell ? "targeting" : "environment"}`).test(response.url())
@@ -350,7 +350,7 @@ for (const sdkScript of SDK_SCRIPTS) {
   });
 }
 
-// ADR 0073: the two endpoints SDK Core reads on a 6.3+ server, against a running server.
+// ADR 0096: the two endpoints SDK Core reads on a 6.3+ server, against a running server.
 test.describe("Client API: the Targeting list and one app survey by id (ENG-7903)", () => {
   const SDK_PAYLOAD_CACHE_CONTROL =
     "public, s-maxage=60, max-age=60, stale-while-revalidate=60, stale-if-error=60";
@@ -491,7 +491,7 @@ test.describe("Client API: the Targeting list and one app survey by id (ENG-7903
   });
 });
 
-// ADR 0073: SDK Core decides from the Targeting list (up to 250 surveys) and fetches a survey only when it
+// ADR 0096: SDK Core decides from the Targeting list (up to 250 surveys) and fetches a survey only when it
 // shows it, so a live app survey older than the 30 newest that `/environment` carries can still show. The
 // old JS Core still reads `/environment`, so only the web shell is tested here.
 test.describe("Web shell: a live app survey older than the 30 newest (ENG-7907)", () => {

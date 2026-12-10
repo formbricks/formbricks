@@ -213,7 +213,7 @@ describe("network", () => {
       type: "http.request",
       id: expect.any(String),
       method: "GET",
-      // ENG-7623 #16: the first request, for the Targeting list (ADR 0073), names the platform and SDK
+      // ENG-7623 #16: the first request, for the Targeting list (ADR 0096), names the platform and SDK
       // Core's version.
       url: expect.stringMatching(
         new RegExp(`^${APP_URL}/api/v2/client/${WORKSPACE_ID}/targeting\\?sdk=ios&core=\\d+\\.\\d+\\.\\d+$`)

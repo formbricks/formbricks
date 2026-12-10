@@ -65,7 +65,7 @@ const requestWithRetries = async (request: Parameters<typeof httpRequest>[0]): P
 /**
  * No header that makes a browser send a CORS preflight on a GET: a server older than 6.3 fails that
  * preflight for `/targeting` (no route, so a 404). The browser then hides the 404 behind a network error,
- * and SDK Core could not fall back to `/environment` (ADR 0073). So `Content-Type` goes only on a request
+ * and SDK Core could not fall back to `/environment` (ADR 0096). So `Content-Type` goes only on a request
  * with a body, and debug mode skips caches with a query parameter in place of `Cache-Control: no-cache`:
  * the browser and the CDN cache per full URL, and the server ignores parameters it doesn't read.
  */
@@ -78,7 +78,7 @@ const withCacheBypass = (url: string, isDebug: boolean): string => {
   return `${url}${separator}nocache=${Date.now().toString()}`;
 };
 
-/** The Targeting list's path (ADR 0073), without the `?sdk=&core=` query. */
+/** The Targeting list's path (ADR 0096), without the `?sdk=&core=` query. */
 export const targetingListPath = (workspaceId: string): string => `/api/v2/client/${workspaceId}/targeting`;
 
 /**
@@ -174,7 +174,7 @@ export class ApiClient {
     );
   }
 
-  /** The Targeting list (ADR 0073), with the same `?sdk=&core=` as the environment request. */
+  /** The Targeting list (ADR 0096), with the same `?sdk=&core=` as the environment request. */
   async getTargetingList(): Promise<Result<TWorkspaceState, ApiErrorResponse>> {
     return makeRequest(
       this.appUrl,

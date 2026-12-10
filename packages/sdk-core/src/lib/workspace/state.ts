@@ -19,7 +19,7 @@ let stopWorkspaceExpiryCheck: (() => void) | null = null;
 
 /**
  * Set once `/targeting` answered 404 and `/environment` then worked (a server older than 6.3, or after a
- * downgrade): from then on this run reads `/environment`, until the next start (ADR 0073). A 404 from
+ * downgrade): from then on this run reads `/environment`, until the next start (ADR 0096). A 404 from
  * both is an unknown workspace, which says nothing about the server.
  */
 let isTargetingUnavailable = false;

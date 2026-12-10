@@ -75,7 +75,7 @@ const withStyledText = (element: Record<string, unknown>): Record<string, unknow
 
 const i18n = (value: string) => ({ default: value });
 
-// The survey fields the Targeting list keeps (ADR 0073): what SDK Core decides with, no content.
+// The survey fields the Targeting list keeps (ADR 0096): what SDK Core decides with, no content.
 const TARGETING_FIELDS = [
   "id",
   "triggers",
@@ -457,7 +457,7 @@ test.describe("SDK setup under a host CSP", () => {
             },
           },
         });
-        // A 6.3+ server (ADR 0073): the old JS Core reads the environment state; the web shell reads the
+        // A 6.3+ server (ADR 0096): the old JS Core reads the environment state; the web shell reads the
         // Targeting list, then fetches the survey when it shows. `*`: the web shell adds `?sdk=&core=`.
         await page.route(`${assets.origin}/api/v1/client/${WORKSPACE_ID}/environment*`, (route) =>
           route.fulfill({ json: workspaceState([survey]) })

@@ -32,7 +32,7 @@ import { resolveRespondentCustomCss } from "@/modules/survey/link/lib/respondent
 
 /**
  * What SDK Core reads of a survey to decide whether it shows. No content: the survey itself is fetched
- * from the survey endpoint once it passes (ADR 0073). `segment.filters` is read only to work out
+ * from the survey endpoint once it passes (ADR 0096). `segment.filters` is read only to work out
  * `hasFilters` and the interaction refresh, never sent.
  */
 const targetingSurveySelect = {
