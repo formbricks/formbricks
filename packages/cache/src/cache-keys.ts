@@ -110,6 +110,25 @@ export const createCacheKey = {
       makeCacheKey("hub", directoryId, "has_feedback_records"),
   },
 
+  // PostHog (ENG-3790): a feature flag's evaluated variant, cached for a few minutes so a page render that
+  // reads it doesn't call PostHog's /flags endpoint each time. Keyed by every input of the evaluation, so a
+  // different user or group never reads another's variant.
+  posthog: {
+    featureFlag: (
+      flagKey: string,
+      distinctId: string,
+      groups?: { organizationId?: string; workspaceId?: string }
+    ): CacheKey =>
+      makeCacheKey(
+        "posthog",
+        "feature-flag",
+        flagKey,
+        distinctId,
+        ...(groups?.organizationId ? ["org", groups.organizationId] : []),
+        ...(groups?.workspaceId ? ["ws", groups.workspaceId] : [])
+      ),
+  },
+
   // Two-factor authentication (ENG-7727): one lock per user around each whole enrollment, confirmation and
   // removal, so two of them can't interleave their writes. The removal proof lets a session retry turning 2FA
   // off with the backup code a failed removal already spent (ENG-1825).

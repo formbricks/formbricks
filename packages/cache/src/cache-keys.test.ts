@@ -227,6 +227,32 @@ describe("@formbricks/cache cacheKeys", () => {
       });
     });
 
+    describe("posthog namespace", () => {
+      test("keys a feature flag variant by flag and distinct id", () => {
+        expect(createCacheKey.posthog.featureFlag("a-b_flag", "user-1")).toBe(
+          "fb:posthog:feature-flag:a-b_flag:user-1"
+        );
+      });
+
+      test("adds each group id the flag was evaluated with", () => {
+        expect(
+          createCacheKey.posthog.featureFlag("a-b_flag", "user-1", {
+            organizationId: "org-1",
+            workspaceId: "ws-1",
+          })
+        ).toBe("fb:posthog:feature-flag:a-b_flag:user-1:org:org-1:ws:ws-1");
+        expect(createCacheKey.posthog.featureFlag("a-b_flag", "user-1", { workspaceId: "ws-1" })).toBe(
+          "fb:posthog:feature-flag:a-b_flag:user-1:ws:ws-1"
+        );
+      });
+
+      test("keeps evaluations for different groups apart", () => {
+        expect(
+          createCacheKey.posthog.featureFlag("a-b_flag", "user-1", { organizationId: "org-1" })
+        ).not.toBe(createCacheKey.posthog.featureFlag("a-b_flag", "user-1", { organizationId: "org-2" }));
+      });
+    });
+
     describe("survey import namespace", () => {
       test("scopes an idempotency key to the user who sent it", () => {
         expect(createCacheKey.surveyImport.idempotency("user-1", "abc123")).toBe(
