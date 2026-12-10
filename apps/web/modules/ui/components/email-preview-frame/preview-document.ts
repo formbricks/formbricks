@@ -8,14 +8,23 @@ import DOMPurify from "dompurify";
  * which applies its `<style>` only with the page's nonce. Empty while there is no email.
  */
 export const buildEmailPreviewDocument = (html: string, nonce: string | undefined): string => {
-  if (!html) return "";
-  // The sanitized `<html>` element, in DOMPurify's own detached document; parsing always gives it a body.
-  const sanitized = DOMPurify.sanitize(html, {
+  if (!html || typeof DOMParser === "undefined") return "";
+  // Parsing only: a document from DOMParser runs no scripts and loads nothing. Its body's attributes and
+  // content are moved onto a div and sanitized as a fragment, then put back on a body element.
+  const parsed = new DOMParser().parseFromString(html, "text/html");
+  const wrapper = parsed.createElement("div");
+  for (const { name, value } of Array.from(parsed.body.attributes)) wrapper.setAttribute(name, value);
+  wrapper.append(...Array.from(parsed.body.childNodes));
+  const fragment = DOMPurify.sanitize(wrapper.outerHTML, {
     ADD_ATTR: ["bgcolor", "target"],
-    WHOLE_DOCUMENT: true,
-    RETURN_DOM: true,
+    RETURN_DOM_FRAGMENT: true,
   });
-  const body = sanitized.querySelector("body") ?? sanitized;
+  const sanitized = fragment.firstElementChild;
+  const body = parsed.createElement("body");
+  if (sanitized) {
+    for (const { name, value } of Array.from(sanitized.attributes)) body.setAttribute(name, value);
+    body.append(...Array.from(sanitized.childNodes));
+  }
   body.setAttribute("inert", "");
 
   // No background on `html`: the body's own background then paints the whole frame, as a mail client shows it.
