@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { TResolvedEmailStyle } from "@formbricks/email";
 import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
 import { Result, err } from "@formbricks/types/error-handlers";
@@ -13,7 +12,7 @@ import { getResponse } from "@/lib/response/service";
 import { getSurvey } from "@/lib/survey/service";
 import { normalizeEmailForComparison } from "@/lib/utils/email";
 import { validateInputs } from "@/lib/utils/validate";
-import { getSurveyEmailStyle } from "@/modules/brand-kits/lib/survey-email-style";
+import { type TSurveyEmailLook, getSurveyEmailStyle } from "@/modules/brand-kits/lib/survey-email-style";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { getOrganizationMemberEmails, resolveEmailActorUserId } from "@/modules/email/lib/email-actor";
@@ -25,7 +24,7 @@ const evaluateFollowUp = async (
   followUp: TSurveyFollowUp,
   survey: TSurvey,
   response: TResponse,
-  emailStyle: TResolvedEmailStyle,
+  look: TSurveyEmailLook,
   rateLimit: { organizationId: string; actorUserId: string | null },
   organizationMemberEmails: ReadonlySet<string>,
   locale?: TUserLocale
@@ -48,7 +47,7 @@ const evaluateFollowUp = async (
         attachResponseData: properties.attachResponseData,
         includeVariables: properties.includeVariables,
         includeHiddenFields: properties.includeHiddenFields,
-        emailStyle,
+        look,
         locale,
         // The author can type any address, so only a member's counts as the organization's own mail.
         rateLimit: {
@@ -81,7 +80,7 @@ const evaluateFollowUp = async (
           followUp,
           to: parsedResult.data,
           replyTo,
-          emailStyle,
+          look,
           survey,
           response,
           attachResponseData: properties.attachResponseData,
@@ -118,7 +117,7 @@ const evaluateFollowUp = async (
           followUp,
           to: parsedResult.data,
           replyTo,
-          emailStyle,
+          look,
           survey,
           response,
           attachResponseData: properties.attachResponseData,
@@ -228,7 +227,7 @@ export const sendFollowUpsForResponse = async (
 
     // The only addresses this run classifies are the literal ones each follow-up names, and the actor is only
     // looked up for a survey without an owner; the two reads are independent, so they run together.
-    const [organizationMemberEmails, actorUserId, emailStyle] = await Promise.all([
+    const [organizationMemberEmails, actorUserId, look] = await Promise.all([
       getOrganizationMemberEmails(
         organization.id,
         survey.followUps.flatMap((followUp) => {
@@ -239,7 +238,8 @@ export const sendFollowUpsForResponse = async (
       // The respondent is anonymous, so the survey's organization and owner carry the email limits. The owner,
       // not `createdBy`, which an API caller can set to anyone.
       resolveEmailActorUserId(survey.ownerId, organization.id),
-      // Follow-ups are respondent emails: they wear the survey's kit email style, read once per response.
+      // Follow-ups are respondent emails: they wear the survey's kit email style, or Formbricks' look when the
+      // kit keeps survey emails unstyled. Read once per response.
       getSurveyEmailStyle(survey.id, organization.id),
     ]);
 
@@ -265,15 +265,7 @@ export const sendFollowUpsForResponse = async (
         }
       }
 
-      return evaluateFollowUp(
-        followUp,
-        survey,
-        response,
-        emailStyle,
-        rateLimit,
-        organizationMemberEmails,
-        locale
-      );
+      return evaluateFollowUp(followUp, survey, response, look, rateLimit, organizationMemberEmails, locale);
     });
 
     const followUpResults = await Promise.all(followUpPromises);

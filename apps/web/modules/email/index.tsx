@@ -1,6 +1,5 @@
 import {
   type TAttachmentExportFailureReason,
-  type TResolvedEmailStyle,
   type TRetentionNoticeArchivedSurvey,
   type TRetentionNoticeResponseDeletion,
   renderAccountDeletedEmail,
@@ -41,6 +40,7 @@ import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
 import { TElementResponseMappingSurvey, getElementResponseMapping } from "@/lib/responses";
 import { getTranslate } from "@/lingodotdev/server";
 import { VERIFICATION_LINK_TTL_SECONDS, buildVerificationLinks } from "@/modules/auth/lib/verification-links";
+import type { TSurveyEmailLook } from "@/modules/brand-kits/lib/survey-email-style";
 import { getTeamEmailLogo } from "@/modules/brand-kits/lib/team-email-logo";
 import { sendSsoRecoveryEmail } from "@/modules/email/lib/account-security-emails";
 import { toEmailDisplayText } from "@/modules/email/lib/email-display-text";
@@ -679,8 +679,11 @@ export const sendEmailCustomizationPreviewEmail = async (
 // input: the endpoint behind the public verify-email screen sets both (ENG-4043).
 export type TVerifiedLinkSurveyEmailData = TLinkSurveyEmailData & {
   surveyName: string;
-  /** The survey's kit email style (`getSurveyEmailStyle`): the verification email is a respondent email. */
-  emailStyle: TResolvedEmailStyle;
+  /**
+   * How the survey's respondent emails look (`getSurveyEmailStyle`): its kit's style, or Formbricks' look with
+   * the kit's email logo when the kit keeps survey emails unstyled.
+   */
+  look: TSurveyEmailLook;
 };
 
 export const sendLinkSurveyToVerifiedEmail = async (
@@ -709,9 +712,10 @@ export const sendLinkSurveyToVerifiedEmail = async (
   const html = await renderLinkSurveyEmail({
     surveyName,
     surveyLink,
-    // The style decides the logo (already an absolute URL) and leaves out the sign-off.
-    logoUrl: "",
-    emailStyle: data.emailStyle,
+    // A style decides the logo (already an absolute URL) and leaves out the sign-off; Formbricks' look keeps
+    // the sign-off and takes the kit's email logo (absolute too), the Formbricks logo standing in for none.
+    ...data.look,
+    logoUrl: data.look.emailStyle ? "" : (data.look.logoUrl ?? ""),
     t,
     ...legalProps,
   });

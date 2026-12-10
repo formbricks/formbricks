@@ -120,7 +120,7 @@ describe("Follow-ups", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(getSurveyEmailStyle).mockResolvedValue(mockEmailStyle);
+    vi.mocked(getSurveyEmailStyle).mockResolvedValue({ emailStyle: mockEmailStyle });
     vi.mocked(getResponse).mockResolvedValue(mockResponse);
     vi.mocked(getSurvey).mockResolvedValue(mockSurvey);
     vi.mocked(getOrganizationByWorkspaceId).mockResolvedValue(mockOrganization);
@@ -151,7 +151,7 @@ describe("Follow-ups", () => {
           survey: mockSurvey,
           response: mockResponse,
           attachResponseData: true,
-          emailStyle: mockEmailStyle,
+          look: { emailStyle: mockEmailStyle },
           // The respondent typed this address in, so it is also capped per recipient (ENG-3823).
           rateLimit: { organizationId: "org1", actorUserId: "owner-1", externalRecipient: true },
         });
@@ -276,7 +276,7 @@ describe("Follow-ups", () => {
           survey: modifiedSurvey,
           response: mockResponse,
           attachResponseData: true,
-          emailStyle: mockEmailStyle,
+          look: { emailStyle: mockEmailStyle },
           // A member of the organization: its own mail, not counted against the external budget.
           rateLimit: { organizationId: "org1", actorUserId: "owner-1", externalRecipient: false },
         });
@@ -390,9 +390,23 @@ describe("Follow-ups", () => {
 
       expect(getSurveyEmailStyle).toHaveBeenCalledWith("survey1", "org1");
       const [emailArgs] = vi.mocked(sendFollowUpEmail).mock.calls[0];
-      expect(emailArgs.emailStyle).toBe(mockEmailStyle);
+      expect(emailArgs.look).toEqual({ emailStyle: mockEmailStyle });
       expect(emailArgs).not.toHaveProperty("logoUrl");
       expect(emailArgs).not.toHaveProperty("hideLogo");
+    });
+
+    test("sends in Formbricks' look when the survey's kit keeps survey emails unstyled", async () => {
+      const classicLook = {
+        logoUrl: "https://cdn.example.com/kit-email-logo.png",
+        hideLogo: false,
+        showFormbricksBranding: false,
+      };
+      vi.mocked(getSurveyEmailStyle).mockResolvedValue(classicLook);
+
+      await sendFollowUpsForResponse("response1");
+
+      const [emailArgs] = vi.mocked(sendFollowUpEmail).mock.calls[0];
+      expect(emailArgs.look).toEqual(classicLook);
     });
 
     // A survey created with an API key has no owner; its organization's owner is charged instead.

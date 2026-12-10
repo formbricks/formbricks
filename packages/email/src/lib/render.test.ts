@@ -621,6 +621,51 @@ describe("Tailwind render engine", () => {
   });
 });
 
+describe("respondent email in the Formbricks look, its kit's style switched off for survey emails", () => {
+  // A kit can keep its survey's follow-ups and verification email in the classic look (ADR 0098 update); the
+  // organization's respondent-email branding switch (ADR 0097) still decides the Formbricks line there.
+  const classicRenderers: [string, (props: { showFormbricksBranding?: boolean }) => Promise<string>][] = [
+    [
+      "renderFollowUpEmail",
+      (props) => renderFollowUpEmail({ ...exampleData.followUpEmail, ...props, ...legal, t }),
+    ],
+    [
+      "renderLinkSurveyEmail",
+      (props) =>
+        renderLinkSurveyEmail({ ...exampleData.linkSurveyEmail, logoUrl: "", ...props, ...legal, t }),
+    ],
+  ];
+
+  describe.each(classicRenderers)("%s", (_name, renderEmail) => {
+    test("drops the Formbricks line when the organization switched it off, and keeps the legal lines", async () => {
+      const html = await renderEmail({ showFormbricksBranding: false });
+
+      expect(html).not.toContain(t("emails.email_template_text_1"));
+      expect(html).toContain(legal.imprintAddress);
+      expect(html).toContain("Jost");
+    });
+
+    test("shows the Formbricks line by default", async () => {
+      expect(await renderEmail({})).toContain(t("emails.email_template_text_1"));
+      expect(await renderEmail({ showFormbricksBranding: true })).toContain(
+        t("emails.email_template_text_1")
+      );
+    });
+  });
+
+  test("the verification email keeps its Formbricks Team sign-off", async () => {
+    const html = await renderLinkSurveyEmail({
+      ...exampleData.linkSurveyEmail,
+      logoUrl: "",
+      showFormbricksBranding: false,
+      ...legal,
+      t,
+    });
+
+    expect(html).toContain(t("emails.email_footer_text_2"));
+  });
+});
+
 describe("respondent email in a brand kit's email style (ENG-7910)", () => {
   const style: TResolvedEmailStyle = exampleData.emailStyle;
   const followUp = (overrides: Partial<TResolvedEmailStyle> = {}): Promise<string> =>

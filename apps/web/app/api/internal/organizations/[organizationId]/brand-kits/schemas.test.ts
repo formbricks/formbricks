@@ -95,6 +95,13 @@ describe("ZBrandKitUpdateBody email", () => {
     ).toBe(true);
   });
 
+  test("takes the survey-email switch as a boolean, and null to turn it back on", () => {
+    expect(parse({ email: { styleSurveyEmails: false } }).success).toBe(true);
+    expect(parse({ email: { styleSurveyEmails: true } }).success).toBe(true);
+    expect(parse({ email: { styleSurveyEmails: null } }).success).toBe(true);
+    expect(refusedAt({ email: { styleSurveyEmails: "off" } })).toEqual(["email.styleSurveyEmails"]);
+  });
+
   test.each([
     ["email", { email: { brandColor: "#000000" } }],
     ["email.logo", { email: { logo: { type: "none", url: "https://acme.com/logo.png" } } }],

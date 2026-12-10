@@ -33,3 +33,11 @@ properties:
       breaks; anything else is removed. At most 2000 visible characters and 10000 characters of HTML,
       also once sanitized, else a **400** naming `email.footer`. `null`, or HTML with no visible text,
       removes it.
+  styleSurveyEmails:
+    type:
+      - boolean
+      - "null"
+    description: >-
+      Whether follow-ups and the link-survey verification email use this style. `false` keeps them in
+      the Formbricks look; `null` or `true` turns it back on. Workflow Send email steps always use the
+      style.

@@ -35,6 +35,12 @@ export const ZBrandKitEmailStyle = z.object({
   canvasText: ZColor.nullish(),
   /** Sanitized HTML: bold, italic and links only. */
   footer: z.string().max(BRAND_KIT_EMAIL_FOOTER_HTML_MAX_LENGTH).nullish(),
+  /**
+   * Whether the survey's own respondent emails (follow-ups, the link-survey verification email) use this
+   * style. Absent or null is on; `false` keeps them in Formbricks' look, as kits that existed before email
+   * styles were stored do (ADR 0098 update). Workflow Send email steps always use the style.
+   */
+  styleSurveyEmails: z.boolean().nullish(),
 });
 export type TBrandKitEmailStyle = z.infer<typeof ZBrandKitEmailStyle>;
 
@@ -57,7 +63,12 @@ const EMAIL_STYLE_KEYS = [
   "logo",
   ...BRAND_KIT_EMAIL_COLOR_KEYS,
   "footer",
+  "styleSurveyEmails",
 ] as const satisfies readonly (keyof TBrandKitEmailStyle)[];
+
+/** Whether a kit's survey emails (follow-ups, the verification email) use its email style: unless switched off. */
+export const isSurveyEmailStyled = (email: Pick<TBrandKitEmailStyle, "styleSurveyEmails"> | null): boolean =>
+  email?.styleSurveyEmails !== false;
 
 /**
  * A kit's stored email style with every field named. Read field by field, so a stored value that is not
