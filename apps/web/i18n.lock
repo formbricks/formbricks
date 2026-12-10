@@ -809,9 +809,6 @@ checksums:
     emails/delete_account_email_subject: 1f761e59005896f946b5f389a2469795
     emails/delete_account_email_text: 4465aa14cab56d54a8a86f14034e3810
     emails/delete_account_email_warning: c8d6979fa90d588c9d477dc6799e152b
-    emails/email_customization_preview_email_heading: 8b798cb8438b3dd356c02dab33b4c897
-    emails/email_customization_preview_email_subject: f1b34986423f2b77048f3be2b0f773cb
-    emails/email_customization_preview_email_text: fa6ae92403cc8f3c35c03e6c94cbde51
     emails/email_footer_text_1: e81916a600010a6b6336aa747c153a76
     emails/email_footer_text_2: 6fd719fe916a7155e1b0b88a72420717
     emails/email_template_text_1: 86b06d249ef069e0fe2457fe3889c416
@@ -3253,8 +3250,6 @@ checksums:
     workspace/look/brand_kit_settings_description: dd7bdc15e1c644171afac1b99b2de106
     workspace/look/brand_kits_could_not_be_loaded: 87bd9e751761dc1f68e0293932a5fe02
     workspace/look/edit_brand_kit: 88f99a4ec2cab4b5217f7cf9b8984f34
-    workspace/look/email_customization: ae399f381183a4fe0ffd41ab496b5d8f
-    workspace/look/email_customization_description: 5ccaf1769b2c39d7e87f3a08d056a374
     workspace/look/font: f9b1e314e438e2f5ccc792b3f3e92361
     workspace/look/font_page: c7e4d0b1e68607e16668f13e3445b16d
     workspace/look/font_survey: 69ca6ba2607613a3e55ce10ab197dd3b
@@ -3273,7 +3268,6 @@ checksums:
     workspace/look/link_survey_light_only: d5b49bd1a1feb6232f918f8861e07307
     workspace/look/logo_upload_failed: 342624c84a04b891846a5d37e00d2c9f
     workspace/look/remove_branding_with_a_higher_plan: ee049340ea6fdc454edfdb0c29eb554b
-    workspace/look/remove_logo_confirmation: 386603e03a70672ae515fa6c9b8d6ab4
     workspace/look/show_formbricks_branding_in: 80fabfec9b34a13c0445d02b923216ed
     workspace/look/show_formbricks_branding_in_respondent_emails: 435f54637397af0b8f0ce1937886071e
     workspace/look/suggest_colors: ddc4543b416ab774007b10a3434343cd
@@ -3965,7 +3959,6 @@ checksums:
     workspace/settings/enterprise/unify_feedback_inbox: e56481905ea1cf0e47dc30cf0fac6d22
     workspace/settings/enterprise/unlock_the_full_power_of_formbricks_free_for_30_days: a96f8df102a5d1f0367f3f82ac1f344b
     workspace/settings/enterprise/white_glove_onboarding: 79d5f04ad3decd659e63f5cf61628ea0
-    workspace/settings/enterprise/whitelabel_email_follow_ups: 4d62c861b60c5dceb6ad72cd5d1186d7
     workspace/settings/enterprise/workflows: b0c9c8615a9ba7d9cb73e767290a7f72
     workspace/settings/feedback_directories/archive: fa813ab3074103e5daad07462af25789
     workspace/settings/feedback_directories/archive_directory: c2b39feb0962b93f883a4bac6ffadd1e
@@ -4059,7 +4052,6 @@ checksums:
     workspace/settings/general/copy_invite_link_to_clipboard: 7af7ad935428a3f9da6b96e2cd211af9
     workspace/settings/general/create_new_organization: 51dae7b33143686ee218abf5bea764a5
     workspace/settings/general/create_new_organization_description: 25d47fa089ae4ef3a963b46e903938c1
-    workspace/settings/general/customize_email_with_a_higher_plan: 4a58f87cf38c821de2af140a6ad45e35
     workspace/settings/general/delete_member_confirmation: a8ea6d216063fbbc8367ff428a5f2439
     workspace/settings/general/delete_organization: 9f4061cc92673693bb43bbae062051c9
     workspace/settings/general/delete_organization_description: 578e51577840707a7845c9967d5d4010
@@ -4073,8 +4065,6 @@ checksums:
     workspace/settings/general/display_time_zone_updated_successfully: 8080a2f198d7d3032661a1c77c5641ea
     workspace/settings/general/display_time_zone_utc_default: e971a8729df53f768ce36db91530a2ed
     workspace/settings/general/eliminate_branding_with_whitelabel: 2c7c61df65af823fee73f7ae79817b0c
-    workspace/settings/general/email_customization_preview_email_heading: 8b798cb8438b3dd356c02dab33b4c897
-    workspace/settings/general/email_customization_preview_email_text: fa6ae92403cc8f3c35c03e6c94cbde51
     workspace/settings/general/error_deleting_organization_please_try_again: 7f0fe257d4a0b40bff025408a7766706
     workspace/settings/general/from_your_organization: 9ebd6dcd79f7bfad3fea46ed2e3133d2
     workspace/settings/general/invitation_sent_once_more: e6e5ea066810f9dcb65788aa4f05d6e2
@@ -4091,9 +4081,6 @@ checksums:
     workspace/settings/general/leave_organization_description: 2d0cd65e4e78a9b2835cf88c4de407fb
     workspace/settings/general/leave_organization_ok_btn_text: 0863275f254df5b31a1f25bacc5e54b9
     workspace/settings/general/leave_organization_title: 6d5cd13628a7887711fd0c29f1123652
-    workspace/settings/general/logo_in_email_header: b4189677bd4f2e8d1a2004d4b63822d6
-    workspace/settings/general/logo_removed_successfully: f3a7f9d226affa91121e90ff360553aa
-    workspace/settings/general/logo_saved_successfully: c2a16e7e686fa81ba7bff5e980220614
     workspace/settings/general/member_deleted_successfully: 41446978af02c27066852a06902843b6
     workspace/settings/general/member_invited_successfully: dc9c4838d2e8cec8f89c60aeaecafc33
     workspace/settings/general/members_invited_successfully: b09ec346350871b8a5759426c1940b53
@@ -4109,9 +4096,6 @@ checksums:
     workspace/settings/general/organization_settings: d31952131ad5f0ec72ad96f1ed11bef6
     workspace/settings/general/organization_settings_description: 3ccc23a2e7fd3db21c103bf3dd1a7852
     workspace/settings/general/please_check_csv_file: c376d018b15cf05608abc4c59c1a9264
-    workspace/settings/general/please_save_logo_before_sending_test_email: d6b06dbc00189f865fa78a9913e5cc9c
-    workspace/settings/general/remove_logo: f60f1803e6fc8017b1eae7c30089107f
-    workspace/settings/general/replace_logo: e3c8bec7574a670607e88771164e272f
     workspace/settings/general/resend_invitation_email: 6305d1ffa015c377ef59fe9c2661cf02
     workspace/settings/general/security_list_tip: 0bbed89fa5265da7e07767087f87c736
     workspace/settings/general/security_list_tip_link: ccdb1a21610ebf5a626d813b155be4ba
