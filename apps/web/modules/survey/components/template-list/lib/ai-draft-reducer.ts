@@ -1,4 +1,3 @@
-import type { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TSurveyGenerationDraftSnapshot } from "@/app/api/internal/surveys/generate/lib/events";
 
 /** One question row as the preview renders it, flattened out of the block structure. */
@@ -9,7 +8,8 @@ export interface TAiDraftQuestion {
   blockKey: string;
   /** The model is asked to give every block a short, meaningful name; this is that name. */
   blockName?: string;
-  type?: TSurveyElementTypeEnum;
+  /** As streamed: it can be a partial word until the model finishes writing it. */
+  type?: string;
   headline?: string;
   choiceCount?: number;
 }
