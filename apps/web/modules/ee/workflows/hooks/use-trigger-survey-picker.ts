@@ -133,7 +133,8 @@ const buildRecallLabels = (data: TRawWorkflowSurvey, defaultLanguage: string): R
  */
 const resolveRecall = (text: string, recallLabels: RecallLabels): string =>
   replaceRecallTokens(text, (recallItemId, token) => {
-    const label = recallLabels[recallItemId];
+    // Own keys only: an id such as `constructor` would otherwise read a prototype member.
+    const label = Object.hasOwn(recallLabels, recallItemId) ? recallLabels[recallItemId] : undefined;
     if (label === undefined) return extractFallbackValue(token).replaceAll("nbsp", " ");
     // A recalled headline can itself recall. The editor blanks the inner token instead of resolving
     // it recursively.

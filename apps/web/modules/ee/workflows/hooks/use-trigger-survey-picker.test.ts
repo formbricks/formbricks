@@ -169,6 +169,8 @@ describe("useWorkflowSurveyEndings", () => {
             { id: "end-5", type: "endScreen", headline: { en: "Q2: #recall:q2/fallback:x#" } },
             // no recall -> unchanged
             { id: "end-6", type: "endScreen", headline: { en: "Plain thanks" } },
+            // an id that names an Object prototype member is an unknown target -> fallback text
+            { id: "end-7", type: "endScreen", headline: { en: "Hi #recall:constructor/fallback:you#" } },
           ],
         },
       })
@@ -186,6 +188,7 @@ describe("useWorkflowSurveyEndings", () => {
       { id: "end-4", label: "User @userId" },
       { id: "end-5", label: "Q2: @Nested ___" },
       { id: "end-6", label: "Plain thanks" },
+      { id: "end-7", label: "Hi you" },
     ]);
   });
 

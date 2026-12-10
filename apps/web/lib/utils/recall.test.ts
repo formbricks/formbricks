@@ -304,7 +304,7 @@ describe("recall utility functions", () => {
     // ENG-7858: a recalled question whose own headline holds an incomplete token (`#recall:` with no
     // `<id>/fallback:<x>#` tail, e.g. a token broken by one keystroke). Before the fix the call never
     // returned.
-    describe("a recalled headline that holds an incomplete token (ENG-7858)", () => {
+    describe("a recalled headline whose text could read as a token (ENG-7858)", () => {
       const surveyWith = (recalledHeadline: string) =>
         ({
           id: "test-survey",
