@@ -174,8 +174,7 @@ const buildTestTriggerPayload = (
     case WORKFLOW_TRIGGERS.WEBHOOK:
       return buildWebhookTriggerPayload(service, loaded, input);
   }
-  const unhandledTrigger: never = trigger;
-  throw new Error("Unhandled trigger type", { cause: unhandledTrigger });
+  throw new Error("Unhandled trigger type", { cause: trigger satisfies never });
 };
 
 export const createTestRunHandlers = (service: WorkflowsService): TestRunHandlers => ({
