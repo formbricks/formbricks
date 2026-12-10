@@ -1,10 +1,11 @@
 "use client";
 
 import { PanelRightOpenIcon } from "lucide-react";
-import { type ReactNode, useCallback, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { Button } from "@/modules/ui/components/button";
+import { PREVIEW_COLLAPSE_BUTTON_ATTRIBUTE } from "@/modules/ui/components/preview-survey/components/preview-frame";
 
 /**
  * The survey editor's preview column. It collapses to a narrow rail so the editor gets the full width,
@@ -15,6 +16,9 @@ import { Button } from "@/modules/ui/components/button";
  * The column is deliberately not positioned: the preview's full-screen frame is absolute and must size
  * against the whole editor, not this column. The rail pins itself to the editor's right edge instead,
  * which is where this column ends.
+ *
+ * Each toggle makes the region holding the pressed button inert, so focus moves to the other region's
+ * button: the rail's show button after hiding, the preview's hide button after showing.
  */
 export const CollapsiblePreviewPanel = ({
   children,
@@ -23,6 +27,20 @@ export const CollapsiblePreviewPanel = ({
   const [isCollapsed, setIsCollapsed] = useState(false);
   const collapse = useCallback(() => setIsCollapsed(true), []);
   const showLabel = t("workspace.surveys.edit.show_preview");
+  const contentRef = useRef<HTMLDivElement>(null);
+  const showButtonRef = useRef<HTMLButtonElement>(null);
+  // The state focus last followed; equal on mount (and StrictMode's re-run), so only a toggle moves it.
+  const focusedForRef = useRef(isCollapsed);
+
+  useEffect(() => {
+    if (focusedForRef.current === isCollapsed) return;
+    focusedForRef.current = isCollapsed;
+    if (isCollapsed) {
+      showButtonRef.current?.focus();
+    } else {
+      contentRef.current?.querySelector<HTMLElement>(`[${PREVIEW_COLLAPSE_BUTTON_ATTRIBUTE}]`)?.focus();
+    }
+  }, [isCollapsed]);
 
   return (
     <aside
@@ -31,6 +49,7 @@ export const CollapsiblePreviewPanel = ({
         isCollapsed ? "w-12" : "w-1/3"
       )}>
       <div
+        ref={contentRef}
         inert={isCollapsed}
         className={cn(
           "flex h-full w-full flex-col items-center justify-center transition-opacity motion-reduce:transition-none",
@@ -46,6 +65,7 @@ export const CollapsiblePreviewPanel = ({
           isCollapsed ? "opacity-100 delay-200 duration-200" : "pointer-events-none opacity-0 duration-100"
         )}>
         <Button
+          ref={showButtonRef}
           variant="ghost"
           size="icon-sm"
           className="text-slate-500"

@@ -40,6 +40,9 @@ export const PreviewWindowBar = ({ title, leading, children }: Readonly<PreviewW
   </div>
 );
 
+/** Marks the hide button, so the editor's preview column can hand focus back to it after showing. */
+export const PREVIEW_COLLAPSE_BUTTON_ATTRIBUTE = "data-preview-collapse-button";
+
 /** Hides the survey editor's preview, from the start of the preview's window bar. */
 export const PreviewCollapseButton = ({ onCollapse }: Readonly<{ onCollapse: () => void }>) => {
   const { t } = useTranslation();
@@ -51,6 +54,7 @@ export const PreviewCollapseButton = ({ onCollapse }: Readonly<{ onCollapse: () 
       className="size-6 shrink-0 text-slate-500 hover:text-slate-700"
       aria-label={label}
       title={label}
+      {...{ [PREVIEW_COLLAPSE_BUTTON_ATTRIBUTE]: "" }}
       onClick={onCollapse}>
       <PanelRightCloseIcon />
     </Button>
