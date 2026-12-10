@@ -6433,6 +6433,7 @@
             "source_text_changed": "第 {row} 行：源文本与问卷中的文本不一致。",
             "translation_locked": "第 {row} 行（{language}）：此选项文本在发布后已锁定，因此已跳过该单元格。",
             "translation_locked_copy": "第 {row} 行（{language}）：“{element}”沿用了此选项，而该选项在发布后文本已锁定，因此跳过了此单元格。请同时在该问题中解锁此选项，然后重新上传。",
+            "translation_locked_copy_source": "第 {row} 行：“{element}”沿用了此选项，而该处的文本在发布后已锁定，因此跳过了对源文本的修改。",
             "unknown": "此问题没有说明信息。"
           },
           "language_add": "将把 {code} 添加到问卷中。",

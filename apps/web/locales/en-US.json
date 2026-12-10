@@ -6433,6 +6433,7 @@
             "source_text_changed": "Row {row}: the source text differs from the survey.",
             "translation_locked": "Row {row} ({language}): this option text is locked after publishing, so the cell was skipped.",
             "translation_locked_copy": "Row {row} ({language}): “{element}” carries this option forward, and its text there is locked after publishing, so the cell was skipped. Unlock the option on that question too, then upload again.",
+            "translation_locked_copy_source": "Row {row}: “{element}” carries this option forward, and its text there is locked after publishing, so the source edit was skipped.",
             "unknown": "This issue has no message."
           },
           "language_add": "{code} will be added to the survey.",

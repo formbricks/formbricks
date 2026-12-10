@@ -6433,6 +6433,7 @@
             "source_text_changed": "第 {row} 列：原文與問卷中的文字不同。",
             "translation_locked": "第 {row} 列（{language}）：此選項文字在發布後已鎖定，因此已略過此儲存格。",
             "translation_locked_copy": "第 {row} 列（{language}）：「{element}」沿用了這個選項，而該處的選項文字在發布後已鎖定，因此已略過此儲存格。請一併解除該題目中這個選項的鎖定，然後重新上傳。",
+            "translation_locked_copy_source": "第 {row} 列：「{element}」沿用此選項，且發布後該處的文字會鎖定，因此已略過對來源文字的修改。",
             "unknown": "此問題沒有相關訊息。"
           },
           "language_add": "將新增 {code} 至問卷。",

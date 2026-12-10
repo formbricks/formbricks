@@ -263,4 +263,27 @@ describe("options carried forward from an earlier question", () => {
       })
     );
   });
+
+  test("do not blame a ticked source update for a duplicate the sync alone creates", () => {
+    // Out of sync: "Pick one" gained "Red", which "Pick many" already has as its own option, so syncing
+    // the copies repeats it there whatever the file says.
+    const survey = carriedSurvey();
+    elementIn(survey, "single").choices.push({ id: "crimson", label: { default: "Red", de: "Purpur" } });
+    const read = readOf(
+      [
+        row("survey > elements[open] > headline", {
+          en: { raw: "What should we change?" },
+          de: { raw: "Was?" },
+        }),
+      ],
+      DE_COLUMNS
+    );
+
+    const preview = previewOf(read, { localSurvey: survey, persistedSurvey: survey, includeSource: true });
+
+    expect(preview.sourceChanges).toHaveLength(1);
+    expect(preview.issues).not.toContainEqual(
+      expect.objectContaining({ code: "duplicate_labels", params: expect.objectContaining({ source: 1 }) })
+    );
+  });
 });

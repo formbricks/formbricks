@@ -22,6 +22,29 @@ const languageNotInWorkspaceLine = (
   }
 };
 
+// A copy's translation is unlocked in Manage translations; its source text has no unlock of its own there.
+const translationLockedLine = (
+  issue: TTranslationsIssue,
+  row: string,
+  language: string,
+  t: TFunction
+): string => {
+  const element = issue.params?.elementId;
+  if (element === undefined) {
+    return t("workspace.surveys.translations.import.issues.translation_locked", { row, language });
+  }
+  return issue.language === "default"
+    ? t("workspace.surveys.translations.import.issues.translation_locked_copy_source", {
+        row,
+        element: String(element),
+      })
+    : t("workspace.surveys.translations.import.issues.translation_locked_copy", {
+        row,
+        language,
+        element: String(element),
+      });
+};
+
 const locatorSkippedLine = (reason: unknown, row: string, t: TFunction): string => {
   switch (reason) {
     case "missing":
@@ -66,13 +89,7 @@ export const getTranslationsIssueLine = (
     case "locator_skipped":
       return locatorSkippedLine(params.reason, row, t);
     case "translation_locked":
-      return params.elementId
-        ? t("workspace.surveys.translations.import.issues.translation_locked_copy", {
-            row,
-            language,
-            element: String(params.elementId),
-          })
-        : t("workspace.surveys.translations.import.issues.translation_locked", { row, language });
+      return translationLockedLine(issue, row, language, t);
     case "recall_tokens_changed":
       return t("workspace.surveys.translations.import.issues.recall_tokens_changed", {
         row,

@@ -6433,6 +6433,7 @@
             "source_text_changed": "Linha {row}: o texto de origem difere do texto da pesquisa.",
             "translation_locked": "Linha {row} ({language}): o texto desta opção fica bloqueado após a publicação, então a célula foi ignorada.",
             "translation_locked_copy": "Linha {row} ({language}): “{element}” reutiliza esta opção, e o texto dela nessa pergunta fica bloqueado após a publicação, por isso a célula foi ignorada. Desbloqueie a opção nessa pergunta também e envie o arquivo novamente.",
+            "translation_locked_copy_source": "Linha {row}: “{element}” reutiliza esta opção, e o texto dela nesse elemento fica bloqueado após a publicação. Por isso, a alteração no texto de origem foi ignorada.",
             "unknown": "Este problema não tem mensagem."
           },
           "language_add": "{code} será adicionado à pesquisa.",

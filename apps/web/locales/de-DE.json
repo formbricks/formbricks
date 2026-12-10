@@ -6433,6 +6433,7 @@
             "source_text_changed": "Zeile {row}: Der Ausgangstext weicht vom Text in der Umfrage ab.",
             "translation_locked": "Zeile {row} ({language}): Der Text dieser Option ist nach der Veröffentlichung gesperrt, daher wurde die Zelle übersprungen.",
             "translation_locked_copy": "Zeile {row} ({language}): Diese Option wird in „{element}“ übernommen. Ihr Text ist dort nach der Veröffentlichung gesperrt, daher wurde die Zelle übersprungen. Entsperre die Option auch bei dieser Frage und lade die Datei dann erneut hoch.",
+            "translation_locked_copy_source": "Zeile {row}: „{element}“ übernimmt diese Option. Da ihr Text dort nach der Veröffentlichung gesperrt ist, wurde die Änderung am Ausgangstext übersprungen.",
             "unknown": "Für dieses Problem liegt keine Meldung vor."
           },
           "language_add": "{code} wird zur Umfrage hinzugefügt.",

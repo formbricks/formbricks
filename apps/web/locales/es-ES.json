@@ -6433,6 +6433,7 @@
             "source_text_changed": "Fila {row}: el texto de origen difiere del de la encuesta.",
             "translation_locked": "Fila {row} ({language}): el texto de esta opción está bloqueado tras la publicación, por lo que se ha omitido la celda.",
             "translation_locked_copy": "Fila {row} ({language}): «{element}» reutiliza esta opción y, tras la publicación, su texto queda bloqueado en ese elemento, por lo que se ha omitido la celda. Desbloquea también la opción en esa pregunta y vuelve a subir el archivo.",
+            "translation_locked_copy_source": "Fila {row}: «{element}» reutiliza esta opción y su texto allí queda bloqueado tras la publicación, por lo que se ha omitido el cambio en el origen.",
             "unknown": "Esta incidencia no tiene ningún mensaje."
           },
           "language_add": "Se añadirá {code} a la encuesta.",

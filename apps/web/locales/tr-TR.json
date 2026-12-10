@@ -6433,6 +6433,7 @@
             "source_text_changed": "Satır {row}: kaynak metin anketteki metinden farklı.",
             "translation_locked": "Satır {row} ({language}): bu seçenek metni yayımlandıktan sonra kilitlendiği için hücre atlandı.",
             "translation_locked_copy": "Satır {row} ({language}): “{element}” bu seçeneği devralıyor ve oradaki metni yayımlandıktan sonra kilitleniyor. Bu nedenle hücre atlandı. O soruda da seçeneğin kilidini aç, ardından yeniden yükle.",
+            "translation_locked_copy_source": "{row}. satır: “{element}” bu seçeneği devralıyor ve seçeneğin oradaki metni yayımlandıktan sonra kilitleniyor. Bu nedenle kaynak metindeki düzenleme atlandı.",
             "unknown": "Bu soruna ait bir mesaj yok."
           },
           "language_add": "{code} ankete eklenecek.",
