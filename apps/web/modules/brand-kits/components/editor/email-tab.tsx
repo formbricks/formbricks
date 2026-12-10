@@ -6,6 +6,7 @@ import { type SetStateAction, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TLogo } from "@formbricks/types/workspace";
 import { organizationSettingsPath } from "@/modules/settings/lib/routes";
+import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { Alert, AlertButton, AlertTitle } from "@/modules/ui/components/alert";
 import { Editor } from "@/modules/ui/components/editor";
 import { OverridableField } from "@/modules/ui/components/overridable-field";
@@ -16,9 +17,16 @@ import {
   type TBrandKitEmail,
   type TBrandKitEmailColorKey,
   type TBrandKitEmailInheritedColors,
+  isSurveyEmailStyled,
 } from "../../email-style";
 import { type TBrandKitUploadTarget, uploadBrandKitImage } from "../../lib/api-client";
-import { type TEmailPanelId, getEmailLogoShown, toEmailLogo, toFooterDraft } from "../../lib/email-tab";
+import {
+  type TEmailPanelId,
+  getEmailLogoShown,
+  toEmailLogo,
+  toFooterDraft,
+  toStyleSurveyEmails,
+} from "../../lib/email-tab";
 import { KitLogoField } from "./kit-logo-field";
 import { StylePanel, Swatch } from "./style-panel";
 
@@ -53,8 +61,9 @@ interface EmailTabProps {
 }
 
 /**
- * The kit editor's Email tab (ENG-7914): the kit's email style in three panels. Every field follows the
- * kit's survey style until it is set here, which `OverridableField` says, and hands back with its reset.
+ * The kit editor's Email tab (ENG-7914): whether the survey's own emails use the style, then the kit's email
+ * style in three panels. Every field follows the kit's survey style until it is set here, which
+ * `OverridableField` says, and hands back with its reset.
  */
 export const EmailTab = ({
   organizationId,
@@ -110,6 +119,15 @@ export const EmailTab = ({
 
   return (
     <>
+      {/* Kits that existed before email styles keep their survey emails in Formbricks' look (ADR 0098). */}
+      <AdvancedOptionToggle
+        htmlId={`${idPrefix}-style-survey-emails`}
+        isChecked={isSurveyEmailStyled(email)}
+        onToggle={(checked) => set("styleSurveyEmails", toStyleSurveyEmails(checked))}
+        title={t("workspace.settings.brand_kits.editor.email_style_survey_emails")}
+        description={t("workspace.settings.brand_kits.editor.email_style_survey_emails_description")}
+        customContainerClass="rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-xs"
+      />
       <StylePanel
         title={t("common.logo")}
         icon={ImageIcon}
@@ -135,10 +153,22 @@ export const EmailTab = ({
       <StylePanel
         title={t("workspace.settings.brand_kits.editor.colors_and_text")}
         icon={PaletteIcon}
-        summary={BRAND_KIT_EMAIL_COLOR_KEYS.map((key) => {
-          const color = email[key] ?? inherited?.[key];
-          return color ? <Swatch key={key} color={color} /> : null;
-        })}
+        summary={
+          // The colors as one overlapping group, the first in front; the white ring keeps the edges apart.
+          <span className="isolate flex -space-x-1.5">
+            {BRAND_KIT_EMAIL_COLOR_KEYS.map((key, index) => {
+              const color = email[key] ?? inherited?.[key];
+              return color ? (
+                <span
+                  key={key}
+                  className="relative flex rounded-full ring-2 ring-white"
+                  style={{ zIndex: BRAND_KIT_EMAIL_COLOR_KEYS.length - index }}>
+                  <Swatch color={color} />
+                </span>
+              ) : null;
+            })}
+          </span>
+        }
         {...panel("colors")}>
         <div className="grid grid-cols-2 gap-4">
           {BRAND_KIT_EMAIL_COLOR_KEYS.map((key) => {
