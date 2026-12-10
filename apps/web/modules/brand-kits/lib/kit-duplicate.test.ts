@@ -133,15 +133,19 @@ describe("duplicateBrandKit", () => {
   });
 
   test("refuses the copy when the source is deleted after it was read, before anything is created", async () => {
-    // The first locked read is the source kit's row: gone, so its retained files may be gone too.
-    tx.$queryRaw.mockResolvedValueOnce([]);
+    // The source's workspaces are locked first; then the source kit's row: gone, so its retained files may be.
+    tx.$queryRaw.mockResolvedValueOnce([{ id: WS }]).mockResolvedValueOnce([]);
     await expect(
       duplicateBrandKit({ organizationId: ORG, brandKitId: KIT, isMultipleKitsAllowed: true })
     ).rejects.toBeInstanceOf(BrandKitNotFoundError);
-    // Share-locked first, before the organization, in the order a kit delete takes its locks.
-    const firstLock = (tx.$queryRaw.mock.calls[0][0] as TemplateStringsArray).join("?");
-    expect(firstLock).toContain('FROM "BrandKit"');
-    expect(firstLock).toContain("FOR SHARE");
+    const locks = tx.$queryRaw.mock.calls.map(([strings]) => (strings as TemplateStringsArray).join("?"));
+    // Workspaces before the kit, as a workspace delete takes them (FOR UPDATE, then the orphaned kit); key
+    // share only, so a kit delete that moves workspace defaults isn't blocked. Then the kit, before the
+    // organization, in the order a kit delete takes its locks.
+    expect(locks[0]).toContain('FROM "Workspace"');
+    expect(locks[0]).toContain("FOR KEY SHARE");
+    expect(locks[1]).toContain('FROM "BrandKit"');
+    expect(locks[1]).toContain("FOR SHARE");
     expect(tx.brandKit.create).not.toHaveBeenCalled();
     expect(deleteFilesByPrefix).toHaveBeenCalledWith(`${COPY}/`);
   });

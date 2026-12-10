@@ -78,7 +78,16 @@ export const duplicateBrandKit = async ({
 
   try {
     await prisma.$transaction(async (tx) => {
-      // The source first, share-locked: a kit delete locks the kit before anything else, so it waits for
+      // The workspaces the copy links to first, in id order: a workspace delete locks them (FOR UPDATE)
+      // before deleting a kit it orphans, so taking them before the kit keeps one order. Key share only:
+      // a kit delete that moves workspace defaults updates these rows and must not wait for this copy.
+      const workspaceIds = source.workspaces.map(({ workspaceId }) => workspaceId);
+      if (workspaceIds.length > 0) {
+        await tx.$queryRaw`
+          SELECT "id" FROM "Workspace" WHERE "id" IN (${Prisma.join(workspaceIds)}) ORDER BY "id" FOR KEY SHARE
+        `;
+      }
+      // Then the source, share-locked: a kit delete locks the kit before anything else, so it waits for
       // this copy, and the source's retained files read below are still there. A source deleted since the
       // read above is gone.
       const [lockedSource] = await tx.$queryRaw<{ id: string }[]>`
