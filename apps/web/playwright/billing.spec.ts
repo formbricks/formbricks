@@ -397,7 +397,7 @@ test.describe("Billing on Formbricks Cloud", () => {
 
     await test.step("The workspace shows the monthly response limit is reached", async () => {
       await page.goto(`/workspaces/${capped.workspaceId}/surveys`);
-      await expect(page.getByText("Limits Reached")).toBeVisible();
+      await expect(page.getByText("Monthly responses reached")).toBeVisible();
       await expect(page.getByText("You have reached your monthly response limit of 1.")).toBeVisible();
     });
 
