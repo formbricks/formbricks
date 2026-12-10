@@ -40,7 +40,12 @@ describe("listAttributeKeys", () => {
       })
     );
 
-    const result = await listAttributeKeys({ workspaceId: "ws_1", limit: 25, params: [] });
+    const result = await listAttributeKeys({
+      contactDirectoryId: "dir_1",
+      workspaceId: "ws_1",
+      limit: 25,
+      params: [],
+    });
 
     expect(result.meta).toEqual(meta);
     expect(result.data[0]).toMatchObject({ id: "key_1", key: "plan", workspaceId: "ws_1" });
@@ -53,6 +58,7 @@ describe("listAttributeKeys", () => {
     const signal = new AbortController().signal;
 
     await listAttributeKeys({
+      contactDirectoryId: "dir_1",
       workspaceId: "ws_1",
       limit: 25,
       params: [
@@ -62,9 +68,13 @@ describe("listAttributeKeys", () => {
       signal,
     });
 
-    expect((fetchMock.mock.calls[0][0] as string).startsWith("/api/v3/contact-attribute-keys?")).toBe(true);
+    expect(
+      (fetchMock.mock.calls[0][0] as string).startsWith(
+        "/api/v3/contact-directories/dir_1/contact-attribute-keys?"
+      )
+    ).toBe(true);
     const params = requestedParams(fetchMock);
-    expect(params.get("workspaceId")).toBe("ws_1");
+    expect(params.has("workspaceId")).toBe(false);
     expect(params.get("limit")).toBe("25");
     expect(params.getAll("filter[type][in]")).toEqual(["custom", "default"]);
     expect(params.get("includeTotalCount")).toBe("true");
@@ -75,7 +85,13 @@ describe("listAttributeKeys", () => {
   test("on a later page sends the cursor and no count request", async () => {
     const fetchMock = stubFetch(jsonResponse({ data: [], meta }));
 
-    await listAttributeKeys({ workspaceId: "ws_1", limit: 25, cursor: "cur_2", params: [] });
+    await listAttributeKeys({
+      contactDirectoryId: "dir_1",
+      workspaceId: "ws_1",
+      limit: 25,
+      cursor: "cur_2",
+      params: [],
+    });
 
     const params = requestedParams(fetchMock);
     expect(params.get("cursor")).toBe("cur_2");
@@ -90,7 +106,9 @@ describe("listAttributeKeys", () => {
       })
     );
 
-    await expect(listAttributeKeys({ workspaceId: "ws_1", limit: 25, params: [] })).rejects.toMatchObject({
+    await expect(
+      listAttributeKeys({ contactDirectoryId: "dir_1", workspaceId: "ws_1", limit: 25, params: [] })
+    ).rejects.toMatchObject({
       name: "V3ApiError",
       status: 400,
       message: "Unknown filter",

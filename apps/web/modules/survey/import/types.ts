@@ -130,13 +130,19 @@ export type TSurveyImportStage = "reading" | "ai" | "assembling";
  * - `option_removed` — an option, matrix row or column a question keeps but the file does not
  *   (`questionTag` is the question's id, `params.option` the option's default-language label)
  *
+ * And, whether or not it has responses (ENG-7746):
+ *
+ * - `targeting_detached` — the survey is targeted with a saved segment and the file's filters differ from
+ *   it, so the Update moves the survey to a private segment of its own with the file's filters; the saved
+ *   segment is not changed (`params.segment` its title, user text)
+ *
  * `question_skipped` carries `params.cause`, a fixed code (`unsupported_type` with the Qualtrics
  * `params.qualtricsType`, `ai_skipped`, `plan_invalid`, `ai_budget`, `ai_timeout`, `not_in_flow`,
  * `invalid_id`, `validation_failed`, `draft_too_large` for a trailing question cut so the draft fits
  * the create's size limit, `cells_taken` for a document entry whose texts an earlier entry already
  * read); `choice_dropped` carries `invalid_id`. Params that carry text from the
  * file or the AI — `field_renamed`'s `from`, `description` on `logic_not_imported` and
- * `question_skipped`, `logic_not_imported`'s `block`, `options_left_out`'s `options`, `questionTag` — must
+ * `question_skipped`, `logic_not_imported`'s `block`, `options_left_out`'s `options`, `targeting_detached`'s `segment`, `questionTag` — must
  * be rendered as plain text,
  * never as rich text.
  */
@@ -295,6 +301,7 @@ export type TSurveyImportIssueCode =
   | "images_not_imported"
   | "question_removed"
   | "option_removed"
+  | "targeting_detached"
   | "texts_updated"
   | "sheet_row_skipped"
   | "sheet_language_skipped"

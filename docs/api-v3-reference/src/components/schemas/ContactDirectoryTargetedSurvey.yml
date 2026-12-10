@@ -1,0 +1,23 @@
+type: object
+additionalProperties: false
+description: >-
+  A survey that stops reaching anyone when its workspace is unlinked from the contact directory: an app
+  survey, not archived, in progress or scheduled, whose segment (saved or its own) has at least one filter.
+required:
+  - id
+  - name
+  - status
+properties:
+  id:
+    type: string
+    format: cuid2
+  name:
+    type: string
+  status:
+    type: string
+    enum:
+      - inProgress
+      - paused
+    description: >-
+      The survey's status, as v3 surveys report it. A `paused` survey listed here is a scheduled one: it
+      has a publish date.

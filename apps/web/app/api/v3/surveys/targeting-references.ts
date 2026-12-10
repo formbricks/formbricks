@@ -5,7 +5,7 @@ import type {
   TSegmentSegmentFilter,
   TSegmentSurveyInteractionFilter,
 } from "@formbricks/types/segment";
-import type { TV3SurveyTargeting } from "./schemas";
+import type { TV3SurveyTargetingFilters } from "./schemas";
 
 /*
  * What a targeting filter tree names, read from the tree alone. Kept apart from `targeting.ts`, which
@@ -13,7 +13,7 @@ import type { TV3SurveyTargeting } from "./schemas";
  * which runs in the import's worker thread) does not load the database.
  */
 
-type TV3SurveyFilters = TV3SurveyTargeting["filters"];
+type TV3SurveyFilters = TV3SurveyTargetingFilters;
 
 // Allowed device-filter values; the evaluator compares the contact's runtime device against the
 // filter's `value`, so any other value can never match.

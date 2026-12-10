@@ -52,6 +52,7 @@ import {
   workflowAtom,
   workflowDefinitionAtom,
   workflowDescriptionAtom,
+  workflowDraftInvalidAtom,
   workflowDraftSignatureAtom,
   workflowEditorAtom,
   workflowFlowNodesAtom,
@@ -752,6 +753,75 @@ describe("workflow save error", () => {
     store.set(setWorkflowSaveErrorAtom, null);
 
     expect(store.get(workflowEditorAtom)).toBe(before);
+  });
+});
+
+describe("workflowDraftInvalidAtom", () => {
+  const sendableDefinition = {
+    entryNodeId: "trigger",
+    trigger: { id: "trigger", type: "trigger", triggerType: "webhook", config: {} },
+    nodes: [],
+    edges: [],
+  } as unknown as TWorkflowDefinition;
+  // A filter reading an output a Create invite step no longer has: the API refuses this definition.
+  const refusedDefinition = {
+    ...sendableDefinition,
+    nodes: [
+      {
+        id: "only-new",
+        type: "filter",
+        config: {
+          condition: {
+            id: "g",
+            connector: "and",
+            conditions: [
+              { id: "c", left: { path: "steps.invite.created" }, operator: "equals", right: true },
+            ],
+          },
+        },
+      },
+    ],
+  } as unknown as TWorkflowDefinition;
+  const hydrate = (status: TWorkflowResource["status"], draftDefinition: TWorkflowDefinition) => {
+    const store = createStore();
+    store.set(hydrateWorkflowEditorAtom, {
+      workflow: { ...workflow, status, definition: draftDefinition },
+      flowNodes: [],
+      isReadOnly: false,
+    });
+    return store;
+  };
+
+  test("is null before hydration and for a draft autosave can send", () => {
+    expect(createStore().get(workflowDraftInvalidAtom)).toBeNull();
+    expect(hydrate("draft", sendableDefinition).get(workflowDraftInvalidAtom)).toBeNull();
+  });
+
+  test("a blank name keeps one reason object while the name stays blank", () => {
+    const store = hydrate("draft", sendableDefinition);
+    store.set(setWorkflowNameAtom, "");
+    const reason = store.get(workflowDraftInvalidAtom);
+    expect(reason).toEqual({ code: "name_required" });
+
+    store.set(setWorkflowNameAtom, "  ");
+    expect(store.get(workflowDraftInvalidAtom)).toBe(reason);
+  });
+
+  test("a refused definition keeps one reason object while the name is typed", () => {
+    const store = hydrate("draft", refusedDefinition);
+    const reason = store.get(workflowDraftInvalidAtom);
+    expect(reason).toEqual({ code: "definition", detail: expect.any(String) });
+
+    store.set(setWorkflowNameAtom, "Hello again");
+    expect(store.get(workflowDraftInvalidAtom)).toBe(reason);
+  });
+
+  test("an enabled workflow's definition is not checked, its name is", () => {
+    const store = hydrate("enabled", refusedDefinition);
+    expect(store.get(workflowDraftInvalidAtom)).toBeNull();
+
+    store.set(setWorkflowNameAtom, "");
+    expect(store.get(workflowDraftInvalidAtom)).toEqual({ code: "name_required" });
   });
 });
 

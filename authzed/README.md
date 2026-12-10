@@ -304,6 +304,15 @@ key creation commits, Formbricks reconciles:
   `organization#api_key_reader@api_key`;
 - `organizationAccess.accessControl.write` to
   `organization#api_key_writer@api_key`;
+- `organizationAccess.contactDirectories.read` to
+  `organization#api_key_contact_directory_reader@api_key`, and `.write` to
+  `organization#api_key_contact_directory_writer@api_key`. They feed
+  `organization#read_contact_directories` (read or write) and
+  `organization#manage_contact_directories` (write), which also admit Owners and
+  Managers; a key minted before the field existed has no entry, which is no
+  access. Both relations are new in this release, so on a SpiceDB still on the
+  previous schema their writes are made in calls of their own and a refusal is
+  tolerated (`schema-drift.ts`); the rest of the key always lands;
 - `ApiKeyWorkspace.permission` (`read`, `write`, or `manage`) to exactly one
   `workspace#reader`, `workspace#writer`, or `workspace#manager` relationship
   whose subject is the API key.

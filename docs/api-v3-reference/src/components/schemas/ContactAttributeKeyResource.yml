@@ -1,7 +1,7 @@
 type: object
 description: >
-  A workspace contact-attribute key. Use `key` as
-  `targeting.filters[].root.contactAttributeKey` on an app survey; `dataType` indicates which
+  A contact attribute key of a contact directory, shared by every workspace linked to it. Use `key` as
+  `targeting.filters[].resource.root.contactAttributeKey` on an app survey; `dataType` indicates which
   operators apply (e.g. `number`/`date` attributes support arithmetic/date operators).
 required:
   - id

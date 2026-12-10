@@ -4,6 +4,46 @@
 }
 
 /*
+ * A link shown as a button (ENG-7920), laid out as the email sends it: on a line of its own (text before and
+ * after it in the paragraph lands on the lines around it), as wide as its label, padded like a button. The
+ * email pads it 12px 24px with 16px around it at a larger text size; these are scaled to the editor's 14px.
+ * `display: block` + `width: fit-content` rather than `table` (an anonymous table wrapper around editable
+ * text) or `inline-block` (shares its line): the link stays an inline node to Lexical, only its box breaks
+ * the line, and its text holds the caret as any link's does.
+ * A Send email body paints it in its step kit's Brand and Brand text (`--editor-button-bg`,
+ * `--editor-button-text` on its wrapper); any other editor that loads a stored button shows the dark pill.
+ */
+.editor a[data-button] {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 12px 0;
+  padding: 8px 20px;
+  border-radius: 6px;
+  background-color: var(--editor-button-bg, #0f172a);
+  color: var(--editor-button-text, #ffffff);
+  line-height: 20px;
+}
+
+/* Where a click on a link opens its popover (`registerLinkClick`), a link and a button show the pointer. */
+.editor-links-clickable .editor-input a,
+.editor-links-clickable .editor-input a * {
+  cursor: pointer;
+}
+
+/*
+ * A button's label is never underlined, as the email sends it (`text-decoration:none`, and no underline
+ * inside it). `!important` and the higher specificity beat the theme's `.fb-editor-link` and
+ * `.fb-editor-text-underline` (styles-editor-frontend.css, both `!important`); the anchor's own decoration
+ * would otherwise paint across its spans whatever they set.
+ */
+.editor a[data-button],
+.editor a[data-button]:hover,
+.editor a[data-button] * {
+  text-decoration: none !important;
+}
+
+/*
  * List rendering lives in styles-editor-frontend.css, which the survey runtime injects too, so the
  * editor and the respondent view stay in sync. Editor-only list rules would re-introduce the drift.
  */

@@ -13,19 +13,32 @@ import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPl
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { HeadingNode, QuoteNode } from "@lexical/rich-text";
 import { TableCellNode, TableNode, TableRowNode } from "@lexical/table";
-import { type Dispatch, type SetStateAction, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type Dispatch,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { TSurvey, TSurveyRecallItem } from "@formbricks/types/surveys/types";
 import { cn } from "@/lib/cn";
 import { FallbackInput } from "@/modules/survey/components/element-form-input/components/fallback-input";
 import "@/modules/ui/components/editor/styles-editor-frontend.css";
 import "@/modules/ui/components/editor/styles-editor.css";
 import { exampleTheme } from "../lib/example-theme";
+import type { TEditorLinkTargets } from "../lib/link-targets";
 import { $unwrapSingleCellTable } from "../lib/single-cell-table";
 import "../styles-editor-frontend.css";
 import "../styles-editor.css";
 import { PlaygroundAutoLinkPlugin as AutoLinkPlugin } from "./auto-link-plugin";
+import { ButtonLinkNode } from "./button-link-node";
+import { CharacterLimitFooter } from "./character-limit-footer";
 import { ChipClickPlugin } from "./chip-click-plugin";
 import { EditorContentChecker } from "./editor-content-checker";
+import { LinkClickPlugin } from "./link-click-plugin";
 import { LinkEditor } from "./link-editor";
 import { ListTabIndentationPlugin } from "./list-tab-indentation-plugin";
 import { RecallNode } from "./recall-node";
@@ -77,6 +90,11 @@ export type TextEditorProps = {
    * works without a selection: the author types the link's text in the popover.
    */
   readonly linkTargets?: TEditorLinkTargets;
+  /**
+   * Offer "Show as button" in the link popover, for an email body the server sends links of as buttons
+   * (ENG-7920). A stored button loads as one in every editor; only this switch is opt-in.
+   */
+  readonly allowLinkButtons?: boolean;
   readonly fallbacks?: { [id: string]: string };
   readonly addFallback?: () => void;
   /** Focus the editor when it mounts (Lexical's AutoFocusPlugin), e.g. the empty headline of a question the user just added. */
@@ -90,15 +108,15 @@ export type TextEditorProps = {
    * by default they come decoded (see `toEditorOutputHtml`).
    */
   readonly keepEscapedText?: boolean;
+  /**
+   * Most characters of visible text (links and formatting don't count; see `getVisibleTextLength`).
+   * With it, a bar under the text shows "{count}/{max}", red over the limit. The editor doesn't stop
+   * typing past it: the caller decides what an over-limit text blocks, e.g. with `onCharacterCountChange`.
+   */
+  readonly characterLimit?: number;
+  /** Called with the visible-text count whenever it changes; only with `characterLimit`. */
+  readonly onCharacterCountChange?: (count: number) => void;
 };
-
-/** What the link button may link to besides a web address. */
-export interface TEditorLinkTargets {
-  /** Each target, stored as the link's `href` exactly as given. */
-  options: readonly { url: string; label: string }[];
-  /** Shown in the popover when there is no option and no web address to offer. */
-  emptyHint?: string;
-}
 
 const editorConfig = {
   theme: exampleTheme,
@@ -118,6 +136,7 @@ const editorConfig = {
     TableRowNode,
     AutoLinkNode,
     LinkNode,
+    ButtonLinkNode,
     RecallNode,
   ],
 };
@@ -156,7 +175,18 @@ export const Editor = (props: TextEditorProps) => {
   const [addFallbackFunction, setAddFallbackFunction] = useState<(() => void) | null>(null);
   const [showRecallItemSelect, setShowRecallItemSelect] = useState(false);
   const [showLinkEditor, setShowLinkEditor] = useState(false);
+  // A click on a link opens its popover wherever the toolbar's link button edits links.
+  const isLinkEditingOffered =
+    (props.isExternalUrlsAllowed || props.linkTargets !== undefined) &&
+    !props.excludedToolbarItems?.includes("link");
+  const openLinkEditor = useCallback(() => setShowLinkEditor(true), []);
   const { localSurvey, elementId, selectedLanguageCode, recallSource: givenRecallSource } = props;
+  const characterCountId = useId();
+  const { characterLimit } = props;
+  const ariaDescribedBy =
+    characterLimit === undefined
+      ? props.ariaDescribedBy
+      : [props.ariaDescribedBy, characterCountId].filter(Boolean).join(" ");
   const recallSource = useMemo(() => {
     if (givenRecallSource) return givenRecallSource;
     if (localSurvey && elementId && selectedLanguageCode) {
@@ -167,7 +197,13 @@ export const Editor = (props: TextEditorProps) => {
 
   return (
     <>
-      <div className={cn("editor rounded-md", editable ? "cursor-text" : "cursor-not-allowed")}>
+      <div
+        className={cn(
+          "editor rounded-md",
+          editable ? "cursor-text" : "cursor-not-allowed",
+          // A link a click opens the popover of shows the pointer (styles-editor.css).
+          editable && isLinkEditingOffered && "editor-links-clickable"
+        )}>
         <LexicalComposer initialConfig={{ ...editorConfig, editable }}>
           <SyncEditablePlugin editable={editable} />
           {editable && props.unwrapSingleCellTables && <SingleCellTablePlugin />}
@@ -209,7 +245,7 @@ export const Editor = (props: TextEditorProps) => {
                     className="editor-input"
                     aria-labelledby={props.id}
                     aria-invalid={props.isInvalid ? true : undefined}
-                    aria-describedby={props.ariaDescribedBy}
+                    aria-describedby={ariaDescribedBy}
                     dir="auto"
                   />
                 }
@@ -232,6 +268,8 @@ export const Editor = (props: TextEditorProps) => {
               {props.isExternalUrlsAllowed && <AutoLinkPlugin />}
               {props.focusOnMount && <AutoFocusPlugin />}
               {recallSource && editable && <ChipClickPlugin onChipClick={fallbackPopover.openForChip} />}
+              {/* Never follows a link, read-only too; a click on one opens its popover where links are edited. */}
+              <LinkClickPlugin onLinkClick={isLinkEditingOffered ? openLinkEditor : undefined} />
               {recallSource && (
                 <RecallPlugin
                   recallSource={recallSource}
@@ -250,6 +288,7 @@ export const Editor = (props: TextEditorProps) => {
                 setOpen={setShowLinkEditor}
                 isWebAddressAllowed={props.isExternalUrlsAllowed ?? false}
                 linkTargets={props.linkTargets}
+                allowLinkButtons={props.allowLinkButtons}
               />
               <MarkdownShortcutPlugin
                 transformers={
@@ -261,6 +300,13 @@ export const Editor = (props: TextEditorProps) => {
                 }
               />
             </div>
+            {characterLimit !== undefined && (
+              <CharacterLimitFooter
+                max={characterLimit}
+                countId={characterCountId}
+                onCountChange={props.onCharacterCountChange}
+              />
+            )}
           </div>
         </LexicalComposer>
       </div>
