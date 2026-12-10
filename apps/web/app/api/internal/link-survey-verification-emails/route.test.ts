@@ -140,6 +140,7 @@ const emailStyle: TResolvedEmailStyle = {
   canvasTextColor: "#333333",
   logoUrl: "https://cdn.example.com/kit-email-logo.png",
   footerHtml: "<p>AEG Kundenservice</p>",
+  fontFamily: "Arial, Helvetica, sans-serif",
   showFormbricksBranding: false,
 };
 
@@ -154,7 +155,7 @@ beforeEach(() => {
   vi.mocked(applyIPRateLimit).mockResolvedValue({ allowed: true });
   vi.mocked(getOrganizationIdFromSurveyId).mockResolvedValue("org-1");
   vi.mocked(getSurveyOwnerId).mockResolvedValue("owner-1");
-  vi.mocked(getSurveyEmailStyle).mockResolvedValue(emailStyle);
+  vi.mocked(getSurveyEmailStyle).mockResolvedValue({ emailStyle });
   vi.mocked(getResponseBySingleUseId).mockReturnValue(async () => null);
   vi.mocked(sendLinkSurveyToVerifiedEmail).mockResolvedValue(true);
   mockSurvey();
@@ -343,9 +344,19 @@ describe("POST /api/internal/link-survey-verification-emails — what a caller c
 
     expect(getSurveyEmailStyle).toHaveBeenCalledWith(surveyId, "org-1");
     const [emailData] = vi.mocked(sendLinkSurveyToVerifiedEmail).mock.calls[0];
-    expect(emailData).toMatchObject({ surveyName: "Stored survey name", emailStyle });
+    expect(emailData).toMatchObject({ surveyName: "Stored survey name", look: { emailStyle } });
     expect(emailData).not.toHaveProperty("logoUrl");
     expect(emailData).not.toHaveProperty("hideLogo");
+  });
+
+  test("emails in Formbricks' look when the survey's kit keeps survey emails unstyled", async () => {
+    const look = { logoUrl: undefined, hideLogo: true, showFormbricksBranding: false };
+    vi.mocked(getSurveyEmailStyle).mockResolvedValue(look);
+
+    await sendEmail();
+
+    const [emailData] = vi.mocked(sendLinkSurveyToVerifiedEmail).mock.calls[0];
+    expect(emailData.look).toEqual(look);
   });
 });
 

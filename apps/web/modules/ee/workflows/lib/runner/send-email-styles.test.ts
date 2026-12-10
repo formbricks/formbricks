@@ -32,6 +32,8 @@ const kit = (id: string, brandColor: string): TBrandKitEmailSource => ({
     canvasBackground: null,
     canvasText: null,
     footer: null,
+    font: null,
+    styleSurveyEmails: null,
   },
 });
 
@@ -71,6 +73,15 @@ describe("loadSendEmailStyles (ADR 0096)", () => {
     mockGetUsable.mockResolvedValue(new Map([[PICKED.id, PICKED]]));
     mockGetDefault.mockResolvedValue(DEFAULT);
     mockGetBranding.mockResolvedValue(true);
+  });
+
+  test("a step uses its kit's style even when the kit keeps its survey emails in Formbricks' look", async () => {
+    const classic = { ...PICKED, email: { ...PICKED.email, styleSurveyEmails: false } };
+    mockGetUsable.mockResolvedValue(new Map([[classic.id, classic]]));
+
+    const styles = await load(definitionWith(emailStep("email", classic.id)));
+
+    expect(styles.get("email")?.brandColor).toBe("#0f766e");
   });
 
   test("each step sends in its own kit, and the Workspace default kit is not read", async () => {

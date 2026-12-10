@@ -5,7 +5,11 @@ import { DEFAULT_BRAND_COLOR } from "@/lib/brand-color";
 import { getSuggestedColors } from "@/lib/styling/constants";
 import { getFooterLinkStyle, getFooterLinkSurface } from "@/lib/styling/footer-link-color";
 import { AA_CONTRAST_RATIO, getContrastRatio, normalizeHex } from "@/lib/utils/colors";
-import type { TBrandKitEmailStyle } from "@/modules/brand-kits/email-style";
+import {
+  type TBrandKitEmailStyle,
+  ZBrandKitEmailFont,
+  getEmailFontStack,
+} from "@/modules/brand-kits/email-style";
 import type { TBrandKitEmailLook } from "@/modules/brand-kits/lib/kit-look";
 import type { TBrandKitSummary } from "@/modules/brand-kits/types";
 import { sanitizeEmailHtml } from "@/modules/email/lib/survey-response-email";
@@ -109,6 +113,9 @@ export const resolveEmailStyle = (
     logoUrl: getEmailLogoUrl(kit),
     // Stored sanitized; run through the body's link rule again so its links wear Brand.
     footerHtml: email.footer ? sanitizeEmailHtml(email.footer, { brandColor, brandTextColor }) || null : null,
+    // Its own field, not the survey's font: survey fonts are web fonts mail clients won't load. The stack goes
+    // into an inline style, so only a key of the fixed list gets there.
+    fontFamily: getEmailFontStack(ZBrandKitEmailFont.safeParse(email.font).data),
     showFormbricksBranding,
   };
 };

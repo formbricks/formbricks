@@ -22,6 +22,57 @@ export const ZBrandKitEmailLogo = z.discriminatedUnion("type", [
 ]);
 export type TBrandKitEmailLogo = z.infer<typeof ZBrandKitEmailLogo>;
 
+/**
+ * The email-safe fonts an email style can use, by key: a mail client doesn't load web fonts, so a survey's
+ * font never reaches emails. Stored as a key, never a font name or CSS; the server writes the stack.
+ */
+export const BRAND_KIT_EMAIL_FONTS = [
+  "system",
+  "arial",
+  "helvetica",
+  "verdana",
+  "tahoma",
+  "trebuchet",
+  "georgia",
+  "times",
+  "courier",
+] as const;
+export const ZBrandKitEmailFont = z.enum(BRAND_KIT_EMAIL_FONTS);
+export type TBrandKitEmailFont = z.infer<typeof ZBrandKitEmailFont>;
+
+/**
+ * Each font's CSS stack, ending in its generic family for a client that has none of them. Names with spaces
+ * take single quotes: the stack goes into a double-quoted `style` attribute.
+ */
+const EMAIL_FONT_STACKS: Record<TBrandKitEmailFont, string> = {
+  system:
+    "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji'",
+  arial: "Arial, Helvetica, sans-serif",
+  helvetica: "Helvetica, Arial, sans-serif",
+  verdana: "Verdana, Geneva, sans-serif",
+  tahoma: "Tahoma, Verdana, Geneva, sans-serif",
+  trebuchet: "'Trebuchet MS', Helvetica, sans-serif",
+  georgia: "Georgia, 'Times New Roman', serif",
+  times: "'Times New Roman', Times, serif",
+  courier: "'Courier New', Courier, monospace",
+};
+
+/** Each font's name as the Email tab lists it; the system font's label is translated instead. */
+export const EMAIL_FONT_NAMES: Record<Exclude<TBrandKitEmailFont, "system">, string> = {
+  arial: "Arial",
+  helvetica: "Helvetica",
+  verdana: "Verdana",
+  tahoma: "Tahoma",
+  trebuchet: "Trebuchet MS",
+  georgia: "Georgia",
+  times: "Times New Roman",
+  courier: "Courier New",
+};
+
+/** The CSS font stack of an email font; no font chosen is the reader's system font. */
+export const getEmailFontStack = (font: TBrandKitEmailFont | null | undefined): string =>
+  EMAIL_FONT_STACKS[font ?? "system"];
+
 export const ZBrandKitEmailStyle = z.object({
   logo: ZBrandKitEmailLogo.nullish(),
   /** Button and links. */
@@ -35,6 +86,14 @@ export const ZBrandKitEmailStyle = z.object({
   canvasText: ZColor.nullish(),
   /** Sanitized HTML: bold, italic and links only. */
   footer: z.string().max(BRAND_KIT_EMAIL_FOOTER_HTML_MAX_LENGTH).nullish(),
+  /** An email-safe font. Unlike the other fields it doesn't follow the survey style: unset is the system font. */
+  font: ZBrandKitEmailFont.nullish(),
+  /**
+   * Whether the survey's own respondent emails (follow-ups, the link-survey verification email) use this
+   * style. Absent or null is on; `false` keeps them in Formbricks' look, as kits that existed before email
+   * styles were stored do (ADR 0098 update). Workflow Send email steps always use the style.
+   */
+  styleSurveyEmails: z.boolean().nullish(),
 });
 export type TBrandKitEmailStyle = z.infer<typeof ZBrandKitEmailStyle>;
 
@@ -57,7 +116,13 @@ const EMAIL_STYLE_KEYS = [
   "logo",
   ...BRAND_KIT_EMAIL_COLOR_KEYS,
   "footer",
+  "font",
+  "styleSurveyEmails",
 ] as const satisfies readonly (keyof TBrandKitEmailStyle)[];
+
+/** Whether a kit's survey emails (follow-ups, the verification email) use its email style: unless switched off. */
+export const isSurveyEmailStyled = (email: Pick<TBrandKitEmailStyle, "styleSurveyEmails"> | null): boolean =>
+  email?.styleSurveyEmails !== false;
 
 /**
  * A kit's stored email style with every field named. Read field by field, so a stored value that is not

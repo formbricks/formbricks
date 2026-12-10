@@ -126,7 +126,8 @@ export const StylingView = ({
   const overwriteThemeStyling = form.watch("overwriteThemeStyling");
   const showPanels = !isKitLocked && !!overwriteThemeStyling;
   const setOverwriteThemeStyling = (value: boolean) => form.setValue("overwriteThemeStyling", value);
-  // A survey's own styling never reaches its emails (ADR-0098): they keep the kit's email style.
+  // A survey's own styling never reaches its emails (ADR-0098): they keep the kit's email style, or
+  // Formbricks' look when the kit keeps survey emails unstyled.
   const emailStyleNotice = getEmailStyleNotice({
     isCustomStylingOn: showPanels,
     organizationId: workspace.organizationId,
@@ -294,9 +295,11 @@ export const StylingView = ({
           {emailStyleNotice && (
             <Alert variant="info" alertRole="status">
               <AlertDescription>
-                {t("workspace.surveys.edit.emails_use_brand_kit_email_style", {
-                  name: emailStyleNotice.kitName,
-                })}
+                {emailStyleNotice.look === "formbricks"
+                  ? t("workspace.surveys.edit.emails_use_formbricks_look", { name: emailStyleNotice.kitName })
+                  : t("workspace.surveys.edit.emails_use_brand_kit_email_style", {
+                      name: emailStyleNotice.kitName,
+                    })}
               </AlertDescription>
               {emailStyleNotice.editEmailStyleHref && (
                 <AlertButton asChild>

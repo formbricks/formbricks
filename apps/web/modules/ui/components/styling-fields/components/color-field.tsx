@@ -37,6 +37,8 @@ interface ValueColorFieldProps {
   /** Shown greyed while `value` is null, e.g. the color the field inherits. */
   placeholderColor?: string;
   containerClass?: string;
+  /** A contrast warning's line ("3.4 : 1 on the card…"): the field gets the same amber border and line. */
+  warning?: string;
 }
 
 export type ColorFieldProps = FormColorFieldProps | ValueColorFieldProps;
@@ -47,16 +49,29 @@ export type ColorFieldProps = FormColorFieldProps | ValueColorFieldProps;
  */
 export const ColorField = (props: Readonly<ColorFieldProps>) => {
   if ("form" in props) return <FormColorField {...props} />;
-  return (
+  const picker = (
     <ColorPicker
       id={props.id}
       color={props.value ?? ""}
       placeholderColor={props.placeholderColor}
       onChange={props.onChange}
       containerClass={props.containerClass ?? "w-full"}
+      hasWarning={props.warning !== undefined}
     />
   );
+  if (props.warning === undefined) return picker;
+  return (
+    <div className="space-y-1">
+      {picker}
+      <ContrastWarningLine message={props.warning} />
+    </div>
+  );
 };
+
+/** The amber line under a color field whose contrast is too low. */
+const ContrastWarningLine = ({ message }: Readonly<{ message: string }>) => (
+  <p className="text-xs text-amber-700">{message}</p>
+);
 
 /**
  * A styling color picker bound to `<field>.light`. In the Dark tab it edits `<field>.dark`: an
@@ -114,7 +129,7 @@ const FormColorField = ({
               hasWarning={attention.message !== undefined}
             />
           </FormControl>
-          {attention.message && <p className="text-xs text-amber-700">{attention.message}</p>}
+          {attention.message && <ContrastWarningLine message={attention.message} />}
           {isShared && (
             <p className="text-xs text-slate-500">{t("workspace.look.appearance_shared_color")}</p>
           )}

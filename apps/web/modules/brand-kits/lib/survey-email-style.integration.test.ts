@@ -47,7 +47,7 @@ describe("getSurveyEmailStyle", () => {
   }, 120_000);
 
   test("is the survey's kit email style, not the survey's own styling", async () => {
-    expect(await getSurveyEmailStyle(surveyId, organizationId)).toEqual(
+    expect((await getSurveyEmailStyle(surveyId, organizationId)).emailStyle).toEqual(
       expect.objectContaining({
         brandColor: "#cc0000",
         cardBackgroundColor: "#fafafa",
@@ -61,6 +61,8 @@ describe("getSurveyEmailStyle", () => {
   test("hides the Formbricks line when the organization switched it off", async () => {
     await prisma.organization.update({ where: { id: organizationId }, data: { emailBranding: false } });
 
-    expect((await getSurveyEmailStyle(surveyId, organizationId)).showFormbricksBranding).toBe(false);
+    expect((await getSurveyEmailStyle(surveyId, organizationId)).emailStyle?.showFormbricksBranding).toBe(
+      false
+    );
   });
 });

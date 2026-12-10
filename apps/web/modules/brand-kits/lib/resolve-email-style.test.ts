@@ -269,3 +269,17 @@ describe("getEmailPickerLook", () => {
     expect(getEmailPickerLook(kit({ email: { brand: "#fde047" } })).brandText).toBe("#000000");
   });
 });
+
+describe("resolveEmailStyle: font", () => {
+  test("is the reader's system font until the owner picks one; it never follows the survey's web font", () => {
+    expect(resolveEmailStyle(kit({ styling: styling({ fontFamily: "Lora" }) }), true).fontFamily).toBe(
+      "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji'"
+    );
+  });
+
+  test("is the stack of the email-safe font the owner picked", () => {
+    expect(resolveEmailStyle(kit({ email: { font: "georgia" } }), true).fontFamily).toBe(
+      "Georgia, 'Times New Roman', serif"
+    );
+  });
+});

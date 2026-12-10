@@ -20,7 +20,10 @@ export const serializeBrandKitSummary = (kit: TBrandKitSummary): TBrandKitSummar
   workflowCount: kit.workflowCount,
 });
 
-/** A kit's email style, every field named (`null` = follow the survey style). Shared with v3. */
+/**
+ * A kit's email style, every field named (`null` = follow the survey style; for `styleSurveyEmails`, on).
+ * Shared with v3.
+ */
 export const serializeBrandKitEmail = (email: TBrandKitEmail): TBrandKitEmail => ({
   logo: email.logo,
   brand: email.brand,
@@ -30,6 +33,8 @@ export const serializeBrandKitEmail = (email: TBrandKitEmail): TBrandKitEmail =>
   canvasBackground: email.canvasBackground,
   canvasText: email.canvasText,
   footer: email.footer,
+  font: email.font,
+  styleSurveyEmails: email.styleSurveyEmails,
 });
 
 /** A kit as the kit editor edits it: CSS as its source, never the compiled output. */

@@ -51,8 +51,9 @@ export async function sendLinkSurveyVerificationEmailOperation({
   ]);
   // Independent reads on the hot path of an unauthenticated route: run them together. `ownerId` stays out
   // of the survey the page loads, which reaches the browser, so it is read here instead.
-  // The verification email is a respondent email: it wears the survey's kit email style (ADR 0098).
-  const [emailStyle, actorUserId] = await Promise.all([
+  // The verification email is a respondent email: it wears the survey's kit email style (ADR 0098), or
+  // Formbricks' look when the kit keeps survey emails unstyled.
+  const [look, actorUserId] = await Promise.all([
     getSurveyEmailStyle(body.surveyId, organizationId),
     resolveEmailActorUserId(surveyOwnerId, organizationId),
   ]);
@@ -81,7 +82,7 @@ export async function sendLinkSurveyVerificationEmailOperation({
         suToken: isSingleUse ? body.suToken : undefined,
         surveyLanguageCode,
         surveyName: survey.name,
-        emailStyle,
+        look,
       },
       // The visitor is anonymous, so the survey's organization and owner carry the limits: a fresh
       // survey or organization does not reset them.

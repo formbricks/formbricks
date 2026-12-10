@@ -400,6 +400,21 @@ describe("buildSurveyResponseEmailHtml", () => {
 
     expect(mockRenderFollowUpEmail.mock.calls[0][0].hideLogo).toBe(true);
   });
+
+  // A follow-up whose kit keeps survey emails in Formbricks' look still follows the organization's
+  // respondent-email branding switch (ADR 0097).
+  test("passes the organization's branding switch to an email without a style", async () => {
+    await buildSurveyResponseEmailHtml({
+      body: "Body",
+      survey,
+      response,
+      attachResponseData: false,
+      showFormbricksBranding: false,
+    });
+
+    expect(mockRenderFollowUpEmail.mock.calls[0][0].showFormbricksBranding).toBe(false);
+    expect(mockRenderFollowUpEmail.mock.calls[0][0].emailStyle).toBeUndefined();
+  });
 });
 
 describe("buildWorkflowEmailHtml logo", () => {

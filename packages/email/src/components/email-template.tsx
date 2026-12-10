@@ -8,9 +8,6 @@ const fbLogoUrl = "https://app.formbricks.com/logo-transparent.png";
 const logoLink = "https://formbricks.com?utm_source=formbricks-app&utm_medium=email&utm_campaign=email_logo";
 const FORCE_LIGHT_COLOR_SCHEME = "only light";
 const FORMBRICKS_FONT_STACK = "'Jost', 'Helvetica Neue', 'Segoe UI', 'Helvetica', 'sans-serif'";
-/** An email style has no font setting: the email reads in the reader's own system font. */
-const SYSTEM_FONT_STACK =
-  "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji'";
 /**
  * Widths are also emitted as `width` HTML attributes, in px, to match the `w-60` / `w-80` classes.
  * Tailwind compiles those classes to `rem`, and Outlook's Word rendering engine supports neither
@@ -33,6 +30,11 @@ interface EmailTemplateProps extends TEmailTemplateLegalProps {
    * (`logoUrl` and `hideLogo` are then ignored) and the footer. Without it the email keeps Formbricks' look.
    */
   readonly emailStyle?: TResolvedEmailStyle;
+  /**
+   * Show the "This email was sent via Formbricks" line in the Formbricks look (default true): a respondent
+   * email sent without a style still follows the organization's switch (ADR 0097). A style's own setting wins.
+   */
+  readonly showFormbricksBranding?: boolean;
 }
 
 export function EmailTemplate({
@@ -45,6 +47,7 @@ export function EmailTemplate({
   imprintUrl,
   imprintAddress,
   emailStyle,
+  showFormbricksBranding = true,
 }: EmailTemplateProps): React.JSX.Element {
   // A style resolves the logo itself: its own URL, or none. It never falls back to the Formbricks logo.
   const shownLogoUrl = emailStyle ? (emailStyle.logoUrl ?? undefined) : logoUrl;
@@ -81,7 +84,8 @@ export function EmailTemplate({
             ...(emailStyle
               ? { backgroundColor: emailStyle.canvasBackgroundColor, color: emailStyle.canvasTextColor }
               : {}),
-            fontFamily: emailStyle ? SYSTEM_FONT_STACK : FORMBRICKS_FONT_STACK,
+            // A style's font is a stack the server wrote from its fixed list of email-safe fonts.
+            fontFamily: emailStyle ? emailStyle.fontFamily : FORMBRICKS_FONT_STACK,
           }}>
           {/* The logo is centered on the wrapping cell, not on the image itself: Outlook's Word
               rendering engine ignores `margin: auto`, so `mx-auto` alone left-aligns the logo
@@ -130,6 +134,7 @@ export function EmailTemplate({
             imprintUrl={imprintUrl}
             imprintAddress={imprintAddress}
             emailStyle={emailStyle}
+            showFormbricksBranding={emailStyle ? emailStyle.showFormbricksBranding : showFormbricksBranding}
           />
         </Body>
       </Tailwind>
@@ -148,7 +153,10 @@ function EmailTemplateFooter({
   imprintUrl,
   imprintAddress,
   emailStyle,
-}: Pick<EmailTemplateProps, "t" | "privacyUrl" | "imprintUrl" | "imprintAddress" | "emailStyle">) {
+  showFormbricksBranding,
+}: Pick<EmailTemplateProps, "t" | "privacyUrl" | "imprintUrl" | "imprintAddress" | "emailStyle"> & {
+  readonly showFormbricksBranding: boolean;
+}) {
   const canvasText = emailStyle ? { color: emailStyle.canvasTextColor } : undefined;
   const legalLink = emailStyle ? { color: emailStyle.brandColor } : undefined;
   const lineClass = cn("m-0 text-sm font-normal", !emailStyle && "text-slate-500 opacity-50");
@@ -166,7 +174,7 @@ function EmailTemplateFooter({
           dangerouslySetInnerHTML={{ __html: emailStyle.footerHtml }}
         />
       ) : null}
-      {(emailStyle?.showFormbricksBranding ?? true) && (
+      {showFormbricksBranding && (
         <Link
           className={cn("m-0 text-sm font-normal", !emailStyle && "text-slate-500")}
           style={canvasText}

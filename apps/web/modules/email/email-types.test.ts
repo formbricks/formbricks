@@ -39,6 +39,7 @@ const emailStyle: TResolvedEmailStyle = {
   canvasTextColor: "#333333",
   logoUrl: null,
   footerHtml: null,
+  fontFamily: "Arial, Helvetica, sans-serif",
   showFormbricksBranding: true,
 };
 
@@ -237,7 +238,7 @@ const senders: [string, () => Promise<unknown>][] = [
     "verified_survey_link",
     () =>
       sendLinkSurveyToVerifiedEmail(
-        { email, locale, surveyId: "survey", surveyName: "Survey", emailStyle },
+        { email, locale, surveyId: "survey", surveyName: "Survey", look: { emailStyle } },
         { organizationId: "organization", actorUserId: "creator", externalRecipient: true }
       ),
   ],
@@ -411,7 +412,7 @@ describe("email source attribution", () => {
       survey,
       response,
       attachResponseData: false,
-      emailStyle,
+      look: { emailStyle },
       rateLimit: { organizationId: "organization", actorUserId: "owner", externalRecipient: true },
     });
     expect(sendEmail).toHaveBeenCalledWith(

@@ -1,5 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { getEmailLogoShown, getInitialEditorTab, toEmailLogo, toFooterDraft } from "./email-tab";
+import {
+  getEmailLogoShown,
+  getInitialEditorTab,
+  toEmailLogo,
+  toFooterDraft,
+  toStyleSurveyEmails,
+} from "./email-tab";
 
 const SURVEY_LOGO = { url: "/storage/clkit/public/kit-logo.png", bgColor: "#f8f8f8" };
 
@@ -55,5 +61,13 @@ describe("getInitialEditorTab", () => {
     expect(getInitialEditorTab("settings")).toBe("style");
     expect(getInitialEditorTab(["email", "x"])).toBe("style");
     expect(getInitialEditorTab("__proto__")).toBe("style");
+  });
+});
+
+describe("toStyleSurveyEmails", () => {
+  // Switched on, the kit stores no choice (on, as a new kit has it); switched off, it stores false.
+  test("stores nothing for on and false for off", () => {
+    expect(toStyleSurveyEmails(true)).toBeNull();
+    expect(toStyleSurveyEmails(false)).toBe(false);
   });
 });

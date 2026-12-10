@@ -254,7 +254,7 @@ To go beyond the theme editor, add [Custom CSS](/surveys/general-features/custom
 
 ## Email style
 
-The kit's **Email** tab sets how respondent emails look: a logo, six colors and a footer text. Every field starts from the kit's survey style, so a kit looks the same in surveys and in emails until you change something.
+The kit's **Email** tab sets how respondent emails look: a logo, six colors, a font and a footer text. Every field starts from the kit's survey style, so a kit looks the same in surveys and in emails until you change something.
 
 <Frame>
   <img
@@ -268,12 +268,14 @@ The kit's **Email** tab sets how respondent emails look: a logo, six colors and 
 | Email | Kit |
 | --- | --- |
 | A workflow's [Send email](/workflows/send-email) step | The kit picked in the step |
-| [Email follow-ups](/surveys/general-features/email-followups) | The survey's kit |
-| The verification email of a link survey with [email verification](/surveys/link-surveys/verify-email-before-survey) | The survey's kit |
+| [Email follow-ups](/surveys/general-features/email-followups) | The survey's kit, while **Use this style for follow-ups and verification emails** is on |
+| The verification email of a link survey with [email verification](/surveys/link-surveys/verify-email-before-survey) | The survey's kit, while **Use this style for follow-ups and verification emails** is on |
+
+At the top of the **Email** tab, **Use this style for follow-ups and verification emails** decides whether follow-ups and verification emails use the kit's email style. When it's off, the follow-ups and verification emails of the kit's surveys keep the Formbricks look: the Formbricks colors and font, the kit's email logo, and the verification email's "The Formbricks Team" sign-off. Your organization's [branding setting](#hide-formbricks-branding) still hides "This email was sent via Formbricks" there. Workflow Send email steps always use the kit's email style. A new kit has the switch on; kits that existed before email styles start with it off.
 
 Emails to your team, such as member invites and response notifications, keep the Formbricks look. Only their logo comes from a kit. See [Email branding](/platform/features/email-branding#team-emails).
 
-A survey's own styling never reaches its emails. When a survey uses **Use custom styling for this survey**, its follow-ups and verification email still wear its kit's email style. For a different email look, give the survey another kit. The survey's **Styling** tab says so, with an **Edit email style** link for people who can edit the kit.
+A survey's own styling never reaches its emails. When a survey uses **Use custom styling for this survey**, its follow-ups and verification email still wear its kit's email style. For a different email look, give the survey another kit. The survey's **Styling** tab says so, with an **Edit email style** link for people who can edit the kit. When the kit keeps survey emails in the Formbricks look, the tab says that instead.
 
 ### From survey style
 
@@ -296,7 +298,7 @@ A few rules keep emails readable:
 - Emails can't show background images or animations, so a survey with one gives the email its default page color.
 - A text color taken from the survey style (Brand text, Card text, Canvas text) is used only when it reads well on its background. Otherwise the email takes black or white. A color you set is always used as you set it.
 - **Footer text** takes bold, italic and links, up to 2,000 characters. Links take the Brand color.
-- Emails use the reader's system font. There is no font setting.
+- **Font** in **Colors and text** picks an email-safe font, such as Arial, Georgia or Verdana. It doesn't follow the survey style, because mail clients don't load survey fonts; **System font**, the reader's own, is the default.
 
 Under your footer text, an email shows "This email was sent via Formbricks" unless your organization [hid it](#hide-formbricks-branding), then the instance's imprint and privacy links where they are set. The **Footer** panel says whether the Formbricks line is shown and links to the setting.
 

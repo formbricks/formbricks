@@ -5,22 +5,48 @@ import Link from "next/link";
 import { type SetStateAction, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TLogo } from "@formbricks/types/workspace";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { organizationSettingsPath } from "@/modules/settings/lib/routes";
+import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { Alert, AlertButton, AlertTitle } from "@/modules/ui/components/alert";
 import { Editor } from "@/modules/ui/components/editor";
+import { Label } from "@/modules/ui/components/label";
 import { OverridableField } from "@/modules/ui/components/overridable-field";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/modules/ui/components/select";
 import { ColorField } from "@/modules/ui/components/styling-fields";
 import {
   BRAND_KIT_EMAIL_COLOR_KEYS,
+  BRAND_KIT_EMAIL_FONTS,
   BRAND_KIT_EMAIL_FOOTER_TEXT_MAX_LENGTH,
+  EMAIL_FONT_NAMES,
   type TBrandKitEmail,
   type TBrandKitEmailColorKey,
+  type TBrandKitEmailFont,
   type TBrandKitEmailInheritedColors,
+  getEmailFontStack,
+  isSurveyEmailStyled,
 } from "../../email-style";
 import { type TBrandKitUploadTarget, uploadBrandKitImage } from "../../lib/api-client";
-import { type TEmailPanelId, getEmailLogoShown, toEmailLogo, toFooterDraft } from "../../lib/email-tab";
+import { type TEmailContrastWarning, getEmailContrastWarnings } from "../../lib/email-contrast";
+import {
+  type TEmailPanelId,
+  getEmailLogoShown,
+  toEmailLogo,
+  toFooterDraft,
+  toStyleSurveyEmails,
+} from "../../lib/email-tab";
+import { useContrastFieldMessage } from "./kit-contrast-warning";
 import { KitLogoField } from "./kit-logo-field";
 import { StylePanel, Swatch } from "./style-panel";
+
+/** How long the colors rest before their contrast is measured, as on the survey tab: no flicker mid-drag. */
+const CONTRAST_SETTLE_MS = 400;
 
 /** The footer editor's toolbar: bold, italic and links only (no lists, headings, underline or recall). */
 const FOOTER_EXCLUDED_TOOLBAR_ITEMS = [
@@ -53,8 +79,9 @@ interface EmailTabProps {
 }
 
 /**
- * The kit editor's Email tab (ENG-7914): the kit's email style in three panels. Every field follows the
- * kit's survey style until it is set here, which `OverridableField` says, and hands back with its reset.
+ * The kit editor's Email tab (ENG-7914): whether the survey's own emails use the style, then the kit's email
+ * style in three panels. Every field follows the kit's survey style until it is set here, which
+ * `OverridableField` says, and hands back with its reset.
  */
 export const EmailTab = ({
   organizationId,
@@ -74,6 +101,9 @@ export const EmailTab = ({
   const { t } = useTranslation();
   const idPrefix = useId();
   const footerLabelId = `${idPrefix}-footer`;
+  const fontLabelId = `${idPrefix}-font`;
+  const fontName = (font: TBrandKitEmailFont): string =>
+    font === "system" ? t("workspace.settings.brand_kits.editor.email_font_system") : EMAIL_FONT_NAMES[font];
   const fromSurveyStyle = t("workspace.settings.brand_kits.editor.email_from_survey_style");
   const useSurveyStyle = t("workspace.settings.brand_kits.editor.email_use_survey_style");
   // The footer editor loads its text once; a reset remounts it empty.
@@ -86,6 +116,20 @@ export const EmailTab = ({
   });
   const set = <K extends keyof TBrandKitEmail>(key: K, value: TBrandKitEmail[K]) =>
     onEmailChange((current) => ({ ...current, [key]: value }));
+
+  // Each color that is hard to read on what it sits on gets the survey tab's warning line. Debounced as a
+  // string: a new array every render would never settle.
+  const settledContrast = useDebouncedValue(
+    JSON.stringify(getEmailContrastWarnings(email, inherited)),
+    CONTRAST_SETTLE_MS
+  );
+  const getContrastMessage = useContrastFieldMessage();
+  const contrastMessages: Partial<Record<TBrandKitEmailColorKey, string>> = Object.fromEntries(
+    (JSON.parse(settledContrast) as TEmailContrastWarning[]).map((warning) => [
+      warning.key,
+      getContrastMessage(warning),
+    ])
+  );
 
   const colorLabels: Record<TBrandKitEmailColorKey, string> = {
     brand: t("workspace.settings.brand_kits.editor.email_brand"),
@@ -110,6 +154,15 @@ export const EmailTab = ({
 
   return (
     <>
+      {/* Kits that existed before email styles keep their survey emails in Formbricks' look (ADR 0098). */}
+      <AdvancedOptionToggle
+        htmlId={`${idPrefix}-style-survey-emails`}
+        isChecked={isSurveyEmailStyled(email)}
+        onToggle={(checked) => set("styleSurveyEmails", toStyleSurveyEmails(checked))}
+        title={t("workspace.settings.brand_kits.editor.email_style_survey_emails")}
+        description={t("workspace.settings.brand_kits.editor.email_style_survey_emails_description")}
+        customContainerClass="rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-xs"
+      />
       <StylePanel
         title={t("common.logo")}
         icon={ImageIcon}
@@ -135,10 +188,22 @@ export const EmailTab = ({
       <StylePanel
         title={t("workspace.settings.brand_kits.editor.colors_and_text")}
         icon={PaletteIcon}
-        summary={BRAND_KIT_EMAIL_COLOR_KEYS.map((key) => {
-          const color = email[key] ?? inherited?.[key];
-          return color ? <Swatch key={key} color={color} /> : null;
-        })}
+        summary={
+          // The colors as one overlapping group, the first in front; the white ring keeps the edges apart.
+          <span className="isolate flex -space-x-1.5">
+            {BRAND_KIT_EMAIL_COLOR_KEYS.map((key, index) => {
+              const color = email[key] ?? inherited?.[key];
+              return color ? (
+                <span
+                  key={key}
+                  className="relative flex rounded-full ring-2 ring-white"
+                  style={{ zIndex: BRAND_KIT_EMAIL_COLOR_KEYS.length - index }}>
+                  <Swatch color={color} />
+                </span>
+              ) : null;
+            })}
+          </span>
+        }
         {...panel("colors")}>
         <div className="grid grid-cols-2 gap-4">
           {BRAND_KIT_EMAIL_COLOR_KEYS.map((key) => {
@@ -156,10 +221,30 @@ export const EmailTab = ({
                   value={email[key]}
                   placeholderColor={inherited?.[key]}
                   onChange={(color) => set(key, color)}
+                  warning={contrastMessages[key]}
                 />
               </OverridableField>
             );
           })}
+        </div>
+        {/* Not an OverridableField: survey fonts are web fonts mail clients won't load, so it never follows
+            the survey style. Each option is shown in its own font. */}
+        <div className="space-y-1">
+          <Label id={fontLabelId}>{t("workspace.look.font")}</Label>
+          <Select
+            value={email.font ?? "system"}
+            onValueChange={(font) => set("font", font === "system" ? null : (font as TBrandKitEmailFont))}>
+            <SelectTrigger aria-labelledby={fontLabelId} className="bg-white">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {BRAND_KIT_EMAIL_FONTS.map((font) => (
+                <SelectItem key={font} value={font}>
+                  <span style={{ fontFamily: getEmailFontStack(font) }}>{fontName(font)}</span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </StylePanel>
 
