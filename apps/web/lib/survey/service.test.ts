@@ -3986,14 +3986,17 @@ describe("updateSurveyDraftAction", () => {
             {
               id: "q1",
               type: TSurveyQuestionTypeEnum.OpenText,
-              // Missing headline
+              required: false,
+              inputType: "text",
+              charLimit: { enabled: false },
+              // Missing headline: the only field this question lacks, so it is what questions.0 fails on.
             },
           ],
         } as unknown as TSurvey;
 
         // Expect validation error (skipValidation = false)
         await expect(updateSurveyInternal(incompleteSurvey, false)).rejects.toThrow(
-          /Validation failed: questions\.0/
+          "Validation failed: questions.0Invalid input"
         );
       },
       SURVEY_SERVICE_TEST_TIMEOUT_MS

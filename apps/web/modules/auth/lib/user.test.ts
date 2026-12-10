@@ -303,9 +303,10 @@ describe("User Management", () => {
     });
 
     test("rethrows an error that is not a known Prisma request error unchanged", async () => {
-      vi.mocked(prisma.user.findFirst).mockRejectedValueOnce(new Error("Database error"));
+      const error = new Error("Database error");
+      vi.mocked(prisma.user.findFirst).mockRejectedValueOnce(error);
 
-      await expect(getUserByEmail(mockEmail)).rejects.toThrow("Database error");
+      await expect(getUserByEmail(mockEmail)).rejects.toBe(error);
     });
 
     test("throws DatabaseError on a known Prisma request error", async () => {
@@ -344,9 +345,10 @@ describe("User Management", () => {
     });
 
     test("rethrows an error that is not a known Prisma request error unchanged", async () => {
-      vi.mocked(prisma.user.findUnique).mockRejectedValueOnce(new Error("Database error"));
+      const error = new Error("Database error");
+      vi.mocked(prisma.user.findUnique).mockRejectedValueOnce(error);
 
-      await expect(getUser(mockUserId)).rejects.toThrow("Database error");
+      await expect(getUser(mockUserId)).rejects.toBe(error);
     });
 
     test("throws DatabaseError on a known Prisma request error", async () => {

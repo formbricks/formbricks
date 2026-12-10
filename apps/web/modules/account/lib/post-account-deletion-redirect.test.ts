@@ -24,6 +24,6 @@ describe("ACCOUNT_DELETED_PATH", () => {
   test("is a relative path, so the emailed deletion link survives originCheck on every deployment", () => {
     expect(ACCOUNT_DELETED_PATH.startsWith("/")).toBe(true);
     expect(ACCOUNT_DELETED_PATH.startsWith("//")).toBe(false); // protocol-relative is cross-origin too
-    expect(() => new URL(ACCOUNT_DELETED_PATH)).toThrow("Invalid URL"); // no scheme + host of its own
+    expect(() => new URL(ACCOUNT_DELETED_PATH)).toThrow(TypeError); // no scheme + host of its own
   });
 });

@@ -306,7 +306,13 @@ describe("dashboard and page access (ADR-0060)", () => {
       ),
     } as never);
 
-    await expect(filterReadableDashboardPageIds(viewer, ["page-1"])).rejects.toThrow(AuthzedError);
+    const rejection = filterReadableDashboardPageIds(viewer, ["page-1"]);
+    await expect(rejection).rejects.toThrow(AuthzedError);
+    // The list's own operation, not the client's: the error was normalized, not passed through.
+    await expect(rejection).rejects.toMatchObject({
+      code: AUTHZED_ERROR_CODES.UNAVAILABLE,
+      operation: "authorization_list",
+    });
     expect(recordAuthorizationDecision).toHaveBeenCalledWith(
       expect.objectContaining({ action: "dashboardPage.read", outcome: "operational_error" })
     );
