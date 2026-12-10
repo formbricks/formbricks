@@ -514,7 +514,7 @@ describe("segmentRecallChips", () => {
     // ENG-7858: `replaceRecallInfoWithUnderline` blanks a complete nested token, and the `___` it
     // inserts does not get rescanned, so a label can hold `#recall:a` + `___` + `/fallback:z#` — text
     // that only reads as a complete token afterwards. A matcher that re-parsed it would look up `a___`
-    // and paint no chip, leaving the overlay a character short.
+    // and paint no chip, leaving the label without its highlight.
     expect(segmentRecallChips("Hi @#recall:a___/fallback:z# there", ["#recall:a___/fallback:z#"])).toEqual([
       { kind: "text", value: "Hi " },
       { kind: "recall", value: "@#recall:a___/fallback:z#" },
