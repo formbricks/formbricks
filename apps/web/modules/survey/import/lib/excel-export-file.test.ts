@@ -235,6 +235,26 @@ describe("getExcelExportArchiveKind: the translations workbook", () => {
     expect(kindOf(zipSync(files))).toBe("translations");
   });
 
+  test("finds a header text when comments in the shared strings throw the count off", () => {
+    const files = unzipSync(workbookOf({ Translations: translationRows() }, { bookSST: true }));
+    const stringsPath = "xl/sharedStrings.xml";
+    const sheetPath = "xl/worksheets/sheet1.xml";
+    // 100 unused strings first, so the sheet's first lookup jumps to index 100; closed comments ahead of
+    // them make every head hold ten items fewer than it counted.
+    const padding = "<!-- <si><t>c</t></si> -->".repeat(10) + "<si><t>unused</t></si>".repeat(100);
+    files[stringsPath] = strToU8(
+      strFromU8(files[stringsPath] ?? new Uint8Array()).replace(/(<sst[^>]*>)/, `$1${padding}`)
+    );
+    files[sheetPath] = strToU8(
+      strFromU8(files[sheetPath] ?? new Uint8Array()).replaceAll(
+        /(<c [^>]*t="s"[^>]*><v>)(\d+)(<\/v>)/g,
+        (_match, open: string, index: string, close: string) => `${open}${Number(index) + 100}${close}`
+      )
+    );
+
+    expect(kindOf(zipSync(files))).toBe("translations");
+  });
+
   test("finds header texts stored past the first shared strings it parses", () => {
     const [header] = translationRows();
     const preamble = Array.from({ length: 14 }, (_, row) =>

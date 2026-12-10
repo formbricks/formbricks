@@ -88,11 +88,13 @@ const createSharedStrings = (
   let text: string | null | undefined;
   let items: string[] = [];
   let complete = false;
-  const load = (count: number) => {
+  let requested = 0;
+  /** Parses the first `count` items, or all of them; returns whether the table is now complete. */
+  const load = (count: number): boolean => {
     text ??= part ? readXmlText(archive, part) : null;
     if (text === null) {
       complete = true;
-      return;
+      return complete;
     }
     const { head, cut } = xmlBeforeElement(text, "si", count);
     // A cut that lands somewhere the count misread (a tag inside a comment, say) leaves a head that does
@@ -101,12 +103,17 @@ const createSharedStrings = (
     const document = headDocument ?? parseXmlText(text);
     items = document ? elements(document, "si").map(itemText) : [];
     complete = headDocument === null;
+    return complete;
   };
   return {
     at: (index) => {
       if (!Number.isSafeInteger(index) || index < 0) return "";
-      if (index >= items.length && !complete) {
-        load(Math.max(index + 1, items.length * 2, SHARED_STRINGS_MIN_BATCH));
+      // The count can miss (`<si` inside a comment counts too), so a head may hold fewer items than
+      // asked for: ask again, at least twice as many each time, until the index is in or the table is.
+      let done = complete;
+      while (index >= items.length && !done) {
+        requested = Math.max(index + 1, requested * 2, SHARED_STRINGS_MIN_BATCH);
+        done = load(requested);
       }
       return items[index] ?? "";
     },
