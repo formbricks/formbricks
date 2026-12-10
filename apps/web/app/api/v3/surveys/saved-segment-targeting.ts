@@ -25,6 +25,9 @@ import { V3SurveyTargetingChangedError, areV3SurveyTargetingFiltersEqual } from 
  * own when a write gives it filters of its own.
  */
 
+export const OWN_SEGMENT_TAKEN_IN_DIRECTORY_MESSAGE =
+  "A targeting segment for this survey already exists in the workspace's contact directory";
+
 const ownSegmentRefusal = (reason: string): V3SurveyReferenceValidationError =>
   new V3SurveyReferenceValidationError([{ name: "targeting.filters", reason }]);
 
@@ -204,9 +207,10 @@ export async function moveV3SurveyOwnSegment(
     });
     if (count === 0) throw new V3SurveyTargetingChangedError();
   } catch (error) {
-    // A private segment keyed by the survey's id already sits in the new directory.
+    // A private segment keyed by the survey's id already sits in the new directory: lasting, so not a
+    // "changed concurrently" 409 a retry would clear.
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      throw new V3SurveyTargetingChangedError();
+      throw ownSegmentRefusal(OWN_SEGMENT_TAKEN_IN_DIRECTORY_MESSAGE);
     }
     throw error;
   }

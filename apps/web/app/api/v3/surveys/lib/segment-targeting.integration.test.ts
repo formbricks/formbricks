@@ -8,7 +8,10 @@ import { outcomeOf, sessionOf } from "@/integration/dashboards-fixture";
 import { waitForBlockOn } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
 import { clearProjectionScopeReady, setProjectionScopeReady } from "@/lib/authzed/scope-readiness";
-import { lockV3SurveySegmentTarget } from "../saved-segment-targeting";
+import {
+  OWN_SEGMENT_TAKEN_IN_DIRECTORY_MESSAGE,
+  lockV3SurveySegmentTarget,
+} from "../saved-segment-targeting";
 import { resolveV3SurveyTargetingActor } from "../visibility-context";
 import { createV3SurveyResponseFromRawInput, getV3Survey, patchV3SurveyResponse } from "./operations";
 
@@ -541,5 +544,30 @@ describe("filters on a survey whose own segment is in the directory its workspac
       await prisma.segment.findUniqueOrThrow({ where: { id: ownSegmentId }, select: { directoryId: true } })
     ).toEqual({ directoryId: leftDirectoryId });
     await prisma.segment.delete({ where: { id: nestedBy.id } });
+  });
+
+  test("refuses with a lasting 422 when the new directory already holds a segment titled for the survey", async () => {
+    const { workspaceId, leftDirectoryId, surveyId, ownSegmentId } = await surveyLeftBehind("Taken");
+    const next = await prisma.contactDirectory.create({
+      data: { organizationId: ids.organization, name: "Next taken", matchingKey: "email" },
+      select: { id: true },
+    });
+    const other = await prisma.workspace.create({
+      data: { name: "Other on next", organizationId: ids.organization, contactDirectoryId: next.id },
+      select: { id: true },
+    });
+    // A stale private segment keyed by the survey's id, already in the directory the survey moves to.
+    await prisma.segment.create({
+      data: { title: surveyId, isPrivate: true, filters: [], workspaceId: other.id, directoryId: next.id },
+    });
+    await prisma.workspace.update({ where: { id: workspaceId }, data: { contactDirectoryId: next.id } });
+
+    const response = await target(surveyId, { filters: [] });
+
+    expect(response.status).toBe(422);
+    expect(JSON.stringify(await response.json())).toContain(OWN_SEGMENT_TAKEN_IN_DIRECTORY_MESSAGE);
+    expect(
+      await prisma.segment.findUniqueOrThrow({ where: { id: ownSegmentId }, select: { directoryId: true } })
+    ).toEqual({ directoryId: leftDirectoryId });
   });
 });
