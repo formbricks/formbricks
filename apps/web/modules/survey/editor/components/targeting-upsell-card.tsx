@@ -5,6 +5,7 @@ import { LockIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FeatureUpsellInline, useFeatureAccess } from "@/modules/upsell/components/feature-upsell-context";
+import { ProBadge } from "@/modules/upsell/components/upsell-parts";
 
 /**
  * Targeting without Contacts. While Contacts access is "upsell" the card holds the Contacts upsell; when
@@ -32,7 +33,10 @@ export const TargetingUpsellCard = () => {
             </div>
           </div>
           <div>
-            <p className="font-semibold text-slate-800">{t("workspace.segments.target_audience")}</p>
+            <div className="flex items-center gap-2">
+              <p className="font-semibold text-slate-800">{t("workspace.segments.target_audience")}</p>
+              <ProBadge />
+            </div>
             <p className="mt-1 text-sm text-slate-500">{t("workspace.segments.pre_segment_users")}</p>
           </div>
         </button>

@@ -4,8 +4,12 @@ import { useTranslation } from "react-i18next";
 import { LiteLicenseTip } from "@/modules/ee/license-check/components/lite-license-tip";
 import { getOrganizationBillingPath } from "@/modules/settings/lib/routes";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/modules/ui/components/dialog";
-import { ProgressBar } from "@/modules/ui/components/progress-bar";
-import { ProBadge, UpsellAction, useUpsellViewed } from "@/modules/upsell/components/upsell-parts";
+import {
+  ProBadge,
+  UpsellAction,
+  UsageMeter,
+  useUpsellViewed,
+} from "@/modules/upsell/components/upsell-parts";
 import type { TUpsellAction, TUpsellFeature } from "@/modules/upsell/lib/upsell";
 import {
   type TWorkspaceLimitOffer,
@@ -35,19 +39,15 @@ const WorkspaceLimitOfferAction = ({ action }: { readonly action: TUpsellAction 
   return <UpsellAction action={action} feature={WORKSPACE_LIMIT_UPSELL} className="w-fit" />;
 };
 
-/** How much of the limit is used: at this dialog, all of it. Says the number before the way out. */
+/** At this dialog the whole limit is used: says the number before the way out. */
 const WorkspaceUsageMeter = ({ workspaceLimit }: { readonly workspaceLimit: number }) => {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between text-sm">
-        <span className="text-slate-600">{t("common.workspaces")}</span>
-        <span className="font-medium text-slate-900">
-          {t("common.workspaces_used_of_limit", { used: workspaceLimit, limit: workspaceLimit })}
-        </span>
-      </div>
-      <ProgressBar progress={1} barColor="bg-slate-900" height={2} />
-    </div>
+    <UsageMeter
+      label={t("common.workspaces")}
+      value={t("common.workspaces_used_of_limit", { used: workspaceLimit, limit: workspaceLimit })}
+      progress={1}
+    />
   );
 };
 

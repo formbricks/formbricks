@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 import { capturePostHogClientEvent, capturePostHogClientEventWhenReady } from "@/lib/posthog/client";
 import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
+import { ProgressBar } from "@/modules/ui/components/progress-bar";
 import type { TUpsellAction, TUpsellFeature } from "../lib/upsell";
 
 /**
@@ -30,6 +31,36 @@ export const LiteBadge = ({ className }: { readonly className?: string }) => {
     />
   );
 };
+
+/**
+ * How much of a limit is used, said before the way out: "Workspaces · 1 of 1 used". At or past the limit
+ * the bar is full; `tone="warning"` paints it amber for a limit that is close or reached but not blocking.
+ */
+export const UsageMeter = ({
+  label,
+  value,
+  progress,
+  tone = "default",
+}: {
+  readonly label: string;
+  /** The count, already worded: "1 of 1 used", "812 of 1,000". */
+  readonly value: string;
+  /** 0 to 1. */
+  readonly progress: number;
+  readonly tone?: "default" | "warning";
+}) => (
+  <div className="flex flex-col gap-1.5">
+    <div className="flex items-center justify-between gap-4 text-sm">
+      <span className="text-slate-600">{label}</span>
+      <span className="font-medium whitespace-nowrap text-slate-900">{value}</span>
+    </div>
+    <ProgressBar
+      progress={progress}
+      barColor={tone === "warning" ? "bg-amber-500" : "bg-slate-900"}
+      height={2}
+    />
+  </div>
+);
 
 /**
  * Reports the impression behind `upgrade_cta_clicked`, so the upsell funnel has a denominator. Deferred
