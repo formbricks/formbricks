@@ -4,7 +4,7 @@ import { FORMBRICKS_EVENTS, emitFormbricksEvent } from "@/lib/common/events";
 import { getExtensions } from "@/lib/common/extensions";
 import { Logger } from "@/lib/common/logger";
 import { getSurveyExclusionReason } from "@/lib/common/utils";
-import { triggerSurvey } from "@/lib/survey/widget";
+import { triggerSurveys } from "@/lib/survey/widget";
 import { getActiveState } from "@/lib/workspace/active-state";
 import { type InvalidCodeError, type NetworkError, type Result, err, okVoid } from "@/types/error";
 import { type TTrackProperties } from "@/types/survey";
@@ -73,11 +73,11 @@ export const trackAction = async (
     // language included) shows; one that fails a check hands over to the next. The ones after it still
     // go through `triggerSurvey`, which ignores and logs them while that survey runs (ENG-7620 #6), so
     // debug mode can say why each one didn't show.
-    for (const survey of activeSurveys) {
-      if (survey.triggers.some((trigger) => trigger.actionClass.name === name)) {
-        await triggerSurvey(survey, name, properties);
-      }
-    }
+    await triggerSurveys(
+      activeSurveys.filter((survey) => survey.triggers.some((trigger) => trigger.actionClass.name === name)),
+      name,
+      properties
+    );
   } else {
     logger.debug("No active surveys to display");
   }

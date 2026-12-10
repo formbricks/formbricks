@@ -87,10 +87,37 @@ const passesShowConditions = (
   stage: "trigger" | "beforeShow"
 ): boolean => getExtensions().passesShowConditions?.(survey, action, stage) ?? true;
 
+/** Why a survey from the Targeting list was scheduled but never showed (ADR 0096). */
+export type TNotShownReason = "fetchFailed" | "calledOff";
+
+/**
+ * ENG-7620 #5: the surveys one tracked action matched, in the server's order. The first that passes every
+ * check shows; one that fails a check hands over to the next. A fetch that fails (ADR 0096) is such a
+ * check, but it ends after this returns, so the surveys after it get their turn then.
+ */
+export const triggerSurveys = async (
+  surveys: readonly TTargetingSurvey[],
+  action: string,
+  properties?: TTrackProperties
+): Promise<void> => {
+  for (const [index, survey] of surveys.entries()) {
+    await triggerSurvey(survey, action, properties, (reason) => {
+      if (reason !== "fetchFailed") return;
+      // Read again: the state may have been refreshed while the fetch was out.
+      const restIds = new Set(surveys.slice(index + 1).map(({ id }) => id));
+      const rest = Config.getInstance()
+        .get()
+        .filteredSurveys.filter(({ id }) => restIds.has(id));
+      void triggerSurveys(rest, action, properties);
+    });
+  }
+};
+
 export const triggerSurvey = async (
   survey: TTargetingSurvey,
   action?: string,
-  properties?: TTrackProperties
+  properties?: TTrackProperties,
+  onNotShown?: (reason: TNotShownReason) => void
 ): Promise<void> => {
   const logger = Logger.getInstance();
 
@@ -115,7 +142,7 @@ export const triggerSurvey = async (
 
   // Passed straight through, unfiltered: the Embedded Data ingest contract lives in the renderer
   // (ENG-1845/2472), so SDK Core is a dumb pipe.
-  await renderWidget(survey, action, properties?.hiddenFields);
+  await renderWidget(survey, action, properties?.hiddenFields, undefined, onNotShown);
 };
 
 /**
@@ -131,22 +158,26 @@ const resolveDisplayLanguage = (survey: TTargetingSurvey, language: string | und
 
 /**
  * Shows a survey: after its delay, SDK Core sends `survey.show` and the shell draws it. Resolves once the
- * survey is scheduled, since a delay can still call it off long after.
+ * survey is scheduled, since a delay can still call it off long after. `onNotShown` hears when a survey
+ * from the Targeting list ends without showing once its fetch returns.
  */
 export const renderWidget = (
   survey: TTargetingSurvey,
   action?: string,
   hiddenFieldsObject?: TTrackProperties["hiddenFields"],
   /** Changes to the survey as the shell gets it, over the full survey. */
-  shownAs?: Partial<TWorkspaceStateSurvey>
-): Promise<boolean> => Promise.resolve(scheduleSurvey(survey, action, hiddenFieldsObject, shownAs));
+  shownAs?: Partial<TWorkspaceStateSurvey>,
+  onNotShown?: (reason: TNotShownReason) => void
+): Promise<boolean> =>
+  Promise.resolve(scheduleSurvey(survey, action, hiddenFieldsObject, shownAs, onNotShown));
 
 /** Schedules the survey to show after its delay; `false` when a check skipped it. */
 const scheduleSurvey = (
   survey: TTargetingSurvey,
   action?: string,
   hiddenFieldsObject?: TTrackProperties["hiddenFields"],
-  shownAs?: Partial<TWorkspaceStateSurvey>
+  shownAs?: Partial<TWorkspaceStateSurvey>,
+  onNotShown?: (reason: TNotShownReason) => void
 ): boolean => {
   const logger = Logger.getInstance();
   const config = Config.getInstance();
@@ -344,7 +375,10 @@ const scheduleSurvey = (
     void new ApiClient({ appUrl, workspaceId, isDebug: isDebugEnabled() })
       .getSurvey(survey.id)
       .then((fetched) => {
-        if (!isStillScheduled()) return;
+        if (!isStillScheduled()) {
+          onNotShown?.("calledOff");
+          return;
+        }
         if (!fetched.ok) {
           // Skipped like a survey in a missing language: nothing opens, no display, no retry until the
           // next trigger. Logged as an error so it shows at the default log level: otherwise a survey
@@ -359,7 +393,7 @@ const scheduleSurvey = (
           });
           timeoutStack.remove(timeoutId);
           release();
-          getExtensions().onSurveyFetchFailed?.(survey.id);
+          onNotShown?.("fetchFailed");
           return;
         }
         fullSurvey = { ...fetched.data, ...shownAs };

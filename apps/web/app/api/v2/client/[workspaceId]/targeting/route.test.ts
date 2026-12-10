@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/__mocks__/database";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { liveAppSurveyWhere } from "@/app/api/v1/client/[workspaceId]/environment/lib/app-survey-data";
+import { getWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
+import { getIsCreativesEnabled } from "@/modules/ee/license-check/lib/utils";
 import { GET } from "./route";
 
 /**
@@ -93,6 +96,57 @@ const storedSurvey = (index: number) => ({
   workspaceOverwrites: { placement: "center" },
 });
 
+/** A segment for the people who have seen `surveyId` in the last month. */
+const hasSeenSegment = (surveyId: string): TStoredSurvey["segment"] =>
+  ({
+    id: "segment-interaction",
+    filters: [
+      {
+        id: "filter-interaction",
+        connector: null,
+        resource: {
+          id: "resource-interaction",
+          root: { type: "surveyInteraction" },
+          qualifier: { operator: "haveSeen" },
+          value: { surveyScope: "specific", surveyIds: [surveyId], within: { amount: 1, unit: "months" } },
+        },
+      },
+    ],
+  }) as unknown as TStoredSurvey["segment"];
+
+/** A feedback button that opens `surveyId` as a popup, as the database holds it. */
+const feedbackButtonOpening = (surveyId: string) => ({
+  id: "creative-1",
+  createdAt: new Date("2026-10-10T00:00:00.000Z"),
+  type: "feedbackButton",
+  content: { label: { "en-US": "Feedback" }, icon: null },
+  styling: {
+    position: { desktop: { edge: "right", offset: 50 }, phone: null },
+    theme: {
+      customStyles: false,
+      backgroundColor: null,
+      textColor: null,
+      borderColor: null,
+      borderRadius: null,
+      fontWeight: null,
+      fontSize: { desktop: null, phone: null },
+      paddingX: { desktop: null, phone: null },
+      paddingY: { desktop: null, phone: null },
+    },
+  },
+  surveyId,
+  linkUrl: null,
+  showOn: "pageView",
+  showConditions: null,
+  displayPercentage: null,
+  startAt: null,
+  endAt: null,
+  autoSelectLanguage: null,
+  survey: { type: "app", languages: [], brandKit: { styling: {} } },
+  triggers: [],
+  languages: [{ default: true, enabled: true, language: { code: "en-US", alias: null } }],
+});
+
 type TSurveySelectArgs = {
   orderBy?: { createdAt: "desc" | "asc" };
   take?: number;
@@ -112,9 +166,18 @@ const project = (value: unknown, select: Record<string, unknown>): unknown => {
   );
 };
 
+type TStoredSurvey = ReturnType<typeof storedSurvey>;
+
 /** Answers like Prisma: only the selected survey fields, in the asked order, cut at `take`. */
-const serveWorkspace = (surveyCount: number, { appSetupCompleted = true } = {}) => {
-  const surveys = Array.from({ length: surveyCount }, (_, index) => storedSurvey(index));
+const serveWorkspace = (
+  surveyCount: number,
+  {
+    appSetupCompleted = true,
+    edit = (survey: TStoredSurvey): TStoredSurvey => survey,
+    creatives = [] as unknown[],
+  } = {}
+) => {
+  const surveys = Array.from({ length: surveyCount }, (_, index) => edit(storedSurvey(index)));
   prisma.workspace.findUnique.mockImplementation((async (args: {
     select: { surveys: TSurveySelectArgs };
   }) => {
@@ -141,7 +204,7 @@ const serveWorkspace = (surveyCount: number, { appSetupCompleted = true } = {}) 
       actionClasses: [
         { id: "action-1", type: "code", name: "Login completed", key: "login", noCodeConfig: null },
       ],
-      creatives: [],
+      creatives,
       surveys: ordered.slice(0, take).map((survey) => project(survey, select)),
     };
   }) as never);
@@ -178,6 +241,7 @@ beforeEach(() => {
   mocks.cacheGet.mockResolvedValue({ ok: true, data: null });
   mocks.cacheSet.mockResolvedValue({ ok: true, data: undefined });
   prisma.survey.findMany.mockResolvedValue([]);
+  prisma.creative.findMany.mockResolvedValue([]);
   prisma.workspace.updateMany.mockResolvedValue({ count: 1 });
   serveWorkspace(2);
 });
@@ -237,6 +301,47 @@ describe("GET /api/v2/client/[workspaceId]/targeting", () => {
     expect(ids).toHaveLength(250);
     expect(ids[0]).toBe("survey-259");
     expect(ids[249]).toBe("survey-010");
+  });
+
+  test("lists a survey a creative opens past the cap, read only from this workspace's live app surveys", async () => {
+    vi.mocked(getIsCreativesEnabled).mockResolvedValueOnce(true);
+    serveWorkspace(251, { creatives: [feedbackButtonOpening("survey-000")] });
+    prisma.survey.findMany.mockImplementation((async (args: { select: Record<string, unknown> }) => [
+      project(storedSurvey(0), args.select),
+    ]) as never);
+
+    const body = (await (await callGet()).json()) as TBody;
+    const surveys = body.data.data.surveys;
+
+    expect(surveys).toHaveLength(251);
+    expect(surveys.at(-1)).toMatchObject({ id: "survey-000", workspaceOverwrites: { placement: "center" } });
+    expect(surveys.at(-1)).not.toHaveProperty("questions");
+    expect(prisma.survey.findMany).toHaveBeenCalledWith({
+      where: { id: { in: ["survey-000"] }, workspaceId, ...liveAppSurveyWhere },
+      select: expect.any(Object),
+    });
+  });
+
+  test("marks a listed survey another survey's segment refers to, so SDK Core refreshes after it", async () => {
+    vi.mocked(getWorkspaceContactDirectory).mockResolvedValueOnce({
+      id: "directory-1",
+      matchingKey: "email",
+    } as never);
+    prisma.segment.findMany.mockResolvedValue([]);
+    // survey-001 shows to people who have seen survey-000.
+    serveWorkspace(2, {
+      edit: (survey) =>
+        survey.id === "survey-001" ? { ...survey, segment: hasSeenSegment("survey-000") } : survey,
+    });
+
+    const body = (await (await callGet()).json()) as TBody;
+    const byId = Object.fromEntries(body.data.data.surveys.map((survey) => [survey.id, survey]));
+
+    expect(byId["survey-000"].interactionRefresh).toEqual({
+      onDisplay: true,
+      onResponse: false,
+      onFinished: false,
+    });
   });
 
   test("warns when a workspace has more live app surveys than the list holds", async () => {

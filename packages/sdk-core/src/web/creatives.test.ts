@@ -390,6 +390,50 @@ describe("pressing a creative", () => {
     expect(clicks).toEqual([]);
   });
 
+  test("a press called off by another while its fetch is out leaves nothing behind either", async () => {
+    const surveys = [makeSurvey({ questions: [{ id: "q1" }] }), makeSurvey({ id: "survey-2" })];
+    const list = makeTargetingList({ surveys });
+    const creatives = [
+      feedbackButton(),
+      feedbackButton({
+        id: "creative-2",
+        destination: { type: "survey", surveyId: "survey-2", opensAs: "popup" },
+      }),
+    ];
+    const harness = await createHarness({ build: "web" });
+    harness.serveTargeting({ surveys });
+    harness.route(isTargetingRequest, () => ({
+      status: 200,
+      body: environmentBody({ ...list, data: { ...list.data, creatives } }),
+    }));
+    harness.route(isSurveyRequest("survey-1"), () => "hang");
+    harness.start({ platform: "web-shell" });
+    harness.receive({ type: "web.start", device: DESKTOP, page: PAGE, stored: FRESH_STORAGE });
+    await harness.run("setup", { workspaceId: WORKSPACE_ID, appUrl: APP_URL });
+    await harness.run("checkPageUrl", { url: PAGE.url });
+
+    harness.receive({ type: "creative.click", id: "creative-1" });
+    await harness.advance(1);
+    harness.receive({ type: "creative.click", id: "creative-2" });
+    await harness.advance(1);
+    harness.respond(harness.requests(isSurveyRequest("survey-1"))[0].id, {
+      status: 200,
+      body: JSON.stringify({ data: surveys[0] }),
+    });
+    await harness.advance(1);
+    harness.receive({ type: "survey.closed", id: harness.showIdOf("survey-2") });
+
+    harness.route(isSurveyRequest("survey-1"), () => ({
+      status: 200,
+      body: JSON.stringify({ data: surveys[0] }),
+    }));
+    await harness.run("track", { code: "checkout" });
+    await harness.advance(1);
+
+    expect(harness.shownSurveyIds()).toEqual(["survey-2", "survey-1"]);
+    expect(harness.messages("survey.show").at(-1)?.props).not.toHaveProperty("creativeId");
+  });
+
   test("the Click counts once the survey showed, and never when it failed to show", async () => {
     const harness = await setUpWeb({ workspace: workspaceWith([feedbackButton()]) });
     await harness.run("checkPageUrl", { url: PAGE.url });

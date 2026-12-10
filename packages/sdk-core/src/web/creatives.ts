@@ -211,14 +211,22 @@ const openSurveyForCreative = async (
   setIsSurveyRunning(false);
 
   creativeOpeners.set(survey.id, creativeId);
-  const isScheduled = await renderWidget({ ...survey, delay: 0 }, undefined, undefined, {
-    delay: 0,
-    autoClose: null,
-  });
-  if (!isScheduled) {
+  // A press whose survey never shows leaves nothing behind, or a later ordinary show of that survey would
+  // pass as this press: no show conditions, and a click counted for this creative.
+  const forgetThisPress = (): void => {
+    // A later press for the same survey replaced both entries: they are that press's now.
+    if (creativeOpeners.get(survey.id) !== creativeId) return;
     creativeOpeners.delete(survey.id);
     pendingCreativeClicks.delete(survey.id);
-  }
+  };
+  const isScheduled = await renderWidget(
+    { ...survey, delay: 0 },
+    undefined,
+    undefined,
+    { delay: 0, autoClose: null },
+    forgetThisPress
+  );
+  if (!isScheduled) forgetThisPress();
 };
 
 /** `creative.click`: what pressing the creative does. Never the survey trigger. */
@@ -255,12 +263,6 @@ export const takeCreativeOpener = (surveyId: string): string | undefined => {
   const creativeId = creativeOpeners.get(surveyId);
   creativeOpeners.delete(surveyId);
   return creativeId;
-};
-
-/** The survey a creative's press opened was skipped: a later ordinary show of it is not that press's. */
-export const forgetCreativeOpener = (surveyId: string): void => {
-  creativeOpeners.delete(surveyId);
-  pendingCreativeClicks.delete(surveyId);
 };
 
 /** A creative opened this survey and it has not shown yet: its show conditions don't apply. */

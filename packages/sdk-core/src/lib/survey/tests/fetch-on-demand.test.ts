@@ -226,6 +226,32 @@ describe("a failed fetch skips the survey", () => {
     expect(harness.requests(isSurveyRequest())).toHaveLength(2);
   });
 
+  test("the next survey on the same trigger gets its turn, as after a failed language check", async () => {
+    const harness = await setUp([fullSurvey({ id: "first" }), fullSurvey({ id: "second" })]);
+    harness.route(isSurveyRequest("first"), () => ({
+      status: 404,
+      body: JSON.stringify({ code: "not_found" }),
+    }));
+
+    await track(harness);
+    await harness.settle();
+
+    expect(harness.shownSurveyIds()).toEqual(["second"]);
+  });
+
+  test("a survey called off while its fetch is out hands over to no one when the fetch fails", async () => {
+    const harness = await setUp([fullSurvey({ id: "first", delay: 1 }), fullSurvey({ id: "second" })]);
+    harness.route(isSurveyRequest("first"), () => "hang");
+    harness.command("track", { code: "checkout" });
+    await harness.advance(10);
+    await harness.run("logout");
+
+    harness.respond(harness.requests(isSurveyRequest("first"))[0].id, "network");
+    await harness.settle();
+
+    expect(harness.shownSurveyIds()).toEqual([]);
+  });
+
   test.each([
     ["a 404", (): THttpReply => ({ status: 404, body: "{}" }), 0, 404],
     ["the 10 s timeout", (): THttpReply => "hang", 10_000, "timeout"],

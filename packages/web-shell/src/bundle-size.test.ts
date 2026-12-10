@@ -53,8 +53,12 @@ import { buildWebShellFile } from "@/tests/build";
  * cache parameter in place of `Cache-Control`, so a pre-6.3 server still falls back, a saved Targeting list
  * held to the fetched shape, the compatibility `workspace` written for a fresh one, and a creative's press
  * forgotten when its survey fetch fails (~80 B together).
+ *
+ * Raised to 33,100 by the third fetch-on-demand review round (33,038 B gz, to the next 100): a survey whose
+ * fetch fails hands over to the next survey on the same trigger, and a creative's press called off while
+ * its fetch is out is forgotten (~100 B together).
  */
-const WEB_SHELL_MAX_GZIP_BYTES = 33_000;
+const WEB_SHELL_MAX_GZIP_BYTES = 33_100;
 
 describe("bundle size", () => {
   test("web.umd.cjs stays within its budget", async () => {

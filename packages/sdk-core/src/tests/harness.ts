@@ -94,6 +94,12 @@ const NOT_FOUND: THttpReply = {
   body: JSON.stringify({ code: "not_found", message: "Not found" }),
 };
 
+/** A server before 6.3 has no `/targeting` route, so Next answers with its HTML not-found page. */
+const NO_TARGETING_ROUTE: THttpReply = {
+  status: 404,
+  body: "<!DOCTYPE html><html><body><h1>404</h1><p>This page could not be found.</p></body></html>",
+};
+
 export const createHarness = async ({
   build = "mobile",
 }: { build?: "mobile" | "web" } = {}): Promise<THarness> => {
@@ -103,7 +109,7 @@ export const createHarness = async ({
 
   const sent: TToShell[] = [];
   // A server older than 6.3 has no targeting endpoint, until a test serves a Targeting list.
-  const routes: TRoute[] = [{ matches: isTargetingRequest, reply: () => NOT_FOUND }];
+  const routes: TRoute[] = [{ matches: isTargetingRequest, reply: () => NO_TARGETING_ROUTE }];
   let sendFails: (message: TToShell) => boolean = () => false;
   let core: TSdkCore | null = null;
   let nextCommandId = 0;
