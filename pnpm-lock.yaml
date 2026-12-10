@@ -198,7 +198,6 @@ overrides:
   effect: 3.22.1
   css-what: 8.1.0
   protobufjs@8: 8.8.0
-  protobufjs@7: 7.6.6
   better-sqlite3: '-'
   sqlite3: '-'
   '@boxyhq/saml20>@xmldom/xmldom': 0.9.12
