@@ -89,15 +89,14 @@ const itemText = (item: Element): string =>
     .map((text) => text.textContent ?? "")
     .join("");
 
-/** A cell reference's row number (`BC12` → `12`), zero-based: what `maxRow` filters on. */
-const rowOfReference = (reference: string): number => {
-  let digitStart = reference.length;
-  while (digitStart > 0) {
-    const code = reference.codePointAt(digitStart - 1);
-    if (code === undefined || code < 48 || code > 57) break;
-    digitStart -= 1;
-  }
-  return digitStart === reference.length ? Number.POSITIVE_INFINITY : Number(reference.slice(digitStart)) - 1;
+/** A cell reference's column and row, zero-based: `AB12` → column 27, row 11. */
+const parseReference = (reference: string): { column: number; row: number } | null => {
+  const match = /^([A-Z]{1,3})(\d{1,7})$/.exec(reference);
+  if (!match) return null;
+  let column = 0;
+  // `A` is 1: the letters are A–Z, matched above.
+  for (const letter of match[1]) column = column * 26 + (letter.codePointAt(0) ?? 0) - 64;
+  return { column: column - 1, row: Number(match[2]) - 1 };
 };
 
 /**
@@ -113,7 +112,7 @@ const readCells = (
   const cells = new Map<string, string>();
   for (const cell of elements(sheet, "c")) {
     const reference = cell.getAttribute("r");
-    if (!reference || rowOfReference(reference) > maxRow) continue;
+    if (!reference || (parseReference(reference)?.row ?? Number.POSITIVE_INFINITY) > maxRow) continue;
     const type = cell.getAttribute("t");
     const value = elements(cell, "v")[0]?.textContent ?? "";
     if (type === "s") {
@@ -148,16 +147,6 @@ const metaLayoutOf = (
     };
   }
   return null;
-};
-
-/** A cell reference's column and row, zero-based: `AB12` → column 27, row 11. */
-const parseReference = (reference: string): { column: number; row: number } | null => {
-  const match = /^([A-Z]{1,3})(\d{1,7})$/.exec(reference);
-  if (!match) return null;
-  let column = 0;
-  // `A` is 1: the letters are A–Z, matched above.
-  for (const letter of match[1]) column = column * 26 + (letter.codePointAt(0) ?? 0) - 64;
-  return { column: column - 1, row: Number(match[2]) - 1 };
 };
 
 /**
