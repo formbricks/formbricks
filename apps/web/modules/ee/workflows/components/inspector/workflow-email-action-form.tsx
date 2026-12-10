@@ -270,8 +270,8 @@ export const WorkflowEmailActionForm = ({
   return (
     <div className="flex flex-col gap-3">
       <WorkflowStepNameField node={node} isEditable={isEditable} onChange={onChange} />
-      {/* Who gets it and from whom, then what it says: one card per question. The rule for a payload
-          recipient is the footer of the card it applies to. */}
+      {/* Who gets it and from whom, how it looks, then what it says: one card per question. The rule for a
+          payload recipient is the footer of the card it applies to. */}
       <InspectorCard
         title={t("workspace.workflows.email_addresses_card")}
         footer={
@@ -320,6 +320,9 @@ export const WorkflowEmailActionForm = ({
         </div>
       </InspectorCard>
 
+      {/* The look is picked before the message is written. */}
+      {brandKitCard}
+
       <InspectorCard title={t("workspace.workflows.email_message_card")}>
         {/* Subject */}
         <div className="flex flex-col gap-2">
@@ -362,14 +365,12 @@ export const WorkflowEmailActionForm = ({
           canPreview={!isReadOnly}
           previewRecipient={getPreviewRecipient(node.config.to, emailSendToOptions)}
         />
+
+        {/* A Webhook or Schedule run has no response to include. */}
+        {hasNoSurvey ? null : (
+          <WorkflowEmailResponseDataFields node={node} isEditable={isEditable} updateConfig={updateConfig} />
+        )}
       </InspectorCard>
-
-      {brandKitCard}
-
-      {/* A Webhook or Schedule run has no response to attach. */}
-      {hasNoSurvey ? null : (
-        <WorkflowEmailResponseDataFields node={node} isEditable={isEditable} updateConfig={updateConfig} />
-      )}
     </div>
   );
 };
