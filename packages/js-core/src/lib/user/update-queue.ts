@@ -114,12 +114,8 @@ export class UpdateQueue {
           // Clear only what this send carried: updates queued while it was in flight go in the next one.
           this.removeSentUpdates(sentUpdates);
           this.pendingFlush = null;
-          resolve();
-
-          if (this.updates) {
-            // A failure is already logged by the handler; nobody awaits this follow-up flush.
-            this.processUpdates().catch(() => {});
-          }
+          // Whoever waits on this flush also waits for the follow-up send of what is left.
+          resolve(this.updates ? this.processUpdates() : undefined);
         } catch (error: unknown) {
           this.pendingFlush = null;
           logger.error(
@@ -144,15 +140,14 @@ export class UpdateQueue {
     const queued = this.updates;
     if (!queued || !sent) return;
 
+    // After a user switch every queued attribute belongs to the new user, so none of them was sent.
+    const sameUser = queued.userId === sent.userId;
     const attributes: TAttributes = {};
     for (const [key, value] of Object.entries(queued.attributes ?? {})) {
-      if (sent.attributes?.[key] !== value) attributes[key] = value;
+      if (!sameUser || sent.attributes?.[key] !== value) attributes[key] = value;
     }
 
-    this.updates =
-      queued.userId === sent.userId && Object.keys(attributes).length === 0
-        ? null
-        : { ...queued, attributes };
+    this.updates = sameUser && Object.keys(attributes).length === 0 ? null : { ...queued, attributes };
   }
 
   private async flushUpdates(updates: Partial<TUpdates>, config: Config, logger: Logger): Promise<void> {

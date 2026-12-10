@@ -270,14 +270,15 @@ describe("UpdateQueue", () => {
     expect(updateQueue.hasPendingWork()).toBe(false);
   });
   describe("updates queued while a send is in flight", () => {
-    const deferred = (): { promise: Promise<unknown>; resolve: (value: unknown) => void } => {
-      let resolve: (value: unknown) => void = () => {};
-      const promise = new Promise((r) => {
+    type TSendResult = Awaited<ReturnType<typeof sendUpdates>>;
+    const okResult: TSendResult = { ok: true, data: { hasWarnings: false } };
+    const deferred = (): { promise: Promise<TSendResult>; resolve: (value: TSendResult) => void } => {
+      let resolve: (value: TSendResult) => void = () => {};
+      const promise = new Promise<TSendResult>((r) => {
         resolve = r;
       });
       return { promise, resolve };
     };
-    const okResult = { ok: true, data: { hasWarnings: false } };
 
     afterEach(() => {
       vi.useRealTimers();
@@ -286,7 +287,7 @@ describe("UpdateQueue", () => {
     test("keeps an attribute queued during the send and sends it in the next request", async () => {
       vi.useFakeTimers();
       const firstSend = deferred();
-      (sendUpdates as Mock).mockReturnValueOnce(firstSend.promise).mockResolvedValue(okResult);
+      vi.mocked(sendUpdates).mockReturnValueOnce(firstSend.promise).mockResolvedValue(okResult);
 
       updateQueue.updateUserId(mockUserId1);
       updateQueue.updateAttributes({ plan: "free" });
@@ -299,11 +300,12 @@ describe("UpdateQueue", () => {
       void updateQueue.processUpdates();
 
       firstSend.resolve(okResult);
-      await firstFlush;
+      await vi.advanceTimersByTimeAsync(0);
 
       expect(updateQueue.getUpdates()).toEqual({ userId: mockUserId1, attributes: { company: "Acme" } });
 
       await vi.advanceTimersByTimeAsync(500);
+      await firstFlush;
 
       expect(sendUpdates).toHaveBeenCalledTimes(2);
       expect(sendUpdates).toHaveBeenLastCalledWith({
@@ -315,7 +317,7 @@ describe("UpdateQueue", () => {
     test("keeps the newer value of a key set again during the send", async () => {
       vi.useFakeTimers();
       const firstSend = deferred();
-      (sendUpdates as Mock).mockReturnValueOnce(firstSend.promise).mockResolvedValue(okResult);
+      vi.mocked(sendUpdates).mockReturnValueOnce(firstSend.promise).mockResolvedValue(okResult);
 
       updateQueue.updateUserId(mockUserId1);
       updateQueue.updateAttributes({ plan: "free", company: "Acme" });
@@ -325,11 +327,12 @@ describe("UpdateQueue", () => {
       updateQueue.updateAttributes({ plan: "pro" });
 
       firstSend.resolve(okResult);
-      await firstFlush;
+      await vi.advanceTimersByTimeAsync(0);
 
       expect(updateQueue.getUpdates()).toEqual({ userId: mockUserId1, attributes: { plan: "pro" } });
 
       await vi.advanceTimersByTimeAsync(500);
+      await firstFlush;
 
       expect(sendUpdates).toHaveBeenCalledTimes(2);
       expect(sendUpdates).toHaveBeenLastCalledWith({
@@ -340,7 +343,7 @@ describe("UpdateQueue", () => {
     test("keeps a user id set during the send", async () => {
       vi.useFakeTimers();
       const firstSend = deferred();
-      (sendUpdates as Mock).mockReturnValueOnce(firstSend.promise).mockResolvedValue(okResult);
+      vi.mocked(sendUpdates).mockReturnValueOnce(firstSend.promise).mockResolvedValue(okResult);
 
       updateQueue.updateUserId(mockUserId1);
       const firstFlush = updateQueue.processUpdates();
@@ -349,13 +352,72 @@ describe("UpdateQueue", () => {
       updateQueue.updateUserId(mockUserId2);
 
       firstSend.resolve(okResult);
-      await firstFlush;
+      await vi.advanceTimersByTimeAsync(0);
 
       expect(updateQueue.getUpdates()).toEqual({ userId: mockUserId2, attributes: {} });
+
+      await vi.advanceTimersByTimeAsync(500);
+      await firstFlush;
+
+      expect(sendUpdates).toHaveBeenLastCalledWith({ updates: { userId: mockUserId2, attributes: {} } });
+    });
+
+    test("keeps an attribute queued for a new user even when the previous user was sent the same value", async () => {
+      vi.useFakeTimers();
+      const firstSend = deferred();
+      vi.mocked(sendUpdates).mockReturnValueOnce(firstSend.promise).mockResolvedValue(okResult);
+
+      updateQueue.updateUserId(mockUserId1);
+      updateQueue.updateAttributes({ plan: "free" });
+      const firstFlush = updateQueue.processUpdates();
+      await vi.advanceTimersByTimeAsync(500);
+
+      updateQueue.updateUserId(mockUserId2);
+      updateQueue.updateAttributes({ plan: "free" });
+
+      firstSend.resolve(okResult);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(updateQueue.getUpdates()).toEqual({ userId: mockUserId2, attributes: { plan: "free" } });
+
+      await vi.advanceTimersByTimeAsync(500);
+      await firstFlush;
+
+      expect(sendUpdates).toHaveBeenLastCalledWith({
+        updates: { userId: mockUserId2, attributes: { plan: "free" } },
+      });
+    });
+
+    test("a caller waiting on the flush also waits for the follow-up send", async () => {
+      vi.useFakeTimers();
+      const firstSend = deferred();
+      vi.mocked(sendUpdates).mockReturnValueOnce(firstSend.promise).mockResolvedValue(okResult);
+
+      updateQueue.updateUserId(mockUserId1);
+      updateQueue.updateAttributes({ plan: "free" });
+      void updateQueue.processUpdates();
+      await vi.advanceTimersByTimeAsync(500);
+
+      updateQueue.updateAttributes({ company: "Acme" });
+      let waited = false;
+      const waiting = updateQueue.processUpdates().then(() => {
+        waited = true;
+      });
+
+      firstSend.resolve(okResult);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(waited).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(500);
+      await waiting;
+
+      expect(waited).toBe(true);
+      expect(sendUpdates).toHaveBeenCalledTimes(2);
+      expect(updateQueue.hasPendingWork()).toBe(false);
     });
 
     test("empties the queue when nothing was queued during the send", async () => {
-      (sendUpdates as Mock).mockResolvedValue(okResult);
+      vi.mocked(sendUpdates).mockResolvedValue(okResult);
 
       updateQueue.updateUserId(mockUserId1);
       updateQueue.updateAttributes({ plan: "free" });
