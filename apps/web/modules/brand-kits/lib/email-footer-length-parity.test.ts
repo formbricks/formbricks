@@ -46,9 +46,14 @@ const load = (html: string): LexicalEditor => {
   return editor;
 };
 
-/** What the editor hands the kit draft for its state (`registerContentWriteBack`). */
+/**
+ * What the footer editor hands the kit draft for its state (`registerContentWriteBack`). It keeps typed text
+ * escaped (`keepEscapedText`): the server parses the footer as HTML again.
+ */
 const exported = (editor: LexicalEditor): string =>
-  editor.getEditorState().read(() => toEditorOutputHtml($generateHtmlFromNodes(editor)));
+  editor
+    .getEditorState()
+    .read(() => toEditorOutputHtml($generateHtmlFromNodes(editor), { keepEscapedText: true }));
 
 const FOOTERS: Record<string, string> = {
   "plain text": "<p>Electrolux AB, Stockholm</p>",
@@ -58,6 +63,7 @@ const FOOTERS: Record<string, string> = {
   "line and paragraph breaks": "<p>One<br>two</p>\n<p>three</p>",
   entities: "<p>Fish &amp; chips &lt;3 &gt; &quot;quoted&quot; it&#39;s &#x41;&#66;</p>",
   "a non-breaking space": "<p>Electrolux&nbsp;AB</p>",
+  "text that looks like a tag": "<p>&lt;Acme&gt; Inc.</p>",
   "emoji and other surrogate pairs": "<p>Thanks 👋🏽 and 𝒳 and &#x1F600;</p>",
   "accented and non-Latin text": "<p>Grüße · 東京 · Ελλάδα</p>",
 };

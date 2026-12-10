@@ -38,6 +38,10 @@ describe("toFooterDraft", () => {
     expect(toFooterDraft("<p>Acme <b>Inc.</b></p>")).toBe("<p>Acme <b>Inc.</b></p>");
   });
 
+  test("keeps typed text that looks like a tag, as the footer editor exports it (escaped)", () => {
+    expect(toFooterDraft("<p>&lt;Acme&gt;</p>")).toBe("<p>&lt;Acme&gt;</p>");
+  });
+
   test("an emptied editor follows the survey style again", () => {
     expect(toFooterDraft("<p><br></p>")).toBeNull();
     expect(toFooterDraft('<p class="x">&nbsp; </p>')).toBeNull();

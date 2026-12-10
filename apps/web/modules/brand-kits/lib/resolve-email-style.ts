@@ -91,13 +91,16 @@ export const resolveEmailStyle = (
   const surveyFooterLinkColor = toHex(styling.footerLinkColor?.light);
   const canvasTextColor =
     toHex(email.canvasText) ??
-    (surveyFooterLinkColor
-      ? readableInherited(surveyFooterLinkColor, canvasBackgroundColor)
-      : // What the survey's footer picks on that page color: a subtle tone that reads on it.
+    readableInherited(
+      surveyFooterLinkColor ??
+        // What the survey's footer picks on that page color: a subtle tone that reads on it. On a mid-gray
+        // its strongest pick can still fall short of AA, so it is checked like any inherited color.
         getFooterLinkStyle({
           ...styling,
           background: { bgType: "color", bg: canvasBackgroundColor, brightness: 100 },
-        }).textColor);
+        }).textColor,
+      canvasBackgroundColor
+    );
 
   return {
     brandColor,
