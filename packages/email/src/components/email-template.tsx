@@ -137,7 +137,7 @@ export function EmailTemplate({
 
 /**
  * Under a style the footer runs: the kit's footer text, the Formbricks line (unless the organization switched
- * it off), the legal lines, all in Canvas text with links in Brand. The legal lines lose their 50% opacity
+ * it off), the legal lines, all in Canvas text, links underlined. The legal lines lose their 50% opacity
  * there: it would take Canvas text below the contrast the resolver keeps it at.
  */
 function EmailTemplateFooter({
@@ -148,7 +148,10 @@ function EmailTemplateFooter({
   emailStyle,
 }: Readonly<Pick<EmailTemplateProps, "t" | "privacyUrl" | "imprintUrl" | "imprintAddress" | "emailStyle">>) {
   const canvasText = emailStyle ? { color: emailStyle.canvasTextColor } : undefined;
-  const legalLink = emailStyle ? { color: emailStyle.brandColor } : undefined;
+  // On the canvas a link wears Canvas text, underlined: Brand is only measured against the card (ENG-7912).
+  const legalLink = emailStyle
+    ? { color: emailStyle.canvasTextColor, textDecoration: "underline" as const }
+    : undefined;
   const lineClass = cn("m-0 text-sm font-normal", !emailStyle && "text-slate-500 opacity-50");
   const legalLinkClass = cn("text-sm", !emailStyle && "text-slate-500");
 

@@ -20,7 +20,8 @@ const EMAIL_CONTRAST_PAIRS: readonly {
   { key: "brandText", on: "brand", against: "button" },
   { key: "cardText", on: "cardBackground", against: "card" },
   { key: "canvasText", on: "canvasBackground", against: "background" },
-  // Links in the body are Brand on the card.
+  // Links in the body are Brand on the card. Links on the canvas (footer, legal lines) are Canvas text,
+  // measured by the pair above.
   { key: "brand", on: "cardBackground", against: "card" },
 ];
 

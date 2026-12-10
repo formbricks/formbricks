@@ -59,14 +59,21 @@ describe("renderBrandKitPreviewEmail", () => {
 
   test("renders the unsaved draft: the sample button in the draft's Brand, and its footer text", async () => {
     const { subject, html } = await renderBrandKitPreviewEmail({
-      draft: draft({ brand: "#7c3aed", footer: '<p>Acme Inc. <a href="https://acme.com">Imprint</a></p>' }),
+      draft: draft({
+        brand: "#7c3aed",
+        canvasText: "#1e1b4b",
+        footer: '<p>Acme Inc. <a href="https://acme.com">Imprint</a></p>',
+      }),
       showFormbricksBranding: true,
     });
 
     expect(subject).toBe("emails.brand_kit_preview_email_subject");
     expect(buttonColors(html)).toEqual({ fill: "#7c3aed", text: "#ffffff" });
     expect(html).toContain("Acme Inc.");
-    expect(html).toMatch(/<a [^>]*href="https:\/\/acme\.com"[^>]*style="color:#7c3aed"/);
+    // The footer sits on the canvas: its link wears Canvas text, underlined.
+    expect(html).toMatch(
+      /<a [^>]*href="https:\/\/acme\.com"[^>]*style="color:#1e1b4b;text-decoration:underline"/
+    );
   });
 
   test("follows the survey style for every field the draft leaves unset", async () => {

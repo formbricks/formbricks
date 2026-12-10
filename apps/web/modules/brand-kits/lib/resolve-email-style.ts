@@ -8,7 +8,7 @@ import { AA_CONTRAST_RATIO, getContrastRatio, normalizeHex } from "@/lib/utils/c
 import { type TBrandKitEmailStyle, getEmailFontStack } from "@/modules/brand-kits/email-style";
 import type { TBrandKitEmailLook } from "@/modules/brand-kits/lib/kit-look";
 import type { TBrandKitSummary } from "@/modules/brand-kits/types";
-import { sanitizeEmailHtml } from "@/modules/email/lib/survey-response-email";
+import { sanitizeEmailCanvasHtml } from "@/modules/email/lib/survey-response-email";
 import { resolveStorageUrl } from "@/modules/storage/utils";
 
 /** What a kit contributes to its emails: its survey style, its logo and its email style. */
@@ -110,8 +110,10 @@ export const resolveEmailStyle = (
     canvasBackgroundColor,
     canvasTextColor,
     logoUrl: getEmailLogoUrl(kit),
-    // Stored sanitized; run through the body's link rule again so its links wear Brand.
-    footerHtml: email.footer ? sanitizeEmailHtml(email.footer, { brandColor, brandTextColor }) || null : null,
+    // Stored sanitized; sanitized again to style its links, which sit on the canvas: Canvas text, underlined.
+    footerHtml: email.footer
+      ? sanitizeEmailCanvasHtml(email.footer, { brandColor, brandTextColor, canvasTextColor }) || null
+      : null,
     // Its own field, not the survey's font: survey fonts are web fonts mail clients won't load.
     fontFamily: getEmailFontStack(email.font),
     showFormbricksBranding,

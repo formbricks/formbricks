@@ -221,11 +221,14 @@ describe("resolveEmailStyle: logo", () => {
 });
 
 describe("resolveEmailStyle: footer and branding", () => {
-  test("the footer's links are written in Brand, whatever style the stored HTML carries", () => {
+  test("the footer's links sit on the canvas, so they are written in Canvas text, underlined, never Brand", () => {
+    // A canvas close to Brand: a link in Brand would vanish on it.
     const style = resolveEmailStyle(
       kit({
         email: {
           brand: "#be123c",
+          canvasBackground: "#be123d",
+          canvasText: "#ffffff",
           footer:
             '<p><b>Acme</b> · <a href="https://acme.example.com" style="color:#000">acme.example.com</a></p>',
         },
@@ -234,7 +237,7 @@ describe("resolveEmailStyle: footer and branding", () => {
     );
 
     expect(style.footerHtml).toBe(
-      '<p><b>Acme</b> · <a href="https://acme.example.com" style="color:#be123c">acme.example.com</a></p>'
+      '<p><b>Acme</b> · <a href="https://acme.example.com" style="color:#ffffff;text-decoration:underline">acme.example.com</a></p>'
     );
   });
 

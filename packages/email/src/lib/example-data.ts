@@ -271,7 +271,7 @@ export const exampleData = {
     canvasTextColor: "#78350f",
     logoUrl: "https://example.com/acme-logo.png",
     footerHtml:
-      '<p>Acme Inc., <b>Main Street 1</b> · <a href="https://acme.example.com" style="color:#e11d48">acme.example.com</a></p>',
+      '<p>Acme Inc., <b>Main Street 1</b> · <a href="https://acme.example.com" style="color:#78350f;text-decoration:underline">acme.example.com</a></p>',
     fontFamily:
       "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji'",
     showFormbricksBranding: true,

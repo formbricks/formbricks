@@ -693,12 +693,28 @@ describe("respondent email in a brand kit's email style (ENG-7910)", () => {
     expect(styleAround(html, legal.imprintAddress)).toContain("color:#78350f");
   });
 
-  test("puts the footer's links and the legal links in Brand", async () => {
+  test("puts the legal links, which sit on the canvas, in Canvas text, underlined, not Brand", async () => {
     const html = await followUp();
 
-    expect(html).toContain('<a href="https://acme.example.com" style="color:#e11d48">');
-    expect(styleAround(html, ">Imprint<")).toContain("color:#e11d48");
-    expect(styleAround(html, ">Privacy Policy<")).toContain("color:#e11d48");
+    for (const label of [">Imprint<", ">Privacy Policy<"]) {
+      expect(styleAround(html, label)).toContain("color:#78350f");
+      expect(styleAround(html, label)).toContain("text-decoration:underline");
+      expect(styleAround(html, label)).not.toContain("#e11d48");
+    }
+  });
+
+  test("keeps the footer's and the body's links as the server styled them", async () => {
+    const html = await renderFollowUpEmail({
+      ...exampleData.followUpEmail,
+      body: '<p><a href="https://card.example.com" style="color:#e11d48">on the card</a></p>',
+      emailStyle: style,
+      t,
+    });
+
+    expect(html).toContain(
+      '<a href="https://acme.example.com" style="color:#78350f;text-decoration:underline">'
+    );
+    expect(html).toContain('<a href="https://card.example.com" style="color:#e11d48">');
   });
 
   test("drops the Formbricks line when the organization switched it off", async () => {

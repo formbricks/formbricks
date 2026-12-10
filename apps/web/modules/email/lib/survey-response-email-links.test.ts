@@ -3,6 +3,7 @@ import type { TResolvedEmailStyle } from "@formbricks/email";
 import {
   buildSurveyResponseEmailHtml,
   buildWorkflowEmailHtml,
+  sanitizeEmailCanvasHtml,
   sanitizeEmailHtml,
 } from "./survey-response-email";
 import { response, survey } from "./survey-response-email.fixtures";
@@ -92,6 +93,17 @@ describe("links in an email body or footer (ENG-7910)", () => {
     });
 
     expect(html).toBe('<a href="https://a.example.com">A</a>');
+  });
+
+  test("writes Canvas text, underlined, on a link that sits on the canvas, and Brand on one on the card", () => {
+    const footer = '<p><a href="https://a.example.com" style="color:#000">A</a></p>';
+
+    expect(sanitizeEmailCanvasHtml(footer, emailStyle)).toBe(
+      '<p><a href="https://a.example.com" style="color:#78350f;text-decoration:underline">A</a></p>'
+    );
+    expect(sanitizeEmailHtml(footer, emailStyle)).toBe(
+      '<p><a href="https://a.example.com" style="color:#e11d48">A</a></p>'
+    );
   });
 
   test("never lets an author style other tags", () => {

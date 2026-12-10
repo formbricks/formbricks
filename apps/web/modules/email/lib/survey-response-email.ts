@@ -53,10 +53,10 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
     li: ["value"],
     "*": ["dir", "class"],
   },
-  // A second gate on the server-written style: a plain 6-digit hex color, nothing a URL can hide in, and
-  // the button's undecorated label.
+  // A second gate on the server-written style: a plain 6-digit hex color, nothing a URL can hide in, the
+  // button's undecorated label and a canvas link's underline.
   allowedStyles: {
-    a: { color: [HEX_COLOR], "text-decoration": [/^none$/] },
+    a: { color: [HEX_COLOR], "text-decoration": [/^(none|underline)$/] },
   },
   allowedSchemes: ["http", "https"],
   allowedSchemesByTag: {
@@ -79,12 +79,12 @@ const getButtonColors = (emailStyle?: TEmailLinkStyle): TEmailLinkStyle =>
 /**
  * The one rule for `<a>` in an email body or the kit's footer text (ENG-7910). Links are raw HTML that the
  * layout's props never reach, so the server writes their inline style here, from the resolved email style:
- * Brand for a link; Brand text, undecorated, for a link marked `data-button` (ENG-7920), whose fill
- * {@link writeEmailButtons} adds. The author's `style` never survives, styled or not; without a style a
- * plain link carries none, as it always has.
+ * `linkStyle` for a link (what it is depends on where the HTML sits); Brand text, undecorated, for a link
+ * marked `data-button` (ENG-7920), whose fill {@link writeEmailButtons} adds. The author's `style` never
+ * survives, styled or not; without a style a plain link carries none, as it always has.
  */
 const styleEmailLink =
-  (emailStyle?: TEmailLinkStyle): sanitizeHtml.Transformer =>
+  (linkStyle: string | undefined, buttonTextColor: string): sanitizeHtml.Transformer =>
   (tagName, attribs) => {
     const { style: _authorStyle, "data-button": isButton, ...attributes } = attribs;
     if (isButton !== undefined) {
@@ -94,14 +94,11 @@ const styleEmailLink =
         attribs: {
           "data-button": "",
           ...attributes,
-          style: `color:${getButtonColors(emailStyle).brandTextColor};text-decoration:none`,
+          style: `color:${buttonTextColor};text-decoration:none`,
         },
       };
     }
-    return {
-      tagName,
-      attribs: emailStyle ? { ...attributes, style: `color:${emailStyle.brandColor}` } : attributes,
-    };
+    return { tagName, attribs: linkStyle ? { ...attributes, style: linkStyle } : attributes };
   };
 
 /**
@@ -135,16 +132,35 @@ const writeEmailButtons = (html: string, emailStyle?: TEmailLinkStyle): string =
     );
 };
 
-/**
- * Cleans author HTML for an email (a Send email or follow-up body, a kit's footer text): only a narrow
- * allowlist survives, links follow {@link styleEmailLink}, and a link marked as a button is sent as one
- * ({@link writeEmailButtons}). Recall expansion, if any, happens before.
- */
-export const sanitizeEmailHtml = (html: string, emailStyle?: TEmailLinkStyle): string =>
+const cleanEmailHtml = (html: string, linkStyle: string | undefined, emailStyle?: TEmailLinkStyle): string =>
   writeEmailButtons(
-    sanitizeHtml(html, { ...SANITIZE_OPTIONS, transformTags: { a: styleEmailLink(emailStyle) } }),
+    sanitizeHtml(html, {
+      ...SANITIZE_OPTIONS,
+      transformTags: { a: styleEmailLink(linkStyle, getButtonColors(emailStyle).brandTextColor) },
+    }),
     emailStyle
   );
+
+/**
+ * Cleans author HTML that sits on the card (a Send email or follow-up body): only a narrow allowlist
+ * survives, links wear Brand ({@link styleEmailLink}; the kit's contrast check measures Brand on the card),
+ * and a link marked as a button is sent as one ({@link writeEmailButtons}). Recall expansion, if any,
+ * happens before.
+ */
+export const sanitizeEmailHtml = (html: string, emailStyle?: TEmailLinkStyle): string =>
+  cleanEmailHtml(html, emailStyle && `color:${emailStyle.brandColor}`, emailStyle);
+
+/**
+ * Cleans author HTML that sits on the canvas, outside the card (a kit's footer text), as
+ * {@link sanitizeEmailHtml} does, except that links wear Canvas text, underlined (ENG-7912). Brand is only
+ * measured against the card and can vanish on a canvas close to it; Canvas text is measured against the
+ * canvas. The underline tells a link from the text around it, now that both share a color.
+ */
+export const sanitizeEmailCanvasHtml = (
+  html: string,
+  emailStyle: TEmailLinkStyle & Pick<TResolvedEmailStyle, "canvasTextColor">
+): string =>
+  cleanEmailHtml(html, `color:${emailStyle.canvasTextColor};text-decoration:underline`, emailStyle);
 
 const sanitizeBody = (
   body: string,
