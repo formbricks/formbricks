@@ -49,6 +49,8 @@ export const EditBranding = ({ type, isEnabled, organizationId, isReadOnly }: Ed
       );
       router.refresh();
     } catch (error) {
+      // The change was not saved: the switch shows the saved value again, so a retry sends the same change.
+      setIsBrandingEnabled(!newBrandingState);
       toast.error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
     }
     setUpdatingBranding(false);

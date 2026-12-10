@@ -163,6 +163,14 @@ describe("POST …/brand-kits/{brandKitId}/email-previews", () => {
     expect(JSON.stringify(await response.json())).not.toContain("html");
   });
 
+  test("answers the same 403 for a kit of another organization", async () => {
+    mocks.getOrganizationId.mockResolvedValue(OTHER_ORG_ID);
+
+    const response = await preview();
+    expect(response.status).toBe(403);
+    expect(JSON.stringify(await response.json())).not.toContain("html");
+  });
+
   test("refuses a footer over the stored HTML bound", async () => {
     const response = await preview({ ...DRAFT, email: { footer: `<p>${"a".repeat(10_001)}</p>` } });
 

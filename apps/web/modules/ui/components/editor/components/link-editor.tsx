@@ -245,8 +245,8 @@ const LinkEditorContent = ({
   // With link targets: which one ("Links to").
   const [target, setTarget] = useState(WEB_ADDRESS);
   // The link's text: the selected link's label or the selected text, edited; a new link's when nothing was
-  // selected (`needsText`). `initialText` tells whether it was edited. A text holding an @ recall chip is
-  // not offered (`canEditText`): the field would drop the chip.
+  // selected (`needsText`). `initialText` tells whether it was edited. A text holding an @ recall chip, or a
+  // selection that becomes several links, is not offered (`canEditText`, `$canEditSelectedLinkText`).
   const [linkText, setLinkText] = useState("");
   const [initialText, setInitialText] = useState("");
   const [canEditText, setCanEditText] = useState(true);

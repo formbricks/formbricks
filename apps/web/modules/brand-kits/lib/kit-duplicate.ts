@@ -24,7 +24,10 @@ import { brandKitImageKeys } from "./kit-storage";
  * A kit's images are filed under the kit (`{brandKitId}/public/…`) and deleted with it, so the copy can't
  * point at the source's files: they are copied under the new kit's id first, and the copy's URLs are
  * rewritten to them. Images filed elsewhere (an upgraded kit's logo under its workspace) stay shared; their
- * delete already keeps a file another kit still shows. Same plan and limit rules as `createBrandKit`.
+ * delete already keeps a file another kit still shows, and a file kept for the source after its workspace
+ * was deleted (`BrandKitRetainedFile`) is kept for the copy too, so it stays served once the source is gone.
+ * The email style's footer is the user's HTML and is copied as written. Same plan and limit rules as
+ * `createBrandKit`.
  */
 export const duplicateBrandKit = async ({
   organizationId,
@@ -53,7 +56,9 @@ export const duplicateBrandKit = async ({
   if (!source) throw new BrandKitNotFoundError();
 
   const newId = createId();
-  const ownKeys = [...brandKitImageKeys(source)].filter((key) => key.startsWith(`${brandKitId}/`));
+  const imageKeys = [...brandKitImageKeys(source)];
+  const ownKeys = imageKeys.filter((key) => key.startsWith(`${brandKitId}/`));
+  const sharedKeys = imageKeys.filter((key) => !key.startsWith(`${brandKitId}/`));
   await copyKitFiles(ownKeys, brandKitId, newId);
 
   const sourcePath = `/storage/${brandKitId}/public/`;
@@ -62,6 +67,14 @@ export const duplicateBrandKit = async ({
     value === null || value === undefined
       ? value
       : (JSON.parse(JSON.stringify(value).replaceAll(sourcePath, copyPath)) as T);
+  // Of the email style only its own logo is an image (`brandKitImageKeys`); the rest stays as written.
+  const email =
+    typeof source.email === "object" &&
+    source.email !== null &&
+    !Array.isArray(source.email) &&
+    "logo" in source.email
+      ? { ...source.email, logo: rewrite(source.email.logo) }
+      : source.email;
 
   try {
     await prisma.$transaction(async (tx) => {
@@ -96,7 +109,7 @@ export const duplicateBrandKit = async ({
           faviconUrl: rewrite(source.faviconUrl),
           linkPreviewImageUrl: rewrite(source.linkPreviewImageUrl),
           logoPlacement: source.logoPlacement,
-          email: rewrite(source.email) ?? Prisma.DbNull,
+          email: email ?? Prisma.DbNull,
           availability: source.availability,
           workspaces: {
             create: source.workspaces.map(({ workspaceId }) => ({ workspaceId })),
@@ -104,6 +117,18 @@ export const duplicateBrandKit = async ({
         },
         select: { id: true },
       });
+      if (sharedKeys.length > 0) {
+        const retained = await tx.brandKitRetainedFile.findMany({
+          where: { brandKitId, storageKey: { in: sharedKeys } },
+          select: { storageKey: true },
+        });
+        if (retained.length > 0) {
+          await tx.brandKitRetainedFile.createMany({
+            data: retained.map(({ storageKey }) => ({ storageKey, brandKitId: newId })),
+            skipDuplicates: true,
+          });
+        }
+      }
     });
   } catch (error) {
     // The copied files belong to no kit now.

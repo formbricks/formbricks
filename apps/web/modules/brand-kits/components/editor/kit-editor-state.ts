@@ -21,16 +21,18 @@ export const hasUnsavedKitChanges = (
 };
 
 /**
- * Which of the editor's image uploads are in flight. A field reports its own start and end under a key
- * (a field that unmounts mid-upload still reports the end), and Save waits while any is pending.
+ * Which of the editor's image uploads are in flight. A field reports each upload's start and end under a key
+ * (a field that unmounts mid-upload still reports the end), and Save waits while any is pending. Uploads are
+ * counted per key: a field remounted mid-upload (a tab switch) can start a second one under the same key.
  */
 export const usePendingUploads = () => {
-  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
+  const [pending, setPending] = useState<ReadonlyMap<string, number>>(new Map());
   const setUploading = useCallback((key: string, isUploading: boolean) => {
     setPending((current) => {
-      if (current.has(key) === isUploading) return current;
-      const next = new Set(current);
-      if (isUploading) next.add(key);
+      const count = Math.max((current.get(key) ?? 0) + (isUploading ? 1 : -1), 0);
+      if (count === (current.get(key) ?? 0)) return current;
+      const next = new Map(current);
+      if (count > 0) next.set(key, count);
       else next.delete(key);
       return next;
     });
@@ -53,18 +55,14 @@ export const useKitBackgroundUpload = ({
 }) =>
   useMemo(() => {
     const upload = brandKitBackgroundUpload({ organizationId, brandKitId });
-    // Uploads of this upload's lifetime still in flight.
-    const inFlight = { count: 0 };
     return {
       ...upload,
       uploadFile: async (file: File) => {
-        inFlight.count += 1;
         setUploading("background", true);
         try {
           return await upload.uploadFile(file);
         } finally {
-          inFlight.count -= 1;
-          setUploading("background", inFlight.count > 0);
+          setUploading("background", false);
         }
       },
     };

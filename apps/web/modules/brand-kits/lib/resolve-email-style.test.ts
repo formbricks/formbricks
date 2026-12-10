@@ -173,6 +173,17 @@ describe("resolveEmailStyle: an inherited text color must read on its resolved b
     expect(style.canvasTextColor).toBe("#ffffff");
   });
 
+  test("the automatic Canvas text reads on a mid-gray canvas too", () => {
+    // The survey footer's pick here (white, about 4.23:1) falls short of AA; black reads (about 4.96:1).
+    const style = resolveEmailStyle(
+      kit({ styling: styling(), email: { canvasBackground: "#7b7b7b" } }),
+      true
+    );
+
+    expect(style.canvasTextColor).toBe("#000000");
+    expect(getContrastRatio(style.canvasTextColor, style.canvasBackgroundColor)).toBeGreaterThanOrEqual(AA);
+  });
+
   test("a readable inherited color is kept as it is", () => {
     const style = resolveEmailStyle(kit({ email: { cardBackground: "#ffffff" } }), true);
 

@@ -72,4 +72,28 @@ describe("usePendingUploads", () => {
     act(() => result.current.setUploading("favicon", false));
     expect(result.current.isUploading).toBe(false);
   });
+
+  test("stays uploading until every upload under one key has ended", () => {
+    // A field remounted mid-upload (a tab switch) starts a second upload under the same key.
+    const { result } = renderHook(() => usePendingUploads());
+
+    act(() => result.current.setUploading("emailLogo", true));
+    act(() => result.current.setUploading("emailLogo", true));
+    act(() => result.current.setUploading("emailLogo", false));
+    expect(result.current.isUploading).toBe(true);
+
+    act(() => result.current.setUploading("emailLogo", false));
+    expect(result.current.isUploading).toBe(false);
+  });
+
+  test("an end without a start leaves nothing pending", () => {
+    const { result } = renderHook(() => usePendingUploads());
+
+    act(() => result.current.setUploading("logo", false));
+    act(() => result.current.setUploading("logo", true));
+    expect(result.current.isUploading).toBe(true);
+
+    act(() => result.current.setUploading("logo", false));
+    expect(result.current.isUploading).toBe(false);
+  });
 });

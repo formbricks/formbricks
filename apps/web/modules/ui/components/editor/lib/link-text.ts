@@ -1,4 +1,5 @@
 import type { LinkNode } from "@lexical/link";
+import { $getNearestBlockElementAncestorOrThrow } from "@lexical/utils";
 import {
   $createTextNode,
   $getSelection,
@@ -27,13 +28,19 @@ const isPlainLabelPart = (node: LexicalNode): boolean => !$isDecoratorNode(node)
 /**
  * Whether the popover may edit the text of the link the selection is in, or of the new link the selection
  * becomes: not when it holds an @ recall chip (a Variable) or a line break, which a text field would drop.
- * Call inside `editor.read` or `editor.update`.
+ * A new link's text is offered only for a selection within one paragraph that touches no link: across
+ * paragraphs or links, the selection becomes several links, and one Text can't label them
+ * ({@link $setSelectedLinkText} would drop it). Call inside `editor.read` or `editor.update`.
  */
 export const $canEditSelectedLinkText = (): boolean => {
   const link = $getTheSelectedLink();
   if (link) return link.getChildren().every(isPlainLabelPart);
   const selection = $getSelection();
-  return !$isRangeSelection(selection) || selection.getNodes().every(isPlainLabelPart);
+  if (!$isRangeSelection(selection)) return true;
+  const isInOneBlock = $getNearestBlockElementAncestorOrThrow(selection.anchor.getNode()).is(
+    $getNearestBlockElementAncestorOrThrow(selection.focus.getNode())
+  );
+  return isInOneBlock && $getSelectedLinks().length === 0 && selection.getNodes().every(isPlainLabelPart);
 };
 
 /**

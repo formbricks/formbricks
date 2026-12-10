@@ -40,12 +40,14 @@ const SEED = `
     ('org_default', '{}'),
     ('org_null_logo', '{"logoUrl": null}'),
     ('org_empty_logo', '{"logoUrl": ""}'),
-    ('org_bad_logo', '{"logoUrl": "javascript:alert(1)"}');
+    ('org_bad_logo', '{"logoUrl": "javascript:alert(1)"}'),
+    ('org_padded_logo', '{"logoUrl": "  https://cdn.example.com/padded.png  "}');
   INSERT INTO "BrandKit" ("id", "organizationId") VALUES
     ('kit_logo_1', 'org_logo'), ('kit_logo_2', 'org_logo'),
     ('kit_removed', 'org_removed'), ('kit_removed_with_url', 'org_removed_with_url'),
     ('kit_default', 'org_default'), ('kit_null_logo', 'org_null_logo'),
-    ('kit_empty_logo', 'org_empty_logo'), ('kit_bad_logo', 'org_bad_logo');
+    ('kit_empty_logo', 'org_empty_logo'), ('kit_bad_logo', 'org_bad_logo'),
+    ('kit_padded_logo', 'org_padded_logo');
 `;
 
 describe.runIf(databaseUrl)("brand kit email logo backfill against PostgreSQL", () => {
@@ -108,6 +110,8 @@ describe.runIf(databaseUrl)("brand kit email logo backfill against PostgreSQL", 
       kit_empty_logo: null,
       // Not a URL the app would store: left to the survey logo.
       kit_bad_logo: null,
+      // The previous endpoint stored a URL as sent, and the email rendered it padded: it carries over trimmed.
+      kit_padded_logo: { logo: { type: "custom", url: "https://cdn.example.com/padded.png" } },
     });
     // A data backfill, not an edit: the kits' `updatedAt` is untouched, so no open editor's save is refused.
     const { rows } = await client.query(

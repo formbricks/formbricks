@@ -84,17 +84,23 @@ describe("brand kit email sources", () => {
         workspaces: { create: { workspaceId: austria.id } },
       },
     });
+    const otherOrganizationId = (await prisma.organization.create({ data: { name: "Other" } })).id;
     const elsewhere = await createWorkspace(
-      (await prisma.organization.create({ data: { name: "Other" } })).id,
+      otherOrganizationId,
       { name: "Elsewhere" },
       { workspaceLimit: null }
     );
+    // Available everywhere in its own organization: only the organization filter keeps it out.
+    const otherOrganizationsKit = await prisma.brandKit.create({
+      data: { organizationId: otherOrganizationId, name: "Foreign", availability: "all" },
+    });
 
     const usable = await getUsableBrandKitEmailSources(germany.id, [
       germany.defaultBrandKitId!,
       everywhere.id,
       narrowedToAustria.id,
       elsewhere.defaultBrandKitId!,
+      otherOrganizationsKit.id,
       "clkit00000000000000000000",
     ]);
 

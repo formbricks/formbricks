@@ -211,6 +211,29 @@ describe("a link whose text holds an @ recall chip (a Variable)", () => {
     expect(editor.getEditorState().read($canEditSelectedLinkText)).toBe(false);
   });
 
+  test("a selection across several links is not offered: one Text can't label them all", () => {
+    const editor = createEditorWith(
+      '<p><a href="https://a.example.com">One</a> and <a href="https://b.example.com">Two</a></p>'
+    );
+    select(editor, [0, 0], [2, 3]);
+
+    expect(editor.getEditorState().read($canEditSelectedLinkText)).toBe(false);
+  });
+
+  test("a selection across paragraphs is not offered: it becomes a link in each", () => {
+    const editor = createEditorWith("<p>Read the guide</p><p>and the handbook</p>");
+    select(editor, [0, 5], [1, 3]);
+
+    expect(editor.getEditorState().read($canEditSelectedLinkText)).toBe(false);
+  });
+
+  test("a selection reaching into a link from outside it is not offered: it becomes two links", () => {
+    const editor = createEditorWith('<p>Hi <a href="https://a.example.com">Start</a> there</p>');
+    select(editor, [0, 0], [1, 3]);
+
+    expect(editor.getEditorState().read($canEditSelectedLinkText)).toBe(false);
+  });
+
   test("plain links and plain selections are offered", () => {
     const link = createEditorWith('<p><a href="https://a.example.com">Start</a></p>');
     select(link, [0, 1], [0, 1]);
