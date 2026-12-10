@@ -6432,6 +6432,7 @@
             "script_stripped": "Linha {row} ({language}): foi removido conteúdo de script.",
             "source_text_changed": "Linha {row}: o texto de origem difere do texto do inquérito.",
             "translation_locked": "Linha {row} ({language}): o texto desta opção fica bloqueado após a publicação, pelo que a célula foi ignorada.",
+            "translation_locked_copy": "Linha {row} ({language}): «{element}» reutiliza esta opção e, após a publicação, o texto da opção fica bloqueado nessa pergunta, pelo que a célula foi ignorada. Desbloqueia a opção também nessa pergunta e volta a carregar o ficheiro.",
             "unknown": "Este problema não tem mensagem."
           },
           "language_add": "O idioma {code} será adicionado ao inquérito.",

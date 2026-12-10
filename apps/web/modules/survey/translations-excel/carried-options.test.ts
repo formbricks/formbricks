@@ -143,7 +143,10 @@ describe("options carried forward from an earlier question", () => {
       unlockedOptionTexts: [unlock("single"), unlock("multi")],
     });
     expect(sourceOnly.translationChanges).toEqual([]);
-    expect(sourceOnly.issues).toContainEqual(expect.objectContaining({ code: "translation_locked" }));
+    // The locked copy has no row of its own: the note names the question holding it.
+    expect(sourceOnly.issues).toContainEqual(
+      expect.objectContaining({ code: "translation_locked", params: { elementId: "ranking" } })
+    );
 
     const everyCopy = previewOf(yesInGerman("Jawohl"), {
       localSurvey: survey,
@@ -198,5 +201,66 @@ describe("options carried forward from an earlier question", () => {
       id: "yes",
       label: { default: "Yes, please", de: "Ja" },
     });
+  });
+
+  const elementIn = (survey: TSurvey, id: string) =>
+    survey.blocks
+      .flatMap((block) => block.elements)
+      .find((element) => element.id === id) as TSurveyElement & {
+      choices: { id: string; label: Record<string, string> }[];
+    };
+
+  test("leave a published option open while neither it nor its copies have the language yet", () => {
+    const survey = carriedSurvey();
+    for (const id of ["single", "multi"]) {
+      const yes = elementIn(survey, id).choices.find((choice) => choice.id === "yes");
+      if (yes) delete yes.label.de;
+    }
+    const persisted = { ...survey, status: "inProgress" } as TSurvey;
+
+    const preview = previewOf(yesInGerman("Jawohl"), { localSurvey: survey, persistedSurvey: persisted });
+
+    expect(preview.translationChanges).toEqual([expect.objectContaining({ next: "Jawohl" })]);
+  });
+
+  test("warn when a ticked source update would repeat an option of a question carrying it", () => {
+    const survey = carriedSurvey();
+    const read = readOf(
+      [row("survey > elements[single] > choices[yes] > label", { en: { raw: "Red" }, de: { raw: "Ja" } })],
+      DE_COLUMNS
+    );
+
+    const preview = previewOf(read, { localSurvey: survey, persistedSurvey: survey, includeSource: true });
+
+    expect(preview.issues).toContainEqual(
+      expect.objectContaining({
+        code: "duplicate_labels",
+        params: expect.objectContaining({ elementId: "multi", source: 1 }),
+      })
+    );
+  });
+
+  test("check a source update by the editor's paths when the copies are out of sync", () => {
+    // Written through the API: "Pick one" gained an option the copies in "Pick many" don't have yet, so
+    // syncing moves "Pick many"'s own options down one place.
+    const survey = carriedSurvey();
+    elementIn(survey, "single").choices.splice(1, 0, {
+      id: "maybe",
+      label: { default: "Maybe", de: "Vielleicht" },
+    });
+    const read = readOf(
+      // "Red" renamed to "No" repeats the carried "No"; on the synced paths the edit would land on "No" itself.
+      [row("survey > elements[multi] > choices[red] > label", { en: { raw: "No" }, de: { raw: "Rot" } })],
+      DE_COLUMNS
+    );
+
+    const preview = previewOf(read, { localSurvey: survey, persistedSurvey: survey, includeSource: true });
+
+    expect(preview.issues).toContainEqual(
+      expect.objectContaining({
+        code: "duplicate_labels",
+        params: expect.objectContaining({ elementId: "multi", source: 1 }),
+      })
+    );
   });
 });

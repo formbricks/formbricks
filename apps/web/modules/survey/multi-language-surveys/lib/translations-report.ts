@@ -66,10 +66,13 @@ export const getTranslationsIssueLine = (
     case "locator_skipped":
       return locatorSkippedLine(params.reason, row, t);
     case "translation_locked":
-      return t("workspace.surveys.translations.import.issues.translation_locked", {
-        row,
-        language,
-      });
+      return params.elementId
+        ? t("workspace.surveys.translations.import.issues.translation_locked_copy", {
+            row,
+            language,
+            element: String(params.elementId),
+          })
+        : t("workspace.surveys.translations.import.issues.translation_locked", { row, language });
     case "recall_tokens_changed":
       return t("workspace.surveys.translations.import.issues.recall_tokens_changed", {
         row,

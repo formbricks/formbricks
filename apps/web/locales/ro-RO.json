@@ -6432,6 +6432,7 @@
             "script_stripped": "Rândul {row} ({language}): conținutul de tip script a fost eliminat.",
             "source_text_changed": "Rândul {row}: textul-sursă diferă de cel din sondaj.",
             "translation_locked": "Rândul {row} ({language}): textul acestei opțiuni este blocat după publicare, așa că celula a fost omisă.",
+            "translation_locked_copy": "Rândul {row} ({language}): „{element}” preia această opțiune, iar textul ei de acolo este blocat după publicare, așa că celula a fost omisă. Deblochează opțiunea și la acea întrebare, apoi încarcă din nou.",
             "unknown": "Această problemă nu are un mesaj."
           },
           "language_add": "Limba {code} va fi adăugată la sondaj.",

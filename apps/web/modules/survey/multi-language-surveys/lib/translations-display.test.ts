@@ -121,6 +121,19 @@ describe("getTranslationsIssueLine", () => {
     );
   });
 
+  test("names the question whose carried copy keeps a published option locked", () => {
+    const issue: TTranslationsIssue = {
+      code: "translation_locked",
+      severity: "warning",
+      row: 4,
+      language: "de",
+      params: { elementId: "Pick many" },
+    };
+    expect(getTranslationsIssueLine(issue, t)).toBe(
+      "Row 4 (de): “Pick many” carries this option forward, and its text there is locked after publishing, so the cell was skipped. Unlock the option on that question too, then upload again."
+    );
+  });
+
   test("sends a carried-forward option's row to the question it comes from", () => {
     const issue: TTranslationsIssue = {
       code: "locator_skipped",

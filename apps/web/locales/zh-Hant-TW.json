@@ -6432,6 +6432,7 @@
             "script_stripped": "第 {row} 列（{language}）：已移除指令碼內容。",
             "source_text_changed": "第 {row} 列：原文與問卷中的文字不同。",
             "translation_locked": "第 {row} 列（{language}）：此選項文字在發布後已鎖定，因此已略過此儲存格。",
+            "translation_locked_copy": "第 {row} 列（{language}）：「{element}」沿用了這個選項，而該處的選項文字在發布後已鎖定，因此已略過此儲存格。請一併解除該題目中這個選項的鎖定，然後重新上傳。",
             "unknown": "此問題沒有相關訊息。"
           },
           "language_add": "將新增 {code} 至問卷。",

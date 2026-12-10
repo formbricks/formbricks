@@ -6432,6 +6432,7 @@
             "script_stripped": "Ligne {row} ({language}) : du contenu de script a été supprimé.",
             "source_text_changed": "Ligne {row} : le texte source diffère de celui du questionnaire.",
             "translation_locked": "Ligne {row} ({language}) : le texte de cette option est verrouillé après publication, la cellule a donc été ignorée.",
+            "translation_locked_copy": "Ligne {row} ({language}) : « {element} » reprend cette option, dont le texte est verrouillé dans cette question après la publication. La cellule a donc été ignorée. Déverrouille aussi l’option dans cette question, puis importe à nouveau le fichier.",
             "unknown": "Aucun message n’est associé à ce problème."
           },
           "language_add": "La langue {code} sera ajoutée au questionnaire.",

@@ -6432,6 +6432,7 @@
             "script_stripped": "Rij {row} ({language}): scriptinhoud is verwijderd.",
             "source_text_changed": "Rij {row}: de brontekst wijkt af van de tekst in de enquête.",
             "translation_locked": "Rij {row} ({language}): deze optietekst is na publicatie vergrendeld, dus de cel is overgeslagen.",
+            "translation_locked_copy": "Rij {row} ({language}): deze optie wordt overgenomen in ‘{element}’. De tekst ervan is daar na publicatie vergrendeld, dus de cel is overgeslagen. Ontgrendel de optie ook bij die vraag en upload het bestand opnieuw.",
             "unknown": "Er is geen melding voor dit probleem."
           },
           "language_add": "{code} wordt aan de enquête toegevoegd.",

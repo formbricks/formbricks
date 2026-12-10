@@ -6432,6 +6432,7 @@
             "script_stripped": "Fila {row} ({language}): se ha eliminado el contenido de un script.",
             "source_text_changed": "Fila {row}: el texto de origen difiere del de la encuesta.",
             "translation_locked": "Fila {row} ({language}): el texto de esta opción está bloqueado tras la publicación, por lo que se ha omitido la celda.",
+            "translation_locked_copy": "Fila {row} ({language}): «{element}» reutiliza esta opción y, tras la publicación, su texto queda bloqueado en ese elemento, por lo que se ha omitido la celda. Desbloquea también la opción en esa pregunta y vuelve a subir el archivo.",
             "unknown": "Esta incidencia no tiene ningún mensaje."
           },
           "language_add": "Se añadirá {code} a la encuesta.",

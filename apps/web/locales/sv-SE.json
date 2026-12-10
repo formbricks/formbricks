@@ -6432,6 +6432,7 @@
             "script_stripped": "Rad {row} ({language}): skriptinnehåll togs bort.",
             "source_text_changed": "Rad {row}: källtexten skiljer sig från texten i enkäten.",
             "translation_locked": "Rad {row} ({language}): den här alternativtexten är låst efter publicering, så cellen hoppades över.",
+            "translation_locked_copy": "Rad {row} ({language}): ”{element}” återanvänder det här alternativet, och texten där är låst efter publicering, så cellen hoppades över. Lås upp alternativet även i den frågan och ladda sedan upp igen.",
             "unknown": "Det finns inget meddelande för det här problemet."
           },
           "language_add": "{code} kommer att läggas till i enkäten.",

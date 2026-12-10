@@ -11,11 +11,13 @@ export type TCarriedOptions = {
   /** Whether a text is a carried copy of an earlier question's option. */
   isCarriedOption: (text: TSurveyText) => boolean;
   /**
-   * The index paths of the same field on every copy of a source option, through chains (C carries from B,
-   * which carries from A): where Apply's sync writes a change to that option.
+   * The same field on every copy of a source option, through chains (C carries from B, which carries from
+   * A): the question holding the copy and its index path, where Apply's sync writes a change to the option.
    */
-  copyPathsOf: (text: TSurveyText) => string[];
+  copiesOf: (text: TSurveyText) => TCarriedCopy[];
 };
+
+export type TCarriedCopy = { elementId: string; path: string };
 
 type TCopy = { elementId: string; path: (choiceIndex: number, property: string) => string };
 
@@ -43,11 +45,11 @@ export const createCarriedOptions = (survey: TSurvey): TCarriedOptions => {
   const isCarried = (elementId: string, choiceId: string) =>
     carriedByElement.get(elementId)?.has(choiceId) ?? false;
 
-  const copyPaths = (elementId: string, choiceId: string, property: string): string[] =>
+  const copiesOfOption = (elementId: string, choiceId: string, property: string): TCarriedCopy[] =>
     (copiesBySource.get(elementId) ?? []).flatMap((copy) => {
       if (!isCarried(copy.elementId, choiceId)) return [];
-      const choiceIndex = copy.choiceIds.indexOf(choiceId);
-      return [copy.path(choiceIndex, property), ...copyPaths(copy.elementId, choiceId, property)];
+      const path = copy.path(copy.choiceIds.indexOf(choiceId), property);
+      return [{ elementId: copy.elementId, path }, ...copiesOfOption(copy.elementId, choiceId, property)];
     });
 
   return {
@@ -55,9 +57,9 @@ export const createCarriedOptions = (survey: TSurvey): TCarriedOptions => {
       text.owner.kind === "element" &&
       text.field.kind === "choice" &&
       isCarried(text.owner.element.id, text.field.choiceId),
-    copyPathsOf: (text) =>
+    copiesOf: (text) =>
       text.owner.kind === "element" && text.field.kind === "choice"
-        ? copyPaths(text.owner.element.id, text.field.choiceId, text.field.property)
+        ? copiesOfOption(text.owner.element.id, text.field.choiceId, text.field.property)
         : [],
   };
 };

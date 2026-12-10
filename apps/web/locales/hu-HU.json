@@ -6432,6 +6432,7 @@
             "script_stripped": "{row}. sor ({language}): a szkripttartalom eltávolításra került.",
             "source_text_changed": "{row}. sor: a forrásszöveg eltér a kérdőívben szereplő szövegtől.",
             "translation_locked": "{row}. sor ({language}): ennek a válaszlehetőségnek a szövege a közzétételt követően zárolt, ezért a cella kihagyásra került.",
+            "translation_locked_copy": "{row}. sor ({language}): A(z) „{element}” ezt a válaszlehetőséget veszi át, amelynek szövege ott a közzétételt követően zárolva van, ezért a cella kihagyásra került. Kérjük, oldja fel a válaszlehetőség zárolását annál a kérdésnél is, majd ismételje meg a feltöltést.",
             "unknown": "Ehhez a problémához nem tartozik üzenet."
           },
           "language_add": "A(z) {code} nyelv hozzáadásra kerül a kérdőívhez.",

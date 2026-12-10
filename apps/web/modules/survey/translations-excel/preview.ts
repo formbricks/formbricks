@@ -168,7 +168,7 @@ const buildCellChange = ({
   /** The source text Apply will write for this row, when the user approved its source edit. */
   sourceNext?: string;
 }): { change: TTranslationsPreviewChange; isSource: boolean } | null => {
-  const { read, localSurvey, persistedSurvey, issues } = context;
+  const { read, issues } = context;
   const textKey = languageKeyOf(mapping);
   if (!textKey || mapping.status === "blocked" || mapping.status === "empty") return null;
   // The file's default column is its source reference; when the survey's default changed, its cells are
@@ -212,19 +212,14 @@ const buildCellChange = ({
     isSource: mapping.isDefault,
   };
 
-  // Apply syncs an option's change to its carried copies, and the published lock holds for each copy too:
-  // the change goes through only when none of them is locked.
-  const lockedPaths = [text.path, ...context.carried.copyPathsOf(text)];
-  if (
-    lockedPaths.some((path) =>
-      isTranslationPathLocked(localSurvey, persistedSurvey, path, textKey, context.unlockedOptionTexts)
-    )
-  ) {
+  const lock = findPublishedLock(context, text, textKey);
+  if (lock) {
     pushIssue(issues, {
       code: "translation_locked",
       row: row.row,
       locator: row.locator,
       language: change.language,
+      ...lock,
     });
     return null;
   }
@@ -240,6 +235,24 @@ const buildCellChange = ({
   }
 
   return checkTranslationRecalls(change, text, context, sourceNext) ? { change, isSource: false } : null;
+};
+
+/**
+ * Whether the published lock keeps a change from `text` (ADR 0020). Apply syncs an option's change to its
+ * carried copies, and the lock holds for each copy too, so the change goes through only when none of them
+ * is locked. A locked copy has no row of its own: the note's params name its question, where the user
+ * unlocks it.
+ */
+const findPublishedLock = (
+  { localSurvey, persistedSurvey, unlockedOptionTexts, carried }: TPreviewBuildContext,
+  text: TSurveyText,
+  textKey: string
+): Pick<TTranslationsIssue, "params"> | null => {
+  const isLocked = (path: string) =>
+    isTranslationPathLocked(localSurvey, persistedSurvey, path, textKey, unlockedOptionTexts);
+  if (isLocked(text.path)) return {};
+  const lockedCopy = carried.copiesOf(text).find(({ path }) => isLocked(path));
+  return lockedCopy ? { params: { elementId: lockedCopy.elementId } } : null;
 };
 
 type TRowChanges = {

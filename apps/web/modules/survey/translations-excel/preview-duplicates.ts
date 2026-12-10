@@ -102,14 +102,15 @@ export const validateDuplicateLabels = (
   const sourceLanguages = new Set(sourceChanges.map(({ textKey }) => textKey));
   if (changedLanguages.size === 0 && sourceLanguages.size === 0) return;
 
-  let validationSurvey = structuredClone(localSurvey);
-  addValidationLanguages(validationSurvey, finalLanguages, localSurvey.workspaceId);
-  if (validationSurvey.languages.length > localSurvey.languages.length) {
-    addMultiLanguageLabels(validationSurvey, extractLanguageCodes(validationSurvey.languages));
+  // Changes are applied by the index paths of `localSurvey`, then the carried-forward copies are synced, as
+  // Apply does: the sync can move options, and a change can collide with a copy's own options.
+  const unsynced = structuredClone(localSurvey);
+  addValidationLanguages(unsynced, finalLanguages, localSurvey.workspaceId);
+  if (unsynced.languages.length > localSurvey.languages.length) {
+    addMultiLanguageLabels(unsynced, extractLanguageCodes(unsynced.languages));
   }
-  applyValidationChanges(validationSurvey, translationChanges);
-  // Apply syncs carried-forward copies to their source, so a change can collide with a copy's own options.
-  validationSurvey = syncCarried(validationSurvey);
+  applyValidationChanges(unsynced, translationChanges);
+  const validationSurvey = syncCarried(structuredClone(unsynced));
   issues.push(...duplicateLabelsFor(validationSurvey, changedLanguages));
 
   // A source edit is only applied when the user ticks its checkbox, but it can create a duplicate in
@@ -117,9 +118,8 @@ export const validateDuplicateLabels = (
   // so the message can say that the source update is the cause.
   if (sourceLanguages.size === 0) return;
   const baseline = new Set(duplicateLabelsFor(validationSurvey, sourceLanguages).map(duplicateKey));
-  applyValidationChanges(validationSurvey, sourceChanges);
-  validationSurvey = syncCarried(validationSurvey);
-  for (const issue of duplicateLabelsFor(validationSurvey, sourceLanguages)) {
+  applyValidationChanges(unsynced, sourceChanges);
+  for (const issue of duplicateLabelsFor(syncCarried(unsynced), sourceLanguages)) {
     if (baseline.has(duplicateKey(issue))) continue;
     issues.push({ ...issue, params: { ...issue.params, source: 1 } });
   }
