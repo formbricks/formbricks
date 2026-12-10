@@ -11,6 +11,7 @@ import { generateOrganizationAIObject } from "@/lib/ai/service";
 import { getAITimeoutMs } from "@/lib/ai/timeout";
 import { getLocalizedValue } from "@/lib/i18n/utils";
 import { AI_TRACING_FEATURE } from "@/lib/posthog/ai-tracing-feature";
+import { mapWithConcurrency } from "@/lib/utils/map-with-concurrency";
 
 export const EXAMPLE_RESPONSE_COUNT = 20;
 // Impression-only displays simulate respondents who saw the survey but didn't
@@ -26,6 +27,9 @@ const RESPONSE_TIME_SPREAD_DAYS = 10;
 const OPEN_TEXT_AI_TIMEOUT_MS = AI_DEFAULT_TIMEOUT_MS;
 const OPEN_TEXT_AI_MAX_OUTPUT_TOKENS = 4096;
 const OPEN_TEXT_AI_MAX_REQUESTED_ANSWERS_PER_CHUNK = 20;
+// At most this many open-text chunk LLM calls run at once, so wall time stays bounded
+// without multiplying provider load by the chunk count.
+const OPEN_TEXT_AI_MAX_CONCURRENT_CHUNKS = 3;
 
 // Realistic distributions for synthetic response metadata. Weighted toward
 // common values so charts don't look uniformly random.
@@ -957,38 +961,48 @@ const fillOpenTextAnswers = async (
   if (rowsNeedingText.length === 0) return planRows;
   const elementsById = new Map(collectSurveyElements(survey).map((element) => [element.id, element]));
 
-  const aiResponses: TOpenTextAIResponse[] = [];
-
-  for (const rowsChunk of chunkOpenTextRows(rowsNeedingText)) {
-    try {
-      const result = await generateOrganizationAIObject<TOpenTextAIResult>({
-        organizationId,
-        aiTracing: { distinctId: userId, feature: AI_TRACING_FEATURE.ExampleResponses, workspaceId, traceId },
-        schema: buildOpenTextResponsesSchema() as z.ZodType<TOpenTextAIResult>,
-        system: SYSTEM_PROMPT,
-        prompt: `Write one short answer for each requestedOpenTextAnswers entry in every row below. Every requested elementId must map to a non-empty string in your output. Stay grounded in the actual question headline for each elementId.
+  const chunkResponses = await mapWithConcurrency(
+    chunkOpenTextRows(rowsNeedingText),
+    OPEN_TEXT_AI_MAX_CONCURRENT_CHUNKS,
+    async (rowsChunk): Promise<TOpenTextAIResponse[]> => {
+      try {
+        const result = await generateOrganizationAIObject<TOpenTextAIResult>({
+          organizationId,
+          aiTracing: {
+            distinctId: userId,
+            feature: AI_TRACING_FEATURE.ExampleResponses,
+            workspaceId,
+            traceId,
+          },
+          schema: buildOpenTextResponsesSchema() as z.ZodType<TOpenTextAIResult>,
+          system: SYSTEM_PROMPT,
+          prompt: `Write one short answer for each requestedOpenTextAnswers entry in every row below. Every requested elementId must map to a non-empty string in your output. Stay grounded in the actual question headline for each elementId.
 
 Survey context (JSON):
 ${JSON.stringify(buildOpenTextLlmContext(survey, rowsChunk), null, 2)}`,
-        temperature: 0,
-        maxOutputTokens: OPEN_TEXT_AI_MAX_OUTPUT_TOKENS,
-        timeout: getAITimeoutMs(OPEN_TEXT_AI_TIMEOUT_MS),
-      });
-      aiResponses.push(...result.object.responses);
-    } catch (error) {
-      // Name, frames and provider status only: the prompt carries the survey's questions.
-      logger.error(
-        { ...loggableAIError(error), organizationId },
-        "Failed to generate open-text example responses with AI; using fallback answers"
-      );
+          temperature: 0,
+          maxOutputTokens: OPEN_TEXT_AI_MAX_OUTPUT_TOKENS,
+          timeout: getAITimeoutMs(OPEN_TEXT_AI_TIMEOUT_MS),
+        });
+        return result.object.responses;
+      } catch (error) {
+        // Name, frames and provider status only: the prompt carries the survey's questions.
+        logger.error(
+          { ...loggableAIError(error), organizationId },
+          "Failed to generate open-text example responses with AI; using fallback answers"
+        );
+        return [];
+      }
     }
-  }
+  );
 
   const answersByRowId = new Map(
-    aiResponses.map((response) => [
-      response.rowId,
-      new Map(response.answers.map(({ elementId, answer }) => [elementId, answer])),
-    ])
+    chunkResponses
+      .flat()
+      .map((response) => [
+        response.rowId,
+        new Map(response.answers.map(({ elementId, answer }) => [elementId, answer])),
+      ])
   );
 
   return planRows.map((row) => {
