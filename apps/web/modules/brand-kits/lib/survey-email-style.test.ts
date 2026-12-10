@@ -114,6 +114,17 @@ describe("getSurveyEmailStyle", () => {
     });
   });
 
+  test("in Formbricks' look, keeps the Formbricks logo even when the kit shows a survey logo", async () => {
+    // Before email styles these emails never showed a survey logo, so the classic look doesn't either.
+    mocks.getSurveyBrandKitEmailSource.mockResolvedValue(classicKit());
+
+    expect(await getSurveyEmailStyle("survey1", "org1")).toEqual({
+      logoUrl: undefined,
+      hideLogo: false,
+      showFormbricksBranding: true,
+    });
+  });
+
   test("in Formbricks' look, still hides the Formbricks line when the organization switched it off", async () => {
     mocks.getSurveyBrandKitEmailSource.mockResolvedValue(classicKit());
     mocks.getShowFormbricksBrandingInRespondentEmails.mockResolvedValue(false);
