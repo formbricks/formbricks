@@ -79,6 +79,7 @@ export const AISettingsToggle = ({
         organizationId={organization.id}
         isFormbricksCloud={isFormbricksCloud}
         isOwnerOrManager={canEdit}
+        title={t("workspace.settings.general.ai_smart_tools_enabled")}
         description={t("workspace.settings.general.ai_smart_tools_upsell_description")}
       />
     );

@@ -1,5 +1,6 @@
 import { getTranslate } from "@/lingodotdev/server";
 import { UpsellCard } from "@/modules/upsell/components/upsell-card";
+import { ContactsSamplePreview } from "./contacts-sample-preview";
 
 const CONTACTS_DOCS_URL = "https://formbricks.com/docs/platform/features/contacts";
 
@@ -29,6 +30,7 @@ export const ContactsUpsellCard = async ({
         t("workspace.contacts.upsell_step_3"),
       ]}
       learnMoreHref={CONTACTS_DOCS_URL}
+      preview={<ContactsSamplePreview nameLabel={t("common.name")} emailLabel={t("common.email")} />}
     />
   );
 };

@@ -114,8 +114,8 @@ test.describe("Two-factor authentication", () => {
     if (!HAS_LICENCE_KEY)
       throw new Error("CI must set ENTERPRISE_LICENSE_KEY, with a licence that includes 2FA.");
     const twoFactorSwitch = await openProfile(page);
-    // The Upsell in place of the switch carries the "Formbricks Pro" label.
-    const upsell = page.getByText("Formbricks Pro", { exact: true });
+    // The Upsell in place of the switch: the setting shown switched off, with the "Pro" badge.
+    const upsell = page.getByTestId("upsell-inline-two-factor");
     await expect(twoFactorSwitch.or(upsell).first()).toBeVisible({ timeout: 15_000 });
     await requireLicensedFeature(page, twoFactorSwitch, "two-factor authentication", upsell);
 

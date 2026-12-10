@@ -59,9 +59,12 @@ export const useOptionalFeatureAccess = (feature: TFeature): TFeatureAccess | un
 export const FeatureUpsellInline = ({
   feature,
   description,
+  title,
 }: {
   readonly feature: TFeature;
   readonly description: string;
+  /** The setting's own name: shows it switched off beside the badge (see UpsellInline). */
+  readonly title?: string;
 }) => {
   const context = useFeatureUpsellContext();
   if (context.featureAccess[feature] !== "upsell") return null;
@@ -73,6 +76,7 @@ export const FeatureUpsellInline = ({
       isFormbricksCloud={context.isFormbricksCloud}
       isOwnerOrManager={context.isOwnerOrManager}
       description={description}
+      title={title}
     />
   );
 };

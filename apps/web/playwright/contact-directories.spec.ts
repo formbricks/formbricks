@@ -88,6 +88,6 @@ test.describe("Contact directories settings", () => {
     // Alpha keeps its directory, so its Contacts page offers the upload and no upsell.
     await page.goto(`/workspaces/${workspaceA.id}/contacts`, { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("button", { name: /Upload CSV/ })).toBeEnabled();
-    await expect(page.getByText("Formbricks Pro", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("Pro", { exact: true })).toHaveCount(0);
   });
 });

@@ -536,6 +536,7 @@ export const ResponseOptionsCard = ({
           {!isSpamProtectionAllowed && (
             <FeatureUpsellInline
               feature="spam-protection"
+              title={t("workspace.surveys.edit.enable_spam_protection")}
               description={t("workspace.surveys.edit.spam_protection_upsell_description")}
             />
           )}

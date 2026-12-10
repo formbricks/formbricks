@@ -54,6 +54,7 @@ export const BrandingSettingsCard = async ({
         organizationId={organizationId}
         isFormbricksCloud={IS_FORMBRICKS_CLOUD}
         isOwnerOrManager={isOwnerOrManager}
+        title={t("workspace.settings.enterprise.hide_formbricks_branding")}
         description={t("workspace.look.hide_branding_upsell_description")}
       />
     );

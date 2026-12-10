@@ -9,10 +9,26 @@ import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
 import type { TUpsellAction, TUpsellFeature } from "../lib/upsell";
 
-/** The "Formbricks Pro" label: outlined, never button-like. */
-export const FormbricksProLabel = () => {
+/**
+ * The badge that marks a feature of the Pro plan or license, wherever it shows: beside a setting's name,
+ * on a gated page, in a limit dialog. Teal outline, never button-like.
+ */
+export const ProBadge = ({ className }: { readonly className?: string }) => {
   const { t } = useTranslation();
-  return <Badge type="outline" size="normal" text={t("common.formbricks_pro")} className="w-fit" />;
+  return <Badge type="pro" size="normal" text={t("common.pro")} className={cn("w-fit", className)} />;
+};
+
+/** The badge of a feature the free Lite license unlocks on a self-hosted instance. */
+export const LiteBadge = ({ className }: { readonly className?: string }) => {
+  const { t } = useTranslation();
+  return (
+    <Badge
+      type="outline"
+      size="normal"
+      text={t("common.free_with_lite")}
+      className={cn("w-fit", className)}
+    />
+  );
 };
 
 /**

@@ -65,6 +65,7 @@ const Page = async () => {
         organizationId={layoutData.organization.id}
         isFormbricksCloud={IS_FORMBRICKS_CLOUD}
         isOwnerOrManager={layoutData.isOwnerOrManager}
+        title={t("workspace.settings.enterprise.two_factor_authentication")}
         description={t("workspace.settings.profile.two_factor_authentication_description")}
       />
     );

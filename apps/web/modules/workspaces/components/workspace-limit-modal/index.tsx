@@ -3,7 +3,8 @@
 import { useTranslation } from "react-i18next";
 import { LiteLicenseTip } from "@/modules/ee/license-check/components/lite-license-tip";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/modules/ui/components/dialog";
-import { UpsellAction, useUpsellViewed } from "@/modules/upsell/components/upsell-parts";
+import { ProgressBar } from "@/modules/ui/components/progress-bar";
+import { ProBadge, UpsellAction, useUpsellViewed } from "@/modules/upsell/components/upsell-parts";
 import type { TUpsellAction, TUpsellFeature } from "@/modules/upsell/lib/upsell";
 import {
   type TWorkspaceLimitOffer,
@@ -33,6 +34,22 @@ const WorkspaceLimitOfferAction = ({ action }: { readonly action: TUpsellAction 
   return <UpsellAction action={action} feature={WORKSPACE_LIMIT_UPSELL} className="w-fit" />;
 };
 
+/** How much of the limit is used: at this dialog, all of it. Says the number before the way out. */
+const WorkspaceUsageMeter = ({ workspaceLimit }: { readonly workspaceLimit: number }) => {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between text-sm">
+        <span className="text-slate-600">{t("common.workspaces")}</span>
+        <span className="font-medium text-slate-900">
+          {t("common.workspaces_used_of_limit", { used: workspaceLimit, limit: workspaceLimit })}
+        </span>
+      </div>
+      <ProgressBar progress={1} barColor="bg-slate-900" height={2} />
+    </div>
+  );
+};
+
 const WorkspaceLimitUpsell = ({
   workspaceLimit,
   organizationId,
@@ -60,11 +77,13 @@ const WorkspaceLimitUpsell = ({
 
   return (
     <div className="flex flex-col gap-4">
+      {isUpsell && <ProBadge />}
       <DialogTitle>
         {isUpsell
           ? t("common.unlock_more_workspaces_with_a_higher_plan")
           : t("common.all_workspaces_on_your_plan_are_used")}
       </DialogTitle>
+      <WorkspaceUsageMeter workspaceLimit={workspaceLimit} />
       <DialogDescription>{getDescription()}</DialogDescription>
       {action.type !== "none" && <WorkspaceLimitOfferAction action={action} />}
     </div>
@@ -94,8 +113,9 @@ export const WorkspaceLimitModal = ({
             <LiteLicenseTip
               feature="workspaces"
               title={liteTitle}
-              description={t("common.add_workspace_lite_license_description")}
-            />
+              description={t("common.add_workspace_lite_license_description")}>
+              <WorkspaceUsageMeter workspaceLimit={workspaceLimit} />
+            </LiteLicenseTip>
           </>
         ) : (
           <WorkspaceLimitUpsell

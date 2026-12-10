@@ -1,14 +1,15 @@
 "use client";
 
-import { ArrowUpRightIcon, CheckIcon, RocketIcon, SparklesIcon } from "lucide-react";
+import { ArrowUpRightIcon, CheckIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { TLicensePageView } from "@/modules/ee/license-check/lib/license-page-view";
-import { PlanCardIcon, PlanCardShell } from "@/modules/entitlements/components/plan-card";
+import { PlanCardShell } from "@/modules/entitlements/components/plan-card";
 import { PRO_LICENSE_CHECKOUT_URL, PRO_LICENSE_PORTAL_URL } from "@/modules/entitlements/lib/go-links";
 import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
+import { LiteBadge, ProBadge } from "@/modules/upsell/components/upsell-parts";
 
 interface LicensePlanCardsProps {
   readonly liteCard: TLicensePageView["liteCard"];
@@ -24,11 +25,9 @@ const BenefitList = ({ heading, benefits }: Readonly<{ heading: string; benefits
     <p className="mt-4 text-sm font-semibold text-slate-700">{heading}</p>
     <ul className="mt-3 grow space-y-3">
       {benefits.map((benefit) => (
-        <li key={benefit} className="flex items-center">
-          <div className="rounded-full border border-green-300 bg-green-100 p-0.5">
-            <CheckIcon className="size-5 p-0.5 text-green-500" aria-hidden="true" />
-          </div>
-          <span className="ml-2 text-sm text-slate-500">{benefit}</span>
+        <li key={benefit} className="flex items-start gap-2">
+          <CheckIcon className="mt-0.5 size-4 shrink-0 text-teal-700" aria-hidden="true" />
+          <span className="text-sm text-slate-700">{benefit}</span>
         </li>
       ))}
     </ul>
@@ -36,12 +35,12 @@ const BenefitList = ({ heading, benefits }: Readonly<{ heading: string; benefits
 );
 
 const PlanCard = ({
-  icon,
+  badge,
   title,
   isCurrent,
   children,
 }: Readonly<{
-  icon: ReactNode;
+  badge: ReactNode;
   title: string;
   isCurrent: boolean;
   children: ReactNode;
@@ -51,12 +50,12 @@ const PlanCard = ({
   return (
     <PlanCardShell className="flex flex-col">
       <div className="flex items-start justify-between gap-3">
-        <PlanCardIcon>{icon}</PlanCardIcon>
+        {badge}
         {isCurrent && (
           <Badge type="success" size="normal" text={t("workspace.settings.enterprise.your_license")} />
         )}
       </div>
-      <h3 className="mt-4 text-xl font-bold text-slate-700">{title}</h3>
+      <h3 className="mt-3 text-xl font-semibold text-slate-900">{title}</h3>
       {children}
     </PlanCardShell>
   );
@@ -82,7 +81,7 @@ export const LicensePlanCards = ({
     <div className="grid gap-6 lg:grid-cols-2">
       {liteCard && (
         <PlanCard
-          icon={<SparklesIcon className="size-6 text-teal-600" aria-hidden="true" />}
+          badge={<LiteBadge />}
           title={t("workspace.settings.enterprise.lite_license_title")}
           isCurrent={liteCard === "current"}>
           <p className="mt-2 text-sm text-slate-500">
@@ -120,7 +119,7 @@ export const LicensePlanCards = ({
       )}
       {proCard && (
         <PlanCard
-          icon={<RocketIcon className="size-6 text-teal-600" aria-hidden="true" />}
+          badge={<ProBadge />}
           title={t("workspace.settings.enterprise.pro_license_title")}
           isCurrent={proCard === "add-workspace"}>
           <p className="mt-2 text-sm text-slate-500">

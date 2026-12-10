@@ -257,8 +257,8 @@ checksums:
     common/add_new_workspace: 6571cc8952d3c9a017c51cb842965d57
     common/add_to_team: 81ea05d21e72679f58a5bc77f6077ba1
     common/add_workspace: 17b0856283b433b848ce9bf4c03c6ae5
-    common/add_workspace_lite_license_description: 390d22493fef8d4144b799b6f0494fb7
-    common/add_workspace_lite_license_title: 29ed7cc4e13dc1962668e8e4ffd878b5
+    common/add_workspace_lite_license_description: d6603a824d877eb43ba4be1b5a2d7d77
+    common/add_workspace_lite_license_title: dcd0b2962f246a9dadffe52507e3e70f
     common/ai_unavailable/enable_in_settings: f994107b44e64d8202446acb723740ac
     common/ai_unavailable/instance_not_configured: 6deeb8aeaff3982d07e1d5a045e06d2d
     common/ai_unavailable/not_enabled: 13df84ae47d35dfa6e86ffa62f29c75d
@@ -408,8 +408,8 @@ checksums:
     common/finished_at: 05d2fa31cf3b2e2255729ec7898240c2
     common/first_name: cf040a5d6a9fd696be400380cc99f54b
     common/formbricks_homepage: 95a78e9e1812a97221d1f69015561e68
-    common/formbricks_pro: 2021368210afced7f76e8c4c768f9674
     common/formbricks_version: d9967c797f3e49ca0cae78bc0ebd19cb
+    common/free_with_lite: c54959e9b147111f8feaf29b8e00ad85
     common/full_name: f45991923345e8322c9ff8cd6b7e2b16
     common/gathering_responses: 3e1ec025c4a50830bbb9ad57a176630a
     common/general: b891e8f15579fc5d97bcaf3637f5ae59
@@ -459,6 +459,7 @@ checksums:
     common/link: 60f0aa33e70ca6df3b6659802b16f433
     common/link_survey: f860f30b034d29c3aaac984f34f46c1d
     common/link_surveys: e4b98a8523d6aba56b75263006a9e812
+    common/lite_license_key_by_email: ab202a8bae8fc336da3a93b700733340
     common/load_more: 365c2d8dfc53ac7e9188acd5274e2837
     common/loading: c6bc8c380e83336c81a92594d3f23000
     common/logo: 47fa6b3978c1c06acc29b6cae393b0c9
@@ -538,6 +539,7 @@ checksums:
     common/powered_by_formbricks: 1c3e19894583292bfaf686cac84a4960
     common/preview: 3173ee1f0f1d4e50665ca4a84c38e15d
     common/privacy: 7459744a63ef8af4e517a09024bd7c08
+    common/pro: 682b3c9feab30112b4454cb5bb7974b1
     common/product_manager: dfeadc96e6d3de22a884ee97974b505e
     common/profile: d7878693f91303a438852d617f6d35df
     common/profile_id: 0ef1286cce9d47b148e9a09deccb6655
@@ -558,7 +560,7 @@ checksums:
     common/rename: 6f9413e4606e8d83a010685008fb2931
     common/replace: 98b2268975b1a737b2e4ad837df96703
     common/report_survey: 147dd05db52e35f5d1f837460fb720f5
-    common/request_lite_license: 5bf4ddd64c056c5cf00ecd254f3e1390
+    common/request_lite_license: 3edc48d31c7e971f209618a9561fcb25
     common/required: 04d7fb6f37ffe0a6ca97d49e2a8b6eb5
     common/resize: 20887e5af5294f08bc72cdedeee6e7a8
     common/response: c7a9d88269d8ff117abcbc0d97f88b2c
@@ -573,6 +575,7 @@ checksums:
     common/runs: 8d49d75b6db650c168fb8465270b90fd
     common/saas: f01686245bcfb35a3590ab56db677bdb
     common/sales: 38758eb50094cd8190a71fe67be4d647
+    common/sample_data: 2ce921ae332dce8519d0661d72a643af
     common/save: f7a2929f33bc420195e59ac5a8bcd454
     common/save_as_draft: b1b38812110113627d141db981fb1b12
     common/save_changes: 53dd9f4f0a4accc822fa5c1f2f6d118a
@@ -772,6 +775,7 @@ checksums:
     common/workspace_name_placeholder: 8a9e30ab01666af13c44a73b82c37ec1
     common/workspace_settings: 202db67b74837309ba7baa46a2382aa0
     common/workspaces: 8ba082a84aa35cf851af1cf874b853e2
+    common/workspaces_used_of_limit: 19ee18be252810abf120240c22293a7e
     common/years: eb4f5fdd2b320bf13e200fd6a6c1abff
     common/yes: ec580fd11a45779b039466f1e35eed2a
     common/you_are_downgraded_to_the_community_edition: e3ae56502ff787109cae0997519f628e
@@ -3949,7 +3953,7 @@ checksums:
     workspace/settings/enterprise/add_a_workspace: 1eada5c2c3dcd3b6aa4039c473f93a54
     workspace/settings/enterprise/add_a_workspace_description: bfaa8be2d7c2c99f789bb748b4794b06
     workspace/settings/enterprise/ai_translations: cd22a6972d3bddf7987abf3775860a99
-    workspace/settings/enterprise/buy_pro_license: 9f0c8074e53c8fc770fe141b2f0fddc8
+    workspace/settings/enterprise/buy_pro_license: 35fbdde6d0008f2b7c122111b0ecda25
     workspace/settings/enterprise/coming_soon: ee2b0671e00972773210c5be5a9ccb89
     workspace/settings/enterprise/contacts_segments_and_identification: 187be5195239b7ea2cfb9b459341bd61
     workspace/settings/enterprise/everything_in_community_plus: c05d89f682807cd72c1068aeb4c40ccf
@@ -3979,7 +3983,7 @@ checksums:
     workspace/settings/enterprise/recheck_license_success: 700ddd805be904a415f614de3df1da78
     workspace/settings/enterprise/recheck_license_unreachable: 0ca81bd89595a9da24bc94dcef132175
     workspace/settings/enterprise/rechecking: 68dacda4ccacfc808c5105e99dad4b71
-    workspace/settings/enterprise/request_lite_license: dd612aa6e26cbd9d79e6ee58260592b4
+    workspace/settings/enterprise/request_lite_license: 3edc48d31c7e971f209618a9561fcb25
     workspace/settings/enterprise/spam_protection: e1fb0dd0723044bf040b92d8fc58015d
     workspace/settings/enterprise/surveys_hero_description: d4c77f33924cf6613806e78c93217fdb
     workspace/settings/enterprise/surveys_hero_title: 9fceb3db456ffd1b77a5861ac4059ebe
