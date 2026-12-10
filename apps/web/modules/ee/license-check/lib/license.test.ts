@@ -97,6 +97,28 @@ vi.mock("@/lib/constants", async (importOriginal) => {
   };
 });
 
+// The full feature set a license server answer must carry to pass validation.
+const mockFetchedLicenseDetailsFeatures: TEnterpriseLicenseFeatures = {
+  isMultiOrgEnabled: true,
+  contacts: true,
+  workspaces: 10,
+  whitelabel: true,
+  removeBranding: true,
+  twoFactorAuth: true,
+  sso: true,
+  saml: true,
+  spamProtection: true,
+  aiSmartTools: false,
+  auditLogs: true,
+  accessControl: true,
+  quotas: true,
+  feedbackDirectories: false,
+  dashboards: false,
+  workflows: false,
+  dataRetention: false,
+  creatives: false,
+};
+
 describe("License Core Logic", () => {
   let originalProcessEnv: NodeJS.ProcessEnv;
 
@@ -143,26 +165,6 @@ describe("License Core Logic", () => {
   });
 
   describe("getEnterpriseLicense", () => {
-    const mockFetchedLicenseDetailsFeatures: TEnterpriseLicenseFeatures = {
-      isMultiOrgEnabled: true,
-      contacts: true,
-      workspaces: 10,
-      whitelabel: true,
-      removeBranding: true,
-      twoFactorAuth: true,
-      sso: true,
-      saml: true,
-      spamProtection: true,
-      aiSmartTools: false,
-      auditLogs: true,
-      accessControl: true,
-      quotas: true,
-      feedbackDirectories: false,
-      dashboards: false,
-      workflows: false,
-      dataRetention: false,
-      creatives: false,
-    };
     const mockFetchedLicenseDetails: TEnterpriseLicenseDetails = {
       status: "active",
       features: mockFetchedLicenseDetailsFeatures,
@@ -1632,9 +1634,8 @@ describe("License Core Logic", () => {
       vi.useFakeTimers();
       try {
         const { fetchLicenseFresh } = await import("./license");
-        const fetch = global.fetch as Mock;
+        const fetch = vi.mocked(global.fetch);
         vi.mocked(prisma.response.count).mockResolvedValue(4242);
-        vi.mocked(getInstanceId).mockResolvedValue("test-hashed-instance-id");
 
         fetch
           .mockResolvedValueOnce({ ok: false, status: 503 })
@@ -1644,21 +1645,7 @@ describe("License Core Logic", () => {
             json: async () => ({
               data: {
                 status: "active",
-                features: {
-                  isMultiOrgEnabled: true,
-                  workspaces: 5,
-                  twoFactorAuth: true,
-                  sso: true,
-                  whitelabel: true,
-                  removeBranding: true,
-                  contacts: true,
-                  aiSmartTools: true,
-                  saml: true,
-                  spamProtection: true,
-                  auditLogs: true,
-                  accessControl: true,
-                  quotas: true,
-                },
+                features: mockFetchedLicenseDetailsFeatures,
               },
             }),
           });
@@ -1677,8 +1664,8 @@ describe("License Core Logic", () => {
           usage: { responseCount: 4242 },
           instanceId: "test-hashed-instance-id",
         };
-        for (const [, init] of fetch.mock.calls as [string, { body: string }][]) {
-          expect(JSON.parse(init.body)).toEqual(expectedBody);
+        for (const [, init] of fetch.mock.calls) {
+          expect(JSON.parse(String(init?.body))).toEqual(expectedBody);
         }
       } finally {
         vi.useRealTimers();
