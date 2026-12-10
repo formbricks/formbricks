@@ -90,19 +90,18 @@ test.describe("Survey Styling", async () => {
     // The email style (ENG-7914): the Email tab's preview is rendered on the server from the unsaved
     // draft, and the kit's one Save stores it with the rest. Which colors an unset field follows is
     // unit-tested in resolve-email-style.test.ts.
-    await test.step("The Email tab's Brand reaches the sample email and is kept after a reload", async () => {
+    await test.step("The Email tab's Buttons and links color reaches the sample email and is kept after a reload", async () => {
       const emailTab = page
         .getByRole("navigation", { name: "Brand kit sections" })
         .getByRole("button", { name: "Email" });
-      // The email's "Brand" (not "Brand text", the Survey tab's "Brand color" or "Brand kit name"); while it
-      // follows the survey style, its hint is part of its name.
-      const brandField = page.getByRole("textbox", { name: /^Brand(\s+From survey style)?$/ });
+      // The email's "Buttons and links" color; while it follows the survey style, its hint is part of its name.
+      const brandField = page.getByRole("textbox", { name: /^Buttons and links(\s+From survey style)?$/ });
       const openEmailTab = () => clickUntilVisible(emailTab, brandField);
 
       await openEmailTab();
       await brandField.fill("7c3aed");
       await brandField.blur();
-      // The sample email's button sits on a cell in Brand.
+      // The sample email's button sits on a cell in that color.
       const sampleEmail = page.frameLocator('[data-testid="email-preview-frame"]');
       await expect(sampleEmail.locator('[bgcolor="#7c3aed"]').first()).toBeAttached();
 
