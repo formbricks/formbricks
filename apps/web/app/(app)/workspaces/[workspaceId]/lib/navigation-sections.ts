@@ -3,9 +3,9 @@ import type { TFeature, TFeatureAccessMap } from "@/modules/entitlements/lib/fea
 // Client-safe: MainNavigation receives the access map as a prop and decides here what it lists.
 
 /**
- * The navigation items that answer to one feature of the access map (ADR 0096). Creatives is not
+ * The navigation items that answer to one feature of the access map (ADR 0099). Creatives is not
  * here: its item follows its own access level (`isCreativesVisible`), because the self-hosted
- * wind-down keeps it while creatives exist, whatever the map says (ADR 0096, E18).
+ * wind-down keeps it while creatives exist, whatever the map says (ADR 0099, E18).
  */
 const NAVIGATION_MODULE_FEATURES = {
   contacts: "contacts",

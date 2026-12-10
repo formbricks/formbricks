@@ -2,7 +2,7 @@ import type { TFeature, TFeatureAccessMap } from "@/modules/entitlements/lib/fea
 
 // Client-safe: SettingsSidebarContent receives the access map as a prop and decides here what it lists.
 
-/** The settings items that answer to one feature of the access map (ADR 0096). */
+/** The settings items that answer to one feature of the access map (ADR 0099). */
 const SETTINGS_ITEM_FEATURES = {
   contactDirectories: "contacts",
   feedbackDirectories: "feedback-directories",

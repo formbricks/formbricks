@@ -13,7 +13,7 @@ import { FEATURES, type TFeature, type TFeatureAccess, type TFeatureAccessMap } 
 import { getOrganizationEntitlementsContext } from "./provider";
 import type { TEntitlementSource } from "./types";
 
-// Feature access (ADR 0096): one lookup answers On, Upsell or Hidden for an organization and a feature.
+// Feature access (ADR 0099): one lookup answers On, Upsell or Hidden for an organization and a feature.
 //
 //   On      the Cloud plan or the self-hosted license includes the feature (or a fixed entry below
 //           turns it on for this way of running).

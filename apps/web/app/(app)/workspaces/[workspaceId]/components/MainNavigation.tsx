@@ -78,7 +78,7 @@ interface NavigationProps {
   // upgrade notice: Creatives doesn't exist for that workspace.
   isCreativesVisible: boolean;
   // The organization's access to every feature, worked out once per request on the server
-  // (ADR 0096). A Hidden feature's item leaves the navigation (ADR 0098, ENG-7846).
+  // (ADR 0099). A Hidden feature's item leaves the navigation (ADR 0098, ENG-7846).
   featureAccess: TFeatureAccessMap;
 }
 

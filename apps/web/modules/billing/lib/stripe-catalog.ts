@@ -17,7 +17,7 @@ export const CLOUD_STRIPE_FEATURE_LOOKUP_KEYS = {
   BULK_INVITE: "bulk-invite",
   // ENG-2949: Custom CSS additions/edits on Cloud (Scale). Self-hosted needs no license for it.
   CUSTOM_CSS: "custom-css",
-  // ENG-7845 (ADR 0096): keys for features that borrow another check today. The license-check helpers
+  // ENG-7845 (ADR 0099): keys for features that borrow another check today. The license-check helpers
   // keep reading the old check until ENG-7847 moves them; legacy products get the keys by script (E23).
   CREATIVES: "creatives",
   WHITELABEL: "whitelabel",

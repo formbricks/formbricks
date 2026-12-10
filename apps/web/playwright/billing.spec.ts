@@ -173,7 +173,7 @@ test.describe("Billing on Formbricks Cloud", () => {
         }
       });
 
-      // ADR 0096: Contacts is for sale online, so Free gets its upsell, which leads to Billing.
+      // ADR 0099: Contacts is for sale online, so Free gets its upsell, which leads to Billing.
       await test.step("Contacts shows its upsell, and 'Upgrade to Pro' leads to Billing", async () => {
         await page.goto(`/workspaces/${workspaceId}/contacts`, { waitUntil: "domcontentloaded" });
         const upsell = page.getByRole("region", { name: "Send each survey to the right people" });
