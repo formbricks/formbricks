@@ -1,4 +1,5 @@
 import { type Page, expect } from "@playwright/test";
+import type { LexicalEditor } from "lexical";
 import { type Fixtures, test } from "./lib/fixtures";
 import { gotoSurveyList } from "./lib/utils";
 import { createSurveyFromScratch } from "./utils/helper";
@@ -12,7 +13,10 @@ import { createSurveyFromScratch } from "./utils/helper";
  * items Tab must keep its default behavior and move focus out of the editor —
  * a deliberate a11y requirement (no keyboard trap).
  *
- * Both scenarios run in one test on the welcome card panel, which renders two rich text
+ * A click on a link in the editor opens its popover, which must keep focus once the editor has
+ * committed the click's selection (ENG-7920).
+ *
+ * All scenarios run in one test on the welcome card panel, which renders two rich text
  * editors: "Note*" (headline) and "Welcome message" (description).
  */
 
@@ -78,8 +82,27 @@ const listNestingDepth = async (input: ReturnType<typeof editorField>["input"]):
     return Math.max(0, ...Array.from(editor.querySelectorAll("li"), depthOf));
   });
 
-test.describe("Survey editor rich text editor Tab behavior", () => {
-  test("Tab indents list items and leaves the editor from plain text", async ({ page, users }) => {
+/**
+ * The text the editor's committed selection covers, read from the Lexical editor Lexical keeps on its root
+ * element. Committing an update is also when Lexical puts its selection in the page, so once this reads the
+ * clicked link's text, that update has run.
+ */
+const committedSelectionText = async (
+  input: ReturnType<typeof editorField>["input"]
+): Promise<string | null> =>
+  input.evaluate((root) => {
+    const editorState = (
+      root as HTMLElement & { __lexicalEditor?: LexicalEditor }
+    ).__lexicalEditor?.getEditorState();
+    if (!editorState) return null;
+    return editorState.read(() => editorState._selection?.getTextContent() ?? "");
+  });
+
+test.describe("Survey editor rich text editor keyboard and links", () => {
+  test("Tab indents list items and leaves plain text, and a click on a link opens its popover", async ({
+    page,
+    users,
+  }) => {
     await gotoFreshSurveyEditorWelcomeCard(page, users);
 
     await test.step("Tab nests a bullet list item and Shift+Tab flattens it back", async () => {
@@ -164,8 +187,9 @@ test.describe("Survey editor rich text editor Tab behavior", () => {
       await expect(urlInput).toBeFocused();
       await expect(urlInput).toHaveValue(url);
       await expect(textInput).toHaveValue("Read the guide");
-      // Still open after the editor's own update: the regression closed it a few milliseconds later.
-      await page.waitForTimeout(500);
+      // Still open once the editor has committed the click's selection: putting that selection in the page
+      // focused the editor, and the regression closed the popover a few milliseconds after it opened.
+      await expect.poll(() => committedSelectionText(input)).toBe("Read the guide");
       await expect(urlInput).toBeFocused();
       expect(page.url()).toBe(pageUrl);
       expect(page.context().pages()).toHaveLength(1);
