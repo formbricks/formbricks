@@ -75,7 +75,8 @@ const sendTimes = async (
   }
 };
 
-const refused = (promise: Promise<void>) => expect(promise).rejects.toBeInstanceOf(TooManyRequestsError);
+const expectRefused = (promise: Promise<void>) =>
+  expect(promise).rejects.toBeInstanceOf(TooManyRequestsError);
 
 const countFor = (namespace: string) =>
   [...mocks.store.entries()]
@@ -150,9 +151,9 @@ describe("applyEmailRateLimits", () => {
   test("refuses every counted email while Redis is unavailable", async () => {
     mocks.redisAvailable = false;
 
-    await refused(send("invite", "invitee@example.com", { organizationId: "org-1" }));
-    await refused(send("email_verification", "new-user@example.com"));
-    await refused(send("survey_follow_up", "respondent@example.com", external("org-1")));
+    await expectRefused(send("invite", "invitee@example.com", { organizationId: "org-1" }));
+    await expectRefused(send("email_verification", "new-user@example.com"));
+    await expectRefused(send("survey_follow_up", "respondent@example.com", external("org-1")));
   });
 
   describe("fresh resources do not reset a limit", () => {
@@ -165,7 +166,9 @@ describe("applyEmailRateLimits", () => {
         (index) => external(`org-${index % 50}`, "spammer")
       );
 
-      await refused(send("survey_follow_up", "fresh@example.com", external("brand-new-org", "spammer")));
+      await expectRefused(
+        send("survey_follow_up", "fresh@example.com", external("brand-new-org", "spammer"))
+      );
       await expect(
         send("survey_follow_up", "fresh@example.com", external("brand-new-org", "someone-else"))
       ).resolves.toBeUndefined();
@@ -180,7 +183,9 @@ describe("applyEmailRateLimits", () => {
         (index) => `flood-${index}@example.com`,
         () => external("flooded-org", "owner-1")
       );
-      await refused(send("verified_survey_link", "next@example.com", external("flooded-org", "owner-1")));
+      await expectRefused(
+        send("verified_survey_link", "next@example.com", external("flooded-org", "owner-1"))
+      );
 
       await expect(
         send("survey_follow_up", "customer@example.com", external("other-org", "owner-1"))
@@ -195,7 +200,7 @@ describe("applyEmailRateLimits", () => {
         (index) => external("org-1", `owner-${index % 100}`)
       );
 
-      await refused(send("workflow_email", "x@example.com", external("org-1", "new-owner")));
+      await expectRefused(send("workflow_email", "x@example.com", external("org-1", "new-owner")));
     });
 
     // Otherwise one owner gets 200 an hour per type, twice over.
@@ -213,7 +218,7 @@ describe("applyEmailRateLimits", () => {
         () => external("org-1")
       );
 
-      await refused(send("survey_follow_up", "d@example.com", external("org-1")));
+      await expectRefused(send("survey_follow_up", "d@example.com", external("org-1")));
     });
 
     // The visitor asks for a verification link from a public page: a stranger must not be able to spend the
@@ -225,7 +230,7 @@ describe("applyEmailRateLimits", () => {
         (index) => `v-${index}@example.com`,
         () => external("org-1")
       );
-      await refused(send("verified_survey_link", "next@example.com", external("org-1")));
+      await expectRefused(send("verified_survey_link", "next@example.com", external("org-1")));
 
       await expect(
         send("survey_follow_up", "customer@example.com", external("org-1"))
@@ -248,7 +253,7 @@ describe("applyEmailRateLimits", () => {
         () => payload("wf-1")
       );
 
-      await refused(send("workflow_email", "next@example.com", payload("wf-1")));
+      await expectRefused(send("workflow_email", "next@example.com", payload("wf-1")));
       await expect(send("workflow_email", "next@example.com", payload("wf-2"))).resolves.toBeUndefined();
       await expect(send("workflow_email", "other@example.com", external("org-1"))).resolves.toBeUndefined();
     });
@@ -284,7 +289,7 @@ describe("applyEmailRateLimits", () => {
         () => external("attacker-org")
       );
 
-      await refused(send("verified_survey_link", "victim@example.com", external("attacker-org")));
+      await expectRefused(send("verified_survey_link", "victim@example.com", external("attacker-org")));
       await expect(
         send("verified_survey_link", "victim@example.com", external("real-employer", "owner-2"))
       ).resolves.toBeUndefined();
@@ -313,7 +318,7 @@ describe("applyEmailRateLimits", () => {
           ]
       );
 
-      await refused(send("email_verification", "NEW@example.com"));
+      await expectRefused(send("email_verification", "NEW@example.com"));
     });
 
     // nodemailer delivers all of these to the same inbox, so they must spend one counter rather than five.
@@ -329,7 +334,7 @@ describe("applyEmailRateLimits", () => {
       }
       await send("verified_survey_link", "victim@example.com", external("org-1"));
 
-      await refused(send("verified_survey_link", '"victim"@example.com', external("org-1")));
+      await expectRefused(send("verified_survey_link", '"victim"@example.com', external("org-1")));
     });
 
     test("are kept for email changes, so one inbox cannot be flooded across accounts", async () => {
@@ -340,7 +345,7 @@ describe("applyEmailRateLimits", () => {
         (index) => ({ organizationId: `org-${index}` })
       );
 
-      await refused(
+      await expectRefused(
         send("email_change_verification", "victim@example.com", { organizationId: "another-org" })
       );
       // A refusal is swallowed by the caller, exactly like the taken-address path, so it reveals nothing.
@@ -362,7 +367,7 @@ describe("applyEmailRateLimits", () => {
     );
 
     for (let attempt = 0; attempt < 5; attempt++) {
-      await refused(send("survey_follow_up", "victim@example.com", external("org-1", "owner-new")));
+      await expectRefused(send("survey_follow_up", "victim@example.com", external("org-1", "owner-new")));
     }
 
     // The refused attempts left nothing behind on the organization or on owner-new.
@@ -381,12 +386,12 @@ describe("applyEmailRateLimits", () => {
       (index) => `me-${index}@example.com`,
       () => ({ actorUserId: "user-1" })
     );
-    await refused(send("survey_preview", "me-3@example.com", { actorUserId: "user-1" }));
+    await expectRefused(send("survey_preview", "me-3@example.com", { actorUserId: "user-1" }));
 
     mocks.store.clear();
     mocks.constants.EMAIL_RATE_LIMIT_MULTIPLIER = 100;
     await sendTimes(5, "email_verification", () => "new@example.com");
-    await refused(send("email_verification", "new@example.com"));
+    await expectRefused(send("email_verification", "new@example.com"));
   });
 
   test("refuses to send without the context a type's limits need", async () => {
@@ -415,7 +420,7 @@ describe("applyEmailRateLimits", () => {
   test("keeps the address out of Redis keys and the suppression log", async () => {
     const address = "jane.doe@example.com";
     await sendTimes(5, "email_verification", () => address);
-    await refused(send("email_verification", address));
+    await expectRefused(send("email_verification", address));
 
     for (const key of mocks.store.keys()) {
       expect(key).not.toContain("jane.doe");

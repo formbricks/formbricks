@@ -84,12 +84,8 @@ const categoryRulesOff = {
     "typescript/consistent-return": "off", // 218
     "eslint/no-shadow": "off", // 200
     "vitest/require-to-throw-message": "off", // 98
-    // Mostly tests that assert through a helper the rule does not see (86).
-    "vitest/expect-expect": "off",
     "typescript/no-unsafe-enum-assignment": "off", // 86
     "typescript/no-useless-default-assignment": "off", // 80
-    // Mostly `expect` in shared assertion helpers outside a test block (74).
-    "vitest/no-standalone-expect": "off",
     // Removing a conversion or a `=== true` trusts the static type at runtime boundaries, so each
     // site needs a look rather than the autofix (40, 27, 22).
     "typescript/no-unnecessary-type-conversion": "off",
@@ -179,6 +175,8 @@ export const base = compose(
       "no-unused-vars": ["error", unusedVarsOptions],
       // Vitest's `expect` takes a failure message as its second argument.
       "vitest/valid-expect": ["error", { maxArgs: 2 }],
+      // A test may assert through a helper; the repo names those `expect<What>` (`expectRefused`).
+      "vitest/expect-expect": ["error", { assertFunctionNames: ["expect", "expect*"] }],
       // A table-driven or wrapped test takes its title from a variable, which the rule cannot type.
       "vitest/valid-title": ["error", { allowArguments: true }],
     },

@@ -357,7 +357,7 @@ beforeAll(async () => {
     requestId: "req_export",
     instance: `/api/internal/surveys/${sourceSurveyId}/export`,
   });
-  expect(exported.status).toBe(200);
+  if (exported.status !== 200) throw new Error(`fixture export failed with status ${exported.status}`);
   exportedFile = (await exported.json()) as Record<string, unknown>;
 }, 120_000);
 

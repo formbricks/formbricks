@@ -202,7 +202,8 @@ beforeEach(() => {
     }),
     releaseAccess: vi.fn(async (assertLock) => {
       await assertLock();
-      expect(state?.phase).toBe("complete");
+      // Throws rather than asserts: this runs inside the code under test, outside any test block.
+      if (state?.phase !== "complete") throw new Error(`access released in phase ${state?.phase}`);
       events.push("access-released");
     }),
     cleanup: vi.fn().mockImplementation(() => {

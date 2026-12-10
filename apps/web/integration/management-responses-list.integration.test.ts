@@ -70,6 +70,7 @@ describe("the count's SQL filter matches the page's Prisma filter", () => {
   const JAN = new Date("2026-01-10T00:00:00.000Z");
   const FEB = new Date("2026-02-10T00:00:00.000Z");
   let contactId: string;
+  let fixtureStates: Record<"settled" | "initial" | "pending" | "restricted" | "other", unknown>;
 
   beforeEach(async () => {
     // Seeding an owner syncs the authorization fixture, which acknowledges every survey that exists by
@@ -104,8 +105,7 @@ describe("the count's SQL filter matches the page's Prisma filter", () => {
     // Hidden, restricted: an API key never sees it.
     const restrictedSurveyId = await create("Restricted", "restricted");
 
-    // The states come from the `survey_visibility_pending` trigger and the fixture sync, not from the
-    // data written above, so pin them: a survey that lands in another state leaves a branch uncompared.
+    // Read back for "the fixture puts each survey in the state its branch needs" below.
     const states = await prisma.survey.findMany({
       where: {
         id: { in: [settledSurveyId, initialSurveyId, pendingSurveyId, restrictedSurveyId, otherSurveyId] },
@@ -119,33 +119,13 @@ describe("the count's SQL filter matches the page's Prisma filter", () => {
       },
     });
     const stateOf = (id: string) => states.find((state) => state.id === id);
-    expect(stateOf(settledSurveyId)).toMatchObject({
-      visibilityPending: false,
-      visibilityProjectedVersion: 0,
-    });
-    expect(stateOf(initialSurveyId)).toMatchObject({
-      visibilityPending: true,
-      visibilityVersion: 0,
-      visibilityProjectedVersion: -1,
-    });
-    expect(stateOf(pendingSurveyId)).toMatchObject({
-      visibilityPending: true,
-      visibilityVersion: 2,
-      visibilityProjectedVersion: 1,
-    });
-    // These two are excluded by one rule each (visibility, tenant). Each must otherwise be visible, or
-    // its response stays out of the count whatever that rule does, and dropping the rule fails nothing.
-    for (const [id, visibility] of [
-      [restrictedSurveyId, "restricted"],
-      [otherSurveyId, "workspace"],
-    ] as const) {
-      expect(stateOf(id)).toMatchObject({
-        visibility,
-        visibilityPending: true,
-        visibilityVersion: 0,
-        visibilityProjectedVersion: -1,
-      });
-    }
+    fixtureStates = {
+      settled: stateOf(settledSurveyId),
+      initial: stateOf(initialSurveyId),
+      pending: stateOf(pendingSurveyId),
+      restricted: stateOf(restrictedSurveyId),
+      other: stateOf(otherSurveyId),
+    };
 
     // Every hidden survey has a response each filter would count if the predicate let it through.
     await prisma.response.createMany({
@@ -162,6 +142,35 @@ describe("the count's SQL filter matches the page's Prisma filter", () => {
         { surveyId: otherSurveyId, createdAt: JAN, updatedAt: JAN },
       ],
     });
+  });
+
+  // The states come from the `survey_visibility_pending` trigger and the fixture sync, not from the data
+  // the hook writes, so pin them: a survey that lands in another state leaves a branch uncompared.
+  test("the fixture puts each survey in the state its branch needs", () => {
+    expect(fixtureStates.settled).toMatchObject({ visibilityPending: false, visibilityProjectedVersion: 0 });
+    expect(fixtureStates.initial).toMatchObject({
+      visibilityPending: true,
+      visibilityVersion: 0,
+      visibilityProjectedVersion: -1,
+    });
+    expect(fixtureStates.pending).toMatchObject({
+      visibilityPending: true,
+      visibilityVersion: 2,
+      visibilityProjectedVersion: 1,
+    });
+    // These two are excluded by one rule each (visibility, tenant). Each must otherwise be visible, or
+    // its response stays out of the count whatever that rule does, and dropping the rule fails nothing.
+    for (const [state, visibility] of [
+      [fixtureStates.restricted, "restricted"],
+      [fixtureStates.other, "workspace"],
+    ] as const) {
+      expect(state).toMatchObject({
+        visibility,
+        visibilityPending: true,
+        visibilityVersion: 0,
+        visibilityProjectedVersion: -1,
+      });
+    }
   });
 
   test.each([

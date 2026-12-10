@@ -271,14 +271,14 @@ describe("ENG-7756: nesting another workspace's private segment through the inte
 
 describe("ENG-7756: which private segments the guard counts", () => {
   // `directoryId` is the one the write lands in: D for a workspace on it, none for C.
-  const refuses = (segmentId: string, workspaceId: string, directoryId: string | null) =>
+  const expectNestingRefused = (segmentId: string, workspaceId: string, directoryId: string | null) =>
     expect(
       assertNoAddedPrivateSegmentReferences(nesting(segmentId), [], workspaceId, directoryId)
     ).rejects.toThrow(PRIVATE_SEGMENT_NESTED_MESSAGE);
 
   test("a workspace with no directory may not nest a private segment of a directory", async () => {
     // It would bring the nesting segment into D with its id on joining D.
-    await refuses(ids.privateB, ids.workspaceC, null);
+    await expectNestingRefused(ids.privateB, ids.workspaceC, null);
   });
 
   test("a private segment left in the directory with no workspace of origin still counts", async () => {
@@ -294,7 +294,7 @@ describe("ENG-7756: which private segments the guard counts", () => {
       select: { id: true },
     });
 
-    await refuses(orphan.id, ids.workspaceA, ids.directory);
+    await expectNestingRefused(orphan.id, ids.workspaceA, ids.directory);
   });
 
   test("a private segment of another directory is accepted, as it can never reach D", async () => {
