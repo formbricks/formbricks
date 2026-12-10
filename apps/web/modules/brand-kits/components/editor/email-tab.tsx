@@ -259,7 +259,9 @@ export const EmailTab = ({
               : t("workspace.settings.brand_kits.editor.email_branding_hidden")}
           </AlertTitle>
           <AlertButton asChild>
-            <Link href={organizationSettingsPath(organizationId, "general")}>
+            {/* A new tab, as the Edit email style links: a same-tab link would leave the editor's unsaved
+                changes without its prompt. */}
+            <Link href={organizationSettingsPath(organizationId, "general")} target="_blank">
               {t("workspace.settings.brand_kits.editor.email_branding_change")}
             </Link>
           </AlertButton>
