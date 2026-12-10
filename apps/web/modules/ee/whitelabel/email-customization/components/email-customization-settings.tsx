@@ -158,8 +158,8 @@ export const EmailCustomizationSettings = ({
       setLogoFile(null);
       setLogoUrl(url);
       router.refresh();
-    } catch (error) {
-      toast.error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
+    } catch (saveError) {
+      toast.error(getV3ApiErrorMessage(saveError, t("common.something_went_wrong_please_try_again")));
     }
 
     setIsSaving(false);

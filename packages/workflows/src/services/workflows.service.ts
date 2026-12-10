@@ -45,6 +45,7 @@ import type {
   WorkflowWhereInput,
   WorkflowsDb,
 } from "./ports";
+import { insertWorkflowSchedule, withScheduleTriggerPayloads } from "./workflow-schedules";
 
 /** Identifies one workflow within its workspace, for composite-key (`id`, `workspaceId`) scoping. */
 export interface WorkflowScopedParams {
@@ -78,6 +79,8 @@ const LAST_RUN_INCLUDE: LastRunInclude = {
   // The Runs column counts real runs only, like the runs list's default and billing: Test runs are excluded.
   _count: { select: { runs: { where: { isDryRun: false } } } },
   secrets: { select: { id: true, boundOrigin: true } },
+  // "Next run" (ADR 0083): only an enabled Schedule workflow has a row.
+  schedule: { select: { nextRunAt: true } },
 };
 
 /** Every field a workflow update may set; mirrors the injected delegate's `update` data shape. */
@@ -222,7 +225,14 @@ export interface WorkflowsService {
     options: { name?: string; createdBy: string | null }
   ) => Promise<WorkflowRowWithLastRun>;
   deleteWorkflow: (params: WorkflowScopedParams) => Promise<void>;
-  setStatus: (params: WorkflowScopedParams, status: TWorkflowStatus) => Promise<WorkflowRowWithLastRun>;
+  /**
+   * Archive, unarchive and the like. Enabling goes through `enableWorkflow` only: it writes the version and
+   * the schedule's row, which a bare status write would skip.
+   */
+  setStatus: (
+    params: WorkflowScopedParams,
+    status: Exclude<TWorkflowStatus, "enabled">
+  ) => Promise<WorkflowRowWithLastRun>;
   enableWorkflow: (
     params: WorkflowScopedParams,
     options: { definition: TWorkflowExecutableDefinition; publishedBy: string | null }
@@ -246,6 +256,20 @@ export interface WorkflowsService {
     run: { triggerPayload: TWorkflowTriggerRunPayload; definition: TWorkflowExecutableDefinition }
   ) => Promise<{ id: string }>;
 }
+
+/**
+ * Sets a status other than enabled, and deletes the schedule's row in the same transaction (ADR 0083):
+ * a disabled or archived workflow has no schedule. A run already waiting still runs.
+ */
+const setStatusWithoutSchedule = (
+  prisma: WorkflowsDb,
+  params: WorkflowScopedParams,
+  status: Exclude<TWorkflowStatus, "enabled">
+): Promise<WorkflowRowWithLastRun> =>
+  prisma.$transaction(async (tx) => {
+    await tx.workflowSchedule.deleteMany({ where: { workflowId: params.workflowId } });
+    return updateWorkflowRow(tx.workflow, params, { status });
+  });
 
 /** Token columns for a newly issued Webhook Secret URL token. */
 const issueWebhookTokenColumns = (
@@ -408,8 +432,8 @@ export const createWorkflowsService = ({
     await prisma.workflow.delete({ where: { id_workspaceId: { id: workflowId, workspaceId } } });
   },
 
-  async setStatus({ workflowId, workspaceId }, status) {
-    return updateWorkflowRow(prisma.workflow, { workflowId, workspaceId }, { status });
+  async setStatus(params, status) {
+    return setStatusWithoutSchedule(prisma, params, status);
   },
 
   async enableWorkflow({ workflowId, workspaceId }, { definition, publishedBy }) {
@@ -437,6 +461,7 @@ export const createWorkflowsService = ({
         await tx.workflowVersion.create({
           data: { workflowId, workspaceId, version: (latest?.version ?? 0) + 1, definition, publishedBy },
         });
+        await insertWorkflowSchedule(tx, { workflowId, workspaceId }, definition, new Date());
 
         const enabled = await tx.workflow.findUnique({
           where: { id: workflowId },
@@ -458,8 +483,8 @@ export const createWorkflowsService = ({
     }
   },
 
-  async disableWorkflow({ workflowId, workspaceId }) {
-    return updateWorkflowRow(prisma.workflow, { workflowId, workspaceId }, { status: "disabled" });
+  async disableWorkflow(params) {
+    return setStatusWithoutSchedule(prisma, params, "disabled");
   },
 
   async listWorkflowRuns(input) {
@@ -477,7 +502,7 @@ export const createWorkflowsService = ({
     });
 
     const hasMore = rows.length > input.limit;
-    const runs = hasMore ? rows.slice(0, input.limit) : rows;
+    const runs = await withScheduleTriggerPayloads(prisma, hasMore ? rows.slice(0, input.limit) : rows);
     const lastRow = runs.at(-1);
 
     return {

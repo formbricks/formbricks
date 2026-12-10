@@ -69,7 +69,7 @@
     "@axe-core/playwright": "4.11.3",
     "@formbricks/config-oxlint": "workspace:*",
     "@playwright/test": "catalog:",
-    "@redocly/cli": "1.34.17",
+    "@redocly/cli": "2.87.0",
     "@trivago/prettier-plugin-sort-imports": "catalog:",
     "dotenv": "catalog:",
     "husky": "9.1.7",

@@ -11,6 +11,7 @@ import {
   evaluateResponseQuotas,
   loadQuotaEvaluationContext,
 } from "@/modules/ee/quotas/lib/evaluation-service";
+import { recordSurveyInviteCompletion } from "@/modules/survey-invites/lib/link";
 import {
   type TLowQualityMark,
   auditLowQualityMark,
@@ -118,6 +119,8 @@ export const createResponseWithQuotaEvaluation = async <TInput extends TQuotaEva
       tx: txClient,
       quotaContext,
     });
+    // A quota that ends the survey finished the response after its invite's timestamps were written.
+    if (quotaResult.shouldEndSurvey) await recordSurveyInviteCompletion(txClient, response.id);
 
     return {
       ...response,

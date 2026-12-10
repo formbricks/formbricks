@@ -21,5 +21,6 @@ export const POST = withV3ApiWrapper({
       auditLog,
       params: parsedInput.params,
       input: parsedInput.body,
+      readsResponse: true,
     }),
 });

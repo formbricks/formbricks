@@ -256,8 +256,8 @@ const handleGoogleSheetsIntegration = async (
             displayTimeZone
           );
           const integrationData = structuredClone(integration);
-          integrationData.config.data.forEach((data) => {
-            data.createdAt = new Date(data.createdAt);
+          integrationData.config.data.forEach((configItem) => {
+            configItem.createdAt = new Date(configItem.createdAt);
           });
 
           await writeData(integrationData, element.spreadsheetId, values.responses, values.elements);

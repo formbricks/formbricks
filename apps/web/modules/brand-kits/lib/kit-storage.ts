@@ -5,6 +5,7 @@ import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { deleteFile, deleteFilesByPrefix, getFileStream, uploadFileStream } from "@formbricks/storage";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { parseStorageFileUrl } from "@/modules/storage/utils";
 import { BRAND_KIT_ORGANIZATION_LIMIT } from "../types";
 import type { TBrandKitImageField } from "./kit-errors";
@@ -334,6 +335,6 @@ export const deleteBrandKitFilesBestEffort = async (
     if (failed && !failed.ok)
       logger.error({ error: failed.error, brandKitId }, "Could not delete a brand kit's images");
   } catch (error) {
-    logger.error({ error, brandKitId }, "Could not delete a brand kit's images");
+    logger.error({ err: loggableError(error), brandKitId }, "Could not delete a brand kit's images");
   }
 };

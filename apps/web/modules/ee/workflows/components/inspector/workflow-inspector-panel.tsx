@@ -62,7 +62,8 @@ export const WorkflowInspectorPanel = ({ isEditingNode }: Readonly<WorkflowInspe
     <div
       aria-hidden={!isVisible}
       className={cn(
-        "min-h-0 shrink-0 overflow-hidden transition-[width,opacity] duration-150 ease-in-out",
+        // `relative` so this column clips whatever its `overflow-hidden` would otherwise let through.
+        "relative min-h-0 shrink-0 overflow-hidden transition-[width,opacity] duration-150 ease-in-out",
         isVisible ? "w-[380px] opacity-100 2xl:w-[480px]" : "w-0 opacity-0"
       )}>
       {/* Only mount the fixed-width content while the panel is open. Left mounted when collapsed,

@@ -90,12 +90,12 @@ export const prepareMcpGrantAudits = async (
     }
   };
   return changes.map((change) => {
-    const grants = [change.before, change.after].filter((grant) => grant !== null);
+    const changeGrants = [change.before, change.after].filter((grant) => grant !== null);
     return {
       ...change,
-      organizationIds: [...new Set(grants.flatMap(reached))].sort((a, b) => a.localeCompare(b)),
+      organizationIds: [...new Set(changeGrants.flatMap(reached))].sort((a, b) => a.localeCompare(b)),
       workspaceOrganizationIds: Object.fromEntries(
-        grants.flatMap((grant) =>
+        changeGrants.flatMap((grant) =>
           getMcpGrantSelectedIds(grant).workspaceIds.flatMap((id) => {
             const organizationId = organizationOf.get(id);
             return organizationId ? [[id, organizationId] as const] : [];
