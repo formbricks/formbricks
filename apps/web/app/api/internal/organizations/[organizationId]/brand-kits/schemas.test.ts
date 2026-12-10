@@ -98,6 +98,7 @@ describe("ZBrandKitUpdateBody email", () => {
   test("takes an email-safe font key, and null for the system font; never a font name or CSS", () => {
     expect(parse({ email: { font: "georgia" } }).success).toBe(true);
     expect(parse({ email: { font: null } }).success).toBe(true);
+    expect(refusedAt({ email: { font: "system" } })).toEqual(["email.font"]);
     expect(refusedAt({ email: { font: "Comic Sans MS" } })).toEqual(["email.font"]);
     expect(refusedAt({ email: { font: "Arial; color: red" } })).toEqual(["email.font"]);
   });

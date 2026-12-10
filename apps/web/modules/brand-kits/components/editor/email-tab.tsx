@@ -5,7 +5,6 @@ import Link from "next/link";
 import { type SetStateAction, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TLogo } from "@formbricks/types/workspace";
-import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { organizationSettingsPath } from "@/modules/settings/lib/routes";
 import { Alert, AlertButton, AlertTitle } from "@/modules/ui/components/alert";
 import { Editor } from "@/modules/ui/components/editor";
@@ -32,14 +31,14 @@ import {
   getEmailFontStack,
 } from "../../email-style";
 import { type TBrandKitUploadTarget, uploadBrandKitImage } from "../../lib/api-client";
-import { type TEmailContrastWarning, getEmailContrastWarnings } from "../../lib/email-contrast";
+import { getEmailContrastWarnings } from "../../lib/email-contrast";
 import { type TEmailPanelId, getEmailLogoShown, toEmailLogo, toFooterDraft } from "../../lib/email-tab";
-import { useContrastFieldMessage } from "./kit-contrast-warning";
 import { KitLogoField } from "./kit-logo-field";
 import { StylePanel, Swatch } from "./style-panel";
+import { useContrastMessages } from "./use-contrast-messages";
 
-/** How long the colors rest before their contrast is measured, as on the survey tab: no flicker mid-drag. */
-const CONTRAST_SETTLE_MS = 400;
+/** The Select value of "System font": no font is stored for it, and a Select item needs a value. */
+const SYSTEM_FONT_OPTION = "system";
 
 /** The footer editor's toolbar: bold, italic and links only (no lists, headings, underline or recall). */
 const FOOTER_EXCLUDED_TOOLBAR_ITEMS = [
@@ -94,8 +93,8 @@ export const EmailTab = ({
   const idPrefix = useId();
   const footerLabelId = `${idPrefix}-footer`;
   const fontLabelId = `${idPrefix}-font`;
-  const fontName = (font: TBrandKitEmailFont): string =>
-    font === "system" ? t("workspace.settings.brand_kits.editor.email_font_system") : EMAIL_FONT_NAMES[font];
+  const fontName = (font: TBrandKitEmailFont | null): string =>
+    font === null ? t("workspace.settings.brand_kits.editor.email_font_system") : EMAIL_FONT_NAMES[font];
   const fromSurveyStyle = t("workspace.settings.brand_kits.editor.email_from_survey_style");
   const useSurveyStyle = t("workspace.settings.brand_kits.editor.email_use_survey_style");
   // The footer editor loads its text once; a reset remounts it empty.
@@ -109,19 +108,8 @@ export const EmailTab = ({
   const set = <K extends keyof TBrandKitEmail>(key: K, value: TBrandKitEmail[K]) =>
     onEmailChange((current) => ({ ...current, [key]: value }));
 
-  // Each color that is hard to read on what it sits on gets the survey tab's warning line. Debounced as a
-  // string: a new array every render would never settle.
-  const settledContrast = useDebouncedValue(
-    JSON.stringify(getEmailContrastWarnings(email, inherited)),
-    CONTRAST_SETTLE_MS
-  );
-  const getContrastMessage = useContrastFieldMessage();
-  const contrastMessages: Partial<Record<TBrandKitEmailColorKey, string>> = Object.fromEntries(
-    (JSON.parse(settledContrast) as TEmailContrastWarning[]).map((warning) => [
-      warning.key,
-      getContrastMessage(warning),
-    ])
-  );
+  // Each color that is hard to read on what it sits on gets the survey tab's warning line.
+  const { messages: contrastMessages } = useContrastMessages(getEmailContrastWarnings(email, inherited));
 
   const colorLabels: Record<TBrandKitEmailColorKey, string> = {
     brand: t("workspace.settings.brand_kits.editor.email_brand"),
@@ -171,10 +159,22 @@ export const EmailTab = ({
       <StylePanel
         title={t("workspace.settings.brand_kits.editor.colors_and_text")}
         icon={PaletteIcon}
-        summary={BRAND_KIT_EMAIL_COLOR_KEYS.map((key) => {
-          const color = email[key] ?? inherited?.[key];
-          return color ? <Swatch key={key} color={color} /> : null;
-        })}
+        summary={
+          // The colors as one overlapping group, the first in front; the white ring keeps the edges apart.
+          <span className="isolate flex -space-x-1.5">
+            {BRAND_KIT_EMAIL_COLOR_KEYS.map((key, index) => {
+              const color = email[key] ?? inherited?.[key];
+              return color ? (
+                <span
+                  key={key}
+                  className="relative flex rounded-full ring-2 ring-white"
+                  style={{ zIndex: BRAND_KIT_EMAIL_COLOR_KEYS.length - index }}>
+                  <Swatch color={color} />
+                </span>
+              ) : null;
+            })}
+          </span>
+        }
         {...panel("colors")}>
         <div className="grid grid-cols-2 gap-4">
           {BRAND_KIT_EMAIL_COLOR_KEYS.map((key) => {
@@ -206,25 +206,27 @@ export const EmailTab = ({
             {t("workspace.settings.brand_kits.editor.email_font_description")}
           </p>
           <Select
-            value={email.font ?? "system"}
-            onValueChange={(font) => set("font", font === "system" ? null : (font as TBrandKitEmailFont))}>
+            value={email.font ?? SYSTEM_FONT_OPTION}
+            onValueChange={(font) =>
+              set("font", font === SYSTEM_FONT_OPTION ? null : (font as TBrandKitEmailFont))
+            }>
             <SelectTrigger
               aria-labelledby={fontLabelId}
               aria-describedby={`${fontLabelId}-description`}
               className="bg-white">
               {/* The closed field shows the font's name only, without the list's "Default" label. */}
-              <SelectValue>{fontName(email.font ?? "system")}</SelectValue>
+              <SelectValue>{fontName(email.font)}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               {/* The reader's own font, set apart from the named fonts as the default. */}
-              <SelectItem value="system">
+              <SelectItem value={SYSTEM_FONT_OPTION}>
                 <span className="flex items-center gap-2">
-                  {fontName("system")}
+                  {fontName(null)}
                   <span className="text-xs text-slate-500">{t("common.default")}</span>
                 </span>
               </SelectItem>
               <SelectSeparator />
-              {BRAND_KIT_EMAIL_FONTS.filter((font) => font !== "system").map((font) => (
+              {BRAND_KIT_EMAIL_FONTS.map((font) => (
                 <SelectItem key={font} value={font}>
                   <span style={{ fontFamily: getEmailFontStack(font) }}>{fontName(font)}</span>
                 </SelectItem>

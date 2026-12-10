@@ -22519,7 +22519,6 @@ components:
             - string
             - 'null'
           enum:
-            - system
             - arial
             - helvetica
             - verdana
@@ -22529,7 +22528,7 @@ components:
             - times
             - courier
             - null
-          description: 'An email-safe font, by key. It doesn''t follow the survey style (survey fonts are web fonts mail clients don''t load): `null` is the reader''s system font, as `system` is.'
+          description: 'An email-safe font, by key. It doesn''t follow the survey style (survey fonts are web fonts mail clients don''t load): `null` is the reader''s system font.'
       example:
         logo:
           type: custom
@@ -22851,7 +22850,6 @@ components:
             - string
             - 'null'
           enum:
-            - system
             - arial
             - helvetica
             - verdana

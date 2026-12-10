@@ -13,7 +13,6 @@ import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 import { cn } from "@/lib/cn";
 import { COLOR_DEFAULTS, STYLE_DEFAULTS, getSuggestedColors } from "@/lib/styling/constants";
 import type { TStylingAppearance } from "@/lib/styling/dark-mode";
-import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { CustomCssCard } from "@/modules/custom-css/components/custom-css-card";
 import { CustomCssPlanNotice } from "@/modules/custom-css/components/custom-css-plan-notice";
 import {
@@ -49,20 +48,18 @@ import {
   getInheritedPanels,
 } from "../../lib/editor-panels";
 import type { TBrandKitLogoPlacement } from "../../types";
-import { KitContrastWarning, useContrastFieldMessage } from "./kit-contrast-warning";
+import { KitContrastWarning } from "./kit-contrast-warning";
 import { KitImagesField, type KitImagesFieldProps } from "./kit-images-field";
 import { KitLogoField } from "./kit-logo-field";
 import { KitLogoPlacementField } from "./kit-logo-placement-field";
 import { StylePanel, Swatch } from "./style-panel";
 import { SurveyLogoField } from "./survey-logo-field";
+import { useContrastMessages } from "./use-contrast-messages";
 
 type TStylingForm = UseFormReturn<TWorkspaceStyling | TSurveyStyling>;
 
-// Long enough to outlast a drag in the color picker, as the survey's dark contrast warnings wait.
-const CONTRAST_SETTLE_MS = 400;
 // How long a warning entry's focus request waits for its field to render (a panel opening).
 const FOCUS_REQUEST_MS = 1000;
-const NO_CONTRAST_WARNINGS = "[]";
 
 export interface TKitCustomCssEditor {
   draft: TCustomCssDraft;
@@ -164,18 +161,10 @@ export const StylingPanels = (props: Readonly<StylingPanelsProps>) => {
   });
 
   // The kit's contrast warning (ENG-7669); the survey editor keeps its dark contrast warnings instead.
-  // Debounce a string, not the array: the form hands over a new object on every render. Recomputed on
-  // every picker move, an entry crossing its threshold would appear and vanish mid-drag.
-  const settled = useDebouncedValue(
-    isKit ? JSON.stringify(getKitContrastWarnings(styling as TWorkspaceStyling)) : NO_CONTRAST_WARNINGS,
-    CONTRAST_SETTLE_MS
-  );
-  const contrastWarnings: TKitContrastWarning[] = JSON.parse(settled);
-  const getFieldMessage = useContrastFieldMessage();
-  const fieldMessages: Partial<Record<TStylingColorKey, string>> = Object.fromEntries(
-    contrastWarnings
-      .filter((warning) => warning.appearance === appearance)
-      .map((warning) => [warning.key, getFieldMessage(warning)])
+  // Each field's line is for the appearance on show; the warning box lists both.
+  const { warnings: contrastWarnings, messages: fieldMessages } = useContrastMessages(
+    isKit ? getKitContrastWarnings(styling as TWorkspaceStyling) : [],
+    (warning) => warning.appearance === appearance
   );
 
   const [focusKey, setFocusKey] = useState<TStylingColorKey | null>(null);
