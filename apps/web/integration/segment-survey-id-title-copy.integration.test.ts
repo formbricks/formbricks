@@ -484,12 +484,32 @@ describe("a survey of a workspace with no directory yet", () => {
 });
 
 describe("a workspace with no directory joining one", () => {
-  test("leaves behind a shared segment titled with a survey id of the directory, and adopts the rest", async () => {
+  test("adopts a shared segment titled with a survey id renamed, so segments nesting it keep resolving", async () => {
     // Left from before the check covered the whole organization: a shared segment of a directoryless
-    // workspace titled with the id of a survey of the directory it joins later.
+    // workspace titled with the id of a survey of the directory it joins later, nested by a private one.
     const victim = await s.victimIn(s.b.workspaceId, "draft");
     const planted = await prisma.segment.create({
       data: { title: victim, isPrivate: false, filters: [], workspaceId: s.bare },
+      select: { id: true },
+    });
+    const nesting = await prisma.segment.create({
+      data: {
+        title: await s.survey(s.bare, "Nesting", "app"),
+        isPrivate: true,
+        filters: [
+          {
+            id: "n1",
+            connector: null,
+            resource: {
+              id: "r1",
+              root: { type: "segment", segmentId: planted.id },
+              qualifier: { operator: "userIsIn" },
+              value: planted.id,
+            },
+          },
+        ] as never,
+        workspaceId: s.bare,
+      },
       select: { id: true },
     });
     const ordinary = await prisma.segment.create({
@@ -503,7 +523,10 @@ describe("a workspace with no directory joining one", () => {
       workspaceIds: [s.b.workspaceId, s.bare],
     });
 
-    expect(await readSegment(planted.id)).toMatchObject({ title: victim, directoryId: null });
+    const adopted = await readSegment(planted.id);
+    expect(adopted).toMatchObject({ directoryId: s.b.directoryId });
+    expect(adopted.title).toMatch(new RegExp(String.raw`^${victim}-\d+$`));
+    expect(await readSegment(nesting.id)).toMatchObject({ directoryId: s.b.directoryId });
     expect(await readSegment(ordinary.id)).toMatchObject({ directoryId: s.b.directoryId });
     await switchToApp(victim, true);
     await expectOwnPrivateSegment(victim);

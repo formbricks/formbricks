@@ -60,8 +60,11 @@ const mergeAttributeKey = async (tx: TClient, fromId: string, toId: string): Pro
  *   may take (ENG-7561), though one written before that check fails the join;
  * - a key joins unless the directory already has one by that name, which then takes over its attribute
  *   values and survey filters (the directory's own defaults always do: `email`, `userId`, ...);
- * - a public segment joins unless the directory already has one by that title, or the title is the id of a
- *   survey there (ENG-7561); such a segment stays where it is, still linked to its surveys.
+ * - a public segment titled with a survey id of the organization joins renamed (`<title>-<ms>`), as a copy
+ *   would rename it: that title is the survey's private-segment key (ENG-7561), and joining keeps the
+ *   segments that nest it resolving;
+ * - any other public segment joins unless the directory already has one by that title; such a segment
+ *   stays where it is, still linked to its surveys.
  * Rows that already carry a directory (a workspace removed from one keeps them there) are left alone here;
  * {@link releaseOtherDirectoryRows} handles them.
  */
@@ -103,12 +106,8 @@ const adoptDirectorylessRows = async (
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
   if (orphanSegments.length > 0) {
-    const taken = await tx.segment.findMany({
-      where: { directoryId, title: { in: orphanSegments.map(({ title }) => title) } },
-      select: { title: true },
-    });
-    // ENG-7561: a title that is the id of a survey a private segment could share it with (any survey of the
-    // organization, the scope segment titles are checked in) stays behind, like a taken title.
+    // ENG-7561: a title that is the id of a survey of the organization (the scope segment titles are checked
+    // in) is that survey's private-segment key; the segment joins renamed, like a copy.
     const surveysNamed = await tx.survey.findMany({
       where: {
         id: { in: orphanSegments.map(({ title }) => title) },
@@ -116,8 +115,20 @@ const adoptDirectorylessRows = async (
       },
       select: { id: true },
     });
-    const takenTitles = new Set([...taken.map(({ title }) => title), ...surveysNamed.map(({ id }) => id)]);
-    const adopted = orphanSegments.filter(({ title }) => {
+    const surveyIdTitles = new Set(surveysNamed.map(({ id }) => id));
+    const renamedAt = Date.now();
+    const surveyIdTitled = orphanSegments.filter(({ title }) => surveyIdTitles.has(title));
+    for (const { id, title } of surveyIdTitled) {
+      await tx.segment.update({ where: { id }, data: { directoryId, title: `${title}-${renamedAt}` } });
+    }
+
+    const others = orphanSegments.filter(({ title }) => !surveyIdTitles.has(title));
+    const taken = await tx.segment.findMany({
+      where: { directoryId, title: { in: others.map(({ title }) => title) } },
+      select: { title: true },
+    });
+    const takenTitles = new Set(taken.map(({ title }) => title));
+    const adopted = others.filter(({ title }) => {
       if (takenTitles.has(title)) return false;
       takenTitles.add(title);
       return true;
