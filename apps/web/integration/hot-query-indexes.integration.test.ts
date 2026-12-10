@@ -68,6 +68,14 @@ describe("hot query indexes", () => {
     expect(scans.map(({ index }) => index)).toContain("Display_surveyId_created_at_idx");
   });
 
+  test("a lookup by survey alone, as previous-release pods run it, uses the composite's leading column", async () => {
+    const scans = await planOf(
+      Prisma.sql`SELECT COUNT(*) FROM (SELECT "id" FROM "Display" WHERE "surveyId" = 'survey_eng3786') AS "sub"`
+    );
+
+    expect(scans.map(({ index }) => index)).toContain("Display_surveyId_created_at_idx");
+  });
+
   test("the old single-column Display surveyId index is gone", async () => {
     const indexes = await prisma.$queryRaw<{ indexname: string }[]>`
       SELECT indexname FROM pg_indexes WHERE schemaname = current_schema() AND tablename = 'Display'
