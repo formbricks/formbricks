@@ -78,6 +78,13 @@ export const duplicateBrandKit = async ({
 
   try {
     await prisma.$transaction(async (tx) => {
+      // The source first, share-locked: a kit delete locks the kit before anything else, so it waits for
+      // this copy, and the source's retained files read below are still there. A source deleted since the
+      // read above is gone.
+      const [lockedSource] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "BrandKit" WHERE "id" = ${brandKitId} AND "organizationId" = ${organizationId} FOR SHARE
+      `;
+      if (!lockedSource) throw new BrandKitNotFoundError();
       const [organization] = await tx.$queryRaw<{ id: string }[]>`
         SELECT "id" FROM "Organization" WHERE "id" = ${organizationId} FOR NO KEY UPDATE
       `;

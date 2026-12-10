@@ -132,6 +132,20 @@ describe("duplicateBrandKit", () => {
     expect(deleteFilesByPrefix).toHaveBeenCalledWith(`${COPY}/`);
   });
 
+  test("refuses the copy when the source is deleted after it was read, before anything is created", async () => {
+    // The first locked read is the source kit's row: gone, so its retained files may be gone too.
+    tx.$queryRaw.mockResolvedValueOnce([]);
+    await expect(
+      duplicateBrandKit({ organizationId: ORG, brandKitId: KIT, isMultipleKitsAllowed: true })
+    ).rejects.toBeInstanceOf(BrandKitNotFoundError);
+    // Share-locked first, before the organization, in the order a kit delete takes its locks.
+    const firstLock = (tx.$queryRaw.mock.calls[0][0] as TemplateStringsArray).join("?");
+    expect(firstLock).toContain('FROM "BrandKit"');
+    expect(firstLock).toContain("FOR SHARE");
+    expect(tx.brandKit.create).not.toHaveBeenCalled();
+    expect(deleteFilesByPrefix).toHaveBeenCalledWith(`${COPY}/`);
+  });
+
   test("fails without copying anything when the kit is not the organization's", async () => {
     prisma.brandKit.findFirst.mockResolvedValue(null);
     await expect(
