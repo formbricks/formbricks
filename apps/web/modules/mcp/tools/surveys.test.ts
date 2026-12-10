@@ -450,6 +450,10 @@ describe("registerSurveyTools", () => {
     });
     expect(config?.description).toContain("Fallback only");
     expect(config?.description).toContain("create_survey and edit_survey_blocks instead");
+    // The caps are read from the code, so each must reach the text the agent reads.
+    expect(config?.description).toContain("240,000 characters");
+    expect(config?.description).toMatch(/up to \d+ seconds/);
+    expect(config?.description).toContain("10 calls per 60 seconds");
     const inputSchema = config?.inputSchema as z.ZodObject<z.ZodRawShape> | undefined;
     expect(Object.keys(inputSchema?.shape ?? {}).sort()).toEqual(["name", "text", "workspaceId"]);
     expect(

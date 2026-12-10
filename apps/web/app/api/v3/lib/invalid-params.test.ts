@@ -6,6 +6,7 @@ import {
   V3_INVALID_PARAM_REASON_MAX_CHARS,
   capInvalidParams,
   clipInvalidParam,
+  referenceDetailOf,
 } from "./invalid-params";
 
 describe("capInvalidParams", () => {
@@ -123,5 +124,23 @@ describe("clipInvalidParam", () => {
       expect(param.name.length).toBeLessThanOrEqual(V3_INVALID_PARAM_NAME_MAX_CHARS + 1);
       expect(param.reason.length).toBeLessThanOrEqual(V3_INVALID_PARAM_REASON_MAX_CHARS + 1);
     }
+  });
+});
+
+describe("referenceDetailOf", () => {
+  test("reads the reference a refusal names", () => {
+    expect(
+      referenceDetailOf({
+        code: "dangling_reference",
+        identifier: "q1",
+        referenceType: "element",
+        missingId: "q9",
+      })
+    ).toEqual({ identifier: "q1", referenceType: "element", missingId: "q9" });
+  });
+
+  test("leaves out what a custom issue does not carry, or carries as anything but a string", () => {
+    expect(referenceDetailOf({})).toEqual({});
+    expect(referenceDetailOf({ identifier: 1, referenceType: { a: 1 }, missingId: null })).toEqual({});
   });
 });
