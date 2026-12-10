@@ -3775,6 +3775,7 @@
           "email_canvas_text": "Text auf der Gesamtfläche",
           "email_card_background": "Kartenhintergrund",
           "email_card_text": "Kartentext",
+          "email_font_description": "E-Mail-kompatible Schriftarten, die in jedem E-Mail-Programm zuverlässig angezeigt werden.",
           "email_font_system": "Systemschriftart",
           "email_footer": "Fußzeile",
           "email_footer_text": "Fußzeilentext",

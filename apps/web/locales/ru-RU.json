@@ -3775,6 +3775,7 @@
           "email_canvas_text": "Текст письма",
           "email_card_background": "Фон карточки",
           "email_card_text": "Текст карточки",
+          "email_font_description": "Шрифты для писем, которые корректно отображаются во всех почтовых клиентах.",
           "email_font_system": "Системный шрифт",
           "email_footer": "Нижний колонтитул",
           "email_footer_text": "Текст нижнего колонтитула",

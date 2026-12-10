@@ -231,10 +231,16 @@ export const EmailTab = ({
             the survey style. Each option is shown in its own font. */}
         <div className="space-y-1">
           <Label id={fontLabelId}>{t("workspace.look.font")}</Label>
+          <p id={`${fontLabelId}-description`} className="text-xs text-slate-500">
+            {t("workspace.settings.brand_kits.editor.email_font_description")}
+          </p>
           <Select
             value={email.font ?? "system"}
             onValueChange={(font) => set("font", font === "system" ? null : (font as TBrandKitEmailFont))}>
-            <SelectTrigger aria-labelledby={fontLabelId} className="bg-white">
+            <SelectTrigger
+              aria-labelledby={fontLabelId}
+              aria-describedby={`${fontLabelId}-description`}
+              className="bg-white">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

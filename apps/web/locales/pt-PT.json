@@ -3775,6 +3775,7 @@
           "email_canvas_text": "Texto da área de trabalho",
           "email_card_background": "Fundo do cartão",
           "email_card_text": "Texto do cartão",
+          "email_font_description": "Tipos de letra compatíveis com e-mail, apresentados de forma consistente em todos os clientes de e-mail.",
           "email_font_system": "Tipo de letra do sistema",
           "email_footer": "Rodapé",
           "email_footer_text": "Texto do rodapé",

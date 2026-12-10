@@ -3639,6 +3639,7 @@ checksums:
     workspace/settings/brand_kits/editor/email_canvas_text: 807cdcc50e70b4b7971f7f348d84f158
     workspace/settings/brand_kits/editor/email_card_background: 4f4835d37590c7bb691049501b02defa
     workspace/settings/brand_kits/editor/email_card_text: ae0faf22bda86272cbe05aec5bb8ae40
+    workspace/settings/brand_kits/editor/email_font_description: 94f3e426f88ef4e5ac34f776c1efaa4d
     workspace/settings/brand_kits/editor/email_font_system: 1692f36de8a7d40ca0e78ef341ef7665
     workspace/settings/brand_kits/editor/email_footer: 42e6d40460f979cecee52dabcff307f8
     workspace/settings/brand_kits/editor/email_footer_text: 7f3ac6569f28082e09d7c8828ddc0c6d

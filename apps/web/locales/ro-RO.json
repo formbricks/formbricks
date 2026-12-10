@@ -3775,6 +3775,7 @@
           "email_canvas_text": "Textul zonei de lucru",
           "email_card_background": "Fundalul cardului",
           "email_card_text": "Textul cardului",
+          "email_font_description": "Fonturi compatibile cu e-mailurile, care se afișează corect în orice client de e-mail.",
           "email_font_system": "Font de sistem",
           "email_footer": "Subsol",
           "email_footer_text": "Textul subsolului",

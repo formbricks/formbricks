@@ -3775,6 +3775,7 @@
           "email_canvas_text": "Tuval metni",
           "email_card_background": "Kart arka planı",
           "email_card_text": "Kart metni",
+          "email_font_description": "Tüm e-posta istemcilerinde sorunsuz görüntülenen, e-postalarda kullanıma uygun yazı tipleri.",
           "email_font_system": "Sistem yazı tipi",
           "email_footer": "Alt bilgi",
           "email_footer_text": "Alt bilgi metni",

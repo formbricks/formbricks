@@ -3775,6 +3775,7 @@
           "email_canvas_text": "Canvas text",
           "email_card_background": "Card background",
           "email_card_text": "Card text",
+          "email_font_description": "Email-safe fonts that display reliably in every email client.",
           "email_font_system": "System font",
           "email_footer": "Footer",
           "email_footer_text": "Footer text",

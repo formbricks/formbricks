@@ -3775,6 +3775,7 @@
           "email_canvas_text": "Text på arbetsytan",
           "email_card_background": "Kortbakgrund",
           "email_card_text": "Korttext",
+          "email_font_description": "E-postsäkra typsnitt som visas korrekt i alla e-postklienter.",
           "email_font_system": "Systemtypsnitt",
           "email_footer": "Sidfot",
           "email_footer_text": "Sidfotstext",

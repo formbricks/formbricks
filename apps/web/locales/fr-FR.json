@@ -3775,6 +3775,7 @@
           "email_canvas_text": "Texte du canevas",
           "email_card_background": "Arrière-plan de la carte",
           "email_card_text": "Texte de la carte",
+          "email_font_description": "Des polices adaptées aux e-mails qui s’affichent correctement dans tous les clients de messagerie.",
           "email_font_system": "Police système",
           "email_footer": "Pied de page",
           "email_footer_text": "Texte du pied de page",

@@ -3775,6 +3775,7 @@
           "email_canvas_text": "Texto del lienzo",
           "email_card_background": "Fondo de la tarjeta",
           "email_card_text": "Texto de la tarjeta",
+          "email_font_description": "Fuentes aptas para correo electrónico que se muestran correctamente en todos los clientes de correo.",
           "email_font_system": "Fuente del sistema",
           "email_footer": "Pie de página",
           "email_footer_text": "Texto del pie de página",

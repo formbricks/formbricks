@@ -3775,6 +3775,7 @@
           "email_canvas_text": "Vászon szövege",
           "email_card_background": "Kártya háttere",
           "email_card_text": "Kártya szövege",
+          "email_font_description": "E-mailes használatra alkalmas betűtípusok, amelyek valamennyi levelezőprogramban megbízhatóan jelennek meg.",
           "email_font_system": "Rendszer-betűtípus",
           "email_footer": "Lábléc",
           "email_footer_text": "Lábléc szövege",

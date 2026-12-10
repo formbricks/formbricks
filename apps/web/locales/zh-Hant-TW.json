@@ -3775,6 +3775,7 @@
           "email_canvas_text": "畫布文字",
           "email_card_background": "卡片背景",
           "email_card_text": "卡片文字",
+          "email_font_description": "適合電子郵件使用的字型，在各種電子郵件用戶端都能穩定顯示。",
           "email_font_system": "系統字型",
           "email_footer": "頁尾",
           "email_footer_text": "頁尾文字",

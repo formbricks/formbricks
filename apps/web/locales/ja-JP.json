@@ -3775,6 +3775,7 @@
           "email_canvas_text": "キャンバスのテキスト",
           "email_card_background": "カードの背景",
           "email_card_text": "カードのテキスト",
+          "email_font_description": "どのメールクライアントでも安定して表示される、メールに適したフォントです。",
           "email_font_system": "システムフォント",
           "email_footer": "フッター",
           "email_footer_text": "フッターのテキスト",

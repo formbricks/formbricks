@@ -3775,6 +3775,7 @@
           "email_canvas_text": "Canvastekst",
           "email_card_background": "Kaartachtergrond",
           "email_card_text": "Kaarttekst",
+          "email_font_description": "Lettertypen die geschikt zijn voor e-mails en in elk e-mailprogramma goed worden weergegeven.",
           "email_font_system": "Systeemlettertype",
           "email_footer": "Voettekst",
           "email_footer_text": "Tekst in de voettekst",
