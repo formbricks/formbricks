@@ -378,8 +378,11 @@ export const deleteOrganization = async (organizationId: string) => {
           },
         });
         const tenantIds = deleted.feedbackDirectories.map(({ id }) => id);
-        const { drainNowIds } = await enqueueOrganizationDeletionCleanups(tx, { organizationId, tenantIds });
-        return { deletedOrganization: deleted, drainNowIds };
+        const { drainNowIds: enqueuedDrainNowIds } = await enqueueOrganizationDeletionCleanups(tx, {
+          organizationId,
+          tenantIds,
+        });
+        return { deletedOrganization: deleted, drainNowIds: enqueuedDrainNowIds };
       },
       { timeout: 60_000 }
     );

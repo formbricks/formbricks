@@ -202,8 +202,8 @@ export default defineConfig(
           {
             /*
              * The type-aware half of typescript-eslint's recommendedTypeChecked runs here at "error"
-             * (the `next` tier). The rules below still have a backlog, counted when they were turned on
-             * (ENG-7329); each is promoted when its count reaches zero.
+             * (the `next` tier). The rules below that are "off" still have a backlog, counted when they
+             * were turned on (ENG-7329); each is promoted when its count reaches zero.
              */
             files: ["**/*.{ts,tsx,mts,cts}"],
             rules: {
@@ -224,14 +224,20 @@ export default defineConfig(
               // 157: comparisons of a string-valued enum (element types, Prisma error codes) with its
               // string literal, a pattern the codebase uses on purpose.
               "typescript/no-unsafe-enum-comparison": "off",
-              // 243, 227 of them async JSX event handlers (`onClick={async () => …}`), React's convention.
-              // The other 16 pass an async callback to setImmediate/setInterval or a `() => void` prop;
-              // each needs its rejection handled before this is turned on.
-              "typescript/no-misused-promises": "off",
+              // Async JSX event handlers (`onClick={async () => …}`) are React's convention, so they stay
+              // allowed. Any other promise passed where a void callback is expected handles its own
+              // rejection (ENG-7412).
+              "typescript/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
               // 45, mostly `String(input)` on a fetch input in tests; a few React keys built from arrays.
               "typescript/no-base-to-string": "off",
               // 19, nearly all rejecting with an AbortSignal's `reason`, which is passed on as received.
               "typescript/prefer-promise-reject-errors": "off",
+              // The Sonar-parity type-aware rules (`sonarParityTyped()` in the `next` tier) with a
+              // backlog, counted outside tests on 2026-12-09 (ENG-7882).
+              // 361, S6606 (ENG-7415, parked).
+              "typescript/prefer-nullish-coalescing": "off",
+              // 71, S1874 (ENG-7883).
+              "typescript/no-deprecated": "off",
             },
           },
           {
@@ -241,6 +247,14 @@ export default defineConfig(
             files: ["**/*.{ts,tsx,mts,cts}"],
             excludeFiles: [...TEST_FILES, "**/playwright/**", "integration/**"],
             rules: { "typescript/no-unsafe-return": "error" },
+          },
+          {
+            // A shadowed name makes a closure read a different variable than it appears to (ENG-7868).
+            // Tests still have a backlog (ENG-7869), so they fall back to the shared "off" in
+            // packages/config-oxlint/base.mjs. The Playwright specs are in ignorePatterns above anyway.
+            files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
+            excludeFiles: [...TEST_FILES, "**/playwright/**"],
+            rules: { "eslint/no-shadow": "error" },
           },
           {
             // `expect(mock.fn).toHaveBeenCalled()` passes a method unbound by design. typescript-eslint

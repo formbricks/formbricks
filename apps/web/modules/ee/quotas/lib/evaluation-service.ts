@@ -208,7 +208,7 @@ export const evaluateResponseQuotas = async (input: QuotaEvaluationInput): Promi
       prismaClient
     );
 
-    if (quotaFull && quotaFull.action === "endSurvey") {
+    if (quotaFull?.action === "endSurvey") {
       const refreshedResponse = await prismaClient.response.findUnique({
         where: { id: responseId },
       });

@@ -195,7 +195,7 @@ export const QuotasCard = ({ localSurvey, quotas, hasResponses }: QuotasCardProp
       />
       <DeleteDialog
         open={!!quotaToDelete}
-        setOpen={(open) => !open && setQuotaToDelete(null)}
+        setOpen={(isOpen) => !isOpen && setQuotaToDelete(null)}
         deleteWhat={t("common.quota")}
         text={t("workspace.surveys.edit.quotas.delete_quota_confirmation_text", {
           quotaName: `"${quotaToDelete?.name}"`,

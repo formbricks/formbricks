@@ -60,7 +60,7 @@ export const InviteMemberModal = ({
 
   const filteredTeams =
     showTeamAdminRestrictions && userAdminTeamIds
-      ? teams.filter((t) => userAdminTeamIds.includes(t.id))
+      ? teams.filter((team) => userAdminTeamIds.includes(team.id))
       : teams;
 
   const tabs = {

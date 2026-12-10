@@ -46,7 +46,7 @@ export async function changeExtraWorkspacesOperation({
       // Who may buy (a contract sets the number itself, ADR 0097) and whether a card is on file are both
       // decided in changeExtraWorkspaces, on the live subscription.
       const [isContract, workspacesInUse] = await Promise.all([
-        getFeatureAccess(organizationId, "contract").then((access) => access === "on"),
+        getFeatureAccess(organizationId, "contract").then((contractAccess) => contractAccess === "on"),
         getOrganizationWorkspacesCount(organizationId),
       ]);
 

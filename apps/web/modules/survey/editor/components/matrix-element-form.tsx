@@ -244,7 +244,7 @@ export const MatrixElementForm = ({
                       element={element}
                       elementIdx={elementIdx}
                       updateMatrixLabel={updateMatrixLabel}
-                      onDelete={(index) => handleDeleteLabel("row", index)}
+                      onDelete={(rowIndex) => handleDeleteLabel("row", rowIndex)}
                       onKeyDown={(e) => handleKeyDown(e, "row", index)}
                       canDelete={element.rows.length > 2}
                       isInvalid={
@@ -290,7 +290,7 @@ export const MatrixElementForm = ({
                       element={element}
                       elementIdx={elementIdx}
                       updateMatrixLabel={updateMatrixLabel}
-                      onDelete={(index) => handleDeleteLabel("column", index)}
+                      onDelete={(columnIndex) => handleDeleteLabel("column", columnIndex)}
                       onKeyDown={(e) => handleKeyDown(e, "column", index)}
                       canDelete={element.columns.length > 2}
                       isInvalid={

@@ -39,10 +39,10 @@ In the first step, you need to define the criteria for the quota:
     Create a Quota and label it e.g. "Mobile Phone Users in Europe"
   </Step>
   <Step title="Set quota limit">
-    Set numerical limits for each hidden field value combination e.g. 500
+    Set numerical limits for each passed-in field value combination e.g. 500
   </Step>
   <Step title="Define inclusion criteria">
-    Choose a distinct set of answers to survey questions, variable values or hidden fields. Responses who match this set will be included in the quota. 
+    Choose a distinct set of answers to survey questions, variable values or passed-in fields. Responses who match this set will be included in the quota. 
   </Step>
   <Step title="Configure actions">
     Choose what happens when this Quota is met (e.g. skip to specific end screen)
@@ -64,9 +64,9 @@ Configure what happens when a quota reaches its limit:
 
 ## Counting against Quotas
 
-### 1. Count by Hidden Field value
+### 1. Count by Passed-in Field value
 
-Determine if a response falls in or out of a Quota based on hidden field values passed through URL parameters:
+Determine if a response falls in or out of a Quota based on passed-in field values passed through URL parameters:
 
 ```
 https://your-survey-url.com/s/abc123?product=credit-card&region=europe
@@ -94,8 +94,8 @@ Create quotas based on specific answers to survey questions:
 Create complex quotas using multiple conditions:
 
 <CodeGroup>
-```example "Hidden Field + Response Combination"
-Hidden Field: product = "mobile"
+```example "Passed-in Field + Response Combination"
+Passed-in Field: product = "mobile"
 AND
 Question Response: satisfaction = "very satisfied"
 ```

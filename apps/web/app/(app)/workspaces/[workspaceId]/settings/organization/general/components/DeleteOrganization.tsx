@@ -104,7 +104,7 @@ const DeleteOrganizationModal = ({
   setOpen,
   open,
   organizationData,
-  deleteOrganization,
+  deleteOrganization: onDeleteOrganization,
   isDeleting,
 }: DeleteOrganizationModalProps) => {
   const [inputValue, setInputValue] = useState("");
@@ -118,7 +118,7 @@ const DeleteOrganizationModal = ({
       open={open}
       setOpen={setOpen}
       deleteWhat={t("common.organization")}
-      onDelete={deleteOrganization}
+      onDelete={onDeleteOrganization}
       text={t("workspace.settings.general.delete_organization_warning")}
       disabled={inputValue !== organizationData?.name}
       isDeleting={isDeleting}>

@@ -163,8 +163,8 @@ export function CreateAttributeModal({ workspaceId }: Readonly<CreateAttributeMo
 
       <Dialog
         open={open}
-        onOpenChange={(open) => {
-          if (!open) {
+        onOpenChange={(isOpen) => {
+          if (!isOpen) {
             handleResetState();
           }
         }}>
