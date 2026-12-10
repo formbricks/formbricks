@@ -159,10 +159,22 @@ export const EmailTab = ({
       <StylePanel
         title={t("workspace.settings.brand_kits.editor.colors_and_text")}
         icon={PaletteIcon}
-        summary={BRAND_KIT_EMAIL_COLOR_KEYS.map((key) => {
-          const color = email[key] ?? inherited?.[key];
-          return color ? <Swatch key={key} color={color} /> : null;
-        })}
+        summary={
+          // The colors as one overlapping group, the first in front; the white ring keeps the edges apart.
+          <span className="isolate flex -space-x-1.5">
+            {BRAND_KIT_EMAIL_COLOR_KEYS.map((key, index) => {
+              const color = email[key] ?? inherited?.[key];
+              return color ? (
+                <span
+                  key={key}
+                  className="relative flex rounded-full ring-2 ring-white"
+                  style={{ zIndex: BRAND_KIT_EMAIL_COLOR_KEYS.length - index }}>
+                  <Swatch color={color} />
+                </span>
+              ) : null;
+            })}
+          </span>
+        }
         {...panel("colors")}>
         <div className="grid grid-cols-2 gap-4">
           {BRAND_KIT_EMAIL_COLOR_KEYS.map((key) => {
