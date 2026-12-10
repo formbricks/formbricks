@@ -19,8 +19,8 @@ starts the workflow, decide which events qualify, and choose the actions Formbri
 
 <CardGroup cols={2}>
   <Card title="Trigger" icon="bolt">
-    The event that starts a workflow: a completed survey response, or a call to the workflow's Webhook Secret
-    URL from another system.
+    The event that starts a workflow: a completed survey response, a call to the workflow's Webhook Secret
+    URL from another system, or a schedule.
   </Card>
 
   <Card title="Logic" icon="code-branch">
@@ -29,7 +29,7 @@ starts the workflow, decide which events qualify, and choose the actions Formbri
   </Card>
 
   <Card title="Action" icon="play">
-    Steps with an effect outside the run, such as **Send email** or **HTTP request**.
+    Steps with an effect outside the run, such as **Send email**, **HTTP request** or **Create survey invite**.
   </Card>
 
   <Card title="Run" icon="list-check">
@@ -53,6 +53,7 @@ today.
 | ----------------------------------------------- | ----------------------------------------------------------------------------------- |
 | **Response completed**                          | Starts the workflow when a survey linked to it records a completed response.        |
 | [**Webhook**](/workflows/webhook-trigger)       | Starts the workflow when another system sends JSON to its Webhook Secret URL.       |
+| [**Schedule**](/workflows/schedule-trigger)     | Starts the workflow every few minutes, every hour, or on chosen days at a time.     |
 
 ### Conditions and logic
 
@@ -69,21 +70,23 @@ today.
 | --------------------------------------------- | ----------------------------------------------------------------------------------- |
 | **Send email**                                | Sends an email, to a fixed address, a survey respondent or an [address from the payload](/workflows/send-email#send-to-an-address-from-the-payload). |
 | [**HTTP request**](/workflows/http-request)   | Calls an outside API and passes the response to later steps.                        |
+| [**Create survey invite**](/workflows/create-invite) | Makes a [survey invite](/surveys/link-surveys/invite-links) and gives later steps its link. |
 
 ## Current capabilities
 
 You can currently use Workflows to:
 
-- Start when a response is completed for a selected survey, or when another system calls a Webhook Secret URL
+- Start when a response is completed for a selected survey, when another system calls a Webhook Secret URL, or on
+  a schedule
 - Branch with If/else and Switch, or stop with a Filter, on payload values, survey answers and earlier step
   results
-- Send an email, including a survey link that carries Embedded Data from the payload
+- Make a survey invite with private Embedded Data from the run, and send its link by email or HTTP request
 - Call an outside API and use its response in later steps
 - Try a workflow with a Test run before you enable it
 - Inspect workspace-wide or workflow-specific execution history
 
 <Note>
-  Schedules, delays, loops over lists, and branches that join again are not available yet.
+  Delays, loops over lists, and branches that join again are not available yet.
 </Note>
 
 ## Get started
@@ -112,8 +115,8 @@ You can currently use Workflows to:
 
 ## Self-host Workflows
 
-Self-hosted deployments run Workflows through the shared Redis-backed Job Runner built into the Formbricks web
-process. Before using Workflows in production, configure Redis and any services required by your actions, such
+Self-hosted deployments run Workflows through the Redis-backed Job Runner built into the Formbricks web process,
+on a queue of their own, `workflow-runs`. Before using Workflows in production, configure Redis and any services required by your actions, such
 as SMTP for **Send email**. For the Webhook trigger, check that your reverse proxy forwards the
 [headers it needs](/self-hosting/configuration/environment-variables#workflow-webhook-trigger-behind-a-reverse-proxy).
 

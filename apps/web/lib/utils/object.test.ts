@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { isDeepEqual, isDeepEqualIgnoringUndefined } from "./object";
+import { isDeepEqual, isDeepEqualIgnoringUndefined, omitKeys, pickKeys } from "./object";
 
 describe("isDeepEqual", () => {
   test("compares dates by time, arrays in order and objects key by key", () => {
@@ -41,5 +41,17 @@ describe("isDeepEqualIgnoringUndefined", () => {
     expect(isDeepEqualIgnoringUndefined({ a: undefined }, { a: null })).toBe(false);
     expect(isDeepEqualIgnoringUndefined({ a: undefined }, { a: 0 })).toBe(false);
     expect(isDeepEqualIgnoringUndefined({ a: 1 }, { a: 2 })).toBe(false);
+  });
+});
+
+describe("pickKeys and omitKeys", () => {
+  const record = { a: 1, b: 2, c: 3 };
+
+  test("pickKeys keeps only the entries whose key is in the set", () => {
+    expect(pickKeys(record, new Set(["a", "c", "missing"]))).toEqual({ a: 1, c: 3 });
+  });
+
+  test("omitKeys keeps only the entries whose key is not in the set", () => {
+    expect(omitKeys(record, new Set(["a", "missing"]))).toEqual({ b: 2, c: 3 });
   });
 });

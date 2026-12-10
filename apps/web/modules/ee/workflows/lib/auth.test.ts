@@ -72,7 +72,12 @@ describe("getWorkflowsRouteAuth", () => {
     async (flag) => {
       vi.mocked(getWorkspaceAuth).mockResolvedValue(buildAuth({ [flag]: true, isReadOnly: true }));
 
-      await expect(getWorkflowsRouteAuth(workspaceId)).resolves.toEqual({ isReadOnly: true });
+      await expect(getWorkflowsRouteAuth(workspaceId)).resolves.toEqual({
+        isReadOnly: true,
+        organizationId: "org_123",
+        // Only an owner or manager may open Organization settings › Directories.
+        isOwnerOrManager: flag === "isOwner" || flag === "isManager",
+      });
       expect(getIsWorkflowsEnabled).toHaveBeenCalledWith("org_123");
       expect(redirect).not.toHaveBeenCalled();
       expect(notFound).not.toHaveBeenCalled();

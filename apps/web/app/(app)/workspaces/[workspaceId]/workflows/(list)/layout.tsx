@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { getReportingTimeZone } from "@/lib/date-ranges";
+import { getOrganization } from "@/lib/organization/service";
 import { getTranslate } from "@/lingodotdev/server";
 import { WorkspaceWorkflowsHeaderCta } from "@/modules/ee/workflows/components/workspace-workflows-header-cta";
 import { WorkspaceWorkflowsSecondaryNavigation } from "@/modules/ee/workflows/components/workspace-workflows-secondary-navigation";
@@ -12,15 +14,24 @@ const WorkspaceWorkflowsLayout = async (
 ) => {
   const params = await props.params;
   // Not found when the organization does not have Workflows (ADR 0072).
-  const { isReadOnly } = await getWorkflowsRouteAuth(params.workspaceId);
+  const { isReadOnly, organizationId } = await getWorkflowsRouteAuth(params.workspaceId);
   const t = await getTranslate();
+
+  // A new Schedule trigger starts in the organization's display time zone (ADR 0085).
+  const displayTimeZone = getReportingTimeZone((await getOrganization(organizationId))?.displayTimeZone);
 
   return (
     <WorkflowsQueryClientProvider>
       <PageContentWrapper>
         <PageHeader
           pageTitle={t("common.workflows")}
-          cta={<WorkspaceWorkflowsHeaderCta workspaceId={params.workspaceId} isReadOnly={isReadOnly} />}>
+          cta={
+            <WorkspaceWorkflowsHeaderCta
+              workspaceId={params.workspaceId}
+              isReadOnly={isReadOnly}
+              displayTimeZone={displayTimeZone}
+            />
+          }>
           <WorkspaceWorkflowsSecondaryNavigation workspaceId={params.workspaceId} />
         </PageHeader>
         {props.children}

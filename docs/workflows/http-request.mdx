@@ -170,15 +170,25 @@ different fields, the card offers it: select **Review**, then **Use it instead**
 ### Don't wait
 
 Run detail shows the step as **Sending…** until the request finishes, then as sent or failed. A request that is
-still sending after an hour is marked failed, because Formbricks can't tell whether it reached its target. Use
+still sending 10 minutes after it started is marked failed, because Formbricks can't tell whether it reached its
+target. A "Don't wait" request counts toward your organization's
+[runs in progress](/workflows/limits#run-queue) while it is sent, and waits as **Sending…** when there is no free
+slot. Use
 **Don't wait** when nothing after the step depends on the answer, such as a notification to a chat tool.
 
 ## Timeouts and retries
 
-Each attempt waits up to 10 seconds for an answer. A request that times out, can't be sent, or is answered with
-`429` or a `5xx` status is retried up to 3 times, after 1, 2 and 4 seconds. Any other answer ends the request, and
-a URL that isn't allowed is never retried. With **Wait and use it**, one step can hold the run for up to about
-50 seconds.
+Each attempt waits up to 30 seconds for an answer (self-hosters: `WORKFLOW_HTTP_REQUEST_TIMEOUT_MS`), or less when
+the run has less time left before its [time limit](/workflows/limits#run-queue). A request that times out, can't be
+sent, or is answered with `429` or a `5xx` status is retried up to 3 times, after 1, 2 and 4 seconds, as long as
+the run has time left. Any other answer ends the request, and a URL that isn't allowed is never retried.
+
+- **At the run's time limit**, a request still waiting for an answer is cut off. The step fails with "Run time limit
+  reached", says the request may or may not have reached its target, and the run fails, also with **Continue on
+  error** on.
+- **When the server stops** during a deploy, the attempt in flight finishes and no further attempt is made: its
+  answer is the step's result. No request is ever sent twice because of a deploy, so a deploy can fail a run whose
+  target was briefly down.
 
 Retries can deliver the same request more than once, for example when the target timed out after it already
 processed the first attempt. If the API supports it, send an idempotency header with a value from the payload,
@@ -194,7 +204,8 @@ so you can see what the API answers.
   [Test run](/workflows/test-runs#webhook-trigger) in this browser.
 - A secret value you just typed is used for this call. Otherwise the saved value is used, but only for the host
   it was entered for: if you changed the URL to another host, type the value again.
-- The call waits up to 10 seconds and isn't retried.
+- The call waits up to 10 seconds and isn't retried, so a slow API can pass in a run, where an attempt waits up to
+  30 seconds, and time out in the test.
 - The answer is kept as the step's last test response (up to 64 KB). It doesn't change the step's Variables. In
   **Wait and use it** mode, the [Expected response body](#expected-response-body) card offers it: select **Use as
   expected response body** to make its fields the step's Variables.
@@ -213,7 +224,7 @@ send 30 test requests per minute.
 | Query parameters              | 30          |
 | Query parameter value         | 2 KB        |
 | Body template                 | 100 KB      |
-| Timeout per attempt           | 10 seconds  |
+| Timeout per attempt           | 30 seconds  |
 | Retries                       | 3           |
 | Response read by later steps  | 1 MB        |
 | Response kept in run detail   | 64 KB       |

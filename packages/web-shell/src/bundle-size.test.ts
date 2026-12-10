@@ -1,0 +1,52 @@
+// @vitest-environment node
+import { describe, expect, test } from "vitest";
+import { gzipSync } from "node:zlib";
+import { buildWebShellFile } from "@/tests/build";
+
+/**
+ * `/js/sdk/web.umd.cjs` loads on every page of every customer site that uses it, so its size is held here
+ * rather than noticed in review, like the old JS Core's (`packages/js-core/src/bundle-size.test.ts`). It is
+ * built with this package's own config, minified as the production build is, and measured gzipped.
+ * Raising the budget is a decision: say why in the PR.
+ */
+
+/**
+ * Set from the first build with every web feature in (ENG-7734): 31,109 B gz, plus the old JS Core's
+ * margin (its 21,200 budget over its 21,160 B build: 40 B), rounded up to the next 100. It is ~10 KB more
+ * than the old JS Core: SDK Core's shared part alone is ~16 KB gz (the bridge, the network retries, the
+ * language matcher it now carries itself), and the creatives renderer is ~6 KB of the rest.
+ *
+ * Raised to 31,500 by the SDK Core review fixes (31,441 B gz, same margin and rounding): the saved
+ * workspace's expiry swap for the old JS Core (~150 B), the `var formbricks` guard (~70 B), and SDK Core's
+ * fixed log texts and malformed-command answer (~110 B).
+ *
+ * Raised to 31,600 by the shell review fixes (31,571 B gz, to the next 100): a delayed survey called off
+ * on logout and on a user switch, Embedded Data kept in order behind a queued user change, and the queue
+ * drop the iOS `cleanup` uses (~70 B together).
+ *
+ * Raised to 31,700 by the one-server-per-run rule (31,698 B gz, to the next 100): a setup for another app
+ * URL origin is refused, with its error text (~120 B).
+ *
+ * Raised to 31,800 by the security review fixes (31,730 B gz, to the next 100): saved data drops another
+ * user's unknown fields on logout and a user switch (~30 B).
+ *
+ * Raised to 31,900 by the second review round (31,811 B gz, to the next 100): an anonymous logout drops the
+ * user's unknown saved fields too, a default port is the same origin, and the 60 s workspace check drops an
+ * answer that comes back after a forced setup moved to another workspace (~80 B together).
+ *
+ * Raised to 32,000 by the third review round (31,923 B gz, to the next 100): `setAttributes` takes booleans,
+ * a refused command is logged at error, and a setup the 60 s recovery completes wires the page (~25 B).
+ *
+ * Raised to 32,200 by the fourth review round (32,165 B gz, to the next 100): the renderer is prefetched
+ * only once a survey can show (ENG-3776's promise), and the Embedded Data bag is handed to a restarted mobile
+ * copy (`memory.save`, shared code the web build carries but never sends) (~240 B together).
+ */
+const WEB_SHELL_MAX_GZIP_BYTES = 32_200;
+
+describe("bundle size", () => {
+  test("web.umd.cjs stays within its budget", async () => {
+    const file = await buildWebShellFile();
+
+    expect(gzipSync(file).length).toBeLessThanOrEqual(WEB_SHELL_MAX_GZIP_BYTES);
+  }, 60_000);
+});

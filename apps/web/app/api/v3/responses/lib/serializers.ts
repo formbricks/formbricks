@@ -161,7 +161,7 @@ export const createV3ResponseSerializer = (): TV3ResponseSerializer => {
   };
 
   /**
-   * The detailed view: the list item plus the four fields a single-row read adds.
+   * The detailed view: the list item plus the five fields a single-row read adds.
    *
    * `data` carries the answers as stored — values unreshaped, so a client corrects an answer by
    * editing this map and sending it back, and the typed `answers[]` alongside is an addition rather
@@ -183,6 +183,8 @@ export const createV3ResponseSerializer = (): TV3ResponseSerializer => {
       contact: toContact(row.contact),
       displayId: row.displayId,
       singleUseId: row.singleUseId,
+      // The only fact about a survey invite the response carries (ADR 0079); the list view leaves it out.
+      inviteId: row.inviteId,
       // Filtered by key AND narrowed by value. `isPublishableDataKey` answers "is this key the
       // caller's to see"; it says nothing about the byte under it, and `Response.data` holds JSON
       // `null`s and other shapes outside the published union. `serializeAnswers` already skips those

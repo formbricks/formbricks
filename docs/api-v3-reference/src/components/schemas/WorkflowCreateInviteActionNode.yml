@@ -1,0 +1,41 @@
+type: object
+description: >-
+  Create survey invite action node: makes one survey invite (`source: workflow`, with this workflow's ID) and
+  gives later steps `steps.<id>.surveyInviteLink`, `steps.<id>.surveyInviteId`, `steps.<id>.contactId`,
+  `steps.<id>.contactEmail` (the contact's email attribute; a Send email step can use it as its recipient) and
+  `steps.<id>.isNewInvite`. It sends nothing; a later Send email or HTTP request step delivers the link. A run
+  never stores the link: wherever a step records it, its token is shown as `••••••`.
+required:
+  - id
+  - type
+  - actionType
+  - config
+properties:
+  id:
+    type: string
+    minLength: 1
+    maxLength: 64
+    pattern: "^[A-Za-z0-9_-]+$"
+    description: >-
+      Step id, unique in the definition: letters, digits, `_` and `-`, at most 64
+      characters. It can't be `trigger`, start with `trigger_`, or be `__proto__`,
+      `prototype` or `constructor`. Checked on writes and enable; a definition
+      stored before the rule still loads and runs.
+  type:
+    type: string
+    enum:
+      - action
+  actionType:
+    type: string
+    enum:
+      - create_invite
+  label:
+    type: string
+    minLength: 1
+    maxLength: 120
+    description: Optional display label shown in the builder.
+  config:
+    $ref: ./WorkflowCreateInviteActionConfig.yml
+  ui:
+    $ref: ./WorkflowNodeUi.yml
+additionalProperties: false

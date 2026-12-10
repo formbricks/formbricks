@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import type { TLinkedEmbeddedField } from "../embedded-data-resolver";
-import { RESERVED_FIELD_NAMES } from "../reserved-field-names";
+import { RESERVED_FIELD_NAMES, isWorkflowResponseValueName } from "../reserved-field-names";
 import { type TSurveyHiddenFields, ZSurveyVariables } from "./types";
 import {
   LINK_SURVEY_SYSTEM_PARAM_KEYS,
@@ -427,6 +427,12 @@ const describeReservedReason = (field: string): string => {
   );
   if (systemParamKey !== undefined) {
     return `it collides with "${systemParamKey}", a name the link-survey URL contract reserves for itself, so a hidden field under that name is never filled from the URL`;
+  }
+
+  // Checked before the catalog half: these two are in `RESERVED_FIELD_NAMES` too, but nothing
+  // captures them; a workflow reads them from the stored response (ADR 0089).
+  if (isWorkflowResponseValueName(field)) {
+    return "it names a value workflows read from every response, so a field under that name would hide it from them";
   }
 
   if (RESERVED_FIELD_NAMES.has(field.toLowerCase())) {

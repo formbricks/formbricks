@@ -47,18 +47,6 @@ describe("redactWorkflowDefinitionPII", () => {
     expect(redactConfig([sendEmailNode({ to })]).to).toEqual(to);
   });
 
-  test("masks survey link Embedded Data values but keeps the survey and keys", () => {
-    const config = redactConfig([
-      sendEmailNode({
-        surveyLink: { surveyId: "s_2", embeddedData: [{ key: "agent_id", value: "Ana Smith" }] },
-      }),
-    ]);
-    const link = config.surveyLink as { surveyId: string; embeddedData: { key: string; value: string }[] };
-    expect(link.surveyId).toBe("s_2");
-    expect(link.embeddedData[0].key).toBe("agent_id");
-    expect(link.embeddedData[0].value).toMatch(MARKER);
-  });
-
   test("leaves non-PII config fields intact so behavioral changes still diff", () => {
     const config = redactConfig([sendEmailNode()]);
 
@@ -176,5 +164,39 @@ describe("redactWorkflowDefinitionPII on http_request", () => {
     const [header] = config.headers as { name: string; value: string }[];
     expect(header.name).toBe("X-Team");
     expect(header.value).toMatch(MARKER);
+  });
+});
+
+describe("redactWorkflowDefinitionPII on create_invite", () => {
+  test("the step's values are hashed; the survey, field names, contact kind and keys stay readable", () => {
+    const config = redactConfig([
+      {
+        id: "invite",
+        type: "action",
+        actionType: "create_invite",
+        config: {
+          surveyId: "s_2",
+          embeddedData: [{ field: "agent", value: "J. Okafor" }],
+          contact: { by: "email", value: "dana@example.com" },
+          onContactNotFound: "reject",
+          externalReference: "order-123",
+          expiry: { type: "fromVariable", value: "#recall:payload.until/fallback:#" },
+          linkParameters: [{ key: "utm_campaign", value: "winter" }],
+        },
+      },
+    ]);
+
+    expect(config.surveyId).toBe("s_2");
+    const [row] = config.embeddedData as { field: string; value: string }[];
+    expect(row.field).toBe("agent");
+    expect(row.value).toMatch(MARKER);
+    const contact = config.contact as { by: string; value: string };
+    expect(contact.by).toBe("email");
+    expect(contact.value).toMatch(MARKER);
+    expect(config.externalReference).toMatch(MARKER);
+    const [parameter] = config.linkParameters as { key: string; value: string }[];
+    expect(parameter.key).toBe("utm_campaign");
+    expect(parameter.value).toMatch(MARKER);
+    expect(config.expiry).toEqual({ type: "fromVariable", value: "#recall:payload.until/fallback:#" });
   });
 });

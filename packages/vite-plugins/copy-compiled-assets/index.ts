@@ -8,6 +8,7 @@ interface CopyCompiledAssetsPluginOptions {
   skipDirectoryCheck?: boolean; // New option to skip checking non-existent directories
   localesDir?: string; // Locale JSON to publish beside the bundle for on-demand loading
   fontsDir?: string; // Font files (and their licenses) to publish beside the bundle for on-demand loading
+  outputSubDir?: string; // A folder under /js for the bundle, e.g. "sdk" for /js/sdk/*
 }
 
 const ensureDirectoryExists = async (dirPath: string): Promise<void> => {
@@ -111,7 +112,7 @@ export function copyCompiledAssetsPlugin(options: CopyCompiledAssetsPluginOption
 
     async writeBundle() {
       try {
-        const outputDir = path.resolve(config.root, "../../apps/web/public/js");
+        const outputDir = path.resolve(config.root, "../../apps/web/public/js", options.outputSubDir ?? "");
         const distDir = path.resolve(config.root, options.distDir);
 
         // Create the output directory if it doesn't exist

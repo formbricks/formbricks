@@ -41,6 +41,16 @@ export const classifyWorkflowSaveError = (error: unknown): "unreachable" | "reje
 const TRIGGER_SURVEY_FIELD = "definition.trigger.config.surveyId";
 const NOT_WORKSPACE_VISIBLE_REASON = "not visible to the whole workspace";
 
+/**
+ * Enable refused the workflow because its workspace already has the most enabled Schedule workflows
+ * (ADR 0083): a `limit_exceeded` entry on the trigger. The editor says it in the user's language.
+ */
+export const isScheduleLimitRefusal = (error: unknown): boolean =>
+  isRefusal(error) &&
+  (error.invalid_params ?? []).some(
+    (param) => param.name === "definition.trigger" && param.code === "limit_exceeded"
+  );
+
 export const isTriggerSurveyRestrictedRefusal = (error: unknown): boolean =>
   isRefusal(error) &&
   (error.invalid_params ?? []).some(

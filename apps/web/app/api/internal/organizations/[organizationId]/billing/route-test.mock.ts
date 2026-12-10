@@ -7,6 +7,7 @@ import { NextRequest } from "next/server";
 import { vi } from "vitest";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
+import type { TRateLimitConfig } from "@/modules/core/rate-limit/types/rate-limit";
 
 export const ORG_ID = "clorg11111111111111111111";
 export const USER_ID = "cluser1111111111111111111";
@@ -15,7 +16,7 @@ export const INTENT_KEY = "6f1c2b9e-3d4a-4c8b-9e2f-1a2b3c4d5e6f";
 export const billingMocks = {
   can: vi.fn(),
   getSession: vi.fn(),
-  applyRateLimit: vi.fn(),
+  applyRateLimit: vi.fn<(config: TRateLimitConfig, identifier: string) => Promise<unknown>>(),
   queueAuditEvent: vi.fn(),
   getOrganization: vi.fn(),
   capturePostHogEvent: vi.fn(),

@@ -18,6 +18,7 @@ describe("jobs runtime config", () => {
           BULLMQ_WORKER_ENABLED: undefined,
           NODE_ENV: "development",
           REDIS_URL: "redis://localhost:6379",
+          WORKFLOW_RUN_WORKER_CONCURRENCY: 5,
         },
       }));
 
@@ -29,6 +30,7 @@ describe("jobs runtime config", () => {
           concurrency: 1,
           redisUrl: "redis://localhost:6379",
           workerCount: 1,
+          workflowRunsConcurrency: 5,
         },
       });
       expect(getJobsQueueingConfig()).toEqual({
@@ -78,6 +80,7 @@ describe("jobs runtime config", () => {
           BULLMQ_WORKER_ENABLED: "1",
           NODE_ENV: "production",
           REDIS_URL: "redis://cache.internal:6379",
+          WORKFLOW_RUN_WORKER_CONCURRENCY: 12,
         },
       }));
 
@@ -89,6 +92,7 @@ describe("jobs runtime config", () => {
           concurrency: 6,
           redisUrl: "redis://cache.internal:6379",
           workerCount: 3,
+          workflowRunsConcurrency: 12,
         },
       });
       expect(getJobsQueueingConfig()).toEqual({

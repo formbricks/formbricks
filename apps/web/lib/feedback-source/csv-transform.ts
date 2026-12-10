@@ -4,6 +4,7 @@ import {
   THubTargetField,
   ZHubFieldType,
 } from "@formbricks/types/feedback-source";
+import { type TRecord, isRecord } from "@formbricks/types/surveys/earlier-labels";
 import { FeedbackRecordCreateParams } from "@/modules/hub";
 import { routeResponseValueTarget } from "./utils";
 
@@ -97,10 +98,17 @@ const getEffectiveTargetFieldId = (
   }
 };
 
-/** A JSON field's value: parsed text, or the text wrapped as `{ raw }` when it is not JSON. */
-const parseJsonFieldValue = (value: NonNullable<ReturnType<typeof resolveValue>>) => {
+/**
+ * A JSON field's value: the parsed text when it is a JSON object, otherwise the text wrapped as `{ raw }`.
+ * The field (`metadata`) holds an object, so an array, a scalar or `null` is wrapped like text that is not JSON.
+ */
+const parseJsonFieldValue = (
+  value: NonNullable<ReturnType<typeof resolveValue>>
+): NonNullable<ReturnType<typeof resolveValue>> | TRecord => {
+  if (typeof value !== "string") return value;
   try {
-    return typeof value === "string" ? JSON.parse(value) : value;
+    const parsed: unknown = JSON.parse(value);
+    return isRecord(parsed) ? parsed : { raw: value };
   } catch {
     return { raw: value };
   }

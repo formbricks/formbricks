@@ -26,5 +26,11 @@ export const getWorkflowsRouteAuth = async (workspaceId: string) => {
     notFound();
   }
 
-  return { isReadOnly: auth.isReadOnly };
+  // Consumers only need these flags (plus the organization id for the display time zone, and whether
+  // the viewer may open Organization settings › Directories); keep the contract narrow.
+  return {
+    isReadOnly: auth.isReadOnly,
+    organizationId: auth.organization.id,
+    isOwnerOrManager: auth.isOwner || auth.isManager,
+  };
 };

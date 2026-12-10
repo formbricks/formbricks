@@ -6,6 +6,7 @@ import {
   evaluateResponseQuotas,
   loadQuotaEvaluationContext,
 } from "@/modules/ee/quotas/lib/evaluation-service";
+import { recordSurveyInviteCompletion } from "@/modules/survey-invites/lib/link";
 
 /**
  * `surveyId` is the stored response's survey, as the route already loaded it — passed in so the quota
@@ -34,6 +35,7 @@ export const updateResponseWithQuotaEvaluation = async (
       tx,
       quotaContext,
     });
+    if (response.finished || quotaResult.shouldEndSurvey) await recordSurveyInviteCompletion(tx, response.id);
 
     if (quotaResult.shouldEndSurvey && quotaResult.refreshedResponse) {
       return {

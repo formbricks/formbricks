@@ -205,6 +205,41 @@ charts out on a 12-column grid. The same chart can sit on several dashboards.
   since, nothing is saved and the `409` carries `currentUpdatedAt` in `details`.
 - **Plan.** Organizations without the Dashboards feature get `403` `dashboards_plan_required`.
 
+## Survey invites
+
+A [survey invite](/surveys/link-surveys/invite-links) is one entry to a link survey that is answered once, for one
+recipient and one occasion. It holds private Embedded Data, an optional contact, your external reference and an
+expiry; its link carries only a random token. The six operations live under the survey:
+`POST` and `GET /api/v3/surveys/{surveyId}/invites`, `GET`, `PATCH` and `DELETE
+/api/v3/surveys/{surveyId}/invites/{inviteId}`, and `POST /api/v3/surveys/{surveyId}/invites/{inviteId}/revoke`.
+Making an invite sends nothing: deliver each `link` yourself.
+
+- **`link` depends on who asks.** Only a caller who can write gets it: an API key with write on the workspace, a
+  user who can edit the survey, or an MCP grant with write on Invites. A read-only key gets every invite with
+  `link: null` and every other field. **Whoever holds the link of an unfinished invite sees the answers given so
+  far and can change them**, so hand links to the invitee only.
+- **All or nothing.** A create call takes 1 to 1,000 rows. One bad row refuses the whole call with `422`, names each
+  bad row by its position (at most 50) and makes nothing, so a refused call can be sent again whole.
+- **The body limit binds first.** A create body is at most 8 MB (`413` over it). 1,000 rows with 16 KB of Embedded
+  Data each are about 16 MB, so send rows that large in smaller batches.
+- **Retries are safe with an external reference.** A survey has at most one invite per `externalReference`. A row
+  whose reference already has an invite returns that invite unchanged with `created: false`, and the call answers
+  `200` when no row made a new invite. Use `created` to tell a new invite from one made earlier, so that what you do once
+  per occasion, such as delivering the link, happens once. A row
+  without a reference always makes a new invite; no `Idempotency-Key` header is read.
+- **Your own ID on the response.** A response carries its invite's ID (`inviteId` on `GET /api/v3/responses/{id}`,
+  the `inviteId` filter of the response list, and the webhook body), never the external reference. To get your
+  own ID onto the response, declare an Embedded Data field on the survey and set it on the invite.
+- **Deleting a response deletes its invite**, however the response is deleted. An invite with a response can't be
+  deleted by itself (`409` `invalid_invite_state`): delete the response instead.
+- **Rate limit.** Creating counts apart from your other calls: 600 calls and 60,000 invites a minute per API key
+  or user, with `429` and `Retry-After` over either. At that pace 100,000 invites take about two minutes. Every
+  other invite operation counts toward the normal 100 calls a minute.
+- **Licence.** Invites need none of their own. A call in which any row names a `contact` needs the Contacts
+  licence (`403` without it).
+- **Start making invites once an upgrade has finished.** A server of an earlier release doesn't know the invite
+  routes.
+
 ## Feedback
 
 Beta feedback goes to your Formbricks contact or to [hola@formbricks.com](mailto:hola@formbricks.com).

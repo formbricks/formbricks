@@ -1,7 +1,7 @@
 ---
 title: "Workflow limits"
 sidebarTitle: "Limits"
-description: "The size, rate and time limits that apply to workflows, their Webhook trigger, steps and test tools."
+description: "The size, rate and time limits that apply to workflows, their runs, triggers, steps and test tools."
 icon: "gauge-high"
 ---
 
@@ -23,6 +23,29 @@ Saving a workflow over one of these limits is refused. A workflow saved before a
 | Values in a list condition             | 100             |
 | Text in a condition value              | 1,000 characters |
 | Variable path length                   | 512 characters  |
+
+## Run queue
+
+Runs wait in a queue of their own, so slow workflows never hold up response processing or webhook deliveries.
+
+| Limit                                                       | Value                     | Environment variable               |
+| ----------------------------------------------------------- | ------------------------- | ---------------------------------- |
+| Runs in progress per organization                           | 5                         | `WORKFLOW_RUN_ORG_CONCURRENCY`     |
+| Run time limit, from the run's first start                  | 5 minutes                 | `WORKFLOW_RUN_TIME_LIMIT_MS`       |
+| Time a run may wait in the queue                            | 24 hours                  | —                                  |
+| Runs one server works on at once (self-hosted)              | 5                         | `WORKFLOW_RUN_WORKER_CONCURRENCY`  |
+
+- **Runs in progress** counts an organization's runs that are running, plus its "Don't wait" HTTP requests that are
+  being sent. Test runs and skipped firings don't count. A run over the limit doesn't fail: it stays **Queued**, run
+  detail says it is waiting for a free slot, and it starts as soon as one frees up. Another organization's runs pass
+  it in the meantime. A run still queued after 24 hours fails.
+- **The time limit** counts from the run's first start, including retries and the pauses between them. Before each
+  step the run checks it; a run over it fails with "Run time limit reached" and isn't retried. An HTTP request
+  waiting for an answer is cut off at the limit. Other steps take seconds and are left to finish.
+- **A run whose server stopped** between steps is handed over to another server and continues. A run whose server
+  died in the middle of a step fails with "The run was interrupted while a step was in progress", and that step shows
+  **Outcome unknown**: it is never run again, because its email or request may already have gone out. Such a run is
+  failed about 10 minutes after it started.
 
 ## Webhook trigger
 
@@ -51,11 +74,11 @@ refused for size or content type and calls that repeat an `Idempotency-Key`. A c
 | Query parameters                     | 30                            |
 | Query parameter value                | 2 KB                          |
 | Body template                        | 100 KB                        |
-| Timeout per attempt                  | 10 seconds                    |
-| Retries                              | 3, after 1, 2 and 4 seconds   |
+| Timeout per attempt                  | 30 seconds, or the time the run has left (`WORKFLOW_HTTP_REQUEST_TIMEOUT_MS`) |
+| Retries                              | 3, after 1, 2 and 4 seconds, while the run has time left |
 | Response read by later steps         | 1 MB                          |
 | Response kept in run detail          | 64 KB                         |
-| "Don't wait" request still sending   | Marked failed after 1 hour    |
+| "Don't wait" request still sending   | Marked failed after 10 minutes |
 
 ## Send email
 
@@ -63,10 +86,31 @@ refused for size or content type and calls that repeat an `Idempotency-Key`. A c
 | ----------------------------------------------------- | ---------------------------------------------------------------------- |
 | Emails per hour per workflow to an address from a Variable | 50                                                                |
 | Organization email limits                             | See [Email limits](/self-hosting/configuration/rate-limiting#email-limits) |
-| Embedded Data rows on a survey link                   | 30                                                                     |
-| Embedded Data value                                   | 2 KB                                                                   |
 | Subject                                               | 998 characters                                                         |
 | Body                                                  | 100,000 characters                                                     |
+
+## Create survey invite
+
+| Limit                                                 | Value                         |
+| ----------------------------------------------------- | ----------------------------- |
+| Embedded Data value, before Variables are filled in   | 2 KB                          |
+| Embedded Data per invite, filled in                   | 16 KB                         |
+| External reference, filled in                         | 1 to 255 characters           |
+| Extra link parameters                                 | 30, each value at most 2 KB   |
+| Finished link                                         | 2 KB                          |
+| Expiry after a number of days                         | 1 to 3,650                    |
+
+See [Create survey invite](/workflows/create-invite#limits).
+
+## Schedule trigger
+
+| Limit                                    | Value         |
+| ---------------------------------------- | ------------- |
+| Shortest interval                        | 10 minutes    |
+| Enabled Schedule workflows per workspace | 50            |
+| Firings a day for one workflow           | 144 at most   |
+
+The Webhook trigger's daily limit doesn't apply to scheduled runs. See [Schedule trigger](/workflows/schedule-trigger#limits).
 
 ## Test tools
 

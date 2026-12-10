@@ -14,6 +14,9 @@ import { compose, jsPlugins } from "./compose.mjs";
  * sets OXLINT_SONAR_PARITY=warn and fails the commit on a rule in `STAGED_LINES_RULE_IDS` only inside
  * the staged lines, as Sonar judges a PR's new code: a NEW violation fails the commit while old ones
  * stay untouched, even in the same file. Once its backlog is fixed, move it into `sonarRules`.
+ *
+ * A staged-lines rule that applies to one workspace's folders only is listed in
+ * `WORKSPACE_STAGED_LINES_RULE_IDS` instead, and that workspace's config turns it on at `stagedSeverity()`.
  */
 const DEFAULT_SEVERITY = "off";
 const SEVERITIES = new Set(["off", "warn", "error"]);
@@ -127,5 +130,17 @@ export const a11yParity = () => ({
   overrides: [{ files: TEST_FILES, rules: { "jsx-a11y/no-aria-hidden-on-focusable": "off" } }],
 });
 
+/*
+ * Staged-lines rules that one workspace turns on in its own config, at `stagedSeverity()`, because they
+ * apply to its folders only.
+ */
+const WORKSPACE_STAGED_LINES_RULE_IDS = [
+  // apps/web feature code composes the shared UI components (docs/agents/ui-components.md).
+  "formbricks/shared-ui-control",
+];
+
 /** The rules the pre-commit runner holds only the staged lines to, by id. */
-export const STAGED_LINES_RULE_IDS = Object.keys(stagedLinesRules("off"));
+export const STAGED_LINES_RULE_IDS = [
+  ...Object.keys(stagedLinesRules("off")),
+  ...WORKSPACE_STAGED_LINES_RULE_IDS,
+];
