@@ -243,6 +243,13 @@ export default defineConfig(
             rules: { "typescript/no-unsafe-return": "error" },
           },
           {
+            // A shadowed name makes a closure read a different variable than it appears to (ENG-7868).
+            // Tests still have a backlog (ENG-7869), so the shared config keeps the rule off there.
+            files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
+            excludeFiles: [...TEST_FILES, "**/playwright/**"],
+            rules: { "eslint/no-shadow": "error" },
+          },
+          {
             // `expect(mock.fn).toHaveBeenCalled()` passes a method unbound by design. typescript-eslint
             // points tests at the jest/vitest-aware variant, which oxlint does not implement.
             files: ["**/*.test.{ts,tsx}", "**/__mocks__/**", "vitestSetup.ts", "**/test-utils.ts"],
