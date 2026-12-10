@@ -300,7 +300,7 @@
     "add_new_workspace": "Új munkaterület hozzáadása",
     "add_to_team": "Hozzáadás csapathoz",
     "add_workspace": "Munkaterület hozzáadása",
-    "add_workspace_lite_license_description": "A Lite licenc minden saját üzemeltetésű példányhoz ingyenesen elérhető. A második munkaterület mellett kétfaktoros hitelesítést, levélszemét elleni védelmet és legfeljebb 1 GB méretű feltöltéseket biztosít.",
+    "add_workspace_lite_license_description": "A Lite licenc minden saját üzemeltetésű példányhoz díjmentesen igénybe vehető, és az alábbiakat is biztosítja:",
     "add_workspace_lite_license_title": "Második munkaterület hozzáadása díjmentesen",
     "ai_unavailable": {
       "enable_in_settings": "Engedélyezés a beállításokban",
@@ -360,6 +360,7 @@
     "code": "Kód",
     "collaborate": "Együttműködés",
     "column_n": "{n}. oszlop",
+    "compare_licenses": "Licencek összehasonlítása",
     "completed": "Befejezve",
     "confirm": "Megerősítés",
     "connect": "Kapcsolódás",

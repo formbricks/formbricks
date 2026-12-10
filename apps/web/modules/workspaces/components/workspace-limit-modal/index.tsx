@@ -2,6 +2,7 @@
 
 import { useTranslation } from "react-i18next";
 import { LiteLicenseTip } from "@/modules/ee/license-check/components/lite-license-tip";
+import { getOrganizationBillingPath } from "@/modules/settings/lib/routes";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/modules/ui/components/dialog";
 import { ProgressBar } from "@/modules/ui/components/progress-bar";
 import { ProBadge, UpsellAction, useUpsellViewed } from "@/modules/upsell/components/upsell-parts";
@@ -76,15 +77,15 @@ const WorkspaceLimitUpsell = ({
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       {isUpsell && <ProBadge />}
-      <DialogTitle>
+      <DialogTitle className="text-xl leading-7 font-semibold text-slate-900">
         {isUpsell
           ? t("common.unlock_more_workspaces_with_a_higher_plan")
           : t("common.all_workspaces_on_your_plan_are_used")}
       </DialogTitle>
       <WorkspaceUsageMeter workspaceLimit={workspaceLimit} />
-      <DialogDescription>{getDescription()}</DialogDescription>
+      <DialogDescription className="text-sm leading-6 text-slate-600">{getDescription()}</DialogDescription>
       {action.type !== "none" && <WorkspaceLimitOfferAction action={action} />}
     </div>
   );
@@ -106,14 +107,23 @@ export const WorkspaceLimitModal = ({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent>
+      <DialogContent width="narrow" className="p-8">
         {showLiteLicenseTip ? (
           <>
             <DialogTitle className="sr-only">{liteTitle}</DialogTitle>
             <LiteLicenseTip
               feature="workspaces"
               title={liteTitle}
-              description={t("common.add_workspace_lite_license_description")}>
+              description={t("common.add_workspace_lite_license_description")}
+              benefits={[
+                t("workspace.settings.enterprise.two_factor_authentication"),
+                t("workspace.settings.enterprise.spam_protection"),
+                t("workspace.settings.enterprise.uploads_1gb"),
+              ]}
+              secondaryLink={{
+                href: getOrganizationBillingPath(organizationId, false),
+                label: t("common.compare_licenses"),
+              }}>
               <WorkspaceUsageMeter workspaceLimit={workspaceLimit} />
             </LiteLicenseTip>
           </>

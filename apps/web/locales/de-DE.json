@@ -300,7 +300,7 @@
     "add_new_workspace": "Neuen Workspace hinzufügen",
     "add_to_team": "Zum Team hinzufügen",
     "add_workspace": "Workspace hinzufügen",
-    "add_workspace_lite_license_description": "Die Lite-Lizenz ist für jede selbst gehostete Instanz kostenlos. Neben einem zweiten Arbeitsbereich bietet sie Zwei-Faktor-Authentifizierung, Spam-Schutz und Uploads bis zu 1 GB.",
+    "add_workspace_lite_license_description": "Die Lite-Lizenz ist für jede selbst gehostete Instanz kostenlos und bietet zusätzlich:",
     "add_workspace_lite_license_title": "Kostenlos einen zweiten Arbeitsbereich hinzufügen",
     "ai_unavailable": {
       "enable_in_settings": "In den Einstellungen aktivieren",
@@ -360,6 +360,7 @@
     "code": "Code",
     "collaborate": "Zusammenarbeiten",
     "column_n": "Spalte {n}",
+    "compare_licenses": "Lizenzen vergleichen",
     "completed": "Abgeschlossen",
     "confirm": "Bestätigen",
     "connect": "Verbinden",

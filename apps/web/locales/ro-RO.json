@@ -300,7 +300,7 @@
     "add_new_workspace": "Adaugă un nou workspace",
     "add_to_team": "Adaugă la echipă",
     "add_workspace": "Adaugă workspace",
-    "add_workspace_lite_license_description": "Licența Lite este gratuită pentru fiecare instanță găzduită pe propriul server. Pe lângă un al doilea spațiu de lucru, oferă autentificare cu doi factori, protecție antispam și încărcări de până la 1 GB.",
+    "add_workspace_lite_license_description": "Licența Lite este gratuită pentru fiecare instanță găzduită pe propriul server și oferă în plus:",
     "add_workspace_lite_license_title": "Adaugă gratuit un al doilea spațiu de lucru",
     "ai_unavailable": {
       "enable_in_settings": "Activează în setări",
@@ -360,6 +360,7 @@
     "code": "Cod",
     "collaborate": "Colaborează",
     "column_n": "Coloana {n}",
+    "compare_licenses": "Compară licențele",
     "completed": "Completat",
     "confirm": "Confirmare",
     "connect": "Conectează",

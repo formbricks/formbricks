@@ -300,7 +300,7 @@
     "add_new_workspace": "Add new workspace",
     "add_to_team": "Add to team",
     "add_workspace": "Add workspace",
-    "add_workspace_lite_license_description": "The Lite license is free for every self-hosted instance. Besides a second workspace, it adds two-factor authentication, spam protection and 1 GB uploads.",
+    "add_workspace_lite_license_description": "The Lite license is free for every self-hosted instance and also adds:",
     "add_workspace_lite_license_title": "Add a second workspace for free",
     "ai_unavailable": {
       "enable_in_settings": "Enable in settings",
@@ -360,6 +360,7 @@
     "code": "Code",
     "collaborate": "Collaborate",
     "column_n": "Column {n}",
+    "compare_licenses": "Compare licenses",
     "completed": "Completed",
     "confirm": "Confirm",
     "connect": "Connect",

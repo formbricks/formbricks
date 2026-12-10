@@ -300,7 +300,7 @@
     "add_new_workspace": "Nieuwe werkruimte toevoegen",
     "add_to_team": "Voeg toe aan team",
     "add_workspace": "Werkruimte toevoegen",
-    "add_workspace_lite_license_description": "De Lite-licentie is gratis voor elke zelfgehoste instantie. Naast een tweede werkruimte krijg je tweefactorauthenticatie, spambescherming en uploads van 1 GB.",
+    "add_workspace_lite_license_description": "De Lite-licentie is gratis voor elke zelfgehoste instantie en biedt daarnaast:",
     "add_workspace_lite_license_title": "Voeg gratis een tweede werkruimte toe",
     "ai_unavailable": {
       "enable_in_settings": "Inschakelen in instellingen",
@@ -360,6 +360,7 @@
     "code": "Code",
     "collaborate": "Samenwerken",
     "column_n": "Kolom {n}",
+    "compare_licenses": "Licenties vergelijken",
     "completed": "Voltooid",
     "confirm": "Bevestigen",
     "connect": "Verbinden",

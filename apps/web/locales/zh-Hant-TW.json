@@ -300,7 +300,7 @@
     "add_new_workspace": "新增工作區",
     "add_to_team": "新增至團隊",
     "add_workspace": "新增工作區",
-    "add_workspace_lite_license_description": "每個自行架設的執行個體都能免費使用 Lite 授權。除了第二個工作區，還能享有雙因素驗證、防垃圾訊息保護，以及最大 1 GB 的檔案上傳功能。",
+    "add_workspace_lite_license_description": "每個自行架設的執行個體都能免費使用 Lite 授權，還能享有以下功能：",
     "add_workspace_lite_license_title": "免費新增第二個工作區",
     "ai_unavailable": {
       "enable_in_settings": "在設定中啟用",
@@ -360,6 +360,7 @@
     "code": "程式碼",
     "collaborate": "協作",
     "column_n": "欄 {n}",
+    "compare_licenses": "比較授權",
     "completed": "已完成",
     "confirm": "確認",
     "connect": "連線",

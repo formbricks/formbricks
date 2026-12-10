@@ -300,7 +300,7 @@
     "add_new_workspace": "添加新工作区",
     "add_to_team": "添加 到 团队",
     "add_workspace": "添加工作区",
-    "add_workspace_lite_license_description": "每个自托管实例都可免费获得 Lite 许可证。除了可添加第二个工作区，还支持双重身份验证、垃圾信息防护和 1 GB 文件上传。",
+    "add_workspace_lite_license_description": "每个自托管实例均可免费使用 Lite 许可证，并获得以下额外功能：",
     "add_workspace_lite_license_title": "免费添加第二个工作区",
     "ai_unavailable": {
       "enable_in_settings": "在设置中启用",
@@ -360,6 +360,7 @@
     "code": "代码",
     "collaborate": "协作",
     "column_n": "第 {n} 列",
+    "compare_licenses": "比较许可证",
     "completed": "完成",
     "confirm": "确认",
     "connect": "连接",

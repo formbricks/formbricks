@@ -1,10 +1,10 @@
 "use client";
 
+import { CheckIcon } from "lucide-react";
 import Link from "next/link";
 import posthog from "posthog-js";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { cn } from "@/lib/cn";
 import {
   type TLiteLicenseFeature,
   getLiteLicenseRequestUrl,
@@ -17,8 +17,12 @@ interface LiteLicenseTipProps {
   title: string;
   description: string;
   layout?: "stacked" | "inline";
-  /** Shown between the description and the button, such as how much of a limit is used. */
+  /** Shown between the title and the description, such as how much of a limit is used. */
   children?: ReactNode;
+  /** What the free key adds, as a checklist under the description. */
+  benefits?: readonly string[];
+  /** A quiet link beside the button, such as the License page to compare licenses. */
+  secondaryLink?: { readonly href: string; readonly label: string };
 }
 
 /**
@@ -31,6 +35,8 @@ export const LiteLicenseTip = ({
   description,
   layout = "stacked",
   children,
+  benefits,
+  secondaryLink,
 }: Readonly<LiteLicenseTipProps>) => {
   const { t } = useTranslation();
   const isInline = layout === "inline";
@@ -41,34 +47,64 @@ export const LiteLicenseTip = ({
     }
   };
 
+  const requestButton = (
+    <Button asChild size={isInline ? "sm" : "default"} className="w-fit shrink-0">
+      <Link
+        href={getLiteLicenseRequestUrl(feature)}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+        referrerPolicy="no-referrer"
+        onClick={handleClick}>
+        {t("common.request_lite_license")}
+      </Link>
+    </Button>
+  );
+
+  if (isInline) {
+    return (
+      <div className="flex w-full flex-col gap-4 rounded-lg border border-slate-200 bg-white p-4 sm:flex-row sm:items-center">
+        <div className="flex grow flex-col items-start gap-2">
+          <LiteBadge />
+          <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
+          <p className="text-sm text-slate-600">{description}</p>
+        </div>
+        {requestButton}
+      </div>
+    );
+  }
+
   return (
-    <div
-      className={cn(
-        "flex w-full flex-col",
-        isInline
-          ? "gap-4 rounded-lg border border-slate-200 bg-white p-4 sm:flex-row sm:items-center"
-          : "gap-4"
-      )}>
-      <div className={cn("flex flex-col items-start gap-2", isInline && "grow")}>
+    <div className="flex w-full flex-col gap-5">
+      <div className="flex flex-col items-start gap-3">
         <LiteBadge />
-        <h2 className={cn("font-semibold text-slate-900", isInline ? "text-sm" : "text-xl leading-7")}>
-          {title}
-        </h2>
-        <p className="text-sm leading-6 text-slate-600">{description}</p>
+        <h2 className="text-xl leading-7 font-semibold text-slate-900">{title}</h2>
       </div>
       {children}
-      <div className="flex flex-col items-start gap-2">
-        <Button asChild size={isInline ? "sm" : "default"} className="w-fit shrink-0">
-          <Link
-            href={getLiteLicenseRequestUrl(feature)}
-            target="_blank"
-            rel="noopener noreferrer nofollow"
-            referrerPolicy="no-referrer"
-            onClick={handleClick}>
-            {t("common.request_lite_license")}
-          </Link>
-        </Button>
-        {!isInline && <p className="text-xs text-slate-500">{t("common.lite_license_key_by_email")}</p>}
+      <div className="flex flex-col gap-3">
+        <p className="text-sm leading-6 text-slate-600">{description}</p>
+        {benefits && benefits.length > 0 && (
+          <ul className="flex flex-col gap-2">
+            {benefits.map((benefit) => (
+              <li key={benefit} className="flex items-start gap-2 text-sm text-slate-700">
+                <CheckIcon className="mt-0.5 size-4 shrink-0 text-teal-700" aria-hidden="true" />
+                {benefit}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div className="flex flex-col items-start gap-3">
+        <div className="flex flex-wrap items-center gap-5">
+          {requestButton}
+          {secondaryLink && (
+            <Link
+              href={secondaryLink.href}
+              className="text-sm font-medium text-teal-700 underline-offset-4 hover:underline">
+              {secondaryLink.label}
+            </Link>
+          )}
+        </div>
+        <p className="text-xs text-slate-500">{t("common.lite_license_key_by_email")}</p>
       </div>
     </div>
   );

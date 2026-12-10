@@ -300,7 +300,7 @@
     "add_new_workspace": "Yeni çalışma alanı ekle",
     "add_to_team": "Takıma ekle",
     "add_workspace": "Çalışma alanı ekle",
-    "add_workspace_lite_license_description": "Lite lisansı, kendi sunucunda barındırdığın her kurulum için ücretsizdir. İkinci bir çalışma alanının yanı sıra iki faktörlü kimlik doğrulama, spam koruması ve 1 GB boyutunda dosya yükleme olanağı sunar.",
+    "add_workspace_lite_license_description": "Lite lisansı, kendi sunucunda barındırdığın her kurulum için ücretsizdir ve ayrıca şunları sunar:",
     "add_workspace_lite_license_title": "Ücretsiz ikinci bir çalışma alanı ekle",
     "ai_unavailable": {
       "enable_in_settings": "Ayarlarda etkinleştir",
@@ -360,6 +360,7 @@
     "code": "Kod",
     "collaborate": "İşbirliği Yap",
     "column_n": "Sütun {n}",
+    "compare_licenses": "Lisansları karşılaştır",
     "completed": "Tamamlandı",
     "confirm": "Onayla",
     "connect": "Bağlan",

@@ -300,7 +300,7 @@
     "add_new_workspace": "Ajouter un nouvel espace de travail",
     "add_to_team": "Ajouter à l'équipe",
     "add_workspace": "Ajouter un espace de travail",
-    "add_workspace_lite_license_description": "La licence Lite est gratuite pour chaque instance auto-hébergée. En plus d’un deuxième espace de travail, elle ajoute l’authentification à deux facteurs, la protection contre le spam et l’envoi de fichiers de 1 Go.",
+    "add_workspace_lite_license_description": "La licence Lite est gratuite pour chaque instance auto-hébergée et offre aussi :",
     "add_workspace_lite_license_title": "Ajoute un deuxième espace de travail gratuitement",
     "ai_unavailable": {
       "enable_in_settings": "Activer dans les paramètres",
@@ -360,6 +360,7 @@
     "code": "Code",
     "collaborate": "Collaborer",
     "column_n": "Colonne {n}",
+    "compare_licenses": "Comparer les licences",
     "completed": "Terminé",
     "confirm": "Confirmer",
     "connect": "Connecter",

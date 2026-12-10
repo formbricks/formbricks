@@ -300,7 +300,7 @@
     "add_new_workspace": "新しいワークスペースを追加",
     "add_to_team": "チームに追加",
     "add_workspace": "ワークスペースを追加",
-    "add_workspace_lite_license_description": "Liteライセンスは、すべてのセルフホスト型インスタンスで無料で利用できます。2つ目のワークスペースに加え、二要素認証、スパム対策、1 GBのファイルアップロードが使えるようになります。",
+    "add_workspace_lite_license_description": "Liteライセンスはすべてのセルフホストインスタンスで無料で利用でき、さらに以下の機能が追加されます：",
     "add_workspace_lite_license_title": "2つ目のワークスペースを無料で追加",
     "ai_unavailable": {
       "enable_in_settings": "設定で有効にする",
@@ -360,6 +360,7 @@
     "code": "コード",
     "collaborate": "共同作業",
     "column_n": "列 {n}",
+    "compare_licenses": "ライセンスを比較",
     "completed": "完了",
     "confirm": "確認",
     "connect": "接続",

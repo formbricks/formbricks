@@ -300,7 +300,7 @@
     "add_new_workspace": "Lägg till ny arbetsyta",
     "add_to_team": "Lägg till i team",
     "add_workspace": "Lägg till arbetsyta",
-    "add_workspace_lite_license_description": "Lite-licensen är gratis för varje instans som körs på egen server. Förutom en andra arbetsyta får du tvåfaktorsautentisering, spamskydd och uppladdningar på upp till 1 GB.",
+    "add_workspace_lite_license_description": "Lite-licensen är gratis för alla instanser i egen drift och ger även tillgång till:",
     "add_workspace_lite_license_title": "Lägg till en andra arbetsyta gratis",
     "ai_unavailable": {
       "enable_in_settings": "Aktivera i inställningar",
@@ -360,6 +360,7 @@
     "code": "Kod",
     "collaborate": "Samarbeta",
     "column_n": "Kolumn {n}",
+    "compare_licenses": "Jämför licenser",
     "completed": "Slutförd",
     "confirm": "Bekräfta",
     "connect": "Anslut",

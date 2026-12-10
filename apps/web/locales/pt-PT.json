@@ -300,7 +300,7 @@
     "add_new_workspace": "Adicionar novo espaço de trabalho",
     "add_to_team": "Adicionar à equipa",
     "add_workspace": "Adicionar espaço de trabalho",
-    "add_workspace_lite_license_description": "A licença Lite é gratuita para todas as instâncias com alojamento próprio. Além de um segundo espaço de trabalho, inclui autenticação de dois fatores, proteção contra spam e carregamentos de 1 GB.",
+    "add_workspace_lite_license_description": "A licença Lite é gratuita para todas as instâncias com alojamento próprio e também inclui:",
     "add_workspace_lite_license_title": "Adiciona um segundo espaço de trabalho gratuitamente",
     "ai_unavailable": {
       "enable_in_settings": "Ativar nas definições",
@@ -360,6 +360,7 @@
     "code": "Código",
     "collaborate": "Colaborar",
     "column_n": "Coluna {n}",
+    "compare_licenses": "Comparar licenças",
     "completed": "Concluído",
     "confirm": "Confirmar",
     "connect": "Conectar",

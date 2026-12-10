@@ -257,7 +257,7 @@ checksums:
     common/add_new_workspace: 6571cc8952d3c9a017c51cb842965d57
     common/add_to_team: 81ea05d21e72679f58a5bc77f6077ba1
     common/add_workspace: 17b0856283b433b848ce9bf4c03c6ae5
-    common/add_workspace_lite_license_description: d6603a824d877eb43ba4be1b5a2d7d77
+    common/add_workspace_lite_license_description: bace56b8eaf732d8e038d42570b31796
     common/add_workspace_lite_license_title: dcd0b2962f246a9dadffe52507e3e70f
     common/ai_unavailable/enable_in_settings: f994107b44e64d8202446acb723740ac
     common/ai_unavailable/instance_not_configured: 6deeb8aeaff3982d07e1d5a045e06d2d
@@ -315,6 +315,7 @@ checksums:
     common/code: 343bc5386149b97cece2b093c39034b2
     common/collaborate: a78e3928c6d5067094f72891c01f0064
     common/column_n: b98315f0e504fad7e784d77f153a7d9d
+    common/compare_licenses: 025cd88ffaa28e52ed91091a2ff72fc7
     common/completed: 0e4bbce9985f25eb673d9a054c8d5334
     common/confirm: 90930b51154032f119fa75c1bd422d8b
     common/connect: 8778ee245078a8be4a2ce855c8c56edc
