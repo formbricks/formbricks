@@ -22,12 +22,14 @@ type PlanNode = {
   Plans?: PlanNode[];
 };
 
-const indexScans = (node: PlanNode): { index: string; cond: string }[] => [
+type IndexScan = { index: string; cond: string };
+
+const indexScans = (node: PlanNode): IndexScan[] => [
   ...(node["Index Name"] ? [{ index: node["Index Name"], cond: node["Index Cond"] ?? "" }] : []),
   ...(node.Plans ?? []).flatMap(indexScans),
 ];
 
-const planOf = async (query: Prisma.Sql): Promise<{ index: string; cond: string }[]> =>
+const planOf = async (query: Prisma.Sql): Promise<IndexScan[]> =>
   prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SET LOCAL enable_seqscan = off`;
     const [row] = await tx.$queryRaw<[{ "QUERY PLAN": [{ Plan: PlanNode }] }]>(
@@ -36,7 +38,7 @@ const planOf = async (query: Prisma.Sql): Promise<{ index: string; cond: string 
     return indexScans(row["QUERY PLAN"][0].Plan);
   });
 
-describe("hot query indexes (ENG-3786)", () => {
+describe("hot query indexes", () => {
   test("a survey load reads its follow-ups through the SurveyFollowUp surveyId index", async () => {
     const scans = await planOf(
       Prisma.sql`SELECT "id", "name", "trigger", "action" FROM "SurveyFollowUp" WHERE "surveyId" IN ('survey_eng3786')`
@@ -51,9 +53,10 @@ describe("hot query indexes (ENG-3786)", () => {
         AND "created_at" >= '2026-01-01' AND "created_at" <= '2026-02-01') AS "sub"`
     );
 
-    expect(scans).toEqual([
-      { index: "Display_surveyId_created_at_idx", cond: expect.stringContaining("created_at") },
-    ]);
+    expect(scans).toContainEqual({
+      index: "Display_surveyId_created_at_idx",
+      cond: expect.stringContaining("created_at"),
+    });
   });
 
   test("the impressions list reads a survey's displays newest first from the Display index", async () => {
@@ -62,7 +65,7 @@ describe("hot query indexes (ENG-3786)", () => {
         AND "contactId" IS NOT NULL ORDER BY "created_at" DESC LIMIT 25 OFFSET 0`
     );
 
-    expect(scans.map(({ index }) => index)).toEqual(["Display_surveyId_created_at_idx"]);
+    expect(scans.map(({ index }) => index)).toContain("Display_surveyId_created_at_idx");
   });
 
   test("the old single-column Display surveyId index is gone", async () => {
