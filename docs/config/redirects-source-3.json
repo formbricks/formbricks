@@ -1,0 +1,306 @@
+[
+  {
+    "destination": "/docs/platform/features/integrations/activepieces",
+    "source": "/docs/xm-and-surveys/core-features/integrations/activepieces"
+  },
+  {
+    "destination": "/docs/platform/features/integrations/activepieces",
+    "source": "/docs/developer-docs/integrations/activepieces"
+  },
+  {
+    "destination": "/docs/platform/features/integrations/airtable",
+    "source": "/docs/xm-and-surveys/core-features/integrations/airtable"
+  },
+  {
+    "destination": "/docs/platform/features/integrations/airtable",
+    "source": "/docs/developer-docs/integrations/airtable"
+  },
+  {
+    "destination": "/docs/platform/features/integrations/google-sheets",
+    "source": "/docs/xm-and-surveys/core-features/integrations/google-sheets"
+  },
+  {
+    "destination": "/docs/platform/features/integrations/google-sheets",
+    "source": "/docs/developer-docs/integrations/google-sheets"
+  },
+  {
+    "destination": "/docs/platform/features/integrations/hubspot",
+    "source": "/docs/xm-and-surveys/core-features/integrations/hubspot"
+  },
+  {
+    "destination": "/docs/platform/features/integrations/make",
+    "source": "/docs/xm-and-surveys/core-features/integrations/make"
+  },
+  {
+    "destination": "/docs/platform/features/integrations/make",
+    "source": "/docs/developer-docs/integrations/make"
+  },
+  {
+    "destination": "/docs/platform/features/integrations/n8n",
+    "source": "/docs/xm-and-surveys/core-features/integrations/n8n"
+  },
+  {
+    "destination": "/docs/platform/features/integrations/n8n",
+    "source": "/docs/developer-docs/integrations/n8n"
+  },
+  {
+    "destination": "/docs/platform/features/integrations/notion",
+    "source": "/docs/xm-and-surveys/core-features/integrations/notion"
+  },
+  {
+    "destination": "/docs/platform/features/integrations/notion",
+    "source": "/docs/developer-docs/integrations/notion"
+  },
+  {
+    "destination": "/docs/platform/features/integrations/slack",
+    "source": "/docs/xm-and-surveys/core-features/integrations/slack"
+  },
+  {
+    "destination": "/docs/platform/features/integrations/slack",
+    "source": "/docs/developer-docs/integrations/slack"
+  },
+  {
+    "destination": "/docs/platform/features/integrations/wordpress",
+    "source": "/docs/xm-and-surveys/core-features/integrations/wordpress"
+  },
+  {
+    "destination": "/docs/platform/features/integrations/wordpress",
+    "source": "/docs/developer-docs/integrations/wordpress"
+  },
+  {
+    "destination": "/docs/platform/features/integrations/zapier",
+    "source": "/docs/xm-and-surveys/core-features/integrations/zapier"
+  },
+  {
+    "destination": "/docs/platform/features/integrations/zapier",
+    "source": "/docs/developer-docs/integrations/zapier"
+  },
+  {
+    "destination": "/docs/platform/features/integrations/webhooks",
+    "source": "/docs/xm-and-surveys/core-features/integrations/webhooks"
+  },
+  {
+    "destination": "/docs/platform/features/integrations/webhooks",
+    "source": "/docs/developer-docs/webhooks"
+  },
+  {
+    "destination": "/docs/platform/features/user-management",
+    "source": "/docs/xm-and-surveys/core-features/user-management"
+  },
+  {
+    "destination": "/docs/platform/features/user-management",
+    "source": "/docs/core-features/global/access-roles"
+  },
+  {
+    "destination": "/docs/platform/features/user-management/organizations-and-roles",
+    "source": "/docs/xm-and-surveys/core-features/user-management/organizations-and-roles"
+  },
+  {
+    "destination": "/docs/platform/features/user-management/teams-and-roles",
+    "source": "/docs/xm-and-surveys/core-features/user-management/teams-and-roles"
+  },
+  {
+    "destination": "/docs/platform/features/user-management/invite-members",
+    "source": "/docs/xm-and-surveys/core-features/user-management/invite-members"
+  },
+  {
+    "destination": "/docs/platform/features/user-management/two-factor-auth",
+    "source": "/docs/xm-and-surveys/core-features/user-management/two-factor-auth"
+  },
+  {
+    "destination": "/docs/platform/features/styling-theme",
+    "source": "/docs/xm-and-surveys/core-features/styling-theme"
+  },
+  {
+    "destination": "/docs/platform/features/styling-theme",
+    "source": "/docs/core-features/global/styling-theme"
+  },
+  {
+    "destination": "/docs/platform/features/email-customization",
+    "source": "/docs/xm-and-surveys/core-features/email-customization"
+  },
+  {
+    "destination": "/docs/platform/features/email-customization",
+    "source": "/docs/core-features/global/email-customization"
+  },
+  {
+    "destination": "/docs/self-hosting/configuration/job-runner",
+    "source": "/docs/self-hosting/configuration/workflow-runner"
+  },
+  {
+    "destination": "/docs/self-hosting/setup/one-click",
+    "source": "/docs/self-hosting/one-click"
+  },
+  {
+    "destination": "/docs/self-hosting/configuration/custom-ssl",
+    "source": "/docs/self-hosting/custom-ssl"
+  },
+  {
+    "destination": "/docs/self-hosting/setup/docker",
+    "source": "/docs/self-hosting/docker"
+  },
+  {
+    "destination": "/docs/self-hosting/setup/cluster-setup",
+    "source": "/docs/self-hosting/cluster-setup"
+  },
+  {
+    "destination": "/docs/self-hosting/advanced/migration",
+    "source": "/docs/self-hosting/migration-guide"
+  },
+  {
+    "destination": "/docs/self-hosting/overview",
+    "source": "/docs/self-hosting/integrations"
+  },
+  {
+    "destination": "/docs/self-hosting/advanced/license",
+    "source": "/docs/self-hosting/license"
+  },
+  {
+    "destination": "/docs/self-hosting/configuration/rate-limiting",
+    "source": "/docs/self-hosting/rate-limiting"
+  },
+  {
+    "destination": "/docs/self-hosting/configuration/rate-limiting",
+    "source": "/docs/self-hosting/advanced/rate-limiting"
+  },
+  {
+    "destination": "/docs/self-hosting/configuration/authzed-operations",
+    "source": "/docs/self-hosting/advanced/authzed-operations"
+  },
+  {
+    "destination": "/docs/self-hosting/setup/cluster-setup",
+    "source": "/docs/self-hosting/kubernetes"
+  },
+  {
+    "destination": "/docs/development/overview",
+    "source": "/docs/developer-docs/overview"
+  },
+  {
+    "destination": "/docs/api-reference/rest-api",
+    "source": "/docs/developer-docs/rest-api"
+  },
+  {
+    "destination": "/docs/development/overview",
+    "source": "/docs/developer-docs/contributing/get-started"
+  },
+  {
+    "destination": "/docs/api-reference",
+    "source": "/docs/api-docs"
+  },
+  {
+    "destination": "/docs/development/overview",
+    "source": "/docs/developer-docs/contributing/troubleshooting"
+  },
+  {
+    "destination": "/docs/platform/features/integrations/n8n",
+    "source": "/docs/self-hosting/configuration/integrations/n8n"
+  },
+  {
+    "destination": "/platform/features/integrations/n8n",
+    "source": "/self-hosting/configuration/integrations/n8n"
+  },
+  {
+    "destination": "/docs/platform/features/integrations/zapier",
+    "source": "/docs/self-hosting/configuration/integrations/zapier"
+  },
+  {
+    "destination": "/platform/features/integrations/zapier",
+    "source": "/self-hosting/configuration/integrations/zapier"
+  },
+  {
+    "destination": "/docs/platform/features/integrations/activepieces",
+    "source": "/docs/self-hosting/configuration/integrations/activepieces"
+  },
+  {
+    "destination": "/platform/features/integrations/activepieces",
+    "source": "/self-hosting/configuration/integrations/activepieces"
+  },
+  {
+    "destination": "/docs/platform/features/styling-theme",
+    "source": "/docs/self-hosting/advanced/enterprise-features/hide-powered-by-formbricks"
+  },
+  {
+    "destination": "/platform/features/styling-theme",
+    "source": "/self-hosting/advanced/enterprise-features/hide-powered-by-formbricks"
+  },
+  {
+    "destination": "/docs/platform/features/email-customization",
+    "source": "/docs/self-hosting/advanced/enterprise-features/whitelabel-email-follow-ups"
+  },
+  {
+    "destination": "/platform/features/email-customization",
+    "source": "/self-hosting/advanced/enterprise-features/whitelabel-email-follow-ups"
+  },
+  {
+    "destination": "/docs/platform/features/user-management",
+    "source": "/docs/self-hosting/advanced/enterprise-features/team-access"
+  },
+  {
+    "destination": "/platform/features/user-management",
+    "source": "/self-hosting/advanced/enterprise-features/team-access"
+  },
+  {
+    "destination": "/docs/platform/features/contacts",
+    "source": "/docs/self-hosting/advanced/enterprise-features/contact-management-segments"
+  },
+  {
+    "destination": "/platform/features/contacts",
+    "source": "/self-hosting/advanced/enterprise-features/contact-management-segments"
+  },
+  {
+    "destination": "/docs/self-hosting/configuration/auth-sso/open-id-connect",
+    "source": "/docs/self-hosting/advanced/enterprise-features/oidc-sso"
+  },
+  {
+    "destination": "/self-hosting/configuration/auth-sso/open-id-connect",
+    "source": "/self-hosting/advanced/enterprise-features/oidc-sso"
+  },
+  {
+    "destination": "/docs/self-hosting/configuration/auth-sso/saml-sso",
+    "source": "/docs/self-hosting/advanced/enterprise-features/saml-sso"
+  },
+  {
+    "destination": "/self-hosting/configuration/auth-sso/saml-sso",
+    "source": "/self-hosting/advanced/enterprise-features/saml-sso"
+  },
+  {
+    "destination": "/docs/unify-feedback/overview",
+    "source": "/docs/self-hosting/advanced/enterprise-features/unify-feedback"
+  },
+  {
+    "destination": "/unify-feedback/overview",
+    "source": "/self-hosting/advanced/enterprise-features/unify-feedback"
+  },
+  {
+    "destination": "/docs/unify-feedback/dashboards-charts",
+    "source": "/docs/self-hosting/advanced/enterprise-features/dashboards"
+  },
+  {
+    "destination": "/unify-feedback/dashboards-charts",
+    "source": "/self-hosting/advanced/enterprise-features/dashboards"
+  },
+  {
+    "destination": "/docs/self-hosting/configuration/ai-features",
+    "source": "/docs/self-hosting/advanced/enterprise-features/ai-features"
+  },
+  {
+    "destination": "/self-hosting/configuration/ai-features",
+    "source": "/self-hosting/advanced/enterprise-features/ai-features"
+  },
+  {
+    "destination": "/docs/workflows/overview",
+    "source": "/docs/self-hosting/advanced/enterprise-features/workflows"
+  },
+  {
+    "destination": "/workflows/overview",
+    "source": "/self-hosting/advanced/enterprise-features/workflows"
+  },
+  {
+    "destination": "/surveys/creatives/overview",
+    "source": "/self-hosting/advanced/enterprise-features/creatives"
+  },
+  {
+    "destination": "/docs/surveys/creatives/overview",
+    "source": "/docs/self-hosting/advanced/enterprise-features/creatives"
+  }
+]

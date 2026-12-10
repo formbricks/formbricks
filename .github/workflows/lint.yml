@@ -77,6 +77,9 @@ jobs:
       - name: Check formatting
         run: pnpm format:check
 
+      - name: Check generated documentation redirects
+        run: node scripts/docs/generate-redirects.mjs --check
+
       - name: Lint changed database migrations
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || '' }}

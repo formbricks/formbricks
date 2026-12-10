@@ -1,0 +1,173 @@
+{
+  "groups": [
+    {
+      "group": "Overview",
+      "pages": ["self-hosting/overview", "self-hosting/deployment-components"]
+    },
+    {
+      "group": "Install",
+      "pages": ["self-hosting/setup/kubernetes", "self-hosting/setup/one-click", "self-hosting/setup/docker"]
+    },
+    {
+      "group": "Upgrade",
+      "pages": [
+        "self-hosting/advanced/upgrade",
+        "self-hosting/upgrade/paths",
+        {
+          "group": "Runbooks",
+          "pages": [
+            "self-hosting/upgrade/kubernetes",
+            "self-hosting/upgrade/docker",
+            "self-hosting/upgrade/one-click",
+            "self-hosting/upgrade/legacy"
+          ]
+        },
+        {
+          "group": "Upgrade by version",
+          "pages": [
+            "self-hosting/advanced/migration",
+            {
+              "group": "6.x",
+              "pages": [
+                "self-hosting/upgrade/versions/6.0",
+                "self-hosting/upgrade/versions/6.1",
+                "self-hosting/upgrade/versions/6.1-runtime",
+                "self-hosting/upgrade/versions/6.1-single-use-links",
+                "self-hosting/upgrade/versions/6.1-visibility",
+                "self-hosting/upgrade/versions/6.2",
+                "self-hosting/upgrade/versions/dashboard-viewer",
+                "self-hosting/upgrade/versions/charts-dashboards",
+                "self-hosting/upgrade/versions/question-codes",
+                "self-hosting/upgrade/versions/attachment-exports",
+                "self-hosting/upgrade/versions/valkey-9",
+                "self-hosting/upgrade/versions/cube-memory",
+                "self-hosting/upgrade/versions/helm-bundled-database",
+                "self-hosting/upgrade/versions/6.3-security-hardening",
+                "self-hosting/upgrade/versions/6.3-workflows"
+              ]
+            },
+            {
+              "group": "5.x",
+              "pages": [
+                "self-hosting/upgrade/versions/5.0",
+                "self-hosting/upgrade/versions/5.1",
+                "self-hosting/upgrade/versions/5.2",
+                "self-hosting/upgrade/versions/5.3",
+                "self-hosting/upgrade/versions/5.4",
+                "self-hosting/upgrade/versions/5.4-database",
+                "self-hosting/upgrade/versions/5.4-authentication",
+                "self-hosting/upgrade/versions/5.4-api-permissions",
+                "self-hosting/upgrade/versions/5.4-runtime"
+              ]
+            },
+            {
+              "group": "4.x",
+              "pages": [
+                "self-hosting/upgrade/versions/4.x",
+                "self-hosting/upgrade/versions/4.0",
+                "self-hosting/upgrade/versions/4.7"
+              ]
+            },
+            {
+              "group": "Patch releases",
+              "pages": [
+                "self-hosting/upgrade/versions/2026-10-27-patches",
+                "self-hosting/upgrade/versions/2026-10-security-patches",
+                "self-hosting/upgrade/versions/cube"
+              ]
+            },
+            {
+              "group": "Upcoming changes",
+              "pages": [
+                "self-hosting/upgrade/versions/session-cookie-writes",
+                "self-hosting/upgrade/versions/mcp-access",
+                "self-hosting/upgrade/versions/contact-directories",
+                "self-hosting/upgrade/versions/dashboard-access-control",
+                "self-hosting/upgrade/versions/brand-kits"
+              ]
+            }
+          ]
+        },
+        {
+          "group": "Reference",
+          "pages": [
+            "self-hosting/upgrade/configuration",
+            "self-hosting/upgrade/prepare",
+            "self-hosting/upgrade/rehearse",
+            "self-hosting/upgrade/one-click-details",
+            "self-hosting/upgrade/troubleshooting"
+          ]
+        }
+      ]
+    },
+    {
+      "group": "Configure",
+      "pages": [
+        "self-hosting/configuration",
+        "self-hosting/configuration/custom-ssl",
+        "self-hosting/configuration/environment-variables",
+        "self-hosting/configuration/smtp",
+        "self-hosting/configuration/file-uploads",
+        "self-hosting/configuration/domain-configuration",
+        "self-hosting/configuration/cdn",
+        "self-hosting/configuration/custom-subpath",
+        "self-hosting/configuration/ai-features",
+        "self-hosting/configuration/ai-timeouts",
+        "self-hosting/configuration/rate-limiting",
+        "self-hosting/configuration/envoy",
+        {
+          "group": "Auth & SSO",
+          "icon": "lock",
+          "pages": [
+            "self-hosting/auth-behavior",
+            "self-hosting/configuration/auth-sso/open-id-connect",
+            "self-hosting/configuration/auth-sso/keycloak-oidc",
+            "self-hosting/configuration/auth-sso/okta-oidc",
+            "self-hosting/configuration/auth-sso/azure-ad-oauth",
+            "self-hosting/configuration/auth-sso/google-oauth",
+            "self-hosting/configuration/auth-sso/saml-sso",
+            "self-hosting/configuration/auth-sso/setup-saml-with-identity-providers"
+          ]
+        },
+        {
+          "group": "Integrations",
+          "icon": "bridge",
+          "pages": [
+            "self-hosting/configuration/integrations",
+            "self-hosting/configuration/integrations/airtable",
+            "self-hosting/configuration/integrations/google-sheets",
+            "self-hosting/configuration/integrations/notion",
+            "self-hosting/configuration/integrations/slack"
+          ]
+        },
+        "self-hosting/configuration/ai-deployment",
+        "self-hosting/configuration/docker-storage",
+        "self-hosting/configuration/spicedb-external-postgres"
+      ]
+    },
+    {
+      "group": "Operate",
+      "pages": [
+        "self-hosting/operate/components",
+        "self-hosting/setup/deployment-check",
+        "self-hosting/setup/cluster-setup",
+        "self-hosting/setup/monitoring",
+        "self-hosting/configuration/job-runner",
+        "self-hosting/configuration/authzed-operations",
+        "self-hosting/operate/backup-restore",
+        "self-hosting/advanced/migrating-surveys",
+        "self-hosting/advanced/migrating-survey-responses"
+      ]
+    },
+    {
+      "group": "Licensing and support",
+      "pages": [
+        "self-hosting/advanced/license",
+        "self-hosting/advanced/license-activation",
+        "self-hosting/advanced/enterprise-features/audit-logging",
+        "self-hosting/advanced/release-maintenance-policy"
+      ]
+    }
+  ],
+  "tab": "Self Hosting"
+}
