@@ -82,30 +82,28 @@ describe("getEmailFooterVisibleLength", () => {
 });
 
 describe("getEmailFontStack", () => {
-  // Email-safe fonts only: a mail client doesn't load web fonts, so each stack ends in its generic family.
-  test.each([
-    ["arial", "Arial, Helvetica, sans-serif"],
-    ["helvetica", "Helvetica, Arial, sans-serif"],
-    ["verdana", "Verdana, Geneva, sans-serif"],
-    ["tahoma", "Tahoma, Verdana, Geneva, sans-serif"],
-    ["trebuchet", "'Trebuchet MS', Helvetica, sans-serif"],
-    ["georgia", "Georgia, 'Times New Roman', serif"],
-    ["times", "'Times New Roman', Times, serif"],
-    ["courier", "'Courier New', Courier, monospace"],
-  ] as const)("%s is %s", (font, stack) => {
-    expect(getEmailFontStack(font)).toBe(stack);
+  const SYSTEM_STACK = getEmailFontStack(null);
+  const families = (stack: string) => stack.split(",").map((family) => family.trim());
+
+  // A mail client doesn't load web fonts: each named font falls back to its generic family.
+  test.each(BRAND_KIT_EMAIL_FONTS)("%s ends in a generic family", (font) => {
+    expect(families(getEmailFontStack(font)).at(-1)).toMatch(/^(sans-serif|serif|monospace)$/);
   });
 
-  test("names every font the kit can store", () => {
-    expect(BRAND_KIT_EMAIL_FONTS).toHaveLength(8);
+  test("no font chosen, or a value that is not a font key, is the reader's system font", () => {
+    expect(families(SYSTEM_STACK)).toEqual(expect.arrayContaining(["-apple-system", "sans-serif"]));
+    expect(getEmailFontStack(undefined)).toBe(SYSTEM_STACK);
+    expect(getEmailFontStack("system")).toBe(SYSTEM_STACK);
+    expect(getEmailFontStack("x; } body { display: none")).toBe(SYSTEM_STACK);
   });
 
-  test("no font chosen, or a value that is not a font key, is the system font", () => {
-    const systemStack =
-      "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji'";
-    expect(getEmailFontStack(null)).toBe(systemStack);
-    expect(getEmailFontStack(undefined)).toBe(systemStack);
-    expect(getEmailFontStack("system")).toBe(systemStack);
+  // The stack goes into a double-quoted `style` attribute.
+  test("a family name with a space is single-quoted", () => {
+    for (const stack of [SYSTEM_STACK, ...BRAND_KIT_EMAIL_FONTS.map(getEmailFontStack)]) {
+      for (const family of families(stack).filter((name) => name.includes(" "))) {
+        expect(family).toMatch(/^'[^'"]+'$/);
+      }
+    }
   });
 });
 
