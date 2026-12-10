@@ -3384,7 +3384,7 @@
       "font_workspace_description": "Appenkäter och kreativ använder typsnittet på den webbplats där de visas (Sidans typsnitt), eller enkätens typsnitt. Länkenkäter använder alltid enkätens typsnitt. Inget typsnitt laddas från en annan webbplats.",
       "formbricks_branding": "Formbricks-varumärke",
       "formbricks_branding_hidden": "Formbricks-varumärket är dolt.",
-      "formbricks_branding_settings_description": "Gäller enkäter och mejl till svarande i alla arbetsytor i den här organisationen. Vi uppskattar ditt stöd, men förstår om du stänger av det.",
+      "formbricks_branding_settings_description": "Gäller för enkäter och mejl till respondenter i alla arbetsytor i den här organisationen.",
       "formbricks_branding_shown": "Formbricks-varumärket visas.",
       "generate_theme_btn": "Generera",
       "generate_theme_confirmation": "Vill du generera ett matchande färgtema baserat på din varumärkesfärg? Detta kommer att skriva över dina nuvarande färginställningar.",

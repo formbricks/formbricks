@@ -3384,7 +3384,7 @@
       "font_workspace_description": "Chestionarele din aplicație și materialele creative folosesc fontul site-ului pe care apar (Fontul paginii) sau fontul chestionarului. Chestionarele prin link folosesc întotdeauna fontul chestionarului. Niciun font nu este încărcat de pe alt site.",
       "formbricks_branding": "Branding Formbricks",
       "formbricks_branding_hidden": "Brandingul Formbricks este ascuns.",
-      "formbricks_branding_settings_description": "Se aplică sondajelor și e-mailurilor trimise respondenților din toate spațiile de lucru ale acestei organizații. Ne bucurăm de sprijinul tău, dar înțelegem dacă dezactivezi această opțiune.",
+      "formbricks_branding_settings_description": "Se aplică sondajelor și e-mailurilor trimise respondenților din fiecare spațiu de lucru al acestei organizații.",
       "formbricks_branding_shown": "Brandingul Formbricks este afișat.",
       "generate_theme_btn": "Generează",
       "generate_theme_confirmation": "Vrei să generezi o temă de culori potrivită pe baza culorii brandului tău? Aceasta va suprascrie setările actuale de culoare.",

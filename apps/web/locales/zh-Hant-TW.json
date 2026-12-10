@@ -3384,7 +3384,7 @@
       "font_workspace_description": "應用程式內問卷和創意素材會使用其所顯示網站的字型(頁面字型),或使用問卷字型。連結問卷一律使用問卷字型。系統不會從其他網站載入任何字型。",
       "formbricks_branding": "Formbricks 品牌標示",
       "formbricks_branding_hidden": "Formbricks 品牌標示已隱藏。",
-      "formbricks_branding_settings_description": "套用至此組織中所有工作區的問卷及寄給填答者的電子郵件。感謝你的支持，但如果你選擇關閉，我們也能理解。",
+      "formbricks_branding_settings_description": "適用於此組織中所有工作區的問卷與寄給受訪者的電子郵件。",
       "formbricks_branding_shown": "Formbricks 品牌標示已顯示。",
       "generate_theme_btn": "產生",
       "generate_theme_confirmation": "你想根據品牌色產生一組相符的主題色嗎？這將會覆蓋你目前的顏色設定。",

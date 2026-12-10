@@ -3384,7 +3384,7 @@
       "font_workspace_description": "In-App-Umfragen und Creatives verwenden die Schriftart der Website, auf der sie angezeigt werden (Seitenschriftart), oder die Umfrageschriftart. Link-Umfragen verwenden immer die Umfrageschriftart. Es wird keine Schriftart von einer anderen Website geladen.",
       "formbricks_branding": "Formbricks-Branding",
       "formbricks_branding_hidden": "Formbricks-Branding ist ausgeblendet.",
-      "formbricks_branding_settings_description": "Gilt für die Umfragen und E-Mails an Befragte in allen Arbeitsbereichen dieser Organisation. Wir freuen uns über deine Unterstützung, verstehen aber auch, wenn du das Branding deaktivierst.",
+      "formbricks_branding_settings_description": "Gilt für die Umfragen und E-Mails an Teilnehmende in allen Workspaces dieser Organisation.",
       "formbricks_branding_shown": "Formbricks-Branding wird angezeigt.",
       "generate_theme_btn": "Generieren",
       "generate_theme_confirmation": "Möchtest du ein passendes Farbschema basierend auf deiner Markenfarbe generieren? Dies überschreibt deine aktuellen Farbeinstellungen.",

@@ -3384,7 +3384,7 @@
       "font_workspace_description": "App surveys and creatives use the font of the website they show on (Page font), or the survey font. Link surveys always use the survey font. No font is loaded from another site.",
       "formbricks_branding": "Formbricks Branding",
       "formbricks_branding_hidden": "Formbricks branding is hidden.",
-      "formbricks_branding_settings_description": "Applies to the surveys and respondent emails of every workspace in this organization. We love your support but understand if you toggle it off.",
+      "formbricks_branding_settings_description": "Applies to the surveys and respondent emails of every workspace in this organization.",
       "formbricks_branding_shown": "Formbricks branding is shown.",
       "generate_theme_btn": "Generate",
       "generate_theme_confirmation": "Would you like to generate a matching color theme based on your brand color? This will overwrite your current color settings.",

@@ -3384,7 +3384,7 @@
       "font_workspace_description": "アプリ内アンケートとクリエイティブは、表示先ウェブサイトのフォント(ページのフォント)またはアンケートのフォントを使用します。リンクアンケートでは常にアンケートのフォントが使われます。他のサイトからフォントが読み込まれることはありません。",
       "formbricks_branding": "Formbricksブランディング",
       "formbricks_branding_hidden": "Formbricksブランディングは非表示です。",
-      "formbricks_branding_settings_description": "この組織内のすべてのワークスペースのアンケートと回答者向けメールに適用されます。ブランド表示で応援していただけるとうれしいですが、オフにしていただいても大丈夫です。",
+      "formbricks_branding_settings_description": "この組織内のすべてのワークスペースのアンケートと回答者向けメールに適用されます。",
       "formbricks_branding_shown": "Formbricksブランディングは表示されています。",
       "generate_theme_btn": "生成",
       "generate_theme_confirmation": "ブランドカラーに基づいて、マッチするカラーテーマを生成しますか？現在のカラー設定は上書きされます。",

@@ -3384,7 +3384,7 @@
       "font_workspace_description": "Les sondages d'application et les créations utilisent la police du site web sur lequel ils s'affichent (Police de la page) ou la police du sondage. Les sondages par lien utilisent toujours la police du sondage. Aucune police n'est chargée depuis un autre site.",
       "formbricks_branding": "Logo Formbricks",
       "formbricks_branding_hidden": "Le logo Formbricks est masqué.",
-      "formbricks_branding_settings_description": "S’applique aux enquêtes et aux e-mails destinés aux répondants de tous les espaces de travail de cette organisation. Ton soutien nous fait plaisir, mais nous comprenons si tu désactives cette option.",
+      "formbricks_branding_settings_description": "S’applique aux enquêtes et aux e-mails envoyés aux répondants de tous les espaces de travail de cette organisation.",
       "formbricks_branding_shown": "Le logo Formbricks est affiché.",
       "generate_theme_btn": "Générer",
       "generate_theme_confirmation": "Souhaitez-vous générer un thème de couleurs assorti basé sur votre couleur de marque ? Cela écrasera vos paramètres de couleur actuels.",

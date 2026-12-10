@@ -3384,7 +3384,7 @@
       "font_workspace_description": "Uygulama anketleri ve kreatifler, gösterildikleri web sitesinin yazı tipini (Sayfa yazı tipi) veya anket yazı tipini kullanır. Bağlantı anketleri her zaman anket yazı tipini kullanır. Başka bir siteden yazı tipi yüklenmez.",
       "formbricks_branding": "Formbricks Markalaması",
       "formbricks_branding_hidden": "Formbricks markalaması gizli.",
-      "formbricks_branding_settings_description": "Bu kuruluştaki tüm çalışma alanlarının anketleri ve katılımcı e-postaları için geçerlidir. Desteğin bizi mutlu ediyor ama bu seçeneği kapatmak istersen de anlayışla karşılarız.",
+      "formbricks_branding_settings_description": "Bu kuruluştaki tüm çalışma alanlarının anketleri ve katılımcılara gönderilen e-postaları için geçerlidir.",
       "formbricks_branding_shown": "Formbricks markalaması gösteriliyor.",
       "generate_theme_btn": "Oluştur",
       "generate_theme_confirmation": "Marka rengine uygun bir renk teması oluşturmak ister misin? Bu işlem mevcut renk ayarlarının üzerine yazacak.",
