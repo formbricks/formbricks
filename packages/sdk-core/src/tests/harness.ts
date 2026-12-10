@@ -222,17 +222,19 @@ export const createHarness = async ({
     },
     serveTargeting: ({ surveys, ...options }) => {
       const list = makeTargetingList({ surveys, ...options });
-      routes.push({
-        matches: isTargetingRequest,
-        reply: () => ({ status: 200, body: environmentBody(list) }),
-      });
-      routes.push({
-        matches: isSurveyRequest(),
-        reply: (request) => {
-          const survey = surveys.find(({ id }) => pathOf(request.url).endsWith(`/surveys/${id}`));
-          return survey ? { status: 200, body: surveyBody(survey) } : NOT_FOUND;
+      routes.push(
+        {
+          matches: isTargetingRequest,
+          reply: () => ({ status: 200, body: environmentBody(list) }),
         },
-      });
+        {
+          matches: isSurveyRequest(),
+          reply: (request) => {
+            const survey = surveys.find(({ id }) => pathOf(request.url).endsWith(`/surveys/${id}`));
+            return survey ? { status: 200, body: surveyBody(survey) } : NOT_FOUND;
+          },
+        }
+      );
     },
     respond: answer,
     requests: (match = () => true) => messages("http.request").filter(match),

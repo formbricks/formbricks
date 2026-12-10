@@ -103,7 +103,7 @@ export const makeWorkspaceState = (
 export type TWorkspaceState = ReturnType<typeof makeWorkspaceState>;
 
 /** The fields of a survey the Targeting list keeps (ADR 0096): what SDK Core decides with, no content. */
-const TARGETING_FIELDS = [
+const TARGETING_FIELDS = new Set([
   "id",
   "triggers",
   "displayOption",
@@ -117,7 +117,7 @@ const TARGETING_FIELDS = [
   "showConditions",
   "interactionRefresh",
   "workspaceOverwrites",
-];
+]);
 
 /** The Targeting list of a workspace state: the same envelope, its surveys without content. */
 const toTargetingList = (workspace: TWorkspaceState) => ({
@@ -125,7 +125,7 @@ const toTargetingList = (workspace: TWorkspaceState) => ({
   data: {
     ...workspace.data,
     surveys: workspace.data.surveys.map((survey) =>
-      Object.fromEntries(Object.entries(survey).filter(([field]) => TARGETING_FIELDS.includes(field)))
+      Object.fromEntries(Object.entries(survey).filter(([field]) => TARGETING_FIELDS.has(field)))
     ),
   },
 });
