@@ -19,3 +19,9 @@ export enum TSurveyElementTypeEnum {
   CES = "ces",
   Signature = "signature",
 }
+
+const SURVEY_ELEMENT_TYPES: ReadonlySet<string> = new Set(Object.values(TSurveyElementTypeEnum));
+
+/** Whether `value` names an element type, for a string read from outside the survey schema. */
+export const isSurveyElementType = (value: string | undefined): value is TSurveyElementTypeEnum =>
+  value !== undefined && SURVEY_ELEMENT_TYPES.has(value);

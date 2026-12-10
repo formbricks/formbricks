@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TSurveyGenerationDraftSnapshot } from "@/app/api/internal/surveys/generate/lib/events";
 import type { TV3CreateSurveyBody } from "@/app/api/v3/surveys/schemas";
 import { INITIAL_AI_CREATE_STATE, aiCreateReducer } from "./ai-create-machine";
@@ -12,11 +13,10 @@ const buildPayload = (name: string): TV3CreateSurveyBody =>
 
 const payload = buildPayload("Onboarding");
 
-const snapshot = (headline: string): TSurveyGenerationDraftSnapshot =>
-  ({
-    name: "Onboarding",
-    blocks: [{ name: "Block", questions: [{ type: "openText", headline }] }],
-  }) as TSurveyGenerationDraftSnapshot;
+const snapshot = (headline: string): TSurveyGenerationDraftSnapshot => ({
+  name: "Onboarding",
+  blocks: [{ name: "Block", questions: [{ type: TSurveyElementTypeEnum.OpenText, headline }] }],
+});
 
 const generatingWithOneQuestion = () =>
   aiCreateReducer(aiCreateReducer(INITIAL_AI_CREATE_STATE, { type: "SUBMIT", sourceLabel: "a prompt" }), {

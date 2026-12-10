@@ -87,13 +87,9 @@ export const EditorCardMenu = ({
   const copyId = useCopyId();
   const [logicWarningModal, setLogicWarningModal] = useState(false);
   const menuId = useId();
-  const [changeToType, setChangeToType] = useState(() => {
-    if (card.type !== "endScreen" && card.type !== "redirectToUrl") {
-      return card.type;
-    }
-
-    return undefined;
-  });
+  // An ending card has no element fields; this is the card as an element card, or `undefined`.
+  const elementCard = card.type === "endScreen" || card.type === "redirectToUrl" ? undefined : card;
+  const [changeToType, setChangeToType] = useState(elementCard?.type);
 
   const elements = getElementsFromBlocks(survey.blocks);
   const isDeleteDisabled =
@@ -102,10 +98,9 @@ export const EditorCardMenu = ({
   const groupedElementTypes = getGroupedElementTypes(t, isCxMode);
 
   const changeElementType = (type?: TSurveyElementTypeEnum) => {
-    if (!type) return;
+    if (!type || !elementCard) return;
 
-    const { headline, required, subheader, imageUrl, videoUrl, buttonLabel, backButtonLabel } =
-      card as EditorCardMenuSurveyElement;
+    const { headline, required, subheader, imageUrl, videoUrl, buttonLabel, backButtonLabel } = elementCard;
 
     const elementDefaults = getElementDefaults(type, workspace, t);
 
@@ -275,7 +270,7 @@ export const EditorCardMenu = ({
                             key={elementType.id}
                             onClick={() => {
                               setChangeToType(elementType.id);
-                              if ((card as EditorCardMenuSurveyElement).logic) {
+                              if (elementCard?.logic) {
                                 setLogicWarningModal(true);
                                 return;
                               }

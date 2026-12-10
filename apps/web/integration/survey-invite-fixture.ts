@@ -1,4 +1,5 @@
 import { prisma } from "@formbricks/database";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { createWorkspaceWithContactDirectory } from "@/integration/contact-directory-fixture";
 import { issueSurveyInviteToken } from "@/modules/survey-invites/lib/token";
 
@@ -53,7 +54,7 @@ export const seedInviteSurvey = async (
           elements: [
             {
               id: INVITE_FIXTURE_QUESTIONS.rating,
-              type: "openText",
+              type: TSurveyElementTypeEnum.OpenText,
               headline: { default: "How was your delivery?" },
               required: false,
               inputType: "text",
@@ -85,7 +86,7 @@ export const seedInviteSurvey = async (
           elements: [
             {
               id: INVITE_FIXTURE_QUESTIONS.comment,
-              type: "openText",
+              type: TSurveyElementTypeEnum.OpenText,
               headline: { default: "Anything about order #recall:order/fallback:your order#?" },
               required: false,
               inputType: "text",

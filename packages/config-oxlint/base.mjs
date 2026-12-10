@@ -86,7 +86,6 @@ const categoryRulesOff = {
     "vitest/require-to-throw-message": "off", // 98
     // Mostly tests that assert through a helper the rule does not see (86).
     "vitest/expect-expect": "off",
-    "typescript/no-unsafe-enum-assignment": "off", // 86
     "typescript/no-useless-default-assignment": "off", // 80
     // Mostly `expect` in shared assertion helpers outside a test block (74).
     "vitest/no-standalone-expect": "off",

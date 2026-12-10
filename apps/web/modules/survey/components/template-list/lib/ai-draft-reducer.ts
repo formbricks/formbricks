@@ -8,6 +8,7 @@ export interface TAiDraftQuestion {
   blockKey: string;
   /** The model is asked to give every block a short, meaningful name; this is that name. */
   blockName?: string;
+  /** As streamed: it can be a partial word until the model finishes writing it. */
   type?: string;
   headline?: string;
   choiceCount?: number;

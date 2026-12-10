@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import type { TSegment } from "@formbricks/types/segment";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { type TSurvey, ZSurvey } from "@formbricks/types/surveys/types";
 import { mockSurveyWithLogic } from "@/lib/survey/__mock__/survey.mock";
 import { withPageDates } from "./survey-dates";
@@ -22,37 +23,36 @@ const publishOn = new BuiltInDate("2026-10-25T10:00:00.000Z");
 const closeOn = new BuiltInDate("2026-10-27T10:00:00.000Z");
 
 // A fresh draft as the editor loads it: Response Options untouched, so no schedule.
-const freshDraft = (): TSurvey =>
-  ({
-    ...mockSurveyWithLogic,
-    languages: [],
-    endings: [],
-    followUps: [],
-    blocks: [
-      {
-        id: "block1",
-        name: "Block 1",
-        elements: [
-          {
-            id: "rating1",
-            type: "rating",
-            headline: { default: "Rate us" },
-            required: true,
-            scale: "star",
-            range: 5,
-            lowerLabel: { default: "Not good" },
-            upperLabel: { default: "Very good" },
-            isColorCodingEnabled: false,
-          },
-        ],
-      },
-    ],
-    createdAt,
-    updatedAt,
-    status: "draft",
-    publishOn: null,
-    closeOn: null,
-  }) as TSurvey;
+const freshDraft = (): TSurvey => ({
+  ...mockSurveyWithLogic,
+  languages: [],
+  endings: [],
+  followUps: [],
+  blocks: [
+    {
+      id: "block1",
+      name: "Block 1",
+      elements: [
+        {
+          id: "rating1",
+          type: TSurveyElementTypeEnum.Rating,
+          headline: { default: "Rate us" },
+          required: true,
+          scale: "star",
+          range: 5,
+          lowerLabel: { default: "Not good" },
+          upperLabel: { default: "Very good" },
+          isColorCodingEnabled: false,
+        },
+      ],
+    },
+  ],
+  createdAt,
+  updatedAt,
+  status: "draft",
+  publishOn: null,
+  closeOn: null,
+});
 
 // The editor seeds its working copy with `structuredClone(survey)` (survey-editor.tsx).
 const editorWorkingCopy = (survey: TSurvey): TSurvey => structuredClone(survey);

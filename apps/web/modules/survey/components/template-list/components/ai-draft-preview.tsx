@@ -3,7 +3,7 @@
 import type React from "react";
 import { type ReactNode, memo, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
+import { isSurveyElementType } from "@formbricks/types/surveys/constants";
 import { cn } from "@/lib/cn";
 import {
   type TAiDraftQuestion,
@@ -233,8 +233,8 @@ export const AiDraftPreview = ({
               <AiDraftRow
                 key={question.key}
                 question={question}
-                icon={iconMap[question.type as TSurveyElementTypeEnum]}
-                typeName={nameMap[question.type as TSurveyElementTypeEnum]}
+                icon={isSurveyElementType(question.type) ? iconMap[question.type] : undefined}
+                typeName={isSurveyElementType(question.type) ? nameMap[question.type] : undefined}
                 t={t}
                 className="absolute inset-x-0 border-b border-slate-100"
                 style={{ top: (rowWindow.first + index) * ROW_HEIGHT_PX, height: ROW_HEIGHT_PX }}
@@ -267,8 +267,8 @@ export const AiDraftPreview = ({
                   <AiDraftRow
                     key={question.key}
                     question={question}
-                    icon={iconMap[question.type as TSurveyElementTypeEnum]}
-                    typeName={nameMap[question.type as TSurveyElementTypeEnum]}
+                    icon={isSurveyElementType(question.type) ? iconMap[question.type] : undefined}
+                    typeName={isSurveyElementType(question.type) ? nameMap[question.type] : undefined}
                     t={t}
                   />
                 ))}

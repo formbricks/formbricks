@@ -18,7 +18,7 @@ describe("hasOrganizationIdAndAccess", () => {
       organizationAccess: { accessControl: { read: true } },
     } as unknown as Parameters<typeof hasOrganizationIdAndAccess>[1];
 
-    const result = await hasOrganizationIdAndAccess("org1", authentication, "read" as OrganizationAccessType);
+    const result = await hasOrganizationIdAndAccess("org1", authentication, OrganizationAccessType.Read);
     expect(result).toBe(false);
     expect(spyError).toHaveBeenCalledWith(
       "Organization ID from params does not match the authenticated organization ID"
@@ -32,7 +32,7 @@ describe("hasOrganizationIdAndAccess", () => {
       organizationAccess: { accessControl: { read: true } },
     } as unknown as Parameters<typeof hasOrganizationIdAndAccess>[1];
 
-    const result = await hasOrganizationIdAndAccess("org1", authentication, "read" as OrganizationAccessType);
+    const result = await hasOrganizationIdAndAccess("org1", authentication, OrganizationAccessType.Read);
     expect(result).toBe(false);
     expect(spyError).toHaveBeenCalledWith(
       "Organization ID from params does not match the authenticated organization ID"
@@ -46,7 +46,7 @@ describe("hasOrganizationIdAndAccess", () => {
       organizationAccess: { accessControl: {} },
     } as unknown as Parameters<typeof hasOrganizationIdAndAccess>[1];
 
-    const result = await hasOrganizationIdAndAccess("org1", authentication, "read" as OrganizationAccessType);
+    const result = await hasOrganizationIdAndAccess("org1", authentication, OrganizationAccessType.Read);
     expect(result).toBe(false);
   });
 
@@ -57,7 +57,7 @@ describe("hasOrganizationIdAndAccess", () => {
       organizationAccess: { accessControl: { read: true } },
     } as unknown as Parameters<typeof hasOrganizationIdAndAccess>[1];
 
-    const result = await hasOrganizationIdAndAccess("org1", authentication, "read" as OrganizationAccessType);
+    const result = await hasOrganizationIdAndAccess("org1", authentication, OrganizationAccessType.Read);
     expect(result).toBe(true);
   });
 });

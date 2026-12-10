@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import {
   type TWorkflowDefinition,
@@ -17,6 +18,7 @@ import {
   getSendEmailBodyRecall,
   getStepOutputOptionsFromSample,
   getSurveyVariableLabels,
+  getSurveyVariableRefs,
   getTriggerOwnVariableGroups,
   getWorkflowInviteLinkTargets,
   getWorkflowVariableLabel,
@@ -648,6 +650,19 @@ describe("buildWorkflowVariableGroups for a Response completed workflow", () => 
       expect.arrayContaining(["response.url", "response.language", "response.utmSource"])
     );
     expect(surveyInfo.options.find((option) => option.path === "response.url")?.iconKey).toBe("reserved:url");
+  });
+
+  test("canvas chips draw a question with its type icon, and a field without one", () => {
+    const refs = getSurveyVariableRefs(survey);
+
+    expect(refs.get("response.name")).toEqual({
+      kind: "question",
+      label: "name",
+      elementType: TSurveyElementTypeEnum.OpenText,
+    });
+    expect(refs.get("response.score")).toMatchObject({ elementType: TSurveyElementTypeEnum.Rating });
+    expect(refs.get("response.plan")).toEqual({ kind: "hiddenField", label: "Plan" });
+    expect(refs.get("response.url")).toEqual({ kind: "reserved", label: "url" });
   });
 
   const surveyInfoOptions = (input: { survey?: TSurvey; isContactsEnabled?: boolean }) => {

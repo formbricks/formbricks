@@ -4,7 +4,7 @@ import { StorageErrorCode } from "@formbricks/storage";
 import { TResponseData } from "@formbricks/types/responses";
 import { ZAllowedFileExtension } from "@formbricks/types/storage";
 import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
-import { TSurveyQuestion } from "@formbricks/types/surveys/types";
+import { TSurveyQuestion, TSurveyQuestionTypeEnum } from "@formbricks/types/surveys/types";
 import {
   collectReplacedSignatureFileUrls,
   collectResponseFileUrls,
@@ -148,7 +148,8 @@ describe("storage utils", () => {
 
       // Default branch (unknown string) -> 500
       const r500d = getErrorResponseFromStorageError({
-        code: "something_else" as Parameters<typeof getErrorResponseFromStorageError>[0]["code"],
+        // A code the enum does not have, as a newer storage package could return.
+        code: "something_else" as unknown as StorageErrorCode,
       });
       expect(r500d.status).toBe(500);
 
@@ -267,7 +268,7 @@ describe("storage utils", () => {
       const questions = [
         {
           id: "question1",
-          type: "fileUpload" as const,
+          type: TSurveyQuestionTypeEnum.FileUpload,
           allowedFileExtensions: ["png"],
         },
       ] as TSurveyQuestion[];
@@ -312,7 +313,7 @@ describe("storage utils", () => {
       const questions = [
         {
           id: "question1",
-          type: "openText" as const,
+          type: TSurveyQuestionTypeEnum.OpenText,
         },
       ] as TSurveyQuestion[];
 
@@ -379,7 +380,7 @@ describe("storage utils", () => {
       const questions = [
         {
           id: "question1",
-          type: "fileUpload" as const,
+          type: TSurveyQuestionTypeEnum.FileUpload,
         },
       ] as TSurveyQuestion[];
 

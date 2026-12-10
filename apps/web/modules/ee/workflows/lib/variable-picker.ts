@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import type { TEmbeddedDataType } from "@formbricks/types/embedded-data";
 import { getSurveyEmbeddedFields } from "@formbricks/types/embedded-data-resolver";
+import { isSurveyElementType } from "@formbricks/types/surveys/constants";
 import { type TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TSurvey, TSurveyRecallItem } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
@@ -472,7 +473,7 @@ export const getSurveyVariableRefs = (
                 {
                   kind: "question",
                   label: option.code ?? option.label,
-                  elementType: option.iconKey as TSurveyElementTypeEnum,
+                  elementType: isSurveyElementType(option.iconKey) ? option.iconKey : undefined,
                 },
               ];
             case "hiddenFields":
