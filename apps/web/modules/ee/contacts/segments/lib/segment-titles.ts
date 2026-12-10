@@ -11,13 +11,16 @@ import { SEGMENT_TITLE_TAKEN_ERROR_MESSAGE } from "./segment-errors";
  * (one a previous-release pod wrote for) joins a directory later, bringing its surveys and segments with it
  * (ENG-7561), so the directory's own surveys are not enough.
  */
-const surveysSharingTitles = (
+export const surveysSharingTitles = (
   directoryId: string | null,
   workspaceId: string | null
 ): Prisma.SurveyWhereInput => {
   if (directoryId)
     return { workspace: { organization: { contactDirectories: { some: { id: directoryId } } } } };
-  return workspaceId ? { workspace: { organization: { workspaces: { some: { id: workspaceId } } } } } : {};
+  // No scope (a segment whose workspace was deleted) shares a title with no survey.
+  return workspaceId
+    ? { workspace: { organization: { workspaces: { some: { id: workspaceId } } } } }
+    : { id: { in: [] } };
 };
 
 /** Whether the title is the id of a survey whose private segment could share its scope (see above). */

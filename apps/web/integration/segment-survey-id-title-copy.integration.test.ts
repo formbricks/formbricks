@@ -131,7 +131,6 @@ const seed = async () => {
   };
 };
 
-/** The attacker's shared segment in A, titled with the victim's id, as `createSegment` allows it. */
 /**
  * The attacker's shared segment in A, titled with the victim's id. `createSegment` now refuses it (the title
  * check covers the whole organization), so it is written as a segment from before that check would be,

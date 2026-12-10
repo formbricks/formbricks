@@ -1,5 +1,6 @@
 import "server-only";
 import { Prisma } from "@formbricks/database/prisma";
+import { surveysSharingTitles } from "@/modules/ee/contacts/segments/lib/segment-titles";
 import {
   ContactDirectoryWorkspacesInOtherDirectoryError,
   ContactDirectoryWorkspacesNotFoundError,
@@ -106,13 +107,12 @@ const adoptDirectorylessRows = async (
       where: { directoryId, title: { in: orphanSegments.map(({ title }) => title) } },
       select: { title: true },
     });
-    // ENG-7561: a title that is the id of a survey of the directory is that survey's private-segment key
-    // there; it stays behind like a taken title. The joining workspaces are named too, so the check does not
-    // depend on their directory being set first.
+    // ENG-7561: a title that is the id of a survey a private segment could share it with (any survey of the
+    // organization, the scope segment titles are checked in) stays behind, like a taken title.
     const surveysNamed = await tx.survey.findMany({
       where: {
         id: { in: orphanSegments.map(({ title }) => title) },
-        OR: [{ workspace: { contactDirectoryId: directoryId } }, { workspaceId: { in: workspaceIds } }],
+        ...surveysSharingTitles(directoryId, null),
       },
       select: { id: true },
     });
