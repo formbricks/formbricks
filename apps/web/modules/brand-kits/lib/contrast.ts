@@ -20,7 +20,10 @@ export interface TKitContrastWarning {
   /** Rounded down to one decimal, so a failing ratio never reads as the minimum it misses. */
   ratio: number;
   minimum: number;
-  /** Which way the color has to move to clear the minimum: away from its surface's lightness. */
+  /**
+   * Which way the color has to move to clear the minimum: away from its surface's lightness when that
+   * can reach it, else the way that can, else the way that gets closest.
+   */
   direction: "darker" | "lighter";
 }
 
@@ -30,8 +33,22 @@ export type TContrastShortfall = Pick<TKitContrastWarning, "ratio" | "minimum" |
 /** A warning with the surface color it was measured on, for the adjustment. */
 type TMeasuredWarning = TKitContrastWarning & { surface: string };
 
-const getDirection = (color: string, surface: string): TKitContrastWarning["direction"] =>
-  getRelativeLuminance(color) <= getRelativeLuminance(surface) ? "darker" : "lighter";
+/**
+ * The way to move `color` so it clears `minimum` on `surface`. Moving darker can reach at most black's
+ * ratio on the surface, moving lighter at most white's. Away from the surface's lightness comes first; a
+ * way that cannot reach the minimum gives way to one that can, and when neither can, the closer one wins.
+ */
+const getDirection = (color: string, surface: string, minimum: number): TKitContrastWarning["direction"] => {
+  const away = getRelativeLuminance(color) <= getRelativeLuminance(surface) ? "darker" : "lighter";
+  const best = {
+    darker: getContrastRatio("#000000", surface),
+    lighter: getContrastRatio("#ffffff", surface),
+  };
+  const other = away === "darker" ? "lighter" : "darker";
+  if (best[away] >= minimum) return away;
+  if (best[other] >= minimum) return other;
+  return best[away] >= best[other] ? away : other;
+};
 
 /**
  * How far `color` on `surface` falls below `minimum`, or null when it reads (a ratio at the minimum passes).
@@ -44,7 +61,7 @@ export const measureContrast = (
 ): TContrastShortfall | null => {
   const ratio = getContrastRatio(color, surface);
   if (ratio >= minimum) return null;
-  return { ratio: floorToTenth(ratio), minimum, direction: getDirection(color, surface) };
+  return { ratio: floorToTenth(ratio), minimum, direction: getDirection(color, surface, minimum) };
 };
 
 const measure = (
@@ -265,12 +282,12 @@ const stepLightness = (color: string, surface: string, minimum: number, step: nu
 };
 
 /**
- * The nearest color of the same hue that clears `minimum` on `surface`: darker when it already sits
- * below the surface's lightness, else lighter; the other way when that runs out; else black or white.
+ * The nearest color of the same hue that clears `minimum` on `surface`, stepped the way the warning's
+ * direction points; the other way when that runs out; else black or white.
  */
 export const adjustForContrast = (color: string, surface: string, minimum: number): string => {
   if (getContrastRatio(color, surface) >= minimum) return color;
-  const first = getDirection(color, surface) === "darker" ? -LIGHTNESS_STEP : LIGHTNESS_STEP;
+  const first = getDirection(color, surface, minimum) === "darker" ? -LIGHTNESS_STEP : LIGHTNESS_STEP;
   return (
     stepLightness(color, surface, minimum, first) ??
     stepLightness(color, surface, minimum, -first) ??

@@ -5,6 +5,7 @@ import {
   adjustForContrast,
   getContrastFixes,
   getKitContrastWarnings as getWarningsWithDirection,
+  measureContrast,
 } from "./contrast";
 
 // The checks below are about what is measured; the direction has its own test.
@@ -178,6 +179,33 @@ describe("contrast direction", () => {
       { key: "elementDescriptionColor", appearance: "light", direction: "darker" },
       { key: "elementHeadlineColor", appearance: "dark", direction: "lighter" },
     ]);
+  });
+});
+
+describe("measureContrast", () => {
+  test("a color that reads is not measured", () => {
+    expect(measureContrast("#0f172a", "#ffffff", 4.5)).toBeNull();
+  });
+
+  test("a light gray on white has to get darker, a dark text on a dark card lighter", () => {
+    expect(measureContrast("#8c8c8c", "#ffffff", 4.5)).toEqual({
+      ratio: 3.3,
+      minimum: 4.5,
+      direction: "darker",
+    });
+    expect(measureContrast("#1f2937", "#111827", 4.5)?.direction).toBe("lighter");
+  });
+
+  test("a pale text on a yellow brand has to get darker, as even white stays below the minimum", () => {
+    // #fef9c3 is lighter than #fde047, but white on it is only about 1.3 : 1; black is about 16 : 1.
+    expect(measureContrast("#fef9c3", "#fde047", 4.5)?.direction).toBe("darker");
+  });
+
+  test("when neither way reaches the minimum, the way that gets closest", () => {
+    // On #777777 white reaches 4.5 : 1 and black 4.7 : 1, both below 7 : 1: black gets closer.
+    expect(measureContrast("#808080", "#777777", 7)?.direction).toBe("darker");
+    // On #707070 white reaches 5 : 1 and black 4.2 : 1: white gets closer.
+    expect(measureContrast("#6a6a6a", "#707070", 7)?.direction).toBe("lighter");
   });
 });
 
