@@ -5,7 +5,7 @@ import { sanitizeEmailHtml } from "@/modules/email/lib/survey-response-email";
 /**
  * A brand kit's email footer text keeps bold, italic, links and line breaks (paragraphs and `<br>`), no
  * lists, no headings (ENG-7911). Narrowed on write to these tags and to a link's target, then run through
- * the Send email body sanitizer (`sanitizeEmailHtml`, which also keeps a link to web addresses only and
+ * the Send email body sanitizer (`sanitizeEmailHtml`, which also keeps a link to web and email addresses only and
  * drops the author's `style`). Narrowing first drops the button marker before that sanitizer would send
  * the link as a button (ENG-7920). No button marker or inline style is stored: the link color is written
  * when the email is built, from the resolved email style.
@@ -13,8 +13,9 @@ import { sanitizeEmailHtml } from "@/modules/email/lib/survey-response-email";
 const FOOTER_NARROWING: sanitizeHtml.IOptions = {
   allowedTags: ["p", "span", "br", "b", "strong", "i", "em", "a"],
   allowedAttributes: { a: ["href", "rel", "target"], "*": ["dir", "class"] },
-  allowedSchemes: ["http", "https"],
-  allowedSchemesByTag: { a: ["http", "https"] },
+  // `mailto` as well: the footer editor accepts an email link, as the email renderer keeps it.
+  allowedSchemes: ["http", "https", "mailto"],
+  allowedSchemesByTag: { a: ["http", "https", "mailto"] },
 };
 
 /**

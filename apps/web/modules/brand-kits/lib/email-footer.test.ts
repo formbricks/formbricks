@@ -20,10 +20,12 @@ describe("sanitizeBrandKitEmailFooter", () => {
     ).toBe('<p>Hi<a href="https://acme.com">Go</a></p>');
   });
 
-  test("keeps links to web addresses only", () => {
+  test("keeps links to web and email addresses only", () => {
     expect(
-      sanitizeBrandKitEmailFooter('<a href="javascript:alert(1)">A</a><a href="mailto:a@b.c">B</a>')
-    ).toBe("<a>A</a><a>B</a>");
+      sanitizeBrandKitEmailFooter(
+        '<a href="javascript:alert(1)">A</a><a href="mailto:a@b.c">B</a><a href="data:text/html,x">C</a>'
+      )
+    ).toBe('<a>A</a><a href="mailto:a@b.c">B</a><a>C</a>');
   });
 
   test("a footer with no visible text is no footer", () => {

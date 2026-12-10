@@ -58,9 +58,11 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   allowedStyles: {
     a: { color: [HEX_COLOR], "text-decoration": [/^underline$/] },
   },
-  allowedSchemes: ["http", "https"],
+  // `mailto` too: the editors accept an email link, and a link that lost its target would still be painted
+  // as a link or a button that does nothing.
+  allowedSchemes: ["http", "https", "mailto"],
   allowedSchemesByTag: {
-    a: ["http", "https"],
+    a: ["http", "https", "mailto"],
   },
 };
 

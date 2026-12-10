@@ -107,6 +107,16 @@ describe("links in an email body or footer (ENG-7910)", () => {
     );
   });
 
+  test("keeps an email link's mailto target, in the footer and as a button, and still drops other schemes", () => {
+    expect(sanitizeEmailCanvasHtml('<p><a href="mailto:help@acme.com">Email us</a></p>', emailStyle)).toBe(
+      '<p><a href="mailto:help@acme.com" style="color:#78350f;text-decoration:underline">Email us</a></p>'
+    );
+    expect(
+      sanitizeEmailHtml('<a data-button href="mailto:help@acme.com">Email us</a>', emailStyle)
+    ).toContain('<a data-button href="mailto:help@acme.com" style="');
+    expect(sanitizeEmailHtml('<a href="javascript:alert(1)">x</a>', emailStyle)).not.toContain("href");
+  });
+
   test("never lets an author style other tags", () => {
     const html = sanitizeEmailHtml('<p style="color:red"><span style="color:red">x</span></p>', emailStyle);
 
