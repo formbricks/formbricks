@@ -39,17 +39,34 @@ envoyRedis:
 
 Rate-limit counters expire within their window, and Envoy lets requests through while the backend is away
 (`rateLimit.failClosed: false`). A restart of the pod therefore resets the counters and leaves the routes
-unlimited until it is back. The store is capped at 192 MB; when it is full it refuses new counters, and Envoy
-lets those requests through as well. Set `rateLimit.failClosed: true` to reject them instead.
+unlimited until it is back. The store is capped at 192 MB; when it is full it drops the counters used least
+recently and keeps counting.
 
-Without a password, any pod that can reach the Service can read and reset the counters. On a cluster you share
-with other workloads, restrict it:
+Without a password, any pod that can reach the Service can read, change and delete the counters, and their keys
+identify the clients being counted. On a cluster you share with other workloads, restrict it to the rate-limit
+pods, which the chart already labels `formbricks-envoy-redis-client: "true"`:
 
 ```yaml
 envoyRedis:
   networkPolicy:
     enabled: true
     allowExternal: false
+```
+
+The policy needs a network plugin that enforces NetworkPolicy. It guards the Valkey pods only: in the failover
+setup below it admits HAProxy, and HAProxy admits everyone.
+
+To require a password instead, give Valkey a `default` user and hand the same password to Envoy's rate-limit
+service as `REDIS_AUTH`. The chart refuses to render with one and not the other:
+
+```yaml
+envoyRedis:
+  auth:
+    enabled: true
+    usersExistingSecret: envoy-redis-users # holds the password under the key `default`
+    aclUsers:
+      default:
+        permissions: "~* &* +@all"
 
 envoy:
   config:
@@ -57,13 +74,20 @@ envoy:
       provider:
         kubernetes:
           rateLimitDeployment:
-            pod:
-              labels:
-                formbricks-envoy-redis-client: "true"
+            container:
+              env:
+                - name: CACHE_KEY_PREFIX
+                  value: "formbricks:"
+                - name: REDIS_AUTH
+                  valueFrom:
+                    secretKeyRef:
+                      name: envoy-redis-users
+                      key: default
 ```
 
-The policy admits only pods with that label. It covers the Valkey pods, not the HAProxy pods of the failover
-setup below; there, set `envoyRedis.auth` with a `default` user and put the password in the rate-limit URL.
+The Secret must be readable where the rate-limit service runs, the Envoy Gateway controller's namespace. With
+failover the Valkey chart needs further users for replication, Sentinel and HAProxy: see its
+[values](https://github.com/valkey-io/valkey-helm/tree/main/valkey).
 
 <Warning>
   Charts up to 6.2 bundled Bitnami's Redis chart here, and its images are no longer published. If you enabled
@@ -91,7 +115,7 @@ envoyRedis:
   replica:
     enabled: true
     replicas: 3
-    # Keep one master and one replica through a node drain.
+  # Keep one master and one replica through a node drain.
   podDisruptionBudget:
     enabled: true
     maxUnavailable: 1
@@ -112,16 +136,21 @@ envoyRedis:
   # The default turns snapshots off; with volumes, keep an append-only file so a restarted node has its data.
   extraConfig: |-
     maxmemory 192mb
-    maxmemory-policy noeviction
+    maxmemory-policy allkeys-lru
     save ""
     appendonly yes
+  # Rewriting the append-only file and syncing a replica copy memory on top of maxmemory.
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
 ```
 
-Give the Sentinel and HAProxy pods requests and limits too, with `sentinel.resources` and `haproxy.resources`.
-
 Replication needs a volume per pod, and Sentinel needs a password of its own. The chart refuses to render
-without either, and refuses Sentinel while Envoy still points at the plain `formbricks-envoy-redis` Service,
-which reaches replicas too. Every other setting is the Valkey chart's:
+without either, and refuses Sentinel while Envoy points at any Service of the backend other than `-haproxy`,
+since the others reach replicas, which refuse writes. Every other setting is the Valkey chart's:
 see its [values](https://github.com/valkey-io/valkey-helm/tree/main/valkey).
 
 ### Your own Redis/Valkey

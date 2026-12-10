@@ -17,11 +17,12 @@ keep `envoyRedis.enabled: false`, which is the default, or deploy with Docker.
 - **The Service is `formbricks-envoy-redis`.** The `formbricks-envoy-redis-master` Service is gone. With failover,
   Envoy uses `formbricks-envoy-redis-haproxy`.
 - **The `envoyRedis` values follow the Valkey chart.** `helm upgrade` stops with a message if it finds a value
-  of the Bitnami chart under `envoyRedis` (`architecture`, `master`, `kubectl`, `commonConfiguration`, `rbac`,
-  `pdb`, `replica.replicaCount`, `image.digest`, `sentinel.image`, `sentinel.masterService`, `tls.authClients`,
-  `global.security`), a Bitnami image, or a rate-limit URL that still names the `-master` Service. For
-  `replica.persistence` and `auth.password` the message comes from the Valkey chart and points at its own
-  upgrade notes; the table below covers both.
+  of the Bitnami chart that the table below maps, a Bitnami image, or a rate-limit URL that still names the
+  `-master` Service. For `replica.persistence` the message comes from the Valkey chart and points at its own
+  upgrade notes. The check knows the Bitnami values listed here, not every one: compare the rest of your
+  `envoyRedis` block with the Valkey chart's [values](https://github.com/valkey-io/valkey-helm/tree/main/valkey),
+  because Helm ignores a key the chart does not define.
+- **A full store evicts and keeps counting.** The bundled Valkey is capped at 192 MB with `allkeys-lru`.
 
 ## Before
 
@@ -41,7 +42,7 @@ Rewrite the `envoyRedis` block in your values:
 | `sentinel.masterService` | remove it; `haproxy.enabled: true` provides the Service that follows the master |
 | `sentinel.masterSet` | `sentinel.masterSet` |
 | `commonConfiguration` | `extraConfig` |
-| `auth.password`, `auth.existingSecret` | `auth.aclUsers.default`, with the password in `auth.usersExistingSecret` |
+| `auth.password`, `auth.existingSecret` | `auth.aclUsers.default`, with the password in `auth.usersExistingSecret`, and `REDIS_AUTH` for Envoy: see [Bundled Valkey](/self-hosting/configuration/envoy#bundled-valkey) |
 | `tls.authClients` | `tls.requireClientCertificate` |
 | `image.digest`, `sentinel.image`, `kubectl.image`, `global.security.allowInsecureImages` | remove them |
 | `image.registry`, `image.repository`, `image.tag` | now name the Valkey image; remove a Bitnami image, and to mirror Valkey keep the digest in `image.tag` as the chart's default does |
