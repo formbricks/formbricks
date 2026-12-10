@@ -105,15 +105,21 @@ export class UpdateQueue {
     const flushPromise = new Promise<void>((resolve, reject) => {
       const handler = async (): Promise<void> => {
         try {
-          const currentUpdates = { ...this.updates };
+          const sentUpdates = this.updates;
 
-          if (Object.keys(currentUpdates).length > 0) {
-            await this.flushUpdates(currentUpdates, Config.getInstance(), logger);
+          if (sentUpdates) {
+            await this.flushUpdates(sentUpdates, Config.getInstance(), logger);
           }
 
-          this.clearUpdates();
+          // Clear only what this send carried: updates queued while it was in flight go in the next one.
+          this.removeSentUpdates(sentUpdates);
           this.pendingFlush = null;
           resolve();
+
+          if (this.updates) {
+            // A failure is already logged by the handler; nobody awaits this follow-up flush.
+            this.processUpdates().catch(() => {});
+          }
         } catch (error: unknown) {
           this.pendingFlush = null;
           logger.error(
@@ -128,6 +134,25 @@ export class UpdateQueue {
 
     this.pendingFlush = flushPromise;
     return flushPromise;
+  }
+
+  /**
+   * Removes the updates a finished send carried, keeping a user id or attribute value that was set
+   * while the send was in flight.
+   */
+  private removeSentUpdates(sent: TUpdates | null): void {
+    const queued = this.updates;
+    if (!queued || !sent) return;
+
+    const attributes: TAttributes = {};
+    for (const [key, value] of Object.entries(queued.attributes ?? {})) {
+      if (sent.attributes?.[key] !== value) attributes[key] = value;
+    }
+
+    this.updates =
+      queued.userId === sent.userId && Object.keys(attributes).length === 0
+        ? null
+        : { ...queued, attributes };
   }
 
   private async flushUpdates(updates: Partial<TUpdates>, config: Config, logger: Logger): Promise<void> {

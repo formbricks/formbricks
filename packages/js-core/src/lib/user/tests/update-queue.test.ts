@@ -1,4 +1,4 @@
-import { type Mock, type MockInstance, beforeEach, describe, expect, test, vi } from "vitest";
+import { type Mock, type MockInstance, afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Config } from "@/lib/common/config";
 import { Logger } from "@/lib/common/logger";
 import { mockAttributes, mockUserId1, mockUserId2 } from "@/lib/user/tests/__mocks__/update-queue.mock";
@@ -268,5 +268,102 @@ describe("UpdateQueue", () => {
     await Promise.all([firstPromise, secondPromise]);
 
     expect(updateQueue.hasPendingWork()).toBe(false);
+  });
+  describe("updates queued while a send is in flight", () => {
+    const deferred = (): { promise: Promise<unknown>; resolve: (value: unknown) => void } => {
+      let resolve: (value: unknown) => void = () => {};
+      const promise = new Promise((r) => {
+        resolve = r;
+      });
+      return { promise, resolve };
+    };
+    const okResult = { ok: true, data: { hasWarnings: false } };
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    test("keeps an attribute queued during the send and sends it in the next request", async () => {
+      vi.useFakeTimers();
+      const firstSend = deferred();
+      (sendUpdates as Mock).mockReturnValueOnce(firstSend.promise).mockResolvedValue(okResult);
+
+      updateQueue.updateUserId(mockUserId1);
+      updateQueue.updateAttributes({ plan: "free" });
+      const firstFlush = updateQueue.processUpdates();
+      await vi.advanceTimersByTimeAsync(500);
+      expect(sendUpdates).toHaveBeenCalledTimes(1);
+
+      // queued while the first POST is still in flight
+      updateQueue.updateAttributes({ company: "Acme" });
+      void updateQueue.processUpdates();
+
+      firstSend.resolve(okResult);
+      await firstFlush;
+
+      expect(updateQueue.getUpdates()).toEqual({ userId: mockUserId1, attributes: { company: "Acme" } });
+
+      await vi.advanceTimersByTimeAsync(500);
+
+      expect(sendUpdates).toHaveBeenCalledTimes(2);
+      expect(sendUpdates).toHaveBeenLastCalledWith({
+        updates: { userId: mockUserId1, attributes: { company: "Acme" } },
+      });
+      expect(updateQueue.hasPendingWork()).toBe(false);
+    });
+
+    test("keeps the newer value of a key set again during the send", async () => {
+      vi.useFakeTimers();
+      const firstSend = deferred();
+      (sendUpdates as Mock).mockReturnValueOnce(firstSend.promise).mockResolvedValue(okResult);
+
+      updateQueue.updateUserId(mockUserId1);
+      updateQueue.updateAttributes({ plan: "free", company: "Acme" });
+      const firstFlush = updateQueue.processUpdates();
+      await vi.advanceTimersByTimeAsync(500);
+
+      updateQueue.updateAttributes({ plan: "pro" });
+
+      firstSend.resolve(okResult);
+      await firstFlush;
+
+      expect(updateQueue.getUpdates()).toEqual({ userId: mockUserId1, attributes: { plan: "pro" } });
+
+      await vi.advanceTimersByTimeAsync(500);
+
+      expect(sendUpdates).toHaveBeenCalledTimes(2);
+      expect(sendUpdates).toHaveBeenLastCalledWith({
+        updates: { userId: mockUserId1, attributes: { plan: "pro" } },
+      });
+    });
+
+    test("keeps a user id set during the send", async () => {
+      vi.useFakeTimers();
+      const firstSend = deferred();
+      (sendUpdates as Mock).mockReturnValueOnce(firstSend.promise).mockResolvedValue(okResult);
+
+      updateQueue.updateUserId(mockUserId1);
+      const firstFlush = updateQueue.processUpdates();
+      await vi.advanceTimersByTimeAsync(500);
+
+      updateQueue.updateUserId(mockUserId2);
+
+      firstSend.resolve(okResult);
+      await firstFlush;
+
+      expect(updateQueue.getUpdates()).toEqual({ userId: mockUserId2, attributes: {} });
+    });
+
+    test("empties the queue when nothing was queued during the send", async () => {
+      (sendUpdates as Mock).mockResolvedValue(okResult);
+
+      updateQueue.updateUserId(mockUserId1);
+      updateQueue.updateAttributes({ plan: "free" });
+      await updateQueue.processUpdates();
+
+      expect(updateQueue.getUpdates()).toBeNull();
+      expect(updateQueue.hasPendingWork()).toBe(false);
+      expect(sendUpdates).toHaveBeenCalledTimes(1);
+    });
   });
 });
