@@ -60,7 +60,8 @@ admit its namespace with `networkPolicy.ingressNSMatchLabels`.
 
 To require a password instead, give Valkey a `default` user and hand the same password to Envoy's rate-limit
 service as `REDIS_AUTH`. With `auth.enabled`, the chart refuses to render unless the rate-limit deployment has a
-`REDIS_AUTH` entry. It does not check the value, so make both read the same Secret:
+`REDIS_AUTH` entry that reads a Secret. It does not check that the two passwords match, so make both read the
+same Secret:
 
 ```yaml
 envoyRedis:

@@ -293,6 +293,12 @@ expect_render_failure "admits only pods labelled ${short_label}=" "${envoy_redis
 expect_render_failure 'envoyRedis.auth.enabled requires a REDIS_AUTH entry' "${envoy_redis_failover[@]}" "${envoy_redis_auth[@]}" \
   --set envoyRedis.fullnameOverride="${long_name}" \
   --set envoy.config.envoyGateway.rateLimit.backend.redis.url="${long_haproxy}:6379"
+# So are the backend's other Services, which reach replicas.
+long_headless="$(awk '/^kind: Service$/{s=1} s && /^  name: .*-headless$/{print $2; exit}' "${render_dir}/envoy-redis-long-failover.yaml")"
+test -n "${long_headless}" && test "${long_headless#"${long_name}"}" = "${long_headless}"
+expect_render_failure "use ${long_haproxy}:6379" "${envoy_redis_failover[@]}" \
+  --set envoyRedis.fullnameOverride="${long_name}" \
+  --set envoy.config.envoyGateway.rateLimit.backend.redis.url="${long_headless}:6379"
 expect_render_failure "use ${long_haproxy}:6379" "${envoy_redis_failover[@]}" \
   --set envoyRedis.fullnameOverride="${long_name}" \
   --set envoy.config.envoyGateway.rateLimit.backend.redis.url="${long_name}-haproxy:6379"
