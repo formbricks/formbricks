@@ -250,6 +250,15 @@ describe("a failed fetch skips the survey", () => {
 
     expect(harness.events("formbricks_debug")).toEqual([]);
   });
+
+  test("at the shells' default log level the skip still writes an error line", async () => {
+    const harness = await setUp([fullSurvey()], { start: { logLevel: "error" } });
+    harness.route(isSurveyRequest(), () => ({ status: 404, body: "{}" }));
+
+    await track(harness);
+
+    expect(harness.logs("error")).toEqual(['Survey "survey-1" could not be fetched (404). Skipping.']);
+  });
 });
 
 describe("SDK Core keeps no copy of a fetched survey", () => {

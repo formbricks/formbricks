@@ -347,8 +347,9 @@ const scheduleSurvey = (
         if (!isStillScheduled()) return;
         if (!fetched.ok) {
           // Skipped like a survey in a missing language: nothing opens, no display, no retry until the
-          // next trigger.
-          logger.debug(`Survey "${survey.id}" could not be fetched (${String(fetched.error)}). Skipping.`);
+          // next trigger. Logged as an error so it shows at the default log level: otherwise a survey
+          // that never shows leaves no trace.
+          logger.error(`Survey "${survey.id}" could not be fetched (${String(fetched.error)}). Skipping.`);
           emitDebugSurveyEvent({
             surveyId: survey.id,
             action,
