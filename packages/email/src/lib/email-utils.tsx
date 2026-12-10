@@ -2,6 +2,7 @@ import { FileIcon } from "lucide-react";
 import { Column, Container, Img, Link, Row, Text } from "react-email";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TFunction } from "../types/translations";
+import { cn } from "./cn";
 
 // Simplified version - just get the filename from URL
 const getOriginalFileNameFromUrl = (url: string): string => {
@@ -17,18 +18,25 @@ const getOriginalFileNameFromUrl = (url: string): string => {
   }
 };
 
+/**
+ * @param textColor A respondent email's Card text. Given, every text of the answer takes it instead of the
+ * slate tones and tinted chips, which only read on Formbricks' white card.
+ */
 export const renderEmailResponseValue = (
   response: string | string[],
   questionType: TSurveyElementTypeEnum,
   t: TFunction,
-  overrideFileUploadResponse = false
+  overrideFileUploadResponse = false,
+  textColor?: string
 ): React.JSX.Element => {
+  const textStyle = textColor ? { color: textColor } : undefined;
+
   switch (questionType) {
     case TSurveyElementTypeEnum.FileUpload:
       return (
         <Container>
           {overrideFileUploadResponse ? (
-            <Text className="mt-0 text-sm break-words whitespace-pre-wrap italic">
+            <Text className="mt-0 text-sm break-words whitespace-pre-wrap italic" style={textStyle}>
               {t("emails.render_email_response_value_file_upload_response_link_not_included")}
             </Text>
           ) : (
@@ -53,7 +61,7 @@ export const renderEmailResponseValue = (
     case TSurveyElementTypeEnum.Signature:
       return (
         <Container>
-          <Text className="mt-0 text-sm break-words whitespace-pre-wrap italic">
+          <Text className="mt-0 text-sm break-words whitespace-pre-wrap italic" style={textStyle}>
             {t("emails.render_email_response_value_signature_link_not_included")}
           </Text>
         </Container>
@@ -74,14 +82,19 @@ export const renderEmailResponseValue = (
       );
 
     case TSurveyElementTypeEnum.Ranking:
+      // Under a Card text the item loses its slate chip: a light chip with light text on a dark card is unreadable.
       return (
         <Container>
-          <Row className="mb-2 text-sm text-slate-700" dir="auto">
+          <Row className={cn("mb-2 text-sm", !textStyle && "text-slate-700")} dir="auto" style={textStyle}>
             {Array.isArray(response) &&
               response.filter(Boolean).map((item, index) => (
                 <Row key={item} className="mb-1 flex items-center">
-                  <Column className="w-6 text-slate-400">#{index + 1}</Column>
-                  <Column className="rounded bg-slate-100 px-2 py-1">{item}</Column>
+                  <Column className={cn("w-6", !textStyle && "text-slate-400")} style={textStyle}>
+                    #{index + 1}
+                  </Column>
+                  <Column className={cn(!textStyle && "rounded bg-slate-100", "px-2 py-1")} style={textStyle}>
+                    {item}
+                  </Column>
                 </Row>
               ))}
           </Row>
@@ -90,7 +103,7 @@ export const renderEmailResponseValue = (
 
     default:
       return (
-        <Text className="mt-0 text-sm break-words whitespace-pre-wrap" dir="auto">
+        <Text className="mt-0 text-sm break-words whitespace-pre-wrap" dir="auto" style={textStyle}>
           {response as string}
         </Text>
       );

@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { PaintbrushIcon, SettingsIcon } from "lucide-react";
+import { MailIcon, PaintbrushIcon, SettingsIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
@@ -14,7 +14,6 @@ import {
   type TWorkspaceStyling,
   ZWorkspaceStyling,
 } from "@formbricks/types/workspace";
-import { previewSurvey } from "@/app/lib/templates";
 import type { TStylingAppearance } from "@/lib/styling/dark-mode";
 import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { useCustomCssValidation } from "@/modules/custom-css/components/hooks/use-custom-css-validation";
@@ -30,16 +29,16 @@ import { AlertDialog } from "@/modules/ui/components/alert-dialog";
 import { Button } from "@/modules/ui/components/button";
 import { EditorMenuBar } from "@/modules/ui/components/editor-menu-bar";
 import { EditorTabBar, type TEditorTabBarItem } from "@/modules/ui/components/editor-tab-bar";
-import { ThemeStylingPreviewSurvey } from "@/modules/ui/components/theme-styling-preview-survey";
 import type { TThemePreviewType } from "@/modules/ui/components/theme-styling-preview-survey/types";
+import { useBrandKitEmailTab } from "../../hooks/use-brand-kit-email-tab";
 import { useBrandKit, useUpdateBrandKit } from "../../hooks/use-brand-kits";
-import { brandKitBackgroundUpload } from "../../lib/api-client";
 import { isSameFormStyling, toFormStyling } from "../../lib/editor-form";
 import { INITIAL_OPEN_PANELS, type TStylePanelId, withPanelsOpen } from "../../lib/editor-panels";
 import { getPreviewTypeAfterAppearanceChange, getStylingSurveyType } from "../../lib/editor-preview";
 import { getBrandKitUpdateInput, mergeKitImages, settleDraft } from "../../lib/editor-save";
+import type { TBrandKitEditorTab } from "../../lib/email-tab";
 import type { TBrandKitUsage } from "../../lib/kit-errors";
-import { type TBrandKitImages, getKitLinkPreview } from "../../lib/kit-images";
+import type { TBrandKitImages } from "../../lib/kit-images";
 import { brandKitsSettingsPath } from "../../lib/routes";
 import {
   BRAND_KIT_NAME_MAX_LENGTH,
@@ -47,11 +46,12 @@ import {
   type TBrandKitAvailabilityInput,
   type TBrandKitLogoPlacement,
 } from "../../types";
-import { hasUnsavedKitChanges, usePendingUploads } from "./kit-editor-state";
+import { EmailPreviewColumn } from "./email-preview-column";
+import { EmailTab } from "./email-tab";
+import { hasUnsavedKitChanges, useKitBackgroundUpload, usePendingUploads } from "./kit-editor-state";
+import { KitSurveyPreview } from "./kit-survey-preview";
 import { SettingsTab } from "./settings-tab";
 import { StylingPanels } from "./styling-panels";
-
-type TEditorTab = "style" | "settings";
 
 export interface BrandKitEditorProps {
   organizationId: string;
@@ -75,12 +75,19 @@ export interface BrandKitEditorProps {
   isFormbricksCloud: boolean;
   /** Where the images' upgrade prompt leads: billing on Cloud, the licence request form self-hosted. */
   upgradeHref: string;
+  /** The tab it opens on (`?tab=email` opens the Email tab). */
+  initialTab: TBrandKitEditorTab;
+  /** The signed-in user's address: the email preview's To row and where the test email goes. */
+  userEmail: string;
+  /** The organization shows "sent via Formbricks" in respondent emails (ADR 0098). */
+  showFormbricksBranding: boolean;
 }
 
 const toAvailabilityDraft = (kit: TBrandKit): TBrandKitAvailabilityInput =>
   kit.availability === "all"
     ? { type: "all" }
     : { type: "workspaces", workspaceIds: kit.availableWorkspaceIds };
+
 const toImages = ({ faviconUrl, linkPreviewImageUrl }: TBrandKitImages): TBrandKitImages => ({
   faviconUrl,
   linkPreviewImageUrl,
@@ -105,6 +112,9 @@ export const BrandKitEditor = ({
   isRemoveBrandingAllowed,
   isFormbricksCloud,
   upgradeHref,
+  initialTab,
+  userEmail,
+  showFormbricksBranding,
 }: Readonly<BrandKitEditorProps>) => {
   const { t } = useTranslation();
   const router = useRouter();
@@ -125,7 +135,7 @@ export const BrandKitEditor = ({
   const [cssDraft, setCssDraft] = useState(() => toCustomCssDraft(initialKit.customCss));
   const [availability, setAvailability] = useState(() => toAvailabilityDraft(initialKit));
   const [availabilityInUse, setAvailabilityInUse] = useState<TBrandKitUsage | null>(null);
-  const [activeTab, setActiveTab] = useState<TEditorTab>("style");
+  const [activeTab, setActiveTab] = useState<TBrandKitEditorTab>(initialTab);
   const [appearance, setAppearance] = useState<TStylingAppearance>("light");
   const [previewType, setPreviewType] = useState<TThemePreviewType>("link");
   const [openPanels, setOpenPanels] = useState<ReadonlySet<TStylePanelId>>(INITIAL_OPEN_PANELS);
@@ -133,29 +143,22 @@ export const BrandKitEditor = ({
     (id: TStylePanelId, open: boolean) => setOpenPanels((current) => withPanelsOpen(current, [id], open)),
     []
   );
+  const watchedStyling = form.watch();
+  const emailTab = useBrandKitEmailTab({
+    organizationId,
+    brandKitId: initialKit.id,
+    initialEmail: initialKit.email,
+    styling: watchedStyling,
+    logo,
+    isShown: activeTab === "email",
+    show: () => setActiveTab("email"),
+  });
+  const { email } = emailTab;
 
   const [isLeaveDialogOpen, setIsLeaveDialogOpen] = useState(false);
   const { isUploading, setUploading } = usePendingUploads();
 
-  // Decision 4: an uploaded background is filed under the kit, not the workspace the editor previews in.
-  // The background card owns its upload state, so its pending state is tracked around the upload itself.
-  const backgroundUpload = useMemo(() => {
-    const upload = brandKitBackgroundUpload({ organizationId, brandKitId: kit.id });
-    let inFlight = 0;
-    return {
-      ...upload,
-      uploadFile: async (file: File) => {
-        inFlight += 1;
-        setUploading("background", true);
-        try {
-          return await upload.uploadFile(file);
-        } finally {
-          inFlight -= 1;
-          setUploading("background", inFlight > 0);
-        }
-      },
-    };
-  }, [organizationId, kit.id, setUploading]);
+  const backgroundUpload = useKitBackgroundUpload({ organizationId, brandKitId: kit.id, setUploading });
 
   const cssValidation = useCustomCssValidation({
     workspaceId: uploadWorkspaceId,
@@ -203,15 +206,17 @@ export const BrandKitEditor = ({
       changeKind: cssChange,
       status: cssValidation.status,
     });
+    // The footer counter is already red; say why nothing is saved and show it.
+    if (emailTab.blocksSave()) return;
     if (cssStep === "block") {
       setPanelOpen("customCss", true);
       toast.error(t("workspace.custom_css.fix_errors_before_saving_workspace"));
       return;
     }
-    const submitted = { name, logo, logoPlacement, images, cssDraft, availability };
+    const submitted = { name, logo, logoPlacement, images, cssDraft, availability, email };
     const input = getBrandKitUpdateInput(
       baseline,
-      { styling, name, logo, logoPlacement, images, availability },
+      { styling, name, logo, logoPlacement, images, availability, email },
       cssStep === "submit" ? normalizeCustomCssInput(cssDraft) : undefined
     );
     try {
@@ -227,12 +232,17 @@ export const BrandKitEditor = ({
         settleDraft(current, submitted.cssDraft, toCustomCssDraft(saved.customCss), isSameCustomCss)
       );
       setAvailability((current) => settleDraft(current, submitted.availability, toAvailabilityDraft(saved)));
+      emailTab.settleSaved(submitted.email, saved.email);
       setAvailabilityInUse(null);
       const removed = customCssWarnings.filter((warning) => !CUSTOM_CSS_NOTE_CODES.has(warning.code)).length;
       toast.success(
         removed > 0
           ? t("workspace.custom_css.saved_with_warnings", { count: removed })
-          : t("workspace.settings.brand_kits.editor.saved", { count: saved.surveyCount })
+          : t("workspace.settings.brand_kits.editor.saved", {
+              total: saved.surveyCount + saved.workflowCount,
+              surveyCount: saved.surveyCount,
+              workflowCount: saved.workflowCount,
+            })
       );
     } catch (error) {
       handleSaveError(error);
@@ -241,7 +251,7 @@ export const BrandKitEditor = ({
 
   const hasUnsavedChanges =
     form.formState.isDirty ||
-    hasUnsavedKitChanges(baseline, { name, logo, logoPlacement, images, availability }, cssDraft);
+    hasUnsavedKitChanges(baseline, { name, logo, logoPlacement, images, availability, email }, cssDraft);
 
   useEffect(() => {
     if (!hasUnsavedChanges) return;
@@ -257,28 +267,15 @@ export const BrandKitEditor = ({
     else router.push(backHref);
   };
 
-  const tabs: TEditorTabBarItem<TEditorTab>[] = [
+  const tabs: TEditorTabBarItem<TBrandKitEditorTab>[] = [
     {
       id: "style",
       label: t("workspace.settings.brand_kits.editor.style"),
       icon: <PaintbrushIcon className="size-5" />,
     },
+    { id: "email", label: t("common.email"), icon: <MailIcon className="size-5" /> },
     { id: "settings", label: t("common.settings"), icon: <SettingsIcon className="size-5" /> },
   ];
-  const styling = form.watch();
-  const sampleSurvey = previewSurvey(name || kit.name, t);
-  // What a link survey on this kit shows in the browser tab and when shared (the Link preview option).
-  // The unsaved images, so a new upload shows at once.
-  const linkPreview = getKitLinkPreview({
-    images,
-    // A kit has no survey title: the share card says where one goes. The sample survey keeps its name,
-    // which the other previews show.
-    surveyTitle: t("workspace.settings.brand_kits.editor.link_preview_sample_title"),
-    brandColor: styling.brandColor?.light ?? undefined,
-    isRemoveBrandingAllowed,
-    publicDomain,
-  });
-
   return (
     <FormProvider {...form}>
       <div className="flex h-full flex-col">
@@ -291,10 +288,13 @@ export const BrandKitEditor = ({
             "aria-label": t("workspace.settings.brand_kits.editor.name_label"),
             maxLength: BRAND_KIT_NAME_MAX_LENGTH,
           }}>
-          {kit.surveyCount > 0 && (
+          {kit.surveyCount + kit.workflowCount > 0 && (
             <Alert variant="warning" size="small" className="w-auto" alertRole="status">
               <AlertTitle>
-                {t("workspace.settings.brand_kits.editor.save_applies", { count: kit.surveyCount })}
+                {t("workspace.settings.brand_kits.editor.save_applies", {
+                  surveyCount: kit.surveyCount,
+                  workflowCount: kit.workflowCount,
+                })}
               </AlertTitle>
             </Alert>
           )}
@@ -336,7 +336,24 @@ export const BrandKitEditor = ({
             />
             {/* `relative`: absolutely positioned content (sr-only text) stays inside the scroll box. */}
             <div className="relative min-h-0 flex-1 space-y-4 overflow-y-auto bg-slate-50 p-5">
-              {activeTab === "style" ? (
+              {activeTab === "email" && (
+                <EmailTab
+                  organizationId={organizationId}
+                  email={email}
+                  onEmailChange={emailTab.setEmail}
+                  inherited={emailTab.rendered?.inherited}
+                  surveyLogo={logo}
+                  isSurveyLogoHidden={!!watchedStyling.isLogoHidden}
+                  uploadTarget={{ organizationId, brandKitId: kit.id }}
+                  isStorageConfigured={isStorageConfigured}
+                  onUploadingChange={setUploading}
+                  showFormbricksBranding={showFormbricksBranding}
+                  onFooterCountChange={emailTab.setFooterLength}
+                  openPanels={emailTab.openPanels}
+                  setPanelOpen={emailTab.setPanelOpen}
+                />
+              )}
+              {activeTab === "style" && (
                 <StylingPanels
                   mode="kit"
                   form={form}
@@ -373,7 +390,8 @@ export const BrandKitEditor = ({
                     onUploadingChange: setUploading,
                   }}
                 />
-              ) : (
+              )}
+              {activeTab === "settings" && (
                 <SettingsTab
                   organizationId={organizationId}
                   kit={kit}
@@ -387,26 +405,32 @@ export const BrandKitEditor = ({
           </div>
 
           <div className="hidden min-w-0 flex-1 bg-slate-100/70 p-4 lg:block">
-            <ThemeStylingPreviewSurvey
-              fillContainer
-              survey={sampleSurvey}
-              browserTab={{ title: sampleSurvey.name, faviconUrl: linkPreview.faviconUrl }}
-              linkPreview={{
-                card: {
-                  ...linkPreview,
-                  description: t("workspace.settings.brand_kits.editor.link_preview_sample_description"),
-                },
-                onSelect: () => setPreviewType("linkPreview"),
-              }}
-              workspace={{ ...previewWorkspace, styling, logo }}
-              appearance={appearance}
-              onAppearanceChange={handleAppearanceChange}
-              customCss={previewCustomCss}
-              logoPlacement={logoPlacement}
-              previewType={previewType}
-              setPreviewType={setPreviewType}
-              publicDomain={publicDomain}
-            />
+            {activeTab === "email" ? (
+              <EmailPreviewColumn
+                organizationId={organizationId}
+                brandKitId={kit.id}
+                userEmail={userEmail}
+                draft={emailTab.draft}
+                preview={emailTab.preview}
+                rendered={emailTab.rendered}
+              />
+            ) : (
+              <KitSurveyPreview
+                surveyName={name || kit.name}
+                styling={watchedStyling}
+                logo={logo}
+                logoPlacement={logoPlacement}
+                images={images}
+                previewWorkspace={previewWorkspace}
+                appearance={appearance}
+                onAppearanceChange={handleAppearanceChange}
+                customCss={previewCustomCss}
+                previewType={previewType}
+                setPreviewType={setPreviewType}
+                publicDomain={publicDomain}
+                isRemoveBrandingAllowed={isRemoveBrandingAllowed}
+              />
+            )}
           </div>
         </div>
       </div>

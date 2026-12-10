@@ -1,3 +1,4 @@
+import type { TBrandKitEmail } from "@/modules/brand-kits/email-style";
 import type { TBrandKit, TBrandKitSummary, TBrandKitWorkspaceRow } from "@/modules/brand-kits/types";
 
 /**
@@ -16,6 +17,20 @@ export const serializeBrandKitSummary = (kit: TBrandKitSummary): TBrandKitSummar
   isOrganizationDefault: kit.isOrganizationDefault,
   defaultForWorkspaces: kit.defaultForWorkspaces.map(({ id, name }) => ({ id, name })),
   surveyCount: kit.surveyCount,
+  workflowCount: kit.workflowCount,
+});
+
+/** A kit's email style, every field named (`null` = follow the survey style). Shared with v3. */
+export const serializeBrandKitEmail = (email: TBrandKitEmail): TBrandKitEmail => ({
+  logo: email.logo,
+  brand: email.brand,
+  brandText: email.brandText,
+  cardBackground: email.cardBackground,
+  cardText: email.cardText,
+  canvasBackground: email.canvasBackground,
+  canvasText: email.canvasText,
+  footer: email.footer,
+  font: email.font,
 });
 
 /** A kit as the kit editor edits it: CSS as its source, never the compiled output. */
@@ -25,6 +40,7 @@ export const serializeBrandKit = (kit: TBrandKit): TBrandKit => ({
   customCss: kit.customCss,
   linkPreviewImageUrl: kit.linkPreviewImageUrl,
   logoPlacement: kit.logoPlacement,
+  email: serializeBrandKitEmail(kit.email),
   updatedAt: kit.updatedAt,
 });
 
@@ -35,4 +51,5 @@ export const serializeBrandKitWorkspaceRow = (row: TBrandKitWorkspaceRow): TBran
   isAvailable: row.isAvailable,
   defaultBrandKit: { id: row.defaultBrandKit.id, name: row.defaultBrandKit.name },
   surveyCount: row.surveyCount,
+  workflowCount: row.workflowCount,
 });
