@@ -5,8 +5,10 @@ import type { MigrationScript } from "../../src/scripts/migration-runner";
  * organization's email logo (`Organization.whitelabel`). Every kit's email style starts empty, so it follows
  * its survey style, except the logo: an organization with its own email logo gives it to every kit as the
  * kit's own email logo, and one that removed its email logo (`hideLogo`) gives every kit "none". A removal
- * wins over a stored URL, as it did in the email. A URL the app would not store (not a storage path or an
- * http(s) URL) is left out, so those kits follow their survey logo.
+ * wins over a stored URL, as it did in the email. The previous endpoint stored a URL as sent, surrounding
+ * whitespace included (`new URL` accepts it), so the URL is trimmed first and carried over trimmed. A URL
+ * the app would not store (not a storage path or an http(s) URL) is left out, so those kits follow their
+ * survey logo.
  *
  * Idempotent: only kits without an email style are written, so a second run, or a kit an owner styled since,
  * changes nothing. `Organization.whitelabel` stays as it is. One statement inside the runner's transaction,
@@ -28,15 +30,22 @@ export const backfillBrandKitEmailLogo: MigrationScript = {
       FROM (
         SELECT "id",
           CASE
-            WHEN "whitelabel"->'hideLogo' = 'true'::jsonb THEN jsonb_build_object('type', 'none')
-            ELSE jsonb_build_object('type', 'custom', 'url', "whitelabel"->>'logoUrl')
+            WHEN "hideLogo" THEN jsonb_build_object('type', 'none')
+            ELSE jsonb_build_object('type', 'custom', 'url', "logoUrl")
           END AS "logo"
-        FROM "Organization"
-        WHERE "whitelabel"->'hideLogo' = 'true'::jsonb
+        FROM (
+          SELECT "id",
+            "whitelabel"->'hideLogo' = 'true'::jsonb AS "hideLogo",
+            CASE WHEN jsonb_typeof("whitelabel"->'logoUrl') = 'string'
+              THEN regexp_replace("whitelabel"->>'logoUrl', '^[[:space:]]+|[[:space:]]+$', '', 'g')
+            END AS "logoUrl"
+          FROM "Organization"
+        ) w
+        WHERE "hideLogo"
           OR (
-            jsonb_typeof("whitelabel"->'logoUrl') = 'string'
-            AND length("whitelabel"->>'logoUrl') <= 4096
-            AND ("whitelabel"->>'logoUrl' LIKE '/storage/%' OR "whitelabel"->>'logoUrl' ~* '^https?://')
+            "logoUrl" IS NOT NULL
+            AND length("logoUrl") <= 4096
+            AND ("logoUrl" LIKE '/storage/%' OR "logoUrl" ~* '^https?://')
           )
       ) o
       WHERE k."organizationId" = o."id" AND k."email" IS NULL
