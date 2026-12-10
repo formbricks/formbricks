@@ -123,6 +123,11 @@ x-environment: &environment
     # Maximum number of invite recipients an organization may target within 24 hours
     # INVITE_RATE_LIMIT_PER_24_HOURS: 50
 
+    # Deprecated, temporary: live app surveys the SDK's environment endpoint sends per workspace, newest
+    # first (1 to 150). Surveys a creative opens are sent on top of it. Removed in the minor release where
+    # SDKs fetch surveys on demand
+    # SDK_SURVEY_LIMIT: 30
+
     # Set the below if you want to ship JS & CSS files from a complete URL instead of the current domain
     # ASSET_PREFIX_URL:
 
