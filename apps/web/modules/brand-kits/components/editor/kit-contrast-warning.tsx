@@ -25,12 +25,12 @@ export const useContrastFieldLabel = () => {
 };
 
 /**
- * "3.4 : 1 on the card, needs 4.5 : 1. Make it darker.": the line under a warned field. Literal keys
- * keep the i18n scanner happy.
+ * "3.4 : 1 on the card, needs 4.5 : 1. Make it darker.": the line under a warned field, of the survey style
+ * or the email style. Literal keys keep the i18n scanner happy.
  */
 export const useContrastFieldMessage = () => {
   const { t } = useTranslation();
-  return (warning: TKitContrastWarning): string => {
+  return (warning: Pick<TKitContrastWarning, "ratio" | "minimum" | "direction" | "against">): string => {
     const values = {
       ratio: warning.ratio.toFixed(1),
       minimum: String(warning.minimum),

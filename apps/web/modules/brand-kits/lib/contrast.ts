@@ -24,11 +24,28 @@ export interface TKitContrastWarning {
   direction: "darker" | "lighter";
 }
 
+/** What a warned color's line says: its ratio, the minimum it misses and which way to move. */
+export type TContrastShortfall = Pick<TKitContrastWarning, "ratio" | "minimum" | "direction">;
+
 /** A warning with the surface color it was measured on, for the adjustment. */
 type TMeasuredWarning = TKitContrastWarning & { surface: string };
 
 const getDirection = (color: string, surface: string): TKitContrastWarning["direction"] =>
   getRelativeLuminance(color) <= getRelativeLuminance(surface) ? "darker" : "lighter";
+
+/**
+ * How far `color` on `surface` falls below `minimum`, or null when it reads (a ratio at the minimum passes).
+ * One measurement for the survey style's warnings and the email style's.
+ */
+export const measureContrast = (
+  color: string,
+  surface: string,
+  minimum: number
+): TContrastShortfall | null => {
+  const ratio = getContrastRatio(color, surface);
+  if (ratio >= minimum) return null;
+  return { ratio: floorToTenth(ratio), minimum, direction: getDirection(color, surface) };
+};
 
 const measure = (
   key: TStylingColorKey,
@@ -38,17 +55,8 @@ const measure = (
   surface: string,
   minimum: number
 ): TMeasuredWarning | null => {
-  const ratio = getContrastRatio(color, surface);
-  if (ratio >= minimum) return null;
-  return {
-    key,
-    appearance,
-    against,
-    ratio: floorToTenth(ratio),
-    minimum,
-    direction: getDirection(color, surface),
-    surface,
-  };
+  const shortfall = measureContrast(color, surface, minimum);
+  return shortfall ? { key, appearance, against, ...shortfall, surface } : null;
 };
 
 const floorToTenth = (ratio: number): number => Math.floor(ratio * 10) / 10;

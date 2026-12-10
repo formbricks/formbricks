@@ -5,6 +5,7 @@ import Link from "next/link";
 import { type SetStateAction, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TLogo } from "@formbricks/types/workspace";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { organizationSettingsPath } from "@/modules/settings/lib/routes";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { Alert, AlertButton, AlertTitle } from "@/modules/ui/components/alert";
@@ -20,6 +21,7 @@ import {
   isSurveyEmailStyled,
 } from "../../email-style";
 import { type TBrandKitUploadTarget, uploadBrandKitImage } from "../../lib/api-client";
+import { type TEmailContrastWarning, getEmailContrastWarnings } from "../../lib/email-contrast";
 import {
   type TEmailPanelId,
   getEmailLogoShown,
@@ -27,8 +29,12 @@ import {
   toFooterDraft,
   toStyleSurveyEmails,
 } from "../../lib/email-tab";
+import { useContrastFieldMessage } from "./kit-contrast-warning";
 import { KitLogoField } from "./kit-logo-field";
 import { StylePanel, Swatch } from "./style-panel";
+
+/** How long the colors rest before their contrast is measured, as on the survey tab: no flicker mid-drag. */
+const CONTRAST_SETTLE_MS = 400;
 
 /** The footer editor's toolbar: bold, italic and links only (no lists, headings, underline or recall). */
 const FOOTER_EXCLUDED_TOOLBAR_ITEMS = [
@@ -95,6 +101,20 @@ export const EmailTab = ({
   });
   const set = <K extends keyof TBrandKitEmail>(key: K, value: TBrandKitEmail[K]) =>
     onEmailChange((current) => ({ ...current, [key]: value }));
+
+  // Each color that is hard to read on what it sits on gets the survey tab's warning line. Debounced as a
+  // string: a new array every render would never settle.
+  const settledContrast = useDebouncedValue(
+    JSON.stringify(getEmailContrastWarnings(email, inherited)),
+    CONTRAST_SETTLE_MS
+  );
+  const getContrastMessage = useContrastFieldMessage();
+  const contrastMessages: Partial<Record<TBrandKitEmailColorKey, string>> = Object.fromEntries(
+    (JSON.parse(settledContrast) as TEmailContrastWarning[]).map((warning) => [
+      warning.key,
+      getContrastMessage(warning),
+    ])
+  );
 
   const colorLabels: Record<TBrandKitEmailColorKey, string> = {
     brand: t("workspace.settings.brand_kits.editor.email_brand"),
@@ -186,6 +206,7 @@ export const EmailTab = ({
                   value={email[key]}
                   placeholderColor={inherited?.[key]}
                   onChange={(color) => set(key, color)}
+                  warning={contrastMessages[key]}
                 />
               </OverridableField>
             );
