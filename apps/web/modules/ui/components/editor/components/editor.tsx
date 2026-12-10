@@ -204,7 +204,13 @@ export const Editor = (props: TextEditorProps) => {
 
   return (
     <>
-      <div className={cn("editor rounded-md", editable ? "cursor-text" : "cursor-not-allowed")}>
+      <div
+        className={cn(
+          "editor rounded-md",
+          editable ? "cursor-text" : "cursor-not-allowed",
+          // A link a click opens the popover of shows the pointer (styles-editor.css).
+          editable && isLinkEditingOffered && "editor-links-clickable"
+        )}>
         <LexicalComposer initialConfig={{ ...editorConfig, editable }}>
           <SyncEditablePlugin editable={editable} />
           {editable && props.unwrapSingleCellTables && <SingleCellTablePlugin />}

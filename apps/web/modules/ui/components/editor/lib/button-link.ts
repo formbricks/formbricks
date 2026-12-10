@@ -7,7 +7,7 @@ const $getLinkOf = (node: LexicalNode): LinkNode | null =>
   $isLinkNode(node) ? node : $findMatchingParent(node, $isLinkNode);
 
 /** Every link the selection is in or covers. */
-const $getSelectedLinks = (): LinkNode[] => {
+export const $getSelectedLinks = (): LinkNode[] => {
   const selection = $getSelection();
   if (!$isRangeSelection(selection)) return [];
   const links = new Map<string, LinkNode>();

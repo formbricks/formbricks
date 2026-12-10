@@ -83,27 +83,19 @@ describe("registerLinkClick", () => {
     expect(pageSelectionWhenOpened).toEqual(["Start"]);
   });
 
-  test("opens on a caret the browser placed but the editor has not read yet", async () => {
-    // A quick click: the editor still holds the earlier selection across "Hi", the browser has a caret.
+  test("opens again on a click inside the link still selected from the last time", async () => {
+    // After the popover saves, the link stays selected; Chrome keeps that range through the next click.
     const { editor, root } = mountEditor('<p>Hi <a href="https://example.com">Start</a></p>');
     const onLinkClick = vi.fn();
     registerLinkClick(editor, { onLinkClick });
-    editor.update(
-      () => {
-        const [hi] = $getRoot().getAllTextNodes();
-        const selection = $createRangeSelection();
-        selection.anchor.set(hi.getKey(), 0, "text");
-        selection.focus.set(hi.getKey(), 2, "text");
-        $setSelection(selection);
-      },
-      { discrete: true }
-    );
-    document.getSelection()?.collapse(anchorIn(root).firstChild?.firstChild ?? null, 1);
-
     click(anchorIn(root));
+    expect(await selectedText(editor)).toBe("Start");
+
+    anchorIn(root).dispatchEvent(new MouseEvent("mousedown", { bubbles: true, clientX: 10, clientY: 10 }));
+    click(anchorIn(root), { clientX: 11, clientY: 10 });
 
     expect(await selectedText(editor)).toBe("Start");
-    expect(onLinkClick).toHaveBeenCalledTimes(1);
+    expect(onLinkClick).toHaveBeenCalledTimes(2);
   });
 
   test("what the popover then saves edits that link: its target, and button or link", () => {
@@ -147,6 +139,7 @@ describe("registerLinkClick", () => {
     const { editor, root } = mountEditor('<p>Read <a href="https://example.com">this</a> today</p>');
     const onLinkClick = vi.fn();
     registerLinkClick(editor, { onLinkClick });
+    // The browser selected "Read" as the pointer moved, then sends the click where it was released.
     editor.update(
       () => {
         const [read] = $getRoot().getAllTextNodes();
@@ -157,8 +150,11 @@ describe("registerLinkClick", () => {
       },
       { discrete: true }
     );
+    root
+      .querySelector("p > span")
+      ?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, clientX: 2, clientY: 10 }));
 
-    expect(click(anchorIn(root)).defaultPrevented).toBe(true);
+    expect(click(anchorIn(root), { clientX: 60, clientY: 10 }).defaultPrevented).toBe(true);
     expect(onLinkClick).not.toHaveBeenCalled();
     expect(await selectedText(editor)).toBe("Read");
   });

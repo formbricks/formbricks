@@ -25,6 +25,12 @@
   line-height: 20px;
 }
 
+/* Where a click on a link opens its popover (`registerLinkClick`), a link and a button show the pointer. */
+.editor-links-clickable .editor-input a,
+.editor-links-clickable .editor-input a * {
+  cursor: pointer;
+}
+
 /*
  * A button's label is never underlined, as the email sends it (`text-decoration:none`, and no underline
  * inside it). `!important` and the higher specificity beat the theme's `.fb-editor-link` and

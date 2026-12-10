@@ -18,6 +18,9 @@ const getClickedAnchor = (editor: LexicalEditor, target: EventTarget | null): HT
   return anchor && editor.getRootElement()?.contains(anchor) ? anchor : null;
 };
 
+/** How far the pointer may move between press and release for it to stay a click, not a drag. */
+const DRAG_DISTANCE_PX = 4;
+
 /** A click that only puts the caret somewhere: the main button, no Shift (extend) or Cmd/Ctrl/Alt. */
 const isPlainClick = (event: MouseEvent): boolean =>
   event.button === 0 && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey;
@@ -51,6 +54,19 @@ export const registerLinkClick = (
   const preventAuxClick = (event: MouseEvent) => {
     if (getClickedAnchor(editor, event.target)) event.preventDefault();
   };
+  // Where the button went down, to tell a click from the end of a drag. Neither selection tells: Lexical reads
+  // the browser's only after the click, and a click inside a selected range keeps that range until then too.
+  let pressedAt: { x: number; y: number } | null = null;
+  const recordPress = (event: MouseEvent) => {
+    pressedAt = { x: event.clientX, y: event.clientY };
+  };
+  const isDrag = (event: MouseEvent): boolean => {
+    const pressed = pressedAt;
+    pressedAt = null;
+    return (
+      pressed !== null && Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > DRAG_DISTANCE_PX
+    );
+  };
 
   return mergeRegister(
     editor.registerCommand(
@@ -60,11 +76,7 @@ export const registerLinkClick = (
         const anchor = getClickedAnchor(editor, event.target);
         if (!anchor) return false;
         event.preventDefault();
-        if (!onLinkClick || !editor.isEditable() || !isPlainClick(event)) return false;
-        // The browser's selection, not the editor's: its `selectionchange` (which the editor reads) is
-        // dispatched later, so the editor may still hold the selection from before this click.
-        const domSelection = anchor.ownerDocument.getSelection();
-        if (domSelection && !domSelection.isCollapsed) return false;
+        if (isDrag(event) || !onLinkClick || !editor.isEditable() || !isPlainClick(event)) return false;
         const node = $getNearestNodeFromDOMNode(anchor);
         const link = node && $findMatchingParent(node, $isLinkNode);
         if (!link) return false;
@@ -79,7 +91,9 @@ export const registerLinkClick = (
     ),
     editor.registerRootListener((root, previousRoot) => {
       previousRoot?.removeEventListener("auxclick", preventAuxClick);
+      previousRoot?.removeEventListener("mousedown", recordPress);
       root?.addEventListener("auxclick", preventAuxClick);
+      root?.addEventListener("mousedown", recordPress);
     })
   );
 };

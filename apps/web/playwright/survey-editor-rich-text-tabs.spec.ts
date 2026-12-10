@@ -137,7 +137,7 @@ test.describe("Survey editor rich text editor Tab behavior", () => {
 
     // A real browser, not jsdom: putting the clicked link's selection in the page focuses the editor in
     // Chrome, which closed a popover opened before it (ENG-7920). jsdom moves no focus there.
-    await test.step("A click on a link opens its popover, which keeps focus, and follows nothing", async () => {
+    await test.step("A click on a link opens its popover, which keeps focus, edits its text, and follows nothing", async () => {
       const { input, insertLinkButton } = editorField(page, "Welcome message");
       const url = "https://example.com/guide";
 
@@ -146,6 +146,10 @@ test.describe("Survey editor rich text editor Tab behavior", () => {
       await input.press("ControlOrMeta+a");
       await insertLinkButton.click();
       const urlInput = page.getByPlaceholder("https://example.com");
+      // The popover's "Text" field (a label other fields on the page share).
+      const textInput = page.locator("#editor-link-text");
+      // A new link from a selection: the Text field starts with the selected text.
+      await expect(textInput).toHaveValue("Read the guide");
       await urlInput.fill(url);
       await urlInput.press("Enter");
       const link = input.locator(`a[href="${url}"]`);
@@ -159,11 +163,21 @@ test.describe("Survey editor rich text editor Tab behavior", () => {
 
       await expect(urlInput).toBeFocused();
       await expect(urlInput).toHaveValue(url);
+      await expect(textInput).toHaveValue("Read the guide");
       // Still open after the editor's own update: the regression closed it a few milliseconds later.
       await page.waitForTimeout(500);
       await expect(urlInput).toBeFocused();
       expect(page.url()).toBe(pageUrl);
       expect(page.context().pages()).toHaveLength(1);
+
+      // The Text field renames the link; the link stays selected after the save, and a click on it opens
+      // the popover again (Chrome keeps that selection through the click).
+      await textInput.fill("Read the handbook");
+      await textInput.press("Enter");
+      await expect(urlInput).toBeHidden();
+      await expect(link).toHaveText("Read the handbook");
+      await link.click();
+      await expect(textInput).toHaveValue("Read the handbook");
       await urlInput.press("Escape");
       await expect(urlInput).toBeHidden();
     });
