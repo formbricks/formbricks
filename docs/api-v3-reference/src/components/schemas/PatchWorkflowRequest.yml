@@ -53,6 +53,7 @@ properties:
     enum:
       - response.completed
       - webhook
+      - schedule
       - null
     description: >-
       Read-only echo, derived from `definition.trigger`. Must match the stored value or the one the
@@ -87,5 +88,7 @@ properties:
   lastRun:
     description: Ignored. Accepted so the workflow `GET` returns can be sent back.
   runCount:
+    description: Ignored. Accepted so the workflow `GET` returns can be sent back.
+  nextRunAt:
     description: Ignored. Accepted so the workflow `GET` returns can be sent back.
 additionalProperties: false

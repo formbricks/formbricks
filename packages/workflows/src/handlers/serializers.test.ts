@@ -112,6 +112,21 @@ describe("serializers", () => {
     expect(summary.finishedAt).toBeNull();
   });
 
+  test("a queued run waiting behind its organization's cap says so; any other run carries no queued reason", () => {
+    const waiting = {
+      ...run,
+      status: "queued" as const,
+      nextAttemptAt: new Date("2026-06-12T10:01:00.000Z"),
+    };
+    expect(toWorkflowRunSummary(waiting).queuedReason).toBe("organization_concurrency_limit");
+    // Queued but never checked against the cap (still in line), and a run that went on to run.
+    expect(toWorkflowRunSummary({ ...waiting, nextAttemptAt: null }).queuedReason).toBeNull();
+    expect(toWorkflowRunSummary({ ...waiting, status: "running" }).queuedReason).toBeNull();
+    expect(toWorkflowRunListItem({ ...waiting, workflow: { name: "Notify team" } }).queuedReason).toBe(
+      "organization_concurrency_limit"
+    );
+  });
+
   test("run list item spreads the summary and joins the workflow name", () => {
     const listRow: WorkflowRunListRow = { ...run, workflow: { name: "Notify team" } };
     const item = toWorkflowRunListItem(listRow);
@@ -245,6 +260,17 @@ describe("run serializers", () => {
 
     expect(resource.isDryRun).toBe(true);
     expect(resource.workflowVersionNumber).toBeNull();
+  });
+
+  test("a step that was in progress when the run was interrupted says its outcome is unknown", () => {
+    const interrupted: WorkflowRunLogRow = {
+      ...logA,
+      status: "skipped",
+      error: "This step was in progress when the run was interrupted.",
+      output: { messageId: "msg_1", outcomeUnknown: true },
+    };
+    const resource = toWorkflowRunResource({ ...detailRun, logs: [logA, interrupted] });
+    expect(resource.steps.map((step) => step.outcomeUnknown)).toEqual([false, true]);
   });
 
   test("serializes non-null nextAttemptAt / lastErrorAt as ISO strings", () => {

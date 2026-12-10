@@ -145,6 +145,8 @@ export const getResponsesByContactId = reactCache(
           ...responseSelection,
           // The contact page's response cards mark what the respondent was not shown (ENG-6936).
           notShown: true,
+          // ...and show the survey invite each response came from (ADR 0079).
+          inviteId: true,
           quotaLinks: {
             where: {
               status: "screenedIn",
@@ -224,30 +226,39 @@ export const getResponseBySingleUseId = reactCache(
   }
 );
 
-export const getResponse = reactCache(async (responseId: string): Promise<TResponse | null> => {
-  validateInputs([responseId, ZId]);
+/**
+ * One response as v1 serves it. `withInviteId` also reads the survey invite it came from (ADR 0079), for
+ * Workflows, which read it as `response.inviteId`; v1 itself never asks, so its payload stays as it was.
+ */
+export const getResponse = reactCache(
+  async (
+    responseId: string,
+    options?: { withInviteId?: boolean }
+  ): Promise<(TResponse & Pick<TResponseWithQuotas, "inviteId">) | null> => {
+    validateInputs([responseId, ZId]);
 
-  try {
-    const responsePrisma = await prisma.response.findUnique({
-      where: {
-        id: responseId,
-      },
-      select: responseSelection,
-    });
+    try {
+      const responsePrisma = await prisma.response.findUnique({
+        where: {
+          id: responseId,
+        },
+        select: { ...responseSelection, ...(options?.withInviteId && { inviteId: true }) },
+      });
 
-    if (!responsePrisma) {
-      return null;
+      if (!responsePrisma) {
+        return null;
+      }
+
+      return mapResponsePrismaToResponse(responsePrisma);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        throw new DatabaseError(error.message);
+      }
+
+      throw error;
     }
-
-    return mapResponsePrismaToResponse(responsePrisma);
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      throw new DatabaseError(error.message);
-    }
-
-    throw error;
   }
-});
+);
 
 export const getResponseWithQuotas = reactCache(
   async (responseId: string): Promise<TResponseWithQuotas | null> => {
@@ -262,6 +273,8 @@ export const getResponseWithQuotas = reactCache(
           ...responseSelection,
           // The response card reads it to mark what the respondent was not shown (ENG-6936).
           notShown: true,
+          // ...the survey invite it came from (ADR 0079)...
+          inviteId: true,
           // ...and whether the survey's workspace still reaches the contact.
           contact: { select: { ...responseSelection.contact.select, directoryId: true } },
           survey: { select: { workspaceId: true } },
@@ -350,8 +363,9 @@ export const getResponses = reactCache(
     cursor?: TResponseCursor,
     // The not-shown record (ENG-6936) is read only for the app's own results, never for the v1 management
     // API or the standard export, which also read through here. Whether the workspace still reaches each
-    // contact is read for the app's results and the standard export, not for the v1 management API.
-    options?: { withNotShown?: boolean; withContactAvailability?: boolean }
+    // contact is read for the app's results and the standard export, not for the v1 management API, and
+    // so is the survey invite each response came from (ADR 0079).
+    options?: { withNotShown?: boolean; withContactAvailability?: boolean; withInviteId?: boolean }
   ): Promise<TResponseWithQuotas[]> => {
     validateInputs(
       [surveyId, ZId],
@@ -375,6 +389,7 @@ export const getResponses = reactCache(
         select: {
           ...responseSelection,
           ...(options?.withNotShown && { notShown: true }),
+          ...(options?.withInviteId && { inviteId: true }),
           contact: { select: { ...responseSelection.contact.select, directoryId: true } },
           quotaLinks: {
             where: {
@@ -457,6 +472,7 @@ export const getResponseDownloadFile = async (
       // A contact the workspace no longer reaches exports without its current userId (decision 8).
       const batch = await getResponses(surveyId, batchSize, 0, filterCriteria, cursor, {
         withContactAvailability: true,
+        withInviteId: true,
       });
       responses.push(...batch);
 
@@ -585,9 +601,9 @@ export const getResponsesByWorkspaceId = reactCache(
 export const lockResponseForUpdate = async (
   tx: Prisma.TransactionClient,
   { responseId, workspaceId }: { responseId: string; workspaceId: string }
-): Promise<{ finished: boolean } | null> => {
-  const [locked] = await tx.$queryRaw<{ finished: boolean }[]>`
-    SELECT r."finished"
+): Promise<{ finished: boolean; inviteId: string | null } | null> => {
+  const [locked] = await tx.$queryRaw<{ finished: boolean; inviteId: string | null }[]>`
+    SELECT r."finished", r."inviteId"
     FROM "Response" r
     JOIN "Survey" s ON s."id" = r."surveyId"
     WHERE r."id" = ${responseId} AND s."workspaceId" = ${workspaceId}

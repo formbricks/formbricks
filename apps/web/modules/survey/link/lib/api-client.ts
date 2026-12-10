@@ -4,6 +4,7 @@ import type { TSurvey, TSurveyLanguage } from "@formbricks/types/surveys/types";
 import type { TUserLocale } from "@formbricks/types/user";
 import type { TLanguage } from "@formbricks/types/workspace";
 import type { TLinkSurveyPinVerificationResource } from "@/app/api/internal/link-survey-pin-verifications/serializers";
+import type { TSurveyInviteOpenResource } from "@/app/api/internal/survey-invite-opens/serializers";
 import { sendApiRequest } from "@/modules/api/lib/internal-api-client";
 import { type TJsonTimestamps, reviveTimestamps } from "@/modules/api/lib/json-timestamps";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
@@ -86,6 +87,24 @@ const reviveLinkSurvey = (survey: TLinkSurveyJson): TSurvey => ({
   segment: survey.segment ? reviveTimestamps(survey.segment) : null,
   followUps: survey.followUps.map(reviveTimestamps),
 });
+
+type TSurveyInviteOpenJson = Omit<TSurveyInviteOpenResource, "survey"> & { survey: TLinkSurveyJson };
+
+/**
+ * Open the invite of an `/i/` page (ADR 0093): its survey (without the PIN), the compiled custom CSS, and
+ * the invite's Embedded Data the survey reads. A link that can't be answered right now is a 404, which the
+ * page answers by re-rendering.
+ */
+export const openSurveyInvite = async (body: { token: string }): Promise<TSurveyInviteOpenResource> => {
+  const { survey, ...rest } = await sendApiRequest<TSurveyInviteOpenJson>(
+    "/api/internal/survey-invite-opens",
+    {
+      method: "POST",
+      body,
+    }
+  );
+  return { ...rest, survey: reviveLinkSurvey(survey) };
+};
 
 /**
  * Check the PIN typed on the PIN screen. On a match: the survey (without its PIN), its compiled custom CSS,

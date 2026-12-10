@@ -41,6 +41,7 @@ export const serializeResponseCard = (response: TResponseWithQuotas): TResponseC
   outcome: response.outcome,
   quotas: response.quotas?.map((quota) => ({ id: quota.id, name: quota.name })),
   notShown: response.notShown,
+  inviteId: response.inviteId,
 });
 
 /** A tag on a response. */

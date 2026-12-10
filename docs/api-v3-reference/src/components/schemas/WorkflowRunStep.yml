@@ -9,6 +9,7 @@ required:
   - error
   - startedAt
   - finishedAt
+  - outcomeUnknown
   - detail
 properties:
   stepId:
@@ -17,7 +18,7 @@ properties:
   stepType:
     type: string
     minLength: 1
-    description: "`if_else`, `filter`, `switch`, `send_email` or `http_request`."
+    description: "`if_else`, `filter`, `switch`, `send_email`, `http_request` or `create_invite`."
   status:
     type: string
     enum:
@@ -45,6 +46,11 @@ properties:
       - string
       - "null"
     format: date-time
+  outcomeUnknown:
+    type: boolean
+    description: >-
+      `true` for a step that was in progress when the run was interrupted: its email or call may
+      or may not have gone out, and the step is never run again. Its `status` is `skipped`.
   detail:
     description: >-
       What the step did, by step type (`kind`). Null for a step not taken and for a step type
@@ -55,5 +61,6 @@ properties:
       - $ref: ./WorkflowRunSwitchDetail.yml
       - $ref: ./WorkflowRunSendEmailDetail.yml
       - $ref: ./WorkflowRunHttpRequestDetail.yml
+      - $ref: ./WorkflowRunCreateInviteDetail.yml
       - type: "null"
 additionalProperties: false

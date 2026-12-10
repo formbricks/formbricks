@@ -19,6 +19,7 @@ properties:
     maxLength: 512
     description: >
       Variable path holding the address: `payload.<path>`, `steps.<stepId>.<path>` or
-      `response.<questionId>`. Segments `__proto__`, `prototype` and `constructor` are refused.
+      `response.<name>` (a question's answer, an Embedded Data field or a built-in value of the
+      response). Segments `__proto__`, `prototype` and `constructor` are refused.
     example: payload.customer.email
 additionalProperties: false
