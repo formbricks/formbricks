@@ -1,5 +1,5 @@
 -- An index leading with "tagId" on "TagsOnResponses" (ENG-2897). The primary key is ("responseId", "tagId"),
--- so "which responses carry tag X" read the whole junction table. Additive only; guarded so the file reruns
+-- so "which responses carry tag X" had to read the whole junction table. Additive only; guarded so the file reruns
 -- on a database built with `db:push`.
 --
 -- Built concurrently, so tag writes never wait for it. Prisma sends each statement of this file on its own,
