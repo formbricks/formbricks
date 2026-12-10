@@ -897,6 +897,34 @@ describe("recall utility functions", () => {
   });
 
   describe("parseRecallInfo", () => {
+    // ENG-7933: an answer is data, inserted as typed and never read as a token. Before the fix an answer
+    // that recalled its own question was substituted forever.
+    test.each([
+      ["recalls its own question", { q1: "#recall:q1/fallback:#" }, "Thanks #recall:q1/fallback:#!"],
+      [
+        "holds the same token twice",
+        { q1: "#recall:q1/fallback:##recall:q1/fallback:#" },
+        "Thanks #recall:q1/fallback:##recall:q1/fallback:#!",
+      ],
+      [
+        "recalls another answer",
+        { q1: "#recall:q2/fallback:#", q2: "secret" },
+        "Thanks #recall:q2/fallback:#!",
+      ],
+    ])("inserts an answer that %s as typed", (_label, responseData, expected) => {
+      expect(parseRecallInfo("Thanks #recall:q1/fallback:there#!", responseData)).toBe(expected);
+    });
+
+    test("inserts a token-shaped answer as typed with a slash and escaped", () => {
+      const text = "Thanks #recall:q1/fallback:there#!";
+      const responseData = { q1: "#recall:q1/fallback:#" };
+
+      expect(parseRecallInfo(text, responseData, undefined, true)).toBe("Thanks #/#recall:q1/fallback:#\\#!");
+      expect(
+        parseRecallInfo(text, { q1: "<b>#recall:q1/fallback:#</b>" }, {}, false, "en-US", undefined, true)
+      ).toBe("Thanks &lt;b&gt;#recall:q1/fallback:#&lt;/b&gt;!");
+    });
+
     test("replaces recall info with response data", () => {
       const text = "Your answer was #recall:q1/fallback:not-provided#";
       const responseData: TResponseData = {

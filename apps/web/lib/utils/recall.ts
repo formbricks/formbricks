@@ -399,27 +399,15 @@ export const parseRecallInfo = (
   locale: string = "en-US",
   dateFormats?: TSurveyDateFormatMap,
   escapeValues: boolean = false
-) => {
-  let modifiedText = text;
-
-  // Process all recall patterns regardless of whether we have matching data
-  while (modifiedText.includes("#recall:")) {
-    const recallInfo = extractRecallInfo(modifiedText);
-    if (!recallInfo) break; // Exit the loop if no recall info is found
-
-    const recallItemId = extractId(recallInfo);
-    if (!recallItemId) {
-      // If no ID could be extracted, just remove the recall tag
-      modifiedText = modifiedText.replace(recallInfo, "");
-      continue;
-    }
-
-    const fallback = extractFallbackValue(recallInfo).replaceAll("nbsp", " ");
+) =>
+  // One pass over the tokens the text was written with: an answer is inserted as data and never read as
+  // a token, so an answer that holds one cannot recall anything or keep the pass going (ENG-7933).
+  replaceRecallTokens(text, (recallItemId, recallInfo) => {
     let value = getRecalledValue(recallItemId, responseData, variables, locale, dateFormats);
 
     // If no value was found, use the fallback
     if (value === undefined || value === null || value === "") {
-      value = fallback;
+      value = extractFallbackValue(recallInfo).replaceAll("nbsp", " ");
     }
 
     // Stringify unconditionally, escape only when asked. Gating the stringify on `escapeValues` left the
@@ -428,17 +416,8 @@ export const parseRecallInfo = (
     // every caller outside the follow-up-email flow. Raised by CodeRabbit on #8681.
     const stringifiedValue = stringifyRecallValue(value);
     const substitutedValue = escapeValues ? escapeHtml(stringifiedValue) : stringifiedValue;
-    // Replacer functions, not replacement strings: `$&`, `` $` `` and friends are special in a
-    // replacement string, so an answer containing them would splice part of the pattern back in.
-    if (withSlash) {
-      modifiedText = modifiedText.replace(recallInfo, () => `#/${substitutedValue}${RECALL_SLASH_SUFFIX}`);
-    } else {
-      modifiedText = modifiedText.replace(recallInfo, () => substitutedValue);
-    }
-  }
-
-  return modifiedText;
-};
+    return withSlash ? `#/${substitutedValue}${RECALL_SLASH_SUFFIX}` : substitutedValue;
+  });
 
 export const getTextContentWithRecallTruncated = (text: string, maxLength: number = 25): string => {
   const cleanText = getTextContent(text).replaceAll(/\s+/g, " ").trim();
