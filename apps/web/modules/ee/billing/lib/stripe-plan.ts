@@ -34,7 +34,7 @@ export type TCloudPlanIdentity = {
 const UNKNOWN_PLAN: TCloudPlanIdentity = { plan: "unknown", catalog: null };
 
 // `formbricks_catalog_plan` of the current catalog. The Pro license is sold for self-hosting, so on Cloud it is
-// no plan; the contract marker is a custom deal (ADR 0071 reads the contract from its feature, not from here).
+// no plan; the contract marker is a custom deal (ADR 0097 reads the contract from its feature, not from here).
 const CATALOG_PLAN_TO_CLOUD_PLAN: Record<string, TCloudStripePlan> = {
   free: "free",
   pro: "pro",

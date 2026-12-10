@@ -17,7 +17,7 @@ describe("getAIUnavailableAction", () => {
     });
   });
 
-  // ADR 0070: an offer only while the feature is for sale. The upsell itself (UpsellInline) picks
+  // ADR 0096: an offer only while the feature is for sale. The upsell itself (UpsellInline) picks
   // Billing or the License page and the member variant.
   test("upsells when AI smart tools are for sale", () => {
     expect(getAIUnavailableAction("not_in_plan", "org-1", "upsell")).toEqual({ type: "upsell" });

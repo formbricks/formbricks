@@ -265,7 +265,7 @@ describe("getSelfHostedOrganizationEntitlementsContext", () => {
     expect(result.features).toEqual([]);
   });
 
-  // ADR 0071: the plan rides along so the feature-access lookup can tell a contract key from Lite or Pro.
+  // ADR 0097: the plan rides along so the feature-access lookup can tell a contract key from Lite or Pro.
   test.each([
     ["lite", "lite"],
     ["pro", "pro"],

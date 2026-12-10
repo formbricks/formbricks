@@ -154,7 +154,7 @@ test.describe("Billing on Formbricks Cloud", () => {
       });
       await user.login();
 
-      // ADR 0072: a module not for sale online is Hidden. It leaves the navigation and its addresses are
+      // ADR 0098: a module not for sale online is Hidden. It leaves the navigation and its addresses are
       // not found, never an upgrade prompt.
       await test.step("Analyze and Act are Hidden: not in the navigation, their addresses not found", async () => {
         await page.goto(`/workspaces/${workspaceId}/surveys`);
@@ -168,7 +168,7 @@ test.describe("Billing on Formbricks Cloud", () => {
         }
       });
 
-      // ADR 0070: Contacts is for sale online, so Free gets its upsell, which leads to Billing.
+      // ADR 0096: Contacts is for sale online, so Free gets its upsell, which leads to Billing.
       await test.step("Contacts shows its upsell, and 'Upgrade to Pro' leads to Billing", async () => {
         await page.goto(`/workspaces/${workspaceId}/contacts`, { waitUntil: "domcontentloaded" });
         const upsell = page.getByRole("region", { name: "Send each survey to the right people" });

@@ -38,7 +38,7 @@ export const ContactDirectoriesPage = async (props: {
 
   const pageTitle = t("workspace.settings.contact_directories.title");
 
-  // Hidden: not found (ADR 0072). Upsell: the Contacts upsell card, before the role check, so a member
+  // Hidden: not found (ADR 0098). Upsell: the Contacts upsell card, before the role check, so a member
   // learns to ask an owner or manager rather than reading "no access".
   if (contactsAccess === "hidden") notFound();
   if (contactsAccess === "upsell") {

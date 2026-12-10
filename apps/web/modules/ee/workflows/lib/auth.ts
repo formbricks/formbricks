@@ -20,7 +20,7 @@ export const getWorkflowsRouteAuth = async (workspaceId: string) => {
   }
 
   // Workflows is never for sale online, so an organization without it has it Hidden: its pages are
-  // not found, with no upgrade prompt (ADR 0072, ENG-7846). This is the guard of the Workflows route
+  // not found, with no upgrade prompt (ADR 0098, ENG-7846). This is the guard of the Workflows route
   // layouts; the pages call it too, because they render in parallel with the layout.
   if (!(await getIsWorkflowsEnabled(auth.organization.id))) {
     notFound();

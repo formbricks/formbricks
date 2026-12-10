@@ -54,7 +54,7 @@ export const useOptionalFeatureAccess = (feature: TFeature): TFeatureAccess | un
 
 /**
  * The inline upsell for one setting, read from the nearest `FeatureUpsellProvider`. Renders only while
- * the feature's access is "upsell": "on" and "hidden" show nothing here (ADR 0070).
+ * the feature's access is "upsell": "on" and "hidden" show nothing here (ADR 0096).
  */
 export const FeatureUpsellInline = ({
   feature,

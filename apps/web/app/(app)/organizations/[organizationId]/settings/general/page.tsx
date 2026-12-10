@@ -63,7 +63,7 @@ const Page = async (props: Readonly<{ params: Promise<{ organizationId: string }
         description={t("workspace.settings.general.organization_settings_description")}>
         <EditOrganizationSettingsForm organization={organization} membershipRole={currentUserRole} />
       </SettingsCard>
-      {/* Each gated card: On shows the setting, Upsell its inline upsell, Hidden no card at all (ADR 0072). */}
+      {/* Each gated card: On shows the setting, Upsell its inline upsell, Hidden no card at all (ADR 0098). */}
       {aiAccess !== "hidden" && (
         <SettingsCard
           title={t("workspace.settings.general.ai_enabled")}

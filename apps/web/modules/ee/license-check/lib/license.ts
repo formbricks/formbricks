@@ -50,7 +50,7 @@ type TEnterpriseLicenseResult = {
   isPendingDowngrade: boolean;
   fallbackLevel: FallbackLevel;
   status: TLicenseStatus;
-  // The self-serve plan the key is marked with (ADR 0071). Absent on an active key means a contract.
+  // The self-serve plan the key is marked with (ADR 0097). Absent on an active key means a contract.
   plan?: TLicensePlan;
 };
 

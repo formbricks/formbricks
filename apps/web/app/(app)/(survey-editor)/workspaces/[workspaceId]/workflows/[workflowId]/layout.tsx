@@ -12,7 +12,7 @@ const WorkflowDetailLayout = async (
   }>
 ) => {
   const params = await props.params;
-  // Not found when the organization does not have Workflows (ADR 0072).
+  // Not found when the organization does not have Workflows (ADR 0098).
   const { isReadOnly } = await getWorkflowsRouteAuth(params.workspaceId);
 
   return (

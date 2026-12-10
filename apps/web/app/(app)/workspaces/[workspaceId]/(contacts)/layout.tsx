@@ -4,7 +4,7 @@ import { notFoundWhenFeatureHidden } from "@/modules/entitlements/lib/hidden-fea
 
 /**
  * Contacts, Segments and Attributes answer not found when the organization has Contacts Hidden
- * (ADR 0072). An Upsell still renders: the pages show the Contacts upsell card.
+ * (ADR 0098). An Upsell still renders: the pages show the Contacts upsell card.
  */
 const ContactsLayout = async ({
   params,

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { notFoundWhenFeatureHidden } from "@/modules/entitlements/lib/hidden-feature";
 
-/** Feedback Data answers not found when the organization has it Hidden (ADR 0072). */
+/** Feedback Data answers not found when the organization has it Hidden (ADR 0098). */
 const UnifyLayout = async ({
   params,
   children,

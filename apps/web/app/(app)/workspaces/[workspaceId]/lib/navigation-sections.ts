@@ -3,9 +3,9 @@ import type { TFeature, TFeatureAccessMap } from "@/modules/entitlements/lib/fea
 // Client-safe: MainNavigation receives the access map as a prop and decides here what it lists.
 
 /**
- * The navigation items that answer to one feature of the access map (ADR 0070). Creatives is not
+ * The navigation items that answer to one feature of the access map (ADR 0096). Creatives is not
  * here: its item follows its own access level (`isCreativesVisible`), because the self-hosted
- * wind-down keeps it while creatives exist, whatever the map says (ADR 0070, E18).
+ * wind-down keeps it while creatives exist, whatever the map says (ADR 0096, E18).
  */
 const NAVIGATION_MODULE_FEATURES = {
   contacts: "contacts",
@@ -18,7 +18,7 @@ export type TNavigationModule = keyof typeof NAVIGATION_MODULE_FEATURES;
 
 /**
  * Which feature-gated navigation items leave the navigation: only a Hidden feature's item goes
- * (ADR 0072). An Upsell feature keeps its item, so its page can make the offer.
+ * (ADR 0098). An Upsell feature keeps its item, so its page can make the offer.
  */
 export const getHiddenNavigationModules = (
   featureAccess: TFeatureAccessMap

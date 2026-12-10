@@ -43,7 +43,7 @@ export async function changeExtraWorkspacesOperation({
       const billing = await getBillingCustomerOrRefuse(context);
       if (billing instanceof Response) return billing;
 
-      // Who may buy (a contract sets the number itself, ADR 0071) and whether a card is on file are both
+      // Who may buy (a contract sets the number itself, ADR 0097) and whether a card is on file are both
       // decided in changeExtraWorkspaces, on the live subscription.
       const [isContract, workspacesInUse] = await Promise.all([
         getFeatureAccess(organizationId, "contract").then((access) => access === "on"),
