@@ -4,6 +4,7 @@ import {
   findWorkflowEmailLinkTargets,
   getWorkflowInviteLinkStepId,
   isWorkflowVariablePath,
+  replaceWorkflowRecallTokens,
 } from "@formbricks/workflows";
 
 /** Where every link the preview fills in points: a sample address, never a real invite or response link. */
@@ -57,7 +58,8 @@ const fallbackLabel = (id: string): string =>
 
 /**
  * A Send email step's subject and body as its Preview shows them (ENG-7915), with placeholders and never a
- * run's data: every Variable and survey answer shows as its name in brackets ("[First name]"); an invite link
+ * run's data: every Variable, and in the body every survey answer, shows as its name in brackets
+ * ("[First name]"), as the sent email fills them in; an invite link
  * inserted as text is a sample link labelled `inviteLinkLabel`; a link or button whose target is a Variable
  * (an invite link, the response link) keeps the author's text and points to a sample address. Names come from
  * the editor (`labels`, by token id); a token without one shows its id. Names go into the body HTML-escaped.
@@ -80,7 +82,9 @@ export const toWorkflowEmailPreviewContent = ({
     targets.some((target) => position >= target.start && position < target.end);
 
   return {
-    subject: replaceRecallTokens(subject, (token) => placeholder(token.id)),
+    // The sent subject fills in Variables only (`renderWorkflowSubject`): a survey answer's bare-id token
+    // stays as written there, so it does here too.
+    subject: replaceWorkflowRecallTokens(subject, (token) => placeholder(token.path)),
     body: replaceRecallTokens(body, (token) => {
       if (isInTarget(token.start)) return WORKFLOW_EMAIL_PREVIEW_SAMPLE_LINK;
       if (getWorkflowInviteLinkStepId(token.id) !== null) {
