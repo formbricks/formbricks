@@ -827,12 +827,30 @@ describe("a Create invite step's link in an email", () => {
         "workspace.workflows.create_invite": "Create invite",
         "workspace.workflows.create_invite_output_link": "Link",
       })[key] ?? key) as never;
-    expect(getWorkflowInviteLinkTargets(groups, labelT)).toEqual([
+    // As the @ picker lists them: the step as the heading, the link's own label; picked, both together.
+    expect(
+      getWorkflowInviteLinkTargets(groups, labelT).map(({ url, label, group, selectedLabel, groupKind }) => ({
+        url,
+        label,
+        group,
+        selectedLabel,
+        groupKind,
+      }))
+    ).toEqual([
       {
         url: "#recall:steps.invite.surveyInviteLink/fallback:#",
-        label: "Create invite · Invite the customer · Link",
+        label: expect.any(String),
+        group: "Create invite · Invite the customer",
+        selectedLabel: expect.stringMatching(/ · Invite the customer$/),
+        groupKind: "step",
       },
-      { url: "#recall:steps.second.surveyInviteLink/fallback:#", label: "Create invite · Link" },
+      {
+        url: "#recall:steps.second.surveyInviteLink/fallback:#",
+        label: expect.any(String),
+        group: "Create invite",
+        selectedLabel: expect.stringMatching(/ · Create invite$/),
+        groupKind: "step",
+      },
     ]);
   });
 
@@ -850,6 +868,8 @@ describe("a Create invite step's link in an email", () => {
     expect(getWorkflowInviteLinkTargets(withResponse, t, { withResponseLink: true }).at(-1)).toEqual({
       url: "#recall:response.responseLink/fallback:#",
       label: "Response link",
+      groupKind: "response",
+      iconKey: undefined,
     });
     expect(getWorkflowInviteLinkTargets(withResponse, t)).toHaveLength(2);
     expect(getWorkflowInviteLinkTargets(groups, t, { withResponseLink: true })).toHaveLength(2);

@@ -22,6 +22,7 @@ import {
   WorkflowFieldLabel,
 } from "@/modules/ee/workflows/components/inspector/workflow-field";
 import { WorkflowStepNameField } from "@/modules/ee/workflows/components/inspector/workflow-step-name-field";
+import { getWorkflowVariableOptionIcon } from "@/modules/ee/workflows/components/variable-picker/response-option-display";
 import { useWorkflowVariablePicker } from "@/modules/ee/workflows/components/variable-picker/use-workflow-variable-picker";
 import { useWorkflowEmailAuthoringContext } from "@/modules/ee/workflows/components/workflow-email-authoring-context";
 import { useWorkflowNodeFieldFocus } from "@/modules/ee/workflows/hooks/use-workflow-node-field-focus";
@@ -268,9 +269,13 @@ export const WorkflowEmailActionForm = ({
   // the response's link in the app and a web address too, unless the email is fixed (ADR 0082).
   const bodyLinkTargets = useMemo(
     () => ({
+      // Each with the icon the @ picker shows it with.
       options: getWorkflowInviteLinkTargets(variablePicker.groups, t, {
         withResponseLink: !isVariableRecipient,
-      }),
+      }).map(({ groupKind, iconKey, ...option }) => ({
+        ...option,
+        icon: getWorkflowVariableOptionIcon({ kind: groupKind }, { iconKey }),
+      })),
       emptyHint: t("workspace.workflows.email_link_no_invite"),
     }),
     [variablePicker.groups, t, isVariableRecipient]

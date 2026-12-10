@@ -4,6 +4,7 @@ import { $isLinkNode, TOGGLE_LINK_COMMAND } from "@lexical/link";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import type { LexicalEditor, RangeSelection } from "lexical";
 import { $getSelection, $isRangeSelection } from "lexical";
+import { GlobeIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/modules/ui/components/button";
@@ -13,7 +14,10 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/modules/ui/components
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/modules/ui/components/select";
@@ -21,9 +25,10 @@ import { Switch } from "@/modules/ui/components/switch";
 import { focusOnOpen } from "@/modules/ui/lib/focus-on-open";
 import { $isSelectionInButtonLink, $setSelectedLinksShownAsButton } from "../lib/button-link";
 import { $insertLinkAtCursor } from "../lib/insert-link";
+import { getLinkTargetSelectedLabel, groupLinkTargetOptions, isRecallLinkTarget } from "../lib/link-targets";
 import { $canEditSelectedLinkText, $getSelectedLinkText, $setSelectedLinkText } from "../lib/link-text";
 import { isMailtoUrl, isValidEditorLinkUrl } from "../lib/link-url";
-import type { TEditorLinkTargets } from "./editor";
+import type { TEditorLinkTargetOption, TEditorLinkTargets } from "./editor";
 
 // The "Links to" choice for a typed web address; a target's own choice is its url.
 const WEB_ADDRESS = "web-address";
@@ -117,14 +122,31 @@ const getInitialTarget = (
 };
 
 interface LinkTargetFieldsProps {
-  readonly targetOptions: readonly { url: string; label: string }[];
+  readonly targetOptions: readonly TEditorLinkTargetOption[];
   readonly emptyHint?: string;
   readonly isWebAddressAllowed: boolean;
   readonly target: string;
   readonly onTargetChange: (target: string) => void;
 }
 
-/** The "Links to" select: each target, then a web address when one is allowed. */
+/** A "Links to" option's row: its icon, as the list it comes from shows it, then its name. */
+const LinkTargetLabel = ({
+  icon: Icon,
+  children,
+}: {
+  readonly icon?: TEditorLinkTargetOption["icon"];
+  readonly children: string;
+}) => (
+  <span className="flex min-w-0 items-center gap-2">
+    {Icon ? <Icon className="size-4 shrink-0 text-slate-500" aria-hidden="true" /> : null}
+    <span className="min-w-0 truncate">{children}</span>
+  </span>
+);
+
+/**
+ * The "Links to" select: a web address when one is allowed, then the targets, each group under its
+ * heading. The closed field names a target with its group (`selectedLabel`), where no heading explains it.
+ */
 const LinkTargetFields = ({
   targetOptions,
   emptyHint,
@@ -136,23 +158,46 @@ const LinkTargetFields = ({
   if (targetOptions.length === 0 && !isWebAddressAllowed) {
     return <p className="text-sm text-slate-600">{emptyHint}</p>;
   }
+  const webAddressLabel = t("workspace.surveys.edit.link_web_address");
+  const selectedOption = targetOptions.find((option) => option.url === target);
+  const sections = groupLinkTargetOptions(targetOptions);
   return (
     <div className="flex flex-col gap-1">
       <Label htmlFor="editor-link-target">{t("workspace.surveys.edit.link_target")}</Label>
       <Select value={target} onValueChange={onTargetChange}>
         <SelectTrigger id="editor-link-target" className="h-9 bg-white">
-          <SelectValue />
+          <SelectValue>
+            {selectedOption ? (
+              <LinkTargetLabel icon={selectedOption.icon}>
+                {getLinkTargetSelectedLabel(selectedOption)}
+              </LinkTargetLabel>
+            ) : (
+              <LinkTargetLabel icon={GlobeIcon}>{webAddressLabel}</LinkTargetLabel>
+            )}
+          </SelectValue>
         </SelectTrigger>
         {/* As wide as the field: a long step name wraps instead of running past the popover. */}
         <SelectContent className="max-w-(--radix-select-trigger-width)">
-          {targetOptions.map((option) => (
-            <SelectItem key={option.url} value={option.url}>
-              {option.label}
-            </SelectItem>
-          ))}
           {isWebAddressAllowed ? (
-            <SelectItem value={WEB_ADDRESS}>{t("workspace.surveys.edit.link_web_address")}</SelectItem>
+            <SelectItem value={WEB_ADDRESS}>
+              <LinkTargetLabel icon={GlobeIcon}>{webAddressLabel}</LinkTargetLabel>
+            </SelectItem>
           ) : null}
+          {sections.map((section, index) => (
+            <SelectGroup key={section.group ?? section.options[0].url}>
+              {isWebAddressAllowed || index > 0 ? <SelectSeparator /> : null}
+              {section.group ? (
+                <SelectLabel className="py-1 pl-2 text-xs font-medium text-slate-500">
+                  {section.group}
+                </SelectLabel>
+              ) : null}
+              {section.options.map((option) => (
+                <SelectItem key={option.url} value={option.url}>
+                  <LinkTargetLabel icon={option.icon}>{option.label}</LinkTargetLabel>
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          ))}
         </SelectContent>
       </Select>
       {targetOptions.length === 0 && emptyHint ? <p className="text-xs text-slate-500">{emptyHint}</p> : null}
@@ -210,7 +255,9 @@ const LinkEditorContent = ({
       const selected = readSelectedLinkUrl(editor);
       const initialTarget = getInitialTarget(selected.url, targetOptions, isWebAddressAllowed);
       setTarget(initialTarget);
-      setLinkUrl(initialTarget === WEB_ADDRESS && selected.url ? selected.url : "https://");
+      // A Variable target that is none of the options is never shown as an address to edit.
+      const address = selected.url !== null && !isRecallLinkTarget(selected.url) ? selected.url : null;
+      setLinkUrl(initialTarget === WEB_ADDRESS && address ? address : "https://");
       setNeedsText(selected.url === null && !selected.hasSelectedText);
       setCanEditText(selected.text !== null);
       setLinkText(selected.text ?? "");
@@ -238,7 +285,7 @@ const LinkEditorContent = ({
     applyLink(
       editor,
       option.url,
-      { target: "_blank", rel: "noopener noreferrer", title: option.label },
+      { target: "_blank", rel: "noopener noreferrer", title: getLinkTargetSelectedLabel(option) },
       linkTextChange,
       asButton
     );
