@@ -226,6 +226,7 @@ test.describe("Survey translations workbook", () => {
     };
     const ownOption = { id: "unsure", label: { default: "Not sure", "de-DE": "Unsicher" } };
     // "Which plans did you try?" carries forward the plan picked above (ENG-7427), as the editor sets it up.
+    const ownOptionsOfMulti = { id: "multi", type: "multipleChoiceMulti", choices: [ownOption] };
     const multi = {
       id: "multi",
       type: "multipleChoiceMulti",
@@ -233,11 +234,10 @@ test.describe("Survey translations workbook", () => {
       required: false,
       shuffleOption: "none",
       optionsCopiedFrom: "single",
-      choices: copyOptionsFrom(
-        single,
-        { id: "multi", type: "multipleChoiceMulti", choices: [ownOption] },
-        { createId, keepOptionId: (id) => id === ownOption.id }
-      ),
+      choices: copyOptionsFrom(single, ownOptionsOfMulti, {
+        createId,
+        keepOptionId: (id) => id === ownOption.id,
+      }),
     };
     const survey = await seedPublishedSurvey({
       workspaceId,

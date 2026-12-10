@@ -29,7 +29,11 @@ const carriedSurvey = ({ chain = false }: { chain?: boolean } = {}): TSurvey => 
 
 const choiceLabelsOf = (survey: TSurvey, elementId: string) => {
   const element = survey.blocks.flatMap((block) => block.elements).find(({ id }) => id === elementId);
-  return element && "choices" in element ? element.choices.map(({ id, label }) => ({ id, label })) : [];
+  if (!element || !("choices" in element)) return [];
+  return element.choices.map((choice) => ({
+    id: choice.id,
+    label: "label" in choice ? choice.label : undefined,
+  }));
 };
 
 const DE_COLUMNS = columns([{ code: "en", isDefault: true, canonical: "en-US" }, { code: "de" }]);
