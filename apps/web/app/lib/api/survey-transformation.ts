@@ -18,7 +18,7 @@ import { structuredClone } from "@/lib/pollyfills/structuredClone";
 
 /** The v1 API still sends and reads questions; this layer converts them to and from blocks. */
 // oxlint-disable-next-line typescript/no-deprecated -- the v1 shape is exactly what this file converts
-type TV1SurveyQuestion = TSurveyQuestion;
+type TV1SurveyQuestion = TSurveyQuestion; // NOSONAR(typescript:S1874) -- the v1 shape is exactly what this file converts
 
 type Condition = TSingleCondition | TConditionGroup;
 
