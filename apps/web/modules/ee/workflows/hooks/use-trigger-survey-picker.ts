@@ -2,7 +2,7 @@
 
 import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query";
 import { getTextContent } from "@formbricks/types/surveys/validation";
-import { extractFallbackValue, extractId, extractRecallInfo } from "@/lib/utils/recall";
+import { replaceRecallInfoWithUnderline, replaceRecallTokens } from "@/lib/utils/recall";
 import { getApiData } from "@/modules/api/lib/internal-api-client";
 import {
   type TWorkflowSurveyOption,
@@ -43,8 +43,11 @@ const pickDefaultLanguageString = (value: unknown, defaultLanguage: string): str
  * field ids — the same three sources `getRecallItemLabel` resolves against in the survey editor.
  * Built from the v3 payload rather than reusing `recallToHeadline`, which expects the canonical
  * `TSurvey` i18n shape (`headline.default`) and not the language-keyed map v3 serializes.
+ *
+ * A `Map`, not an object: ids are survey-authored keys, and an object lookup would answer an id such as
+ * `constructor` with something off `Object.prototype`. Passed as-is to the renderer that looks labels up.
  */
-type RecallLabels = Record<string, string>;
+export type TRecallLabels = Map<string, string>;
 
 /** `GET /api/v3/surveys/{id}` as the editor reads it: untyped below the fields each hook checks. */
 export interface TRawWorkflowSurvey {
@@ -84,80 +87,60 @@ export const rawElementsFromBlocks = (blocks: unknown): unknown[] =>
     return Array.isArray(elements) ? elements : [];
   });
 
-export const collectElementLabels = (blocks: unknown, defaultLanguage: string): RecallLabels => {
-  const labels: RecallLabels = {};
+export const collectElementLabels = (blocks: unknown, defaultLanguage: string): TRecallLabels => {
+  const labels: TRecallLabels = new Map();
   for (const element of rawElementsFromBlocks(blocks)) {
     const { id, headline } = (element ?? {}) as { id?: unknown; headline?: unknown };
     if (typeof id !== "string" || !id) continue;
     const headlineText = pickDefaultLanguageString(headline, defaultLanguage);
-    if (headlineText) labels[id] = getTextContent(headlineText);
+    if (headlineText) labels.set(id, getTextContent(headlineText));
   }
   return labels;
 };
 
-const collectVariableLabels = (variables: unknown): RecallLabels => {
-  const labels: RecallLabels = {};
+const collectVariableLabels = (variables: unknown): TRecallLabels => {
+  const labels: TRecallLabels = new Map();
   for (const variable of Array.isArray(variables) ? variables : []) {
     const { id, name } = (variable ?? {}) as { id?: unknown; name?: unknown };
-    if (typeof id === "string" && id && typeof name === "string") labels[id] = name;
+    if (typeof id === "string" && id && typeof name === "string") labels.set(id, name);
   }
   return labels;
 };
 
 /** A hidden field recalls as its own id. */
-const collectHiddenFieldLabels = (hiddenFields: unknown): RecallLabels => {
-  const labels: RecallLabels = {};
+const collectHiddenFieldLabels = (hiddenFields: unknown): TRecallLabels => {
+  const labels: TRecallLabels = new Map();
   const fieldIds = (hiddenFields as { fieldIds?: unknown } | null | undefined)?.fieldIds;
   for (const fieldId of Array.isArray(fieldIds) ? fieldIds : []) {
-    if (typeof fieldId === "string" && fieldId) labels[fieldId] = fieldId;
+    if (typeof fieldId === "string" && fieldId) labels.set(fieldId, fieldId);
   }
   return labels;
 };
 
-const buildRecallLabels = (data: TRawWorkflowSurvey, defaultLanguage: string): RecallLabels => ({
-  // Later spreads win, so the order spells out `getRecallItemLabel`'s precedence: a hidden field
-  // beats an element, and an element beats a variable.
-  ...collectVariableLabels(data.variables),
-  ...collectElementLabels(data.blocks, defaultLanguage),
-  ...collectHiddenFieldLabels(data.hiddenFields),
-});
+const buildRecallLabels = (data: TRawWorkflowSurvey, defaultLanguage: string): TRecallLabels =>
+  new Map([
+    // Later entries win, so the order spells out `getRecallItemLabel`'s precedence: a hidden field
+    // beats an element, and an element beats a variable.
+    ...collectVariableLabels(data.variables),
+    ...collectElementLabels(data.blocks, defaultLanguage),
+    ...collectHiddenFieldLabels(data.hiddenFields),
+  ]);
 
 /**
  * Resolves `#recall:<id>/fallback:<text>#` tokens to the label the survey editor shows, prefixed
  * with `@` as the editor's own ending picker does. A token whose target no longer exists resolves to
  * its fallback text rather than leaking a raw cuid into the picker.
  */
-const resolveRecall = (text: string, recallLabels: RecallLabels): string => {
-  let resolved = text;
-  while (resolved.includes("#recall:")) {
-    const recallInfo = extractRecallInfo(resolved);
-    if (!recallInfo) break;
-    const recallItemId = extractId(recallInfo);
-    if (!recallItemId) break;
+const resolveRecall = (text: string, recallLabels: TRecallLabels): string =>
+  replaceRecallTokens(text, (recallItemId, fallback) => {
+    const label = recallLabels.get(recallItemId);
+    if (label === undefined) return fallback.replaceAll("nbsp", " ");
+    // A recalled headline can itself recall. The editor blanks the inner token instead of resolving
+    // it recursively.
+    return `@${replaceRecallInfoWithUnderline(label)}`;
+  });
 
-    const label = recallLabels[recallItemId];
-    let replacement: string;
-    if (label === undefined) {
-      replacement = extractFallbackValue(recallInfo).replaceAll("nbsp", " ");
-    } else {
-      // A recalled headline can itself recall. The editor blanks the inner token instead of
-      // resolving it recursively, and blanking is also what keeps this loop terminating.
-      let flattened = label;
-      while (flattened.includes("#recall:")) {
-        const nested = extractRecallInfo(flattened);
-        if (!nested) break;
-        flattened = flattened.replace(nested, "___");
-      }
-      replacement = `@${flattened}`;
-    }
-    // Replacer function, not a replacement string: `$&` and friends in a fallback or a headline
-    // would otherwise splice part of the pattern back in.
-    resolved = resolved.replace(recallInfo, () => replacement);
-  }
-  return resolved;
-};
-
-const endingDisplayLabel = (raw: RawEnding, defaultLanguage: string, recallLabels: RecallLabels): string => {
+const endingDisplayLabel = (raw: RawEnding, defaultLanguage: string, recallLabels: TRecallLabels): string => {
   const id = typeof raw.id === "string" ? raw.id : "";
   if (raw.type === "endScreen") {
     const headlineText = pickDefaultLanguageString(raw.headline, defaultLanguage);
