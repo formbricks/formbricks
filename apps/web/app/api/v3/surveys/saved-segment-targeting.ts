@@ -163,6 +163,55 @@ export async function detachV3SurveyToOwnSegment(
   }
 }
 
+/**
+ * ENG-7746: move a survey's own private segment, left in the contact directory its workspace no longer
+ * uses, into the workspace's directory (`directoryId`, null without one) with `filters`, in the caller's
+ * transaction. The segment is the survey's targeting alone, so it follows the survey; a second private
+ * segment keyed by the survey's id would collide with this one in the workspace. Refused while another
+ * segment nests it (that segment stays in the left directory and would lose a nested segment) or another
+ * survey uses it; a concurrent change answers 409, as does a workspace whose directory is no longer
+ * `directoryId`. The segment row is locked first, so a segment write that nests it waits or sees the move.
+ */
+export async function moveV3SurveyOwnSegment(
+  tx: Prisma.TransactionClient,
+  {
+    surveyId,
+    segmentId,
+    workspaceId,
+    directoryId,
+    filters,
+  }: {
+    surveyId: string;
+    segmentId: string;
+    workspaceId: string;
+    directoryId: string | null;
+    filters: TV3SurveyTargetingFilters;
+  }
+): Promise<void> {
+  await lockExpectedWorkspaceDirectory(tx, workspaceId, directoryId);
+  if (directoryId) await lockOwnSegmentAttributeKeys(tx, directoryId, filters);
+  const locked = await tx.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "Segment" WHERE "id" = ${segmentId} FOR UPDATE`;
+  if (locked.length === 0) throw new V3SurveyTargetingChangedError();
+  if (await isNestedByAnotherSegment(segmentId, tx)) {
+    throw ownSegmentRefusal(PRIVATE_SEGMENT_NESTED_ELSEWHERE_MESSAGE);
+  }
+
+  try {
+    const { count } = await tx.segment.updateMany({
+      where: { id: segmentId, workspaceId, isPrivate: true, surveys: { every: { id: surveyId } } },
+      data: { directoryId, filters },
+    });
+    if (count === 0) throw new V3SurveyTargetingChangedError();
+  } catch (error) {
+    // A private segment keyed by the survey's id already sits in the new directory.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      throw new V3SurveyTargetingChangedError();
+    }
+    throw error;
+  }
+}
+
 const segmentTargetIssue = (segmentId: string, reason: string): V3SurveyReferenceValidationError =>
   new V3SurveyReferenceValidationError([
     { name: "targeting.segmentId", reason, code: "invalid_reference", identifier: segmentId },

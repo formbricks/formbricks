@@ -55,8 +55,18 @@ export type TV3SurveyTargetingWrite =
       filters: TV3SurveyTargetingFilters;
       /** As for `filters`: the write refuses (409) once the workspace's directory differs. */
       directoryId: string | null;
-      /** As for `segment`: the survey's own private segment it leaves (one in its former directory). */
-      leavesOwnSegmentId: string | null;
+    }
+  | {
+      /**
+       * Move the survey's own private segment, left in its workspace's former contact directory, into the
+       * current one with `filters`: the survey stays on it.
+       */
+      kind: "move";
+      segmentId: string;
+      expectedSegmentId: string;
+      filters: TV3SurveyTargetingFilters;
+      /** As for `filters`: the write refuses (409) once the workspace's directory differs. */
+      directoryId: string | null;
     };
 
 /**
@@ -166,7 +176,8 @@ export async function buildV3AppSurveyPatchWrites(params: {
   // sent to a survey on one move the survey onto a private segment of its own instead (ENG-7746). So do
   // filters sent to a survey on a segment of the directory its workspace left: that segment's filters
   // belong to the other directory and are never rewritten from here; the new segment is the workspace's
-  // directory's.
+  // directory's. The survey's own private segment there is moved instead: it is this survey's targeting
+  // alone, and a second one keyed by the survey would collide with it in the workspace.
   if (segmentInOtherDirectory || !ownsSegment) {
     await chargeV3SurveySegmentWrite(currentSurvey.workspaceId);
     // New filters on a new segment: none of the left segment's references counts as already there.
@@ -177,13 +188,9 @@ export async function buildV3AppSurveyPatchWrites(params: {
       transaction?.tx,
       []
     );
-    return {
-      kind: "detach",
-      expectedSegmentId: segmentId,
-      filters: nextFilters,
-      directoryId,
-      leavesOwnSegmentId: ownsSegment ? segmentId : null,
-    };
+    return ownsSegment
+      ? { kind: "move", segmentId, expectedSegmentId: segmentId, filters: nextFilters, directoryId }
+      : { kind: "detach", expectedSegmentId: segmentId, filters: nextFilters, directoryId };
   }
   // ENG-7269: and no other segment nests it (data from before nesting a private segment was refused).
   await assertV3OwnSegmentNotNestedElsewhere(segmentId, transaction?.tx);

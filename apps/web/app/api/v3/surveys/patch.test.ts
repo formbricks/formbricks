@@ -50,6 +50,7 @@ import {
   detachV3SurveyToOwnSegment,
   lockV3SurveyOwnSegmentAttributeKeys,
   lockV3SurveySegmentTarget,
+  moveV3SurveyOwnSegment,
 } from "./saved-segment-targeting";
 import { ZV3CreateSurveyBody } from "./schemas";
 import {
@@ -156,6 +157,7 @@ vi.mock("./saved-segment-targeting", () => ({
   assertV3SurveySegmentTarget: vi.fn(),
   lockV3SurveySegmentTarget: vi.fn(),
   detachV3SurveyToOwnSegment: vi.fn(),
+  moveV3SurveyOwnSegment: vi.fn(),
   lockV3SurveyOwnSegmentAttributeKeys: vi.fn(),
 }));
 
@@ -1863,42 +1865,53 @@ describe("patchV3Survey", () => {
       expect(prisma.surveyEmbeddedData.findMany).not.toHaveBeenCalled();
     });
 
-    test.each([
-      ["its own private segment", { isPrivate: true }, "clsg1234567890123456789012"],
-      ["a shared segment", { isPrivate: false, surveys: [] }, null],
-    ])(
-      "filters on %s of the directory its workspace left detach it into the workspace's directory",
-      async (_label, segment, leftOwn) => {
-        // The workspace left the segment's directory; the survey keeps that segment, so it reaches nobody.
-        vi.mocked(areV3SurveyTargetingFiltersEqual).mockReturnValue(false);
-        vi.mocked(prisma.segment.findUnique).mockResolvedValue({ directoryId: "dir_old" } as never);
-        vi.mocked(detachV3SurveyToOwnSegment).mockResolvedValue("clsgnewown000000000000001");
-        const survey = {
-          ...appCurrentSurvey,
-          segment: { ...(appCurrentSurvey.segment ?? {}), ...segment },
-        } as unknown as TSurvey;
+    const patchOnLeftDirectorySegment = async (segment: Record<string, unknown>) => {
+      // The workspace left the segment's directory; the survey keeps that segment, so it reaches nobody.
+      vi.mocked(areV3SurveyTargetingFiltersEqual).mockReturnValue(false);
+      vi.mocked(prisma.segment.findUnique).mockResolvedValue({ directoryId: "dir_old" } as never);
+      vi.mocked(detachV3SurveyToOwnSegment).mockResolvedValue("clsgnewown000000000000001");
+      const survey = {
+        ...appCurrentSurvey,
+        segment: { ...(appCurrentSurvey.segment ?? {}), ...segment },
+      } as unknown as TSurvey;
+      await patchV3Survey(
+        survey,
+        { targeting: { filters: attributeFilters } },
+        { requestId: "req_app_foreign_segment", organizationId: "org_1" }
+      );
+      return survey;
+    };
 
-        await patchV3Survey(
-          survey,
-          { targeting: { filters: attributeFilters } },
-          { requestId: "req_app_foreign_segment", organizationId: "org_1" }
-        );
+    test("filters on its own private segment of the directory its workspace left move that segment into the workspace's directory", async () => {
+      const survey = await patchOnLeftDirectorySegment({ isPrivate: true });
 
-        // The other directory's segment is never written; the new one is the workspace's directory's.
-        expect(setV3SurveySegmentFilters).not.toHaveBeenCalled();
-        expect(detachV3SurveyToOwnSegment).toHaveBeenCalledWith(prisma, {
-          surveyId: survey.id,
-          workspaceId,
-          directoryId: "dir_1",
-          filters: attributeFilters,
-        });
-        if (leftOwn) {
-          expect(deletePrivateSegmentIfUnused).toHaveBeenCalledWith(leftOwn, workspaceId, prisma);
-        } else {
-          expect(deletePrivateSegmentIfUnused).not.toHaveBeenCalled();
-        }
-      }
-    );
+      // A second private segment keyed by the survey would collide with this one in the workspace.
+      expect(moveV3SurveyOwnSegment).toHaveBeenCalledWith(prisma, {
+        surveyId: survey.id,
+        segmentId: "clsg1234567890123456789012",
+        workspaceId,
+        directoryId: "dir_1",
+        filters: attributeFilters,
+      });
+      expect(detachV3SurveyToOwnSegment).not.toHaveBeenCalled();
+      expect(setV3SurveySegmentFilters).not.toHaveBeenCalled();
+      expect(deletePrivateSegmentIfUnused).not.toHaveBeenCalled();
+    });
+
+    test("filters on a shared segment of the directory its workspace left detach it into the workspace's directory", async () => {
+      const survey = await patchOnLeftDirectorySegment({ isPrivate: false, surveys: [] });
+
+      // The other directory's segment is never written; the new one is the workspace's directory's.
+      expect(setV3SurveySegmentFilters).not.toHaveBeenCalled();
+      expect(moveV3SurveyOwnSegment).not.toHaveBeenCalled();
+      expect(detachV3SurveyToOwnSegment).toHaveBeenCalledWith(prisma, {
+        surveyId: survey.id,
+        workspaceId,
+        directoryId: "dir_1",
+        filters: attributeFilters,
+      });
+      expect(deletePrivateSegmentIfUnused).not.toHaveBeenCalled();
+    });
 
     test("answers a survey moved to another segment after the targeting write with 409 (ENG-7269)", async () => {
       vi.mocked(areV3SurveyTargetingFiltersEqual).mockReturnValue(false);

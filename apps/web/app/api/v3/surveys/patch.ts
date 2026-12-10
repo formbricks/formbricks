@@ -37,6 +37,7 @@ import {
   detachV3SurveyToOwnSegment,
   lockV3SurveyOwnSegmentAttributeKeys,
   lockV3SurveySegmentTarget,
+  moveV3SurveyOwnSegment,
 } from "./saved-segment-targeting";
 import type { TV3SurveyDocument } from "./schemas";
 import { setV3SurveySegmentFilters } from "./targeting";
@@ -277,6 +278,15 @@ export async function executeV3SurveyPatch(params: {
       });
       data.segment = { connect: { id: ownSegmentId } };
     }
+    if (targetingWrite?.kind === "move") {
+      await moveV3SurveyOwnSegment(tx, {
+        surveyId: currentSurvey.id,
+        segmentId: targetingWrite.segmentId,
+        workspaceId: currentSurvey.workspaceId,
+        directoryId: targetingWrite.directoryId,
+        filters: targetingWrite.filters,
+      });
+    }
     if (targetingWrite?.kind === "segment") {
       await lockV3SurveySegmentTarget(tx, {
         workspaceId: currentSurvey.workspaceId,
@@ -289,10 +299,7 @@ export async function executeV3SurveyPatch(params: {
     await runSurveyUpdate(tx);
     // The survey's own private segment goes with the survey that left it, unless something still uses or
     // nests it (ENG-6957, ENG-7269), as when the app loads a segment.
-    if (
-      (targetingWrite?.kind === "segment" || targetingWrite?.kind === "detach") &&
-      targetingWrite.leavesOwnSegmentId
-    ) {
+    if (targetingWrite?.kind === "segment" && targetingWrite.leavesOwnSegmentId) {
       await deletePrivateSegmentIfUnused(targetingWrite.leavesOwnSegmentId, currentSurvey.workspaceId, tx);
     }
     // ENG-6934: the quotas' matrix conditions follow a row or column reorder, as the blocks' do.

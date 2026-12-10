@@ -456,3 +456,90 @@ describe("an attach holds the saved segment and what it nests until it commits (
     await prisma.survey.delete({ where: { id: hidden.id } });
   });
 });
+
+describe("filters on a survey whose own segment is in the directory its workspace left (ENG-7746)", () => {
+  /** A workspace on directory D1, whose survey's own segment stays in D1 when the workspace moves on. */
+  const surveyLeftBehind = async (name: string) => {
+    const { workspaceId, directoryId } = await createWorkspaceWithContactDirectory(ids.organization, name);
+    await synchronizeAuthzedIntegrationFixture();
+    const { surveyId, ownSegmentId } = await createSurveyOnOwnSegment(workspaceId);
+    // Targeted in D1, so empty filters are a change.
+    await prisma.segment.update({ where: { id: ownSegmentId }, data: { filters: [planIsPro] } });
+    return { workspaceId, leftDirectoryId: directoryId, surveyId, ownSegmentId };
+  };
+
+  test("moves the own segment into the workspace's new directory with the filters", async () => {
+    const { workspaceId, leftDirectoryId, surveyId, ownSegmentId } = await surveyLeftBehind("Moved");
+    // Unlinked with `keep`, then linked to another directory: the survey keeps its segment in D1.
+    const next = await prisma.contactDirectory.create({
+      data: { organizationId: ids.organization, name: "Next", matchingKey: "email" },
+      select: { id: true },
+    });
+    await prisma.contactAttributeKey.create({ data: { key: "plan", name: "Plan", directoryId: next.id } });
+    await prisma.workspace.update({ where: { id: workspaceId }, data: { contactDirectoryId: next.id } });
+
+    const planIsTeam = { ...planIsPro, resource: { ...planIsPro.resource, value: "team" } };
+    const response = await target(surveyId, { filters: [planIsTeam] });
+
+    expect(await outcomeOf(response)).toEqual({ status: 200 });
+    expect(await segmentIdOf(surveyId)).toBe(ownSegmentId);
+    expect(
+      await prisma.segment.findMany({
+        where: { title: surveyId },
+        select: { id: true, directoryId: true, filters: true },
+      })
+    ).toEqual([{ id: ownSegmentId, directoryId: next.id, filters: [planIsTeam] }]);
+    expect(await prisma.segment.count({ where: { directoryId: leftDirectoryId } })).toBe(0);
+  });
+
+  test("on a workspace left with no directory, never rewrites the segment inside the directory it left", async () => {
+    const { workspaceId, leftDirectoryId, surveyId, ownSegmentId } = await surveyLeftBehind("Unlinked");
+    await prisma.workspace.update({ where: { id: workspaceId }, data: { contactDirectoryId: null } });
+
+    const response = await target(surveyId, { filters: [] });
+
+    expect(await outcomeOf(response)).toEqual({ status: 200 });
+    expect(await segmentIdOf(surveyId)).toBe(ownSegmentId);
+    expect(
+      await prisma.segment.findUniqueOrThrow({ where: { id: ownSegmentId }, select: { directoryId: true } })
+    ).toEqual({ directoryId: null });
+    expect(await prisma.segment.count({ where: { directoryId: leftDirectoryId } })).toBe(0);
+  });
+
+  test("refuses while a segment of the directory it left nests it, changing nothing", async () => {
+    const { workspaceId, leftDirectoryId, surveyId, ownSegmentId } = await surveyLeftBehind("Nested");
+    const nestedBy = await prisma.segment.create({
+      data: {
+        title: "Nests the own segment",
+        workspaceId,
+        directoryId: leftDirectoryId,
+        filters: [
+          {
+            id: "clfilternest000000000001",
+            connector: null,
+            resource: {
+              id: "clresrcnest0000000000001",
+              root: { type: "segment", segmentId: ownSegmentId },
+              qualifier: { operator: "userIsIn" },
+              value: ownSegmentId,
+            },
+          },
+        ],
+      },
+      select: { id: true },
+    });
+    const next = await prisma.contactDirectory.create({
+      data: { organizationId: ids.organization, name: "Next nested", matchingKey: "email" },
+      select: { id: true },
+    });
+    await prisma.workspace.update({ where: { id: workspaceId }, data: { contactDirectoryId: next.id } });
+
+    const response = await target(surveyId, { filters: [] });
+
+    expect(response.status).toBe(422);
+    expect(
+      await prisma.segment.findUniqueOrThrow({ where: { id: ownSegmentId }, select: { directoryId: true } })
+    ).toEqual({ directoryId: leftDirectoryId });
+    await prisma.segment.delete({ where: { id: nestedBy.id } });
+  });
+});
