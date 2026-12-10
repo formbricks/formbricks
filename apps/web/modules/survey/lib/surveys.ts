@@ -102,14 +102,14 @@ export const deleteSurvey = async (
         include: options?.purgeCutoff ? "all" : "archived",
       });
 
-      const { drainNowIds } = await enqueueSurveyDeletionCleanups(tx, {
+      const { drainNowIds: cleanupIdsToDrain } = await enqueueSurveyDeletionCleanups(tx, {
         organizationId: locked.organizationId,
         workspaceId: locked.workspaceId,
         surveyId,
         fileUrls,
       });
 
-      const deletedSurvey = await tx.survey.delete({
+      const removedSurvey = await tx.survey.delete({
         where: {
           id: surveyId,
         },
@@ -123,17 +123,17 @@ export const deleteSurvey = async (
         },
       });
 
-      if (deletedSurvey.type === "app" && deletedSurvey.segment?.isPrivate) {
+      if (removedSurvey.type === "app" && removedSurvey.segment?.isPrivate) {
         // Kept while another segment nests it (ENG-7269), or another survey still links it.
-        await deletePrivateSegmentIfUnused(deletedSurvey.segment.id, deletedSurvey.workspaceId, tx);
+        await deletePrivateSegmentIfUnused(removedSurvey.segment.id, removedSurvey.workspaceId, tx);
       }
 
       await options?.inTransaction?.(tx);
       await requestEmailAuditErasureRequired({ surveyId }, tx);
 
       return {
-        deletedSurvey,
-        drainNowIds,
+        deletedSurvey: removedSurvey,
+        drainNowIds: cleanupIdsToDrain,
         unlinked: { creatives: unlinkedCreatives, organizationId: locked.organizationId },
       };
     });

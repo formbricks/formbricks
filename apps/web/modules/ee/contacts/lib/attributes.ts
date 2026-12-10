@@ -426,7 +426,9 @@ const createAttributeKeysAndValues = async ({
         () => prisma.$transaction(writeKeysAndValues),
         { operation: "updateAttributes.newAttributeKeys", contactId, workspaceId }
       );
-      for (const { key, dataType } of orderedNewAttributes.filter(({ key }) => createdKeyIds.has(key))) {
+      for (const { key, dataType } of orderedNewAttributes.filter((attribute) =>
+        createdKeyIds.has(attribute.key)
+      )) {
         logger.info({ workspaceId, attributeKey: key, dataType }, "Created new contact attribute");
         messages.push({ code: "new_attribute_created", params: { key, dataType } });
       }

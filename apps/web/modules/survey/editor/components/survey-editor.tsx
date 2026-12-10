@@ -499,9 +499,9 @@ export const SurveyEditor = ({
     // instead of replacing it, so the other markers stay until they are fixed.
     if (targetStatus === "draft" && current && current.targetStatus !== "draft") {
       const known = new Set(current.issues.map((issue) => issue.key));
-      const issues = [...current.issues, ...found.filter((issue) => !known.has(issue.key))];
+      const mergedIssues = [...current.issues, ...found.filter((issue) => !known.has(issue.key))];
       const flaggedPlaces = new Set([...current.flaggedPlaces, ...getFlaggedPlaces(found)]);
-      setIssueReport({ ...current, issues, flaggedPlaces });
+      setIssueReport({ ...current, issues: mergedIssues, flaggedPlaces });
     } else {
       setIssueReport({ issues: found, flaggedPlaces: getFlaggedPlaces(found), targetStatus });
       setValidationPass((count) => count + 1);
