@@ -260,7 +260,7 @@ export const EmailTab = ({
           </AlertTitle>
           <AlertButton asChild>
             <Link href={organizationSettingsPath(organizationId, "general")}>
-              {t("workspace.look.formbricks_branding")}
+              {t("workspace.settings.brand_kits.editor.email_branding_change")}
             </Link>
           </AlertButton>
         </Alert>
