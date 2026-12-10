@@ -119,7 +119,7 @@ const fixture = async () => {
 };
 
 const receiver = async (payload: unknown) => {
-  const hub = await startHubIntegrationReceiver({ data: payload });
+  const hub = await startHubIntegrationReceiver(payload);
   cleanups.push(hub.close);
   return hub.requests;
 };

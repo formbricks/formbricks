@@ -92,7 +92,7 @@ test("real OAuth plural reads require the record scope and current assigned-data
     };
   });
   expect(JSON.stringify(payload).length).toBeGreaterThan(2_097_152);
-  const hub = await startHubIntegrationReceiver({ data: payload });
+  const hub = await startHubIntegrationReceiver(payload);
   const call = async (auth: typeof credential, args: Record<string, unknown> = input) => {
     const result = await callMcpTool(auth, "get_feedback_record_topic_assignments", args);
     await flushAfter();

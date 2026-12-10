@@ -1,5 +1,4 @@
 import "server-only";
-import { z } from "zod";
 import {
   type FeedbackRecordTopicAssignmentsZodType,
   zFeedbackRecordTopicAssignments,
@@ -8,8 +7,6 @@ import { logger } from "@formbricks/logger";
 import { loggableError } from "@/app/api/v3/lib/loggable-error";
 import { getHubClient } from "./hub-client";
 import { type HubResult, NO_CONFIG_ERROR, createHubResultFromError, getErrorStatus } from "./utils";
-
-const ZAssignmentsEnvelope = z.strictObject({ data: zFeedbackRecordTopicAssignments });
 
 /** The released Hub SDK transport supplies auth, bounded retry/timeout and error conversion. */
 export async function getFeedbackRecordTopicAssignments(
@@ -27,7 +24,7 @@ export async function getFeedbackRecordTopicAssignments(
       security: [{ scheme: "bearer", type: "http" }],
       throwOnError: true,
     });
-    return { data: ZAssignmentsEnvelope.parse(data).data, error: null };
+    return { data: zFeedbackRecordTopicAssignments.parse(data), error: null };
   } catch (error) {
     const hubStatus = getErrorStatus(error);
     const fields = {
