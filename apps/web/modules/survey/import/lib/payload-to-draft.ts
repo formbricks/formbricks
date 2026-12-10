@@ -59,8 +59,8 @@ export const payloadToDraftSnapshot = (
   const blocks: unknown[] = Array.isArray(body.blocks) ? body.blocks : [];
   const elementsOf = (block: Record<string, unknown>) =>
     (Array.isArray(block.elements) ? block.elements : []).filter(isRecord);
-  // What a recall of each question shows. Labels carry no tokens (a recall inside one reads `___`, as
-  // in the editor), so replacing the tokens of a text always ends.
+  // What a recall of each question shows. Labels carry no complete tokens (a recall inside one reads
+  // `___`, as in the editor; an unfinished one stays as typed), so replacing the tokens of a text always ends.
   const recallLabels = new Map<string, string>();
   for (const element of blocks.filter(isRecord).flatMap(elementsOf)) {
     const headline = readText(element.headline, defaultLanguage);

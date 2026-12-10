@@ -588,6 +588,23 @@ describe("recall utility functions", () => {
       expect(getRecallItems(intact, survey, "en")).toHaveLength(1);
     });
 
+    // ENG-7858: the editor path. The chip label of a recalled headline that holds an incomplete token
+    // is built by `replaceRecallInfoWithUnderline`, which used to never return. Red on main.
+    test("labels a recalled headline that holds an incomplete token, leaving it as typed", () => {
+      const survey: TSurvey = {
+        blocks: [{ id: "b1", elements: [{ id: "q1", headline: { en: "Name #recall:" } }] }],
+        hiddenFields: { fieldIds: [] },
+        variables: [],
+      } as unknown as TSurvey;
+      const text = "Hi #recall:q1/fallback:there# welcome";
+
+      expect(getRecallItems(text, survey, "en")).toEqual([
+        { id: "q1", label: "Name #recall:", type: "element" },
+      ]);
+      // The chip label is what the rendered text carries after `@`, so the editor can find it.
+      expect(recallToHeadline({ en: text }, survey, false, "en").en).toBe("Hi @Name #recall: welcome");
+    });
+
     test("ignores a token that has lost its fallback tail but keeps a later complete one", () => {
       const survey: TSurvey = {
         blocks: [
