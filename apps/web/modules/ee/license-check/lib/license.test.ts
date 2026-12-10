@@ -1634,7 +1634,7 @@ describe("License Core Logic", () => {
       vi.useFakeTimers();
       try {
         const { fetchLicenseFresh } = await import("./license");
-        const fetch = vi.mocked(global.fetch);
+        const fetch = global.fetch as Mock;
         vi.mocked(prisma.response.count).mockResolvedValue(4242);
 
         fetch
@@ -1664,12 +1664,40 @@ describe("License Core Logic", () => {
           usage: { responseCount: 4242 },
           instanceId: "test-hashed-instance-id",
         };
-        for (const [, init] of fetch.mock.calls) {
-          expect(JSON.parse(String(init?.body))).toEqual(expectedBody);
+        for (const [, init] of fetch.mock.calls as [string, RequestInit][]) {
+          expect(JSON.parse(String(init.body))).toEqual(expectedBody);
         }
       } finally {
         vi.useRealTimers();
       }
+    });
+
+    test("returns null without calling the license server when no instance id exists", async () => {
+      const { fetchLicenseFresh } = await import("./license");
+      vi.mocked(getInstanceId).mockResolvedValue(null);
+
+      const result = await fetchLicenseFresh();
+
+      expect(result).toBeNull();
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    test("warns when loading the response count takes over a second", async () => {
+      const { fetchLicenseFresh } = await import("./license");
+      vi.mocked(prisma.response.count).mockResolvedValue(7);
+      const dateNow = vi.spyOn(Date, "now").mockReturnValueOnce(0).mockReturnValueOnce(1500);
+      (global.fetch as Mock).mockResolvedValueOnce({ ok: false, status: 500 });
+
+      try {
+        await fetchLicenseFresh();
+      } finally {
+        dateNow.mockRestore();
+      }
+
+      expect(mockLogger.warn).toHaveBeenCalledWith(
+        { duration: 1500, responseCount: 7 },
+        "Slow license check prerequisite data fetching (DB count)"
+      );
     });
   });
 
