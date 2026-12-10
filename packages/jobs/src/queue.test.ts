@@ -417,7 +417,7 @@ describe("@formbricks/jobs queue helpers", () => {
         { attachmentExportId: "not a cuid", workspaceId: "ws", dispatchCount: 0 },
         { jobId: "x" }
       )
-    ).rejects.toThrow();
+    ).rejects.toThrow(/attachmentExportId/);
     expect(mockQueueAdd).not.toHaveBeenCalled();
   });
 
@@ -503,7 +503,7 @@ describe("@formbricks/jobs queue helpers", () => {
         sessionIds: ["session_a"],
         keepSessionTokenHash: "raw-session-token",
       })
-    ).rejects.toThrow();
+    ).rejects.toThrow(/keepSessionTokenHash/);
     expect(mockQueueAdd).not.toHaveBeenCalled();
     expect(mockLoggerError).toHaveBeenCalledWith(
       expect.objectContaining({ userId: "cm8cmpnjj000108jfdr9usr01", errName: "ZodError" }),
@@ -540,7 +540,7 @@ describe("@formbricks/jobs queue helpers", () => {
         { ...webhookDeliveryJobData, webhookMessageId: "not-a-sha256" },
         { jobId: "x" }
       )
-    ).rejects.toThrow();
+    ).rejects.toThrow(/webhookMessageId/);
 
     expect(mockQueueAdd).not.toHaveBeenCalled();
     expect(mockLoggerError).toHaveBeenCalledWith(

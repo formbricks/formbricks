@@ -550,7 +550,7 @@ describe("the confirmation state is sealed", () => {
       mcpReq: { method: "tools/call" },
     } as never;
 
-    await expect(mcpRequestStateCodec.verify(minted, otherCaller)).rejects.toThrow();
+    await expect(mcpRequestStateCodec.verify(minted, otherCaller)).rejects.toThrow(/^bind$/);
   });
 
   test("a tampered state is rejected", async () => {
@@ -569,7 +569,7 @@ describe("the confirmation state is sealed", () => {
 
     expect(forged).not.toBe(minted);
     expect(body).toEqual(expect.any(String));
-    await expect(mcpRequestStateCodec.verify(forged, codecContext)).rejects.toThrow();
+    await expect(mcpRequestStateCodec.verify(forged, codecContext)).rejects.toThrow(/^mac$/);
   });
 });
 

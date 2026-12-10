@@ -100,7 +100,7 @@ describe("mintStorageKey", () => {
       ZSurveyVariable.parse(toLegacyVariable(mintStorageKey("computed", "Plan tier")))
     ).not.toThrow();
     // The mutation this guards: hand the same column an author-written address and it is refused.
-    expect(() => ZSurveyVariable.parse(toLegacyVariable("plan_tier"))).toThrow();
+    expect(() => ZSurveyVariable.parse(toLegacyVariable("plan_tier"))).toThrow("Invalid cuid2");
   });
 });
 

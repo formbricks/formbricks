@@ -5,6 +5,7 @@ import { logger } from "@formbricks/logger";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { PUBLIC_API_SURVEY_NAME_PLACEHOLDER } from "@formbricks/types/js-constants";
 import { selectPublicSurveyEmbeddedDataLinks } from "@/lib/embedded-data/survey-fields";
+import { validateInputs } from "@/lib/utils/validate";
 import { getIsCreativesEnabled } from "@/modules/ee/license-check/lib/utils";
 import { transformPrismaSurvey } from "@/modules/survey/lib/utils";
 import { resolveRespondentCustomCss } from "@/modules/survey/link/lib/respondent-custom-css";
@@ -367,8 +368,11 @@ describe("getWorkspaceStateData", () => {
   });
 
   test("should validate workspaceId input", async () => {
+    const actual = await vi.importActual<typeof import("@/lib/utils/validate")>("@/lib/utils/validate");
+    vi.mocked(validateInputs).mockImplementation(actual.validateInputs);
     // Invalid CUID should throw validation error
-    await expect(getWorkspaceStateData("invalid-id")).rejects.toThrow();
+    await expect(getWorkspaceStateData("invalid-id")).rejects.toThrow("Validation failed: Invalid cuid2");
+    expect(prisma.workspace.findUnique).not.toHaveBeenCalled();
   });
 
   test("should handle appSetupCompleted false", async () => {

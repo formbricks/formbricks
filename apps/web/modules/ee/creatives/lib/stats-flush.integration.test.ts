@@ -227,7 +227,9 @@ describe("counting and flushing", () => {
       return true;
     };
 
-    await expect(flushCreativeCounters(AT_NOON)).rejects.toThrow();
+    await expect(flushCreativeCounters(AT_NOON)).rejects.toThrow(
+      "Redis is not available to read the claimed creative counters"
+    );
     await flushCreativeCounters(AT_NOON);
 
     expect((await stored(creativeId, workspaceId)).devices).toEqual([

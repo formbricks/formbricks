@@ -83,7 +83,6 @@ const categoryRulesOff = {
     "vitest/no-conditional-expect": "off", // 1,051
     "typescript/consistent-return": "off", // 218
     "eslint/no-shadow": "off", // 200
-    "vitest/require-to-throw-message": "off", // 98
     // Mostly tests that assert through a helper the rule does not see (86).
     "vitest/expect-expect": "off",
     "typescript/no-unsafe-enum-assignment": "off", // 86

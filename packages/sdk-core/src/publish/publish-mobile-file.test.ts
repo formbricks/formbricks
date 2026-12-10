@@ -71,10 +71,10 @@ describe("publishMobileFile", () => {
   test("fails the build when there is no built file, rather than publishing a manifest for nothing", async () => {
     await rm(builtFile);
 
-    await expect(
-      publishMobileFile({ builtFile, outputDir, version: "1.2.3", protocol: 1 })
-    ).rejects.toThrow();
-    await expect(readFile(join(outputDir, "mobile.json"))).rejects.toThrow();
+    await expect(publishMobileFile({ builtFile, outputDir, version: "1.2.3", protocol: 1 })).rejects.toThrow(
+      /ENOENT/
+    );
+    await expect(readFile(join(outputDir, "mobile.json"))).rejects.toThrow(/ENOENT/);
   });
 });
 

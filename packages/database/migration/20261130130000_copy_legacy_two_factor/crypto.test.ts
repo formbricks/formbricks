@@ -44,18 +44,24 @@ describe("decryptLegacyValue", () => {
   });
 
   test("throws under the wrong key", () => {
-    expect(() => decryptLegacyValue(encryptGcm("a", KEY_HEX), KEY_LATIN1)).toThrow();
+    expect(() => decryptLegacyValue(encryptGcm("a", KEY_HEX), KEY_LATIN1)).toThrow(
+      "Unsupported state or unable to authenticate data"
+    );
   });
 
   test("throws on a truncated GCM tag", () => {
     const [iv, data, tag] = encryptGcm("secret", KEY_HEX).split(":");
-    expect(() => decryptLegacyValue(`${iv}:${data}:${tag.slice(0, 8)}`, KEY_HEX)).toThrow();
+    expect(() => decryptLegacyValue(`${iv}:${data}:${tag.slice(0, 8)}`, KEY_HEX)).toThrow(
+      "Invalid authentication tag length: 4"
+    );
   });
 
   test("throws on a tampered GCM value", () => {
     const [iv, data, tag] = encryptGcm("secret", KEY_HEX).split(":");
     const flipped = (Number.parseInt(data.slice(0, 2), 16) ^ 1).toString(16).padStart(2, "0");
-    expect(() => decryptLegacyValue(`${iv}:${flipped}${data.slice(2)}:${tag}`, KEY_HEX)).toThrow();
+    expect(() => decryptLegacyValue(`${iv}:${flipped}${data.slice(2)}:${tag}`, KEY_HEX)).toThrow(
+      "Unsupported state or unable to authenticate data"
+    );
   });
 });
 

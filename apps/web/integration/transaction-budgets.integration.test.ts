@@ -85,7 +85,7 @@ describe("app client idle_in_transaction_session_timeout (ENG-3285)", () => {
       { timeout: 10_000 }
     );
 
-    await expect(abandoned).rejects.toThrow();
+    await expect(abandoned).rejects.toThrow(/idle-in-transaction timeout|not queryable/);
     // The pool discards the terminated connection and serves the next query on a fresh one.
     await expect(client.$queryRaw`SELECT 1 AS ok`).resolves.toEqual([{ ok: 1 }]);
   }, 30_000);

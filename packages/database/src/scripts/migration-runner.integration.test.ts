@@ -95,7 +95,9 @@ test.skipIf(!connection).each(["finishes", "throws"])(
     expect(await status()).toBe("applied");
 
     releaseA.resolve();
-    await expect(runnerA).rejects.toThrow();
+    await expect(runnerA).rejects.toThrow(
+      outcome === "throws" ? "chunk failed after the takeover" : `Data migration ${ID} lost its lock.`
+    );
     expect(await status()).toBe("applied");
   },
   30_000

@@ -94,11 +94,15 @@ describe("getOfferedSsoProviders", () => {
   });
 
   test.each([
-    ["account lookup", () => prisma.account.findMany.mockRejectedValue(new Error("db down"))],
-    ["licence check", () => vi.mocked(getSsoAvailability).mockRejectedValue(new Error("licence down"))],
-  ])("throws when the %s fails, so a gate on it can fail closed", async (_label, fail) => {
+    ["account lookup", () => prisma.account.findMany.mockRejectedValue(new Error("db down")), "db down"],
+    [
+      "licence check",
+      () => vi.mocked(getSsoAvailability).mockRejectedValue(new Error("licence down")),
+      "licence down",
+    ],
+  ])("throws when the %s fails, so a gate on it can fail closed", async (_label, fail, message) => {
     fail();
 
-    await expect(getOfferedSsoProviders(user)).rejects.toThrow();
+    await expect(getOfferedSsoProviders(user)).rejects.toThrow(message);
   });
 });

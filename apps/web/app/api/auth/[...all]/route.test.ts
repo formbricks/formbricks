@@ -514,7 +514,7 @@ describe("[...all] Better Auth route — a change written before Better Auth fai
       deleteThenFailBeforeHook();
       await expect(
         POST(new Request("http://localhost/api/auth/reset-password", { method: "POST" }))
-      ).rejects.toThrow();
+      ).rejects.toThrow("active-sessions read failed");
 
       expect(settleMock).not.toHaveBeenCalled();
     });

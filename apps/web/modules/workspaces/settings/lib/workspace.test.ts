@@ -203,7 +203,7 @@ describe("workspace lib", () => {
       expect(data).toEqual({ name: "Workspace 1" });
     });
 
-    test("throws DatabaseError on Prisma error", async () => {
+    test("rethrows an error that is not a known Prisma request error unchanged", async () => {
       vi.mocked(prisma.workspace.update).mockRejectedValueOnce(
         new (class extends Error {
           constructor() {
@@ -212,7 +212,7 @@ describe("workspace lib", () => {
           }
         })()
       );
-      await expect(updateWorkspace("p1", { name: "Workspace 1" })).rejects.toThrow();
+      await expect(updateWorkspace("p1", { name: "Workspace 1" })).rejects.toThrow(/^fail$/);
     });
 
     test("throws DatabaseError on PrismaClientKnownRequestError", async () => {
@@ -690,7 +690,7 @@ describe("workspace lib", () => {
 
     test("throws unknown error", async () => {
       vi.mocked(prisma.workspace.delete).mockRejectedValueOnce(new Error("fail"));
-      await expect(deleteWorkspace("p1")).rejects.toThrow("fail");
+      await expect(deleteWorkspace("p1")).rejects.toThrow(/^fail$/);
     });
 
     test("deletes a workspace while another workspace remains", async () => {

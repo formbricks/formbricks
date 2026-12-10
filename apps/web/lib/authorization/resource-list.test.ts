@@ -306,7 +306,7 @@ describe("dashboard and page access (ADR-0060)", () => {
       ),
     } as never);
 
-    await expect(filterReadableDashboardPageIds(viewer, ["page-1"])).rejects.toThrow();
+    await expect(filterReadableDashboardPageIds(viewer, ["page-1"])).rejects.toThrow(AuthzedError);
     expect(recordAuthorizationDecision).toHaveBeenCalledWith(
       expect.objectContaining({ action: "dashboardPage.read", outcome: "operational_error" })
     );

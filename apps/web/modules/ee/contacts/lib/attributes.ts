@@ -343,7 +343,11 @@ const assertNoNullByte = (key: string, value: unknown): void => {
 };
 
 /** A raced key vanished before the re-read; retried once. */
-class RacedKeyVanishedError extends Error {}
+class RacedKeyVanishedError extends Error {
+  constructor() {
+    super("A raced attribute key vanished before the re-read");
+  }
+}
 
 const NEW_KEYS_MAX_ATTEMPTS = 2;
 

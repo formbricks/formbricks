@@ -194,7 +194,7 @@ describe("JWT Functions - Comprehensive Security Tests", () => {
         expiresIn: -1,
       });
 
-      expect(() => verifyFeedbackRecordsGatewayToken(expiredToken)).toThrow();
+      expect(() => verifyFeedbackRecordsGatewayToken(expiredToken)).toThrow(jwt.TokenExpiredError);
     });
   });
 
@@ -326,7 +326,7 @@ describe("JWT Functions - Comprehensive Security Tests", () => {
         TEST_AUTH_SECRET,
         { expiresIn: "-1s" }
       );
-      expect(() => getEmailFromEmailToken(token)).toThrow();
+      expect(() => getEmailFromEmailToken(token)).toThrow(jwt.TokenExpiredError);
     });
   });
 
@@ -780,7 +780,7 @@ describe("JWT Functions - Comprehensive Security Tests", () => {
         DIFFERENT_SECRET
       );
 
-      await expect(verifyEmailChangeToken(invalidToken)).rejects.toThrow();
+      await expect(verifyEmailChangeToken(invalidToken)).rejects.toThrow("invalid signature");
     });
 
     // ENG-2106: the link is consumable without a session, so the token must die with the credential
@@ -977,7 +977,7 @@ describe("JWT Functions - Comprehensive Security Tests", () => {
           ).toString("base64url") +
           ".";
 
-        await expect(verifyEmailChangeToken(maliciousToken)).rejects.toThrow();
+        await expect(verifyEmailChangeToken(maliciousToken)).rejects.toThrow("jwt signature is required");
       });
 
       test("should reject RS256 algorithm tokens (HS256/RS256 confusion)", async () => {
@@ -1062,7 +1062,7 @@ describe("JWT Functions - Comprehensive Security Tests", () => {
         ];
 
         for (const malformedToken of malformedTokens) {
-          await expect(verifyToken(malformedToken)).rejects.toThrow();
+          await expect(verifyToken(malformedToken)).rejects.toThrow("Invalid token");
         }
       });
     });
@@ -1102,7 +1102,7 @@ describe("JWT Functions - Comprehensive Security Tests", () => {
           TEST_AUTH_SECRET
         );
 
-        await expect(verifyEmailChangeToken(expiredToken)).rejects.toThrow();
+        await expect(verifyEmailChangeToken(expiredToken)).rejects.toThrow(jwt.TokenExpiredError);
       });
     });
 

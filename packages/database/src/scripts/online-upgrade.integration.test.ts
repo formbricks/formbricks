@@ -46,7 +46,7 @@ test.skipIf(!connection)(
       client.query(
         'CREATE UNIQUE INDEX CONCURRENTLY "User_isBootstrapAdmin_key" ON "User" ("isBootstrapAdmin")'
       )
-    ).rejects.toThrow();
+    ).rejects.toThrow(/could not create unique index "User_isBootstrapAdmin_key"/);
     expect(
       (
         await client.query<{ indisvalid: boolean }>(
@@ -80,7 +80,9 @@ test.skipIf(!connection)("serializes coordinators and detects a terminated lock 
   expect(await readOnlineUpgradeCheckpoint(url, "6.1")).toEqual({ release: "6.1", phase: "finalizing" });
   const { rows } = await session.client.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
   await client.query("SELECT pg_terminate_backend($1)", [rows[0].pid]);
-  await expect(session.assertLock()).rejects.toThrow();
+  await expect(session.assertLock()).rejects.toThrow(
+    /upgrade_lock_lost|terminating connection due to administrator command/
+  );
   await session.close().catch(() => {});
 });
 
@@ -95,7 +97,7 @@ test.skipIf(!connection)("rolls back SQL and its history together, then resumes 
           sql: "CREATE TABLE addition(id int); SELECT missing_function()",
         },
       ])
-    ).rejects.toThrow();
+    ).rejects.toThrow("function missing_function() does not exist");
     expect(
       (await client.query<{ name: string | null }>("SELECT to_regclass('addition') AS name")).rows[0].name
     ).toBeNull();

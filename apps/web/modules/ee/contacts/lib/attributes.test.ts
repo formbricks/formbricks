@@ -830,7 +830,9 @@ describe("updateAttributes", () => {
       vi.mocked(prisma.contactAttributeKey.createManyAndReturn).mockResolvedValue([]);
       vi.mocked(prisma.contactAttributeKey.findMany).mockResolvedValue([]);
 
-      await expect(updateAttributes(contactId, userId, workspaceId, { plan: "pro" })).rejects.toThrow();
+      await expect(updateAttributes(contactId, userId, workspaceId, { plan: "pro" })).rejects.toThrow(
+        "A raced attribute key vanished before the re-read"
+      );
       expect(prisma.$transaction).toHaveBeenCalledTimes(2);
       expect(prisma.contactAttribute.upsert).not.toHaveBeenCalled();
     });

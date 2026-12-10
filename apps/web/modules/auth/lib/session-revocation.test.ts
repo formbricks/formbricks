@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { ValidationError } from "@formbricks/types/errors";
 import { getSessionTokensByIds, getSessionsByUserId } from "@/modules/auth/lib/auth-session-repository";
 import {
   hashSessionToken,
@@ -224,7 +225,7 @@ describe("revokeSessionByToken", () => {
   // `secondaryStorage.delete("")` and a `deleteMany` on `token IN ('')` — a no-op that looks like a
   // successful revocation, which is the worst possible failure mode for this function.
   test.each([[""], ["   "]])("refuses a blank token (%j) instead of no-oping", async (token) => {
-    await expect(revokeSessionByToken(token)).rejects.toThrow();
+    await expect(revokeSessionByToken(token)).rejects.toThrow(ValidationError);
 
     expect(mocks.deleteSessions).not.toHaveBeenCalled();
   });

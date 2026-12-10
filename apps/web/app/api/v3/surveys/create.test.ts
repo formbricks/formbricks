@@ -1195,7 +1195,9 @@ describe("createV3Survey", () => {
       vi.mocked(createSurvey).mockRejectedValueOnce(new Error("segment write failed"));
       const body = buildAppBody({ targeting: { filters: attributeFilters } });
 
-      await expect(createV3Survey(body, null, "req_app_targeting_fail", "org_1")).rejects.toThrow();
+      await expect(createV3Survey(body, null, "req_app_targeting_fail", "org_1")).rejects.toThrow(
+        "segment write failed"
+      );
       expect(getSurveyWithCustomCss).not.toHaveBeenCalled();
     });
 

@@ -129,7 +129,9 @@ describe("legacy 2FA copy (real Postgres)", () => {
 
     // A is untouched, and the code used at sign-in stays used.
     expect(await prisma.twoFactor.findUniqueOrThrow({ where: { userId: a.id } })).toEqual(aRowBefore);
-    await expect(signInWithBackupCode("state-a@example.com", "0f1e2-d3c4b")).rejects.toThrow();
+    await expect(signInWithBackupCode("state-a@example.com", "0f1e2-d3c4b")).rejects.toThrow(
+      "Invalid backup code"
+    );
 
     // C and D get nothing.
     expect(await prisma.twoFactor.count({ where: { userId: { in: [c.id, d.id] } } })).toBe(0);

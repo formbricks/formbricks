@@ -137,7 +137,9 @@ describe("Better Auth email verification (real Postgres)", () => {
     ).resolves.toMatchObject({ status: true });
 
     vi.mocked(sendVerificationLinkEmail).mockRejectedValueOnce(new Error("smtp connection refused"));
-    await expect(auth.api.sendVerificationEmail({ body: { email: "capped@example.com" } })).rejects.toThrow();
+    await expect(auth.api.sendVerificationEmail({ body: { email: "capped@example.com" } })).rejects.toThrow(
+      "smtp connection refused"
+    );
   });
 });
 

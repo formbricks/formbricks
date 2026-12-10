@@ -4090,7 +4090,7 @@ describe("organization-billing", () => {
 
     await expect(
       applySetupCheckoutUpgrade({ organizationId: "org_1", checkoutSessionId: "cs_1" })
-    ).rejects.toThrow();
+    ).rejects.toThrow("checkout_session_mismatch");
     expect(mocks.subscriptionsUpdate).not.toHaveBeenCalled();
   });
 

@@ -560,7 +560,9 @@ describe("processWebhookDeliveryJob", () => {
   test("never logs the response payload, the secret, or the URL's capability token", async () => {
     mockSend.mockResolvedValue({ statusCode: 500 });
 
-    await expect(processWebhookDeliveryJob(data, createContext({ attempt: 5 }))).rejects.toThrow();
+    await expect(processWebhookDeliveryJob(data, createContext({ attempt: 5 }))).rejects.toThrow(
+      "status 500"
+    );
     mockSend.mockResolvedValue({ statusCode: 200 });
     await processWebhookDeliveryJob(data, createContext());
 

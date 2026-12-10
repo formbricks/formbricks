@@ -49,7 +49,7 @@ describe("processTwoFactorSessionRevocationJob", () => {
   test("says when the last attempt has failed", async () => {
     vi.mocked(revokeRecordedUserSessions).mockRejectedValue(new Error("redis down"));
 
-    await expect(processTwoFactorSessionRevocationJob(data, context(8))).rejects.toThrow();
+    await expect(processTwoFactorSessionRevocationJob(data, context(8))).rejects.toThrow("redis down");
     expect(logger.error).toHaveBeenCalledWith(
       expect.any(Object),
       "Two-factor change: other sessions were not signed out, retries exhausted"

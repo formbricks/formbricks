@@ -99,7 +99,7 @@ describe("workflowSecretStore", () => {
 
     await expect(
       workflowSecretStore.replace({ ...scope, secretId: "sec_x", value: "v", boundOrigin: API })
-    ).rejects.toThrow();
+    ).rejects.toThrow("Workflow secret to replace was not found");
     expect(prismaMock.workflowSecret.findFirst.mock.calls[0][0].where).toEqual({
       id: "sec_x",
       workflowId: "wf_1",

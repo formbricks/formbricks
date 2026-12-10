@@ -82,7 +82,7 @@ describe("secret resolution", () => {
     expect(() => jwt.verify(token, otherSecret)).not.toThrow();
     // A token signed with anything else must not verify — this is what keeps PIN enforcement tied to
     // the same secret auth.ts uses rather than drifting to a stale one.
-    expect(() => jwt.verify(token, TEST_SECRET)).toThrow();
+    expect(() => jwt.verify(token, TEST_SECRET)).toThrow("invalid signature");
     expect(mod.verifyLinkSurveyPinToken(token, SURVEY_ID)).toBe(true);
   });
 

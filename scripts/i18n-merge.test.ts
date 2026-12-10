@@ -159,7 +159,7 @@ describe("run on a conflicted git merge", () => {
     git(cwd, "commit", "-qam", "main");
 
     git(cwd, "checkout", "-q", "feature");
-    expect(() => git(cwd, "merge", "main")).toThrow();
+    expect(() => git(cwd, "merge", "main")).toThrow(/^Command failed: git .* merge main/);
     return cwd;
   };
 

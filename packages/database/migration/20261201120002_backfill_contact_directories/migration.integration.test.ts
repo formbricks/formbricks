@@ -295,7 +295,9 @@ describe.runIf(databaseUrl)("contact directory migration against PostgreSQL", ()
         };
       },
     });
-    await expect(runBackfill(controller.signal, stopAfterFirstBatch)).rejects.toThrow();
+    await expect(runBackfill(controller.signal, stopAfterFirstBatch)).rejects.toThrow(
+      "This operation was aborted"
+    );
 
     const afterStop = await rows<{ workspaceId: string; filled: number }>(
       `SELECT "workspaceId", count(*)::int AS "filled" FROM "Contact"

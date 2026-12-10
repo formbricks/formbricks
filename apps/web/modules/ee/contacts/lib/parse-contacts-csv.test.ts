@@ -45,6 +45,6 @@ user2@example.com,1002,Jane
   test("throws on malformed CSV with inconsistent column count", () => {
     const csv = `email,user_id,first_name
 user1@example.com,1001`;
-    expect(() => parseContactsCSV(csv)).toThrow();
+    expect(() => parseContactsCSV(csv)).toThrow("Invalid Record Length");
   });
 });

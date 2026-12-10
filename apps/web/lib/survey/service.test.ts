@@ -3977,6 +3977,8 @@ describe("updateSurveyDraftAction", () => {
     test(
       "should reject publishing survey with incomplete translations",
       async () => {
+        // The stored survey exists, so the save reaches validation instead of failing on the lookup.
+        prisma.survey.findUnique.mockResolvedValue(mockSurveyOutput);
         // Create a draft with missing translations
         const incompleteSurvey = {
           ...updateSurveyInput,
@@ -3990,7 +3992,9 @@ describe("updateSurveyDraftAction", () => {
         } as unknown as TSurvey;
 
         // Expect validation error (skipValidation = false)
-        await expect(updateSurveyInternal(incompleteSurvey, false)).rejects.toThrow();
+        await expect(updateSurveyInternal(incompleteSurvey, false)).rejects.toThrow(
+          /Validation failed: questions\.0/
+        );
       },
       SURVEY_SERVICE_TEST_TIMEOUT_MS
     );
