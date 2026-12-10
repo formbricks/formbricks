@@ -185,7 +185,7 @@ describe("create", () => {
     });
 
     expect(created.status, JSON.stringify(created.body)).toBe(201);
-    const [invite] = created.body.data;
+    const [invite] = created.body.data as { id: string; link: string }[];
     expect(invite).toMatchObject({
       surveyId,
       status: "created",
@@ -233,7 +233,7 @@ describe("create", () => {
       invites: [{ externalReference: "order-1" }, { externalReference: "order-2" }],
     });
     expect(mixed.status).toBe(201);
-    expect(mixed.body.data.map((row: { created: boolean }) => row.created)).toEqual([false, true]);
+    expect((mixed.body.data as { created: boolean }[]).map((row) => row.created)).toEqual([false, true]);
     expect(await inviteCount(surveyId)).toBe(2);
   });
 
@@ -411,7 +411,7 @@ describe("limits at their boundary", () => {
     ]);
     expect(over.body.invalid_params[0].reason).toContain(String(SURVEY_INVITE_EXTERNAL_REFERENCE_MAX_LENGTH));
     // A length is a limit; a control character or an edge space is a reference that can't be used.
-    expect(over.body.invalid_params.map((param: { code?: string }) => param.code)).toEqual([
+    expect((over.body.invalid_params as { code?: string }[]).map((param) => param.code)).toEqual([
       "limit_exceeded",
       "limit_exceeded",
       "forbidden_identifier",
@@ -497,7 +497,7 @@ describe("contacts", () => {
       ],
     });
     expect(created.status, JSON.stringify(created.body)).toBe(201);
-    expect(created.body.data.map((row: { contactId: string }) => row.contactId)).toEqual([
+    expect((created.body.data as { contactId: string }[]).map((row) => row.contactId)).toEqual([
       contactId,
       contactId,
       contactId,

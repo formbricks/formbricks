@@ -161,7 +161,8 @@ describe("initClientSentryFromRuntimeConfig", () => {
 
     (await importInit())();
 
-    const { beforeSend } = mockInit.mock.calls[0][0];
+    const { beforeSend }: { beforeSend: (event: unknown, hint: { originalException?: unknown }) => unknown } =
+      mockInit.mock.calls[0][0];
     const event = { message: "boom" };
 
     const notFound = Object.assign(new Error("not found"), { digest: "NEXT_NOT_FOUND" });

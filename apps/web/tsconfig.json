@@ -18,5 +18,12 @@
   },
   "exclude": ["../../.env", "node_modules", "integration"],
   "extends": "@formbricks/config-typescript/nextjs.json",
-  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", "../../packages/types/*.d.ts"]
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    "app/.well-known/**/*.ts",
+    ".next/types/**/*.ts",
+    "../../packages/types/*.d.ts"
+  ]
 }

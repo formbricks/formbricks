@@ -342,7 +342,7 @@ describe("createContactDirectory", () => {
       await createContactDirectory({ organizationId: ORG, name: "EU", matchingKey, workspaceIds: ["w1"] });
 
       const { data } = db.contactAttributeKey.createMany.mock.calls[0][0];
-      expect(data.map(({ key }: { key: string }) => key)).toEqual([
+      expect((data as { key: string }[]).map(({ key }) => key)).toEqual([
         "userId",
         "email",
         "firstName",

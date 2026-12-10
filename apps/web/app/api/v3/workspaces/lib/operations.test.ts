@@ -87,7 +87,7 @@ describe("listV3Workspaces", () => {
     const res = await listV3Workspaces(params(sessionAuth));
     const body = await res.json();
 
-    expect(body.data.map((w: { name: string }) => w.name)).toEqual(["alpha", "Beta", "Zeta"]);
+    expect((body.data as { name: string }[]).map((w) => w.name)).toEqual(["alpha", "Beta", "Zeta"]);
   });
 
   test("session user with no authorized workspaces → empty list", async () => {

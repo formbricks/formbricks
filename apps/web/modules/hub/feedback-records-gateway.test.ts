@@ -32,7 +32,7 @@ vi.mock("@/app/lib/api/request-body", () => ({
 
 vi.mock("@/lib/authorization", () => ({ can: vi.fn() }));
 vi.mock("@/lib/authorization/context", () => ({
-  withAuthorizationSurface: vi.fn((_surface, callback) => callback()),
+  withAuthorizationSurface: vi.fn((_surface: unknown, callback: () => unknown) => callback()),
 }));
 
 vi.mock("@/modules/ee/feedback-directory/lib/feedback-directory", () => ({

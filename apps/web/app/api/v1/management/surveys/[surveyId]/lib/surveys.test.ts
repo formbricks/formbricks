@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { queueAuditEvent } from "@/modules/ee/audit-logs/lib/handler";
+import type { deleteSurvey as deleteSharedSurvey } from "@/modules/survey/lib/surveys";
 import { deleteSurvey } from "./surveys";
 
 const { mockDeleteSharedSurvey } = vi.hoisted(() => ({
@@ -59,8 +60,8 @@ describe("deleteSurvey", () => {
     } as const;
 
     await deleteSurvey(surveyId, { ...auditLog });
-    const [[, options]] = mockDeleteSharedSurvey.mock.calls;
-    await options.onCreativesUnlinked([{ id: "cr_1", name: "Old tab" }], { organizationId: "org_1" });
+    const options: Parameters<typeof deleteSharedSurvey>[1] = mockDeleteSharedSurvey.mock.calls[0][1];
+    await options?.onCreativesUnlinked?.([{ id: "cr_1", name: "Old tab" }], { organizationId: "org_1" });
 
     expect(queueAuditEvent).toHaveBeenCalledWith({
       userId: "key_1",

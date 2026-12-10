@@ -539,16 +539,18 @@ export const subscribeOrganizationMembersToSurveyResponses = async (
     throw new ResourceNotFoundError("User", createdBy);
   }
 
-  if (surveyCreator.notificationSettings?.unsubscribedOrganizationIds?.includes(organizationId)) {
+  // A Prisma JSON column, so `any` until the PrismaJson declarations reach apps/web (ENG-7897).
+  const creatorNotificationSettings: TUserNotificationSettings | null = surveyCreator.notificationSettings;
+  if (creatorNotificationSettings?.unsubscribedOrganizationIds?.includes(organizationId)) {
     return;
   }
 
   const defaultSettings = { alert: {} as NonNullable<TUserNotificationSettings["alert"]> };
   const updatedNotificationSettings: TUserNotificationSettings = {
     ...defaultSettings,
-    ...surveyCreator.notificationSettings,
-    alert: surveyCreator.notificationSettings?.alert
-      ? { ...surveyCreator.notificationSettings.alert }
+    ...creatorNotificationSettings,
+    alert: creatorNotificationSettings?.alert
+      ? { ...creatorNotificationSettings.alert }
       : defaultSettings.alert,
   };
 

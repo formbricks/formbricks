@@ -1088,7 +1088,7 @@ describe("processWorkflowRunJob", () => {
 
       const completion = mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0];
       expect(completion.data.status).toBe("completed");
-      expect(completion.data.data.steps.map((step: { stepId: string }) => step.stepId)).toEqual([
+      expect((completion.data.data.steps as { stepId: string }[]).map((step) => step.stepId)).toEqual([
         "check",
         "then-email",
       ]);
@@ -1736,7 +1736,7 @@ describe("HTTP request steps in a run (ENG-7179)", () => {
       const completion = mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0];
       expect(completion.data.status).toBe("completed");
       // The run's copy of the step follows its log row, never the enqueue error.
-      const mirrored = completion.data.data.steps.find((s: { stepId: string }) => s.stepId === "call");
+      const mirrored = (completion.data.data.steps as { stepId: string }[]).find((s) => s.stepId === "call");
       expect(mirrored).toMatchObject({ status: "succeeded" });
       expect(mirrored).not.toHaveProperty("error");
     }

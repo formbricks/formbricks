@@ -363,7 +363,7 @@ describe("buildSurveyResponseEmailHtml", () => {
     });
 
     expect(
-      mockRenderFollowUpEmail.mock.calls[0][0].hiddenFields.map((f: { name: string }) => f.name)
+      (mockRenderFollowUpEmail.mock.calls[0][0].hiddenFields as { name: string }[]).map((f) => f.name)
     ).toEqual(["Source", "Source (referrer)"]);
   });
 

@@ -164,7 +164,9 @@ describe("createResponse V2", () => {
         create: vi.fn(),
       },
     };
-    prisma.$transaction = vi.fn(async (cb) => cb(mockTx));
+    prisma.$transaction = vi.fn(async (cb: (tx: MockTx) => Promise<unknown>) =>
+      cb(mockTx)
+    ) as unknown as typeof prisma.$transaction;
 
     vi.mocked(validateInputs).mockImplementation((() => {}) as typeof validateInputs);
     vi.mocked(getOrganizationIdFromWorkspaceId).mockResolvedValue(organizationId);
@@ -381,7 +383,9 @@ describe("createResponseWithQuotaEvaluation V2", () => {
         create: vi.fn(),
       },
     };
-    prisma.$transaction = vi.fn(async (cb) => cb(mockTx));
+    prisma.$transaction = vi.fn(async (cb: (tx: MockTx) => Promise<unknown>) =>
+      cb(mockTx)
+    ) as unknown as typeof prisma.$transaction;
     vi.mocked(getOrganizationIdFromWorkspaceId).mockResolvedValue(organizationId);
     vi.mocked(getOrganization, { partial: true, deep: true }).mockResolvedValue(mockOrganization);
     vi.mocked(getContact).mockResolvedValue(mockContact);

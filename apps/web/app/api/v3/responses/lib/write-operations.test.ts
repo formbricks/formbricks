@@ -283,7 +283,7 @@ describe("createV3Response — 422s", () => {
       },
     });
 
-    const names = (await bodyOf(response)).invalid_params.map((param: { name: string }) => param.name);
+    const names = ((await bodyOf(response)).invalid_params as { name: string }[]).map((param) => param.name);
     expect(names).toEqual(expect.arrayContaining(["language", "endingId", "q1"]));
   });
 });

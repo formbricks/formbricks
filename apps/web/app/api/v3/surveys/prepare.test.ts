@@ -737,7 +737,9 @@ describe("v3 survey preparation", () => {
 
     expect(prepareV3SurveyPatchInput(withAlias, resource, { reportedVisibility: resource }).ok).toBe(true);
 
-    const german = resource.languages.findIndex((language: { code: string }) => language.code === "de-DE");
+    const german = (resource.languages as { code: string }[]).findIndex(
+      (language) => language.code === "de-DE"
+    );
     resource.languages[german].alias = "Deutsch";
     const changed = prepareV3SurveyPatchInput(withAlias, resource);
 

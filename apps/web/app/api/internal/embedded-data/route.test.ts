@@ -323,7 +323,8 @@ describe("writes", () => {
     );
     // Resolved lazily, only on the refusal path that names surveys, and as the caller.
     expect(mocks.getUserVisibleSurveyWhere).not.toHaveBeenCalled();
-    const { resolveVisibleSurveyWhere } = mocks.library.updateSharedEmbeddedData.mock.calls[0][3];
+    const { resolveVisibleSurveyWhere }: { resolveVisibleSurveyWhere: () => Promise<unknown> } =
+      mocks.library.updateSharedEmbeddedData.mock.calls[0][3];
     await expect(resolveVisibleSurveyWhere()).resolves.toBe(VISIBLE_SURVEY_WHERE);
     expect(mocks.getUserVisibleSurveyWhere).toHaveBeenCalledWith(USER_ID, ORG_ID);
     expect(lastAudit()).toMatchObject({

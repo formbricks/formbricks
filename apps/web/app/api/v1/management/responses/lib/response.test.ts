@@ -172,7 +172,9 @@ describe("Response Lib Tests", () => {
         findUnique: vi.fn().mockResolvedValue(displayRow()),
       },
     };
-    prisma.$transaction = vi.fn(async (cb) => cb(mockTx));
+    prisma.$transaction = vi.fn(async (cb: (tx: MockTx) => Promise<unknown>) =>
+      cb(mockTx)
+    ) as unknown as typeof prisma.$transaction;
   });
 
   describe("getQuestionCodesBySurveyId", () => {

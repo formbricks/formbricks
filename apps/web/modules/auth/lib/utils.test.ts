@@ -83,7 +83,7 @@ vi.mock("@formbricks/cache", () => ({
 describe("Auth Utils", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockCache.runRedisOperation.mockImplementation(async (operation) =>
+    mockCache.runRedisOperation.mockImplementation(async (operation: (client: unknown) => unknown) =>
       operation(await mockCache.getRedisClient())
     );
   });
@@ -163,7 +163,8 @@ describe("Auth Utils", () => {
       }));
 
       // Re-import the utils module to use the mocked bcryptjs
-      const { verifyPassword: verifyPasswordMocked } = await import("./utils?t=" + Date.now());
+      const { verifyPassword: verifyPasswordMocked }: { verifyPassword: typeof verifyPassword } =
+        await import("./utils?t=" + Date.now());
 
       const password = "testPassword";
       const invalidHash = "invalid-hash-format";

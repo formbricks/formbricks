@@ -65,7 +65,8 @@ describe("GET /api/v3/surveys/{surveyId}/invites", () => {
     const response = await GET(new NextRequest(url(SURVEY_ID, query)), ctx());
 
     expect(response.status).toBe(200);
-    const [{ surveyId, searchParams }] = mockList.mock.calls[0];
+    const { surveyId, searchParams }: { surveyId: string; searchParams: URLSearchParams } =
+      mockList.mock.calls[0][0];
     expect(surveyId).toBe(SURVEY_ID);
     expect(searchParams.getAll("filter[externalReference][in]")).toEqual(["a,b", "c"]);
   });

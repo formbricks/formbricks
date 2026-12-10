@@ -11,7 +11,7 @@ import { updateUser } from "./update-user";
 // Mock the cache functions
 vi.mock("@/lib/cache", () => ({
   cache: {
-    withCache: vi.fn(async (fn) => await fn()), // Just execute the function without caching for tests
+    withCache: vi.fn(async (fn: () => Promise<unknown>) => await fn()), // Just execute the function without caching for tests
   },
 }));
 

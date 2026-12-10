@@ -68,7 +68,7 @@ describe("outbound email audit", () => {
       state?.id,
       snapshot
     );
-    const row = mocks.create.mock.calls[0][0].data;
+    const row: { contentExpiresAt: Date; expiresAt: Date } = mocks.create.mock.calls[0][0].data;
     expect(row).toMatchObject({
       emailType: "response_notification",
       trigger: "response",
