@@ -2,7 +2,7 @@ type: object
 description: >-
   The kit's style for respondent emails (workflow Send email, follow-ups, the link-survey verification
   email). Every field is named; `null` follows the kit's survey style, resolved each time an email is
-  built (`styleSurveyEmails`: `null` is on).
+  built.
 additionalProperties: false
 required:
   - logo
@@ -14,7 +14,6 @@ required:
   - canvasText
   - footer
   - font
-  - styleSurveyEmails
 properties:
   logo:
     anyOf:
@@ -61,15 +60,6 @@ properties:
     description: >-
       An email-safe font, by key. It doesn't follow the survey style (survey fonts are web fonts mail
       clients don't load): `null` is the reader's system font, as `system` is.
-  styleSurveyEmails:
-    type:
-      - boolean
-      - "null"
-    description: >-
-      Whether the survey's own respondent emails (follow-ups and the link-survey verification email) use
-      this style. `null` or `true` is on. `false` keeps them in the Formbricks look, as kits that existed
-      before email styles were stored do until it is switched on. Workflow Send email steps always use
-      the style.
 example:
   logo:
     type: custom
@@ -82,4 +72,3 @@ example:
   canvasText: null
   footer: '<p><b>AEG</b> · <a href="https://aeg.example.com">aeg.example.com</a></p>'
   font: georgia
-  styleSurveyEmails: null

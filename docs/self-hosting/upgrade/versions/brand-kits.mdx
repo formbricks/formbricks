@@ -27,23 +27,19 @@ change, and the upgrade needs a maintenance window. There is no rolling upgrade 
   release. `PATCH /api/internal/workspaces/{workspaceId}/branding` is replaced by
   `PATCH /api/internal/organizations/{organizationId}/branding`.
 - Respondent emails (workflow Send email steps, follow-ups and the verification email of a link survey) take the
-  [email style](/platform/features/styling-theme#email-style) of their brand kit: logo, colors and footer text. The
-  migrations leave every kit's email style following its survey style, except the logo: where the organization had
-  an email logo, every kit of the organization gets it as its own email logo, and where the organization had
-  removed the logo, every kit sends none. The email logo card leaves **Organization settings → General**; the
-  `Organization.whitelabel` column stays in the database and is no longer read for emails.
-- Existing kits keep the classic Formbricks look for follow-ups and the verification email: a migration turns off
-  **Use this style for follow-ups and verification emails** (`email.styleSurveyEmails: false`) on every kit that
-  exists at the upgrade. Those emails then send as before, with the kit's email logo, the "The Formbricks Team"
-  sign-off and the organization's respondent-email branding setting, until an owner or manager turns the switch on
-  in the kit's **Email** tab. Workflow Send email steps use the kit's email style either way, and kits created
-  after the upgrade start with the switch on.
+  [email style](/platform/features/styling-theme#email-style) of their brand kit: logo, colors, font and footer
+  text. From the upgrade on, these emails no longer have the Formbricks look: they wear their kit's email style,
+  which starts from the kit's survey style. The migrations leave every kit's email style following its survey
+  style, except the logo: where the organization had an email logo, every kit of the organization gets it as its
+  own email logo, and where the organization had removed the logo, every kit sends none. The email logo card leaves
+  **Organization settings → General**; the `Organization.whitelabel` column stays in the database and is no longer
+  read for emails.
 - Every existing workflow Send email step gets its workspace's Workspace default kit, in the draft and in every
   published version. API v3 and MCP return the step's kit as `brandKitId`.
 - **Organization settings → General → Formbricks Branding** gets a third switch, **Show Formbricks Branding in
   respondent emails** (column `Organization.emailBranding`, on by default), behind the same license feature as the
   other two. Team emails, such as member invites, keep the Formbricks look and take the Organization default
-  kit's email logo. A verification email in its kit's email style has no "The Formbricks Team" sign-off. See
+  kit's email logo. The verification email loses its "The Formbricks Team" sign-off. See
   [Email branding](/platform/features/email-branding).
 - The **Appearance** page no longer sets a workspace-wide app survey placement. Each app survey sets its own in its
   **Settings** tab, starting from its workspace's placement, which stays as it was (Bottom right for a new
@@ -94,7 +90,9 @@ run; nothing has been stopped or migrated at that point, so run the preparation 
 
 After the upgrade, open **Organization settings → Brand kits**: you find one kit per workspace. The kit of the
 oldest workspace is the Organization default kit, so new workspaces start with your look. Choose another with
-**Make organization default** if that kit isn't the right one.
+**Make organization default** if that kit isn't the right one. To change how a kit's emails look, open the kit's
+**Email** tab: its preview shows the email respondents now get, and each field you set there overrides the survey
+style.
 
 ## If something goes wrong
 

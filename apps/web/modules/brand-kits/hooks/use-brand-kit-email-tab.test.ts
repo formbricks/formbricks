@@ -27,7 +27,6 @@ const EMAIL: TBrandKitEmail = {
   canvasText: null,
   footer: null,
   font: null,
-  styleSurveyEmails: null,
 };
 const RENDERED: TBrandKitEmailPreview = {
   subject: "Thanks for your feedback",

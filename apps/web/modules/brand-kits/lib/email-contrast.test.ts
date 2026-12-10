@@ -18,7 +18,6 @@ const UNSET: TBrandKitEmail = {
   canvasText: null,
   footer: null,
   font: null,
-  styleSurveyEmails: null,
 };
 
 /** What a kit following a plain survey style resolves to: everything readable. */

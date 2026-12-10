@@ -22476,7 +22476,7 @@ components:
       example: '#0f766e'
     BrandKitEmail:
       type: object
-      description: 'The kit''s style for respondent emails (workflow Send email, follow-ups, the link-survey verification email). Every field is named; `null` follows the kit''s survey style, resolved each time an email is built (`styleSurveyEmails`: `null` is on).'
+      description: The kit's style for respondent emails (workflow Send email, follow-ups, the link-survey verification email). Every field is named; `null` follows the kit's survey style, resolved each time an email is built.
       additionalProperties: false
       required:
         - logo
@@ -22488,7 +22488,6 @@ components:
         - canvasText
         - footer
         - font
-        - styleSurveyEmails
       properties:
         logo:
           anyOf:
@@ -22531,11 +22530,6 @@ components:
             - courier
             - null
           description: 'An email-safe font, by key. It doesn''t follow the survey style (survey fonts are web fonts mail clients don''t load): `null` is the reader''s system font, as `system` is.'
-        styleSurveyEmails:
-          type:
-            - boolean
-            - 'null'
-          description: Whether the survey's own respondent emails (follow-ups and the link-survey verification email) use this style. `null` or `true` is on. `false` keeps them in the Formbricks look, as kits that existed before email styles were stored do until it is switched on. Workflow Send email steps always use the style.
       example:
         logo:
           type: custom
@@ -22548,7 +22542,6 @@ components:
         canvasText: null
         footer: <p><b>AEG</b> · <a href="https://aeg.example.com">aeg.example.com</a></p>
         font: georgia
-        styleSurveyEmails: null
     BrandKitResourceAvailability:
       description: 'Where the kit can be picked: every workspace of its organization, later ones included (`all`), or the selected workspaces (`workspaces`). The selection can be empty when every selected workspace was deleted while the kit was still in use (the Organization default kit, or a kit some survey uses); a write must still select at least one workspace (`BrandKitAvailability`).'
       oneOf:
@@ -22869,11 +22862,6 @@ components:
             - courier
             - null
           description: An email-safe font, by key; any other value is a **400** naming `email.font`. `null` is the reader's system font.
-        styleSurveyEmails:
-          type:
-            - boolean
-            - 'null'
-          description: Whether follow-ups and the link-survey verification email use this style. `false` keeps them in the Formbricks look; `null` or `true` turns it back on. Workflow Send email steps always use the style.
     BrandKitPatchRequest:
       type: object
       description: Each field left out stays as it is; send at least one field besides `expectedUpdatedAt`. `styling` replaces the whole theme, its lock included. `null` removes the logo, the custom CSS, the favicon or the link preview image. `email` is merged into the kit's email style.

@@ -76,7 +76,7 @@ In the **Settings** tab, **Available in** decides where surveys can pick the kit
 Deleting a kit never leaves a survey without a look, and a workspace that uses a kit can't be removed from its availability:
 
 - **Delete** on a kit nothing uses asks you to confirm. On a kit that surveys or workflows use, that is a Workspace default kit, or that is the Organization default kit, the dialog lists them and first asks which kit they switch to. Pick one and delete: every survey, Send email step and Workspace default kit moves to that kit in one step, and if the deleted kit was the Organization default kit, the kit you picked becomes the Organization default kit. If the kit you picked is available only in selected workspaces, it becomes available in every workspace that moved to it. **Delete** stays disabled until you pick a kit, and when the kit is the only one, create another first.
-- Saving **Selected workspaces** is refused when a workspace you removed has surveys or workflows on the kit or uses it as its default. Nothing is saved, and the **Settings** tab lists what still uses the kit there. Formbricks never moves a survey, or a workflow that uses the kit, to another kit on its own.
+- Saving **Selected workspaces** is refused when a workspace you removed has surveys or workflows on the kit or uses it as its default. Nothing is saved, and the **Settings** tab lists what still uses the kit there. Formbricks never moves a survey, or a workflow that uses the kit, to another kit on its own; only steps that don't count as use move, as described below.
 
 A workflow uses a kit when its draft or its live version has a Send email step on the kit. Steps that don't count as use block neither a delete nor a narrowing: those of an archived workflow, of a workflow's older versions, and of a disabled workflow's versions. They move with the kit, to the kit you picked or, without one, to their workspace's default kit, so a restored or re-enabled workflow never names a kit that is gone or no longer available.
 
@@ -268,14 +268,12 @@ The kit's **Email** tab sets how respondent emails look: a logo, six colors, a f
 | Email | Kit |
 | --- | --- |
 | A workflow's [Send email](/workflows/send-email) step | The kit picked in the step |
-| [Email follow-ups](/surveys/general-features/email-followups) | The survey's kit, while **Use this style for follow-ups and verification emails** is on |
-| The verification email of a link survey with [email verification](/surveys/link-surveys/verify-email-before-survey) | The survey's kit, while **Use this style for follow-ups and verification emails** is on |
-
-At the top of the **Email** tab, **Use this style for follow-ups and verification emails** decides whether follow-ups and verification emails use the kit's email style. When it's off, the follow-ups and verification emails of the kit's surveys keep the Formbricks look: the Formbricks colors and font, the kit's email logo, and the verification email's "The Formbricks Team" sign-off. Your organization's [branding setting](#hide-formbricks-branding) still hides "This email was sent via Formbricks" there. Workflow Send email steps always use the kit's email style. A new kit has the switch on; kits that existed before email styles start with it off.
+| [Email follow-ups](/surveys/general-features/email-followups) | The survey's kit |
+| The verification email of a link survey with [email verification](/surveys/link-surveys/verify-email-before-survey) | The survey's kit |
 
 Emails to your team, such as member invites and response notifications, keep the Formbricks look. Only their logo comes from a kit. See [Email branding](/platform/features/email-branding#team-emails).
 
-A survey's own styling never reaches its emails. When a survey uses **Use custom styling for this survey**, its follow-ups and verification email still wear its kit's email style. For a different email look, give the survey another kit. The survey's **Styling** tab says so, with an **Edit email style** link for people who can edit the kit. When the kit keeps survey emails in the Formbricks look, the tab says that instead.
+A survey's own styling never reaches its emails. When a survey uses **Use custom styling for this survey**, its follow-ups and verification email still wear its kit's email style. For a different email look, give the survey another kit. The survey's **Styling** tab says so, with an **Edit email style** link for people who can edit the kit.
 
 ### From survey style
 
@@ -296,7 +294,7 @@ A few rules keep emails readable:
 
 - Upload a logo for emails only, or remove it for no logo. An email whose logo comes out empty shows no logo, never the Formbricks logo.
 - Emails can't show background images or animations, so a survey with one gives the email its default page color.
-- A text color taken from the survey style (Brand text, Card text, Canvas text) is used only when it reads well on its background. Otherwise the email takes black or white. A color you set is always used as you set it.
+- A text color taken from the survey style (Brand text, Card text, Canvas text) is used only when it reads well on its background. Otherwise the email takes black or white. A color you set is always used as you set it, and **Colors and text** warns when it is hard to read on its background, as the **Survey** tab does.
 - **Footer text** takes bold, italic and links, up to 2,000 characters. Links take the Brand color.
 - **Font** in **Colors and text** picks an email-safe font, such as Arial, Georgia or Verdana. It doesn't follow the survey style, because mail clients don't load survey fonts; **System font**, the reader's own, is the default.
 
@@ -326,6 +324,6 @@ not part of a brand kit. Emails to your team keep it; see [Email branding](/plat
 
 The [Management API v3](/api-v3-reference/introduction) manages brand kits under `/brand-kits`, and sets the Workspace default kit and the Organization default kit with `defaultBrandKitId` on `PATCH /workspaces/{workspaceId}` and `PATCH /organizations/{organizationId}`. A survey's kit is its `brandKitId`. Brand kits are managed by organization owners and managers, and by API keys with organization access. `DELETE /brand-kits/{brandKitId}` still refuses a kit that surveys, workflows or workspaces use, and answers with what uses it: switch them to another kit first, as the dialog does for you.
 
-A kit's email style is its `email` object: `logo` (`{ "type": "survey" }`, `{ "type": "custom", "url": … }` or `{ "type": "none" }`), the six colors `brand`, `brandText`, `cardBackground`, `cardText`, `canvasBackground` and `canvasText`, and `footer` (HTML). `null` means **From survey style**. `PATCH` merges the fields you send, and `"email": null` sets them all back to the survey style. A Send email step's kit is its `brandKitId`; see [Send an email](/workflows/send-email#pick-a-brand-kit).
+A kit's email style is its `email` object: `logo` (`{ "type": "survey" }`, `{ "type": "custom", "url": … }` or `{ "type": "none" }`), the six colors `brand`, `brandText`, `cardBackground`, `cardText`, `canvasBackground` and `canvasText`, `footer` (HTML), and `font` (`system`, `arial`, `helvetica`, `verdana`, `tahoma`, `trebuchet`, `georgia`, `times` or `courier`; `null` is `system`). For the other fields, `null` means **From survey style**. `PATCH` merges the fields you send, and `"email": null` sets them all back to the survey style. A Send email step's kit is its `brandKitId`; see [Send an email](/workflows/send-email#pick-a-brand-kit).
 
 A few theme fields are deprecated because surveys don't use them: `isDarkModeEnabled`, `fontFamily`, the `dark` value of `brandColor` and `footerLinkColor`, and a survey's `workspaceOverwrites.brandColor` and `workspaceOverwrites.highlightBorderColor`. Requests that send them still succeed, and the values are stored. They are removed in a later major release.

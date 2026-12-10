@@ -238,7 +238,7 @@ const senders: [string, () => Promise<unknown>][] = [
     "verified_survey_link",
     () =>
       sendLinkSurveyToVerifiedEmail(
-        { email, locale, surveyId: "survey", surveyName: "Survey", look: { emailStyle } },
+        { email, locale, surveyId: "survey", surveyName: "Survey", emailStyle },
         { organizationId: "organization", actorUserId: "creator", externalRecipient: true }
       ),
   ],
@@ -412,7 +412,7 @@ describe("email source attribution", () => {
       survey,
       response,
       attachResponseData: false,
-      look: { emailStyle },
+      emailStyle,
       rateLimit: { organizationId: "organization", actorUserId: "owner", externalRecipient: true },
     });
     expect(sendEmail).toHaveBeenCalledWith(

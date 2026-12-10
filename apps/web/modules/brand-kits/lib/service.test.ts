@@ -55,11 +55,7 @@ beforeEach(() => {
       id: PRO_ID,
       styling: { allowStyleOverwrite: false },
       logo: null,
-      email: {
-        logo: { type: "custom", url: "https://cdn.example.com/pro-email.png" },
-        brand: "#0F766E",
-        styleSurveyEmails: false,
-      },
+      email: { logo: { type: "custom", url: "https://cdn.example.com/pro-email.png" }, brand: "#0F766E" },
     },
     {
       id: AEG_ID,
@@ -90,8 +86,6 @@ describe("listUsableBrandKitLooks", () => {
           cardBackground: "#ffffff",
           canvasBackground: "#e2e8f0",
         },
-        // Whether its survey emails use the style: no choice stored is on.
-        styleSurveyEmails: true,
         isWorkspaceDefault: false,
       },
       {
@@ -106,7 +100,6 @@ describe("listUsableBrandKitLooks", () => {
           cardBackground: "#ffffff",
           canvasBackground: "#e2e8f0",
         },
-        styleSurveyEmails: false,
         isWorkspaceDefault: true,
       },
     ]);
@@ -254,7 +247,7 @@ describe("a survey's kit", () => {
     const customCss = { light: { source: "a{}", compiled: "a{}" } };
     vi.mocked(prisma.survey.findUnique).mockResolvedValue({
       workspace: { defaultBrandKitId: AEG_ID },
-      brandKit: { ...KIT_ROW, customCss, email: null },
+      brandKit: { ...KIT_ROW, customCss },
     } as never);
 
     expect(await getSurveyBrandKit("survey-1")).toEqual({
@@ -264,18 +257,8 @@ describe("a survey's kit", () => {
       logo: KIT_ROW.logo,
       logoPlacement: "topLeft",
       isWorkspaceDefault: true,
-      styleSurveyEmails: true,
       customCss,
     });
-  });
-
-  test("the editor's kit says when it keeps its survey emails in Formbricks' look", async () => {
-    vi.mocked(prisma.survey.findUnique).mockResolvedValue({
-      workspace: { defaultBrandKitId: AEG_ID },
-      brandKit: { ...KIT_ROW, customCss: null, email: { styleSurveyEmails: false } },
-    } as never);
-
-    expect((await getSurveyBrandKit("survey-1")).styleSurveyEmails).toBe(false);
   });
 
   test("a survey's kit that is not the workspace's default is not flagged", async () => {

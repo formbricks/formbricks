@@ -45,6 +45,3 @@ export const toFooterDraft = (html: string): string | null => {
     .trim();
   return text === "" ? null : html;
 };
-
-/** What the survey-email switch sets: no choice while on (as a new kit has it), `false` while off. */
-export const toStyleSurveyEmails = (checked: boolean): false | null => (checked ? null : false);
