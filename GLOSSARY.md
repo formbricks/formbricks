@@ -217,7 +217,7 @@ programming or UI concepts, and no implementation details.
 
 **Organization default kit** — The brand kit a new workspace starts with as its Workspace default kit. An organization has at most one; without one, a new workspace gets a fresh kit. _Avoid_: global kit, main kit.
 
-**Email style** — The part of a brand kit that sets how respondent emails look: a logo, six colors (Brand, Brand text, Card background, Card text, Canvas background, Canvas text), an email-safe font and footer text. Each field but the font follows the kit's survey style until an owner sets it. _Avoid_: email theme, email template, email branding.
+**Email style** — The part of a brand kit that sets how respondent emails look: a logo, six colors (Buttons and links, Button text, Card background, Card text, Canvas background, Canvas text), an email-safe font and footer text. Each field but the font follows the kit's survey style until an owner sets it. _Avoid_: email theme, email template, email branding.
 
 **Respondent email** — An email sent to someone who answers or is invited to answer a survey: a workflow's Send email, a follow-up and the verification email of a link survey. It wears its brand kit's email style. _Avoid_: customer email, survey email.
 
