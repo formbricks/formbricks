@@ -24,7 +24,8 @@ export const AttributesPage = async ({
   const contactsAccess = await getFeatureAccess(organization.id, "contacts");
   const isContactsEnabled = contactsAccess === "on";
 
-  const hasContactDirectory = Boolean(await getWorkspaceContactDirectory(workspace.id));
+  const contactDirectory = await getWorkspaceContactDirectory(workspace.id);
+  const hasContactDirectory = Boolean(contactDirectory);
   const sharedDirectoryName = hasContactDirectory ? await getSharedContactDirectoryName(workspace.id) : null;
 
   return (
@@ -39,12 +40,15 @@ export const AttributesPage = async ({
       isOwnerOrManager={isOwner || isManager}
       sharedDirectoryName={sharedDirectoryName}
       cta={hasContactDirectory ? <CreateAttributeModal workspaceId={workspace.id} /> : undefined}>
-      <AttributesTable
-        isReadOnly={isReadOnly}
-        workspaceId={params.workspaceId}
-        locale={locale}
-        sharedDirectoryName={sharedDirectoryName}
-      />
+      {contactDirectory && (
+        <AttributesTable
+          isReadOnly={isReadOnly}
+          workspaceId={params.workspaceId}
+          contactDirectoryId={contactDirectory.id}
+          locale={locale}
+          sharedDirectoryName={sharedDirectoryName}
+        />
+      )}
     </ContactsPageLayout>
   );
 };

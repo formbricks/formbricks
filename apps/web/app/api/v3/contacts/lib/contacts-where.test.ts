@@ -7,8 +7,8 @@ import {
 } from "./contacts-where";
 import type { TV3ContactAttributeFilter } from "./parse-v3-contacts-list-query";
 
-const workspaceId = "clws0000000000000000000001";
-const directoryScope = { directory: { workspaces: { some: { id: workspaceId } } } };
+const contactDirectoryId = "clcd0000000000000000000001";
+const directoryScope = { directoryId: contactDirectoryId };
 const attributeKeyId = "clak0000000000000000000001";
 
 const str = (operator: string, values: string[] = ["Pro"]) =>
@@ -100,16 +100,16 @@ describe("buildAttributeFilterCondition — date", () => {
 });
 
 describe("buildV3ContactsWhere", () => {
-  // A contact is the workspace's when it is in the workspace's contact directory, whichever workspace
-  // created it; the contact's own `workspaceId` is never the filter.
-  test("is the workspace's directory scope alone without filters", () => {
-    expect(buildV3ContactsWhere({ workspaceId, filters: [] })).toEqual(directoryScope);
+  // A contact is the directory's whichever linked workspace created it; the contact's own
+  // `workspaceId` is never the filter.
+  test("is the directory scope alone without filters", () => {
+    expect(buildV3ContactsWhere({ contactDirectoryId, filters: [] })).toEqual(directoryScope);
   });
 
-  test("keeps today's search semantics and ANDs every filter under the workspace scope", () => {
+  test("keeps today's search semantics and ANDs every filter under the directory scope", () => {
     const createdAtGte = new Date("2026-01-01T00:00:00.000Z");
     const where = buildV3ContactsWhere({
-      workspaceId,
+      contactDirectoryId,
       search: "ada",
       createdAtGte,
       filters: [str("eq"), num("gt")],
@@ -130,7 +130,7 @@ describe("buildV3ContactsWhere", () => {
   });
 
   test("escapes LIKE wildcards in the search so `%` does not match every contact", () => {
-    const where = buildV3ContactsWhere({ workspaceId, search: "50%_off", filters: [] });
+    const where = buildV3ContactsWhere({ contactDirectoryId, search: "50%_off", filters: [] });
 
     expect(where.OR).toEqual([
       { attributes: { some: { value: { contains: String.raw`50\%\_off`, mode: "insensitive" } } } },

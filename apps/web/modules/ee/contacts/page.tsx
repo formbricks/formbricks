@@ -67,14 +67,17 @@ export const ContactsPage = async ({
       isOwnerOrManager={isOwner || isManager}
       sharedDirectoryName={sharedDirectoryName}
       cta={AddContactsButton}>
-      <ContactDataView
-        workspaceId={workspace.id}
-        itemsPerPage={ITEMS_PER_PAGE}
-        contactAttributeKeys={contactAttributeKeys}
-        isReadOnly={isReadOnly}
-        isQuotasAllowed={isQuotasAllowed}
-        sharedDirectoryName={sharedDirectoryName}
-      />
+      {contactDirectory && (
+        <ContactDataView
+          workspaceId={workspace.id}
+          contactDirectoryId={contactDirectory.id}
+          itemsPerPage={ITEMS_PER_PAGE}
+          contactAttributeKeys={contactAttributeKeys}
+          isReadOnly={isReadOnly}
+          isQuotasAllowed={isQuotasAllowed}
+          sharedDirectoryName={sharedDirectoryName}
+        />
+      )}
     </ContactsPageLayout>
   );
 };

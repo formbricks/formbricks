@@ -3,6 +3,10 @@ import { prisma } from "@formbricks/database";
 import { ContactAttributeKey, Prisma } from "@formbricks/database/prisma";
 import { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
 import { DatabaseError } from "@formbricks/types/errors";
+import {
+  ContactAttributeKeyInUseError,
+  deleteContactAttributeKey as deleteKeyOfWorkspaceDirectory,
+} from "@/modules/ee/contacts/lib/contact-attribute-keys";
 import { TContactAttributeKeyUpdateInput } from "../types/contact-attribute-keys";
 import {
   deleteContactAttributeKey,
@@ -21,6 +25,12 @@ vi.mock("@formbricks/database", () => ({
       count: vi.fn(),
     },
   },
+}));
+
+// The shared delete owns the lock and the "a segment names this key" refusal; its own suite covers it.
+vi.mock("@/modules/ee/contacts/lib/contact-attribute-keys", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/ee/contacts/lib/contact-attribute-keys")>()),
+  deleteContactAttributeKey: vi.fn(),
 }));
 
 vi.mock("@/lib/constants", async (importOriginal) => {
@@ -109,44 +119,25 @@ describe("deleteContactAttributeKey", () => {
     vi.clearAllMocks();
   });
 
-  test("should delete contact attribute key", async () => {
-    const { directoryId: _directoryId, workspaceId: _workspaceId, ...deletedRow } = mockContactAttributeKey;
-    vi.mocked(prisma.contactAttributeKey.delete).mockResolvedValue(deletedRow as ContactAttributeKey);
+  test("deletes through the shared directory delete, which holds the key against segments", async () => {
+    const deleted = { ...mockContactAttributeKey, workspaceId: "caller-workspace" };
+    vi.mocked(deleteKeyOfWorkspaceDirectory).mockResolvedValue(deleted);
 
-    const result = await deleteContactAttributeKey(mockContactAttributeKeyId, "caller-workspace");
+    await expect(deleteContactAttributeKey(mockContactAttributeKeyId, mockWorkspaceId)).resolves.toEqual(
+      deleted
+    );
+    expect(deleteKeyOfWorkspaceDirectory).toHaveBeenCalledWith(mockContactAttributeKeyId, mockWorkspaceId);
+  });
 
-    // Reported under the caller's workspace, the response shape unchanged.
-    expect(result).toEqual({ ...deletedRow, workspaceId: "caller-workspace" });
-    expect(prisma.contactAttributeKey.delete).toHaveBeenCalledWith({
-      where: { id: mockContactAttributeKeyId },
-      select: expect.not.objectContaining({ directoryId: true }),
+  test("propagates the in-use refusal a segment naming the key raises", async () => {
+    const refusal = new ContactAttributeKeyInUseError({
+      segments: [{ id: "seg_1", title: "Pro customers" }],
+      segmentCount: 1,
+      surveyTargetingCount: 0,
     });
-  });
+    vi.mocked(deleteKeyOfWorkspaceDirectory).mockRejectedValue(refusal);
 
-  test("should throw DatabaseError if Prisma delete fails", async () => {
-    const errorMessage = "Prisma delete error";
-    vi.mocked(prisma.contactAttributeKey.delete).mockRejectedValue(
-      new Prisma.PrismaClientKnownRequestError(errorMessage, { code: "P2025", clientVersion: "test" })
-    );
-
-    await expect(deleteContactAttributeKey(mockContactAttributeKeyId, mockWorkspaceId)).rejects.toThrow(
-      DatabaseError
-    );
-    await expect(deleteContactAttributeKey(mockContactAttributeKeyId, mockWorkspaceId)).rejects.toThrow(
-      errorMessage
-    );
-  });
-
-  test("should throw generic error if non-Prisma error occurs during delete", async () => {
-    const errorMessage = "Some other error during delete";
-    vi.mocked(prisma.contactAttributeKey.delete).mockRejectedValue(new Error(errorMessage));
-
-    await expect(deleteContactAttributeKey(mockContactAttributeKeyId, mockWorkspaceId)).rejects.toThrow(
-      Error
-    );
-    await expect(deleteContactAttributeKey(mockContactAttributeKeyId, mockWorkspaceId)).rejects.toThrow(
-      errorMessage
-    );
+    await expect(deleteContactAttributeKey(mockContactAttributeKeyId, mockWorkspaceId)).rejects.toBe(refusal);
   });
 });
 

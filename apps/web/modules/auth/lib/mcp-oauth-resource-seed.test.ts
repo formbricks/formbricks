@@ -82,6 +82,14 @@ const REPAIR_MIGRATIONS = [
     path: "../../packages/database/migration/20261123130000_grant_organization_scope/migration.ts",
     declaration: /const ORGANIZATION_SCOPES = \[([^\]]*)\]/,
   },
+  {
+    path: "../../packages/database/migration/20261209130000_grant_audience_write_scope/migration.ts",
+    declaration: /const AUDIENCE_SCOPES = \[([^\]]*)\]/,
+  },
+  {
+    path: "../../packages/database/migration/20261209140000_grant_organization_write_scope/migration.ts",
+    declaration: /const ORGANIZATION_SCOPES = \[([^\]]*)\]/,
+  },
 ];
 
 const readScopeLiteral = (path: string, declaration: RegExp): string[] => {
