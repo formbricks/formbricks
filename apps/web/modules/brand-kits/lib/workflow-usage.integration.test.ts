@@ -6,7 +6,7 @@ import { createWorkflowsService } from "@formbricks/workflows/server";
 import { resetDb } from "@/integration/reset-db";
 import { workflowBrandKitStore } from "@/modules/ee/workflows/lib/brand-kit-store";
 import { createWorkspace } from "@/modules/workspaces/settings/lib/workspace";
-import { BrandKitAvailabilityInUseError, BrandKitInUseError } from "./kit-errors";
+import { BrandKitAvailabilityInUseError, BrandKitInUseError, BrandKitNameTakenError } from "./kit-errors";
 import {
   createBrandKit,
   deleteBrandKit,
@@ -20,6 +20,12 @@ import {
 vi.mock("./kit-storage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./kit-storage")>()),
   deleteBrandKitFilesBestEffort: vi.fn(),
+}));
+// No file is in the bucket: a survey that copied a deleted kit's background fails the delete's file copy,
+// which runs in the delete's transaction after the steps moved.
+vi.mock("@formbricks/storage", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@formbricks/storage")>()),
+  getFileStream: vi.fn(async () => ({ ok: false, error: { code: "file_not_found_error" } })),
 }));
 
 /**
@@ -313,6 +319,66 @@ describe("workflows as brand kit usage", () => {
       draft: { a: await kitOf(austria.id) },
       versions: [{ a: aeg }],
     });
+  });
+
+  test.each([
+    { movedTo: "a replacement", withReplacement: true },
+    { movedTo: "the workspace's default kit", withReplacement: false },
+  ])(
+    "a delete that fails after its steps moved to $movedTo leaves them on the kit",
+    async ({ withReplacement }) => {
+      const germany = await newWorkspace(organizationId, "Germany");
+      const aeg = await newKit("AEG");
+      const zanussi = await newKit("Zanussi");
+      // Archived, so its steps move with or without a replacement and block neither.
+      const archived = await createWorkflow(germany.id, "Archived", {
+        status: "archived",
+        draft: [{ id: "a", brandKitId: aeg }],
+        versions: [[{ id: "a", brandKitId: aeg }]],
+      });
+      // On Germany's kit, but its styling copied AEG's background, whose file isn't in the bucket.
+      await prisma.survey.create({
+        data: {
+          name: "Copied",
+          workspaceId: germany.id,
+          styling: { background: { bg: `/storage/${aeg}/public/bg.jpg`, bgType: "upload" } },
+        },
+      });
+
+      await expect(
+        deleteBrandKit(organizationId, aeg, withReplacement ? zanussi : undefined)
+      ).rejects.toThrow(`Could not read brand kit image ${aeg}/public/bg.jpg`);
+
+      expect(await getBrandKit(organizationId, aeg)).not.toBeNull();
+      expect(await kitsOf(archived.id)).toEqual({ draft: { a: aeg }, versions: [{ a: aeg }] });
+      expect(await updatedAtOf(archived.id)).toEqual(archived.updatedAt);
+    }
+  );
+
+  test("a narrowing whose save fails after its steps moved leaves them on the kit", async () => {
+    const germany = await newWorkspace(organizationId, "Germany");
+    const austria = await newWorkspace(organizationId, "Austria");
+    const aeg = await newKit("AEG");
+    await newKit("Zanussi");
+    const archived = await createWorkflow(austria.id, "Archived in Austria", {
+      status: "archived",
+      draft: [{ id: "a", brandKitId: aeg }],
+      versions: [[{ id: "a", brandKitId: aeg }]],
+    });
+
+    // The name is written after the availability, and it is taken.
+    await expect(
+      updateBrandKit({
+        organizationId,
+        brandKitId: aeg,
+        name: "Zanussi",
+        availability: { type: "workspaces", workspaceIds: [germany.id] },
+      })
+    ).rejects.toBeInstanceOf(BrandKitNameTakenError);
+
+    expect(await getBrandKit(organizationId, aeg)).toMatchObject({ name: "AEG", availability: "all" });
+    expect(await kitsOf(archived.id)).toEqual({ draft: { a: aeg }, versions: [{ a: aeg }] });
+    expect(await updatedAtOf(archived.id)).toEqual(archived.updatedAt);
   });
 
   test("a kit only archived workflows and older versions use is narrowed away and deleted; their steps move to their workspace's default kit", async () => {
