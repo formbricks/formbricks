@@ -232,6 +232,16 @@ describe("POST /api/internal/link-survey-verification-emails — the open-survey
     expect(sendLinkSurveyToVerifiedEmail).not.toHaveBeenCalled();
   });
 
+  test("any other error reading the kit email style is not taken for a deleted survey", async () => {
+    vi.mocked(getSurveyEmailStyle).mockRejectedValue(new Error("connection reset"));
+
+    const response = await sendEmail();
+
+    expect(response.status).not.toBe(404);
+    expect(response.status).toBeGreaterThanOrEqual(500);
+    expect(sendLinkSurveyToVerifiedEmail).not.toHaveBeenCalled();
+  });
+
   test("an in-progress survey without email verification answers EMAIL_VERIFICATION_NOT_ENABLED", async () => {
     mockSurvey({ isVerifyEmailEnabled: false });
 
