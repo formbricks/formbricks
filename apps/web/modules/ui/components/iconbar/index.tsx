@@ -13,7 +13,8 @@ interface IconAction {
    * exactly the user who does not need it - so it sits in the bar, visible without interaction.
    */
   shortcut?: string;
-  onClick?: () => void;
+  /** Lands on the button's `onClick`, so it may be async like any JSX handler; it handles its own errors. */
+  onClick?: () => void | Promise<void>;
   isVisible?: boolean;
   disabled?: boolean;
   /**

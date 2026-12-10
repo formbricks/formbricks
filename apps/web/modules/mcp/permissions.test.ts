@@ -5,6 +5,7 @@ import {
   MCP_PERMISSION_CATEGORIES,
   MCP_PERMISSION_DEPENDENCIES,
   getMcpPermissionScope,
+  isMcpPermissionOfferedForAccess,
   isMcpPermissionRequirement,
 } from "./permissions";
 
@@ -27,6 +28,12 @@ const SPEC_CATALOGUE = {
   },
   surveyStyling: {
     name: "Survey styling",
+    category: "surveys",
+    scopeFamily: "surveys",
+    levels: ["none", "read", "write"],
+  },
+  invites: {
+    name: "Invites",
     category: "surveys",
     scopeFamily: "surveys",
     levels: ["none", "read", "write"],
@@ -74,14 +81,24 @@ const SPEC_CATALOGUE = {
     scopeFamily: "feedbackRecords",
     levels: ["none", "read"],
   },
-  contacts: { name: "Contacts", category: "audience", scopeFamily: "audience", levels: ["none", "read"] },
+  contacts: {
+    name: "Contacts",
+    category: "audience",
+    scopeFamily: "audience",
+    levels: ["none", "read", "write"],
+  },
   contactAttributes: {
     name: "Contact attributes",
     category: "audience",
     scopeFamily: "audience",
-    levels: ["none", "read"],
+    levels: ["none", "read", "write"],
   },
-  segments: { name: "Segments", category: "audience", scopeFamily: "audience", levels: ["none", "read"] },
+  segments: {
+    name: "Segments",
+    category: "audience",
+    scopeFamily: "audience",
+    levels: ["none", "read", "write"],
+  },
   actionClasses: {
     name: "Action classes",
     category: "audience",
@@ -100,6 +117,13 @@ const SPEC_CATALOGUE = {
     category: "organization",
     scopeFamily: "organization",
     levels: ["none", "read"],
+  },
+  // ENG-7746 (ADR 0096): the contact directories themselves, the first organization permission with a write.
+  contactDirectories: {
+    name: "Contact directories",
+    category: "organization",
+    scopeFamily: "organization",
+    levels: ["none", "read", "write"],
   },
 };
 
@@ -123,6 +147,24 @@ describe("MCP permission registry", () => {
   test("every permission belongs to a listed category, and every category has a permission", () => {
     const used = new Set(Object.values(MCP_PERMISSIONS).map(({ category }) => category));
     expect([...used].sort()).toEqual([...MCP_PERMISSION_CATEGORIES].sort());
+  });
+});
+
+describe("isMcpPermissionOfferedForAccess (ADR 0042)", () => {
+  test("offers Contact directories only to grants that select whole organizations", () => {
+    expect(isMcpPermissionOfferedForAccess("contactDirectories", "all")).toBe(true);
+    expect(isMcpPermissionOfferedForAccess("contactDirectories", "organizations")).toBe(true);
+    expect(isMcpPermissionOfferedForAccess("contactDirectories", "workspaces")).toBe(false);
+  });
+
+  test("offers every other permission whatever the grant selects", () => {
+    for (const permission of Object.keys(MCP_PERMISSIONS)) {
+      if (permission === "contactDirectories") continue;
+      expect(
+        isMcpPermissionOfferedForAccess(permission as keyof typeof MCP_PERMISSIONS, "workspaces"),
+        permission
+      ).toBe(true);
+    }
   });
 });
 
@@ -197,7 +239,7 @@ describe("isMcpPermissionRequirement", () => {
 
   test("refuses a level the permission does not offer", () => {
     expect(isMcpPermissionRequirement({ permission: "workflowRuns", level: "write" })).toBe(false);
-    expect(isMcpPermissionRequirement({ permission: "contacts", level: "write" })).toBe(false);
+    expect(isMcpPermissionRequirement({ permission: "actionClasses", level: "write" })).toBe(false);
   });
 
   test("refuses an unknown permission or level", () => {

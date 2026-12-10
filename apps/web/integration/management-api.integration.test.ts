@@ -7,6 +7,10 @@ import { DELETE as deleteV1Webhook, GET as getV1Webhook } from "@/app/api/v1/web
 import { POST as createV1Webhook, GET as listV1Webhooks } from "@/app/api/v1/webhooks/route";
 import { TApiOwner, callRoute, createOwnerApiKey, seedOwner, signIn } from "@/integration/api-routes";
 import { resetDb } from "@/integration/reset-db";
+import {
+  GET as getV2Response,
+  PUT as updateV2Response,
+} from "@/modules/api/v2/management/responses/[responseId]/route";
 import { POST as createV2Response } from "@/modules/api/v2/management/responses/route";
 import {
   DELETE as deleteV2Webhook,
@@ -326,4 +330,72 @@ describe("management response creates on an anonymized survey", () => {
       await expectAnonymized(created.body.data.id);
     }
   );
+});
+
+/**
+ * A response's country is kept only as an assigned two-letter code, in upper case (the 6.3 upgrade guide,
+ * "Changes for API clients"). The management routes clean what the caller sends, so these call the routes,
+ * not the services under them.
+ */
+describe("the country a management response call stores", () => {
+  const storedCountry = async (responseId: string) => {
+    const { meta } = await prisma.response.findUniqueOrThrow({
+      where: { id: responseId },
+      select: { meta: true },
+    });
+    return (meta as { country?: string }).country;
+  };
+
+  const create = async (handler: unknown, path: string, country: string) => {
+    const survey = await createSurvey(`Country ${country}`);
+    const created = await callRoute(handler, {
+      method: "POST",
+      path,
+      apiKey,
+      body: {
+        workspaceId: owner.workspaceId,
+        surveyId: survey.id,
+        finished: true,
+        data: { [OPEN_TEXT_QUESTION.id]: "An answer" },
+        meta: { source: "api", country },
+      },
+    });
+    expect(created.status, JSON.stringify(created.body)).toBeLessThan(300);
+    return created.body.data.id as string;
+  };
+
+  test.each([
+    ["v2", createV2Response, "/api/v2/management/responses"],
+    ["v1", createV1Response, "/api/v1/management/responses"],
+  ] as const)("%s create keeps a code in upper case and drops anything else", async (_v, handler, path) => {
+    expect(await storedCountry(await create(handler, path, "de"))).toBe("DE");
+    expect(await storedCountry(await create(handler, path, "Germany"))).toBeUndefined();
+  });
+
+  test("v2 update does the same", async () => {
+    const responseId = await create(createV2Response, "/api/v2/management/responses", "DE");
+    const read = await callRoute(getV2Response, {
+      path: `/api/v2/management/responses/${responseId}`,
+      apiKey,
+      params: { responseId },
+    });
+    expect(read.status, JSON.stringify(read.body)).toBe(200);
+    const { id: _id, surveyId: _surveyId, outcome: _outcome, ...replacement } = read.body.data;
+
+    const update = (country: string) =>
+      callRoute(updateV2Response, {
+        method: "PUT",
+        path: `/api/v2/management/responses/${responseId}`,
+        apiKey,
+        params: { responseId },
+        body: { ...replacement, meta: { ...replacement.meta, country } },
+      });
+
+    const lower = await update("fr");
+    expect(lower.status, JSON.stringify(lower.body)).toBe(200);
+    expect(await storedCountry(responseId)).toBe("FR");
+
+    expect((await update("Germany")).status).toBe(200);
+    expect(await storedCountry(responseId)).toBeUndefined();
+  });
 });

@@ -8,6 +8,7 @@ import {
   WORKFLOW_RUN_ORPHAN_MIN_AGE_MS,
   WORKFLOW_RUN_RECONCILE_BATCH_SIZE,
 } from "./reconcile-constants";
+import { WORKFLOW_RUN_WAITED_TOO_LONG_ERROR } from "./run-errors";
 
 interface AgedOutOrphan {
   id: string;
@@ -15,6 +16,8 @@ interface AgedOutOrphan {
   workspaceId: string;
   createdAt: Date;
   dispatchedAt: Date | null;
+  /** Set while the run waits behind its organization's cap (ADR 0087). */
+  nextAttemptAt: Date | null;
   triggerType: string;
   attempt: number;
 }
@@ -33,14 +36,23 @@ const failAgedOutOrphan = async (
   runLogContext: Record<string, unknown>
 ): Promise<boolean> => {
   const wasDispatched = orphan.dispatchedAt !== null;
+  // A run that waited behind the cap was picked up, and has its own error (spec 5.5); one never picked
+  // up keeps today's.
+  const waitedForSlot = orphan.nextAttemptAt !== null;
+  let error = "Workflow run was never dispatched and exceeded the reconcile age ceiling";
+  if (wasDispatched)
+    error = "Workflow run was dispatched but never executed and exceeded the reconcile age ceiling";
+  let errorKind = wasDispatched ? "dispatched_never_executed" : "never_dispatched";
+  if (waitedForSlot) {
+    error = WORKFLOW_RUN_WAITED_TOO_LONG_ERROR;
+    errorKind = "waited_for_slot";
+  }
   // Tenant- and status-guarded so a concurrent claim wins and no foreign workspace's row is touched.
   const failed = await prisma.workflowRun.updateMany({
     where: { id: orphan.id, workspaceId: orphan.workspaceId, status: "queued" },
     data: {
       status: "failed",
-      error: wasDispatched
-        ? "Workflow run was dispatched but never executed and exceeded the reconcile age ceiling"
-        : "Workflow run was never dispatched and exceeded the reconcile age ceiling",
+      error,
       lastErrorAt: now,
       finishedAt: now,
     },
@@ -58,7 +70,7 @@ const failAgedOutOrphan = async (
     workflowId: orphan.workflowId,
     workspaceId: orphan.workspaceId,
     triggerType: orphan.triggerType,
-    errorKind: wasDispatched ? "dispatched_never_executed" : "never_dispatched",
+    errorKind,
     attempt: orphan.attempt,
   });
   return true;
@@ -132,11 +144,15 @@ export const reconcileOrphanedWorkflowRuns = async ({
   const maxAgeThreshold = new Date(now.getTime() - WORKFLOW_RUN_ORPHAN_MAX_AGE_MS);
 
   // Index-backed by @@index([status, createdAt]); oldest first so a backlog drains deterministically.
+  // A run waiting behind its organization's cap has a job that checks it again at `nextAttemptAt`: the
+  // query leaves it out until that check is overdue by the grace window, so a long line of waiting
+  // runs can't fill the batch and hide a run whose job was really lost (spec 5.5).
   const orphans = await prisma.workflowRun.findMany({
     where: {
       status: "queued",
       isDryRun: false,
       createdAt: { lt: minAgeThreshold },
+      OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lt: minAgeThreshold } }],
     },
     orderBy: { createdAt: "asc" },
     take: WORKFLOW_RUN_RECONCILE_BATCH_SIZE,
@@ -146,6 +162,7 @@ export const reconcileOrphanedWorkflowRuns = async ({
       workspaceId: true,
       createdAt: true,
       dispatchedAt: true,
+      nextAttemptAt: true,
       // Only for the failure analytics below; the re-dispatch itself needs neither.
       triggerType: true,
       attempt: true,

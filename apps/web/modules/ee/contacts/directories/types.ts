@@ -7,15 +7,23 @@ export type TContactDirectoryWorkspaceRef = {
   name: string;
 };
 
-/** A contact directory as `/api/internal/contact-directories` returns it. */
+/**
+ * A contact directory as `/api/internal/contact-directories` and `/api/v3/contact-directories` return it:
+ * one serializer for both (spec "Shapes"). It never carries contacts, only their count.
+ */
 export type TContactDirectory = {
   id: string;
+  organizationId: string;
   name: string;
   matchingKey: TContactDirectoryMatchingKey;
   /** An archived directory has no workspaces (ADR 0064); it is never offered in a workspace picker. */
   isArchived: boolean;
   workspaces: TContactDirectoryWorkspaceRef[];
   contactCount: number;
+  /** ISO 8601. */
+  createdAt: string;
+  /** ISO 8601. */
+  updatedAt: string;
 };
 
 /** One organization workspace and the directory it uses, if any. */
@@ -59,8 +67,14 @@ export type TContactDirectoryTargetedSurvey = {
 
 /**
  * `GET /api/internal/contact-directories/{directoryId}/targeted-surveys`: one entry per workspace, with at
- * most `CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT` surveys and the count of all of them.
+ * most `CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT` of the surveys the caller can read, the count of all of
+ * them, and how many of those the caller can't read (counted, never named).
  */
 export type TContactDirectoryTargetedSurveys = {
-  workspaces: { workspaceId: string; surveys: TContactDirectoryTargetedSurvey[]; totalCount: number }[];
+  workspaces: {
+    workspaceId: string;
+    surveys: TContactDirectoryTargetedSurvey[];
+    totalCount: number;
+    hiddenCount: number;
+  }[];
 };

@@ -52,11 +52,11 @@ const created = { id: "response_1", surveyId, finished: false } as unknown as TR
 
 type THandler = (args: object) => Promise<{ response: Response }>;
 
-const post = () =>
+const post = (extra: Record<string, unknown> = {}) =>
   (POST as unknown as THandler)({
     req: new Request("http://localhost/api/v1/management/responses", {
       method: "POST",
-      body: JSON.stringify({ surveyId, finished: false, data: {} }),
+      body: JSON.stringify({ surveyId, finished: false, data: {}, ...extra }),
     }),
     authentication: apiKey,
   });
@@ -117,6 +117,16 @@ describe("POST /api/v1/management/responses survey visibility", () => {
     expect(createResponseWithQuotaEvaluation).toHaveBeenCalledWith(
       expect.objectContaining({ surveyId, workspaceId })
     );
+  });
+
+  test("keeps only a two-letter code for the country a caller sets", async () => {
+    actAsKey(true);
+
+    await post({ meta: { country: "<b>Germany</b>", source: "api" } });
+    await post({ meta: { country: "de" } });
+
+    expect(vi.mocked(createResponseWithQuotaEvaluation).mock.calls[0][0].meta).toEqual({ source: "api" });
+    expect(vi.mocked(createResponseWithQuotaEvaluation).mock.calls[1][0].meta).toEqual({ country: "DE" });
   });
 
   test("denies survey access even before graph readiness", async () => {

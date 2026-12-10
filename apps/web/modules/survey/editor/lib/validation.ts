@@ -4,6 +4,7 @@ import { z } from "zod";
 import { ZEndingCardButtonLink, ZEndingCardUrl } from "@formbricks/types/common";
 import { TI18nString } from "@formbricks/types/i18n";
 import { TSurveyBlockLogic, ZSurveyBlockLogic } from "@formbricks/types/surveys/blocks";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import {
   TInputFieldConfig,
   TSurveyAddressElement,
@@ -38,8 +39,8 @@ export const isLabelValidForAllLanguages = (
   label: TI18nString,
   surveyLanguages: TSurveyLanguage[]
 ): boolean => {
-  const filteredLanguages = surveyLanguages.filter((surveyLanguages) => {
-    return surveyLanguages.enabled;
+  const filteredLanguages = surveyLanguages.filter((surveyLanguage) => {
+    return surveyLanguage.enabled;
   });
   const languageCodes = extractLanguageCodes(filteredLanguages);
   const languages = languageCodes.length === 0 ? ["default"] : languageCodes;
@@ -95,10 +96,10 @@ const handleI18nCheckForContactAndAddressFields = (
   languages: TSurveyLanguage[]
 ): boolean => {
   let fields: TInputFieldConfig[] = [];
-  if (element.type === "contactInfo") {
+  if (element.type === TSurveyElementTypeEnum.ContactInfo) {
     const { firstName, lastName, phone, email, company } = element;
     fields = [firstName, lastName, phone, email, company];
-  } else if (element.type === "address") {
+  } else if (element.type === TSurveyElementTypeEnum.Address) {
     const { addressLine1, addressLine2, city, state, zip, country } = element;
     fields = [addressLine1, addressLine2, city, state, zip, country];
   }

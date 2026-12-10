@@ -1,0 +1,34 @@
+type: object
+description: >-
+  Why a `skipped` run started none, and which firings it stands for. `previous_run_unfinished`: the
+  last run the schedule started was still queued or running (one firing). `not_running`: Formbricks
+  was not running at these times; every firing dropped after the late run that came back first is one
+  row. Timestamps carry the offset of the trigger's time zone.
+required:
+  - reason
+  - count
+  - firstScheduledAt
+  - lastScheduledAt
+properties:
+  reason:
+    type: string
+    enum:
+      - previous_run_unfinished
+      - not_running
+  count:
+    type: integer
+    minimum: 1
+    description: How many firings this row stands for.
+  firstScheduledAt:
+    type: string
+    format: date-time
+  lastScheduledAt:
+    type: string
+    format: date-time
+  previousScheduledAt:
+    type: string
+    format: date-time
+    description: >-
+      The scheduled time of the run before these firings: the one that had not finished, or the late
+      run that came back first after Formbricks was not running.
+additionalProperties: false

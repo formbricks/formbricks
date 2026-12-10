@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { WORKFLOW_CREATE_INVITE_PROBLEM_CODES } from "../types/actions/create-invite-survey-check";
 import { ZWorkflowStatus } from "../types/common";
 import { ZWorkflowDefinition } from "../types/document";
 import {
@@ -8,6 +9,7 @@ import {
   ZWorkflowTriggerRunPayload,
 } from "../types/runs";
 import { ZWorkflowTriggerType } from "../types/triggers";
+import { ZWorkflowScheduleSkip } from "../types/triggers/schedule";
 import { ZIsoDateTime } from "./common";
 import { ZWorkflowRunStep } from "./run-detail";
 
@@ -17,6 +19,13 @@ import { ZWorkflowRunStep } from "./run-detail";
  * always present, and nullable fields are emitted explicitly rather than omitted. They are
  * intentionally distinct from row shapes in `@formbricks/database`.
  */
+
+/**
+ * Why a `queued` run has not started (ADR 0087). One value: it waits behind its organization's cap on
+ * runs in progress at once. Null for any run that isn't waiting.
+ */
+export const ZWorkflowRunQueuedReason = z.enum(["organization_concurrency_limit"]);
+export type TWorkflowRunQueuedReason = z.infer<typeof ZWorkflowRunQueuedReason>;
 
 export const ZWorkflowRunSummary = z
   .object({
@@ -43,6 +52,15 @@ export const ZWorkflowRunSummary = z
     updatedAt: ZIsoDateTime,
     startedAt: ZIsoDateTime.nullable(),
     finishedAt: ZIsoDateTime.nullable(),
+    queuedReason: ZWorkflowRunQueuedReason.nullable().describe(
+      "Why a queued run has not started: `organization_concurrency_limit` while it waits behind its organization's cap on runs in progress at once. Null otherwise."
+    ),
+    scheduledAt: ZIsoDateTime.nullable().describe(
+      "A Schedule run's scheduled time, with the offset of the trigger's time zone. A late run keeps the time it was due. Null for other triggers."
+    ),
+    skip: ZWorkflowScheduleSkip.nullable().describe(
+      "Why a `skipped` run started none: its reason (`previous_run_unfinished` or `not_running`), how many firings it stands for and their first and last scheduled time. Null for every other run."
+    ),
   })
   .describe("Slim run shape embedded as lastRun in workflow resources.");
 export type TWorkflowRunSummary = z.infer<typeof ZWorkflowRunSummary>;
@@ -73,7 +91,9 @@ export const ZWorkflowRunResource = ZWorkflowRunSummary.extend({
     .array(ZWorkflowRunLogResource)
     .describe("Persisted step-by-step trace ordered by sequence. Empty while the run is queued."),
   idempotencyKey: z.string().nullable().describe("Deduplication key for this run, unique per workflow."),
-  nextAttemptAt: ZIsoDateTime.nullable(),
+  nextAttemptAt: ZIsoDateTime.nullable().describe(
+    "When a run waiting behind its organization's cap is checked next. Null when it doesn't wait."
+  ),
   lastErrorAt: ZIsoDateTime.nullable(),
   callerIp: z
     .string()
@@ -111,8 +131,7 @@ export const ZWorkflowTestProblemCode = z.enum([
   "ending_card_not_found",
   "survey_not_workspace_visible",
   "recipient_not_allowed",
-  "survey_link_survey_not_found",
-  "survey_link_survey_not_link",
+  ...WORKFLOW_CREATE_INVITE_PROBLEM_CODES,
 ]);
 export type TWorkflowTestProblemCode = z.infer<typeof ZWorkflowTestProblemCode>;
 
@@ -127,22 +146,6 @@ export const ZWorkflowTestProblem = z
   .describe("A single problem found while validating a workflow for a dry run.");
 export type TWorkflowTestProblem = z.infer<typeof ZWorkflowTestProblem>;
 
-export const ZWorkflowWarningCode = z.enum(["survey_link_key_not_accepted"]);
-export type TWorkflowWarningCode = z.infer<typeof ZWorkflowWarningCode>;
-
-export const ZWorkflowWarning = z
-  .object({
-    code: ZWorkflowWarningCode,
-    field: z
-      .string()
-      .describe("Dotted path to the field, e.g. definition.nodes.0.config.surveyLink.embeddedData.1.key."),
-    message: z.string().describe("Human-readable explanation."),
-  })
-  .describe(
-    "Something that does not stop the workflow from running but probably needs a look, such as an Embedded Data key the linked survey drops."
-  );
-export type TWorkflowWarning = z.infer<typeof ZWorkflowWarning>;
-
 export const ZWorkflowTestResult = z
   .object({
     workflowId: z.cuid2(),
@@ -154,9 +157,6 @@ export const ZWorkflowTestResult = z
     problems: z
       .array(ZWorkflowTestProblem)
       .describe("Every problem found, so all issues can be fixed at once. Empty when ok is true."),
-    warnings: z
-      .array(ZWorkflowWarning)
-      .describe("Things that will not stop the workflow from running but probably need a look."),
   })
   .describe(
     "Result of dry-running (testing) a workflow: whether it would execute and, if not, why not. No run is created and no side effects occur."
@@ -192,6 +192,9 @@ export const ZWorkflowListItem = z
       .int()
       .nonnegative()
       .describe("Number of real runs for this workflow; Test runs (dry runs) are not counted."),
+    nextRunAt: ZIsoDateTime.nullable().describe(
+      "Read-only. When an enabled workflow with a Schedule trigger fires next. Null for any other workflow."
+    ),
   })
   .describe("Slim workflow shape returned by the workflow list. Excludes the definition.");
 export type TWorkflowListItem = z.infer<typeof ZWorkflowListItem>;

@@ -26,11 +26,15 @@ export interface TMatchableSurveyLanguage {
 /** Drops a `;q=` weight (or any other parameter) and surrounding whitespace from a requested code. */
 const cleanRequestedCode = (code: string): string => code.split(";")[0].trim();
 
-/** `_` and `-` are the same separator for matching purposes, and casing never matters. */
-const toComparableCode = (code: string): string => code.trim().replaceAll("_", "-").toLowerCase();
+/**
+ * `Intl.Locale` rejects `_`, so the tier-3/4 helpers are fed the hyphenated spelling. A global-regex
+ * `replace`, not `replaceAll` (ES2021): SDK Core's mobile build bundles this module for engines older
+ * than that (iOS JavaScriptCore before 15.4, Android WebView before 93).
+ */
+const toHyphenatedCode = (code: string): string => code.trim().replace(/_/g, "-");
 
-/** `Intl.Locale` rejects `_`, so the tier-3/4 helpers are fed the hyphenated spelling. */
-const toHyphenatedCode = (code: string): string => code.trim().replaceAll("_", "-");
+/** `_` and `-` are the same separator for matching purposes, and casing never matters. */
+const toComparableCode = (code: string): string => toHyphenatedCode(code).toLowerCase();
 
 const toMatchResult = (surveyLanguage: TMatchableSurveyLanguage): string =>
   surveyLanguage.default ? DEFAULT_SURVEY_LANGUAGE_KEY : surveyLanguage.language.code;

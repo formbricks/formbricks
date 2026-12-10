@@ -1,21 +1,19 @@
 "use client";
 
 import type { TFunction } from "i18next";
-import { type LucideIcon, VariableIcon, WebhookIcon } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { WEBHOOK_VARIABLE_MAX_PATHS } from "@formbricks/workflows";
 import {
-  getResponseOptionIcon,
-  getResponseSectionLabel,
+  getWorkflowVariableGroupLabel,
+  getWorkflowVariableOptionIcon,
 } from "@/modules/ee/workflows/components/variable-picker/response-option-display";
 import {
   type TWorkflowVariableGroup,
-  type TWorkflowVariableListGroup,
   type TWorkflowVariableOption,
   type TWorkflowVariableTypeHint,
-  WORKFLOW_STEP_VARIABLE_PROVIDERS,
   filterWorkflowVariableGroups,
+  getHighlightedWorkflowVariable,
 } from "@/modules/ee/workflows/lib/variable-picker";
 import {
   DropdownMenu,
@@ -44,6 +42,8 @@ interface WorkflowVariablePickerProps {
   onOpenTrigger?: () => void;
   /** Paths already in the text, left out as the survey recall picker does. */
   excludedPaths?: readonly string[];
+  /** Why the picker offers only some Variables, shown under the search. */
+  note?: string;
 }
 
 export const getTypeHintLabel = (hint: TWorkflowVariableTypeHint, t: TFunction): string => {
@@ -63,24 +63,6 @@ export const getTypeHintLabel = (hint: TWorkflowVariableTypeHint, t: TFunction):
   }
 };
 
-const getGroupLabel = (group: TWorkflowVariableListGroup, t: TFunction): string => {
-  switch (group.kind) {
-    case "payload":
-      return t("workspace.workflows.variable_group_payload");
-    case "response":
-      return getResponseSectionLabel(group.section, t);
-    case "step": {
-      const typeLabel = WORKFLOW_STEP_VARIABLE_PROVIDERS[group.stepType].getTypeLabel(t);
-      return group.stepLabel ? `${typeLabel} · ${group.stepLabel}` : typeLabel;
-    }
-  }
-};
-
-const getOptionIcon = (group: TWorkflowVariableListGroup, option: TWorkflowVariableOption): LucideIcon => {
-  if (group.kind === "payload") return WebhookIcon;
-  return getResponseOptionIcon(option.iconKey) ?? VariableIcon;
-};
-
 /**
  * The Variable picker (ENG-7113): the `@` menu of a workflow step field, in the survey recall
  * picker's look and keys — search on top, grouped rows, arrows move, Enter picks, Escape closes.
@@ -93,9 +75,12 @@ export const WorkflowVariablePicker = ({
   anchorRect,
   onOpenTrigger,
   excludedPaths,
+  note,
 }: Readonly<WorkflowVariablePickerProps>) => {
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
+  // The row the author points at or moved to, which the line under the list describes.
+  const [activePath, setActivePath] = useState<string | null>(null);
   // Picking also closes the menu; the close after a pick is not "closed without a pick".
   const hasPickedRef = useRef(false);
   const idPrefix = useId();
@@ -112,6 +97,7 @@ export const WorkflowVariablePicker = ({
   }, [groups, excludedPaths]);
 
   const list = useMemo(() => filterWorkflowVariableGroups(visibleGroups, search), [visibleGroups, search]);
+  const highlighted = getHighlightedWorkflowVariable(list, activePath);
   const payloadGroup = groups.find((group) => group.kind === "payload");
   const needsSample = payloadGroup?.kind === "payload" && !payloadGroup.hasSample;
   const isTruncated = payloadGroup?.kind === "payload" && payloadGroup.truncated;
@@ -149,6 +135,7 @@ export const WorkflowVariablePicker = ({
             }
           }}
         />
+        {note && <p className="px-2 text-xs leading-5 text-slate-600">{note}</p>}
         <div className="max-h-72 overflow-x-hidden overflow-y-auto">
           {needsSample && (
             <div className="px-2 pt-2 pb-1">
@@ -176,10 +163,10 @@ export const WorkflowVariablePicker = ({
             return (
               <DropdownMenuGroup key={headingId} aria-labelledby={headingId}>
                 <p id={headingId} className="px-2 pt-2 pb-1 text-xs font-medium text-slate-500">
-                  {getGroupLabel(group, t)}
+                  {getWorkflowVariableGroupLabel(group, t)}
                 </p>
                 {group.options.map((option) => {
-                  const Icon = getOptionIcon(group, option);
+                  const Icon = getWorkflowVariableOptionIcon(group, option);
                   const { index } = option;
                   return (
                     <DropdownMenuItem
@@ -196,6 +183,7 @@ export const WorkflowVariablePicker = ({
                         onSelect(option);
                       }}
                       className="flex w-full cursor-pointer items-center rounded-md p-2 focus:bg-slate-200 focus:outline-hidden"
+                      onFocus={() => setActivePath(option.path)}
                       onKeyDown={(event) => {
                         if (
                           (event.key === "ArrowUp" && index === 0) ||
@@ -231,6 +219,18 @@ export const WorkflowVariablePicker = ({
             </p>
           )}
         </div>
+        {highlighted && (
+          // The highlighted Variable's path and an example value: where an author sees the form of a
+          // timestamp before inserting it.
+          <div className="flex items-baseline gap-2 border-t border-slate-200 px-2 pt-2 text-xs text-slate-500">
+            <span className="shrink-0 font-mono text-slate-700">{highlighted.path}</span>
+            {highlighted.example && (
+              <span className="min-w-0 truncate" title={highlighted.example}>
+                {t("workspace.workflows.variable_picker_example", { example: highlighted.example })}
+              </span>
+            )}
+          </div>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

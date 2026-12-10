@@ -65,9 +65,21 @@ const seedResponse = async () => {
     },
     select: { id: true },
   });
+  // ADR 0079: the response came from a survey invite, whose ID neither v1 nor v2 serves.
+  const invite = await prisma.surveyInvite.create({
+    data: {
+      surveyId: survey.id,
+      workspaceId: workspace.id,
+      tokenHash: "payload-invite-hash",
+      tokenEncrypted: "encrypted",
+      source: "api",
+    },
+    select: { id: true },
+  });
   const response = await prisma.response.create({
     data: {
       surveyId: survey.id,
+      inviteId: invite.id,
       finished: true,
       data: { plan: "gold" },
       ingestFlags: INGEST_FLAGS,
@@ -142,6 +154,8 @@ describe("what the management APIs serve for a response", () => {
     if (!result.ok) return;
     expect(result.data).not.toHaveProperty("ingestFlags");
     expect(result.data).not.toHaveProperty("notShown");
+    // The webhook body reads the invite from the row itself, beside this snapshot.
+    expect(result.data).not.toHaveProperty("inviteId");
   });
 
   test("v1 serves exactly its own documented keys, which never included the column", async () => {

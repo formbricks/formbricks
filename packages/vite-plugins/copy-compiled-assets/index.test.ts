@@ -48,6 +48,13 @@ describe("copyCompiledAssetsPlugin", () => {
     expect(await list(publicJsDir)).toEqual(["surveys.umd.cjs"]);
   });
 
+  test("with outputSubDir, copies the bundle into that folder under /js only", async () => {
+    await run({ filename: "web", distDir: path.join(root, "dist"), outputSubDir: "sdk" });
+
+    expect(await list(publicJsDir)).toEqual(["sdk"]);
+    expect(await list(path.join(publicJsDir, "sdk"))).toEqual(["web.umd.cjs"]);
+  });
+
   describe("locales", () => {
     const localesDir = () => path.join(root, "locales");
 

@@ -15,6 +15,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { ActionClass, Language, OrganizationRole } from "@formbricks/database/prisma-browser";
+import { logger } from "@formbricks/logger";
 import { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
 import { TSurveyQuota } from "@formbricks/types/quota";
 import { TSegment } from "@formbricks/types/segment";
@@ -33,6 +34,7 @@ import { type TStylingAppearance } from "@/lib/styling/dark-mode";
 import type { TSurveyAccess } from "@/lib/survey/visibility/access";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useDocumentVisibility } from "@/lib/useDocumentVisibility";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { isDeepEqual } from "@/lib/utils/object";
 import {
   useBrandKitPreviewCss,
@@ -440,7 +442,14 @@ export const SurveyEditor = ({
 
   const [isCautionDialogOpen, setIsCautionDialogOpen] = useState(false);
 
-  useDocumentVisibility(fetchLatestWorkspaceData);
+  // Both reads are settled, so this rejects only on a bug in the state updates; log that one.
+  const refreshOnVisible = useCallback(() => {
+    fetchLatestWorkspaceData().catch((error: unknown) => {
+      logger.error(loggableError(error), "Failed to refresh the editor's workspace data");
+    });
+  }, [fetchLatestWorkspaceData]);
+
+  useDocumentVisibility(refreshOnVisible);
 
   // Recovery only: `localSurvey` is seeded from `survey` in its `useState` initializer, so this is a
   // no-op unless something ever resets it to null (the `LoadingSkeleton` guard below is the state it
@@ -513,9 +522,9 @@ export const SurveyEditor = ({
     // instead of replacing it, so the other markers stay until they are fixed.
     if (targetStatus === "draft" && current && current.targetStatus !== "draft") {
       const known = new Set(current.issues.map((issue) => issue.key));
-      const issues = [...current.issues, ...found.filter((issue) => !known.has(issue.key))];
+      const mergedIssues = [...current.issues, ...found.filter((issue) => !known.has(issue.key))];
       const flaggedPlaces = new Set([...current.flaggedPlaces, ...getFlaggedPlaces(found)]);
-      setIssueReport({ ...current, issues, flaggedPlaces });
+      setIssueReport({ ...current, issues: mergedIssues, flaggedPlaces });
     } else {
       setIssueReport({ issues: found, flaggedPlaces: getFlaggedPlaces(found), targetStatus });
       setValidationPass((count) => count + 1);

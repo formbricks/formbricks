@@ -3,9 +3,9 @@ import { type TWorkflowRunContext } from "./context";
 import {
   WorkflowTemplateError,
   buildWorkflowQueryString,
-  renderWorkflowEmailBody,
   renderWorkflowHeaderValue,
   renderWorkflowJsonBody,
+  renderWorkflowSubject,
   renderWorkflowText,
 } from "./insert";
 
@@ -126,10 +126,11 @@ describe("renderWorkflowJsonBody", () => {
   });
 });
 
-describe("renderWorkflowEmailBody", () => {
-  test("escapes inserted values as HTML and hands response tokens to survey recall", () => {
+describe("renderWorkflowSubject", () => {
+  test("fills Variables in as one line of plain text, cut at the limit", () => {
     expect(
-      renderWorkflowEmailBody(`<p>${token("payload.html")} ${token("response.q1", "none")}</p>`, context)
-    ).toBe(`<p>&lt;b&gt;bold&lt;/b&gt; ${token("q1", "none")}</p>`);
+      renderWorkflowSubject(`Hi ${token("payload.name")} ${token("payload.header")}`, context, 998)
+    ).toBe("Hi Ana xX-Injected: 1");
+    expect(renderWorkflowSubject(`Hi ${token("payload.name")}`, context, 4)).toBe("Hi A");
   });
 });

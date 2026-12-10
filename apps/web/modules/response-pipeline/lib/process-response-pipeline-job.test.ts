@@ -406,6 +406,7 @@ describe("processResponsePipelineJob", () => {
           updatedAt: survey.updatedAt,
           questionCodes: {},
         },
+        inviteId: null,
       },
       { jobId: "whd-job_123-webhook_123" }
     );
@@ -453,7 +454,7 @@ describe("processResponsePipelineJob", () => {
       ],
     };
     const booking = { status: "booked", startTime: "2026-11-05T10:00:00.000Z" };
-    const bookingsSelect = { where: { id: "response_123" }, select: { calBookings: true } };
+    const bookingsSelect = { where: { id: "response_123" }, select: { inviteId: true, calBookings: true } };
 
     test("reads the stored bookings of a survey with a Cal element and hands them to the delivery job", async () => {
       mockPrismaSurveyFindUnique.mockResolvedValue(calSurvey);
@@ -476,13 +477,45 @@ describe("processResponsePipelineJob", () => {
       expect(mockEnqueueWebhookDeliveryJob.mock.calls[0][0]).not.toHaveProperty("calBookings");
     });
 
-    test("does not query for a survey without a Cal element", async () => {
+    test("does not read bookings for a survey without a Cal element", async () => {
       mockPrismaWebhookFindMany.mockResolvedValue([webhookRow]);
 
       await processResponsePipelineJob(baseData, baseContext);
 
       expect(mockPrismaResponseFindUnique).not.toHaveBeenCalledWith(bookingsSelect);
       expect(mockEnqueueWebhookDeliveryJob.mock.calls[0][0]).not.toHaveProperty("calBookings");
+    });
+  });
+
+  // ADR 0079: the column is omitted from every read by default, so it is read here, from the row.
+  describe("the survey invite for the delivery job", () => {
+    const inviteSelect = { where: { id: "response_123" }, select: { inviteId: true } };
+
+    test("reads the response's invite and hands it to the delivery job", async () => {
+      mockPrismaResponseFindUnique.mockResolvedValue({ inviteId: "invite_123" });
+      mockPrismaWebhookFindMany.mockResolvedValue([webhookRow]);
+
+      await processResponsePipelineJob(baseData, baseContext);
+
+      expect(mockPrismaResponseFindUnique).toHaveBeenCalledWith(inviteSelect);
+      expect(mockEnqueueWebhookDeliveryJob.mock.calls[0][0].inviteId).toBe("invite_123");
+    });
+
+    test("hands over null for a response without an invite", async () => {
+      mockPrismaResponseFindUnique.mockResolvedValue({ inviteId: null });
+      mockPrismaWebhookFindMany.mockResolvedValue([webhookRow]);
+
+      await processResponsePipelineJob(baseData, baseContext);
+
+      expect(mockEnqueueWebhookDeliveryJob.mock.calls[0][0].inviteId).toBeNull();
+    });
+
+    test("does not read the row when no webhook listens", async () => {
+      mockPrismaWebhookFindMany.mockResolvedValue([]);
+
+      await processResponsePipelineJob(baseData, baseContext);
+
+      expect(mockPrismaResponseFindUnique).not.toHaveBeenCalledWith(inviteSelect);
     });
   });
 

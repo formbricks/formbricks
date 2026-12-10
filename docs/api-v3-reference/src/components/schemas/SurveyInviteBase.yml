@@ -1,0 +1,104 @@
+type: object
+description: >-
+  The fields every survey invite shape carries. Open on purpose and never a shape by itself: each shape
+  composes it with `allOf` and closes the result with `unevaluatedProperties: false`.
+required:
+  - id
+  - surveyId
+  - status
+  - link
+  - externalReference
+  - embeddedData
+  - contactId
+  - expiresAt
+  - openedAt
+  - startedAt
+  - completedAt
+  - revokedAt
+  - source
+  - workflowId
+  - createdAt
+  - updatedAt
+properties:
+  id:
+    type: string
+    format: cuid2
+  surveyId:
+    type: string
+    format: cuid2
+  status:
+    $ref: ./SurveyInviteStatus.yml
+  link:
+    type:
+      - string
+      - "null"
+    description: >
+      The invite link, `<public domain>/i/<token>`. Built from the current public domain each time it is
+      returned, never stored, and always bare: append link parameters (`lang`, UTM, answer prefill) as an
+      ordinary query string yourself.
+
+
+      **This one field depends on who asks.** Only a caller who can write gets it: an API key with write
+      on the workspace, a user who can edit the survey, or an MCP grant with write on Invites. A caller
+      who can only read gets `null` and every other field. Whoever holds the link can answer once in the
+      invitee's place, and while the response is unfinished sees the answers given so far and can change
+      them.
+  externalReference:
+    type:
+      - string
+      - "null"
+    description: The caller's own ID for the occasion (an order, a ticket). At most one invite per survey has it.
+  embeddedData:
+    $ref: ./SurveyInviteEmbeddedData.yml
+  contactId:
+    type:
+      - string
+      - "null"
+    format: cuid2
+    description: The contact the response is tied to.
+  expiresAt:
+    type:
+      - string
+      - "null"
+    format: date-time
+  openedAt:
+    type:
+      - string
+      - "null"
+    format: date-time
+    description: When a browser first loaded the invite's survey. A plain fetch or a link preview does not count.
+  startedAt:
+    type:
+      - string
+      - "null"
+    format: date-time
+    description: When the invite's response was created.
+  completedAt:
+    type:
+      - string
+      - "null"
+    format: date-time
+    description: When the invite's response was finished.
+  revokedAt:
+    type:
+      - string
+      - "null"
+    format: date-time
+  source:
+    type: string
+    enum:
+      - api
+      - workflow
+    description: Where it was made. An invite made over MCP is `api`.
+  workflowId:
+    type:
+      - string
+      - "null"
+    format: cuid2
+    description: The workflow whose Create survey invite step made it. Emptied when the workflow is deleted.
+  createdAt:
+    type: string
+    format: date-time
+  updatedAt:
+    type: string
+    format: date-time

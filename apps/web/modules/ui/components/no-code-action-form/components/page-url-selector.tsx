@@ -257,7 +257,7 @@ const UrlInput = ({
           <FormField
             control={control}
             name={`noCodeConfig.urlFilters.${index}.value`}
-            render={({ field, fieldState: { error } }) => {
+            render={({ field: valueField, fieldState: { error } }) => {
               const ruleValue = ruleValues[index]?.rule;
 
               return (
@@ -267,7 +267,7 @@ const UrlInput = ({
                       type="text"
                       className="bg-white"
                       disabled={disabled}
-                      {...field}
+                      {...valueField}
                       placeholder={
                         ruleValue === "matchesRegex"
                           ? t("workspace.actions.add_regular_expression_here")

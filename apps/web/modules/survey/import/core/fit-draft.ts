@@ -1,3 +1,4 @@
+import { replaceRecallTokens } from "@/lib/utils/recall";
 import { SURVEY_IMPORT_MAX_DRAFT_BYTES } from "../limits";
 import type { TSurveyImportAssembly, TSurveyImportDraft } from "./draft";
 import { withLanguageSettings } from "./language-settings";
@@ -225,9 +226,6 @@ function dropTrailingQuestions(
   return { refs: droppedRefs, elementIds };
 }
 
-/** A recall token as the import writes it, and as the editor reads it. */
-const RECALL_TOKEN = /#recall:([A-Za-z0-9_-]+)\/fallback:([^#]*)#/g;
-
 /**
  * Recalls of cut questions, wherever the draft still has them — an ending may recall any question —
  * replaced by their fallback text, with one `piped_text_removed` line per element or ending holding
@@ -244,8 +242,7 @@ function replaceRecallsOf(
     let replaced = 0;
     for (const text of collectLocaleTexts(document, [root])) {
       for (const [code, value] of Object.entries(text)) {
-        if (!value.includes("#recall:")) continue;
-        text[code] = value.replaceAll(RECALL_TOKEN, (token: string, id: string, fallback: string) => {
+        text[code] = replaceRecallTokens(value, (id, fallback, token) => {
           if (!cutIds.has(id)) return token;
           replaced += 1;
           return fallback;
