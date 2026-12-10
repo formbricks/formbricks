@@ -1,5 +1,4 @@
-import { $isLinkNode, type LinkNode } from "@lexical/link";
-import { $findMatchingParent } from "@lexical/utils";
+import type { LinkNode } from "@lexical/link";
 import {
   $createTextNode,
   $getSelection,
@@ -9,9 +8,7 @@ import {
   $isTextNode,
   type LexicalNode,
 } from "lexical";
-import { $getSelectedLinks } from "./button-link";
-
-const $getLinkOf = (node: LexicalNode): LinkNode | null => $findMatchingParent(node, $isLinkNode);
+import { $getLinkOf, $getSelectedLinks } from "./button-link";
 
 /** The one link the selection is in, both its ends inside it; null otherwise. */
 const $getTheSelectedLink = (): LinkNode | null => {

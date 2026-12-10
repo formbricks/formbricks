@@ -3,8 +3,8 @@ import { $findMatchingParent } from "@lexical/utils";
 import { $getSelection, $isRangeSelection, type LexicalNode } from "lexical";
 import { $createButtonLinkNode, $isButtonLinkNode } from "../components/button-link-node";
 
-const $getLinkOf = (node: LexicalNode): LinkNode | null =>
-  $isLinkNode(node) ? node : $findMatchingParent(node, $isLinkNode);
+/** The link `node` is, or is in; null outside any link. */
+export const $getLinkOf = (node: LexicalNode): LinkNode | null => $findMatchingParent(node, $isLinkNode);
 
 /** Every link the selection is in or covers. */
 export const $getSelectedLinks = (): LinkNode[] => {
