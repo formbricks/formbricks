@@ -191,7 +191,12 @@ const planOneTarget = (target: TPositionedElement, state: TPlanningState): TPlan
   if (count === 0) {
     return {
       ok: false,
-      issue: copiedOptionsIssue("no_options", path, sourceId, `${lead}, which has no options to copy yet`),
+      issue: copiedOptionsIssue(
+        "no_options",
+        path,
+        sourceId,
+        `${lead}, which has no options with an id to copy yet`
+      ),
     };
   }
   // The copies are what a later PATCH echoing this question sends back: past the request's per-array

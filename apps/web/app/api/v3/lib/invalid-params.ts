@@ -19,6 +19,26 @@ export const V3_INVALID_PARAMS_MAX = 50;
 export const V3_INVALID_PARAM_NAME_MAX_CHARS = 1024;
 export const V3_INVALID_PARAM_REASON_MAX_CHARS = 2048;
 
+/**
+ * The reference fields a custom Zod issue carries from `addInvalidParamZodIssue`: a server fill refusal
+ * names the reference it could not resolve. One reader for every formatter, so a create through the
+ * wrapper, a raw-input create and a PATCH report the same refusal the same way. `BoundedInvalidParams`
+ * clips what is echoed.
+ */
+export function referenceDetailOf(
+  params: Record<string, unknown>
+): Pick<InvalidParam, "identifier" | "referenceType" | "missingId"> {
+  const { identifier, referenceType, missingId } = params;
+
+  return {
+    ...(typeof identifier === "string" ? { identifier } : {}),
+    ...(typeof referenceType === "string"
+      ? { referenceType: referenceType as NonNullable<InvalidParam["referenceType"]> }
+      : {}),
+    ...(typeof missingId === "string" ? { missingId } : {}),
+  };
+}
+
 /** `text` cut at `max` UTF-16 units, never between the two halves of a surrogate pair. */
 function clip(text: string, max: number): string {
   if (text.length <= max) {

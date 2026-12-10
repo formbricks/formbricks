@@ -137,6 +137,13 @@ describe("filling requested copies (ENG-7264)", () => {
     ]);
   });
 
+  test("says an id is missing when the source's options carry none (ENG-7264)", () => {
+    const idless = [{ label: { default: "A" } }, { label: { default: "B" } }];
+    const result = fill([blockOf({ ...sourceMulti, choices: idless }, target())]);
+
+    expect(!result.ok && result.issues[0].reason).toContain("no options with an id");
+  });
+
   test("stores a question that sends only other and none as sent when its source has nothing to copy", () => {
     const reservedOnly = [
       { id: "other", label: { default: "Other" } },

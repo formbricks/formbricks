@@ -22,6 +22,7 @@ import { lengthBoundedArray } from "@/app/api/v3/lib/bounded-array";
 import { ZV3SurveyEmbeddedField } from "@/app/api/v3/surveys/embedded-fields";
 import { ZV3SurveyGenerateBody } from "@/app/api/v3/surveys/generate/schemas";
 import {
+  V3_BLOCK_REF_MAX_LENGTH,
   V3_SURVEY_MAX_BLOCKS,
   V3_SURVEY_MAX_EMBEDDED_FIELDS,
   V3_SURVEY_MAX_ENDINGS,
@@ -153,9 +154,6 @@ export const ZMcpListSurveysInput = z
   })
   .strict();
 
-/** Longest block id `get_survey` accepts in `blockIds`; generated ids are 24–32 characters. */
-const MCP_SURVEY_BLOCK_ID_MAX_LENGTH = 255;
-
 export const ZMcpGetSurveyInput = z
   .object({
     surveyId: z.cuid2().describe("Survey ID to fetch."),
@@ -164,7 +162,7 @@ export const ZMcpGetSurveyInput = z
       description: "Optional language codes or configured aliases used to filter translatable survey fields.",
     }).optional(),
     // Bounded per id too: unknown ids are echoed back in `blockFilter.missing`.
-    blockIds: lengthBoundedArray(z.string().trim().min(1).max(MCP_SURVEY_BLOCK_ID_MAX_LENGTH), {
+    blockIds: lengthBoundedArray(z.string().trim().min(1).max(V3_BLOCK_REF_MAX_LENGTH), {
       max: V3_SURVEY_MAX_BLOCKS,
       description:
         "Optional block ids: return only these blocks, in survey order. `blockFilter` (next to `data`) gives the survey's `blockCount` and any `missing` ids. A filtered survey is not whole: change its blocks with edit_survey_blocks, never by sending them back as patch_survey's `blocks`, which would delete the rest.",

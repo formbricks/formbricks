@@ -20,7 +20,7 @@ import {
 } from "@formbricks/types/surveys/types";
 import { lengthBoundedArray } from "@/app/api/v3/lib/bounded-array";
 import { boundedSchema } from "@/app/api/v3/lib/bounded-parse";
-import { BoundedInvalidParams } from "@/app/api/v3/lib/invalid-params";
+import { BoundedInvalidParams, referenceDetailOf } from "@/app/api/v3/lib/invalid-params";
 import { type InvalidParam, isInvalidParamCode } from "@/app/api/v3/lib/response";
 import { V3_EMBEDDED_FIELD_KEYS, ZV3SurveyEmbeddedField } from "./embedded-fields";
 import { type TV3SurveyIdReach, fillMissingSurveyDocumentIds } from "./generated-ids";
@@ -1847,7 +1847,8 @@ export const V3_SURVEY_BLOCK_OPS_MAX = 100;
 // Bounded per the ENG-1652 policy: a reference is echoed back in `invalid_params[].reason` when it
 // does not resolve, so an unbounded id would let a caller inflate the error body. cuid2 is 24-32
 // chars; 128 is generous for any legitimate id.
-const ZV3BlockRef = z.string().trim().min(1).max(128);
+export const V3_BLOCK_REF_MAX_LENGTH = 128;
+const ZV3BlockRef = z.string().trim().min(1).max(V3_BLOCK_REF_MAX_LENGTH);
 
 const ZV3SurveyBlockPayload = z
   .record(z.string(), z.unknown())
@@ -1996,19 +1997,12 @@ export function formatV3ZodInvalidParams(error: z.ZodError, fallbackName: string
     invalidParams.push(() => {
       const params = "params" in issue && isPlainObject(issue.params) ? issue.params : {};
       const code = isInvalidParamCode(params.code) ? params.code : undefined;
-      // The fields a custom issue carries from `addInvalidParamZodIssue` (a server fill refusal names the
-      // reference it could not resolve), so a create reports them as PATCH and block edits do.
-      const { identifier, referenceType, missingId } = params;
 
       return {
         name: issue.path.length > 0 ? issue.path.join(".") : fallbackName,
         reason: toV3InvalidParamReason(issue.message),
         ...(code ? { code } : {}),
-        ...(typeof identifier === "string" ? { identifier } : {}),
-        ...(typeof referenceType === "string"
-          ? { referenceType: referenceType as NonNullable<InvalidParam["referenceType"]> }
-          : {}),
-        ...(typeof missingId === "string" ? { missingId } : {}),
+        ...referenceDetailOf(params),
       };
     });
   }

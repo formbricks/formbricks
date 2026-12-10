@@ -16,11 +16,8 @@ import {
 } from "@/modules/survey/import/core/errors";
 import { openSurveyImportUpload, readSurveyImportUploadAs } from "@/modules/survey/import/core/upload-thread";
 import { runDocumentImport } from "@/modules/survey/import/document/pipeline";
-import {
-  V3_SURVEY_IMPORT_TEXT_ASSEMBLY_MARGIN_MS,
-  V3_SURVEY_IMPORT_TEXT_DEADLINE_MS,
-  importV3SurveyText,
-} from "./operations";
+import { V3_SURVEY_IMPORT_TEXT_ASSEMBLY_MARGIN_MS, importV3SurveyText } from "./operations";
+import { V3_SURVEY_IMPORT_TEXT_DEADLINE_MS } from "./schemas";
 
 vi.mock("server-only", () => ({}));
 // The deadline is the constant times this; pin it so the fake clock and the timer agree.
