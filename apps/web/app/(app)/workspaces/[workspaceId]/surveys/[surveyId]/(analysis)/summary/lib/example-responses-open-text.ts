@@ -77,7 +77,7 @@ const chunkOpenTextRows = (rows: TExampleResponsePlanRow[]): TExampleResponsePla
   return chunks;
 };
 
-export const buildOpenTextResponsesSchema = (): z.ZodTypeAny =>
+export const buildOpenTextResponsesSchema = (): z.ZodType =>
   z.object({
     responses: z
       .array(
