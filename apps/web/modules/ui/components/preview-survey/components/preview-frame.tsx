@@ -34,7 +34,7 @@ export const PreviewWindowBar = ({ title, leading, children }: Readonly<PreviewW
         leading ? "ml-1" : "ml-3"
       )}>
       {/* A narrow bar truncates the title rather than dropping it, so the frame always says what it is. */}
-      {title && <p className="min-w-0 truncate text-slate-600">{title}</p>}
+      {title && <p className="min-w-0 truncate font-sans text-xs text-slate-600">{title}</p>}
       <div className="ml-auto flex shrink-0 items-center">{children}</div>
     </div>
   </div>
