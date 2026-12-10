@@ -44,7 +44,7 @@ export const StackedCard = ({
   else if (offset < 0) currentCardHeight = "initial";
 
   const getTopBottomStyles = () => {
-    if (survey.type !== "link")
+    if (survey.type !== "link") {
       if (placement === "bottomLeft" || placement === "bottomRight") {
         return {
           bottom: 0,
@@ -54,6 +54,7 @@ export const StackedCard = ({
           top: 0,
         };
       }
+    }
     return undefined;
   };
 

@@ -10,20 +10,13 @@ import { type FixtureDiagnostic, lintFixtures } from "@formbricks/config-oxlint/
 
 const dirOf = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
-const workspaces: Record<string, string> = {
-  library: dirOf("../packages/logger/"),
-  react: dirOf("../packages/survey-ui/"),
-  "react-hooks": dirOf("../packages/surveys/"),
-  next: dirOf("../apps/web/"),
-  tooling: dirOf("./"),
-};
-
-const severityByTier: Record<string, "error" | undefined> = {
-  library: "error",
-  react: "error",
-  "react-hooks": "error",
-  next: undefined,
-  tooling: "error",
+// One workspace per tier, plus the repo-tooling config, with the severity each one reports at.
+const tiers: Record<string, { dir: string; severity: "error" | undefined }> = {
+  library: { dir: dirOf("../packages/logger/"), severity: "error" },
+  react: { dir: dirOf("../packages/survey-ui/"), severity: "error" },
+  "react-hooks": { dir: dirOf("../packages/surveys/"), severity: "error" },
+  next: { dir: dirOf("../apps/web/"), severity: undefined },
+  tooling: { dir: dirOf("./"), severity: "error" },
 };
 
 // A `.ts` file the workspace's tsconfig includes, as the rule is type-aware. It type-checks, so a
@@ -41,15 +34,15 @@ const results = new Map<string, FixtureDiagnostic[]>();
 
 describe("typescript/consistent-return", () => {
   beforeAll(() => {
-    for (const [tier, dir] of Object.entries(workspaces)) {
+    for (const [tier, { dir }] of Object.entries(tiers)) {
       results.set(tier, lintFixtures(dir, { [FILE]: SOURCE }, { typeAware: true })[FILE]);
     }
     // Five type-aware oxlint runs, each loading its tier's JS plugins; well past vitest's 5s default.
   }, 180_000);
 
-  test.each(Object.keys(workspaces))("%s tier", (tier) => {
+  test.each(Object.keys(tiers))("%s tier", (tier) => {
     const diagnostics = results.get(tier)!;
     const finding = diagnostics.find((d) => d.ruleId === "typescript/consistent-return");
-    expect(finding?.severity, JSON.stringify(diagnostics)).toBe(severityByTier[tier]);
+    expect(finding?.severity, JSON.stringify(diagnostics)).toBe(tiers[tier].severity);
   });
 });

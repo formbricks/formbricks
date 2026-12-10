@@ -201,5 +201,5 @@ export const resolveWorkflowVariable = (
     }
   }
   const unhandledSource: never = parsed.source;
-  throw new Error(`Unhandled workflow variable source: ${String(unhandledSource)}`);
+  throw new Error(`Unhandled variable source: ${String(unhandledSource)}`);
 };
