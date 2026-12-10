@@ -922,7 +922,7 @@ const parsedEnv = createEnv({
     // ENG-3282: most surveys one workspace may hold (archived included). Unset means 10,000.
     SURVEY_WORKSPACE_LIMIT: z.coerce.number().int().positive().optional(),
     // ENG-7865: live app surveys the client environment endpoint sends per workspace. Only older SDKs
-    // read that endpoint; SDK Core reads the Targeting list (ADR 0096).
+    // read that endpoint; SDK Core reads the Targeting list (ADR 0101).
     // Preprocessed so a variable rendered empty (the common docker-compose shape) means unset, not 0.
     SDK_SURVEY_LIMIT: z.preprocess(
       emptyStringToUndefined,

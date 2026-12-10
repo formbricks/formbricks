@@ -24,7 +24,7 @@ import { appSurveySelect } from "./app-survey-select";
 import { appendLegacyLanguageCodes } from "./legacy-language-codes";
 
 /**
- * Most surveys a Targeting list holds (ADR 0096). The survey endpoint checks this many of the newest
+ * Most surveys a Targeting list holds (ADR 0101). The survey endpoint checks this many of the newest
  * live app surveys for interaction filters that target the survey, so both agree on its refresh gate.
  */
 export const MAX_TARGETING_SURVEYS = 250;
@@ -231,7 +231,7 @@ export const toRespondentCssInputs = (surveys: TAppSurveyRow[], defaultBrandKitI
 
 /**
  * One live app survey, built as the environment response carries it, for SDK Core to fetch when it shows
- * the survey (ADR 0096). `null` unless it is an in-progress app survey of the workspace.
+ * the survey (ADR 0101). `null` unless it is an in-progress app survey of the workspace.
  *
  * One difference: `brandKitCustomCss` is always set, also for a survey on the Workspace default kit. The
  * workspace CSS SDK Core holds comes from a Targeting list read up to an hour earlier, and the default

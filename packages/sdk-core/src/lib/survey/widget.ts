@@ -87,12 +87,12 @@ const passesShowConditions = (
   stage: "trigger" | "beforeShow"
 ): boolean => getExtensions().passesShowConditions?.(survey, action, stage) ?? true;
 
-/** Why a survey from the Targeting list was scheduled but never showed (ADR 0096). */
+/** Why a survey from the Targeting list was scheduled but never showed (ADR 0101). */
 export type TNotShownReason = "fetchFailed" | "calledOff";
 
 /**
  * ENG-7620 #5: the surveys one tracked action matched, in the server's order. The first that passes every
- * check shows; one that fails a check hands over to the next. A fetch that fails (ADR 0096) is such a
+ * check shows; one that fails a check hands over to the next. A fetch that fails (ADR 0101) is such a
  * check, but it ends after this returns, so the surveys after it get their turn then.
  */
 export const triggerSurveys = async (
@@ -336,7 +336,7 @@ const scheduleSurvey = (
     });
   };
 
-  // ADR 0096: a survey from the Targeting list has no content, so it is fetched now, while its delay
+  // ADR 0101: a survey from the Targeting list has no content, so it is fetched now, while its delay
   // runs, and shows once both are done. A survey from `/environment` is complete already.
   let fullSurvey: TWorkspaceStateSurvey | null = targeting
     ? null

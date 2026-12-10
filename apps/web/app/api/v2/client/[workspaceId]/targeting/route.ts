@@ -12,7 +12,7 @@ import { getTargetingList } from "./lib/targeting-list";
 export { OPTIONS } from "@/app/api/v1/client/[workspaceId]/environment/route";
 
 /**
- * The Targeting list (ADR 0096): what SDK Core reads on a 6.3+ server in place of `/environment`.
+ * The Targeting list (ADR 0101): what SDK Core reads on a 6.3+ server in place of `/environment`.
  * Only SDK Core asks for it, so the Old SDK rule (`forOldSdk`) never applies here.
  */
 export const GET = withV1ApiWrapper({

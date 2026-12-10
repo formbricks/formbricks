@@ -33,7 +33,7 @@ const hasSurveyList = (state: unknown): boolean =>
   Array.isArray((state as Partial<TWorkspaceState> | null | undefined)?.data?.surveys);
 
 /**
- * A broken saved Targeting list is dropped alone (ADR 0096): the `workspace` saved beside it and the
+ * A broken saved Targeting list is dropped alone (ADR 0101): the `workspace` saved beside it and the
  * user's history stay, and setup reads `workspace` until its next fetch. It is held to the shape a fetched
  * one must have, since setup and the web build's cached-state hook read its action classes and settings.
  */

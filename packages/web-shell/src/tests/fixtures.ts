@@ -102,7 +102,7 @@ export const makeWorkspaceState = (
 
 export type TWorkspaceState = ReturnType<typeof makeWorkspaceState>;
 
-/** The fields of a survey the Targeting list keeps (ADR 0096): what SDK Core decides with, no content. */
+/** The fields of a survey the Targeting list keeps (ADR 0101): what SDK Core decides with, no content. */
 const TARGETING_FIELDS = new Set([
   "id",
   "triggers",

@@ -1,7 +1,7 @@
 import type { TConfig, TWorkspaceState } from "@/types/config";
 
 /*
- * ADR 0096: on a 6.3+ server the Targeting list is saved under `targeting`, beside a `workspace` that only
+ * ADR 0101: on a 6.3+ server the Targeting list is saved under `targeting`, beside a `workspace` that only
  * older readers (the old JS Core, older SDK Core copies) use. SDK Core reads `targeting` when there is one,
  * and `workspace` only when there isn't: on the `/environment` fallback, or in data an older reader saved.
  */

@@ -4,7 +4,7 @@ import { APP_URL, WORKSPACE_ID, makeSurvey } from "@/tests/fixtures";
 import { type THarness, createHarness } from "@/tests/harness";
 import type { TWorkspaceStateSettings, TWorkspaceStateSurvey } from "@/types/config";
 
-// Shared by the fetch-on-demand tests (ENG-7905, ADR 0096) in `lib/survey/tests`.
+// Shared by the fetch-on-demand tests (ENG-7905, ADR 0101) in `lib/survey/tests`.
 
 export const SETUP = { workspaceId: WORKSPACE_ID, appUrl: APP_URL };
 

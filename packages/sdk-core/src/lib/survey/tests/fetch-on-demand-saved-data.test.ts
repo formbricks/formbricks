@@ -14,7 +14,7 @@ import type { TWorkspaceStateSurvey } from "@/types/config";
 import { DESKTOP, FRESH_STORAGE, PAGE } from "@/web/tests/web-harness";
 
 /*
- * ENG-7906, ADR 0096: where SDK Core saves the Targeting list, and what it does with the saved data it
+ * ENG-7906, ADR 0101: where SDK Core saves the Targeting list, and what it does with the saved data it
  * finds. The fake server here is 6.3+ unless a test leaves the Targeting list unserved (404).
  */
 
