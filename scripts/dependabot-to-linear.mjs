@@ -261,9 +261,13 @@ const GATED_SEVERITIES = new Set(["critical", "high"]);
 const LOCKFILE = "pnpm-lock.yaml";
 
 // Dependabot names the manifest it matched: `pnpm-lock.yaml` for a transitive dependency and the
-// workspace's `package.json` (root, apps/*, packages/*) for a direct one. Both resolve through the root
-// lockfile. Another lockfile (docker/cube-image/package-lock.json) is a different tree and is not gated.
-const isWorkspaceManifest = (path) => path === LOCKFILE || /(^|\/)package\.json$/.test(path ?? "");
+// workspace's `package.json` (root, apps/*, docker, packages/*) for a direct one. Both resolve through the root
+// lockfile. A directory with a lockfile of its own is a different tree and is not gated: neither its
+// lockfile nor its `package.json` says anything about what the root lockfile resolves.
+const OWN_LOCKFILE_DIRS = ["docker/cube-image/"];
+const isWorkspaceManifest = (path) =>
+  path === LOCKFILE ||
+  (/(^|\/)package\.json$/.test(path ?? "") && !OWN_LOCKFILE_DIRS.some((dir) => path.startsWith(dir)));
 
 // "6.2.7" -> "release/6.2". Null for a tag that is not a stable SemVer release.
 function releaseBranchFor(tag) {
