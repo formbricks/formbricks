@@ -124,6 +124,7 @@ vi.mock("@/lib/response/utils");
 vi.mock("@/lib/utils/validate");
 vi.mock("@formbricks/database", () => ({
   prisma: {
+    $transaction: vi.fn(),
     response: {
       create: vi.fn(),
       findMany: vi.fn(),
@@ -172,9 +173,8 @@ describe("Response Lib Tests", () => {
         findUnique: vi.fn().mockResolvedValue(displayRow()),
       },
     };
-    prisma.$transaction = vi.fn(async (cb: (tx: MockTx) => Promise<unknown>) =>
-      cb(mockTx)
-    ) as unknown as typeof prisma.$transaction;
+    vi.mocked(prisma.$transaction).mockImplementation(((cb: (tx: MockTx) => Promise<unknown>) =>
+      cb(mockTx)) as never);
   });
 
   describe("getQuestionCodesBySurveyId", () => {

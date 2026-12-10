@@ -741,9 +741,8 @@ describe("Response Lib", () => {
       vi.mocked(getDisplayForResponseValidation).mockResolvedValue(validDisplay);
       vi.mocked(loadQuotaEvaluationContext).mockResolvedValue(quotaContext);
 
-      prisma.$transaction = vi.fn(async (cb: (tx: MockTx) => Promise<unknown>) =>
-        cb(mockTx)
-      ) as unknown as typeof prisma.$transaction;
+      vi.mocked(prisma.$transaction).mockImplementation(((cb: (tx: MockTx) => Promise<unknown>) =>
+        cb(mockTx)) as never);
     });
 
     test("reads the quota definitions before opening the transaction, not inside it (ENG-3285)", async () => {

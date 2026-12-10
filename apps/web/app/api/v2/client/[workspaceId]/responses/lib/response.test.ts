@@ -63,6 +63,7 @@ vi.mock("@/lib/utils/validate");
 vi.mock("@/modules/ee/quotas/lib/evaluation-service");
 vi.mock("@formbricks/database", () => ({
   prisma: {
+    $transaction: vi.fn(),
     response: {
       create: vi.fn(),
     },
@@ -164,9 +165,8 @@ describe("createResponse V2", () => {
         create: vi.fn(),
       },
     };
-    prisma.$transaction = vi.fn(async (cb: (tx: MockTx) => Promise<unknown>) =>
-      cb(mockTx)
-    ) as unknown as typeof prisma.$transaction;
+    vi.mocked(prisma.$transaction).mockImplementation(((cb: (tx: MockTx) => Promise<unknown>) =>
+      cb(mockTx)) as never);
 
     vi.mocked(validateInputs).mockImplementation((() => {}) as typeof validateInputs);
     vi.mocked(getOrganizationIdFromWorkspaceId).mockResolvedValue(organizationId);
@@ -383,9 +383,8 @@ describe("createResponseWithQuotaEvaluation V2", () => {
         create: vi.fn(),
       },
     };
-    prisma.$transaction = vi.fn(async (cb: (tx: MockTx) => Promise<unknown>) =>
-      cb(mockTx)
-    ) as unknown as typeof prisma.$transaction;
+    vi.mocked(prisma.$transaction).mockImplementation(((cb: (tx: MockTx) => Promise<unknown>) =>
+      cb(mockTx)) as never);
     vi.mocked(getOrganizationIdFromWorkspaceId).mockResolvedValue(organizationId);
     vi.mocked(getOrganization, { partial: true, deep: true }).mockResolvedValue(mockOrganization);
     vi.mocked(getContact).mockResolvedValue(mockContact);

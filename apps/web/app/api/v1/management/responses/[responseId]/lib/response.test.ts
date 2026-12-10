@@ -8,6 +8,7 @@ import {
 } from "@/modules/ee/quotas/lib/evaluation-service";
 import { updateResponseWithQuotaEvaluation } from "./response";
 
+vi.mock("@formbricks/database", () => ({ prisma: { $transaction: vi.fn() } }));
 vi.mock("@/lib/response/service");
 vi.mock("@/modules/ee/quotas/lib/evaluation-service");
 vi.mock("@/modules/survey-invites/lib/link", () => ({ recordSurveyInviteCompletion: vi.fn() }));
@@ -96,9 +97,8 @@ describe("updateResponseWithQuotaEvaluation", () => {
         update: vi.fn(),
       },
     };
-    prisma.$transaction = vi.fn(async (cb: (tx: MockTx) => Promise<unknown>) =>
-      cb(mockTx)
-    ) as unknown as typeof prisma.$transaction;
+    vi.mocked(prisma.$transaction).mockImplementation(((cb: (tx: MockTx) => Promise<unknown>) =>
+      cb(mockTx)) as never);
     mockLoadQuotaEvaluationContext.mockResolvedValue(mockQuotaContext);
   });
 
