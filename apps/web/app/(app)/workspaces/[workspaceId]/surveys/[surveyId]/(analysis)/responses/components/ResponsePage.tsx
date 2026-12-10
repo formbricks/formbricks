@@ -246,7 +246,7 @@ export const ResponsePage = ({
       try {
         // A first page that fails to load shows an empty list, as it did when the server action answered
         // an error.
-        const responses = await querySurveyResponses({
+        const firstPageResponses = await querySurveyResponses({
           surveyId,
           limit: responsesPerPage,
           offset: 0,
@@ -255,8 +255,8 @@ export const ResponsePage = ({
         if (requestId !== firstPageRequestRef.current) return;
         listCriteriaRef.current = filters;
 
-        setHasMore(responses.length >= responsesPerPage);
-        setResponses(responses);
+        setHasMore(firstPageResponses.length >= responsesPerPage);
+        setResponses(firstPageResponses);
       } finally {
         if (requestId === firstPageRequestRef.current) setIsFetchingFirstPage(false);
       }

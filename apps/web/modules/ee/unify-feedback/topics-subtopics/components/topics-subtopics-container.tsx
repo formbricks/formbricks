@@ -5,6 +5,8 @@ import type { TFunction } from "i18next";
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
+import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 import type { TaxonomyNode, TaxonomyRun } from "@/modules/hub/types";
 import { AiStatusLine } from "@/modules/ui/components/ai";
 import { Alert, AlertButton, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
@@ -214,13 +216,17 @@ export const TopicsSubtopicsContainer = ({
     removeMutation.mutate(
       { nodeId: id },
       {
-        onSuccess: async () => {
+        onSuccess: () => {
           toast.success(t("workspace.unify.taxonomy_remove_success"));
           // Removing a node shifts its ancestors' subtree totals; refetch counts for the active run.
           if (activeRunId) {
-            await queryClient.invalidateQueries({
-              queryKey: taxonomyKeys.recordCounts(workspaceId, directoryId, activeRunId),
-            });
+            queryClient
+              .invalidateQueries({
+                queryKey: taxonomyKeys.recordCounts(workspaceId, directoryId, activeRunId),
+              })
+              .catch((error: unknown) => {
+                logger.error(loggableError(error), "Failed to refetch taxonomy record counts");
+              });
           }
         },
         onError: () => toast.error(t("workspace.unify.taxonomy_remove_failed")),

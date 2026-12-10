@@ -109,8 +109,6 @@ const categoryRulesOff = {
     "typescript/no-unsafe-enum-comparison": "off", // 11
     // Swapping a role for its element changes the rendered survey markup (6; apps/web runs it at "warn").
     "jsx-a11y/prefer-tag-over-role": "off",
-    // The embeds (video players, the embed preview) each need their own sandbox policy (3).
-    "react/iframe-missing-sandbox": "off",
     // Changing a memo's dependencies changes when it recomputes (3).
     "react/memo-dependencies": "off",
   },

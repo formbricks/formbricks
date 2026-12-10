@@ -18,7 +18,7 @@ Use it to ask a follow-up only when it applies, or to skip a page that doesn't c
 A show-if condition is written like the condition of a [logic rule](/surveys/general-features/conditional-logic). It can use:
 
 * answers to earlier questions
-* [Embedded Data](/surveys/general-features/variables) fields: hidden fields from the link, and calculated fields
+* [Embedded Data](/surveys/general-features/variables) fields: passed-in fields from the link, and calculated fields
 * response details, such as the respondent's language
 
 Combine several checks with **and** and **or**, and group them, as in a rule.
@@ -92,7 +92,7 @@ On the **Questions** tab:
 
 ![A question's Settings tab on the Questions tab: Show question if… with the condition "fee_surprise" equals Yes, and Show options if… with 2 options and 1 hidden](/images/surveys/general-features/show-if/settings-show-if.webp)
 
-When nothing comes before a block or question for a show-if to read (no earlier question and no hidden field), **Add condition** is greyed out, and hovering it says why.
+When nothing comes before a block or question for a show-if to read (no earlier question and no passed-in field), **Add condition** is greyed out, and hovering it says why.
 
 In the popover that opens, the first field reads **Choose a question or field**: pick what to test, then an operator and a value, and add more conditions as needed. Nothing is saved until you click **Done**, which stays disabled until the condition is complete; **Cancel**, Escape or a click outside leaves the survey as it was.
 

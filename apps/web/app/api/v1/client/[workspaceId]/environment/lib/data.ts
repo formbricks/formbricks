@@ -10,6 +10,7 @@ import {
   TJsWorkspaceStateSurvey,
   TJsWorkspaceStateWorkspaceSetting,
 } from "@formbricks/types/js";
+import { SDK_SURVEY_LIMIT } from "@/lib/constants";
 import { getPublicDomain } from "@/lib/getPublicUrl";
 import { validateInputs } from "@/lib/utils/validate";
 import {
@@ -28,12 +29,12 @@ import {
   resolveRespondentCustomCss,
 } from "@/modules/survey/link/lib/respondent-custom-css";
 import {
-  appSurveySelect,
   buildAppSurvey,
   getInteractionRefresh,
   liveAppSurveyWhere,
   toRespondentCssInputs,
 } from "./app-survey-data";
+import { appSurveySelect } from "./app-survey-select";
 
 /**
  * Optimized data fetcher for environment state
@@ -142,7 +143,7 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
           orderBy: {
             createdAt: "desc",
           },
-          take: 30, // Limit for performance
+          take: SDK_SURVEY_LIMIT, // Bounds the payload; 30 unless the instance raises it (ENG-7865)
           select: appSurveySelect,
         },
         // ENG-3994: the creatives the SDK shows, newest first; those that can show now come first.
@@ -175,7 +176,7 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
       : [];
 
     // A creative opens its survey as a popup from this payload alone, so every such survey has to be in
-    // it — also one outside the 30 newest, and one with no trigger of its own (it is sent with
+    // it — also one outside the newest sent, and one with no trigger of its own (it is sent with
     // `triggers: []`, which every SDK reads as "never show it by itself").
     const newestSurveyIds = new Set(workspaceData.surveys.map(({ id }) => id));
     const missingSurveyIds = getPopupSurveyIds(creatives).filter((id) => !newestSurveyIds.has(id));

@@ -92,8 +92,7 @@ const typedRules = {
 
 /*
  * These need type information, so they only join tiers that lint with it (library, react,
- * react-hooks). apps/web lints without type information today; turning it on there is part of
- * ENG-7329.
+ * react-hooks, next). apps/web turns off the ones that still have a backlog, with their counts.
  */
 export const sonarParityTyped = () => {
   return {

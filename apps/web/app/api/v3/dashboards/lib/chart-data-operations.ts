@@ -231,7 +231,7 @@ export async function getV3DashboardChartData({
       workspaceId: access.workspaceId,
       datasetIds: async () =>
         ((await getDashboardChartsRow(dashboardId))?.widgets ?? []).map(
-          ({ chart }) => chart.feedbackDirectoryId
+          ({ chart: widgetChart }) => widgetChart.feedbackDirectoryId
         ),
       requestId: context.requestId,
       instance: context.instance,

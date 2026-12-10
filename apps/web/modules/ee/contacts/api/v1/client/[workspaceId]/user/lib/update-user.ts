@@ -161,7 +161,7 @@ const resolveWorkspaceLanguageIdentifier = async (
   const match = languages.find((l) => l.code.toLowerCase() === target || l.alias?.toLowerCase() === target);
   if (!match) return null;
   // Return the configured casing: the alias if the value matched the alias, otherwise the code.
-  return match.alias && match.alias.toLowerCase() === target ? match.alias : match.code;
+  return match.alias?.toLowerCase() === target ? match.alias : match.code;
 };
 
 /**
