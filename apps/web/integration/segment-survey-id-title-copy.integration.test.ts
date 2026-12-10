@@ -10,7 +10,7 @@ import {
 } from "@/integration/contact-directory-fixture";
 import { resetDb } from "@/integration/reset-db";
 import { drainAuthzedOutbox } from "@/lib/authzed/outbox-processor";
-import { selectSurvey, updateSurveyInternal } from "@/lib/survey/service";
+import { SurveySegmentChangedError, selectSurvey, updateSurveyInternal } from "@/lib/survey/service";
 import { transformPrismaSurvey } from "@/lib/survey/utils";
 import { updateContactDirectory } from "@/modules/ee/contacts/directories/lib/directory-service";
 import { createSegment, resetSegmentInSurvey } from "@/modules/ee/contacts/segments/lib/segments";
@@ -382,6 +382,21 @@ describe.each([
 
     expect(await segmentOfSurvey(victim)).toBeNull();
     expect((await readSegment(squat.id)).isPrivate).toBe(false);
+  });
+});
+
+describe("concurrent first saves of an app survey", () => {
+  test("end with one private segment of its own, any loser answered as a concurrent change, never as input", async () => {
+    const survey = await s.victimIn(s.b.workspaceId, "draft");
+
+    const results = await Promise.allSettled(Array.from({ length: 4 }, () => switchToApp(survey, true)));
+
+    expect(results.some(({ status }) => status === "fulfilled")).toBe(true);
+    for (const result of results) {
+      if (result.status === "rejected") expect(result.reason).toBeInstanceOf(SurveySegmentChangedError);
+    }
+    await expectOwnPrivateSegment(survey);
+    expect(await prisma.segment.count({ where: { title: survey } })).toBe(1);
   });
 });
 
