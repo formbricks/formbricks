@@ -265,8 +265,9 @@ export const WorkflowEmailActionForm = ({
   }, [bodyRecall, survey, node.id, variablePicker.recallSource, variablePicker.groups, t]);
 
   const isVariableRecipient = isVariableEmailRecipient(node.config.to);
-  // The body's link button: each earlier Create invite step's link, behind a text the author types;
-  // the response's link in the app and a web address too, unless the email is fixed (ADR 0082).
+  // The body's link button: each earlier Create invite step's link, behind a text the author types, and
+  // the response's link in the app unless the email is fixed. A typed web address is offered either way
+  // (`isExternalUrlsAllowed` below, ADR 0082).
   const bodyLinkTargets = useMemo(
     () => ({
       // Each with the icon the @ picker shows it with.
