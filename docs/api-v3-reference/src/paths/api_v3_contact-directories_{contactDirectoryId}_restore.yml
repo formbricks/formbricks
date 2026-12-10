@@ -6,7 +6,7 @@ post:
     afterwards. Its contacts, attribute keys and segments are as they were. Restoring a directory that
     isn't archived changes nothing. Needs the Contact directories permission (write) in the directory's
     organization; an unknown or unreachable directory answers **403**, as does an organization without
-    Contacts on its plan. Takes no body.
+    Contacts on its plan. Takes no body; a body sent is ignored.
   tags:
     - V3 Contact Directories
   parameters:

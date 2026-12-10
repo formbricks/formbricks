@@ -9,7 +9,7 @@ post:
     Archiving never unlinks a workspace. Archiving an archived directory changes nothing. There is no
     delete. Needs the Contact directories permission (write) in the directory's organization; an unknown
     or unreachable directory answers **403**, as does an organization without Contacts on its plan.
-    Takes no body.
+    Takes no body; a body sent is ignored.
   tags:
     - V3 Contact Directories
   parameters:

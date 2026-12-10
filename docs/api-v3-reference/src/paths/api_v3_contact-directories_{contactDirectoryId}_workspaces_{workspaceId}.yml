@@ -24,7 +24,7 @@ put:
     workspace of the organization. Only a directory holding none of them needs just the first two. An
     unknown or unreachable directory, a workspace you can't manage, a directory whose contents you can't
     write, and a workspace of another organization all answer **403**, as does an organization without
-    Contacts on its plan. Takes no body.
+    Contacts on its plan. Takes no body; a body sent is ignored.
   tags:
     - V3 Contact Directories
   parameters:
