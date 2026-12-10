@@ -97,6 +97,7 @@ import {
 } from "@/modules/ee/contacts/segments/lib/helper";
 import { SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE } from "@/modules/ee/contacts/segments/lib/segment-errors";
 import { privateSegmentKey } from "@/modules/ee/contacts/segments/lib/segment-scope";
+import { isSurveyIdTitleHeldByOtherSegment } from "@/modules/ee/contacts/segments/lib/segment-titles";
 import { deletePrivateSegmentIfUnused } from "@/modules/ee/contacts/segments/lib/segments";
 import {
   assertNoLinkedCreatives,
@@ -1142,6 +1143,12 @@ const planAppSurveySegmentCreation = async (
   const workspaceId = currentSurvey.workspaceId;
   const directoryId = await getWorkspaceContactDirectoryId(workspaceId);
   return afterSurveyRow(async (client) => {
+    // ENG-7561: only this survey's own private segment is its targeting. Another segment holding the title
+    // (a shared one, or a private one other surveys use) is refused before the write, so the survey is
+    // never linked to a segment someone else controls; the `where` below repeats the rule for the write.
+    if (await isSurveyIdTitleHeldByOtherSegment(client, { surveyId, workspaceId, directoryId })) {
+      throw new InvalidInputError(SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE);
+    }
     try {
       await client.survey.update({
         where: {
@@ -1150,9 +1157,6 @@ const planAppSurveySegmentCreation = async (
         data: {
           segment: {
             connectOrCreate: {
-              // ENG-7561: only this survey's own private segment is its targeting. A shared segment, or a
-              // private one other surveys use, that holds the title misses here, and the create clashes
-              // on the title instead of linking the survey to a segment someone else controls.
               where: {
                 ...privateSegmentKey(workspaceId, directoryId, surveyId),
                 isPrivate: true,
@@ -1170,9 +1174,8 @@ const planAppSurveySegmentCreation = async (
         },
       });
     } catch (error) {
-      if (isUniqueConstraintError(error)) {
-        throw new InvalidInputError(SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE);
-      }
+      // The title was free when read, so a clash now is a concurrent save making the same segment.
+      if (isUniqueConstraintError(error)) throw new SurveySegmentChangedError();
       throw error;
     }
   });

@@ -36,6 +36,33 @@ export const isTitleASurveyId = async (
 };
 
 /**
+ * ENG-7561: whether a segment other than the survey's own private one holds the survey's id as its title, in
+ * either of the scopes a title is unique in: the directory, or the workspace (the previous release's index,
+ * kept until 7.0). The survey's own is private, in `directoryId`, and used by no other survey.
+ */
+export const isSurveyIdTitleHeldByOtherSegment = async (
+  client: Prisma.TransactionClient,
+  {
+    surveyId,
+    workspaceId,
+    directoryId,
+  }: { surveyId: string; workspaceId: string; directoryId: string | null }
+): Promise<boolean> => {
+  const holders = await client.segment.findMany({
+    where: { title: surveyId, OR: [{ workspaceId }, ...(directoryId ? [{ directoryId }] : [])] },
+    select: {
+      isPrivate: true,
+      directoryId: true,
+      surveys: { where: { id: { not: surveyId } }, select: { id: true }, take: 1 },
+    },
+    take: 2,
+  });
+  return holders.some(
+    (holder) => !holder.isPrivate || holder.directoryId !== directoryId || holder.surveys.length > 0
+  );
+};
+
+/**
  * ENG-6956: a survey's private targeting segment is stored under the survey's id as its title, and the
  * survey save finds (or connects to) it by that title. A segment a caller titles freely must therefore
  * never take the id of a survey whose private segment would share its title scope.

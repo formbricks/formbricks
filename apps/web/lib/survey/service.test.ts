@@ -1129,6 +1129,7 @@ describe("Tests for updateSurvey", () => {
         // The survey row is written first; the segment link is the update after it.
         vi.mocked(prisma.survey.update).mockResolvedValueOnce(mockSurveyOutput);
         vi.mocked(prisma.survey.update).mockResolvedValue(mockSurveyOutput);
+        vi.mocked(prisma.segment.findMany).mockResolvedValue([]);
       });
 
       test("connects only a private segment of its own, or creates one", async () => {
@@ -1143,7 +1144,45 @@ describe("Tests for updateSurvey", () => {
         expect(create).toMatchObject({ title: updateSurveyInput.id, isPrivate: true, filters: [] });
       });
 
-      test("is refused, as input, when another segment holds its id as title", async () => {
+      test.each([
+        ["a shared segment", { isPrivate: false, directoryId: mockDirectoryId, surveys: [] }],
+        [
+          "a private segment another survey uses",
+          { isPrivate: true, directoryId: mockDirectoryId, surveys: [{ id: "other" }] },
+        ],
+        [
+          "a private segment of another directory (the previous release's workspace index)",
+          { isPrivate: true, directoryId: "other-directory", surveys: [] },
+        ],
+      ])(
+        "is refused, as input, before any segment write, when %s holds its id as title",
+        async (_label, holder) => {
+          vi.mocked(prisma.segment.findMany).mockResolvedValueOnce([holder] as never);
+
+          await expect(switchToApp()).rejects.toThrow(
+            new InvalidInputError(SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE)
+          );
+          expect(connectOrCreateOf()).toBeUndefined();
+          expect(vi.mocked(prisma.segment.findMany).mock.calls.at(-1)?.[0]).toMatchObject({
+            where: {
+              title: updateSurveyInput.id,
+              OR: [{ workspaceId: mockSurveyOutput.workspaceId }, { directoryId: mockDirectoryId }],
+            },
+          });
+        }
+      );
+
+      test("takes its own private segment, no other survey on it", async () => {
+        vi.mocked(prisma.segment.findMany).mockResolvedValueOnce([
+          { isPrivate: true, directoryId: mockDirectoryId, surveys: [] },
+        ] as never);
+
+        await switchToApp();
+
+        expect(connectOrCreateOf()).toBeDefined();
+      });
+
+      test("answers a clash on a title it read as free as a concurrent save (409), not as input", async () => {
         vi.mocked(prisma.survey.update).mockReset();
         vi.mocked(prisma.survey.update)
           .mockResolvedValueOnce(mockSurveyOutput)
@@ -1154,21 +1193,17 @@ describe("Tests for updateSurvey", () => {
             })
           );
 
-        await expect(switchToApp()).rejects.toThrow(
-          new InvalidInputError(SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE)
-        );
+        await expect(switchToApp()).rejects.toThrow(SurveySegmentChangedError);
       });
 
       test("keeps any other write failure what it was", async () => {
+        const lost = new Error("connection lost");
         vi.mocked(prisma.survey.update).mockReset();
-        vi.mocked(prisma.survey.update)
-          .mockResolvedValueOnce(mockSurveyOutput)
-          .mockRejectedValueOnce(new Error("connection lost"));
+        vi.mocked(prisma.survey.update).mockResolvedValueOnce(mockSurveyOutput).mockRejectedValueOnce(lost);
 
         const failure = await switchToApp().catch((error: unknown) => error);
 
-        expect(failure).toBeInstanceOf(Error);
-        expect(failure).not.toBeInstanceOf(InvalidInputError);
+        expect(failure).toBe(lost);
       });
     });
 

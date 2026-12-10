@@ -58,8 +58,8 @@ const mergeAttributeKey = async (tx: TClient, fromId: string, toId: string): Pro
  * - contacts and private segments (titles are survey ids, so they can't clash) join as they are;
  * - a key joins unless the directory already has one by that name, which then takes over its attribute
  *   values and survey filters (the directory's own defaults always do: `email`, `userId`, ...);
- * - a public segment joins unless the directory already has one by that title; such a segment stays where
- *   it is, still linked to its surveys.
+ * - a public segment joins unless the directory already has one by that title, or the title is the id of a
+ *   survey there (ENG-7561); such a segment stays where it is, still linked to its surveys.
  * Rows that already carry a directory (a workspace removed from one keeps them there) are left alone here;
  * {@link releaseOtherDirectoryRows} handles them.
  */
@@ -105,7 +105,16 @@ const adoptDirectorylessRows = async (
       where: { directoryId, title: { in: orphanSegments.map(({ title }) => title) } },
       select: { title: true },
     });
-    const takenTitles = new Set(taken.map(({ title }) => title));
+    // ENG-7561: a title that is the id of a survey of the directory, or of a joining workspace, is that
+    // survey's private-segment key there; it stays behind like a taken title.
+    const surveysNamed = await tx.survey.findMany({
+      where: {
+        id: { in: orphanSegments.map(({ title }) => title) },
+        OR: [{ workspace: { contactDirectoryId: directoryId } }, { workspaceId: { in: workspaceIds } }],
+      },
+      select: { id: true },
+    });
+    const takenTitles = new Set([...taken.map(({ title }) => title), ...surveysNamed.map(({ id }) => id)]);
     const adopted = orphanSegments.filter(({ title }) => {
       if (takenTitles.has(title)) return false;
       takenTitles.add(title);

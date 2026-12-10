@@ -35,4 +35,4 @@ export const PRIVATE_SEGMENT_SHARED_WITH_OTHER_SURVEYS_MESSAGE =
  * is refused rather than linking the survey to it.
  */
 export const SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE =
-  "Another segment already holds this survey's id as its title, so the survey's targeting can't be created. Remove or rename that segment first.";
+  "Another segment already uses this survey's id as its title, so this survey's targeting can't be set up. Contact your organization's owner or support to resolve it.";

@@ -4,6 +4,7 @@ import { InvalidInputError } from "@formbricks/types/errors";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import {
+  createDefaultAttributeKeys,
   createWorkspaceOnContactDirectory,
   createWorkspaceWithContactDirectory,
 } from "@/integration/contact-directory-fixture";
@@ -11,6 +12,7 @@ import { resetDb } from "@/integration/reset-db";
 import { drainAuthzedOutbox } from "@/lib/authzed/outbox-processor";
 import { selectSurvey, updateSurveyInternal } from "@/lib/survey/service";
 import { transformPrismaSurvey } from "@/lib/survey/utils";
+import { updateContactDirectory } from "@/modules/ee/contacts/directories/lib/directory-service";
 import { createSegment, resetSegmentInSurvey } from "@/modules/ee/contacts/segments/lib/segments";
 import { copySurveyToOtherWorkspace } from "@/modules/survey/list/lib/survey";
 
@@ -73,6 +75,10 @@ const seed = async () => {
   const a = await createWorkspaceWithContactDirectory(organization.id, "A");
   const b = await createWorkspaceWithContactDirectory(organization.id, "B");
   const a2 = await createWorkspaceOnContactDirectory(organization.id, a.directoryId, "A2");
+  // The attacker's filters name `email`, which a segment's directory must hold (filters are checked
+  // against the directory's attribute keys).
+  await createDefaultAttributeKeys(a.directoryId);
+  await createDefaultAttributeKeys(b.directoryId);
   const bare = (await prisma.workspace.create({ data: { name: "Bare", organizationId: organization.id } }))
     .id;
   expect(await drainAuthzedOutbox()).toMatchObject({ deadLettered: 0, failed: 0, status: "drained" });
@@ -395,5 +401,33 @@ describe("resetting a survey's filters", () => {
     await expect(resetSegmentInSurvey(victim)).rejects.toBeInstanceOf(InvalidInputError);
 
     expect(await segmentOfSurvey(victim)).toBeNull();
+  });
+});
+
+describe("a workspace with no directory joining one", () => {
+  test("leaves behind a shared segment titled with a survey id of the directory, and adopts the rest", async () => {
+    // A copy into a directoryless workspace is checked against that workspace's surveys only, so the
+    // title can be the id of a survey of the directory it joins later.
+    const victim = await s.victimIn(s.b.workspaceId, "draft");
+    const { attackerSurvey } = await plantInSource(s, victim);
+    const planted = await segmentOfSurvey(
+      (await copySurveyToOtherWorkspace(s.a.workspaceId, attackerSurvey, s.bare, s.ownerId)).id
+    );
+    expect(planted?.title).toBe(victim);
+    const ordinary = await prisma.segment.create({
+      data: { title: "Power users", isPrivate: false, filters: [], workspaceId: s.bare },
+      select: { id: true },
+    });
+
+    await updateContactDirectory({
+      organizationId: s.organizationId,
+      directoryId: s.b.directoryId,
+      workspaceIds: [s.b.workspaceId, s.bare],
+    });
+
+    expect(await readSegment(planted!.id)).toMatchObject({ title: victim, directoryId: null });
+    expect(await readSegment(ordinary.id)).toMatchObject({ directoryId: s.b.directoryId });
+    await switchToApp(victim, true);
+    await expectOwnPrivateSegment(victim);
   });
 });
