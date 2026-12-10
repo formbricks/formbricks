@@ -820,25 +820,28 @@ export const SurveyEditor = ({
         </main>
 
         <CollapsiblePreviewPanel>
-          <MemoizedPreviewSurvey
-            survey={previewSurvey}
-            // The Flow tab's preview is for trying the flow: editing a rule there must not pull it
-            // back to the question last active on the Questions tab.
-            elementId={activeView === "flow" ? null : activeElementId}
-            workspace={editorWorkspace}
-            previewType={previewSurvey.type === "app" ? "modal" : "fullwidth"}
-            languageCode={selectedLanguageCode}
-            setLanguageCode={setSelectedLanguageCode}
-            locale={locale}
-            isSpamProtectionAllowed={isSpamProtectionAllowed}
-            publicDomain={publicDomain}
-            appearance={activeView === "styling" ? stylingAppearance : "light"}
-            onAppearanceChange={
-              activeView === "styling" && previewSurvey.type === "app" ? setStylingAppearance : undefined
-            }
-            customCss={previewCustomCss}
-            describeStartRule={describeStartRule}
-          />
+          {(collapsePreview) => (
+            <MemoizedPreviewSurvey
+              survey={previewSurvey}
+              // The Flow tab's preview is for trying the flow: editing a rule there must not pull it
+              // back to the question last active on the Questions tab.
+              elementId={activeView === "flow" ? null : activeElementId}
+              workspace={editorWorkspace}
+              previewType={previewSurvey.type === "app" ? "modal" : "fullwidth"}
+              languageCode={selectedLanguageCode}
+              setLanguageCode={setSelectedLanguageCode}
+              locale={locale}
+              isSpamProtectionAllowed={isSpamProtectionAllowed}
+              publicDomain={publicDomain}
+              appearance={activeView === "styling" ? stylingAppearance : "light"}
+              onAppearanceChange={
+                activeView === "styling" && previewSurvey.type === "app" ? setStylingAppearance : undefined
+              }
+              customCss={previewCustomCss}
+              describeStartRule={describeStartRule}
+              onCollapse={collapsePreview}
+            />
+          )}
         </CollapsiblePreviewPanel>
       </div>
       <EditPublicSurveyAlertDialog open={isCautionDialogOpen} setOpen={setIsCautionDialogOpen} />
