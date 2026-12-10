@@ -1249,7 +1249,10 @@ describe("copySurveyToOtherWorkspace", () => {
 
     await copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId);
     expect(prisma.survey.findFirst).toHaveBeenCalledWith({
-      where: { id: "Public Segment", workspace: { contactDirectoryId: `dir_${targetWorkspaceId}` } },
+      where: {
+        id: "Public Segment",
+        workspace: { organization: { contactDirectories: { some: { id: `dir_${targetWorkspaceId}` } } } },
+      },
       select: { id: true },
     });
     expect(prisma.survey.create).toHaveBeenCalledWith(

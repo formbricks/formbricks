@@ -55,7 +55,8 @@ const mergeAttributeKey = async (tx: TClient, fromId: string, toId: string): Pro
  * A workspace with no directory (made by a pod of the previous release during the rolling deploy) can
  * still have contacts, attribute keys and segments that pod wrote, all without a `directoryId`. Joining a
  * directory gives them that directory's id:
- * - contacts and private segments (titles are survey ids, so they can't clash) join as they are;
+ * - contacts and private segments join as they are: their titles are survey ids, which no shared segment
+ *   may take (ENG-7561), though one written before that check fails the join;
  * - a key joins unless the directory already has one by that name, which then takes over its attribute
  *   values and survey filters (the directory's own defaults always do: `email`, `userId`, ...);
  * - a public segment joins unless the directory already has one by that title, or the title is the id of a
@@ -105,8 +106,9 @@ const adoptDirectorylessRows = async (
       where: { directoryId, title: { in: orphanSegments.map(({ title }) => title) } },
       select: { title: true },
     });
-    // ENG-7561: a title that is the id of a survey of the directory, or of a joining workspace, is that
-    // survey's private-segment key there; it stays behind like a taken title.
+    // ENG-7561: a title that is the id of a survey of the directory is that survey's private-segment key
+    // there; it stays behind like a taken title. The joining workspaces are named too, so the check does not
+    // depend on their directory being set first.
     const surveysNamed = await tx.survey.findMany({
       where: {
         id: { in: orphanSegments.map(({ title }) => title) },

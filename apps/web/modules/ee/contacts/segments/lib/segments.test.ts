@@ -985,7 +985,10 @@ describe("Segment Service Tests", () => {
       ).rejects.toThrow(InvalidInputError);
 
       expect(prisma.survey.findFirst).toHaveBeenCalledWith({
-        where: { id: "other-survey-id", workspace: { contactDirectoryId: directoryId } },
+        where: {
+          id: "other-survey-id",
+          workspace: { organization: { contactDirectories: { some: { id: directoryId } } } },
+        },
         select: { id: true },
       });
       expect(prisma.segment.create).not.toHaveBeenCalled();
@@ -1539,7 +1542,10 @@ describe("Segment Service Tests", () => {
       await expect(updateSegment(segmentId, { title: "other-survey-id" })).rejects.toThrow(InvalidInputError);
 
       expect(prisma.survey.findFirst).toHaveBeenCalledWith({
-        where: { id: "other-survey-id", workspace: { contactDirectoryId: directoryId } },
+        where: {
+          id: "other-survey-id",
+          workspace: { organization: { contactDirectories: { some: { id: directoryId } } } },
+        },
         select: { id: true },
       });
       expect(prisma.segment.update).not.toHaveBeenCalled();
@@ -1570,13 +1576,16 @@ describe("Segment Service Tests", () => {
       await expect(updateSegment(segmentId, { isPrivate: false })).rejects.toBeInstanceOf(InvalidInputError);
 
       expect(prisma.survey.findFirst).toHaveBeenCalledWith({
-        where: { id: surveyId, workspace: { contactDirectoryId: directoryId } },
+        where: {
+          id: surveyId,
+          workspace: { organization: { contactDirectories: { some: { id: directoryId } } } },
+        },
         select: { id: true },
       });
       expect(prisma.segment.update).not.toHaveBeenCalled();
     });
 
-    test("should check a segment with no directory against its workspace's surveys (ENG-6956)", async () => {
+    test("should check a segment with no directory against its organization's surveys (ENG-6956, ENG-7561)", async () => {
       vi.mocked(prisma.segment.findUnique).mockResolvedValue({ ...mockSegmentPrisma, directoryId: null });
       vi.mocked(prisma.survey.findFirst, { partial: true, deep: true }).mockResolvedValueOnce({
         id: "other-survey-id",
@@ -1585,7 +1594,10 @@ describe("Segment Service Tests", () => {
       await expect(updateSegment(segmentId, { title: "other-survey-id" })).rejects.toThrow(InvalidInputError);
 
       expect(prisma.survey.findFirst).toHaveBeenCalledWith({
-        where: { id: "other-survey-id", workspaceId },
+        where: {
+          id: "other-survey-id",
+          workspace: { organization: { workspaces: { some: { id: workspaceId } } } },
+        },
         select: { id: true },
       });
       expect(prisma.segment.update).not.toHaveBeenCalled();

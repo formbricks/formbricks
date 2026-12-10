@@ -466,9 +466,9 @@ const buildCopiedSegment = async (
   // ENG-7269: the copy is a new tree in the target workspace's directory, where an id its filters name can be a private
   // segment the source workspace never had.
   await assertNoAddedPrivateSegmentReferences(segment.filters, [], targetWorkspaceId, targetDirectoryId);
-  // ENG-7561: the copy's title is the source's, which only had to avoid the surveys of the source's
-  // directory. In the target it can be another survey's id, which that survey's save would take as its own
-  // private segment, so it is renamed like a title the target already holds.
+  // ENG-7561: the copy's title is the source's, written before this check covered the whole organization. In
+  // the target it can be another survey's id, which that survey's save would take as its own private
+  // segment, so it is renamed like a title the target already holds.
   const [existingSegmentInTarget, titleIsTargetSurveyId] = await Promise.all([
     prisma.segment.findFirst({
       where: {

@@ -132,18 +132,36 @@ const seed = async () => {
 };
 
 /** The attacker's shared segment in A, titled with the victim's id, as `createSegment` allows it. */
+/**
+ * The attacker's shared segment in A, titled with the victim's id. `createSegment` now refuses it (the title
+ * check covers the whole organization), so it is written as a segment from before that check would be,
+ * after asserting the refusal.
+ */
 const plantInSource = async (s: TSeed, title: string) => {
   const attackerSurvey = await s.survey(s.a.workspaceId, "Attacker", "app");
-  const planted = await createSegment(
-    {
-      workspaceId: s.a.workspaceId,
+  await expect(
+    createSegment(
+      {
+        workspaceId: s.a.workspaceId,
+        title,
+        isPrivate: false,
+        surveyId: attackerSurvey,
+        filters: ATTACKER_FILTERS,
+      },
+      { expectedDirectoryId: s.a.directoryId }
+    )
+  ).rejects.toThrow(new InvalidInputError("A segment cannot be titled with the id of a survey"));
+  const planted = await prisma.segment.create({
+    data: {
       title,
       isPrivate: false,
-      surveyId: attackerSurvey,
-      filters: ATTACKER_FILTERS,
+      filters: ATTACKER_FILTERS as never,
+      workspaceId: s.a.workspaceId,
+      directoryId: s.a.directoryId,
+      surveys: { connect: { id: attackerSurvey } },
     },
-    { expectedDirectoryId: s.a.directoryId }
-  );
+    select: { id: true },
+  });
   return { attackerSurvey, planted };
 };
 
@@ -386,7 +404,7 @@ describe.each([
 });
 
 describe("concurrent first saves of an app survey", () => {
-  test("end with one private segment of its own, any loser answered as a concurrent change, never as input", async () => {
+  test("queue on the survey row and share one private segment, none refused as input", async () => {
     const survey = await s.victimIn(s.b.workspaceId, "draft");
 
     const results = await Promise.allSettled(Array.from({ length: 4 }, () => switchToApp(survey, true)));
@@ -419,16 +437,62 @@ describe("resetting a survey's filters", () => {
   });
 });
 
+describe("a survey of a workspace with no directory yet", () => {
+  test("its id is refused as a segment title in a directory of the organization", async () => {
+    const victim = await s.victimIn(s.bare);
+    const attackerSurvey = await s.survey(s.a.workspaceId, "Attacker", "app");
+
+    await expect(
+      createSegment(
+        {
+          workspaceId: s.a.workspaceId,
+          title: victim,
+          isPrivate: false,
+          surveyId: attackerSurvey,
+          filters: ATTACKER_FILTERS,
+        },
+        { expectedDirectoryId: s.a.directoryId }
+      )
+    ).rejects.toThrow(new InvalidInputError("A segment cannot be titled with the id of a survey"));
+  });
+
+  test("a copy into a directory renames a segment titled with its id", async () => {
+    const victim = await s.victimIn(s.bare);
+    // Written before the check covered the whole organization.
+    const attackerSurvey = await s.survey(s.a.workspaceId, "Attacker", "app");
+    await prisma.segment.create({
+      data: {
+        title: victim,
+        isPrivate: false,
+        filters: [],
+        workspaceId: s.a.workspaceId,
+        directoryId: s.a.directoryId,
+        surveys: { connect: { id: attackerSurvey } },
+      },
+    });
+
+    const copy = await copySurveyToOtherWorkspace(
+      s.a.workspaceId,
+      attackerSurvey,
+      s.b.workspaceId,
+      s.ownerId
+    );
+
+    const copied = await segmentOfSurvey(copy.id);
+    expect(copied?.title).not.toBe(victim);
+    expect(copied?.title.startsWith(`${victim}-`)).toBe(true);
+  });
+});
+
 describe("a workspace with no directory joining one", () => {
   test("leaves behind a shared segment titled with a survey id of the directory, and adopts the rest", async () => {
-    // A copy into a directoryless workspace is checked against that workspace's surveys only, so the
-    // title can be the id of a survey of the directory it joins later.
+    // Left from before the check covered the whole organization: a shared segment of a directoryless
+    // workspace titled with the id of a survey of the directory it joins later.
     const victim = await s.victimIn(s.b.workspaceId, "draft");
-    const { attackerSurvey } = await plantInSource(s, victim);
-    const planted = await segmentOfSurvey(
-      (await copySurveyToOtherWorkspace(s.a.workspaceId, attackerSurvey, s.bare, s.ownerId)).id
-    );
-    expect(planted?.title).toBe(victim);
+    const planted = await prisma.segment.create({
+      data: { title: victim, isPrivate: false, filters: [], workspaceId: s.bare },
+      select: { id: true },
+    });
     const ordinary = await prisma.segment.create({
       data: { title: "Power users", isPrivate: false, filters: [], workspaceId: s.bare },
       select: { id: true },
@@ -440,7 +504,7 @@ describe("a workspace with no directory joining one", () => {
       workspaceIds: [s.b.workspaceId, s.bare],
     });
 
-    expect(await readSegment(planted!.id)).toMatchObject({ title: victim, directoryId: null });
+    expect(await readSegment(planted.id)).toMatchObject({ title: victim, directoryId: null });
     expect(await readSegment(ordinary.id)).toMatchObject({ directoryId: s.b.directoryId });
     await switchToApp(victim, true);
     await expectOwnPrivateSegment(victim);

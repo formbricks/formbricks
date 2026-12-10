@@ -6,22 +6,21 @@ import { isUniqueConstraintError } from "@/lib/utils/prisma-error";
 import { SEGMENT_TITLE_TAKEN_ERROR_MESSAGE } from "./segment-errors";
 
 /**
- * The surveys whose ids may title a segment of this directory, or of this workspace for a segment
- * without a directory (made before the workspace had one).
+ * The surveys whose private segment could share a title with a segment of this directory, or of this
+ * workspace for a segment without a directory: every survey of the organization. A directoryless workspace
+ * (one a previous-release pod wrote for) joins a directory later, bringing its surveys and segments with it
+ * (ENG-7561), so the directory's own surveys are not enough.
  */
 const surveysSharingTitles = (
   directoryId: string | null,
   workspaceId: string | null
-): Prisma.SurveyWhereInput =>
-  directoryId
-    ? { workspace: { contactDirectoryId: directoryId } }
-    : { workspaceId: workspaceId ?? undefined };
+): Prisma.SurveyWhereInput => {
+  if (directoryId)
+    return { workspace: { organization: { contactDirectories: { some: { id: directoryId } } } } };
+  return workspaceId ? { workspace: { organization: { workspaces: { some: { id: workspaceId } } } } } : {};
+};
 
-/**
- * Whether a survey whose private segment would share the title's scope has this title as its id: any survey
- * of the directory, since titles are unique per directory (decision 24), or of the workspace for a segment
- * without a directory.
- */
+/** Whether the title is the id of a survey whose private segment could share its scope (see above). */
 export const isTitleASurveyId = async (
   directoryId: string | null,
   workspaceId: string | null,
@@ -38,7 +37,8 @@ export const isTitleASurveyId = async (
 /**
  * ENG-7561: whether a segment other than the survey's own private one holds the survey's id as its title, in
  * either of the scopes a title is unique in: the directory, or the workspace (the previous release's index,
- * kept until 7.0). The survey's own is private, in `directoryId`, and used by no other survey.
+ * kept until 7.0). The survey's own is private, used by no other survey, and found by the key the save
+ * connects on: in `directoryId`, or, for a workspace without one, of this workspace wherever it was left.
  */
 export const isSurveyIdTitleHeldByOtherSegment = async (
   client: Prisma.TransactionClient,
@@ -53,13 +53,16 @@ export const isSurveyIdTitleHeldByOtherSegment = async (
     select: {
       isPrivate: true,
       directoryId: true,
+      workspaceId: true,
       surveys: { where: { id: { not: surveyId } }, select: { id: true }, take: 1 },
     },
     take: 2,
   });
-  return holders.some(
-    (holder) => !holder.isPrivate || holder.directoryId !== directoryId || holder.surveys.length > 0
-  );
+  const isOwn = (holder: (typeof holders)[number]) =>
+    holder.isPrivate &&
+    holder.surveys.length === 0 &&
+    (directoryId ? holder.directoryId === directoryId : holder.workspaceId === workspaceId);
+  return holders.some((holder) => !isOwn(holder));
 };
 
 /**

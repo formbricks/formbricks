@@ -1172,6 +1172,27 @@ describe("Tests for updateSurvey", () => {
         }
       );
 
+      test("in a workspace without a directory, looks only by workspace and takes its own segment left in a former directory", async () => {
+        vi.mocked(getWorkspaceContactDirectoryId).mockResolvedValue(null);
+        vi.mocked(prisma.segment.findMany).mockResolvedValueOnce([
+          {
+            isPrivate: true,
+            directoryId: "former-directory",
+            workspaceId: mockSurveyOutput.workspaceId,
+            surveys: [],
+          },
+        ] as never);
+
+        await switchToApp();
+
+        expect(vi.mocked(prisma.segment.findMany).mock.calls.at(-1)?.[0]).toMatchObject({
+          where: { title: updateSurveyInput.id, OR: [{ workspaceId: mockSurveyOutput.workspaceId }] },
+        });
+        expect(connectOrCreateOf().where).toMatchObject({
+          workspaceId_title: { workspaceId: mockSurveyOutput.workspaceId, title: updateSurveyInput.id },
+        });
+      });
+
       test("takes its own private segment, no other survey on it", async () => {
         vi.mocked(prisma.segment.findMany).mockResolvedValueOnce([
           { isPrivate: true, directoryId: mockDirectoryId, surveys: [] },

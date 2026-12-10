@@ -1174,7 +1174,8 @@ const planAppSurveySegmentCreation = async (
         },
       });
     } catch (error) {
-      // The title was free when read, so a clash now is a concurrent save making the same segment.
+      // Saves of this survey queue on its row, so a clash after the read is another writer taking the
+      // title meanwhile (a segment create or a copy): answered as a concurrent change; a retry gets the 400.
       if (isUniqueConstraintError(error)) throw new SurveySegmentChangedError();
       throw error;
     }
