@@ -103,6 +103,32 @@ describe("POST /api/internal/workflows/{workflowId}/email-previews", () => {
     expect(mocks.renderWorkflowEmailPreview).not.toHaveBeenCalled();
   });
 
+  test("refuses a workflow of a workspace the caller has no access to, checking that workspace", async () => {
+    const FOREIGN_WORKSPACE_ID = "cm9zr4mps000108l8foreign1";
+    // The caller may edit their own workspace only.
+    mocks.requireV3WorkspaceAccess.mockImplementation(async (_authentication, workspaceId: string) =>
+      workspaceId === WORKSPACE_ID
+        ? { workspaceId, organizationId: "org_1" }
+        : Response.json(
+            { code: "forbidden" },
+            { status: 403, headers: { "Content-Type": "application/problem+json" } }
+          )
+    );
+    mocks.workflowFindUnique.mockResolvedValue({
+      id: WORKFLOW_ID,
+      workspaceId: FOREIGN_WORKSPACE_ID,
+      status: "draft",
+    });
+
+    expect((await post(validBody)).status).toBe(403);
+    expect(mocks.requireV3WorkspaceAccess).toHaveBeenCalledTimes(1);
+    expect(mocks.requireV3WorkspaceAccess.mock.calls[0].slice(1, 3)).toEqual([
+      FOREIGN_WORKSPACE_ID,
+      "readWrite",
+    ]);
+    expect(mocks.renderWorkflowEmailPreview).not.toHaveBeenCalled();
+  });
+
   test("answers an unknown workflow like a forbidden one", async () => {
     mocks.workflowFindUnique.mockResolvedValue(null);
 
