@@ -224,6 +224,7 @@ describe("brand kits CRUD", () => {
       canvasBackground: null,
       canvasText: null,
       footer: null,
+      font: null,
     };
     expect((await getBrandKit(organizationId, kitId))?.email).toEqual(unset);
 

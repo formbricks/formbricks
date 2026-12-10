@@ -52,6 +52,7 @@ describe("brand kit email sources", () => {
         canvasBackground: null,
         canvasText: "#111111",
         footer: null,
+        font: null,
       },
     };
     expect(await getSurveyBrandKitEmailSource(survey.id)).toEqual(expected);
