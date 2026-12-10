@@ -3,7 +3,25 @@ import {
   LINK_SURVEY_SYSTEM_PARAM_KEYS,
   RESERVED_DECLARED_FIELD_NAMES,
 } from "@formbricks/types/surveys/validation";
-import { getHiddenFieldsFromSearchParams, warnOnMissingEmbeddedDataJoin } from "./hidden-fields";
+import {
+  getHiddenFieldsFromSearchParams,
+  getSurveyInviteHiddenFields,
+  warnOnMissingEmbeddedDataJoin,
+} from "./hidden-fields";
+
+describe("getSurveyInviteHiddenFields", () => {
+  test("hands the survey an invite's Embedded Data values and leaves out an answer-shaped record", () => {
+    expect(
+      getSurveyInviteHiddenFields({
+        agent: "Kim",
+        seats: 3,
+        vip: "true",
+        tags: ["a", "b"],
+        answer: { x: "y" },
+      })
+    ).toEqual({ agent: "Kim", seats: 3, vip: "true", tags: ["a", "b"] });
+  });
+});
 
 describe("getHiddenFieldsFromSearchParams", () => {
   test("reads params that match a declared field exactly", () => {

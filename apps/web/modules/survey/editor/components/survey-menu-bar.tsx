@@ -442,7 +442,7 @@ export const SurveyMenuBar = ({
   };
 
   const handleSegmentUpdate = async (): Promise<TSegment | null> => {
-    if (localSurvey.segment && localSurvey.segment.id === "temp") {
+    if (localSurvey.segment?.id === "temp") {
       const segment = await handleTemporarySegment();
       return segment ?? null;
     }

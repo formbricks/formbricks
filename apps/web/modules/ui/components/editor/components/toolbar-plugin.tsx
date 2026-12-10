@@ -33,7 +33,7 @@ import {
   PencilIcon,
   Underline,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/modules/ui/components/button";
 import {
@@ -45,9 +45,8 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
 import { cn } from "@/modules/ui/lib/utils";
 import { CONTENT_IMPORT_TAG, registerContentWriteBack } from "../lib/content-write-back";
-import { $insertTextAtCursor } from "../lib/insert-text";
 import { $generateRootNodesFromHtml } from "../lib/root-nodes";
-import type { TEditorToolbarActions, TextEditorProps } from "./editor";
+import type { TextEditorProps } from "./editor";
 
 const LowPriority = 1;
 
@@ -315,7 +314,8 @@ export const ToolbarPlugin = (
   }, [editor, updateToolbar]);
 
   const insertLink = useCallback(() => {
-    if (!isLink) {
+    // With link targets the popover takes the link's text too, so no selection is needed.
+    if (!isLink && !props.linkTargets) {
       // Check if there's text selected before opening link editor
       editor.read(() => {
         const selection = $getSelection();
@@ -330,16 +330,11 @@ export const ToolbarPlugin = (
     }
   }, [editor, isLink, props]);
 
-  const extraActions: TEditorToolbarActions = useMemo(
-    () => ({ insertText: (text) => editor.update(() => $insertTextAtCursor(text)) }),
-    [editor]
-  );
-
   // Removed custom PASTE_COMMAND handler to allow Lexical's default paste handler
   // to properly preserve rich text formatting (bold, italic, links, etc.)
 
   const getLinkItemTooltipText = () => {
-    if (!props.isExternalUrlsAllowed) {
+    if (!props.isExternalUrlsAllowed && !props.linkTargets) {
       return t("workspace.surveys.edit.external_urls_paywall_tooltip");
     }
 
@@ -393,7 +388,10 @@ export const ToolbarPlugin = (
       onClick: insertLink,
       active: isLink,
       tooltipText: getLinkItemTooltipText(),
-      disabled: !props.editable || !props.isExternalUrlsAllowed || (!isLink && !hasTextSelection),
+      disabled:
+        !props.editable ||
+        (!props.isExternalUrlsAllowed && !props.linkTargets) ||
+        (!isLink && !hasTextSelection && !props.linkTargets),
     },
     {
       key: "recall",
@@ -449,8 +447,7 @@ export const ToolbarPlugin = (
         </DropdownMenu>
       )}
 
-      {/* Extra controls may not fit next to the icons in a narrow panel: they wrap to a second row. */}
-      <div className={cn("flex items-center gap-1", props.renderToolbarExtras && "flex-wrap")}>
+      <div className="flex items-center gap-1">
         {items.map(({ key, icon, onClick, active, tooltipText, disabled }) =>
           !props.excludedToolbarItems?.includes(key) ? (
             <ToolbarButton
@@ -463,7 +460,6 @@ export const ToolbarPlugin = (
             />
           ) : null
         )}
-        {props.renderToolbarExtras?.(extraActions)}
       </div>
     </div>
   );

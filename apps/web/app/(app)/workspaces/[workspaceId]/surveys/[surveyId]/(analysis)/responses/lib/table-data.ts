@@ -6,6 +6,7 @@ import {
   TResponseVariables,
   TResponseWithQuotas,
 } from "@formbricks/types/responses";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { TSurveyElement } from "@formbricks/types/surveys/elements";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
@@ -49,15 +50,15 @@ const extractResponseData = (
   for (const element of elements) {
     const responseValue = response.data[element.id];
     switch (element.type) {
-      case "matrix":
+      case TSurveyElementTypeEnum.Matrix:
         if (typeof responseValue === "object") {
           Object.assign(responseData, responseValue);
         }
         break;
-      case "address":
+      case TSurveyElementTypeEnum.Address:
         Object.assign(responseData, formatAddressData(responseValue));
         break;
-      case "contactInfo":
+      case TSurveyElementTypeEnum.ContactInfo:
         Object.assign(responseData, formatContactInfoData(responseValue));
         break;
       default:

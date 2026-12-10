@@ -256,8 +256,8 @@ const handleGoogleSheetsIntegration = async (
             displayTimeZone
           );
           const integrationData = structuredClone(integration);
-          integrationData.config.data.forEach((data) => {
-            data.createdAt = new Date(data.createdAt);
+          integrationData.config.data.forEach((configItem) => {
+            configItem.createdAt = new Date(configItem.createdAt);
           });
 
           await writeData(integrationData, element.spreadsheetId, values.responses, values.elements);
@@ -468,8 +468,10 @@ const buildNotionPayloadProperties = (
 
   const surveyElements = getElementsFromBlocks(surveyData.blocks);
   const surveyElementsById = new Map(surveyElements.map((element) => [element.id, element] as const));
+  // The saved mapping types its element as a plain string, so it is matched against the member's value.
+  const pictureSelectionType: string = TSurveyElementTypeEnum.PictureSelection;
   const pictureSelectionElementIds = new Set(
-    mapping.filter((m) => m.element.type === TSurveyElementTypeEnum.PictureSelection).map((m) => m.element.id)
+    mapping.filter((m) => m.element.type === pictureSelectionType).map((m) => m.element.id)
   );
 
   Object.keys(normalizedResponses).forEach((responseKey) => {

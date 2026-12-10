@@ -54,6 +54,9 @@ export const MCP_PERMISSIONS = {
   surveys: { name: "Surveys", category: "surveys", scopeFamily: "surveys", levels: READ_WRITE },
   creatives: { name: "Creatives", category: "surveys", scopeFamily: "surveys", levels: READ_WRITE },
   surveyStyling: { name: "Survey styling", category: "surveys", scopeFamily: "surveys", levels: READ_WRITE },
+  // ENG-7789: survey invites. Read returns invites without their links; Write makes, changes, revokes and
+  // deletes them and is the only level that sees `link` (ADR 0077). On `surveys:*`, so no migration.
+  invites: { name: "Invites", category: "surveys", scopeFamily: "surveys", levels: READ_WRITE },
   responses: { name: "Responses", category: "responses", scopeFamily: "responses", levels: READ_WRITE },
   tags: { name: "Tags", category: "responses", scopeFamily: "responses", levels: READ_WRITE },
   workflows: { name: "Workflows", category: "workflows", scopeFamily: "workflows", levels: READ_WRITE },

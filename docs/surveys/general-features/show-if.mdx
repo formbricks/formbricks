@@ -18,7 +18,7 @@ Use it to ask a follow-up only when it applies, or to skip a page that doesn't c
 A show-if condition is written like the condition of a [logic rule](/surveys/general-features/conditional-logic). It can use:
 
 * answers to earlier questions
-* [Embedded Data](/surveys/general-features/variables) fields: hidden fields from the link, and calculated fields
+* [Embedded Data](/surveys/general-features/variables) fields: passed-in fields from the link, and calculated fields
 * response details, such as the respondent's language
 
 Combine several checks with **and** and **or**, and group them, as in a rule.
@@ -92,7 +92,7 @@ On the **Questions** tab:
 
 ![A question's Settings tab on the Questions tab: Show question if… with the condition "fee_surprise" equals Yes, and Show options if… with 2 options and 1 hidden](/images/surveys/general-features/show-if/settings-show-if.webp)
 
-When nothing comes before a block or question for a show-if to read (no earlier question and no hidden field), **Add condition** is greyed out, and hovering it says why.
+When nothing comes before a block or question for a show-if to read (no earlier question and no passed-in field), **Add condition** is greyed out, and hovering it says why.
 
 In the popover that opens, the first field reads **Choose a question or field**: pick what to test, then an operator and a value, and add more conditions as needed. Nothing is saved until you click **Done**, which stays disabled until the condition is complete; **Cancel**, Escape or a click outside leaves the survey as it was.
 
@@ -113,10 +113,19 @@ A question with conditional options shows **N options** in its **Show options if
 
 You can add and change show-if, and hide options, on a survey that is already live. Like any change to a live survey, it applies to respondents from then on.
 
+## Carry forward
+
+A single select, multi select or ranking can offer only the options picked in an earlier one, such as "Which of the brands you know is your favourite?". Under the question, pick the earlier question in **Carry forward picked options from**.
+
+- The options picked there come first, each tagged **From** and the earlier question's code, and each shown only if it was picked. You change them in the earlier question: added, renamed or removed options follow it.
+- Add your own options, such as "None of these" or "Other", below them.
+- When the earlier question has "Other" and the respondent typed text there, that text takes the place of this question's own "Other", ready to pick. Picking it stores the text, so results read it as Other plus that text.
+- Choose **Don’t carry forward** to stop: the options stay, as the question's own, shown always.
+
 ## In results
 
 Each response records what show-if kept from its respondent, at the moment they answered, down to the options, rows and columns. The Summary shows **Not shown to N** on a question, and the response shows a **Not shown** marker, and neither counts it as skipped. An option shown to fewer respondents than answered the question shows **Shown to N out of M**, M being everyone who answered it, and its percentage is over those N. The Analysis export leaves what was not shown blank, and the Standard export is unchanged. Because it is recorded at answer time, editing a show-if later does not change earlier results. See [Reading survey results](/surveys/analysis/reading-results#questions-a-respondent-was-not-shown).
 
 ## Through the API
 
-In the survey document, a show-if is an optional `showIf` on a block, an element, a choice, or a matrix row or column. It uses the condition-group format of logic rules. A Hidden option carries `hidden: true`. A question with copied options names its source in `optionsCopiedFrom`, and its copied options carry the source's `id` and `code` and a `showIf` "picked in the source"; a code sent for a copy is replaced by the source option's. A v3 response carries what its respondent was not shown as a read-only `notShown`. See the [Management API](/api-v3-reference/introduction) and [MCP](/platform/mcp/overview).
+In the survey document, a show-if is an optional `showIf` on a block, an element, a choice, or a matrix row or column. It uses the condition-group format of logic rules. A Hidden option carries `hidden: true`. A question that carries options forward names its source in `optionsCopiedFrom`, and its carried options carry the source's `id` and `code` and a `showIf` "picked in the source"; a code sent for a copy is replaced by the source option's. When the source has an `other` option and the question has its own, the text typed into the source's "Other" takes the place of the question's "Other" as an option ready to pick. A v3 response carries what its respondent was not shown as a read-only `notShown`. See the [Management API](/api-v3-reference/introduction) and [MCP](/platform/mcp/overview).

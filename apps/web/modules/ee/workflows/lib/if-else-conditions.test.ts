@@ -5,6 +5,7 @@ import {
   addConditionBelowInGroup,
   applyConditionEdit,
   canAddCondition,
+  getBooleanValueOptions,
   getConditionOperatorOptions,
   parseConditionValue,
   removeConditionFromGroup,
@@ -324,5 +325,23 @@ describe("options", () => {
         ],
       },
     ]);
+  });
+});
+
+describe("getBooleanValueOptions", () => {
+  const t = ((key: string) => ({ "common.true": "True", "common.false": "False" })[key] ?? key) as TFunction;
+  const variables = [
+    { label: "Payload", value: "payload", options: [{ label: "resolved", value: "payload.resolved" }] },
+  ];
+
+  test("a yes/no Variable picks True or False, which store as booleans, before the Variables it can compare with", () => {
+    const options = getBooleanValueOptions(t, variables);
+    expect(options[0].options.map((option) => [option.label, option.value])).toEqual([
+      ["True", "true"],
+      ["False", "false"],
+    ]);
+    expect(options.slice(1)).toEqual(variables);
+    const picked = options[0].options[0].value;
+    expect(parseConditionValue(picked as string, "equals", "boolean")).toBe(true);
   });
 });

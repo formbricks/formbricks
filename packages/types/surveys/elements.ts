@@ -240,6 +240,8 @@ export type TMultipleChoiceOptionDisplayType = z.infer<typeof ZMultipleChoiceOpt
  * copies. Copied options keep the source's option ids and answer codes, and each carries an ordinary
  * show-if "picked in the source". Choices copy from choices (single select, multi select, ranking),
  * pictures from pictures. The validator checks the source exists, comes earlier and is compatible.
+ * The text typed into the source's "Other" takes the place of this question's own "Other" option
+ * (ENG-7427, `other-text-piping.ts`).
  */
 export const ZOptionsCopiedFrom = z.string().optional();
 

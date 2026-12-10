@@ -173,7 +173,7 @@ const heldLock = (
 const unavailable = async (
   key: CacheKey,
   token: string,
-  errorCode: string,
+  errorCode: ErrorCode,
   whenUnavailable: TLockOptions["whenUnavailable"],
   label: TLockLabel
 ): Promise<TLockAcquisition> => {

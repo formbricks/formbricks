@@ -967,6 +967,29 @@ describe("Response Utils", () => {
       });
     });
 
+    // ADR 0079: the invite's ID is a column of its own, not a `meta` path.
+    test.each([
+      [{ op: "isSet" } as const, { inviteId: { not: null } }],
+      [{ op: "isNotSet" } as const, { inviteId: null }],
+      [{ op: "equals", value: "clin1" } as const, { inviteId: "clin1" }],
+      [
+        { op: "notEquals", value: "clin1" } as const,
+        { OR: [{ inviteId: { not: "clin1" } }, { inviteId: null }] },
+      ],
+      [{ op: "startsWith", value: "clin" } as const, { inviteId: { startsWith: "clin" } }],
+      [{ op: "doesNotContain", value: "x" } as const, { NOT: { inviteId: { contains: "x" } } }],
+    ])("inviteId filters its own column: %o", (condition, expected) => {
+      const result = buildWhereClause(reservedSurvey, { reserved: { inviteId: condition } });
+      expect(result.AND).toContainEqual({ AND: [expected] });
+    });
+
+    test("inviteId takes no comparison, which a string can't have", () => {
+      const result = buildWhereClause(reservedSurvey, {
+        reserved: { inviteId: { op: "greaterThan", value: 3 } },
+      });
+      expect(JSON.stringify(result)).not.toContain("inviteId");
+    });
+
     test("number-typed reserved field compares numerically", () => {
       const result = buildWhereClause(reservedSurvey, {
         reserved: { screenWidth: { op: "greaterThan", value: 1000 } },
@@ -1434,6 +1457,33 @@ describe("Response Utils", () => {
       expect(result.elements).toHaveLength(2); // 1 regular question + 2 matrix rows
       expect(result.hiddenFields).toContain("hidden1");
       expect(result.userAttributes).toContain("email");
+    });
+
+    // ENG-7858: a recalled question whose headline holds an incomplete recall token. Before the fix the
+    // headline pass never returned.
+    test("returns when a recalled question's headline holds an incomplete recall token", () => {
+      const openText = (id: string, headline: string) => ({
+        id,
+        type: TSurveyElementTypeEnum.OpenText,
+        headline: { default: headline },
+        required: false,
+        isDraft: false,
+      });
+      const survey = asRead({
+        id: "survey1",
+        blocks: [
+          {
+            id: "block1",
+            name: "Block 1",
+            elements: [openText("aaa", "Hi #recall:bbb/fallback:x# there"), openText("bbb", "Name #recall:")],
+          },
+        ],
+        hiddenFields: { enabled: false, fieldIds: [] },
+      } as unknown as Partial<TSurvey>);
+
+      const result = extractSurveyDetails(survey, []);
+
+      expect(result.elements).toEqual([["1. Hi @Name #recall: there"], ["2. Name #recall:"]]);
     });
 
     // ENG-1847: the reserved column set is catalog-derived and stable — the four decisions below

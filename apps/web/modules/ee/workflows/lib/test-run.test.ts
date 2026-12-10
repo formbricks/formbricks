@@ -25,6 +25,7 @@ describe("getTestRunBlocker", () => {
   test("a Webhook and a Response completed trigger can be tested, no trigger cannot", () => {
     expect(getTestRunBlocker({ triggerType: "webhook", status: "draft" })).toBeNull();
     expect(getTestRunBlocker({ triggerType: "response.completed", status: "enabled" })).toBeNull();
+    expect(getTestRunBlocker({ triggerType: "schedule", status: "draft" })).toBeNull();
     expect(getTestRunBlocker({ triggerType: null, status: "draft" })).toBe("no_trigger");
   });
 

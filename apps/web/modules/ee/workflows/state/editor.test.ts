@@ -954,6 +954,25 @@ describe("workflowValidationProblemsAtom", () => {
     expect(store.get(workflowValidityAtom).isReady).toBe(false);
   });
 
+  test("a weekday Schedule trigger with no day yields trigger_schedule_no_days on the trigger", () => {
+    const store = createStore();
+    hydrate(
+      store,
+      executableDefinition({
+        trigger: {
+          id: "trigger-1",
+          type: "trigger",
+          triggerType: "schedule",
+          config: { timeZone: "UTC", schedule: { type: "days_of_week", days: [], time: "09:00" } },
+        },
+      })
+    );
+
+    expect(store.get(workflowValidationProblemsAtom)).toEqual([
+      { code: "trigger_schedule_no_days", field: "trigger.config.schedule.days" },
+    ]);
+  });
+
   test("a trigger without a next step yields trigger_not_connected", () => {
     const store = createStore();
     hydrate(store, executableDefinition({ nodes: [], edges: [] }));
@@ -975,48 +994,85 @@ describe("workflowValidationProblemsAtom", () => {
     ]);
   });
 
-  test("a survey link the body doesn't place says so, not that fields are empty", () => {
+  test("a fixed email's body with another Variable than a Create invite link says so", () => {
     const store = createStore();
     const email = executableEmailNode();
     email.config = {
       ...email.config,
-      body: "<p>Thanks</p>",
-      surveyLink: { surveyId: "cm9zr4mps000008l8btfy1vtz", embeddedData: [] },
-    } as typeof email.config;
+      to: { type: "variable", ref: "response.q1" },
+      body: "<p>Hi #recall:response.q1/fallback:#</p>",
+    } as unknown as typeof email.config;
     hydrate(store, executableDefinition({ nodes: [email] } as Partial<TWorkflowDefinition>));
 
     expect(store.get(workflowValidationProblemsAtom)).toEqual([
-      { code: "survey_link_not_placed", field: "nodes.0.config" },
+      { code: "email_body_not_fixed", field: "nodes.0.config" },
     ]);
   });
 
-  test("a Survey link chip with no link says so", () => {
+  test("a link whose target is another Variable says so", () => {
     const store = createStore();
     const email = executableEmailNode();
     email.config = {
       ...email.config,
-      body: "<p>Answer here: #survey-link#</p>",
-      surveyLink: undefined,
-    } as typeof email.config;
+      body: '<p><a href="#recall:response.q1/fallback:#">Open</a></p>',
+    };
     hydrate(store, executableDefinition({ nodes: [email] } as Partial<TWorkflowDefinition>));
 
     expect(store.get(workflowValidationProblemsAtom)).toEqual([
-      { code: "survey_link_without_survey", field: "nodes.0.config" },
+      { code: "email_link_target_invalid", field: "nodes.0.config" },
     ]);
   });
 
-  test("an empty body with an unplaced survey link is one step_incomplete", () => {
+  test("a step's output in the link parameters of an invite a fixed email sends says so, on the invite", () => {
     const store = createStore();
+    const http = {
+      id: "http-1",
+      type: "action",
+      actionType: "http_request",
+      config: {
+        method: "GET",
+        url: "https://api.example.com/customer",
+        queryParameters: [],
+        headers: [],
+        body: "",
+        responseMode: "wait",
+        continueOnError: false,
+      },
+    };
+    const invite = {
+      id: "invite-1",
+      type: "action",
+      actionType: "create_invite",
+      config: {
+        surveyId: "cm9zr4mps000008l8btfy1vtz",
+        embeddedData: [],
+        contact: null,
+        onContactNotFound: "reject",
+        externalReference: "",
+        expiry: { type: "never" },
+        linkParameters: [{ key: "source", value: "#recall:steps.http-1.status/fallback:#" }],
+      },
+    };
     const email = executableEmailNode();
     email.config = {
       ...email.config,
-      body: "",
-      surveyLink: { surveyId: "cm9zr4mps000008l8btfy1vtz", embeddedData: [] },
-    } as typeof email.config;
-    hydrate(store, executableDefinition({ nodes: [email] } as Partial<TWorkflowDefinition>));
+      to: { type: "variable", ref: "response.q1" },
+      body: "<p>#recall:steps.invite-1.surveyInviteLink/fallback:#</p>",
+    } as unknown as typeof email.config;
+    hydrate(
+      store,
+      executableDefinition({
+        nodes: [http, invite, email],
+        edges: [
+          { id: "e1", source: "trigger-1", target: "http-1" },
+          { id: "e2", source: "http-1", target: "invite-1" },
+          { id: "e3", source: "invite-1", target: "email-1" },
+        ],
+      } as unknown as Partial<TWorkflowDefinition>)
+    );
 
     expect(store.get(workflowValidationProblemsAtom)).toEqual([
-      { code: "step_incomplete", field: "nodes.0.config" },
+      { code: "create_invite_fixed_email_link_parameter", field: "nodes.1.config" },
     ]);
   });
 

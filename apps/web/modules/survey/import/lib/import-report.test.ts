@@ -523,12 +523,12 @@ describe("hasSurveyImportWarnings", () => {
 });
 
 describe("getSurveyImportFacts", () => {
-  test("lists questions, blocks, languages, hidden fields and the logic left out", () => {
+  test("lists questions, blocks, languages, Embedded Data fields and the logic left out", () => {
     expect(getSurveyImportFacts(report([]).summary, t)).toEqual([
       'questions {"count":12}',
       'blocks {"count":2}',
       "en-US, de-DE",
-      'hidden_fields {"count":1}',
+      'passed_in_fields {"count":1}',
       'logic_not_imported {"count":3}',
     ]);
   });
@@ -542,7 +542,7 @@ describe("getSurveyImportFacts", () => {
     ]);
   });
 
-  test("leaves out hidden fields and logic when there are none", () => {
+  test("leaves out Embedded Data fields and logic when there are none", () => {
     const summary = {
       blocks: 1,
       questions: 1,
@@ -586,7 +586,7 @@ describe("formatSurveyImportReport", () => {
 
     expect(text.split("\n")).toEqual([
       'text_title {"fileName":"Customer survey.qsf"}',
-      'questions {"count":12} · blocks {"count":2} · en-US, de-DE · hidden_fields {"count":1} · logic_not_imported {"count":3}',
+      'questions {"count":12} · blocks {"count":2} · en-US, de-DE · passed_in_fields {"count":1} · logic_not_imported {"count":3}',
       "",
       "- warning: Q2: image_dropped",
       '- note: field_renamed {"from":"a b","to":"a_b"}',

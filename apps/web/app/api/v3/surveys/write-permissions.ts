@@ -1,5 +1,6 @@
 import "server-only";
 import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import type {
   TSurvey,
   TSurveyEnding,
@@ -75,13 +76,13 @@ function hasNewOrChangedExternalUrlReferences(input: TV3SurveyWritePermissionInp
   const elements = getElementsFromBlocks(input.blocks);
   const previousElements = input.previous ? getElementsFromBlocks(input.previous.blocks) : [];
   for (const element of elements) {
-    if (element.type !== "cta" || !element.buttonExternal) {
+    if (element.type !== TSurveyElementTypeEnum.CTA || !element.buttonExternal) {
       continue;
     }
 
     const previousElement = previousElements.find((entry) => entry.id === element.id);
     if (
-      previousElement?.type !== "cta" ||
+      previousElement?.type !== TSurveyElementTypeEnum.CTA ||
       !previousElement.buttonExternal ||
       previousElement.buttonUrl !== element.buttonUrl
     ) {

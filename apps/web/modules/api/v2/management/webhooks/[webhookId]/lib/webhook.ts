@@ -4,6 +4,7 @@ import { Prisma, Webhook } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { Result, err, ok } from "@formbricks/types/error-handlers";
 import { InvalidInputError } from "@formbricks/types/errors";
+import { hasPrismaErrorCode } from "@/lib/utils/prisma-error";
 import { validateWebhookUrl } from "@/lib/utils/validate-webhook-url";
 import { ZWebhookUpdateSchema } from "@/modules/api/v2/management/webhooks/[webhookId]/types/webhooks";
 import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
@@ -107,10 +108,7 @@ export const updateWebhook = async (
     return ok(updatedWebhook);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (
-        error.code === PrismaErrorType.RelatedRecordNotFound ||
-        error.code === PrismaErrorType.RecordNotFound
-      ) {
+      if (hasPrismaErrorCode(error, PrismaErrorType.RelatedRecordNotFound, PrismaErrorType.RecordNotFound)) {
         return err({
           type: "not_found",
           details: [{ field: "webhook", issue: "not found" }],
@@ -142,10 +140,7 @@ export const deleteWebhook = async (
     return ok(deletedWebhook);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (
-        error.code === PrismaErrorType.RelatedRecordNotFound ||
-        error.code === PrismaErrorType.RecordNotFound
-      ) {
+      if (hasPrismaErrorCode(error, PrismaErrorType.RelatedRecordNotFound, PrismaErrorType.RecordNotFound)) {
         return err({
           type: "not_found",
           details: [{ field: "webhook", issue: "not found" }],

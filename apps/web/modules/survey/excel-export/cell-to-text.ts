@@ -1,13 +1,15 @@
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { escapeHtml } from "@/lib/utils/escape-html";
-import { recallToHeadline } from "@/lib/utils/recall";
+import { createRecallTokenPattern, recallToHeadline } from "@/lib/utils/recall";
 import { neutralize } from "@/modules/survey/import/core/sanitize-text";
 import { RECALL_LABELS_MAX, createLabelMatcher } from "./label-matcher";
 
 /** An edited cell read back into a survey text: plain or rich, `@Label`s turned back into recall tokens. */
 
-// A complete recall token, as the survey stores it and `recallToHeadline` renders it.
-const RECALL_TOKEN = /#recall:[A-Za-z0-9_-]+\/fallback:[^#]*#/g;
+// A complete recall token, the shape the editor reads and `recallToHeadline` renders — one source with
+// the rest of recall (workflow Variable paths included). `.replace()`/`.matchAll()` only: `.test()`/
+// `.exec()` would carry `lastIndex` across calls on this shared instance.
+const RECALL_TOKEN = createRecallTokenPattern();
 
 /** Why an edited text's `@Label`s can't be read back into the recalls they show; see `getRecallLabels`. */
 export type TRecallLabelsRefusal = "too_many_recalls" | "ambiguous_recalls";

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { ErrorCode } from "@formbricks/cache";
 import { MCP_GRANT_REVOKE_TRANSACTION_TIMEOUT_MS } from "@/lib/authzed/mcp-grant-timeouts";
 import { cache } from "@/lib/cache";
 import {
@@ -162,7 +163,7 @@ describe("SSO recovery intent", () => {
     });
 
     test("throws when the write fails, rather than emailing a link that cannot work", async () => {
-      mockCache.set.mockResolvedValue({ ok: false, error: { code: "RedisConnectionError" } });
+      mockCache.set.mockResolvedValue({ ok: false, error: { code: ErrorCode.RedisConnectionError } });
 
       await expect(createSsoRecoveryIntent(intentInput)).rejects.toThrow(
         "Unable to store the SSO recovery intent"
@@ -187,7 +188,7 @@ describe("SSO recovery intent", () => {
     });
 
     test("returns null rather than throwing when the cache is unreachable", async () => {
-      mockCache.get.mockResolvedValue({ ok: false, error: { code: "RedisConnectionError" } });
+      mockCache.get.mockResolvedValue({ ok: false, error: { code: ErrorCode.RedisConnectionError } });
 
       await expect(readSsoRecoveryIntent("a".repeat(43))).resolves.toBeNull();
     });
