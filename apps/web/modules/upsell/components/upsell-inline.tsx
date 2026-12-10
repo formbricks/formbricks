@@ -19,6 +19,11 @@ export interface UpsellInlineProps {
    * switch, the name and the badge, then the line. Without it the row is the badge and the line.
    */
   readonly title?: string;
+  /**
+   * "row" (default) stands on its own with the badge. "footer" is the slim strip under a picture of the
+   * feature that already carries the badge: the line and the button, no badge, no border box.
+   */
+  readonly variant?: "row" | "footer";
 }
 
 /**
@@ -33,10 +38,25 @@ export const UpsellInline = ({
   isOwnerOrManager,
   description,
   title,
+  variant = "row",
 }: UpsellInlineProps) => {
   useUpsellViewed(feature);
   const action = getUpsellAction({ organizationId, isFormbricksCloud, isOwnerOrManager });
   const canBuy = action.type !== "ask-owner-or-manager";
+
+  if (variant === "footer") {
+    return (
+      <div
+        data-testid={`upsell-inline-${feature}`}
+        className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+        <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
+          <p className="text-sm text-slate-600">{description}</p>
+          {!canBuy && <UpsellAction action={action} feature={feature} />}
+        </div>
+        {canBuy && <UpsellAction action={action} feature={feature} size="sm" className="shrink-0" />}
+      </div>
+    );
+  }
 
   return (
     <div
