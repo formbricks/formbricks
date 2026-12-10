@@ -42,6 +42,33 @@ export const isOtherCurrency = (
   !!targetCurrency &&
   subscriptionCurrency.toLowerCase() !== targetCurrency.toLowerCase();
 
+/** The currency a switch to `plan` would bill in: Free is priced monthly only, Pro per interval. */
+export const getPlanTargetCurrency = (
+  plan: TStandardPlan,
+  interval: TCloudBillingInterval,
+  catalog: TStripeBillingCatalogDisplay
+): string => (plan === "free" ? catalog.free.monthly.currency : catalog.pro[interval].currency);
+
+/**
+ * Whether Pro's button starts the Pro trial rather than a purchase: only while the page offers the trial,
+ * the server has not refused it, and no subscription in another currency is live (the server refuses that
+ * trial, so the button is the regular upgrade from the start).
+ */
+export const isProTrialOffer = ({
+  plan,
+  proTrialOffered,
+  trialRefused,
+  subscriptionCurrency,
+  proCurrency,
+}: {
+  plan: TStandardPlan;
+  proTrialOffered: boolean;
+  trialRefused: boolean;
+  subscriptionCurrency: string | null;
+  proCurrency: string;
+}): boolean =>
+  plan === "pro" && proTrialOffered && !trialRefused && !isOtherCurrency(subscriptionCurrency, proCurrency);
+
 /**
  * When a switch to a plan for sale applies, as the server's `classifyCloudPlanSwitch` decides it: a higher
  * plan now, a lower one at the period end, and a switch off a plan without a level (custom, unknown) now.

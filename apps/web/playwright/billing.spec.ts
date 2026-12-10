@@ -166,6 +166,11 @@ test.describe("Billing on Formbricks Cloud", () => {
           await page.goto(`/workspaces/${workspaceId}/${path}`);
           await expect(page.getByRole("heading", { name: "Page not found" }), path).toBeVisible();
         }
+        // The organization settings of hidden features are not found either.
+        for (const path of ["data-retention", "feedback-directories"]) {
+          await page.goto(`/organizations/${organizationId}/settings/${path}`);
+          await expect(page.getByRole("heading", { name: "Page not found" }), path).toBeVisible();
+        }
       });
 
       // ADR 0096: Contacts is for sale online, so Free gets its upsell, which leads to Billing.

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { getPlanSwitchTiming, isOtherCurrency } from "./plan-picker";
+import { getPlanSwitchTiming, getPlanTargetCurrency, isOtherCurrency, isProTrialOffer } from "./plan-picker";
+import type { TStripeBillingCatalogDisplay } from "./stripe-billing-catalog";
 
 describe("getPlanSwitchTiming", () => {
   test("a plan billed in another currency is replaced now, as the server's currency check does", () => {
@@ -81,5 +82,49 @@ describe("isOtherCurrency", () => {
     expect(isOtherCurrency("usd", "USD")).toBe(false);
     expect(isOtherCurrency(null, "usd")).toBe(false);
     expect(isOtherCurrency("eur", null)).toBe(false);
+  });
+});
+
+describe("getPlanTargetCurrency", () => {
+  const catalog = {
+    free: { monthly: { currency: "usd" } },
+    pro: { monthly: { currency: "usd" }, yearly: { currency: "eur" } },
+  } as unknown as TStripeBillingCatalogDisplay;
+
+  test("Free is priced monthly only, so its currency ignores the chosen interval", () => {
+    expect(getPlanTargetCurrency("free", "yearly", catalog)).toBe("usd");
+  });
+
+  test("Pro takes the currency of the chosen interval's price", () => {
+    expect(getPlanTargetCurrency("pro", "monthly", catalog)).toBe("usd");
+    expect(getPlanTargetCurrency("pro", "yearly", catalog)).toBe("eur");
+  });
+});
+
+describe("isProTrialOffer", () => {
+  const offer = {
+    plan: "pro" as const,
+    proTrialOffered: true,
+    trialRefused: false,
+    subscriptionCurrency: null,
+    proCurrency: "usd",
+  };
+
+  test("Pro's button starts the trial when the page offers one", () => {
+    expect(isProTrialOffer(offer)).toBe(true);
+  });
+
+  test("only Pro's button can start the trial", () => {
+    expect(isProTrialOffer({ ...offer, plan: "free" })).toBe(false);
+  });
+
+  test("no trial when the page doesn't offer one, or the server already refused it", () => {
+    expect(isProTrialOffer({ ...offer, proTrialOffered: false })).toBe(false);
+    expect(isProTrialOffer({ ...offer, trialRefused: true })).toBe(false);
+  });
+
+  test("a live subscription in another currency gets the regular upgrade, since the server refuses that trial", () => {
+    expect(isProTrialOffer({ ...offer, subscriptionCurrency: "eur" })).toBe(false);
+    expect(isProTrialOffer({ ...offer, subscriptionCurrency: "USD" })).toBe(true);
   });
 });
