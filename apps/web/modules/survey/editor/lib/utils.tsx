@@ -13,7 +13,7 @@ import {
 import { TSurveyQuota } from "@formbricks/types/quota";
 import { TSurveyBlockLogic, TSurveyBlockLogicAction } from "@formbricks/types/surveys/blocks";
 import { NONE_OPTION_ID, OTHER_OPTION_ID } from "@formbricks/types/surveys/codes";
-import { getOptionsCopiedFrom } from "@formbricks/types/surveys/copied-options";
+import { getOptionsCopiedFrom, isPickedInSourceShowIf } from "@formbricks/types/surveys/copied-options";
 import {
   TSurveyElement,
   TSurveyElementTypeEnum,
@@ -1543,11 +1543,20 @@ export const findOptionUse = (
     return isUsedInCondition(logicRule.conditions) || preselectsOption(logicRule);
   };
 
+  // ENG-7427: the copy of this option in a question that carries options forward from this one goes
+  // with it (the editor keeps carried options in sync), so it does not stop the removal.
+  const source = getElementsFromBlocks(survey.blocks).find((element) => element.id === elementId);
+  const isCarriedCopy = (element: TSurveyElement, item: { id: string; showIf?: TConditionGroup }) =>
+    source !== undefined &&
+    getOptionsCopiedFrom(element) === elementId &&
+    item.id === optionId &&
+    isPickedInSourceShowIf(item.showIf, source, optionId);
+
   return firstUse(usageAt("logic", findElementIndexByBlockLogic(survey, isUsedInLogicRule)), () =>
     firstUse(startLogicUse(survey, preselectsOption), () =>
       usageAt(
         "showIf",
-        findElementIndexByShowIf(survey, (group) => isUsedInCondition(group))
+        findElementIndexByShowIf(survey, (group) => isUsedInCondition(group), undefined, isCarriedCopy)
       )
     )
   );

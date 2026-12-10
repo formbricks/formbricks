@@ -1,4 +1,9 @@
-import { type TPositioned, collectElements, positionedElementKey } from "./copied-options";
+import {
+  type TPositionedElement,
+  collectElementPositions,
+  indexPositionsById,
+  positionedElementKey,
+} from "./element-positions";
 import {
   FILLED_ITEM_OVERHEAD_BYTES,
   MAX_SERVER_FILLED_OPTIONS,
@@ -57,7 +62,7 @@ const idsOf = (list: unknown): string[] =>
 
 /** One matrix's expansion: its target, the source it reads, and that source's resolved shapes. */
 export type TPlan = {
-  target: TPositioned;
+  target: TPositionedElement;
   sourceId: string;
   columnId: string;
   /** Each source row id at its first position: one lookup per row, not a scan of the source's rows. */
@@ -83,8 +88,8 @@ type TSourceShape = { rows: ReadonlyMap<string, number>; columns: ReadonlyMap<st
 
 /** The problem with one matrix's `rowsShownIf`, or the plan to expand it. */
 const planOne = (
-  target: TPositioned,
-  byId: ReadonlyMap<string, TPositioned>,
+  target: TPositionedElement,
+  byId: ReadonlyMap<string, TPositionedElement>,
   shapes: Map<string, TSourceShape>
 ): { plan: TPlan } | { issue: TRowsShownIfIssue } => {
   const { blockIndex, elementIndex, element } = target;
@@ -281,15 +286,11 @@ export const planMatrixRowsShownIf = (
   blocks: readonly unknown[],
   { budget }: { budget: TServerFillBudget }
 ): { ok: true; plans: readonly TPlan[] } | { ok: false; issues: TRowsShownIfIssue[] } => {
-  const elements = collectElements(blocks);
+  const elements = collectElementPositions(blocks);
   const requested = elements.filter(({ element }) => element.rowsShownIf !== undefined);
   if (requested.length === 0) return { ok: true, plans: [] };
 
-  const byId = new Map<string, TPositioned>();
-  for (const entry of elements) {
-    const id = entry.element.id;
-    if (typeof id === "string" && !byId.has(id)) byId.set(id, entry);
-  }
+  const byId = indexPositionsById(elements);
 
   const plans: TPlan[] = [];
   const shapes = new Map<string, TSourceShape>();

@@ -1,15 +1,13 @@
 import {
   type TCopiedOptionsIssue,
-  type TPositioned,
   canHaveCopiedOptions,
-  collectElements,
   copiedOptionsIssue,
   copyOptionsFrom,
   getCopiedOptionsIssues,
   getCopyableOptions,
   getOptionsCopiedFrom,
-  positionedElementKey,
 } from "./copied-options";
+import { type TPositionedElement, collectElementPositions, positionedElementKey } from "./element-positions";
 
 /**
  * The copies a write asks the server to write for the caller (ENG-7264), as a plan and a build.
@@ -177,7 +175,7 @@ const settle = (state: TPlanningState, element: TRecord, count: number, size: nu
 type TPlanTargetResult = { ok: true; filled: TRecord } | { ok: false; issue: TCopiedOptionsIssue };
 
 /** Check one question's requested copies and charge them; nothing is written here. */
-const planOneTarget = (target: TPositioned, state: TPlanningState): TPlanTargetResult => {
+const planOneTarget = (target: TPositionedElement, state: TPlanningState): TPlanTargetResult => {
   const { blockIndex, elementIndex, element } = target;
   const sourceId = getOptionsCopiedFrom(element) as string;
   const path = ["blocks", blockIndex, "elements", elementIndex, "optionsCopiedFrom"];
@@ -234,7 +232,7 @@ export const planRequestedCopiedOptions = (
   blocks: readonly unknown[],
   { isNew = () => true, budget = createServerFillBudget(), maxChoicesPerElement }: TFillCopiedOptionsSettings
 ): TPlanCopiedOptionsResult => {
-  const elements = collectElements(blocks);
+  const elements = collectElementPositions(blocks);
   const requested = elements.filter(
     ({ element }) =>
       typeof element.id === "string" &&
