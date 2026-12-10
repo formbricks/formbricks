@@ -1,7 +1,7 @@
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import type { TSurveyGenerationDraftSnapshot } from "@/app/api/internal/surveys/generate/lib/events";
 import type { TV3CreateSurveyRequestBody } from "@/app/api/v3/surveys/schemas";
-import { extractId, extractRecallInfo, replaceRecallInfoWithUnderline } from "@/lib/utils/recall";
+import { replaceRecallInfoWithUnderline, replaceRecallTokens } from "@/lib/utils/recall";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -29,14 +29,8 @@ const readText = (value: unknown, defaultLanguage: string | undefined): string |
  * recalled, instead of the stored token. A question shows its headline; anything else, such as a
  * hidden field, its id, which is the field's name.
  */
-const showRecalls = (text: string, labels: ReadonlyMap<string, string>): string => {
-  let shown = text;
-  for (let token = extractRecallInfo(shown); token; token = extractRecallInfo(shown)) {
-    const id = extractId(token) ?? "";
-    shown = shown.replace(token, () => `@${labels.get(id) ?? id}`);
-  }
-  return shown;
-};
+const showRecalls = (text: string, labels: ReadonlyMap<string, string>): string =>
+  replaceRecallTokens(text, (id) => `@${labels.get(id) ?? id}`);
 
 /** Choices, or a matrix's rows: what the row's "N options" counts. */
 const countOptions = (element: Record<string, unknown>): number | undefined => {

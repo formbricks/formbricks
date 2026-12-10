@@ -142,6 +142,8 @@ describe("useWorkflowSurveyEndings", () => {
           blocks: [
             { id: "b1", elements: [{ id: "q1", headline: { en: "<p>What is your score?</p>" } }] },
             { id: "b2", elements: [{ id: "q2", headline: { en: "Nested #recall:q1/fallback:there#" } }] },
+            // a recalled headline that holds an incomplete token (ENG-7858)
+            { id: "b3", elements: [{ id: "q3", headline: { en: "Name #recall:" } }] },
           ],
           variables: [{ id: "v1", name: "plan" }],
           hiddenFields: { enabled: true, fieldIds: ["userId"] },
@@ -155,6 +157,8 @@ describe("useWorkflowSurveyEndings", () => {
             { id: "end-5", type: "endScreen", headline: { en: "Q2: #recall:q2/fallback:x#" } },
             // no recall -> unchanged
             { id: "end-6", type: "endScreen", headline: { en: "Plain thanks" } },
+            // recalled headline holds an incomplete token -> returned as typed, never looped on
+            { id: "end-7", type: "endScreen", headline: { en: "Hi #recall:q3/fallback:x#" } },
           ],
         },
       })
@@ -172,6 +176,7 @@ describe("useWorkflowSurveyEndings", () => {
       { id: "end-4", label: "User @userId" },
       { id: "end-5", label: "Q2: @Nested ___" },
       { id: "end-6", label: "Plain thanks" },
+      { id: "end-7", label: "Hi @Name #recall:" },
     ]);
   });
 

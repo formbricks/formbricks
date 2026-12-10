@@ -2,7 +2,11 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { getTextContent } from "@formbricks/types/surveys/validation";
-import { extractFallbackValue, extractId, extractRecallInfo } from "@/lib/utils/recall";
+import {
+  extractFallbackValue,
+  replaceRecallInfoWithUnderline,
+  replaceRecallTokens,
+} from "@/lib/utils/recall";
 import { parseV3ApiError } from "@/modules/api/lib/v3-client";
 import { initialFilters } from "@/modules/survey/list/lib/constants";
 import { listSurveys } from "@/modules/survey/list/lib/v3-surveys-client";
@@ -110,35 +114,14 @@ const buildRecallLabels = (data: RawSurveyBody, defaultLanguage: string): Recall
  * with `@` as the editor's own ending picker does. A token whose target no longer exists resolves to
  * its fallback text rather than leaking a raw cuid into the picker.
  */
-const resolveRecall = (text: string, recallLabels: RecallLabels): string => {
-  let resolved = text;
-  while (resolved.includes("#recall:")) {
-    const recallInfo = extractRecallInfo(resolved);
-    if (!recallInfo) break;
-    const recallItemId = extractId(recallInfo);
-    if (!recallItemId) break;
-
+const resolveRecall = (text: string, recallLabels: RecallLabels): string =>
+  replaceRecallTokens(text, (recallItemId, token) => {
     const label = recallLabels[recallItemId];
-    let replacement: string;
-    if (label === undefined) {
-      replacement = extractFallbackValue(recallInfo).replaceAll("nbsp", " ");
-    } else {
-      // A recalled headline can itself recall. The editor blanks the inner token instead of
-      // resolving it recursively, and blanking is also what keeps this loop terminating.
-      let flattened = label;
-      while (flattened.includes("#recall:")) {
-        const nested = extractRecallInfo(flattened);
-        if (!nested) break;
-        flattened = flattened.replace(nested, "___");
-      }
-      replacement = `@${flattened}`;
-    }
-    // Replacer function, not a replacement string: `$&` and friends in a fallback or a headline
-    // would otherwise splice part of the pattern back in.
-    resolved = resolved.replace(recallInfo, () => replacement);
-  }
-  return resolved;
-};
+    if (label === undefined) return extractFallbackValue(token).replaceAll("nbsp", " ");
+    // A recalled headline can itself recall. The editor blanks the inner token instead of resolving
+    // it recursively.
+    return `@${replaceRecallInfoWithUnderline(label)}`;
+  });
 
 const endingDisplayLabel = (raw: RawEnding, defaultLanguage: string, recallLabels: RecallLabels): string => {
   const id = typeof raw.id === "string" ? raw.id : "";

@@ -1282,6 +1282,33 @@ describe("Response Utils", () => {
     });
   });
 
+  // ENG-7858: a recalled question whose headline holds an incomplete recall token. Before the fix the
+  // headline pass never returned.
+  test("extractSurveyDetails returns when a recalled question's headline holds an incomplete token", () => {
+    const openText = (id: string, headline: string) => ({
+      id,
+      type: TSurveyElementTypeEnum.OpenText,
+      headline: { default: headline },
+      required: false,
+      isDraft: false,
+    });
+    const survey = asRead({
+      id: "survey1",
+      blocks: [
+        {
+          id: "block1",
+          name: "Block 1",
+          elements: [openText("aaa", "Hi #recall:bbb/fallback:x# there"), openText("bbb", "Name #recall:")],
+        },
+      ],
+      hiddenFields: { enabled: false, fieldIds: [] },
+    } as unknown as Partial<TSurvey>);
+
+    const result = extractSurveyDetails(survey, []);
+
+    expect(result.elements).toEqual([["1. Hi @Name #recall: there"], ["2. Name #recall:"]]);
+  });
+
   // TODO: Fix this test after the survey editor poc is merged
   describe("extractSurveyDetails", () => {
     const mockSurvey: Partial<TSurvey> = asRead({
