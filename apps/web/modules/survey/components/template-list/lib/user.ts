@@ -3,6 +3,7 @@ import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { TUser, TUserUpdateInput } from "@formbricks/types/user";
+import { hasPrismaErrorCode } from "@/lib/utils/prisma-error";
 
 // function to update a user's user
 export const updateUser = async (personId: string, data: TUserUpdateInput): Promise<TUser> => {
@@ -32,7 +33,7 @@ export const updateUser = async (personId: string, data: TUserUpdateInput): Prom
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === PrismaErrorType.RecordNotFound
+      hasPrismaErrorCode(error, PrismaErrorType.RecordNotFound)
     ) {
       throw new ResourceNotFoundError("User", personId);
     }

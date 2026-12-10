@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { Prisma, type PrismaClientKnownRequestError } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import {
+  hasPrismaErrorCode,
   isPrismaKnownRequestError,
   isTransactionConflictError,
   isUniqueConstraintError,
@@ -30,6 +31,24 @@ describe("isPrismaKnownRequestError", () => {
     expect(isPrismaKnownRequestError({ code: "P2002" })).toBe(false);
     expect(isPrismaKnownRequestError(null)).toBe(false);
     expect(isPrismaKnownRequestError(undefined)).toBe(false);
+  });
+});
+
+describe("hasPrismaErrorCode", () => {
+  test("is true when the error carries one of the given codes", () => {
+    expect(hasPrismaErrorCode(uniqueViolation, PrismaErrorType.UniqueConstraintViolation)).toBe(true);
+    expect(
+      hasPrismaErrorCode(
+        recordNotFound,
+        PrismaErrorType.RecordNotFound,
+        PrismaErrorType.RelatedRecordNotFound
+      )
+    ).toBe(true);
+  });
+
+  test("is false when the error carries none of them, or no code is given", () => {
+    expect(hasPrismaErrorCode(recordNotFound, PrismaErrorType.UniqueConstraintViolation)).toBe(false);
+    expect(hasPrismaErrorCode(uniqueViolation)).toBe(false);
   });
 });
 

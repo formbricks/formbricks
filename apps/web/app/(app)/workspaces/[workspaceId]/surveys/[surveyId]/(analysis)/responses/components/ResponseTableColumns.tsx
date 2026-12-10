@@ -109,7 +109,7 @@ const getElementColumnsData = (
   };
 
   switch (element.type) {
-    case "matrix":
+    case TSurveyElementTypeEnum.Matrix:
       return element.rows.map((matrixRow) => {
         return {
           accessorKey: "ELEMENT_" + element.id + "_" + matrixRow.label.default,
@@ -142,7 +142,7 @@ const getElementColumnsData = (
         };
       });
 
-    case "address":
+    case TSurveyElementTypeEnum.Address:
       return addressFields.map((addressField) => {
         return {
           accessorKey: "ELEMENT_" + element.id + "_" + addressField,
@@ -166,7 +166,7 @@ const getElementColumnsData = (
         };
       });
 
-    case "contactInfo":
+    case TSurveyElementTypeEnum.ContactInfo:
       return contactInfoFields.map((contactInfoField) => {
         return {
           accessorKey: "ELEMENT_" + element.id + "_" + contactInfoField,
@@ -190,10 +190,10 @@ const getElementColumnsData = (
         };
       });
 
-    case "multipleChoiceMulti":
-    case "multipleChoiceSingle":
-    case "ranking":
-    case "pictureSelection": {
+    case TSurveyElementTypeEnum.MultipleChoiceMulti:
+    case TSurveyElementTypeEnum.MultipleChoiceSingle:
+    case TSurveyElementTypeEnum.Ranking:
+    case TSurveyElementTypeEnum.PictureSelection: {
       const elementHeadline = getElementHeadline(element, survey);
       return [
         {

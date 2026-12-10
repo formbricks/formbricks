@@ -11,7 +11,7 @@ import {
   TSurveyElementTypeEnum,
   TSurveyPictureChoice,
 } from "@formbricks/types/surveys/elements";
-import { TSurvey } from "@formbricks/types/surveys/types";
+import { TSurvey, TSurveyQuestionTypeEnum } from "@formbricks/types/surveys/types";
 import { withInlinedEmbeddedFields } from "@/lib/embedded-data/survey-fields";
 import { isValidVideoUrl } from "@/lib/utils/video-upload";
 import { isValidImageFile } from "@/modules/storage/utils";
@@ -80,7 +80,7 @@ export const checkForInvalidImagesInQuestions = (questions: TSurvey["questions"]
       );
     }
 
-    if (question.type === "pictureSelection") {
+    if (question.type === TSurveyQuestionTypeEnum.PictureSelection) {
       if (!Array.isArray(question.choices)) {
         throw new InvalidInputError(`Choices missing for question ${String(qIndex + 1)}`);
       }

@@ -187,7 +187,12 @@ const resolveMappingsByFieldLabel = async (
  * belongs to a known question — see the parameter's own note.
  */
 const collectOptionLabels = (
-  element: { type: string; choices?: unknown; columns?: unknown; otherOptionPlaceholder?: unknown },
+  element: {
+    type: TSurveyElementTypeEnum;
+    choices?: unknown;
+    columns?: unknown;
+    otherOptionPlaceholder?: unknown;
+  },
   into: Record<string, string>,
   /**
    * Whether the filters pinned this map to a particular question.
@@ -240,7 +245,7 @@ const collectOptionLabels = (
  * statement across languages; this map gives those ids back their text and their survey order.
  */
 const collectMatrixRowLabels = (
-  element: { id: string; type: string; rows?: unknown },
+  element: { id: string; type: TSurveyElementTypeEnum; rows?: unknown },
   into: Record<string, string>
 ): void => {
   if (element.type !== TSurveyElementTypeEnum.Matrix || !Array.isArray(element.rows)) return;

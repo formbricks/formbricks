@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
+import { hasPrismaErrorCode } from "@/lib/utils/prisma-error";
 import { type TSurveyInviteEmbeddedValue, planSurveyInviteEmbeddedData } from "./embedded-data";
 import {
   type TSurveyInviteRecord,
@@ -183,7 +184,7 @@ export const deleteSurveyInvite = async ({
   } catch (error) {
     if (
       !(error instanceof Prisma.PrismaClientKnownRequestError) ||
-      error.code !== PrismaErrorType.RecordNotFound
+      !hasPrismaErrorCode(error, PrismaErrorType.RecordNotFound)
     ) {
       throw error;
     }

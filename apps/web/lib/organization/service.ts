@@ -25,6 +25,7 @@ import { cache } from "@/lib/cache";
 import { IS_FORMBRICKS_CLOUD, ITEMS_PER_PAGE } from "@/lib/constants";
 import { updateUser } from "@/lib/user/service";
 import { getBillingUsageCycleWindow } from "@/lib/utils/billing";
+import { hasPrismaErrorCode } from "@/lib/utils/prisma-error";
 import { getWorkspaces } from "@/lib/workspace/service";
 import { enqueueOrganizationDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import { cleanupStripeCustomer } from "@/modules/ee/billing/lib/organization-billing";
@@ -319,7 +320,7 @@ export const updateOrganization = async (
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === PrismaErrorType.RecordNotFound
+      hasPrismaErrorCode(error, PrismaErrorType.RecordNotFound)
     ) {
       throw new ResourceNotFoundError("Organization", organizationId);
     }

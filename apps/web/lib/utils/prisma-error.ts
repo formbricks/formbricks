@@ -14,7 +14,20 @@ export const isPrismaKnownRequestError = (
   error: unknown,
   code?: PrismaErrorType
 ): error is PrismaClientKnownRequestError =>
-  error instanceof Prisma.PrismaClientKnownRequestError && (code === undefined || error.code === code);
+  error instanceof Prisma.PrismaClientKnownRequestError &&
+  (code === undefined || hasPrismaErrorCode(error, code));
+
+/**
+ * Whether a Prisma known request error carries one of `codes`. Prisma types `error.code` as a plain
+ * string, so it is looked up among the enum members rather than compared with one.
+ */
+export function hasPrismaErrorCode(
+  error: PrismaClientKnownRequestError,
+  ...codes: PrismaErrorType[]
+): boolean {
+  const expected: readonly string[] = codes;
+  return expected.includes(error.code);
+}
 
 /** Type guard for a Prisma unique-constraint violation (P2002). */
 export const isUniqueConstraintError = (error: unknown): error is PrismaClientKnownRequestError =>

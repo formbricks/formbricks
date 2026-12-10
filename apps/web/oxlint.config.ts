@@ -221,9 +221,6 @@ export default defineConfig(
               // 1,143, 1,071 of them async mocks in tests. Dropping `async` changes what a function
               // returns, so each needs a look rather than an autofix.
               "typescript/require-await": "off",
-              // 157: comparisons of a string-valued enum (element types, Prisma error codes) with its
-              // string literal, a pattern the codebase uses on purpose.
-              "typescript/no-unsafe-enum-comparison": "off",
               // 243, 227 of them async JSX event handlers (`onClick={async () => …}`), React's convention.
               // The other 16 pass an async callback to setImmediate/setInterval or a `() => void` prop;
               // each needs its rejection handled before this is turned on.

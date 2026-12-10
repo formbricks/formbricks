@@ -1,4 +1,5 @@
 import { OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { isDefaultEndingCardButtonLink } from "@/lib/survey/default-ending-card";
 import { addsRichTextLink } from "@/lib/survey/rich-text-links";
@@ -26,11 +27,11 @@ const addsExternalCtaUrl = (
   oldQuestions: ReturnType<typeof getElementsFromBlocks>
 ): boolean =>
   newQuestions.some((newQuestion) => {
-    if (newQuestion.type !== "cta" || !newQuestion.buttonExternal) return false;
+    if (newQuestion.type !== TSurveyElementTypeEnum.CTA || !newQuestion.buttonExternal) return false;
     const oldQuestion = oldQuestions.find((q) => q.id === newQuestion.id);
     return (
       !oldQuestion ||
-      oldQuestion.type !== "cta" ||
+      oldQuestion.type !== TSurveyElementTypeEnum.CTA ||
       !oldQuestion.buttonExternal ||
       oldQuestion.buttonUrl !== newQuestion.buttonUrl
     );

@@ -28,6 +28,7 @@ import {
 } from "@formbricks/workflows";
 import { env } from "@/lib/env";
 import { isDatabasePoolExhaustionError } from "@/lib/jobs/pool-exhaustion";
+import { hasPrismaErrorCode } from "@/lib/utils/prisma-error";
 import { captureWorkflowRunFailed } from "@/modules/ee/workflows/lib/analytics/run-failure";
 import { type WorkflowRunEffects, liveWorkflowRunEffects } from "./effects";
 import { toJsonRecord } from "./json-record";
@@ -167,7 +168,7 @@ const resumedStep = (
 
 const isUniqueConstraintError = (error: unknown): boolean =>
   error instanceof Prisma.PrismaClientKnownRequestError &&
-  error.code === PrismaErrorType.UniqueConstraintViolation;
+  hasPrismaErrorCode(error, PrismaErrorType.UniqueConstraintViolation);
 
 /**
  * A step's result as this attempt saw it: `retryable: false` marks a failure another attempt can't

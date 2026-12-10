@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { ErrorCode } from "@formbricks/cache";
 import { DEFAULT_CREATIVE_STYLE } from "@formbricks/creatives";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
@@ -315,7 +316,7 @@ describe("getWorkspaceState", () => {
     const outageWorkspaceId = "outage-workspace";
     const now = Date.now();
     const clock = vi.spyOn(Date, "now").mockReturnValue(now);
-    vi.mocked(cache.get).mockResolvedValue({ ok: false, error: { code: "redis_connection_error" } });
+    vi.mocked(cache.get).mockResolvedValue({ ok: false, error: { code: ErrorCode.RedisConnectionError } });
 
     await getWorkspaceState(outageWorkspaceId);
     await getWorkspaceState(outageWorkspaceId);
@@ -332,7 +333,7 @@ describe("getWorkspaceState", () => {
     const recoveringWorkspaceId = "recovering-workspace";
     vi.mocked(cache.get).mockResolvedValueOnce({
       ok: false,
-      error: { code: "redis_connection_error" },
+      error: { code: ErrorCode.RedisConnectionError },
     });
 
     const duringOutage = await getWorkspaceState(recoveringWorkspaceId);
@@ -344,7 +345,7 @@ describe("getWorkspaceState", () => {
   });
 
   test("coalesces concurrent database refreshes during a Redis outage", async () => {
-    vi.mocked(cache.get).mockResolvedValue({ ok: false, error: { code: "redis_connection_error" } });
+    vi.mocked(cache.get).mockResolvedValue({ ok: false, error: { code: ErrorCode.RedisConnectionError } });
     let finishLoad: ((value: WorkspaceStateData) => void) | undefined;
     vi.mocked(getWorkspaceStateData).mockReturnValue(
       new Promise<WorkspaceStateData>((resolve) => {
@@ -405,7 +406,7 @@ describe("getWorkspaceState", () => {
   });
 
   test("counts a workspace's outage state once when two loads past the coalescing cap both store it", async () => {
-    vi.mocked(cache.get).mockResolvedValue({ ok: false, error: { code: "redis_connection_error" } });
+    vi.mocked(cache.get).mockResolvedValue({ ok: false, error: { code: ErrorCode.RedisConnectionError } });
     let finishHeld: ((value: WorkspaceStateData) => void) | undefined;
     vi.mocked(getWorkspaceStateData).mockReturnValue(
       new Promise<WorkspaceStateData>((resolve) => {
@@ -472,7 +473,7 @@ describe("getWorkspaceState", () => {
   });
 
   test("evicts the oldest fallback state when a Redis outage exceeds the local entry limit", async () => {
-    vi.mocked(cache.get).mockResolvedValue({ ok: false, error: { code: "redis_connection_error" } });
+    vi.mocked(cache.get).mockResolvedValue({ ok: false, error: { code: ErrorCode.RedisConnectionError } });
 
     for (let index = 0; index < 101; index += 1) {
       await getWorkspaceState(`eviction-workspace-${index}`);

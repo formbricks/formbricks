@@ -1,4 +1,5 @@
 import { TOrganization } from "@formbricks/types/organizations";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { TSurvey, TSurveyCreateInputWithWorkspaceId } from "@formbricks/types/surveys/types";
 import { responses } from "@/app/lib/api/response";
 import { isDefaultEndingCardButtonLink } from "@/lib/survey/default-ending-card";
@@ -39,11 +40,11 @@ const addsExternalCtaUrl = (
   const oldElements = oldSurvey?.blocks ? getElementsFromBlocks(oldSurvey.blocks) : [];
 
   return newElements.some((newElement) => {
-    if (newElement.type !== "cta" || !newElement.buttonExternal) return false;
+    if (newElement.type !== TSurveyElementTypeEnum.CTA || !newElement.buttonExternal) return false;
     const oldElement = oldElements.find((e) => e.id === newElement.id);
     return (
       !oldElement ||
-      oldElement.type !== "cta" ||
+      oldElement.type !== TSurveyElementTypeEnum.CTA ||
       !oldElement.buttonExternal ||
       oldElement.buttonUrl !== newElement.buttonUrl
     );
