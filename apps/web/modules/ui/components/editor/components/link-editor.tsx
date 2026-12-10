@@ -143,7 +143,8 @@ const LinkTargetFields = ({
         <SelectTrigger id="editor-link-target" className="h-9 bg-white">
           <SelectValue />
         </SelectTrigger>
-        <SelectContent>
+        {/* As wide as the field: a long step name wraps instead of running past the popover. */}
+        <SelectContent className="max-w-(--radix-select-trigger-width)">
           {targetOptions.map((option) => (
             <SelectItem key={option.url} value={option.url}>
               {option.label}

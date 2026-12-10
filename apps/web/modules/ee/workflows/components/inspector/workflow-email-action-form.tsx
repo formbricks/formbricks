@@ -445,7 +445,8 @@ export const WorkflowEmailActionForm = ({
             editable={isEditable}
             placeholder={t("workspace.workflows.email_body_placeholder")}
             recallSource={bodyRecallSource}
-            isExternalUrlsAllowed={!isVariableRecipient}
+            // A web address the author types is fixed text, so a fixed email may link to it too (ADR 0082).
+            isExternalUrlsAllowed
             linkTargets={bodyLinkTargets}
             // A link can be sent as a button in the step kit's colors (ENG-7920).
             allowLinkButtons

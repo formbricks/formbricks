@@ -307,6 +307,20 @@ describe("a fixed email may insert an invite link, and nothing else", () => {
     ).toEqual([]);
   });
 
+  test("a web address the author typed, as a link or a button, is accepted in a fixed email", () => {
+    // Fixed text: whoever calls the Secret URL chooses neither the address nor its wording.
+    expect(
+      enableIssues(
+        inviteDefinition({
+          email: {
+            to: payloadRecipient,
+            body: `<p>Read <a href="https://example.com/guide">our guide</a>.</p><p><a data-button href="https://example.com/help">Get help</a></p><p>${linkToken}</p>`,
+          },
+        })
+      )
+    ).toEqual([]);
+  });
+
   test("any other Variable in a fixed email's body is refused", () => {
     const problems = enableIssues(
       inviteDefinition({
