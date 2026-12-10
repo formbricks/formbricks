@@ -29,6 +29,14 @@ describe("ZSurveyImportStreamForm", () => {
     expect(ZSurveyImportStreamForm.safeParse(fields).success).toBe(false);
   });
 
+  test("says what the file field expects when something else is sent", () => {
+    const result = ZSurveyImportStreamForm.safeParse({ workspaceId, file: '{"SurveyEntry":{}}' });
+
+    expect(result.error?.issues).toEqual([
+      expect.objectContaining({ path: ["file"], message: "Expected exactly one file" }),
+    ]);
+  });
+
   test.each(["", "   ", "\u202e\u200f\u0000", "x".repeat(256)])("refuses the file name %j", (name) => {
     expect(ZSurveyImportStreamForm.safeParse({ workspaceId, file: file(name) }).success).toBe(false);
   });
