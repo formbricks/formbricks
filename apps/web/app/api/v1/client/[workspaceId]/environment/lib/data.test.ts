@@ -861,7 +861,7 @@ describe("custom CSS on the wire (ENG-3552)", () => {
 
 /**
  * ENG-3994: creatives reach the SDK in the `@formbricks/creatives` payload shape, and every app survey
- * one of them opens as a popup travels with them, even outside the 30 newest app surveys and even with
+ * one of them opens as a popup travels with them, even outside the newest app surveys sent and even with
  * no trigger of its own.
  */
 describe("creatives on the wire (ENG-3994)", () => {
@@ -897,7 +897,7 @@ describe("creatives on the wire (ENG-3994)", () => {
     languages: [{ default: true, enabled: true, language: { code: "en-US", alias: null } }],
   };
 
-  // Not among the 30 newest, and opened only by a creative: no trigger of its own.
+  // Not among the newest sent, and opened only by a creative: no trigger of its own.
   const olderCreativeOnlySurvey = {
     ...mockWorkspaceData.surveys[0],
     id: "older-survey",
@@ -1011,7 +1011,7 @@ describe("creatives on the wire (ENG-3994)", () => {
     expect(result.creatives).toHaveLength(100);
   });
 
-  test("adds a popup Destination survey outside the 30 newest, with triggers: [] and the fields SDKs read", async () => {
+  test("adds a popup Destination survey outside the newest sent, with triggers: [] and the fields SDKs read", async () => {
     mockWorkspaceRow({
       ...mockWorkspaceData,
       creatives: [{ ...storedButton, surveyId: "older-survey" }],
