@@ -41,8 +41,8 @@ import { isRecallExcludedElementType } from "@/modules/survey/components/element
 import type { TReferenceChip } from "@/modules/survey/editor/lib/reference-chips";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { formatCodedLabel, getElementBadgeText } from "@/modules/survey/lib/element-code-label";
-import type { TEditorLinkTargetOption } from "@/modules/ui/components/editor/components/editor";
 import type { TEditorRecallSource } from "@/modules/ui/components/editor/components/recall-source";
+import type { TEditorLinkTargetOption } from "@/modules/ui/components/editor/lib/link-targets";
 
 /**
  * What the Variable picker (ENG-7113) offers in a step field: the Variables a run will have when it

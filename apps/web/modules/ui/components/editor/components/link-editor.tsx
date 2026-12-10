@@ -25,10 +25,15 @@ import { Switch } from "@/modules/ui/components/switch";
 import { focusOnOpen } from "@/modules/ui/lib/focus-on-open";
 import { $isSelectionInButtonLink, $setSelectedLinksShownAsButton } from "../lib/button-link";
 import { $insertLinkAtCursor } from "../lib/insert-link";
-import { getLinkTargetSelectedLabel, groupLinkTargetOptions, isRecallLinkTarget } from "../lib/link-targets";
+import {
+  type TEditorLinkTargetOption,
+  type TEditorLinkTargets,
+  getLinkTargetSelectedLabel,
+  groupLinkTargetOptions,
+  isRecallLinkTarget,
+} from "../lib/link-targets";
 import { $canEditSelectedLinkText, $getSelectedLinkText, $setSelectedLinkText } from "../lib/link-text";
 import { isMailtoUrl, isValidEditorLinkUrl } from "../lib/link-url";
-import type { TEditorLinkTargetOption, TEditorLinkTargets } from "./editor";
 
 // The "Links to" choice for a typed web address; a target's own choice is its url.
 const WEB_ADDRESS = "web-address";
@@ -65,7 +70,7 @@ interface LinkEditorProps {
  * the "Text" field opens on: that link's label, or the selected text a new link is made of; null when that
  * text holds an @ recall chip, which the field cannot show or keep.
  */
-const readSelectedLinkUrl = (
+const readSelectedLink = (
   editor: LexicalEditor
 ): { url: string | null; hasSelectedText: boolean; isButton: boolean; text: string | null } =>
   editor.getEditorState().read(() => {
@@ -252,7 +257,7 @@ const LinkEditorContent = ({
   useEffect(() => {
     if (open) {
       setError("");
-      const selected = readSelectedLinkUrl(editor);
+      const selected = readSelectedLink(editor);
       const initialTarget = getInitialTarget(selected.url, targetOptions, isWebAddressAllowed);
       setTarget(initialTarget);
       // A Variable target that is none of the options is never shown as an address to edit.

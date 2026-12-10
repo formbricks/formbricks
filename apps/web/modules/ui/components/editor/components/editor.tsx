@@ -14,7 +14,6 @@ import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { HeadingNode, QuoteNode } from "@lexical/rich-text";
 import { TableCellNode, TableNode, TableRowNode } from "@lexical/table";
 import {
-  type ComponentType,
   type Dispatch,
   type SetStateAction,
   useCallback,
@@ -30,6 +29,7 @@ import { FallbackInput } from "@/modules/survey/components/element-form-input/co
 import "@/modules/ui/components/editor/styles-editor-frontend.css";
 import "@/modules/ui/components/editor/styles-editor.css";
 import { exampleTheme } from "../lib/example-theme";
+import type { TEditorLinkTargets } from "../lib/link-targets";
 import { $unwrapSingleCellTable } from "../lib/single-cell-table";
 import "../styles-editor-frontend.css";
 import "../styles-editor.css";
@@ -117,27 +117,6 @@ export type TextEditorProps = {
   /** Called with the visible-text count whenever it changes; only with `characterLimit`. */
   readonly onCharacterCountChange?: (count: number) => void;
 };
-
-/** What the link button may link to besides a web address. */
-export interface TEditorLinkTargetOption {
-  url: string;
-  label: string;
-  group?: string;
-  selectedLabel?: string;
-  /** Shown before the label, as the list it comes from shows it (the @ picker's icon for a Variable). */
-  icon?: ComponentType<{ className?: string }>;
-}
-
-export interface TEditorLinkTargets {
-  /**
-   * Each target, stored as the link's `href` exactly as given. `label` is the option's own name in the list;
-   * options with the same `group` are listed under it as a heading. `selectedLabel` names the target in the
-   * closed field and the link's title, where the heading isn't there to explain it (default: `label`).
-   */
-  options: readonly TEditorLinkTargetOption[];
-  /** Shown in the popover when there is no option and no web address to offer. */
-  emptyHint?: string;
-}
 
 const editorConfig = {
   theme: exampleTheme,
