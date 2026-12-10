@@ -3,6 +3,7 @@ import type { TWorkflowRunContext } from "./context";
 import {
   findWorkflowEmailLinkTargets,
   getWorkflowEmailLinkTargetKind,
+  hasInvalidWorkflowEmailLinkTarget,
   renderWorkflowEmailBody,
 } from "./email-body";
 
@@ -106,5 +107,21 @@ describe("getWorkflowEmailLinkTargetKind", () => {
     expect(getWorkflowEmailLinkTargetKind(`${token("response.responseLink")}&x=1`)).toEqual({
       kind: "otherVariable",
     });
+  });
+});
+
+describe("a link shown as a button (ENG-7920)", () => {
+  const button = (href: string) => `<p><a data-button href="${href}">Start the survey</a></p>`;
+
+  test("its target follows the link rule: a Create invite link or the response link, no other Variable", () => {
+    expect(hasInvalidWorkflowEmailLinkTarget(button(linkToken))).toBe(false);
+    expect(hasInvalidWorkflowEmailLinkTarget(button(token("response.responseLink")))).toBe(false);
+    expect(hasInvalidWorkflowEmailLinkTarget(button("https://example.com"))).toBe(false);
+    expect(hasInvalidWorkflowEmailLinkTarget(button(token("payload.redirect")))).toBe(true);
+    expect(hasInvalidWorkflowEmailLinkTarget(button(`x${linkToken}`))).toBe(true);
+  });
+
+  test("it is sent with the link filled in and its marker kept", () => {
+    expect(renderWorkflowEmailBody(button(linkToken), context)).toBe(button(INVITE_LINK_HTML));
   });
 });

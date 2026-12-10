@@ -51,11 +51,17 @@ beforeEach(() => {
   vi.mocked(prisma.workspace.findUnique).mockResolvedValue({ defaultBrandKitId: PRO_ID } as never);
   vi.mocked(prisma.brandKit.findMany).mockResolvedValue([
     // Out of order, as the database may answer.
-    { id: PRO_ID, styling: { allowStyleOverwrite: false }, logo: null },
+    {
+      id: PRO_ID,
+      styling: { allowStyleOverwrite: false },
+      logo: null,
+      email: { logo: { type: "custom", url: "https://cdn.example.com/pro-email.png" }, brand: "#0F766E" },
+    },
     {
       id: AEG_ID,
       styling: { allowStyleOverwrite: true, roundness: "8px; } body { display: none" },
       logo: { url: "https://cdn.example.com/aeg.png" },
+      email: null,
     },
   ] as never);
 });
@@ -71,6 +77,15 @@ describe("listUsableBrandKitLooks", () => {
         // A stored value that could add CSS is dropped, as for every theme that reaches a preview.
         styling: { allowStyleOverwrite: true, roundness: undefined },
         logo: { url: "https://cdn.example.com/aeg.png" },
+        // The logo its emails show (a Send email step's kit picker): here it follows the survey logo.
+        emailLogoUrl: "https://cdn.example.com/aeg.png",
+        // Its resolved main email colors: all follow the defaults here.
+        emailLook: {
+          brand: "#1e40af",
+          brandText: "#ffffff",
+          cardBackground: "#ffffff",
+          canvasBackground: "#e2e8f0",
+        },
         isWorkspaceDefault: false,
       },
       {
@@ -78,6 +93,13 @@ describe("listUsableBrandKitLooks", () => {
         name: "Electrolux Professional",
         styling: { allowStyleOverwrite: false },
         logo: null,
+        emailLogoUrl: "https://cdn.example.com/pro-email.png",
+        emailLook: {
+          brand: "#0f766e",
+          brandText: "#ffffff",
+          cardBackground: "#ffffff",
+          canvasBackground: "#e2e8f0",
+        },
         isWorkspaceDefault: true,
       },
     ]);

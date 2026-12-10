@@ -957,6 +957,10 @@ model Organization {
   /// remove-branding licence. Replaces the workspace columns of the same name, kept for one release.
   linkSurveyBranding    Boolean                     @default(true)
   inAppSurveyBranding   Boolean                     @default(true)
+  /// Whether respondent emails (follow-ups, the link-survey verification email, workflow Send email) print
+  /// "This email was sent via Formbricks" (ADR 0098). Hiding it needs the remove-branding licence. Team
+  /// emails keep the line either way.
+  emailBranding         Boolean                     @default(true)
   teams                 Team[]
   apiKeys               ApiKey[]
   feedbackDirectories   FeedbackDirectory[]
@@ -2555,6 +2559,9 @@ model BrandKit {
   linkPreviewImageUrl    String?
   /// Where link surveys show the logo (ENG-7668). Upgraded kits keep today's position, top left.
   logoPlacement          BrandKitLogoPlacement  @default(topLeft)
+  /// The kit's email style (ADR 0099), as `ZBrandKitEmailStyle` in apps/web: only the fields an owner set
+  /// (logo, six colors, footer HTML). null or an absent field = follow the kit's survey style.
+  email                  Json?
   /// All workspaces, or only the workspaces in `workspaces` (the `McpGrant` pattern).
   availability           BrandKitAvailability   @default(all)
   workspaces             BrandKitWorkspace[]

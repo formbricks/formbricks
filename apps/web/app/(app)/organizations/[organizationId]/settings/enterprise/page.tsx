@@ -62,7 +62,6 @@ const Page = async (props: Readonly<{ params: Promise<{ organizationId: string }
 
   const paidFeatures = [
     t("workspace.settings.enterprise.hide_powered_by_formbricks"),
-    t("workspace.settings.enterprise.whitelabel_email_follow_ups"),
     t("workspace.settings.enterprise.teams_and_access_roles"),
     t("workspace.settings.enterprise.contacts_and_segments"),
     t("workspace.settings.enterprise.quota_management"),

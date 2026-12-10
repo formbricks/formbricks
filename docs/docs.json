@@ -105,7 +105,7 @@
                 ]
               },
               "platform/features/styling-theme",
-              "platform/features/email-customization"
+              "platform/features/email-branding"
             ]
           }
         ],
@@ -1449,11 +1449,19 @@
       "source": "/docs/core-features/global/styling-theme"
     },
     {
-      "destination": "/docs/platform/features/email-customization",
+      "destination": "/docs/platform/features/email-branding",
+      "source": "/docs/platform/features/email-customization"
+    },
+    {
+      "destination": "/platform/features/email-branding",
+      "source": "/platform/features/email-customization"
+    },
+    {
+      "destination": "/docs/platform/features/email-branding",
       "source": "/docs/xm-and-surveys/core-features/email-customization"
     },
     {
-      "destination": "/docs/platform/features/email-customization",
+      "destination": "/docs/platform/features/email-branding",
       "source": "/docs/core-features/global/email-customization"
     },
     {
@@ -1557,11 +1565,11 @@
       "source": "/self-hosting/advanced/enterprise-features/hide-powered-by-formbricks"
     },
     {
-      "destination": "/docs/platform/features/email-customization",
+      "destination": "/docs/platform/features/email-branding",
       "source": "/docs/self-hosting/advanced/enterprise-features/whitelabel-email-follow-ups"
     },
     {
-      "destination": "/platform/features/email-customization",
+      "destination": "/platform/features/email-branding",
       "source": "/self-hosting/advanced/enterprise-features/whitelabel-email-follow-ups"
     },
     {
