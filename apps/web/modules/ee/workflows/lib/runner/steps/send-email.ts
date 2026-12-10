@@ -203,7 +203,7 @@ export const sendEmailStepExecutor: WorkflowStepExecutor<"send_email"> = {
     // later), so run detail shows which look was sent (ENG-7915).
     const sentTo = {
       recipient: recipient.email,
-      ...(stepStyle.brandKit ? { brandKit: stepStyle.brandKit } : {}),
+      brandKit: stepStyle.brandKit,
     };
 
     try {

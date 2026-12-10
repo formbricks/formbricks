@@ -1,5 +1,4 @@
 import "server-only";
-import { prisma } from "@formbricks/database";
 import type { TResolvedEmailStyle } from "@formbricks/email";
 import { logger } from "@formbricks/logger";
 import { type TWorkflowExecutableDefinition, isSendEmailStep } from "@formbricks/workflows";
@@ -9,21 +8,11 @@ import { getSendEmailStepKits } from "../send-email-kits";
 
 /**
  * What a Send email step sends in: the resolved email style, and the kit it came from by id and name, which
- * the step keeps in its output so run detail names the kit as it was at send time (ENG-7915). `brandKit` is
- * null only for a kit deleted between the two reads: the email still goes out in its style.
+ * the step keeps in its output so run detail names the kit as it was at send time (ENG-7915).
  */
 export type TSendEmailStepStyle = {
   style: TResolvedEmailStyle;
-  brandKit: { id: string; name: string } | null;
-};
-
-/** The names of the kits picked for a run's steps; the email sources `getSendEmailStepKits` reads carry none. */
-const getBrandKitNames = async (brandKitIds: string[]): Promise<Map<string, string>> => {
-  const rows = await prisma.brandKit.findMany({
-    where: { id: { in: [...new Set(brandKitIds)] } },
-    select: { id: true, name: true },
-  });
-  return new Map(rows.map((row) => [row.id, row.name]));
+  brandKit: { id: string; name: string };
 };
 
 /**
@@ -54,8 +43,6 @@ export const loadSendEmailStyles = async ({
     ),
     organizationId ? getShowFormbricksBrandingInRespondentEmails(organizationId) : true,
   ]);
-  // The kits were picked within the workspace above, so their ids need no further scoping here.
-  const names = await getBrandKitNames(kits.map(({ kit }) => kit.id));
 
   const styles = new Map<string, TSendEmailStepStyle>();
   for (const [index, step] of steps.entries()) {
@@ -66,10 +53,9 @@ export const loadSendEmailStyles = async ({
         "Send email step's brand kit is missing or unavailable; sending in the Workspace default kit"
       );
     }
-    const name = names.get(kit.id);
     styles.set(step.id, {
       style: resolveEmailStyle(kit, showFormbricksBranding),
-      brandKit: name === undefined ? null : { id: kit.id, name },
+      brandKit: { id: kit.id, name: kit.name },
     });
   }
   return styles;

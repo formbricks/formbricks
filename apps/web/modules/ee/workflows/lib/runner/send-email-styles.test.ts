@@ -1,4 +1,3 @@
-import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { TWorkflowExecutableDefinition } from "@formbricks/workflows";
 import type { TBrandKitEmailSource } from "@/modules/brand-kits/lib/email-source";
@@ -20,8 +19,9 @@ vi.mock("@/modules/brand-kits/lib/respondent-email-branding", () => ({
 }));
 vi.mock("@formbricks/logger", () => ({ logger: { warn: mockWarn, info: vi.fn(), error: vi.fn() } }));
 
-const kit = (id: string, brandColor: string): TBrandKitEmailSource => ({
+const kit = (id: string, name: string, brandColor: string): TBrandKitEmailSource => ({
   id,
+  name,
   styling: { allowStyleOverwrite: true, brandColor: { light: brandColor } },
   logo: null,
   email: {
@@ -37,8 +37,8 @@ const kit = (id: string, brandColor: string): TBrandKitEmailSource => ({
   },
 });
 
-const PICKED = kit("clkitpicked00000000000001", "#0f766e");
-const DEFAULT = kit("clkitdefault0000000000002", "#be123c");
+const PICKED = kit("clkitpicked00000000000001", "Retail Banking", "#0f766e");
+const DEFAULT = kit("clkitdefault0000000000002", "Acme", "#be123c");
 
 const emailStep = (id: string, brandKitId?: string) => ({
   id,
@@ -73,10 +73,6 @@ describe("loadSendEmailStyles (ADR 0096)", () => {
     mockGetUsable.mockResolvedValue(new Map([[PICKED.id, PICKED]]));
     mockGetDefault.mockResolvedValue(DEFAULT);
     mockGetBranding.mockResolvedValue(true);
-    prisma.brandKit.findMany.mockResolvedValue([
-      { id: PICKED.id, name: "Retail Banking" },
-      { id: DEFAULT.id, name: "Acme" },
-    ] as never);
   });
 
   test("each step sends in its own kit, and the Workspace default kit is not read", async () => {
@@ -95,15 +91,6 @@ describe("loadSendEmailStyles (ADR 0096)", () => {
 
     expect(styles.get("email")?.brandKit).toEqual({ id: PICKED.id, name: "Retail Banking" });
     expect(styles.get("gone")?.brandKit).toEqual({ id: DEFAULT.id, name: "Acme" });
-  });
-
-  test("a kit deleted after its style was read still sends, without a name to keep", async () => {
-    prisma.brandKit.findMany.mockResolvedValue([] as never);
-
-    const styles = await load(definitionWith(emailStep("email", PICKED.id)));
-
-    expect(styles.get("email")?.style.brandColor).toBe("#0f766e");
-    expect(styles.get("email")?.brandKit).toBeNull();
   });
 
   test("a step whose kit is gone or unavailable sends in the Workspace default kit, and says so in the log", async () => {
@@ -133,6 +120,5 @@ describe("loadSendEmailStyles (ADR 0096)", () => {
     expect((await load(definitionWith())).size).toBe(0);
     expect(mockGetUsable).not.toHaveBeenCalled();
     expect(mockGetBranding).not.toHaveBeenCalled();
-    expect(prisma.brandKit.findMany).not.toHaveBeenCalled();
   });
 });

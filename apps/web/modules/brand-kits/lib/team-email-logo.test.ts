@@ -17,6 +17,7 @@ const styling: TWorkspaceStyling = { allowStyleOverwrite: true, brandColor: { li
 
 const kit = (overrides: Partial<TBrandKitEmailSource> = {}): TBrandKitEmailSource => ({
   id: "kit1",
+  name: "Acme",
   styling,
   logo: { url: "/storage/ws1/public/kit-logo--fid--a.png" },
   email: {

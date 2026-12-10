@@ -15,18 +15,21 @@ import type { TEmailStyleKit } from "./resolve-email-style";
  */
 export type TBrandKitEmailSource = TEmailStyleKit & {
   id: string;
+  /** Kept with what a Send email step sent, so run detail names the kit as it was then (ENG-7915). */
+  name: string;
   styling: TWorkspaceStyling;
   logo: TLogo | null;
   email: TBrandKitEmail;
 };
 
 /** Prisma select for a kit's email source. */
-export const brandKitEmailSourceSelect = { id: true, styling: true, logo: true, email: true } as const;
+export const brandKitEmailSourceSelect = { id: true, name: true, styling: true, logo: true, email: true } as const;
 
 type TEmailSourceRow = BrandKitGetPayload<{ select: typeof brandKitEmailSourceSelect }>;
 
 export const toBrandKitEmailSource = (row: TEmailSourceRow): TBrandKitEmailSource => ({
   id: row.id,
+  name: row.name,
   styling: sanitizeThemeStyling(row.styling),
   logo: row.logo ?? null,
   email: toBrandKitEmail(row.email),

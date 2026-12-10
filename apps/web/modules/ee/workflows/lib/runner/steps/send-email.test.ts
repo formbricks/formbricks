@@ -131,17 +131,6 @@ describe("send_email in its brand kit (ADR 0096)", () => {
 
     expect(outcome).toMatchObject({ status: "succeeded", output: { brandKit: stepBrandKit } });
   });
-
-  test("a kit whose name could not be read keeps no kit, and the email still goes out", async () => {
-    const outcome = await run(
-      node(),
-      webhookContext({ email: "lena@example.com" }),
-      environment({ emailStyles: new Map([["email", { style: stepStyle, brandKit: null }]]) })
-    );
-
-    expect(outcome.status).toBe("succeeded");
-    expect(outcome.output).not.toHaveProperty("brandKit");
-  });
 });
 
 describe("send_email to an address from the payload (ENG-7180)", () => {

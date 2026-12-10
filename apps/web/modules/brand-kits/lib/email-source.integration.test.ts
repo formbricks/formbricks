@@ -28,6 +28,7 @@ describe("brand kit email sources", () => {
     await prisma.brandKit.update({
       where: { id: kitId },
       data: {
+        name: "AEG",
         styling: { allowStyleOverwrite: true, brandColor: { light: "#cc0000" } },
         logo: { url: "https://cdn.example.com/aeg.png" },
         email: { logo: { type: "none" }, canvasText: "#111111", brand: "not a color" },
@@ -41,6 +42,7 @@ describe("brand kit email sources", () => {
 
     const expected = {
       id: kitId,
+      name: "AEG",
       styling: { allowStyleOverwrite: true, brandColor: { light: "#cc0000" } },
       logo: { url: "https://cdn.example.com/aeg.png" },
       email: {
