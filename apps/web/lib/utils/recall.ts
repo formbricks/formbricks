@@ -27,6 +27,14 @@ export interface fallbacks {
  */
 const RECALL_ID_SOURCE = String.raw`(?:payload|steps|response|schedule)(?:\.[A-Za-z0-9_-]+)+|[A-Za-z0-9_-]+`;
 
+/**
+ * The source of a complete `#recall:<id>/fallback:<x>#` token, the one shape every complete-token match
+ * in this file uses. By default any id; pass an escaped id to match one. Captures the id (group 1) and
+ * the fallback (group 2), or nothing with `capture: false`, for `split`.
+ */
+const recallTokenSource = ({ id = RECALL_ID_SOURCE, capture = true } = {}): string =>
+  capture ? `#recall:(${id})/fallback:([^#]*)#` : `#recall:(?:${id})/fallback:[^#]*#`;
+
 // Extracts the ID of recall question from a string containing the "recall" pattern.
 export const extractId = (text: string): string | null => {
   const pattern = new RegExp(`#recall:(${RECALL_ID_SOURCE})`);
@@ -61,7 +69,7 @@ export const extractIds = (text: string): string[] => {
  * the rendered text and re-entered its own effect without bound.
  */
 export const extractCompleteRecallIds = (text: string): string[] => {
-  const pattern = new RegExp(`#recall:(${RECALL_ID_SOURCE})/fallback:[^#]*#`, "g");
+  const pattern = new RegExp(recallTokenSource(), "g");
   return Array.from(text.matchAll(pattern), (match) => match[1]);
 };
 
@@ -70,8 +78,7 @@ export const extractCompleteRecallIds = (text: string): string[] => {
  * included, with no capture groups so `split` returns only the text between tokens. Fresh because a
  * global regex carries `lastIndex` between calls.
  */
-export const createRecallTokenPattern = (): RegExp =>
-  new RegExp(`#recall:(?:${RECALL_ID_SOURCE})/fallback:[^#]*#`, "g");
+export const createRecallTokenPattern = (): RegExp => new RegExp(recallTokenSource({ capture: false }), "g");
 
 /**
  * Replaces each complete recall token in `text` with what `replacer` returns for it, in one
@@ -85,7 +92,7 @@ export const replaceRecallTokens = (
   replacer: (id: string, token: string) => string
 ): string => {
   if (!text.includes("#recall:")) return text;
-  const pattern = new RegExp(`#recall:(${RECALL_ID_SOURCE})/fallback:[^#]*#`, "g");
+  const pattern = new RegExp(recallTokenSource(), "g");
   return text.replace(pattern, (token, id: string) => replacer(id, token));
 };
 
@@ -107,15 +114,14 @@ export const extractFallbackValue = (text: string): string => {
 
 // Extracts the complete recall information (ID and fallback) from a headline string.
 export const extractRecallInfo = (headline: string, id?: string): string | null => {
-  const idPattern = id ? escapeRegExp(id) : RECALL_ID_SOURCE;
-  const pattern = new RegExp(String.raw`#recall:(${idPattern})\/fallback:([^#]*)#`);
+  const pattern = new RegExp(recallTokenSource(id ? { id: escapeRegExp(id) } : {}));
   const match = headline.match(pattern);
   return match ? match[0] : null;
 };
 
 // Finds the recall information by a specific recall question ID within a text.
 export const findRecallInfoById = (text: string, id: string): string | null => {
-  const pattern = new RegExp(String.raw`#recall:${escapeRegExp(id)}\/fallback:([^#]*)#`, "g");
+  const pattern = new RegExp(recallTokenSource({ id: escapeRegExp(id) }), "g");
   const match = text.match(pattern);
   return match ? match[0] : null;
 };
@@ -296,7 +302,7 @@ export const getRecallItems = (text: string, survey: TSurvey, languageCode: stri
 // Constructs a fallbacks object from a text containing multiple recall and fallback patterns.
 export const getFallbackValues = (text: string): fallbacks => {
   if (!text.includes("#recall:")) return {};
-  const pattern = new RegExp(`#recall:(${RECALL_ID_SOURCE})/fallback:([^#]*)#`, "g");
+  const pattern = new RegExp(recallTokenSource(), "g");
   let match;
   const fallbacks: fallbacks = {};
 

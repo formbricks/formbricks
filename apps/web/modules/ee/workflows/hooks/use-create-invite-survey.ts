@@ -25,7 +25,7 @@ export const selectInviteSurvey = (
       return typeof id === "string" && id ? [id] : [];
     }),
   },
-  questionLabels: collectElementLabels(data.blocks, getRawSurveyDefaultLanguage(data)),
+  questionLabels: Object.fromEntries(collectElementLabels(data.blocks, getRawSurveyDefaultLanguage(data))),
 });
 
 /**

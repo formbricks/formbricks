@@ -48,7 +48,7 @@ const pickDefaultLanguageString = (value: unknown, defaultLanguage: string): str
  * Built from the v3 payload rather than reusing `recallToHeadline`, which expects the canonical
  * `TSurvey` i18n shape (`headline.default`) and not the language-keyed map v3 serializes.
  */
-type RecallLabels = Record<string, string>;
+type RecallLabels = Map<string, string>;
 
 /** `GET /api/v3/surveys/{id}` as the editor reads it: untyped below the fields each hook checks. */
 export interface TRawWorkflowSurvey {
@@ -89,42 +89,43 @@ export const rawElementsFromBlocks = (blocks: unknown): unknown[] =>
   });
 
 export const collectElementLabels = (blocks: unknown, defaultLanguage: string): RecallLabels => {
-  const labels: RecallLabels = {};
+  const labels: RecallLabels = new Map();
   for (const element of rawElementsFromBlocks(blocks)) {
     const { id, headline } = (element ?? {}) as { id?: unknown; headline?: unknown };
     if (typeof id !== "string" || !id) continue;
     const headlineText = pickDefaultLanguageString(headline, defaultLanguage);
-    if (headlineText) labels[id] = getTextContent(headlineText);
+    if (headlineText) labels.set(id, getTextContent(headlineText));
   }
   return labels;
 };
 
 const collectVariableLabels = (variables: unknown): RecallLabels => {
-  const labels: RecallLabels = {};
+  const labels: RecallLabels = new Map();
   for (const variable of Array.isArray(variables) ? variables : []) {
     const { id, name } = (variable ?? {}) as { id?: unknown; name?: unknown };
-    if (typeof id === "string" && id && typeof name === "string") labels[id] = name;
+    if (typeof id === "string" && id && typeof name === "string") labels.set(id, name);
   }
   return labels;
 };
 
 /** A hidden field recalls as its own id. */
 const collectHiddenFieldLabels = (hiddenFields: unknown): RecallLabels => {
-  const labels: RecallLabels = {};
+  const labels: RecallLabels = new Map();
   const fieldIds = (hiddenFields as { fieldIds?: unknown } | null | undefined)?.fieldIds;
   for (const fieldId of Array.isArray(fieldIds) ? fieldIds : []) {
-    if (typeof fieldId === "string" && fieldId) labels[fieldId] = fieldId;
+    if (typeof fieldId === "string" && fieldId) labels.set(fieldId, fieldId);
   }
   return labels;
 };
 
-const buildRecallLabels = (data: TRawWorkflowSurvey, defaultLanguage: string): RecallLabels => ({
-  // Later spreads win, so the order spells out `getRecallItemLabel`'s precedence: a hidden field
-  // beats an element, and an element beats a variable.
-  ...collectVariableLabels(data.variables),
-  ...collectElementLabels(data.blocks, defaultLanguage),
-  ...collectHiddenFieldLabels(data.hiddenFields),
-});
+const buildRecallLabels = (data: TRawWorkflowSurvey, defaultLanguage: string): RecallLabels =>
+  new Map([
+    // Later entries win, so the order spells out `getRecallItemLabel`'s precedence: a hidden field
+    // beats an element, and an element beats a variable.
+    ...collectVariableLabels(data.variables),
+    ...collectElementLabels(data.blocks, defaultLanguage),
+    ...collectHiddenFieldLabels(data.hiddenFields),
+  ]);
 
 /**
  * Resolves `#recall:<id>/fallback:<text>#` tokens to the label the survey editor shows, prefixed
@@ -133,8 +134,7 @@ const buildRecallLabels = (data: TRawWorkflowSurvey, defaultLanguage: string): R
  */
 const resolveRecall = (text: string, recallLabels: RecallLabels): string =>
   replaceRecallTokens(text, (recallItemId, token) => {
-    // Own keys only: an id such as `constructor` would otherwise read a prototype member.
-    const label = Object.hasOwn(recallLabels, recallItemId) ? recallLabels[recallItemId] : undefined;
+    const label = recallLabels.get(recallItemId);
     if (label === undefined) return extractFallbackValue(token).replaceAll("nbsp", " ");
     // A recalled headline can itself recall. The editor blanks the inner token instead of resolving
     // it recursively.
