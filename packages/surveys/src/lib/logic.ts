@@ -467,6 +467,7 @@ const applyCalculationOperator = (
     case "concat":
       return String(currentValue) + String(operandValue);
   }
+  return undefined;
 };
 
 const performCalculation = (

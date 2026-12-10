@@ -227,7 +227,7 @@ function Signature({
 
   React.useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas) return undefined;
     const pad = createSignaturePad({
       canvas,
       // The canvas carries the input text colour in CSS; the ink is read from it on every paint.
@@ -257,7 +257,7 @@ function Signature({
 
   // The font is requested the first time the Type tab is open, and the preview is repainted once it is in.
   React.useEffect(() => {
-    if (mode !== "type" || !typedFontUrl) return;
+    if (mode !== "type" || !typedFontUrl) return undefined;
     let cancelled = false;
     void loadSignatureFont(typedFontUrl).then(() => {
       if (!cancelled) padRef.current?.redraw();

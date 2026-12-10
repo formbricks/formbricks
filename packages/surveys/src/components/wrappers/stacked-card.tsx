@@ -54,6 +54,7 @@ export const StackedCard = ({
           top: 0,
         };
       }
+    return undefined;
   };
 
   const getDummyCardContent = () => {
