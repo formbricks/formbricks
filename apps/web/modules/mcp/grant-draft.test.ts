@@ -18,6 +18,7 @@ const NOTHING_PICKED: TMcpGrantAccessDraft = {
 describe("getMcpGrantDraftState on the consent screen (no saved grant)", () => {
   test("allows a grant that gives something, with the access it saves", () => {
     expect(getMcpGrantDraftState({ permissions: { surveys: "read" }, access: ONE_WORKSPACE }, null)).toEqual({
+      grantPermissions: { surveys: "read" },
       isEmpty: false,
       accessSelection: { access: "workspaces", workspaceIds: ["ws_1"] },
       canSubmit: true,
@@ -102,5 +103,30 @@ describe("getMcpGrantDraftState on Edit (against the saved grant)", () => {
     expect(
       getMcpGrantDraftState({ permissions: saved.permissions, access: NOTHING_PICKED }, saved).canSubmit
     ).toBe(false);
+  });
+});
+
+// ADR 0042: a grant that selects workspaces never holds Contact directories.
+describe("getMcpGrantDraftState for Contact directories", () => {
+  test("a workspaces grant saves without Contact directories", () => {
+    expect(
+      getMcpGrantDraftState(
+        { permissions: { contactDirectories: "read", surveys: "read" }, access: ONE_WORKSPACE },
+        null
+      ).grantPermissions
+    ).toEqual({ surveys: "read" });
+  });
+
+  test("a workspaces grant that would give only Contact directories gives nothing, so it can't be submitted", () => {
+    expect(
+      getMcpGrantDraftState({ permissions: { contactDirectories: "read" }, access: ONE_WORKSPACE }, null)
+    ).toMatchObject({ isEmpty: true, canSubmit: false });
+  });
+
+  test("an All access grant keeps Contact directories", () => {
+    expect(
+      getMcpGrantDraftState({ permissions: { contactDirectories: "read" }, access: ALL }, null)
+        .grantPermissions
+    ).toEqual({ contactDirectories: "read" });
   });
 });

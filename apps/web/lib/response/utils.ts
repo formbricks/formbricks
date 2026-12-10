@@ -23,6 +23,7 @@ import {
   TSurveyMetaFieldFilter,
 } from "@formbricks/types/responses";
 import { formatFieldNameToTitleCase } from "@formbricks/types/safe-identifier";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { earlierTextsIn } from "@formbricks/types/surveys/earlier-labels";
 import {
   TSurveyElement,
@@ -60,15 +61,15 @@ export const extractChoiceIdsFromResponse = (
   language: string = "default"
 ): string[] => {
   if (
-    element.type !== "multipleChoiceMulti" &&
-    element.type !== "multipleChoiceSingle" &&
-    element.type !== "ranking" &&
-    element.type !== "pictureSelection"
+    element.type !== TSurveyElementTypeEnum.MultipleChoiceMulti &&
+    element.type !== TSurveyElementTypeEnum.MultipleChoiceSingle &&
+    element.type !== TSurveyElementTypeEnum.Ranking &&
+    element.type !== TSurveyElementTypeEnum.PictureSelection
   ) {
     return [];
   }
 
-  const isPictureSelection = element.type === "pictureSelection";
+  const isPictureSelection = element.type === TSurveyElementTypeEnum.PictureSelection;
 
   if (!responseValue) {
     return [];
@@ -113,7 +114,7 @@ export const getChoiceIdByValue = (
   element: TSurveyMultipleChoiceElement | TSurveyRankingElement | TSurveyPictureSelectionElement,
   language: string = "default"
 ) => {
-  if (element.type === "pictureSelection") {
+  if (element.type === TSurveyElementTypeEnum.PictureSelection) {
     return element.choices.find((choice) => choice.imageUrl === value)?.id ?? "other";
   }
 
@@ -332,14 +333,14 @@ const exportElementHeadlines = (survey: TSurvey): string[][] => {
 
   return modifiedElements.map((element, idx) => {
     const headline = getTextContent(getLocalizedValue(element.headline, "default")) ?? element.id;
-    if (element.type === "matrix") {
+    if (element.type === TSurveyElementTypeEnum.Matrix) {
       return element.rows.map((row) => {
         return `${idx + 1}. ${headline} - ${getTextContent(getLocalizedValue(row.label, "default"))}`;
       });
     } else if (
-      element.type === "multipleChoiceMulti" ||
-      element.type === "multipleChoiceSingle" ||
-      element.type === "ranking"
+      element.type === TSurveyElementTypeEnum.MultipleChoiceMulti ||
+      element.type === TSurveyElementTypeEnum.MultipleChoiceSingle ||
+      element.type === TSurveyElementTypeEnum.Ranking
     ) {
       return [`${idx + 1}. ${headline}`, `${idx + 1}. ${headline} - Option ID`];
     } else {
@@ -479,7 +480,7 @@ export const getResponsesJson = (
       const element = elements[elementIndex];
       const answer = response.data[element.id];
 
-      if (element.type === "matrix") {
+      if (element.type === TSurveyElementTypeEnum.Matrix) {
         // For matrix elements, we need to handle each row separately. The answer is keyed by the row
         // label in the respondent's language (as the summary reads it); the default-language label is
         // the fallback, which is what answers given in the default language are stored under.
@@ -495,9 +496,9 @@ export const getResponsesJson = (
           }
         });
       } else if (
-        element.type === "multipleChoiceMulti" ||
-        element.type === "multipleChoiceSingle" ||
-        element.type === "ranking"
+        element.type === TSurveyElementTypeEnum.MultipleChoiceMulti ||
+        element.type === TSurveyElementTypeEnum.MultipleChoiceSingle ||
+        element.type === TSurveyElementTypeEnum.Ranking
       ) {
         // Set the main response value
         jsonData[idx][elementHeadline[0]] = processResponseData(answer);

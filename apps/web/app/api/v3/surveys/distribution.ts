@@ -1,6 +1,7 @@
 import { dropUnfinishedShowConditions } from "@formbricks/types/show-conditions";
 import type { TSurvey } from "@formbricks/types/surveys/types";
-import type { TV3SurveyDistribution, TV3SurveyTargeting } from "./schemas";
+import { isOwnPrivateSegment } from "@/lib/survey/segment-ownership";
+import type { TV3SurveyDistribution, TV3SurveyTargeting, TV3SurveyTargetingFilters } from "./schemas";
 
 const responseLimitOrNull = (value: number | null): number | null =>
   typeof value === "number" && value >= 1 ? value : null;
@@ -37,9 +38,25 @@ export function surveyToV3Distribution(survey: TSurvey): TV3SurveyDistribution {
   };
 }
 
-/** Build the public `targeting` block from a stored survey's segment (empty filters = "show everyone"). */
+/**
+ * Build the public `targeting` block from a stored survey's segment: the survey's own filters (empty =
+ * "show everyone"), or, for a survey targeted with a saved segment, which segment (ENG-7746). A segment
+ * the survey doesn't own alone is never presented as its filters: a PATCH that changes them is refused,
+ * since writing them would retarget every other survey on it (ENG-7269).
+ */
 export function surveyToV3Targeting(survey: TSurvey): TV3SurveyTargeting {
+  if (survey.segment && !isOwnPrivateSegment(survey, survey.segment.id)) {
+    return { segmentId: survey.segment.id };
+  }
   return { filters: survey.segment?.filters ?? [] };
+}
+
+/**
+ * The filters a stored survey is targeted with, whichever segment holds them: what a Formbricks file
+ * carries, since a saved segment's id means nothing in another workspace.
+ */
+export function surveyToV3TargetingFilters(survey: TSurvey): TV3SurveyTargetingFilters {
+  return survey.segment?.filters ?? [];
 }
 
 /**

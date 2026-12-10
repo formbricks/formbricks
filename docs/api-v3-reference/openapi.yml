@@ -24,6 +24,8 @@ info:
 
     **Member attributes**: an organization's Member attribute keys (**GET**, **POST /api/v3/organizations/{organizationId}/member-attribute-keys**; **GET**, **PATCH**, **DELETE /api/v3/organizations/{organizationId}/member-attribute-keys/{keyId}**) and members' values for them (**GET /api/v3/organizations/{organizationId}/member-attributes**, **PUT /api/v3/organizations/{organizationId}/member-attributes/bulk**), which Dashboard Viewer access matches on. Owners and Managers, or an API key with Access Control read or write; they need Access Control and Dashboards.
 
+    **Workspaces and contact directories**: **GET /api/v3/workspaces** lists the workspaces the caller can access, each with `contactDirectoryId`, the contact directory it uses (or `null`). A contact directory holds the contacts, attribute keys and segments that every workspace linked to it shares, read under **/api/v3/contact-directories/{contactDirectoryId}/contacts**, **…/contacts/attribute-values**, **…/contact-attribute-keys** and **…/segments**. Contacts are created with **POST …/contacts**, created or updated up to 250 at a time with **PUT …/contacts/bulk**, and read, changed and deleted with **GET**, **PATCH** and **DELETE …/contacts/{contactId}**. Segments are created with **POST …/segments**, and read, changed and deleted with **GET**, **PATCH** and **DELETE …/segments/{segmentId}**, under the app's rules (advanced targeting, and write on every survey a changed segment targets in the linked workspaces you can write). Those follow workspace permissions, as in the app: read (or write) on any workspace linked to the directory reaches them; a directory with no linked workspace has none reachable. The directories themselves (**GET**, **POST /api/v3/contact-directories**; **GET**, **PATCH /api/v3/contact-directories/{contactDirectoryId}**; **POST …/archive** and **POST …/restore**, which return the full directory; **PUT** and **DELETE …/workspaces/{workspaceId}**, which link and unlink a workspace; **GET …/targeted-surveys**, the surveys an unlink would cut off) need the organization-level Contact directories permission: Owners and Managers, or an API key with Contact directories read (to read) or write (to change them); a directory created with workspaces, and a workspace linked or unlinked, also need manage on each workspace. Linking into a directory that has workspaces also needs write on one of them; into one with no workspaces that still holds contacts, custom attribute keys or shared segments, access covering the whole organization (for an API key, write on every workspace of the organization). A completely empty directory needs neither. There is no delete. That permission never reaches contacts, and workspace permissions never reach the directories. They need Contacts on the organization's plan.
+
     **Dashboard access**: a Feedback Dataset's Dashboard Viewer access (**GET**, **PUT /api/v3/feedback-datasets/{datasetId}/dashboard-viewer-access**) and a team's dashboard limits (**GET**, **PUT /api/v3/teams/{teamId}/dashboard-limits**). Same access and plan as Member attributes.
 
     **Charts and dashboards**: charts on a Feedback Dataset (**GET**, **POST /api/v3/charts**; **GET**, **PATCH**, **DELETE /api/v3/charts/{chartId}**; **POST /api/v3/charts/{chartId}/duplicate**), their numbers (**GET /api/v3/charts/{chartId}/data**, **POST /api/v3/charts/preview**), the field catalog (**GET /api/v3/charts/fields**, **GET /api/v3/charts/fields/{field}/values**), and dashboards (**GET**, **POST /api/v3/dashboards**; **GET**, **PATCH**, **PUT**, **DELETE /api/v3/dashboards/{dashboardId}**; **POST /api/v3/dashboards/{dashboardId}/duplicate**; its pages (**POST /api/v3/dashboards/{dashboardId}/pages**; **PATCH**, **DELETE /api/v3/dashboards/{dashboardId}/pages/{pageId}**); **POST /api/v3/dashboards/{dashboardId}/widgets**; **GET**, **PATCH**, **DELETE /api/v3/dashboards/{dashboardId}/widgets/{widgetId}**; a widget's numbers through its dashboard, **GET /api/v3/dashboards/{dashboardId}/charts/{chartId}/data**; a dashboard filter's values, **GET /api/v3/dashboards/{dashboardId}/filters/{filterId}/values**; the embedded-data fields its filters can use, **GET /api/v3/dashboards/{dashboardId}/filter-fields**).
@@ -67,7 +69,7 @@ info:
     **Spec location:** source of truth is the multi-file tree at `docs/api-v3-reference/src/` (root `openapi.yml` plus one file per path and component); `docs/api-v3-reference/openapi.yml` is the generated single-file bundle (alongside v2 at `docs/api-v2-reference/openapi.yml`).
 
     **workspaceId**
-    `workspaceId` is the canonical container identifier for this API. It is a **required query parameter on collection read endpoints** (`GET /api/v3/surveys`, `GET /api/v3/action-classes`, `GET /api/v3/contact-attribute-keys`, `GET /api/v3/contacts`, `GET /api/v3/segments`) because those operate within a workspace. **`POST /api/v3/surveys` instead requires `workspaceId` in the request body**, not as a query parameter. Single-resource endpoints (`GET`/`PATCH`/`DELETE /api/v3/surveys/{surveyId}`) locate the resource by its globally-unique id and resolve the workspace from it, so they do **not** accept a `workspaceId` query parameter — sending one returns **400** with an `invalid_params` entry naming the key itself (`name: "workspaceId"`, `reason: "Unsupported field 'workspaceId'"`), rather than one naming the body.
+    `workspaceId` is the canonical container identifier for this API. It is a **required query parameter on collection read endpoints** (`GET /api/v3/surveys`, `GET /api/v3/action-classes`) because those operate within a workspace. A contact directory's contents (contacts, attribute keys and values, segments) are addressed by the directory instead, under `/api/v3/contact-directories/{contactDirectoryId}/…`, and take no `workspaceId`. **`POST /api/v3/surveys` instead requires `workspaceId` in the request body**, not as a query parameter. Single-resource endpoints (`GET`/`PATCH`/`DELETE /api/v3/surveys/{surveyId}`) locate the resource by its globally-unique id and resolve the workspace from it, so they do **not** accept a `workspaceId` query parameter — sending one returns **400** with an `invalid_params` entry naming the key itself (`name: "workspaceId"`, `reason: "Unsupported field 'workspaceId'"`), rather than one naming the body.
 
     **Auth**
     Authenticate with **`x-api-key`** or a Bearer token. Operations also accept the Formbricks app's own sign-in session, which is how the app calls them; it is not supported for scripts or integrations. When an API key is present, V3 checks it first. Unauthenticated callers get **401** before query validation.
@@ -1292,6 +1294,16 @@ paths:
                 summary: Rename a survey
                 value:
                   name: Updated Product Feedback
+              targetSavedSegment:
+                summary: Target an app survey at a saved segment
+                value:
+                  targeting:
+                    segmentId: clsgshared0000000000000001
+              detachToOwnFilters:
+                summary: Give an app survey its own filters, leaving the saved segment it was targeted with
+                value:
+                  targeting:
+                    filters: []
               replaceMetadata:
                 summary: Replace metadata
                 value:
@@ -1362,7 +1374,7 @@ paths:
         '401':
           $ref: '#/components/responses/V3Unauthorized'
         '403':
-          description: 'Forbidden — no write access, missing external URL permission, missing Contacts entitlement for app-survey targeting, or survey does not exist (404 not used; avoids existence leak). Adding or editing `customCss` on an organization without the Scale plan (Formbricks Cloud) is refused with `code: custom_css_plan_required`; clearing it, or a patch that leaves it unchanged, is not. A new `brandKitId` not available in the survey''s workspace is a 403.'
+          description: 'Forbidden — no write access, missing external URL permission, missing Contacts entitlement for app-survey targeting, targeting (filters or a saved segment) in a workspace with no contact directory, or survey does not exist (404 not used; avoids existence leak). Adding or editing `customCss` on an organization without the Scale plan (Formbricks Cloud) is refused with `code: custom_css_plan_required`; clearing it, or a patch that leaves it unchanged, is not. A new `brandKitId` not available in the survey''s workspace is a 403.'
           content:
             application/problem+json:
               schema:
@@ -1370,7 +1382,7 @@ paths:
         '404':
           $ref: '#/components/responses/V3BrandKitNotFound'
         '409':
-          description: Conflict — a round-tripped `updatedAt` did not match the stored survey, so it changed since your read. Nothing was written. `details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`, so a client can re-read and retry without guessing. Also returned, without `details`, when the patch changes `targeting.filters` and the survey's targeting changed since this request read it, or when it sends back the survey's `brandKitId` and another save moved the survey to another kit since this request read it; re-read and retry.
+          description: Conflict — a round-tripped `updatedAt` did not match the stored survey, so it changed since your read. Nothing was written. `details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`, so a client can re-read and retry without guessing. Also returned, without `details`, when the patch changes `targeting` (its filters, or the saved segment it names) and the survey's targeting changed since this request read it, or when it sends back the survey's `brandKitId` and another save moved the survey to another kit since this request read it; re-read and retry.
           content:
             application/problem+json:
               schema:
@@ -1388,7 +1400,7 @@ paths:
           description: |-
             Unprocessable Content — the request cannot be processed against stored state. Five cases:
             1. The target survey is archived (soft-deleted) and therefore read-only; restore it before editing. The `invalid_params` entry reports `name: archivedAt` with the reason `This survey is archived. Restore it before editing.`
-            2. The patched document passed schema validation but failed a cross-reference check that requires stored state to detect: an undeclared locale key used in content, a duplicate stable id, an immutable element-id change on a published survey, a change to a question code, answer code, question type or option text of a published survey, or the deletion of an option that existed at launch (`immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text`, `immutable_option_deletion`; reverting the survey to `draft` lifts the lock), a change to the order of a date question once the survey has responses (`immutable_date_format`), a dangling logic/jump reference, an invalid media URL, a `distribution.triggers[].actionClassId` referencing an action class that does not exist in the workspace (discover valid ids via `GET /api/v3/action-classes`), or a `targeting.filters` entry that cannot resolve in the workspace — an unknown contact-attribute key or segment, an unsupported person identifier, or an unknown device value. A survey targeted with a shared segment is refused at `name: targeting.filters` when the patch changes its filters: a shared segment is the targeting of every survey that uses it, so only the app edits it. A patch may not add a filter that nests another survey's own (private) targeting segment, and a survey whose own segment another segment nests can't change its filters. An app survey set to any status but `draft` needs a trigger of its own or a non-archived creative that opens it; with neither it is refused at `name: triggers`. The `invalid_params` array pinpoints each issue (e.g. `code: invalid_reference` with the offending `identifier`). A patch that newly *introduces* a forward reference — a recall of an answer not yet given, a logic condition reading a later block, or a `requireAnswer` target that is not in a later block — is refused with `code: misordered_reference`; a survey that already contains one stays patchable, only newly created violations are rejected. A patch that newly *introduces* a loop in the conditional logic — jumps, fallbacks and next blocks leading back on themselves, so a respondent could never reach an ending — is refused the same way, reported at the `logic` of each block a new looping step leaves ("Cyclic logic detected in block N"). A survey that already loops stays patchable, and blocks that only lead into a loop are fine.
+            2. The patched document passed schema validation but failed a cross-reference check that requires stored state to detect: an undeclared locale key used in content, a duplicate stable id, an immutable element-id change on a published survey, a change to a question code, answer code, question type or option text of a published survey, or the deletion of an option that existed at launch (`immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text`, `immutable_option_deletion`; reverting the survey to `draft` lifts the lock), a change to the order of a date question once the survey has responses (`immutable_date_format`), a dangling logic/jump reference, an invalid media URL, a `distribution.triggers[].actionClassId` referencing an action class that does not exist in the workspace (discover valid ids via `GET /api/v3/action-classes`), or a `targeting.filters` entry that cannot resolve in the workspace — an unknown contact-attribute key or segment, an unsupported person identifier, or an unknown device value. A survey targeted with a saved segment that is sent `targeting.filters` leaves that segment for a private segment of its own holding those filters; the saved segment is never changed, so this is refused at `name: targeting.filters` only when the survey's own private segment is used by another survey or nested in another segment. A patch may not add a filter that nests another survey's own (private) targeting segment, and a survey whose own segment another segment nests can't change its filters. `targeting` with both `filters` and `segmentId` is refused at `name: targeting`. A `targeting.segmentId` that names no saved segment of the survey's contact directory (another directory's, or one that doesn't exist), a private segment (another survey's own targeting), or a segment whose filters read a survey you can't see is refused with `code: invalid_reference` at `name: targeting.segmentId`. An app survey set to any status but `draft` needs a trigger of its own or a non-archived creative that opens it; with neither it is refused at `name: triggers`. The `invalid_params` array pinpoints each issue (e.g. `code: invalid_reference` with the offending `identifier`). A patch that newly *introduces* a forward reference — a recall of an answer not yet given, a logic condition reading a later block, or a `requireAnswer` target that is not in a later block — is refused with `code: misordered_reference`; a survey that already contains one stays patchable, only newly created violations are rejected. A patch that newly *introduces* a loop in the conditional logic — jumps, fallbacks and next blocks leading back on themselves, so a respondent could never reach an ending — is refused the same way, reported at the `logic` of each block a new looping step leaves ("Cyclic logic detected in block N"). A survey that already loops stays patchable, and blocks that only lead into a loop are fine.
 
             3. A server-owned field was echoed back with a different value — `code: read_only_field`, with the submitted value in `identifier`. Sending the value `GET` returned is always a no-op.
 
@@ -8198,482 +8210,6 @@ paths:
         - sessionAuth: []
         - apiKeyAuth: []
         - bearerAuth: []
-  /api/v3/contact-attribute-keys:
-    get:
-      operationId: listContactAttributeKeysV3
-      summary: List contact attribute keys
-      description: |
-        Returns the contact attribute keys for a workspace. Use the returned `key` values as
-        `targeting.filters[].root.contactAttributeKey` when targeting app surveys; `dataType` hints which
-        operators apply. Requires the Contacts entitlement (**403** without it). `x-api-key` or a Bearer token.
-
-        Optional `search`, `filter[dataType][in]`, `filter[type][in]`, `sortBy` and `includeTotalCount`
-        narrow, order and count the list on the server. Without them the endpoint behaves as before:
-        ordered by `id`, `meta.totalCount` is `null`. The cursor is bound to `sortBy` and the
-        search/filter set; changing any of them while paging → **400** naming `cursor`. Unknown query
-        parameters → **400**.
-      tags:
-        - V3 Contact Attribute Keys
-      parameters:
-        - in: query
-          name: workspaceId
-          required: true
-          schema:
-            type: string
-            format: cuid2
-          description: |
-            Workspace identifier. This is the canonical container ID for v3 APIs.
-        - in: query
-          name: limit
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 250
-            default: 50
-          description: Page size (max 250).
-        - in: query
-          name: cursor
-          schema:
-            type: string
-          description: |
-            Opaque cursor returned as `meta.nextCursor` from the previous page. Omit on the first request.
-        - in: query
-          name: includeTotalCount
-          schema:
-            type: boolean
-            default: false
-          description: |
-            When `true`, `meta.totalCount` is the number of keys matching the search and filters across all pages; otherwise it is `null`.
-        - in: query
-          name: search
-          schema:
-            type: string
-            maxLength: 512
-          description: Case-insensitive substring match over `key`, `name` and `description`.
-        - in: query
-          name: filter[dataType][in]
-          schema:
-            type: array
-            items:
-              type: string
-              enum:
-                - string
-                - number
-                - date
-          style: form
-          explode: true
-          description: |
-            Keep only keys with one of these data types. Repeat the parameter or send comma-separated values. Unknown values → **400**.
-        - in: query
-          name: filter[type][in]
-          schema:
-            type: array
-            items:
-              type: string
-              enum:
-                - default
-                - custom
-          style: form
-          explode: true
-          description: |
-            Keep only built-in (`default`) or workspace-defined (`custom`) keys. Repeat or comma-separate.
-        - in: query
-          name: sortBy
-          schema:
-            type: string
-            enum:
-              - createdAt
-              - -createdAt
-              - name
-              - updatedAt
-              - -updatedAt
-          description: |
-            Sort order. `name` sorts by the display name (falling back to `key`), case-insensitively. A leading `-` sorts newest first. Omit for the original order (by `id`).
-      responses:
-        '200':
-          description: Contact attribute keys retrieved successfully
-          headers:
-            X-Request-Id:
-              required: true
-              schema:
-                type: string
-              description: Request correlation ID
-            Cache-Control:
-              required: true
-              schema:
-                type: string
-                enum:
-                  - private, no-store
-              example: private, no-store
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - data
-                  - meta
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/ContactAttributeKeyResource'
-                  meta:
-                    $ref: '#/components/schemas/CountedListMeta'
-        '400':
-          $ref: '#/components/responses/V3BadRequest'
-        '401':
-          $ref: '#/components/responses/V3Unauthorized'
-        '403':
-          $ref: '#/components/responses/V3Forbidden'
-        '429':
-          $ref: '#/components/responses/V3TooManyRequests'
-        '500':
-          $ref: '#/components/responses/V3InternalServerError'
-      security:
-        - sessionAuth: []
-        - apiKeyAuth: []
-        - bearerAuth: []
-  /api/v3/contacts:
-    get:
-      operationId: listContactsV3
-      summary: List contacts
-      description: |
-        Returns a workspace's contacts, filtered, searched, sorted and counted on the server. Requires the
-        Contacts entitlement (**403** without it). `x-api-key` or a Bearer token.
-
-        **Attribute filters** use `filter[attribute.<key>][<operator>]=<value>`, where `<key>` is a
-        `ContactAttributeKeyResource.key` of the workspace (an unknown key → **400**). The operators depend
-        on the key's `dataType`; an operator the type does not support → **400**:
-
-        | dataType | operators |
-        | -------- | --------- |
-        | `string` | `in`, `eq`, `ne`, `contains`, `notContains`, `startsWith`, `endsWith`, `isSet`, `isNotSet` |
-        | `number` | `in`, `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `isSet`, `isNotSet` |
-        | `date`   | `gte`, `lte` (ISO 8601 date-time with offset, inclusive), `isSet`, `isNotSet` |
-
-        Text comparisons are case-insensitive. `in` matches any of its values: repeat the key once per
-        value (`filter[attribute.plan][in]=Pro&filter[attribute.plan][in]=Team`). String values are taken
-        verbatim — never split on commas, since a value can contain one; a `number` `in` also accepts
-        comma-separated values. `ne`, `contains`, `notContains`, `startsWith` and `endsWith` may
-        also be repeated, and then every value must hold (AND). Every other operator takes exactly one
-        value (repeating it → **400**).
-        `isSet` / `isNotSet` ignore their value (send `true`). A value is *set* when the attribute row
-        exists and carries a value (non-empty text, or a non-null number/date). `ne` and
-        `notContains` match only contacts whose value is set and differs — use `isNotSet` for contacts
-        without one. All filters combine with AND. At most 50 distinct filter parameters per request and
-        at most 100 values per `in`.
-
-        The cursor is bound to `sortBy` and to the search and filter set; changing any of them while
-        paging → **400** naming `cursor`. Unknown query parameters → **400**.
-      tags:
-        - V3 Contacts
-      parameters:
-        - in: query
-          name: workspaceId
-          required: true
-          schema:
-            type: string
-            format: cuid2
-          description: Workspace identifier.
-        - in: query
-          name: limit
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 250
-            default: 50
-          description: Page size (max 250).
-        - in: query
-          name: cursor
-          schema:
-            type: string
-          description: Opaque cursor returned as `meta.nextCursor` from the previous page.
-        - in: query
-          name: includeTotalCount
-          schema:
-            type: boolean
-            default: false
-          description: |
-            Whether to calculate `meta.totalCount`. Send `true` on the first page to get the count; when omitted or `false` the count query is skipped and `meta.totalCount` is `null`.
-        - in: query
-          name: search
-          schema:
-            type: string
-            maxLength: 512
-          description: |
-            Case-insensitive substring match over any attribute value of the contact, or its id.
-        - in: query
-          name: sortBy
-          schema:
-            type: string
-            enum:
-              - -createdAt
-              - createdAt
-            default: -createdAt
-          description: '`-createdAt` (newest first, default) or `createdAt` (oldest first).'
-        - in: query
-          name: filter[createdAt][gte]
-          schema:
-            type: string
-            format: date-time
-          description: Only contacts created at or after this instant (ISO 8601 with offset).
-        - in: query
-          name: filter[createdAt][lte]
-          schema:
-            type: string
-            format: date-time
-          description: Only contacts created at or before this instant (ISO 8601 with offset).
-      responses:
-        '200':
-          description: Contacts retrieved successfully
-          headers:
-            X-Request-Id:
-              required: true
-              schema:
-                type: string
-              description: Request correlation ID
-            Cache-Control:
-              required: true
-              schema:
-                type: string
-                enum:
-                  - private, no-store
-              example: private, no-store
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - data
-                  - meta
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/ContactResource'
-                  meta:
-                    $ref: '#/components/schemas/CountedListMeta'
-        '400':
-          $ref: '#/components/responses/V3BadRequest'
-        '401':
-          $ref: '#/components/responses/V3Unauthorized'
-        '403':
-          $ref: '#/components/responses/V3Forbidden'
-        '429':
-          $ref: '#/components/responses/V3TooManyRequests'
-        '500':
-          $ref: '#/components/responses/V3InternalServerError'
-      security:
-        - sessionAuth: []
-        - apiKeyAuth: []
-        - bearerAuth: []
-  /api/v3/contacts/attribute-values:
-    get:
-      operationId: listContactAttributeValuesV3
-      summary: List distinct values of a contact attribute
-      description: |
-        Returns the distinct, non-empty values one contact attribute takes in a workspace, in ascending
-        order and bounded by `limit` — for quick-filter value pickers. Not paginated: `meta.truncated` says
-        whether more values match than were returned, so a picker can ask the user to narrow the search. Number and date attributes return
-        their stored text `value`. Requires the Contacts entitlement (**403** without it). An unknown
-        `key` → **400**. `x-api-key` or a Bearer token.
-      tags:
-        - V3 Contacts
-      parameters:
-        - in: query
-          name: workspaceId
-          required: true
-          schema:
-            type: string
-            format: cuid2
-          description: Workspace identifier.
-        - in: query
-          name: key
-          required: true
-          schema:
-            type: string
-            minLength: 1
-            maxLength: 255
-          description: The attribute key (`ContactAttributeKeyResource.key`).
-        - in: query
-          name: filter[value][contains]
-          schema:
-            type: string
-            maxLength: 512
-          description: Case-insensitive substring match on the value.
-        - in: query
-          name: limit
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 50
-          description: Maximum number of values returned (max 100). Not paginated.
-      responses:
-        '200':
-          description: Values retrieved successfully
-          headers:
-            X-Request-Id:
-              required: true
-              schema:
-                type: string
-              description: Request correlation ID
-            Cache-Control:
-              required: true
-              schema:
-                type: string
-                enum:
-                  - private, no-store
-              example: private, no-store
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - data
-                  - meta
-                properties:
-                  meta:
-                    type: object
-                    required:
-                      - limit
-                      - truncated
-                    properties:
-                      limit:
-                        type: integer
-                        minimum: 1
-                        description: The limit actually applied.
-                      truncated:
-                        type: boolean
-                        description: True when more values match than `limit` returned.
-                    additionalProperties: false
-                  data:
-                    type: array
-                    items:
-                      type: object
-                      required:
-                        - value
-                      properties:
-                        value:
-                          type: string
-                      additionalProperties: false
-                additionalProperties: false
-        '400':
-          $ref: '#/components/responses/V3BadRequest'
-        '401':
-          $ref: '#/components/responses/V3Unauthorized'
-        '403':
-          $ref: '#/components/responses/V3Forbidden'
-        '429':
-          $ref: '#/components/responses/V3TooManyRequests'
-        '500':
-          $ref: '#/components/responses/V3InternalServerError'
-      security:
-        - sessionAuth: []
-        - apiKeyAuth: []
-        - bearerAuth: []
-  /api/v3/segments:
-    get:
-      operationId: listSegmentsV3
-      summary: List segments
-      description: |
-        Returns a workspace's segments, searched, sorted and counted on the server. Private segments
-        (survey-local targeting drafts) are never listed. A segment's survey references — including the
-        `surveyIds` of its survey-interaction filters — only name surveys the caller may see. The one exception:
-        filter `surveyIds` also keep ids of other workspaces' surveys on the same contact directory, since a
-        shared segment can target them. Requires the Contacts entitlement (**403** without it). The cursor is bound to
-        `sortBy` and `filter[title][contains]`; changing either while paging → **400** naming `cursor`. Unknown query
-        parameters → **400**. `x-api-key` or a Bearer token.
-      tags:
-        - V3 Segments
-      parameters:
-        - in: query
-          name: workspaceId
-          required: true
-          schema:
-            type: string
-            format: cuid2
-          description: Workspace identifier.
-        - in: query
-          name: limit
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 250
-            default: 50
-          description: Page size (max 250).
-        - in: query
-          name: cursor
-          schema:
-            type: string
-          description: Opaque cursor returned as `meta.nextCursor` from the previous page.
-        - in: query
-          name: includeTotalCount
-          schema:
-            type: boolean
-            default: false
-          description: |
-            Whether to calculate `meta.totalCount`. Send `true` on the first page to get the count; when omitted or `false` the count query is skipped and `meta.totalCount` is `null`.
-        - in: query
-          name: filter[title][contains]
-          schema:
-            type: string
-            maxLength: 512
-          description: Case-insensitive substring match on the segment title.
-        - in: query
-          name: sortBy
-          schema:
-            type: string
-            enum:
-              - -updatedAt
-              - -createdAt
-              - title
-            default: -updatedAt
-          description: '`-updatedAt` (default), `-createdAt` (both newest first) or `title` (A–Z).'
-      responses:
-        '200':
-          description: Segments retrieved successfully
-          headers:
-            X-Request-Id:
-              required: true
-              schema:
-                type: string
-              description: Request correlation ID
-            Cache-Control:
-              required: true
-              schema:
-                type: string
-                enum:
-                  - private, no-store
-              example: private, no-store
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - data
-                  - meta
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/SegmentResource'
-                  meta:
-                    $ref: '#/components/schemas/CountedListMeta'
-        '400':
-          $ref: '#/components/responses/V3BadRequest'
-        '401':
-          $ref: '#/components/responses/V3Unauthorized'
-        '403':
-          $ref: '#/components/responses/V3Forbidden'
-        '429':
-          $ref: '#/components/responses/V3TooManyRequests'
-        '500':
-          $ref: '#/components/responses/V3InternalServerError'
-      security:
-        - sessionAuth: []
-        - apiKeyAuth: []
-        - bearerAuth: []
   /api/v3/tags:
     get:
       operationId: listTagsV3
@@ -8910,6 +8446,88 @@ paths:
           $ref: '#/components/responses/V3InternalServerError'
       security:
         - sessionAuth: []
+  /api/v3/workspaces:
+    get:
+      operationId: listWorkspacesV3
+      summary: List workspaces
+      description: |
+        Returns every workspace the caller can access, ordered by name, each with the contact directory it uses (`contactDirectoryId`, `null` when it has none). For a session, the workspaces of every organization the user belongs to that they can read, plus those where they are a Dashboard Viewer; for an API key, the workspaces of its organization it holds a permission on. Takes only `limit` and `cursor`: any other query parameter answers **400**.
+
+        **Pagination** orders by name (case-insensitive), then id. The `cursor` is opaque and bound to the caller it was issued to; another caller's cursor, or a forged one, answers **400** naming `cursor`. `meta.nextCursor` being `null` is the only end-of-collection signal.
+      tags:
+        - V3 Workspaces
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 250
+            default: 50
+          description: Page size (max 250). Treat `meta.nextCursor` as the only end-of-collection signal.
+        - $ref: '#/components/parameters/CursorQuery'
+      responses:
+        '200':
+          description: Workspaces retrieved successfully
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WorkspaceListItem'
+                  meta:
+                    $ref: '#/components/schemas/WorkspaceListMeta'
+              examples:
+                workspaces:
+                  summary: Two workspaces sharing a contact directory, and one without
+                  value:
+                    data:
+                      - id: clws1234567890123456789012
+                        name: HCP portal
+                        organizationId: clorg123456789012345678901
+                        contactDirectoryId: clcd1234567890123456789012
+                      - id: clws3234567890123456789012
+                        name: Internal pulse
+                        organizationId: clorg123456789012345678901
+                        contactDirectoryId: null
+                      - id: clws2234567890123456789012
+                        name: Patient app
+                        organizationId: clorg123456789012345678901
+                        contactDirectoryId: clcd1234567890123456789012
+                    meta:
+                      limit: 50
+                      nextCursor: null
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
   /api/v3/workspaces/{workspaceId}:
     get:
       operationId: getWorkspaceV3
@@ -9554,6 +9172,2214 @@ paths:
           $ref: '#/components/responses/V3BrandKitNotFound'
         '409':
           $ref: '#/components/responses/V3BrandKitConflict'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/contact-directories:
+    get:
+      operationId: listContactDirectoriesV3
+      summary: List contact directories
+      description: |
+        Returns the organization's contact directories, archived ones included, oldest first, each with its linked workspaces and contact count. Never returns contacts. Needs the Contact directories permission (read): an Owner or Manager session, or an API key of `organizationId` with Contact directories read or write. An API key may only name its own organization. Workspace permissions alone answer **403**.
+
+        **Pagination is keyset** on `createdAt` and `id`. The `cursor` is opaque and bound to the organization it was issued for; changing it answers **400**. `meta.nextCursor` being `null` is the only end-of-collection signal.
+      tags:
+        - V3 Contact Directories
+      parameters:
+        - in: query
+          name: organizationId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Organization identifier. An API key only ever reaches its own organization.
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 250
+            default: 50
+          description: Page size (max 250). Treat `meta.nextCursor` as the only end-of-collection signal.
+        - $ref: '#/components/parameters/CursorQuery'
+      responses:
+        '200':
+          description: Contact directories retrieved successfully
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ContactDirectoryResource'
+                  meta:
+                    $ref: '#/components/schemas/ContactDirectoryListMeta'
+              examples:
+                page:
+                  summary: One shared directory and one archived directory
+                  value:
+                    data:
+                      - id: clcd1234567890123456789012
+                        organizationId: clorg123456789012345678901
+                        name: Northwind EU
+                        matchingKey: email
+                        isArchived: false
+                        workspaces:
+                          - id: clws1234567890123456789012
+                            name: HCP portal
+                          - id: clws2234567890123456789012
+                            name: Patient app
+                        contactCount: 18402
+                        createdAt: '2026-11-02T09:00:00.000Z'
+                        updatedAt: '2026-11-20T14:12:00.000Z'
+                      - id: clcd2234567890123456789012
+                        organizationId: clorg123456789012345678901
+                        name: Legacy CRM import
+                        matchingKey: userId
+                        isArchived: true
+                        workspaces: []
+                        contactCount: 312
+                        createdAt: '2026-11-03T10:00:00.000Z'
+                        updatedAt: '2026-11-28T08:30:00.000Z'
+                    meta:
+                      limit: 50
+                      nextCursor: null
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3ContactDirectoriesForbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    post:
+      operationId: createContactDirectoryV3
+      summary: Create a contact directory
+      description: |
+        Creates a contact directory in the organization (see `CreateContactDirectoryRequest`), with no contacts and the default attribute keys, and links the workspaces you name to it. Needs the Contact directories permission (write): an Owner or Manager session, or an API key of `organizationId` with Contact directories write. Each workspace in `workspaceIds` must belong to `organizationId` and also needs **manage**: an unknown workspace, one you can't manage and one of another organization (even one you manage there) all answer the same **403**. Anything else answers **403** too, as does an organization without Contacts on its plan (checked after authorization).
+
+        A name another directory of the organization holds, whatever its case, answers **409** `contact_directory_name_taken`. Not idempotent: a retry after a lost response answers that **409**, but a 409 only means the value is in use: read the existing resource and check it is the one you meant to create. A workspace that already uses another directory answers **409** `contact_directory_workspace_in_other_directory`; one that still holds contacts written before it had a directory, which would merge into this one's, answers **409** `contact_directory_workspace_not_movable`. Both name the workspaces in `details.workspaceIds`, and nothing is written.
+      tags:
+        - V3 Contact Directories
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateContactDirectoryRequest'
+      responses:
+        '201':
+          description: Contact directory created
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Location:
+              required: true
+              schema:
+                type: string
+              description: The new contact directory's URL.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ContactDirectoryResource'
+              examples:
+                created:
+                  summary: A new directory one workspace uses
+                  value:
+                    data:
+                      id: clcd1234567890123456789012
+                      organizationId: clorg123456789012345678901
+                      name: Northwind EU
+                      matchingKey: email
+                      isArchived: false
+                      workspaces:
+                        - id: clws1234567890123456789012
+                          name: HCP portal
+                      contactCount: 0
+                      createdAt: '2026-12-03T09:00:00.000Z'
+                      updatedAt: '2026-12-03T09:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3ContactDirectoriesForbidden'
+        '409':
+          description: 'Conflict. `contact_directory_name_taken`: another directory of the organization has this name, whatever its case. `contact_directory_workspace_in_other_directory`: a workspace in `details.workspaceIds` already uses another contact directory. `contact_directory_workspace_not_movable`: a workspace in `details.workspaceIds` holds contacts written before it had a directory. Nothing was written.'
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              examples:
+                nameTaken:
+                  summary: Another directory has the name
+                  value:
+                    title: Conflict
+                    status: 409
+                    detail: A contact directory with this name already exists in the organization
+                    code: contact_directory_name_taken
+                    requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+                workspaceInOtherDirectory:
+                  summary: A workspace already uses another directory
+                  value:
+                    title: Conflict
+                    status: 409
+                    detail: Some workspaces already use another contact directory
+                    code: contact_directory_workspace_in_other_directory
+                    requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+                    details:
+                      workspaceIds:
+                        - clws1234567890123456789012
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/contact-directories/{contactDirectoryId}:
+    get:
+      operationId: getContactDirectoryV3
+      summary: Get a contact directory
+      description: |
+        Returns one contact directory with its linked workspaces and contact count. Never returns contacts. Same access as the list: the Contact directories permission (read) in the directory's organization. A directory that does not exist, or that the caller can't reach, answers **403**. Takes no query parameters: any query parameter answers **400**.
+      tags:
+        - V3 Contact Directories
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+      responses:
+        '200':
+          description: The contact directory
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ContactDirectoryResource'
+              examples:
+                directory:
+                  summary: A directory two workspaces share
+                  value:
+                    data:
+                      id: clcd1234567890123456789012
+                      organizationId: clorg123456789012345678901
+                      name: Northwind EU
+                      matchingKey: email
+                      isArchived: false
+                      workspaces:
+                        - id: clws1234567890123456789012
+                          name: HCP portal
+                        - id: clws2234567890123456789012
+                          name: Patient app
+                      contactCount: 18402
+                      createdAt: '2026-11-02T09:00:00.000Z'
+                      updatedAt: '2026-11-20T14:12:00.000Z'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3ContactDirectoriesForbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    patch:
+      operationId: patchContactDirectoryV3
+      summary: Rename a contact directory
+      description: |
+        Renames a contact directory (see `PatchContactDirectoryRequest`); `name` is the only field PATCH changes. Needs the Contact directories permission (write) in the directory's organization. A directory that does not exist, or that the caller can't reach, answers **403**, as does an organization without Contacts on its plan. An archived directory can be renamed.
+
+        A name another directory holds, whatever its case, answers **409** `contact_directory_name_taken`. Sending `matchingKey` or `isArchived` with a value other than the directory's answers **422** `read_only_field`. Send `expectedUpdatedAt` to have the change refused with **409** `conflict` when the directory changed since your read. A rename moves `updatedAt`; sending the current name changes nothing.
+      tags:
+        - V3 Contact Directories
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchContactDirectoryRequest'
+      responses:
+        '200':
+          description: Contact directory updated
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ContactDirectoryResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3ContactDirectoriesForbidden'
+        '409':
+          description: 'Conflict. `contact_directory_name_taken`: another directory of the organization has this name, whatever its case. `conflict`: `expectedUpdatedAt` did not match (`details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`). Nothing was written.'
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              examples:
+                nameTaken:
+                  summary: Another directory has the name
+                  value:
+                    title: Conflict
+                    status: 409
+                    detail: A contact directory with this name already exists in the organization
+                    code: contact_directory_name_taken
+                    requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+                stale:
+                  summary: The directory changed since it was read
+                  value:
+                    title: Conflict
+                    status: 409
+                    detail: The contact directory changed since it was last read; updatedAt is now 2026-11-20T14:15:00.000Z. Re-read the contact directory and retry.
+                    code: conflict
+                    requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+                    details:
+                      expectedUpdatedAt: '2026-11-20T14:12:00.000Z'
+                      currentUpdatedAt: '2026-11-20T14:15:00.000Z'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/contact-directories/{contactDirectoryId}/archive:
+    post:
+      operationId: archiveContactDirectoryV3
+      summary: Archive a contact directory
+      description: 'Sets a contact directory aside: it is marked archived and no workspace can be linked to it until it is restored. Its contacts, attribute keys and segments stay as they are. Only a directory no workspace uses can be archived (ADR 0064): while any workspace is linked the request answers **409** `contact_directory_archive_has_workspaces` and nothing changes, so unlink the workspaces first. Archiving never unlinks a workspace. Archiving an archived directory changes nothing. There is no delete. Needs the Contact directories permission (write) in the directory''s organization; an unknown or unreachable directory answers **403**, as does an organization without Contacts on its plan. Takes no body; a body sent is ignored.'
+      tags:
+        - V3 Contact Directories
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+      responses:
+        '200':
+          description: Contact directory archived
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ContactDirectoryResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3ContactDirectoriesForbidden'
+        '409':
+          description: 'Conflict, `contact_directory_archive_has_workspaces`: a workspace still uses the directory. Nothing changed.'
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Conflict
+                status: 409
+                detail: A contact directory with workspaces can't be archived
+                code: contact_directory_archive_has_workspaces
+                requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/contact-directories/{contactDirectoryId}/restore:
+    post:
+      operationId: restoreContactDirectoryV3
+      summary: Restore a contact directory
+      description: 'Brings an archived contact directory back, without linking any workspace (ADR 0064): link workspaces afterwards. Its contacts, attribute keys and segments are as they were. Restoring a directory that isn''t archived changes nothing. Needs the Contact directories permission (write) in the directory''s organization; an unknown or unreachable directory answers **403**, as does an organization without Contacts on its plan. Takes no body; a body sent is ignored.'
+      tags:
+        - V3 Contact Directories
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+      responses:
+        '200':
+          description: Contact directory restored
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ContactDirectoryResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3ContactDirectoriesForbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/contact-directories/{contactDirectoryId}/workspaces/{workspaceId}:
+    put:
+      operationId: linkContactDirectoryWorkspaceV3
+      summary: Link a workspace to a contact directory
+      description: |
+        Links a workspace to the contact directory, so it uses the directory's contacts, attribute keys and segments at once. The directory's other workspaces stay linked. Linking a workspace the directory already has changes nothing and answers the directory as it is, so a retry is safe.
+
+        A workspace uses one contact directory at most and is never moved between them: one that uses another directory answers **409** `contact_directory_workspace_in_other_directory`; unlink it there first. An archived directory takes no workspace (**409** `contact_directory_archived`); restore it first. A workspace that still holds contacts a previous release wrote, which would merge with the directory's own contacts, answers **409** `contact_directory_workspace_not_movable`. Nothing changes on a 409.
+
+        Needs the Contact directories permission (write) in the directory's organization, and manage on the workspace. The link gives write on the directory's contacts, attribute keys and segments through the new workspace, so only a caller who can already write them may add one. A directory that already has workspaces needs write on one of them. A directory with no workspaces keeps what it held when its workspaces were unlinked or it was archived; one that still holds contacts, custom attribute keys or shared segments needs access covering the whole organization: an Owner or Manager session (or an MCP grant selecting the whole organization whose user is one), or an API key with write on every workspace of the organization. Only a directory holding none of them needs just the first two. An unknown or unreachable directory, a workspace you can't manage, a directory whose contents you can't write, and a workspace of another organization all answer **403**, as does an organization without Contacts on its plan. Takes no body; a body sent is ignored.
+      tags:
+        - V3 Contact Directories
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+        - $ref: '#/components/parameters/WorkspaceIdPath'
+      responses:
+        '200':
+          description: The workspace is linked; the contact directory as it is now
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ContactDirectoryResource'
+              examples:
+                linked:
+                  summary: The directory with the workspace linked
+                  value:
+                    data:
+                      id: clcd1234567890123456789012
+                      organizationId: clorg123456789012345678901
+                      name: Northwind EU
+                      matchingKey: email
+                      isArchived: false
+                      workspaces:
+                        - id: clws1234567890123456789012
+                          name: HCP portal
+                      contactCount: 0
+                      createdAt: '2026-11-02T09:00:00.000Z'
+                      updatedAt: '2026-11-20T14:12:00.000Z'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3ContactDirectoriesForbidden'
+        '409':
+          description: 'Conflict: the workspace uses another contact directory (`contact_directory_workspace_in_other_directory`, `details.workspaceIds` names it), the directory is archived (`contact_directory_archived`), or the workspace brings contacts that can''t join the directory (`contact_directory_workspace_not_movable`). Nothing changed.'
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Conflict
+                status: 409
+                detail: Some workspaces already use another contact directory
+                code: contact_directory_workspace_in_other_directory
+                details:
+                  workspaceIds:
+                    - clws1234567890123456789012
+                requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    delete:
+      operationId: unlinkContactDirectoryWorkspaceV3
+      summary: Unlink a workspace from a contact directory
+      description: |
+        Unlinks a workspace from the contact directory, which only clears the link (ADR 0063): the contacts, attribute keys and segments stay in the directory, and the workspace's surveys keep their segments, so linking the workspace again restores its contacts and targeting. Surveys paused with `targetedSurveys=pause` stay paused and scheduled ones lose their publish date, so resume or reschedule them. Unlinking a workspace the directory doesn't have changes nothing and answers **204**, so a retry is safe. A directory left with no workspace stays active; archive it with **POST …/archive**.
+
+        Once unlinked, the workspace can identify no one, so its in-progress or scheduled app surveys whose segment has filters reach nobody. While it has such surveys, say what happens to them with `targetedSurveys`: `pause` pauses them in the same write, `keep` leaves them as they are. `pause` answers **403** and changes nothing while one of them is a survey you can't change (an API key can't change a member's restricted survey); `keep` it, or have someone who can change it unlink. Without it the request answers **409** `contact_directory_workspace_has_targeted_surveys` and nothing changes; `details` lists those surveys (`workspaceId`, `targetedSurveys`: the first 100 by name, `totalCount`, `hiddenCount`). Only surveys you could read anyway are named; a restricted survey you don't own (an API key never sees one) is counted in `hiddenCount` instead. **GET …/targeted-surveys** lists them beforehand.
+
+        Needs the Contact directories permission (write) in the directory's organization, and manage on the workspace. An unknown or unreachable directory, a workspace you can't manage, and a workspace of another organization all answer **403**, as does an organization without Contacts on its plan. Takes no body.
+      tags:
+        - V3 Contact Directories
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+        - $ref: '#/components/parameters/WorkspaceIdPath'
+        - $ref: '#/components/parameters/TargetedSurveysQuery'
+      responses:
+        '204':
+          description: The workspace is not linked to the contact directory
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3ContactDirectoriesForbidden'
+        '409':
+          description: 'Conflict, `contact_directory_workspace_has_targeted_surveys`: surveys of the workspace target the directory and `targetedSurveys` was not given. `details` carries `workspaceId`, `targetedSurveys` (the first 100 by name of those you can read, each `id`, `name` and `status`), `totalCount` (all of them) and `hiddenCount` (those you can''t read, counted but not named). Nothing changed.'
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Conflict
+                status: 409
+                detail: Surveys of this workspace target the contact directory. Choose whether to pause or keep them to unlink it
+                code: contact_directory_workspace_has_targeted_surveys
+                details:
+                  workspaceId: clws1234567890123456789012
+                  targetedSurveys:
+                    - id: clsv1234567890123456789012
+                      name: Onboarding NPS
+                      status: inProgress
+                  totalCount: 2
+                  hiddenCount: 1
+                requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/contact-directories/{contactDirectoryId}/targeted-surveys:
+    get:
+      operationId: listContactDirectoryTargetedSurveysV3
+      summary: List the surveys that target a contact directory
+      description: |
+        Lists, for each workspace linked to the contact directory, the surveys that would stop reaching anyone if that workspace were unlinked: app surveys, not archived, in progress or scheduled, whose segment (saved or their own) has at least one filter. Each workspace lists its first 100 such surveys by name and counts them all. Read it before **DELETE …/workspaces/{workspaceId}** to choose `pause` or `keep`.
+
+        Only surveys you could read anyway are listed: ones in a linked workspace you have read access to, and, of those, the ones survey visibility shows you (a restricted survey only to its owner and the organization's Owners and Managers; an API key never sees one). The others are counted, per workspace, in `hiddenCount`, never named.
+
+        Needs the Contact directories permission (read) in the directory's organization. An unknown or unreachable directory answers **403**, as does an organization without Contacts on its plan. Takes no query parameters: any query parameter answers **400**.
+      tags:
+        - V3 Contact Directories
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+      responses:
+        '200':
+          description: The targeted surveys, grouped by linked workspace
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ContactDirectoryTargetedSurveys'
+              examples:
+                targeted:
+                  summary: One workspace with a targeted survey, one with none
+                  value:
+                    data:
+                      workspaces:
+                        - workspaceId: clws1234567890123456789012
+                          surveys:
+                            - id: clsv1234567890123456789012
+                              name: Onboarding NPS
+                              status: inProgress
+                          totalCount: 1
+                          hiddenCount: 0
+                        - workspaceId: clws2234567890123456789012
+                          surveys: []
+                          totalCount: 0
+                          hiddenCount: 0
+                hidden:
+                  summary: A workspace whose targeted surveys you can't read, only counted
+                  value:
+                    data:
+                      workspaces:
+                        - workspaceId: clws3234567890123456789012
+                          surveys: []
+                          totalCount: 2
+                          hiddenCount: 2
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3ContactDirectoriesForbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/contact-directories/{contactDirectoryId}/contacts:
+    get:
+      operationId: listContactsV3
+      summary: List contacts
+      description: |
+        Returns a contact directory's contacts, filtered, searched, sorted and counted on the server.
+        Addressed by the contact directory (`contactDirectoryId` from `GET /api/v3/workspaces`): read on any
+        workspace linked to the directory reaches its contents, as in the app. The Contact directories
+        permission alone gives no contents. An unknown directory, a directory with no linked workspace and
+        one you can't reach all answer **403**. Requires the Contacts entitlement (**403** without it). `x-api-key` or a
+        Bearer token.
+
+        **Attribute filters** use `filter[attribute.<key>][<operator>]=<value>`, where `<key>` is a
+        `ContactAttributeKeyResource.key` of the directory (an unknown key → **400**). The operators depend
+        on the key's `dataType`; an operator the type does not support → **400**:
+
+        | dataType | operators |
+        | -------- | --------- |
+        | `string` | `in`, `eq`, `ne`, `contains`, `notContains`, `startsWith`, `endsWith`, `isSet`, `isNotSet` |
+        | `number` | `in`, `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `isSet`, `isNotSet` |
+        | `date`   | `gte`, `lte` (ISO 8601 date-time with offset, inclusive), `isSet`, `isNotSet` |
+
+        Text comparisons are case-insensitive. `in` matches any of its values: repeat the key once per
+        value (`filter[attribute.plan][in]=Pro&filter[attribute.plan][in]=Team`). String values are taken
+        verbatim — never split on commas, since a value can contain one; a `number` `in` also accepts
+        comma-separated values. `ne`, `contains`, `notContains`, `startsWith` and `endsWith` may
+        also be repeated, and then every value must hold (AND). Every other operator takes exactly one
+        value (repeating it → **400**).
+        `isSet` / `isNotSet` ignore their value (send `true`). A value is *set* when the attribute row
+        exists and carries a value (non-empty text, or a non-null number/date). `ne` and
+        `notContains` match only contacts whose value is set and differs — use `isNotSet` for contacts
+        without one. All filters combine with AND. At most 50 distinct filter parameters per request and
+        at most 100 values per `in`.
+
+        The cursor is bound to `sortBy` and to the search and filter set; changing any of them while
+        paging → **400** naming `cursor`. Unknown query parameters → **400**.
+      tags:
+        - V3 Contacts
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 250
+            default: 50
+          description: Page size (max 250).
+        - in: query
+          name: cursor
+          schema:
+            type: string
+          description: Opaque cursor returned as `meta.nextCursor` from the previous page.
+        - in: query
+          name: includeTotalCount
+          schema:
+            type: boolean
+            default: false
+          description: |
+            Whether to calculate `meta.totalCount`. Send `true` on the first page to get the count; when omitted or `false` the count query is skipped and `meta.totalCount` is `null`.
+        - in: query
+          name: search
+          schema:
+            type: string
+            maxLength: 512
+          description: |
+            Case-insensitive substring match over any attribute value of the contact, or its id.
+        - in: query
+          name: sortBy
+          schema:
+            type: string
+            enum:
+              - -createdAt
+              - createdAt
+            default: -createdAt
+          description: '`-createdAt` (newest first, default) or `createdAt` (oldest first).'
+        - in: query
+          name: filter[createdAt][gte]
+          schema:
+            type: string
+            format: date-time
+          description: Only contacts created at or after this instant (ISO 8601 with offset).
+        - in: query
+          name: filter[createdAt][lte]
+          schema:
+            type: string
+            format: date-time
+          description: Only contacts created at or before this instant (ISO 8601 with offset).
+      responses:
+        '200':
+          description: Contacts retrieved successfully
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ContactResource'
+                  meta:
+                    $ref: '#/components/schemas/CountedListMeta'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    post:
+      operationId: createContactV3
+      summary: Create a contact
+      description: |
+        Creates a contact in the contact directory from its attribute values (see `CreateContactRequest`). Every workspace linked to the directory sees the new contact. Write on any workspace linked to the directory; an unknown directory, a directory with no linked workspace and one you can't write all answer **403**. Requires the Contacts entitlement (**403** without it). Creating a contact counts against the per-workspace contact write limit the app applies (**429**).
+
+        The directory's matching key is required (**422**), every key must exist in the directory (**422** `invalid_reference`), and an `email` or `userId` another contact holds answers **409** `contact_attribute_value_taken`. Not idempotent: a retry after a lost response answers that **409** for the matching key, but a 409 only means the value is in use: read the existing resource and check it is the one you meant to create.
+      tags:
+        - V3 Contacts
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateContactRequest'
+      responses:
+        '201':
+          description: Contact created
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Location:
+              required: true
+              schema:
+                type: string
+              description: The new contact's URL.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ContactResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3ContactAttributeValueTaken'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/contact-directories/{contactDirectoryId}/contacts/{contactId}:
+    get:
+      operationId: getContactV3
+      summary: Get a contact
+      description: |
+        Returns one contact of the contact directory with every attribute it has. Read on any workspace linked to the directory. An unknown directory, one you can't reach, and a contact that does not exist or belongs to another directory all answer **403**. Requires the Contacts entitlement (**403** without it). Takes no query parameters: any query parameter answers **400**.
+      tags:
+        - V3 Contacts
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+        - $ref: '#/components/parameters/ContactIdPath'
+      responses:
+        '200':
+          description: The contact
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ContactResource'
+              examples:
+                contact:
+                  summary: A contact of an email directory
+                  value:
+                    data:
+                      id: clct1234567890123456789012
+                      createdAt: '2026-11-02T09:00:00.000Z'
+                      updatedAt: '2026-11-20T14:12:00.000Z'
+                      userId: null
+                      email: ada@example.com
+                      firstName: Ada
+                      lastName: null
+                      attributes:
+                        - key: email
+                          name: Email
+                          dataType: string
+                          value: ada@example.com
+                        - key: firstName
+                          name: First Name
+                          dataType: string
+                          value: Ada
+                        - key: seats
+                          name: Seats
+                          dataType: number
+                          value: '12'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    patch:
+      operationId: patchContactV3
+      summary: Update a contact
+      description: |
+        Changes a contact's attribute values, as a merge over the keys sent (see `PatchContactRequest`). Every workspace linked to the directory sees the change. Write on any workspace linked to the directory; an unknown directory, one you can't write, and a contact that does not exist or belongs to another directory all answer **403**. Requires the Contacts entitlement (**403** without it). Counts against the per-workspace contact write limit the app applies (**429**).
+
+        An unknown key answers **422** `invalid_reference`, a value of the wrong type or removing the matching key **422**, and an `email` or `userId` another contact holds **409** `contact_attribute_value_taken`. Send `expectedUpdatedAt` to have the change refused with **409** `conflict` when the contact changed through this API since your read. Each change, an empty one excepted, moves `updatedAt`.
+      tags:
+        - V3 Contacts
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+        - $ref: '#/components/parameters/ContactIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchContactRequest'
+      responses:
+        '200':
+          description: Contact updated
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ContactResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          description: 'Conflict. `contact_attribute_value_taken`: another contact of the directory holds the `email` or `userId` sent (`details.attribute` names it). `conflict`: `expectedUpdatedAt` did not match, so the contact changed since your read (`details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`). Nothing was written.'
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              examples:
+                valueTaken:
+                  summary: The email belongs to another contact
+                  value:
+                    title: Conflict
+                    status: 409
+                    detail: Another contact in this contact directory already has this email.
+                    code: contact_attribute_value_taken
+                    requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+                    details:
+                      attribute: email
+                stale:
+                  summary: The contact changed since it was read
+                  value:
+                    title: Conflict
+                    status: 409
+                    detail: The contact changed since it was last read; updatedAt is now 2026-11-20T14:15:00.000Z. Re-read the contact and retry.
+                    code: conflict
+                    requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+                    details:
+                      expectedUpdatedAt: '2026-11-20T14:12:00.000Z'
+                      currentUpdatedAt: '2026-11-20T14:15:00.000Z'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    delete:
+      operationId: deleteContactV3
+      summary: Delete a contact
+      description: |
+        Deletes a contact for good, with its attribute values, responses and displays. Write on any workspace linked to the directory; an unknown directory, one you can't write, and a contact that does not exist or belongs to another directory all answer **403**. Requires the Contacts entitlement (**403** without it). Counts against the per-workspace contact write limit the app applies (**429**).
+
+        As in the app, a contact can't be deleted while another workspace uses the directory, or while it has a response or display in a workspace that has left the directory: the delete would take that workspace's responses with it. The request then answers **409** `contact_in_shared_directory` and nothing is deleted. There is no MCP tool for this operation.
+      tags:
+        - V3 Contacts
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+        - $ref: '#/components/parameters/ContactIdPath'
+      responses:
+        '204':
+          description: Contact deleted
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          description: Conflict — the contact is in a contact directory another workspace uses, or has a response or display in another workspace, so deleting it would delete that workspace's data too. Nothing was deleted.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Conflict
+                status: 409
+                detail: This contact is in a contact directory that other workspaces use, or has responses in another workspace, so it can't be deleted.
+                code: contact_in_shared_directory
+                requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/contact-directories/{contactDirectoryId}/contacts/bulk:
+    put:
+      operationId: bulkUpsertContactsV3
+      summary: Create or update contacts in bulk
+      description: |
+        Creates or updates up to 250 contacts of the contact directory in one transaction, matched on the directory's matching key as the app's CSV import and the v2 bulk upload match them (see `BulkUpsertContactsRequest`). Keys the directory doesn't have yet are created. Every workspace linked to the directory sees the result.
+
+        The response reports every row: `created`, `updated`, or `failed` with its `error` (another contact holds the row's `email` or `userId`). A failed row writes nothing; the other rows still apply. A request the rows can't all pass — more than 250 rows, a row without its matching key's value, an `email` or `userId` repeated across rows, a new key that isn't a safe identifier, a mistyped value — answers **422** and writes nothing. A body over 2 MiB answers **413**; split a large batch into smaller requests. Resending the same rows reports the rows that succeeded as `updated` and changes nothing; a failed row fails again until its conflict is resolved, so fix and resend only those. The audit log records each contact's attribute values before and after the request, and the keys it created.
+
+        Write on any workspace linked to the directory; an unknown directory, a directory with no linked workspace and one you can't write all answer **403**. Requires the Contacts entitlement (**403** without it). A bulk upsert counts once against the per-workspace contact write limit the app applies (**429**). One audit event per request, listing the contacts it created and updated. Takes no query parameters: any query parameter answers **400**.
+      tags:
+        - V3 Contacts
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkUpsertContactsRequest'
+      responses:
+        '200':
+          description: What each row did
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/BulkUpsertContactsResult'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '413':
+          description: Payload Too Large — the request body exceeds the 2 MiB limit.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/contact-directories/{contactDirectoryId}/contacts/attribute-values:
+    get:
+      operationId: listContactAttributeValuesV3
+      summary: List distinct values of a contact attribute
+      description: |
+        Returns the distinct, non-empty values one contact attribute takes in a contact directory, in ascending
+        order and bounded by `limit` — for quick-filter value pickers. Not paginated: `meta.truncated` says
+        whether more values match than were returned, so a picker can ask the user to narrow the search. Number and date attributes return
+        their stored text `value`. Requires the Contacts entitlement (**403** without it). An unknown
+        `key` → **400**. Addressed by the contact directory (`contactDirectoryId` from `GET /api/v3/workspaces`): read on any
+        workspace linked to the directory reaches its contents, as in the app. The Contact directories
+        permission alone gives no contents. An unknown directory, a directory with no linked workspace and
+        one you can't reach all answer **403**. `x-api-key` or a Bearer token.
+      tags:
+        - V3 Contacts
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+        - in: query
+          name: key
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+          description: The attribute key (`ContactAttributeKeyResource.key`).
+        - in: query
+          name: filter[value][contains]
+          schema:
+            type: string
+            maxLength: 512
+          description: Case-insensitive substring match on the value.
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+          description: Maximum number of values returned (max 100). Not paginated.
+      responses:
+        '200':
+          description: Values retrieved successfully
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  meta:
+                    type: object
+                    required:
+                      - limit
+                      - truncated
+                    properties:
+                      limit:
+                        type: integer
+                        minimum: 1
+                        description: The limit actually applied.
+                      truncated:
+                        type: boolean
+                        description: True when more values match than `limit` returned.
+                    additionalProperties: false
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - value
+                      properties:
+                        value:
+                          type: string
+                      additionalProperties: false
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys:
+    get:
+      operationId: listContactAttributeKeysV3
+      summary: List contact attribute keys
+      description: |
+        Returns a contact directory's contact attribute keys. Use the returned `key` values as
+        `targeting.filters[].resource.root.contactAttributeKey` when targeting app surveys; `dataType` hints which
+        operators apply. Addressed by the contact directory (`contactDirectoryId` from `GET /api/v3/workspaces`): read on any
+        workspace linked to the directory reaches its contents, as in the app. The Contact directories
+        permission alone gives no contents. An unknown directory, a directory with no linked workspace and
+        one you can't reach all answer **403**.
+        Requires the Contacts entitlement (**403** without it). `x-api-key` or a Bearer token.
+
+        Optional `search`, `filter[dataType][in]`, `filter[type][in]`, `sortBy` and `includeTotalCount`
+        narrow, order and count the list on the server. Without them the endpoint behaves as before:
+        ordered by `id`, `meta.totalCount` is `null`. The cursor is bound to `sortBy` and the
+        search/filter set; changing any of them while paging → **400** naming `cursor`. Unknown query
+        parameters → **400**.
+      tags:
+        - V3 Contact Attribute Keys
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 250
+            default: 50
+          description: Page size (max 250).
+        - in: query
+          name: cursor
+          schema:
+            type: string
+          description: |
+            Opaque cursor returned as `meta.nextCursor` from the previous page. Omit on the first request.
+        - in: query
+          name: includeTotalCount
+          schema:
+            type: boolean
+            default: false
+          description: |
+            When `true`, `meta.totalCount` is the number of keys matching the search and filters across all pages; otherwise it is `null`.
+        - in: query
+          name: search
+          schema:
+            type: string
+            maxLength: 512
+          description: Case-insensitive substring match over `key`, `name` and `description`.
+        - in: query
+          name: filter[dataType][in]
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - string
+                - number
+                - date
+          style: form
+          explode: true
+          description: |
+            Keep only keys with one of these data types. Repeat the parameter or send comma-separated values. Unknown values → **400**.
+        - in: query
+          name: filter[type][in]
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - default
+                - custom
+          style: form
+          explode: true
+          description: |
+            Keep only built-in (`default`) or workspace-defined (`custom`) keys. Repeat or comma-separate.
+        - in: query
+          name: sortBy
+          schema:
+            type: string
+            enum:
+              - createdAt
+              - -createdAt
+              - name
+              - updatedAt
+              - -updatedAt
+          description: |
+            Sort order. `name` sorts by the display name (falling back to `key`), case-insensitively. A leading `-` sorts newest first. Omit for the original order (by `id`).
+      responses:
+        '200':
+          description: Contact attribute keys retrieved successfully
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ContactAttributeKeyResource'
+                  meta:
+                    $ref: '#/components/schemas/CountedListMeta'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    post:
+      operationId: createContactAttributeKeyV3
+      summary: Create a contact attribute key
+      description: |
+        Adds a custom attribute key to the contact directory (see `CreateContactAttributeKeyRequest`). Every workspace linked to the directory sees it, and contacts can then hold values for it. Write on any workspace linked to the directory; an unknown directory, a directory with no linked workspace and one you can't write all answer **403**. Requires the Contacts entitlement (**403** without it). Counts against the per-workspace contact write limit the app applies (**429**).
+
+        A `key` the directory already has answers **409** `contact_attribute_key_taken`, a reserved key **422** naming `key`, and a directory at its 150 keys **422** `limit_exceeded`. Not idempotent: a retry after a lost response answers that **409**, but a 409 only means the value is in use: read the existing resource and check it is the one you meant to create.
+      tags:
+        - V3 Contact Attribute Keys
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateContactAttributeKeyRequest'
+      responses:
+        '201':
+          description: Contact attribute key created
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Location:
+              required: true
+              schema:
+                type: string
+              description: The new key's URL.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ContactAttributeKeyResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3ContactAttributeKeyTaken'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys/{contactAttributeKeyId}:
+    get:
+      operationId: getContactAttributeKeyV3
+      summary: Get a contact attribute key
+      description: |
+        Returns one attribute key of the contact directory. Read on any workspace linked to the directory. An unknown directory, one you can't reach, and a key that does not exist or belongs to another directory all answer **403**. Requires the Contacts entitlement (**403** without it). Takes no query parameters: any query parameter answers **400**.
+      tags:
+        - V3 Contact Attribute Keys
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+        - $ref: '#/components/parameters/ContactAttributeKeyIdPath'
+      responses:
+        '200':
+          description: The contact attribute key
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ContactAttributeKeyResource'
+              examples:
+                customKey:
+                  summary: A custom key
+                  value:
+                    data:
+                      id: clctattrkey0000000000001
+                      key: plan_tier
+                      name: Plan tier
+                      description: The billing plan the contact's account is on.
+                      type: custom
+                      dataType: string
+                      isUnique: false
+                      createdAt: '2026-11-02T09:00:00.000Z'
+                      updatedAt: '2026-11-20T14:12:00.000Z'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    patch:
+      operationId: patchContactAttributeKeyV3
+      summary: Update a contact attribute key
+      description: |
+        Changes a custom attribute key's display name or description (see `PatchContactAttributeKeyRequest`). Every workspace linked to the directory sees the change. Write on any workspace linked to the directory; an unknown directory, one you can't write, and a key that does not exist or belongs to another directory all answer **403**. Requires the Contacts entitlement (**403** without it). Counts against the per-workspace contact write limit the app applies (**429**).
+
+        A different `key` or `dataType`, or any change to a default key, answers **422** `read_only_field`. Send `expectedUpdatedAt` to have the change refused with **409** `conflict` when the key changed since your read. Each change, an empty one excepted, moves `updatedAt`.
+      tags:
+        - V3 Contact Attribute Keys
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+        - $ref: '#/components/parameters/ContactAttributeKeyIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchContactAttributeKeyRequest'
+      responses:
+        '200':
+          description: Contact attribute key updated
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ContactAttributeKeyResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          description: Conflict — `expectedUpdatedAt` did not match, so the key changed since your read (`details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`). Nothing was written.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Conflict
+                status: 409
+                detail: The contact attribute key changed since it was last read; updatedAt is now 2026-11-20T14:15:00.000Z. Re-read the key and retry.
+                code: conflict
+                requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+                details:
+                  expectedUpdatedAt: '2026-11-20T14:12:00.000Z'
+                  currentUpdatedAt: '2026-11-20T14:15:00.000Z'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    delete:
+      operationId: deleteContactAttributeKeyV3
+      summary: Delete a contact attribute key
+      description: |
+        Deletes a custom attribute key for good, with every contact's value for it, in every workspace linked to the directory. Write on any workspace linked to the directory; an unknown directory, one you can't write, and a key that does not exist or belongs to another directory all answer **403**. Requires the Contacts entitlement (**403** without it). Counts against the per-workspace contact write limit the app applies (**429**).
+
+        As in the app, a default key (`type: default`, such as `email` or `userId`) can't be deleted (**403** with the reason). A key a segment's filters use, a survey's own targeting included, can't be deleted either: deleting it would silently change who those segments reach. The request then answers **409** `contact_attribute_key_in_use` and nothing is deleted; change those filters first. There is no MCP tool for this operation.
+      tags:
+        - V3 Contact Attribute Keys
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+        - $ref: '#/components/parameters/ContactAttributeKeyIdPath'
+      responses:
+        '204':
+          description: Contact attribute key deleted
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          description: 'Conflict — `contact_attribute_key_in_use`: segment filters use the key. `details.segments` names up to 20 of the shared segments (`id`, `title`), `details.segmentCount` says how many shared segments use it, and `details.surveyTargetingCount` how many surveys'' own targeting does. Nothing was deleted.'
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Conflict
+                status: 409
+                detail: The segment "Enterprise accounts" uses this attribute key, so it was not deleted. Remove it from their filters first.
+                code: contact_attribute_key_in_use
+                requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+                details:
+                  segments:
+                    - id: clctsegment0000000000001
+                      title: Enterprise accounts
+                  segmentCount: 1
+                  surveyTargetingCount: 0
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/contact-directories/{contactDirectoryId}/segments:
+    get:
+      operationId: listSegmentsV3
+      summary: List segments
+      description: |
+        Returns a contact directory's shared segments, searched, sorted and counted on the server, whichever
+        linked workspace made them. Private segments (survey-local targeting drafts) are never listed.
+        Addressed by the contact directory (`contactDirectoryId` from `GET /api/v3/workspaces`): read on any
+        workspace linked to the directory reaches its contents, as in the app. The Contact directories
+        permission alone gives no contents. An unknown directory, a directory with no linked workspace and
+        one you can't reach all answer **403**.
+
+        A segment's `surveys`, `activeSurveys` and `inactiveSurveys` only list surveys of the linked
+        workspaces the caller can read, and only those the caller may see. The `surveyIds` of its
+        survey-interaction filters follow the same rule, with one exception: they also keep, by id only, the
+        surveys of linked workspaces the caller can't read, since a shared segment can target them. Any other
+        survey id is taken out. Requires the Contacts entitlement (**403** without it). The cursor is bound to
+        `sortBy` and `filter[title][contains]`; changing either while paging → **400** naming `cursor`. Unknown query
+        parameters → **400**. `x-api-key` or a Bearer token.
+      tags:
+        - V3 Segments
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 250
+            default: 50
+          description: Page size (max 250).
+        - in: query
+          name: cursor
+          schema:
+            type: string
+          description: Opaque cursor returned as `meta.nextCursor` from the previous page.
+        - in: query
+          name: includeTotalCount
+          schema:
+            type: boolean
+            default: false
+          description: |
+            Whether to calculate `meta.totalCount`. Send `true` on the first page to get the count; when omitted or `false` the count query is skipped and `meta.totalCount` is `null`.
+        - in: query
+          name: filter[title][contains]
+          schema:
+            type: string
+            maxLength: 512
+          description: Case-insensitive substring match on the segment title.
+        - in: query
+          name: sortBy
+          schema:
+            type: string
+            enum:
+              - -updatedAt
+              - -createdAt
+              - title
+            default: -updatedAt
+          description: '`-updatedAt` (default), `-createdAt` (both newest first) or `title` (A–Z).'
+      responses:
+        '200':
+          description: Segments retrieved successfully
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SegmentResource'
+                  meta:
+                    $ref: '#/components/schemas/CountedListMeta'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    post:
+      operationId: createSegmentV3
+      summary: Create a segment
+      description: |
+        Creates a shared segment in the contact directory (see `CreateSegmentRequest`); every workspace linked to the directory can target surveys with it. Write on any workspace linked to the directory; an unknown directory, a directory with no linked workspace and one you can't write all answer **403**. Requires the Contacts entitlement, which is the app's advanced targeting (**403** without it). Counts against the per-workspace segment write limit the app applies (**429**).
+
+        A title another segment of the directory holds answers **409** `segment_title_taken`. Filters that name an attribute key or segment that isn't the directory's answer **422** `invalid_reference`, and filters naming a survey you can't use, or reading one hidden from you, **422**. Not idempotent: a retry after a lost response answers that **409**, but a 409 only means the value is in use: read the existing resource and check it is the one you meant to create.
+      tags:
+        - V3 Segments
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSegmentRequest'
+      responses:
+        '201':
+          description: Segment created
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Location:
+              required: true
+              schema:
+                type: string
+              description: The new segment's URL.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SegmentResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3SegmentTitleTaken'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/contact-directories/{contactDirectoryId}/segments/{segmentId}:
+    get:
+      operationId: getSegmentV3
+      summary: Get a segment
+      description: |
+        Returns one shared segment of the contact directory, with its filters and the surveys that use it, under the rules of the segment list: `surveys`, `activeSurveys` and `inactiveSurveys` only list surveys of the linked workspaces you can read that you may see, and the survey ids of its survey-interaction filters also keep, by id only, the surveys of linked workspaces you can't read. Read on any workspace linked to the directory. An unknown directory, one you can't reach, a segment that does not exist or belongs to another directory, and a survey's own private targeting segment all answer **403**. Requires the Contacts entitlement (**403** without it). Takes no query parameters: any query parameter answers **400**.
+      tags:
+        - V3 Segments
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+        - $ref: '#/components/parameters/SegmentIdPath'
+      responses:
+        '200':
+          description: The segment
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SegmentResource'
+              examples:
+                segment:
+                  summary: A shared segment one survey uses
+                  value:
+                    data:
+                      id: clsg1234567890123456789012
+                      title: Pro customers
+                      description: Contacts on the Pro plan
+                      isPrivate: false
+                      filters:
+                        - id: lxqj7f0m3k2a9b8c7d6e5f4g
+                          connector: null
+                          resource:
+                            id: m3k2a9b8c7d6e5f4glxqj7f0
+                            root:
+                              type: attribute
+                              contactAttributeKey: plan
+                            qualifier:
+                              operator: equals
+                            value: Pro
+                      surveys:
+                        - clsv1234567890123456789012
+                      activeSurveys:
+                        - id: clsv1234567890123456789012
+                          name: Onboarding feedback
+                      inactiveSurveys: []
+                      createdAt: '2026-11-02T09:00:00.000Z'
+                      updatedAt: '2026-11-20T14:12:00.000Z'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    patch:
+      operationId: patchSegmentV3
+      summary: Update a segment
+      description: |
+        Changes a shared segment's title, description or filters (see `PatchSegmentRequest`). Every survey that uses the segment is targeted with the change. Write on any workspace linked to the directory; an unknown directory, one you can't write, a segment that does not exist or belongs to another directory, and a survey's own private targeting segment all answer **403**. So does a segment that targets a survey you can't write in a workspace you can write. Requires the Contacts entitlement (**403** without it). Counts against the per-workspace segment write limit the app applies (**429**).
+
+        A title another segment holds answers **409** `segment_title_taken`. Filters that refer back to the segment, or name an attribute key, segment or survey you can't use, answer **422**. Send `expectedUpdatedAt` to have the change refused with **409** `conflict` when the segment changed since your read; a survey connected to the segment, or its filters changed, while the request ran also answer **409** `conflict`. Each change, an empty one excepted, moves `updatedAt`.
+      tags:
+        - V3 Segments
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+        - $ref: '#/components/parameters/SegmentIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchSegmentRequest'
+      responses:
+        '200':
+          description: Segment updated
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SegmentResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          description: 'Conflict. `segment_title_taken`: another segment of the directory has this title. `conflict`: `expectedUpdatedAt` did not match (`details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`), or a survey was connected to the segment, or its filters changed, while the request ran. Nothing was written.'
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              examples:
+                titleTaken:
+                  summary: Another segment has the title
+                  value:
+                    title: Conflict
+                    status: 409
+                    detail: A segment with this title already exists in this contact directory.
+                    code: segment_title_taken
+                    requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+                stale:
+                  summary: The segment changed since it was read
+                  value:
+                    title: Conflict
+                    status: 409
+                    detail: The segment changed since it was last read; updatedAt is now 2026-11-20T14:15:00.000Z. Re-read the segment and retry.
+                    code: conflict
+                    requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+                    details:
+                      expectedUpdatedAt: '2026-11-20T14:12:00.000Z'
+                      currentUpdatedAt: '2026-11-20T14:15:00.000Z'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    delete:
+      operationId: deleteSegmentV3
+      summary: Delete a segment
+      description: |
+        Deletes a shared segment for good. Write on any workspace linked to the directory; an unknown directory, one you can't write, a segment that does not exist or belongs to another directory, and a survey's own private targeting segment all answer **403**. Requires the Contacts entitlement (**403** without it). Counts against the per-workspace segment write limit the app applies (**429**).
+
+        As in the app, a segment a survey uses, or one another segment's filters nest, can't be deleted: the request answers **409** `segment_in_use` and nothing is deleted. Move the surveys to other targeting, or remove the nesting filter, first. There is no MCP tool for this operation.
+      tags:
+        - V3 Segments
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+        - $ref: '#/components/parameters/SegmentIdPath'
+      responses:
+        '204':
+          description: Segment deleted
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          description: 'Conflict — `segment_in_use`: a survey uses the segment, or another segment''s filters nest it. Nothing was deleted.'
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Conflict
+                status: 409
+                detail: Cannot delete a segment that is associated with a survey
+                code: segment_in_use
+                requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
         '429':
           $ref: '#/components/responses/V3TooManyRequests'
         '500':
@@ -13276,12 +15102,25 @@ components:
       description: |
         App-survey contact targeting. Only valid for `type: app`. `filters: []` targets everyone. Setting or changing non-empty filters requires the Contacts entitlement; otherwise create/patch returns 403. A patch that sets non-empty filters in a workspace with no contact directory also returns 403.
 
-        `attribute` filters reference workspace contact-attribute keys (discover them via `GET /api/v3/contact-attribute-keys`) and `segment` filters reference other segment ids — both are workspace-scoped resources you must obtain before constructing filters (an invalid key/id targets no one rather than erroring). See `SegmentFilter` for the per-`root.type` operator sets.
+        `attribute` filters reference the contact-attribute keys of the workspace's contact directory (discover them via `GET /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys`, with the `contactDirectoryId` from `GET /api/v3/workspaces`) and `segment` filters reference the ids of that directory's segments (`GET /api/v3/contact-directories/{contactDirectoryId}/segments`) — both are resources you must obtain before constructing filters: a key or segment id the directory lacks answers **422** `invalid_reference` on create or patch. See `SegmentFilter` for the per-`root.type` operator sets.
       required:
         - filters
       properties:
         filters:
           $ref: '#/components/schemas/SegmentFilters'
+      additionalProperties: false
+    SurveySegmentTargeting:
+      type: object
+      description: |
+        App-survey targeting by a saved segment of the contact directory the survey's workspace uses (`GET /api/v3/contact-directories/{contactDirectoryId}/segments`, with the `contactDirectoryId` from `GET /api/v3/workspaces`). Several surveys can share one saved segment, so editing it changes who sees each of them. `GET` returns this form for a survey targeted with a saved segment; sending it back unchanged performs no targeting write, but the patch still updates the survey, so `updatedAt` moves and a stale `expectedUpdatedAt` is refused with **409**. Setting it needs `survey.write` on this survey only and the Contacts entitlement; a workspace with no contact directory is refused with 403. A segment that doesn't exist, belongs to another contact directory, is another survey's own (private) targeting, or whose filters read a survey you can't see is refused with 422 `invalid_reference` at `targeting.segmentId`. The survey's own filters are discarded.
+      required:
+        - segmentId
+      properties:
+        segmentId:
+          type: string
+          format: cuid2
+          description: The id of a saved (shared) segment of the survey's contact directory.
+          example: clsgshared0000000000000001
       additionalProperties: false
     CustomCssInput:
       type: object
@@ -13406,9 +15245,10 @@ components:
                 - $ref: '#/components/schemas/SurveyDistribution'
               description: App-survey runtime/display settings. Present only for app surveys; omitted for link surveys.
             targeting:
-              allOf:
+              oneOf:
                 - $ref: '#/components/schemas/SurveyTargeting'
-              description: App-survey contact targeting. Present only for app surveys; omitted for link surveys.
+                - $ref: '#/components/schemas/SurveySegmentTargeting'
+              description: 'App-survey contact targeting: the survey''s own `filters`, or the `segmentId` of the saved segment it is targeted with, never both. Present only for app surveys; omitted for link surveys.'
             customCss:
               anyOf:
                 - $ref: '#/components/schemas/CustomCssInput'
@@ -13611,6 +15451,16 @@ components:
             - brand_kits_plan_required
             - chart_in_use
             - conflict
+            - contact_attribute_key_in_use
+            - contact_attribute_key_taken
+            - contact_attribute_value_taken
+            - contact_directory_archive_has_workspaces
+            - contact_directory_archived
+            - contact_directory_name_taken
+            - contact_directory_workspace_has_targeted_surveys
+            - contact_directory_workspace_in_other_directory
+            - contact_directory_workspace_not_movable
+            - contact_in_shared_directory
             - creatives_not_entitled
             - custom_css_plan_required
             - dashboard_access_plan_required
@@ -13625,6 +15475,8 @@ components:
             - not_found
             - payload_too_large
             - projection_pending
+            - segment_in_use
+            - segment_title_taken
             - service_unavailable
             - stored_survey_invalid
             - survey_archived
@@ -13935,7 +15787,7 @@ components:
         targeting:
           allOf:
             - $ref: '#/components/schemas/SurveyTargeting'
-          description: App-survey contact targeting. Only valid when `type` is `app`.
+          description: App-survey contact targeting. Only valid when `type` is `app`. A survey is created with its own filters; to target a saved segment, create it, then `PATCH` `targeting.segmentId` (a `segmentId` here is refused with 422 `unsupported_field`).
         customCss:
           anyOf:
             - $ref: '#/components/schemas/CustomCssInput'
@@ -14191,7 +16043,7 @@ components:
         Patch payload shape. Top-level fields are partial; any provided nested object or array
         fully replaces that subtree. Omitted top-level fields are preserved.
 
-        The server-owned fields `GET` returns — `id`, `workspaceId`, `type`, `createdAt`, `updatedAt`, `archivedAt`, `defaultLanguage` and `languages[].alias` — are accepted and verified, so a survey fetched with `GET` can be sent straight back. Echoing the value you were given is a no-op; changing one is a **422** `read_only_field`. `visibility`, `owner` and `access` are accepted the same way, but a changed value is a **422** `unsupported_field`: visibility changes go through `POST /api/v3/surveys/{surveyId}/visibility`. A round-tripped `updatedAt` additionally acts as an optimistic-concurrency precondition, and a stale one is rejected with **409**. `questions`, analytics, styling and scripts remain rejected outright. App surveys (stored `type: app`) additionally accept `distribution` and `targeting`; both are rejected for link surveys, and changing `targeting` filters requires the Contacts entitlement.
+        The server-owned fields `GET` returns — `id`, `workspaceId`, `type`, `createdAt`, `updatedAt`, `archivedAt`, `defaultLanguage` and `languages[].alias` — are accepted and verified, so a survey fetched with `GET` can be sent straight back. Echoing the value you were given is a no-op; changing one is a **422** `read_only_field`. `visibility`, `owner` and `access` are accepted the same way, but a changed value is a **422** `unsupported_field`: visibility changes go through `POST /api/v3/surveys/{surveyId}/visibility`. A round-tripped `updatedAt` additionally acts as an optimistic-concurrency precondition, and a stale one is rejected with **409**. `questions`, analytics, styling and scripts remain rejected outright. App surveys (stored `type: app`) additionally accept `distribution` and `targeting`; both are rejected for link surveys, and changing `targeting` (its filters, or the saved segment it names) requires the Contacts entitlement.
 
         `metadata`, `languages`, `welcomeCard`, `blocks`, `endings`, `hiddenFields`, `variables`, `embeddedFields` and `startLogic`
         replace their full top-level value when provided. Missing ids in replaced arrays are deletions.
@@ -14317,9 +16169,10 @@ components:
           description: |
             App-survey runtime/display settings. Only valid for stored `type: app`. Replaces the full distribution; omitted scalars reset to their defaults.
         targeting:
-          allOf:
+          oneOf:
             - $ref: '#/components/schemas/SurveyTargeting'
-          description: App-survey contact targeting. Only valid for stored app surveys.
+            - $ref: '#/components/schemas/SurveySegmentTargeting'
+          description: App-survey contact targeting. Only valid for stored app surveys. Either `{ filters }`, the survey's own filters, or `{ segmentId }`, a saved segment of the workspace's contact directory; sending both is a 422. Sending `filters` to a survey targeted with a saved segment moves it onto a private segment of its own holding them; the saved segment, the targeting of every survey on it, is never changed.
         customCss:
           anyOf:
             - $ref: '#/components/schemas/CustomCssInput'
@@ -21759,196 +23612,6 @@ components:
             - 'null'
           description: Code-action key for code-type action classes; null for no-code actions.
       additionalProperties: false
-    ContactAttributeKeyResource:
-      type: object
-      description: |
-        A workspace contact-attribute key. Use `key` as `targeting.filters[].root.contactAttributeKey` on an app survey; `dataType` indicates which operators apply (e.g. `number`/`date` attributes support arithmetic/date operators).
-      required:
-        - id
-        - key
-        - name
-        - description
-        - type
-        - dataType
-        - isUnique
-        - createdAt
-        - updatedAt
-      properties:
-        id:
-          type: string
-          format: cuid2
-        key:
-          type: string
-          description: The attribute key used in targeting filters (e.g. `plan`, `role`).
-        name:
-          type:
-            - string
-            - 'null'
-          description: Human-readable display name, or null.
-        description:
-          type:
-            - string
-            - 'null'
-        type:
-          type: string
-          enum:
-            - default
-            - custom
-          description: Whether this is a built-in (`default`) or workspace-defined (`custom`) attribute.
-        dataType:
-          type: string
-          enum:
-            - string
-            - number
-            - date
-        isUnique:
-          type: boolean
-          description: Whether each value of this attribute identifies at most one contact.
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-      additionalProperties: false
-    ContactResource:
-      type: object
-      description: |
-        A workspace contact as the Contacts table renders it. `userId`, `email`, `firstName` and `lastName` are lifted out of `attributes` for convenience and are `null` when the contact has no value for them. `attributes` lists every attribute the contact has a value row for, ordered by `key`; a key the contact has no row for is absent.
-      required:
-        - id
-        - createdAt
-        - updatedAt
-        - userId
-        - email
-        - firstName
-        - lastName
-        - attributes
-      properties:
-        id:
-          type: string
-          format: cuid2
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-        userId:
-          type:
-            - string
-            - 'null'
-        email:
-          type:
-            - string
-            - 'null'
-        firstName:
-          type:
-            - string
-            - 'null'
-        lastName:
-          type:
-            - string
-            - 'null'
-        attributes:
-          type: array
-          items:
-            type: object
-            required:
-              - key
-              - name
-              - dataType
-              - value
-            properties:
-              key:
-                type: string
-                description: The attribute key (`ContactAttributeKeyResource.key`).
-              name:
-                type:
-                  - string
-                  - 'null'
-                description: The key's display name.
-              dataType:
-                type: string
-                enum:
-                  - string
-                  - number
-                  - date
-              value:
-                type: string
-                description: 'The value as text: a number attribute as its decimal string, a date attribute as an ISO 8601 date-time.'
-            additionalProperties: false
-      additionalProperties: false
-    SegmentSurveyReference:
-      type: object
-      description: A survey a segment is attached to.
-      required:
-        - id
-        - name
-      properties:
-        id:
-          type: string
-          format: cuid2
-        name:
-          type: string
-      additionalProperties: false
-    SegmentResource:
-      type: object
-      description: |
-        A workspace segment (a saved, reusable contact filter). Private segments — survey-local targeting drafts — are never listed. `surveys`, `activeSurveys` and `inactiveSurveys` only name surveys the caller is allowed to see.
-      required:
-        - id
-        - title
-        - description
-        - isPrivate
-        - filters
-        - workspaceId
-        - surveys
-        - activeSurveys
-        - inactiveSurveys
-        - createdAt
-        - updatedAt
-      properties:
-        id:
-          type: string
-          format: cuid2
-        title:
-          type: string
-        description:
-          type:
-            - string
-            - 'null'
-        isPrivate:
-          type: boolean
-          description: Always `false` in list results.
-        filters:
-          $ref: '#/components/schemas/SegmentFilters'
-        workspaceId:
-          type: string
-          format: cuid2
-        surveys:
-          type: array
-          description: Ids of the visible surveys this segment is attached to.
-          items:
-            type: string
-            format: cuid2
-        activeSurveys:
-          type: array
-          description: Visible attached surveys that are in progress.
-          items:
-            $ref: '#/components/schemas/SegmentSurveyReference'
-        inactiveSurveys:
-          type: array
-          description: Visible attached surveys in any other status.
-          items:
-            $ref: '#/components/schemas/SegmentSurveyReference'
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-      additionalProperties: false
     TagResource:
       type: object
       required:
@@ -21978,6 +23641,35 @@ components:
           type: integer
           minimum: 0
           description: Responses currently carrying this tag. `0` when the tag exists but has never been applied.
+    WorkspaceListItem:
+      type: object
+      additionalProperties: false
+      description: A workspace the caller can access, and the contact directory it uses.
+      required:
+        - id
+        - name
+        - organizationId
+        - contactDirectoryId
+      properties:
+        id:
+          type: string
+          format: cuid2
+        name:
+          type: string
+        organizationId:
+          type: string
+          format: cuid2
+        contactDirectoryId:
+          type:
+            - string
+            - 'null'
+          format: cuid2
+          description: The contact directory the workspace uses, or `null` when it has none. Its contacts, attribute keys and segments are shared with every other workspace linked to the same directory.
+    WorkspaceListMeta:
+      allOf:
+        - $ref: '#/components/schemas/ListPaginationMeta'
+      unevaluatedProperties: false
+      description: The list `meta` for workspaces — pagination only.
     WorkspaceResource:
       type: object
       description: A workspace, with its Workspace default kit.
@@ -22749,6 +24441,737 @@ components:
           type: workspaces
           workspaceIds:
             - clwsp000000000000000000001
+    ContactDirectoryResource:
+      type: object
+      additionalProperties: false
+      description: 'A contact directory: the shared set of contacts, attribute keys and segments that every workspace linked to it uses (ADR 0096). The resource describes the directory itself and never carries its contacts, only how many it holds.'
+      required:
+        - id
+        - organizationId
+        - name
+        - matchingKey
+        - isArchived
+        - workspaces
+        - contactCount
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: cuid2
+        organizationId:
+          type: string
+          format: cuid2
+        name:
+          type: string
+          minLength: 1
+          description: Unique within the organization, ignoring case.
+        matchingKey:
+          type: string
+          enum:
+            - email
+            - userId
+          description: The attribute a contact is matched on when contacts are added or imported. Set when the directory is created and never changes.
+        isArchived:
+          type: boolean
+          description: An archived directory has no linked workspaces.
+        workspaces:
+          type: array
+          description: The workspaces linked to the directory, by name.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - name
+            properties:
+              id:
+                type: string
+                format: cuid2
+              name:
+                type: string
+        contactCount:
+          type: integer
+          minimum: 0
+          description: How many contacts the directory holds.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ContactDirectoryListMeta:
+      allOf:
+        - $ref: '#/components/schemas/ListPaginationMeta'
+      unevaluatedProperties: false
+      description: The list `meta` for contact directories — pagination only.
+    CreateContactDirectoryRequest:
+      type: object
+      description: |
+        A contact directory to create in the organization, with its matching key and, optionally, the workspaces that use it from the start. It starts with the default attribute keys (`userId`, `email`, `firstName`, `lastName`, `language`) and no contacts.
+
+        `name` is trimmed, and unique in the organization whatever its case: a name another directory holds answers **409** `contact_directory_name_taken`. At most 100 characters, not blank, without U+0000 (**400**). `matchingKey` is the attribute contacts are matched on when they are added or imported; it never changes once the directory exists.
+
+        `workspaceIds` (at most 1 000) need **manage** on each workspace; an unknown workspace, one of another organization, and one you can't manage answer **403**. A workspace may use only one contact directory: one that already uses another answers **409** `contact_directory_workspace_in_other_directory`, never moving it. Leave it out, or send `[]`, to create a directory no workspace uses yet; link workspaces later.
+      required:
+        - organizationId
+        - name
+        - matchingKey
+      properties:
+        organizationId:
+          type: string
+          format: cuid2
+          description: The organization the directory belongs to. An API key only ever reaches its own.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        matchingKey:
+          type: string
+          enum:
+            - email
+            - userId
+        workspaceIds:
+          type: array
+          maxItems: 1000
+          items:
+            type: string
+            format: cuid2
+      additionalProperties: false
+      example:
+        organizationId: clorg123456789012345678901
+        name: Northwind EU
+        matchingKey: email
+        workspaceIds:
+          - clws1234567890123456789012
+    PatchContactDirectoryRequest:
+      type: object
+      description: |
+        Renames a contact directory. `name` is the only field a PATCH changes; an empty body changes nothing and answers the directory as it is. The rules of `CreateContactDirectoryRequest` apply to the name.
+
+        `matchingKey` and `isArchived` are accepted only so a directory read with GET can be sent back: echoing the value the directory holds changes nothing, and any other value answers **422** `read_only_field`. The matching key never changes once the directory exists; archive and restore have their own endpoints (**POST …/archive**, **POST …/restore**). Workspaces are linked and unlinked on their own endpoints too.
+
+        The body is strict: send only `name`, `matchingKey`, `isArchived` and `expectedUpdatedAt`; any other field of the GET response answers **400**. Copy the directory's `updatedAt` into `expectedUpdatedAt` for a stale-write check.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        matchingKey:
+          type: string
+          enum:
+            - email
+            - userId
+          description: Read-only. Only the value the directory holds is accepted.
+        isArchived:
+          type: boolean
+          description: Read-only. Only the value the directory holds is accepted.
+        expectedUpdatedAt:
+          type: string
+          format: date-time
+          description: 'Optimistic-concurrency precondition: the directory''s `updatedAt` from your last read. The change is applied only if the directory hasn''t changed since (a rename, a workspace linked or unlinked, an archive or a restore all move `updatedAt`); otherwise nothing is written and the request answers **409** with `details.expectedUpdatedAt` and `details.currentUpdatedAt`. Omit it to apply the change to the directory as it is stored when the request runs.'
+      additionalProperties: false
+      example:
+        name: Northwind Europe
+        expectedUpdatedAt: '2026-11-20T14:12:00.000Z'
+    ContactDirectoryTargetedSurvey:
+      type: object
+      additionalProperties: false
+      description: 'A survey that stops reaching anyone when its workspace is unlinked from the contact directory: an app survey, not archived, in progress or scheduled, whose segment (saved or its own) has at least one filter.'
+      required:
+        - id
+        - name
+        - status
+      properties:
+        id:
+          type: string
+          format: cuid2
+        name:
+          type: string
+        status:
+          type: string
+          enum:
+            - inProgress
+            - paused
+          description: 'The survey''s status, as v3 surveys report it. A `paused` survey listed here is a scheduled one: it has a publish date.'
+    ContactDirectoryWorkspaceTargetedSurveys:
+      type: object
+      additionalProperties: false
+      description: 'One linked workspace''s surveys that target the contact directory: the first 100 by name among those you can read, and how many there are. A survey you can''t read elsewhere (in a workspace you have no read access to, or a restricted survey you don''t own) is never listed or named; it is only counted, in `hiddenCount`.'
+      required:
+        - workspaceId
+        - surveys
+        - totalCount
+        - hiddenCount
+      properties:
+        workspaceId:
+          type: string
+          format: cuid2
+        surveys:
+          type: array
+          maxItems: 100
+          description: The targeting surveys you can read, the first 100 by name.
+          items:
+            $ref: '#/components/schemas/ContactDirectoryTargetedSurvey'
+        totalCount:
+          type: integer
+          minimum: 0
+          description: 'How many surveys of the workspace target the directory, those not listed included: the ones past the first 100 and the hidden ones.'
+        hiddenCount:
+          type: integer
+          minimum: 0
+          description: 'How many of them you can''t read, so they are counted but never listed: surveys of a workspace you have no read access to, or restricted surveys you don''t own. Always 0 for an organization Owner or Manager.'
+    ContactDirectoryTargetedSurveys:
+      type: object
+      additionalProperties: false
+      description: 'The surveys that target a contact directory, grouped by linked workspace: what unlinking each workspace would cut off. Every linked workspace has an entry, ordered by workspace name, with an empty list when none of its surveys targets the directory.'
+      required:
+        - workspaces
+      properties:
+        workspaces:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactDirectoryWorkspaceTargetedSurveys'
+    ContactResource:
+      type: object
+      description: |
+        A workspace contact as the Contacts table renders it. `userId`, `email`, `firstName` and `lastName` are lifted out of `attributes` for convenience and are `null` when the contact has no value for them. `attributes` lists every attribute the contact has a value row for, ordered by `key`; a key the contact has no row for is absent.
+      required:
+        - id
+        - createdAt
+        - updatedAt
+        - userId
+        - email
+        - firstName
+        - lastName
+        - attributes
+      properties:
+        id:
+          type: string
+          format: cuid2
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        userId:
+          type:
+            - string
+            - 'null'
+        email:
+          type:
+            - string
+            - 'null'
+        firstName:
+          type:
+            - string
+            - 'null'
+        lastName:
+          type:
+            - string
+            - 'null'
+        attributes:
+          type: array
+          items:
+            type: object
+            required:
+              - key
+              - name
+              - dataType
+              - value
+            properties:
+              key:
+                type: string
+                description: The attribute key (`ContactAttributeKeyResource.key`).
+              name:
+                type:
+                  - string
+                  - 'null'
+                description: The key's display name.
+              dataType:
+                type: string
+                enum:
+                  - string
+                  - number
+                  - date
+              value:
+                type: string
+                description: 'The value as text: a number attribute as its decimal string, a date attribute as an ISO 8601 date-time.'
+            additionalProperties: false
+      additionalProperties: false
+    ContactAttributesInput:
+      type: object
+      description: 'Attribute values keyed by attribute key: a string, or a JSON number for a `number` key. At most 250 keys.'
+      maxProperties: 250
+      additionalProperties:
+        oneOf:
+          - type: string
+            maxLength: 10000
+          - type: number
+    CreateContactRequest:
+      type: object
+      description: |
+        A contact to create in the contact directory, as its attribute values **keyed by attribute key** (`ContactAttributeKeyResource.key`).
+
+        The directory's matching key (`matchingKey`: `email` or `userId`) is required, with a non-empty value; without it the request answers **422** naming it. Every key must already exist in the directory (create new keys with the attribute key endpoints); an unknown key answers **422** with `invalid_reference`. A value follows its key's `dataType`: a string for `string`, a JSON number for `number`, an ISO 8601 date or date-time string for `date`; another type answers **422** naming the key.
+
+        `email` and `userId` are unique within the directory: a value another contact already holds answers **409** `contact_attribute_value_taken`, naming the attribute in `details.attribute`. `userId` keeps its name in v3.
+
+        At most 250 attributes, keys of at most 255 characters and string values of at most 10 000 characters; a value can't contain U+0000. A breach answers **400**.
+      required:
+        - attributes
+      properties:
+        attributes:
+          $ref: '#/components/schemas/ContactAttributesInput'
+      additionalProperties: false
+      example:
+        attributes:
+          email: ada@example.com
+          firstName: Ada
+          plan: Pro
+          seats: 12
+    PatchContactAttributesInput:
+      type: object
+      description: 'Attribute values to set, keyed by attribute key: a string, or a JSON number for a `number` key; `null` removes the contact''s value for that key. At most 250 keys.'
+      maxProperties: 250
+      additionalProperties:
+        oneOf:
+          - type: string
+            maxLength: 10000
+          - type: number
+          - type: 'null'
+    PatchContactRequest:
+      type: object
+      description: |
+        Changes a contact's attribute values. A merge over the keys sent: a key left out keeps its value, a key sent with a value sets it, and a key sent with `null` removes the contact's value for it. An empty `attributes` changes nothing.
+
+        The rules of `CreateContactRequest` apply to every value sent: an unknown key answers **422** with `invalid_reference`, a value of the wrong type **422** naming the key, and an `email` or `userId` another contact of the directory holds **409** `contact_attribute_value_taken`, naming the attribute in `details.attribute`. The directory's matching key can be changed but not removed: `null` or an empty value for it answers **422**.
+      required:
+        - attributes
+      properties:
+        attributes:
+          $ref: '#/components/schemas/PatchContactAttributesInput'
+        expectedUpdatedAt:
+          type: string
+          format: date-time
+          description: 'Optimistic-concurrency precondition: the contact''s `updatedAt` from your last read. The change is applied only if the contact hasn''t changed through this API since; otherwise nothing is written and the request answers **409** with `details.expectedUpdatedAt` and `details.currentUpdatedAt`. Omit it to apply the change to the contact as it is stored when the request runs.'
+      additionalProperties: false
+      example:
+        attributes:
+          plan: Team
+          seats: 20
+          nickname: null
+        expectedUpdatedAt: '2026-11-20T14:12:00.000Z'
+    BulkUpsertContactsRequest:
+      type: object
+      description: |
+        Up to 250 contacts to create or update in the contact directory, each as its attribute values **keyed by attribute key** (`ContactAttributeKeyResource.key`), as in `CreateContactRequest`. More than 250 rows answers **422** `limit_exceeded` on `contacts`.
+
+        Every row needs a non-empty value for the directory's matching key (`matchingKey`: `email` or `userId`); `email` must be a valid email. A row matches the existing contacts with its matching key's value: the one that also has the row's `userId` is updated, otherwise the oldest; the other matches are left alone. A row that matches no contact creates one. An update sets the keys the row names and leaves the contact's other values alone.
+
+        `email` and `userId` are unique within the directory: two rows with the same value for either answer **422** `duplicate_identifier`, naming every row after the first, and nothing is written. A row that would take an `email` or `userId` another contact holds is reported `failed` and writes nothing; the other rows still apply.
+
+        A key the directory doesn't have is created, named after the key, with a data type detected from the batch's values (a number, an ISO 8601 date, otherwise a string). A new key must be a safe identifier (a letter, then lowercase letters, numbers and underscores) and not one of the reserved default keys, and the directory can hold at most 150 keys; otherwise the request answers **422** and nothing is written. A value for an existing `number` or `date` key must parse as one (**422**, naming the row and key); a JSON number is sent as its text.
+      required:
+        - contacts
+      properties:
+        contacts:
+          type: array
+          minItems: 1
+          maxItems: 250
+          description: Up to 250 rows, applied in one transaction.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - attributes
+            properties:
+              attributes:
+                $ref: '#/components/schemas/ContactAttributesInput'
+      additionalProperties: false
+      example:
+        contacts:
+          - attributes:
+              email: ada@example.com
+              firstName: Ada
+              plan: Pro
+          - attributes:
+              email: grace@example.com
+              userId: user-1815
+              seats: 12
+    BulkUpsertContactsResult:
+      type: object
+      description: What each row of a bulk upsert did, in request order, with the totals.
+      additionalProperties: false
+      required:
+        - summary
+        - rows
+      properties:
+        summary:
+          type: object
+          additionalProperties: false
+          required:
+            - created
+            - updated
+            - failed
+          properties:
+            created:
+              type: integer
+              minimum: 0
+            updated:
+              type: integer
+              minimum: 0
+            failed:
+              type: integer
+              minimum: 0
+        rows:
+          type: array
+          description: One outcome per request row, in request order.
+          items:
+            description: One row's outcome. `created` and `updated` carry the `contactId`; `failed` carries the `error` instead and no `contactId`, so every row says either which contact it wrote or why it wrote none.
+            oneOf:
+              - type: object
+                additionalProperties: false
+                required:
+                  - index
+                  - status
+                  - contactId
+                properties:
+                  index:
+                    type: integer
+                    minimum: 0
+                    description: The row's position in the request.
+                  status:
+                    type: string
+                    enum:
+                      - created
+                      - updated
+                    description: '`created`: the row matched no contact and created one. `updated`: the row matched a contact, which now has the row''s values (sending the same row again reports `updated` and changes nothing).'
+                  contactId:
+                    type: string
+                    format: cuid2
+                    description: The contact created or updated.
+              - type: object
+                additionalProperties: false
+                required:
+                  - index
+                  - status
+                  - error
+                properties:
+                  index:
+                    type: integer
+                    minimum: 0
+                    description: The row's position in the request.
+                  status:
+                    type: string
+                    enum:
+                      - failed
+                    description: The row wrote nothing; `error` says why, so you can fix and resend only that row.
+                  error:
+                    type: object
+                    additionalProperties: false
+                    description: Why the row failed.
+                    required:
+                      - code
+                      - detail
+                      - attribute
+                    properties:
+                      code:
+                        type: string
+                        enum:
+                          - contact_attribute_value_taken
+                        description: '`contact_attribute_value_taken`: another contact of the directory holds the row''s value for `attribute`.'
+                      detail:
+                        type: string
+                      attribute:
+                        type: string
+                        enum:
+                          - email
+                          - userId
+                        description: The attribute whose value is taken.
+      example:
+        summary:
+          created: 1
+          updated: 1
+          failed: 1
+        rows:
+          - index: 0
+            status: created
+            contactId: clh2v8x0m0000l9n1a2b3c4d5
+          - index: 1
+            status: updated
+            contactId: clh2v8x0m0001l9n1e6f7g8h9
+          - index: 2
+            status: failed
+            error:
+              code: contact_attribute_value_taken
+              detail: Another contact in this contact directory already has this userId.
+              attribute: userId
+    ContactAttributeKeyResource:
+      type: object
+      description: |
+        A contact attribute key of a contact directory, shared by every workspace linked to it. Use `key` as `targeting.filters[].resource.root.contactAttributeKey` on an app survey; `dataType` indicates which operators apply (e.g. `number`/`date` attributes support arithmetic/date operators).
+      required:
+        - id
+        - key
+        - name
+        - description
+        - type
+        - dataType
+        - isUnique
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: cuid2
+        key:
+          type: string
+          description: The attribute key used in targeting filters (e.g. `plan`, `role`).
+        name:
+          type:
+            - string
+            - 'null'
+          description: Human-readable display name, or null.
+        description:
+          type:
+            - string
+            - 'null'
+        type:
+          type: string
+          enum:
+            - default
+            - custom
+          description: Whether this is a built-in (`default`) or workspace-defined (`custom`) attribute.
+        dataType:
+          type: string
+          enum:
+            - string
+            - number
+            - date
+        isUnique:
+          type: boolean
+          description: Whether each value of this attribute identifies at most one contact.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+    CreateContactAttributeKeyRequest:
+      type: object
+      description: |
+        A new custom contact attribute key of the contact directory. Every workspace linked to the directory sees it. `key` is what contacts, imports and targeting filters name the attribute by, and can't be changed later; neither can `dataType`.
+
+        A `key` the directory already has answers **409** `contact_attribute_key_taken`. The keys `user_id`, `first_name` and `last_name` are reserved for future default attributes and answer **422** naming `key`. A directory holds at most 150 attribute keys, default ones included: one more answers **422** `limit_exceeded`.
+      required:
+        - key
+      properties:
+        key:
+          type: string
+          minLength: 1
+          maxLength: 255
+          pattern: ^[a-z][a-z0-9_]*$
+          description: 'The attribute''s identifier: lowercase letters, digits and underscores, starting with a letter.'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Display name. Defaults to `key` in title case (`plan_tier` → `Plan Tier`).
+        description:
+          type:
+            - string
+            - 'null'
+          maxLength: 2000
+          description: What the attribute holds.
+        dataType:
+          type: string
+          enum:
+            - string
+            - number
+            - date
+          default: string
+          description: The type of the values contacts hold for it; `number` and `date` take the arithmetic and date operators in targeting filters.
+      additionalProperties: false
+      example:
+        key: plan_tier
+        name: Plan tier
+        description: The billing plan the contact's account is on.
+        dataType: string
+    PatchContactAttributeKeyRequest:
+      type: object
+      description: |
+        Changes a custom contact attribute key's display name or description; a field left out keeps its value, and a request that changes nothing answers the key as it is.
+
+        `key` and `dataType` can't be changed: sending the current value is accepted and changes nothing, and another value answers **422** `read_only_field`. A default key (`type: default`, such as `email` or `userId`) can't be changed at all: a new `name` or `description` for one answers **422** `read_only_field`.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Display name.
+        description:
+          type:
+            - string
+            - 'null'
+          maxLength: 2000
+          description: What the attribute holds; `null` clears it.
+        key:
+          type: string
+          maxLength: 255
+          description: Read-only. Accepted only with the key's current value.
+        dataType:
+          type: string
+          enum:
+            - string
+            - number
+            - date
+          description: Read-only. Accepted only with the key's current value.
+        expectedUpdatedAt:
+          type: string
+          format: date-time
+          description: 'Optimistic-concurrency precondition: the key''s `updatedAt` from your last read. The change is applied only if the key hasn''t changed since; otherwise nothing is written and the request answers **409** with `details.expectedUpdatedAt` and `details.currentUpdatedAt`. Omit it to apply the change to the key as it is stored when the request runs.'
+      additionalProperties: false
+      example:
+        name: Plan tier
+        description: null
+        expectedUpdatedAt: '2026-11-20T14:12:00.000Z'
+    SegmentSurveyReference:
+      type: object
+      description: A survey a segment is attached to.
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          format: cuid2
+        name:
+          type: string
+      additionalProperties: false
+    SegmentResource:
+      type: object
+      description: |
+        A contact directory's segment (a saved, reusable contact filter), shared by every workspace linked to the directory. Private segments — survey-local targeting drafts — are never listed. `surveys`, `activeSurveys` and `inactiveSurveys` only name surveys of the linked workspaces the caller can read, and only those the caller is allowed to see.
+      required:
+        - id
+        - title
+        - description
+        - isPrivate
+        - filters
+        - surveys
+        - activeSurveys
+        - inactiveSurveys
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: cuid2
+        title:
+          type: string
+        description:
+          type:
+            - string
+            - 'null'
+        isPrivate:
+          type: boolean
+          description: Always `false` in list results.
+        filters:
+          $ref: '#/components/schemas/SegmentFilters'
+        surveys:
+          type: array
+          description: Ids of the visible surveys this segment is attached to.
+          items:
+            type: string
+            format: cuid2
+        activeSurveys:
+          type: array
+          description: Visible attached surveys that are in progress.
+          items:
+            $ref: '#/components/schemas/SegmentSurveyReference'
+        inactiveSurveys:
+          type: array
+          description: Visible attached surveys in any other status.
+          items:
+            $ref: '#/components/schemas/SegmentSurveyReference'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+    CreateSegmentRequest:
+      type: object
+      description: |
+        A shared segment to create in the contact directory: a saved contact filter every workspace linked to the directory can target surveys with.
+
+        `title` is unique within the directory, case included: a title another segment holds answers **409** `segment_title_taken`, and a survey's id can't be a title (**422**). `filters` needs at least one filter. Every attribute key a filter names must exist in the directory, a `person` filter only takes `userId`, a `device` filter only `phone` or `desktop`, and a `segment` filter must name one of the directory's shared segments; anything else answers **422** `invalid_reference` on the filter's path. A `surveyInteraction` filter may only name surveys of a linked workspace you can write and see, or a survey of another linked workspace that one of the directory's segments already names (**422** otherwise), and the filters may not read a survey hidden from you (**422**).
+
+        At most 1 000 characters of title and 10 000 of description, neither containing U+0000 (**400**). The filter tree is held to the bounds of `SegmentFilters`; unknown keys inside a filter are dropped.
+      required:
+        - title
+        - filters
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        description:
+          type:
+            - string
+            - 'null'
+          maxLength: 10000
+        filters:
+          allOf:
+            - $ref: '#/components/schemas/SegmentFilters'
+          minItems: 1
+      additionalProperties: false
+      example:
+        title: Pro customers
+        description: Contacts on the Pro plan
+        filters:
+          - id: lxqj7f0m3k2a9b8c7d6e5f4g
+            connector: null
+            resource:
+              id: m3k2a9b8c7d6e5f4glxqj7f0
+              root:
+                type: attribute
+                contactAttributeKey: plan
+              qualifier:
+                operator: equals
+              value: Pro
+    PatchSegmentRequest:
+      type: object
+      description: |
+        Changes a shared segment. A field left out keeps its value; an empty body changes nothing and answers the segment as it is. The rules of `CreateSegmentRequest` apply to what you send, with two differences for `filters`: only what the change adds is checked (an attribute key, nested segment or survey the stored filters already name stays), and survey ids the read redacted from you are put back where they were, so sending a segment back as you read it changes nothing you couldn't see. Filters sent back unchanged are not written.
+
+        Changing a segment changes the targeting of every survey that uses it, and of every survey on a segment that nests it, so it needs write on each of those surveys in the linked workspaces you can write (**403** otherwise). Surveys of linked workspaces you can't write don't count: a writer in any workspace of the directory may edit a shared segment, as in the app.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        description:
+          type:
+            - string
+            - 'null'
+          maxLength: 10000
+        filters:
+          allOf:
+            - $ref: '#/components/schemas/SegmentFilters'
+          minItems: 1
+        expectedUpdatedAt:
+          type: string
+          format: date-time
+          description: 'Optimistic-concurrency precondition: the segment''s `updatedAt` from your last read. The change is applied only if the segment hasn''t changed since; otherwise nothing is written and the request answers **409** with `details.expectedUpdatedAt` and `details.currentUpdatedAt`. Omit it to apply the change to the segment as it is stored when the request runs.'
+      additionalProperties: false
+      example:
+        title: Pro and Team customers
+        expectedUpdatedAt: '2026-11-20T14:12:00.000Z'
     MemberAttributeKeyListItem:
       type: object
       additionalProperties: false
@@ -24340,6 +26763,102 @@ components:
                 - id: clwsp000000000000000000001
                   name: Germany
               isOrganizationDefault: false
+    V3ContactDirectoriesForbidden:
+      description: 'Forbidden, `code: forbidden`. Returned when the caller is not an Owner or Manager of the organization, when an API key belongs to another organization or lacks the Contact directories permission (Contact directories read for reads), when an MCP grant does not select the whole organization, when the contact directory does not exist in a reachable organization (404 is not used, to avoid leaking existence), or when the organization''s plan does not include Contacts — checked after authorization, so a caller without access never learns the organization''s plan. Workspace permissions alone never grant access.'
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    V3ContactAttributeValueTaken:
+      description: Conflict — another contact of the directory already holds this `email` or `userId`, which are unique within a contact directory. Nothing was written. `details.attribute` names the attribute.
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            title: Conflict
+            status: 409
+            detail: Another contact in this contact directory already has this email.
+            code: contact_attribute_value_taken
+            requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+            details:
+              attribute: email
+    V3ContactAttributeKeyTaken:
+      description: 'Conflict — `contact_attribute_key_taken`: the contact directory already has an attribute key with this `key`. Nothing was written.'
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            title: Conflict
+            status: 409
+            detail: The contact directory already has an attribute key "plan_tier".
+            code: contact_attribute_key_taken
+            requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+    V3SegmentTitleTaken:
+      description: 'Conflict — `segment_title_taken`: another segment of the contact directory has this title. Nothing was written.'
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            title: Conflict
+            status: 409
+            detail: A segment with this title already exists in this contact directory.
+            code: segment_title_taken
+            requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
     V3MemberAttributesForbidden:
       description: 'Forbidden. `code: forbidden` when the caller is not an Owner or Manager of the organization (or, for writes, is below the organization''s user-management floor), when an API key belongs to another organization or lacks Access Control read (reads) or write (writes), or when the key named does not exist in the organization (404 is not used, to avoid leaking existence). `code: member_attributes_plan_required` when the caller is authorized but the organization does not have Access Control and Dashboards — checked after authorization, so a caller without access never learns the organization''s plan.'
       headers:
@@ -24729,6 +27248,48 @@ components:
         type: string
         format: cuid2
       description: Brand kit identifier.
+    ContactDirectoryIdPath:
+      in: path
+      name: contactDirectoryId
+      required: true
+      schema:
+        type: string
+        format: cuid2
+      description: Contact directory identifier.
+    TargetedSurveysQuery:
+      in: query
+      name: targetedSurveys
+      required: false
+      schema:
+        type: string
+        enum:
+          - pause
+          - keep
+      description: 'What happens to the workspace''s surveys that target the contact directory (in-progress or scheduled app surveys whose segment has filters). `pause` pauses them in the same write (a scheduled one also loses its publish date). `keep` leaves them as they are: they reach nobody until the workspace is linked to the directory again, and then work again unchanged (ADR 0063). Needed only while the workspace has such surveys; without it the request answers **409** listing them.'
+    ContactIdPath:
+      in: path
+      name: contactId
+      required: true
+      schema:
+        type: string
+        format: cuid2
+      description: Contact identifier.
+    ContactAttributeKeyIdPath:
+      in: path
+      name: contactAttributeKeyId
+      required: true
+      schema:
+        type: string
+        format: cuid2
+      description: Contact attribute key identifier (`id` from the list).
+    SegmentIdPath:
+      in: path
+      name: segmentId
+      required: true
+      schema:
+        type: string
+        format: cuid2
+      description: Segment identifier.
     MemberAttributeKeyIdPath:
       in: path
       name: keyId

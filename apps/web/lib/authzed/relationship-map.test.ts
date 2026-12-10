@@ -7,10 +7,12 @@ import {
 } from "@formbricks/database/prisma";
 import {
   ORGANIZATION_ACCESS_RELATIONS,
+  ORGANIZATION_ACCESS_RELATION_NAMES,
   ORGANIZATION_RELATIONS,
   TEAM_RELATIONS,
   WORKSPACE_API_KEY_RELATIONS,
   WORKSPACE_TEAM_RELATIONS,
+  listOrganizationAccessRelations,
   normalizeOrganizationAccess,
 } from "./relationship-map";
 
@@ -60,9 +62,21 @@ describe("relation name mappings", () => {
 
   test("maps organization access flags to their api-key-subject schema relations", () => {
     expect(ORGANIZATION_ACCESS_RELATIONS).toEqual({
-      read: "api_key_reader",
-      write: "api_key_writer",
+      accessControl: { read: "api_key_reader", write: "api_key_writer" },
+      contactDirectories: {
+        read: "api_key_contact_directory_reader",
+        write: "api_key_contact_directory_writer",
+      },
     });
+  });
+
+  test("lists every organization access relation once", () => {
+    expect([...ORGANIZATION_ACCESS_RELATION_NAMES].sort()).toEqual([
+      "api_key_contact_directory_reader",
+      "api_key_contact_directory_writer",
+      "api_key_reader",
+      "api_key_writer",
+    ]);
   });
 
   test.each([
@@ -82,16 +96,29 @@ describe("relation name mappings", () => {
   });
 });
 
+const NO_ACCESS = { read: false, write: false };
+
 describe("normalizeOrganizationAccess", () => {
-  test("reads both flags independently", () => {
-    expect(normalizeOrganizationAccess({ accessControl: { read: true, write: true } })).toEqual({
-      read: true,
-      write: true,
+  test("reads both flags of every group independently", () => {
+    expect(
+      normalizeOrganizationAccess({
+        accessControl: { read: true, write: true },
+        contactDirectories: { read: true, write: false },
+      })
+    ).toEqual({
+      accessControl: { read: true, write: true },
+      contactDirectories: { read: true, write: false },
     });
     expect(normalizeOrganizationAccess({ accessControl: { read: true, write: false } })).toEqual({
-      read: true,
-      write: false,
+      accessControl: { read: true, write: false },
+      contactDirectories: NO_ACCESS,
     });
+  });
+
+  test("gives a key minted before contact directories no contact directory access", () => {
+    expect(
+      normalizeOrganizationAccess({ accessControl: { read: true, write: true } }).contactDirectories
+    ).toEqual(NO_ACCESS);
   });
 
   test.each([
@@ -100,11 +127,14 @@ describe("normalizeOrganizationAccess", () => {
     ["a string", "read"],
     ["an array", []],
     ["an empty object", {}],
-    ["a non-object accessControl", { accessControl: "read" }],
-    ["a null accessControl", { accessControl: null }],
-    ["an accessControl array", { accessControl: [] }],
-  ])("denies both flags for %s", (_label, value) => {
-    expect(normalizeOrganizationAccess(value)).toEqual({ read: false, write: false });
+    ["a non-object accessControl", { accessControl: "read", contactDirectories: "write" }],
+    ["a null accessControl", { accessControl: null, contactDirectories: null }],
+    ["an accessControl array", { accessControl: [], contactDirectories: [] }],
+  ])("denies every flag for %s", (_label, value) => {
+    expect(normalizeOrganizationAccess(value)).toEqual({
+      accessControl: NO_ACCESS,
+      contactDirectories: NO_ACCESS,
+    });
   });
 
   test.each([
@@ -112,9 +142,27 @@ describe("normalizeOrganizationAccess", () => {
     ["the number one", 1],
     ["a truthy object", {}],
   ])("denies %s rather than coercing it to a grant", (_label, flagValue) => {
-    expect(normalizeOrganizationAccess({ accessControl: { read: flagValue, write: flagValue } })).toEqual({
-      read: false,
-      write: false,
-    });
+    expect(
+      normalizeOrganizationAccess({
+        accessControl: { read: flagValue, write: flagValue },
+        contactDirectories: { read: flagValue, write: flagValue },
+      })
+    ).toEqual({ accessControl: NO_ACCESS, contactDirectories: NO_ACCESS });
+  });
+});
+
+describe("listOrganizationAccessRelations", () => {
+  test("names each relation with whether the key holds it", () => {
+    expect(
+      listOrganizationAccessRelations({
+        accessControl: { read: true, write: false },
+        contactDirectories: { read: false, write: true },
+      })
+    ).toEqual([
+      { relation: "api_key_reader", granted: true },
+      { relation: "api_key_writer", granted: false },
+      { relation: "api_key_contact_directory_reader", granted: false },
+      { relation: "api_key_contact_directory_writer", granted: true },
+    ]);
   });
 });

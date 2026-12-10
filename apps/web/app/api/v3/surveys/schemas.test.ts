@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import { CANONICAL_LANGUAGE_CODES } from "@formbricks/i18n-utils/canonical";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { MAX_SERVER_FILLED_OPTIONS } from "@formbricks/types/surveys/copied-options-fill";
 import { validateElementLabels } from "@formbricks/types/surveys/elements-validation";
 import { findArrayBudgetViolation } from "@/app/api/v3/lib/array-budget";
@@ -146,10 +147,10 @@ describe("ZV3CreateSurveyBody", () => {
     const [block] = parsed.blocks;
     const [element] = block.elements;
     expect(element.id).toMatch(/^[0-9a-z]+$/);
-    expect(element.type === "multipleChoiceSingle" && element.choices.map((choice) => choice.id)).toEqual([
-      expect.stringMatching(/^[0-9a-z]+$/),
-      expect.stringMatching(/^[0-9a-z]+$/),
-    ]);
+    expect(
+      element.type === TSurveyElementTypeEnum.MultipleChoiceSingle &&
+        element.choices.map((choice) => choice.id)
+    ).toEqual([expect.stringMatching(/^[0-9a-z]+$/), expect.stringMatching(/^[0-9a-z]+$/)]);
     expect(block.logic?.[0]).toMatchObject({
       id: expect.any(String),
       conditions: { id: expect.any(String) },
@@ -191,7 +192,10 @@ describe("ZV3CreateSurveyBody", () => {
 
     const [source] = parsed.blocks[0].elements;
     const [target] = parsed.blocks[1].elements;
-    if (source.type !== "multipleChoiceMulti" || target.type !== "multipleChoiceSingle") {
+    if (
+      source.type !== TSurveyElementTypeEnum.MultipleChoiceMulti ||
+      target.type !== TSurveyElementTypeEnum.MultipleChoiceSingle
+    ) {
       throw new Error("unexpected element types");
     }
     expect(target.choices.map((choice) => choice.id)).toEqual(source.choices.map((c) => c.id));
@@ -237,7 +241,9 @@ describe("ZV3CreateSurveyBody", () => {
     expect(parsed.error?.issues).toBeUndefined();
     const element = parsed.data?.blocks[1].elements[0];
     expect(element).not.toHaveProperty("rowsShownIf");
-    expect(element?.type === "matrix" && element.rows[1].showIf?.conditions[0]).toMatchObject({
+    expect(
+      element?.type === TSurveyElementTypeEnum.Matrix && element.rows[1].showIf?.conditions[0]
+    ).toMatchObject({
       leftOperand: { type: "element", value: "usage", meta: { rowId: "globex" } },
       operator: "equals",
       rightOperand: { type: "static", columnId: "use" },
@@ -1970,6 +1976,57 @@ describe("ZV3PatchSurveyBody", () => {
 
     expect(parsed.distribution).toMatchObject({ displayOption: "displayMultiple" });
     expect(parsed.targeting).toEqual({ filters: [] });
+  });
+
+  describe("targeting a saved segment (ENG-7746)", () => {
+    const SEGMENT_ID = "clsgshared0000000000000001";
+    const patchApp = createZV3PatchSurveyBodySchema("en-US", undefined, "app");
+    const invalidParamsOf = (result: ReturnType<typeof patchApp.safeParse>) =>
+      result.success ? [] : formatV3ZodInvalidParams(result.error, "body");
+
+    test("accepts a segmentId", () => {
+      expect(patchApp.parse({ targeting: { segmentId: SEGMENT_ID } }).targeting).toEqual({
+        segmentId: SEGMENT_ID,
+      });
+    });
+
+    test("refuses filters and segmentId together", () => {
+      const result = patchApp.safeParse({ targeting: { filters: [], segmentId: SEGMENT_ID } });
+
+      expect(result.success).toBe(false);
+      expect(invalidParamsOf(result)).toEqual([
+        expect.objectContaining({ name: "targeting", reason: expect.stringContaining("not both") }),
+      ]);
+    });
+
+    test("refuses a targeting with neither", () => {
+      expect(invalidParamsOf(patchApp.safeParse({ targeting: {} }))).toEqual([
+        expect.objectContaining({ name: "targeting", code: "missing_required_field" }),
+      ]);
+    });
+
+    test("refuses an unknown key and a segmentId that is not a cuid2", () => {
+      expect(invalidParamsOf(patchApp.safeParse({ targeting: { segmentId: SEGMENT_ID, x: 1 } }))).toEqual([
+        expect.objectContaining({ name: "targeting.x", code: "unsupported_field" }),
+      ]);
+      expect(patchApp.safeParse({ targeting: { segmentId: "not a cuid" } }).success).toBe(false);
+      expect(patchApp.safeParse({ targeting: { segmentId: "clsg\u0000" } }).success).toBe(false);
+    });
+
+    test("is refused on create, which takes the survey's own filters", () => {
+      const result = ZV3CreateSurveyBody.safeParse({
+        ...validCreateBody,
+        type: "app",
+        targeting: { segmentId: SEGMENT_ID },
+      });
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(formatV3ZodInvalidParams(result.error, "body")).toEqual([
+          expect.objectContaining({ name: "targeting.segmentId", code: "unsupported_field" }),
+        ]);
+      }
+    });
   });
 });
 

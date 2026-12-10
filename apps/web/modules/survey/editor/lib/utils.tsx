@@ -497,7 +497,7 @@ export const getElementOperatorOptions = (
 ): TComboboxOption[] => {
   let options: TLogicRuleOption;
 
-  if (element.type === "openText") {
+  if (element.type === TSurveyElementTypeEnum.OpenText) {
     const inputType = element.inputType === "number" ? "number" : "text";
     options = getLogicRules(t).element[`openText.${inputType}`].options;
   } else if (element.type === TSurveyElementTypeEnum.Matrix && condition) {

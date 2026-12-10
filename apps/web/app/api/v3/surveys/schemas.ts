@@ -449,7 +449,10 @@ export const V3_DISTRIBUTION_SCALAR_KEYS = [
 // App-survey distribution/targeting key sets (validated only when type === "app").
 const DISTRIBUTION_KEYS = new Set<string>([...V3_DISTRIBUTION_SCALAR_KEYS, "triggers"]);
 const TRIGGER_KEYS = new Set(["actionClassId"]);
-const TARGETING_KEYS = new Set(["filters"]);
+// Create takes the survey's own filters only. PATCH also takes a saved segment of the workspace's contact
+// directory (ENG-7746), as one or the other.
+const CREATE_TARGETING_KEYS = new Set(["filters"]);
+const PATCH_TARGETING_KEYS = new Set(["filters", "segmentId"]);
 const LANGUAGE_KEYS = new Set(["code", "default", "enabled"]);
 const WELCOME_CARD_KEYS = new Set([
   "enabled",
@@ -1173,8 +1176,40 @@ function validateDistribution(value: unknown, path: string, issues: SurveyDocume
   }
 }
 
-function validateTargeting(value: unknown, path: string, issues: SurveyDocumentProblems): void {
-  addUnknownKeyIssues(value, TARGETING_KEYS, path, issues, "survey targeting");
+function validateTargeting(
+  value: unknown,
+  path: string,
+  issues: SurveyDocumentProblems,
+  targetingKeys: Set<string>
+): void {
+  if (!targetingKeys.has("segmentId") && isPlainObject(value) && "segmentId" in value) {
+    issues.push(() => ({
+      name: `${path}.segmentId`,
+      reason:
+        "A survey is created with its own targeting filters. To target a saved segment, create the survey, then PATCH targeting.segmentId.",
+      code: "unsupported_field",
+    }));
+    addUnknownKeyIssues(value, new Set([...targetingKeys, "segmentId"]), path, issues, "survey targeting");
+    return;
+  }
+  addUnknownKeyIssues(value, targetingKeys, path, issues, "survey targeting");
+  if (!targetingKeys.has("segmentId") || !isPlainObject(value)) return;
+  // A survey targets either its own filters or a saved segment, never both (ENG-7746).
+  const sent = ["filters", "segmentId"].filter((key) => value[key] !== undefined);
+  if (sent.length === 2) {
+    issues.push(() => ({
+      name: path,
+      reason:
+        "Send either targeting.filters (the survey's own filters) or targeting.segmentId (a saved segment), not both.",
+    }));
+  } else if (sent.length === 0) {
+    issues.push(() => ({
+      name: path,
+      reason:
+        "Survey targeting needs either filters (the survey's own filters) or segmentId (a saved segment).",
+      code: "missing_required_field",
+    }));
+  }
 }
 
 /**
@@ -1190,7 +1225,8 @@ function getUnsupportedV3SurveyDocumentFields(
   value: unknown,
   rootKeys: Set<string>,
   fallbackDefaultLanguage = DEFAULT_V3_SURVEY_LANGUAGE,
-  options?: TV3LanguageCompatibilityOptions
+  options?: TV3LanguageCompatibilityOptions,
+  targetingKeys: Set<string> = CREATE_TARGETING_KEYS
 ): InvalidParam[] {
   const issues = new SurveyDocumentProblems();
   // Include the allowed top-level fields in the error so agents/clients can self-correct from the
@@ -1255,7 +1291,7 @@ function getUnsupportedV3SurveyDocumentFields(
     validateDistribution(value.distribution, "distribution", issues);
   }
   if ("targeting" in value) {
-    validateTargeting(value.targeting, "targeting", issues);
+    validateTargeting(value.targeting, "targeting", issues, targetingKeys);
   }
 
   return issues.report("", "survey document");
@@ -1437,6 +1473,11 @@ const ZV3SurveyDistribution = createZV3SurveyDistribution(true);
 // App-survey contact targeting. `filters: []` means "show to everyone".
 const ZV3SurveyTargeting = z.object({ filters: ZSegmentFilters }).strict();
 
+// ENG-7746: or a saved segment of the contact directory the survey's workspace uses. What a PATCH sends, and
+// what GET returns for a survey targeted with a saved segment; never both forms at once.
+const ZV3SurveySegmentTargeting = z.object({ segmentId: z.cuid2() }).strict();
+const ZV3SurveyDocumentTargeting = z.union([ZV3SurveyTargeting, ZV3SurveySegmentTargeting]);
+
 /**
  * Body-level validation for app-survey distribution/targeting: `distribution`/`targeting` are
  * app-only, so reject them on explicit `link` surveys. Within `distribution`, `displaySome` ("show a
@@ -1447,7 +1488,7 @@ const ZV3SurveyTargeting = z.object({ filters: ZSegmentFilters }).strict();
 function addAppDistributionIssues(
   survey: {
     distribution?: z.infer<typeof ZV3SurveyDistribution>;
-    targeting?: z.infer<typeof ZV3SurveyTargeting>;
+    targeting?: z.infer<typeof ZV3SurveyDocumentTargeting>;
   },
   surveyType: TSurveyType | undefined,
   ctx: z.RefinementCtx
@@ -1528,7 +1569,7 @@ function createV3SurveyDocumentShape(options?: TV3LanguageCompatibilityOptions, 
     // derived from it (`settleV3EmbeddedFieldFormats`), and the stored survey is parsed without it.
     embeddedFields: createZV3SurveyEmbeddedFields(bound).optional(),
     distribution: createZV3SurveyDistribution(bound).optional(),
-    targeting: ZV3SurveyTargeting.optional(),
+    targeting: ZV3SurveyDocumentTargeting.optional(),
     customCss: ZV3SurveyCustomCss.optional(),
   };
 }
@@ -1566,7 +1607,7 @@ function createV3SurveyPatchShape(options?: TV3LanguageCompatibilityOptions) {
       .optional(),
     embeddedFields: createZV3SurveyEmbeddedFields(true).optional(),
     distribution: ZV3SurveyDistribution.optional(),
-    targeting: ZV3SurveyTargeting.optional(),
+    targeting: ZV3SurveyDocumentTargeting.optional(),
     // Omitted: unchanged. `null`: clear both fields. An object: replaces both fields.
     customCss: ZV3SurveyCustomCss.optional(),
     // ENG-7670: the survey's brand kit. Not part of the survey document: `prepareV3SurveyPatchInput`
@@ -1597,6 +1638,8 @@ export const ZV3SurveyDocumentBase = createZV3SurveyDocumentBaseSchema();
 const V3_CREATE_SURVEY_DOCUMENT_SHAPE = {
   type: ZSurveyType.prefault("link"),
   ...V3_SURVEY_DOCUMENT_SHAPE,
+  // A survey is created with its own filters; a saved segment is set afterwards with PATCH (ENG-7746).
+  targeting: ZV3SurveyTargeting.optional(),
 };
 
 const { metadata: _metadata, ...V3_FILE_SURVEY_DOCUMENT_SHAPE } = V3_CREATE_SURVEY_DOCUMENT_SHAPE;
@@ -1774,7 +1817,8 @@ export function createZV3PatchSurveyBodySchema(
         value,
         PATCH_ROOT_KEYS,
         defaultLanguage,
-        options
+        options,
+        PATCH_TARGETING_KEYS
       )) {
         addInvalidParamZodIssue(ctx, issue);
       }
@@ -1980,5 +2024,7 @@ export type TV3PatchSurveyBody = z.infer<typeof ZV3PatchSurveyBody>;
 export type TV3SurveyValidationRequestBody = z.infer<typeof ZV3SurveyValidationRequestBody>;
 export type TV3SurveyCustomCssValidationRequest = z.infer<typeof ZV3SurveyCustomCssValidationRequest>;
 export type TV3SurveyDistribution = z.infer<typeof ZV3SurveyDistribution>;
-export type TV3SurveyTargeting = z.infer<typeof ZV3SurveyTargeting>;
+export type TV3SurveyTargeting = z.infer<typeof ZV3SurveyDocumentTargeting>;
+export type TV3SurveyFilterTargeting = z.infer<typeof ZV3SurveyTargeting>;
+export type TV3SurveyTargetingFilters = TV3SurveyFilterTargeting["filters"];
 export type TV3SurveyTrigger = z.infer<typeof ZV3SurveyTrigger>;

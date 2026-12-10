@@ -43,6 +43,11 @@ vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
   },
 }));
 vi.mock("@/modules/ee/contacts/lib/contact-attribute-keys", () => ({
+  ContactAttributeKeyInUseError: class extends Error {
+    constructor(readonly use: Record<string, unknown>) {
+      super('This attribute key is used by the segment "Enterprise", so it was not deleted.');
+    }
+  },
   createContactAttributeKey: mocks.createContactAttributeKey,
   updateContactAttributeKey: mocks.updateContactAttributeKey,
   deleteContactAttributeKey: mocks.deleteContactAttributeKey,
@@ -414,6 +419,30 @@ describe("DELETE /api/internal/contact-attribute-keys/{contactAttributeKeyId}", 
     expect((await response.json()).detail).toBe("Cannot delete default contact attribute key");
     expect(mocks.queueAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ action: "deleted", status: "failure", oldObject: existingKey })
+    );
+  });
+
+  test("refuses a key segment filters use with 409, naming them", async () => {
+    const { ContactAttributeKeyInUseError } =
+      await import("@/modules/ee/contacts/lib/contact-attribute-keys");
+    const use = {
+      segments: [{ id: "seg-1", title: "Enterprise" }],
+      segmentCount: 1,
+      surveyTargetingCount: 0,
+    };
+    mocks.deleteContactAttributeKey.mockRejectedValue(new ContactAttributeKeyInUseError(use));
+
+    const response = await remove();
+
+    expect(response.status).toBe(409);
+    const body = await response.json();
+    expect(body.code).toBe("contact_attribute_key_in_use");
+    expect(body.detail).toBe(
+      'This attribute key is used by the segment "Enterprise", so it was not deleted.'
+    );
+    expect(body.details).toEqual(use);
+    expect(mocks.queueAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "deleted", status: "failure" })
     );
   });
 

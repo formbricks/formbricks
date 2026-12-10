@@ -118,8 +118,8 @@ Supported scopes:
 
 | Scope                   | Use                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `surveys:read`          | `list_surveys`, `get_survey`, `get_survey_visibility`, `validate_survey`, `get_workspace_custom_css` (deprecated), `list_brand_kits`, `get_brand_kit`, `list_creatives`, `get_creative`, `get_creative_stats`, `list_survey_invites`, `get_survey_invite`                                                                                                                                                                                                                                                                                   |
-| `surveys:write`         | `create_survey`, `generate_survey`, `import_survey_text`, `patch_survey`, `edit_survey_blocks`, `set_survey_block_order`, `archive_survey`, `restore_survey`, `set_survey_visibility`, `delete_survey` (deprecated), `patch_workspace_custom_css` (deprecated), `create_brand_kit`, `patch_brand_kit`, `delete_brand_kit`, `set_workspace_default_brand_kit`, `set_organization_default_brand_kit`, `create_creative`, `patch_creative`, `delete_creative`, `duplicate_creative`, `archive_creative`, `restore_creative`, `create_survey_invites`, `update_survey_invite`, `revoke_survey_invite`, `delete_survey_invite`                                                                                                                                               |
+| `surveys:read`          | `list_surveys`, `get_survey`, `get_survey_visibility`, `validate_survey`, `get_workspace_custom_css` (deprecated), `list_brand_kits`, `get_brand_kit`, `list_creatives`, `get_creative`, `get_creative_stats`, `list_survey_invites`, `get_survey_invite`                                                                                                                                                                                                                                                                                 |
+| `surveys:write`         | `create_survey`, `generate_survey`, `import_survey_text`, `patch_survey` (with `audience:read` for `data.targeting.segmentId`), `set_survey_segment` (with `audience:read`), `edit_survey_blocks`, `set_survey_block_order`, `archive_survey`, `restore_survey`, `set_survey_visibility`, `delete_survey` (deprecated), `patch_workspace_custom_css` (deprecated), `create_brand_kit`, `patch_brand_kit`, `delete_brand_kit`, `set_workspace_default_brand_kit`, `set_organization_default_brand_kit`, `create_creative`, `patch_creative`, `delete_creative`, `duplicate_creative`, `archive_creative`, `restore_creative`, `create_survey_invites`, `update_survey_invite`, `revoke_survey_invite`, `delete_survey_invite`                                                                                                                                             |
 | `workflows:read`        | `list_workflows`, `get_workflow`, `list_workflow_runs`, `get_workflow_run`, `test_workflow`                                                                                                                                                                                                                                                                                                                           |
 | `workflows:write`       | `create_workflow`, `patch_workflow`, `duplicate_workflow`, `delete_workflow`, the enable/disable/archive/unarchive mutations, and the Webhook trigger tools `get_webhook_url`, `regenerate_webhook_url`, `set_sample_payload`, `send_test_request`, `set_expected_response`, and `run_test`                                                                                                                                                                                                                                                                                      |
 | `feedbackRecords:read`  | `list_feedback_datasets`, `list_feedback_records`, `count_feedback_records`, `get_feedback_record`, `search_feedback_records`, `find_similar_feedback_records`                                                                                                                                                                                                                                                        |
@@ -128,7 +128,10 @@ Supported scopes:
 | `responses:write`       | `validate_response`, `create_response`, `update_response`, `delete_response`, `batch_delete_responses`, `set_responses_outcome`, `update_tag`, `merge_tags`                                                                                                                                                                                                                                                           |
 | `dashboards:read`       | `list_dashboards`, `get_dashboard`, `list_charts`, `get_chart`; with `feedbackRecords:read`, `list_chart_fields`, `get_chart_data`, `list_dashboard_filter_fields`, `list_dashboard_filter_values`, `preview_chart`, `list_chart_field_values` (a Dashboard viewer's token reads `get_chart_data` with a `dashboardId`, `list_dashboard_filter_fields` and `list_dashboard_filter_values` on `dashboards:read` alone) |
 | `dashboards:write`      | `create_chart`, `update_chart`, `duplicate_chart`, `create_dashboard`, `remove_chart_from_dashboard`, `add_dashboard_block`, `create_dashboard_page`, `update_dashboard_page`, `delete_dashboard_page`; with `dashboards:read` (Charts: Read, since their answers carry each widget's chart, as `get_dashboard` does), `update_dashboard`, `duplicate_dashboard`, `update_dashboard_layout`, `set_dashboard_filters`, `add_chart_to_dashboard`, `update_widget`                                                         |
-| `audience:read`         | `list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values`, `list_segments`, `list_action_classes` (read-only family: there is no `audience:write`)                                                                                                                                                                                                                                              |
+| `audience:read`         | `list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values`, `list_segments`, `list_action_classes`, `get_contact`, `get_segment`, `get_contact_attribute_key` |
+| `audience:write`        | `create_contact`, `update_contact`, `bulk_upsert_contacts`, `create_segment`, `update_segment` (with `surveys:write` when it sends `filters`), `create_contact_attribute_key`, `update_contact_attribute_key` (no delete tool) |
+| `organization:read`     | `list_member_attribute_keys`, `list_member_attributes`, `list_contact_directories`, `get_contact_directory`, `get_team_dashboard_limits`, `get_dashboard_viewer_access`; with `surveys:read` (it names surveys), `list_contact_directory_targeted_surveys` |
+| `organization:write`    | `create_contact_directory`, `update_contact_directory`, `archive_contact_directory`, `restore_contact_directory`, `link_workspace_to_contact_directory`; with `surveys:write` (it may pause surveys), `unlink_workspace_from_contact_directory` (no delete tool) |
 | `openid`                | OpenID Connect subject interoperability                                                                                                                                                                                                                                                                                                                                                                               |
 | `profile`               | User profile claims                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `email`                 | User email claim                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -155,7 +158,8 @@ minted while its user had no grant to the client), set when it is minted (`modul
 alone. Allow on the consent screen saves the grant; a client registered with `skipConsent` never sees that
 screen, so the same claim contributor gives the client one when it exchanges an authorization code, before
 the token is minted, by the migration's rule: All access, each permission at its scope family's level,
-Tags and Audience at No access. It creates one only when a permission remains after those exclusions (and a
+Tags, Audience and Contact directories at No access (an All access grant would otherwise reach every
+directory of every organization of the user's). It creates one only when a permission remains after those exclusions (and a
 Dashboard viewer's trimming): scopes that give nothing else mint a token without a grant, which `/api/mcp`
 refuses, and exchanging again with the same scopes gives the same. A sign-in code issued before a Revoke is refused at the exchange
 (`modules/auth/lib/oauth-revocation-marker.ts`), counting a code issued up to `REVOCATION_CLOCK_SKEW_MS` (5 s) after
@@ -290,7 +294,7 @@ The authorization server supports all of the above, but the MCP protected-resour
 (`/.well-known/oauth-protected-resource/api/mcp`) advertises only the resource scopes an MCP client
 needs — `surveys:read`, `surveys:write`, `workflows:read`, `workflows:write`, `feedbackRecords:read`,
 `feedbackRecords:write`, `responses:read`, `responses:write`, `dashboards:read`, `dashboards:write`,
-`audience:read`, and `offline_access`. Clients derive their Dynamic Client Registration scopes
+`audience:read`, `audience:write`, `organization:read`, `organization:write`, and `offline_access`. Clients derive their Dynamic Client Registration scopes
 from that list, so `offline_access` must be advertised there for clients to be issued refresh tokens
 (`openid`/`profile`/`email` are OIDC scopes the MCP resource does not require).
 
@@ -354,6 +358,7 @@ API key permissions are enforced through the same workspace access checks as the
 | `import_survey_text`                                                                                                                                                                                         | `write` or `manage` — saves nothing, but spends the organization's AI budget                                                                                                  |
 | `validate_survey`                                                                                                                                                                                           | `read` — a dry run; it validates a create or patch payload without writing                                                                                                    |
 | `patch_survey`                                                                                                                                                                                              | `write` or `manage`                                                                                                                                                           |
+| `set_survey_segment`                                                                                                                                                                                            | `write` or `manage`                                                                                                                                                           |
 | `edit_survey_blocks`                                                                                                                                                                                        | `write` or `manage`                                                                                                                                                           |
 | `set_survey_block_order`                                                                                                                                                                                    | `write` or `manage`                                                                                                                                                           |
 | `archive_survey`                                                                                                                                                                                            | `write` or `manage`                                                                                                                                                           |
@@ -416,10 +421,21 @@ API key permissions are enforced through the same workspace access checks as the
 | `create_chart`, `duplicate_chart`                                                                                                                                                                           | `write` or `manage`, and write access to the feedback dataset                                                                                                                 |
 | `update_chart`, `create_dashboard`, `update_dashboard`, `duplicate_dashboard`, `update_dashboard_layout`, `set_dashboard_filters`, `add_chart_to_dashboard`, `update_widget`, `remove_chart_from_dashboard`, `add_dashboard_block`, `create_dashboard_page`, `update_dashboard_page`, `delete_dashboard_page` | `write` or `manage`                                                                                                                                                           |
 | `list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values`, `list_segments`, `list_action_classes`                                                                                     | `read`; all but `list_action_classes` also need the Contacts entitlement                                                                                                      |
+| `get_contact` | `read` on any workspace linked to the contact directory, and the Contacts entitlement |
+| `create_contact`, `update_contact`, `bulk_upsert_contacts` | `write` or `manage` on any workspace linked to the contact directory, and the Contacts entitlement |
+| `get_segment` | `read` on any workspace linked to the contact directory, and the Contacts entitlement |
+| `create_segment`, `update_segment` | `write` or `manage` on any workspace linked to the contact directory, and the Contacts entitlement; `update_segment` also needs write on every survey using the segment in those workspaces |
+| `get_contact_attribute_key` | `read` on any workspace linked to the contact directory, and the Contacts entitlement |
+| `create_contact_attribute_key`, `update_contact_attribute_key` | `write` or `manage` on any workspace linked to the contact directory, and the Contacts entitlement |
+| `list_contact_directories`, `get_contact_directory`, `list_contact_directory_targeted_surveys` | none; Organization Access → Contact directories: Read or Write, and the Contacts entitlement |
+| `create_contact_directory`, `update_contact_directory`, `archive_contact_directory`, `restore_contact_directory` | none; Organization Access → Contact directories: Write, and the Contacts entitlement; a create that links workspaces also needs `manage` on each |
+| `link_workspace_to_contact_directory`, `unlink_workspace_from_contact_directory` | `manage` on the workspace, Organization Access → Contact directories: Write, and the Contacts entitlement; a link into a directory with workspaces also needs `write` on one of them (ADR 0096) |
 
 Synthesized MCP scopes for an API key: every `:read` scope always (`surveys`, `workflows`,
-`feedbackRecords`, `responses`, `dashboards`, `audience`); the matching `:write` scopes when the key has `write` or
-`manage` on any workspace — so every existing write key can manage charts and dashboards. The scope
+`feedbackRecords`, `responses`, `dashboards`, `audience`, `organization`); every `:write` scope when the key has
+`write` or `manage` on any workspace, or Contact directories: Write — so every existing write key can manage
+charts and dashboards, and gets `audience:write` and `organization:write` with this release (`getMcpScopes` in
+`modules/mcp/auth.ts`). The scope
 gate and the per-workspace access check above are independent — a `:write` tool requires **both** the
 `:write` scope on the token and write/manage on the target workspace.
 
@@ -916,9 +932,17 @@ Reusing `<resource>:read` / `<resource>:write` needs nothing more. A new resourc
    does. Without it, every client registered before the scope existed requests it and gets `invalid_scope`
    at its next sign-in (see [Authentication](#authentication)).
 
-A family whose tools only read goes in `MCP_READ_ONLY_SCOPE_FAMILIES` instead of `MCP_SCOPE_FAMILIES`: it gets
-`<family>:read` and no write scope, its permissions offer only No access and Read, and both migrations grant only
-the read scope (`audience`, ENG-7151: 20261112130000 and 20261112130001).
+A family whose tools only read used to get `<family>:read` alone, from a separate read-only list, with both
+migrations granting only the read scope (`organization`, ENG-7479: 20261123130000 and 20261123130001). No family
+is read-only now and the list is gone; a new family that opens only reads would bring it back.
+
+A read-only family that gains its first write tool moves to `MCP_SCOPE_FAMILIES` with two more migrations: one
+appends `<family>:write` to the MCP resource's `allowedScopes` (and lists it in `REPAIR_MIGRATIONS`), the other
+appends it to the registered clients that already hold an MCP write scope, skipping `skipConsent` clients. Audience
+did this in ENG-7746 (read: 20261112130000 and 20261112130001; write: 20261209130000 and 20261209130001); its
+permissions that gain a write tool move to `READ_WRITE`, and the rest (Action classes) stay `READ_ONLY`.
+Organization followed in the same ticket (write: 20261209140000 and 20261209140001): Contact directories moved to
+`READ_WRITE`, and Member attributes and Access settings stay `READ_ONLY`.
 
 ### What makes a tool good
 
@@ -1010,11 +1034,15 @@ when `includeTotalCount` is `false`.
 
 Gets one survey by ID. The tool is read-only and idempotent.
 
-An app survey's `targeting` is its segment's filters, which carry literal contact attribute values. Every
+An app survey's `targeting` is either `{ filters }`, the survey's own segment filters, which carry literal
+contact attribute values, or `{ segmentId }` for a saved segment or one other surveys use too (`set_survey_segment`). Every
 survey tool (`list_surveys`, `get_survey`, `create_survey`, `patch_survey`, and the block tools'
 `detailed` answer) leaves `targeting` out unless the caller holds Segments and Contact attributes at Read,
 as `list_segments` needs. It is left out rather than set to `null`, so a survey sent back to `patch_survey`
 as read keeps its targeting. The REST operations return it as before.
+
+`set_survey_segment` declares Segments: Read as well as Surveys: Write: it names a saved segment of the
+directory and targets the survey at what that segment holds.
 
 Input:
 
@@ -1419,6 +1447,9 @@ and changing one is a `422` `read_only_field` rather than a silent ignore. A rou
 `updatedAt` acts as an optimistic-concurrency precondition, so the patch is rejected with `409` if
 the survey changed since your read.
 
+A `data.targeting` that names a `segmentId` attaches a saved segment, as `set_survey_segment` does, so the
+tool then needs Segments: Read as well as Surveys: Write (a `{ byInput }` permission declaration).
+
 <Note>
   For agent workflows, fetch the current survey first, modify only the intended top-level fields, run
   `validate_survey` with `operation: "patch"`, and then submit the same patch with `patch_survey`. If the
@@ -1458,7 +1489,7 @@ the full resource.
 
 #### Confirmation on surveys with responses
 
-`patch_survey`, `edit_survey_blocks` and `set_survey_block_order` take an optional `confirm` argument.
+`patch_survey`, `set_survey_segment`, `edit_survey_blocks` and `set_survey_block_order` take an optional `confirm` argument.
 On a survey that is not a draft and already has at least one response, a call without `confirm: true`
 changes nothing: it returns an error (`status: 428`, "Confirmation required") whose `detail` is the
 caution the editor shows a person (mixed old and new responses), followed by "Pass confirm: true after
@@ -2335,17 +2366,22 @@ Every write runs through `runMcpMutation`, so it leaves the same audit event as 
 ### Audience tools
 
 Five read-only, idempotent tools over the v3 Audience list operations (`modules/mcp/tools/audience.ts`), one per
-operation, with no write tools. Each declares its Audience permission at Read — Contacts, Contact attributes
-(keys and values), Segments, Action classes — capped by `audience:read`. The operations own the workspace check
+operation, and the single-contact tools below. Each list tool declares its Audience permission at Read — Contacts, Contact attributes
+(keys and values), Segments, Action classes — capped by `audience:read`. The operations own the access check
 and the Contacts entitlement (all but action classes), exactly as over REST.
 
-| Tool                            | REST operation                          | Permission                                                                              |
-| ------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------- |
-| `list_contacts`                 | `GET /api/v3/contacts`                  | Contacts: Read and Contact attributes: Read (each contact carries its attribute values) |
-| `list_contact_attribute_keys`   | `GET /api/v3/contact-attribute-keys`    | Contact attributes: Read                                                                |
-| `list_contact_attribute_values` | `GET /api/v3/contacts/attribute-values` | Contact attributes: Read                                                                |
-| `list_segments`                 | `GET /api/v3/segments`                  | Segments: Read and Contact attributes: Read (filters carry literal attribute values)    |
-| `list_action_classes`           | `GET /api/v3/action-classes`            | Action classes: Read                                                                    |
+Contacts, attribute keys and values, and segments are a contact directory's contents (ADR 0096): those four
+tools take a `contactDirectoryId` (from `list_workspaces`), and read on any workspace linked to the directory
+reaches them, the grant's reach applied (`requireV3ContactDirectoryContents`, one SpiceDB lookup). The Contact
+directories permission is not needed and does not reach them. `list_action_classes` stays per workspace.
+
+| Tool                            | REST operation                                                               | Permission                                                                              |
+| ------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `list_contacts`                 | `GET /api/v3/contact-directories/{contactDirectoryId}/contacts`                  | Contacts: Read and Contact attributes: Read (each contact carries its attribute values) |
+| `list_contact_attribute_keys`   | `GET /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys`    | Contact attributes: Read                                                                |
+| `list_contact_attribute_values` | `GET /api/v3/contact-directories/{contactDirectoryId}/contacts/attribute-values` | Contact attributes: Read                                                                |
+| `list_segments`                 | `GET /api/v3/contact-directories/{contactDirectoryId}/segments`                  | Segments: Read and Contact attributes: Read (filters carry literal attribute values)    |
+| `list_action_classes`           | `GET /api/v3/action-classes`                                                 | Action classes: Read                                                                    |
 
 - **Smaller pages.** `list_contacts` and `list_segments` default to 20 and cap at 50 (the API allows 250): a
   contact carries every attribute it has, a segment its filter tree. The key and value lists cap at 100.
@@ -2356,12 +2392,94 @@ and the Contacts entitlement (all but action classes), exactly as over REST.
 - **Untrusted text.** Contact attribute values are written by end users and SDK calls. The descriptions tell the
   agent to treat them as data; nothing on our side acts on them.
 
+#### Contact tools
+
+Four tools over the v3 contact operations (`modules/mcp/tools/contacts.ts`, ENG-7746). There is no delete
+tool: an agent never deletes (ENG-7008), and `DELETE …/contacts/{contactId}` stays REST and the app.
+
+| Tool             | REST operation                                                                  | Permission                                  |
+| ---------------- | ------------------------------------------------------------------------------- | ------------------------------------------- |
+| `get_contact`    | `GET /api/v3/contact-directories/{contactDirectoryId}/contacts/{contactId}`     | Contacts: Read and Contact attributes: Read |
+| `create_contact` | `POST /api/v3/contact-directories/{contactDirectoryId}/contacts`                | Contacts: Write and Contact attributes: Read |
+| `update_contact` | `PATCH /api/v3/contact-directories/{contactDirectoryId}/contacts/{contactId}`   | Contacts: Write and Contact attributes: Read |
+| `bulk_upsert_contacts` | `PUT /api/v3/contact-directories/{contactDirectoryId}/contacts/bulk`      | Contacts: Write and Contact attributes: Write |
+
+- **Risky writes.** All three writes carry `DESTRUCTIVE_WRITE_ANNOTATIONS` and a "Risky:" description (ENG-7009), as
+  `set_survey_segment` does: they change real people's data and who surveys reach, so a client that honours the hint asks first; whether it does is up to the client.
+- **The shared rules.** The operations call `modules/ee/contacts/lib/directory-contact-writes.ts`, which the v2
+  management create calls too: the directory's matching key is required (422), an email or userId another contact
+  holds is a 409 naming it, keys must already exist (the tools never create keys), and the uniqueness check runs
+  under a transaction-scoped advisory lock per value.
+- **Bulk upsert.** `bulk_upsert_contacts` takes up to 250 rows and reports each `created`, `updated` or `failed`
+  (another contact holds its email or userId). It shares `modules/ee/contacts/lib/directory-contact-bulk-upsert.ts`
+  with the v2 bulk upload: v2's matching (the contact with the row's userId, else the oldest), missing keys created
+  (so it needs Contact attributes: Write), and a 422 that writes nothing for a missing matching key, a value
+  repeated across rows, a bad new key or a mistyped value. It takes the same per-value advisory locks as the
+  single-contact writes first, then the matched contacts' rows (`FOR NO KEY UPDATE`), the order every contact write
+  takes them, so it serializes with them without deadlocking and never blocks an insert that references a contact.
+- **Merge, with a precondition.** `update_contact` sets the keys it sends, `null` removes one, and the rest stay;
+  `expectedUpdatedAt` refuses the write with a 409 if the contact changed.
+- **Untrusted text.** Attribute values are written by end users, SDK calls and imports. `get_contact`,
+  `create_contact` and `update_contact` answer with the whole contact, so all three descriptions tell the agent to
+  treat its values as data; `contacts.test.ts` carries an injection fixture.
+
+#### Segment tools
+
+Three tools over the v3 single-segment operations (`modules/mcp/tools/segments.ts`, ENG-7746). There is no delete
+tool: an agent never deletes (ENG-7008), and `DELETE …/segments/{segmentId}` stays REST and the app.
+
+| Tool             | REST operation                                                                 | Permission                                    |
+| ---------------- | ------------------------------------------------------------------------------ | --------------------------------------------- |
+| `get_segment`    | `GET /api/v3/contact-directories/{contactDirectoryId}/segments/{segmentId}`    | Segments: Read and Contact attributes: Read   |
+| `create_segment` | `POST /api/v3/contact-directories/{contactDirectoryId}/segments`               | Segments: Write and Contact attributes: Read  |
+| `update_segment` | `PATCH /api/v3/contact-directories/{contactDirectoryId}/segments/{segmentId}`  | Segments: Write and Contact attributes: Read; with `filters`, Surveys: Write too (they retarget every survey on the segment, as `set_survey_segment` does) |
+
+- **Risky writes.** Both writes carry `DESTRUCTIVE_WRITE_ANNOTATIONS` and a "Risky:" description (ENG-7009): a
+  segment decides which real people every survey on it reaches, so a client that honours the hint asks first; whether it does is up to the client.
+- **Free-form filter nodes.** The filter tree is recursive, so the tool schema takes each node as a record; the
+  operation's own body schema (`app/api/v3/segments/lib/write-schemas.ts`) parses it with the shared segment filter
+  schema and answers 400 naming the node. Attribute keys and nested segments the directory doesn't have are a 422.
+- **The app's rules.** The operations reuse the segment rules the app's routes apply
+  (`modules/ee/contacts/segments/lib/segment-write-rules.ts`): survey ids in `surveyInteraction` filters must be the
+  caller's to see, survey ids hidden from the caller are kept on write, private segments can't be nested, and an
+  update needs write on every survey using the segment (ENG-7269). A title another segment of the directory holds is
+  a 409 `segment_title_taken`; `expectedUpdatedAt` refuses a stale write with a 409.
+- **Untrusted text.** Titles, descriptions and filter values are text people wrote; the descriptions tell the agent
+  to treat them as data.
+
+#### Contact attribute key tools
+
+Three tools over the v3 single attribute key operations (`modules/mcp/tools/contact-attribute-keys.ts`,
+ENG-7746). There is no delete tool: an agent never deletes (ENG-7008), and `DELETE …/contact-attribute-keys/{contactAttributeKeyId}`
+stays REST and the app.
+
+| Tool                           | REST operation                                                                                          | Permission                |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `get_contact_attribute_key`    | `GET /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys/{contactAttributeKeyId}`   | Contact attributes: Read  |
+| `create_contact_attribute_key` | `POST /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys`                          | Contact attributes: Write |
+| `update_contact_attribute_key` | `PATCH /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys/{contactAttributeKeyId}` | Contact attributes: Write |
+
+- **Not risky.** Both writes carry `WRITE_ANNOTATIONS` (ENG-7009): a key is a column definition, not anyone's data.
+  A create adds an empty attribute, and an update changes only a custom key's name and description, which renaming
+  back restores (`RECOVERABLE` in `tool-annotations.test.ts`). Neither changes who a survey reaches.
+- **The app's rules.** A key the directory has is a 409 `contact_attribute_key_taken`; keys reserved for future
+  default attributes and one past the directory's cap of 150 are a 422. `key` and `dataType` can't change, and a
+  default key (`email`, `userId`, …) can't change at all: the update tool doesn't take them, and over REST a change
+  is a 422 `read_only_field`. `expectedUpdatedAt` refuses a stale update with a 409.
+- **The REST delete.** A default key is a 403; a key any segment filter of the directory names (shared or a survey's
+  own targeting, whichever workspace made it) is a 409 `contact_attribute_key_in_use` naming up to 20 shared
+  segments and counting the rest (`modules/ee/contacts/segments/lib/attribute-key-use.ts`). The delete holds the
+  key row `FOR UPDATE` before it looks; a v3 segment write holds the keys it adds `FOR KEY SHARE`, so whichever
+  comes second sees the other. The app's delete applies the same check.
+- **Untrusted text.** Names and descriptions are text people wrote; the descriptions tell the agent to treat them
+  as data.
+
 ### Member attribute tools
 
 Two read-only, idempotent tools over the v3 Member attribute operations (`modules/mcp/tools/member-attributes.ts`),
 with no write tools: an agent can answer "what is Anna's Country?" but cannot change anyone's attributes or
 access (ENG-7479). Both declare Member attributes: Read, in the Organization category, capped by the read-only
-`organization:read` family (migrations 20261123130000 and 20261123130001).
+`organization:read` scope (migrations 20261123130000 and 20261123130001).
 
 | Tool                         | REST operation                                                  | Permission              |
 | ---------------------------- | --------------------------------------------------------------- | ----------------------- |
@@ -2374,6 +2492,50 @@ access (ENG-7479). Both declare Member attributes: Read, in the Organization cat
   one person by name or email.
 - **Untrusted text.** Names, labels and values are typed by people or imported from a CSV. The descriptions
   tell the agent to treat them as data; `member-attributes.test.ts` carries an injection fixture.
+
+### Contact directory tools
+
+Three read-only, idempotent tools and six write tools over the v3 contact directory operations
+(`modules/mcp/tools/contact-directories.ts`, ENG-7746, ADR 0096). The reads declare Contact directories: Read,
+capped by `organization:read`; the writes declare Contact directories: Write, capped by `organization:write`.
+`list_contact_directory_targeted_surveys` also declares Surveys: Read, since it returns survey names, and
+`unlink_workspace_from_contact_directory` Surveys: Write, since it may pause surveys and its 409 names them.
+Both name only surveys the user could read anyway (a linked workspace they can read, and survey visibility,
+ENG-3282) and count the rest in `hiddenCount`: Contact directories alone is not survey read.
+There is no delete tool, and none changes a matching key.
+
+| Tool                        | REST operation                                                | Permission                 |
+| --------------------------- | ------------------------------------------------------------- | -------------------------- |
+| `list_contact_directories`  | `GET /api/v3/contact-directories?organizationId=`             | Contact directories: Read  |
+| `get_contact_directory`     | `GET /api/v3/contact-directories/{contactDirectoryId}`        | Contact directories: Read  |
+| `create_contact_directory`  | `POST /api/v3/contact-directories`                            | Contact directories: Write |
+| `update_contact_directory`  | `PATCH /api/v3/contact-directories/{contactDirectoryId}`      | Contact directories: Write |
+| `archive_contact_directory` | `POST /api/v3/contact-directories/{contactDirectoryId}/archive` | Contact directories: Write |
+| `restore_contact_directory` | `POST /api/v3/contact-directories/{contactDirectoryId}/restore` | Contact directories: Write |
+| `list_contact_directory_targeted_surveys` | `GET /api/v3/contact-directories/{contactDirectoryId}/targeted-surveys` | Contact directories: Read, Surveys: Read |
+| `link_workspace_to_contact_directory` | `PUT /api/v3/contact-directories/{contactDirectoryId}/workspaces/{workspaceId}` | Contact directories: Write |
+| `unlink_workspace_from_contact_directory` | `DELETE /api/v3/contact-directories/{contactDirectoryId}/workspaces/{workspaceId}` | Contact directories: Write, Surveys: Write |
+
+- **Not risky (ENG-7009).** A rename is reversible and archive answers 409 while any workspace uses the
+  directory, so neither loses data; `tool-annotations.test.ts` lists both in `RECOVERABLE`. `update_contact_directory`
+  takes only a name: the matching key never changes, and archive state has its own tools.
+- **Link and unlink are risky (ENG-7009).** Linking decides whose contacts a workspace's surveys reach;
+  unlinking stops its targeted surveys reaching anyone, or pauses them. Both carry `DESTRUCTIVE_WRITE_ANNOTATIONS`
+  with `idempotentHint: true` (a repeat changes nothing), and the operations also need manage on the workspace.
+  An unlink with targeted surveys and no `targetedSurveys` (`pause` or `keep`) is the operation's 409, relayed
+  with the surveys it lists; `keep` changes nothing but the link (ADR 0063).
+
+- **Whole-organization grants only (ADR 0042).** Contact directories is the one permission a grant that selects
+  workspaces can't hold: `isMcpPermissionOfferedForAccess` hides it from the editor for such a grant, the draft
+  saves without it, `writeMcpGrant` strips it, and `mcpGrantAllows` refuses it even if a stored row names it.
+  SpiceDB's `mcp_reach` is the backstop. `list_workspaces` returns each workspace's `contactDirectoryId`, so a
+  workspace grant still finds its directory.
+- **Directories, never contacts.** The operations ask `organization.read_contact_directories`: Owners and
+  Managers (an OAuth token acts as its user), or an API key with Contact directories read or write, then the
+  Contacts licence. The resource carries a contact count, never a contact.
+- **Smaller pages.** `list_contact_directories` defaults to 20 and caps at 50 (the API allows 250).
+- **Untrusted text.** Directory and workspace names are typed by people. The descriptions tell the agent to
+  treat them as data; the `contact-directories.*.test.ts` suites carry an injection fixture.
 
 ### Access settings tools
 
@@ -2945,6 +3107,7 @@ survey operations used by the REST routes:
 | `generate_survey`            | `POST /api/v3/surveys/generate`                     |
 | `import_survey_text`         | none (see its section)                              |
 | `patch_survey`               | `PATCH /api/v3/surveys/{surveyId}`                  |
+| `set_survey_segment`         | `PATCH /api/v3/surveys/{surveyId}` (`targeting.segmentId`) |
 | `edit_survey_blocks`         | `PATCH /api/v3/surveys/{surveyId}/blocks`           |
 | `set_survey_block_order`     | `PUT /api/v3/surveys/{surveyId}/blocks/order`       |
 | `archive_survey`             | `POST /api/v3/surveys/{surveyId}/archive`           |

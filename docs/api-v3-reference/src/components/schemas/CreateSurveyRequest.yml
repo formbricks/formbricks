@@ -177,7 +177,10 @@ properties:
   targeting:
     allOf:
       - $ref: ./SurveyTargeting.yml
-    description: App-survey contact targeting. Only valid when `type` is `app`.
+    description: >-
+      App-survey contact targeting. Only valid when `type` is `app`. A survey is created with its own
+      filters; to target a saved segment, create it, then `PATCH` `targeting.segmentId` (a `segmentId`
+      here is refused with 422 `unsupported_field`).
   customCss:
     anyOf:
       - $ref: ./CustomCssInput.yml

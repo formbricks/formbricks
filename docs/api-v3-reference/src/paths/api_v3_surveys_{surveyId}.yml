@@ -300,6 +300,16 @@ patch:
             summary: Rename a survey
             value:
               name: Updated Product Feedback
+          targetSavedSegment:
+            summary: Target an app survey at a saved segment
+            value:
+              targeting:
+                segmentId: clsgshared0000000000000001
+          detachToOwnFilters:
+            summary: Give an app survey its own filters, leaving the saved segment it was targeted with
+            value:
+              targeting:
+                filters: []
           replaceMetadata:
             summary: Replace metadata
             value:
@@ -388,7 +398,8 @@ patch:
     "403":
       description: >-
         Forbidden — no write access, missing external URL permission, missing
-        Contacts entitlement for app-survey targeting, or survey does not exist
+        Contacts entitlement for app-survey targeting, targeting (filters or a saved segment) in a
+        workspace with no contact directory, or survey does not exist
         (404 not used; avoids existence leak). Adding or editing `customCss` on an
         organization without the Scale plan (Formbricks Cloud) is refused with
         `code: custom_css_plan_required`; clearing it, or a patch that leaves it unchanged, is not.
@@ -404,10 +415,10 @@ patch:
         Conflict — a round-tripped `updatedAt` did not match the stored survey, so it changed since
         your read. Nothing was written. `details` carries `expectedUpdatedAt` and the live
         `currentUpdatedAt`, so a client can re-read and retry without guessing.
-        Also returned, without `details`, when the patch changes `targeting.filters` and the
-        survey's targeting changed since this request read it, or when it sends back the survey's
-        `brandKitId` and another save moved the survey to another kit since this request read it;
-        re-read and retry.
+        Also returned, without `details`, when the patch changes `targeting` (its filters, or the saved
+        segment it names) and the survey's targeting changed since this request read it, or when it
+        sends back the survey's `brandKitId` and another save moved the survey to another kit since
+        this request read it; re-read and retry.
       content:
         application/problem+json:
           schema:
@@ -443,11 +454,16 @@ patch:
         `distribution.triggers[].actionClassId` referencing an action class that does not exist in
         the workspace (discover valid ids via `GET /api/v3/action-classes`), or a `targeting.filters`
         entry that cannot resolve in the workspace — an unknown contact-attribute key or segment, an
-        unsupported person identifier, or an unknown device value. A survey targeted with a shared segment is
-        refused at `name: targeting.filters` when the patch changes its filters: a shared segment is the
-        targeting of every survey that uses it, so only the app edits it. A patch may not add a filter that
+        unsupported person identifier, or an unknown device value. A survey targeted with a saved segment
+        that is sent `targeting.filters` leaves that segment for a private segment of its own holding those
+        filters; the saved segment is never changed, so this is refused at `name: targeting.filters` only
+        when the survey's own private segment is used by another survey or nested in another segment. A patch may not add a filter that
         nests another survey's own (private) targeting segment, and a survey whose own segment another
-        segment nests can't change its filters. An app survey set to any status
+        segment nests can't change its filters. `targeting` with both `filters` and `segmentId` is refused
+        at `name: targeting`. A `targeting.segmentId` that names no saved segment of the survey's contact
+        directory (another directory's, or one that doesn't exist), a private segment (another survey's
+        own targeting), or a segment whose filters read a survey you can't see is refused with
+        `code: invalid_reference` at `name: targeting.segmentId`. An app survey set to any status
         but `draft` needs a trigger of its own or a non-archived creative that opens it; with neither
         it is refused at `name: triggers`. The `invalid_params`
         array pinpoints each issue (e.g. `code: invalid_reference` with the offending `identifier`).

@@ -16,6 +16,7 @@ import {
 import type { TResponseData, TResponseDataValue } from "@formbricks/types/responses";
 import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { EXPORT_COLUMN_NAMES } from "@formbricks/types/surveys/codes";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import type { TSurveyElement } from "@formbricks/types/surveys/elements";
 import { fillMissingCodes } from "@formbricks/types/surveys/fill-missing-codes";
 import { matrixRowKeysOf } from "@formbricks/types/surveys/localized-label";
@@ -394,11 +395,11 @@ const planMultiChoice = (
   element: TElementOf<"multipleChoiceMulti" | "ranking">,
   env: TQuestionEnv
 ): TQuestionPlan => {
-  if (element.type === "multipleChoiceMulti" && env.multiSelect === "cell") {
+  if (element.type === TSurveyElementTypeEnum.MultipleChoiceMulti && env.multiSelect === "cell") {
     return planMultiChoiceCell(element, env);
   }
   const { code, question, baseColumn } = env;
-  const isRanking = element.type === "ranking";
+  const isRanking = element.type === TSurveyElementTypeEnum.Ranking;
   const choices = matchables(element.choices);
   const other = element.choices.find((choice) => choice.id === OTHER_OPTION_ID);
   const columns: TAnalysisColumn[] = [];
@@ -562,7 +563,7 @@ const planScale = (
   element: TElementOf<"nps" | "rating" | "csat" | "ces">,
   env: TQuestionEnv
 ): TQuestionPlan => {
-  const range = element.type === "nps" ? 10 : element.range;
+  const range = element.type === TSurveyElementTypeEnum.NPS ? 10 : element.range;
   return {
     columns: [env.baseColumn(env.code, "number", { scale: { range } })],
     fill: fillNumberAnswer(env),
@@ -584,21 +585,21 @@ const planText = (env: TQuestionEnv): TQuestionPlan => ({
 
 const planQuestion = (element: TSurveyElement, env: TQuestionEnv): TQuestionPlan => {
   switch (element.type) {
-    case "multipleChoiceSingle":
+    case TSurveyElementTypeEnum.MultipleChoiceSingle:
       return planSingleChoice(element, env);
-    case "multipleChoiceMulti":
-    case "ranking":
+    case TSurveyElementTypeEnum.MultipleChoiceMulti:
+    case TSurveyElementTypeEnum.Ranking:
       return planMultiChoice(element, env);
-    case "pictureSelection":
+    case TSurveyElementTypeEnum.PictureSelection:
       return planPictureSelection(element, env);
-    case "matrix":
+    case TSurveyElementTypeEnum.Matrix:
       return planMatrix(element, env);
-    case "nps":
-    case "rating":
-    case "csat":
-    case "ces":
+    case TSurveyElementTypeEnum.NPS:
+    case TSurveyElementTypeEnum.Rating:
+    case TSurveyElementTypeEnum.CSAT:
+    case TSurveyElementTypeEnum.CES:
       return planScale(element, env);
-    case "openText":
+    case TSurveyElementTypeEnum.OpenText:
       return planOpenText(element, env);
     default:
       return planText(env);
@@ -761,7 +762,7 @@ const buildQuestionPlans = (
   multiSelect: TMultiSelectLayout
 ): TQuestionPlan[] =>
   elements
-    .filter((element) => element.type !== "cta")
+    .filter((element) => element.type !== TSurveyElementTypeEnum.CTA)
     .map((element) => {
       const code = element.code ?? element.id;
       const question = { id: element.id, code, headline: headlineOf(element) };
@@ -857,7 +858,9 @@ export const createAnalysisRowBuilder = ({
   });
   const embeddedStart = cursor;
   const widths = columns.length;
-  const questionIdOfPlan = elements.filter((element) => element.type !== "cta").map((element) => element.id);
+  const questionIdOfPlan = elements
+    .filter((element) => element.type !== TSurveyElementTypeEnum.CTA)
+    .map((element) => element.id);
   const reservedEntries = fields.metadata ? getReservedExportEntries(inputSurvey as TSurvey) : [];
 
   const buildRow = (

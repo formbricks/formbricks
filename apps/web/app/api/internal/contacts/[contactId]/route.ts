@@ -4,7 +4,8 @@ import { ZContactParams, ZContactWorkspaceQuery } from "../schemas";
 
 /**
  * `DELETE /api/internal/contacts/{contactId}?workspaceId=`: delete a contact of the workspace's contact
- * directory. Contacts-licence gated. Listing contacts is `GET /api/v3/contacts`.
+ * directory. Contacts-licence gated. Listing contacts is
+ * `GET /api/v3/contact-directories/{contactDirectoryId}/contacts`.
  */
 export const DELETE = withV3ApiWrapper({
   auth: "session",

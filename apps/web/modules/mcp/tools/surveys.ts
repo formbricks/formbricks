@@ -24,6 +24,7 @@ import { isApiKeyCaller } from "./confirm-gate";
 import { runConfirmedDelete } from "./delete-confirmation";
 import { registerMcpTool } from "./guard-permissions";
 import { mapJsonResponseBody } from "./json-response";
+import { isRecord } from "./redacted-result";
 import { runMcpMutation } from "./run-mcp-mutation";
 import {
   type TMcpArchiveSurveyInput,
@@ -35,6 +36,7 @@ import {
   type TMcpListSurveysInput,
   type TMcpPatchSurveyInput,
   type TMcpSetSurveyBlockOrderInput,
+  type TMcpSetSurveySegmentInput,
   type TMcpSetSurveyVisibilityInput,
   type TMcpSurveyIdInput,
   type TMcpValidateSurveyInput,
@@ -47,6 +49,7 @@ import {
   ZMcpListSurveysInput,
   ZMcpPatchSurveyInput,
   ZMcpSetSurveyBlockOrderInput,
+  ZMcpSetSurveySegmentInput,
   ZMcpSetSurveyVisibilityInput,
   ZMcpSurveyIdInput,
   ZMcpValidateSurveyInput,
@@ -60,6 +63,7 @@ import {
   ZMcpSurveyVisibilityStateOutput,
 } from "./survey-output-schemas";
 import { surveyResultForCaller } from "./survey-targeting";
+import { DESTRUCTIVE_WRITE_ANNOTATIONS } from "./tool-context";
 
 export function buildListSurveysSearchParams(input: TMcpListSurveysInput): URLSearchParams {
   const searchParams = new URLSearchParams();
@@ -125,6 +129,13 @@ function conciseSurveyResponse(response: Response, applied: Record<string, unkno
     };
   });
 }
+
+/** True when a `patch_survey` input's `data.targeting` names a `segmentId` (a saved segment to attach). */
+const patchTargetsSegment = (input: unknown): boolean =>
+  isRecord(input) &&
+  isRecord(input.data) &&
+  isRecord(input.data.targeting) &&
+  "segmentId" in input.data.targeting;
 
 export function registerSurveyTools(server: McpServer): void {
   registerMcpTool(
@@ -329,7 +340,17 @@ export function registerSurveyTools(server: McpServer): void {
         openWorldHint: true,
       },
     },
-    [{ permission: "surveys", level: "write" }],
+    // `data.targeting.segmentId` attaches a saved segment, as `set_survey_segment` does: the same
+    // Segments: Read on top of Surveys: Write.
+    {
+      byInput: (input) =>
+        patchTargetsSegment(input)
+          ? [
+              { permission: "surveys", level: "write" },
+              { permission: "segments", level: "read" },
+            ]
+          : [{ permission: "surveys", level: "write" }],
+    },
     async (input: TMcpPatchSurveyInput, ctx) => {
       const { surveyId, data, response_format: responseFormat, confirm } = input;
 
@@ -353,6 +374,55 @@ export function registerSurveyTools(server: McpServer): void {
             return responseFormat === "detailed" ? response : conciseSurveyResponse(response);
           }
         )
+      );
+    }
+  );
+
+  registerMcpTool(
+    server,
+    "set_survey_segment",
+    {
+      title: "Target survey at saved segment",
+      description: [
+        "Target an app survey at a saved segment of its workspace's contact directory, replacing the survey's own filters: it then shows to whoever the segment matches. Risky: it changes which real people see the survey, so confirm the survey and the segment with the user first.",
+        "Find segments with list_segments. Sending the segment the survey already has changes nothing. To give the survey its own filters again, send targeting.filters with patch_survey: the survey leaves the segment, which stays as it is.",
+        "On a survey that is not a draft and already has responses, nothing changes until you pass confirm: true. Pass expectedUpdatedAt (the survey's updatedAt) to refuse the change with 409 if the survey changed since you read it.",
+        "Returns a concise acknowledgement: id, updatedAt (the next call's expectedUpdatedAt) and segmentId.",
+      ].join(" "),
+      inputSchema: ZMcpSetSurveySegmentInput,
+      audit: { action: "updated", targetType: "survey", targetIdArg: "surveyId" },
+      // The survey's own filters are discarded when it moves to the segment: not recoverable.
+      annotations: DESTRUCTIVE_WRITE_ANNOTATIONS,
+    },
+    // The segment is the directory's, read and acted on by name: Segments: Read as well as Surveys: Write.
+    [
+      { permission: "surveys", level: "write" },
+      { permission: "segments", level: "read" },
+    ],
+    async (input: TMcpSetSurveySegmentInput, ctx) => {
+      const { surveyId, segmentId, expectedUpdatedAt, confirm } = input;
+
+      return await runMcpMutation(
+        ctx,
+        { action: "updated", resource: "survey", logContext: { surveyId } },
+        async ({ authentication, requestId, auditLog }) => {
+          // The v3 survey PATCH with `targeting.segmentId`: one gate for REST and MCP. A round-tripped
+          // `updatedAt` is that PATCH's precondition.
+          const response = await patchV3SurveyResponse({
+            surveyId,
+            body: {
+              targeting: { segmentId },
+              ...(expectedUpdatedAt === undefined ? {} : { updatedAt: expectedUpdatedAt }),
+            },
+            authentication,
+            requestId,
+            instance: MCP_API_ROUTE,
+            auditLog,
+            writeConfirmation: { confirmed: confirm === true },
+          });
+
+          return conciseSurveyResponse(response, { segmentId });
+        }
       );
     }
   );
