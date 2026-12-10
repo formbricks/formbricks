@@ -6752,6 +6752,7 @@
       "auto_layout_unchanged": "Os passos já estão organizados.",
       "autosave_blocked": "Não guardado",
       "autosave_blocked_tooltip": "As tuas alterações não estão a ser guardadas. Dá um nome ao fluxo de trabalho para continuar.",
+      "autosave_blocked_tooltip_definition": "As tuas alterações não estão a ser guardadas. {detail}",
       "autosave_failed": "Falha ao guardar",
       "autosave_failed_tooltip": "Não foi possível guardar as tuas últimas alterações. Verifica a tua ligação e tenta novamente.",
       "autosave_failed_tooltip_rejected": "Não foi possível guardar as tuas últimas alterações: {detail}",

@@ -6752,6 +6752,7 @@
       "auto_layout_unchanged": "Steps are already arranged.",
       "autosave_blocked": "Not saved",
       "autosave_blocked_tooltip": "Your changes are not being saved. Give the workflow a name to continue.",
+      "autosave_blocked_tooltip_definition": "Your changes are not being saved. {detail}",
       "autosave_failed": "Save failed",
       "autosave_failed_tooltip": "Your latest changes could not be saved. Check your connection and try again.",
       "autosave_failed_tooltip_rejected": "Your latest changes could not be saved: {detail}",

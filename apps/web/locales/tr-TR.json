@@ -6752,6 +6752,7 @@
       "auto_layout_unchanged": "Adımlar zaten düzenli.",
       "autosave_blocked": "Kaydedilmedi",
       "autosave_blocked_tooltip": "Değişiklikleriniz kaydedilmiyor. Devam etmek için iş akışına bir isim ver.",
+      "autosave_blocked_tooltip_definition": "Değişikliklerin kaydedilmiyor. {detail}",
       "autosave_failed": "Kaydetme başarısız oldu",
       "autosave_failed_tooltip": "Son değişiklikleriniz kaydedilemedi. Bağlantınızı kontrol edin ve tekrar deneyin.",
       "autosave_failed_tooltip_rejected": "Son değişiklikleriniz kaydedilemedi: {detail}",

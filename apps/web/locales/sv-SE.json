@@ -6752,6 +6752,7 @@
       "auto_layout_unchanged": "Stegen är redan ordnade.",
       "autosave_blocked": "Inte sparad",
       "autosave_blocked_tooltip": "Dina ändringar sparas inte. Ge arbetsflödet ett namn för att fortsätta.",
+      "autosave_blocked_tooltip_definition": "Dina ändringar sparas inte. {detail}",
       "autosave_failed": "Sparande misslyckades",
       "autosave_failed_tooltip": "Dina senaste ändringar kunde inte sparas. Kontrollera din anslutning och försök igen.",
       "autosave_failed_tooltip_rejected": "Dina senaste ändringar kunde inte sparas: {detail}",

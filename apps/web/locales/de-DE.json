@@ -6752,6 +6752,7 @@
       "auto_layout_unchanged": "Die Schritte sind bereits angeordnet.",
       "autosave_blocked": "Nicht gespeichert",
       "autosave_blocked_tooltip": "Deine Änderungen werden nicht gespeichert. Gib dem Workflow einen Namen, um fortzufahren.",
+      "autosave_blocked_tooltip_definition": "Deine Änderungen werden nicht gespeichert. {detail}",
       "autosave_failed": "Speichern fehlgeschlagen",
       "autosave_failed_tooltip": "Deine neuesten Änderungen konnten nicht gespeichert werden. Überprüfe deine Verbindung und versuche es erneut.",
       "autosave_failed_tooltip_rejected": "Deine letzten Änderungen konnten nicht gespeichert werden: {detail}",

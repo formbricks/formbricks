@@ -6752,6 +6752,7 @@
       "auto_layout_unchanged": "De stappen zijn al gerangschikt.",
       "autosave_blocked": "Niet opgeslagen",
       "autosave_blocked_tooltip": "Je wijzigingen worden niet opgeslagen. Geef de workflow een naam om door te gaan.",
+      "autosave_blocked_tooltip_definition": "Je wijzigingen worden niet opgeslagen. {detail}",
       "autosave_failed": "Opslaan mislukt",
       "autosave_failed_tooltip": "Je laatste wijzigingen konden niet worden opgeslagen. Controleer je verbinding en probeer het opnieuw.",
       "autosave_failed_tooltip_rejected": "Je laatste wijzigingen konden niet worden opgeslagen: {detail}",

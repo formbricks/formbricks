@@ -39,6 +39,7 @@ import {
   pasteSteps,
 } from "@/modules/ee/workflows/lib/step-clipboard";
 import { type TMoveStepResult, moveStep } from "@/modules/ee/workflows/lib/step-move";
+import { type TInvalidWorkflowDraft, checkWorkflowDraft } from "@/modules/ee/workflows/lib/workflow-draft";
 import {
   type TAddableWorkflowStepType,
   createDefaultWorkflowStep,
@@ -672,6 +673,19 @@ const workflowValidationAtom = atom<TWorkflowValidation>((get) => {
 });
 
 export const workflowValidityAtom = atom((get) => get(workflowValidationAtom).validity);
+
+// Why autosave can't send the draft at all, or null: the same check the save runs (checkWorkflowDraft),
+// so the save pill says "Not saved" instead of "Saving…" for a draft no save will ever send.
+export const workflowDraftInvalidAtom = atom<TInvalidWorkflowDraft | null>((get) => {
+  const { workflow, workflowName, definition } = get(workflowEditorAtom);
+  if (!workflow || !definition) return null;
+  const checked = checkWorkflowDraft({
+    workflowName,
+    definition,
+    includeDefinition: workflow.status !== "enabled",
+  });
+  return "invalid" in checked ? checked.invalid : null;
+});
 
 // The problem list behind the canvas's validation status indicator and its dialog.
 export const workflowValidationProblemsAtom = atom((get) => get(workflowValidationAtom).problems);

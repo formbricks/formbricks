@@ -6752,6 +6752,7 @@
       "auto_layout_unchanged": "步驟已經排列好了。",
       "autosave_blocked": "未儲存",
       "autosave_blocked_tooltip": "你的變更尚未儲存。請為工作流程命名以繼續。",
+      "autosave_blocked_tooltip_definition": "你的變更目前未儲存。{detail}",
       "autosave_failed": "儲存失敗",
       "autosave_failed_tooltip": "無法儲存你的最新變更。請檢查你的連線並再試一次。",
       "autosave_failed_tooltip_rejected": "無法儲存你的最新變更：{detail}",

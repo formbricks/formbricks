@@ -6752,6 +6752,7 @@
       "auto_layout_unchanged": "Шаги уже расставлены.",
       "autosave_blocked": "Не сохранено",
       "autosave_blocked_tooltip": "Ваши изменения не сохраняются. Дайте workflow имя, чтобы продолжить.",
+      "autosave_blocked_tooltip_definition": "Твои изменения не сохраняются. {detail}",
       "autosave_failed": "Не удалось сохранить",
       "autosave_failed_tooltip": "Не удалось сохранить последние изменения. Проверьте подключение к интернету и попробуйте снова.",
       "autosave_failed_tooltip_rejected": "Последние изменения не удалось сохранить: {detail}",

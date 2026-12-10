@@ -6752,6 +6752,7 @@
       "auto_layout_unchanged": "ステップはすでに整列されています。",
       "autosave_blocked": "保存されていません",
       "autosave_blocked_tooltip": "変更が保存されていません。続行するには、ワークフローに名前を付けてください。",
+      "autosave_blocked_tooltip_definition": "変更内容は保存されていません。{detail}",
       "autosave_failed": "保存に失敗しました",
       "autosave_failed_tooltip": "最新の変更を保存できませんでした。接続を確認して、もう一度お試しください。",
       "autosave_failed_tooltip_rejected": "最新の変更を保存できませんでした: {detail}",

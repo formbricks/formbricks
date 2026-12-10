@@ -10,7 +10,6 @@ import {
   type TWorkflowDefinition,
   type TWorkflowResource,
   WORKFLOW_SCHEDULE_LIMITS,
-  ZWorkflowDefinitionInput,
 } from "@formbricks/workflows";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 import { trackWorkflowEvent } from "@/modules/ee/workflows/lib/analytics";
@@ -34,6 +33,7 @@ import {
 } from "@/modules/ee/workflows/lib/api-error";
 import { WORKFLOW_AUTOSAVE_DELAY_MS } from "@/modules/ee/workflows/lib/constants";
 import { workflowDefinitionToFlowNodes } from "@/modules/ee/workflows/lib/definition-to-flow";
+import { type TInvalidWorkflowDraft, checkWorkflowDraft } from "@/modules/ee/workflows/lib/workflow-draft";
 import {
   hydrateWorkflowEditorAtom,
   isWorkflowDirtyAtom,
@@ -69,9 +69,6 @@ interface UseWorkflowBuilderArgs {
   loadOnMount?: boolean;
 }
 
-/** Why a draft can't be sent at all. Distinct from a save the API refused — nothing was attempted. */
-type TInvalidWorkflowDraft = { code: "name_required" | "definition"; detail?: string };
-
 /**
  * Builds the PATCH body for the current draft, or reports why it can't be sent. Lifted out of save()
  * so the wire-format rules sit in one place and save() stays inside the cognitive-complexity budget.
@@ -84,20 +81,21 @@ const buildWorkflowPatch = (state: {
 }):
   | { patch: TWorkflowSavePatch; trimmedName: string; trimmedDescription: string | null }
   | { invalid: TInvalidWorkflowDraft } => {
+  // Whether it can be sent at all is checkWorkflowDraft's, which the save pill reads too.
+  // Only include the definition in the PATCH when the API will accept it. Sending it while the
+  // workflow is enabled would return a 422; disable first.
+  const checked = checkWorkflowDraft({
+    workflowName: state.workflowName,
+    definition: state.definition,
+    includeDefinition: state.workflow.status !== "enabled",
+  });
+  if ("invalid" in checked) return checked;
   const trimmedName = state.workflowName.trim();
-  if (!trimmedName) return { invalid: { code: "name_required" } };
-
   const trimmedDescription = state.workflowDescription.trim() || null;
   const patch: TWorkflowSavePatch = { name: trimmedName, description: trimmedDescription };
 
-  // Only include the definition in the PATCH when the API will accept it. Sending it while the
-  // workflow is enabled would return a 422; disable first.
-  if (state.workflow.status !== "enabled") {
-    const parsedDefinition = ZWorkflowDefinitionInput.safeParse(state.definition);
-    if (!parsedDefinition.success) {
-      return { invalid: { code: "definition", detail: parsedDefinition.error.issues[0]?.message } };
-    }
-    patch.definition = parsedDefinition.data;
+  if (checked.definition) {
+    patch.definition = checked.definition;
     // A definition is only written over the one this editor last read (ENG-3080): one changed
     // elsewhere since (another editor, a kit delete moving its Send email steps, ENG-7917) answers 409
     // instead of being overwritten. Each save hands back the new `updatedAt`, and saves never overlap,

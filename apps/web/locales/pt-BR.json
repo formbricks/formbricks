@@ -6752,6 +6752,7 @@
       "auto_layout_unchanged": "As etapas já estão organizadas.",
       "autosave_blocked": "Não salvo",
       "autosave_blocked_tooltip": "Suas alterações não estão sendo salvas. Dê um nome ao fluxo de trabalho para continuar.",
+      "autosave_blocked_tooltip_definition": "Suas alterações não estão sendo salvas. {detail}",
       "autosave_failed": "Falha ao salvar",
       "autosave_failed_tooltip": "Suas últimas alterações não puderam ser salvas. Verifique sua conexão e tente novamente.",
       "autosave_failed_tooltip_rejected": "Suas últimas alterações não puderam ser salvas: {detail}",

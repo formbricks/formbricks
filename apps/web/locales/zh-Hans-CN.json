@@ -6752,6 +6752,7 @@
       "auto_layout_unchanged": "步骤已经是排列好的状态。",
       "autosave_blocked": "未保存",
       "autosave_blocked_tooltip": "你的更改未被保存。请为工作流命名以继续。",
+      "autosave_blocked_tooltip_definition": "你的更改未被保存。{detail}",
       "autosave_failed": "保存失败",
       "autosave_failed_tooltip": "无法保存你的最新更改。请检查网络连接并重试。",
       "autosave_failed_tooltip_rejected": "无法保存你的最新更改：{detail}",

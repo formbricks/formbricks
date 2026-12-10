@@ -6752,6 +6752,7 @@
       "auto_layout_unchanged": "Les étapes sont déjà organisées.",
       "autosave_blocked": "Non enregistré",
       "autosave_blocked_tooltip": "Tes modifications ne sont pas enregistrées. Donne un nom au workflow pour continuer.",
+      "autosave_blocked_tooltip_definition": "Tes modifications ne sont pas enregistrées. {detail}",
       "autosave_failed": "Échec de l'enregistrement",
       "autosave_failed_tooltip": "Tes dernières modifications n'ont pas pu être enregistrées. Vérifie ta connexion et réessaie.",
       "autosave_failed_tooltip_rejected": "Tes dernières modifications n'ont pas pu être enregistrées : {detail}",

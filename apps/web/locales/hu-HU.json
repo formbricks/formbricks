@@ -6752,6 +6752,7 @@
       "auto_layout_unchanged": "A lépések elrendezése már megtörtént.",
       "autosave_blocked": "Nincs mentve",
       "autosave_blocked_tooltip": "A változtatásai nem kerülnek mentésre. Adjon nevet a munkafolyamatnak a folytatáshoz.",
+      "autosave_blocked_tooltip_definition": "Az Ön által végrehajtott módosítások nem kerülnek mentésre. {detail}",
       "autosave_failed": "A mentés nem sikerült",
       "autosave_failed_tooltip": "A legutóbbi változtatásait nem sikerült elmenteni. Ellenőrizze a kapcsolatát, és próbálja meg újra.",
       "autosave_failed_tooltip_rejected": "A legutóbbi változtatásait nem sikerült elmenteni: {detail}",

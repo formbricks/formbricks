@@ -6752,6 +6752,7 @@
       "auto_layout_unchanged": "Pașii sunt deja aranjați.",
       "autosave_blocked": "Nesalvat",
       "autosave_blocked_tooltip": "Modificările tale nu sunt salvate. Dă un nume fluxului de lucru pentru a continua.",
+      "autosave_blocked_tooltip_definition": "Modificările tale nu sunt salvate. {detail}",
       "autosave_failed": "Salvarea a eșuat",
       "autosave_failed_tooltip": "Ultimele modificări nu au putut fi salvate. Verifică conexiunea și încearcă din nou.",
       "autosave_failed_tooltip_rejected": "Ultimele tale modificări nu au putut fi salvate: {detail}",
