@@ -2,7 +2,7 @@
 
 import { useAtomValue, useSetAtom } from "jotai";
 import { ArrowRightIcon } from "lucide-react";
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   type TWorkflowSendEmailActionNode,
@@ -13,8 +13,8 @@ import {
 } from "@formbricks/workflows";
 import { useWorkspaceBrandKits } from "@/modules/brand-kits/hooks/use-workspace-brand-kits";
 import { InspectorCard } from "@/modules/ee/workflows/components/inspector/inspector-card";
+import { WorkflowEmailBodyField } from "@/modules/ee/workflows/components/inspector/workflow-email-body-field";
 import { WorkflowEmailBrandKitCard } from "@/modules/ee/workflows/components/inspector/workflow-email-brand-kit-card";
-import { WorkflowEmailPreviewButton } from "@/modules/ee/workflows/components/inspector/workflow-email-preview-dialog";
 import { WorkflowEmailRecipientField } from "@/modules/ee/workflows/components/inspector/workflow-email-recipient-field";
 import { WorkflowEmailResponseDataFields } from "@/modules/ee/workflows/components/inspector/workflow-email-response-data-fields";
 import {
@@ -22,7 +22,6 @@ import {
   WorkflowFieldLabel,
 } from "@/modules/ee/workflows/components/inspector/workflow-field";
 import { WorkflowStepNameField } from "@/modules/ee/workflows/components/inspector/workflow-step-name-field";
-import { getWorkflowVariableOptionIcon } from "@/modules/ee/workflows/components/variable-picker/response-option-display";
 import { useWorkflowVariablePicker } from "@/modules/ee/workflows/components/variable-picker/use-workflow-variable-picker";
 import { useWorkflowEmailAuthoringContext } from "@/modules/ee/workflows/components/workflow-email-authoring-context";
 import { useWorkflowNodeFieldFocus } from "@/modules/ee/workflows/hooks/use-workflow-node-field-focus";
@@ -43,7 +42,6 @@ import {
 } from "@/modules/ee/workflows/lib/email-recipient";
 import {
   getSendEmailBodyRecall,
-  getWorkflowInviteLinkTargets,
   isTriggerWithoutSurvey,
   withWorkflowVariableItems,
 } from "@/modules/ee/workflows/lib/variable-picker";
@@ -58,7 +56,6 @@ import {
   buildEmailSendToOptions,
 } from "@/modules/survey/follow-ups/lib/email-send-to-options";
 import { Button } from "@/modules/ui/components/button";
-import { Editor } from "@/modules/ui/components/editor";
 import {
   type TEditorRecallSource,
   createSurveyRecallSource,
@@ -75,56 +72,11 @@ interface WorkflowEmailActionFormProps {
 // The internal "default language" slot recall/headline resolution uses when no language is selected.
 const DEFAULT_LANGUAGE_CODE = "default";
 
-// Index scans, not `/<[a-z][\s\S]*>/i`: that pattern is O(N^2) on a long run of `<a` with no `>`,
-// since the greedy `[\s\S]*` rescans to the end from every one. Identical predicate — `[\s\S]*`
-// matches anything, so the regex holds exactly when some `<` + letter is followed later by any `>`,
-// i.e. when the LAST `>` sits after the FIRST `<letter`.
-const HTML_OPENING_TAG_PATTERN = /<[a-z]/i;
-
-const containsHtmlTag = (value: string): boolean => {
-  const openingTag = HTML_OPENING_TAG_PATTERN.exec(value);
-  if (!openingTag) return false;
-
-  return value.lastIndexOf(">") > openingTag.index + 1;
-};
-
-const escapeHtml = (value: string): string =>
-  value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-
-// The recall Editor loads its initial value as HTML (root can only hold block nodes). Recall-token
-// bodies are already `<p>…</p>` HTML and pass through untouched; legacy plain-text bodies (e.g. the
-// seed's "Hi there…") are escaped and wrapped in paragraphs so Lexical doesn't crash on a bare text
-// node ("Only element or decorator nodes can be inserted to the root node").
-const toEditorHtml = (body: string): string => {
-  if (!body) return "";
-  if (containsHtmlTag(body)) return body;
-  return body
-    .split(/\n{2,}/)
-    .map((paragraph) => `<p>${escapeHtml(paragraph).replaceAll("\n", "<br>")}</p>`)
-    .join("");
-};
-
 // The DOM ids the focus jump targets. `body` has no input of its own — the Lexical editor owns a
 // contenteditable inside its wrapper — so it is focused through a ref instead.
 const FIELD_INPUT_IDS: Record<Exclude<TWorkflowSendEmailContentField, "body">, string> = {
   to: "workflow-email-to",
   subject: "workflow-email-subject",
-};
-
-/** The line under the body that says what @ inserts, when it inserts Variables (ADR 0082). */
-const EmailBodyHelp = ({
-  bodyRecall,
-}: {
-  readonly bodyRecall: ReturnType<typeof getSendEmailBodyRecall>;
-}) => {
-  const { t } = useTranslation();
-  if (bodyRecall === "inviteLinks") {
-    return <p className="text-xs text-slate-500">{t("workspace.workflows.email_body_help_invite_links")}</p>;
-  }
-  if (bodyRecall === "variables") {
-    return <p className="text-xs text-slate-500">{t("workspace.workflows.email_body_help_variables")}</p>;
-  }
-  return null;
 };
 
 export const WorkflowEmailActionForm = ({
@@ -137,17 +89,6 @@ export const WorkflowEmailActionForm = ({
   const definition = useAtomValue(workflowDefinitionAtom);
   const workflow = useAtomValue(workflowAtom);
   const openNodeConfigModal = useSetAtom(openWorkflowNodeConfigModalAtom);
-  const [firstRender, setFirstRender] = useState(true);
-  // Bumped to re-seed the body editor when the body changes outside it.
-  const [bodyEditorKey, setBodyEditorKey] = useState(0);
-  // The body the editor shows. One that differs came from outside it (Undo, Redo), and the editor
-  // only reads its text when seeded, so it is re-seeded to show it.
-  const [editorBody, setEditorBody] = useState(node.config.body);
-  if (node.config.body !== editorBody) {
-    setEditorBody(node.config.body);
-    setFirstRender(true);
-    setBodyEditorKey((key) => key + 1);
-  }
 
   // Which required fields may show their error. A freshly added node stays clean until the user
   // has actually engaged with a field and left it empty (or arrived here from the problems
@@ -189,13 +130,8 @@ export const WorkflowEmailActionForm = ({
     onChange(latestNodeRef.current);
   };
 
-  // The editor reports its text on every update: typing, but also its seed and a selection change.
-  // What it reports is already on screen, so it never re-seeds the editor.
+  // A body the editor reports (`WorkflowEmailBodyField` drops a read-only step's).
   const updateBody = (nextBody: string) => {
-    // A read-only step keeps its body. Taking the editor's spelling of it as shown would re-seed the
-    // editor on the next render, which reports again, without end.
-    if (!isEditable) return;
-    setEditorBody(nextBody);
     // Nothing changed (the seed after Undo, a selection change): writing would record an edit and
     // clear Redo.
     if (nextBody === latestNodeRef.current.config.body) return;
@@ -265,22 +201,6 @@ export const WorkflowEmailActionForm = ({
   }, [bodyRecall, survey, node.id, variablePicker.recallSource, variablePicker.groups, t]);
 
   const isVariableRecipient = isVariableEmailRecipient(node.config.to);
-  // The body's link button: each earlier Create invite step's link, behind a text the author types, and
-  // the response's link in the app unless the email is fixed. A typed web address is offered either way
-  // (`isExternalUrlsAllowed` below, ADR 0082).
-  const bodyLinkTargets = useMemo(
-    () => ({
-      // Each with the icon the @ picker shows it with.
-      options: getWorkflowInviteLinkTargets(variablePicker.groups, t, {
-        withResponseLink: !isVariableRecipient,
-      }).map(({ groupKind, iconKey, ...option }) => ({
-        ...option,
-        icon: getWorkflowVariableOptionIcon({ kind: groupKind }, { iconKey }),
-      })),
-      emptyHint: t("workspace.workflows.email_link_no_invite"),
-    }),
-    [variablePicker.groups, t, isVariableRecipient]
-  );
 
   const emailSendToOptions: EmailSendToOption[] = useMemo(() => {
     if ((!survey && !hasNoSurvey) || !authoringContext) return [];
@@ -424,59 +344,20 @@ export const WorkflowEmailActionForm = ({
           ) : null}
         </div>
 
-        {/* Body (recall editor) */}
-        {/* The editor defaults to a 2-line min-height (48px); a 4-line body (24px line-height)
-          better matches the amount of content an email body usually holds. */}
-        <div
-          className="flex flex-col gap-2 [--editor-min-height:96px]"
-          ref={bodyWrapperRef}
-          style={bodyButtonColorVars as CSSProperties | undefined}>
-          <WorkflowFieldLabel id="workflow-email-body-label" isRequired isInvalid={bodyError !== null}>
-            {t("workspace.workflows.email_body_label")}
-          </WorkflowFieldLabel>
-          <Editor
-            key={bodyEditorKey}
-            // The editor's contenteditable takes its accessible name from this label.
-            id="workflow-email-body-label"
-            disableLists
-            // No @ button when the body takes no recall (a Variable recipient: the email must be fixed).
-            excludedToolbarItems={bodyRecallSource ? ["blockType"] : ["blockType", "recall"]}
-            getText={() => toEditorHtml(node.config.body)}
-            setText={updateBody}
-            // The editor is the authority on its own emptiness: its serialized value keeps the
-            // enclosing `<p>` even when blank, so "had content at some point" is the only reliable
-            // signal that the user has engaged with this field.
-            onEmptyChange={handleBodyEmptyChange}
-            isInvalid={bodyError !== null}
-            ariaDescribedBy={bodyError ? "workflow-email-body-error" : undefined}
-            firstRender={firstRender}
-            setFirstRender={setFirstRender}
-            editable={isEditable}
-            placeholder={t("workspace.workflows.email_body_placeholder")}
-            recallSource={bodyRecallSource}
-            // A web address the author types is fixed text, so a fixed email may link to it too (ADR 0082).
-            isExternalUrlsAllowed
-            linkTargets={bodyLinkTargets}
-            // A link can be sent as a button in the step kit's colors (ENG-7920).
-            allowLinkButtons
-          />
-          {bodyError ? (
-            <WorkflowFieldError id="workflow-email-body-error">{bodyError}</WorkflowFieldError>
-          ) : null}
-          <EmailBodyHelp bodyRecall={bodyRecall} />
-          {/* The unsaved subject and body in the step's kit, with placeholders (ENG-7915). The wrapper
-            keeps the button its own width in the column. */}
-          {workflow && (
-            <div>
-              <WorkflowEmailPreviewButton
-                workflowId={workflow.id}
-                to={getPreviewRecipient(node.config.to, emailSendToOptions)}
-                config={node.config}
-                recallSource={bodyRecallSource}
-              />
-            </div>
-          )}
-        </div>
+        <WorkflowEmailBodyField
+          node={node}
+          isEditable={isEditable}
+          bodyRecall={bodyRecall}
+          recallSource={bodyRecallSource}
+          variableGroups={variablePicker.groups}
+          error={bodyError}
+          onChange={updateBody}
+          onEmptyChange={handleBodyEmptyChange}
+          wrapperRef={bodyWrapperRef}
+          buttonColorVars={bodyButtonColorVars}
+          workflowId={workflow?.id}
+          previewRecipient={getPreviewRecipient(node.config.to, emailSendToOptions)}
+        />
       </InspectorCard>
 
       {brandKitCard}
