@@ -1008,6 +1008,7 @@ envoyRedis:
     limits:
       memory: 256Mi
   # With enabled and allowExternal: false, only pods labelled `<fullnameOverride>-client: "true"`
+  # (the name cut to 56 characters)
   # reach Valkey, or HAProxy with failover: the chart adds a policy for the HAProxy pods, which the
   # Valkey chart's own does not select. rateLimitDeployment.pod.labels above gives the Envoy rate-limit
   # pods that label.

@@ -47,13 +47,15 @@
 {{- if .Values.envoy.controller.enabled -}}
 {{- /* The Service the URL names: without scheme and credentials, up to the first dot, so `redis://`,
        `user:password@` and `name.namespace.svc` forms are judged like the bare name. */ -}}
-{{- $name := lower .Values.envoyRedis.fullnameOverride -}}
+{{- /* Names as the Valkey chart builds them: it shortens a long fullnameOverride, differently per suffix. */ -}}
+{{- $valkey := .Subcharts.envoyRedis -}}
+{{- $name := lower (include "valkey.fullname" $valkey) -}}
 {{- $redisUrl := lower $configuredRedisUrl -}}
 {{- $redisService := regexReplaceAll "^([a-z][a-z0-9+.-]*://)?([^@/]*@)?" $redisUrl "" | splitList ":" | first | splitList "." | first -}}
 {{- $bundled := or (eq $redisService $name) (hasPrefix (printf "%s-" $name) $redisService) -}}
-{{- $haproxyService := printf "%s-haproxy" $name -}}
+{{- $haproxyService := lower (include "valkey.fullnameWithSuffix" (list $valkey "haproxy")) -}}
 {{- if eq $redisService (printf "%s-master" $name) -}}
-{{- fail (printf "envoy.config.envoyGateway.rateLimit.backend.redis.url points at %s-master, the Bitnami Redis chart's Service. The bundled Valkey listens at %s:6379, or at %s-haproxy:6379 with failover" $name $name $name) -}}
+{{- fail (printf "envoy.config.envoyGateway.rateLimit.backend.redis.url points at %s-master, the Bitnami Redis chart's Service. The bundled Valkey listens at %s:6379, or at %s:6379 with failover" $name $name $haproxyService) -}}
 {{- end -}}
 {{- /* With Sentinel every other Service of the release reaches replicas, and a replica refuses writes. */ -}}
 {{- if and .Values.envoyRedis.sentinel.enabled $bundled (ne $redisService $haproxyService) -}}
@@ -76,7 +78,6 @@
 {{- end -}}
 {{- /* A policy that admits only labelled clients must not lock out the rate-limit pods, on the Valkey Service
        or on HAProxy's. Read from the Valkey chart: its defaults and its label, which it shortens for a long name. */ -}}
-{{- $valkey := .Subcharts.envoyRedis -}}
 {{- $networkPolicy := $valkey.Values.networkPolicy -}}
 {{- $clientLabel := include "valkey.networkPolicy.clientLabel" $valkey -}}
 {{- if and $networkPolicy.enabled (not $networkPolicy.allowExternal) (or (eq $redisService $name) (eq $redisService $haproxyService)) (ne (toString (dig "pod" "labels" $clientLabel "" $rateLimitDeployment)) "true") -}}

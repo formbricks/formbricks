@@ -7,7 +7,7 @@
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: {{ include "valkey.fullname" $valkey }}-haproxy
+  name: {{ include "valkey.fullnameWithSuffix" (list $valkey "haproxy") }}
   labels:
     {{- include "valkey.haproxy.labels" $valkey | nindent 4 }}
 spec:
@@ -17,7 +17,8 @@ spec:
   policyTypes:
     - Ingress
   ingress:
-    # The same clients the Valkey chart's policy admits to the Valkey pods.
+    # The labelled clients and namespaces the Valkey chart's policy admits. Its extraIngress rules are not
+    # copied: a client admitted only by one of those reaches the Valkey pods, not HAProxy.
     - ports:
         - port: {{ $valkey.Values.haproxy.service.port }}
       from:
