@@ -59,7 +59,8 @@ export const EmailPreviewColumn = ({
       <div className="flex justify-end">
         <Button
           type="button"
-          variant="secondary"
+          // White on the gray preview column, sending or not.
+          variant="outline"
           size="sm"
           loading={sendTest.isPending}
           onClick={() => void handleSendTest()}>
