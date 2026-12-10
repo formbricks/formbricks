@@ -14,9 +14,8 @@ import {
 import { PUBLIC_API_SURVEY_NAME_PLACEHOLDER } from "@formbricks/types/js-constants";
 import { isCustomOverlay, resolveOverlayAppearance } from "@formbricks/types/overlay";
 import { type TBaseFilters, buildSurveyInteractionRefreshMap } from "@formbricks/types/segment";
-import { selectPublicSurveyEmbeddedDataLinks } from "@/lib/embedded-data/survey-fields";
+import { SDK_SURVEY_LIMIT } from "@/lib/constants";
 import { getPublicDomain } from "@/lib/getPublicUrl";
-import { toLegacyLanguageCodes } from "@/lib/i18n/utils";
 import { validateInputs } from "@/lib/utils/validate";
 import {
   MAX_DELIVERED_CREATIVES,
@@ -31,6 +30,8 @@ import { getIsCreativesEnabled } from "@/modules/ee/license-check/lib/utils";
 import { resolveStorageUrlsInObject } from "@/modules/storage/utils";
 import { transformPrismaSurvey } from "@/modules/survey/lib/utils";
 import { resolveRespondentCustomCss } from "@/modules/survey/link/lib/respondent-custom-css";
+import { appSurveySelect } from "./app-survey-select";
+import { appendLegacyLanguageCodes } from "./legacy-language-codes";
 
 /**
  * Optimized data fetcher for environment state
@@ -47,119 +48,6 @@ export interface WorkspaceStateData {
   actionClasses: TJsWorkspaceStateActionClass[];
   creatives: TCreativePayload[];
 }
-
-/**
- * Transitional back-compat (ENG-1067). SDK clients pick a survey's display language by matching the
- * user's language against `survey.languages` by exact code/alias — they do not canonicalize. After
- * codes were canonicalized to region-tagged BCP-47 (e.g. `de` → `de-DE`), an SDK still holding a
- * pre-canonicalization code (common for anonymous users, whose language lives only in local storage and
- * never round-trips through the server) would stop matching, and the survey would be hidden.
- *
- * So alongside each region-tagged language we expose a duplicate entry under its bare legacy code
- * (`de-DE` → `de`). The legacy entry only exists to satisfy the SDK's exact match. The shared matcher
- * (`matchSurveyLanguage` in `@formbricks/i18n-utils`) treats a stored code whose canonical form is also
- * stored as a duplicate and resolves it to that canonical sibling (ENG-3961), so new SDKs and the
- * renderer — which also re-resolves the code an old SDK hands it — always land on the canonical
- * content key, never on the legacy one no content is stored under.
- *
- * Applied to multi-language surveys only: a single-language survey skips language matching in the SDK,
- * and adding an entry would flip it to "multi-language" and could hide it. Remove once SDK clients
- * holding legacy codes have drained.
- */
-const appendLegacyLanguageCodes = <
-  T extends { default: boolean; enabled: boolean; language: { code: string } },
->(
-  languages: T[] | undefined
-): T[] | undefined => {
-  if (!languages || languages.length <= 1) return languages;
-
-  const seenCodes = new Set(languages.map((sl) => sl.language.code.toLowerCase()));
-  const legacyEntries: T[] = [];
-
-  for (const surveyLanguage of languages) {
-    // Expose every known legacy alias of this language (reverse of the canonical map), skipping any
-    // real language in this survey already uses, so older clients keep matching whichever code they hold.
-    for (const legacyCode of toLegacyLanguageCodes(surveyLanguage.language.code)) {
-      const legacyKey = legacyCode.toLowerCase();
-      if (seenCodes.has(legacyKey)) continue;
-      seenCodes.add(legacyKey);
-      legacyEntries.push({ ...surveyLanguage, language: { ...surveyLanguage.language, code: legacyCode } });
-    }
-  }
-
-  return [...languages, ...legacyEntries];
-};
-
-/** What the SDKs read of an app survey: the 30 newest, and the older ones a creative opens. */
-const appSurveySelect = {
-  id: true,
-  welcomeCard: true,
-  // `name` deliberately not selected — internal label not needed by the
-  // SDK and replaced with a fixed placeholder below so older SDKs that
-  // decoded `Survey.name` as a required field keep working.
-  questions: true,
-  blocks: true,
-  type: true,
-  showLanguageSwitch: true,
-  autoSelectLanguage: true,
-  languages: {
-    select: {
-      default: true,
-      enabled: true,
-      language: {
-        select: {
-          id: true,
-          code: true,
-          alias: true,
-          createdAt: true,
-          updatedAt: true,
-          workspaceId: true,
-        },
-      },
-    },
-  },
-  endings: true,
-  autoClose: true,
-  keepEndingCardOpen: true,
-  styling: true,
-  status: true,
-  recaptcha: true,
-  // Only need to know if any filters exist so we can compute
-  // `hasFilters`. Real filter values, segment title/description, and
-  // surveys-list relation are never exposed to clients.
-  segment: {
-    select: {
-      id: true,
-      filters: true,
-    },
-  },
-  recontactDays: true,
-  displayLimit: true,
-  displayOption: true,
-  // ENG-1837: the definitions the SDK-rendered survey's recall and logic engines resolve
-  // through. ENG-2404: also what `transformPrismaSurvey` derives the legacy `variables` /
-  // `hiddenFields` from, which deployed SDK bundles still read (ENG-1838).
-  embeddedDataLinks: selectPublicSurveyEmbeddedDataLinks,
-  isBackButtonHidden: true,
-  isAutoProgressingEnabled: true,
-  triggers: {
-    select: {
-      actionClass: {
-        select: {
-          name: true,
-        },
-      },
-    },
-  },
-  displayPercentage: true,
-  delay: true,
-  // Checked in the browser when a trigger fires (ENG-3926). Public: the payload is.
-  showConditions: true,
-  startLogic: true,
-  workspaceOverwrites: true,
-  // Stored survey custom CSS — see the workspace field below. Replaced by compiled output.
-  customCss: true,
-} satisfies Prisma.SurveySelect;
 
 /**
  * The creatives the payload carries: those that can show now, then the soonest upcoming ones in the
@@ -236,7 +124,7 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
           orderBy: {
             createdAt: "desc",
           },
-          take: 30, // Limit for performance
+          take: SDK_SURVEY_LIMIT, // Bounds the payload; 30 unless the instance raises it (ENG-7865)
           select: appSurveySelect,
         },
         // ENG-3994: the creatives the SDK shows, newest first; those that can show now come first.
@@ -268,7 +156,7 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
       : [];
 
     // A creative opens its survey as a popup from this payload alone, so every such survey has to be in
-    // it — also one outside the 30 newest, and one with no trigger of its own (it is sent with
+    // it — also one outside the newest sent, and one with no trigger of its own (it is sent with
     // `triggers: []`, which every SDK reads as "never show it by itself").
     const newestSurveyIds = new Set(workspaceData.surveys.map(({ id }) => id));
     const missingSurveyIds = getPopupSurveyIds(creatives).filter((id) => !newestSurveyIds.has(id));

@@ -589,6 +589,8 @@ const validateEmailSendAuditConfiguration = (
   }
 };
 
+const SDK_SURVEY_LIMIT_ERROR = "SDK_SURVEY_LIMIT must be a whole number from 1 to 150";
+
 const parsedEnv = createEnv({
   onValidationError: throwEnvValidationError,
   /*
@@ -852,6 +854,19 @@ const parsedEnv = createEnv({
     SURVEY_VISIBILITY_FORCE_DISABLED: z.enum(["1", "0"]).optional(),
     // ENG-3282: most surveys one workspace may hold (archived included). Unset means 10,000.
     SURVEY_WORKSPACE_LIMIT: z.coerce.number().int().positive().optional(),
+    // ENG-7865, deprecated: live app surveys the client environment endpoint sends per workspace. A
+    // stopgap that goes away in the minor release where SDKs fetch surveys on demand.
+    // Preprocessed so a variable rendered empty (the common docker-compose shape) means unset, not 0.
+    SDK_SURVEY_LIMIT: z.preprocess(
+      emptyStringToUndefined,
+      z.coerce
+        .number({ error: SDK_SURVEY_LIMIT_ERROR })
+        .int({ error: SDK_SURVEY_LIMIT_ERROR })
+        .min(1, { error: SDK_SURVEY_LIMIT_ERROR })
+        .max(150, { error: SDK_SURVEY_LIMIT_ERROR })
+        .optional()
+        .default(30)
+    ),
   },
   client: {},
 
@@ -970,6 +985,7 @@ const parsedEnv = createEnv({
     FORMBRICKS_UPGRADE_MODE: process.env.FORMBRICKS_UPGRADE_MODE,
     SURVEY_VISIBILITY_FORCE_DISABLED: process.env.SURVEY_VISIBILITY_FORCE_DISABLED,
     SURVEY_WORKSPACE_LIMIT: process.env.SURVEY_WORKSPACE_LIMIT,
+    SDK_SURVEY_LIMIT: process.env.SDK_SURVEY_LIMIT,
     SENTRY_DSN: process.env.SENTRY_DSN,
     NOTION_OAUTH_CLIENT_ID: process.env.NOTION_OAUTH_CLIENT_ID,
     NOTION_OAUTH_CLIENT_SECRET: process.env.NOTION_OAUTH_CLIENT_SECRET,
