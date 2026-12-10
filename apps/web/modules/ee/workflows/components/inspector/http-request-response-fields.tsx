@@ -1,7 +1,7 @@
 "use client";
 
 import { PencilIcon } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { type TWorkflowSampleListItem, detectWebhookVariables } from "@formbricks/workflows";
@@ -11,7 +11,6 @@ import {
   CallNotice,
   type TPayloadView,
   VariableRows,
-  ViewSwitch,
 } from "@/modules/ee/workflows/components/inspector/webhook-payload-section";
 import {
   usePasteErrorMessage,
@@ -23,6 +22,7 @@ import { useJsonSampleDraft } from "@/modules/ee/workflows/hooks/use-json-sample
 import { useSetExpectedResponse } from "@/modules/ee/workflows/hooks/use-workflow-webhook";
 import { formatPayload } from "@/modules/ee/workflows/lib/webhook-trigger-panel";
 import { Button } from "@/modules/ui/components/button";
+import { TabToggle } from "@/modules/ui/components/tab-toggle";
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -202,6 +202,7 @@ export const HttpResponseFieldsCard = ({
   const relativeTime = useRelativeTime();
   const editor = useResponseEditor(workflowId, stepId);
   const [view, setView] = useState<TPayloadView>("variables");
+  const toggleId = useId();
   const [isReviewing, setIsReviewing] = useState(false);
   const [dismissedTestAt, setDismissedTestAt] = useState<string | null>(null);
   const expectedBody = getObjectBody(expected);
@@ -237,12 +238,26 @@ export const HttpResponseFieldsCard = ({
     <InspectorCard
       title={t("workspace.workflows.http_response_fields")}
       description={t("workspace.workflows.http_response_fields_help")}
-      aside={expected || offeredTest || isWriting ? <ViewSwitch value={view} onChange={setView} /> : null}
       headerDivider={false}
       bodyClassName="gap-0 p-0">
       {notice}
       {expected || offeredTest || isWriting ? (
         <div className="border-t border-slate-100">
+          {/* The Webhook trigger's payload card switches the same two views with the same tab bar. */}
+          <div className="px-3 pt-2">
+            <span id={`${toggleId}-toggle-label`} className="sr-only">
+              {t("workspace.workflows.webhook_payload_view")}
+            </span>
+            <TabToggle
+              id={toggleId}
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "variables", label: t("workspace.workflows.webhook_payload_view_variables") },
+                { value: "json", label: t("workspace.workflows.webhook_payload_view_json") },
+              ]}
+            />
+          </div>
           <ResponseBody
             stepId={stepId}
             body={shownBody}

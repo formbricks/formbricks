@@ -1,0 +1,35 @@
+import { getClockOffset } from "@formbricks/creatives";
+import { Config } from "@/lib/common/config";
+import type { TWebExtensions } from "@/lib/common/extensions";
+import {
+  isOpenedByCreative,
+  reconcileCreatives,
+  recordCreativeAction,
+  removeCreatives,
+  showCachedCreatives,
+} from "@/web/creatives";
+import { sendClickActions } from "@/web/no-code";
+import { extendSurveyProps } from "@/web/survey-props";
+import { passesShowConditions, startVisitTracking } from "@/web/visit";
+
+/** The web build's rules, at the hooks shared code calls (spec section 1). */
+export const webExtensions: TWebExtensions = {
+  onSetupStarted: startVisitTracking,
+  onCachedStateLoaded: () => {
+    const config = Config.getInstance().peek();
+    if (config) sendClickActions(config.workspace);
+    showCachedCreatives();
+  },
+  onRefreshFailed: removeCreatives,
+  onWorkspaceFetched: (state) => {
+    sendClickActions(state);
+    // Worked out on arrival and kept with the state: creative schedules run on the server's clock.
+    return { ...state, clockOffset: getClockOffset(state.serverTime, Date.now()) };
+  },
+  onWorkspaceRefreshed: reconcileCreatives,
+  onActionTracked: recordCreativeAction,
+  // A survey a creative's press opened is not held to its show conditions: the click wins.
+  passesShowConditions: (survey, action, stage) =>
+    (stage === "beforeShow" && isOpenedByCreative(survey.id)) || passesShowConditions(survey, action, stage),
+  extendSurveyProps,
+};

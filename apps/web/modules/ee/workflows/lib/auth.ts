@@ -24,6 +24,11 @@ export const getWorkflowsRouteAuth = async (workspaceId: string) => {
   const isWorkflowsEnabled = await getIsWorkflowsEnabled(auth.organization.id);
 
   // Consumers only need these flags (plus the organization id for the upgrade prompt's billing
-  // link); keep the contract narrow.
-  return { isReadOnly: auth.isReadOnly, isWorkflowsEnabled, organizationId: auth.organization.id };
+  // link, and whether the viewer may open Organization settings › Directories); keep the contract narrow.
+  return {
+    isReadOnly: auth.isReadOnly,
+    isWorkflowsEnabled,
+    organizationId: auth.organization.id,
+    isOwnerOrManager: auth.isOwner || auth.isManager,
+  };
 };

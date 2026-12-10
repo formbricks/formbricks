@@ -76,6 +76,8 @@ describe("getWorkflowsRouteAuth", () => {
         isReadOnly: true,
         isWorkflowsEnabled: true,
         organizationId: "org_123",
+        // Only an owner or manager may open Organization settings › Directories.
+        isOwnerOrManager: flag === "isOwner" || flag === "isManager",
       });
       expect(getIsWorkflowsEnabled).toHaveBeenCalledWith("org_123");
       expect(redirect).not.toHaveBeenCalled();
@@ -91,6 +93,7 @@ describe("getWorkflowsRouteAuth", () => {
       isReadOnly: false,
       isWorkflowsEnabled: false,
       organizationId: "org_123",
+      isOwnerOrManager: true,
     });
   });
 });

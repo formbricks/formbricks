@@ -1,9 +1,11 @@
 import type { TFunction } from "i18next";
-import type { LucideIcon } from "lucide-react";
+import { CalendarClockIcon, type LucideIcon, VariableIcon, WebhookIcon } from "lucide-react";
 import type { TEmbeddedDataType } from "@formbricks/types/embedded-data";
-import type {
-  TWorkflowResponseSection,
-  TWorkflowVariableOption,
+import {
+  type TWorkflowResponseSection,
+  type TWorkflowVariableGroup,
+  type TWorkflowVariableOption,
+  getWorkflowStepGroupLabel,
 } from "@/modules/ee/workflows/lib/variable-picker";
 import {
   EMBEDDED_FIELD_ICON_BY_DATA_TYPE,
@@ -41,4 +43,32 @@ export const getResponseSectionLabel = (section: TWorkflowResponseSection, t: TF
     case "surveyInfo":
       return t("workspace.surveys.edit.flow.survey_info");
   }
+};
+
+/**
+ * A Variable group's heading, by where its Variables come from: the payload, the schedule, a section of
+ * the response, or an earlier step ("Create survey invite · <step name>"). The @ picker and the Send to
+ * field both head their groups with it.
+ */
+export const getWorkflowVariableGroupLabel = (group: TWorkflowVariableGroup, t: TFunction): string => {
+  switch (group.kind) {
+    case "payload":
+      return t("workspace.workflows.variable_group_payload");
+    case "schedule":
+      return t("workspace.workflows.schedule_trigger");
+    case "response":
+      return getResponseSectionLabel(group.section, t);
+    case "step":
+      return getWorkflowStepGroupLabel(group, t);
+  }
+};
+
+/** A Variable's icon in a group: the payload's and the schedule's own, else the response field's. */
+export const getWorkflowVariableOptionIcon = (
+  group: Pick<TWorkflowVariableGroup, "kind">,
+  option: Pick<TWorkflowVariableOption, "iconKey">
+): LucideIcon => {
+  if (group.kind === "payload") return WebhookIcon;
+  if (group.kind === "schedule") return CalendarClockIcon;
+  return getResponseOptionIcon(option.iconKey) ?? VariableIcon;
 };

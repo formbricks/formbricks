@@ -22,7 +22,7 @@ import {
 } from "@/modules/brand-kits/lib/logo-placement";
 import type { TBrandKitLogoPlacement } from "@/modules/brand-kits/types";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
-import { findReservedFieldUse } from "@/modules/survey/editor/lib/utils";
+import { findReservedFieldUse } from "@/modules/survey/lib/field-use";
 import { resolveSurveyLook } from "@/modules/survey/lib/survey-look";
 import { isRTLLanguage } from "@/modules/survey/link/lib/utils";
 import { CardlessPreviewLogo } from "@/modules/ui/components/cardless-preview-logo";

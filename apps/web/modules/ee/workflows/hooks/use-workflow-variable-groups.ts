@@ -59,6 +59,7 @@ export const useWorkflowVariableGroups = (
       survey,
       stepContext: resolvedStepContext,
       t,
+      isContactsEnabled: authoringContext?.isContactsEnabled ?? false,
     })
   );
   return useMemo(() => JSON.parse(groupsKey) as TWorkflowVariableGroup[], [groupsKey]);

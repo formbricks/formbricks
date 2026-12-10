@@ -1,5 +1,12 @@
 import { z } from "zod";
 import {
+  CREATED_AT_GT,
+  CREATED_AT_GTE,
+  CREATED_AT_LT,
+  CREATED_AT_LTE,
+  createdAtRangeIssues,
+} from "@/app/api/v3/lib/created-at-range";
+import {
   type TKeysetCursor,
   computeFilterFingerprint,
   decodeKeysetCursor,
@@ -32,10 +39,6 @@ const MAX_ID_FILTER = 100;
 /** The collection this endpoint's cursors belong to, so another collection's token cannot validate. */
 export const RESPONSES_CURSOR_KIND = "responses";
 
-const CREATED_AT_GTE = "filter[createdAt][gte]" as const;
-const CREATED_AT_GT = "filter[createdAt][gt]" as const;
-const CREATED_AT_LTE = "filter[createdAt][lte]" as const;
-const CREATED_AT_LT = "filter[createdAt][lt]" as const;
 const FINISHED_EQ = "filter[finished][eq]" as const;
 const LANGUAGE_IN = "filter[language][in]" as const;
 const PRECISION = "precision" as const;
@@ -52,6 +55,7 @@ const LIST_QUERY_PARAMS = [
   "cursor",
   "surveyId",
   "contactId",
+  "inviteId",
   "includeTotalCount",
   CREATED_AT_GTE,
   CREATED_AT_GT,
@@ -77,6 +81,8 @@ export interface TV3ResponsesFilter {
   workspaceId: string;
   surveyId?: string;
   contactId?: string;
+  /** The survey invite the response came from (ADR 0079): at most one response. */
+  inviteId?: string;
   createdAtGte?: Date;
   createdAtGt?: Date;
   createdAtLte?: Date;
@@ -122,6 +128,7 @@ const ZScope = {
   workspaceId: cuid2,
   surveyId: cuid2.optional(),
   contactId: cuid2.optional(),
+  inviteId: cuid2.optional(),
   [CREATED_AT_GTE]: ZDateBound.optional(),
   [CREATED_AT_GT]: ZDateBound.optional(),
   [CREATED_AT_LTE]: ZDateBound.optional(),
@@ -191,6 +198,7 @@ const readScope = (searchParams: URLSearchParams) => {
     workspaceId: searchParams.get("workspaceId") ?? undefined,
     surveyId: searchParams.get("surveyId")?.trim() || undefined,
     contactId: searchParams.get("contactId")?.trim() || undefined,
+    inviteId: searchParams.get("inviteId")?.trim() || undefined,
     [CREATED_AT_GTE]: searchParams.get(CREATED_AT_GTE)?.trim() || undefined,
     [CREATED_AT_GT]: searchParams.get(CREATED_AT_GT)?.trim() || undefined,
     [CREATED_AT_LTE]: searchParams.get(CREATED_AT_LTE)?.trim() || undefined,
@@ -212,6 +220,7 @@ const toFilter = (parsed: TParsedScope): TV3ResponsesFilter => ({
   workspaceId: parsed.workspaceId,
   surveyId: parsed.surveyId,
   contactId: parsed.contactId,
+  inviteId: parsed.inviteId,
   createdAtGte: parsed[CREATED_AT_GTE],
   createdAtGt: parsed[CREATED_AT_GT],
   createdAtLte: parsed[CREATED_AT_LTE],
@@ -248,27 +257,7 @@ const crossFieldIssues = (filter: TV3ResponsesFilter): TV3InvalidParam[] => {
     });
   }
 
-  // Refused rather than resolved by precedence: a caller sending both forms of one bound has a bug,
-  // and picking one for them would hide it behind a plausible-looking page.
-  if (filter.createdAtGte !== undefined && filter.createdAtGt !== undefined) {
-    issues.push({ name: CREATED_AT_GT, reason: `Cannot be combined with ${CREATED_AT_GTE}.` });
-  }
-
-  if (filter.createdAtLte !== undefined && filter.createdAtLt !== undefined) {
-    issues.push({ name: CREATED_AT_LT, reason: `Cannot be combined with ${CREATED_AT_LTE}.` });
-  }
-
-  const lower = filter.createdAtGte ?? filter.createdAtGt;
-  const upper = filter.createdAtLte ?? filter.createdAtLt;
-
-  if (lower && upper && lower > upper) {
-    // Names the bound the caller actually sent. Reporting `gte` for a violation expressed with `gt`
-    // points them at a parameter that is not in their request.
-    issues.push({
-      name: filter.createdAtGte !== undefined ? CREATED_AT_GTE : CREATED_AT_GT,
-      reason: "The lower bound must not be later than the upper bound.",
-    });
-  }
+  issues.push(...createdAtRangeIssues(filter));
 
   return issues;
 };

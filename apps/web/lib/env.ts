@@ -733,6 +733,25 @@ const parsedEnv = createEnv({
     // Workflow run data retention (ENG-7186, ADR 0044): days after a run finished that its content is
     // cleared, and that an unchanged sample is kept.
     WORKFLOW_RUN_DATA_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).optional().default(90),
+    // The workflow run queue (ADR 0087, 0088): jobs one web process works on at once on `workflow-runs`,
+    // what one organization may have in progress, the run time limit and the wait per HTTP try. Each has
+    // a default and an accepted range, so a self-hosted installation sizes them to its servers.
+    WORKFLOW_RUN_WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(50).optional().default(5),
+    WORKFLOW_RUN_ORG_CONCURRENCY: z.coerce.number().int().min(1).max(1000).optional().default(5),
+    WORKFLOW_RUN_TIME_LIMIT_MS: z.coerce
+      .number()
+      .int()
+      .min(10_000)
+      .max(3_600_000)
+      .optional()
+      .default(300_000),
+    WORKFLOW_HTTP_REQUEST_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .min(1_000)
+      .max(120_000)
+      .optional()
+      .default(30_000),
     PLAIN_APP_ID: z.string().optional(),
     PLAIN_CHAT_HMAC_SECRET: z.string().optional(),
     PLAIN_ACTIVE_CUSTOMER_LABEL_TYPE_ID: z.string().optional(),
@@ -1021,6 +1040,10 @@ const parsedEnv = createEnv({
     WORKFLOW_WEBHOOK_DAILY_RUN_LIMIT: process.env.WORKFLOW_WEBHOOK_DAILY_RUN_LIMIT,
     WORKFLOW_WEBHOOK_ORG_CALLS_PER_MINUTE: process.env.WORKFLOW_WEBHOOK_ORG_CALLS_PER_MINUTE,
     WORKFLOW_RUN_DATA_RETENTION_DAYS: process.env.WORKFLOW_RUN_DATA_RETENTION_DAYS,
+    WORKFLOW_RUN_WORKER_CONCURRENCY: process.env.WORKFLOW_RUN_WORKER_CONCURRENCY,
+    WORKFLOW_RUN_ORG_CONCURRENCY: process.env.WORKFLOW_RUN_ORG_CONCURRENCY,
+    WORKFLOW_RUN_TIME_LIMIT_MS: process.env.WORKFLOW_RUN_TIME_LIMIT_MS,
+    WORKFLOW_HTTP_REQUEST_TIMEOUT_MS: process.env.WORKFLOW_HTTP_REQUEST_TIMEOUT_MS,
     PLAIN_APP_ID: process.env.PLAIN_APP_ID,
     PLAIN_CHAT_HMAC_SECRET: process.env.PLAIN_CHAT_HMAC_SECRET,
     PLAIN_ACTIVE_CUSTOMER_LABEL_TYPE_ID: process.env.PLAIN_ACTIVE_CUSTOMER_LABEL_TYPE_ID,

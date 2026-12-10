@@ -5,26 +5,20 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TWorkflowResponseCompletedTriggerNode } from "@formbricks/workflows";
-import { cn } from "@/lib/cn";
 import { InspectorCard } from "@/modules/ee/workflows/components/inspector/inspector-card";
 import {
   WorkflowFieldError,
   WorkflowFieldLabel,
 } from "@/modules/ee/workflows/components/inspector/workflow-field";
-import {
-  useWorkflowSurveyEndings,
-  useWorkflowSurveyOptions,
-} from "@/modules/ee/workflows/hooks/use-trigger-survey-picker";
+import { WorkflowSurveySelect } from "@/modules/ee/workflows/components/inspector/workflow-survey-select";
+import { useWorkflowSurveyEndings } from "@/modules/ee/workflows/hooks/use-trigger-survey-picker";
 import { useWorkflowNodeFieldFocus } from "@/modules/ee/workflows/hooks/use-workflow-node-field-focus";
 import { reconcileEndingCardIds } from "@/modules/ee/workflows/lib/trigger-ending-cards";
 import {
   hasBoundTriggerSurveyAtom,
-  isSurveyVisibilityEnabledAtom,
   isTriggerSurveyRestrictedAtom,
   prunedTriggerEndingCardIdsAtom,
 } from "@/modules/ee/workflows/state/editor";
-import { RestrictedSurveyHint } from "@/modules/survey/visibility/components/restricted-survey-hint";
-import { isRestrictedSurveyPick } from "@/modules/survey/visibility/lib/outbound";
 import { Checkbox } from "@/modules/ui/components/checkbox";
 import { Label } from "@/modules/ui/components/label";
 import {
@@ -48,7 +42,6 @@ export const WorkflowTriggerForm = ({ node, isEditable, onChange }: Readonly<Wor
   const { t } = useTranslation();
   const params = useParams<{ workspaceId: string }>();
   const workspaceId = params?.workspaceId ?? "";
-  const surveyOptionsQuery = useWorkflowSurveyOptions(workspaceId);
   const triggerSurveyId = node.config.surveyId || null;
   const endingsQuery = useWorkflowSurveyEndings(triggerSurveyId);
   const hasBoundSurvey = useAtomValue(hasBoundTriggerSurveyAtom);
@@ -63,9 +56,7 @@ export const WorkflowTriggerForm = ({ node, isEditable, onChange }: Readonly<Wor
   // prune causes is already reported by the every-ending notice below.
   // ENG-3395: a restricted survey cannot trigger a workflow while visibility is enforced — enable and
   // test refuse it and the runner skips it. One already bound stays selected so it can be replaced.
-  const isSurveyVisibilityEnabled = useAtomValue(isSurveyVisibilityEnabledAtom);
   const isTriggerSurveyRestricted = useAtomValue(isTriggerSurveyRestrictedAtom);
-  const attachedSurveyIds = triggerSurveyId ? [triggerSurveyId] : [];
   const isSurveyInvalid = !hasBoundSurvey || isTriggerSurveyRestricted;
   const surveyErrorMessage = hasBoundSurvey
     ? t("workspace.workflows.validation_problem_trigger_survey_restricted")
@@ -213,43 +204,17 @@ export const WorkflowTriggerForm = ({ node, isEditable, onChange }: Readonly<Wor
         <WorkflowFieldLabel htmlFor="workflow-trigger-survey" isRequired isInvalid={isSurveyInvalid}>
           {t("workspace.workflows.trigger_survey_label")}
         </WorkflowFieldLabel>
-        <Select
-          value={node.config.surveyId || undefined}
+        <WorkflowSurveySelect
+          id="workflow-trigger-survey"
+          value={node.config.surveyId}
+          workspaceId={workspaceId}
+          disabled={!isEditable}
+          isInvalid={isSurveyInvalid}
+          errorId="workflow-trigger-survey-error"
+          placeholder={t("workspace.workflows.trigger_survey_placeholder")}
+          emptyText={t("workspace.workflows.trigger_survey_empty")}
           onValueChange={handleSurveyChange}
-          disabled={!isEditable || surveyOptionsQuery.isLoading}>
-          <SelectTrigger
-            id="workflow-trigger-survey"
-            aria-invalid={isSurveyInvalid}
-            aria-describedby={isSurveyInvalid ? "workflow-trigger-survey-error" : undefined}
-            className={cn("h-10 bg-white", isSurveyInvalid && "border-red-500")}>
-            <SelectValue placeholder={t("workspace.workflows.trigger_survey_placeholder")} />
-          </SelectTrigger>
-          <SelectContent>
-            {surveyOptionsQuery.options.length === 0 ? (
-              <div className="px-3 py-2 text-sm text-slate-500">
-                {surveyOptionsQuery.isLoading
-                  ? t("common.loading")
-                  : t("workspace.workflows.trigger_survey_empty")}
-              </div>
-            ) : (
-              surveyOptionsQuery.options.map((survey) => {
-                const isRestrictedPick = isRestrictedSurveyPick(
-                  isSurveyVisibilityEnabled,
-                  survey,
-                  attachedSurveyIds
-                );
-                return (
-                  <SelectItem key={survey.id} value={survey.id} disabled={isRestrictedPick}>
-                    <span className="flex items-center gap-x-2">
-                      {survey.name}
-                      {isRestrictedPick && <RestrictedSurveyHint kind="restricted" />}
-                    </span>
-                  </SelectItem>
-                );
-              })
-            )}
-          </SelectContent>
-        </Select>
+        />
         {isSurveyInvalid ? (
           <WorkflowFieldError id="workflow-trigger-survey-error">{surveyErrorMessage}</WorkflowFieldError>
         ) : null}
