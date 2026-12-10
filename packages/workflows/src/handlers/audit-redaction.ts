@@ -60,20 +60,35 @@ const redactHttpRequestConfig = (config: Record<string, unknown>, key?: string):
   };
 };
 
+/** Each `{…, value}` row with its value masked; other rows as they are. */
+const redactRowValues = (rows: unknown, key?: string): unknown =>
+  Array.isArray(rows)
+    ? rows.map((row: unknown) =>
+        isRecord(row) && typeof row.value === "string" ? { ...row, value: redactField(row.value, key) } : row
+      )
+    : rows;
+
 /**
- * A survey link's Embedded Data values can be literal text (a name, an id), so they are masked like
- * the subject; the survey id and the keys are configuration and stay readable.
+ * A `create_invite` step's values (ENG-7792) can be literal text (a name, an order number, an email), so
+ * they are masked like an email's subject; the survey, the field names, how the contact is found, the
+ * link parameter keys and the expiry are configuration and stay readable.
  */
-const redactSurveyLink = (surveyLink: unknown, key?: string): unknown => {
-  if (!isRecord(surveyLink) || !Array.isArray(surveyLink.embeddedData)) return surveyLink;
-  const embeddedData: unknown[] = surveyLink.embeddedData;
-  return {
-    ...surveyLink,
-    embeddedData: embeddedData.map((entry) =>
-      isRecord(entry) && "value" in entry ? { ...entry, value: redactField(entry.value, key) } : entry
-    ),
-  };
-};
+const redactCreateInviteConfig = (
+  config: Record<string, unknown>,
+  key?: string
+): Record<string, unknown> => ({
+  ...config,
+  ...(config.embeddedData === undefined ? {} : { embeddedData: redactRowValues(config.embeddedData, key) }),
+  ...(config.linkParameters === undefined
+    ? {}
+    : { linkParameters: redactRowValues(config.linkParameters, key) }),
+  ...(isRecord(config.contact) && typeof config.contact.value === "string"
+    ? { contact: { ...config.contact, value: redactField(config.contact.value, key) } }
+    : {}),
+  ...(typeof config.externalReference === "string" && config.externalReference !== ""
+    ? { externalReference: redactField(config.externalReference, key) }
+    : {}),
+});
 
 /**
  * Redact PII from a workflow definition's actions before the snapshot leaves this package for the
@@ -97,6 +112,9 @@ export const redactWorkflowDefinitionPII = (definition: unknown, key?: string): 
     if (isRecord(node) && node.actionType === WORKFLOW_ACTIONS.HTTP_REQUEST && isRecord(node.config)) {
       return { ...node, config: redactHttpRequestConfig(node.config, key) };
     }
+    if (isRecord(node) && node.actionType === WORKFLOW_ACTIONS.CREATE_INVITE && isRecord(node.config)) {
+      return { ...node, config: redactCreateInviteConfig(node.config, key) };
+    }
     if (
       !isRecord(node) ||
       node.type !== "action" ||
@@ -113,8 +131,6 @@ export const redactWorkflowDefinitionPII = (definition: unknown, key?: string): 
         redactedConfig[field] = redactField(redactedConfig[field], key);
       }
     }
-    redactedConfig.surveyLink = redactSurveyLink(redactedConfig.surveyLink, key);
-    if (redactedConfig.surveyLink === undefined) delete redactedConfig.surveyLink;
     return { ...node, config: redactedConfig };
   });
 

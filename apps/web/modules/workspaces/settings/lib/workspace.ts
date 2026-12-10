@@ -287,7 +287,7 @@ export const createWorkspace = async (
         }
       }
 
-      const workspace = await tx.workspace.create({
+      const createdWorkspace = await tx.workspace.create({
         data: {
           ...data,
           // Built explicitly rather than spread from the caller: the default survey language has to be
@@ -310,7 +310,7 @@ export const createWorkspace = async (
       if (teamIds) {
         await tx.workspaceTeam.createMany({
           data: teamIds.map((teamId) => ({
-            workspaceId: workspace.id,
+            workspaceId: createdWorkspace.id,
             teamId,
           })),
         });
@@ -319,11 +319,11 @@ export const createWorkspace = async (
       const freshBrandKit =
         organizationDefaultKitId === null
           ? await tx.brandKit.findUniqueOrThrow({
-              where: { id: workspace.defaultBrandKitId },
+              where: { id: createdWorkspace.defaultBrandKitId },
               select: { id: true, name: true },
             })
           : null;
-      return { ...toWorkspace(workspace), freshBrandKit };
+      return { ...toWorkspace(createdWorkspace), freshBrandKit };
     })) as TCreatedWorkspace;
   } catch (error) {
     if (isWorkspaceNameTaken(error)) {

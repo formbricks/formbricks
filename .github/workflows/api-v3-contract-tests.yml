@@ -406,7 +406,7 @@ jobs:
             run docs/api-v3-reference/openapi.yml \
             --url http://localhost:3000 \
             --phases examples \
-            --checks not_a_server_error,status_code_conformance,content_type_conformance,response_schema_conformance \
+            --checks not_a_server_error,status_code_conformance,content_type_conformance,response_schema_conformance,response_headers_conformance \
             --generation-database=:memory: \
             --report junit \
             --report-dir schemathesis-report \

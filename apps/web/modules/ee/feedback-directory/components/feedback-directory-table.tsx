@@ -49,8 +49,9 @@ const getFeedbackDirectoryColumns = ({
   isOwnerOrManager: boolean;
   loadingDirectoryId: string | null;
   viewDataWorkspaceIdByDirectory: Map<string, string>;
-  onManage: (directoryId: string) => void;
-  onUnarchive: (directoryId: string) => void;
+  // Async row actions that report their own errors; they land on a button's `onClick`.
+  onManage: (directoryId: string) => Promise<void>;
+  onUnarchive: (directoryId: string) => Promise<void>;
 }>): TSettingsTableColumn<TFeedbackDirectory>[] => [
   {
     id: "name",

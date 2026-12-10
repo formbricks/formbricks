@@ -380,8 +380,11 @@ export const deleteOrganization = async (organizationId: string) => {
           },
         });
         const tenantIds = deleted.feedbackDirectories.map(({ id }) => id);
-        const { drainNowIds } = await enqueueOrganizationDeletionCleanups(tx, { organizationId, tenantIds });
-        return { deletedOrganization: deleted, drainNowIds };
+        const { drainNowIds: enqueuedDrainNowIds } = await enqueueOrganizationDeletionCleanups(tx, {
+          organizationId,
+          tenantIds,
+        });
+        return { deletedOrganization: deleted, drainNowIds: enqueuedDrainNowIds };
       },
       { timeout: 60_000 }
     );
@@ -503,6 +506,8 @@ export const getMonthlyOrganizationWorkflowRunCount = reactCache(
           AND: [
             { workspaceId: { in: workspaceIds } },
             { isDryRun: false },
+            // A skipped Schedule firing started no run and is never billed (ADR 0084).
+            { status: { not: "skipped" } },
             { createdAt: { gte: usageCycleWindow.start, lt: usageCycleWindow.end } },
           ],
         },

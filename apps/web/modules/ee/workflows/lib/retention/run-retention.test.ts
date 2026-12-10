@@ -112,11 +112,13 @@ describe("runWorkflowRunRetention — Test runs", () => {
   });
 
   test("is bounded like the content batches", async () => {
-    runFindMany.mockResolvedValue(ids("t", 2));
+    // Test runs fill every batch; there are no skipped rows to delete after them.
+    runFindMany.mockImplementation((async (args: { where: { isDryRun?: boolean } }) =>
+      args.where.isDryRun ? ids("t", 2) : []) as never);
 
     const result = await retention();
 
-    expect(runFindMany).toHaveBeenCalledTimes(3);
+    expect(runFindMany).toHaveBeenCalledTimes(4);
     expect(result.testRunsDeleted).toBe(6);
   });
 });

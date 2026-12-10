@@ -142,6 +142,18 @@ export const rateLimitConfigs = {
     // each slot's lease, twice the query timeout, after which a slot a crashed pod never released frees itself.
     // So a slot covers one Cube query: an operation running several (a dashboard filter's value list) takes
     // one per query, never one across them all.
+    v3SurveyInviteCreateCalls: {
+      interval: 60,
+      allowedPerInterval: 600,
+      namespace: "api:v3:survey-invites:create",
+    }, // 600 create calls per minute per user or API key, instead of v3 — REST and MCP share it (spec 5.2).
+    // Starting values: the load test before release fixes them.
+    v3SurveyInvitesCreated: {
+      interval: 60,
+      allowedPerInterval: 60_000,
+      namespace: "api:v3:survey-invites:created",
+    }, // 60,000 invites per minute per user or API key, counted by rows, beside the call budget above:
+    // one call makes 1 to 1,000 invites, so 100,000 take about two minutes.
     v3MemberAttributesBulk: {
       interval: 60,
       allowedPerInterval: 20,

@@ -197,9 +197,9 @@ export const GET = withV1ApiWrapper({
       return {
         response: Response.redirect(redirectUrl),
       };
-    } catch (error) {
+    } catch (callbackError) {
       logger.error(
-        { error: getSanitizedAirtableOAuthError(error) },
+        { error: getSanitizedAirtableOAuthError(callbackError) },
         "Error in GET /api/v1/integrations/airtable/callback"
       );
       return {

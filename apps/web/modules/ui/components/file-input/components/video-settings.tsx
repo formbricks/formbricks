@@ -69,8 +69,8 @@ export const VideoSettings = ({
   };
 
   const handleVideoUrlChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const videoUrl = e.target.value;
-    setUploadedVideoUrl(videoUrl);
+    const inputVideoUrl = e.target.value;
+    setUploadedVideoUrl(inputVideoUrl);
 
     // Check if the URL is from one of the supported platforms
     const isSupportedPlatform = [
@@ -79,11 +79,11 @@ export const VideoSettings = ({
       "youtube-nocookie.com",
       "vimeo.com",
       "loom.com",
-    ].some((domain) => videoUrl.includes(domain));
+    ].some((domain) => inputVideoUrl.includes(domain));
 
-    setIsYoutubeLink(checkForYoutubeUrl(videoUrl));
+    setIsYoutubeLink(checkForYoutubeUrl(inputVideoUrl));
     setShowPlatformWarning(!isSupportedPlatform);
-    setIsYoutubePrivacyModeEnabled(checkForYoutubePrivacyMode(videoUrl));
+    setIsYoutubePrivacyModeEnabled(checkForYoutubePrivacyMode(inputVideoUrl));
   };
 
   const isAddButtonDisabled = () => {

@@ -31,6 +31,12 @@ const SPEC_CATALOGUE = {
     scopeFamily: "surveys",
     levels: ["none", "read", "write"],
   },
+  invites: {
+    name: "Invites",
+    category: "surveys",
+    scopeFamily: "surveys",
+    levels: ["none", "read", "write"],
+  },
   responses: {
     name: "Responses",
     category: "responses",

@@ -125,11 +125,6 @@ const nextConfig = {
   async redirects() {
     return [
       {
-        source: "/i/:path*",
-        destination: "/:path*",
-        permanent: false,
-      },
-      {
         source: "/api/v1/surveys",
         destination: "/api/v1/management/surveys",
         permanent: true,
@@ -219,8 +214,8 @@ const nextConfig = {
         headers: [{ key: "Content-Security-Policy", value: ASSET_PATH_CSP }],
       },
       {
-        // Surveys (/s/*) and contact survey links (/c/*) are embedded in iframes on any domain.
-        source: "/((?!s/|c/).*)",
+        // Surveys (/s/*), contact survey links (/c/*) and invite links (/i/*) are embedded in iframes on any domain.
+        source: "/((?!s/|c/|i/).*)",
         headers: [
           {
             key: "X-Frame-Options",
@@ -315,10 +310,10 @@ const nextConfig = {
         ],
       },
       {
-        // Everything under /js EXCEPT the survey locale bundles and the typed-signature font, which are
-        // JSON and a font and get their own rules below. One rule has to win outright: they would
-        // otherwise set Content-Type on the same path.
-        source: "/js/((?!locales/|fonts/).*)",
+        // Everything under /js EXCEPT the survey locale bundles, the typed-signature font and the SDK
+        // Core manifest, which are JSON and a font and get their own rules below. One rule has to win
+        // outright: they would otherwise set Content-Type on the same path.
+        source: String.raw`/js/((?!locales/|fonts/|sdk/mobile\.json).*)`,
         headers: [
           { key: "Cache-Control", value: JS_ASSET_CACHE_CONTROL },
           { key: "Content-Type", value: "application/javascript; charset=UTF-8" },
@@ -332,6 +327,22 @@ const nextConfig = {
         source: "/js/locales/(.*)",
         headers: [
           { key: "Cache-Control", value: JS_ASSET_CACHE_CONTROL },
+          { key: "Content-Type", value: "application/json; charset=UTF-8" },
+          ...JS_ASSET_CORS_HEADERS,
+        ],
+      },
+      {
+        // The SDK Core manifest mobile shells read before downloading SDK Core (ADR 0071). It names the
+        // current file by its SHA-256, so it is cached for 60 s, not 30 days: a deploy reaches apps
+        // within a minute. The file it names stays under the 30-day rule above: its name holds its content
+        // hash (`mobile-<sha12>.umd.cjs`), so a new file is a new URL, and a server that doesn't have it
+        // answers 404, which Next.js sends with `no-store`.
+        source: "/js/sdk/mobile.json",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=60, s-maxage=60, stale-while-revalidate=60, stale-if-error=60",
+          },
           { key: "Content-Type", value: "application/json; charset=UTF-8" },
           ...JS_ASSET_CORS_HEADERS,
         ],

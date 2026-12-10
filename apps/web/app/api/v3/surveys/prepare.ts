@@ -574,7 +574,7 @@ function splitLanguageAliases(
   );
   const issues: InvalidParam[] = [];
 
-  const stripped = languages.map((entry, index) => {
+  const stripped = languages.map((entry: unknown, index) => {
     if (typeof entry !== "object" || entry === null || !("alias" in entry)) {
       return entry;
     }

@@ -352,17 +352,17 @@ export const generateElementAndFilterOptions = ({
     }
   });
 
-  const tagsOptions = environmentTags?.map((t) => {
-    return { label: t.name, type: OptionsType.TAGS, id: t.id };
+  const tagsOptions = environmentTags?.map((tag) => {
+    return { label: tag.name, type: OptionsType.TAGS, id: tag.id };
   });
   if (tagsOptions && tagsOptions?.length > 0) {
     elementOptions = [...elementOptions, { header: OptionsType.TAGS, option: tagsOptions }];
-    environmentTags?.forEach((t) => {
+    environmentTags?.forEach((tag) => {
       elementFilterOptions.push({
         type: "Tags",
         filterOptions: conditionOptions.tags,
         filterComboBoxOptions: filterOptions.tags,
-        id: t.id,
+        id: tag.id,
       });
     });
   }

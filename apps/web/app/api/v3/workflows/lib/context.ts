@@ -20,8 +20,8 @@ import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { getWorkspaceMemberEmails } from "@/lib/workspace/service";
 import { getIsWorkflowsEnabled } from "@/modules/ee/license-check/lib/utils";
+import { loadWorkflowCreateInviteChecks } from "@/modules/ee/workflows/lib/create-invite/survey-facts";
 import { workflowSecretStore } from "@/modules/ee/workflows/lib/secret-headers/workflow-secret-store";
-import { getWorkflowSurveyLinkSurveys } from "@/modules/ee/workflows/lib/survey-link-surveys";
 import { webhookTokenIssuer } from "@/modules/ee/workflows/lib/webhook/token";
 import { buildRecordAnalytics } from "./analytics";
 import { buildRecordSecretHeaderChanges } from "./secret-audit";
@@ -197,12 +197,12 @@ export const buildWorkflowApiContext = (
   },
   verifyTriggerSurvey,
   verifyRecipientsAllowed,
+  loadCreateInviteChecks: loadWorkflowCreateInviteChecks,
   listUnreadableSurveyIds: buildListUnreadableSurveyIds(authentication),
   // Secret header values are stored encrypted beside the workflow (ENG-7179, ADR 0043); writes record
   // "secret set / replaced" with the header name only.
   secrets: workflowSecretStore,
   recordSecretHeaderChanges: buildRecordSecretHeaderChanges(authentication, requestId, instance),
-  verifySurveyLinkSurveys: getWorkflowSurveyLinkSurveys,
   // Test runs (ENG-7181, ADR 0049): the real runner with fake effects, inside the request. Loaded on use,
   // so the runner and the email renderer stay out of every other workflow route.
   runTest: async (run) =>

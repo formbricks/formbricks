@@ -167,7 +167,7 @@ type TV3EmbeddedDataInput = Readonly<Record<string, string | number | boolean | 
  * Index the survey's declared fields by lower-cased name, keeping collisions as a group so
  * {@link matchDeclaredField} can refuse them rather than silently taking the first.
  */
-const indexFieldsByName = (
+export const indexFieldsByName = (
   embeddedFields: readonly TLinkedEmbeddedField[]
 ): Map<string, TLinkedEmbeddedField[]> => {
   const byName = new Map<string, TLinkedEmbeddedField[]>();
@@ -209,9 +209,12 @@ const ingestDropIssues = (dropped: readonly { key: string; reason: string }[]): 
  * the payload such a name cannot say which field it means. Writing the caller's value into the wrong
  * one is worse than refusing. The set is finite, frozen and tracked — nothing new can enter it.
  */
-const matchDeclaredField = (
+export const matchDeclaredField = (
   byName: ReadonlyMap<string, TLinkedEmbeddedField[]>,
-  name: string
+  name: string,
+  /** What a write path says about a reserved name; the responses API points at `meta`. */
+  reservedReason: (name: string) => string = (reserved) =>
+    `'${reserved}' is auto-captured context and is not writable. 'source', 'url' and 'action' are accepted under 'meta' on create.`
 ): { ok: true; linked: TLinkedEmbeddedField } | { ok: false; issue: InvalidParam } => {
   const group = byName.get(name.toLowerCase());
 
@@ -227,9 +230,7 @@ const matchDeclaredField = (
       ok: false,
       issue: {
         name,
-        reason: isReserved
-          ? `'${name}' is auto-captured context and is not writable. 'source', 'url' and 'action' are accepted under 'meta' on create.`
-          : `'${name}' is not an Embedded Data field on this survey.`,
+        reason: isReserved ? reservedReason(name) : `'${name}' is not an Embedded Data field on this survey.`,
         code: "unsupported_field",
       },
     };

@@ -4,16 +4,16 @@ Shared [oxlint](https://oxc.rs/docs/guide/usage/linter) config tiers for the For
 lints the whole repo in one run from the root (`pnpm lint:code`); each package/app that lints has a small
 `oxlint.config.ts` that composes exactly one tier, and oxlint checks every file against its nearest config.
 
-| Export                       | Contents                                                                                                                         | Used by                                                                                                                                                    |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `./base`                     | `compose()`, turbo env-var checks, the `test`-over-`it` convention, unused-vars `_`-prefix options, common ignores, Sonar parity | (composed by the tiers below)                                                                                                                              |
-| `./library`                  | eslint recommended + typescript-eslint `recommendedTypeChecked` (type-aware) + `no-unnecessary-condition`, node globals          | ai, api-v3-schemas, cache, creatives, database, i18n-utils, jobs, js-core, logger, redis-config, storage, types, vite-plugins, workflows, deployment-check |
-| `./library` `untypedLibrary` | the library tier without type information: eslint recommended + typescript-eslint `recommended`                                  | root `scripts/`, `.github/`, config-oxlint, config-prettier (`scripts/oxlint.config.ts`)                                                                   |
-| `./react`                    | library baseline + react / react-hooks / jsx-a11y recommended, browser globals                                                   | survey-ui, storybook                                                                                                                                       |
-| `./react-hooks`              | lite tier: react-hooks + jsx-a11y recommended, no full react/TS rule sets — move consumers to `./react` when ready               | email, surveys                                                                                                                                             |
-| `./next`                     | `eslint-config-next`'s rules + eslint recommended + typescript-eslint `recommendedTypeChecked` (type-aware)                      | apps/web                                                                                                                                                   |
-| `./csp-safe`                 | `formbricks/restricted-syntax` selectors for markup-parsing APIs in code that runs on customer pages                             | creatives, js-core, survey-ui, surveys                                                                                                                     |
-| `./testing`                  | `lintFixtures()`: lints snippets at virtual paths through a workspace's real config, for config regression tests                 | `scripts/*-lint.test.ts`, `apps/web/lib/env-access.test.ts`                                                                                                |
+| Export                       | Contents                                                                                                                         | Used by                                                                                                                                                                         |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `./base`                     | `compose()`, turbo env-var checks, the `test`-over-`it` convention, unused-vars `_`-prefix options, common ignores, Sonar parity | (composed by the tiers below)                                                                                                                                                   |
+| `./library`                  | eslint recommended + typescript-eslint `recommendedTypeChecked` (type-aware) + `no-unnecessary-condition`, node globals          | ai, api-v3-schemas, cache, creatives, database, i18n-utils, jobs, js-core, logger, redis-config, sdk-core, storage, types, vite-plugins, web-shell, workflows, deployment-check |
+| `./library` `untypedLibrary` | the library tier without type information: eslint recommended + typescript-eslint `recommended`                                  | root `scripts/`, `.github/`, config-oxlint, config-prettier (`scripts/oxlint.config.ts`)                                                                                        |
+| `./react`                    | library baseline + react / react-hooks / jsx-a11y recommended, browser globals                                                   | survey-ui, storybook                                                                                                                                                            |
+| `./react-hooks`              | lite tier: react-hooks + jsx-a11y recommended, no full react/TS rule sets — move consumers to `./react` when ready               | email, surveys                                                                                                                                                                  |
+| `./next`                     | `eslint-config-next`'s rules + eslint recommended + typescript-eslint `recommendedTypeChecked` (type-aware)                      | apps/web                                                                                                                                                                        |
+| `./csp-safe`                 | `formbricks/restricted-syntax` selectors for markup-parsing APIs in code that runs on customer pages                             | creatives, js-core, sdk-core, survey-ui, surveys, web-shell                                                                                                                     |
+| `./testing`                  | `lintFixtures()`: lints snippets at virtual paths through a workspace's real config, for config regression tests                 | `scripts/*-lint.test.ts`, `apps/web/lib/env-access.test.ts`                                                                                                                     |
 
 Usage in a package:
 
@@ -79,12 +79,17 @@ Notes:
   (`sonarjs/cognitive-complexity` at 15, `regex-complexity` at 20, `max-switch-cases` at 30, `no-nested-functions`,
   `no-nested-conditional`, `no-nested-template-literals`, `prefer-string-raw`, `prefer-optional-chain`,
   `no-deprecated`, `prefer-nullish-coalescing`, and `vitest/prefer-to-have-length` for tests). They are
-  all errors in `pnpm lint` and CI. An exception takes an inline disable with its reason, or, for an
+  all errors in `pnpm lint` and CI, except `no-deprecated` and `prefer-nullish-coalescing` in apps/web,
+  which are `off` there with their backlog counts (ENG-7882). An exception takes an inline disable with its reason, or, for an
   applied data migration, a per-file override in `packages/database/oxlint.config.ts`. A rule added with a
   backlog can start in `stagedLinesRules`: `scripts/lint-staged-oxlint.mjs` then fails the commit on it
-  only inside the staged lines (`STAGED_LINES_RULE_IDS`, empty today), as Sonar judges a PR's new code.
+  only inside the staged lines (`STAGED_LINES_RULE_IDS`), as Sonar judges a PR's new code. A backlog rule
+  for one workspace's folders is listed in `WORKSPACE_STAGED_LINES_RULE_IDS` and turned on in that
+  workspace's config at `stagedSeverity()`, as `formbricks/shared-ui-control` is in `apps/web`. A disable
+  comment for a staged-lines rule is reported as unused by `pnpm lint`, where the rule is off; exempt the
+  file in the config instead.
   Every rule except the vitest one skips test files, as Sonar does. The type-aware ones
-  join only the tiers that compose `sonarParityTyped()` (not the `next` tier yet).
+  join only the tiers that compose `sonarParityTyped()` (library, react, react-hooks, next).
   `jsx-a11y/no-aria-hidden-on-focusable` (`a11yParity`) is an error in every tier that loads jsx-a11y.
 - Stale disable directives are errors repo-wide (`reportUnusedDisableDirectives` in the root
   `oxlint.config.ts`). oxlint honours `eslint-disable` comments as well as its own `oxlint-disable`.

@@ -21,13 +21,9 @@ interface ShuffleOptionType {
   show: boolean;
 }
 
-interface ShuffleOptionsTypes {
-  none?: ShuffleOptionType;
-  all?: ShuffleOptionType;
-  exceptLast?: ShuffleOptionType;
-  reverseOrderOccasionally?: ShuffleOptionType;
-  reverseOrderExceptLast?: ShuffleOptionType;
-}
+// A type alias, not an interface: `Object.values` types only a value with an index signature, and falls
+// back to `any[]` for an interface.
+type ShuffleOptionsTypes = Partial<Record<TShuffleOption, ShuffleOptionType>>;
 
 interface ShuffleOptionSelectProps {
   shuffleOption: TShuffleOption | undefined;
@@ -59,7 +55,7 @@ export const ShuffleOptionSelect: React.FC<ShuffleOptionSelectProps> = ({
       <SelectContent>
         {Object.values(shuffleOptionsTypes).map(
           (shuffleOptionsType) =>
-            shuffleOptionsType.show && (
+            shuffleOptionsType?.show && (
               <SelectItem
                 key={shuffleOptionsType.id}
                 value={shuffleOptionsType.id}

@@ -3,26 +3,31 @@ import {
   type TWorkflowDefinition,
   type TWorkflowRunLogStatus,
   type TWorkflowRunStatus,
+  type TWorkflowRunSummary,
   type TWorkflowStatus,
   type TWorkflowTriggerType,
   getBlankSendEmailContentFields,
 } from "@formbricks/workflows";
-import { hasUnplacedSurveyLink } from "@/modules/ee/workflows/lib/email-survey-link";
 import { getNodeRegistryEntry } from "@/modules/ee/workflows/lib/node-registry";
 import {
   type TWorkflowNodeFieldFocusRequest,
   type TWorkflowValidationProblem,
   WORKFLOW_STEP_PANEL_FIELD,
+  getEmailBodyProblem,
   workflowProblemFields,
 } from "@/modules/ee/workflows/state/editor";
 
-type TBadgeType = "warning" | "success" | "error" | "gray";
+/** The colours a status badge, and the status dot that restates it, come in. */
+export type TBadgeType = "warning" | "success" | "error" | "gray";
 
 interface TStatusBadge {
   label: string;
   type: TBadgeType;
-  /** A green check before the label: two for a completed run, one for a step that succeeded. */
-  tick?: "single" | "double";
+  /**
+   * A mark before the label: a green check, two for a completed run and one for a step that succeeded,
+   * or a skip icon for a firing that started no run.
+   */
+  tick?: "single" | "double" | "skip";
 }
 
 export const getWorkflowStatusBadge = (status: TWorkflowStatus, t: TFunction): TStatusBadge => {
@@ -49,10 +54,27 @@ export const getWorkflowRunStatusBadge = (status: TWorkflowRunStatus, t: TFuncti
       return { label: t("common.running"), type: "warning" };
     case "canceled":
       return { label: t("common.canceled"), type: "gray" };
+    case "skipped":
+      return { label: t("common.skipped"), type: "gray", tick: "skip" };
     case "queued":
     default:
       return { label: t("common.queued"), type: "gray" };
   }
+};
+
+/**
+ * Why a queued run has not started, as the Runs list (`short`) and run detail (`long`) say it. Only a
+ * run waiting behind its organization's cap has a reason (ADR 0087).
+ */
+export const getWorkflowRunQueuedReasonText = (
+  queuedReason: TWorkflowRunSummary["queuedReason"],
+  length: "short" | "long",
+  t: TFunction
+): string | null => {
+  if (queuedReason !== "organization_concurrency_limit") return null;
+  return length === "short"
+    ? t("workspace.workflows.run_waiting_for_slot")
+    : t("workspace.workflows.run_waiting_for_slot_detail");
 };
 
 export const getWorkflowRunLogStatusBadge = (status: TWorkflowRunLogStatus, t: TFunction): TStatusBadge => {
@@ -79,6 +101,7 @@ export const getWorkflowTriggerTypeLabel = (triggerType: TWorkflowTriggerType, t
   const labels: Record<TWorkflowTriggerType, string> = {
     "response.completed": t("common.response_completed"),
     webhook: t("common.webhook"),
+    schedule: t("workspace.workflows.trigger_type_schedule"),
   };
 
   return labels[triggerType];
@@ -122,11 +145,12 @@ export const getWorkflowValidationProblemLocation = (
 const TRIGGER_CONFIG_FIELD_TARGETS: Record<string, string> = {
   [workflowProblemFields.triggerSurveyId]: "surveyId",
   [workflowProblemFields.triggerEndingCardIds]: "endingCardIds",
+  [workflowProblemFields.triggerScheduleDays]: "schedule.days",
 };
 
 /**
  * The field an unfinished step's problem lands on: the email step's first blank required field (or
- * its body, when the body doesn't place its survey link), an
+ * its body, when a link or a fixed body's Variable is refused there), an
  * HTTP request's URL while it has none, otherwise the step's panel itself (an If/else or Switch
  * condition, or a field the step can't name), which opens with nothing focused.
  */
@@ -134,11 +158,13 @@ const getStepProblemField = (node: TWorkflowDefinition["nodes"][number]): string
   if (node.type === "action" && node.actionType === "send_email") {
     const blankField = getBlankSendEmailContentFields(node.config)[0];
     if (blankField) return blankField;
-    // A survey link with no place in the body is fixed from the body's Survey link button.
-    return hasUnplacedSurveyLink(node.config) ? "body" : WORKFLOW_STEP_PANEL_FIELD;
+    return getEmailBodyProblem(node.config) ? "body" : WORKFLOW_STEP_PANEL_FIELD;
   }
   if (node.type === "action" && node.actionType === "http_request" && !node.config.url.trim()) {
     return "url";
+  }
+  if (node.type === "action" && node.actionType === "create_invite" && !node.config.surveyId) {
+    return "surveyId";
   }
   return WORKFLOW_STEP_PANEL_FIELD;
 };

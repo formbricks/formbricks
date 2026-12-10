@@ -9,19 +9,21 @@ import {
   surveyFlowFixture,
 } from "@formbricks/types/surveys/test-fixtures/survey-flow-fixture";
 import type { TSurvey } from "@formbricks/types/surveys/types";
-import type { TComboboxGroupedOption, TComboboxOption } from "@/modules/ui/components/input-combo-box";
 import {
   START_LOGIC_USE_INDEX,
+  findHiddenFieldUse,
+  findReservedFieldUse,
+  findVariableUse,
+} from "@/modules/survey/lib/field-use";
+import type { TComboboxGroupedOption, TComboboxOption } from "@/modules/ui/components/input-combo-box";
+import {
   findBlockUsedInLogic,
   findElementUse,
   findElementUsedInLogic,
   findEndingCardUsedInLogic,
-  findHiddenFieldUse,
   findHiddenFieldUsedInLogic,
   findOptionUse,
   findOptionUsedInLogic,
-  findReservedFieldUse,
-  findVariableUse,
   findVariableUsedInLogic,
   getActionObjectiveOptions,
   getActionOperatorOptions,

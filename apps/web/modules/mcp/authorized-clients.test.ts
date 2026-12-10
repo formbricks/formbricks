@@ -267,7 +267,7 @@ describe("listAuthorizedMcpClients", () => {
       updatedAt: at("2026-02-01T00:00:00Z"),
       permissions: { surveys: "read" },
       access: { access: "all" },
-      cap: { surveys: "read", creatives: "read", surveyStyling: "read" },
+      cap: { surveys: "read", creatives: "read", surveyStyling: "read", invites: "read" },
       grantUpdatedAt: at("2026-02-01T00:00:00Z"),
     });
     expect(clients).toHaveLength(2);
@@ -336,6 +336,7 @@ describe("listAuthorizedMcpClients", () => {
       surveys: "write",
       creatives: "write",
       surveyStyling: "write",
+      invites: "write",
     });
     expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
     // Bound by the clients the grants name, not by every consent the user has.
@@ -365,7 +366,12 @@ describe("listAuthorizedMcpClients", () => {
 
     const [client] = await list();
 
-    expect(client.cap).toEqual({ surveys: "read", creatives: "read", surveyStyling: "read" });
+    expect(client.cap).toEqual({
+      surveys: "read",
+      creatives: "read",
+      surveyStyling: "read",
+      invites: "read",
+    });
   });
 
   test("caps a Dashboard viewer's client at what a viewer may give", async () => {

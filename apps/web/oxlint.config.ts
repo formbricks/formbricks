@@ -1,6 +1,7 @@
 import { defineConfig } from "oxlint";
 import { compose, denyWarnings, jsPlugins } from "@formbricks/config-oxlint/base";
 import next, { nextCacheRestriction } from "@formbricks/config-oxlint/next";
+import { TEST_FILES, stagedSeverity } from "@formbricks/config-oxlint/sonar-parity";
 
 /*
  * Environment access goes through the validated env module (ENG-1685).
@@ -57,6 +58,62 @@ const noDirectProcessEnv = [
     message: PROCESS_ENV_MESSAGE,
   },
 ];
+
+/*
+ * Feature code composes the shared components in `modules/ui/components`; a raw control there is a second
+ * implementation of one. The rule has a backlog (193 elements in 142 files when it landed), so it rides
+ * the staged-lines mechanism (packages/config-oxlint/sonar-parity.mjs): the pre-commit hook fails a new
+ * raw control, and the whole-repo lint leaves the rule out.
+ *
+ * A file that has to hold a raw control goes into RAW_CONTROL_FILES with its reason. An inline disable
+ * comment does not work here: the whole-repo lint, where the rule is off, reports it as unused.
+ */
+const RAW_CONTROL_FILES: string[] = [
+  // Rendered into survey emails (modules/email/components/preview-email-template.tsx), where Gmail needs a
+  // table layout with inline styles, not the app's Tailwind-classed Table.
+  "modules/analysis/components/RatingSmiley/index.tsx",
+];
+
+const SHARED_UI_COMPONENTS = {
+  button: "`Button` (@/modules/ui/components/button)",
+  input: "`Input`, `Checkbox`, `RadioGroup`, `Switch` or `FileInput` (@/modules/ui/components/<name>)",
+  select: "`Select` (@/modules/ui/components/select)",
+  textarea: "`Textarea` (@/modules/ui/components/textarea)",
+  table:
+    "`Table` (@/modules/ui/components/table), `SettingsTable` (@/modules/ui/components/settings-table) or `ListTable` (@/modules/ui/components/table-toolbar)",
+  dialog: "`Dialog` (@/modules/ui/components/dialog)",
+};
+
+const sharedUiControl = () => {
+  const severity = stagedSeverity();
+  if (severity === "off") return [];
+  // Typed as a tuple: an inferred array has no severity at a fixed position.
+  const options: [typeof severity, { components: Record<string, string>; guide: string }] = [
+    severity,
+    {
+      components: SHARED_UI_COMPONENTS,
+      guide: "docs/agents/ui-components.md maps each need to its component.",
+    },
+  ];
+  return [
+    {
+      files: ["app/**/*.tsx", "modules/**/*.tsx"],
+      // The shared components themselves, and emails and API routes (Open Graph images), which render
+      // to HTML outside the app.
+      excludeFiles: [
+        "modules/ui/**",
+        "modules/email/**",
+        "app/api/**",
+        "**/stories.tsx",
+        ...TEST_FILES,
+        ...RAW_CONTROL_FILES,
+      ],
+      rules: {
+        "formbricks/shared-ui-control": options,
+      },
+    },
+  ];
+};
 
 // Files that legitimately read process.env: the env modules themselves, everything that runs
 // before (or outside) the Next.js runtime the module is built for, and tests, which set up the
@@ -145,8 +202,8 @@ export default defineConfig(
           {
             /*
              * The type-aware half of typescript-eslint's recommendedTypeChecked runs here at "error"
-             * (the `next` tier). The rules below still have a backlog, counted when they were turned on
-             * (ENG-7329); each is promoted when its count reaches zero.
+             * (the `next` tier). The rules below that are "off" still have a backlog, counted when they
+             * were turned on (ENG-7329); each is promoted when its count reaches zero.
              */
             files: ["**/*.{ts,tsx,mts,cts}"],
             rules: {
@@ -154,7 +211,8 @@ export default defineConfig(
               "typescript/no-unsafe-assignment": "off",
               // 1,446, nearly all in tests.
               "typescript/no-unsafe-member-access": "off",
-              // 394.
+              // 394 when counted, nearly all in tests; source files enforce it in the override below
+              // (ENG-7873), tests are ENG-7874 and ENG-7875.
               "typescript/no-unsafe-return": "off",
               // 373.
               "typescript/no-unsafe-call": "off",
@@ -166,15 +224,37 @@ export default defineConfig(
               // 157: comparisons of a string-valued enum (element types, Prisma error codes) with its
               // string literal, a pattern the codebase uses on purpose.
               "typescript/no-unsafe-enum-comparison": "off",
-              // 243, 227 of them async JSX event handlers (`onClick={async () => …}`), React's convention.
-              // The other 16 pass an async callback to setImmediate/setInterval or a `() => void` prop;
-              // each needs its rejection handled before this is turned on.
-              "typescript/no-misused-promises": "off",
+              // Async JSX event handlers (`onClick={async () => …}`) are React's convention, so they stay
+              // allowed. Any other promise passed where a void callback is expected handles its own
+              // rejection (ENG-7412).
+              "typescript/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
               // 45, mostly `String(input)` on a fetch input in tests; a few React keys built from arrays.
               "typescript/no-base-to-string": "off",
               // 19, nearly all rejecting with an AbortSignal's `reason`, which is passed on as received.
               "typescript/prefer-promise-reject-errors": "off",
+              // The Sonar-parity type-aware rules (`sonarParityTyped()` in the `next` tier) with a
+              // backlog, counted outside tests on 2026-12-09 (ENG-7882).
+              // 361, S6606 (ENG-7415, parked).
+              "typescript/prefer-nullish-coalescing": "off",
+              // 71, S1874 (ENG-7883).
+              "typescript/no-deprecated": "off",
             },
+          },
+          {
+            // Returning an `any` from a typed signature hides a wrong shape from every caller (ENG-7873).
+            // Tests still have a backlog (ENG-7874, ENG-7875). `integration/` is test support outside
+            // tsconfig.json, so its imports resolve to `any` here.
+            files: ["**/*.{ts,tsx,mts,cts}"],
+            excludeFiles: [...TEST_FILES, "**/playwright/**", "integration/**"],
+            rules: { "typescript/no-unsafe-return": "error" },
+          },
+          {
+            // A shadowed name makes a closure read a different variable than it appears to (ENG-7868).
+            // Tests still have a backlog (ENG-7869), so they fall back to the shared "off" in
+            // packages/config-oxlint/base.mjs. The Playwright specs are in ignorePatterns above anyway.
+            files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
+            excludeFiles: [...TEST_FILES, "**/playwright/**"],
+            rules: { "eslint/no-shadow": "error" },
           },
           {
             // `expect(mock.fn).toHaveBeenCalled()` passes a method unbound by design. typescript-eslint
@@ -201,6 +281,7 @@ export default defineConfig(
               ],
             },
           },
+          ...sharedUiControl(),
           {
             files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
             excludeFiles: PROCESS_ENV_EXEMPT_FILES,
