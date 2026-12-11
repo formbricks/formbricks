@@ -119,8 +119,10 @@ export const CssCodeField = ({
     isApplyingEdit.current = true;
     const typed =
       edit.insert === ""
-        ? document.execCommand("delete") // NOSONAR(typescript:S1874)
-        : document.execCommand("insertText", false, edit.insert); // NOSONAR(typescript:S1874)
+        ? // oxlint-disable-next-line typescript/no-deprecated -- only execCommand keeps the edit on the undo stack
+          document.execCommand("delete") // NOSONAR(typescript:S1874)
+        : // oxlint-disable-next-line typescript/no-deprecated -- only execCommand keeps the edit on the undo stack
+          document.execCommand("insertText", false, edit.insert); // NOSONAR(typescript:S1874)
     isApplyingEdit.current = false;
     if (typed) {
       textarea.setSelectionRange(edit.selectionStart, edit.selectionEnd);

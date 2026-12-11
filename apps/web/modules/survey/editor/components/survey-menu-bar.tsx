@@ -314,6 +314,7 @@ export const SurveyMenuBar = ({
 
       if (hasUnsavedSurveyChanges(localSurvey, [survey, lastSavedSurveyRef.current])) {
         e.preventDefault();
+        // oxlint-disable-next-line typescript/no-deprecated -- legacy Chromium shows no unload dialog without returnValue
         return (e.returnValue = warningText);
       }
     };

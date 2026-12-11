@@ -10,7 +10,7 @@ type TSwitchProps = SwitchPrimitives.SwitchProps & {
 };
 
 const Switch: React.ForwardRefExoticComponent<TSwitchProps & React.RefAttributes<HTMLButtonElement>> =
-  React.forwardRef<React.ElementRef<typeof SwitchPrimitives.Root>, TSwitchProps>(
+  React.forwardRef<React.ComponentRef<typeof SwitchPrimitives.Root>, TSwitchProps>(
     ({ className, size = "default", ...props }, ref) => (
       <SwitchPrimitives.Root
         className={cn(

@@ -16,6 +16,10 @@ import {
 import { isConditionGroup, isSingleCondition } from "@formbricks/types/surveys/validation";
 import { structuredClone } from "@/lib/pollyfills/structuredClone";
 
+/** The v1 API still sends and reads questions; this layer converts them to and from blocks. */
+// oxlint-disable-next-line typescript/no-deprecated -- the v1 shape is exactly what this file converts
+type TV1SurveyQuestion = TSurveyQuestion; // NOSONAR(typescript:S1874) -- the v1 shape is exactly what this file converts
+
 type Condition = TSingleCondition | TConditionGroup;
 
 const conditionReferencesCTA = (
@@ -368,7 +372,7 @@ const reverseLogicFallback = (
  * what is left; a positional fill here would hand it codes that were never sent (ENG-6782).
  */
 export const transformQuestionsToBlocksWithoutCodeFill = (
-  questions: TSurveyQuestion[],
+  questions: TV1SurveyQuestion[],
   endings: TSurveyEnding[] = []
 ): TSurveyBlock[] => {
   if (questions.length === 0) {
@@ -495,7 +499,7 @@ const applyBlockAttributesToElement = (
 export const transformBlocksToQuestions = (
   blocks: TSurveyBlock[],
   endings: TSurveyEnding[] = []
-): TSurveyQuestion[] => {
+): TV1SurveyQuestion[] => {
   if (blocks.length === 0) {
     return [];
   }
@@ -530,7 +534,7 @@ export const transformBlocksToQuestions = (
     });
   }
 
-  return questions as TSurveyQuestion[];
+  return questions as TV1SurveyQuestion[];
 };
 
 /**
@@ -540,7 +544,7 @@ export const transformBlocksToQuestions = (
  * (no blocks yet) are returned unchanged.
  */
 export const withDerivedQuestions = <
-  T extends { blocks?: TSurveyBlock[]; questions?: TSurveyQuestion[]; endings?: TSurveyEnding[] },
+  T extends { blocks?: TSurveyBlock[]; questions?: TV1SurveyQuestion[]; endings?: TSurveyEnding[] },
 >(
   survey: T
 ): T => {
@@ -592,7 +596,7 @@ export const withoutInternalSurveyProjections = <T extends object>(
 };
 
 export const validateSurveyInput = (input: {
-  questions?: TSurveyQuestion[];
+  questions?: TV1SurveyQuestion[];
   blocks?: TSurveyBlock[];
   updateOnly?: boolean;
 }): Result<{ hasQuestions: boolean; hasBlocks: boolean }, InvalidInputError> => {

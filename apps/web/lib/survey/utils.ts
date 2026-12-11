@@ -84,6 +84,7 @@ export const checkForInvalidImagesInQuestions = (questions: TSurvey["questions"]
     }
 
     // A legacy v1 question's type is the deprecated question enum, not the element enum.
+    // oxlint-disable-next-line typescript/no-deprecated -- v1 questions are typed with the legacy enum
     const isPictureSelection = question.type === TSurveyQuestionTypeEnum.PictureSelection; // NOSONAR(typescript:S1874)
     if (isPictureSelection) {
       if (!Array.isArray(question.choices)) {

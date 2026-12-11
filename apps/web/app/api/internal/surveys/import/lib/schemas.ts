@@ -22,7 +22,7 @@ export const getSurveyImportFileName = (file: File): string => toDisplayFileName
  */
 export const ZSurveyImportStreamForm = z.strictObject({
   workspaceId: z.cuid2(),
-  file: z.instanceof(File, { message: "Expected exactly one file" }).refine(
+  file: z.instanceof(File, { error: "Expected exactly one file" }).refine(
     (file) => {
       if (file.name.length > FILE_NAME_MAX_RAW_CHARS) return false;
       const name = getSurveyImportFileName(file);

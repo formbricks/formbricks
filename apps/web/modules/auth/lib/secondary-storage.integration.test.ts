@@ -26,7 +26,11 @@ const key = () => `test:set-max:${randomUUID()}`;
 const afterSetMax = async (stored: string | null, storedTtlSeconds?: number) => {
   const name = key();
   if (stored !== null) {
-    await inspector.set(name, stored, storedTtlSeconds ? { EX: storedTtlSeconds } : undefined);
+    await inspector.set(
+      name,
+      stored,
+      storedTtlSeconds ? { expiration: { type: "EX", value: storedTtlSeconds } } : undefined
+    );
   }
   await redisSecondaryStorage.setMax(name, 2_000, TTL_SECONDS);
   const [value, ttl] = await Promise.all([inspector.get(name), inspector.ttl(name)]);
@@ -56,5 +60,27 @@ describe("redisSecondaryStorage.setMax (real Redis)", () => {
       const { ttl } = await afterSetMax(stored);
       expect(ttl).toBeGreaterThan(TTL_SECONDS - 5);
     }
+  });
+});
+
+describe("redisSecondaryStorage.set (real Redis)", () => {
+  test("stores the value with the TTL Better Auth passes, and without one when it passes none", async () => {
+    const withTtl = key();
+    const withoutTtl = key();
+    await redisSecondaryStorage.set(withTtl, "session", TTL_SECONDS);
+    await redisSecondaryStorage.set(withoutTtl, "session");
+
+    const [value, ttl, noTtl] = await Promise.all([
+      inspector.get(withTtl),
+      inspector.ttl(withTtl),
+      inspector.ttl(withoutTtl),
+    ]);
+    await inspector.del([withTtl, withoutTtl]);
+
+    expect(value).toBe("session");
+    expect(ttl).toBeGreaterThan(TTL_SECONDS - 5);
+    expect(ttl).toBeLessThanOrEqual(TTL_SECONDS);
+    // -1: the key exists and never expires.
+    expect(noTtl).toBe(-1);
   });
 });

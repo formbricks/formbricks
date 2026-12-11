@@ -63,8 +63,9 @@ const initSentry = (config: TSentryClientRuntimeConfig) => {
     // Setting this option to true will print useful information to the console while you're setting up Sentry.
     debug: false,
 
-    // Disable telemetry and additional data collection
-    sendDefaultPii: false,
+    // Disable telemetry and additional data collection. PII stays off by leaving out both
+    // `sendDefaultPii` (deprecated, default false) and `dataCollection`: passing `dataCollection` at all
+    // switches every category it omits to Sentry's collect-everything defaults.
     sendClientReports: false,
 
     replaysOnErrorSampleRate: 1.0,
