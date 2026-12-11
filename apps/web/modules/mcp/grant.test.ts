@@ -4,10 +4,13 @@ import {
   MAX_MCP_GRANT_SELECTION_ID_LENGTH,
   capMcpGrantPermissions,
   getMcpGrantPermissionsForScopes,
+  getUnconsentedMcpGrantPermissions,
   isMcpGrantEmpty,
   isMcpGrantWithinCap,
+  mcpGrantAllows,
   parseRequestedMcpGrant,
   readMcpGrantAccessSelection,
+  restrictMcpGrantPermissionsToAccess,
 } from "./grant";
 
 describe("capMcpGrantPermissions", () => {
@@ -148,6 +151,31 @@ describe("MAX_MCP_GRANT_SELECTION_ID_LENGTH", () => {
   });
 });
 
+describe("getUnconsentedMcpGrantPermissions", () => {
+  // A grant nobody chose on a consent screen (a skipConsent client's) is All access: it would reach every
+  // directory of every organization of the user's, so Contact directories needs a user's choice (ENG-7746).
+  test("leaves Tags, Audience and Contact directories at No access, whatever the scopes", () => {
+    const permissions = getUnconsentedMcpGrantPermissions([
+      "surveys:read",
+      "tags:write",
+      "audience:write",
+      "organization:write",
+    ]);
+
+    for (const permission of [
+      "tags",
+      "contacts",
+      "contactAttributes",
+      "segments",
+      "actionClasses",
+      "contactDirectories",
+    ]) {
+      expect(permissions, permission).not.toHaveProperty(permission);
+    }
+    expect(permissions).toMatchObject({ surveys: "read", memberAttributes: "read", accessSettings: "read" });
+  });
+});
+
 describe("isMcpGrantEmpty", () => {
   test("is true only when every permission is at No access", () => {
     expect(isMcpGrantEmpty({})).toBe(true);
@@ -168,5 +196,32 @@ describe("readMcpGrantAccessSelection", () => {
       access: "workspaces",
       workspaceIds: ["ws-1"],
     });
+  });
+});
+
+describe("Contact directories on a grant that selects workspaces (ADR 0042)", () => {
+  test("restrictMcpGrantPermissionsToAccess drops it from such a grant and keeps everything else", () => {
+    expect(
+      restrictMcpGrantPermissionsToAccess({ contactDirectories: "read", surveys: "write" }, "workspaces")
+    ).toEqual({ surveys: "write" });
+  });
+
+  test.each(["all", "organizations"] as const)(
+    "restrictMcpGrantPermissionsToAccess keeps it for %s",
+    (access) => {
+      expect(restrictMcpGrantPermissionsToAccess({ contactDirectories: "read" }, access)).toEqual({
+        contactDirectories: "read",
+      });
+    }
+  );
+
+  test("mcpGrantAllows refuses it on such a grant even when a stored row holds it", () => {
+    const requirement = { permission: "contactDirectories", level: "read" } as const;
+    expect(
+      mcpGrantAllows({ access: "workspaces", permissions: { contactDirectories: "read" } }, requirement)
+    ).toBe(false);
+    expect(
+      mcpGrantAllows({ access: "organizations", permissions: { contactDirectories: "read" } }, requirement)
+    ).toBe(true);
   });
 });

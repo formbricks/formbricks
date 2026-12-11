@@ -55,7 +55,7 @@ jobs:
           --health-timeout=5s
           --health-retries=5
       valkey:
-        image: valkey/valkey@sha256:169567d6288e5f08aa141847c0c3e0864a32e727682ca6f052a20567c7103ef8
+        image: valkey/valkey@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91
         ports:
           - 6379:6379
     steps:
@@ -153,6 +153,8 @@ jobs:
           migration/20261201120002_backfill_contact_directories/migration.integration.test.ts
           migration/20261201130002_backfill_survey_brand_kits/migration.integration.test.ts
           migration/20261209120003_delete_survey_invite_with_its_response/migration.integration.test.ts
+          migration/20261210100001_backfill_brand_kit_email_logo/migration.integration.test.ts
+          migration/20261210100200_backfill_send_email_step_brand_kit/migration.integration.test.ts
         env:
           ONLINE_UPGRADE_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
 
@@ -203,6 +205,17 @@ jobs:
         run: cd apps/web && pnpm test:integration
         env:
           TEST_DB_PROVISIONED: "1"
+        shell: bash
+
+      # SpiceDB's memory datastore never frees what the suite writes, so its heap only climbs over a run
+      # (ENG-8015). Printing where it ended, pass or fail, shows how much of the limit in
+      # scripts/start-authzed-ci.sh is left before the next suite tips it over.
+      - name: Report AuthZed memory headroom
+        if: always() && steps.harness.outputs.present == 'true'
+        run: |
+          curl -fsS --max-time 5 http://localhost:9090/metrics \
+            | awk '/^go_memstats_heap_inuse_bytes /{printf "SpiceDB heap in use at the end of the run: %d MiB\n", $2/1048576}' || true
+          docker stats --no-stream --format 'SpiceDB container memory: {{.MemUsage}}' formbricks-authzed-ci || true
         shell: bash
 
       - name: Output AuthZed logs

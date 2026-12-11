@@ -165,7 +165,13 @@ export function DropdownSearchInput({
   onNavigateToOptions,
 }: Readonly<DropdownSearchInputProps>): React.JSX.Element {
   return (
-    <div className="border-option-border border-b pb-0.5" role="search">
+    // A browser without the <search> element (before Chrome 118, Firefox 118, Safari 17) treats it as an
+    // unknown inline element with no role: `block` keeps the divider under the field, and the redundant
+    // role keeps the landmark for those respondents.
+    <search
+      className="border-option-border block border-b pb-0.5"
+      // eslint-disable-next-line jsx-a11y/no-redundant-roles -- browsers before 2023 give <search> no role
+      role="search">
       <div className="relative flex items-center">
         <Search className="text-input-text pointer-events-none absolute left-1.5 h-4 w-4 shrink-0" />
         <input
@@ -196,6 +202,6 @@ export function DropdownSearchInput({
           autoComplete="off"
         />
       </div>
-    </div>
+    </search>
   );
 }

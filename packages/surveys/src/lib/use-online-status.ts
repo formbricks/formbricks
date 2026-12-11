@@ -6,7 +6,7 @@ export function useOnlineStatus(): boolean {
   });
 
   useEffect(() => {
-    if (globalThis.window === undefined) return;
+    if (globalThis.window === undefined) return undefined;
 
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);

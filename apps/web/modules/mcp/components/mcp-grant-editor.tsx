@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
-import type { TMcpGrantPermissions } from "@/modules/mcp/grant";
+import type { TMcpGrantAccess, TMcpGrantPermissions } from "@/modules/mcp/grant";
 import {
   type TMcpGrantPreset,
   applyMcpGrantPreset,
@@ -18,6 +18,8 @@ interface McpGrantEditorProps {
   cap: TMcpGrantPermissions;
   /** A Dashboard viewer sees only the Dashboards category. */
   isDashboardViewer: boolean;
+  /** The grant's organization & workspace access: one that selects workspaces hides whole-organization permissions. */
+  access: TMcpGrantAccess;
   onChange: (permissions: TMcpGrantPermissions) => void;
   disabled?: boolean;
 }
@@ -32,11 +34,12 @@ export const McpGrantEditor = ({
   permissions,
   cap,
   isDashboardViewer,
+  access,
   onChange,
   disabled,
 }: Readonly<McpGrantEditorProps>) => {
   const { t } = useTranslation();
-  const categories = getMcpGrantEditorCategories({ isDashboardViewer });
+  const categories = getMcpGrantEditorCategories({ isDashboardViewer, access });
   const shown = categories.flatMap((category) => category.permissions);
 
   const presets: { preset: TMcpGrantPreset; label: string }[] = [

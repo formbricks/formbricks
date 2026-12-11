@@ -28,6 +28,15 @@ const PROCESS_ENV_MESSAGE =
 // is part of the schema, and server code should read it via `@/lib/constants`.
 const FRAMEWORK_INJECTED_ENV_VARS = "^(NEXT_RUNTIME|NEXT_PHASE)$";
 
+// Imports served code may not make; see the override that applies them.
+const SERVED_CODE_RESTRICTED_IMPORTS = [
+  nextCacheRestriction,
+  {
+    name: "@formbricks/api-v3-schemas/testing",
+    message: "Test-only entry point; import the generated schemas from @formbricks/api-v3-schemas.",
+  },
+];
+
 const PROCESS_ENV_ACCESS = '[object.object.name="process"][object.property.name="env"]';
 
 const noDirectProcessEnv = [
@@ -179,6 +188,10 @@ export default defineConfig(
           // would carry the same reason 28 times. Turn it back on with the compiler.
           "react/incompatible-library": "off",
 
+          // On in every other workspace. apps/web keeps it off until ENG-7406's two apps/web pieces (modules/,
+          // then the rest) fix its sites.
+          "typescript/consistent-return": "off",
+
           // The main guard against stale closures. Upstream ships it at "warn"; it is at zero here, so
           // it fails lint (ENG-7329). A deliberate omission carries an inline disable with its reason.
           "react/exhaustive-deps": "error",
@@ -221,9 +234,6 @@ export default defineConfig(
               // 1,143, 1,071 of them async mocks in tests. Dropping `async` changes what a function
               // returns, so each needs a look rather than an autofix.
               "typescript/require-await": "off",
-              // 157: comparisons of a string-valued enum (element types, Prisma error codes) with its
-              // string literal, a pattern the codebase uses on purpose.
-              "typescript/no-unsafe-enum-comparison": "off",
               // Async JSX event handlers (`onClick={async () => …}`) are React's convention, so they stay
               // allowed. Any other promise passed where a void callback is expected handles its own
               // rejection (ENG-7412).
@@ -292,16 +302,30 @@ export default defineConfig(
             // code takes the generated schemas from the package root.
             files: ["**/*.{ts,tsx,mts,mjs,js}"],
             excludeFiles: ["**/*.test.{ts,tsx}", "**/__mocks__/**", "integration/**", "scripts/**"],
+            rules: { "no-restricted-imports": ["error", { paths: SERVED_CODE_RESTRICTED_IMPORTS }] },
+          },
+          {
+            // The contact directory save is internal to the directory service (ENG-7746): everything
+            // else changes a directory through its wrappers. The same rule as above, since a later
+            // override replaces an earlier one's options, plus the module.
+            files: ["**/*.{ts,tsx,mts,mjs,js}"],
+            excludeFiles: [
+              "**/*.test.{ts,tsx}",
+              "**/__mocks__/**",
+              "integration/**",
+              "scripts/**",
+              "modules/ee/contacts/directories/lib/**",
+            ],
             rules: {
               "no-restricted-imports": [
                 "error",
                 {
-                  paths: [
-                    nextCacheRestriction,
+                  paths: SERVED_CODE_RESTRICTED_IMPORTS,
+                  patterns: [
                     {
-                      name: "@formbricks/api-v3-schemas/testing",
+                      group: ["**/directory-save"],
                       message:
-                        "Test-only entry point; import the generated schemas from @formbricks/api-v3-schemas.",
+                        "Internal to the contact directory service: use updateContactDirectory, linkWorkspaceToContactDirectory or unlinkWorkspaceFromContactDirectory.",
                     },
                   ],
                 },

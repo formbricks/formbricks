@@ -1,5 +1,4 @@
 import "server-only";
-import { createId } from "@paralleldrive/cuid2";
 import { z } from "zod";
 import { logger } from "@formbricks/logger";
 import { InvalidInputError } from "@formbricks/types/errors";
@@ -21,7 +20,7 @@ import {
 } from "@/app/api/v3/lib/custom-css-rate-limit";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
 import { loggableError } from "@/app/api/v3/lib/loggable-error";
-import { applyV3OperationRateLimit } from "@/app/api/v3/lib/operation-rate-limit";
+import { applyV3OperationRateLimit, rateLimitedResponse } from "@/app/api/v3/lib/operation-rate-limit";
 import {
   type InvalidParam,
   createdResponse,
@@ -81,7 +80,9 @@ import {
 import { getV3SurveyCreateInputInvalidParamsForDocument } from "../create-input";
 import { V3SurveyEmbeddedFieldsError } from "../embedded-fields";
 import { resolveV3EmbeddedFieldLibraryKeys } from "../embedded-fields-library";
+import { fillMissingBlockIds } from "../generated-ids";
 import { type TV3SurveysListQueryParseResult, parseV3SurveysListQuery } from "../parse-v3-surveys-list-query";
+import { patchV3Survey } from "../patch-entry";
 import {
   type TV3SurveyWritePrecondition,
   V3SurveyArchivedError,
@@ -89,8 +90,7 @@ import {
   V3SurveyStaleError,
   V3SurveyStoredDocumentError,
   assertV3SurveyPrecondition,
-  patchV3Survey,
-} from "../patch";
+} from "../patch-write-outcomes";
 import {
   type TV3SurveyPrepareResult,
   prepareV3SurveyCreateInput,
@@ -121,7 +121,7 @@ import {
   serializeV3SurveyResource,
   serializeV3SurveyVisibilityFields,
 } from "../serializers";
-import { V3SurveyTargetingChangedError } from "../targeting";
+import { V3SurveyTargetingChangedError, V3SurveyTargetingRateLimitedError } from "../targeting";
 import { resolveV3SurveyResourceVisibility, resolveV3SurveyVisibilityContext } from "../visibility-context";
 import { type TV3SurveyWriteConfirmation, getV3SurveyWriteConfirmationRefusal } from "../write-confirmation";
 import { V3SurveyWritePermissionError } from "../write-permissions";
@@ -1115,6 +1115,12 @@ export function mapV3SurveyPatchError(
     return problemSurveyArchived(requestId, instance);
   }
 
+  if (err instanceof V3SurveyTargetingRateLimitedError) {
+    // The workspace's segment-write budget (ENG-7746): the limiter's own message says when to retry.
+    log.warn({ statusCode: 429, workspaceId }, "Survey segment write rate limited");
+    return rateLimitedResponse(err.refusal, { requestId, instance });
+  }
+
   if (err instanceof V3SurveyTargetingChangedError) {
     log.warn({ statusCode: 409, workspaceId }, "Survey targeting changed while the request was in flight");
     return problemConflict(requestId, err.message, instance);
@@ -1426,6 +1432,7 @@ async function runV3SurveyDocumentMutation({
       precondition: effectivePrecondition,
       reportedVisibility: oldResource,
       visibleSurveyWhere: buildVisibleSurveyWhere(visibility.actorContext),
+      targetingActor: visibility.actorContext,
       report,
       customCssPrincipal: getV3CustomCssPrincipal(authentication),
       actor: getV3AuthorizationActor(authentication) ?? undefined,
@@ -1492,19 +1499,19 @@ function isPlainObjectBody(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Mint ids for inserted blocks that omit one, matching `create_survey`, which generates block ids via
- * `addGeneratedCreateIds`. Without this the two surfaces disagree — create invents ids for you, insert
- * 422s — and since every block id a caller has seen is server-generated, omitting it is the natural
- * assumption. An explicit id is still honoured: it is the only way for a later op in the same request
- * to anchor `position.after` on a block this one inserts.
+ * Mint every id an inserted block leaves out — the block's, and its elements', options', rules' and
+ * conditions' (ENG-7264) — exactly as `create_survey` does for a new survey. An inserted block is new
+ * by construction, so nothing stored can be keyed by an id it lacks. An explicit id is still honoured:
+ * it is the only way for a later op in the same request to anchor `position.after` on a block this
+ * one inserts, or for a condition to name an element. An `update` gets only the structural ids
+ * (logic, conditions, actions, validation rules) from the PATCH normalizer: see `generated-ids.ts`.
  *
  * Done here rather than in the Zod body so the schema stays a plain object: the MCP input schema
- * extends it with `surveyId`, and wrapping it in a preprocess pipe breaks `.extend()`.
+ * extends it with `surveyId`, and wrapping it in a preprocess pipe breaks `.extend()`. Idempotent: a
+ * second pass over a filled block changes nothing.
  */
 export function withGeneratedInsertIds(ops: TV3SurveyBlockOp[]): TV3SurveyBlockOp[] {
-  return ops.map((op) =>
-    op.op === "insert" && op.block.id === undefined ? { ...op, block: { ...op.block, id: createId() } } : op
-  );
+  return ops.map((op) => (op.op === "insert" ? { ...op, block: fillMissingBlockIds(op.block, "new") } : op));
 }
 
 type TEditableBlocksRead =

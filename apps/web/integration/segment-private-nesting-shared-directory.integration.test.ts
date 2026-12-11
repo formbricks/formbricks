@@ -14,11 +14,13 @@ import {
   createWorkspaceWithContactDirectory,
 } from "@/integration/contact-directory-fixture";
 import { sessionOf } from "@/integration/dashboards-fixture";
+import { waitForBlockOn } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
 import { getWorkspaceContactDirectoryId } from "@/modules/ee/contacts/lib/contact-directory";
 import {
   PRIVATE_SEGMENT_NESTED_MESSAGE,
   assertNoAddedPrivateSegmentReferences,
+  lockSegmentNestingInDirectory,
 } from "@/modules/ee/contacts/segments/lib/helper";
 import { createSegment } from "@/modules/ee/contacts/segments/lib/segments";
 
@@ -120,6 +122,15 @@ const storedFilters = async (segmentId: string) =>
 
 /** An app survey of the workspace with its own private targeting segment, titled with the survey's id. */
 const surveyWithPrivateSegment = async (workspaceId: string) => {
+  // The save holds the keys its filters name (ENG-7746), so the workspace's directory needs `plan`.
+  const directoryId = await getWorkspaceContactDirectoryId(workspaceId);
+  if (directoryId) {
+    await prisma.contactAttributeKey.upsert({
+      where: { directoryId_key: { directoryId, key: "plan" } },
+      create: { key: "plan", name: "plan", dataType: "string", directoryId, workspaceId },
+      update: {},
+    });
+  }
   const survey = await prisma.survey.create({
     data: { name: "Survey", type: "app", status: "inProgress", workspaceId },
     select: { id: true },
@@ -127,7 +138,7 @@ const surveyWithPrivateSegment = async (workspaceId: string) => {
   const segment = await createSegment(
     { workspaceId, title: survey.id, isPrivate: true, filters: attribute("pro"), surveyId: survey.id },
     // No guard checks this fixture's filters; the directory it writes into is the workspace's own.
-    { expectedDirectoryId: await getWorkspaceContactDirectoryId(workspaceId) }
+    { expectedDirectoryId: directoryId }
   );
   return { surveyId: survey.id, segmentId: segment.id };
 };
@@ -337,5 +348,73 @@ describe("ENG-7756: which private segments the guard counts", () => {
     await expect(
       assertNoAddedPrivateSegmentReferences(nesting(otherPrivate), [], ids.workspaceA, ids.directory)
     ).resolves.toBeUndefined();
+  });
+});
+
+describe("an app edit and a v3 edit that would nest each other (ENG-7746)", () => {
+  const nests = (segmentId: string) =>
+    [
+      {
+        id: createId(),
+        connector: null,
+        resource: {
+          id: createId(),
+          root: { type: "segment", segmentId },
+          value: segmentId,
+          qualifier: { operator: "userIsIn" },
+        },
+      },
+    ] as TBaseFilters;
+
+  test("the app edit waits on the segment a v3 edit holds, then refuses the cycle", async () => {
+    const first = await insertSharedSegment([]);
+    const second = await insertSharedSegment([]);
+    let edit: Promise<Response> | undefined;
+
+    // A v3 edit of `second` nesting `first`: it holds `second` FOR UPDATE until it commits. The app edit of
+    // `first` nesting `second` read `second` without that filter, so only a check under its locks sees it.
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "Segment" WHERE "id" = ${second} FOR UPDATE`;
+        await tx.segment.update({ where: { id: second }, data: { filters: nests(first) } });
+        edit = updateFilters(first, nests(second));
+        await waitForBlockOn(tx);
+      },
+      { timeout: 25_000, maxWait: 25_000 }
+    );
+
+    const response = await edit!;
+    expect(await response.json()).toMatchObject({
+      detail: expect.stringContaining("Recursive segment filter"),
+    });
+    expect(response.status).toBe(422);
+    expect((await prisma.segment.findUnique({ where: { id: first } }))?.filters).toEqual([]);
+  });
+
+  test("edits closing a four-segment cycle through disjoint rows never both commit", async () => {
+    // S2 nests S3 and S4 nests S1 already. One edit makes S1 nest S2, the other S3 nest S4: they lock no
+    // common row, so only the directory's nesting lock orders them and lets the second check see the cycle.
+    const s1 = await insertSharedSegment([]);
+    const s3 = await insertSharedSegment([]);
+    const s2 = await insertSharedSegment(nests(s3));
+    const s4 = await insertSharedSegment(nests(s1));
+    let edit: Promise<Response> | undefined;
+
+    await prisma.$transaction(
+      async (tx) => {
+        await lockSegmentNestingInDirectory(tx, ids.directory, nests(s2));
+        await tx.segment.update({ where: { id: s1 }, data: { filters: nests(s2) } });
+        edit = updateFilters(s3, nests(s4));
+        await waitForBlockOn(tx);
+      },
+      { timeout: 25_000, maxWait: 25_000 }
+    );
+
+    const response = await edit!;
+    expect(await response.json()).toMatchObject({
+      detail: expect.stringContaining("Recursive segment filter"),
+    });
+    expect(response.status).toBe(422);
+    expect((await prisma.segment.findUnique({ where: { id: s3 } }))?.filters).toEqual([]);
   });
 });

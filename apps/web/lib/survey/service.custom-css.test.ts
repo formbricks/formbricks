@@ -143,7 +143,10 @@ describe("updateSurveyInternal custom CSS", () => {
       dark: { source: ".b{}", compiled: "CD(.b{})" },
       processorVersion: 4,
     });
-    expect(cache.del).toHaveBeenCalledWith([`fb:env:${mockSurveyOutput.workspaceId}:state`]);
+    expect(cache.del).toHaveBeenCalledWith([
+      `fb:env:${mockSurveyOutput.workspaceId}:state`,
+      `fb:env:${mockSurveyOutput.workspaceId}:targeting`,
+    ]);
   });
 
   test("a downgraded organization cannot edit, and nothing is written", async () => {

@@ -169,6 +169,8 @@ describe("useWorkflowSurveyEndings", () => {
             { id: "end-5", type: "endScreen", headline: { en: "Q2: #recall:q2/fallback:x#" } },
             // no recall -> unchanged
             { id: "end-6", type: "endScreen", headline: { en: "Plain thanks" } },
+            // an id that names an Object prototype member is an unknown target -> fallback text
+            { id: "end-7", type: "endScreen", headline: { en: "Hi #recall:constructor/fallback:you#" } },
           ],
         },
       })
@@ -186,6 +188,7 @@ describe("useWorkflowSurveyEndings", () => {
       { id: "end-4", label: "User @userId" },
       { id: "end-5", label: "Q2: @Nested ___" },
       { id: "end-6", label: "Plain thanks" },
+      { id: "end-7", label: "Hi you" },
     ]);
   });
 
@@ -307,6 +310,10 @@ describe("useWorkflowSurveyEndings", () => {
     await waitFor(() => expect(result.current.invite.survey).not.toBeNull());
     await waitFor(() => expect(result.current.endings.isSuccess).toBe(true));
     expect(result.current.invite.survey).toMatchObject({ id: "survey_1", type: "link", questionIds: ["q1"] });
+    expect(result.current.invite.questionLabels.get("q1")).toBe("How was it?");
+    // A label lookup is a `Map` read: an id naming an Object prototype member is simply unknown, so the
+    // Create invite card falls back to showing the id rather than a function's source text.
+    expect(result.current.invite.questionLabels.get("constructor")).toBeUndefined();
     expect(result.current.endings.resolvedSurveyId).toBe("survey_1");
     expect(fetchMock).toHaveBeenCalledOnce();
   });

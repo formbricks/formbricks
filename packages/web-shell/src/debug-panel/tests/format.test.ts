@@ -39,6 +39,15 @@ describe("debug panel text", () => {
     [event({ outcome: "conditionsUnreadable" }), "Not shown: its show conditions could not be read"],
     [event({ outcome: "notSampled" }), "Not shown: outside the display percentage"],
     [event({ outcome: "anotherSurveyOpen" }), "Not shown: another survey is open"],
+    [
+      event({ outcome: "fetchFailed", fetchError: 404 }),
+      "Not shown: the survey could not be loaded (HTTP 404)",
+    ],
+    [
+      event({ outcome: "fetchFailed", fetchError: "timeout" }),
+      "Not shown: the survey could not be loaded (timeout)",
+    ],
+    [event({ outcome: "fetchFailed" }), "Not shown: the survey could not be loaded"],
   ])("explains %j", (input, expected) => {
     expect(describeOutcome(input)).toBe(expected);
   });

@@ -205,6 +205,22 @@ describe("POST /api/internal/api-keys", () => {
     expect(mocks.create).not.toHaveBeenCalled();
   });
 
+  test("mints a key with Contact directories access, and passes it on as given", async () => {
+    const organizationAccess = {
+      accessControl: { read: false, write: false },
+      contactDirectories: { read: true, write: true },
+    };
+
+    const response = await createRequest({ ...validBody, organizationAccess });
+
+    expect(response.status).toBe(201);
+    expect(mocks.create).toHaveBeenCalledWith(
+      ORG_ID,
+      USER_ID,
+      expect.objectContaining({ organizationAccess })
+    );
+  });
+
   test("answers 422 for a workspace outside the organization (ENG-1749)", async () => {
     mocks.create.mockRejectedValue(
       new OperationNotAllowedError("Workspace x does not belong to organization y")
@@ -242,6 +258,13 @@ describe("POST /api/internal/api-keys", () => {
     [
       "an unknown organization access type",
       { ...validBody, organizationAccess: { ...ORG_ACCESS, billing: { read: true, write: false } } },
+    ],
+    [
+      "an unknown key in Contact directories access",
+      {
+        ...validBody,
+        organizationAccess: { ...ORG_ACCESS, contactDirectories: { read: true, write: false, admin: true } },
+      },
     ],
     [
       "an unknown key in an access type",

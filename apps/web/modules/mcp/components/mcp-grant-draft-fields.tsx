@@ -47,6 +47,7 @@ export const McpGrantDraftFields = ({
       permissions={draft.permissions}
       cap={cap}
       isDashboardViewer={isDashboardViewer}
+      access={draft.access.access}
       onChange={draft.setPermissions}
       disabled={disabled}
     />

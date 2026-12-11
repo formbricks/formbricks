@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import type { TSurvey } from "@formbricks/types/surveys/types";
-import { createWorkspaceWithContactDirectory } from "@/integration/contact-directory-fixture";
+import {
+  createDefaultAttributeKeys,
+  createWorkspaceWithContactDirectory,
+} from "@/integration/contact-directory-fixture";
 import { resetDb } from "@/integration/reset-db";
 import {
   createSurvey,
@@ -79,7 +82,13 @@ const member = (): TSurveyActorContext => ({
 const seed = async (): Promise<void> => {
   const organization = await prisma.organization.create({ data: { name: "ENG-6957 Org" } });
   // Segments belong to the workspace's contact directory (ENG-7496).
-  ({ workspaceId } = await createWorkspaceWithContactDirectory(organization.id, "ENG-6957 Workspace"));
+  let directoryId: string;
+  ({ workspaceId, directoryId } = await createWorkspaceWithContactDirectory(
+    organization.id,
+    "ENG-6957 Workspace"
+  ));
+  // The saves name `email`, and a survey save refuses a key its directory lacks (ENG-7746).
+  await createDefaultAttributeKeys(directoryId);
   ownerId = (await prisma.user.create({ data: { name: "Owner", email: "owner@eng6957.test" } })).id;
   memberId = (await prisma.user.create({ data: { name: "Member", email: "member@eng6957.test" } })).id;
 

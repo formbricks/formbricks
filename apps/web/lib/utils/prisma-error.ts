@@ -3,7 +3,7 @@ import type { PrismaClientKnownRequestError } from "@formbricks/database/prisma"
 import { PrismaErrorType } from "@formbricks/database/types/error";
 
 /**
- * Type guard for Prisma "known request" errors, optionally narrowed to a specific error code.
+ * Type guard for Prisma "known request" errors, optionally narrowed to one of the given error codes.
  * Returns a type predicate so callers can read `error.code`/`error.meta` after the check.
  *
  * Note: the predicate uses the named `PrismaClientKnownRequestError` type (not the namespaced
@@ -12,9 +12,23 @@ import { PrismaErrorType } from "@formbricks/database/types/error";
  */
 export const isPrismaKnownRequestError = (
   error: unknown,
-  code?: PrismaErrorType
+  ...codes: PrismaErrorType[]
 ): error is PrismaClientKnownRequestError =>
-  error instanceof Prisma.PrismaClientKnownRequestError && (code === undefined || error.code === code);
+  error instanceof Prisma.PrismaClientKnownRequestError &&
+  (codes.length === 0 || codes.some((code) => hasPrismaErrorCode(error, code)));
+
+/**
+ * Whether a Prisma known request error carries one of the given codes. Prisma types `error.code` as a
+ * plain string, so it is looked up among the enum members' values rather than compared with one.
+ */
+export function hasPrismaErrorCode(
+  error: PrismaClientKnownRequestError,
+  code: PrismaErrorType,
+  ...moreCodes: PrismaErrorType[]
+): boolean {
+  const expected: readonly string[] = [code, ...moreCodes];
+  return expected.includes(error.code);
+}
 
 /** Type guard for a Prisma unique-constraint violation (P2002). */
 export const isUniqueConstraintError = (error: unknown): error is PrismaClientKnownRequestError =>

@@ -4,7 +4,14 @@ import { resolve } from "node:path";
 import vm from "node:vm";
 import type { TSdkCore, TToShell } from "@/bridge/types";
 import { PACKAGE_ROOT, type TBuiltFile, buildInMemory } from "@/tests/build";
-import { APP_URL, WORKSPACE_ID, environmentBody, makeSurvey, makeWorkspaceState } from "@/tests/fixtures";
+import {
+  APP_URL,
+  WORKSPACE_ID,
+  environmentBody,
+  makeSurvey,
+  makeTargetingList,
+  surveyBody,
+} from "@/tests/fixtures";
 
 /**
  * The mobile build boundary (spec "Testing Decisions" 3). Mobile shells run the mobile file in
@@ -113,22 +120,23 @@ const startInBareContext = (code: string) => {
   vm.runInContext(code, context, { filename: "mobile.umd.cjs" });
 
   const sent: TToShell[] = [];
-  const workspace = makeWorkspaceState({ surveys: [makeSurvey({ id: "survey-1" })] });
+  const survey = makeSurvey({ id: "survey-1", questions: [{ id: "q1" }] });
+  // A 6.3+ server: the Targeting list, then the survey in full when it shows (ADR 0101).
+  const bodyFor = (url: string): string | null => {
+    if (url.includes("/targeting")) return environmentBody(makeTargetingList({ surveys: [survey] }));
+    if (url.includes("/surveys/survey-1")) return surveyBody(survey);
+    return null;
+  };
   // Like a real shell, it answers on a later turn, never from inside `send`.
   const host = {
     send: (json: string) => {
       const message = JSON.parse(json) as TToShell;
       sent.push(message);
-      if (message.type === "http.request" && message.url.includes("/environment")) {
+      const body = message.type === "http.request" ? bodyFor(message.url) : null;
+      if (message.type === "http.request" && body !== null) {
         setTimeout(() => {
           core.receive(
-            JSON.stringify({
-              type: "http.response",
-              id: message.id,
-              status: 200,
-              headers: {},
-              body: environmentBody(workspace),
-            })
+            JSON.stringify({ type: "http.response", id: message.id, status: 200, headers: {}, body })
           );
         }, 0);
       }
@@ -198,7 +206,9 @@ describe("the mobile file in a bare engine", () => {
     await waitFor(() => sent.some((message) => message.type === "survey.show"));
 
     const show = sent.find((message) => message.type === "survey.show");
-    expect(show).toMatchObject({ props: { survey: { id: "survey-1" }, workspaceId: WORKSPACE_ID } });
+    expect(show).toMatchObject({
+      props: { survey: { id: "survey-1", questions: [{ id: "q1" }] }, workspaceId: WORKSPACE_ID },
+    });
     expect(
       sent.find((message) => message.type === "command.result" && message.id === "track-1")
     ).toMatchObject({

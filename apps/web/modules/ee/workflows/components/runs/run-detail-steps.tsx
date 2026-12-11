@@ -253,7 +253,7 @@ const SwitchBody = ({ row }: { readonly row: TRunDetailSwitchRow }) => {
 
 const SendEmailBody = ({ row }: { readonly row: TRunDetailSendEmailRow }) => {
   const { t } = useTranslation();
-  if (!row.recipient && !row.subject) return null;
+  if (!row.recipient && !row.subject && !row.brandKitName) return null;
   return (
     <dl className="flex flex-col gap-1">
       {row.recipient ? (
@@ -261,6 +261,10 @@ const SendEmailBody = ({ row }: { readonly row: TRunDetailSendEmailRow }) => {
       ) : null}
       {row.subject ? (
         <FieldLine label={t("workspace.workflows.run_email_subject")} value={row.subject} />
+      ) : null}
+      {/* The kit's name when the email went out; a run recorded before kits were kept shows none. */}
+      {row.brandKitName ? (
+        <FieldLine label={t("workspace.workflows.run_email_brand_kit")} value={row.brandKitName} />
       ) : null}
     </dl>
   );

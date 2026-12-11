@@ -33,6 +33,8 @@ const ATTRIBUTES_PER_PAGE = 50;
 interface AttributesTableProps {
   isReadOnly: boolean;
   workspaceId: string;
+  /** The workspace's contact directory, whose attribute keys the table lists (ADR 0096). */
+  contactDirectoryId: string;
   locale: TUserLocale;
   /** Set when other workspaces use this directory too: deleting a key reaches them as well. */
   sharedDirectoryName?: string | null;
@@ -66,6 +68,7 @@ const withCustomOnlySelection = (
 export const AttributesTable = ({
   isReadOnly,
   workspaceId,
+  contactDirectoryId,
   locale,
   sharedDirectoryName,
 }: Readonly<AttributesTableProps>) => {
@@ -91,12 +94,13 @@ export const AttributesTable = ({
   const hasFilters = tableState.filters.length > 0 || tableState.search.trim().length > 0;
 
   const query = useInfiniteQuery({
-    queryKey: contactQueryKeys.attributeKeyList(workspaceId, listParams),
+    queryKey: contactQueryKeys.attributeKeyList(workspaceId, contactDirectoryId, listParams),
     initialPageParam: null as string | null,
     enabled: listParams !== null,
     placeholderData: keepPreviousData,
     queryFn: ({ pageParam, signal }) =>
       listAttributeKeys({
+        contactDirectoryId,
         workspaceId,
         limit: ATTRIBUTES_PER_PAGE,
         cursor: pageParam,

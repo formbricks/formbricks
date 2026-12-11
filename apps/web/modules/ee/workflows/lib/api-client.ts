@@ -18,6 +18,7 @@ import type {
   TWorkflowTriggerType,
   TWorkflowWebhookResource,
 } from "@formbricks/workflows";
+import { buildApiUrl, sendApiRequest } from "@/modules/api/lib/internal-api-client";
 import { parseV3ApiError } from "@/modules/api/lib/v3-client";
 import type { TWorkflowTestResponsePage } from "./test-run-responses";
 
@@ -185,9 +186,15 @@ export async function getWorkflowWebhook(
   return body.data;
 }
 
+/**
+ * A PATCH body: the fields to write, and optionally the `updatedAt` last read, which makes the write
+ * conditional on the workflow not having changed since (409 otherwise, ENG-3080).
+ */
+export type TWorkflowSavePatch = TPatchWorkflowInput & { updatedAt?: string };
+
 export async function updateWorkflow(
   workflowId: string,
-  payload: TPatchWorkflowInput
+  payload: TWorkflowSavePatch
 ): Promise<TWorkflowResource> {
   const response = await fetch(`/api/v3/workflows/${workflowId}`, {
     method: "PATCH",
@@ -410,6 +417,26 @@ export async function listWorkflowTestResponses({
   }
   return (await response.json()) as TWorkflowTestResponsePage;
 }
+
+/** What a Send email step's Preview renders (ENG-7915): its unsaved subject, body and kit, and its Variables' names. */
+export interface TWorkflowEmailPreviewRequest {
+  subject: string;
+  body: string;
+  brandKitId?: string;
+  labels: { id: string; label: string }[];
+}
+
+/** A Send email step's email rendered on the server in its kit, with placeholders for its Variables. */
+export const fetchWorkflowEmailPreview = (
+  workflowId: string,
+  input: TWorkflowEmailPreviewRequest,
+  signal?: AbortSignal
+): Promise<{ subject: string; html: string }> =>
+  sendApiRequest(buildApiUrl(`/api/internal/workflows/${workflowId}/email-previews`), {
+    method: "POST",
+    body: input,
+    signal,
+  });
 
 /** The definition of the workflow's latest enabled version, or null if it was never enabled. */
 export async function getPublishedWorkflowVersion(

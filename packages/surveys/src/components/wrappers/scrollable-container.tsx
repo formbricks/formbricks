@@ -51,7 +51,7 @@ export const ScrollableContainer = forwardRef<ScrollableContainerHandle, Scrolla
 
     useEffect(() => {
       const element = containerRef.current;
-      if (!element) return;
+      if (!element) return undefined;
 
       const handleScroll = () => {
         checkScroll();

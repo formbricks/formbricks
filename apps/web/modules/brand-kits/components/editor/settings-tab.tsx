@@ -134,7 +134,11 @@ const WorkspacesPanel = ({
     }
     // Start from where the kit is in use, so narrowing doesn't begin by removing those.
     const inUse = rows
-      .filter((row) => row.isAvailable && (row.surveyCount > 0 || row.defaultBrandKit.id === kit.id))
+      .filter(
+        (row) =>
+          row.isAvailable &&
+          (row.surveyCount > 0 || row.workflowCount > 0 || row.defaultBrandKit.id === kit.id)
+      )
       .map(({ id }) => id);
     onAvailabilityChange({ type: "workspaces", workspaceIds: inUse });
   };
@@ -212,6 +216,19 @@ const AvailabilityInUseAlert = ({ usage }: Readonly<{ usage: TBrandKitUsage }>) 
             </ul>
             {lines.moreSurveys > 0 && (
               <p>{t("workspace.settings.brand_kits.and_more_surveys", { count: lines.moreSurveys })}</p>
+            )}
+          </div>
+        )}
+        {lines.workflows.length > 0 && (
+          <div>
+            <p>{t("workspace.settings.brand_kits.used_by_workflows")}</p>
+            <ul className="list-disc pl-5">
+              {lines.workflows.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+            {lines.moreWorkflows > 0 && (
+              <p>{t("workspace.settings.brand_kits.and_more_workflows", { count: lines.moreWorkflows })}</p>
             )}
           </div>
         )}
