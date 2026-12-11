@@ -24,7 +24,11 @@ describe("authorization operational error normalization", () => {
   // ENG-7041: Sentry and the API error reporter follow `cause`, so it carries what tells a SpiceDB
   // transport fault from a bug of ours (the original name, gRPC status and frames) and nothing else.
   const everythingReported = (error: Error): string =>
-    JSON.stringify({ message: error.message, stack: error.stack, fields: { ...error } });
+    JSON.stringify({
+      message: error.message,
+      stack: error.stack,
+      fields: Object.fromEntries(Object.entries(error)),
+    });
 
   test("reports the gRPC failure under an AuthZed error by name, status and frames only", () => {
     const grpcError = Object.assign(new Error("13 INTERNAL: Received RST_STREAM with code 2"), {

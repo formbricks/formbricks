@@ -2,15 +2,13 @@
 
 import { ArrowUpRight, EllipsisVerticalIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { toast } from "react-hot-toast";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Language } from "@formbricks/database/prisma-browser";
 import { getLanguageLabel } from "@formbricks/i18n-utils/utils";
-import { TSurvey, TSurveyLanguage } from "@formbricks/types/surveys/types";
+import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { cn } from "@/lib/cn";
-import { addMultiLanguageLabels, extractLanguageCodes, getEnabledLanguages } from "@/lib/i18n/utils";
 import { useAITranslationAvailability } from "@/modules/ee/ai-translation/hooks/use-ai-translation-availability";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { Badge } from "@/modules/ui/components/badge";
@@ -22,7 +20,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
-import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
 import { Label } from "@/modules/ui/components/label";
 import {
   Select,
@@ -32,21 +29,10 @@ import {
   SelectValue,
 } from "@/modules/ui/components/select";
 import { Switch } from "@/modules/ui/components/switch";
-import { applyAutoSelectLanguageRule } from "../lib/auto-select-language";
-import { hasLockedTranslations } from "../lib/published-translation-lock";
-import {
-  computeTranslationProgress,
-  extractTranslatableStrings,
-  getProgressColor,
-  getProgressTextColor,
-  makeLanguageSoleDefault,
-  removeAllTranslations,
-  removeLanguageKeysFromSurvey,
-  swapDefaultLanguage,
-} from "../lib/utils";
+import { useSurveyLanguages } from "../hooks/use-survey-languages";
+import { computeTranslationProgress, getProgressColor, getProgressTextColor } from "../lib/utils";
 import { ManageTranslationsModal } from "./manage-translations-modal";
-
-const DEFAULT_CHANGE_TOOLTIP_DELAY_MS = 500;
+import { TranslationsWorkbookActions } from "./translations-workbook-actions";
 
 interface LanguageViewProps {
   readonly localSurvey: TSurvey;
@@ -56,19 +42,13 @@ interface LanguageViewProps {
   readonly responseCount: number;
   readonly setLocalSurvey: (survey: TSurvey) => void;
   readonly workspaceLanguages: Language[];
+  /** The viewer may manage the workspace, which is what lets a translations upload create a language. */
+  readonly canManageWorkspace: boolean;
+  readonly onWorkspaceLanguageCreated: (language: Language) => void;
+  /** A manual save or publish is in flight; its response would replace the survey an upload applies to. */
+  readonly isWritePending: boolean;
   readonly locale: TUserLocale;
   readonly setHasIncompleteTranslations: (has: boolean) => void;
-}
-
-interface ConfirmationModalInfo {
-  title: string;
-  open: boolean;
-  body: string;
-  /** Replaces the dialog's default "cannot be undone" line, for a change that can be. */
-  description?: string;
-  buttonText: string;
-  buttonVariant?: "default" | "destructive";
-  onConfirm: () => void;
 }
 
 export const LanguageView = ({
@@ -77,298 +57,43 @@ export const LanguageView = ({
   responseCount,
   setLocalSurvey,
   workspaceLanguages,
+  canManageWorkspace,
+  onWorkspaceLanguageCreated,
+  isWritePending,
   locale,
   setHasIncompleteTranslations,
 }: LanguageViewProps) => {
   const { t } = useTranslation();
   const { workspaceId } = localSurvey;
 
-  const [isMultiLanguageActivated, setIsMultiLanguageActivated] = useState(localSurvey.languages.length > 0);
-  const { isAIAvailable, aiUnavailableReason } = useAITranslationAvailability(localSurvey.id);
-  const [confirmationModalInfo, setConfirmationModalInfo] = useState<ConfirmationModalInfo>({
-    title: "",
-    open: false,
-    body: "",
-    buttonText: "",
-    onConfirm: () => {},
+  const {
+    isMultiLanguageActivated,
+    confirmationModalInfo,
+    setConfirmationModalInfo,
+    defaultLanguage,
+    translatableStrings,
+    enabledLanguages,
+    nonDefaultLanguageCodes,
+    updateLocalSurvey,
+    handleActivationSwitch,
+    handleDefaultLanguageChange,
+    handleToggleLanguage,
+    handleRemoveTranslations,
+    handleChangeDefault,
+    handleMakeDefault,
+    renderDefaultChangeItem,
+  } = useSurveyLanguages({
+    localSurvey,
+    persistedSurvey,
+    responseCount,
+    setLocalSurvey,
+    workspaceLanguages,
+    locale,
+    setHasIncompleteTranslations,
   });
+  const { isAIAvailable, aiUnavailableReason } = useAITranslationAvailability(localSurvey.id);
   const [translationModalOpen, setTranslationModalOpen] = useState(false);
   const [activeLanguageCode, setActiveLanguageCode] = useState<string>("");
-
-  const defaultLanguage = useMemo(
-    () => localSurvey.languages.find((l) => l.default)?.language,
-    [localSurvey.languages]
-  );
-
-  const translatableStrings = useMemo(() => extractTranslatableStrings(localSurvey, t), [localSurvey, t]);
-
-  const enabledLanguages = getEnabledLanguages(localSurvey.languages);
-
-  // Every non-default language to show in the table: the union of workspace languages and languages
-  // already stored on the survey. Including survey-only languages (e.g. one later removed from the
-  // workspace) guarantees a language present in the survey object always stays visible here, so it
-  // can be managed or removed instead of silently lingering in the data (ENG-2001).
-  const nonDefaultLanguageCodes = useMemo(() => {
-    const codes = new Set<string>();
-    workspaceLanguages.forEach((l) => codes.add(l.code));
-    localSurvey.languages.forEach((sl) => codes.add(sl.language.code));
-    if (defaultLanguage) codes.delete(defaultLanguage.code);
-    return [...codes];
-  }, [workspaceLanguages, localSurvey.languages, defaultLanguage]);
-
-  // Sync multi-language state: languages emptied on the survey switch it off. Adjusted during render.
-  const [syncedSurveyLanguages, setSyncedSurveyLanguages] = useState(localSurvey.languages);
-  if (syncedSurveyLanguages !== localSurvey.languages) {
-    setSyncedSurveyLanguages(localSurvey.languages);
-    if (localSurvey.languages.length === 0) setIsMultiLanguageActivated(false);
-  }
-
-  // Track incomplete translations
-  useEffect(() => {
-    if (!isMultiLanguageActivated || localSurvey.languages.length <= 1) {
-      setHasIncompleteTranslations(false);
-      return;
-    }
-    const nonDefaultLangs = localSurvey.languages.filter((l) => !l.default && l.enabled);
-    const hasIncomplete = nonDefaultLangs.some((lang) => {
-      const progress = computeTranslationProgress(translatableStrings, lang.language.code);
-      return progress.percentage < 100;
-    });
-    setHasIncompleteTranslations(hasIncomplete);
-  }, [localSurvey.languages, translatableStrings, isMultiLanguageActivated, setHasIncompleteTranslations]);
-
-  // Every language change made here goes through this, so "Use browser language by default" turns on
-  // when multi-language is first activated and off when it is deactivated (see the rule's docs).
-  const updateLocalSurvey = (updatedSurvey: TSurvey) => {
-    setLocalSurvey(applyAutoSelectLanguageRule(localSurvey, updatedSurvey));
-  };
-
-  const updateSurveyTranslations = (survey: TSurvey, updatedLanguages: TSurveyLanguage[]) => {
-    const translatedSurveyResult = addMultiLanguageLabels(survey, extractLanguageCodes(updatedLanguages));
-    const updatedSurvey = { ...translatedSurveyResult, languages: updatedLanguages };
-    updateLocalSurvey(updatedSurvey);
-  };
-
-  // Answers are stored as the option text, so a published survey keeps the translations it already has:
-  // removing a language, or changing the default (which removes them all), would be refused on save.
-  const isRemovalLocked = (languageCode?: string): boolean => {
-    if (!hasLockedTranslations(persistedSurvey, languageCode)) return false;
-    toast.error(t("workspace.surveys.edit.lock_explanation_language_removal"));
-    return true;
-  };
-
-  const handleActivationSwitch = () => {
-    if (isMultiLanguageActivated) {
-      if (localSurvey.languages.length > 0) {
-        if (isRemovalLocked()) return;
-        setConfirmationModalInfo({
-          open: true,
-          title: t("workspace.surveys.edit.remove_translations"),
-          body: t("workspace.surveys.edit.this_action_will_remove_all_the_translations_from_this_survey"),
-          buttonText: t("workspace.surveys.edit.remove_translations"),
-          buttonVariant: "destructive",
-          onConfirm: () => {
-            updateLocalSurvey({ ...removeAllTranslations(localSurvey), languages: [] });
-            setIsMultiLanguageActivated(false);
-            setConfirmationModalInfo((prev) => ({ ...prev, open: false }));
-          },
-        });
-      } else {
-        setIsMultiLanguageActivated(false);
-      }
-    } else {
-      setIsMultiLanguageActivated(true);
-    }
-  };
-
-  const handleDefaultLanguageChange = (languageCode: string) => {
-    const language = workspaceLanguages.find((lang) => lang.code === languageCode);
-    if (!language) return;
-
-    let languageExists = false;
-    const newLanguages =
-      localSurvey.languages.map((lang) => {
-        if (lang.language.code === language.code) {
-          languageExists = true;
-          return { ...lang, default: true };
-        }
-        return { ...lang, default: false };
-      }) ?? [];
-
-    if (!languageExists) {
-      newLanguages.push({ enabled: true, default: true, language });
-    }
-
-    // The default language is always keyed as "default" throughout the survey object. Strip any
-    // stale/empty code key for the promoted language so it can never end up as the default while
-    // its own code key sits empty next to a populated "default" — the state that makes the response
-    // API reject valid choice answers (ENG-2001).
-    const cleanedSurvey = removeLanguageKeysFromSurvey(localSurvey, language.code);
-
-    setConfirmationModalInfo((prev) => ({ ...prev, open: false }));
-    updateLocalSurvey({ ...cleanedSurvey, languages: newLanguages });
-  };
-
-  const handleToggleLanguage = (code: string) => {
-    const surveyLang = localSurvey.languages.find((l) => l.language.code === code);
-
-    if (surveyLang) {
-      if (surveyLang.enabled) {
-        // Disabling
-        const progress = computeTranslationProgress(translatableStrings, code);
-        if (progress.translated > 0) {
-          // Has translations — just disable, keep translations in survey object
-          const updatedLanguages = localSurvey.languages.map((l) =>
-            l.language.code === code ? { ...l, enabled: false } : l
-          );
-          updateLocalSurvey({ ...localSurvey, languages: updatedLanguages });
-        } else {
-          // No translations — remove from survey object and clean up i18n keys
-          const cleanedSurvey = removeLanguageKeysFromSurvey(localSurvey, code);
-          const updatedLanguages = localSurvey.languages.filter((l) => l.language.code !== code);
-          updateLocalSurvey({ ...cleanedSurvey, languages: updatedLanguages });
-        }
-      } else {
-        // Re-enabling — ensure i18n keys exist for any new translatable strings
-        const updatedLanguages = localSurvey.languages.map((l) =>
-          l.language.code === code ? { ...l, enabled: true } : l
-        );
-        updateSurveyTranslations(localSurvey, updatedLanguages);
-      }
-    } else {
-      // Language not in survey — add it with enabled: true
-      const language = workspaceLanguages.find((l) => l.code === code);
-      if (language) {
-        const updatedLanguages: TSurveyLanguage[] = [
-          ...localSurvey.languages,
-          { enabled: true, default: false, language },
-        ];
-        updateSurveyTranslations(localSurvey, updatedLanguages);
-      }
-    }
-  };
-
-  const handleRemoveTranslations = (code: string) => {
-    if (isRemovalLocked(code)) return;
-    const label = getLanguageLabel(code, locale) ?? code;
-    const progress = computeTranslationProgress(translatableStrings, code);
-    const hasTranslations = progress.translated > 0;
-    setConfirmationModalInfo({
-      open: true,
-      title: `${t("workspace.surveys.edit.remove_translations")}: ${label}`,
-      body: hasTranslations
-        ? t("workspace.surveys.edit.this_will_remove_the_language_and_all_its_translations")
-        : t("workspace.surveys.edit.this_will_remove_the_language_from_this_survey"),
-      buttonText: t("workspace.surveys.edit.remove_translations"),
-      buttonVariant: "destructive",
-      onConfirm: () => {
-        // Fully strip the language's keys from the survey object (not just blank the strings) so a
-        // removed language can never linger and later corrupt the default (ENG-2001).
-        const cleanedSurvey = removeLanguageKeysFromSurvey(localSurvey, code);
-        const updatedLanguages = localSurvey.languages.filter((l) => l.language.code !== code);
-        updateLocalSurvey({ ...cleanedSurvey, languages: updatedLanguages });
-        setConfirmationModalInfo((prev) => ({ ...prev, open: false }));
-      },
-    });
-  };
-
-  // The fallback when a swap is not possible (live survey, responses, or a language the survey does not
-  // hold yet): changing the default means removing every translation first, so both entry points share
-  // one confirmation that says so. From the default row the survey drops back to no languages; from
-  // "Make default" on a language, that language becomes the sole default in the same step.
-  const openChangeDefaultConfirmation = (onConfirm: () => void) => {
-    setConfirmationModalInfo({
-      open: true,
-      title: t("workspace.surveys.edit.change_default"),
-      body: t("workspace.surveys.edit.to_change_the_default_you_need_to_remove_all_translations_first"),
-      buttonText: t("workspace.surveys.edit.remove_and_change_default"),
-      buttonVariant: "destructive",
-      onConfirm: () => {
-        onConfirm();
-        setConfirmationModalInfo((prev) => ({ ...prev, open: false }));
-      },
-    });
-  };
-
-  const handleChangeDefault = () => {
-    if (isRemovalLocked()) return;
-    openChangeDefaultConfirmation(() => {
-      // Actually strip every non-default language's keys from the survey object. Using
-      // updateSurveyTranslations([]) here only re-seeds keys and leaves stale empty code keys
-      // behind, which can later be promoted into a broken default (ENG-2001).
-      updateLocalSurvey({ ...removeAllTranslations(localSurvey), languages: [] });
-      setIsMultiLanguageActivated(false);
-    });
-  };
-
-  // A draft nobody has answered can swap its default with a translation: no response, Hub record or
-  // lock has recorded a language against the texts yet, so every text stays where a reader finds it.
-  const canSwapDefault = persistedSurvey.status === "draft" && responseCount === 0;
-
-  // Without the swap, changing the default removes every translation, which the published lock refuses on
-  // save. Offering it would only end in an error, so the menu item is disabled and explains why.
-  const isDefaultChangeLocked = !canSwapDefault && hasLockedTranslations(persistedSurvey);
-
-  const renderDefaultChangeItem = (label: string, onSelect: () => void) => (
-    <InfoTooltipRenderer
-      shouldRender={isDefaultChangeLocked}
-      delayDuration={DEFAULT_CHANGE_TOOLTIP_DELAY_MS}
-      triggerClass="block"
-      tooltipContent={t("workspace.surveys.edit.change_default_locked")}>
-      <DropdownMenuItem disabled={isDefaultChangeLocked} onClick={onSelect}>
-        {label}
-      </DropdownMenuItem>
-    </InfoTooltipRenderer>
-  );
-
-  const openSwapDefaultConfirmation = (code: string, oldDefaultCode: string, swapped: TSurvey) => {
-    setConfirmationModalInfo({
-      open: true,
-      title: t("workspace.surveys.edit.change_default"),
-      body: t("workspace.surveys.edit.change_default_swap_body", {
-        newDefault: getLanguageLabel(code, locale) ?? code,
-        oldDefault: getLanguageLabel(oldDefaultCode, locale) ?? oldDefaultCode,
-      }),
-      description: t("workspace.surveys.edit.change_default_swap_description"),
-      buttonText: t("workspace.surveys.edit.change_default"),
-      buttonVariant: "default",
-      onConfirm: () => {
-        setConfirmationModalInfo((prev) => ({ ...prev, open: false }));
-        updateLocalSurvey(swapped);
-      },
-    });
-  };
-
-  // Returns true when the swap path handled the request (confirmation opened, or refused with a toast), so
-  // the caller does not fall back to removing translations.
-  const swapDefaultIfPossible = (code: string): boolean => {
-    if (!canSwapDefault || !defaultLanguage) return false;
-    if (!localSurvey.languages.some((surveyLanguage) => surveyLanguage.language.code === code)) return false;
-    // Nothing translated yet: there is no text to promote, so it keeps the remove-and-change flow.
-    if (computeTranslationProgress(translatableStrings, code).translated === 0) return false;
-
-    const result = swapDefaultLanguage(localSurvey, code);
-    if (result.ok) {
-      openSwapDefaultConfirmation(code, defaultLanguage.code, result.survey);
-    } else if (result.reason === "incomplete") {
-      toast.error(
-        t("workspace.surveys.edit.change_default_incomplete", {
-          language: getLanguageLabel(code, locale) ?? code,
-          count: result.missingCount,
-        })
-      );
-    }
-    return true;
-  };
-
-  const handleMakeDefault = (code: string) => {
-    if (swapDefaultIfPossible(code)) return;
-    const language =
-      workspaceLanguages.find((l) => l.code === code) ??
-      localSurvey.languages.find((sl) => sl.language.code === code)?.language;
-    if (!language || isRemovalLocked()) return;
-    openChangeDefaultConfirmation(() => updateLocalSurvey(makeLanguageSoleDefault(localSurvey, language)));
-  };
 
   const handleLanguageSwitchToggle = () => {
     setLocalSurvey({ ...localSurvey, showLanguageSwitch: !localSurvey.showLanguageSwitch });
@@ -406,9 +131,7 @@ export const LanguageView = ({
 
       {isMultiLanguageActivated && (
         <div className="space-y-6 rounded-lg border border-slate-300 bg-white p-6">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-semibold text-slate-900">{t("common.survey_languages")}</h3>
-          </div>
+          <h3 className="text-base font-semibold text-slate-900">{t("common.survey_languages")}</h3>
 
           {/* Default language select — only show when no default is set yet */}
           {workspaceLanguages.length > 0 && !defaultLanguage && (
@@ -580,13 +303,28 @@ export const LanguageView = ({
             </div>
           )}
 
-          {/* Manage workspace languages link */}
-          <Button asChild size="sm" variant="secondary">
-            <Link href={`/workspaces/${workspaceId}/settings/workspace/languages`} target="_blank">
-              {t("workspace.surveys.edit.manage_languages")}
-              <ArrowUpRight className="ml-1 size-4" />
-            </Link>
-          </Button>
+          {/* Manage workspace languages link, and the translations workbook on the right */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Button asChild size="sm" variant="secondary">
+              <Link href={`/workspaces/${workspaceId}/settings/workspace/languages`} target="_blank">
+                {t("workspace.surveys.edit.manage_languages")}
+                <ArrowUpRight className="ml-1 size-4" />
+              </Link>
+            </Button>
+            {/* Shown once a default language is set, even before any other language: sending an English-only
+                survey out for translation is the main use, and a new column in the file adds the language. */}
+            <TranslationsWorkbookActions
+              localSurvey={localSurvey}
+              persistedSurvey={persistedSurvey}
+              workspaceLanguages={workspaceLanguages}
+              canManageWorkspace={canManageWorkspace}
+              onWorkspaceLanguageCreated={onWorkspaceLanguageCreated}
+              isWritePending={isWritePending}
+              locale={locale}
+              onApply={updateLocalSurvey}
+              showButtons={defaultLanguage !== undefined}
+            />
+          </div>
 
           {/* Show language switcher toggle */}
           <AdvancedOptionToggle

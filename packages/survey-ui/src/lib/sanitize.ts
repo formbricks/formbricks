@@ -101,7 +101,7 @@ const SURVEY_LINK_URI = /^(?:(?:https?|mailto|tel):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-
  * `style` is not allowed (CSP). `ALLOWED_URI_REGEXP` applies to every attribute DOMPurify does not treat
  * as URI-safe, so the non-URL attributes are declared URI-safe or they are dropped.
  */
-const SURVEY_HTML_SANITIZE_CONFIG = {
+export const SURVEY_HTML_SANITIZE_CONFIG = {
   // Blocks and links, then inline formatting, then headings.
   ALLOWED_TAGS: [
     "p",

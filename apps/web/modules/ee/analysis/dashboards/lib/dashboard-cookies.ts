@@ -16,7 +16,7 @@ const forget = (name: string, path: string): string => `${name}=; path=${path}; 
 /** A path a `Set-Cookie` path attribute can carry as it is: absolute, no separators, spaces or controls. */
 const isCookiePath = (path: string): boolean =>
   path.startsWith("/") &&
-  [...path].every((char) => {
+  Array.from(path).every((char) => {
     const code = char.codePointAt(0) ?? 0;
     return code > 0x20 && code !== 0x7f && char !== ";" && char !== ",";
   });

@@ -78,7 +78,9 @@ describe("helpers", () => {
         throw originalError;
       });
 
-      await expect(getClientIdentifier()).rejects.toThrow("Failed to hash IP");
+      await expect(getClientIdentifier()).rejects.toThrow(
+        expect.objectContaining({ message: "Failed to hash IP", cause: originalError })
+      );
 
       // Verify that the error was logged with proper context (pino 10 format: object first, message second)
       expect(logger.error).toHaveBeenCalledWith({ error: originalError }, "Failed to hash IP");

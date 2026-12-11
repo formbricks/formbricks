@@ -20,17 +20,11 @@ export class UpdateQueue {
   }
 
   public updateUserId(userId: string): void {
-    if (!this.updates) {
-      this.updates = {
-        userId,
-        attributes: {},
-      };
-    } else {
-      this.updates = {
-        ...this.updates,
-        userId,
-      };
-    }
+    const queued = this.updates;
+    // Attributes queued for a previous user are that user's and must not be sent for the next one;
+    // attributes queued before any user id was set go to the first one.
+    const keepAttributes = !queued?.userId || queued.userId === userId;
+    this.updates = { userId, attributes: keepAttributes ? (queued?.attributes ?? {}) : {} };
   }
 
   public updateAttributes(attributes: TAttributes): void {
@@ -105,15 +99,17 @@ export class UpdateQueue {
     const flushPromise = new Promise<void>((resolve, reject) => {
       const handler = async (): Promise<void> => {
         try {
-          const currentUpdates = { ...this.updates };
+          const sentUpdates = this.updates;
 
-          if (Object.keys(currentUpdates).length > 0) {
-            await this.flushUpdates(currentUpdates, Config.getInstance(), logger);
+          if (sentUpdates) {
+            await this.flushUpdates(sentUpdates, Config.getInstance(), logger);
           }
 
-          this.clearUpdates();
+          // Clear only what this send carried: updates queued while it was in flight go in the next one.
+          this.removeSentUpdates(sentUpdates);
           this.pendingFlush = null;
-          resolve();
+          // Whoever waits on this flush also waits for the follow-up send of what is left.
+          resolve(this.updates ? this.processUpdates() : undefined);
         } catch (error: unknown) {
           this.pendingFlush = null;
           logger.error(
@@ -128,6 +124,25 @@ export class UpdateQueue {
 
     this.pendingFlush = flushPromise;
     return flushPromise;
+  }
+
+  /**
+   * Removes the updates a finished send carried, keeping a user id or attribute value that was set
+   * while the send was in flight.
+   */
+  private removeSentUpdates(sent: TUpdates | null): void {
+    const queued = this.updates;
+    if (!queued || !sent) return;
+
+    // After a user switch `updateUserId` dropped the previous user's attributes, so every queued
+    // attribute belongs to the new user and none of them was sent.
+    const sameUser = queued.userId === sent.userId;
+    const attributes: TAttributes = {};
+    for (const [key, value] of Object.entries(queued.attributes ?? {})) {
+      if (!sameUser || !Object.is(sent.attributes?.[key], value)) attributes[key] = value;
+    }
+
+    this.updates = sameUser && Object.keys(attributes).length === 0 ? null : { ...queued, attributes };
   }
 
   private async flushUpdates(updates: Partial<TUpdates>, config: Config, logger: Logger): Promise<void> {

@@ -248,13 +248,18 @@ function wrapInlineRuns(fragment: DocumentFragment): void {
   }
 }
 
+/**
+ * Whether a text is within the import's length and tag limits. Checked before any parse: thousands of
+ * nested tags block the event loop for seconds before DOMPurify throws a `RangeError`.
+ */
+export const isTextWithinImportLimits = (raw: string): boolean =>
+  raw.length <= SURVEY_IMPORT_MAX_TEXT_CHARS &&
+  countTags(raw, SURVEY_IMPORT_MAX_TEXT_TAGS) <= SURVEY_IMPORT_MAX_TEXT_TAGS;
+
 /** Sanitize one text. Synchronous; callers that sanitize many texts yield between them. */
 export function sanitizeText(raw: string, format: TSurveyImportTextFormat): TSanitizedText {
   const dropped = new Set<TDroppedCode>();
-  if (
-    raw.length > SURVEY_IMPORT_MAX_TEXT_CHARS ||
-    countTags(raw, SURVEY_IMPORT_MAX_TEXT_TAGS) > SURVEY_IMPORT_MAX_TEXT_TAGS
-  ) {
+  if (!isTextWithinImportLimits(raw)) {
     return { text: "", plain: "", dropped, escaped: false, tooLong: true };
   }
 

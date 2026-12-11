@@ -187,7 +187,8 @@ export const ContactDataView = ({
         getTranslatedContactDeleteError(
           getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")),
           t
-        )
+        ),
+        { cause: error }
       );
     }
   };
