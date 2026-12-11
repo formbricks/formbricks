@@ -188,6 +188,10 @@ export default defineConfig(
           // would carry the same reason 28 times. Turn it back on with the compiler.
           "react/incompatible-library": "off",
 
+          // On in every other workspace. apps/web keeps it off until ENG-7406's two apps/web pieces (modules/,
+          // then the rest) fix its sites.
+          "typescript/consistent-return": "off",
+
           // The main guard against stale closures. Upstream ships it at "warn"; it is at zero here, so
           // it fails lint (ENG-7329). A deliberate omission carries an inline disable with its reason.
           "react/exhaustive-deps": "error",

@@ -11,8 +11,13 @@ import { filterSurveys, isNowExpired } from "@/lib/common/utils";
 import { closeSurvey } from "@/lib/survey/widget";
 import { DEFAULT_USER_STATE_NO_USER_ID, addUserStateExpiryCheckListener } from "@/lib/user/state";
 import { UpdateQueue } from "@/lib/user/update-queue";
-import { addWorkspaceStateExpiryCheckListener, fetchWorkspaceState } from "@/lib/workspace/state";
-import { type TConfig, type TConfigInput, type TUserState } from "@/types/config";
+import { getActiveState, placeFetchedState } from "@/lib/workspace/active-state";
+import {
+  addWorkspaceStateExpiryCheckListener,
+  fetchWorkspaceState,
+  isWorkspaceStateShape,
+} from "@/lib/workspace/state";
+import { type TConfig, type TConfigInput, type TUserState, type TWorkspaceState } from "@/types/config";
 import {
   type InvalidInputError,
   type MissingFieldError,
@@ -24,12 +29,27 @@ import {
   okVoid,
 } from "@/types/error";
 
+const hasSurveyList = (state: unknown): boolean =>
+  Array.isArray((state as Partial<TWorkspaceState> | null | undefined)?.data?.surveys);
+
+/**
+ * A broken saved Targeting list is dropped alone (ADR 0101): the `workspace` saved beside it and the
+ * user's history stay, and setup reads `workspace` until its next fetch. It is held to the shape a fetched
+ * one must have, since setup and the web build's cached-state hook read its action classes and settings.
+ */
+const dropBrokenTargeting = (saved: TConfig | undefined): TConfig | undefined => {
+  const targeting = (saved as Partial<TConfig> | undefined)?.targeting;
+  if (!saved || targeting === undefined || isWorkspaceStateShape(targeting)) return saved;
+  const kept = { ...saved, targeting: undefined };
+  Config.getInstance().update(kept);
+  return kept;
+};
+
 /** Whether saved data has the parts setup reads; anything less is a clean start. */
 const isUsableSavedState = (saved: TConfig): boolean => {
-  const { workspace, user } = saved as Partial<TConfig>;
+  const { workspace, targeting, user } = saved as Partial<TConfig>;
   return (
-    typeof workspace?.data === "object" &&
-    Array.isArray(workspace.data.surveys) &&
+    hasSurveyList(targeting ?? workspace) &&
     typeof user?.data === "object" &&
     Array.isArray(user.data.segments) &&
     Array.isArray(user.data.displays) &&
@@ -88,7 +108,7 @@ const setupFromScratch = async (
       throw workspaceResponse.error;
     }
 
-    const workspace = workspaceResponse.data;
+    const workspace = workspaceResponse.data.state;
     logger.debug(`Fetched ${workspace.data.surveys.length.toString()} surveys from the backend`);
 
     // An identified migrated user is identified again below, its history merged with the server's
@@ -99,7 +119,8 @@ const setupFromScratch = async (
     config.update({
       ...target,
       user: userState,
-      workspace,
+      // After the reset above: no `workspace` to keep.
+      ...placeFetchedState(null, workspaceResponse.data),
       filteredSurveys: filterSurveys(workspace, userState),
     });
 
@@ -260,6 +281,7 @@ const runSetup = async (
     setIsSetup(false);
   }
 
+  existingConfig = dropBrokenTargeting(existingConfig);
   if (existingConfig && keepsSavedState(existingConfig, target)) {
     logger.debug("Configuration fits setup parameters.");
 
@@ -282,8 +304,7 @@ export const tearDown = (): void => {
   const logger = Logger.getInstance();
   const appConfig = Config.getInstance();
 
-  const { workspace } = appConfig.get();
-  const filteredSurveys = filterSurveys(workspace, DEFAULT_USER_STATE_NO_USER_ID);
+  const filteredSurveys = filterSurveys(getActiveState(appConfig.get()), DEFAULT_USER_STATE_NO_USER_ID);
 
   logger.debug("Setting user state to default");
 

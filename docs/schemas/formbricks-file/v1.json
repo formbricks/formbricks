@@ -133,19 +133,19 @@
           "$ref": "#/$defs/__schema90"
         },
         "hiddenFields": {
-          "$ref": "#/$defs/__schema93"
+          "$ref": "#/$defs/__schema92"
         },
         "variables": {
-          "$ref": "#/$defs/__schema95"
+          "$ref": "#/$defs/__schema94"
         },
         "startLogic": {
-          "$ref": "#/$defs/__schema99"
+          "$ref": "#/$defs/__schema98"
         },
         "embeddedFields": {
-          "$ref": "#/$defs/__schema100"
+          "$ref": "#/$defs/__schema99"
         },
         "distribution": {
-          "$ref": "#/$defs/__schema118"
+          "$ref": "#/$defs/__schema117"
         },
         "targeting": {
           "$ref": "#/$defs/__schema124"
@@ -3013,7 +3013,7 @@
           "type": "object",
           "properties": {
             "id": {
-              "$ref": "#/$defs/__schema92"
+              "$ref": "#/$defs/__schema30"
             },
             "type": {
               "type": "string",
@@ -3053,7 +3053,7 @@
           "type": "object",
           "properties": {
             "id": {
-              "$ref": "#/$defs/__schema92"
+              "$ref": "#/$defs/__schema30"
             },
             "type": {
               "type": "string",
@@ -3074,10 +3074,6 @@
       ]
     },
     "__schema92": {
-      "type": "string",
-      "pattern": "^[0-9a-z]+$"
-    },
-    "__schema93": {
       "default": {
         "enabled": false
       },
@@ -3091,7 +3087,7 @@
           "maxItems": 200,
           "type": "array",
           "items": {
-            "$ref": "#/$defs/__schema94"
+            "$ref": "#/$defs/__schema93"
           }
         }
       },
@@ -3099,34 +3095,33 @@
         "enabled"
       ]
     },
-    "__schema94": {
+    "__schema93": {
       "type": "string"
     },
-    "__schema95": {
+    "__schema94": {
       "default": [],
       "minItems": 0,
       "maxItems": 100,
       "type": "array",
       "items": {
-        "$ref": "#/$defs/__schema96"
+        "$ref": "#/$defs/__schema95"
       }
     },
-    "__schema96": {
+    "__schema95": {
       "oneOf": [
         {
-          "$ref": "#/$defs/__schema97"
+          "$ref": "#/$defs/__schema96"
         },
         {
-          "$ref": "#/$defs/__schema98"
+          "$ref": "#/$defs/__schema97"
         }
       ]
     },
-    "__schema97": {
+    "__schema96": {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string",
-          "pattern": "^[0-9a-z]+$"
+          "$ref": "#/$defs/__schema30"
         },
         "name": {
           "type": "string"
@@ -3146,12 +3141,11 @@
         "type"
       ]
     },
-    "__schema98": {
+    "__schema97": {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string",
-          "pattern": "^[0-9a-z]+$"
+          "$ref": "#/$defs/__schema30"
         },
         "name": {
           "type": "string"
@@ -3171,7 +3165,7 @@
         "type"
       ]
     },
-    "__schema99": {
+    "__schema98": {
       "default": [],
       "minItems": 0,
       "maxItems": 100,
@@ -3180,53 +3174,53 @@
         "$ref": "#/$defs/__schema78"
       }
     },
-    "__schema100": {
+    "__schema99": {
       "minItems": 0,
       "maxItems": 300,
       "type": "array",
       "items": {
-        "$ref": "#/$defs/__schema101"
+        "$ref": "#/$defs/__schema100"
       }
     },
-    "__schema101": {
+    "__schema100": {
       "type": "object",
       "properties": {
         "storageKey": {
-          "$ref": "#/$defs/__schema102"
+          "$ref": "#/$defs/__schema101"
         },
         "key": {
-          "$ref": "#/$defs/__schema104"
+          "$ref": "#/$defs/__schema103"
         },
         "name": {
-          "$ref": "#/$defs/__schema106"
+          "$ref": "#/$defs/__schema105"
         },
         "source": {
-          "$ref": "#/$defs/__schema108"
+          "$ref": "#/$defs/__schema107"
         },
         "dataType": {
-          "$ref": "#/$defs/__schema110"
+          "$ref": "#/$defs/__schema109"
         },
         "defaultValue": {
-          "$ref": "#/$defs/__schema112"
+          "$ref": "#/$defs/__schema111"
         },
         "locked": {
-          "$ref": "#/$defs/__schema116"
+          "$ref": "#/$defs/__schema115"
         }
       },
       "additionalProperties": false
     },
-    "__schema102": {
+    "__schema101": {
       "description": "The survey's address for the field: logic operands name it. Optional; defaults to a new cuid2 (computed) or the name / library key (ingested).",
-      "$ref": "#/$defs/__schema103"
+      "$ref": "#/$defs/__schema102"
     },
-    "__schema103": {
+    "__schema102": {
       "type": "string"
     },
-    "__schema104": {
+    "__schema103": {
       "description": "A workspace library key, to link that library field; its definition is filled in from the library. null or omitted declares a local field.",
-      "$ref": "#/$defs/__schema105"
+      "$ref": "#/$defs/__schema104"
     },
-    "__schema105": {
+    "__schema104": {
       "anyOf": [
         {
           "type": "string",
@@ -3238,30 +3232,30 @@
         }
       ]
     },
-    "__schema106": {
+    "__schema105": {
       "description": "Display name. Required for a local field; for an ingested one also the URL parameter.",
-      "$ref": "#/$defs/__schema107"
+      "$ref": "#/$defs/__schema106"
     },
-    "__schema107": {
+    "__schema106": {
       "type": "string",
       "maxLength": 255
     },
-    "__schema108": {
+    "__schema107": {
       "description": "computed: set by logic (Set value). ingested: read from the URL or the SDK. Required for a local field.",
-      "$ref": "#/$defs/__schema109"
+      "$ref": "#/$defs/__schema108"
     },
-    "__schema109": {
+    "__schema108": {
       "type": "string",
       "enum": [
         "computed",
         "ingested"
       ]
     },
-    "__schema110": {
+    "__schema109": {
       "description": "string (default), number, boolean or date. A computed field may be any of them.",
-      "$ref": "#/$defs/__schema111"
+      "$ref": "#/$defs/__schema110"
     },
-    "__schema111": {
+    "__schema110": {
       "type": "string",
       "enum": [
         "string",
@@ -3270,38 +3264,38 @@
         "date"
       ]
     },
-    "__schema112": {
+    "__schema111": {
       "description": "Initial value (computed) or fallback when nothing arrives (ingested), matching dataType; a date is ISO 8601. Defaults to null.",
-      "$ref": "#/$defs/__schema113"
+      "$ref": "#/$defs/__schema112"
+    },
+    "__schema112": {
+      "$ref": "#/$defs/__schema114"
     },
     "__schema113": {
-      "$ref": "#/$defs/__schema115"
-    },
-    "__schema114": {
       "type": [
         "string",
         "number",
         "boolean"
       ]
     },
-    "__schema115": {
+    "__schema114": {
       "anyOf": [
         {
-          "$ref": "#/$defs/__schema114"
+          "$ref": "#/$defs/__schema113"
         },
         {
           "type": "null"
         }
       ]
     },
-    "__schema116": {
+    "__schema115": {
       "description": "Ingested fields only: true ignores what the URL or SDK sends and always uses defaultValue. Defaults to false.",
-      "$ref": "#/$defs/__schema117"
+      "$ref": "#/$defs/__schema116"
     },
-    "__schema117": {
+    "__schema116": {
       "type": "boolean"
     },
-    "__schema118": {
+    "__schema117": {
       "type": "object",
       "properties": {
         "displayOption": {
@@ -3393,7 +3387,7 @@
           "default": null,
           "anyOf": [
             {
-              "$ref": "#/$defs/__schema119"
+              "$ref": "#/$defs/__schema118"
             },
             {
               "type": "null"
@@ -3412,11 +3406,11 @@
       },
       "additionalProperties": false
     },
-    "__schema119": {
+    "__schema118": {
       "type": "object",
       "properties": {
         "id": {
-          "$ref": "#/$defs/__schema30"
+          "$ref": "#/$defs/__schema119"
         },
         "connector": {
           "type": "string",
@@ -3433,7 +3427,7 @@
                 "type": "object",
                 "properties": {
                   "id": {
-                    "$ref": "#/$defs/__schema30"
+                    "$ref": "#/$defs/__schema119"
                   },
                   "leftOperand": {
                     "$ref": "#/$defs/__schema120"
@@ -3452,7 +3446,7 @@
                 ]
               },
               {
-                "$ref": "#/$defs/__schema119"
+                "$ref": "#/$defs/__schema118"
               }
             ]
           }
@@ -3463,6 +3457,10 @@
         "connector",
         "conditions"
       ]
+    },
+    "__schema119": {
+      "type": "string",
+      "pattern": "^[0-9a-z]+$"
     },
     "__schema120": {
       "type": "object",
@@ -3965,10 +3963,10 @@
           ]
         },
         "dataType": {
-          "$ref": "#/$defs/__schema111"
+          "$ref": "#/$defs/__schema110"
         },
         "defaultValue": {
-          "$ref": "#/$defs/__schema115"
+          "$ref": "#/$defs/__schema114"
         },
         "locked": {
           "type": "boolean"

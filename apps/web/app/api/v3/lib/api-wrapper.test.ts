@@ -1072,6 +1072,39 @@ describe("5xx reporting", () => {
   });
 });
 
+describe("formatZodIssues — the reference a refusal names (ENG-7264)", () => {
+  // `POST /api/v3/surveys` parses its body in the wrapper, so this formatter, not the survey one, shapes
+  // that 400: a create must name the reference a fill could not resolve, as a PATCH does.
+  test("carries the identifier, reference type and missing id of a custom issue", () => {
+    const body = z.object({ copy: z.string() }).superRefine((_value, ctx) => {
+      ctx.addIssue({
+        code: "custom",
+        path: ["copy"],
+        message: 'copies its options from "nowhere", which does not exist',
+        params: {
+          code: "dangling_reference",
+          identifier: "copy",
+          referenceType: "element",
+          missingId: "nowhere",
+        },
+      });
+    });
+    const parsed = body.safeParse({ copy: "x" });
+    if (parsed.success) throw new Error("expected the refinement to reject");
+
+    expect(formatZodIssues(parsed.error, "body")).toEqual([
+      {
+        name: "copy",
+        reason: 'copies its options from "nowhere", which does not exist',
+        code: "dangling_reference",
+        identifier: "copy",
+        referenceType: "element",
+        missingId: "nowhere",
+      },
+    ]);
+  });
+});
+
 /**
  * `formatZodIssues` changed every v3 400 — an unsupported key is now named instead of the body — and
  * nothing exercised it. The one "Unsupported field" case in this file builds a `custom` issue through
