@@ -20,6 +20,6 @@ For the time being, we don't have the capacity to properly facilitate community 
 
 If you spot a feature that isn't part of our official plan but could propel Formbricks forward, don't hesitate. Raise it as an enhancement issue, and let us know you're ready to take the lead. We'll be quick to respond.
 
-To see how decisions are made and who holds which role, read [GOVERNANCE.md](GOVERNANCE.md). To see what we plan to build, read [ROADMAP.md](ROADMAP.md).
+To see how decisions are made and who holds which role, read [GOVERNANCE.md](GOVERNANCE.md).
 
 Together, let's craft the future of Formbricks, making it better, bolder, and more brilliant! 🚀🧱🌟

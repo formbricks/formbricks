@@ -6,8 +6,7 @@ project keeps running when a person leaves.
 ## Governance model
 
 Formbricks is a company-led open-source project, also called a single-vendor project. Formbricks GmbH owns
-the project and makes all final decisions: product direction, the [roadmap](ROADMAP.md), what is merged and
-what is released. In the usual taxonomy this is the benevolent-dictator model, with the company as the
+the project and makes all final decisions: product direction, what is merged and what is released. In the usual taxonomy this is the benevolent-dictator model, with the company as the
 deciding party.
 
 The community gives input through [GitHub issues](https://github.com/formbricks/formbricks/issues) and
@@ -17,7 +16,7 @@ takes part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## How decisions are made
 
-- **Product direction and roadmap.** The CEO decides.
+- **Product direction.** The CEO decides.
 - **Technical direction.** The CTO decides. Architecture decisions are recorded in [`docs/adr`](docs/adr).
 - **Changes to the code.** Every change goes through a pull request. It needs the automated checks to pass
   and the approval of at least one maintainer before it is merged. The process is described in
@@ -31,15 +30,15 @@ takes part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 These are the people who hold a role in the project.
 
-| Role                       | Person                                                                          | Responsibilities                                                                                                                                                          |
-| -------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| CEO                        | Johannes Dancker                                                                | Company vision and strategy, product-market direction, partnerships, hiring.                                                                                              |
-| CTO and security officer   | Matthias Nannt ([@mattinannt](https://github.com/mattinannt))                   | Technical strategy and architecture, the engineering team, technology standards, security and compliance. Receives vulnerability reports sent to security@formbricks.com. |
-| Senior backend engineer    | Tiago Chagas Farto                                                              | Leads backend development.                                                                                                                                                |
-| Senior full-stack engineer | Javier Aguilar ([@itsjavi](https://github.com/itsjavi))                         | Leads frontend development.                                                                                                                                               |
-| Full-stack engineer        | Anshuman Pandey ([@pandeymangg](https://github.com/pandeymangg))                | Features, tests, code review, bug fixing, documentation.                                                                                                                  |
-| Full-stack engineer        | Dhruwang Jariwala ([@Dhruwang](https://github.com/Dhruwang))                    | Features, tests, code review, bug fixing, documentation.                                                                                                                  |
-| DevOps engineer            | Bhagya Amarasinghe ([@BhagyaAmarasinghe](https://github.com/BhagyaAmarasinghe)) | Infrastructure as code, deployment.                                                                                                                                       |
+| Role                                         | Person                                                                          | Responsibilities                                                                                                    |
+| -------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| CEO                                          | Johannes Dancker ([@jobenjada](https://github.com/jobenjada))                   | Company vision and strategy, product-market direction, partnerships, hiring.                                        |
+| CTO                                          | Matthias Nannt ([@mattinannt](https://github.com/mattinannt))                   | Technical strategy and architecture, the engineering team, technology standards.                                    |
+| Senior backend engineer and security officer | Tiago Chagas Farto ([@xernobyl](https://github.com/xernobyl))                   | Leads backend development. Security and compliance. Receives vulnerability reports sent to security@formbricks.com. |
+| Senior full-stack engineer                   | Javier Aguilar ([@itsjavi](https://github.com/itsjavi))                         | Leads frontend development.                                                                                         |
+| Full-stack engineer                          | Anshuman Pandey ([@pandeymangg](https://github.com/pandeymangg))                | Features, tests, code review, bug fixing, documentation.                                                            |
+| Full-stack engineer and release manager      | Dhruwang Jariwala ([@Dhruwang](https://github.com/Dhruwang))                    | Features, tests, code review, bug fixing, documentation. Release management.                                        |
+| DevOps engineer                              | Bhagya Amarasinghe ([@BhagyaAmarasinghe](https://github.com/BhagyaAmarasinghe)) | Infrastructure as code, deployment.                                                                                 |
 
 ## Project roles
 
@@ -58,7 +57,7 @@ A maintainer can review and merge pull requests. A maintainer must:
 
 ### Release manager
 
-Held by the CTO, or by a maintainer the CTO names for a release.
+Held by Dhruwang Jariwala.
 
 The release manager must:
 
@@ -72,7 +71,7 @@ The release manager must:
 
 ### Security contact
 
-Held by the CTO, Matthias Nannt.
+Held by the security officer, Tiago Chagas Farto.
 
 The security contact must:
 

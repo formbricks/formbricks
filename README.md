@@ -181,7 +181,7 @@ Here are a few options:
 
 - Note: For the time being, we can only facilitate code contributions as an exception.
 
-See [`GOVERNANCE.md`](./GOVERNANCE.md) for how the project is run and [`ROADMAP.md`](./ROADMAP.md) for what we plan to build.
+See [`GOVERNANCE.md`](./GOVERNANCE.md) for how the project is run.
 
 ## All Thanks To Our Contributors
 

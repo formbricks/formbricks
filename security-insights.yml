@@ -12,7 +12,6 @@ header:
 project:
   name: Formbricks
   homepage: https://formbricks.com
-  roadmap: https://github.com/formbricks/formbricks/blob/main/ROADMAP.md
   administrators:
     - name: Formbricks GmbH
       affiliation: Formbricks GmbH
