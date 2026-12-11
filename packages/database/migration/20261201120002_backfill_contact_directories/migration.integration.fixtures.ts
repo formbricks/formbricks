@@ -7,8 +7,10 @@ export const SCHEMA_6_2 = `
   CREATE TABLE "Workspace" (
     "id" text PRIMARY KEY, "name" text NOT NULL,
     "organizationId" text NOT NULL REFERENCES "Organization"("id") ON UPDATE CASCADE ON DELETE CASCADE,
-    "appSetupCompleted" boolean NOT NULL DEFAULT false
+    "appSetupCompleted" boolean NOT NULL DEFAULT false, "knowledgeGraphId" text
   );
+  CREATE TABLE "ApiKey" ("id" text, "organizationId" text);
+  CREATE TABLE "FeedbackDirectory" ("knowledgeGraphId" text, "organizationId" text);
   CREATE TABLE "User" ("id" text PRIMARY KEY, "isBootstrapAdmin" boolean);
   CREATE TABLE "Contact" (
     "id" text PRIMARY KEY, "created_at" timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,

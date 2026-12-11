@@ -1,6 +1,6 @@
 /**
  * Feedback records seeded straight into Formbricks Hub, for journeys that need chart data. CI starts
- * neither Hub nor Cube, so a spec that uses these first asks `isHubAndCubeReachable` and skips without
+ * neither Hub nor Cube. Journeys check the services they use and skip without
  * them — the same way storage-dependent specs skip without configured file storage.
  */
 
@@ -35,6 +35,12 @@ const answers = async (url: string): Promise<boolean> => {
   } catch {
     return false;
   }
+};
+
+/** Topics needs Hub, without the Cube dependency used by charts. */
+export const isHubReachable = async (): Promise<boolean> => {
+  const hub = hubUrl();
+  return hub ? answers(`${hub}/health`) : false;
 };
 
 /** Both services this app's charts read through are up: Hub stores the records, Cube queries them. */

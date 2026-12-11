@@ -4,17 +4,17 @@ properties:
   job_id:
     type:
       - string
-      - 'null'
+      - "null"
     format: uuid
   tree_id:
     type:
       - string
-      - 'null'
+      - "null"
     format: uuid
   completed_at:
     type:
       - string
-      - 'null'
+      - "null"
     format: date-time
   topics:
     type: array
@@ -34,7 +34,7 @@ properties:
   next_after:
     type:
       - string
-      - 'null'
+      - "null"
     format: uuid
 required:
   - job_id

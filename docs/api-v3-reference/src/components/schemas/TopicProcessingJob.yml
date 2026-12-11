@@ -90,7 +90,7 @@ properties:
       graph_id:
         type:
           - string
-          - 'null'
+          - "null"
       revision:
         type: integer
         minimum: 0
@@ -116,7 +116,7 @@ properties:
   reason:
     type:
       - string
-      - 'null'
+      - "null"
     maxLength: 64
   cutoff:
     type: string

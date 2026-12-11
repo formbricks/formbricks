@@ -5,7 +5,7 @@ import { test } from "./lib/fixtures";
 import { waitForAuthzedOutbox } from "./utils/authzed";
 import { clickUntilVisible } from "./utils/click-until";
 import { requireLicensedFeature } from "./utils/helper";
-import { createHubRecords, deleteHubTenant } from "./utils/hub";
+import { createHubRecords, deleteHubTenant, isHubReachable } from "./utils/hub";
 
 test.use({ trace: "retain-on-failure" });
 
@@ -45,6 +45,10 @@ test("an analyst generates, curates, refreshes and replaces Topics without losin
   page,
   users,
 }, testInfo) => {
+  test.skip(
+    !(await isHubReachable()),
+    "Needs a running Formbricks Hub API and Taxonomy worker; CI starts neither."
+  );
   // Each durable admission is recovered by the production one-minute River sweep.
   // This journey exercises four separate admissions and the finite Apply catch-up.
   test.setTimeout(8 * 60_000);
