@@ -58,10 +58,10 @@ const useNoOverlayModal = ({
   announcement,
 }: UseNoOverlayModalOptions): void => {
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) return undefined;
 
     const container = containerRef.current;
-    if (!container) return;
+    if (!container) return undefined;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (!isPlainEscape(event)) return;
@@ -77,7 +77,7 @@ const useNoOverlayModal = ({
   }, [enabled, onClose, containerRef]);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) return undefined;
 
     const liveRegion = ensureLiveRegion();
     liveRegion.textContent = "";
@@ -130,11 +130,11 @@ const useCardRect = ({ enabled, containerRef, onChange }: UseCardRectOptions): v
   }, [onChange]);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) return undefined;
     const card = containerRef.current;
-    if (!card) return;
+    if (!card) return undefined;
     // Nothing to report to, so do not spin a frame loop for a web host.
-    if (!onChangeRef.current) return;
+    if (!onChangeRef.current) return undefined;
 
     let frame: number | null = null;
     let lastKey = "";
@@ -309,9 +309,9 @@ export function SurveyContainer({
   });
 
   useEffect(() => {
-    if (!isModal) return;
-    if (!clickOutside) return;
-    if (!hasOverlay) return;
+    if (!isModal) return undefined;
+    if (!clickOutside) return undefined;
+    if (!hasOverlay) return undefined;
 
     const handleClickOutside = (e: MouseEvent) => {
       if (

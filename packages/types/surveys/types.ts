@@ -3255,7 +3255,7 @@ const validateActions = (
 const validateLogicFallback = (survey: TSurvey, questionIdx: number): z.core.$ZodIssue[] | undefined => {
   const question = survey.questions[questionIdx];
 
-  if (!question.logicFallback) return;
+  if (!question.logicFallback) return undefined;
 
   if (!question.logic?.length && question.logicFallback) {
     return [
@@ -3296,6 +3296,8 @@ const validateLogicFallback = (survey: TSurvey, questionIdx: number): z.core.$Zo
       },
     ];
   }
+
+  return undefined;
 };
 
 const validateLogic = (
@@ -4393,7 +4395,7 @@ const validateBlockLogicFallback = (
   blockIndex: number,
   block: TSurveyBlock
 ): z.core.$ZodIssue[] | undefined => {
-  if (!block.logicFallback) return;
+  if (!block.logicFallback) return undefined;
 
   if (!block.logic?.length && block.logicFallback) {
     return [
@@ -4435,6 +4437,8 @@ const validateBlockLogicFallback = (
       },
     ];
   }
+
+  return undefined;
 };
 
 const validateBlockLogic = (
