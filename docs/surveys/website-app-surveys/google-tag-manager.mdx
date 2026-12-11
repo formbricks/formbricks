@@ -48,7 +48,8 @@ icon: "tags"
 
 <Note>
   `/js/sdk/web.umd.cjs` is served by Formbricks 6.3 and later. On an older self-hosted instance, load
-  `/js/formbricks.umd.cjs` instead.
+  `/js/formbricks.umd.cjs` instead. If your site's `script-src` lists file paths, allow `/js/sdk/` too:
+  see [Content Security Policy](/surveys/website-app-surveys/framework-guides#content-security-policy).
 </Note>
 
 ![Add GTM Custom HTML tag](/images/surveys/website-app-surveys/google-tag-manager/create-a-tag.webp)

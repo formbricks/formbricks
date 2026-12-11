@@ -109,11 +109,11 @@ function onRouteChange(route) {
 }
 ```
 
-Setting the key to `null` when the new route has no page type is what stops the previous route's value from leaking. `setEmbeddedData()` is a synchronous memory write with no network call, so doing this on every route change costs nothing.
+Setting the key to `null` when the new route has no page type is what stops the previous route's value from leaking. `setEmbeddedData()` is a memory write with no network call, so doing this on every route change costs nothing.
 
 ## Calling It Before Setup
 
-`setEmbeddedData()` is synchronous and does not go through the SDK's command queue, so a call made before `setup()` finishes is kept rather than dropped. Two things do have to be true first, and they have different answers.
+`setEmbeddedData()` does not wait for `setup()`, so a call made before `setup()` finishes is kept rather than dropped. Two things do have to be true first, and they have different answers.
 
 **The script must have loaded.** `window.formbricks` does not exist until then, and neither does anything on it — `setEmbeddedData` and `on` alike. Push your context from the script tag's own `onload`, or from a Google Tag Manager tag: the dataLayer buffers across load order, so a GTM trigger cannot be too early. Do not poll for the global.
 
