@@ -441,11 +441,11 @@ describe.runIf(databaseUrl)("brand kit upgrade against PostgreSQL", () => {
       const deadline = Date.now() + 10_000;
       for (;;) {
         // On the narrowing's connection: the test's own one is busy with the insert.
-        const { rows } = await narrowing.query<{ waiting: boolean }>(
+        const { rows: waitRows } = await narrowing.query<{ waiting: boolean }>(
           `SELECT wait_event_type = 'Lock' AS "waiting" FROM pg_stat_activity WHERE pid = $1`,
           [pid]
         );
-        if (rows.some((row) => row.waiting)) break;
+        if (waitRows.some((row) => row.waiting)) break;
         if (Date.now() > deadline) throw new Error("the survey insert never waited for the kit lock");
         await new Promise((resolve) => setTimeout(resolve, 20));
       }

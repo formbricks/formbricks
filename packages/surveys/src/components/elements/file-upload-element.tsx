@@ -231,9 +231,12 @@ export function FileUploadElement({
       }
 
       if (sizeRejectedFiles.length > 0 && element.maxSizeInMB) {
-        const fileNames = sizeRejectedFiles.join(", ");
+        const rejectedFileNames = sizeRejectedFiles.join(", ");
         setFileErrorMessage(
-          t("errors.file_input.file_size_exceeded", { fileNames, maxSizeInMB: element.maxSizeInMB })
+          t("errors.file_input.file_size_exceeded", {
+            fileNames: rejectedFileNames,
+            maxSizeInMB: element.maxSizeInMB,
+          })
         );
       }
 

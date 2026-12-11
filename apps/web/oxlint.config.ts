@@ -188,6 +188,10 @@ export default defineConfig(
           // would carry the same reason 28 times. Turn it back on with the compiler.
           "react/incompatible-library": "off",
 
+          // On in every other workspace. apps/web's source turns it on in an override below (ENG-7868); its
+          // tests keep it off until ENG-7869.
+          "eslint/no-shadow": "off",
+
           // On in every other workspace. apps/web keeps it off until ENG-7406's two apps/web pieces (modules/,
           // then the rest) fix its sites.
           "typescript/consistent-return": "off",
@@ -260,8 +264,8 @@ export default defineConfig(
           },
           {
             // A shadowed name makes a closure read a different variable than it appears to (ENG-7868).
-            // Tests still have a backlog (ENG-7869), so they fall back to the shared "off" in
-            // packages/config-oxlint/base.mjs. The Playwright specs are in ignorePatterns above anyway.
+            // Tests still have a backlog (ENG-7869), so they keep the "off" set for apps/web above. The
+            // Playwright specs are in ignorePatterns above anyway.
             files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
             excludeFiles: [...TEST_FILES, "**/playwright/**"],
             rules: { "eslint/no-shadow": "error" },
