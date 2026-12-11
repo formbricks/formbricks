@@ -67,15 +67,10 @@ export const getDisplayCountBySurveyId = reactCache(
 );
 
 /**
- * Scoped by workspace on purpose: this feeds the contact detail page, which is reached through a
- * workspace id in the URL. A contact id alone is not a tenant boundary, so the contact must be in the
- * workspace's contact directory. A shared directory shares its contacts, not their displays: only
- * displays to this workspace's surveys are listed.
- */
-/**
  * The displays of a contact that a viewer of the workspace may see: the contact must be in the
  * workspace's directory (ENG-2290), and the display's survey must belong to the workspace and pass the
  * viewer's survey-visibility clause (ENG-3282). The contact list and its count share it, so they can't drift.
+ * Its type is inferred: `@formbricks/database` does not re-export `Prisma.DisplayWhereInput`.
  */
 const whereDisplaysOfContact = (
   contactId: string,
@@ -90,6 +85,12 @@ const whereDisplaysOfContact = (
       : { workspaceId },
 });
 
+/**
+ * Scoped by workspace on purpose: this feeds the contact detail page, which is reached through a
+ * workspace id in the URL. A contact id alone is not a tenant boundary, so the contact must be in the
+ * workspace's contact directory. A shared directory shares its contacts, not their displays: only
+ * displays to this workspace's surveys are listed.
+ */
 export const getDisplaysByContactId = reactCache(
   async (
     contactId: string,
