@@ -11,7 +11,7 @@ import { recordAuthorizationChecksPerRequest } from "./metrics";
 const afterCallbacks = vi.hoisted(() => [] as Array<() => Promise<void> | void>);
 
 vi.mock("next/server", () => ({
-  after: vi.fn((task: unknown) => {
+  after: vi.fn((task: Promise<unknown> | (() => unknown)) => {
     if (typeof task === "function") {
       afterCallbacks.push(async () => {
         await task();

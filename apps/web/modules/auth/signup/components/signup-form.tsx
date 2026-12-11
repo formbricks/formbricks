@@ -8,7 +8,7 @@ import { flushSync } from "react-dom";
 import { FormProvider, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
-import Turnstile, { useTurnstile } from "react-turnstile";
+import Turnstile, { type BoundTurnstileObject, useTurnstile } from "react-turnstile";
 import { SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE } from "@formbricks/types/errors";
 import { SETUP_TOKEN_MAX_LENGTH } from "@formbricks/types/instance";
 import { TUserLocale } from "@formbricks/types/user";
@@ -85,7 +85,9 @@ export const SignupForm = ({
   const [subscribeToSecurityUpdates, setSubscribeToSecurityUpdates] = useState(false);
   const [subscribeToProductUpdates, setSubscribeToProductUpdates] = useState(false);
 
-  const turnstile = useTurnstile();
+  // react-turnstile types this hook with `turnstile-types`, which it ships only as a devDependency, so it
+  // resolves to `any`. Its own bound object types the one method used here.
+  const turnstile: Pick<BoundTurnstileObject, "reset"> = useTurnstile();
 
   // An SSO sign-up rejected for a personal email domain redirects back here with ?error=<code>.
   // Match the known code exactly (never echo the raw param). Track the last error value we toasted

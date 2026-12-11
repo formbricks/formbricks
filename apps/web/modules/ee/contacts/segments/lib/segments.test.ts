@@ -68,7 +68,7 @@ vi.mock("@formbricks/database", () => ({
       findMany: vi.fn(),
       findFirst: vi.fn(),
     },
-    $transaction: vi.fn((callback) => callback(prisma)), // Mock transaction to execute the callback
+    $transaction: vi.fn((callback: (tx: unknown) => unknown) => callback(prisma)), // Mock transaction to execute the callback
     $queryRaw: vi.fn(),
     $executeRaw: vi.fn(),
   },

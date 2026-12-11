@@ -426,7 +426,7 @@ describe("archiveSurvey", () => {
       previous: { id: surveyId, status: "inProgress", archivedAt: null },
     });
 
-    const statement = String(tx.$queryRaw.mock.calls[0][0].join("?"));
+    const statement = (tx.$queryRaw.mock.calls[0][0] as TemplateStringsArray).join("?");
     expect(statement).toContain('FROM "Survey"');
     expect(statement).toContain("FOR UPDATE");
     expect(tx.survey.update).toHaveBeenCalledWith({
@@ -515,7 +515,7 @@ describe("restoreSurvey", () => {
       previous: { id: surveyId, status: "paused", archivedAt },
     });
 
-    const statement = String(tx.$queryRaw.mock.calls[0][0].join("?"));
+    const statement = (tx.$queryRaw.mock.calls[0][0] as TemplateStringsArray).join("?");
     expect(statement).toContain('FROM "Survey"');
     expect(statement).toContain("FOR UPDATE");
     expect(tx.survey.update).toHaveBeenCalledWith({

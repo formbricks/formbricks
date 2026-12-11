@@ -72,7 +72,7 @@ describe("GET /api/organizations/[organizationId]/usage", () => {
   test("cuts a custom range in the organization's time zone, not UTC", async () => {
     await get("?from=2026-01-01&to=2026-01-31");
 
-    const { range } = mockGetOrganizationUsage.mock.calls[0][0];
+    const { range }: { range: { from: Date; to: Date } } = mockGetOrganizationUsage.mock.calls[0][0];
     // Midnight in Berlin (UTC+1 in January) is 23:00 UTC the day before.
     expect(range.from.toISOString()).toBe("2025-12-31T23:00:00.000Z");
     expect(range.to.toISOString()).toBe("2026-01-31T22:59:59.999Z");

@@ -471,7 +471,9 @@ describe("Tests for deleteResponse service", () => {
         delete: vi.fn(),
       },
     };
-    (prisma.$transaction as unknown as ReturnType<typeof vi.fn>) = vi.fn(async (cb) => cb(mockTx));
+    (prisma.$transaction as unknown as ReturnType<typeof vi.fn>) = vi.fn(
+      async (cb: (tx: MockTx) => Promise<unknown>) => cb(mockTx)
+    );
   });
 
   describe("Happy Path", () => {

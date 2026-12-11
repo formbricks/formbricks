@@ -259,7 +259,8 @@ describe("createResponseWithQuotaEvaluation", () => {
         create: vi.fn(),
       },
     };
-    prisma.$transaction = vi.fn(async (cb) => cb(mockTx));
+    vi.mocked(prisma.$transaction).mockImplementation(((cb: (tx: MockTx) => Promise<unknown>) =>
+      cb(mockTx)) as never);
     vi.mocked(getOrganizationIdFromWorkspaceId).mockResolvedValue(organizationId);
     vi.mocked(getOrganization, { partial: true, deep: true }).mockResolvedValue(mockOrganization);
     vi.mocked(mockTx.response.create, { partial: true, deep: true }).mockResolvedValue(mockResponsePrisma);

@@ -185,7 +185,8 @@ describe("Quota Utils", () => {
         groupBy: vi.fn(),
       },
     };
-    prisma.$transaction = vi.fn(async (cb) => cb(mockTx));
+    vi.mocked(prisma.$transaction).mockImplementation(((cb: (tx: MockTx) => Promise<unknown>) =>
+      cb(mockTx)) as never);
 
     vi.mocked(validateInputs).mockImplementation(() => {
       return [];

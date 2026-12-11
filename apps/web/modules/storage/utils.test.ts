@@ -1752,14 +1752,13 @@ describe("storage utils", () => {
       );
       expect(result.level1.level2.level3.level4.level5.imageUrl.startsWith("http")).toBe(true);
 
-      // @ts-expect-error - items is an array of unknown types
-      expect(result.level1.level2.level3.level4.level5.items[0].nested.url).toContain(
-        "/storage/env-123/public/nested.jpg"
-      );
-      // @ts-expect-error - items is an array of unknown types
-      expect(result.level1.level2.level3.level4.level5.items[0].nested.url.startsWith("http")).toBe(true);
-      // @ts-expect-error - items is an array of unknown types
-      expect(result.level1.level2.level3.level4.level5.items[0].nested.label).toBe("keep me");
+      // `items` is an array of unknown types; the fixture fixes the first one's shape.
+      const { nested } = result.level1.level2.level3.level4.level5.items[0] as {
+        nested: { url: string; label: string };
+      };
+      expect(nested.url).toContain("/storage/env-123/public/nested.jpg");
+      expect(nested.url.startsWith("http")).toBe(true);
+      expect(nested.label).toBe("keep me");
 
       expect(result.level1.level2.level3.level4.level5.items[1]).toBe("plain string");
       expect(result.level1.level2.level3.level4.level5.items[2]).toBe(42);

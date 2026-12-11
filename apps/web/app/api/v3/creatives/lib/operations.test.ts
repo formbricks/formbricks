@@ -452,7 +452,7 @@ describe("createV3Creative", () => {
       })
     );
 
-    expect(data.warnings.map(({ code }: { code: string }) => code)).toEqual([
+    expect((data.warnings as { code: string }[]).map(({ code }) => code)).toEqual([
       "destinationMissing",
       "actionMissing",
     ]);
@@ -1302,7 +1302,7 @@ describe("listV3Creatives", () => {
     const body = await readBody(response);
 
     expect(response.status).toBe(200);
-    expect(body.data.map(({ id }: { id: string }) => id)).toEqual([first.id]);
+    expect((body.data as { id: string }[]).map(({ id }) => id)).toEqual([first.id]);
     expect(body.meta).toEqual({ limit: 1, nextCursor: expect.any(String) });
     expect(findCreativeRecordsPage).toHaveBeenCalledWith(
       expect.objectContaining({

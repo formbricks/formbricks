@@ -54,7 +54,7 @@ const server = await createServer({
 
 try {
   const runner = createServerModuleRunner(server.environments.ssr, { hmr: false });
-  const script: { main?: unknown } = await runner.import(entryPath);
+  const script: { main?: () => unknown } = await runner.import(entryPath);
   if (typeof script.main !== "function") throw new Error(`${entry} does not export main()`);
   await script.main();
 } finally {

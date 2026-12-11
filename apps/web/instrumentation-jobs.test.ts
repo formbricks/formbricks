@@ -394,7 +394,9 @@ describe("instrumentation-jobs", () => {
       redisUrl: "redis://localhost:6379",
       workerCount: 2,
     });
-    const overrides = mockStartJobsRuntime.mock.calls[0]?.[0]?.jobHandlerOverrides;
+    const overrides:
+      | Record<string, ((data: unknown, context: unknown) => Promise<unknown>) | undefined>
+      | undefined = mockStartJobsRuntime.mock.calls[0]?.[0]?.jobHandlerOverrides;
     const responsePipelineOverride = overrides?.["response-pipeline.process"];
     const surveySchedulingOverride = overrides?.["survey-scheduling.reconcile"];
     const workflowRunOverride = overrides?.["workflow-run.process"];

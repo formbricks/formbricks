@@ -10,7 +10,9 @@ import {
 } from "@/modules/ee/quotas/lib/evaluation-service";
 import { getStoredResponseNotShown, updateResponseWithQuotaEvaluation } from "./response";
 
-vi.mock("@formbricks/database", () => ({ prisma: { response: { findUnique: vi.fn() } } }));
+vi.mock("@formbricks/database", () => ({
+  prisma: { $transaction: vi.fn(), response: { findUnique: vi.fn() } },
+}));
 vi.mock("@/lib/response/service");
 vi.mock("@/modules/ee/quotas/lib/evaluation-service");
 
@@ -41,7 +43,8 @@ describe("updateResponseWithQuotaEvaluation", () => {
         findUnique: vi.fn().mockResolvedValue({ notShown: null }),
       },
     };
-    prisma.$transaction = vi.fn(async (cb) => cb(mockTx));
+    vi.mocked(prisma.$transaction).mockImplementation(((cb: (tx: MockTx) => Promise<unknown>) =>
+      cb(mockTx)) as never);
     mockLoadQuotaEvaluationContext.mockResolvedValue(mockQuotaContext);
     mockLockResponseForUpdate.mockResolvedValue({ finished: false, inviteId: null });
   });

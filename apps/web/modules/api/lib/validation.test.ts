@@ -38,7 +38,10 @@ describe("validateResponseData", () => {
 
     validateResponseData([{ id: "b1" }], { q1: "x" }, "en");
 
-    const { matchPattern } = mockValidateBlockResponses.mock.calls[0][3];
+    const {
+      matchPattern,
+    }: { matchPattern: (pattern: string, flags: string | undefined, value: string) => boolean } =
+      mockValidateBlockResponses.mock.calls[0][3];
     // The backtracking engine would not return on this input within any test timeout.
     expect(matchPattern("^(a+)+$", undefined, `${"a".repeat(64)}!`)).toBe(false);
   });

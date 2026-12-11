@@ -1,5 +1,6 @@
 import { mockValidateFileUploads } from "./__mocks__/storage-utils";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { InvalidParam } from "@/app/api/v3/lib/problem-response";
 import { validateV3Response, validateV3ResponseFromRawInput } from "./validate-operations";
 
 // Exercise response writes with an authorized actor; denial behavior is covered in visibility.test.ts.
@@ -239,7 +240,7 @@ describe("the verdict", () => {
     const data = await bodyOf(response);
     expect(data.valid).toBe(false);
     expect(data.operation).toBe("create");
-    expect(data.invalid_params.map((param: { name: string }) => param.name)).toContain("endingId");
+    expect((data.invalid_params as InvalidParam[]).map((param) => param.name)).toContain("endingId");
     expect(data.effects).toBeUndefined();
   });
 
@@ -266,7 +267,7 @@ describe("the verdict", () => {
     expect(response.status).toBe(200);
     const data = await bodyOf(response);
     expect(data.valid).toBe(false);
-    expect(data.invalid_params.map((param: { name: string }) => param.name)).toContain("finished");
+    expect((data.invalid_params as InvalidParam[]).map((param) => param.name)).toContain("finished");
   });
 
   /**
@@ -458,7 +459,7 @@ describe("the raw-input entry point", () => {
 
     expect(response.status).toBe(400);
     const problem = await response.json();
-    expect(problem.invalid_params.map((param: { name: string }) => param.name)).toContain("data");
+    expect((problem.invalid_params as InvalidParam[]).map((param) => param.name)).toContain("data");
   });
 
   test("a well-formed envelope reaches the same operation", async () => {

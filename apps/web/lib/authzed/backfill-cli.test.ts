@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import type { TAuthzedBackfillResult } from "./backfill";
+import type { TAuthzedBackfillApply, TAuthzedBackfillRequest, TAuthzedBackfillResult } from "./backfill";
 import { parseAuthzedBackfillCommand, runAuthzedBackfillCli } from "./backfill-cli";
 import { AUTHZED_MAX_PRUNED_RESOURCES_PER_RUN } from "./constants";
 import { AUTHZED_ERROR_CODES, AuthzedError } from "./errors";
@@ -78,7 +78,9 @@ const deps = (overrides = {}) => ({
   configureClient: vi.fn(),
   isEnabled: vi.fn().mockReturnValue(true),
   resolveEndpoint: vi.fn().mockReturnValue(ENDPOINT),
-  run: vi.fn().mockResolvedValue(result()),
+  run: vi
+    .fn<(request: TAuthzedBackfillRequest, apply: TAuthzedBackfillApply) => Promise<TAuthzedBackfillResult>>()
+    .mockResolvedValue(result()),
   writeOutput: vi.fn(),
   ...overrides,
 });

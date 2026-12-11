@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { type Mock, beforeEach, describe, expect, test, vi } from "vitest";
 import { ApiKeyPermission } from "@formbricks/database/prisma";
 import { buildV3AuditLog, queueV3AuditLog } from "@/app/api/v3/lib/audit";
 import { successResponse } from "@/app/api/v3/lib/response";
@@ -66,10 +66,9 @@ beforeEach(() => {
   vi.mocked(buildV3AuditLog).mockReturnValue({ status: "failure" } as unknown as ReturnType<
     typeof buildV3AuditLog
   >);
-  for (const handler of Object.values(workflowsHandlers)) {
-    vi.mocked(handler).mockResolvedValue(
-      successResponse({ workflowId: WORKFLOW_ID }, { requestId: "req_tool" })
-    );
+  // A union of the handlers' own Mock types, whose `mockResolvedValue` overloads don't merge.
+  for (const handler of Object.values(workflowsHandlers) as Mock[]) {
+    handler.mockResolvedValue(successResponse({ workflowId: WORKFLOW_ID }, { requestId: "req_tool" }));
   }
 });
 

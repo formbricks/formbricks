@@ -1,4 +1,4 @@
-import { PostHogMCPAnalyticsProperty } from "@posthog/mcp";
+import { type MCPAnalyticsOptions, PostHogMCPAnalyticsProperty } from "@posthog/mcp";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { instrumentMcpServerWithTracing } from "./mcp-tracing";
 
@@ -69,7 +69,10 @@ describe("instrumentMcpServerWithTracing", () => {
   });
 
   describe("beforeSend", () => {
-    const getBeforeSend = () => mocks.instrument.mock.calls[0][2].beforeSend;
+    // The SDK types `beforeSend` as sync or async and nullable; this one returns the event synchronously.
+    type TCaptureEvent = Parameters<NonNullable<MCPAnalyticsOptions["beforeSend"]>>[0];
+    const getBeforeSend = (): ((event: TCaptureEvent) => TCaptureEvent) =>
+      mocks.instrument.mock.calls[0][2].beforeSend;
 
     test("no-ops when properties is missing", () => {
       instrumentMcpServerWithTracing({});

@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { act, renderHook } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { type MockInstance, afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { TFilterProperty } from "../lib/types";
 import { useTableUrlState } from "./use-table-url-state";
 
@@ -42,7 +42,7 @@ const render = () =>
 const liveParams = () => new URLSearchParams(globalThis.window.location.search);
 
 describe("useTableUrlState", () => {
-  let replaceState: ReturnType<typeof vi.spyOn>;
+  let replaceState: MockInstance<typeof globalThis.window.history.replaceState>;
 
   beforeEach(() => {
     setUrl("");

@@ -200,7 +200,7 @@ beforeEach(() => {
       events.push("consumers-verified");
       return Promise.resolve();
     }),
-    releaseAccess: vi.fn(async (assertLock) => {
+    releaseAccess: vi.fn(async (assertLock: () => Promise<void>) => {
       await assertLock();
       expect(state?.phase).toBe("complete");
       events.push("access-released");
@@ -361,7 +361,7 @@ test("prepared handoff pauses jobs, verifies retirement, resumes and closes the 
   };
   vi.mocked(openJobsUpgradeQueue).mockResolvedValue(queue);
   platform.handoff = vi.fn().mockResolvedValue(undefined);
-  platform.retireSourceConsumers = vi.fn(async (assertDrained) => {
+  platform.retireSourceConsumers = vi.fn(async (assertDrained: () => Promise<void>) => {
     expect(paused).toBe(true);
     await assertDrained();
   });

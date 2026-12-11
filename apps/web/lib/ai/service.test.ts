@@ -180,7 +180,7 @@ describe("AI organization service", () => {
       prompt: "Translate this survey",
     });
 
-    const wrapModel = mocks.generateText.mock.calls[0][2];
+    const wrapModel: (model: unknown) => unknown = mocks.generateText.mock.calls[0][2];
     expect(wrapModel).toBeInstanceOf(Function);
 
     const rawModel = { providerName: "google" };
@@ -228,7 +228,7 @@ describe("AI organization service", () => {
       prompt: "Generate a survey",
     } as unknown as Parameters<typeof generateOrganizationAIObject>[0]);
 
-    const wrapModel = mocks.generateObject.mock.calls[0][2];
+    const wrapModel: (model: unknown) => unknown = mocks.generateObject.mock.calls[0][2];
     expect(wrapModel).toBeInstanceOf(Function);
 
     const rawModel = { providerName: "google" };

@@ -19,13 +19,15 @@ import {
 
 // Mock dependencies
 vi.mock("@/lib/surveyLogic/utils", () => ({
-  addConditionBelow: vi.fn((conditions, _resourceId, newCondition) => {
-    // Mock implementation that adds condition
-    conditions.conditions.push(newCondition);
-  }),
-  createGroupFromResource: vi.fn((conditions, resourceId) => {
+  addConditionBelow: vi.fn(
+    (conditions: TConditionGroup, _resourceId: string, newCondition: TSingleCondition) => {
+      // Mock implementation that adds condition
+      conditions.conditions.push(newCondition);
+    }
+  ),
+  createGroupFromResource: vi.fn((conditions: TConditionGroup, resourceId: string) => {
     // Mock implementation that creates a group
-    const conditionIndex = conditions.conditions.findIndex((c: { id: string }) => c.id === resourceId);
+    const conditionIndex = conditions.conditions.findIndex((c) => c.id === resourceId);
     if (conditionIndex !== -1) {
       const condition = conditions.conditions[conditionIndex];
       const newGroup = {
@@ -36,36 +38,38 @@ vi.mock("@/lib/surveyLogic/utils", () => ({
       conditions.conditions[conditionIndex] = newGroup;
     }
   }),
-  duplicateCondition: vi.fn((conditions, resourceId) => {
+  duplicateCondition: vi.fn((conditions: TConditionGroup, resourceId: string) => {
     // Mock implementation that duplicates condition
-    const conditionIndex = conditions.conditions.findIndex((c: { id: string }) => c.id === resourceId);
+    const conditionIndex = conditions.conditions.findIndex((c) => c.id === resourceId);
     if (conditionIndex !== -1) {
       const condition = conditions.conditions[conditionIndex];
       const duplicated = { ...condition, id: "duplicated-id" };
       conditions.conditions.splice(conditionIndex + 1, 0, duplicated);
     }
   }),
-  removeCondition: vi.fn((conditions, resourceId) => {
+  removeCondition: vi.fn((conditions: TConditionGroup, resourceId: string) => {
     // Mock implementation that removes condition
-    conditions.conditions = conditions.conditions.filter((c: { id: string }) => c.id !== resourceId);
+    conditions.conditions = conditions.conditions.filter((c) => c.id !== resourceId);
   }),
-  toggleGroupConnector: vi.fn((conditions, groupId) => {
+  toggleGroupConnector: vi.fn((conditions: TConditionGroup, groupId: string) => {
     // Mock implementation that toggles connector
-    const group = conditions.conditions.find((c: { id: string }) => c.id === groupId);
-    if (group?.connector) {
+    const group = conditions.conditions.find((c) => c.id === groupId);
+    if (group && "connector" in group) {
       group.connector = group.connector === "and" ? "or" : "and";
     }
   }),
-  updateCondition: vi.fn((conditions, resourceId, updates) => {
-    // Mock implementation that updates condition
-    const conditionIndex = conditions.conditions.findIndex((c: { id: string }) => c.id === resourceId);
-    if (conditionIndex !== -1) {
-      conditions.conditions[conditionIndex] = {
-        ...conditions.conditions[conditionIndex],
-        ...updates,
-      };
+  updateCondition: vi.fn(
+    (conditions: TConditionGroup, resourceId: string, updates: Partial<TSingleCondition>) => {
+      // Mock implementation that updates condition
+      const conditionIndex = conditions.conditions.findIndex((c) => c.id === resourceId);
+      if (conditionIndex !== -1) {
+        conditions.conditions[conditionIndex] = {
+          ...conditions.conditions[conditionIndex],
+          ...updates,
+        } as TSingleCondition;
+      }
     }
-  }),
+  ),
 }));
 
 vi.mock("@/modules/survey/editor/lib/utils", () => ({
