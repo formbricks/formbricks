@@ -150,7 +150,7 @@ The older `formbricks.track("action", { hiddenFields: { … } })` form still wor
 
 <Note>
   Two ways to load the SDK, two ways to pick this up. The script served by your Formbricks instance
-  (`/js/formbricks.umd.cjs`) carries it as soon as the instance is updated, because that bundle is served
-  rather than installed. The npm package proxies the SDK's methods explicitly, so there you get it by bumping
-  `@formbricks/js`.
+  (`/js/sdk/web.umd.cjs`, or the older `/js/formbricks.umd.cjs`) carries it as soon as the instance is
+  updated, because that bundle is served rather than installed. The npm package proxies the SDK's methods
+  explicitly, so there you get it by bumping `@formbricks/js`.
 </Note>

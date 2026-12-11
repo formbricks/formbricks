@@ -72,10 +72,16 @@ All you need to do is copy a `<script>` tag to your HTML head:
 !function(){
     var appUrl = "https://app.formbricks.com"; // use PUBLIC_URL if you are using multi-domain setup, otherwise use WEBAPP_URL
     var workspaceId = "<your-workspace-id>";
-var t=document.createElement("script");t.type="text/javascript",t.async=!0,t.src=appUrl+"/js/formbricks.umd.cjs";t.onload=function(){window.formbricks.setup({workspaceId: workspaceId, appUrl: appUrl})};var e=document.getElementsByTagName("script")[0];e.parentNode.insertBefore(t,e)}();
+var t=document.createElement("script");t.type="text/javascript",t.async=!0,t.src=appUrl+"/js/sdk/web.umd.cjs";t.onload=function(){window.formbricks.setup({workspaceId: workspaceId, appUrl: appUrl})};var e=document.getElementsByTagName("script")[0];e.parentNode.insertBefore(t,e)}();
 </script>
 <!-- END Formbricks Surveys -->
 ```
+
+<Note>
+  `/js/sdk/web.umd.cjs` is served by Formbricks 6.3 and later. On an older self-hosted instance, load
+  `/js/formbricks.umd.cjs` instead. Switching between the two URLs, in either direction, keeps each
+  visitor's saved data.
+</Note>
 
 ### Required Customizations
 
@@ -711,7 +717,7 @@ If your app serves a strict `Content-Security-Policy` header, the browser can bl
 
 ### Allowing scripts and API calls
 
-The SDK loads two scripts from your Formbricks instance: `formbricks.umd.cjs` (the SDK) and `surveys.umd.cjs` (the survey renderer). By default, the SDK adds a prefetch hint once a survey can show to the visitor, so the browser can fetch the renderer early; the renderer executes when a survey is first triggered. The SDK also talks to the client API on the same host. Both directives need to point at your `appUrl`:
+The SDK loads two scripts from your Formbricks instance: `/js/sdk/web.umd.cjs` (the SDK) and `/js/surveys.umd.cjs` (the survey renderer). By default, the SDK adds a prefetch hint once a survey can show to the visitor, so the browser can fetch the renderer early; the renderer executes when a survey is first triggered. The SDK also talks to the client API on the same host. Both directives need to point at your `appUrl`:
 
 ```text
 script-src 'self' https://app.formbricks.com;
@@ -719,6 +725,10 @@ connect-src 'self' https://app.formbricks.com;
 ```
 
 The SDK does not put a nonce on the script tags it creates, so allowlisting the host is what makes them load. `'strict-dynamic'` works instead of a host allowlist, but only if the script that loads the SDK carries a matching nonce or hash of its own — both bundles are inserted programmatically, so they inherit trust from that root. Without a trusted root, `'strict-dynamic'` blocks the SDK before it ever reaches `surveys.umd.cjs`.
+
+If your `script-src` lists file paths rather than the host, add `https://app.formbricks.com/js/sdk/` next to them. Without it, the HTML snippet loads no SDK at all. The `@formbricks/js` npm package, from the release that ships with Formbricks 6.3, falls back to the older `/js/formbricks.umd.cjs` when `/js/sdk/web.umd.cjs` is blocked, as long as your policy allows that older path.
+
+To stay on the older SDK on purpose, load `/js/formbricks.umd.cjs` in the snippet, or pin `@formbricks/js` to `5.3.x`. The older script keeps working until Formbricks 7.0.
 
 ### Disabling survey prefetch on strict host pages
 
