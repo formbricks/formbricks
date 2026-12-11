@@ -233,6 +233,28 @@ test("an analyst generates, curates, refreshes and replaces Topics without losin
     const screenshot = testInfo.outputPath("topics-complete-journey.png");
     await page.screenshot({ path: screenshot, fullPage: true });
     await testInfo.attach("Topics after Apply and Discard", { path: screenshot, contentType: "image/png" });
+    await test.step("search original comments and continue a scored page in Comment Explorer", async () => {
+      await page.getByRole("link", { name: "Comment Explorer", exact: true }).click();
+      await page.getByPlaceholder("Describe the feedback you want to find").fill("delivery and billing");
+      const searchResponse = page.waitForResponse((response) =>
+        response.url().includes("/api/internal/feedback-records/search")
+      );
+      await page.getByRole("button", { name: "Search", exact: true }).click();
+      expect((await searchResponse).status()).toBe(200);
+      const comments = page.getByRole("article");
+      await expect(comments).toHaveCount(20);
+      await expect(comments.first()).toContainText("Original comment");
+      await expect(comments.first()).toContainText("Match strength:");
+      await page.getByRole("button", { name: "Load more comments", exact: true }).click();
+      await expect(comments).toHaveCount(40);
+      expect(new Set(await comments.allTextContents()).size).toBe(40);
+      const explorer = testInfo.outputPath("comment-explorer-complete-journey.png");
+      await page.screenshot({ path: explorer, fullPage: true });
+      await testInfo.attach("Scored original comments with a second page", {
+        path: explorer,
+        contentType: "image/png",
+      });
+    });
   } finally {
     await deleteHubTenant(dataset.id);
     await prisma.organization.delete({ where: { id: user.organizationId } });
