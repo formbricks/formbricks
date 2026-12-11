@@ -41,35 +41,38 @@ BEGIN
   -- Match reassignment's row order and hold ownership/context checks through commit. Plain reads
   -- would allow a concurrent assignment insert and a group move to each validate the other's old state.
   PERFORM workspace."id" FROM "Workspace" workspace
-    WHERE workspace."id" = workspace_id OR EXISTS (
-      SELECT 1 FROM "FeedbackDirectoryWorkspace" link
-      WHERE link."workspaceId" = workspace."id" AND link."feedbackDirectoryId" = dataset_id
+    WHERE workspace."id" IN (
+      SELECT workspace_id WHERE workspace_id IS NOT NULL
+      UNION SELECT link."workspaceId" FROM "FeedbackDirectoryWorkspace" link
+        WHERE link."feedbackDirectoryId" = dataset_id
     ) ORDER BY workspace."id" FOR SHARE;
   PERFORM dataset."id" FROM "FeedbackDirectory" dataset
-    WHERE dataset."id" = dataset_id OR EXISTS (
-      SELECT 1 FROM "FeedbackDirectoryWorkspace" link
-      WHERE link."feedbackDirectoryId" = dataset."id" AND link."workspaceId" = workspace_id
+    WHERE dataset."id" IN (
+      SELECT dataset_id WHERE dataset_id IS NOT NULL
+      UNION SELECT link."feedbackDirectoryId" FROM "FeedbackDirectoryWorkspace" link
+        WHERE link."workspaceId" = workspace_id
     ) ORDER BY dataset."id" FOR SHARE;
-  PERFORM graph."id" FROM "KnowledgeGraph" graph WHERE EXISTS (
-    SELECT 1 FROM "Workspace" workspace WHERE workspace."id" = workspace_id AND workspace."knowledgeGraphId" = graph."id"
-  ) OR EXISTS (
-    SELECT 1 FROM "FeedbackDirectory" dataset WHERE dataset."id" = dataset_id AND dataset."knowledgeGraphId" = graph."id"
+  PERFORM graph."id" FROM "KnowledgeGraph" graph WHERE graph."id" IN (
+    SELECT workspace."knowledgeGraphId" FROM "Workspace" workspace WHERE workspace."id" = workspace_id
+    UNION SELECT dataset."knowledgeGraphId" FROM "FeedbackDirectory" dataset WHERE dataset."id" = dataset_id
   ) ORDER BY graph."id" FOR SHARE;
   IF EXISTS (
-    SELECT 1 FROM "KnowledgeGraph" graph WHERE graph."archivedAt" IS NOT NULL AND (
-      EXISTS (SELECT 1 FROM "Workspace" workspace WHERE workspace."id" = workspace_id AND workspace."knowledgeGraphId" = graph."id")
-      OR EXISTS (SELECT 1 FROM "FeedbackDirectory" dataset WHERE dataset."id" = dataset_id AND dataset."knowledgeGraphId" = graph."id")
+    SELECT 1 FROM "KnowledgeGraph" graph WHERE graph."archivedAt" IS NOT NULL AND graph."id" IN (
+      SELECT workspace."knowledgeGraphId" FROM "Workspace" workspace WHERE workspace."id" = workspace_id
+      UNION SELECT dataset."knowledgeGraphId" FROM "FeedbackDirectory" dataset WHERE dataset."id" = dataset_id
     )
   ) THEN
     RAISE EXCEPTION 'Assign an active Knowledge Graph' USING ERRCODE = '23514', CONSTRAINT = 'knowledge_graph_active_assignment';
   END IF;
   IF EXISTS (
-    SELECT 1 FROM "FeedbackDirectoryWorkspace" link
+    SELECT 1 FROM (
+      SELECT link."workspaceId", link."feedbackDirectoryId" FROM "FeedbackDirectoryWorkspace" link WHERE link."workspaceId" = workspace_id
+      UNION SELECT link."workspaceId", link."feedbackDirectoryId" FROM "FeedbackDirectoryWorkspace" link WHERE link."feedbackDirectoryId" = dataset_id
+    ) link
     JOIN "Workspace" workspace ON workspace."id" = link."workspaceId"
     JOIN "FeedbackDirectory" dataset ON dataset."id" = link."feedbackDirectoryId"
-    WHERE (workspace."id" = workspace_id OR dataset."id" = dataset_id)
-      AND (workspace."organizationId" <> dataset."organizationId"
-        OR workspace."knowledgeGraphId" <> dataset."knowledgeGraphId")
+    WHERE workspace."organizationId" <> dataset."organizationId"
+       OR workspace."knowledgeGraphId" <> dataset."knowledgeGraphId"
   ) THEN
     RAISE EXCEPTION 'Workspaces sharing a Feedback Dataset must use the same Knowledge Graph; reassign the whole connected group'
       USING ERRCODE = '23514', CONSTRAINT = 'knowledge_graph_shared_context';

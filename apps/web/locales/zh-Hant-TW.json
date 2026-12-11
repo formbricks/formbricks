@@ -4237,6 +4237,7 @@
         "error_directory_name_required": "資料集名稱為必填項目。",
         "error_directory_workspace_has_feedback_sources": "無法移除在此目錄中仍有回饋來源的工作區。請先刪除這些回饋來源。",
         "error_directory_workspaces_invalid_org": "部分指定的工作區不屬於此組織。",
+        "error_knowledge_graph_mismatch": "共用意見回饋資料集的工作區必須使用相同的知識圖譜。請先將整組相互連結的工作區重新指派至同一個知識圖譜。",
         "error_workspace_already_assigned": "一個或多個工作區已連結至另一個使用中的資料集。請先重新指派它們。",
         "feedback_sources_description": "將記錄傳送至此資料集的意見回饋來源。",
         "grant_access_confirm": "授予工作區存取權限",

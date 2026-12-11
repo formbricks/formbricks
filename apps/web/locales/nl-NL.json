@@ -4237,6 +4237,7 @@
         "error_directory_name_required": "Datasetnaam is verplicht.",
         "error_directory_workspace_has_feedback_sources": "Je kunt een workspace die nog feedbackbronnen in deze directory heeft niet verwijderen. Verwijder eerst die feedbackbronnen.",
         "error_directory_workspaces_invalid_org": "Sommige opgegeven werkruimtes behoren niet tot deze organisatie.",
+        "error_knowledge_graph_mismatch": "Werkruimten die een feedbackdataset delen, moeten dezelfde kennisgraaf gebruiken. Wijs eerst de hele gekoppelde groep opnieuw toe.",
         "error_workspace_already_assigned": "Een of meer werkruimtes zijn al gekoppeld aan een andere actieve dataset. Wijs ze eerst opnieuw toe.",
         "feedback_sources_description": "Feedbackbronnen die gegevens naar deze dataset sturen.",
         "grant_access_confirm": "Werkruimtetoegang verlenen",

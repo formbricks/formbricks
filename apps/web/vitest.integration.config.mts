@@ -41,9 +41,6 @@ export default defineConfig({
     ],
   },
   test: {
-    // Needed alongside the aliases above: without inlining, the mapped modules are still handed to Node
-    // rather than transformed.
-    server: { deps: { inline: true } },
     environment: "node",
     server: {
       deps: {

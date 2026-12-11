@@ -18,7 +18,7 @@ afterAll(async () => {
   await synchronizeAuthzedIntegrationFixture();
 });
 
-const fixture = async (workspacePermission?: "read" | "manage") => {
+const fixture = async (workspacePermission?: "read" | "manage", accessControl = false) => {
   const organization = await prisma.organization.create({ data: { name: "Scoped graph key" } });
   const issuer = await prisma.user.create({
     data: { name: "Issuer", email: `key-issuer-${organization.id}@example.com` },
@@ -31,7 +31,7 @@ const fixture = async (workspacePermission?: "read" | "manage") => {
   });
   const key = await createApiKey(organization.id, issuer.id, {
     label: "Explicit graph key",
-    organizationAccess: { accessControl: { read: true, write: true } },
+    organizationAccess: { accessControl: { read: accessControl, write: accessControl } },
     workspacePermissions: workspacePermission
       ? [{ workspaceId: workspace.id, permission: workspacePermission }]
       : [],
@@ -139,4 +139,14 @@ test("archiving the last selected graph or revoking its key removes graph-only a
   expect((await mcp(f)).ok).toBe(false);
   await prisma.apiKey.delete({ where: { id: f.key.id } });
   expect(await authenticateApiKeyFromHeaders(f.headers, { allowKnowledgeGraphOnlyApiKey: true })).toBeNull();
+});
+
+test("Access Control-only keys get generic scopes without Knowledge Graph access", async () => {
+  const f = await fixture(undefined, true);
+  const result = await mcp(f);
+  expect(result.ok).toBe(true);
+  if (!result.ok) throw new Error("The organization Access Control key was refused");
+  expect(result.authInfo.scopes).toContain("surveys:read");
+  expect(result.authInfo.scopes).toContain("surveys:write");
+  expect(result.authInfo.scopes.filter((scope) => scope.startsWith("knowledgeGraphs:"))).toEqual([]);
 });

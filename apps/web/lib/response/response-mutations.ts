@@ -23,6 +23,7 @@ import { deleteDisplay } from "../display/service";
 import { getSurvey } from "../survey/service";
 import { validateInputs } from "../utils/validate";
 import { calBookingsForAnswers } from "./cal-bookings";
+import { validateCollectedChoiceIds } from "./choice-provenance";
 import { withoutNotShownAnswers } from "./not-shown-answers";
 import { getResponseContact, responseSelection } from "./response-selection";
 import { calculateTtcTotal, normalizeResponseLanguage } from "./utils";
@@ -134,10 +135,16 @@ export const updateResponse = async (
 
     const previousChoiceIds = currentResponse.meta?.choiceIds;
     const updateChoiceIds = previousChoiceIds !== undefined || responseInput.choiceIds !== undefined;
+    const validatedChoiceIds = await validateCollectedChoiceIds(
+      prismaClient,
+      currentResponse.surveyId,
+      responseInput.data ?? {},
+      responseInput.choiceIds
+    );
     const choiceIds = mergeResponseChoiceIds(
       previousChoiceIds,
       responseInput.data ?? {},
-      responseInput.choiceIds,
+      validatedChoiceIds,
       data
     );
 

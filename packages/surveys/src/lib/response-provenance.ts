@@ -1,6 +1,9 @@
 import { useRef } from "preact/hooks";
-import { mergeResponseChoiceIds } from "@formbricks/types/response-provenance";
+import { getResponseChoiceIds, mergeResponseChoiceIds } from "@formbricks/types/response-provenance";
 import type { TResponseChoiceIds, TResponseData } from "@formbricks/types/responses";
+import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
+import type { TPageVisibility } from "./block-flow";
+import { dropOptionsFromAnswer } from "./option-answers";
 
 type TCapturedAnswers = Map<string, { answer: string; ids: (string | null)[] }>;
 
@@ -54,4 +57,43 @@ export const useResponseProvenance = (
   };
 
   return { capture, forAnswers, discard, restore };
+};
+
+/** Project captured slots through the same option filter that produced the displayed answer. */
+export const getPageChoiceIds = (
+  answers: TResponseData,
+  page: TPageVisibility,
+  blocks: TSurveyBlock[],
+  language: string,
+  captured: TResponseChoiceIds
+): TResponseChoiceIds => {
+  const elements = new Map(blocks.flatMap((block) => block.elements.map((element) => [element.id, element])));
+  return Object.fromEntries(
+    Object.entries(captured).flatMap(([elementId, ids]) => {
+      if (page.hiddenElementIds.includes(elementId)) return [];
+      const original = answers[elementId];
+      const element = elements.get(elementId);
+      const hidden = page.optionsNotShown[elementId];
+      if (
+        typeof original === "string" &&
+        element &&
+        hidden &&
+        original !== "" &&
+        dropOptionsFromAnswer(element, hidden, original, language) === ""
+      )
+        return [];
+      const kept =
+        Array.isArray(original) && element && hidden
+          ? ids.filter((_, index) => {
+              const filtered = dropOptionsFromAnswer(element, hidden, [original[index]], language);
+              return Array.isArray(filtered) && filtered.length === 1;
+            })
+          : ids;
+      const shown = page.data[elementId];
+      // Piped Other text may change a label but retains its position. Any incompatible shape loses identity.
+      return shown !== undefined && getResponseChoiceIds({ [elementId]: kept }, elementId, shown)
+        ? [[elementId, kept]]
+        : [];
+    })
+  );
 };

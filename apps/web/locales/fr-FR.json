@@ -4237,6 +4237,7 @@
         "error_directory_name_required": "Le nom de l'ensemble de données est requis.",
         "error_directory_workspace_has_feedback_sources": "Impossible de retirer un espace de travail qui a encore des sources de retours dans ce répertoire. Supprime d'abord ces sources de retours.",
         "error_directory_workspaces_invalid_org": "Certains espaces de travail spécifiés n'appartiennent pas à cette organisation.",
+        "error_knowledge_graph_mismatch": "Les espaces de travail qui partagent un jeu de données de retours doivent utiliser le même graphe de connaissances. Réaffecte d’abord l’ensemble du groupe connecté.",
         "error_workspace_already_assigned": "Un ou plusieurs espaces de travail sont déjà liés à un autre ensemble de données actif. Réattribue-les d'abord.",
         "feedback_sources_description": "Sources de feedback qui envoient des enregistrements vers cet ensemble de données.",
         "grant_access_confirm": "Accorder l'accès à l'espace de travail",

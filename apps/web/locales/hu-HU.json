@@ -4237,6 +4237,7 @@
         "error_directory_name_required": "Az adathalmaznév kötelező.",
         "error_directory_workspace_has_feedback_sources": "Nem lehet eltávolítani egy olyan munkaterületet, amelynek még vannak visszajelzési forrásai ebben a könyvtárban. Először törölje azokat a visszajelzési forrásokat.",
         "error_directory_workspaces_invalid_org": "Néhány meghatározott munkaterület nem tartozik ehhez a szervezethez.",
+        "error_knowledge_graph_mismatch": "A közös visszajelzési adatkészletet használó munkaterületeknek ugyanazt a tudásgráfot kell használniuk. Kérjük, először rendelje át a teljes összekapcsolt csoportot.",
         "error_workspace_already_assigned": "Egy vagy több munkaterület már hozzá van kapcsolva egy másik aktív adathalmazhoz. Először rendelje hozzá máshoz azokat.",
         "feedback_sources_description": "Visszajelzési források, amelyek rekordokat küldenek ebbe az adathalmazba.",
         "grant_access_confirm": "Munkaterület-hozzáférés megadása",

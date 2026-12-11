@@ -27,6 +27,10 @@ export const TopicJobPanel = ({
   const processed = discovery ? completed : completed + job.failed_count;
   const pending = Math.max(0, job.record_count - job.completed_count - job.failed_count);
   const paused = job.state === "incomplete" && job.reason === "processing_budget";
+  const failedRecoverable =
+    job.state === "failed" &&
+    (job.reason === "classification_failed" || job.reason === "discovery_failed") &&
+    (job.kind === "refresh" || job.kind === "incoming" || job.kind === "weekly");
   const progress = total > 0 ? processed / total : Number(job.state === "completed");
   return (
     <section className="space-y-3 rounded-lg border border-slate-200 bg-white p-4" aria-live="polite">
@@ -63,7 +67,7 @@ export const TopicJobPanel = ({
           </AlertDescription>
         </Alert>
       )}
-      {paused && (
+      {(paused || failedRecoverable) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-slate-500">
             {t("workspace.unify.topic_management.budget_usage", {

@@ -117,6 +117,45 @@ test("Start over creates and recovers a private draft only for current organizat
       ...(decision === "resume" ? { expected_revision: 1 } : {}),
     });
   }
+  // Turning AI off stops every operation that can admit model work, before it reaches Hub.
+  await prisma.organization.update({
+    where: { id: owner.organizationId },
+    data: { isAISmartToolsEnabled: false },
+  });
+  const admitted = hub.calls.length;
+  expect(
+    (await callRoute(POST, { method: "POST", path, body: { ...input, mutationId: randomUUID() }, cookie }))
+      .status
+  ).toBe(403);
+  for (const [decision, handler] of [
+    ["apply", APPLY],
+    ["resume", RESUME],
+  ] as const) {
+    expect(
+      (
+        await callRoute(handler, {
+          method: "POST",
+          path: `${path}/${draft.id}/${decision}`,
+          params: { draftId: draft.id },
+          cookie,
+          body: {
+            ...scope,
+            mutationId: randomUUID(),
+            ...(decision === "resume" ? { expectedRevision: 1 } : {}),
+          },
+        })
+      ).status
+    ).toBe(403);
+  }
+  await flushAfter();
+  expect(hub.calls).toHaveLength(admitted);
+  // Readback remains available while opted out, so disabling AI does not hide existing data.
+  expect((await callRoute(GET, { path, query: scope, cookie })).status).toBe(200);
+  await prisma.organization.update({
+    where: { id: owner.organizationId },
+    data: { isAISmartToolsEnabled: true },
+  });
+
   draft.state = "ready";
   reviewTree = {
     revision: 2,

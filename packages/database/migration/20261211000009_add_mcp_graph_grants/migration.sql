@@ -46,7 +46,7 @@ DO $$ BEGIN
     FOREIGN KEY ("graphId", "organizationId") REFERENCES "KnowledgeGraph"("id", "organizationId") ON DELETE CASCADE ON UPDATE CASCADE;
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
--- These events only project the new graph namespaces; previous workers leave them pending.
+-- These events project new graph namespaces; older workers may dead-letter them. Use the coordinated upgrade guide.
 DROP TRIGGER IF EXISTS "authzed_projection_graph_mcp_access" ON "McpKnowledgeGraphAccess";
 CREATE TRIGGER "authzed_projection_graph_mcp_access"
 AFTER INSERT OR UPDATE OR DELETE ON "McpKnowledgeGraphAccess"

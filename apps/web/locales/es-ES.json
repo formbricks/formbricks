@@ -4237,6 +4237,7 @@
         "error_directory_name_required": "El nombre del conjunto de datos es obligatorio.",
         "error_directory_workspace_has_feedback_sources": "No se puede quitar un espacio de trabajo que todavía tiene fuentes de comentarios en este directorio. Elimina primero esas fuentes de comentarios.",
         "error_directory_workspaces_invalid_org": "Algunos de los espacios de trabajo especificados no pertenecen a esta organización.",
+        "error_knowledge_graph_mismatch": "Los espacios de trabajo que comparten un conjunto de datos de comentarios deben usar el mismo grafo de conocimiento. Primero reasigna todo el grupo de espacios de trabajo conectados.",
         "error_workspace_already_assigned": "Uno o más espacios de trabajo ya están vinculados a un conjunto de datos activo diferente. Reasígnalos primero.",
         "feedback_sources_description": "Fuentes de feedback que envían registros a este conjunto de datos.",
         "grant_access_confirm": "Conceder acceso al espacio de trabajo",

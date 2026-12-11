@@ -4237,6 +4237,7 @@
         "error_directory_name_required": "数据集名称为必填项。",
         "error_directory_workspace_has_feedback_sources": "无法移除在此目录中仍有反馈来源的工作区。请先删除这些反馈来源。",
         "error_directory_workspaces_invalid_org": "某些指定的工作区不属于此组织。",
+        "error_knowledge_graph_mismatch": "共享同一反馈数据集的工作区必须使用同一个知识图谱。请先为整组相互关联的工作区重新分配知识图谱。",
         "error_workspace_already_assigned": "一个或多个工作区已关联其他活跃数据集。请先重新分配。",
         "feedback_sources_description": "向该数据集发送数据的反馈来源。",
         "grant_access_confirm": "授权工作区访问权限",

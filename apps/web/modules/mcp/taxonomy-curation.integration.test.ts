@@ -168,6 +168,19 @@ test("real OAuth curation requires write scope and current management, with expl
     expect(succeeded(denied)).toBe(false);
     expect(toolText(denied)).toContain("feedbackRecords:write");
     expect(latest.calls).toHaveLength(1);
+    const shared = await prisma.workspace.create({
+      data: { organizationId: organization.id, name: "New shared workspace" },
+    });
+    await prisma.feedbackDirectoryWorkspace.create({
+      data: { workspaceId: shared.id, feedbackDirectoryId: dataset.id },
+    });
+    await synchronizeAuthzedIntegrationFixture();
+    const sharedRefusal = await call("create_topic", { ...input, mutationId: randomUUID() });
+    expect(succeeded(sharedRefusal), toolText(sharedRefusal)).toBe(false);
+    expect(latest.calls).toHaveLength(1);
+    await prisma.feedbackDirectoryWorkspace.delete({
+      where: { feedbackDirectoryId_workspaceId: { feedbackDirectoryId: dataset.id, workspaceId: shared.id } },
+    });
     await prisma.membership.updateMany({
       where: { organizationId: organization.id, userId },
       data: { role: "member" },

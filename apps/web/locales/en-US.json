@@ -4237,6 +4237,7 @@
         "error_directory_name_required": "Dataset name is required.",
         "error_directory_workspace_has_feedback_sources": "Cannot remove a workspace that still has feedback sources in this directory. Delete those feedback sources first.",
         "error_directory_workspaces_invalid_org": "Some specified workspaces do not belong to this organization.",
+        "error_knowledge_graph_mismatch": "Workspaces sharing a Feedback Dataset must use the same Knowledge Graph. Reassign the whole connected group first.",
         "error_workspace_already_assigned": "One or more workspaces are already linked to a different active dataset. Reassign them first.",
         "feedback_sources_description": "Feedback sources that send records to this dataset.",
         "grant_access_confirm": "Grant workspace access",

@@ -113,11 +113,15 @@ export const createKnowledgeGraph = async (organizationId: string, input: unknow
       // A create retry identifies the same resource, including after subsequent edits.
       return graphResult(existing);
     }
-    const count = await tx.knowledgeGraph.count({ where: { organizationId } });
+    const count = await tx.knowledgeGraph.count({ where: { organizationId, archivedAt: null } });
     if (count >= KNOWLEDGE_GRAPH_LIMITS.graphsPerOrganization) {
       throw new KnowledgeGraphLimitError(
         `An organization supports at most ${KNOWLEDGE_GRAPH_LIMITS.graphsPerOrganization} Knowledge Graphs`
       );
+    }
+    const retained = await tx.knowledgeGraph.count({ where: { organizationId } });
+    if (retained >= KNOWLEDGE_GRAPH_LIMITS.retainedGraphsPerOrganization) {
+      throw new KnowledgeGraphLimitError("Knowledge Graph retained history storage limit reached");
     }
     if (
       await tx.knowledgeGraph.findFirst({

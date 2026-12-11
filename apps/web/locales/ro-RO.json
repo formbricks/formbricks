@@ -4237,6 +4237,7 @@
         "error_directory_name_required": "Numele setului de date este obligatoriu.",
         "error_directory_workspace_has_feedback_sources": "Nu poți elimina un spațiu de lucru care încă are surse de feedback în acest director. Șterge mai întâi acele surse de feedback.",
         "error_directory_workspaces_invalid_org": "Unele spații de lucru specificate nu aparțin acestei organizații.",
+        "error_knowledge_graph_mismatch": "Spațiile de lucru care folosesc în comun un set de date de feedback trebuie să utilizeze același graf de cunoștințe. Mai întâi, reasociază întregul grup de spații de lucru conectate.",
         "error_workspace_already_assigned": "Unul sau mai multe spații de lucru sunt deja conectate la un alt set de date activ. Reatribuie-le mai întâi.",
         "feedback_sources_description": "Surse de feedback care trimit înregistrări către acest set de date.",
         "grant_access_confirm": "Acordă acces la spațiul de lucru",

@@ -1,4 +1,4 @@
--- New object types are ignored by previous outbox workers and freshness guards.
+-- New object types require the release-matched outbox worker; older workers can dead-letter them.
 -- They project only the new Knowledge Graph definitions, never existing organization edges.
 BEGIN;
 SET LOCAL lock_timeout = '1s';

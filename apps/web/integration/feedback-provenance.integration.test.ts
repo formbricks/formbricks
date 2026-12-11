@@ -29,14 +29,14 @@ test.skipIf(process.env.TEST_HUB_CONTRACT !== "1")(
     const workspace = await prisma.workspace.create({
       data: { name: "Feedback", organizationId: organization.id },
     });
-    // The current configuration has renamed Blue and removed Other. A response already in flight
-    // must retain collected identity instead of being reinterpreted against these current labels.
+    // Capture against authored choices first; subsequent changes must not reinterpret saved identity.
     const base = {
       required: false,
       headline: { default: "Colors" },
       choices: [
-        { id: "blue", label: { default: "Azure" } },
+        { id: "blue", label: { default: "Blue" } },
         { id: "red", label: { default: "Red" } },
+        { id: "other", label: { default: "Other" } },
       ],
     };
     const elements = [
@@ -57,12 +57,11 @@ test.skipIf(process.env.TEST_HUB_CONTRACT !== "1")(
         })),
       },
     });
-    const survey = await getSurvey(surveyRow.id);
-    if (!survey) throw new Error("Missing contract survey");
+
     const created = await createResponseWithQuotaEvaluation(
       ZResponseInputV2.parse({
         workspaceId: workspace.id,
-        surveyId: survey.id,
+        surveyId: surveyRow.id,
         contactId: null,
         singleUseId: null,
         displayId: null,
@@ -71,6 +70,27 @@ test.skipIf(process.env.TEST_HUB_CONTRACT !== "1")(
         choiceIds: { single: ["other"], multi: ["blue", "other"], rank: [null, "other"] },
       })
     );
+    await prisma.survey.update({
+      where: { id: surveyRow.id },
+      data: {
+        blocks: surveyRow.blocks.map((block) => ({
+          ...block,
+          elements: block.elements.map((element) => ({
+            ...element,
+            choices:
+              "choices" in element
+                ? element.choices
+                    .filter((choice) => choice.id !== "other")
+                    .map((choice) =>
+                      choice.id === "blue" ? { ...choice, label: { default: "Azure" } } : choice
+                    )
+                : undefined,
+          })),
+        })),
+      },
+    });
+    const survey = await getSurvey(surveyRow.id);
+    if (!survey) throw new Error("Missing contract survey");
     const saved = await getResponse(created.id);
     if (!saved) throw new Error("Missing saved response");
     const now = new Date();

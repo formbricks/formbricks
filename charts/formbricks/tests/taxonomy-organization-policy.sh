@@ -13,16 +13,16 @@ render() {
 }
 render --show-only templates/deployment.yaml >"$render_dir/web.yaml"
 render --show-only templates/hub-worker-deployment.yaml >"$render_dir/worker.yaml"
-render --show-only templates/taxonomy-secret.yaml >"$render_dir/secret.yaml"
+render --show-only templates/taxonomy-policy-secret.yaml >"$render_dir/secret.yaml"
 for file in web worker; do
   test "$(grep -c 'name: TAXONOMY_ORGANIZATION_POLICY_TOKEN$' "$render_dir/$file.yaml")" -eq 1
-  grep -A5 'name: TAXONOMY_ORGANIZATION_POLICY_TOKEN$' "$render_dir/$file.yaml" | grep -q 'name: formbricks-taxonomy-secret$'
-  grep -A5 'name: TAXONOMY_ORGANIZATION_POLICY_TOKEN$' "$render_dir/$file.yaml" | grep -q 'key: TAXONOMY_ORGANIZATION_POLICY_TOKEN$'
+  grep -A5 'name: TAXONOMY_ORGANIZATION_POLICY_TOKEN$' "$render_dir/$file.yaml" | grep -q 'name: formbricks-taxonomy-policy$'
+  grep -A5 'name: TAXONOMY_ORGANIZATION_POLICY_TOKEN$' "$render_dir/$file.yaml" | grep -q 'key: "TAXONOMY_ORGANIZATION_POLICY_TOKEN"$'
 done
 grep -A1 'name: TAXONOMY_ORGANIZATION_POLICY_URL$' "$render_dir/worker.yaml" | grep -q 'value: "http://formbricks:3000/api/v1/hub/taxonomy-policy"'
 grep -q 'name: TAXONOMY_SERVICE_URL$' "$render_dir/worker.yaml"
 grep -q 'name: TAXONOMY_SERVICE_TOKEN$' "$render_dir/worker.yaml"
-grep -q '^  TAXONOMY_ORGANIZATION_POLICY_TOKEN: ' "$render_dir/secret.yaml"
+grep -q '^  "TAXONOMY_ORGANIZATION_POLICY_TOKEN": ' "$render_dir/secret.yaml"
 render --set taxonomy.autoConfigureHub=false --show-only templates/hub-worker-deployment.yaml >"$render_dir/manual.yaml"
 ! grep -q 'name: TAXONOMY_ORGANIZATION_POLICY_' "$render_dir/manual.yaml"
 printf 'Organization AI policy chart wiring passed.\n'

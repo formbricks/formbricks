@@ -2,8 +2,12 @@
 
 With `taxonomy.enabled` and `taxonomy.autoConfigureHub`, the chart connects the Hub worker to Formbricks'
 versioned `/api/v1/hub/taxonomy-policy` endpoint. It supplies a separate shared callback token to the web
-app and worker, and retains a generated token across upgrades. Supply a token through `taxonomy.auth.existingSecret`, which must contain
-`TAXONOMY_ORGANIZATION_POLICY_TOKEN` in addition to its existing service/internal tokens.
+app and worker, and retains a generated token in its own managed secret across upgrades. Existing
+`taxonomy.auth.existingSecret` installations need no new key: their service/internal tokens stay separate.
+To supply an operator-managed callback token, set `taxonomy.organizationPolicy.existingSecret` and
+`taxonomy.organizationPolicy.tokenKey` (default `TAXONOMY_ORGANIZATION_POLICY_TOKEN`). Both services
+reference that same secret/key. A live Helm render checks the key when the secret is present; an offline
+`helm template` cannot inspect cluster secrets, so validate externally managed secrets before rollout.
 
 When automatic configuration is off or Hub is external, configure `TAXONOMY_ORGANIZATION_POLICY_TOKEN`
 on both services and `TAXONOMY_ORGANIZATION_POLICY_URL` on Hub. The URL must reach the owning Formbricks

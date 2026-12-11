@@ -1,9 +1,14 @@
-{{/* Dedicated callback credential, retained across chart upgrades like the other Taxonomy tokens. */}}
+{{/* Policy credentials have their own secret: old auth secrets need no new key during upgrade. */}}
+{{- define "formbricks.taxonomyOrganizationPolicySecretName" -}}
+{{- default (printf "%s-taxonomy-policy" (include "formbricks.name" .) | trunc 63 | trimSuffix "-") .Values.taxonomy.organizationPolicy.existingSecret -}}
+{{- end }}
+
 {{- define "formbricks.taxonomyOrganizationPolicyToken" -}}
-{{- $secret := (lookup "v1" "Secret" .Release.Namespace (include "formbricks.taxonomyManagedSecretName" .)) -}}
+{{- $key := .Values.taxonomy.organizationPolicy.tokenKey -}}
+{{- $secret := (lookup "v1" "Secret" .Release.Namespace (include "formbricks.taxonomyOrganizationPolicySecretName" .)) -}}
 {{- $data := dig "data" dict $secret -}}
-{{- if index $data "TAXONOMY_ORGANIZATION_POLICY_TOKEN" -}}
-{{- index $data "TAXONOMY_ORGANIZATION_POLICY_TOKEN" | b64dec -}}
+{{- if index $data $key -}}
+{{- index $data $key | b64dec -}}
 {{- else -}}
 {{- randAlphaNum 48 -}}
 {{- end -}}
@@ -28,8 +33,8 @@
 - name: TAXONOMY_ORGANIZATION_POLICY_TOKEN
   valueFrom:
     secretKeyRef:
-      name: {{ include "formbricks.taxonomyAuthSecretName" $root }}
-      key: TAXONOMY_ORGANIZATION_POLICY_TOKEN
+      name: {{ include "formbricks.taxonomyOrganizationPolicySecretName" $root }}
+      key: {{ required "taxonomy.organizationPolicy.tokenKey must not be empty" $root.Values.taxonomy.organizationPolicy.tokenKey | quote }}
 {{- end }}
 {{- end }}
 

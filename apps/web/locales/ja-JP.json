@@ -4237,6 +4237,7 @@
         "error_directory_name_required": "データセット名は必須です。",
         "error_directory_workspace_has_feedback_sources": "このディレクトリにフィードバックソースがまだ存在するワークスペースは削除できません。先にそれらのフィードバックソースを削除してください。",
         "error_directory_workspaces_invalid_org": "指定されたワークスペースの一部がこの組織に属していません。",
+        "error_knowledge_graph_mismatch": "フィードバックデータセットを共有するワークスペースでは、同じナレッジグラフを使用する必要があります。まず、つながっているワークスペースのグループ全体を再割り当てしてください。",
         "error_workspace_already_assigned": "1つ以上のワークスペースが既に別のアクティブなデータセットにリンクされています。先に再割り当てしてください。",
         "feedback_sources_description": "このデータセットにレコードを送信するフィードバックソース。",
         "grant_access_confirm": "ワークスペースのアクセス権を付与",

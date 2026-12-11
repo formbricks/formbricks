@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
 import { expect, test, vi } from "vitest";
 import { zTopicMutation } from "@formbricks/api-v3-schemas";
+import { prisma } from "@formbricks/database";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { startHubIntegrationReceiver } from "@/integration/hub-receiver";
 import { cleanups, fixture } from "@/integration/topic-fixture";
@@ -166,4 +167,35 @@ test("the public remove route sends a scoped retry-safe DELETE without caller-se
     expected_revision: 7,
     mutation_id: input.mutationId,
   });
+});
+
+test("adding a second workspace removes an existing API key's Topic mutation access", async () => {
+  const f = await managedFixture();
+  const second = await prisma.workspace.create({
+    data: { organizationId: f.organization.id, name: "Shared workspace" },
+  });
+  await prisma.feedbackDirectoryWorkspace.create({
+    data: { workspaceId: second.id, feedbackDirectoryId: f.dataset.id },
+  });
+  await synchronizeAuthzedIntegrationFixture();
+  const hub = await startHubIntegrationReceiver({});
+  cleanups.push(hub.close);
+  const { POST } = await import("../topics/[topicId]/move/route");
+  const topicId = randomUUID();
+  const response = await POST(
+    new NextRequest(`http://localhost:3000/api/v3/taxonomy/topics/${topicId}/move`, {
+      method: "POST",
+      headers: { "x-api-key": f.key.actualKey, "content-type": "application/json" },
+      body: JSON.stringify({
+        workspaceId: f.workspace.id,
+        datasetId: f.dataset.id,
+        parentId: randomUUID(),
+        expectedRevision: 1,
+        mutationId: randomUUID(),
+      }),
+    }),
+    { params: Promise.resolve({ topicId }) }
+  );
+  expect(response.status).toBe(403);
+  expect(hub.calls).toHaveLength(0);
 });

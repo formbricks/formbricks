@@ -1,4 +1,4 @@
--- Previous workers skip this new target type and its freshness accounting.
+-- This new target type requires the release-matched outbox worker; stop older workers before migration.
 BEGIN;
 SET LOCAL lock_timeout = '1s';
 DROP TRIGGER IF EXISTS "authzed_projection_graph_api_key_access" ON "ApiKeyKnowledgeGraphAccess";

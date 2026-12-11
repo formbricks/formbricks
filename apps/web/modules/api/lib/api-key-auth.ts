@@ -105,8 +105,11 @@ export const authenticateApiKeyFromHeaders = async (
   if (options.allowKnowledgeGraphOnlyApiKey) {
     authentication.knowledgeGraphScopes = await getApiKeyKnowledgeGraphScopes(authentication);
   }
+  const hasOrganizationAccess = Object.values(authentication.organizationAccess).some(
+    (access) => access?.read === true || access?.write === true
+  );
   if (
-    !options.allowOrganizationOnlyApiKey &&
+    !(options.allowOrganizationOnlyApiKey && hasOrganizationAccess) &&
     workspacePermissions.length === 0 &&
     !authentication.knowledgeGraphScopes?.length
   ) {

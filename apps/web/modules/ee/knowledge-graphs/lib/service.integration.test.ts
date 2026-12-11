@@ -168,3 +168,43 @@ test("content writes preserve identity and immutable versions, reject stale or i
   expect(await getKnowledgeGraph(other.id, created.id)).toBeNull();
   await expect(updateKnowledgeGraph(other.id, created.id, change)).rejects.toThrow("not found");
 });
+
+test("archived Knowledge Graphs free active capacity while active graphs retain their limit", async () => {
+  const org = await prisma.organization.create({ data: { name: "Graph capacity" } });
+  await prisma.knowledgeGraph.createMany({
+    data: Array.from({ length: 100 }, (_, index) => ({
+      organizationId: org.id,
+      name: `Archived ${index}`,
+      archivedAt: new Date(),
+    })),
+  });
+  await expect(
+    createKnowledgeGraph(org.id, { name: "Replacement", idempotencyKey: randomUUID() })
+  ).resolves.toMatchObject({ name: "Replacement" });
+  await prisma.knowledgeGraph.createMany({
+    data: Array.from({ length: 98 }, (_, index) => ({
+      organizationId: org.id,
+      name: `Active ${index}`,
+    })),
+  });
+  await expect(
+    createKnowledgeGraph(org.id, { name: "Beyond active limit", idempotencyKey: randomUUID() })
+  ).rejects.toThrow("at most 100 Knowledge Graphs");
+});
+
+test("retained graph storage accepts its last slot and rejects the next create independently of active capacity", async () => {
+  const org = await prisma.organization.create({ data: { name: "Retained graph storage" } });
+  await prisma.knowledgeGraph.createMany({
+    data: Array.from({ length: 9998 }, (_, index) => ({
+      organizationId: org.id,
+      name: `Retained ${index}`,
+      archivedAt: new Date(),
+    })),
+  });
+  await expect(
+    createKnowledgeGraph(org.id, { name: "Last retained slot", idempotencyKey: randomUUID() })
+  ).resolves.toMatchObject({ name: "Last retained slot" });
+  await expect(
+    createKnowledgeGraph(org.id, { name: "Beyond retained limit", idempotencyKey: randomUUID() })
+  ).rejects.toThrow("retained history storage limit");
+});

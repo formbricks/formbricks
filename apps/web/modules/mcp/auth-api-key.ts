@@ -24,15 +24,22 @@ import type { TMcpAuthInfo, TMcpAuthenticationResult } from "./auth-types";
  * by the scope being separately grantable, not by omitting it here.
  */
 function getMcpScopes(authentication: TAuthenticationApiKey): string[] {
+  const accessControl = authentication.organizationAccess.accessControl;
   const contactDirectories = authentication.organizationAccess.contactDirectories;
   const canWrite =
     authentication.workspacePermissions.some(
       (permission) => permission.permission === "write" || permission.permission === "manage"
-    ) || contactDirectories?.write === true;
+    ) ||
+    contactDirectories?.write === true ||
+    accessControl?.write === true;
 
   const workspaceScopes = canWrite ? [...MCP_READ_SCOPES, ...MCP_WRITE_SCOPES] : [...MCP_READ_SCOPES];
   const generic =
-    authentication.workspacePermissions.length || contactDirectories?.read || contactDirectories?.write
+    authentication.workspacePermissions.length ||
+    contactDirectories?.read ||
+    contactDirectories?.write ||
+    accessControl?.read ||
+    accessControl?.write
       ? workspaceScopes.filter((scope) => !scope.startsWith("knowledgeGraphs:"))
       : [];
   return [...generic, ...(authentication.knowledgeGraphScopes ?? [])];

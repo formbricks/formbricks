@@ -10,6 +10,7 @@ export const KNOWLEDGE_GRAPH_LIMITS = {
   documentBytes: 262144,
   importFileBytes: 1048576,
   graphsPerOrganization: 100,
+  retainedGraphsPerOrganization: 10_000,
   assignmentGroupMembers: 10000,
   selectionSearchCharacters: 200,
   credentialSelections: 100,

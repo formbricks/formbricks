@@ -1,10 +1,5 @@
 import { type JSX } from "preact";
-import type { Dispatch, StateUpdater } from "preact/hooks";
 import { buildEmbeddedLookup } from "@formbricks/types/embedded-data-resolver";
-import { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
-import { TJsFileUploadParams, type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
-import type { TResponseData, TResponseTtc } from "@formbricks/types/responses";
-import { TUploadFileConfig } from "@formbricks/types/storage";
 import { getPipedOtherText, withPipedOtherOption } from "@formbricks/types/surveys/other-text-piping";
 import { withOptionsShown } from "@formbricks/types/surveys/show-if";
 import { BlockConditional } from "@/components/general/block-conditional";
@@ -32,88 +27,12 @@ import { getCardStartsWithMedia } from "@/lib/card-header";
 import { getLocalizedValue } from "@/lib/i18n";
 import { getI18nLanguage } from "@/lib/i18n-utils";
 import { parseRecallInformation, replaceRecallInfo } from "@/lib/recall";
-import { useResponseProvenance } from "@/lib/response-provenance";
-import { ResponseQueue } from "@/lib/response-queue";
+import { getPageChoiceIds } from "@/lib/response-provenance";
 import { SURVEY_INSTRUCTIONS_ID, hasSurveyInstructions } from "@/lib/survey-page";
 import { cn } from "@/lib/utils";
 import { TResponseErrorCodesEnum } from "@/types/response-error-codes";
-import type { useSurveyDisplaySession } from "./survey-display-session";
-import type { useSurveyInteractionState } from "./survey-interaction-state";
-import type { createSurveyNavigationActions } from "./survey-navigation-actions";
-import type { useSurveyQuestionConfiguration } from "./survey-question-configuration";
-import type { useSurveyRecallValues } from "./survey-recall-values";
-import type { useSurveyResponseActions } from "./survey-response-actions";
-import type { MutableRef } from "./survey-runtime-types";
-import type { useSurveyStartState } from "./survey-start-state";
+import type { TRenderSurveyCardsInputs } from "./survey-card-rendering-types";
 import { getHoverColor } from "./survey-state-helpers";
-
-type TRenderSurveyCardsInputs = Readonly<{
-  readonly isPreviewMode: Exclude<SurveyContainerProps["isPreviewMode"], undefined>;
-  readonly styling: SurveyContainerProps["styling"];
-  readonly isBrandingEnabled: SurveyContainerProps["isBrandingEnabled"];
-  readonly onClose: SurveyContainerProps["onClose"];
-  readonly onOpenExternalURL: SurveyContainerProps["onOpenExternalURL"];
-  readonly isRedirectDisabled: Exclude<SurveyContainerProps["isRedirectDisabled"], undefined>;
-  readonly prefillResponseData: SurveyContainerProps["prefillResponseData"];
-  readonly skipPrefilled: SurveyContainerProps["skipPrefilled"];
-  readonly responseCount: SurveyContainerProps["responseCount"];
-  readonly shouldResetQuestionId: SurveyContainerProps["shouldResetQuestionId"];
-  readonly fullSizeCards: Exclude<SurveyContainerProps["fullSizeCards"], undefined>;
-  readonly continuedResponse: SurveyContainerProps["continuedResponse"];
-  readonly isSpamProtectionEnabled: SurveyContainerProps["isSpamProtectionEnabled"];
-  readonly dir: Exclude<SurveyContainerProps["dir"], undefined>;
-  readonly setDir: SurveyContainerProps["setDir"];
-  readonly placement: SurveyContainerProps["placement"];
-  readonly showCardlessPreviewLogoSlot: Exclude<
-    SurveyContainerProps["showCardlessPreviewLogoSlot"],
-    undefined
-  >;
-  readonly cardLogo: SurveyContainerProps["cardLogo"];
-  readonly hasInteracted: boolean;
-  readonly setHasInteracted: Dispatch<StateUpdater<boolean>>;
-  readonly localSurvey: TJsWorkspaceStateSurvey;
-  readonly currentVariables: ReturnType<typeof useSurveyStartState>["currentVariables"];
-  readonly offlinePersistEnabled: ReturnType<typeof useSurveyStartState>["offlinePersistEnabled"];
-  readonly signatureDrafts: ReturnType<typeof useSurveyDisplaySession>["signatureDrafts"];
-  readonly blockId: ReturnType<typeof useSurveyDisplaySession>["blockId"];
-  readonly setBlockId: ReturnType<typeof useSurveyDisplaySession>["setBlockId"];
-  readonly responseQueue: ResponseQueue | null;
-  readonly questions: ReturnType<typeof useSurveyQuestionConfiguration>["questions"];
-  readonly autoFocusEnabled: boolean;
-  readonly hasUserNavigatedRef: MutableRef<boolean>;
-  readonly errorType: ReturnType<typeof useSurveyInteractionState>["errorType"];
-  readonly showError: ReturnType<typeof useSurveyInteractionState>["showError"];
-  readonly isRetrying: ReturnType<typeof useSurveyInteractionState>["isRetrying"];
-  readonly isResponseSendingFinished: ReturnType<
-    typeof useSurveyInteractionState
-  >["isResponseSendingFinished"];
-  readonly isSurveyFinished: ReturnType<typeof useSurveyInteractionState>["isSurveyFinished"];
-  readonly selectedLanguage: ReturnType<typeof useSurveyInteractionState>["selectedLanguage"];
-  readonly setSelectedLanguage: ReturnType<typeof useSurveyInteractionState>["setSelectedLanguage"];
-  readonly loadingElement: ReturnType<typeof useSurveyInteractionState>["loadingElement"];
-  readonly history: string[];
-  readonly entryBlockId: string | undefined;
-  readonly isNavigatingBackRef: MutableRef<boolean>;
-  readonly responseData: TResponseData;
-  readonly responseProvenance: ReturnType<typeof useResponseProvenance>;
-  readonly ttc: TResponseTtc;
-  readonly setTtc: Dispatch<StateUpdater<TResponseTtc>>;
-  readonly isOnline: boolean;
-  readonly cardArrangement: "casual" | "straight" | "simple" | "cardless";
-  readonly isCardless: boolean;
-  readonly linkSurveyCardMaxWidth: string | undefined;
-  readonly contentRef: MutableRef<HTMLDivElement | null>;
-  readonly showProgressBar: boolean;
-  readonly getShowSurveyCloseButton: (offset: number) => boolean;
-  readonly getShowLanguageSwitch: (offset: number) => boolean | null;
-  readonly onFileUpload: (file: TJsFileUploadParams["file"], params?: TUploadFileConfig) => Promise<string>;
-  readonly onChange: ReturnType<typeof useSurveyResponseActions>["onChange"];
-  readonly reservedValues: ReturnType<typeof useSurveyRecallValues>["reservedValues"];
-  readonly recallValues: ReturnType<typeof useSurveyRecallValues>["recallValues"];
-  readonly onSubmit: ReturnType<typeof createSurveyNavigationActions>["onSubmit"];
-  readonly onBack: ReturnType<typeof createSurveyNavigationActions>["onBack"];
-  readonly retryResponse: ReturnType<typeof createSurveyNavigationActions>["retryResponse"];
-}>;
 
 export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
   const {
@@ -322,7 +241,13 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
               }),
             }}
             value={pageAnswers}
-            choiceIds={responseProvenance.forAnswers(responseData)}
+            choiceIds={getPageChoiceIds(
+              responseData,
+              pageVisibility,
+              localSurvey.blocks,
+              selectedLanguage,
+              responseProvenance.forAnswers(responseData)
+            )}
             onChange={onChange}
             onSubmit={(data, ttc) => onSubmit(block.id, data, ttc)}
             onBack={() => onBack(block.id)}

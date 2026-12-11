@@ -11,7 +11,13 @@ import { forEachRelationshipPage } from "@/lib/authzed/relationship-reads";
 /** Only synthetic fixture data: SpiceDB cannot remove a definition while it still has relationships. */
 export const removeKnowledgeGraphRelationshipsForPreviousSchema = async (): Promise<void> => {
   const client = getAuthzedClient();
-  for (const resourceType of ["knowledge_graph", "knowledge_graph_organization"]) {
+  for (const resourceType of [
+    "knowledge_graph",
+    "knowledge_graph_organization",
+    "brand_kit",
+    "dashboard_page",
+    "mcp_grant",
+  ]) {
     await forEachRelationshipPage(client, { resourceType }, async (relationships) => {
       const ids = [...new Set(relationships.map(({ resource }) => resource.objectId))];
       await deleteRelationshipsInBoundedBatches(

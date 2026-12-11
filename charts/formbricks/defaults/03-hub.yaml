@@ -1,0 +1,517 @@
+hub:
+  # Hub is mandatory in Formbricks 5. Keep this enabled.
+  enabled: true
+  replicas: 1
+
+  image:
+    repository: "ghcr.io/formbricks/hub"
+    # Pinned by digest for immutable, reproducible deployments. When digest is set it takes
+    # precedence over tag, and deployment, init container, and migration job all resolve to the
+    # same immutable image. Update on each Hub release.
+    # Current digest corresponds to ghcr.io/formbricks/hub:0.14.3.
+    digest: "sha256:63b85da9a0eb4346dd9350cd2bc82e9fe00b195756ad9a4bd50195ba874d10bc"
+    # Tag is a fallback for dev/non-prod when digest is cleared; keep aligned with the digest above.
+    tag: "0.14.3"
+    pullPolicy: IfNotPresent
+
+  # Optional override for the secret Hub reads from.
+  # Defaults to the generated app secret (<release>-app-secrets), which contains DATABASE_URL and HUB_API_KEY.
+  # If you set this, the custom secret must provide DATABASE_URL and HUB_API_KEY.
+  # The app secret still needs HUB_API_KEY as well because the web app talks to Hub directly.
+  # When secret.enabled=true, the custom Hub secret must already exist at render time so Helm can copy HUB_API_KEY
+  # into the generated app secret and Envoy credential.
+  existingSecret: ""
+
+  # Provider-neutral pod extensions applied to both Hub API and hub-worker.
+  # Use these for credential files, custom CA bundles, or other provider-specific runtime
+  # requirements without placing secret values in Helm values.
+  extraVolumes: []
+  extraVolumeMounts: []
+
+  # Optional env vars (non-secret). Use existingSecret for secret values such as DATABASE_URL and HUB_API_KEY.
+  # Applied to both the Hub API and hub-worker (the worker merges hub.env), so providers set here also
+  # reach the classify jobs. To enable sentiment/emotion/translation enrichment (Hub >= 0.7.1), set the
+  # provider + model here and supply the API key via existingSecret. Supported providers: openai,
+  # google (AI Studio, needs *_PROVIDER_API_KEY), google-gemini (Vertex, needs
+  # *_GOOGLE_CLOUD_PROJECT/LOCATION + Application Default Credentials instead of an API key).
+  # A provider set without its required credentials crash-loops both Hub pods on startup. See:
+  # https://hub.formbricks.com/reference/environment-variables
+  # env:
+  #   SENTIMENT_PROVIDER: google
+  #   SENTIMENT_MODEL: gemini-2.5-flash
+  #   EMOTIONS_PROVIDER: google
+  #   EMOTIONS_MODEL: gemini-2.5-flash
+  #   TRANSLATION_PROVIDER: google
+  #   TRANSLATION_MODEL: gemini-2.5-flash
+  #   TRANSLATION_DEFAULT_LANGUAGE: en-US
+  env: {}
+
+  # Scheduling constraints shared by the Hub API and its migration Job.
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  topologySpreadConstraints: []
+
+  # Optional autoscaling for the Hub API deployment.
+  autoscaling:
+    enabled: false
+    additionalLabels: {}
+    annotations: {}
+    minReplicas: 1
+    maxReplicas: 3
+    metrics:
+      - type: Resource
+        resource:
+          name: cpu
+          target:
+            type: Utilization
+            averageUtilization: 70
+      - type: Resource
+        resource:
+          name: memory
+          target:
+            type: Utilization
+            averageUtilization: 80
+    behavior: {}
+
+  # Optional PDB for the Hub API deployment. Disabled by default because a single
+  # Hub replica with minAvailable: 1 blocks voluntary node drains.
+  pdb:
+    enabled: false
+    additionalLabels: {}
+    annotations: {}
+    minAvailable: 1
+    # maxUnavailable: 1
+    # unhealthyPodEvictionPolicy: AlwaysAllow
+
+  worker:
+    # Hub async jobs (webhook dispatch, embeddings) run in hub-worker. Keep this
+    # enabled unless another worker deployment processes the same River queues.
+    enabled: true
+    replicas: 1
+
+    # Optional env vars (non-secret) added only to hub-worker.
+    env: {}
+
+    embeddingReadiness:
+      # Enable only with a Hub release containing formbricks/hub#161. The pinned 0.14.3
+      # image supports the command; explicit 0.14.0 through 0.14.2 overrides are rejected.
+      enabled: false
+      path: /run/hub/embedding-ready
+
+    embeddingPreflight:
+      # Null uses the Hub defaults or values supplied through the Hub Secret.
+      timeoutSeconds: null
+      intervalSeconds: null
+      successTTLSeconds: null
+      snoozeSeconds: null
+
+    waitForApi:
+      # Avoid starting workers before the API service is healthy during installs/upgrades.
+      enabled: true
+      # Maximum failed checks before the init container exits. Each health request and the delay
+      # between failed checks are bounded to 5 seconds.
+      maxAttempts: 120
+
+    resources:
+      limits:
+        memory: 512Mi
+      requests:
+        memory: 256Mi
+        cpu: "100m"
+
+    autoscaling:
+      enabled: false
+      additionalLabels: {}
+      annotations: {}
+      minReplicas: 1
+      maxReplicas: 5
+      metrics:
+        - type: Resource
+          resource:
+            name: cpu
+            target:
+              type: Utilization
+              averageUtilization: 70
+        - type: Resource
+          resource:
+            name: memory
+            target:
+              type: Utilization
+              averageUtilization: 80
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: 300
+          policies:
+            - type: Pods
+              value: 1
+              periodSeconds: 120
+        scaleUp:
+          stabilizationWindowSeconds: 60
+          policies:
+            - type: Pods
+              value: 2
+              periodSeconds: 60
+
+    # Disabled by default because the default worker replica count is 1.
+    pdb:
+      enabled: false
+      additionalLabels: {}
+      annotations: {}
+      minAvailable: 1
+      # maxUnavailable: 1
+      # With embeddingReadiness enabled, a provider outage can make every worker NotReady.
+      # Set AlwaysAllow to permit node drains to evict those unhealthy workers.
+      # unhealthyPodEvictionPolicy: AlwaysAllow
+
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+    topologySpreadConstraints: []
+
+  embeddingClient:
+    # External provider configuration, independent of the bundled TEI runtime.
+    # For Vertex ADC outside Google Cloud, use hub.extraVolumes, hub.extraVolumeMounts,
+    # and hub.env.GOOGLE_APPLICATION_CREDENTIALS with an existing Secret.
+    enabled: false
+    provider: ""
+    model: ""
+    responseModel: ""
+    baseUrl: ""
+    apiBaseUrl: ""
+    workerBaseUrl: ""
+    googleCloudProject: ""
+    googleCloudLocation: ""
+    auth:
+      existingSecret: ""
+      secretKey: EMBEDDING_PROVIDER_API_KEY
+    maxConcurrent: "5"
+    maxInputBytes: "12000"
+    jobTimeoutSeconds: "60"
+    batchSize: "1"
+    batchMaxWaitMs: "25"
+    batchMaxInFlight: "1"
+    normalize: "false"
+
+  embeddings:
+    # Optional OpenAI-compatible embeddings integration for Hub.
+    enabled: false
+    # Deploy the bundled TEI workloads. Set false when baseUrl points to an
+    # externally managed runtime. Embedding env wiring remains enabled.
+    deployRuntime: true
+    runtime: tei
+    model: Alibaba-NLP/gte-multilingual-base
+    revision: ""
+    # Defaults to `model` when empty. Used by TEI OpenAI-compatible responses
+    # and as Hub's EMBEDDING_MODEL.
+    servedModelName: ""
+    # Defaults to http://<release>-hub-embeddings:<service.port>/v1 when empty.
+    baseUrl: ""
+    maxConcurrent: "5"
+    normalize: "false"
+    replicas: 1
+
+    # Optional worker-only TEI pool. Hub API keeps using the foreground runtime
+    # above, while hub-worker uses this endpoint and document micro-batching.
+    background:
+      enabled: false
+      baseUrl: ""
+      maxConcurrent: "5"
+      batchSize: "1"
+      batchMaxWaitMs: "25"
+      batchMaxInFlight: "1"
+      httpDisableKeepAlives: "false"
+      replicas: 1
+
+      service:
+        port: 8080
+        annotations: {}
+        additionalLabels: {}
+
+      persistence:
+        enabled: true
+        storageClass: ""
+        accessModes:
+          - ReadWriteOnce
+        size: 10Gi
+        mountPath: /data
+
+      resources:
+        requests:
+          cpu: "8"
+          memory: 8Gi
+        limits:
+          memory: 8Gi
+
+      autoscaling:
+        enabled: false
+        additionalLabels: {}
+        annotations: {}
+        minReplicas: 1
+        maxReplicas: 6
+        metrics:
+          - type: Resource
+            resource:
+              name: cpu
+              target:
+                type: Utilization
+                averageUtilization: 70
+        behavior:
+          scaleDown:
+            stabilizationWindowSeconds: 900
+            policies:
+              - type: Pods
+                value: 1
+                periodSeconds: 300
+          scaleUp:
+            stabilizationWindowSeconds: 0
+            policies:
+              - type: Pods
+                value: 2
+                periodSeconds: 60
+
+    image:
+      repository: "ghcr.io/huggingface/text-embeddings-inference"
+      tag: "cpu-1.10"
+      pullPolicy: IfNotPresent
+
+    command: []
+    # When empty, the chart renders TEI args from model, servedModelName, port,
+    # revision, and persistence.mountPath. Set this to fully override args.
+    args: []
+    # Keeps the default GTE CPU runtime within the default memory budget.
+    extraArgs:
+      - --dtype
+      - float16
+    # TEI 1.9 and earlier include parsed arguments in INFO startup logs (1.10 redacts --api-key). Keep the secure
+    # default below so API_KEY is not copied into container logs. Override only
+    # when the selected runtime is known to redact credentials.
+    env:
+      RUST_LOG: warn
+
+    port: 8080
+    prometheusPort: 9000
+
+    service:
+      type: ClusterIP
+      port: 8080
+      annotations: {}
+      additionalLabels: {}
+
+    auth:
+      # TEI can enforce bearer-token auth with API_KEY. Hub always receives the
+      # same key as EMBEDDING_PROVIDER_API_KEY because the OpenAI-compatible Hub
+      # provider requires an API key.
+      enabled: true
+      existingSecret: ""
+      secretKey: EMBEDDING_PROVIDER_API_KEY
+      apiKey: ""
+
+    huggingFace:
+      # Required only for private/gated models unless the model is pre-cached.
+      existingSecret: ""
+      tokenKey: HF_TOKEN
+      token: ""
+
+    persistence:
+      enabled: true
+      existingClaim: ""
+      storageClass: ""
+      accessModes:
+        - ReadWriteOnce
+      size: 10Gi
+      mountPath: /data
+
+    resources:
+      requests:
+        cpu: "4"
+        memory: 8Gi
+      limits:
+        memory: 8Gi
+
+    autoscaling:
+      enabled: false
+      additionalLabels: {}
+      annotations: {}
+      minReplicas: 1
+      maxReplicas: 2
+      metrics:
+        - type: Resource
+          resource:
+            name: cpu
+            target:
+              type: Utilization
+              averageUtilization: 70
+        - type: Resource
+          resource:
+            name: memory
+            target:
+              type: Utilization
+              averageUtilization: 80
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: 600
+          policies:
+            - type: Pods
+              value: 1
+              periodSeconds: 300
+        scaleUp:
+          stabilizationWindowSeconds: 120
+          policies:
+            - type: Pods
+              value: 1
+              periodSeconds: 120
+
+    # Disabled by default because the default embeddings replica count is 1.
+    pdb:
+      enabled: false
+      additionalLabels: {}
+      annotations: {}
+      minAvailable: 1
+      # maxUnavailable: 1
+      # unhealthyPodEvictionPolicy: AlwaysAllow
+
+    probes:
+      startupProbe:
+        failureThreshold: 60
+        periodSeconds: 10
+        tcpSocket:
+          port: http
+      readinessProbe:
+        failureThreshold: 6
+        periodSeconds: 10
+        timeoutSeconds: 5
+        tcpSocket:
+          port: http
+      livenessProbe:
+        failureThreshold: 6
+        periodSeconds: 20
+        timeoutSeconds: 5
+        tcpSocket:
+          port: http
+
+    podAnnotations: {}
+    podLabels: {}
+    podSecurityContext: {}
+    # Keep empty by default because upstream model-serving images may define
+    # their own user and need write access to the model cache path.
+    securityContext: {}
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+    topologySpreadConstraints: []
+
+  # Opt-in, deliberately named embedding backfill Job. A new runId is required
+  # for each preview or enqueue run so upgrades never execute it implicitly.
+  embeddingBackfill:
+    enabled: false
+    runId: ""
+    taxonomy: false
+    tenantId: ""
+    countOnly: true
+    maxRecords: 0
+    backoffLimit: 1
+    activeDeadlineSeconds: 900
+    resources:
+      requests:
+        cpu: "50m"
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+
+  # Upgrade migration job runs goose + river before Helm upgrades Hub resources.
+  # Fresh installs run the same migrations through the Hub deployment init container.
+  migration:
+    ttlSecondsAfterFinished: 300
+    backoffLimit: 3
+    activeDeadlineSeconds: 900
+    waitForFormbricksMigration:
+      enabled: true
+      maxAttempts: 180
+      # Consecutive missing Job reads before falling back to persisted Prisma/DataMigration markers.
+      missingJobMaxAttempts: 12
+      intervalSeconds: 5
+
+  resources:
+    limits:
+      memory: 512Mi
+    requests:
+      memory: 256Mi
+      cpu: "100m"
+
+##########################################################
+# PostgreSQL Configuration
+##########################################################
+postgresql:
+  enabled: true # Enable/disable PostgreSQL
+  externalDatabaseUrl: ""
+  # Argo CD waits for bundled PostgreSQL before running migration hooks in wave -1.
+  commonAnnotations:
+    argocd.argoproj.io/sync-wave: "-2"
+  global:
+    security:
+      allowInsecureImages: true
+  fullnameOverride: "formbricks-postgresql"
+  image:
+    repository: pgvector/pgvector
+    tag: pg17
+  auth:
+    # The bundled pgvector/pgvector image is the official PostgreSQL image: it
+    # makes `username` its superuser and ignores the Bitnami-only
+    # POSTGRES_POSTGRES_PASSWORD this enables, so no `postgres` role exists. It
+    # stays true for servers a Bitnami image initialised, where the AuthZed
+    # bootstrap falls back to `postgres` with the admin password.
+    enablePostgresUser: true
+    username: formbricks
+    database: formbricks
+    existingSecret: "formbricks-app-secrets"
+    secretKeys:
+      adminPasswordKey: "POSTGRES_ADMIN_PASSWORD"
+      userPasswordKey: "POSTGRES_USER_PASSWORD"
+  primary:
+    networkPolicy:
+      enabled: false
+    persistence:
+      enabled: true
+      size: 10Gi
+    # The upstream nano preset leaves too little memory headroom when the
+    # bundled database also serves SpiceDB. Helm cannot condition dependency
+    # values on authzed.enabled, so retain the live-validated safe baseline.
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        cpu: "1"
+        memory: 1Gi
+    podSecurityContext:
+      enabled: true
+      fsGroup: 1001
+      runAsUser: 1001
+    containerSecurityContext:
+      enabled: true
+      runAsUser: 1001
+      readOnlyRootFilesystem: false
+
+# Online upgrades remain opt-in until the release acceptance matrix is complete.
+upgrade:
+  mode: maintenance
+  online:
+    # Argo renders Helm charts as installs; select its explicit existing-installation path.
+    controller: helm
+    existingInstallation: false
+    sourceVersion: "6.0.2"
+    sessionAffinity: false
+    # Abort without source termination if active BullMQ jobs exceed this deadline.
+    jobDrainTimeoutSeconds: 180
+    timeoutSeconds: 900
+    # Exact immutable images for every app writer/worker. The web Deployment is added automatically.
+    workloads: []
+    # Paired Hub/Cube and datastores must already run these compatible immutable images.
+    dependencies: []
+    ingress:
+      selector: ""
+      adminPort: 19000
+      # Exact Kubernetes proxy resource names, e.g. envoy-abc-xyz:19000. No wildcard proxy access.
+      proxyResourceNames: []
+      cluster: ""
