@@ -63,7 +63,7 @@ describe("addWorkspacesToDirectory: directoryless public segments (ENG-7561)", (
 
     expect(tx.survey.findMany).toHaveBeenCalledWith({
       where: {
-        id: { in: ["survey-x", "survey-x"] },
+        id: { in: ["survey-x"] },
         workspace: { organization: { contactDirectories: { some: { id: DIRECTORY } } } },
       },
       select: { id: true },

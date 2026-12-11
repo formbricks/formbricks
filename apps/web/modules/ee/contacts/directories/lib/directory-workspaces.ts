@@ -135,7 +135,7 @@ const adoptDirectorylessRows = async (
     // in) is that survey's private-segment key; the segment joins renamed.
     const surveysNamed = await tx.survey.findMany({
       where: {
-        id: { in: orphanSegments.map(({ title }) => title) },
+        id: { in: [...new Set(orphanSegments.map(({ title }) => title))] },
         ...surveysSharingTitles(directoryId, null),
       },
       select: { id: true },
