@@ -143,10 +143,10 @@ export const useFocusTrap = <TElement extends HTMLElement>({
   }, [onEscapeKeyDown]);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) return undefined;
 
     const container = containerRef.current;
-    if (!container) return;
+    if (!container) return undefined;
 
     const focusScope = focusScopeRef.current;
     const previouslyFocusedElement = document.activeElement as HTMLElement | null;

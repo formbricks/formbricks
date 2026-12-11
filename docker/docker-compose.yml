@@ -159,9 +159,9 @@ x-environment: &environment
     # How long a workflow HTTP request step waits for an answer per try, in milliseconds (1000 to 120000)
     # WORKFLOW_HTTP_REQUEST_TIMEOUT_MS: 30000
 
-    # Deprecated, temporary: live app surveys the SDK's environment endpoint sends per workspace, newest
-    # first (1 to 150). Surveys a creative opens are sent on top of it. Removed in the minor release where
-    # SDKs fetch surveys on demand
+    # Live app surveys the SDK's environment endpoint sends per workspace, newest first (1 to 150).
+    # Surveys a creative opens are sent on top of it. Only older SDKs read that endpoint: SDK Core reads
+    # up to 250 from the Targeting list and ignores this
     # SDK_SURVEY_LIMIT: 30
 
     # Set the below if you want to ship JS & CSS files from a complete URL instead of the current domain
@@ -399,7 +399,7 @@ services:
   # host firewalls like ufw). Same treatment as the postgres service above.
   redis:
     restart: always
-    image: valkey/valkey@sha256:169567d6288e5f08aa141847c0c3e0864a32e727682ca6f052a20567c7103ef8
+    image: valkey/valkey@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91
     command: valkey-server --appendonly yes --maxmemory-policy noeviction
     volumes:
       - redis:/data

@@ -1,6 +1,7 @@
 import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
+import { SDK_PAYLOAD_CACHE_CONTROL } from "@/app/api/v1/client/[workspaceId]/environment/lib/cached-state";
 import { getWorkspaceState } from "@/app/api/v1/client/[workspaceId]/environment/lib/environmentState";
 import { forOldSdk, readSdkClient } from "@/app/api/v1/client/[workspaceId]/environment/lib/sdk-client";
 import { responses } from "@/app/lib/api/response";
@@ -89,12 +90,7 @@ export const GET = withV1ApiWrapper({
             serverTime: new Date(now),
           },
           true,
-          // Cache headers aligned with Redis cache TTL (1 minute)
-          // max-age=60: 1min browser cache
-          // s-maxage=60: 1min Cloudflare CDN cache
-          // stale-while-revalidate=60: 1min stale serving during revalidation
-          // stale-if-error=60: 1min stale serving on origin errors
-          "public, s-maxage=60, max-age=60, stale-while-revalidate=60, stale-if-error=60"
+          SDK_PAYLOAD_CACHE_CONTROL
         ),
       };
     } catch (err) {

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { toBrandKitEmail } from "../email-style";
 import type { TBrandKit } from "../types";
 import { getBrandKitUpdateInput, mergeKitImages, settleDraft } from "./editor-save";
 
@@ -14,8 +15,10 @@ const baseline: TBrandKit = {
   isOrganizationDefault: false,
   defaultForWorkspaces: [],
   surveyCount: 3,
+  workflowCount: 0,
   customCss: null,
   logoPlacement: "topLeft",
+  email: toBrandKitEmail(null),
   updatedAt: "2026-11-01T10:00:00.000Z",
 };
 
@@ -26,6 +29,7 @@ const unchangedDrafts = {
   logoPlacement: baseline.logoPlacement,
   images: { faviconUrl: null, linkPreviewImageUrl: "https://cdn.example.com/card.png" },
   availability: { type: "all" as const },
+  email: baseline.email,
 };
 
 describe("getBrandKitUpdateInput", () => {
@@ -67,6 +71,47 @@ describe("getBrandKitUpdateInput", () => {
     expect(getBrandKitUpdateInput(baseline, { ...unchangedDrafts, name: " AEG " })).not.toHaveProperty(
       "name"
     );
+  });
+});
+
+describe("getBrandKitUpdateInput: the email style", () => {
+  const savedEmail = {
+    ...toBrandKitEmail(null),
+    brand: "#7c3aed",
+    logo: { type: "none" as const },
+    footer: "<p>Acme</p>",
+  };
+  const withEmail = { ...baseline, email: savedEmail };
+
+  test("sends no email style while the draft equals the saved one", () => {
+    expect(
+      getBrandKitUpdateInput(withEmail, { ...unchangedDrafts, email: { ...savedEmail } })
+    ).not.toHaveProperty("email");
+  });
+
+  test("sends only the email fields that changed, a field handed back to the survey style as null", () => {
+    expect(
+      getBrandKitUpdateInput(withEmail, {
+        ...unchangedDrafts,
+        email: { ...savedEmail, brand: null, cardText: "#111111", logo: { type: "survey" } },
+      }).email
+    ).toEqual({ brand: null, cardText: "#111111", logo: { type: "survey" } });
+  });
+
+  test("sends a changed footer and an own logo", () => {
+    expect(
+      getBrandKitUpdateInput(withEmail, {
+        ...unchangedDrafts,
+        email: {
+          ...savedEmail,
+          footer: "<p>Acme Inc.</p>",
+          logo: { type: "custom", url: "/storage/clkit/public/logo.png" },
+        },
+      }).email
+    ).toEqual({
+      footer: "<p>Acme Inc.</p>",
+      logo: { type: "custom", url: "/storage/clkit/public/logo.png" },
+    });
   });
 });
 

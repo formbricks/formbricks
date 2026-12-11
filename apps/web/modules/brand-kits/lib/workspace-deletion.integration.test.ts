@@ -131,6 +131,24 @@ describe("deleting a workspace", () => {
    * showing a file the deletion removed. A third transaction holds a row one of them needs, so the
    * interleaving is forced rather than left to timing.
    */
+  test("keeps a file a surviving kit shows as its email logo, as the upgrade gives it the organization's", async () => {
+    const germany = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
+    const austria = await createWorkspace(organizationId, { name: "Austria" }, { workspaceLimit: null });
+    const emailLogo = `/storage/${germany.id}/public/email--fid--4.png`;
+    await prisma.brandKit.update({
+      where: { id: austria.defaultBrandKitId! },
+      data: { email: { logo: { type: "custom", url: emailLogo }, footer: `<p>${emailLogo}x</p>` } },
+    });
+
+    await deleteWorkspace(germany.id);
+
+    expect(deleteWorkspaceFilesBestEffort).toHaveBeenCalledWith(
+      expect.objectContaining({ id: germany.id }),
+      new Set([`${germany.id}/public/email--fid--4.png`])
+    );
+    expect(await isBrandKitImageFile(germany.id, "email--fid--4.png")).toBe(true);
+  });
+
   describe("while a kit save names one of its files", () => {
     const waitingForLocks = async (): Promise<number> => {
       const [{ waiting }] = await prisma.$queryRaw<{ waiting: number }[]>`

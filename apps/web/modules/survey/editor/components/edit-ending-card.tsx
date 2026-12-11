@@ -26,8 +26,8 @@ import {
 } from "@/modules/survey/editor/lib/utils";
 import { START_LOGIC_USE_INDEX } from "@/modules/survey/lib/field-use";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
+import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
 import { OptionsSwitch } from "@/modules/ui/components/options-switch";
-import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 interface EditEndingCardProps {
   readonly localSurvey: TSurvey;
@@ -299,7 +299,7 @@ export const EditEndingCard = ({
           </div>
         </Collapsible.CollapsibleTrigger>
         <Collapsible.CollapsibleContent className={`flex flex-col px-4 ${open && "mt-3 pb-6"}`}>
-          <TooltipRenderer
+          <InfoTooltipRenderer
             shouldRender={endingCard.type === "endScreen" && isRedirectToUrlDisabled}
             tooltipContent={t("workspace.surveys.edit.external_urls_paywall_tooltip")}
             triggerClass="w-full">
@@ -319,7 +319,7 @@ export const EditEndingCard = ({
                 }
               }}
             />
-          </TooltipRenderer>
+          </InfoTooltipRenderer>
           {endingCard.type === "endScreen" && (
             <EndScreenForm
               localSurvey={localSurvey}

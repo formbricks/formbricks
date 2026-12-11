@@ -7,17 +7,22 @@ import {
   ContactDirectoryNameRequiredError,
   ContactDirectoryNameTakenError,
   ContactDirectoryNotFoundError,
+  ContactDirectoryPauseUnwritableSurveysError,
+  ContactDirectoryWorkspaceHasTargetedSurveysError,
   ContactDirectoryWorkspacesInOtherDirectoryError,
   ContactDirectoryWorkspacesNotFoundError,
 } from "./directory-errors";
 import {
   createContactDirectory,
   getContactDirectory,
-  getContactDirectoryTargetedSurveys,
   getSharedContactDirectoryName,
   listContactDirectories,
   updateContactDirectory,
 } from "./directory-service";
+import {
+  getContactDirectoryTargetedSurveys,
+  unlinkWorkspaceFromContactDirectory,
+} from "./directory-workspace-links";
 
 vi.mock("server-only", () => ({}));
 
@@ -42,6 +47,8 @@ const db = vi.hoisted(() => ({
 vi.mock("@formbricks/database", () => ({ prisma: db }));
 
 const ORG = "clorg000000000000000000000";
+const CREATED_AT = new Date("2026-11-01T09:00:00.000Z");
+const UPDATED_AT = new Date("2026-11-02T10:30:00.000Z");
 const OTHER_ORG = "clorg999999999999999999999";
 
 type TWorkspaceRow = { id: string; name: string; organizationId: string; contactDirectoryId: string | null };
@@ -53,8 +60,19 @@ type TDirectoryRow = {
   isArchived: boolean;
   contacts?: number;
 };
-/** `targeted`: whether the survey matches the targeted-survey filter (the real filter runs in Postgres). */
-type TSurveyRow = { id: string; name: string; workspaceId: string; targeted: boolean; status: string };
+/**
+ * `targeted`: whether the survey matches the targeted-survey filter (the real filter runs in Postgres).
+ * The visibility versions default to a settled row; a pair that differs is one the graph does not hold yet.
+ */
+type TSurveyRow = {
+  id: string;
+  name: string;
+  workspaceId: string;
+  targeted: boolean;
+  status: string;
+  visibilityVersion?: number;
+  visibilityProjectedVersion?: number;
+};
 
 let workspaces: TWorkspaceRow[];
 let directories: TDirectoryRow[];
@@ -88,16 +106,53 @@ const setup = ({
   db.$queryRaw.mockImplementation(async (...args: unknown[]) => {
     const { text, values } = statement(args);
     if (text.includes('FROM "Survey"')) {
-      // The confirm step's capped list: the last value is the per-workspace limit.
-      const workspaceIds = values.slice(0, -1);
-      const limit = Number(values.at(-1));
-      return workspaceIds.flatMap((workspaceId) => {
+      // The confirm step's capped list: the readable workspaces first (an administrator's predicate adds
+      // no value), then the directory's workspaces, and last the per-workspace limit.
+      const [readable, ...rest] = values as [string[], ...unknown[]];
+      const workspaceIds = rest.slice(0, -1) as string[];
+      const limit = Number(rest.at(-1));
+      type TRow = {
+        id: string | null;
+        name: string | null;
+        workspaceId: string;
+        status: string;
+        visible: boolean;
+        totalCount: number;
+        hiddenCount: number;
+      };
+      return workspaceIds.flatMap((workspaceId): TRow[] => {
         const ofWorkspace = surveys
           .filter((s) => s.targeted && s.workspaceId === workspaceId)
           .sort((x, y) => x.name.localeCompare(y.name) || x.id.localeCompare(y.id));
-        return ofWorkspace
-          .slice(0, limit)
-          .map(({ id, name, status }) => ({ id, name, workspaceId, status, totalCount: ofWorkspace.length }));
+        const visible = readable.includes(workspaceId);
+        const counts = {
+          totalCount: ofWorkspace.length,
+          hiddenCount: visible ? 0 : ofWorkspace.length,
+        };
+        const versions = ({
+          visibilityVersion = 1,
+          visibilityProjectedVersion = visibilityVersion,
+        }: TSurveyRow) => ({ visibilityVersion, visibilityProjectedVersion });
+        if (!visible) {
+          return ofWorkspace.slice(0, 1).map((row) => ({
+            id: null,
+            name: null,
+            workspaceId,
+            status: row.status,
+            visible,
+            ...versions(row),
+            ...counts,
+          }));
+        }
+        return ofWorkspace.slice(0, limit).map((row) => ({
+          id: row.id,
+          name: row.name,
+          workspaceId,
+          status: row.status,
+          visible,
+          ...versions(row),
+          ...counts,
+        }));
       });
     }
     const [organizationId, ...ids] = values;
@@ -111,16 +166,19 @@ const setup = ({
       log.push(`lock directory ${ids.join(",")}`);
       return directories
         .filter((d) => d.organizationId === organizationId && ids.includes(d.id))
-        .map(({ id, name, isArchived }) => ({ id, name, isArchived }));
+        .map(({ id, name, isArchived }) => ({ id, name, isArchived, updatedAt: UPDATED_AT }));
     }
     throw new Error(`Unexpected SQL: ${text}`);
   });
 
-  const publicDirectory = ({ id, name, matchingKey, isArchived }: TDirectoryRow) => ({
+  const publicDirectory = ({ id, organizationId, name, matchingKey, isArchived }: TDirectoryRow) => ({
     id,
+    organizationId,
     name,
     matchingKey,
     isArchived,
+    createdAt: CREATED_AT,
+    updatedAt: UPDATED_AT,
   });
   db.contactDirectory.findMany.mockImplementation(async ({ where }: { where: { organizationId: string } }) =>
     directories.filter((d) => d.organizationId === where.organizationId).map(publicDirectory)
@@ -252,6 +310,7 @@ describe("listContactDirectories", () => {
     expect(list.directories).toEqual([
       {
         id: "d1",
+        organizationId: ORG,
         name: "Northwind EU",
         matchingKey: "email",
         isArchived: false,
@@ -260,14 +319,19 @@ describe("listContactDirectories", () => {
           { id: "w2", name: "Workspace w2" },
         ],
         contactCount: 18402,
+        createdAt: "2026-11-01T09:00:00.000Z",
+        updatedAt: "2026-11-02T10:30:00.000Z",
       },
       {
         id: "d2",
+        organizationId: ORG,
         name: "Directory d2",
         matchingKey: "userId",
         isArchived: true,
         workspaces: [],
         contactCount: 3,
+        createdAt: "2026-11-01T09:00:00.000Z",
+        updatedAt: "2026-11-02T10:30:00.000Z",
       },
     ]);
     expect(list.workspaces).toContainEqual({ id: "w3", name: "Workspace w3", directoryId: null });
@@ -286,6 +350,18 @@ describe("getContactDirectory", () => {
   });
 });
 
+/** An organization administrator, who sees every survey, reading `readableWorkspaceIds`. */
+const viewerOf =
+  (
+    readableWorkspaceIds: string[],
+    readableSurveyIds: ((ids: ReadonlyArray<string>) => Promise<ReadonlySet<string>>) | null = null
+  ) =>
+  async () => ({
+    actor: { enforced: true, isOrganizationAdmin: true, kind: "user" as const, userId: "u1" },
+    readableWorkspaceIds,
+    readableSurveyIds,
+  });
+
 describe("getContactDirectoryTargetedSurveys", () => {
   test("lists each workspace of the directory with its targeted surveys, scheduled ones named so", async () => {
     setup({
@@ -299,7 +375,7 @@ describe("getContactDirectoryTargetedSurveys", () => {
       ],
     });
 
-    await expect(getContactDirectoryTargetedSurveys(ORG, "d1")).resolves.toEqual({
+    await expect(getContactDirectoryTargetedSurveys(ORG, "d1", viewerOf(["w1", "w2"]))).resolves.toEqual({
       workspaces: [
         {
           workspaceId: "w1",
@@ -308,8 +384,70 @@ describe("getContactDirectoryTargetedSurveys", () => {
             { id: "s2", name: "Survey s2", status: "scheduled" },
           ],
           totalCount: 2,
+          hiddenCount: 0,
         },
-        { workspaceId: "w2", surveys: [], totalCount: 0 },
+        { workspaceId: "w2", surveys: [], totalCount: 0, hiddenCount: 0 },
+      ],
+    });
+  });
+
+  test("names no survey of a workspace the viewer can't read, and counts them", async () => {
+    setup({
+      ws: [ws("w1", "d1")],
+      dirs: [dir("d1")],
+      srv: [survey("s1", "w1"), survey("s2", "w1")],
+    });
+
+    await expect(getContactDirectoryTargetedSurveys(ORG, "d1", viewerOf([]))).resolves.toEqual({
+      workspaces: [{ workspaceId: "w1", surveys: [], totalCount: 2, hiddenCount: 2 }],
+    });
+  });
+
+  test("counts a settled survey the graph denies as hidden, and names it not", async () => {
+    setup({
+      ws: [ws("w1", "d1")],
+      dirs: [dir("d1")],
+      srv: [survey("s1", "w1"), survey("s2", "w1")],
+    });
+
+    // The SQL predicate admits both; the graph confirms only s2 (a projection bug behind the first).
+    const readableSurveyIds = async (ids: ReadonlyArray<string>) => new Set(ids.filter((id) => id === "s2"));
+
+    await expect(
+      getContactDirectoryTargetedSurveys(ORG, "d1", viewerOf(["w1"], readableSurveyIds))
+    ).resolves.toEqual({
+      workspaces: [
+        {
+          workspaceId: "w1",
+          surveys: [{ id: "s2", name: "Survey s2", status: "inProgress" }],
+          totalCount: 2,
+          hiddenCount: 1,
+        },
+      ],
+    });
+  });
+
+  test("does not wait on the graph for a survey whose visibility change is still being projected", async () => {
+    setup({
+      ws: [ws("w1", "d1")],
+      dirs: [dir("d1")],
+      // A stored change the graph has not acknowledged: decided from PostgreSQL facts, as the list does.
+      srv: [{ ...survey("s1", "w1"), visibilityVersion: 2, visibilityProjectedVersion: 1 }],
+    });
+    const readableSurveyIds = async (): Promise<ReadonlySet<string>> => {
+      throw new Error("the graph must not be asked about a row still being projected");
+    };
+
+    await expect(
+      getContactDirectoryTargetedSurveys(ORG, "d1", viewerOf(["w1"], readableSurveyIds))
+    ).resolves.toEqual({
+      workspaces: [
+        {
+          workspaceId: "w1",
+          surveys: [{ id: "s1", name: "Survey s1", status: "inProgress" }],
+          totalCount: 1,
+          hiddenCount: 0,
+        },
       ],
     });
   });
@@ -320,7 +458,7 @@ describe("getContactDirectoryTargetedSurveys", () => {
     );
     setup({ ws: [ws("w1", "d1")], dirs: [dir("d1")], srv: many });
 
-    const targeted = await getContactDirectoryTargetedSurveys(ORG, "d1");
+    const targeted = await getContactDirectoryTargetedSurveys(ORG, "d1", viewerOf(["w1"]));
 
     expect(targeted?.workspaces[0].surveys).toHaveLength(CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT);
     expect(targeted?.workspaces[0].totalCount).toBe(CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT + 3);
@@ -329,7 +467,101 @@ describe("getContactDirectoryTargetedSurveys", () => {
   test("answers nothing for another organization's directory", async () => {
     setup({ ws: [], dirs: [dir("dx", { organizationId: OTHER_ORG })] });
 
-    await expect(getContactDirectoryTargetedSurveys(ORG, "dx")).resolves.toBeNull();
+    await expect(getContactDirectoryTargetedSurveys(ORG, "dx", viewerOf([]))).resolves.toBeNull();
+  });
+});
+
+describe("unlinkWorkspaceFromContactDirectory without a choice for targeted surveys", () => {
+  const unlink = async (workspaceId: string, readableWorkspaceIds: string[]) =>
+    unlinkWorkspaceFromContactDirectory({
+      organizationId: ORG,
+      directoryId: "d1",
+      workspaceId,
+      viewer: await viewerOf(readableWorkspaceIds)(),
+    });
+  const surveyStatements = () =>
+    db.$queryRaw.mock.calls.filter((args) => statement(args).text.includes('FROM "Survey"'));
+
+  test("refuses, naming at most the limit and counting them all, from the preview's one statement", async () => {
+    const many = Array.from({ length: CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT + 2 }, (_, index) =>
+      survey(`s${String(index).padStart(3, "0")}`, "w2")
+    );
+    setup({ ws: [ws("w1", "d1"), ws("w2", "d1")], dirs: [dir("d1")], srv: many });
+
+    const refusal = await unlink("w2", ["w2"]).catch((error: unknown) => error);
+
+    expect(refusal).toBeInstanceOf(ContactDirectoryWorkspaceHasTargetedSurveysError);
+    const {
+      workspaceId,
+      surveys: named,
+      totalCount,
+      hiddenCount,
+    } = refusal as ContactDirectoryWorkspaceHasTargetedSurveysError;
+    expect(workspaceId).toBe("w2");
+    expect(named).toHaveLength(CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT);
+    expect(named[0]).toEqual({ id: "s000", name: "Survey s000", status: "inProgress" });
+    expect({ totalCount, hiddenCount }).toEqual({
+      totalCount: CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT + 2,
+      hiddenCount: 0,
+    });
+    // Counts and names share one snapshot: one statement, no separate count.
+    expect(surveyStatements()).toHaveLength(1);
+    expect(directoryOf("w2")).toBe("d1");
+  });
+
+  test("names none of the surveys the viewer can't read, and counts them as hidden", async () => {
+    setup({
+      ws: [ws("w1", "d1"), ws("w2", "d1")],
+      dirs: [dir("d1")],
+      srv: [survey("s1", "w2"), { ...survey("s2", "w2"), status: "paused" }],
+    });
+
+    const refusal = await unlink("w2", []).catch((error: unknown) => error);
+
+    expect(refusal).toBeInstanceOf(ContactDirectoryWorkspaceHasTargetedSurveysError);
+    expect(refusal).toMatchObject({ surveys: [], totalCount: 2, hiddenCount: 2 });
+    expect(directoryOf("w2")).toBe("d1");
+  });
+
+  test("unlinks a workspace no survey targets the directory from", async () => {
+    setup({
+      ws: [ws("w1", "d1"), ws("w2", "d1")],
+      dirs: [dir("d1")],
+      srv: [survey("s1", "w1"), survey("s2", "w2", false)],
+    });
+
+    await unlink("w2", ["w2"]);
+
+    expect(directoryOf("w2")).toBeNull();
+  });
+});
+
+describe("unlinkWorkspaceFromContactDirectory with targetedSurveys=pause", () => {
+  const unlink = async (workspaceId: string, readableWorkspaceIds: string[]) =>
+    unlinkWorkspaceFromContactDirectory({
+      organizationId: ORG,
+      directoryId: "d1",
+      workspaceId,
+      targetedSurveys: "pause",
+      viewer: await viewerOf(readableWorkspaceIds)(),
+    });
+
+  test("refuses while a survey it would pause is one the viewer can't write, and writes nothing", async () => {
+    setup({ ws: [ws("w1", "d1"), ws("w2", "d1")], dirs: [dir("d1")], srv: [survey("s1", "w2")] });
+
+    await expect(unlink("w2", [])).rejects.toBeInstanceOf(ContactDirectoryPauseUnwritableSurveysError);
+
+    expect(db.survey.updateManyAndReturn).not.toHaveBeenCalled();
+    expect(directoryOf("w2")).toBe("d1");
+  });
+
+  test("pauses the targeted surveys when the viewer can write each of them", async () => {
+    setup({ ws: [ws("w1", "d1"), ws("w2", "d1")], dirs: [dir("d1")], srv: [survey("s1", "w2")] });
+
+    const saved = await unlink("w2", ["w2"]);
+
+    expect(saved.next.pausedSurveyIds).toEqual(["s1"]);
+    expect(directoryOf("w2")).toBeNull();
   });
 });
 
@@ -402,6 +634,29 @@ describe("updateContactDirectory", () => {
     expect(result).toEqual({
       previous: { name: "Directory d1", workspaceIds: ["w1"], isArchived: false },
       next: { name: "Nw", workspaceIds: ["w1"], isArchived: false, pausedSurveyIds: [] },
+    });
+  });
+
+  test("moves updatedAt past the stored millisecond even when the clock has not", async () => {
+    setup({ ws: [ws("w1", "d1")], dirs: [dir("d1")] });
+    // The app clock reads the same millisecond the locked row already carries.
+    vi.useFakeTimers();
+    vi.setSystemTime(UPDATED_AT);
+
+    try {
+      await updateContactDirectory({ organizationId: ORG, directoryId: "d1", name: "Nw" });
+    } finally {
+      vi.useRealTimers();
+    }
+
+    // A second PATCH with the old expectedUpdatedAt must still see a new version and answer 409.
+    expect(db.contactDirectory.update).toHaveBeenCalledWith({
+      where: { id: "d1" },
+      data: {
+        name: "Nw",
+        isArchived: false,
+        updatedAt: new Date(UPDATED_AT.getTime() + 1),
+      },
     });
   });
 

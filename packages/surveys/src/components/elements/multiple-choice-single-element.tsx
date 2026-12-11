@@ -39,13 +39,17 @@ export function MultipleChoiceSingleElement({
   const { t } = useTranslation();
   useTtc(element.id, ttc, setTtc, startTime, setStartTime, isCurrent);
 
+  // Reshuffle only when the options themselves change, not their labels: piped "Other" text (ENG-7427)
+  // swaps the "other" id for the piped option's id as the respondent types.
+  const choiceIdsKey = JSON.stringify(element.choices.map((choice) => choice.id));
+
   const shuffledChoicesIds = useMemo(() => {
     if (element.shuffleOption) {
       return getShuffledChoicesIds(element.choices, element.shuffleOption);
     }
     return element.choices.map((choice) => choice.id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only want to run this effect when element.choices changes
-  }, [element.shuffleOption, element.choices.length, element.choices[element.choices.length - 1].id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reshuffle only when the option ids change
+  }, [element.shuffleOption, choiceIdsKey]);
 
   const elementChoices = useMemo(() => {
     if (!element.choices.length) {

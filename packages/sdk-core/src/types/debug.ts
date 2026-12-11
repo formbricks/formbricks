@@ -25,7 +25,12 @@ export type TDebugSurveyOutcome =
   | "conditionsPassed"
   | "notSampled"
   | "anotherSurveyOpen"
+  /** The survey passed, but fetching it in full failed (ENG-7905), so nothing opened. */
+  | "fetchFailed"
   | "shown";
+
+/** Why a survey fetch failed: the HTTP status, or what happened instead of one. */
+export type TDebugFetchError = number | "timeout" | "network" | "invalidResponse";
 
 export interface TDebugSurveyEvent {
   type: "survey";
@@ -37,6 +42,8 @@ export interface TDebugSurveyEvent {
   stage: "trigger" | "beforeShow";
   outcome: TDebugSurveyOutcome;
   exclusion?: TDebugSurveyExclusion;
+  /** With `fetchFailed`. */
+  fetchError?: TDebugFetchError;
   /** The survey's conditions, so the panel can describe each result rather than show bare ids. */
   showConditions?: TShowConditions;
   conditions?: TShowConditionsEvaluation;

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { z } from "zod";
 import { ZCreateWorkflowInput } from "@formbricks/workflows";
 import { ZMcpCreateWorkflowInput, ZMcpPatchWorkflowInput } from "./workflow-schemas";
 
@@ -105,5 +106,18 @@ describe("patch_workflow accepts the workflow get_workflow returns (ENG-3080)", 
     });
 
     expect(JSON.stringify(result.issues)).toContain(String.raw`Unrecognized key: \"versionCount\"`);
+  });
+});
+
+describe("the Send email body an agent writes (ENG-7920)", () => {
+  test.each([
+    ["create_workflow", ZMcpCreateWorkflowInput],
+    ["patch_workflow", ZMcpPatchWorkflowInput],
+  ])("%s tells it how to write a button", (_tool, schema) => {
+    const advertised = JSON.stringify(z.toJSONSchema(schema, { io: "input" }));
+
+    expect(advertised).toContain(
+      String.raw`<a data-button href=\"https://example.com\">Start the survey</a>`
+    );
   });
 });

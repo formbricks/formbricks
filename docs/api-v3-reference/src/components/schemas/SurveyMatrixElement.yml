@@ -23,4 +23,6 @@ allOf:
         $ref: ./SurveyShuffleOption.yml
       validation:
         $ref: ./SurveyValidation.yml
+      rowsShownIf:
+        $ref: ./SurveyMatrixRowsShownIf.yml
 unevaluatedProperties: false

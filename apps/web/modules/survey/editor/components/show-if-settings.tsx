@@ -28,9 +28,8 @@ import { toPlainText } from "@/modules/survey/editor/lib/reference-chips";
 import { SHOW_IF_ANCHOR_PROPS } from "@/modules/survey/editor/lib/show-if-anchor";
 import type { TShowIfTarget } from "@/modules/survey/editor/lib/show-if-editing";
 import { FieldError } from "@/modules/ui/components/field-error";
-import { InfoTooltip } from "@/modules/ui/components/info-tooltip";
+import { InfoTooltip, InfoTooltipRenderer, TruncationTooltip } from "@/modules/ui/components/info-tooltip";
 import { Label } from "@/modules/ui/components/label";
-import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 /**
  * Show-if on the Questions tab (ENG-6949): "Show block if…" on a block's Settings tab, "Show question
@@ -68,22 +67,28 @@ const ShowIfSettingsSection = ({ title, help, info, errors = [], children }: Sec
 
 /** "Add condition", disabled, with why nothing can be added yet. */
 const UnavailableAddCondition = ({ reason, label }: { readonly reason: string; readonly label: string }) => (
-  <TooltipRenderer tooltipContent={reason} className="max-w-xs text-xs">
+  <InfoTooltipRenderer tooltipContent={reason}>
     {/* A disabled button gets no pointer events: the span keeps the tooltip working. */}
     <span className="inline-flex cursor-not-allowed">
       <AddConditionButton disabled aria-label={label} />
     </span>
-  </TooltipRenderer>
+  </InfoTooltipRenderer>
 );
 
 const ReadOnlyCell = ({ children }: { readonly children: ReactNode }) => {
   const { t } = useTranslation();
   return (
-    <TooltipRenderer tooltipContent={t("workspace.surveys.edit.show_if_read_only_hint")} className="text-xs">
+    <InfoTooltipRenderer tooltipContent={t("workspace.surveys.edit.show_if_read_only_hint")}>
       <span className={SHOW_IF_CELL_CLASS.readOnly}>{children}</span>
-    </TooltipRenderer>
+    </InfoTooltipRenderer>
   );
 };
+
+/**
+ * How wide a show-if summary grows on a card: a long condition stops here, is cut short, and reads in
+ * full in the tooltip on hover rather than running to the card's edge.
+ */
+const SHOW_IF_SUMMARY_CAP = "flex max-w-96 min-w-0";
 
 interface ShowIfFieldProps {
   readonly localSurvey: TSurvey;
@@ -114,32 +119,36 @@ const ShowIfField = ({
   }
   if (section.state === "set" && !section.editable) {
     return (
-      <ReadOnlyCell>
-        <EyeIcon aria-hidden="true" />
-        <span className="flex min-w-0 items-center gap-1">
-          {/* References as chips (ENG-6969 T3), as on the Flow tab. */}
-          <FlowTextParts
-            centered
-            parts={describeConditionGroupParts(section.conditions, localSurvey, t, {
-              locale: i18n.resolvedLanguage ?? i18n.language ?? "en-US",
-            })}
-            elementIcons={elementIcons}
-          />
-        </span>
-      </ReadOnlyCell>
+      <div className={SHOW_IF_SUMMARY_CAP}>
+        <ReadOnlyCell>
+          <EyeIcon aria-hidden="true" />
+          <span className="flex min-w-0 items-center gap-1">
+            {/* References as chips (ENG-6969 T3), as on the Flow tab. */}
+            <FlowTextParts
+              centered
+              parts={describeConditionGroupParts(section.conditions, localSurvey, t, {
+                locale: i18n.resolvedLanguage ?? i18n.language ?? "en-US",
+              })}
+              elementIcons={elementIcons}
+            />
+          </span>
+        </ReadOnlyCell>
+      </div>
     );
   }
   return (
-    <ShowIfPopover
-      localSurvey={localSurvey}
-      setLocalSurvey={setLocalSurvey}
-      target={target}
-      isOpen={isOpen}
-      onOpenChange={setIsOpen}
-      summaryOnly
-      hideHeading
-      newTrigger={<AddConditionButton aria-label={addLabel} />}
-    />
+    <div className={SHOW_IF_SUMMARY_CAP}>
+      <ShowIfPopover
+        localSurvey={localSurvey}
+        setLocalSurvey={setLocalSurvey}
+        target={target}
+        isOpen={isOpen}
+        onOpenChange={setIsOpen}
+        summaryOnly
+        hideHeading
+        newTrigger={<AddConditionButton aria-label={addLabel} />}
+      />
+    </div>
   );
 };
 
@@ -323,21 +332,17 @@ export const ShowIfBadge = ({ localSurvey, target, onOpen }: ShowIfBadgeProps) =
     <>
       <EyeIcon className="size-3 shrink-0" aria-hidden="true" />
       <span className="sr-only">{label}</span>
-      <span className="flex min-w-0 items-center gap-1">
+      {/* A long condition is cut short at the chip's cap and reads in full on hover, like the Flow tab's chip. */}
+      <TruncationTooltip content={toPlainText(parts)} className="flex min-w-0 items-center gap-1">
         <FlowTextParts parts={parts} elementIcons={elementIcons} centered />
-      </span>
+      </TruncationTooltip>
     </>
   );
   const chipClassName =
-    "inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600";
-  const title = `${label} ${toPlainText(parts)}`;
+    "inline-flex max-w-96 min-w-0 items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600";
 
   if (!onOpen) {
-    return (
-      <span className={chipClassName} title={title}>
-        {content}
-      </span>
-    );
+    return <span className={chipClassName}>{content}</span>;
   }
 
   return (
@@ -348,7 +353,6 @@ export const ShowIfBadge = ({ localSurvey, target, onOpen }: ShowIfBadgeProps) =
         chipClassName,
         "cursor-pointer hover:border-slate-300 hover:bg-slate-200 focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-hidden"
       )}
-      title={title}
       onClick={(event) => {
         // The chip sits inside the card's header, which opens and closes the card: this click is not for it.
         event.stopPropagation();

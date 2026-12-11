@@ -81,7 +81,6 @@ const categoryRulesOff = {
     "typescript/no-unsafe-type-assertion": "off", // 7,059
     "vitest/require-mock-type-parameters": "off", // 6,910
     "vitest/no-conditional-expect": "off", // 1,051
-    "typescript/consistent-return": "off", // 218
     "eslint/no-shadow": "off", // 200
     "vitest/require-to-throw-message": "off", // 98
     // Mostly tests that assert through a helper the rule does not see (86).
@@ -106,9 +105,6 @@ const categoryRulesOff = {
     // The library/react/next tiers run these; the counts are packages/surveys' (react-hooks tier).
     "typescript/unbound-method": "off", // 14
     "typescript/no-base-to-string": "off", // 12
-    "typescript/no-unsafe-enum-comparison": "off", // 11
-    // Swapping a role for its element changes the rendered survey markup (6; apps/web runs it at "warn").
-    "jsx-a11y/prefer-tag-over-role": "off",
     // Changing a memo's dependencies changes when it recomputes (3).
     "react/memo-dependencies": "off",
   },

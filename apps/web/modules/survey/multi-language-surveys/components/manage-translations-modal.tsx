@@ -35,7 +35,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
+import { InfoTooltipContent } from "@/modules/ui/components/info-tooltip";
+import { Tooltip, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
 import { getTranslationPathOption, isTranslationPathLocked } from "../lib/published-translation-lock";
 import { type TranslatableString } from "../lib/types";
 import {
@@ -321,12 +322,12 @@ export const ManageTranslationsModal = ({
                     </div>
                   </TooltipTrigger>
                   {!isAIAvailable && !isTranslating && (
-                    <TooltipContent>{getAIUnavailableMessage(aiUnavailableReason, t)}</TooltipContent>
+                    <InfoTooltipContent>{getAIUnavailableMessage(aiUnavailableReason, t)}</InfoTooltipContent>
                   )}
                   {isAIAvailable && emptyFields.length === 0 && !isTranslating && (
-                    <TooltipContent>
+                    <InfoTooltipContent>
                       {t("workspace.surveys.edit.ai_translation_all_fields_populated")}
-                    </TooltipContent>
+                    </InfoTooltipContent>
                   )}
                 </Tooltip>
               </TooltipProvider>

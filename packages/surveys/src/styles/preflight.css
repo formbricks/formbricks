@@ -277,3 +277,17 @@
 #fbjs [hidden] {
   display: none;
 }
+
+/* The modal survey card is a <dialog open> (survey-container.tsx). Undo the user-agent dialog box,
+   which centres it with insets and an auto margin and gives it padding and system text colours, so the
+   card's own classes place and paint it exactly as before. */
+#fbjs dialog {
+  inset: auto;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  color: inherit;
+}
