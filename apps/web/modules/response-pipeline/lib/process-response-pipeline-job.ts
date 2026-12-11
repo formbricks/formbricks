@@ -918,15 +918,40 @@ const runResponseCreatedSideEffects = async ({
   }
 };
 
+type TPipelineJobInputs = {
+  organization: TPipelineOrganization | null;
+  survey: TPipelineSurvey | null;
+  webhooks: TPipelineWebhook[];
+};
+
+/**
+ * Loads what the job needs. Webhook delivery is a `responseUpdated` job's only side effect, and one
+ * fires on almost every partial save, so that event reads the webhooks first and returns `null` when
+ * none listens, before the survey and organization reads (ENG-7958).
+ */
+const loadPipelineJobInputs = async (data: TResponsePipelineJobData): Promise<TPipelineJobInputs | null> => {
+  const loadWebhooks = () => getWebhooksForPipeline(data.workspaceId, data.event, data.surveyId);
+  const webhooksFirst = data.event === "responseUpdated" ? await loadWebhooks() : undefined;
+  if (webhooksFirst?.length === 0) return null;
+
+  const [organization, survey, webhooks] = await Promise.all([
+    getOrganizationForPipeline(data.workspaceId),
+    getSurveyForPipeline(data.surveyId),
+    webhooksFirst ?? loadWebhooks(),
+  ]);
+  return { organization, survey, webhooks };
+};
+
 export const processResponsePipelineJob: JobHandler<TResponsePipelineJobData> = async (data, context) => {
   const logContext = getPipelineLogContext(data, context);
 
   try {
-    const [organization, survey, webhooks] = await Promise.all([
-      getOrganizationForPipeline(data.workspaceId),
-      getSurveyForPipeline(data.surveyId),
-      getWebhooksForPipeline(data.workspaceId, data.event, data.surveyId),
-    ]);
+    const inputs = await loadPipelineJobInputs(data);
+    if (!inputs) {
+      logger.debug(logContext, "Response pipeline skipped responseUpdated job: no webhook listens");
+      return;
+    }
+    const { organization, survey, webhooks } = inputs;
 
     if (!survey) {
       throw new UnrecoverableError(`Survey ${data.surveyId} not found`);
