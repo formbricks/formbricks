@@ -41,6 +41,7 @@
         "development/technical-handbook/database-model",
         "development/technical-handbook/email-sending",
         "development/technical-handbook/license-check",
+        "development/technical-handbook/security-assurance",
         "development/technical-handbook/tenant-separation"
       ]
     },

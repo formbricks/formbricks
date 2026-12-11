@@ -101,7 +101,7 @@ const originOf = (sheet: XLSX.WorkSheet): { row: number; column: number } => {
  * hold nothing are allowed, as Excel leaves formatted empty ones there. `null` for a
  * sheet with no text. Costs one pass over the cells read, which the XML limits bound.
  */
-const textExtentOf = (sheet: XLSX.WorkSheet): { row: number; column: number } | null => {
+const textExtentOf = (sheet: XLSX.WorkSheet, maxRows: number): { row: number; column: number } | null => {
   let lastRow = -1;
   let lastColumn = -1;
   // Dense mode: rows and cells by their absolute indices, holes where the file has none. Only the
@@ -117,12 +117,8 @@ const textExtentOf = (sheet: XLSX.WorkSheet): { row: number; column: number } | 
       const cell = row[columnIndex];
       // An error cell (`#N/A`) reads as empty, as `sheet_to_json` reads it.
       if (!cell || cell.t === "e" || XLSX.utils.format_cell(cell).trim() === "") return;
-      if (rowIndex >= SURVEY_IMPORT_SHEET_MAX_ROWS) {
-        throw documentLimitExceeded(
-          "rows",
-          "file",
-          `The sheet must not have more than ${SURVEY_IMPORT_SHEET_MAX_ROWS} rows`
-        );
+      if (rowIndex >= maxRows) {
+        throw documentLimitExceeded("rows", "file", `The sheet must not have more than ${maxRows} rows`);
       }
       if (columnIndex >= SURVEY_IMPORT_SHEET_MAX_COLUMNS) {
         throw documentLimitExceeded(
@@ -143,8 +139,12 @@ const textExtentOf = (sheet: XLSX.WorkSheet): { row: number; column: number } | 
  * each cell shows (its formatted value), held to the column and cell-size limits. Empty cells are empty
  * strings.
  */
-const readRows = (sheet: XLSX.WorkSheet, origin: { row: number; column: number }): string[][] => {
-  const extent = textExtentOf(sheet);
+const readRows = (
+  sheet: XLSX.WorkSheet,
+  origin: { row: number; column: number },
+  maxRows: number
+): string[][] => {
+  const extent = textExtentOf(sheet, maxRows);
   if (!extent || extent.row < origin.row || extent.column < origin.column) return [];
   const rows = XLSX.utils.sheet_to_json<string[]>(sheet, {
     header: 1,
@@ -172,11 +172,12 @@ const readRows = (sheet: XLSX.WorkSheet, origin: { row: number; column: number }
  * last cell with text, held to the sheet limits. Throws the same refusals as the document reader.
  */
 export const readSheetText = (
-  sheet: XLSX.WorkSheet
+  sheet: XLSX.WorkSheet,
+  { maxRows = SURVEY_IMPORT_SHEET_MAX_ROWS }: { maxRows?: number } = {}
 ): { origin: { row: number; column: number }; rows: string[][] } => {
   const origin = originOf(sheet);
   try {
-    return { origin, rows: readRows(sheet, origin) };
+    return { origin, rows: readRows(sheet, origin, maxRows) };
   } catch (error) {
     if (error instanceof SurveyImportInputError || error instanceof SurveyImportFileTooLargeError)
       throw error;

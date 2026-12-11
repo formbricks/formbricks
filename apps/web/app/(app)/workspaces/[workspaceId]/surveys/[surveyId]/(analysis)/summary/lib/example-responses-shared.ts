@@ -131,7 +131,7 @@ export const matrixLabels = (element: Extract<TSurveyElement, { type: TSurveyEle
 });
 
 export const hashString = (value: string): number =>
-  [...value].reduce((acc, char) => (acc * 31 + (char.codePointAt(0) ?? 0)) % 997, 0);
+  Array.from(value).reduce((acc, char) => (acc * 31 + (char.codePointAt(0) ?? 0)) % 997, 0);
 
 export const SUPPORTED_ELEMENT_TYPES = new Set<TSurveyElementTypeEnum>([
   TSurveyElementTypeEnum.OpenText,

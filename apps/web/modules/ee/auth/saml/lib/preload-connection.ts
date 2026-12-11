@@ -64,7 +64,8 @@ export const preloadConnection = async (connectionController: IConnectionAPICont
       newConnection = await connectionController.createSAMLConnection(connection);
     } catch (error) {
       throw new Error(
-        `Metadata is not valid\n${error instanceof Error ? error.message : "Unknown error occurred"}`
+        `Metadata is not valid\n${error instanceof Error ? error.message : "Unknown error occurred"}`,
+        { cause: error }
       );
     }
     if (newConnection && existingConnection && newConnection.clientID !== existingConnection.clientID) {

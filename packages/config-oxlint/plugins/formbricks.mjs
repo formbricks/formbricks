@@ -1190,7 +1190,7 @@ const isRequestRead = (node) => {
 
 // `value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")`: a global character class holding every
 // metacharacter, each match prefixed with a backslash, so the result matches only itself.
-const REGEXP_METACHARACTERS = [...String.raw`\^$.*+?()[]{}|`];
+const REGEXP_METACHARACTERS = Array.from(String.raw`\^$.*+?()[]{}|`);
 const ESCAPE_CLASS = /[\dA-Za-z]/;
 // The literal characters a character class body matches, or null when it holds a range (`a-z`), an
 // escape class (`\d`) or an unescaped `]` (which closes the class: `[a]|[^b]` is two classes).

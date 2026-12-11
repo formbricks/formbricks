@@ -18,7 +18,7 @@ const hashClientIp = (ip: string): string => {
   } catch (error) {
     const errorMessage = "Failed to hash IP";
     logger.error({ error }, errorMessage);
-    throw new Error(errorMessage);
+    throw new Error(errorMessage, { cause: error });
   }
 };
 

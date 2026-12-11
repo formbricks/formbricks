@@ -150,6 +150,7 @@
       "pages": [
         "self-hosting/operate/components",
         "self-hosting/setup/deployment-check",
+        "self-hosting/advanced/verify-release-signatures",
         "self-hosting/setup/cluster-setup",
         "self-hosting/setup/monitoring",
         "self-hosting/configuration/job-runner",

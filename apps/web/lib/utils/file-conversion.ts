@@ -22,7 +22,7 @@ export const convertToCsv = async (fields: string[], jsonData: Record<string, st
     csv = await parser.parse(jsonData).promise();
   } catch (err) {
     logger.error(err, "Failed to convert to CSV");
-    throw new Error("Failed to convert to CSV");
+    throw new Error("Failed to convert to CSV", { cause: err });
   }
 
   return csv;

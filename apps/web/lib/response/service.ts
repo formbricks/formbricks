@@ -4,6 +4,7 @@ export { responseSelection, getResponseContact, mapResponsePrismaToResponse } fr
 
 export {
   getResponsesByContactId,
+  getResponseCountByContactId,
   getResponseBySingleUseId,
   getResponse,
   getResponseWithQuotas,

@@ -1041,11 +1041,27 @@ describe("Translation Scanner", () => {
       await withTempLocales(
         { "en-US.json": JSON.stringify({ a: "A" }), "de-DE.json": "{ not json" },
         async (localesDir) => {
-          await expect(loadAllLocaleTranslations(localesDir, "en-US", "Test")).rejects.toThrow(
-            "Failed to parse"
+          const error: unknown = await loadAllLocaleTranslations(localesDir, "en-US", "Test").catch(
+            (caught: unknown) => caught
           );
+
+          expect(error).toBeInstanceOf(Error);
+          expect((error as Error).message).toContain("Failed to parse");
+          expect((error as Error).cause).toBeInstanceOf(SyntaxError);
         }
       );
+    });
+
+    test("keeps the cause when the locales directory cannot be read", async () => {
+      const missingDir = path.join(__dirname, "does-not-exist-locales");
+
+      const error: unknown = await loadAllLocaleTranslations(missingDir, "en-US", "Test").catch(
+        (caught: unknown) => caught
+      );
+
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).message).toContain("Failed to read locales directory");
+      expect((error as Error).cause).toHaveProperty("code", "ENOENT");
     });
 
     test("throws when the default locale is missing", async () => {

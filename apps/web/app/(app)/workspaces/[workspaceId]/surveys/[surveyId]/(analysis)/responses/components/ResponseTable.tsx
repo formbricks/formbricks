@@ -190,7 +190,9 @@ export const ResponseTable = ({
       await deleteResponseRequest(responseId, { decrementQuotas: params?.decrementQuotas ?? false });
     } catch (error) {
       // The bulk delete toasts the error's message, so it carries the server's reason or a fallback.
-      throw new Error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
+      throw new Error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")), {
+        cause: error,
+      });
     }
   };
 

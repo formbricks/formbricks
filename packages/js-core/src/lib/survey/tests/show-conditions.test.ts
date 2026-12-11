@@ -56,8 +56,11 @@ const survey = (showConditions: TShowConditionGroup | null) =>
 
 describe("passesShowConditions", () => {
   beforeEach(() => {
-    vi.stubGlobal("window", { ...window, location: { href: "https://www.medicare.gov/plans/compare" } });
-    vi.stubGlobal("document", { ...document, referrer: "" });
+    vi.stubGlobal(
+      "window",
+      Object.assign({}, window, { location: { href: "https://www.medicare.gov/plans/compare" } })
+    );
+    vi.stubGlobal("document", Object.assign({}, document, { referrer: "" }));
     vi.mocked(getVisitSnapshot).mockReturnValue(visit);
     vi.mocked(isDebugEnabled).mockReturnValue(false);
   });
