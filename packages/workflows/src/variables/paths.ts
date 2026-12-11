@@ -200,4 +200,5 @@ export const resolveWorkflowVariable = (
       return value === undefined || value === null ? MISSING : { found: true, value };
     }
   }
+  throw new Error(`Unhandled variable source: ${String(parsed.source satisfies never)}`);
 };

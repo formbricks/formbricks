@@ -659,3 +659,12 @@ describe("mergeIngestFlags", () => {
     expect(merged).toEqual([{ key: "plan", reason: "coercion_failed" }]);
   });
 });
+
+describe("normalizeIngestedValue with a data type the schema doesn't know", () => {
+  test("stores the value verbatim and flags it, as a failed coercion", () => {
+    expect(normalizeIngestedValue("gold", "colour" as TEmbeddedDataType)).toEqual({
+      value: "gold",
+      flag: "coercion_failed",
+    });
+  });
+});
