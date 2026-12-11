@@ -21,7 +21,7 @@ test.describe("Feedback datasets", () => {
     if (!organizationId) throw new Error("Organization not seeded for the test user");
 
     await user.login();
-    await page.goto(`/organizations/${organizationId}/settings/feedback-directories`, {
+    await page.goto(`/organizations/${organizationId}/settings/feedback-datasets`, {
       waitUntil: "domcontentloaded",
     });
     await requireLicensedFeature(

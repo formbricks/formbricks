@@ -22,7 +22,9 @@ describe("getSettingsDestination", () => {
     [[], "/organizations/org-1/settings/general"],
     [["teams"], "/organizations/org-1/settings/teams"],
     [["api-keys"], "/organizations/org-1/settings/api-keys"],
-    [["feedback-directories"], "/organizations/org-1/settings/feedback-directories"],
+    [["feedback-datasets"], "/organizations/org-1/settings/feedback-datasets"],
+    // Renamed page: the old slug opens it under its new name.
+    [["feedback-directories"], "/organizations/org-1/settings/feedback-datasets"],
     [["contact-directories"], "/organizations/org-1/settings/contact-directories"],
     [["brand-kits"], "/organizations/org-1/settings/brand-kits"],
     [["billing"], "/organizations/org-1/settings/billing"],

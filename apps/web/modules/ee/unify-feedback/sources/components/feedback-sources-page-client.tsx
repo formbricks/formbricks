@@ -374,7 +374,7 @@ export function FeedbackSourcesSection({
           <AlertDescription>{feedbackDirectoryAccessText}</AlertDescription>
           {!isReadOnly && workspace?.organizationId && (
             <AlertButton asChild>
-              <Link href={`/organizations/${workspace.organizationId}/settings/feedback-directories`}>
+              <Link href={`/organizations/${workspace.organizationId}/settings/feedback-datasets`}>
                 {t("workspace.unify.manage_directories")}
               </Link>
             </AlertButton>
