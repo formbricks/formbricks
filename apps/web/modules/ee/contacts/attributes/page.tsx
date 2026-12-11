@@ -3,7 +3,7 @@ import { getTranslate } from "@/lingodotdev/server";
 import { ContactsPageLayout } from "@/modules/ee/contacts/components/contacts-page-layout";
 import { getSharedContactDirectoryName } from "@/modules/ee/contacts/directories/lib/directory-service";
 import { getWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
-import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
+import { getFeatureAccess } from "@/modules/entitlements/lib/feature-access";
 import { getWorkspaceAuth } from "@/modules/workspaces/lib/utils";
 import { AttributesTable } from "./components/attributes-table";
 import { CreateAttributeModal } from "./components/create-attribute-modal";
@@ -20,7 +20,10 @@ export const AttributesPage = async ({
     params.workspaceId
   );
 
-  const isContactsEnabled = await getIsContactsEnabled(organization.id);
+  // Hidden is answered by the (contacts) layout (ADR 0105). Upsell: the layout shows the Contacts upsell card.
+  const contactsAccess = await getFeatureAccess(organization.id, "contacts");
+  const isContactsEnabled = contactsAccess === "on";
+
   const contactDirectory = await getWorkspaceContactDirectory(workspace.id);
   const hasContactDirectory = Boolean(contactDirectory);
   const sharedDirectoryName = hasContactDirectory ? await getSharedContactDirectoryName(workspace.id) : null;

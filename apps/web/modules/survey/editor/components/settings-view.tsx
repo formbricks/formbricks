@@ -16,8 +16,8 @@ import { HowToSendCard } from "@/modules/survey/editor/components/how-to-send-ca
 import { RecontactOptionsCard } from "@/modules/survey/editor/components/recontact-options-card";
 import { ResponseOptionsCard } from "@/modules/survey/editor/components/response-options-card";
 import { SurveyPlacementCard } from "@/modules/survey/editor/components/survey-placement-card";
-import { TargetingLockedCard } from "@/modules/survey/editor/components/targeting-locked-card";
 import { TargetingNoDirectoryCard } from "@/modules/survey/editor/components/targeting-no-directory-card";
+import { TargetingUpsellCard } from "@/modules/survey/editor/components/targeting-upsell-card";
 import { WhenToSendCard } from "@/modules/survey/editor/components/when-to-send-card";
 import { type TSurveySchedulingConfig } from "@/modules/survey/scheduling/lib/config";
 import type { TSharedSegmentEdit } from "../lib/shared-segment-edit";
@@ -41,13 +41,11 @@ interface SettingsViewProps {
   otherDirectorySegmentId?: string | null;
   isSpamProtectionAllowed: boolean;
   workspacePermission: TTeamPermission | null;
-  isFormbricksCloud: boolean;
   isQuotasAllowed: boolean;
   quotas: TSurveyQuota[];
   surveySchedulingConfig: TSurveySchedulingConfig;
   locale: TUserLocale;
   appSetupCompleted: boolean;
-  enterpriseLicenseRequestFormUrl: string;
   /** A save or publish was blocked because the survey has no trigger (ENG-2581). */
   hasTriggerError?: boolean;
   /** Null when the organisation isn't entitled to data retention. */
@@ -74,12 +72,10 @@ export const SettingsView = ({
   isSpamProtectionAllowed,
   isQuotasAllowed,
   workspacePermission,
-  isFormbricksCloud,
   quotas,
   surveySchedulingConfig,
   locale,
   appSetupCompleted,
-  enterpriseLicenseRequestFormUrl,
   hasTriggerError = false,
   dataRetention = null,
   linkedCreatives,
@@ -123,12 +119,7 @@ export const SettingsView = ({
               </div>
             </div>
           )}
-          {!isUserTargetingAllowed && (
-            <TargetingLockedCard
-              isFormbricksCloud={isFormbricksCloud}
-              enterpriseLicenseRequestFormUrl={enterpriseLicenseRequestFormUrl}
-            />
-          )}
+          {!isUserTargetingAllowed && <TargetingUpsellCard />}
         </div>
       ) : null}
 
@@ -142,14 +133,10 @@ export const SettingsView = ({
         hasError={hasTriggerError}
         openedByCreatives={linkedCreatives}
       />
-      <QuotasCard
-        localSurvey={localSurvey}
-        isQuotasAllowed={isQuotasAllowed}
-        isFormbricksCloud={isFormbricksCloud}
-        quotas={quotas}
-        hasResponses={responseCount > 0}
-        enterpriseLicenseRequestFormUrl={enterpriseLicenseRequestFormUrl}
-      />
+      {/* Quotas are never for sale online: On shows the card, otherwise there is none. */}
+      {isQuotasAllowed && (
+        <QuotasCard localSurvey={localSurvey} quotas={quotas} hasResponses={responseCount > 0} />
+      )}
 
       <ResponseOptionsCard
         localSurvey={localSurvey}

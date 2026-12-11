@@ -1,9 +1,11 @@
 import { expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { requireLicensedFeature } from "./utils/helper";
 
 // Organization settings › Directories (ENG-7497, ADR 0063): an owner makes one directory for two workspaces
-// that have none, and removes one again through the confirm step. Which workspaces the picker greys out is
+// that have none, and removes one again through the confirm step. Contacts is On here (CI's license); its
+// Upsell journey runs on Cloud Free in billing.spec.ts. Which workspaces the picker greys out is
 // covered by `display.test.ts`.
 test.describe("Contact directories settings", () => {
   test("creates a directory for two workspaces, then removes one of them", async ({ page, users }) => {
@@ -31,6 +33,8 @@ test.describe("Contact directories settings", () => {
 
     // The list loads on the client after hydration; Create directory stays disabled until it has.
     const createButton = page.getByRole("button", { name: "Create directory" });
+    // Contacts is On with CI's license: the page shows directories, not the Contacts upsell.
+    await requireLicensedFeature(page, createButton, "Contacts");
     await expect(createButton).toBeEnabled({ timeout: 30_000 });
 
     const table = page.getByRole("table", { name: "Contact directories" });
@@ -80,5 +84,10 @@ test.describe("Contact directories settings", () => {
     await expect(page.getByText(`${directoryName} directory`)).toBeHidden();
     await page.goto(`/workspaces/${workspaceC.id}/contacts`, { waitUntil: "domcontentloaded" });
     await expect(page.getByText("No contact directory linked")).toBeVisible();
+
+    // Alpha keeps its directory, so its Contacts page offers the upload and no upsell.
+    await page.goto(`/workspaces/${workspaceA.id}/contacts`, { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("button", { name: /Upload CSV/ })).toBeEnabled();
+    await expect(page.getByText("Pro", { exact: true })).toHaveCount(0);
   });
 });

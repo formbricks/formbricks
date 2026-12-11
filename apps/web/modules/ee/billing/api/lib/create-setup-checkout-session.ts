@@ -21,7 +21,7 @@ export const getCardOnlyPaymentMethodParams = (apiVersion: string): TCardOnlyPay
     : { payment_method_types: ["card"] };
 
 type TSetupCheckoutUpgradeIntent = {
-  targetPlan: "pro" | "scale";
+  targetPlan: "pro";
   targetInterval: TCloudBillingInterval;
 };
 

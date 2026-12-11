@@ -9,8 +9,12 @@ const mocks = vi.hoisted(() => ({
   getOrganization: vi.fn(),
   resolveWorkspace: vi.fn(),
   queueAuditEvent: vi.fn(),
+  isFeatureOn: vi.fn(),
 }));
 
+vi.mock("@/modules/entitlements/lib/feature-access", () => ({
+  isFeatureOn: mocks.isFeatureOn,
+}));
 vi.mock("@/lib/authorization", () => ({ assertCan: mocks.assertCan, can: vi.fn() }));
 vi.mock("@/app/api/v3/lib/workspace-context", () => ({ resolveV3WorkspaceContext: mocks.resolveWorkspace }));
 vi.mock("@/lib/organization/service", () => ({ getOrganization: mocks.getOrganization }));
@@ -52,6 +56,7 @@ beforeEach(() => {
   }));
   mocks.assertCan.mockResolvedValue(undefined);
   mocks.getOrganization.mockResolvedValue(organization(3));
+  mocks.isFeatureOn.mockResolvedValue(true);
 });
 
 describe("GET /api/internal/workspaces/{workspaceId}/file-upload-limit", () => {
@@ -67,15 +72,21 @@ describe("GET /api/internal/workspaces/{workspaceId}/file-upload-limit", () => {
     expect(mocks.getOrganization).toHaveBeenCalledWith(ORG_ID);
   });
 
+  // E12: the cap follows the organization's `uploads-1gb` access, not its number of workspaces.
   test.each([
-    ["an unlimited plan", null, 1024],
-    ["a plan with several workspaces", 3, 1024],
-    ["a single-workspace plan", 1, 10],
-  ])("caps %s at %s workspaces to the right size", async (_label, workspaces, maxFileSizeMB) => {
-    mocks.getOrganization.mockResolvedValue(organization(workspaces));
+    ["with 1 GB uploads on a single-workspace plan", true, 1, 1024],
+    ["without 1 GB uploads on an unlimited-workspace plan", false, null, 10],
+    ["without 1 GB uploads on a plan with several workspaces", false, 3, 10],
+  ])(
+    "caps an organization %s to the right size",
+    async (_label, isBiggerUploadOn, workspaces, maxFileSizeMB) => {
+      mocks.getOrganization.mockResolvedValue(organization(workspaces));
+      mocks.isFeatureOn.mockResolvedValue(isBiggerUploadOn);
 
-    expect((await (await get()).json()).data).toEqual({ maxFileSizeMB });
-  });
+      expect((await (await get()).json()).data).toEqual({ maxFileSizeMB });
+      expect(mocks.isFeatureOn).toHaveBeenCalledWith(ORG_ID, "uploads-1gb");
+    }
+  );
 
   test("refuses a caller who can't read the workspace with 403, and reads no billing", async () => {
     mocks.assertCan.mockRejectedValue(new AuthorizationError("Forbidden"));

@@ -26,9 +26,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/authorization", () => ({ can: mocks.can }));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({
-  getMultipleBrandKitsPermission: mocks.isMultipleKitsAllowed,
   getRemoveBrandingPermission: mocks.isRemoveBrandingAllowed,
 }));
+vi.mock("@/modules/entitlements/lib/feature-access", () => ({ isFeatureOn: mocks.isMultipleKitsAllowed }));
 vi.mock("@/modules/brand-kits/lib/kits", () => ({
   listBrandKits: mocks.list,
   createBrandKit: mocks.create,

@@ -1622,16 +1622,6 @@ describe("pauseV3SurveyCreatives", () => {
     expect(pauseSurveyCreativeRecords).not.toHaveBeenCalled();
   });
 
-  test("is allowed in wind-down, like pausing one creative", async () => {
-    const { id } = await created(feedbackButton({ status: "inProgress" }));
-    vi.mocked(getCreativesAccess).mockResolvedValue("windDown");
-
-    const response = await pause();
-
-    expect(response.status).toBe(200);
-    expect(store.get(id)?.status).toBe("paused");
-  });
-
   test("is refused when Creatives is not available, and pauses nothing", async () => {
     const { id } = await created(feedbackButton({ status: "inProgress" }));
     vi.mocked(getCreativesAccess).mockResolvedValue("none");
@@ -1645,8 +1635,11 @@ describe("pauseV3SurveyCreatives", () => {
 });
 
 describe("the licence gate (ENG-6602)", () => {
+  // Pausing and closing are PATCHes too, run separately: neither gets past the gate without Creatives.
+  type TGateCase = TCreativesOperation | "pause" | "close";
+
   /** Every operation, on one published creative of the workspace (list and create on the workspace). */
-  const runOperation: Record<TCreativesOperation, (id: string) => Promise<Response>> = {
+  const runOperation: Record<TGateCase, (id: string) => Promise<Response>> = {
     list: () =>
       listV3Creatives({ ...base, searchParams: new URLSearchParams(`workspaceId=${WORKSPACE_ID}`) }),
     get: (id) => getV3Creative({ ...base, creativeId: id }),
@@ -1660,7 +1653,7 @@ describe("the licence gate (ENG-6602)", () => {
     restore: (id) => restoreV3Creative({ ...base, creativeId: id }),
     duplicate: (id) => duplicateV3Creative({ ...base, creativeId: id }),
   };
-  const SUCCESS_STATUS: Record<TCreativesOperation, number> = {
+  const SUCCESS_STATUS: Record<TGateCase, number> = {
     list: 200,
     get: 200,
     stats: 200,
@@ -1673,8 +1666,7 @@ describe("the licence gate (ENG-6602)", () => {
     restore: 200,
     duplicate: 201,
   };
-  const OPERATIONS = Object.keys(SUCCESS_STATUS) as TCreativesOperation[];
-  const WIND_DOWN_ALLOWED: TCreativesOperation[] = ["list", "get", "stats", "pause", "close", "delete"];
+  const OPERATIONS = Object.keys(SUCCESS_STATUS) as TGateCase[];
 
   const publishedCreative = async (): Promise<string> =>
     (await created(feedbackButton({ status: "inProgress" }))).id;
@@ -1702,7 +1694,9 @@ describe("the licence gate (ENG-6602)", () => {
     }
   });
 
-  test("without it and nothing to wind down, every operation is refused and nothing is written", async () => {
+  // No wind-down (ENG-7847): without Creatives a workspace that still has some can't read, pause, close
+  // or delete them either. Nothing is deleted, so they come back with the licence.
+  test("without it, every operation is refused and nothing is written", async () => {
     for (const operation of OPERATIONS) {
       const id = await publishedCreative();
       const before = structuredClone(store.get(id));
@@ -1716,37 +1710,6 @@ describe("the licence gate (ENG-6602)", () => {
       withAccess("full");
     }
     expect(store.size).toBe(OPERATIONS.length);
-  });
-
-  test("in wind-down, creatives can be listed, read, paused, closed and deleted, and nothing else", async () => {
-    for (const operation of OPERATIONS) {
-      const id = await publishedCreative();
-      withAccess("windDown");
-
-      const response = await runOperation[operation](id);
-      if (WIND_DOWN_ALLOWED.includes(operation)) {
-        expect({ operation, status: response.status }).toEqual({
-          operation,
-          status: SUCCESS_STATUS[operation],
-        });
-      } else {
-        await expectNotEntitled(response, /only be listed, read, paused, closed or deleted$/);
-      }
-      withAccess("full");
-    }
-  });
-
-  test("in wind-down, a PATCH may set nothing but `status`, and only to paused or completed", async () => {
-    const id = await publishedCreative();
-    withAccess("windDown");
-
-    for (const body of [{ status: "inProgress" }, { status: "paused", name: "Renamed" }, {}]) {
-      await expectNotEntitled(
-        await patchV3Creative({ ...base, creativeId: id, body: patch(body) }),
-        /paused, closed or deleted$/
-      );
-    }
-    expect(replaceCreativeRecord).not.toHaveBeenCalled();
   });
 
   test("is decided for the creative's own workspace and organization", async () => {

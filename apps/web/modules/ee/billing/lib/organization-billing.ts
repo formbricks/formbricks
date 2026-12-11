@@ -16,22 +16,31 @@ import {
 import { cache } from "@/lib/cache";
 import { IS_FORMBRICKS_CLOUD, WEBAPP_URL } from "@/lib/constants";
 import { capturePostHogEvent, groupIdentifyPostHog } from "@/lib/posthog";
-import { getPostHogFeatureFlag } from "@/lib/posthog/get-feature-flag";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { isUniqueConstraintError } from "@/lib/utils/prisma-constraint";
 import { BILLING_SYNC_LOCK_TTL_MS, acquireOrganizationBillingLock } from "./billing-lock";
 import { getCardRefusalReason } from "./card-refusal";
+import { CLOUD_FREE_PLAN_LIMITS } from "./cloud-plan";
 import { buildFreeTrialEndParams, getFreeTrialEndUnix, hasFreeTrialFallback } from "./free-trial-end";
 import {
-  type TStandardCloudPlan,
+  type TSellableCloudPlan,
+  getBasePriceFromSubscription,
   getCatalogItemForPlan,
   getCatalogItemsForPlan,
+  getExtraWorkspaceQuantity,
   getIntervalFromPrice,
-  getPlanFromPrice,
-  getPriceKindFromPrice,
+  getPendingPlanChangeFromSchedule,
+  resolveCloudPlanFromSubscription,
+  resolveExtraWorkspaces,
 } from "./stripe-billing-catalog";
 import { stripeClient } from "./stripe-client";
-import { CLOUD_PLAN_LEVEL, type TCloudStripePlan, getCloudPlanFromProduct } from "./stripe-plan";
+import {
+  CLOUD_PLAN_LEVEL,
+  CURRENT_CLOUD_CATALOG,
+  type TCloudStripePlan,
+  classifyCloudPlanSwitch,
+  getCloudPlanIdentityFromPrice,
+} from "./stripe-plan";
 import {
   BILLING_CURRENCY_CONFLICT_ERROR_CODE,
   isCanceledSubscriptionUpdateError,
@@ -39,6 +48,7 @@ import {
   isSubscriptionCurrencyMismatch,
   toBillingCurrencyConflictError,
 } from "./subscription-currency";
+import { getWorkspaceLimit } from "./workspace-add-on";
 
 const BILLING_SYNC_STALE_MS = 5 * 60 * 1000;
 /**
@@ -47,7 +57,7 @@ const BILLING_SYNC_STALE_MS = 5 * 60 * 1000;
  * the same intent replays each of them instead of repeating it. No options at all without a key, so such
  * a call stays the request it always was.
  */
-const intentRequestOptions = (
+export const intentRequestOptions = (
   idempotencyKey: string | undefined,
   step: string
 ): [Stripe.RequestOptions] | [] => (idempotencyKey ? [{ idempotencyKey: `${idempotencyKey}:${step}` }] : []);
@@ -73,10 +83,10 @@ export const invalidateOrganizationBillingCache = async (organizationId: string)
 
 export const getDefaultOrganizationBilling = (): TOrganizationBilling => ({
   limits: {
-    workspaces: IS_FORMBRICKS_CLOUD ? 1 : 3,
+    workspaces: IS_FORMBRICKS_CLOUD ? CLOUD_FREE_PLAN_LIMITS.workspaces : 3,
     monthly: {
-      responses: IS_FORMBRICKS_CLOUD ? 250 : 1500,
-      // No included workflow runs by default — the Scale entitlement grants the volume, and
+      responses: IS_FORMBRICKS_CLOUD ? CLOUD_FREE_PLAN_LIMITS.monthlyResponses : 1500,
+      // No included workflow runs by default — a plan entitlement grants the volume, and
       // self-hosted gates workflows by the boolean license feature rather than metering.
       workflowRuns: null,
     },
@@ -135,7 +145,7 @@ const updatePendingPlanChangeSnapshot = async (
   await invalidateOrganizationBillingCache(organizationId);
 };
 
-const listAllActiveEntitlements = async (customerId: string): Promise<string[]> => {
+export const listAllActiveEntitlements = async (customerId: string): Promise<string[]> => {
   if (!stripeClient) return [];
 
   const featureLookupKeys: string[] = [];
@@ -161,7 +171,7 @@ const listAllActiveEntitlements = async (customerId: string): Promise<string[]> 
   return [...new Set(featureLookupKeys)];
 };
 
-const parseEntitlementLimit = (features: string[], prefix: string): number | null | undefined => {
+export const parseEntitlementLimit = (features: string[], prefix: string): number | null | undefined => {
   let maxValue: number | null | undefined;
 
   for (const feature of features) {
@@ -187,9 +197,7 @@ const hydrateSubscriptionProducts = async <
   TSubscription extends {
     items: {
       data: Array<{
-        price: {
-          product: string | Stripe.Product | Stripe.DeletedProduct;
-        };
+        price: Pick<Stripe.Price, "metadata" | "product">;
       }>;
     };
   },
@@ -290,37 +298,13 @@ const hydratePrices = async <
   });
 };
 
-const getBasePriceFromSubscription = (
-  subscription: {
-    items: {
-      data: Array<{
-        id?: string;
-        price: Stripe.Price;
-      }>;
-    };
-  } | null
-): Stripe.Price | null => {
-  if (!subscription) {
-    return null;
-  }
-
-  return (
-    subscription.items.data.find((item) => {
-      const plan = getPlanFromPrice(item.price);
-      const kind = getPriceKindFromPrice(item.price);
-
-      return plan !== null && kind === "base";
-    })?.price ?? null
-  );
-};
-
-const resolveSubscriptionInterval = (
+export const resolveSubscriptionInterval = (
   subscription: Awaited<ReturnType<typeof resolveCurrentSubscription>>
 ): TCloudBillingInterval | null => {
   return getIntervalFromPrice(getBasePriceFromSubscription(subscription));
 };
 
-const mapSubscriptionItemsToScheduleItems = (
+export const mapSubscriptionItemsToScheduleItems = (
   items: Array<{
     price: Stripe.Price;
     quantity?: number | null;
@@ -339,9 +323,16 @@ const mapSubscriptionItemsToScheduleItems = (
   });
 };
 
-const getPendingPlanChangeFromSchedule = async (
+/**
+ * The phase a subscription's schedule moves to at the end of the current one, with its prices, or null when
+ * there is no schedule or no next phase.
+ */
+export const getNextSchedulePhase = async (
   subscription: Awaited<ReturnType<typeof resolveCurrentSubscription>>
-): Promise<TOrganizationStripePendingChange | null> => {
+): Promise<{
+  startDate: number;
+  items: Array<{ price: Stripe.Price; quantity?: number | null }>;
+} | null> => {
   if (!stripeClient || !subscription?.schedule) {
     return null;
   }
@@ -360,35 +351,23 @@ const getPendingPlanChangeFromSchedule = async (
     return null;
   }
 
-  const phaseItems = await hydratePrices(
+  const items = await hydratePrices(
     nextPhase.items.map((item) => ({
       price: item.price,
       quantity: item.quantity,
     }))
   );
 
-  const basePrice = phaseItems.find((item) => getPriceKindFromPrice(item.price) === "base")?.price ?? null;
-  const targetPlan = getPlanFromPrice(basePrice);
-
-  if (!targetPlan) {
-    return null;
-  }
-
-  return {
-    type: "plan_change",
-    targetPlan,
-    targetInterval: getIntervalFromPrice(basePrice),
-    effectiveAt: new Date(nextPhase.start_date * 1000).toISOString(),
-  };
+  return { startDate: nextPhase.start_date, items };
 };
+
+type TNextSchedulePhase = Awaited<ReturnType<typeof getNextSchedulePhase>>;
 
 const getSubscriptionTopPlanLevel = (
   subscription: {
     items: {
       data: Array<{
-        price: {
-          product: string | Stripe.Product | Stripe.DeletedProduct;
-        };
+        price: Pick<Stripe.Price, "metadata" | "product">;
       }>;
     };
   } | null
@@ -398,14 +377,14 @@ const getSubscriptionTopPlanLevel = (
   let topLevel: number = CLOUD_PLAN_LEVEL.unknown;
 
   for (const item of subscription.items.data) {
-    const plan = getCloudPlanFromProduct(item.price.product);
+    const { plan } = getCloudPlanIdentityFromPrice(item.price);
     topLevel = Math.max(topLevel, CLOUD_PLAN_LEVEL[plan]);
   }
 
   return topLevel;
 };
 
-const resolveCurrentSubscription = async (customerId: string) => {
+export const resolveCurrentSubscription = async (customerId: string) => {
   if (!stripeClient) return null;
 
   const subscriptions = await stripeClient.subscriptions.list({
@@ -430,23 +409,6 @@ const resolveCurrentSubscription = async (customerId: string) => {
     })[0];
 
   return preferred ?? null;
-};
-
-const resolveCloudPlanFromSubscription = (
-  subscription: Awaited<ReturnType<typeof resolveCurrentSubscription>>
-) => {
-  if (!subscription) return "hobby" as TCloudStripePlan;
-
-  let resolvedPlan: TCloudStripePlan = "unknown";
-
-  for (const item of subscription.items.data) {
-    const plan = getCloudPlanFromProduct(item.price.product);
-    if (CLOUD_PLAN_LEVEL[plan] > CLOUD_PLAN_LEVEL[resolvedPlan]) {
-      resolvedPlan = plan;
-    }
-  }
-
-  return resolvedPlan;
 };
 
 const resolveSubscriptionStatus = (
@@ -493,7 +455,7 @@ const TAX_LOCATION_REQUIRED_ERROR_CODE = "tax_location_required";
 
 /**
  * Stripe Tax (VAT) for a paid subscription of this customer. Stripe rejects automatic tax when it
- * cannot place the customer, and the Hobby and Pro-trial subscriptions are created at signup, before
+ * cannot place the customer, and the Free and Pro-trial subscriptions are created at signup, before
  * any billing address exists. So it is only turned on once Stripe reports a usable location (the
  * checkouts collect the billing address); `null` when there is none.
  */
@@ -526,7 +488,7 @@ const requireAutomaticTaxForCustomer = async (customerId: string): Promise<TAuto
 };
 
 /** Automatic tax for a subscription moving to a paid plan; `null` when it's already on. */
-const getMissingAutomaticTax = async (
+export const getMissingAutomaticTax = async (
   subscription: Pick<Stripe.Subscription, "automatic_tax">,
   customerId: string
 ): Promise<TAutomaticTax | null> => {
@@ -534,28 +496,32 @@ const getMissingAutomaticTax = async (
   return requireAutomaticTaxForCustomer(customerId);
 };
 
-const ensureHobbySubscription = async (
+const ensureFreeSubscription = async (
   organizationId: string,
   customerId: string,
   subscriptionCount: number
 ): Promise<void> => {
   if (!stripeClient) return;
-  const hobbyItems = await getCatalogItemsForPlan("hobby", "monthly");
+  const freeItems = await getCatalogItemsForPlan("free", "monthly");
 
   // subscriptionCount in the key: stable across concurrent calls (dedup), but bumps after a
-  // cancellation so re-creation isn't blocked by the old key.
+  // cancellation so re-creation isn't blocked by the old key. The key keeps its Hobby-era name so a pod
+  // still on the old code during a rollout can't create a second free subscription beside this one.
   await stripeClient.subscriptions.create(
     {
       customer: customerId,
-      items: hobbyItems,
+      items: freeItems,
       metadata: { organizationId },
     },
     { idempotencyKey: `ensure-hobby-subscription-${organizationId}-${subscriptionCount}` }
   );
 };
 
-/** Whether this email has already used a Pro trial, across all Stripe customers sharing it. */
-const hasEmailUsedProTrial = async (email: string, proProductId: string): Promise<boolean> => {
+/**
+ * Whether this email has already used a Pro trial, across all Stripe customers sharing it. Any trial counts:
+ * only Pro is ever trialed, and a trial of the legacy Pro must not earn a second one on the Q4_26 Pro.
+ */
+const hasEmailUsedProTrial = async (email: string): Promise<boolean> => {
   if (!stripeClient) return false;
 
   const customers = await stripeClient.customers.list({
@@ -570,15 +536,7 @@ const hasEmailUsedProTrial = async (email: string, proProductId: string): Promis
       limit: 100,
     });
 
-    const hadProTrial = subscriptions.data.some(
-      (sub) =>
-        sub.trial_start != null &&
-        sub.items.data.some((item) => {
-          const productId =
-            typeof item.price.product === "string" ? item.price.product : item.price.product.id;
-          return productId === proProductId;
-        })
-    );
+    const hadProTrial = subscriptions.data.some((sub) => sub.trial_start != null);
 
     if (hadProTrial) return true;
   }
@@ -586,45 +544,50 @@ const hasEmailUsedProTrial = async (email: string, proProductId: string): Promis
   return false;
 };
 
-export const DEFAULT_PRO_TRIAL_DAYS = 14;
-// A/B test: shortening the Pro trial from 14 to 7 days. "test" variant gets the short trial.
-const SHORTENED_PRO_TRIAL_DAYS = 7;
+/** The Pro trial lasts 7 days for everyone (ENG-7848). */
+export const PRO_TRIAL_DAYS = 7;
 
-export const getProTrialDays = async (organizationId: string): Promise<number> => {
-  const shortenTrialVariant = await getPostHogFeatureFlag(organizationId, "a-b_billing_shorten-trial-days", {
-    organizationId,
-  });
-  return shortenTrialVariant === "test" ? SHORTENED_PRO_TRIAL_DAYS : DEFAULT_PRO_TRIAL_DAYS;
-};
+const ENDED_SUBSCRIPTION_STATUSES = new Set<Stripe.Subscription.Status>(["canceled", "incomplete_expired"]);
 
 export const createProTrialSubscription = async (
   organizationId: string,
-  customerId: string,
-  trialDays: number = DEFAULT_PRO_TRIAL_DAYS
+  customerId: string
 ): Promise<void> => {
   if (!stripeClient) return;
-  const proCatalogItem = await getCatalogItemForPlan("pro", "monthly");
-  const proProductId =
-    typeof proCatalogItem.basePrice.product === "string"
-      ? proCatalogItem.basePrice.product
-      : proCatalogItem.basePrice.product.id;
 
   const customer = await stripeClient.customers.retrieve(customerId);
   if (!customer.deleted && customer.email) {
-    const alreadyUsed = await hasEmailUsedProTrial(customer.email, proProductId);
+    const alreadyUsed = await hasEmailUsedProTrial(customer.email);
     if (alreadyUsed) {
       throw new OperationNotAllowedError("trial_already_used");
     }
   }
 
-  // The trial ends on Hobby unless the org explicitly buys a plan, even with a card on file — see
+  // Stripe refuses a second currency on a customer while a subscription in another one is live (a
+  // legacy Hobby billed in EUR), so refuse before it does; Pro's upgrade path replaces that subscription.
+  const proItem = await getCatalogItemForPlan("pro", "monthly");
+  const subscriptions = await stripeClient.subscriptions.list({
+    customer: customerId,
+    status: "all",
+    limit: 100,
+  });
+  const hasOtherCurrencySubscription = subscriptions.data.some(
+    (subscription) =>
+      !ENDED_SUBSCRIPTION_STATUSES.has(subscription.status) &&
+      isSubscriptionCurrencyMismatch(subscription.currency, proItem.basePrice.currency)
+  );
+  if (hasOtherCurrencySubscription) {
+    throw new OperationNotAllowedError(BILLING_CURRENCY_CONFLICT_ERROR_CODE);
+  }
+
+  // The trial ends on Free unless the org explicitly buys a plan, even with a card on file — see
   // buildFreeTrialEndParams.
   try {
     await stripeClient.subscriptions.create(
       {
         customer: customerId,
         items: await getCatalogItemsForPlan("pro", "monthly"),
-        ...buildFreeTrialEndParams(getFreeTrialEndUnix(trialDays)),
+        ...buildFreeTrialEndParams(getFreeTrialEndUnix(PRO_TRIAL_DAYS)),
         payment_settings: {
           save_default_payment_method: "on_subscription",
         },
@@ -656,7 +619,7 @@ const hasTrialSubscriptionForOrganization = async (
 export const createPaidPlanCheckoutSession = async (input: {
   organizationId: string;
   customerId: string;
-  plan: Exclude<TStandardCloudPlan, "hobby">;
+  plan: Exclude<TSellableCloudPlan, "free">;
   interval: TCloudBillingInterval;
   /** The caller's intent: a retry with the same key gets the same Checkout Session back. */
   idempotencyKey?: string;
@@ -725,7 +688,7 @@ export const createPaidPlanCheckoutSession = async (input: {
   return session.url;
 };
 
-const getRequiredActiveSubscription = async (
+export const getRequiredActiveSubscription = async (
   organizationId: string,
   customerId: string
 ): Promise<NonNullable<Awaited<ReturnType<typeof resolveCurrentSubscription>>>> => {
@@ -782,7 +745,7 @@ export type TUpgradePaymentConfirmation = {
 const previewFullConversionChargeCents = async (
   subscription: NonNullable<Awaited<ReturnType<typeof resolveCurrentSubscription>>>,
   customerId: string,
-  targetPlan: Exclude<TStandardCloudPlan, "hobby">,
+  targetPlan: Exclude<TSellableCloudPlan, "free">,
   targetInterval: TCloudBillingInterval
 ): Promise<{ amountDue: number; currency: string } | null> => {
   if (!stripeClient) return null;
@@ -821,7 +784,7 @@ const previewFullConversionChargeCents = async (
 // A charge Stripe refused for a card-level reason becomes a refusal the billing page names (3D Secure,
 // declined, insufficient funds, expired) instead of a generic failure (ENG-2170). Off-session 3D Secure
 // matters most under error_if_incomplete: the update rolls back, so no PaymentIntent survives to confirm.
-const toCardRefusalError = (error: unknown): unknown => {
+export const toCardRefusalError = (error: unknown): unknown => {
   const refusalReason = getCardRefusalReason(error);
   return refusalReason ? new OperationNotAllowedError(refusalReason) : error;
 };
@@ -829,7 +792,7 @@ const toCardRefusalError = (error: unknown): unknown => {
 const updateSubscriptionItemsImmediately = async (
   subscription: NonNullable<Awaited<ReturnType<typeof resolveCurrentSubscription>>>,
   customerId: string,
-  targetPlan: TStandardCloudPlan,
+  targetPlan: TSellableCloudPlan,
   targetInterval: TCloudBillingInterval,
   idempotencyKey?: string
 ): Promise<TUpgradePaymentConfirmation> => {
@@ -842,12 +805,12 @@ const updateSubscriptionItemsImmediately = async (
     id: item.id,
     deleted: true as const,
   }));
-  const automaticTax = targetPlan === "hobby" ? null : await getMissingAutomaticTax(subscription, customerId);
+  const automaticTax = targetPlan === "free" ? null : await getMissingAutomaticTax(subscription, customerId);
 
   // Neither is a pending-update attribute, so set them in a separate plain update first. Tax goes on
   // before the item change so the upgrade invoice already carries it. A trial's cancel flag is left to
   // the conversion update below: clearing it here would also clear cancel_at before the charge, so a
-  // declined card would lose the trial's Hobby fallback (that update's cancel_at "" clears both).
+  // declined card would lose the trial's Free fallback (that update's cancel_at "" clears both).
   const clearCancelAtPeriodEnd = subscription.cancel_at_period_end && subscription.status !== "trialing";
   if (clearCancelAtPeriodEnd || automaticTax) {
     await stripeClient.subscriptions.update(
@@ -871,7 +834,7 @@ const updateSubscriptionItemsImmediately = async (
   //
   // Clearing cancel_at in this same update is what makes the purchase stick: the free trial is set to
   // cancel at trial_end (buildFreeTrialEndParams), and a decline rolls the whole update back, so a failed
-  // purchase keeps that Hobby fallback. A trial that already expired is canceled, so this update fails
+  // purchase keeps that Free fallback. A trial that already expired is canceled, so this update fails
   // instead of billing it.
   if (subscription.status === "trialing") {
     try {
@@ -928,21 +891,30 @@ const updateSubscriptionItemsImmediately = async (
 
 const getScheduleItemsForPlanChange = async (
   subscription: NonNullable<Awaited<ReturnType<typeof resolveCurrentSubscription>>>,
-  targetPlan: TStandardCloudPlan,
+  targetPlan: TSellableCloudPlan,
   targetInterval: TCloudBillingInterval
 ) => {
   const currentItems = mapSubscriptionItemsToScheduleItems(subscription.items.data);
   const targetCatalogItem = await getCatalogItemForPlan(targetPlan, targetInterval);
+  // A switch between monthly and yearly Pro keeps the extra workspaces, at the target interval's price,
+  // and the number the renewal moves to when a schedule already lowers it (not a pending plan change) (that phase is replaced
+  // here). Free has none, so a move to Free drops them.
+  const nextPhase = targetPlan === "free" ? null : await getNextSchedulePhase(subscription);
+  const loweredPhase = nextPhase && !resolvePendingPlanChange(subscription, nextPhase) ? nextPhase : null;
+  const extraWorkspaces = getExtraWorkspaceQuantity(loweredPhase?.items ?? subscription.items.data);
   const targetItems = mapSubscriptionItemsToScheduleItems([
     { price: targetCatalogItem.basePrice, quantity: 1 },
     ...(targetCatalogItem.responsePrice ? [{ price: targetCatalogItem.responsePrice }] : []),
     ...(targetCatalogItem.workflowRunsPrice ? [{ price: targetCatalogItem.workflowRunsPrice }] : []),
+    ...(targetCatalogItem.workspacePrice && extraWorkspaces > 0
+      ? [{ price: targetCatalogItem.workspacePrice, quantity: extraWorkspaces }]
+      : []),
   ]);
 
   return { currentItems, targetItems };
 };
 
-const getOrCreatePlanChangeSchedule = async (
+export const getOrCreatePlanChangeSchedule = async (
   subscription: NonNullable<Awaited<ReturnType<typeof resolveCurrentSubscription>>>,
   idempotencyKey?: string
 ) => {
@@ -972,7 +944,7 @@ const getOrCreatePlanChangeSchedule = async (
   };
 };
 
-const getCurrentSchedulePhase = (schedule: Stripe.SubscriptionSchedule) => {
+export const getCurrentSchedulePhase = (schedule: Stripe.SubscriptionSchedule) => {
   const currentPhase = schedule.current_phase;
 
   if (!currentPhase) {
@@ -993,7 +965,7 @@ const buildPlanChangePhases = (input: {
   currentItems: Stripe.SubscriptionScheduleUpdateParams.Phase.Item[];
   targetItems: Stripe.SubscriptionScheduleUpdateParams.Phase.Item[];
   organizationId: string;
-  targetPlan: TStandardCloudPlan;
+  targetPlan: TSellableCloudPlan;
   targetInterval: TCloudBillingInterval;
   automaticTax: TAutomaticTax | null;
 }) => {
@@ -1029,7 +1001,7 @@ const buildPlanChangePhases = (input: {
   ];
 };
 
-const rollbackFailedPlanChangeScheduleUpdate = async (input: {
+export const rollbackFailedPlanChangeScheduleUpdate = async (input: {
   organizationId: string;
   subscriptionId: string;
   scheduleId: string;
@@ -1075,7 +1047,7 @@ const scheduleSubscriptionPlanChange = async (
   organizationId: string,
   customerId: string,
   subscription: NonNullable<Awaited<ReturnType<typeof resolveCurrentSubscription>>>,
-  targetPlan: TStandardCloudPlan,
+  targetPlan: TSellableCloudPlan,
   targetInterval: TCloudBillingInterval,
   idempotencyKey?: string
 ): Promise<TOrganizationStripePendingChange> => {
@@ -1083,19 +1055,19 @@ const scheduleSubscriptionPlanChange = async (
     throw new Error("Stripe is not configured");
   }
 
-  // A trial is converted or switched to Hobby immediately (switchOrganizationToCloudPlan), never
+  // A trial is converted or switched to Free immediately (switchOrganizationToCloudPlan), never
   // scheduled: a schedule phase would bill the trial early, and clearing cancel_at_period_end below would
-  // also drop the trial's cancel_at Hobby fallback.
+  // also drop the trial's cancel_at Free fallback.
   if (subscription.status === "trialing") {
     throw new Error(`Refusing to schedule a plan change on trialing subscription ${subscription.id}`);
   }
 
   // Looked up before anything changes, so a failed lookup leaves the subscription as it was. A paid
-  // target requires a tax location; a Hobby target is free, so it never blocks the downgrade.
+  // target requires a tax location; a Free target is free, so it never blocks the downgrade.
   let automaticTax: TAutomaticTax | null;
   if (subscription.automatic_tax?.enabled) {
     automaticTax = { enabled: true };
-  } else if (targetPlan === "hobby") {
+  } else if (targetPlan === "free") {
     automaticTax = await getAutomaticTaxForCustomer(customerId);
   } else {
     automaticTax = await requireAutomaticTaxForCustomer(customerId);
@@ -1161,7 +1133,7 @@ const scheduleSubscriptionPlanChange = async (
   const pendingChange: TOrganizationStripePendingChange = {
     type: "plan_change",
     targetPlan,
-    targetInterval: targetPlan === "hobby" ? "monthly" : targetInterval,
+    targetInterval: targetPlan === "free" ? "monthly" : targetInterval,
     effectiveAt: new Date(nextPhase.start_date * 1000).toISOString(),
   };
 
@@ -1174,7 +1146,7 @@ const scheduleSubscriptionPlanChange = async (
  * Whether a payment method is on file: subscription default first, falling back to the customer
  * default so a card saved on the customer but not yet attached to the subscription still counts.
  */
-const hasCollectedPaymentMethod = async (
+export const hasCollectedPaymentMethod = async (
   subscription: NonNullable<Awaited<ReturnType<typeof resolveCurrentSubscription>>>,
   customerId: string
 ): Promise<boolean> => {
@@ -1195,13 +1167,13 @@ const hasCollectedPaymentMethod = async (
 };
 
 /**
- * A Pro trial opting back to Hobby switches immediately: end the trial now and move to the free
- * Hobby plan in a single update. Hobby is free, so proration_behavior "none" keeps the switch
+ * A Pro trial opting back to Free switches immediately: end the trial now and move to the
+ * Free plan in a single update. Free costs nothing, so proration_behavior "none" keeps the switch
  * charge-free and no card is required. Scheduling instead (the paid-plan path) would strand the user
  * on a paid trial they explicitly left. Any stray schedule/cancel flag is cleared first so it can't
  * rebuild the Pro phase, and the pending-change snapshot is nulled.
  */
-const switchTrialToHobbyImmediately = async (
+const switchTrialToFreeImmediately = async (
   organizationId: string,
   subscription: NonNullable<Awaited<ReturnType<typeof resolveCurrentSubscription>>>,
   idempotencyKey?: string
@@ -1229,25 +1201,25 @@ const switchTrialToHobbyImmediately = async (
     );
   }
 
-  const hobbyItems = await getCatalogItemsForPlan("hobby", "monthly");
+  const freeItems = await getCatalogItemsForPlan("free", "monthly");
   const existingDeletions = subscription.items.data.map((item) => ({
     id: item.id,
     deleted: true as const,
   }));
 
-  // trial_end "now" ends the trial and activates Hobby immediately; proration_behavior "none" keeps
+  // trial_end "now" ends the trial and activates Free immediately; proration_behavior "none" keeps
   // the switch free (no early trial charge on the outgoing Pro items).
   //
   // The Pro trial was created with trial_settings.end_behavior.missing_payment_method "cancel"
   // (createProTrialSubscription), so ending the trial on a no-card org would CANCEL the subscription
-  // instead of leaving it on Hobby — stranding a canceled subscriptionId that then breaks the next
-  // upgrade. Hobby is free, so override to "create_invoice": the trial ends into an active $0 Hobby
-  // subscription with no payment method required. cancel_at is cleared too: it was the trial's Hobby
-  // fallback, and left in place it would cancel this Hobby subscription at the old trial end.
+  // instead of leaving it on Free — stranding a canceled subscriptionId that then breaks the next
+  // upgrade. Free costs nothing, so override to "create_invoice": the trial ends into an active $0 Free
+  // subscription with no payment method required. cancel_at is cleared too: it was the trial's Free
+  // fallback, and left in place it would cancel this Free subscription at the old trial end.
   await stripeClient.subscriptions.update(
     subscription.id,
     {
-      items: [...existingDeletions, ...hobbyItems],
+      items: [...existingDeletions, ...freeItems],
       trial_end: "now",
       cancel_at: "",
       proration_behavior: "none",
@@ -1298,7 +1270,7 @@ const resolveReplacementCard = async (
     throw new OperationNotAllowedError("card_payment_method_required");
   }
   // An old card on file is the likely case for these accounts. An expired one would be declined, the
-  // replacement would stay incomplete, and the org would drop to Hobby — so ask for a new card instead.
+  // replacement would stay incomplete, and the org would drop to Free — so ask for a new card instead.
   if (paymentMethod.card && isCardExpired(paymentMethod.card.exp_month, paymentMethod.card.exp_year)) {
     throw new OperationNotAllowedError("payment_method_required");
   }
@@ -1318,7 +1290,7 @@ const isCardExpired = (expMonth: number, expYear: number): boolean => {
  * Stripe refuses a second currency on a customer that still has "an active subscription, subscription
  * schedule, discount, quote, or invoice item" in the first one. The replacement deals with the
  * subscription and its schedule; anything else would make the create fail AFTER the cancel — and
- * reconcile's Hobby create with it — leaving the org with no subscription. Refuse before the cancel
+ * reconcile's Free create with it — leaving the org with no subscription. Refuse before the cancel
  * instead, so the legacy plan stays intact for support to move by hand.
  */
 const assertNoOtherCurrencyBillingObjects = async (
@@ -1436,18 +1408,18 @@ const getIncompleteSubscriptionConfirmation = async (
  * one is active ("You cannot combine currencies on a single customer"). So the cancel has to come
  * first; everything that can fail without Stripe's help (catalog, card) is checked before it, and the
  * create follows immediately. If the create fails anyway, the org has no active subscription, which
- * reads as Hobby, and reconcile provisions the USD Hobby plan. The plan is €0 (see isFreeSubscription),
+ * reads as Free, and reconcile provisions the USD Free plan. The plan is €0 (see isFreeSubscription),
  * so canceling without proration or a final invoice forfeits nothing.
  *
- * Hobby is not created here: canceling and running reconcile lets ensureHobbySubscription create it
+ * Free is not created here: canceling and running reconcile lets ensureFreeSubscription create it
  * under the same idempotency key a concurrent reconcile (the subscription.deleted webhook) uses, so
- * the two can't provision two Hobby subscriptions.
+ * the two can't provision two Free subscriptions.
  */
 const replaceSubscriptionInCatalogCurrency = async (input: {
   organizationId: string;
   customerId: string;
   subscription: TActiveSubscription;
-  targetPlan: TStandardCloudPlan;
+  targetPlan: TSellableCloudPlan;
   targetInterval: TCloudBillingInterval;
   idempotencyKey?: string;
 }): Promise<TUpgradePaymentConfirmation> => {
@@ -1456,11 +1428,11 @@ const replaceSubscriptionInCatalogCurrency = async (input: {
   }
 
   const { organizationId, customerId, subscription, targetPlan, targetInterval, idempotencyKey } = input;
-  const isHobbyTarget = targetPlan === "hobby";
+  const isFreeTarget = targetPlan === "free";
   const targetItems = await getCatalogItemsForPlan(targetPlan, targetInterval);
-  const card = isHobbyTarget ? null : await resolveReplacementCard(subscription, customerId);
+  const card = isFreeTarget ? null : await resolveReplacementCard(subscription, customerId);
   // Before the cancel: a failed lookup must not leave the org without its subscription.
-  const automaticTax = isHobbyTarget ? null : await requireAutomaticTaxForCustomer(customerId);
+  const automaticTax = isFreeTarget ? null : await requireAutomaticTaxForCustomer(customerId);
   await assertNoOtherCurrencyBillingObjects(subscription, customerId);
 
   // A schedule would keep driving the canceled subscription's phases; release it while it still can be.
@@ -1481,7 +1453,7 @@ const replaceSubscriptionInCatalogCurrency = async (input: {
   );
   await updatePendingPlanChangeSnapshot(organizationId, null);
 
-  if (isHobbyTarget) {
+  if (isFreeTarget) {
     await reconcileCloudStripeSubscriptionsForOrganization(organizationId);
     return { clientSecret: null, requiresAction: false };
   }
@@ -1530,7 +1502,7 @@ const performImmediateUpgradeOrTrialConversion = async (input: {
   organizationId: string;
   customerId: string;
   subscription: NonNullable<Awaited<ReturnType<typeof resolveCurrentSubscription>>>;
-  targetPlan: TStandardCloudPlan;
+  targetPlan: TSellableCloudPlan;
   targetInterval: TCloudBillingInterval;
   idempotencyKey?: string;
 }): Promise<{
@@ -1549,7 +1521,7 @@ const performImmediateUpgradeOrTrialConversion = async (input: {
     idempotencyKey
   );
 
-  // Supersedes any pending downgrade (e.g. a no-card-trial "Return to Hobby" via cancel_at_period_end,
+  // Supersedes any pending downgrade (e.g. a no-card-trial "Return to Free" via cancel_at_period_end,
   // no schedule) unconditionally: releases any schedule, undoes cancel_at_period_end, and nulls the
   // pending-change snapshot so a stale "Scheduled" badge can't survive the upgrade. Safe to repeat
   // even though updateSubscriptionItemsImmediately already cleared cancel_at_period_end for trialing.
@@ -1568,7 +1540,7 @@ const replaceSubscriptionForCloudPlan = async (
   input: {
     organizationId: string;
     customerId: string;
-    targetPlan: TStandardCloudPlan;
+    targetPlan: TSellableCloudPlan;
     targetInterval: TCloudBillingInterval;
     idempotencyKey?: string;
   },
@@ -1597,7 +1569,7 @@ const replaceSubscriptionForCloudPlan = async (
 const findIncompleteReplacementSubscriptions = async (input: {
   organizationId: string;
   customerId: string;
-  targetPlan: TStandardCloudPlan;
+  targetPlan: TSellableCloudPlan;
   targetInterval: TCloudBillingInterval;
   replacesSubscriptionId?: string;
 }): Promise<{ matching: Stripe.Subscription | null; stale: Stripe.Subscription[] }> => {
@@ -1633,15 +1605,15 @@ const findIncompleteReplacementSubscriptions = async (input: {
 
 /**
  * A retry after an abandoned 3D Secure — a reload of the add-card checkout or a second click on a
- * saved card — finds the legacy plan already canceled and, often, the Hobby the subscription.deleted
- * webhook created. Switching that Hobby would start a second paid subscription beside the unpaid
+ * saved card — finds the legacy plan already canceled and, often, the Free the subscription.deleted
+ * webhook created. Switching that Free would start a second paid subscription beside the unpaid
  * replacement. Hand back the matching replacement's confirmation instead, and cancel one for another
  * plan (voiding its open invoice) so it can't be paid later beside the plan chosen now.
  */
 const settlePendingReplacements = async (input: {
   organizationId: string;
   customerId: string;
-  targetPlan: TStandardCloudPlan;
+  targetPlan: TSellableCloudPlan;
   targetInterval: TCloudBillingInterval;
   replacesSubscriptionId?: string;
 }): Promise<TUpgradePaymentConfirmation | null> => {
@@ -1659,7 +1631,7 @@ const settlePendingReplacements = async (input: {
 export const switchOrganizationToCloudPlan = async (input: {
   organizationId: string;
   customerId: string;
-  targetPlan: TStandardCloudPlan;
+  targetPlan: TSellableCloudPlan;
   targetInterval: TCloudBillingInterval;
   /** The legacy subscription a setup checkout was opened to replace, when there is one. */
   replacesSubscriptionId?: string;
@@ -1680,24 +1652,22 @@ export const switchOrganizationToCloudPlan = async (input: {
   }
 
   const subscription = await getRequiredActiveSubscription(input.organizationId, input.customerId);
-  const currentPlan = resolveCloudPlanFromSubscription(subscription);
-  const currentInterval = resolveSubscriptionInterval(subscription);
-
-  // Non-standard plans (custom, unknown) skip the tier hierarchy — any switch off them applies immediately.
-  const isNonStandardCurrentPlan = currentPlan === "custom" || currentPlan === "unknown";
-  const isImmediateUpgrade =
-    isNonStandardCurrentPlan || CLOUD_PLAN_LEVEL[input.targetPlan] > CLOUD_PLAN_LEVEL[currentPlan];
-  const isSameSelection = currentPlan === input.targetPlan && currentInterval === input.targetInterval;
+  const { isImmediateUpgrade, isSameSelection } = classifyCloudPlanSwitch(
+    resolveCloudPlanFromSubscription(subscription),
+    resolveSubscriptionInterval(subscription),
+    input.targetPlan,
+    input.targetInterval
+  );
   // Converting an active trial to any paid plan is a real state change even when the plan/interval
   // match what is being trialed (trial Pro -> paid Pro): it ends the trial and bills the card now.
-  const isTrialConversion = subscription.status === "trialing" && input.targetPlan !== "hobby";
+  const isTrialConversion = subscription.status === "trialing" && input.targetPlan !== "free";
 
   // A same plan+interval selection is a no-op — except a trial conversion, which must still charge.
   if (isSameSelection && !isTrialConversion) {
     return { mode: "immediate", pendingChange: null, clientSecret: null, requiresAction: false };
   }
 
-  // Legacy plans are €0 EUR subscriptions; any move onto the USD catalog — upgrade, Hobby or a would-be
+  // Legacy plans are €0 EUR subscriptions; any move onto the USD catalog — upgrade, Free or a would-be
   // scheduled downgrade — replaces the subscription immediately, as no item swap or schedule phase can
   // carry it.
   const targetCatalogItem = await getCatalogItemForPlan(input.targetPlan, input.targetInterval);
@@ -1705,12 +1675,12 @@ export const switchOrganizationToCloudPlan = async (input: {
     return replaceSubscriptionForCloudPlan(input, subscription);
   }
 
-  // Trial -> Hobby switches immediately to the free Hobby plan (no schedule, no charge): the user
+  // Trial -> Free switches immediately to Free (no schedule, no charge): the user
   // opted out of the paid trial, so there's nothing to keep them on until period end. Scheduling here
   // would also be unsafe — the scheduled path lacks the trial guard, so phase 1 would become a
   // billable Pro phase (charging the trial early). Correct regardless of card on file.
-  if (subscription.status === "trialing" && input.targetPlan === "hobby") {
-    await switchTrialToHobbyImmediately(input.organizationId, subscription, input.idempotencyKey);
+  if (subscription.status === "trialing" && input.targetPlan === "free") {
+    await switchTrialToFreeImmediately(input.organizationId, subscription, input.idempotencyKey);
     return { mode: "immediate", pendingChange: null, clientSecret: null, requiresAction: false };
   }
 
@@ -1751,7 +1721,7 @@ export const switchOrganizationToCloudPlan = async (input: {
 export const previewImmediateUpgradeCharge = async (input: {
   organizationId: string;
   customerId: string;
-  targetPlan: Exclude<TStandardCloudPlan, "hobby">;
+  targetPlan: Exclude<TSellableCloudPlan, "free">;
   targetInterval: TCloudBillingInterval;
 }): Promise<{
   amountDue: number;
@@ -1782,10 +1752,10 @@ export const undoPendingOrganizationPlanChange = async (
   customerId: string
 ): Promise<void> => {
   const subscription = await getRequiredActiveSubscription(organizationId, customerId);
-  // On a trial, both ways a downgrade can be pending would drop the trial's Hobby fallback when undone:
+  // On a trial, both ways a downgrade can be pending would drop the trial's Free fallback when undone:
   // clearing cancel_at_period_end also clears cancel_at, and releasing a schedule can take its cancellation
   // with it. So release any schedule, then set cancel_at to the exact trial end — Stripe drops the flag and
-  // the "Scheduled" banner, and the trial still ends on Hobby rather than billing a saved card.
+  // the "Scheduled" banner, and the trial still ends on Free rather than billing a saved card.
   if (stripeClient && subscription.status === "trialing" && subscription.trial_end) {
     if (subscription.schedule) {
       const scheduleId =
@@ -1801,15 +1771,15 @@ export const undoPendingOrganizationPlanChange = async (
 
 const isValidSetupCheckoutUpgradeTarget = (
   targetPlan?: string
-): targetPlan is Exclude<TStandardCloudPlan, "hobby"> => {
-  return targetPlan === "pro" || targetPlan === "scale";
+): targetPlan is Exclude<TSellableCloudPlan, "free"> => {
+  return targetPlan === "pro";
 };
 
 export type TSetupCheckoutUpgradeResult = {
   mode: "immediate" | "scheduled";
   clientSecret: string | null;
   requiresAction: boolean;
-  targetPlan: Exclude<TStandardCloudPlan, "hobby"> | null;
+  targetPlan: Exclude<TSellableCloudPlan, "free"> | null;
 };
 
 const NO_SETUP_UPGRADE: TSetupCheckoutUpgradeResult = {
@@ -1897,7 +1867,7 @@ const holdSetupCheckoutForAuthentication = async (
 const resumeClaimedSetupCheckout = async (
   client: Stripe,
   claim: { organizationId: string; checkoutSessionId: string; customerId: string },
-  targetPlan: Exclude<TStandardCloudPlan, "hobby">
+  targetPlan: Exclude<TSellableCloudPlan, "free">
 ): Promise<TSetupCheckoutUpgradeResult> => {
   const row = await prisma.organizationSetupCheckout.findUnique({
     where: { checkoutSessionId: claim.checkoutSessionId },
@@ -1982,7 +1952,7 @@ const applyClaimedSetupCheckout = async (
   upgrade: {
     organizationId: string;
     customerId: string;
-    targetPlan: Exclude<TStandardCloudPlan, "hobby">;
+    targetPlan: Exclude<TSellableCloudPlan, "free">;
     targetInterval: TCloudBillingInterval;
   }
 ) => {
@@ -2172,11 +2142,11 @@ export const ensureStripeCustomerForOrganization = async (
       stripeCustomerId: customer.id,
       limits: defaultBilling.limits,
       usageCycleAnchor: defaultBilling.usageCycleAnchor,
-      stripe: { plan: "hobby", lastSyncedAt: new Date().toISOString() },
+      stripe: { plan: "free", catalog: CURRENT_CLOUD_CATALOG, lastSyncedAt: new Date().toISOString() },
     },
     update: {
       stripeCustomerId: customer.id,
-      stripe: { plan: "hobby", lastSyncedAt: new Date().toISOString() },
+      stripe: { plan: "free", catalog: CURRENT_CLOUD_CATALOG, lastSyncedAt: new Date().toISOString() },
     },
   });
 
@@ -2207,7 +2177,8 @@ const resolveEntitlementDrivenLimits = (
   customerId: string,
   cloudPlan: TCloudBillingPlan,
   featureLookupKeys: string[],
-  previousLimits: TOrganizationBilling["limits"]
+  previousLimits: TOrganizationBilling["limits"],
+  extraWorkspaces: number
 ) => {
   const workspaceLimitFromEntitlements = parseEntitlementLimit(featureLookupKeys, "workspace-limit-");
   const responsesIncludedFromEntitlements = parseEntitlementLimit(featureLookupKeys, "responses-included-");
@@ -2216,10 +2187,12 @@ const resolveEntitlementDrivenLimits = (
     "workflow-runs-included-"
   );
 
+  // The plan's included number plus the extra workspaces bought on Pro (E6). Without the plan's entitlement
+  // the previous limit is kept as it is: it already counts them.
   const workspacesLimit =
     workspaceLimitFromEntitlements === undefined
       ? (previousLimits?.workspaces ?? null)
-      : workspaceLimitFromEntitlements;
+      : getWorkspaceLimit(workspaceLimitFromEntitlements, extraWorkspaces);
 
   if (workspaceLimitFromEntitlements === undefined && previousLimits?.workspaces == null) {
     logger.warn(
@@ -2256,10 +2229,13 @@ const resolveEntitlementDrivenLimits = (
   };
 };
 
-const resolvePendingPlanChange = async (subscription: Stripe.Subscription | null) => {
+export const resolvePendingPlanChange = (
+  subscription: Awaited<ReturnType<typeof resolveCurrentSubscription>>,
+  nextPhase: TNextSchedulePhase
+): TOrganizationStripePendingChange | null => {
   const pendingChangeEffectiveAt = resolvePendingChangeEffectiveAt(subscription);
 
-  const scheduledPlanChange = await getPendingPlanChangeFromSchedule(subscription);
+  const scheduledPlanChange = getPendingPlanChangeFromSchedule(subscription, nextPhase);
   if (scheduledPlanChange) {
     return scheduledPlanChange;
   }
@@ -2267,7 +2243,7 @@ const resolvePendingPlanChange = async (subscription: Stripe.Subscription | null
   if (subscription?.cancel_at_period_end && pendingChangeEffectiveAt) {
     return {
       type: "plan_change" as const,
-      targetPlan: "hobby" as const,
+      targetPlan: "free" as const,
       targetInterval: "monthly" as const,
       effectiveAt: pendingChangeEffectiveAt,
     };
@@ -2298,7 +2274,8 @@ const resolveSubscriptionLifecycleTransition = (
   const wasPaidRecoverable =
     isPaidCloudPlan(existingStripeSnapshot?.plan) &&
     (existingStripeSnapshot?.subscriptionStatus === "active" || recoveredFromDunning);
-  const subscriptionEnded = !subscription || subscriptionStatus === "canceled" || cloudPlan === "hobby";
+  const subscriptionEnded =
+    !subscription || subscriptionStatus === "canceled" || cloudPlan === "free" || cloudPlan === "hobby";
 
   return {
     startedPaidSubscription: isPaidActive && !wasPaidActive && !recoveredFromDunning,
@@ -2351,7 +2328,7 @@ const emitSubscriptionLifecycleEvent = async (input: {
       owner.id,
       startedPaidSubscription ? "subscription_started" : "subscription_canceled",
       {
-        // On cancel the new snapshot has already dropped to hobby/none, so report the prior plan.
+        // On cancel the new snapshot has already dropped to Free or none, so report the prior plan.
         plan: startedPaidSubscription ? cloudPlan : (existingStripeSnapshot?.plan ?? null),
         interval: startedPaidSubscription ? billingInterval : (existingStripeSnapshot?.interval ?? null),
         organization_id: organizationId,
@@ -2393,11 +2370,13 @@ export const syncOrganizationBillingFromStripe = async (
     listAllActiveEntitlements(customerId),
   ]);
 
-  const cloudPlan = resolveCloudPlanFromSubscription(subscription);
+  const { plan: cloudPlan, catalog: cloudCatalog } = resolveCloudPlanFromSubscription(subscription);
   const billingInterval = resolveSubscriptionInterval(subscription);
   const subscriptionStatus = resolveSubscriptionStatus(subscription);
   const usageCycleAnchor = resolveUsageCycleAnchor(subscription);
-  const pendingChange = await resolvePendingPlanChange(subscription);
+  const nextSchedulePhase = await getNextSchedulePhase(subscription);
+  const pendingChange = resolvePendingPlanChange(subscription, nextSchedulePhase);
+  const extraWorkspaces = resolveExtraWorkspaces(subscription, nextSchedulePhase, pendingChange);
   // Matches the guard in switchOrganizationToCloudPlan: a card on the customer but not yet attached to
   // the subscription still counts, so the cached flag can't falsely block a card-backed org.
   const hasPaymentMethod = subscription ? await hasCollectedPaymentMethod(subscription, customerId) : false;
@@ -2414,7 +2393,8 @@ export const syncOrganizationBillingFromStripe = async (
     customerId,
     cloudPlan,
     featureLookupKeys,
-    billing.limits
+    billing.limits,
+    extraWorkspaces.quantity
   );
 
   const updatedBilling: TOrganizationBilling = {
@@ -2424,16 +2404,21 @@ export const syncOrganizationBillingFromStripe = async (
     stripe: {
       ...billing.stripe,
       plan: cloudPlan,
+      catalog: cloudCatalog,
       interval: billingInterval,
       subscriptionStatus,
       subscriptionId: subscription?.id ?? null,
+      currency: subscription?.currency ?? null,
       hasPaymentMethod,
       features: featureLookupKeys,
       pendingChange,
+      extraWorkspaces,
       // Clears the payment-failure banner only on a real settlement (webhook event or observed plan
       // change) — a staleness-triggered read-through sync must not silently dismiss a failure.
       paymentAttemptError:
-        event || cloudPlan !== existingStripeSnapshot?.plan
+        event ||
+        cloudPlan !== existingStripeSnapshot?.plan ||
+        cloudCatalog !== (existingStripeSnapshot?.catalog ?? null)
           ? null
           : (existingStripeSnapshot?.paymentAttemptError ?? null),
       lastStripeEventCreatedAt: toIsoStringOrNull(incomingEventDate ?? previousEventDate),
@@ -2727,16 +2712,16 @@ export const reconcileCloudStripeSubscriptionsForOrganization = async (
   }
 
   const hasPaidOrTrialSubscription = subscriptionsWithPlanLevel.some(
-    ({ planLevel }) => planLevel > CLOUD_PLAN_LEVEL.hobby || planLevel === CLOUD_PLAN_LEVEL.unknown
+    ({ planLevel }) => planLevel > CLOUD_PLAN_LEVEL.free || planLevel === CLOUD_PLAN_LEVEL.unknown
   );
 
   if (hasPaidOrTrialSubscription) {
-    const hobbySubscriptions = subscriptionsWithPlanLevel.filter(
-      ({ planLevel }) => planLevel === CLOUD_PLAN_LEVEL.hobby
+    const freeSubscriptions = subscriptionsWithPlanLevel.filter(
+      ({ planLevel }) => planLevel === CLOUD_PLAN_LEVEL.free
     );
 
     await Promise.all(
-      hobbySubscriptions.map(async ({ subscription }) => {
+      freeSubscriptions.map(async ({ subscription }) => {
         try {
           await client.subscriptions.cancel(subscription.id, {
             prorate: false,
@@ -2772,7 +2757,7 @@ export const reconcileCloudStripeSubscriptionsForOrganization = async (
     const freshActive = freshSubscriptions.data.filter((sub) => ACTIVE_SUBSCRIPTION_STATUSES.has(sub.status));
 
     if (freshActive.length === 0) {
-      await ensureHobbySubscription(organizationId, customerId, freshSubscriptions.data.length);
+      await ensureFreeSubscription(organizationId, customerId, freshSubscriptions.data.length);
     }
   }
 };

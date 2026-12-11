@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { reserveRateLimitUsage, settleRateLimitUsage } from "@/modules/core/rate-limit/helpers";
 import type { TRateLimitReservation } from "@/modules/core/rate-limit/rate-limit";
-import { getBulkInvitePermission } from "@/modules/ee/license-check/lib/utils";
+import { isFeatureOn } from "@/modules/entitlements/lib/feature-access";
 import { getInviteRateLimitConfig, reserveInviteRateLimit, settleInviteRateLimit } from "./invite-rate-limit";
 
 const constants = vi.hoisted(() => ({
@@ -15,8 +15,8 @@ vi.mock("@/lib/constants", () => ({
   INVITE_RATE_LIMIT_PER_24_HOURS: 75,
 }));
 
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({
-  getBulkInvitePermission: vi.fn(),
+vi.mock("@/modules/entitlements/lib/feature-access", () => ({
+  isFeatureOn: vi.fn(),
 }));
 
 vi.mock("@/modules/core/rate-limit/helpers", () => ({
@@ -47,22 +47,22 @@ describe("getInviteRateLimitConfig", () => {
       namespace: "action:invite-member",
       failClosed: true,
     });
-    expect(getBulkInvitePermission).not.toHaveBeenCalled();
+    expect(isFeatureOn).not.toHaveBeenCalled();
   });
 
   test("uses the default limit on cloud without the bulk-invite entitlement", async () => {
     constants.isFormbricksCloud = true;
-    vi.mocked(getBulkInvitePermission).mockResolvedValueOnce(false);
+    vi.mocked(isFeatureOn).mockResolvedValueOnce(false);
 
     const config = await getInviteRateLimitConfig("org_1");
 
     expect(config.allowedPerInterval).toBe(50);
-    expect(getBulkInvitePermission).toHaveBeenCalledWith("org_1");
+    expect(isFeatureOn).toHaveBeenCalledWith("org_1", "bulk-invite");
   });
 
   test("raises the cloud limit for organizations with the bulk-invite entitlement", async () => {
     constants.isFormbricksCloud = true;
-    vi.mocked(getBulkInvitePermission).mockResolvedValueOnce(true);
+    vi.mocked(isFeatureOn).mockResolvedValueOnce(true);
 
     const config = await getInviteRateLimitConfig("org_1");
 
@@ -98,7 +98,7 @@ describe("getInviteRateLimitConfig", () => {
 
   test("gives the user budget the same allowance as the organization's resolved limit", async () => {
     constants.isFormbricksCloud = true;
-    vi.mocked(getBulkInvitePermission).mockResolvedValueOnce(true);
+    vi.mocked(isFeatureOn).mockResolvedValueOnce(true);
     vi.mocked(reserveRateLimitUsage).mockResolvedValue(undefined);
 
     await reserveInviteRateLimit("org_1", "user_1");

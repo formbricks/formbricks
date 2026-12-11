@@ -5,16 +5,16 @@ type TTrack = (event: string) => Promise<unknown>;
 type TMarkerStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 /**
- * What a plan change to Hobby does about the churn-survey event, by the mode the server reports:
+ * What a plan change to Free does about the churn-survey event, by the mode the server reports:
  * - `track-now`: the page stays up, so the SDK has time to deliver the event;
  * - `defer-until-reload`: an immediate (trial) downgrade ends in a full page reload that would
  *   interrupt a queued event, so a marker is left for `FormbricksProvider` to consume after it;
- * - `none`: not a downgrade to Hobby.
+ * - `none`: not a downgrade to Free.
  */
 export type TChurnSignal = "track-now" | "defer-until-reload" | "none";
 
-export const getHobbyDowngradeChurnSignal = (plan: string, mode: string | undefined): TChurnSignal => {
-  if (plan !== "hobby") return "none";
+export const getFreeDowngradeChurnSignal = (plan: string, mode: string | undefined): TChurnSignal => {
+  if (plan !== "free") return "none";
   return mode === "immediate" ? "defer-until-reload" : "track-now";
 };
 

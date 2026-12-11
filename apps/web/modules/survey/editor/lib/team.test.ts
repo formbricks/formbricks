@@ -92,6 +92,7 @@ describe("getFollowUpTeamMemberDetails", () => {
       followUpCount: 0,
       isSurveyFollowUpsAllowed: true,
       isWorkflowsAllowed: true,
+      followUpsAccess: "on",
     });
 
     expect(result).toEqual([]);
@@ -107,6 +108,7 @@ describe("getFollowUpTeamMemberDetails", () => {
       followUpCount: 1,
       isSurveyFollowUpsAllowed: false,
       isWorkflowsAllowed: true,
+      followUpsAccess: "on",
     });
 
     expect(result).toEqual([{ email: "user1@example.com", name: "User One" }]);
@@ -121,6 +123,7 @@ describe("getFollowUpTeamMemberDetails", () => {
       followUpCount: 0,
       isSurveyFollowUpsAllowed: true,
       isWorkflowsAllowed: false,
+      followUpsAccess: "on",
     });
 
     expect(result).toEqual([{ email: "user1@example.com", name: "User One" }]);

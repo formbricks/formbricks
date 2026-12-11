@@ -25,11 +25,11 @@ export const billingMocks = {
   createSetupCheckoutSession: vi.fn(),
   addOptimisticBillingFeature: vi.fn(),
   applySetupCheckoutUpgrade: vi.fn(),
+  changeExtraWorkspaces: vi.fn(),
   createPaidPlanCheckoutSession: vi.fn(),
   createProTrialSubscription: vi.fn(),
   ensureCloudStripeSetupForOrganization: vi.fn(),
   ensureStripeCustomerForOrganization: vi.fn(),
-  getProTrialDays: vi.fn(),
   previewImmediateUpgradeCharge: vi.fn(),
   reconcileCloudStripeSubscriptionsForOrganization: vi.fn(),
   setOrganizationPaymentAttemptError: vi.fn(),
@@ -66,6 +66,7 @@ export const billingModules = {
   },
   portalSession: { createCustomerPortalSession: m.createCustomerPortalSession },
   setupCheckoutSession: { createSetupCheckoutSession: m.createSetupCheckoutSession },
+  extraWorkspaces: { changeExtraWorkspaces: m.changeExtraWorkspaces },
   organizationBilling: {
     addOptimisticBillingFeature: m.addOptimisticBillingFeature,
     applySetupCheckoutUpgrade: m.applySetupCheckoutUpgrade,
@@ -73,7 +74,7 @@ export const billingModules = {
     createProTrialSubscription: m.createProTrialSubscription,
     ensureCloudStripeSetupForOrganization: m.ensureCloudStripeSetupForOrganization,
     ensureStripeCustomerForOrganization: m.ensureStripeCustomerForOrganization,
-    getProTrialDays: m.getProTrialDays,
+    PRO_TRIAL_DAYS: 7,
     previewImmediateUpgradeCharge: m.previewImmediateUpgradeCharge,
     reconcileCloudStripeSubscriptionsForOrganization: m.reconcileCloudStripeSubscriptionsForOrganization,
     setOrganizationPaymentAttemptError: m.setOrganizationPaymentAttemptError,
@@ -111,7 +112,7 @@ export const resetBillingMocks = () => {
 };
 
 type TSendOptions = {
-  method?: "GET" | "POST" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "DELETE";
   query?: string;
   body?: unknown;
   intentKey?: string | null;

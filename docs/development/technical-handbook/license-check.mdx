@@ -69,4 +69,4 @@ The organization's **Enterprise License** settings page shows the status and fea
 
 ## Cloud Mode
 
-Set `IS_FORMBRICKS_CLOUD=1` in the same `.env.development.local` and restart. On Cloud, most features come from the organization's Stripe plan; the instance license only guards a subset of them (`LICENSE_GUARDED_ENTITLEMENTS` in `modules/entitlements/lib/checks.ts`). Creatives are always off on Cloud.
+Set `IS_FORMBRICKS_CLOUD=1` in the same `.env.development.local` and restart. On Cloud, most features come from the organization's Stripe plan; the instance license only guards a subset of them (`LICENSE_GUARDED_ENTITLEMENTS` in `modules/entitlements/lib/checks.ts`). Creatives follow the plan's `creatives` feature on Cloud.

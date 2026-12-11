@@ -8,7 +8,8 @@ import {
 } from "@/modules/ee/contacts/directories/lib/directory-service";
 import { getContactAttributeKeys } from "@/modules/ee/contacts/lib/contact-attribute-keys";
 import { getWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
-import { getIsContactsEnabled, getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
+import { getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
+import { getFeatureAccess } from "@/modules/entitlements/lib/feature-access";
 import { getWorkspaceAuth } from "@/modules/workspaces/lib/utils";
 import { ContactDataView } from "./components/contact-data-view";
 
@@ -23,9 +24,11 @@ export const ContactsPage = async ({
     params.workspaceId
   );
 
-  const t = await getTranslate();
+  // Hidden is answered by the (contacts) layout (ADR 0105). Upsell: the layout shows the Contacts upsell card.
+  const contactsAccess = await getFeatureAccess(organization.id, "contacts");
+  const isContactsEnabled = contactsAccess === "on";
 
-  const isContactsEnabled = await getIsContactsEnabled(organization.id);
+  const t = await getTranslate();
 
   const isQuotasAllowed = await getIsQuotasEnabled(organization.id);
 

@@ -4,24 +4,24 @@ import {
   CHURN_SURVEY_PENDING_KEY,
   SUBSCRIPTION_CANCELLED_EVENT,
   consumeChurnSurveyMarker,
-  getHobbyDowngradeChurnSignal,
+  getFreeDowngradeChurnSignal,
   markChurnSurveyPending,
   trackSubscriptionCancelled,
 } from "./churn-survey";
 
-describe("getHobbyDowngradeChurnSignal", () => {
-  test("a scheduled downgrade to Hobby tracks right away", () => {
-    expect(getHobbyDowngradeChurnSignal("hobby", "scheduled")).toBe("track-now");
-    expect(getHobbyDowngradeChurnSignal("hobby", undefined)).toBe("track-now");
+describe("getFreeDowngradeChurnSignal", () => {
+  test("a scheduled downgrade to Free tracks right away", () => {
+    expect(getFreeDowngradeChurnSignal("free", "scheduled")).toBe("track-now");
+    expect(getFreeDowngradeChurnSignal("free", undefined)).toBe("track-now");
   });
 
-  test("an immediate (trial) downgrade to Hobby defers the event across the reload", () => {
-    expect(getHobbyDowngradeChurnSignal("hobby", "immediate")).toBe("defer-until-reload");
+  test("an immediate (trial) downgrade to Free defers the event across the reload", () => {
+    expect(getFreeDowngradeChurnSignal("free", "immediate")).toBe("defer-until-reload");
   });
 
   test("a change to any other plan is not a churn signal", () => {
-    expect(getHobbyDowngradeChurnSignal("pro", "immediate")).toBe("none");
-    expect(getHobbyDowngradeChurnSignal("scale", "scheduled")).toBe("none");
+    expect(getFreeDowngradeChurnSignal("pro", "immediate")).toBe("none");
+    expect(getFreeDowngradeChurnSignal("scale", "scheduled")).toBe("none");
   });
 });
 

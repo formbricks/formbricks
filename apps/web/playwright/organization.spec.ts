@@ -169,7 +169,7 @@ test.describe("Create, update and delete team", async () => {
 
     await page.getByRole("button", { name: "Delete", exact: true }).click();
 
-    await expect(page.getByRole("heading", { name: "Teams", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Members", level: 1 })).toBeVisible();
 
     await expect(
       page.getByTestId("teams-table").getByRole("row").getByRole("cell", { name: "E2E Updated" })

@@ -222,6 +222,46 @@ describe("License Core Logic", () => {
       expect(license).toEqual(expectedActiveLicenseState);
     });
 
+    test("stores the feature set at once when a feature leaves a key that is still active", async () => {
+      const { getEnterpriseLicense } = await import("./license");
+
+      // The stored result is recent and active, with a feature the key no longer includes.
+      mockCache.get.mockImplementation(async (key: string) => {
+        if (key.includes(":previous_result")) {
+          return {
+            ok: true,
+            data: {
+              active: true,
+              features: { ...mockFetchedLicenseDetailsFeatures, workflows: true },
+              lastChecked: new Date().toISOString(),
+            },
+          };
+        }
+        if (key.includes(":status")) {
+          return {
+            ok: true,
+            data: {
+              value: {
+                ...mockFetchedLicenseDetails,
+                features: { ...mockFetchedLicenseDetailsFeatures, workflows: false },
+              },
+            },
+          };
+        }
+        return { ok: true, data: null };
+      });
+
+      await getEnterpriseLicense();
+
+      expect(mockCache.set).toHaveBeenCalledWith(
+        expect.stringContaining(":previous_result"),
+        expect.objectContaining({
+          features: expect.objectContaining({ workflows: false }),
+        }),
+        expect.anything()
+      );
+    });
+
     test("parses data retention as granted when the license server sends it", async () => {
       const { getEnterpriseLicense } = await import("./license");
       const fetch = global.fetch as Mock;
@@ -285,6 +325,56 @@ describe("License Core Logic", () => {
 
       expect(license.active).toBe(true);
       expect(license.features?.creatives).toBe(expected);
+    });
+
+    // ADR 0104: the license server marks a self-serve key with `plan: lite | pro`. A key without it, or
+    // with a value this app does not know, carries no plan, which the feature-access lookup reads as a
+    // contract. An unknown value must not fail validation and take the license down with it.
+    test.each([
+      ["sends plan: lite", "lite", "lite"],
+      ["sends plan: pro", "pro", "pro"],
+      ["omits the plan", undefined, undefined],
+      ["sends an unknown plan", "enterprise", undefined],
+    ])("reads the license plan when the license server %s", async (_case, plan, expected) => {
+      const { getEnterpriseLicense } = await import("./license");
+      const fetch = global.fetch as Mock;
+
+      fetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          data: plan === undefined ? mockFetchedLicenseDetails : { ...mockFetchedLicenseDetails, plan },
+        }),
+      });
+
+      const license = await getEnterpriseLicense();
+
+      expect(license.active).toBe(true);
+      expect(license.plan).toBe(expected);
+    });
+
+    test("keeps the license plan through the grace period", async () => {
+      const { getEnterpriseLicense } = await import("./license");
+      const fetch = global.fetch as Mock;
+
+      mockCache.get.mockImplementation(async (key: string) => {
+        if (key.includes(":previous_result")) {
+          return {
+            ok: true,
+            data: {
+              active: true,
+              features: { removeBranding: true, workspaces: 5 },
+              lastChecked: new Date(Date.now() - 24 * 60 * 60 * 1000),
+              plan: "lite",
+            },
+          };
+        }
+        return { ok: true, data: null };
+      });
+      fetch.mockResolvedValueOnce({ ok: false, status: 500 });
+
+      const license = await getEnterpriseLicense();
+
+      expect(license).toMatchObject({ active: true, fallbackLevel: "grace", plan: "lite" });
     });
 
     // Tripwire for the `NODE_ENV: "test"` key in the `@/lib/env` mock at the top of this file.

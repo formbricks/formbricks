@@ -6,7 +6,7 @@ import { POST } from "./route";
 
 const mocks = vi.hoisted(() => ({
   applyRateLimit: vi.fn(),
-  getBiggerUploadFileSizePermission: vi.fn(),
+  isFeatureOn: vi.fn(),
   getOrganization: vi.fn(),
   getOrganizationIdFromWorkspaceId: vi.fn(),
   getSignedUrlForUpload: vi.fn(),
@@ -36,8 +36,8 @@ vi.mock("@/lib/utils/helper", () => ({
 }));
 vi.mock("@/lib/utils/resolve-client-id", () => ({ resolveClientApiIds: mocks.resolveClientApiIds }));
 vi.mock("@/modules/core/rate-limit/helpers", () => ({ applyRateLimit: mocks.applyRateLimit }));
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({
-  getBiggerUploadFileSizePermission: mocks.getBiggerUploadFileSizePermission,
+vi.mock("@/modules/entitlements/lib/feature-access", () => ({
+  isFeatureOn: mocks.isFeatureOn,
 }));
 vi.mock("@/modules/storage/service", () => ({ getSignedUrlForUpload: mocks.getSignedUrlForUpload }));
 vi.mock("@/modules/storage/utils", () => ({
@@ -87,7 +87,7 @@ describe("POST /api/v1/client/[workspaceId]/storage", () => {
       status: "inProgress",
     });
     mocks.applyRateLimit.mockResolvedValue(undefined);
-    mocks.getBiggerUploadFileSizePermission.mockResolvedValue(false);
+    mocks.isFeatureOn.mockResolvedValue(false);
     mocks.verifyLinkSurveyPinToken.mockReturnValue(true);
     mocks.validateSurveyAllowsUpload.mockReturnValue({ ok: true });
     mocks.getSignedUrlForUpload.mockResolvedValue({
@@ -215,7 +215,7 @@ describe("POST /api/v1/client/[workspaceId]/storage", () => {
 
     // The cap is the kind's, so the license that lifts File upload to 1 GB must not lift a Signature.
     test("caps a Signature upload at 1 MB with the bigger-upload license", async () => {
-      mocks.getBiggerUploadFileSizePermission.mockResolvedValue(true);
+      mocks.isFeatureOn.mockResolvedValue(true);
 
       await callPost({ elementId: "sig-el", fileName: "signature.png" });
 
@@ -227,7 +227,7 @@ describe("POST /api/v1/client/[workspaceId]/storage", () => {
       expect(maxSizeOfIssuedUpload()).toBe(10 * MB);
 
       vi.clearAllMocks();
-      mocks.getBiggerUploadFileSizePermission.mockResolvedValue(true);
+      mocks.isFeatureOn.mockResolvedValue(true);
       mocks.getSignedUrlForUpload.mockResolvedValue({
         ok: true,
         data: { signedUrl: "https://s3/upload", fileUrl: "/storage/x", presignedFields: {} },
@@ -301,7 +301,7 @@ const expectRefusedBeforeSigning = async (result: { response: Response }) => {
   });
   // No URL is signed and no licence lookup runs: the refusal has to land before either.
   expect(mocks.getSignedUrlForUpload).not.toHaveBeenCalled();
-  expect(mocks.getBiggerUploadFileSizePermission).not.toHaveBeenCalled();
+  expect(mocks.isFeatureOn).not.toHaveBeenCalled();
   // A refused request does not spend the workspace's upload quota, so a closed survey cannot be used
   // to drain the budget its workspace's open surveys rely on.
   expect(mocks.applyRateLimit).not.toHaveBeenCalled();
@@ -320,7 +320,7 @@ describe("POST /api/v1/client/[workspaceId]/storage — survey lifecycle gates (
     mocks.getOrganization.mockResolvedValue({ id: "org_1" });
     mocks.applyRateLimit.mockResolvedValue(undefined);
     mocks.validateSurveyAllowsUpload.mockReturnValue({ ok: true });
-    mocks.getBiggerUploadFileSizePermission.mockResolvedValue(false);
+    mocks.isFeatureOn.mockResolvedValue(false);
     mocks.getSignedUrlForUpload.mockResolvedValue({
       ok: true,
       data: { signedUrl: "https://s3.test/signed", fileUrl: "/storage/survey/private/file.png" },

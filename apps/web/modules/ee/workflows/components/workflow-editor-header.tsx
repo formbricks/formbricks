@@ -95,14 +95,3 @@ export const WorkflowEditorHeader = ({
     />
   );
 };
-
-/** The same bar with a fixed title, for an organization without Workflows. */
-export const WorkflowEditorPlainHeader = ({
-  workspaceId,
-  title,
-}: Readonly<{ workspaceId: string; title: string }>) => (
-  <HeaderBar
-    workspaceId={workspaceId}
-    title={<span className="truncate text-base font-semibold text-slate-900">{title}</span>}
-  />
-);

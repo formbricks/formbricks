@@ -51,11 +51,13 @@ const defaultLimits: TOrganizationBillingPlanLimits = {
   monthly: { responses: 2000, workflowRuns: null },
 };
 
+/** Pro of the catalog on sale (Q4_26); Scale and a Pro without a catalog are legacy plans (ENG-7848). */
 const paidStripeState = (
   plan: "pro" | "scale",
   extra: Partial<TOrganizationStripeBilling> = {}
 ): TOrganizationStripeBilling => ({
   plan,
+  ...(plan === "pro" ? { catalog: "Q4_26" as const } : {}),
   interval: "monthly",
   subscriptionStatus: "active",
   subscriptionId: `sub_e2e_${createId()}`,
@@ -128,7 +130,7 @@ const planCard = (page: Page, plan: string) =>
     .last();
 
 test.describe("Billing on Formbricks Cloud", () => {
-  test("a Hobby organization meets the paywall and upgrading to Pro hands off to Stripe Checkout", async ({
+  test("a Hobby organization meets the paywall, sees the Pro trial, and buying Pro hands off to Stripe Checkout", async ({
     page,
     users,
   }) => {
@@ -152,19 +154,57 @@ test.describe("Billing on Formbricks Cloud", () => {
       });
       await user.login();
 
-      await test.step("Dashboards are locked and the prompt leads to billing", async () => {
-        await page.goto(`/workspaces/${workspaceId}/dashboards`);
-        await expect(page.getByRole("heading", { name: "Upgrade to unlock Dashboards" })).toBeVisible();
-        // The prompt opens billing in a new tab, so the link's target is the hand-off.
-        await expect(page.getByRole("link", { name: "Upgrade plan" })).toHaveAttribute(
-          "href",
-          billingPath(organizationId)
-        );
+      // ADR 0105: a module not for sale online is Hidden. It leaves the navigation and its addresses are
+      // not found, never an upgrade prompt.
+      await test.step("Analyze and Act are Hidden: not in the navigation, their addresses not found", async () => {
+        await page.goto(`/workspaces/${workspaceId}/surveys`);
+        await expect(page.getByRole("link", { name: "Surveys" })).toBeVisible();
+        await expect(page.getByRole("link", { name: "Feedback Data" })).toHaveCount(0);
+        await expect(page.getByRole("link", { name: "Workflows" })).toHaveCount(0);
+
+        for (const path of ["dashboards", "charts", "unify/sources", "workflows"]) {
+          await page.goto(`/workspaces/${workspaceId}/${path}`);
+          await expect(page.getByRole("heading", { name: "Page not found" }), path).toBeVisible();
+        }
+        // The organization settings of hidden features are not found either.
+        for (const path of ["data-retention", "feedback-directories"]) {
+          await page.goto(`/organizations/${organizationId}/settings/${path}`);
+          await expect(page.getByRole("heading", { name: "Page not found" }), path).toBeVisible();
+        }
       });
 
-      await test.step("The billing page shows the Hobby plan with Pro to upgrade to", async () => {
+      // ADR 0103: Contacts is for sale online, so Free gets its upsell, which leads to Billing.
+      await test.step("Contacts shows its upsell, and 'Upgrade to Pro' leads to Billing", async () => {
+        await page.goto(`/workspaces/${workspaceId}/contacts`, { waitUntil: "domcontentloaded" });
+        const upsell = page.getByRole("region", { name: "Send each survey to the right people" });
+        await expect(upsell).toBeVisible();
+        await upsell.getByRole("link", { name: "Upgrade to Pro" }).click();
+        await expect(page).toHaveURL(new RegExp(`${billingPath(organizationId)}$`));
+      });
+
+      await test.step("The billing page shows Hobby as Free, with a 7-day Pro trial to start", async () => {
         await page.goto(billingPath(organizationId));
-        await expect(planCard(page, "Hobby").getByRole("button", { name: "Current plan" })).toBeVisible();
+        await expect(planCard(page, "Free").getByRole("button", { name: "Current plan" })).toBeVisible();
+        await expect(
+          planCard(page, "Pro").getByRole("button", { name: "Start a 7-day trial" })
+        ).toBeVisible();
+        await expect(page.getByRole("region", { name: "Experience Suite" })).toBeVisible();
+      });
+
+      await test.step("A trial already used elsewhere turns Pro's button into a purchase", async () => {
+        // The trial itself is not created here: a subscription the staging webhook doesn't know makes it
+        // fail, as a completed Checkout would. The refusal is what the server answers a second trial.
+        await page.route("**/billing/pro-trials", (route) =>
+          route.fulfill({
+            status: 403,
+            contentType: "application/problem+json",
+            body: JSON.stringify({ title: "Forbidden", status: 403, detail: "trial_already_used" }),
+          })
+        );
+        await planCard(page, "Pro").getByRole("button", { name: "Start a 7-day trial" }).click();
+        await expect(
+          page.getByText("A free trial has already been used for this email address.")
+        ).toBeVisible();
         await expect(planCard(page, "Pro").getByRole("button", { name: "Upgrade now" })).toBeVisible();
       });
 
@@ -216,7 +256,9 @@ test.describe("Billing on Formbricks Cloud", () => {
         expect(prices.length).toBeGreaterThan(0);
         for (const price of prices) {
           const product = price?.product as Stripe.Product | undefined;
-          expect(price?.metadata.formbricks_plan ?? product?.metadata.formbricks_plan).toBe("pro");
+          expect(price?.metadata.formbricks_catalog_plan ?? product?.metadata.formbricks_catalog_plan).toBe(
+            "pro"
+          );
           expect(price?.recurring?.interval).toBe("month");
         }
         expect(session.success_url).toContain(`/billing-confirmation?organizationId=${organizationId}`);
@@ -300,6 +342,32 @@ test.describe("Billing on Formbricks Cloud", () => {
     });
   });
 
+  test("the billing role changes the plan and opens the customer portal, but not the workspaces", async ({
+    page,
+    users,
+  }) => {
+    requireStripeSandbox();
+    const owner = await users.create({ withoutWorkspace: true });
+    const pro = await createCloudOrganization({
+      userId: owner.id,
+      name: "Billing role",
+      stripeState: paidStripeState("pro"),
+    });
+    const billingUser = await users.create({ withoutWorkspace: true });
+    await prisma.membership.create({
+      data: { userId: billingUser.id, organizationId: pro.organizationId, role: "billing", accepted: true },
+    });
+    await billingUser.login();
+
+    await page.goto(billingPath(pro.organizationId));
+    // The plan and the portal: their endpoints take `organization.manage_billing`, which the role has.
+    await expect(planCard(page, "Pro").getByRole("button", { name: "Cancel at period end" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Manage card details & invoices" })).toBeVisible();
+    // Extra workspaces stay with owners and managers (`organization.manage`).
+    await expect(page.getByTestId("workspaces-usage")).toBeVisible();
+    await expect(page.getByText("Extra workspaces", { exact: true })).toHaveCount(0);
+  });
+
   test("a paid plan opens gated features, and a trial keeps the ones it excludes locked", async ({
     page,
     users,
@@ -324,7 +392,7 @@ test.describe("Billing on Formbricks Cloud", () => {
       return inviteDialog;
     };
     const bulkInvitePaywall = (dialog: ReturnType<Page["getByRole"]>) =>
-      dialog.getByRole("heading", { name: "Unlock bulk invite with a higher plan" });
+      dialog.getByText("Invite your whole team at once from a CSV file.");
 
     await test.step("Paid: bulk invite opens", async () => {
       const dialog = await openBulkInvite(paid.organizationId);
@@ -332,10 +400,10 @@ test.describe("Billing on Formbricks Cloud", () => {
       await expect(bulkInvitePaywall(dialog)).toHaveCount(0);
     });
 
-    await test.step("Trialing: bulk invite shows the upgrade prompt, which leads to billing", async () => {
+    await test.step("Trialing: bulk invite shows the upsell, which leads to billing", async () => {
       const dialog = await openBulkInvite(trialing.organizationId);
       await expect(bulkInvitePaywall(dialog)).toBeVisible();
-      await expect(dialog.getByRole("link", { name: "Upgrade plan" })).toHaveAttribute(
+      await expect(dialog.getByRole("link", { name: "Upgrade to Pro" })).toHaveAttribute(
         "href",
         billingPath(trialing.organizationId)
       );
@@ -378,7 +446,7 @@ test.describe("Billing on Formbricks Cloud", () => {
 
     await test.step("The workspace shows the monthly response limit is reached", async () => {
       await page.goto(`/workspaces/${capped.workspaceId}/surveys`);
-      await expect(page.getByText("Limits Reached")).toBeVisible();
+      await expect(page.getByText("Monthly responses reached")).toBeVisible();
       await expect(page.getByText("You have reached your monthly response limit of 1.")).toBeVisible();
     });
 

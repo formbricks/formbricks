@@ -114,12 +114,10 @@ test.describe("Two-factor authentication", () => {
     if (!HAS_LICENCE_KEY)
       throw new Error("CI must set ENTERPRISE_LICENSE_KEY, with a licence that includes 2FA.");
     const twoFactorSwitch = await openProfile(page);
-    // The paid upgrade prompt, or the free Lite licence tip a self-hosted instance without a key shows.
-    const upgradePrompt = page.getByRole("heading", {
-      name: /^(Unlock two-factor authentication|Enable two-factor authentication for free)/,
-    });
-    await expect(twoFactorSwitch.or(upgradePrompt).first()).toBeVisible({ timeout: 15_000 });
-    await requireLicensedFeature(page, twoFactorSwitch, "two-factor authentication", upgradePrompt);
+    // The Upsell in place of the switch: the setting shown switched off, with the "Pro" badge.
+    const upsell = page.getByTestId("upsell-inline-two-factor");
+    await expect(twoFactorSwitch.or(upsell).first()).toBeVisible({ timeout: 15_000 });
+    await requireLicensedFeature(page, twoFactorSwitch, "two-factor authentication", upsell);
 
     let secret = "";
     let backupCodes: string[] = [];

@@ -111,7 +111,7 @@ disagree, the code is right.
 | Inline message: info, warning, error, success                           | `alert`                                                                                                  |
 | Toast                                                                   | `react-hot-toast` (`toast.success`, `toast.error`); the mount is `toaster-client`                        |
 | Error page body                                                         | `error-component`                                                                                        |
-| Feature behind a plan                                                   | `upgrade-prompt`                                                                                         |
+| Feature behind a plan (Upsell access)                                   | `UpsellCard`, `UpsellInline` in `@/modules/upsell/components` (Hidden: `notFound()`)                     |
 | Banners for plan limits and storage setup                               | `limits-reached-banner`, `pending-downgrade-banner`, `storage-not-configured-toast`, `no-mobile-overlay` |
 
 ### Text, code and brand

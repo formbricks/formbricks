@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import { ENTERPRISE_LICENSE_REQUEST_FORM_URL, IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { getFeedbackSourcesWithMappings } from "@/lib/feedback-source/service";
 import { getSurveys } from "@/lib/survey/service";
 import { getUserVisibleSurveyWhere } from "@/lib/survey/visibility/actor-context";
@@ -11,7 +10,6 @@ import { getAuthorizedWorkspaceFeedbackDirectories } from "@/modules/ee/unify-fe
 import { isSurveyVisibilityEnforced } from "@/modules/survey/visibility/lib/gate";
 import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper";
 import { PageHeader } from "@/modules/ui/components/page-header";
-import { UpgradePrompt } from "@/modules/ui/components/upgrade-prompt";
 import { getWorkspaceAuth } from "@/modules/workspaces/lib/utils";
 import { FeedbackSourcesSection } from "./components/feedback-sources-page-client";
 import { transformToUnifySurvey } from "./lib";
@@ -43,35 +41,9 @@ export const UnifyFeedbackSourcesPage = async (
     return notFound();
   }
 
-  const isFeedbackDirectoriesAllowed = await getIsFeedbackDirectoriesEnabled(organization.id);
-  if (!isFeedbackDirectoriesAllowed) {
-    return (
-      <PageContentWrapper>
-        <PageHeader pageTitle={t("workspace.unify.feedback_data")} />
-        <div className="flex items-center justify-center">
-          <UpgradePrompt
-            title={t("workspace.unify.upgrade_prompt_title")}
-            description={t("workspace.unify.upgrade_prompt_description")}
-            feature="feedback-directories"
-            buttons={[
-              {
-                text: IS_FORMBRICKS_CLOUD ? t("common.upgrade_plan") : t("common.request_trial_license"),
-                href: IS_FORMBRICKS_CLOUD
-                  ? `/organizations/${organization.id}/settings/billing`
-                  : ENTERPRISE_LICENSE_REQUEST_FORM_URL,
-              },
-              {
-                text: t("common.learn_more"),
-                href: IS_FORMBRICKS_CLOUD
-                  ? `/organizations/${organization.id}/settings/billing`
-                  : "https://formbricks.com/learn-more-self-hosting-license?utm_source=formbricks-app&utm_medium=webapp&utm_campaign=ee_lock_unify_sources",
-              },
-            ]}
-          />
-        </div>
-      </PageContentWrapper>
-    );
-  }
+  // Feedback Data is never for sale online, so not On is Hidden: not found, with no upgrade prompt
+  // (ADR 0105, ENG-7846). The unify layout answers the same; pages render in parallel with it.
+  if (!(await getIsFeedbackDirectoriesEnabled(organization.id))) notFound();
 
   const [feedbackSources, surveys, directories, surveyVisibilityEnabled] = await Promise.all([
     getFeedbackSourcesWithMappings(workspaceId),
