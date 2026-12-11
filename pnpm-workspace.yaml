@@ -203,8 +203,13 @@ overrides:
   # ENG-7878 / GHSA-qmhq-mh7j-xr7c (CVE-2026-126837, SRV validation) and ENG-7879 / GHSA-77w5-j825-v4qm
   # (CVE-2026-119179, timeoutMS reply mix-up): mongodb <7.8.0 is vulnerable, patched in 7.8.0. Formbricks never
   # creates a MongoClient (Jackson runs on `engine: "sql"`), so neither is reachable; the pin clears the image scanners.
+  # ENG-7866 / GHSA-c5cf-gf4q-92vj (CVE-2026-126835): a MongoClient given both an OIDC callback and an ENVIRONMENT
+  # sends the callback's bearer token to the connection string's host even when ALLOWED_HOSTS excludes it; covers
+  # >=6.7.0 <7.9.0 and is patched in 7.9.0, the lowest version that closes all three (raises the pin from 7.8.0).
+  # Not reachable for the same reason, but the driver is loaded: jackson's db/db.js requires db/mongo.js, so the
+  # SAML routes run on whatever version is pinned here.
   # load-bearing: @boxyhq/saml-jackson 26.2.0 (the latest) depends on mongodb 7.1.0 exactly.
-  mongodb: 7.8.0
+  mongodb: 7.9.0
   # Webpack / linting / schema validation chains.
   # GHSA-7r86-cg39-jmmj + GHSA-23c5-xmqv-rm74: 10.0.0–10.2.2 vulnerable, patched in 10.2.3. load-bearing: @microsoft/api-extractor pins 10.2.1.
   # GHSA-g3hv-75wg-m249 (ENG-6986): 7.0.0-11.0.0 also vulnerable, patched in 11.0.1, so this moves to 11.0.8 (11.0.9 is still inside the release cooldown)
