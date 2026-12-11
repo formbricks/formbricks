@@ -107,6 +107,23 @@ describe("sendApiRequest", () => {
     expect(init.headers).toEqual({ "Idempotency-Key": "k-1" });
   });
 
+  test("sends a FormData body as multipart, without a content type of its own", async () => {
+    fetchMock.mockResolvedValue(json({ data: { ok: true } }, 201));
+    const body = new FormData();
+    body.append("file", new File(["bytes"], "translations.xlsx"));
+
+    await sendApiRequest("/api/internal/translations", {
+      method: "POST",
+      body,
+      timeoutMs: 5_000,
+    });
+
+    const [, init] = fetchMock.mock.calls[0];
+    expect(init.body).toBe(body);
+    expect(init).not.toHaveProperty("headers");
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+
   test("throws a V3ApiError for a problem response", async () => {
     fetchMock.mockResolvedValue(
       json({ status: 422, detail: "Invalid", invalid_params: [{ name: "label", reason: "x" }] }, 422)

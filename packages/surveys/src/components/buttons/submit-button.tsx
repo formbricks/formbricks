@@ -39,6 +39,7 @@ export function SubmitButton({
         clearTimeout(timer);
       };
     }
+    return undefined;
   }, [isProcessing]);
   const { t } = useTranslation();
 
@@ -92,6 +93,7 @@ export function SubmitButton({
         clearTimeout(timeoutId);
       };
     }
+    return undefined;
   }, [focus]);
 
   return (

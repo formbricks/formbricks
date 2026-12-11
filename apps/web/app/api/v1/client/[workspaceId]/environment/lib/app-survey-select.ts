@@ -7,7 +7,7 @@ export const appSurveySelect = {
   id: true,
   welcomeCard: true,
   // `name` deliberately not selected — internal label not needed by the
-  // SDK and replaced with a fixed placeholder in `data.ts` so older SDKs that
+  // SDK and replaced with a fixed placeholder in `app-survey-data.ts` so older SDKs that
   // decoded `Survey.name` as a required field keep working.
   questions: true,
   blocks: true,

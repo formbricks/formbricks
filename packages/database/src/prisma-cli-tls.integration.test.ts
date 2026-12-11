@@ -67,7 +67,10 @@ const startTlsDecliningServer = async () => {
   let plaintextStartups = 0;
   const server = net.createServer((socket) => {
     socket.once("data", (data: Buffer) => {
-      if (!data.subarray(0, 8).equals(SSL_REQUEST)) return socket.destroy();
+      if (!data.subarray(0, 8).equals(SSL_REQUEST)) {
+        socket.destroy();
+        return;
+      }
       socket.write("N");
       socket.once("data", () => {
         plaintextStartups += 1;

@@ -1,10 +1,6 @@
 import { z } from "zod";
 import { toDisplayFileName } from "@/lib/utils/display-file-name";
-
-/** The longest file name the import shows; past it the upload is refused rather than cut. */
-const FILE_NAME_MAX_CHARS = 255;
-/** The longest name it cleans: room for marks the cleaning drops, without cleaning a name of any size. */
-const FILE_NAME_MAX_RAW_CHARS = FILE_NAME_MAX_CHARS * 4;
+import { ZSurveyUploadFile } from "@/modules/survey/import/core/upload-file-schema";
 
 /**
  * The name the report shows for an uploaded file: without control characters or bidirectional marks, so
@@ -22,14 +18,7 @@ export const getSurveyImportFileName = (file: File): string => toDisplayFileName
  */
 export const ZSurveyImportStreamForm = z.strictObject({
   workspaceId: z.cuid2(),
-  file: z.instanceof(File, { message: "Expected exactly one file" }).refine(
-    (file) => {
-      if (file.name.length > FILE_NAME_MAX_RAW_CHARS) return false;
-      const name = getSurveyImportFileName(file);
-      return name.length > 0 && name.length <= FILE_NAME_MAX_CHARS;
-    },
-    { message: `The file name must be 1 to ${FILE_NAME_MAX_CHARS} characters` }
-  ),
+  file: ZSurveyUploadFile,
 });
 
 export type TSurveyImportStreamForm = z.infer<typeof ZSurveyImportStreamForm>;

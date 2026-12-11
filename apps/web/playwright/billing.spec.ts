@@ -211,11 +211,34 @@ test.describe("Billing on Formbricks Cloud", () => {
       await test.step("Choosing Pro opens a Stripe Checkout Session for Pro monthly", async () => {
         // The hand-off is the redirect itself; loading Stripe's hosted page would only add flake.
         await page.route("https://checkout.stripe.com/**", (route) => route.abort());
-        const checkoutRequest = page.waitForRequest((request) =>
-          request.url().startsWith("https://checkout.stripe.com/")
+        // Both waits are bounded: unbounded, a failed session request (ENG-8036: a 500 when Postgres ran
+        // out of connections) left the redirect pending until the 120s test timeout, naming nothing.
+        const handOffTimeout = 30_000;
+        const sessionResponse = page.waitForResponse(
+          (response) =>
+            response.request().method() === "POST" &&
+            new URL(response.url()).pathname.endsWith(
+              `/organizations/${organizationId}/billing/checkout-sessions`
+            ),
+          { timeout: handOffTimeout }
         );
+        const checkoutRequest = page.waitForRequest(
+          (request) => request.url().startsWith("https://checkout.stripe.com/"),
+          { timeout: handOffTimeout }
+        );
+        // Each is awaited below, and only after the step before it succeeded; these keep an earlier
+        // failure from also reporting the wait it never reached as an unhandled rejection.
+        sessionResponse.catch(() => undefined);
+        checkoutRequest.catch(() => undefined);
         await planCard(page, "Pro").getByRole("button", { name: "Upgrade now" }).click();
 
+        const response = await sessionResponse;
+        if (!response.ok()) {
+          // The body names the cause (e.g. the database error); it is read only here, since after the
+          // redirect starts the browser may already have dropped it.
+          const body = await response.text().catch(() => "<body unavailable>");
+          throw new Error(`POST checkout-sessions answered ${response.status()}: ${body}`);
+        }
         checkoutSessionId = /\/(cs_test_[A-Za-z0-9]+)/.exec((await checkoutRequest).url())?.[1] ?? null;
         expect(checkoutSessionId, "the Checkout URL names its session").not.toBeNull();
 

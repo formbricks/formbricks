@@ -97,6 +97,28 @@ vi.mock("@/lib/constants", async (importOriginal) => {
   };
 });
 
+// The full feature set a license server answer must carry to pass validation.
+const mockFetchedLicenseDetailsFeatures: TEnterpriseLicenseFeatures = {
+  isMultiOrgEnabled: true,
+  contacts: true,
+  workspaces: 10,
+  whitelabel: true,
+  removeBranding: true,
+  twoFactorAuth: true,
+  sso: true,
+  saml: true,
+  spamProtection: true,
+  aiSmartTools: false,
+  auditLogs: true,
+  accessControl: true,
+  quotas: true,
+  feedbackDirectories: false,
+  dashboards: false,
+  workflows: false,
+  dataRetention: false,
+  creatives: false,
+};
+
 describe("License Core Logic", () => {
   let originalProcessEnv: NodeJS.ProcessEnv;
 
@@ -143,26 +165,6 @@ describe("License Core Logic", () => {
   });
 
   describe("getEnterpriseLicense", () => {
-    const mockFetchedLicenseDetailsFeatures: TEnterpriseLicenseFeatures = {
-      isMultiOrgEnabled: true,
-      contacts: true,
-      workspaces: 10,
-      whitelabel: true,
-      removeBranding: true,
-      twoFactorAuth: true,
-      sso: true,
-      saml: true,
-      spamProtection: true,
-      aiSmartTools: false,
-      auditLogs: true,
-      accessControl: true,
-      quotas: true,
-      feedbackDirectories: false,
-      dashboards: false,
-      workflows: false,
-      dataRetention: false,
-      creatives: false,
-    };
     const mockFetchedLicenseDetails: TEnterpriseLicenseDetails = {
       status: "active",
       features: mockFetchedLicenseDetailsFeatures,
@@ -1716,6 +1718,76 @@ describe("License Core Logic", () => {
       );
       expect(fetch).toHaveBeenCalled();
       expect(mockCache.get).not.toHaveBeenCalled();
+    });
+
+    test("counts responses and loads the instance id once across retryable failures", async () => {
+      vi.useFakeTimers();
+      try {
+        const { fetchLicenseFresh } = await import("./license");
+        const fetch = global.fetch as Mock;
+        vi.mocked(prisma.response.count).mockResolvedValue(4242);
+
+        fetch
+          .mockResolvedValueOnce({ ok: false, status: 503 })
+          .mockResolvedValueOnce({ ok: false, status: 429 })
+          .mockResolvedValueOnce({
+            ok: true,
+            json: async () => ({
+              data: {
+                status: "active",
+                features: mockFetchedLicenseDetailsFeatures,
+              },
+            }),
+          });
+
+        const resultPromise = fetchLicenseFresh();
+        await vi.runAllTimersAsync();
+        const result = await resultPromise;
+
+        expect(result).toEqual(expect.objectContaining({ status: "active" }));
+        expect(fetch).toHaveBeenCalledTimes(3);
+        expect(prisma.response.count).toHaveBeenCalledTimes(1);
+        expect(getInstanceId).toHaveBeenCalledTimes(1);
+
+        const expectedBody = {
+          licenseKey: "test-license-key",
+          usage: { responseCount: 4242 },
+          instanceId: "test-hashed-instance-id",
+        };
+        for (const [, init] of fetch.mock.calls as [string, RequestInit][]) {
+          expect(JSON.parse(String(init.body))).toEqual(expectedBody);
+        }
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    test("returns null without calling the license server when no instance id exists", async () => {
+      const { fetchLicenseFresh } = await import("./license");
+      vi.mocked(getInstanceId).mockResolvedValue(null);
+
+      const result = await fetchLicenseFresh();
+
+      expect(result).toBeNull();
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    test("warns when loading the response count takes over a second", async () => {
+      const { fetchLicenseFresh } = await import("./license");
+      vi.mocked(prisma.response.count).mockResolvedValue(7);
+      const dateNow = vi.spyOn(Date, "now").mockReturnValueOnce(0).mockReturnValueOnce(1500);
+      (global.fetch as Mock).mockResolvedValueOnce({ ok: false, status: 500 });
+
+      try {
+        await fetchLicenseFresh();
+      } finally {
+        dateNow.mockRestore();
+      }
+
+      expect(mockLogger.warn).toHaveBeenCalledWith(
+        { duration: 1500, responseCount: 7 },
+        "Slow license check prerequisite data fetching (DB count)"
+      );
     });
   });
 

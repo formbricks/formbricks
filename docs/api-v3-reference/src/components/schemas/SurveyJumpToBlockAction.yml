@@ -7,13 +7,13 @@ required:
 properties:
   id:
     type: string
-    format: cuid2
+    pattern: "^[0-9a-z]+$"
   objective:
     type: string
     enum:
       - jumpToBlock
   target:
     type: string
-    format: cuid2
+    pattern: "^[0-9a-z]+$"
     description: Target block id or ending id.
 additionalProperties: false

@@ -40,3 +40,10 @@ export const indexPositionsById = (
   }
   return byId;
 };
+
+/**
+ * The key of an element's position in the document, as the server fills cache per-element work: one
+ * rule for both fills, so a plan and the build that applies it cannot disagree about an element.
+ */
+export const positionedElementKey = (blockIndex: number, elementIndex: number): string =>
+  `${String(blockIndex)}.${String(elementIndex)}`;

@@ -34,12 +34,14 @@ describe("startVisitTracking", () => {
   beforeEach(() => {
     listeners = new Map();
     location = { pathname: "/plans", search: "?utm_campaign=oe2027" };
-    vi.stubGlobal("window", {
-      ...window,
-      location,
-      addEventListener: vi.fn((name: string, listener: TListener) => listeners.set(name, listener)),
-    });
-    vi.stubGlobal("document", { ...document, referrer: "https://www.google.com/" });
+    vi.stubGlobal(
+      "window",
+      Object.assign({}, window, {
+        location,
+        addEventListener: vi.fn((name: string, listener: TListener) => listeners.set(name, listener)),
+      })
+    );
+    vi.stubGlobal("document", Object.assign({}, document, { referrer: "https://www.google.com/" }));
   });
 
   // `vi.resetModules()` runs before each test (vitest.setup.ts), so every test gets a fresh module

@@ -102,7 +102,6 @@ interface SurveyMenuBarProps {
   selectedLanguageCode: string;
   isCxMode: boolean;
   locale: string;
-  setIsCautionDialogOpen: (open: boolean) => void;
   isStorageConfigured: boolean;
   /**
    * ENG-3395: the restricted-surveys gate — the server-side flags, with the controls turned off for
@@ -121,6 +120,12 @@ interface SurveyMenuBarProps {
   /** A change was stored (in effect or pending): the editor refreshes what it shows from the server. */
   onVisibilityChanged: () => void;
   onVisibilityNotEnabled: () => void;
+  /**
+   * A manual save or a publish is in flight. Its response replaces the editor's survey with the copy the
+   * request carried, so an editor surface that writes a whole survey (the translations upload) must wait
+   * for it; `true` until the response has landed.
+   */
+  onWritePendingChange?: (pending: boolean) => void;
   /** Why this user can see the survey; `null` while the gate is off. */
   surveyAccess: TSurveyAccess | null;
   /** The author's display name; `null` when the survey has no owner or the gate is off. */
@@ -189,13 +194,13 @@ export const SurveyMenuBar = ({
   selectedLanguageCode,
   isCxMode,
   locale,
-  setIsCautionDialogOpen,
   isStorageConfigured = true,
   visibilityGate,
   effectiveVisibility,
   isVisibilityRefreshing,
   onVisibilityChanged,
   onVisibilityNotEnabled,
+  onWritePendingChange,
   surveyAccess,
   ownerName,
   customCssValidationStatus = "empty",
@@ -279,6 +284,13 @@ export const SurveyMenuBar = ({
   useEffect(() => {
     isSurveySavingRef.current = isSurveySaving;
   }, [isSurveySaving]);
+
+  // A translations upload writes a whole survey on Apply; a save already in flight would replace that
+  // survey with the copy its request carried. Publish/schedule overwrite the editor the same way, so the
+  // gate holds for every write the bar starts.
+  useEffect(() => {
+    onWritePendingChange?.(isSurveySaving || isSurveyPublishing);
+  }, [isSurveySaving, isSurveyPublishing, onWritePendingChange]);
 
   // Reset the successfully saved flag when survey prop updates (page refresh complete)
   useEffect(() => {
@@ -899,14 +911,6 @@ export const SurveyMenuBar = ({
                   <span>{t("common.learn_more")}</span>
                 </a>
               </AlertButton>
-            </Alert>
-          </div>
-        )}
-        {responseCount > 0 && (
-          <div>
-            <Alert variant="warning" size="small" alertRole="status">
-              <AlertTitle>{t("workspace.surveys.edit.caution_text")}</AlertTitle>
-              <AlertButton onClick={() => setIsCautionDialogOpen(true)}>{t("common.learn_more")}</AlertButton>
             </Alert>
           </div>
         )}

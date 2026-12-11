@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
+import { V3_SURVEY_NAME_MAX_CHARS } from "@/app/api/v3/surveys/name-limit";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { Button } from "@/modules/ui/components/button";
 import {
@@ -36,9 +37,9 @@ interface RenameSurveyModalProps {
   renameSurvey: (surveyId: string, name: string) => Promise<void>;
 }
 
-// Mirrors ZV3SurveyName on the PATCH route: trimmed, at least one character.
+// Mirrors the PATCH route's survey name: trimmed, 1 to V3_SURVEY_NAME_MAX_CHARS characters.
 const ZRenameSurveyForm = z.object({
-  name: z.string().trim().min(1),
+  name: z.string().trim().min(1).max(V3_SURVEY_NAME_MAX_CHARS),
 });
 
 type TRenameSurveyForm = z.infer<typeof ZRenameSurveyForm>;
@@ -122,6 +123,7 @@ export const RenameSurveyModal = ({
                       <Input
                         {...field}
                         data-testid="rename-survey-input"
+                        maxLength={V3_SURVEY_NAME_MAX_CHARS}
                         placeholder={t("workspace.surveys.rename_survey_placeholder")}
                       />
                     </FormControl>

@@ -7,6 +7,7 @@ import { logger } from "@formbricks/logger";
 import { DatabaseError, InvalidInputError, ValidationError } from "@formbricks/types/errors";
 import {
   assertDisplayOwnership,
+  getDisplayCountByContactId,
   getDisplayCountBySurveyId,
   getDisplayForResponseValidation,
   getDisplaysByContactId,
@@ -219,6 +220,49 @@ describe("getDisplaysByContactId", () => {
 
       await expect(getDisplaysByContactId(mockContactId, mockWorkspaceId, {})).rejects.toThrow(Error);
     });
+  });
+});
+
+// ENG-7963: the contact page's attributes section counts the contact's displays instead of loading
+// them, through the same filter as the list, so the two numbers can't drift.
+describe("getDisplayCountByContactId", () => {
+  test("counts with the list's workspace, directory and survey-visibility filter", async () => {
+    vi.mocked(prisma.display.count).mockResolvedValue(2);
+    vi.mocked(prisma.display.findMany).mockResolvedValue([]);
+    const visibleSurveyWhere = { createdBy: "user-1" };
+
+    await expect(
+      getDisplayCountByContactId(mockContactId, mockWorkspaceId, visibleSurveyWhere)
+    ).resolves.toBe(2);
+    await getDisplaysByContactId(mockContactId, mockWorkspaceId, visibleSurveyWhere);
+
+    // A display on a survey the viewer can't see fails `visibleSurveyWhere`, so it is not counted.
+    const expectedWhere = {
+      contactId: mockContactId,
+      contact: { directory: { workspaces: { some: { id: mockWorkspaceId } } } },
+      survey: { AND: [{ workspaceId: mockWorkspaceId }, visibleSurveyWhere] },
+    };
+    expect(prisma.display.count).toHaveBeenCalledWith({ where: expectedWhere });
+    expect(prisma.display.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expectedWhere }));
+  });
+
+  test("throws a ValidationError if the contactId is invalid", async () => {
+    await expect(getDisplayCountByContactId("not-a-cuid", mockWorkspaceId, {})).rejects.toThrow(
+      ValidationError
+    );
+  });
+
+  test("throws DatabaseError on PrismaClientKnownRequestError", async () => {
+    vi.mocked(prisma.display.count).mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("Mock error", {
+        code: PrismaErrorType.UniqueConstraintViolation,
+        clientVersion: "0.0.1",
+      })
+    );
+
+    await expect(getDisplayCountByContactId(mockContactId, mockWorkspaceId, {})).rejects.toThrow(
+      DatabaseError
+    );
   });
 });
 
