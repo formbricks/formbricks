@@ -189,7 +189,8 @@ describe("evaluation reads contacts and keys by directory", () => {
   });
 
   // ENG-7981: every key match names the directory. Directory C has keys of the same names, holding the
-  // same values, and none of its contacts ever counts toward a segment of directory D.
+  // same values, and none of its contacts counts toward a segment of directory D. A contact of D holding
+  // C's key (a row the app never writes) shows the key match itself is scoped: it has no `city` in D.
   test("a key of the same name in another directory does not change which contacts match", async () => {
     const keysOf = async (workspaceId: string, directoryId: string) => {
       const create = (key: string, dataType: "string" | "number" | "date") =>
@@ -227,6 +228,9 @@ describe("evaluation reads contacts and keys by directory", () => {
     const withoutCityD = await contactWith(workspaceB, directoryD, [
       { attributeKeyId: ageKeyD, value: "20", valueNumber: 20 },
     ]);
+    const holdingKeyOfC = await contactWith(workspaceB, directoryD, [
+      { attributeKeyId: keysC.city, value: "Berlin" },
+    ]);
     await contactWith(workspaceC, directoryC, [
       { attributeKeyId: keysC.city, value: "Berlin" },
       {
@@ -256,11 +260,11 @@ describe("evaluation reads contacts and keys by directory", () => {
       const query = await segmentFilterToPrismaQuery(createId(), filters, directoryD, workspaceA);
       if (!query.ok) throw new Error("the filter did not build");
       const rows = await prisma.contact.findMany({ where: query.data.whereClause, select: { id: true } });
-      return rows.map(({ id }) => id);
+      return rows.map(({ id }) => id).sort();
     };
 
     expect(await membersOf("city", "isSet", "")).toEqual([berlinD]);
-    expect(await membersOf("city", "isNotSet", "")).toEqual([withoutCityD]);
+    expect(await membersOf("city", "isNotSet", "")).toEqual([withoutCityD, holdingKeyOfC].sort());
     expect(await membersOf("city", "equals", "berlin")).toEqual([berlinD]);
     expect(await membersOf("signupDate", "isAfter", "2026-01-01")).toEqual([berlinD]);
     expect(await membersOf("age", "greaterThan", 30)).toEqual([berlinD]);
