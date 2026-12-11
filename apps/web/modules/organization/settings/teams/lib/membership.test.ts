@@ -277,8 +277,8 @@ describe("deleteMembership", () => {
     await expect(deleteMembership(userId, organizationId, ACTOR_ID)).rejects.toThrow(DatabaseError);
   });
   test("throws original error on unknown error", async () => {
-    vi.mocked(prisma.teamUser.findMany).mockRejectedValue({});
-    await expect(deleteMembership(userId, organizationId, ACTOR_ID)).rejects.toThrowError();
+    vi.mocked(prisma.teamUser.findMany).mockRejectedValue(new Error("unknown failure"));
+    await expect(deleteMembership(userId, organizationId, ACTOR_ID)).rejects.toThrowError("unknown failure");
   });
 
   // The last-owner guard used to be a cached count read in the action, before the delete's transaction,

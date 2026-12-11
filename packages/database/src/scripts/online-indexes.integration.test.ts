@@ -53,7 +53,7 @@ describe.runIf(databaseUrl)("online indexes against PostgreSQL", () => {
       client.query(
         'CREATE UNIQUE INDEX CONCURRENTLY "User_isBootstrapAdmin_key" ON "User" ("isBootstrapAdmin")'
       )
-    ).rejects.toThrow();
+    ).rejects.toThrow('could not create unique index "User_isBootstrapAdmin_key"');
     await client.query('DELETE FROM "User" WHERE ctid IN (SELECT ctid FROM "User" LIMIT 1)');
     await ensureOnlineIndexes(scopedUrl);
     await expect(client.query('INSERT INTO "User" VALUES (true)')).rejects.toMatchObject({ code: "23505" });

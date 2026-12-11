@@ -4212,20 +4212,29 @@ describe("updateSurveyDraftAction", () => {
     test(
       "should reject publishing survey with incomplete translations",
       async () => {
+        // The stored survey exists, so the save reaches validation instead of failing on the lookup.
+        prisma.survey.findUnique.mockResolvedValue(mockSurveyOutput);
         // Create a draft with missing translations
         const incompleteSurvey = {
           ...updateSurveyInput,
+          blocks: [],
           questions: [
             {
               id: "q1",
               type: TSurveyQuestionTypeEnum.OpenText,
-              // Missing headline
+              required: false,
+              inputType: "text",
+              charLimit: { enabled: false },
+              // A translation but no default one: the only thing wrong with this question.
+              headline: { de: "Frage" },
             },
           ],
         } as unknown as TSurvey;
 
         // Expect validation error (skipValidation = false)
-        await expect(updateSurveyInternal(incompleteSurvey, false)).rejects.toThrow();
+        await expect(updateSurveyInternal(incompleteSurvey, false)).rejects.toThrow(
+          "questions.0.headlineI18n string must have a 'default' key"
+        );
       },
       SURVEY_SERVICE_TEST_TIMEOUT_MS
     );

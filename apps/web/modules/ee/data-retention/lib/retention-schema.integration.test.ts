@@ -22,7 +22,7 @@ describe("data retention schema backstops (real Postgres)", () => {
       prisma.retentionPolicy.create({
         data: { organizationId, entity: "responses", warnDays: 13, periodDays: 30 },
       })
-    ).rejects.toThrow();
+    ).rejects.toThrow(/RetentionPolicy_days_check/);
     await expect(
       prisma.retentionPolicy.create({
         data: { organizationId, entity: "responses", warnDays: 14, periodDays: 30 },
@@ -35,12 +35,12 @@ describe("data retention schema backstops (real Postgres)", () => {
       prisma.retentionPolicy.create({
         data: { organizationId, entity: "members", warnDays: 60, periodDays: 60 },
       })
-    ).rejects.toThrow();
+    ).rejects.toThrow(/RetentionPolicy_days_check/);
     await expect(
       prisma.retentionPolicy.create({
         data: { organizationId, entity: "members", warnDays: 14, periodDays: 30, enabled: true },
       })
-    ).rejects.toThrow();
+    ).rejects.toThrow(/RetentionPolicy_enabled_at_check/);
   });
 
   test("holds a responses reminder to a survey, and an email sent to a delivery time", async () => {
@@ -51,24 +51,24 @@ describe("data retention schema backstops (real Postgres)", () => {
       prisma.retentionNotice.create({
         data: { organizationId, entity: "surveys", surveyId, emailSent: true },
       })
-    ).rejects.toThrow();
+    ).rejects.toThrow(/RetentionNotice_email_check/);
   });
 
   test("never lets a cleanup widen: survey cleanups name no responses, response cleanups always do", async () => {
     const base = { organizationId, workspaceId: "clwsp", surveyId, tenantIds: ["cldir"] };
 
-    await expect(
-      prisma.deletionCleanup.create({ data: { ...base, kind: "hubResponses" } })
-    ).rejects.toThrow();
+    await expect(prisma.deletionCleanup.create({ data: { ...base, kind: "hubResponses" } })).rejects.toThrow(
+      /DeletionCleanup_kind_check/
+    );
     await expect(
       prisma.deletionCleanup.create({ data: { ...base, kind: "hubSurvey", responseIds: ["clres"] } })
-    ).rejects.toThrow();
-    await expect(
-      prisma.deletionCleanup.create({ data: { ...base, kind: "storageFiles" } })
-    ).rejects.toThrow();
+    ).rejects.toThrow(/DeletionCleanup_kind_check/);
+    await expect(prisma.deletionCleanup.create({ data: { ...base, kind: "storageFiles" } })).rejects.toThrow(
+      /DeletionCleanup_kind_check/
+    );
     await expect(
       prisma.deletionCleanup.create({ data: { ...base, kind: "storageSurveyFolder", fileKeys: ["k"] } })
-    ).rejects.toThrow();
+    ).rejects.toThrow(/DeletionCleanup_kind_check/);
     await expect(
       prisma.deletionCleanup.create({ data: { ...base, kind: "hubResponses", responseIds: ["clres"] } })
     ).resolves.toBeDefined();
@@ -80,10 +80,10 @@ describe("data retention schema backstops (real Postgres)", () => {
       VALUES (${`clclean${kind}`}, now(), ${kind}::"DeletionCleanupKind", ${organizationId}, 'clwsp', ${surveyId}, NULL, NULL)
     `;
 
-    await expect(insert("hubResponses")).rejects.toThrow();
-    await expect(insert("storageFiles")).rejects.toThrow();
+    await expect(insert("hubResponses")).rejects.toThrow(/DeletionCleanup_kind_check/);
+    await expect(insert("storageFiles")).rejects.toThrow(/DeletionCleanup_kind_check/);
     // Even a kind that needs no list: the drain reads every list as an array.
-    await expect(insert("hubSurvey")).rejects.toThrow();
+    await expect(insert("hubSurvey")).rejects.toThrow(/DeletionCleanup_values_check/);
   });
 
   test("refuses an empty id, which would widen a storage prefix", async () => {
@@ -91,11 +91,11 @@ describe("data retention schema backstops (real Postgres)", () => {
       prisma.deletionCleanup.create({
         data: { organizationId, workspaceId: "", surveyId, kind: "storageSurveyFolder" },
       })
-    ).rejects.toThrow();
+    ).rejects.toThrow(/DeletionCleanup_values_check/);
     await expect(
       prisma.deletionCleanup.create({
         data: { organizationId, workspaceId: "clwsp", surveyId: "", kind: "storageSurveyFolder" },
       })
-    ).rejects.toThrow();
+    ).rejects.toThrow(/DeletionCleanup_values_check/);
   });
 });

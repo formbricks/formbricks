@@ -1,5 +1,6 @@
 import { DelayedError, WaitingError } from "bullmq";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { ZodError } from "zod";
 import { JOB_NAMES } from "./constants";
 import { type JobPutBack, putJobBackFirst, putJobBackLater } from "./contracts";
 import { getBackgroundJobDefinition } from "./definitions";
@@ -410,7 +411,7 @@ describe("@formbricks/jobs processor registry", () => {
         opts: { attempts: 3 },
         queueName: "background-jobs",
       } as never)
-    ).rejects.toThrow();
+    ).rejects.toThrow(ZodError);
 
     expect(mockWarn).not.toHaveBeenCalled();
   });

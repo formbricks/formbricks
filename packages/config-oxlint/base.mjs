@@ -82,7 +82,6 @@ const categoryRulesOff = {
     "vitest/require-mock-type-parameters": "off", // 6,910
     "vitest/no-conditional-expect": "off", // 1,051
     "eslint/no-shadow": "off", // 200
-    "vitest/require-to-throw-message": "off", // 98
     // Mostly tests that assert through a helper the rule does not see (86).
     "vitest/expect-expect": "off",
     "typescript/no-unsafe-enum-assignment": "off", // 86

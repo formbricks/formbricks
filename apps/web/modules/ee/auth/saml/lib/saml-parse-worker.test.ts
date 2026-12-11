@@ -146,19 +146,29 @@ describe("parseSamlResponse", () => {
   // ENG-7054: jackson throws on these at its first step (saml20's `parseIssuer`) with an error that carries no status,
   // so the route has to know them before jackson sees them, and the worker must agree with saml20 exactly.
   test.each([
-    ["not XML", "not-xml"],
-    ["empty, as a SAMLResponse that is not base64 decodes", ""],
-    ["XML with a parse error xmldom recovers from", "<a><b></a>"],
-    ["XML with two roots", "<a/><b/>"],
-  ])("reports a response saml20 cannot read (%s), and does nothing more with it", (_name, xml) => {
-    validateSignatureSpy.mockClear();
-    const onDecrypting = vi.fn();
+    ["not XML", "not-xml", "missing root element"],
+    ["empty, as a SAMLResponse that is not base64 decodes", "", "rawAssertion is required."],
+    [
+      "XML with a parse error xmldom recovers from",
+      "<a><b></a>",
+      'Opening and ending tag mismatch: "b" != "a"',
+    ],
+    ["XML with two roots", "<a/><b/>", "multirooted xml not allowed."],
+  ])(
+    "reports a response saml20 cannot read (%s), and does nothing more with it",
+    (_name, xml, saml20Error) => {
+      validateSignatureSpy.mockClear();
+      const onDecrypting = vi.fn();
 
-    expect(() => parseIssuer(xml)).toThrow();
-    expect(parseSamlResponse(xml, sp.privateKey, IDP, onDecrypting)).toEqual({ readable: false, claims: {} });
-    expect(onDecrypting).not.toHaveBeenCalled();
-    expect(validateSignatureSpy).not.toHaveBeenCalled();
-  });
+      expect(() => parseIssuer(xml)).toThrow(saml20Error);
+      expect(parseSamlResponse(xml, sp.privateKey, IDP, onDecrypting)).toEqual({
+        readable: false,
+        claims: {},
+      });
+      expect(onDecrypting).not.toHaveBeenCalled();
+      expect(validateSignatureSpy).not.toHaveBeenCalled();
+    }
+  );
 
   test.each([
     ["a real response", samlResponseWith(assertion)],

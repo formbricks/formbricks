@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { Client } from "pg";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { getPgConnectionConfig } from "../pg-connection-config";
 import { ensureOnlineIndexes } from "./online-indexes";
 import {
@@ -48,7 +48,7 @@ test.skipIf(!connection)(
       client.query(
         'CREATE UNIQUE INDEX CONCURRENTLY "User_isBootstrapAdmin_key" ON "User" ("isBootstrapAdmin")'
       )
-    ).rejects.toThrow();
+    ).rejects.toThrow(/could not create unique index "User_isBootstrapAdmin_key"/);
     expect(
       (
         await client.query<{ indisvalid: boolean }>(
@@ -82,7 +82,10 @@ test.skipIf(!connection)("serializes coordinators and detects a terminated lock 
   expect(await readOnlineUpgradeCheckpoint(url, "6.1")).toEqual({ release: "6.1", phase: "finalizing" });
   const { rows } = await session.client.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
   await client.query("SELECT pg_terminate_backend($1)", [rows[0].pid]);
-  await expect(session.assertLock()).rejects.toThrow();
+  // The terminated connection's error event marks the lock lost; wait for it so the next check is
+  // the lost-lock path rather than a query racing the dead socket.
+  await vi.waitFor(() => expect(session.signal.aborted).toBe(true));
+  await expect(session.assertLock()).rejects.toThrow("upgrade_lock_lost");
   await session.close().catch(() => {});
 });
 
@@ -97,7 +100,7 @@ test.skipIf(!connection)("rolls back SQL and its history together, then resumes 
           sql: "CREATE TABLE addition(id int); SELECT missing_function()",
         },
       ])
-    ).rejects.toThrow();
+    ).rejects.toThrow("function missing_function() does not exist");
     expect(
       (await client.query<{ name: string | null }>("SELECT to_regclass('addition') AS name")).rows[0].name
     ).toBeNull();

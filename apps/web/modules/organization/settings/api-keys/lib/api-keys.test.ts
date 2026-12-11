@@ -556,7 +556,7 @@ describe("API Key Management", () => {
             { workspaceId: "workspace123", permission: ApiKeyPermission.manage },
           ],
         })
-      ).rejects.toThrow();
+      ).rejects.toThrow("Duplicate workspace permissions are not allowed");
       expect(prisma.apiKey.create).not.toHaveBeenCalled();
     });
 

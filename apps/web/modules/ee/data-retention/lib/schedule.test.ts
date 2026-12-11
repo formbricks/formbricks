@@ -396,7 +396,9 @@ describe("getSurveyRetentionClock", () => {
   });
 
   test("a policy with no conditions is refused rather than read as 'always due'", () => {
-    expect(() => getSurveyRetentionClock(survey, [])).toThrow();
+    expect(() => getSurveyRetentionClock(survey, [])).toThrow(
+      "The surveys policy needs at least one condition"
+    );
   });
 });
 

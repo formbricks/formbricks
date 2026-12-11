@@ -333,7 +333,7 @@ describe("Crypto Utils", () => {
 
       expect(() => {
         symmetricDecrypt(invalidEncrypted, testKey);
-      }).toThrow();
+      }).toThrow("Invalid initialization vector");
     });
 
     test("should throw error when decryption key is wrong", () => {
@@ -345,7 +345,7 @@ describe("Crypto Utils", () => {
 
       expect(() => {
         symmetricDecrypt(encrypted, wrongKey);
-      }).toThrow();
+      }).toThrow("Unsupported state or unable to authenticate data");
     });
 
     test("should handle empty string encryption and decryption", () => {
@@ -513,7 +513,9 @@ describe("Crypto Utils", () => {
       const corruptedPayload = `${iv.toString("hex")}:${enc}:${corruptedTag}`;
 
       // Should throw an error and log a warning
-      expect(() => symmetricDecrypt(corruptedPayload, testKey)).toThrow();
+      expect(() => symmetricDecrypt(corruptedPayload, testKey)).toThrow(
+        "Unsupported state or unable to authenticate data"
+      );
 
       // Verify logger.warn was called with the correct format (object first, message second)
       expect(logger.warn).toHaveBeenCalledTimes(1);
@@ -541,7 +543,9 @@ describe("Crypto Utils", () => {
       const corruptedPayload = `${iv.toString("hex")}:${corruptedEnc}:${tag}`;
 
       // Should throw an error and log a warning
-      expect(() => symmetricDecrypt(corruptedPayload, testKey)).toThrow();
+      expect(() => symmetricDecrypt(corruptedPayload, testKey)).toThrow(
+        "Unsupported state or unable to authenticate data"
+      );
 
       // Verify logger.warn was called
       expect(logger.warn).toHaveBeenCalledTimes(1);
@@ -565,7 +569,9 @@ describe("Crypto Utils", () => {
       const wrongKey = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
 
       // Should throw an error and log a warning
-      expect(() => symmetricDecrypt(payload, wrongKey)).toThrow();
+      expect(() => symmetricDecrypt(payload, wrongKey)).toThrow(
+        "Unsupported state or unable to authenticate data"
+      );
 
       // Verify logger.warn was called
       expect(logger.warn).toHaveBeenCalledTimes(1);

@@ -260,7 +260,9 @@ describe("copyLegacyTwoFactor", () => {
       return Promise.resolve(1);
     });
 
-    await expect(copyLegacyTwoFactor(prisma as never, KEYS, controller.signal)).rejects.toThrow();
+    await expect(copyLegacyTwoFactor(prisma as never, KEYS, controller.signal)).rejects.toThrow(
+      "This operation was aborted"
+    );
     expect(prisma.$queryRawUnsafe).toHaveBeenCalledTimes(1);
   });
 

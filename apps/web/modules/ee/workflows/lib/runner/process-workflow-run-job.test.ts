@@ -1012,7 +1012,9 @@ describe("processWorkflowRunJob", () => {
   test("does not report a failure on a non-final attempt (retries must not inflate the rate)", async () => {
     mockSendEmail.mockRejectedValue(new Error("SMTP provider rejected the message"));
 
-    await expect(processWorkflowRunJob(data, baseContext)).rejects.toThrow();
+    await expect(processWorkflowRunJob(data, baseContext)).rejects.toThrow(
+      "SMTP provider rejected the message"
+    );
 
     expect(mockCapturePostHogEvent).not.toHaveBeenCalled();
   });

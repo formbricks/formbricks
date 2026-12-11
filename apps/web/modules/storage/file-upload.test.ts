@@ -298,6 +298,6 @@ describe("fileUploadModule.toBase64", () => {
       new Event("error") as unknown as ProgressEvent<FileReader>
     );
 
-    await expect(promise).rejects.toThrow();
+    await expect(promise).rejects.toThrow(Event);
   });
 });

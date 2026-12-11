@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { WorkflowConflictError, WorkflowForbiddenError, staleWorkflowError } from "../errors";
+import {
+  WorkflowConflictError,
+  WorkflowForbiddenError,
+  WorkflowInvalidInputError,
+  staleWorkflowError,
+} from "../errors";
 import type { TWorkflowTriggerRunPayload } from "../types/runs";
 import type {
   WorkflowDelegate,
@@ -914,7 +919,9 @@ describe("listWorkflowRuns", () => {
   });
 
   test("rejects a malformed cursor before hitting the database", async () => {
-    await expect(service.listWorkflowRuns({ workspaceId, limit: 20, cursor: "garbage" })).rejects.toThrow();
+    await expect(service.listWorkflowRuns({ workspaceId, limit: 20, cursor: "garbage" })).rejects.toThrow(
+      WorkflowInvalidInputError
+    );
     expect(runFindMany).not.toHaveBeenCalled();
   });
 });

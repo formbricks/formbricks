@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
-import { DatabaseError } from "@formbricks/types/errors";
+import { DatabaseError, ValidationError } from "@formbricks/types/errors";
 import { lookupAuthorizedWorkspaceIds } from "@/lib/authorization/resource-list";
 import { getWorkspacesByUserId, getWritableWorkspacesByUserId } from "./workspace";
 
@@ -73,8 +73,8 @@ describe("authoritative workspace switcher lists", () => {
   });
 
   test("validates actor and organization inputs before authorization lookup", async () => {
-    await expect(getWorkspacesByUserId(123 as never, "org1")).rejects.toThrow();
-    await expect(getWorkspacesByUserId("user1", {} as never)).rejects.toThrow();
+    await expect(getWorkspacesByUserId(123 as never, "org1")).rejects.toThrow(ValidationError);
+    await expect(getWorkspacesByUserId("user1", {} as never)).rejects.toThrow(ValidationError);
     expect(lookupAuthorizedWorkspaceIds).not.toHaveBeenCalled();
   });
 });

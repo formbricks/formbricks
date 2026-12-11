@@ -207,14 +207,16 @@ describe("the Destination foreign key", () => {
           styling: {},
         },
       })
-    ).rejects.toThrow();
+    ).rejects.toThrow("Creative_surveyId_workspaceId_fkey");
   });
 
   test("blocks deleting a linked survey, but not deleting the workspace that holds both", async () => {
     const { organizationId, workspaceId, activeSurvey } = await seedWorkspace("Cascade");
     await create(workspaceId, { destination: { type: "survey", surveyId: activeSurvey.id } });
 
-    await expect(prisma.survey.delete({ where: { id: activeSurvey.id } })).rejects.toThrow();
+    await expect(prisma.survey.delete({ where: { id: activeSurvey.id } })).rejects.toThrow(
+      "Creative_surveyId_workspaceId_fkey"
+    );
 
     await prisma.workspace.delete({ where: { id: workspaceId } });
     expect(await prisma.creative.count({ where: { workspaceId } })).toBe(0);

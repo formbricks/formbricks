@@ -11,7 +11,10 @@ import {
 import { resetDb } from "@/integration/reset-db";
 import { selectSurvey, updateSurveyInternal } from "@/lib/survey/service";
 import { transformPrismaSurvey } from "@/lib/survey/utils";
-import { getWorkspaceContactDirectoryId } from "@/modules/ee/contacts/lib/contact-directory";
+import {
+  ContactDirectoryMissingError,
+  getWorkspaceContactDirectoryId,
+} from "@/modules/ee/contacts/lib/contact-directory";
 import { segmentFilterToPrismaQuery } from "@/modules/ee/contacts/segments/lib/filter/prisma-query";
 import { assertNewSegmentSurveyInteractionSurveyIds } from "@/modules/ee/contacts/segments/lib/helper";
 import {
@@ -259,7 +262,7 @@ describe("a workspace with no contact directory", () => {
     ).resolves.toMatchObject({ id: created.id });
 
     // A shared segment needs a directory.
-    await expect(publicSegmentIn(bareWorkspace, "Adults")).rejects.toThrow();
+    await expect(publicSegmentIn(bareWorkspace, "Adults")).rejects.toThrow(ContactDirectoryMissingError);
   });
 });
 
