@@ -41,26 +41,28 @@ describe("sendResponseFinishedEmail", () => {
     vi.clearAllMocks();
   });
 
-  // ENG-7964: the response pipeline calls this once per alert recipient. The organization the job
-  // already loaded is passed in, so no recipient re-reads it (with every membership row).
-  test("uses the organization it is given and reads none per recipient", async () => {
+  // ENG-7964: the response pipeline calls this once per alert recipient. The organization and its email
+  // logo are resolved once by the job and passed in, so no recipient re-reads them.
+  test("uses the organization and logo it is given and reads neither per recipient", async () => {
     await sendResponseFinishedEmail(
       "ada@example.com",
       "en-US",
       "workspace",
-      "org-of-job",
+      { id: "org-of-job", logo: { logoUrl: "https://cdn.example.com/kit-logo.png", hideLogo: false } },
       survey,
       response,
       3
     );
 
     expect(mocks.getOrganizationByWorkspaceId).not.toHaveBeenCalled();
-    expect(mocks.getTeamEmailLogo).toHaveBeenCalledWith("org-of-job");
+    expect(mocks.getTeamEmailLogo).not.toHaveBeenCalled();
     expect(mocks.renderResponseFinishedEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         organization: { id: "org-of-job" },
         workspaceId: "workspace",
         responseCount: 3,
+        logoUrl: "https://cdn.example.com/kit-logo.png",
+        hideLogo: false,
       })
     );
     expect(mocks.sendEmail).toHaveBeenCalledWith(

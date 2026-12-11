@@ -59,7 +59,17 @@ const teamSenders: [string, string, () => Promise<unknown>][] = [
   [
     "sendResponseFinishedEmail",
     "org",
-    () => sendResponseFinishedEmail("ada@example.com", "en-US", "workspace", "org", survey, response, 1),
+    // The response pipeline resolves the logo once per response and hands it to each recipient (ENG-7964).
+    async () =>
+      sendResponseFinishedEmail(
+        "ada@example.com",
+        "en-US",
+        "workspace",
+        { id: "org", logo: await mocks.getTeamEmailLogo("org") },
+        survey,
+        response,
+        1
+      ),
   ],
   [
     "sendAttachmentExportReadyEmail",

@@ -24,12 +24,14 @@ import { getResponseCountBySurveyId } from "@/lib/response/service";
 import { isSurveyOutboundAllowed, surveyOutboundVisibilitySelect } from "@/lib/survey/visibility/outbound";
 import { sendTelemetryEvents } from "@/lib/telemetry/usage-update";
 import { isNewReleaseWorkEnabled } from "@/lib/upgrade/compatibility";
+import { loggableError } from "@/lib/utils/loggable-error";
+import { getTeamEmailLogo } from "@/modules/brand-kits/lib/team-email-logo";
 import { queueAuditEventWithoutRequest } from "@/modules/ee/audit-logs/lib/handler";
 import { type TAuditStatus, UNKNOWN_DATA } from "@/modules/ee/audit-logs/types/audit-log";
 import { recordResponseCreatedMeterEvent } from "@/modules/ee/billing/lib/metering";
 import { dispatchWorkflowRunViaJobs } from "@/modules/ee/workflows/lib/runner/dispatch";
 import { enqueueResponseCompletedWorkflowRuns } from "@/modules/ee/workflows/lib/runner/enqueue-response-completed-runs";
-import { sendResponseFinishedEmail } from "@/modules/email";
+import { type TResponseFinishedEmailOrganization, sendResponseFinishedEmail } from "@/modules/email";
 import { captureSurveyResponsePostHogEvent } from "@/modules/response-pipeline/lib/posthog";
 import { sendFollowUpsForResponse } from "@/modules/survey/follow-ups/lib/follow-ups";
 import { FollowUpSendError } from "@/modules/survey/follow-ups/types/follow-up";
@@ -547,6 +549,20 @@ const sendNotificationEmailsSafely = async ({
     return;
   }
 
+  if (usersWithNotifications.length === 0) return;
+
+  // ENG-7964: resolved once for every recipient, not once per recipient.
+  let organization: TResponseFinishedEmailOrganization;
+  try {
+    organization = { id: organizationId, logo: await getTeamEmailLogo(organizationId) };
+  } catch (error) {
+    logger.error(
+      { ...logContext, err: loggableError(error), notificationRecipientCount: usersWithNotifications.length },
+      "Response pipeline notification emails skipped because the email logo could not be loaded"
+    );
+    return;
+  }
+
   await Promise.all(
     usersWithNotifications.map(async (user) => {
       try {
@@ -554,7 +570,7 @@ const sendNotificationEmailsSafely = async ({
           user.email,
           user.locale,
           workspaceId,
-          organizationId,
+          organization,
           survey,
           data.response,
           responseCount
