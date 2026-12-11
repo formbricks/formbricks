@@ -877,6 +877,10 @@ envoy:
             type: GatewayNamespace
           rateLimitDeployment:
             replicas: 1
+            # Admits these pods when envoyRedis.networkPolicy restricts the bundled backend to labelled clients.
+            pod:
+              labels:
+                formbricks-envoy-redis-client: "true"
             container:
               env:
                 - name: CACHE_KEY_PREFIX
@@ -895,8 +899,8 @@ envoy:
         backend:
           type: Redis
           redis:
-            # Override this when enabling envoyRedis auth or changing envoyRedis.fullnameOverride.
-            url: "formbricks-envoy-redis-master:6379"
+            # Override this when enabling envoyRedis auth or failover, or changing envoyRedis.fullnameOverride.
+            url: "formbricks-envoy-redis:6379"
         failClosed: false
         telemetry:
           metrics:
@@ -969,65 +973,79 @@ envoy:
 # Dedicated Redis for Envoy Rate Limiting
 ##########################################################
 envoyRedis:
+  # Bundled Valkey for Envoy rate limiting: the official Valkey chart
+  # (https://github.com/valkey-io/valkey-helm), which documents every key below.
+  # The default is one Valkey pod without a volume. Rate-limit counters expire
+  # within their window and Envoy lets requests through while the backend is
+  # away (`rateLimit.failClosed: false`), so a restart costs one window of counts.
   enabled: false
+  # Envoy reaches the backend at `<fullnameOverride>:6379`. When you change this,
+  # also set envoy.config.envoyGateway.rateLimit.backend.redis.url.
   fullnameOverride: "formbricks-envoy-redis"
-  # Only affects the bundled envoy Redis release.
   # If you point Envoy rate limiting at an external Redis/Valkey instance instead,
   # configure that deployment separately with `maxmemory-policy noeviction`.
-  architecture: replication
-  rbac:
-    create: true
-  serviceAccount:
-    create: true
-    automountServiceAccountToken: true
+  # Pinned by digest like the application's Valkey. The Valkey chart has no digest key and prints
+  # `registry/repository:tag`, so the digest rides on the tag. Bump both with the chart version.
+  image:
+    tag: "9.2.2@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91"
+  # No password by default: any pod that reaches the Service can read, change and delete the counters,
+  # and their keys identify the clients being counted.
+  # On a shared cluster turn on networkPolicy below, or auth with a `default` user in auth.aclUsers and
+  # REDIS_AUTH in rateLimitDeployment.container.env.
   auth:
     enabled: false
-  commonConfiguration: |-
-    appendonly yes
+  # A full store drops the counters used least recently and keeps counting. With noeviction it would
+  # refuse every increment, and Envoy, which fails open, would stop limiting for everyone.
+  # Nothing is written to disk: the default pod has no volume to keep.
+  extraConfig: |-
+    maxmemory 192mb
+    maxmemory-policy allkeys-lru
     save ""
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+  # With enabled, only pods labelled `<fullnameOverride>-client: "true"`
+  # (the name cut to 56 characters)
+  # reach Valkey, or HAProxy with failover: the chart adds a policy for the HAProxy pods, which the
+  # Valkey chart's own does not select. rateLimitDeployment.pod.labels above gives the Envoy rate-limit
+  # pods that label.
   networkPolicy:
     enabled: false
-  master:
-    resources: {}
-    podAntiAffinityPreset: soft
-    topologySpreadConstraints: []
-    persistence:
-      enabled: true
-      size: 8Gi
-      storageClass: ""
-    pdb:
-      create: true
-      maxUnavailable: 1
+    allowExternal: false
+  # Failover: set replica.enabled, sentinel.enabled and haproxy.enabled together,
+  # give Sentinel a password and persistence a size, add `appendonly yes` to extraConfig
+  # so the volumes hold the counters, and point
+  # envoy.config.envoyGateway.rateLimit.backend.redis.url at
+  # `<fullnameOverride>-haproxy:6379`, the Service that follows the current master.
+  # See docs/self-hosting/configuration/envoy.
   replica:
-    replicaCount: 2
-    automountServiceAccountToken: true
-    resources: {}
-    podAntiAffinityPreset: soft
-    topologySpreadConstraints: []
-    persistence:
-      enabled: true
-      size: 8Gi
-      storageClass: ""
-    pdb:
-      create: true
-      maxUnavailable: 1
+    enabled: false
   sentinel:
-    enabled: true
-    quorum: 2
-    masterSet: formbricksenvoy
-    getMasterTimeout: 90
-    automateClusterRecovery: false
-    redisShutdownWaitFailover: true
-    resources: {}
-    persistence:
-      enabled: false
-    service:
-      type: ClusterIP
-    masterService:
-      enabled: true
-      type: ClusterIP
+    enabled: false
+    resources:
+      requests:
+        cpu: 25m
+        memory: 32Mi
+      limits:
+        memory: 64Mi
+  haproxy:
+    enabled: false
+    image:
+      tag: "3.4.7-alpine@sha256:b9fe316f718d5015c5cfebd8ca019591f3e44656f61d93cb8b59a1028961e530"
+    resources:
+      requests:
+        cpu: 25m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
   metrics:
     enabled: false
+    exporter:
+      image:
+        tag: "v1.88.0@sha256:2c8c55c63ce4d915389f03d337b8acef56aaaca9fab8728291287e612d4d6398"
 
 ##########################################################
 # Valkey Configuration

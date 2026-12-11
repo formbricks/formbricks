@@ -1,0 +1,70 @@
+---
+title: "6.3: Envoy rate-limit backend moves from Bitnami Redis to Valkey"
+description: "Rewrite your envoyRedis Helm values for the official Valkey chart and point Envoy at the new Service."
+icon: "route"
+---
+
+**Applies to:** the upgrade to 6.3, for Helm deployments with `envoyRedis.enabled: true`. Nothing changes if you
+keep `envoyRedis.enabled: false`, which is the default, or deploy with Docker.
+
+## What changes
+
+- **The bundled backend is the [official Valkey chart](https://github.com/valkey-io/valkey-helm),** version 1.1.1
+  with Valkey 9.2. It replaces Bitnami's Redis chart, whose images (`bitnami/redis`, `bitnami/redis-sentinel`
+  and `bitnami/kubectl`) are no longer published.
+- **The default is one pod without a volume.** The old default was two Redis nodes, each with a Sentinel sidecar
+  and an 8Gi volume. Failover is now something you turn on, and Sentinel runs as three pods of its own.
+- **The Service is `formbricks-envoy-redis`.** The `formbricks-envoy-redis-master` Service is gone. With failover,
+  Envoy uses `formbricks-envoy-redis-haproxy`.
+- **The `envoyRedis` values follow the Valkey chart.** `helm upgrade` stops with a message if it finds a value
+  of the Bitnami chart that the table below maps, a Bitnami image, or a rate-limit URL that still names the
+  `-master` Service. For `replica.persistence` the message comes from the Valkey chart and points at its own
+  upgrade notes. The check knows the Bitnami values listed here, not every one: compare the rest of your
+  `envoyRedis` block with the Valkey chart's [values](https://github.com/valkey-io/valkey-helm/tree/main/valkey),
+  because Helm ignores a key the chart does not define.
+- **A full store evicts and keeps counting.** The bundled Valkey is capped at 192 MB with `allkeys-lru`.
+
+## Before
+
+Rewrite the `envoyRedis` block in your values:
+
+| Bitnami Redis chart | Valkey chart |
+| --- | --- |
+| `architecture: standalone` | the default; remove it |
+| `architecture: replication` | `replica.enabled: true` |
+| `replica.replicaCount` | `replica.replicas`, the number of Valkey pods with the master included: at least 2 with Sentinel |
+| `master.resources`, `replica.resources` | `resources` for every Valkey pod; `sentinel.resources` and `haproxy.resources` for the others |
+| `replica.nodeSelector`, `replica.tolerations` | `nodeSelector`, `tolerations` |
+| `pdb` | `podDisruptionBudget`, `sentinel.podDisruptionBudget`, `haproxy.podDisruptionBudget` |
+| `master.persistence`, `replica.persistence` | `persistence` |
+| `master.podAntiAffinityPreset`, `master.topologySpreadConstraints` | `affinity`, `topologySpreadConstraints` |
+| `sentinel.enabled: true` | `sentinel.enabled: true`, a Sentinel password, and `haproxy.enabled: true` |
+| `sentinel.masterService` | remove it; `haproxy.enabled: true` provides the Service that follows the master |
+| `sentinel.masterSet` | `sentinel.masterSet` |
+| `commonConfiguration` | `extraConfig` |
+| `auth.password`, `auth.existingSecret` | `auth.aclUsers.default`, with the password in `auth.usersExistingSecret`, and `REDIS_AUTH` for Envoy: see [Bundled Valkey](/self-hosting/configuration/envoy#bundled-valkey) |
+| `networkPolicy.enabled: true` | now admits only pods labelled `<fullnameOverride>-client: "true"`, which the chart sets on Envoy's rate-limit pods. If your Envoy Gateway controller runs in another namespace, admit it with `networkPolicy.ingressNSMatchLabels`; `networkPolicy.allowExternal: true` admits every pod, as the Bitnami chart did |
+| `tls.authClients` | `tls.requireClientCertificate` |
+| `image.digest`, `sentinel.image`, `kubectl.image` | remove them |
+| `global.security.allowInsecureImages` under `envoyRedis` | remove it; Helm does not flag this one, since a root `global` reaches every subchart |
+| `image.registry`, `image.repository`, `image.tag` | now name the Valkey image; remove a Bitnami image, and to mirror Valkey keep the digest in `image.tag` as the chart's default does |
+
+Then set `envoy.config.envoyGateway.rateLimit.backend.redis.url`. If you keep failover, set it to
+`<fullnameOverride>-haproxy:6379` even if you never set it before: the default names the plain Service, and the
+chart refuses that with Sentinel. Without failover, change it only if you had overridden it, to
+`<fullnameOverride>:6379`. The
+[gateway setup](/self-hosting/configuration/envoy#bundled-valkey) has a full example of each.
+
+## During
+
+Run the [Kubernetes upgrade](/self-hosting/upgrade/kubernetes) with the rewritten values. Helm removes the Redis
+pods and starts the Valkey ones. The rate-limit counters start from zero, and the Envoy-limited routes are
+unlimited until the new backend is ready. Requests are not rejected in the meantime.
+
+## After
+
+- Check that the backend is running, with `ns` set as in the Kubernetes upgrade guide: `kubectl rollout status -n "$ns" deployment/formbricks-envoy-redis`, or
+  `kubectl rollout status -n "$ns" statefulset/formbricks-envoy-redis` with replication.
+- Helm keeps the old volume claims. Their names start with `redis-data-formbricks-envoy-redis-`
+  (`-node-<n>` on the old default, `-master-0` and `-replicas-<n>` without Sentinel). Once the upgrade is
+  confirmed, delete them. They held only rate-limit counters.
