@@ -19,8 +19,10 @@ interface DateTimePanelProps {
   onChange: (value: Date | null) => void;
   locale?: string;
   minDate?: Date;
-  /** The editor's zone, named under the time field; null until the browser has taken over. */
+  /** The picker's zone, named under the time field; null until the browser has taken over. */
   timeZone: string | null;
+  /** "Now" on the picker's wall clock, as a local date. */
+  now: () => Date;
   /** Closes the popover. */
   onClose: () => void;
 }
@@ -35,10 +37,11 @@ export const DateTimePanel = ({
   locale,
   minDate,
   timeZone,
+  now,
   onClose,
 }: Readonly<DateTimePanelProps>) => {
   const { t } = useTranslation();
-  const [today] = useState(() => new Date());
+  const [today] = useState(now);
   const disabledDays: Matcher[] | undefined = minDate ? [{ before: minDate }] : undefined;
 
   const selectDay = (day: Date | undefined) => {

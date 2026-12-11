@@ -5,6 +5,7 @@ import {
   ProcessedHiddenField,
   ProcessedResponseElement,
   ProcessedVariable,
+  TResolvedEmailStyle,
   renderFollowUpEmail,
 } from "@formbricks/email";
 import { labelEmbeddedFields } from "@formbricks/types/embedded-data-label";
@@ -24,6 +25,8 @@ import { getTranslate } from "@/lingodotdev/server";
 import { displayEmbeddedValue } from "@/modules/embedded-data/lib/value-display";
 import { resolveStorageUrl } from "@/modules/storage/utils";
 
+const HEX_COLOR = /^#[\da-f]{6}$/i;
+
 /**
  * Sanitize a recall-templated body the same way the survey Follow-Ups email does. Recall tags are
  * expanded against the response first, then only a narrow HTML allowlist survives — so
@@ -41,21 +44,143 @@ import { resolveStorageUrl } from "@/modules/storage/utils";
 const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   allowedTags: ["p", "span", "b", "strong", "i", "em", "a", "br", "ul", "ol", "li"],
   allowedAttributes: {
-    a: ["href", "rel", "target"],
+    // `style` only ever holds what `styleEmailLink` writes: the author's is dropped before this check.
+    // `data-button` marks a link the email shows as a button (ENG-7920).
+    a: ["href", "rel", "target", "style", "data-button"],
     // Lexical numbers list items explicitly; keep both so an `<ol>` that starts at something other
     // than 1 keeps its numbering instead of restarting.
     ol: ["start"],
     li: ["value"],
     "*": ["dir", "class"],
   },
-  allowedSchemes: ["http", "https"],
+  // A second gate on the server-written style: a plain 6-digit hex color, nothing a URL can hide in, and a
+  // canvas link's underline. A button's style is written after this gate (`writeEmailButtons`).
+  allowedStyles: {
+    a: { color: [HEX_COLOR], "text-decoration": [/^underline$/] },
+  },
+  // `mailto` too: the editors accept an email link, and a link that lost its target would still be painted
+  // as a link or a button that does nothing.
+  allowedSchemes: ["http", "https", "mailto"],
   allowedSchemesByTag: {
-    a: ["http", "https"],
+    a: ["http", "https", "mailto"],
   },
 };
 
-const sanitizeBody = (body: string, survey: TSurvey, response: TResponse, locale?: TUserLocale): string =>
-  sanitizeHtml(
+/** What the link rule reads from a resolved email style. */
+type TEmailLinkStyle = Pick<TResolvedEmailStyle, "brandColor" | "brandTextColor">;
+
+/** A button's colors without an email style: `EmailButton`'s own black and white. */
+const DEFAULT_BUTTON_COLORS: TEmailLinkStyle = { brandColor: "#000000", brandTextColor: "#ffffff" };
+
+/** The colors a button is written in: the style's when both are plain hex colors, else the defaults. */
+const getButtonColors = (emailStyle?: TEmailLinkStyle): TEmailLinkStyle =>
+  emailStyle && HEX_COLOR.test(emailStyle.brandColor) && HEX_COLOR.test(emailStyle.brandTextColor)
+    ? emailStyle
+    : DEFAULT_BUTTON_COLORS;
+
+/**
+ * The one rule for `<a>` in an email body or the kit's footer text (ENG-7910). Links are raw HTML that the
+ * layout's props never reach, so the server writes their inline style here, from the resolved email style:
+ * `linkStyle` for a link (what it is depends on where the HTML sits); none yet for a link marked
+ * `data-button` (ENG-7920), which {@link writeEmailButtons} styles as a whole. The author's `style` never
+ * survives, styled or not; without a style a plain link carries none, as it always has.
+ */
+const styleEmailLink =
+  (linkStyle: string | undefined): sanitizeHtml.Transformer =>
+  (tagName, attribs) => {
+    const { style: _authorStyle, "data-button": isButton, ...attributes } = attribs;
+    if (isButton !== undefined) {
+      // The marker first: `writeEmailButtons` finds a button by the tag's start.
+      return { tagName, attribs: { "data-button": "", ...attributes } };
+    }
+    return { tagName, attribs: linkStyle ? { ...attributes, style: linkStyle } : attributes };
+  };
+
+/**
+ * A button link in sanitized HTML: its attributes after the marker, and its content. `styleEmailLink` wrote
+ * the marker first and no style (the sanitizer writes an empty attribute bare), no other allowed attribute
+ * starts with that name, and sanitized text holds no `</a>`.
+ */
+const BUTTON_LINK = /<a data-button(?=[\s>])([^>]*)>([\s\S]*?)<\/a>/g;
+const BUTTON_LINK_START = /<a data-button[\s>]/;
+/** A paragraph in sanitized HTML: the sanitizer closes every one and never nests them. */
+const PARAGRAPH = /<p(\s[^>]*)?>([\s\S]*?)<\/p>/g;
+
+/**
+ * The link's content inside the markup react-email's `Button` writes (`EmailButton`, the team emails'
+ * button) at the same 12px by 24px padding, so both kinds of button look and click alike. Outlook on Windows
+ * ignores padding on a link: the conditional comments widen the label with hair spaces and raise it, as
+ * `Button` computes for that padding (3 spaces at 400% font width = 24px; 18pt raise = 24px vertically).
+ */
+const BUTTON_CONTENT_BEFORE =
+  '<span><!--[if mso]><i style="mso-font-width:400%;mso-text-raise:18px" hidden>&#8202;&#8202;&#8202;</i><![endif]--></span>' +
+  '<span style="max-width:100%;display:inline-block;line-height:120%;mso-padding-alt:0px;mso-text-raise:9px">';
+const BUTTON_CONTENT_AFTER =
+  '</span><span><!--[if mso]><i style="mso-font-width:400%" hidden>&#8202;&#8202;&#8202;&#8203;</i><![endif]--></span>';
+
+/**
+ * Wraps each button link in the markup email clients show as a button. The fill, padding and radius sit on
+ * the link (`inline-block`), so the whole button is clickable, not only its label; the cell repeats the fill
+ * for clients that ignore the link's. A paragraph holding a button becomes a `<div>`, since a table cannot
+ * sit in a paragraph. Runs on sanitized HTML: the author cannot write a table or a style, so all of this
+ * markup is the server's, in colors that are plain hex.
+ */
+const writeEmailButtons = (html: string, emailStyle?: TEmailLinkStyle): string => {
+  if (!BUTTON_LINK_START.test(html)) return html;
+  const { brandColor, brandTextColor } = getButtonColors(emailStyle);
+  const linkStyle =
+    "line-height:100%;text-decoration:none;display:inline-block;max-width:100%;mso-padding-alt:0px;" +
+    `background-color:${brandColor};color:${brandTextColor};border-radius:6px;padding:12px 24px`;
+  return html
+    .replace(PARAGRAPH, (paragraph, attributes: string | undefined, content: string) =>
+      BUTTON_LINK_START.test(content) ? `<div${attributes ?? ""}>${content}</div>` : paragraph
+    )
+    .replace(
+      BUTTON_LINK,
+      (_link, attributes: string, content: string) =>
+        '<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin:16px 0"><tr>' +
+        `<td align="center" bgcolor="${brandColor}" style="border-radius:6px">` +
+        `<a data-button${attributes} style="${linkStyle}">` +
+        `${BUTTON_CONTENT_BEFORE}${content}${BUTTON_CONTENT_AFTER}</a></td></tr></table>`
+    );
+};
+
+const cleanEmailHtml = (html: string, linkStyle: string | undefined, emailStyle?: TEmailLinkStyle): string =>
+  writeEmailButtons(
+    sanitizeHtml(html, { ...SANITIZE_OPTIONS, transformTags: { a: styleEmailLink(linkStyle) } }),
+    emailStyle
+  );
+
+/**
+ * Cleans author HTML that sits on the card (a Send email or follow-up body): only a narrow allowlist
+ * survives, links wear Brand ({@link styleEmailLink}; the kit's contrast check measures Brand on the card),
+ * and a link marked as a button is sent as one ({@link writeEmailButtons}). Recall expansion, if any,
+ * happens before.
+ */
+export const sanitizeEmailHtml = (html: string, emailStyle?: TEmailLinkStyle): string =>
+  cleanEmailHtml(html, emailStyle && `color:${emailStyle.brandColor}`, emailStyle);
+
+/**
+ * Cleans author HTML that sits on the canvas, outside the card (a kit's footer text), as
+ * {@link sanitizeEmailHtml} does, except that links wear Canvas text, underlined (ENG-7912). Brand is only
+ * measured against the card and can vanish on a canvas close to it; Canvas text is measured against the
+ * canvas. The underline tells a link from the text around it, now that both share a color.
+ */
+export const sanitizeEmailCanvasHtml = (
+  html: string,
+  emailStyle: TEmailLinkStyle & Pick<TResolvedEmailStyle, "canvasTextColor">
+): string =>
+  cleanEmailHtml(html, `color:${emailStyle.canvasTextColor};text-decoration:underline`, emailStyle);
+
+const sanitizeBody = (
+  body: string,
+  survey: TSurvey,
+  response: TResponse,
+  locale?: TUserLocale,
+  workflowValues: Record<string, string | number> = {},
+  emailStyle?: TEmailLinkStyle
+): string =>
+  sanitizeEmailHtml(
     // Pass the resolved locale rather than letting it default to "en-US": recall values include date
     // answers, which parseRecallInfo formats per locale, so defaulting would render US dates in an
     // otherwise correctly localized email.
@@ -63,15 +188,16 @@ const sanitizeBody = (body: string, survey: TSurvey, response: TResponse, locale
       body,
       // ENG-2538: the survey's readable reserved values merged under the answers, so a body
       // recalling `country` or `durationSeconds` resolves instead of rendering its fallback. The
-      // values are escaped as they are substituted, exactly like an answer.
-      buildServerEmbeddedValues(response, survey),
+      // values are escaped as they are substituted, exactly like an answer. A workflow's own values
+      // (`responseLink`, `contactId`) sit under them, so a survey field of the same name wins.
+      { ...workflowValues, ...buildServerEmbeddedValues(response, survey) },
       response.variables,
       false,
       locale ?? DEFAULT_LOCALE,
       undefined,
       true
     ),
-    SANITIZE_OPTIONS
+    emailStyle
   );
 
 const buildResponseData = (
@@ -163,7 +289,9 @@ export const buildSurveyResponseEmailHtml = async ({
   includeHiddenFields = false,
   logoUrl,
   hideLogo = false,
+  emailStyle,
   locale,
+  workflowValues,
 }: {
   body: string;
   survey: TSurvey;
@@ -174,14 +302,21 @@ export const buildSurveyResponseEmailHtml = async ({
   logoUrl?: string;
   /** The organization removed its logo: the email shows none. */
   hideLogo?: boolean;
+  /** The kit's look (`resolveEmailStyle`). It decides the logo, so `logoUrl` and `hideLogo` are then ignored. */
+  emailStyle?: TResolvedEmailStyle;
   locale?: TUserLocale;
+  /**
+   * Values a workflow run reads that the survey itself doesn't have (`responseLink`, and `contactId`
+   * with the contacts licence), so a Send email body recalling them doesn't render its fallback.
+   */
+  workflowValues?: Record<string, string | number>;
 }): Promise<string> => {
   // Worker context (no request scope) — pass explicit locale to skip headers()/cookies().
   // Falls back to DEFAULT_LOCALE when the respondent locale wasn't captured at submission.
   const t = await getTranslate(locale ?? DEFAULT_LOCALE);
 
   return renderFollowUpEmail({
-    body: sanitizeBody(body, survey, response, locale),
+    body: sanitizeBody(body, survey, response, locale, workflowValues, emailStyle),
     responseData: buildResponseData(survey, response, attachResponseData),
     variables: buildVariables(survey, response, attachResponseData, includeVariables),
     hiddenFields: buildHiddenFields(survey, response, attachResponseData, includeHiddenFields),
@@ -190,6 +325,7 @@ export const buildSurveyResponseEmailHtml = async ({
     // absolute URL here, exactly like every other email sender does (see `@/modules/email`).
     logoUrl: logoUrl ? resolveStorageUrl(logoUrl) : undefined,
     hideLogo,
+    emailStyle,
     t,
     privacyUrl: PRIVACY_URL || undefined,
     termsUrl: TERMS_URL || undefined,
@@ -202,32 +338,39 @@ export const buildSurveyResponseEmailHtml = async ({
  * The same branded email for a workflow run that has no survey response (a Webhook run). The body is
  * sanitized exactly like {@link buildSurveyResponseEmailHtml}; a survey-answer recall token has no
  * response to read, so it renders its fallback, and there are no response-data blocks.
+ *
+ * With an `emailStyle` it is also the email a preview shows (a kit's sample email, a step's Preview): the
+ * same HTML a send produces from that style and body.
  */
 export const buildWorkflowEmailHtml = async ({
   body,
   logoUrl,
   hideLogo = false,
+  emailStyle,
   locale,
 }: {
   body: string;
   logoUrl?: string;
   /** The organization removed its logo: the email shows none. */
   hideLogo?: boolean;
+  /** The kit's look (`resolveEmailStyle`). It decides the logo, so `logoUrl` and `hideLogo` are then ignored. */
+  emailStyle?: TResolvedEmailStyle;
   locale?: TUserLocale;
 }): Promise<string> => {
   const resolvedLocale = locale ?? DEFAULT_LOCALE;
   const t = await getTranslate(resolvedLocale);
 
   return renderFollowUpEmail({
-    body: sanitizeHtml(
+    body: sanitizeEmailHtml(
       parseRecallInfo(body, {}, {}, false, resolvedLocale, undefined, true),
-      SANITIZE_OPTIONS
+      emailStyle
     ),
     responseData: [],
     variables: [],
     hiddenFields: [],
     logoUrl: logoUrl ? resolveStorageUrl(logoUrl) : undefined,
     hideLogo,
+    emailStyle,
     t,
     privacyUrl: PRIVACY_URL || undefined,
     termsUrl: TERMS_URL || undefined,

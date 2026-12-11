@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { WorkflowConflictError, WorkflowForbiddenError } from "../errors";
+import { WorkflowConflictError, WorkflowForbiddenError, staleWorkflowError } from "../errors";
 import type { TWorkflowTriggerRunPayload } from "../types/runs";
 import type {
   WorkflowDelegate,
@@ -10,7 +10,9 @@ import type {
   WorkflowRunWithLogsRow,
   WorkflowVersionDelegate,
   WorkflowsDb,
+  WorkflowsTransaction,
 } from "./ports";
+import type { WorkflowBrandKitStore } from "./send-email-brand-kits";
 import { createWorkflowsService } from "./workflows.service";
 
 const surveyId = "cm9zr4q7i000108l84gozfggr";
@@ -74,16 +76,32 @@ const runCreate = vi.fn<WorkflowRunDelegate["create"]>();
 const workflow = { findMany, findUnique, create, update, delete: deleteFn, updateMany, count };
 const workflowVersion = { findFirst: versionFindFirst, create: versionCreate };
 const workflowRun = { findMany: runFindMany, findUnique: runFindUnique, create: runCreate };
+const transaction: WorkflowsTransaction = {
+  workflow,
+  workflowVersion,
+  workflowSchedule: { upsert: vi.fn(), deleteMany: vi.fn(), count: vi.fn() },
+  workflowRun: { findFirst: vi.fn(() => Promise.resolve(null)) },
+  $executeRaw: vi.fn(),
+  $queryRaw: vi.fn(),
+};
 const prisma: WorkflowsDb = {
   workflow,
   workflowVersion,
   workflowRun,
   workflowSample: { findUnique: vi.fn(), upsert: vi.fn() },
-  $transaction: (fn) => fn({ workflow, workflowVersion }),
+  $transaction: (fn) => fn(transaction),
 };
+
+// The workspace's kits (ADR 0097): the default and one more are available there, a third is not.
+const DEFAULT_KIT = "clkitdefault0000000000001";
+const OTHER_KIT = "clkitother000000000000002";
+const UNAVAILABLE_KIT = "clkitunavailable000000003";
+const getWorkspaceDefaultBrandKitId = vi.fn<WorkflowBrandKitStore["getWorkspaceDefaultBrandKitId"]>();
+const lockBrandKitsForUse = vi.fn<WorkflowBrandKitStore["lockBrandKitsForUse"]>();
 const service = createWorkflowsService({
   prisma,
   webhookTokens: { issue: () => ({ hash: "hash", encrypted: "encrypted" }), reveal: () => "token" },
+  brandKits: { getWorkspaceDefaultBrandKitId, lockBrandKitsForUse },
 });
 
 const runId = "cm9zr4w9d000308l8c5n8xk7e";
@@ -131,6 +149,112 @@ const makeRunDetail = (overrides: Partial<WorkflowRunWithLogsRow> = {}): Workflo
 
 beforeEach(() => {
   vi.clearAllMocks();
+  getWorkspaceDefaultBrandKitId.mockResolvedValue(DEFAULT_KIT);
+  lockBrandKitsForUse.mockImplementation((_tx, { brandKitIds }) =>
+    Promise.resolve(new Set(brandKitIds.filter((brandKitId) => brandKitId !== UNAVAILABLE_KIT)))
+  );
+});
+
+const emailNode = definition.nodes[0];
+const withEmailKits = (...kits: (string | undefined)[]) => ({
+  ...definition,
+  nodes: kits.map((brandKitId, index) => ({
+    ...emailNode,
+    id: `email-${index.toString()}`,
+    config: { ...emailNode.config, ...(brandKitId ? { brandKitId } : {}) },
+  })),
+});
+const storedKits = (written: { nodes: { config: unknown }[] }) =>
+  written.nodes.map((node) => (node.config as { brandKitId?: string }).brandKitId);
+
+describe("Send email steps' brand kits (ADR 0097)", () => {
+  const scope = { workflowId: "cm9zr4t2b000208l8h2m1aq3c", workspaceId };
+
+  test("a create stores the Workspace default kit on a step without one and keeps a picked kit", async () => {
+    create.mockResolvedValue(makeRow());
+
+    await service.createWorkflow(
+      { workspaceId, name: "Notify", definition: withEmailKits(undefined, OTHER_KIT) },
+      { createdBy: null }
+    );
+
+    expect(storedKits(create.mock.calls[0][0].data.definition)).toEqual([DEFAULT_KIT, OTHER_KIT]);
+  });
+
+  test("every kit a save may store, the default included, is share-locked at once in id order in the write's transaction", async () => {
+    update.mockResolvedValue(makeRow());
+
+    // Steps in the opposite of id order: locking them step by step could deadlock with a kit delete,
+    // which locks its kits in id order.
+    await service.updateWorkflow(scope, {
+      definition: withEmailKits(UNAVAILABLE_KIT, OTHER_KIT, OTHER_KIT),
+      storedDefinition: withEmailKits(UNAVAILABLE_KIT),
+    });
+
+    expect(lockBrandKitsForUse.mock.calls).toEqual([
+      [transaction, { brandKitIds: [DEFAULT_KIT, OTHER_KIT, UNAVAILABLE_KIT], workspaceId }],
+    ]);
+  });
+
+  test("a save that picks a kit not available in the workspace is a 400 naming the step's field, and writes nothing", async () => {
+    const saving = service.updateWorkflow(scope, {
+      definition: withEmailKits(OTHER_KIT, UNAVAILABLE_KIT),
+      storedDefinition: withEmailKits(OTHER_KIT, OTHER_KIT),
+    });
+
+    await expect(saving).rejects.toMatchObject({
+      status: 400,
+      invalidParams: [
+        {
+          name: "definition.nodes.1.config.brandKitId",
+          code: "invalid_reference",
+          identifier: UNAVAILABLE_KIT,
+        },
+      ],
+    });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  test("a step that keeps a kit which has since become unavailable moves to the Workspace default kit", async () => {
+    update.mockResolvedValue(makeRow());
+
+    await service.updateWorkflow(scope, {
+      definition: withEmailKits(UNAVAILABLE_KIT),
+      storedDefinition: withEmailKits(UNAVAILABLE_KIT),
+    });
+
+    expect(storedKits(update.mock.calls[0][0].data.definition!)).toEqual([DEFAULT_KIT]);
+  });
+
+  test("a save that leaves a step's kit out keeps the kit the step has, so a new default never moves it", async () => {
+    update.mockResolvedValue(makeRow());
+
+    await service.updateWorkflow(scope, {
+      definition: withEmailKits(undefined),
+      storedDefinition: withEmailKits(OTHER_KIT),
+    });
+
+    expect(storedKits(update.mock.calls[0][0].data.definition!)).toEqual([OTHER_KIT]);
+  });
+
+  test("a save without a definition reads no kit", async () => {
+    update.mockResolvedValue(makeRow());
+
+    await service.updateWorkflow(scope, { name: "Renamed" });
+
+    expect(getWorkspaceDefaultBrandKitId).not.toHaveBeenCalled();
+    expect(lockBrandKitsForUse).not.toHaveBeenCalled();
+  });
+
+  test("a duplicate keeps its steps' kits, and a kit no longer available becomes the Workspace default kit", async () => {
+    create.mockResolvedValue(makeRow());
+
+    await service.duplicateWorkflow(makeRow({ definition: withEmailKits(OTHER_KIT, UNAVAILABLE_KIT) }), {
+      createdBy: null,
+    });
+
+    expect(storedKits(create.mock.calls[0][0].data.definition)).toEqual([OTHER_KIT, DEFAULT_KIT]);
+  });
 });
 
 describe("createWorkflow", () => {
@@ -155,6 +279,7 @@ describe("createWorkflow", () => {
       creator: { select: { name: true } },
       _count: { select: { runs: { where: { isDryRun: false } } } },
       secrets: { select: { id: true, boundOrigin: true } },
+      schedule: { select: { nextRunAt: true } },
     });
     expect(result).toBe(row);
   });
@@ -306,6 +431,7 @@ describe("getWorkflowById", () => {
         creator: { select: { name: true } },
         _count: { select: { runs: { where: { isDryRun: false } } } },
         secrets: { select: { id: true, boundOrigin: true } },
+        schedule: { select: { nextRunAt: true } },
       },
     });
   });
@@ -498,6 +624,9 @@ describe("setStatus", () => {
 });
 
 describe("enableWorkflow", () => {
+  /** When the handler read the draft it enables. */
+  const READ_AT = new Date("2026-12-10T10:00:00.000Z");
+
   test("guards the transition then snapshots version max+1 in one transaction", async () => {
     updateMany.mockResolvedValue({ count: 1 });
     versionFindFirst.mockResolvedValue({ version: 3 });
@@ -505,12 +634,17 @@ describe("enableWorkflow", () => {
 
     const result = await service.enableWorkflow(
       { workflowId: "cm9zr4t2b000208l8h2m1aq3c", workspaceId },
-      { definition, publishedBy: "cm9zr52kh000508l8e3q7bw9j" }
+      { definition, publishedBy: "cm9zr52kh000508l8e3q7bw9j", expectedUpdatedAt: READ_AT }
     );
 
     // The status guard runs inside the transaction, scoped to draft/disabled rows only.
     expect(updateMany.mock.calls[0][0]).toEqual({
-      where: { id: "cm9zr4t2b000208l8h2m1aq3c", workspaceId, status: { in: ["draft", "disabled"] } },
+      where: {
+        id: "cm9zr4t2b000208l8h2m1aq3c",
+        workspaceId,
+        status: { in: ["draft", "disabled"] },
+        updatedAt: READ_AT,
+      },
       data: { status: "enabled" },
     });
     expect(versionCreate.mock.calls[0][0].data).toMatchObject({
@@ -529,7 +663,7 @@ describe("enableWorkflow", () => {
 
     await service.enableWorkflow(
       { workflowId: "cm9zr4t2b000208l8h2m1aq3c", workspaceId },
-      { definition, publishedBy: null }
+      { definition, publishedBy: null, expectedUpdatedAt: READ_AT }
     );
 
     expect(versionCreate.mock.calls[0][0].data.version).toBe(1);
@@ -542,9 +676,24 @@ describe("enableWorkflow", () => {
     await expect(
       service.enableWorkflow(
         { workflowId: "cm9zr4t2b000208l8h2m1aq3c", workspaceId },
-        { definition, publishedBy: null }
+        { definition, publishedBy: null, expectedUpdatedAt: READ_AT }
       )
     ).rejects.toBeInstanceOf(WorkflowConflictError);
+    expect(versionCreate).not.toHaveBeenCalled();
+  });
+
+  test("refuses a draft rewritten since it was read, as stale, and writes no version", async () => {
+    // A kit delete moved the draft's Send email steps after the handler read it (ENG-7915).
+    updateMany.mockResolvedValue({ count: 0 });
+    const movedAt = new Date("2026-12-10T10:00:05.000Z");
+    findUnique.mockResolvedValue(makeRow({ status: "draft", updatedAt: movedAt }));
+
+    const enabling = service.enableWorkflow(
+      { workflowId: "cm9zr4t2b000208l8h2m1aq3c", workspaceId },
+      { definition, publishedBy: null, expectedUpdatedAt: READ_AT }
+    );
+
+    await expect(enabling).rejects.toEqual(staleWorkflowError(movedAt));
     expect(versionCreate).not.toHaveBeenCalled();
   });
 
@@ -556,7 +705,7 @@ describe("enableWorkflow", () => {
     await expect(
       service.enableWorkflow(
         { workflowId: "cm9zr4t2b000208l8h2m1aq3c", workspaceId },
-        { definition, publishedBy: null }
+        { definition, publishedBy: null, expectedUpdatedAt: READ_AT }
       )
     ).rejects.toBeInstanceOf(WorkflowConflictError);
   });
@@ -569,7 +718,7 @@ describe("enableWorkflow", () => {
     await expect(
       service.enableWorkflow(
         { workflowId: "cm9zr4t2b000208l8h2m1aq3c", workspaceId },
-        { definition, publishedBy: null }
+        { definition, publishedBy: null, expectedUpdatedAt: READ_AT }
       )
     ).rejects.toBe(boom);
   });
@@ -598,6 +747,29 @@ describe("listWorkflowRuns", () => {
     // List omits the large JSON columns and joins the workflow name (omit + include compose in Prisma).
     expect(args.omit).toEqual({ triggerPayload: true, data: true, testRunDefinition: true });
     expect(args.include).toEqual({ workflow: { select: { name: true } } });
+  });
+
+  test("reads back only the trigger payload of the page's Schedule runs", async () => {
+    const payload = {
+      type: "schedule",
+      workspaceId,
+      scheduledAt: "2026-12-04T10:00:00+01:00",
+      date: "2026-12-04",
+      timeZone: "Europe/Berlin",
+      triggeredAt: "2026-12-04T09:00:10.000Z",
+    } as TWorkflowTriggerRunPayload;
+    runFindMany
+      .mockResolvedValueOnce([
+        makeRunListRow({ id: "run_schedule", triggerType: "schedule" }),
+        makeRunListRow({ id: "run_webhook", triggerType: "webhook" }),
+      ])
+      .mockResolvedValueOnce([makeRunListRow({ id: "run_schedule", triggerPayload: payload })]);
+
+    const { runs } = await service.listWorkflowRuns({ workspaceId, limit: 20 });
+
+    expect(runFindMany).toHaveBeenCalledTimes(2);
+    expect(runFindMany.mock.calls[1][0].where).toEqual({ id: { in: ["run_schedule"] } });
+    expect(runs.map((run) => run.triggerPayload)).toEqual([payload, undefined]);
   });
 
   test("applies workflowId, responseId, statusIn, triggerTypeIn, and isDryRun filters", async () => {

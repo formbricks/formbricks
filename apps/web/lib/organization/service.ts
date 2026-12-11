@@ -25,6 +25,7 @@ import { cache } from "@/lib/cache";
 import { IS_FORMBRICKS_CLOUD, ITEMS_PER_PAGE } from "@/lib/constants";
 import { updateUser } from "@/lib/user/service";
 import { getBillingUsageCycleWindow } from "@/lib/utils/billing";
+import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import { getWorkspaces } from "@/lib/workspace/service";
 import { enqueueOrganizationDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import { cleanupStripeCustomer } from "@/modules/ee/billing/lib/organization-billing";
@@ -317,10 +318,7 @@ export const updateOrganization = async (
 
     return organization;
   } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === PrismaErrorType.RecordNotFound
-    ) {
+    if (isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound)) {
       throw new ResourceNotFoundError("Organization", organizationId);
     }
     throw error; // Re-throw any other errors
@@ -380,8 +378,11 @@ export const deleteOrganization = async (organizationId: string) => {
           },
         });
         const tenantIds = deleted.feedbackDirectories.map(({ id }) => id);
-        const { drainNowIds } = await enqueueOrganizationDeletionCleanups(tx, { organizationId, tenantIds });
-        return { deletedOrganization: deleted, drainNowIds };
+        const { drainNowIds: enqueuedDrainNowIds } = await enqueueOrganizationDeletionCleanups(tx, {
+          organizationId,
+          tenantIds,
+        });
+        return { deletedOrganization: deleted, drainNowIds: enqueuedDrainNowIds };
       },
       { timeout: 60_000 }
     );
@@ -503,6 +504,8 @@ export const getMonthlyOrganizationWorkflowRunCount = reactCache(
           AND: [
             { workspaceId: { in: workspaceIds } },
             { isDryRun: false },
+            // A skipped Schedule firing started no run and is never billed (ADR 0084).
+            { status: { not: "skipped" } },
             { createdAt: { gte: usageCycleWindow.start, lt: usageCycleWindow.end } },
           ],
         },

@@ -11,7 +11,8 @@
 
 export { createWorkflowsService } from "../services/workflows.service";
 export type { WorkflowsService } from "../services/workflows.service";
-export type { WebhookTokenIssuer } from "../services/ports";
+export type { WebhookTokenIssuer, WorkflowsTransaction } from "../services/ports";
+export type { WorkflowBrandKitStore } from "../services/send-email-brand-kits";
 
 export { createWorkflowsHandlers } from "../handlers/workflows.handlers";
 export type { WorkflowsHandlers } from "../handlers/workflows.handlers";
@@ -29,7 +30,6 @@ export type {
   WorkflowAuditDetail,
   WorkflowSecretStore,
   TWorkflowSecretHeaderChange,
-  SurveyLinkSurveyCheck,
 } from "../handlers/context";
 
 export {

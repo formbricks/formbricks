@@ -1,0 +1,27 @@
+/** The survey renderer's global, set by `/js/surveys.umd.cjs` (`packages/surveys/src/index.ts`). */
+export interface TSurveyRenderer {
+  renderSurvey: (props: Record<string, unknown>) => void;
+  // Optional: the renderer is served by the (possibly older, self-hosted) Formbricks server, so it may
+  // predate each of these.
+  setNonce?: (nonce: string | undefined) => void;
+  setAppearance?: (appearance: string) => void;
+  removeCustomCss?: () => void;
+}
+
+declare global {
+  interface Window {
+    /** GTM's data layer. */
+    dataLayer?: Record<string, unknown>[];
+    /** The CSP nonce from `formbricks.setNonce()`, also read by the debug panel. */
+    __formbricksNonce?: string;
+    formbricksSurveys?: TSurveyRenderer;
+    /** Google reCAPTCHA v3, once its script has loaded. */
+    grecaptcha?: {
+      ready: (callback: () => void) => void;
+      execute: (siteKey: string, options: { action: string }) => Promise<string>;
+    };
+  }
+
+  /** The web shell's own version, from `package.json`. */
+  const __WEB_SHELL_VERSION__: string;
+}

@@ -1,11 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import { requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
-import {
-  CONTACT_DIRECTORY_MISSING_MESSAGE,
-  getWorkspaceContactDirectory,
-} from "@/modules/ee/contacts/lib/contact-directory";
-import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
+import { requireV3ContactDirectoryContents } from "@/app/api/v3/lib/contact-directory-contents";
 import { listV3Contacts } from "./operations";
 
 vi.mock("node:crypto", async (importOriginal) => await importOriginal<typeof import("node:crypto")>());
@@ -18,17 +13,19 @@ vi.mock("@formbricks/database", () => ({
   },
 }));
 
-vi.mock("@/app/api/v3/lib/auth", () => ({ requireV3WorkspaceAccess: vi.fn() }));
-vi.mock("@/modules/ee/contacts/lib/contact-directory", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/ee/contacts/lib/contact-directory")>()),
-  getWorkspaceContactDirectory: vi.fn(),
+// The gate (any linked workspace, then the licence) is a SpiceDB decision, proven by
+// `contact-directories/lib/contents.integration.test.ts`; here it only grants or refuses.
+vi.mock("@/app/api/v3/lib/contact-directory-contents", () => ({
+  requireV3ContactDirectoryContents: vi.fn(),
 }));
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsContactsEnabled: vi.fn() }));
 
-const workspaceId = "clws0000000000000000000001";
-const accessGranted = { workspaceId, organizationId: "clorg000000000000000000001" } as Awaited<
-  ReturnType<typeof requireV3WorkspaceAccess>
->;
+const contactDirectoryId = "clcd0000000000000000000001";
+const accessGranted = {
+  contactDirectoryId,
+  organizationId: "clorg000000000000000000001",
+  matchingKey: "email",
+  workspaceIds: ["clws0000000000000000000001"],
+} as const satisfies Exclude<Awaited<ReturnType<typeof requireV3ContactDirectoryContents>>, Response>;
 
 const contactRow = (id: string, createdAt: string) => ({
   id,
@@ -52,7 +49,8 @@ const contactRow = (id: string, createdAt: string) => ({
 
 const call = (entries: [string, string][] = []) =>
   listV3Contacts({
-    searchParams: new URLSearchParams([["workspaceId", workspaceId], ...entries]),
+    contactDirectoryId,
+    searchParams: new URLSearchParams(entries),
     authentication: null,
     requestId: "req_1",
     instance: "/api/v3/contacts",
@@ -61,12 +59,10 @@ const call = (entries: [string, string][] = []) =>
 describe("listV3Contacts", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    vi.mocked(requireV3WorkspaceAccess).mockResolvedValue(accessGranted);
-    vi.mocked(getIsContactsEnabled).mockResolvedValue(true);
-    vi.mocked(getWorkspaceContactDirectory).mockResolvedValue({
-      id: "cldir0000000000000000001",
-      matchingKey: "email",
-    });
+    vi.mocked(requireV3ContactDirectoryContents).mockResolvedValue({
+      ...accessGranted,
+      workspaceIds: [...accessGranted.workspaceIds],
+    } as never);
     vi.mocked(prisma.contactAttributeKey.findMany).mockResolvedValue([
       { id: "clak0000000000000000000001", key: "seats", dataType: "number" },
     ] as never);
@@ -107,14 +103,14 @@ describe("listV3Contacts", () => {
     const findManyArgs = vi.mocked(prisma.contact.findMany).mock.calls[0][0];
     expect(findManyArgs?.take).toBe(2);
     expect(findManyArgs?.orderBy).toEqual([{ createdAt: "desc" }, { id: "desc" }]);
-    // The attribute keys are looked up inside the authorized workspace only.
+    // The attribute keys are looked up inside the authorized directory only.
     expect(prisma.contactAttributeKey.findMany).toHaveBeenCalledWith({
-      where: { directory: { workspaces: { some: { id: workspaceId } } }, key: { in: ["seats"] } },
+      where: { directoryId: contactDirectoryId, key: { in: ["seats"] } },
       select: { id: true, key: true, dataType: true },
     });
     const countWhere = vi.mocked(prisma.contact.count).mock.calls[0][0]?.where;
     expect(countWhere).toEqual({
-      directory: { workspaces: { some: { id: workspaceId } } },
+      directoryId: contactDirectoryId,
       AND: [
         { attributes: { some: { attributeKeyId: "clak0000000000000000000001", valueNumber: { gt: 10 } } } },
       ],
@@ -141,7 +137,7 @@ describe("listV3Contacts", () => {
     const at = new Date("2026-03-01T00:00:00.000Z");
     expect(where).toEqual({
       AND: [
-        { directory: { workspaces: { some: { id: workspaceId } } } },
+        { directoryId: contactDirectoryId },
         { OR: [{ createdAt: { lt: at } }, { createdAt: at, id: { lt: "clct0000000000000000000003" } }] },
       ],
     });
@@ -189,30 +185,22 @@ describe("listV3Contacts", () => {
   test("a syntax error is a 400 before authorization", async () => {
     const response = await call([["unknown", "1"]]);
     expect(response.status).toBe(400);
-    expect(requireV3WorkspaceAccess).not.toHaveBeenCalled();
+    expect(requireV3ContactDirectoryContents).not.toHaveBeenCalled();
   });
 
-  test("returns the auth response untouched when access is denied", async () => {
+  test("returns the gate's response untouched when access is denied, and reads nothing", async () => {
     const denied = new Response(null, { status: 403 });
-    vi.mocked(requireV3WorkspaceAccess).mockResolvedValue(denied);
+    vi.mocked(requireV3ContactDirectoryContents).mockResolvedValue(denied);
 
     expect(await call()).toBe(denied);
-    expect(prisma.contact.findMany).not.toHaveBeenCalled();
-  });
-
-  test("403 with the no-directory message when the workspace has no contact directory", async () => {
-    vi.mocked(getWorkspaceContactDirectory).mockResolvedValue(null);
-
-    const response = await call();
-    expect(response.status).toBe(403);
-    expect((await response.json()).detail).toBe(CONTACT_DIRECTORY_MISSING_MESSAGE);
-    expect(prisma.contact.findMany).not.toHaveBeenCalled();
-  });
-
-  test("403 when the organization is not entitled to Contacts", async () => {
-    vi.mocked(getIsContactsEnabled).mockResolvedValue(false);
-
-    expect((await call()).status).toBe(403);
+    expect(requireV3ContactDirectoryContents).toHaveBeenCalledWith(
+      null,
+      contactDirectoryId,
+      "read",
+      "req_1",
+      "/api/v3/contacts"
+    );
+    expect(prisma.contactAttributeKey.findMany).not.toHaveBeenCalled();
     expect(prisma.contact.findMany).not.toHaveBeenCalled();
   });
 

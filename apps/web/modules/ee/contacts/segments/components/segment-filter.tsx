@@ -631,7 +631,7 @@ function SegmentSegmentFilter({
   const { t } = useTranslation();
   const operatorText = convertOperatorToText(resource.qualifier.operator, t);
 
-  const currentSegment = segments.find((segment) => segment.id === segmentId);
+  const currentSegment = segments.find((candidateSegment) => candidateSegment.id === segmentId);
 
   const updateSegmentIdInSegment = (filterId: string, newSegmentId: string) => {
     const updatedSegment = structuredClone(segment);
@@ -694,10 +694,10 @@ function SegmentSegmentFilter({
 
         <SelectContent>
           {segments
-            .filter((segment) => !segment.isPrivate)
-            .map((segment) => (
-              <SelectItem key={segment.id} value={segment.id}>
-                {segment.title}
+            .filter((availableSegment) => !availableSegment.isPrivate)
+            .map((availableSegment) => (
+              <SelectItem key={availableSegment.id} value={availableSegment.id}>
+                {availableSegment.title}
               </SelectItem>
             ))}
         </SelectContent>
@@ -788,8 +788,8 @@ function DeviceFilter({
 
       <Select
         disabled={viewOnly}
-        onValueChange={(value: "phone" | "desktop") => {
-          updateValueInSegment(resource.id, value);
+        onValueChange={(deviceType: "phone" | "desktop") => {
+          updateValueInSegment(resource.id, deviceType);
         }}
         value={value as "phone" | "desktop"}>
         <SelectTrigger className="flex w-auto items-center justify-center bg-white text-center" hideArrow>

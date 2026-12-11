@@ -14,8 +14,8 @@ export const DecrementQuotasCheckbox = ({
 }: DecrementQuotasCheckboxProps) => {
   const { t } = useTranslation();
 
-  const handleCheckedChange = (checked: boolean) => {
-    onCheckedChange(checked);
+  const handleCheckedChange = (isChecked: boolean) => {
+    onCheckedChange(isChecked);
   };
 
   return (

@@ -185,7 +185,7 @@ function getSatisfactionQuestionRange(element: TGeneratedSurveyElement): 5 | 7 |
     return element.range;
   }
 
-  if (element.type === "ces") {
+  if (element.type === TSurveyElementTypeEnum.CES) {
     return 7;
   }
 
@@ -231,21 +231,21 @@ function buildElement(element: TGeneratedSurveyElement, index: number, language:
   const baseElement = buildBaseElement(element, index, language);
 
   switch (element.type) {
-    case "openText":
+    case TSurveyElementTypeEnum.OpenText:
       return buildOpenTextElement(baseElement, element, language);
-    case "multipleChoiceSingle":
-    case "multipleChoiceMulti":
+    case TSurveyElementTypeEnum.MultipleChoiceSingle:
+    case TSurveyElementTypeEnum.MultipleChoiceMulti:
       return buildChoiceElement(baseElement, element, language);
-    case "ranking":
+    case TSurveyElementTypeEnum.Ranking:
       return buildRankingElement(baseElement, element, language);
-    case "matrix":
+    case TSurveyElementTypeEnum.Matrix:
       return buildMatrixElement(baseElement, element, language);
-    case "date":
+    case TSurveyElementTypeEnum.Date:
       return { ...baseElement, type: "date" as const, format: element.format ?? "M-d-y" };
-    case "nps":
+    case TSurveyElementTypeEnum.NPS:
       return buildNpsElement(baseElement, element, language);
-    case "csat":
-    case "ces":
+    case TSurveyElementTypeEnum.CSAT:
+    case TSurveyElementTypeEnum.CES:
       return buildSatisfactionElement(baseElement, element, language);
     default:
       return buildRatingElement(baseElement, element, language);

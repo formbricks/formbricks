@@ -25,12 +25,12 @@ export const useContrastFieldLabel = () => {
 };
 
 /**
- * "3.4 : 1 on the card, needs 4.5 : 1. Make it darker.": the line under a warned field. Literal keys
- * keep the i18n scanner happy.
+ * "3.4 : 1 on the card, needs 4.5 : 1. Make it darker.": the line under a warned field, of the survey style
+ * or the email style. Literal keys keep the i18n scanner happy.
  */
 export const useContrastFieldMessage = () => {
   const { t } = useTranslation();
-  return (warning: TKitContrastWarning): string => {
+  return (warning: Pick<TKitContrastWarning, "ratio" | "minimum" | "direction" | "against">): string => {
     const values = {
       ratio: warning.ratio.toFixed(1),
       minimum: String(warning.minimum),
@@ -75,15 +75,22 @@ interface KitContrastWarningProps {
   onSelect: (warning: TKitContrastWarning) => void;
   /** Moves each warned color just far enough to clear its minimum; absent, no button is shown. */
   onAdjust?: () => void;
+  /** The brand color has a Dark warning the button can't fix: it has one value for Light and Dark. */
+  isBrandColorLeft?: boolean;
 }
 
 /**
  * The one contrast warning at the top of Colors and text (ENG-7669): every hard-to-read kit color, in
  * Light and in Dark. Each entry is a button that switches to its appearance and focuses its field;
- * "Adjust colors for readability" fixes them all at once. The box is an `<output>`, a polite live
+ * "Adjust colors for readability" fixes what it can at once, and a line says what is left to the user. The box is an `<output>`, a polite live
  * region, so screen readers hear it appear and change.
  */
-export const KitContrastWarning = ({ warnings, onSelect, onAdjust }: Readonly<KitContrastWarningProps>) => {
+export const KitContrastWarning = ({
+  warnings,
+  onSelect,
+  onAdjust,
+  isBrandColorLeft = false,
+}: Readonly<KitContrastWarningProps>) => {
   const { t } = useTranslation();
   const getEntryLabel = useContrastEntryLabel();
 
@@ -113,6 +120,9 @@ export const KitContrastWarning = ({ warnings, onSelect, onAdjust }: Readonly<Ki
             </li>
           ))}
         </ul>
+        {isBrandColorLeft && (
+          <span className="block">{t("workspace.settings.brand_kits.editor.contrast_brand_color_left")}</span>
+        )}
         {onAdjust && (
           <Button type="button" variant="secondary" size="sm" className="mt-2" onClick={onAdjust}>
             <WandSparklesIcon className="size-3.5" aria-hidden />

@@ -52,6 +52,7 @@ import {
   workflowAtom,
   workflowDefinitionAtom,
   workflowDescriptionAtom,
+  workflowDraftInvalidAtom,
   workflowDraftSignatureAtom,
   workflowEditorAtom,
   workflowFlowNodesAtom,
@@ -755,6 +756,75 @@ describe("workflow save error", () => {
   });
 });
 
+describe("workflowDraftInvalidAtom", () => {
+  const sendableDefinition = {
+    entryNodeId: "trigger",
+    trigger: { id: "trigger", type: "trigger", triggerType: "webhook", config: {} },
+    nodes: [],
+    edges: [],
+  } as unknown as TWorkflowDefinition;
+  // A filter reading an output a Create invite step no longer has: the API refuses this definition.
+  const refusedDefinition = {
+    ...sendableDefinition,
+    nodes: [
+      {
+        id: "only-new",
+        type: "filter",
+        config: {
+          condition: {
+            id: "g",
+            connector: "and",
+            conditions: [
+              { id: "c", left: { path: "steps.invite.created" }, operator: "equals", right: true },
+            ],
+          },
+        },
+      },
+    ],
+  } as unknown as TWorkflowDefinition;
+  const hydrate = (status: TWorkflowResource["status"], draftDefinition: TWorkflowDefinition) => {
+    const store = createStore();
+    store.set(hydrateWorkflowEditorAtom, {
+      workflow: { ...workflow, status, definition: draftDefinition },
+      flowNodes: [],
+      isReadOnly: false,
+    });
+    return store;
+  };
+
+  test("is null before hydration and for a draft autosave can send", () => {
+    expect(createStore().get(workflowDraftInvalidAtom)).toBeNull();
+    expect(hydrate("draft", sendableDefinition).get(workflowDraftInvalidAtom)).toBeNull();
+  });
+
+  test("a blank name keeps one reason object while the name stays blank", () => {
+    const store = hydrate("draft", sendableDefinition);
+    store.set(setWorkflowNameAtom, "");
+    const reason = store.get(workflowDraftInvalidAtom);
+    expect(reason).toEqual({ code: "name_required" });
+
+    store.set(setWorkflowNameAtom, "  ");
+    expect(store.get(workflowDraftInvalidAtom)).toBe(reason);
+  });
+
+  test("a refused definition keeps one reason object while the name is typed", () => {
+    const store = hydrate("draft", refusedDefinition);
+    const reason = store.get(workflowDraftInvalidAtom);
+    expect(reason).toEqual({ code: "definition", detail: expect.any(String) });
+
+    store.set(setWorkflowNameAtom, "Hello again");
+    expect(store.get(workflowDraftInvalidAtom)).toBe(reason);
+  });
+
+  test("an enabled workflow's definition is not checked, its name is", () => {
+    const store = hydrate("enabled", refusedDefinition);
+    expect(store.get(workflowDraftInvalidAtom)).toBeNull();
+
+    store.set(setWorkflowNameAtom, "");
+    expect(store.get(workflowDraftInvalidAtom)).toEqual({ code: "name_required" });
+  });
+});
+
 describe("workflowDraftSignatureAtom", () => {
   test("changes with any editable field and is stable otherwise", () => {
     const store = createStore();
@@ -954,6 +1024,25 @@ describe("workflowValidationProblemsAtom", () => {
     expect(store.get(workflowValidityAtom).isReady).toBe(false);
   });
 
+  test("a weekday Schedule trigger with no day yields trigger_schedule_no_days on the trigger", () => {
+    const store = createStore();
+    hydrate(
+      store,
+      executableDefinition({
+        trigger: {
+          id: "trigger-1",
+          type: "trigger",
+          triggerType: "schedule",
+          config: { timeZone: "UTC", schedule: { type: "days_of_week", days: [], time: "09:00" } },
+        },
+      })
+    );
+
+    expect(store.get(workflowValidationProblemsAtom)).toEqual([
+      { code: "trigger_schedule_no_days", field: "trigger.config.schedule.days" },
+    ]);
+  });
+
   test("a trigger without a next step yields trigger_not_connected", () => {
     const store = createStore();
     hydrate(store, executableDefinition({ nodes: [], edges: [] }));
@@ -975,48 +1064,85 @@ describe("workflowValidationProblemsAtom", () => {
     ]);
   });
 
-  test("a survey link the body doesn't place says so, not that fields are empty", () => {
+  test("a fixed email's body with another Variable than a Create invite link says so", () => {
     const store = createStore();
     const email = executableEmailNode();
     email.config = {
       ...email.config,
-      body: "<p>Thanks</p>",
-      surveyLink: { surveyId: "cm9zr4mps000008l8btfy1vtz", embeddedData: [] },
-    } as typeof email.config;
+      to: { type: "variable", ref: "response.q1" },
+      body: "<p>Hi #recall:response.q1/fallback:#</p>",
+    } as unknown as typeof email.config;
     hydrate(store, executableDefinition({ nodes: [email] } as Partial<TWorkflowDefinition>));
 
     expect(store.get(workflowValidationProblemsAtom)).toEqual([
-      { code: "survey_link_not_placed", field: "nodes.0.config" },
+      { code: "email_body_not_fixed", field: "nodes.0.config" },
     ]);
   });
 
-  test("a Survey link chip with no link says so", () => {
+  test("a link whose target is another Variable says so", () => {
     const store = createStore();
     const email = executableEmailNode();
     email.config = {
       ...email.config,
-      body: "<p>Answer here: #survey-link#</p>",
-      surveyLink: undefined,
-    } as typeof email.config;
+      body: '<p><a href="#recall:response.q1/fallback:#">Open</a></p>',
+    };
     hydrate(store, executableDefinition({ nodes: [email] } as Partial<TWorkflowDefinition>));
 
     expect(store.get(workflowValidationProblemsAtom)).toEqual([
-      { code: "survey_link_without_survey", field: "nodes.0.config" },
+      { code: "email_link_target_invalid", field: "nodes.0.config" },
     ]);
   });
 
-  test("an empty body with an unplaced survey link is one step_incomplete", () => {
+  test("a step's output in the link parameters of an invite a fixed email sends says so, on the invite", () => {
     const store = createStore();
+    const http = {
+      id: "http-1",
+      type: "action",
+      actionType: "http_request",
+      config: {
+        method: "GET",
+        url: "https://api.example.com/customer",
+        queryParameters: [],
+        headers: [],
+        body: "",
+        responseMode: "wait",
+        continueOnError: false,
+      },
+    };
+    const invite = {
+      id: "invite-1",
+      type: "action",
+      actionType: "create_invite",
+      config: {
+        surveyId: "cm9zr4mps000008l8btfy1vtz",
+        embeddedData: [],
+        contact: null,
+        onContactNotFound: "reject",
+        externalReference: "",
+        expiry: { type: "never" },
+        linkParameters: [{ key: "source", value: "#recall:steps.http-1.status/fallback:#" }],
+      },
+    };
     const email = executableEmailNode();
     email.config = {
       ...email.config,
-      body: "",
-      surveyLink: { surveyId: "cm9zr4mps000008l8btfy1vtz", embeddedData: [] },
-    } as typeof email.config;
-    hydrate(store, executableDefinition({ nodes: [email] } as Partial<TWorkflowDefinition>));
+      to: { type: "variable", ref: "response.q1" },
+      body: "<p>#recall:steps.invite-1.surveyInviteLink/fallback:#</p>",
+    } as unknown as typeof email.config;
+    hydrate(
+      store,
+      executableDefinition({
+        nodes: [http, invite, email],
+        edges: [
+          { id: "e1", source: "trigger-1", target: "http-1" },
+          { id: "e2", source: "http-1", target: "invite-1" },
+          { id: "e3", source: "invite-1", target: "email-1" },
+        ],
+      } as unknown as Partial<TWorkflowDefinition>)
+    );
 
     expect(store.get(workflowValidationProblemsAtom)).toEqual([
-      { code: "step_incomplete", field: "nodes.0.config" },
+      { code: "create_invite_fixed_email_link_parameter", field: "nodes.1.config" },
     ]);
   });
 

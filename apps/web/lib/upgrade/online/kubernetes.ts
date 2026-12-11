@@ -503,7 +503,7 @@ export class KubernetesUpgrade {
         );
         // Support requires proving removed-host accounting for the deployed Envoy version.
         // Missing telemetry is never zero; the adapter remains provisional until that rehearsal.
-        if (!active || active.value !== 0) return false;
+        if (active?.value !== 0) return false;
       }
       const after = await this.pods(this.config.ingress.selector);
       return (

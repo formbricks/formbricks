@@ -2,7 +2,7 @@ import type { TOrganizationBrandingPatchBody } from "@/app/api/internal/organiza
 import type { TOrganizationBrandingResource } from "@/app/api/internal/organizations/[organizationId]/branding/serializers";
 import { sendApiRequest } from "@/modules/api/lib/internal-api-client";
 
-/** Show or hide the Formbricks badge on the organization's link or in-app surveys. */
+/** Show or hide the Formbricks badge on the organization's link or in-app surveys, or its respondent-email line. */
 export const updateOrganizationBranding = ({
   organizationId,
   body,

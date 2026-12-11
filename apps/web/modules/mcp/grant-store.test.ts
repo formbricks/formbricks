@@ -370,6 +370,57 @@ describe("writeMcpGrant", () => {
     expect(tx.mcpGrantWorkspace.createMany).not.toHaveBeenCalled();
     expect(tx.mcpGrantOrganization.createMany).not.toHaveBeenCalled();
   });
+
+  // ADR 0042: Contact directories belong to the whole organization, so a grant that selects workspaces
+  // never stores them, whatever the request asked for.
+  test("drops Contact directories from a grant switched to selected workspaces", async () => {
+    const tx = newTx();
+    tx.mcpGrant.upsert.mockResolvedValue(row({ access: "workspaces" }) as never);
+
+    await writeMcpGrant(tx, {
+      userId: USER_ID,
+      clientId: CLIENT_ID,
+      before: stored(),
+      permissions: { contactDirectories: "read", surveys: "read" },
+      access: { access: "workspaces", workspaceIds: ["ws-mine"] },
+    });
+
+    expect(tx.mcpGrant.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ update: { permissions: { surveys: "read" }, access: "workspaces" } })
+    );
+  });
+
+  test("drops Contact directories from a workspaces grant whose access the request keeps", async () => {
+    const tx = newTx();
+    tx.mcpGrant.upsert.mockResolvedValue(row({ access: "workspaces", workspaces: ["ws-1"] }) as never);
+
+    await writeMcpGrant(tx, {
+      userId: USER_ID,
+      clientId: CLIENT_ID,
+      before: stored({ access: "workspaces", workspaceIds: ["ws-1"] }),
+      permissions: { contactDirectories: "read" },
+    });
+
+    expect(tx.mcpGrant.upsert).toHaveBeenCalledWith(expect.objectContaining({ update: { permissions: {} } }));
+  });
+
+  test("keeps Contact directories on an All access grant", async () => {
+    const tx = newTx();
+    tx.mcpGrant.upsert.mockResolvedValue(row() as never);
+
+    await writeMcpGrant(tx, {
+      userId: USER_ID,
+      clientId: CLIENT_ID,
+      before: null,
+      permissions: { contactDirectories: "read" },
+    });
+
+    expect(tx.mcpGrant.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({ access: "all", permissions: { contactDirectories: "read" } }),
+      })
+    );
+  });
 });
 
 describe("createMcpGrantIfMissing", () => {

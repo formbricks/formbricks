@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { TResolvedEmailStyle } from "@formbricks/email";
 import type { TResponse } from "@formbricks/types/responses";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { applyEmailRateLimits } from "@/modules/email/lib/email-rate-limits";
@@ -8,7 +9,6 @@ import {
   sendAttachmentExportFailedEmail,
   sendAttachmentExportReadyEmail,
   sendDeleteAccountConfirmationEmail,
-  sendEmailCustomizationPreviewEmail,
   sendEmbedSurveyPreviewEmail,
   sendInviteAcceptedEmail,
   sendInviteMemberEmail,
@@ -28,6 +28,19 @@ import {
   sendSsoRecoveryFactorsRemovedEmail,
   sendTwoFactorChangedEmail,
 } from "./lib/account-security-emails";
+
+const emailStyle: TResolvedEmailStyle = {
+  brandColor: "#cc0000",
+  brandTextColor: "#ffffff",
+  cardBackgroundColor: "#ffffff",
+  cardTextColor: "#111111",
+  canvasBackgroundColor: "#e2e8f0",
+  canvasTextColor: "#333333",
+  logoUrl: null,
+  footerHtml: null,
+  fontFamily: "Arial, Helvetica, sans-serif",
+  showFormbricksBranding: true,
+};
 
 const { sendEmail, constants } = vi.hoisted(() => ({
   sendEmail: vi.fn(),
@@ -51,8 +64,10 @@ vi.mock("@/lib/jwt", () => ({
   createInviteToken: () => "token",
   createTokenForLinkSurvey: () => "token",
 }));
-vi.mock("@/lib/organization/service", () => ({ getOrganizationByWorkspaceId: async () => ({ id: "org" }) }));
 vi.mock("@/lib/responses", () => ({ getElementResponseMapping: () => [] }));
+vi.mock("@/modules/brand-kits/lib/team-email-logo", () => ({
+  getTeamEmailLogo: async () => ({ logoUrl: undefined, hideLogo: false }),
+}));
 vi.mock("@/modules/email/lib/survey-response-email", () => ({
   buildSurveyResponseEmailHtml: async () => "<p>Body</p>",
 }));
@@ -61,7 +76,6 @@ vi.mock("@formbricks/email", () => ({
   renderAccountDeletionEmail: async () => "html",
   renderAttachmentExportFailedEmail: async () => "html",
   renderAttachmentExportReadyEmail: async () => "html",
-  renderEmailCustomizationPreviewEmail: async () => "html",
   renderEmbedSurveyPreviewEmail: async () => "html",
   renderForgotPasswordEmail: async () => "html",
   renderInviteAcceptedEmail: vi.fn(async () => "html"),
@@ -94,7 +108,10 @@ const response = { id: "response", data: {} } as unknown as TResponse;
 
 const senders: [string, () => Promise<unknown>][] = [
   ["invite", () => sendInviteMemberEmail("invite", email, "Inviter", "Invitee", "organization")],
-  ["invite_accepted", () => sendInviteAcceptedEmail("Inviter", "Invitee", email, locale)],
+  [
+    "invite_accepted",
+    () => sendInviteAcceptedEmail("Inviter", "Invitee", email, locale, undefined, "organization"),
+  ],
   ["email_change_verification", () => sendVerificationNewEmail("user", email, locale)],
   ["email_verification", () => sendVerificationLinkEmail({ email, locale, verifyLink: link })],
   [
@@ -160,6 +177,7 @@ const senders: [string, () => Promise<unknown>][] = [
       sendMemberRetentionNoticeEmail({
         email,
         locale,
+        organizationId: "organization",
         organizationName: "Acme",
         deactivateDate: "Dec 7, 2026",
       }),
@@ -199,7 +217,19 @@ const senders: [string, () => Promise<unknown>][] = [
         maxFiles: "5,000",
       }),
   ],
-  ["response_notification", () => sendResponseFinishedEmail(email, locale, "workspace", survey, response, 1)],
+  [
+    "response_notification",
+    () =>
+      sendResponseFinishedEmail(
+        email,
+        locale,
+        "workspace",
+        { id: "org", logo: { logoUrl: undefined, hideLogo: false } },
+        survey,
+        response,
+        1
+      ),
+  ],
   [
     "survey_preview",
     () =>
@@ -209,14 +239,14 @@ const senders: [string, () => Promise<unknown>][] = [
         workspaceId: "workspace",
         locale,
         actorUserId: "user",
+        organizationId: "organization",
       }),
   ],
-  ["customization_preview", () => sendEmailCustomizationPreviewEmail(email, "User", locale, "user")],
   [
     "verified_survey_link",
     () =>
       sendLinkSurveyToVerifiedEmail(
-        { email, locale, surveyId: "survey", surveyName: "Survey" },
+        { email, locale, surveyId: "survey", surveyName: "Survey", emailStyle },
         { organizationId: "organization", actorUserId: "creator", externalRecipient: true }
       ),
   ],
@@ -234,7 +264,6 @@ describe("email source attribution", () => {
     const trigger = [
       "email_change_verification",
       "survey_preview",
-      "customization_preview",
       "attachment_export",
       "two_factor_enabled",
       "two_factor_disabled",
@@ -253,7 +282,6 @@ describe("email source attribution", () => {
     ["email_change_verification", { actorUserId: "user" }],
     ["data_retention_notice", { organizationId: "organization" }],
     ["response_notification", { organizationId: "org", surveyId: "survey", responseId: "response" }],
-    ["customization_preview", { actorUserId: "user" }],
     ["verified_survey_link", { surveyId: "survey", organizationId: "organization" }],
     ["attachment_export", { actorUserId: "user", organizationId: "organization", surveyId: "survey" }],
   ] as const)("preserves %s source identifiers", async (emailType, expectedContext) => {
@@ -299,7 +327,6 @@ describe("email source attribution", () => {
     ["invite", { organizationId: "organization" }],
     ["response_notification", { organizationId: "org" }],
     ["survey_preview", { actorUserId: "user" }],
-    ["customization_preview", { actorUserId: "user" }],
     [
       "verified_survey_link",
       { organizationId: "organization", actorUserId: "creator", externalRecipient: true },
@@ -312,7 +339,14 @@ describe("email source attribution", () => {
 
   test("shows only bounded, link-free names in the invite-accepted email", async () => {
     const { renderInviteAcceptedEmail } = await import("@formbricks/email");
-    await sendInviteAcceptedEmail("Inviter https://spam.example", "Win at spam.example", email, locale);
+    await sendInviteAcceptedEmail(
+      "Inviter https://spam.example",
+      "Win at spam.example",
+      email,
+      locale,
+      undefined,
+      "organization"
+    );
     expect(renderInviteAcceptedEmail).toHaveBeenCalledWith(
       expect.objectContaining({ inviterName: "Inviter", inviteeName: "Win at" })
     );
@@ -383,6 +417,7 @@ describe("email source attribution", () => {
       survey,
       response,
       attachResponseData: false,
+      emailStyle,
       rateLimit: { organizationId: "organization", actorUserId: "owner", externalRecipient: true },
     });
     expect(sendEmail).toHaveBeenCalledWith(

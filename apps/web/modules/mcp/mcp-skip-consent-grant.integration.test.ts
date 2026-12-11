@@ -118,9 +118,17 @@ describe("a skipConsent client", () => {
         feedbackDatasets: "read",
       },
     });
-    // Tags and Audience start at No access, as for every connection made before grants.
+    // Tags and Audience start at No access, as for every connection made before grants, and so do
+    // Contact directories (ENG-7746): this grant is All access.
     const stored = await getMcpGrant(setup.userId, setup.clientId);
-    for (const permission of ["tags", "contacts", "contactAttributes", "segments", "actionClasses"]) {
+    for (const permission of [
+      "tags",
+      "contacts",
+      "contactAttributes",
+      "segments",
+      "actionClasses",
+      "contactDirectories",
+    ]) {
       expect(stored?.permissions, permission).not.toHaveProperty(permission);
     }
 
@@ -137,6 +145,7 @@ describe("a skipConsent client", () => {
       surveys: "read",
       creatives: "read",
       surveyStyling: "read",
+      invites: "read",
       responses: "write",
     });
   });

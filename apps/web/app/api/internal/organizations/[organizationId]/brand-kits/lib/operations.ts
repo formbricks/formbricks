@@ -193,6 +193,7 @@ export async function updateBrandKitOperation({
       logoPlacement: result.kit.logoPlacement,
       faviconUrl: result.kit.faviconUrl,
       linkPreviewImageUrl: result.kit.linkPreviewImageUrl,
+      email: result.kit.email,
     };
   }
   return successResponse(

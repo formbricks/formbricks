@@ -5,14 +5,14 @@ import { ZId } from "@formbricks/types/common";
 import { DatabaseError } from "@formbricks/types/errors";
 import { validateInputs } from "@/lib/utils/validate";
 import { type TOrganizationBrandingUpdateInput, ZOrganizationBrandingUpdateInput } from "../types/branding";
-import type { TOrganizationBranding } from "./organization-branding";
+import type { TOrganizationBrandingSettings } from "./organization-branding";
 
-const brandingSelect = { linkSurveyBranding: true, inAppSurveyBranding: true } as const;
+const brandingSelect = { linkSurveyBranding: true, inAppSurveyBranding: true, emailBranding: true } as const;
 
 /** The organization's branding, or null for an organization that does not exist. */
 export const getOrganizationBranding = async (
   organizationId: string
-): Promise<TOrganizationBranding | null> => {
+): Promise<TOrganizationBrandingSettings | null> => {
   validateInputs([organizationId, ZId]);
   try {
     return await prisma.organization.findUnique({ where: { id: organizationId }, select: brandingSelect });
@@ -26,12 +26,16 @@ export const getOrganizationBranding = async (
 export const updateOrganizationBranding = async (
   organizationId: string,
   data: TOrganizationBrandingUpdateInput
-): Promise<TOrganizationBranding> => {
+): Promise<TOrganizationBrandingSettings> => {
   validateInputs([organizationId, ZId], [data, ZOrganizationBrandingUpdateInput]);
   try {
     return await prisma.organization.update({
       where: { id: organizationId },
-      data: { linkSurveyBranding: data.linkSurveyBranding, inAppSurveyBranding: data.inAppSurveyBranding },
+      data: {
+        linkSurveyBranding: data.linkSurveyBranding,
+        inAppSurveyBranding: data.inAppSurveyBranding,
+        emailBranding: data.emailBranding,
+      },
       select: brandingSelect,
     });
   } catch (error) {

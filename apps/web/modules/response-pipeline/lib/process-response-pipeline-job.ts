@@ -24,12 +24,14 @@ import { getResponseCountBySurveyId } from "@/lib/response/service";
 import { isSurveyOutboundAllowed, surveyOutboundVisibilitySelect } from "@/lib/survey/visibility/outbound";
 import { sendTelemetryEvents } from "@/lib/telemetry/usage-update";
 import { isNewReleaseWorkEnabled } from "@/lib/upgrade/compatibility";
+import { loggableError } from "@/lib/utils/loggable-error";
+import { getTeamEmailLogo } from "@/modules/brand-kits/lib/team-email-logo";
 import { queueAuditEventWithoutRequest } from "@/modules/ee/audit-logs/lib/handler";
 import { type TAuditStatus, UNKNOWN_DATA } from "@/modules/ee/audit-logs/types/audit-log";
 import { recordResponseCreatedMeterEvent } from "@/modules/ee/billing/lib/metering";
 import { dispatchWorkflowRunViaJobs } from "@/modules/ee/workflows/lib/runner/dispatch";
 import { enqueueResponseCompletedWorkflowRuns } from "@/modules/ee/workflows/lib/runner/enqueue-response-completed-runs";
-import { sendResponseFinishedEmail } from "@/modules/email";
+import { type TResponseFinishedEmailOrganization, sendResponseFinishedEmail } from "@/modules/email";
 import { captureSurveyResponsePostHogEvent } from "@/modules/response-pipeline/lib/posthog";
 import { sendFollowUpsForResponse } from "@/modules/survey/follow-ups/lib/follow-ups";
 import { FollowUpSendError } from "@/modules/survey/follow-ups/types/follow-up";
@@ -185,25 +187,29 @@ const getWebhooksForPipeline = async (
 };
 
 /**
- * What the survey's Cal.com elements reported, for the webhook body's `calBookingsByQuestionId`. It is read
- * from the row rather than carried on `data.response`, because the column is omitted from every read by
- * default and the pipeline payload comes from many routes: reading it here gives every event the same
- * answer. Skipped, with no query, for a survey without a Cal element.
+ * The two response columns the webhook body carries that `data.response` doesn't: the survey invite the
+ * response came from, for `inviteId` (ADR 0079), and what the survey's Cal.com elements reported, for
+ * `calBookingsByQuestionId`. Both are read from the row rather than carried on `data.response`, because
+ * both columns are omitted from every read by default and the pipeline payload comes from many routes:
+ * reading them here gives every event the same answer. One query; the bookings are left out of it for a
+ * survey without a Cal element.
  */
-const getCalBookingsForPipeline = async (
+const getWebhookResponseColumns = async (
   responseId: string,
   blocks: readonly TSurveyBlock[]
-): Promise<TCalBookingsByQuestionId | undefined> => {
+): Promise<{ inviteId: string | null; calBookings: TCalBookingsByQuestionId | undefined }> => {
   const hasCalElement = getElementsFromBlocks(blocks as TSurveyBlock[]).some(
     (element) => element.type === TSurveyElementTypeEnum.Cal
   );
-  if (!hasCalElement) return undefined;
 
   const row = await prisma.response.findUnique({
     where: { id: responseId },
-    select: { calBookings: true },
+    select: { inviteId: true, ...(hasCalElement && { calBookings: true as const }) },
   });
-  return row?.calBookings ?? undefined;
+  return {
+    inviteId: row?.inviteId ?? null,
+    calBookings: (row && "calBookings" in row ? row.calBookings : undefined) ?? undefined,
+  };
 };
 
 /**
@@ -231,7 +237,7 @@ const enqueueWebhookDeliveryJobs = async ({
   }
 
   const questionCodes = getQuestionCodes(survey.blocks);
-  const calBookings = await getCalBookingsForPipeline(data.response.id, survey.blocks);
+  const { inviteId, calBookings } = await getWebhookResponseColumns(data.response.id, survey.blocks);
   const enqueue = await isNewReleaseWorkEnabled();
   const deliver: (...args: Parameters<typeof enqueueWebhookDeliveryJob>) => Promise<unknown> = enqueue
     ? enqueueWebhookDeliveryJob
@@ -280,6 +286,7 @@ const enqueueWebhookDeliveryJobs = async ({
             questionCodes,
           },
           ...(calBookings && Object.keys(calBookings).length > 0 && { calBookings }),
+          inviteId,
         },
         { jobId: createWebhookDeliveryJobId(logContext.jobId, webhook.id) }
       )
@@ -514,6 +521,7 @@ const handleFollowUpsSafely = async ({
 const sendNotificationEmailsSafely = async ({
   data,
   logContext,
+  organizationId,
   responseCount,
   survey,
   usersWithNotifications,
@@ -521,6 +529,7 @@ const sendNotificationEmailsSafely = async ({
 }: {
   data: TResponsePipelineJobData;
   logContext: ReturnType<typeof getPipelineLogContext>;
+  organizationId: string;
   responseCount: number | null;
   survey: TPipelineSurvey;
   usersWithNotifications: Array<{ email: string; locale: TUserLocale }>;
@@ -540,6 +549,25 @@ const sendNotificationEmailsSafely = async ({
     return;
   }
 
+  if (usersWithNotifications.length === 0) return;
+
+  // ENG-7964: resolved once for every recipient, not once per recipient.
+  let organization: TResponseFinishedEmailOrganization;
+  try {
+    organization = { id: organizationId, logo: await getTeamEmailLogo(organizationId) };
+  } catch (error) {
+    // Transient pool exhaustion retries the job, as the workflow runner's does; anything else only costs
+    // this response's alerts, like a failed per-recipient send.
+    if (isDatabasePoolExhaustionError(error)) {
+      throw error;
+    }
+    logger.error(
+      { ...logContext, err: loggableError(error), notificationRecipientCount: usersWithNotifications.length },
+      "Response pipeline notification emails skipped because the email logo could not be loaded"
+    );
+    return;
+  }
+
   await Promise.all(
     usersWithNotifications.map(async (user) => {
       try {
@@ -547,6 +575,7 @@ const sendNotificationEmailsSafely = async ({
           user.email,
           user.locale,
           workspaceId,
+          organization,
           survey,
           data.response,
           responseCount
@@ -554,7 +583,7 @@ const sendNotificationEmailsSafely = async ({
       } catch (error) {
         logger.error(
           // No address: a capped notification lands here too, at volume, and addresses do not belong in logs.
-          { ...logContext, err: error },
+          { ...logContext, err: loggableError(error) },
           "Response pipeline notification email failed"
         );
       }
@@ -785,6 +814,7 @@ const runResponseFinishedSideEffects = async ({
   await sendNotificationEmailsSafely({
     data,
     logContext,
+    organizationId,
     responseCount: await responseCountPromise,
     survey,
     usersWithNotifications,

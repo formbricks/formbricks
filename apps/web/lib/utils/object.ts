@@ -4,6 +4,18 @@ export const capitalize = (value: string): string => {
   return `${value.charAt(0).toUpperCase()}${value.slice(1).toLowerCase()}`;
 };
 
+/** Only the entries of `record` whose key is in `keys`. */
+export const pickKeys = <TValue>(
+  record: Record<string, TValue>,
+  keys: ReadonlySet<string>
+): Record<string, TValue> => Object.fromEntries(Object.entries(record).filter(([key]) => keys.has(key)));
+
+/** The entries of `record` whose key is not in `keys`. */
+export const omitKeys = <TValue>(
+  record: Record<string, TValue>,
+  keys: ReadonlySet<string>
+): Record<string, TValue> => Object.fromEntries(Object.entries(record).filter(([key]) => !keys.has(key)));
+
 /** The keys a comparison counts: all of them, or, ignoring `undefined`, only those that hold a value. */
 const comparedKeys = (record: Record<string, unknown>, ignoreUndefined: boolean): string[] =>
   ignoreUndefined ? Object.keys(record).filter((key) => record[key] !== undefined) : Object.keys(record);

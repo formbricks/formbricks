@@ -1,5 +1,7 @@
 import type { TCustomCssInput } from "@formbricks/types/custom-css";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
+import { serializeBrandKitEmail } from "@/app/api/internal/organizations/[organizationId]/brand-kits/serializers";
+import type { TBrandKitEmail } from "@/modules/brand-kits/email-style";
 import type { TBrandKit, TBrandKitLogoPlacement } from "@/modules/brand-kits/types";
 
 /** `BrandKitResource` in the v3 spec. The lock is `styling.allowStyleOverwrite`. */
@@ -13,6 +15,8 @@ export type TV3BrandKitResource = {
   customCss: TCustomCssInput | null;
   faviconUrl: string | null;
   linkPreviewImageUrl: string | null;
+  /** The email style (ADR 0099); `null` fields follow the survey style. */
+  email: TBrandKitEmail;
   availability: { type: "all" } | { type: "workspaces"; workspaceIds: string[] };
   isOrganizationDefault: boolean;
   defaultForWorkspaces: { id: string; name: string }[];
@@ -30,6 +34,7 @@ export const serializeV3BrandKit = (kit: TBrandKit, organizationId: string): TV3
   customCss: kit.customCss,
   faviconUrl: kit.faviconUrl,
   linkPreviewImageUrl: kit.linkPreviewImageUrl,
+  email: serializeBrandKitEmail(kit.email),
   availability:
     kit.availability === "all"
       ? { type: "all" }

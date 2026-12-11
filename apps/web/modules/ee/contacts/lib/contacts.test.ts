@@ -20,6 +20,7 @@ import {
   CONTACT_DELETE_RESPONSE_BATCH_SIZE,
   ContactInSharedDirectoryError,
   buildContactWhereClause,
+  buildDirectoryContactWhereClause,
   deleteContactInWorkspace,
   generatePersonalLinks,
   getContactInWorkspace,
@@ -220,6 +221,19 @@ describe("Contacts Lib", () => {
     });
   });
 
+  describe("buildDirectoryContactWhereClause", () => {
+    test("scopes to the directory, and searches exactly like the workspace clause", () => {
+      expect(buildDirectoryContactWhereClause("cldir0000000000000000000")).toEqual({
+        directoryId: "cldir0000000000000000000",
+      });
+      const { OR } = buildContactWhereClause(mockWorkspaceId, "john");
+      expect(buildDirectoryContactWhereClause("cldir0000000000000000000", "john")).toEqual({
+        directoryId: "cldir0000000000000000000",
+        OR,
+      });
+    });
+  });
+
   describe("getContactsInSegment", () => {
     test("returns contacts in segment with attributes", async () => {
       const mockSegmentData = {
@@ -398,6 +412,20 @@ describe("Contacts Lib", () => {
       expect(prisma.contact.findUnique).not.toHaveBeenCalled();
     });
 
+    test("does not delete a contact deleted while it waited for the lock", async () => {
+      vi.mocked(prisma.contact.findFirst, { partial: true, deep: true }).mockResolvedValue({
+        id: mockContactId,
+      });
+      // The row lock finds nothing: a concurrent delete won. That is a 404, not the shared-directory 409.
+      vi.mocked(prisma.$queryRaw).mockResolvedValueOnce([]);
+
+      await expect(deleteContactInWorkspace(mockContactId, mockWorkspaceId)).rejects.toThrow(
+        ResourceNotFoundError
+      );
+      expect(prisma.response.findMany).not.toHaveBeenCalled();
+      expect(prisma.contact.deleteMany).not.toHaveBeenCalled();
+    });
+
     test("throws DatabaseError on Prisma error", async () => {
       const prismaError = new Prisma.PrismaClientKnownRequestError("DB Error", {
         code: "P2002",
@@ -420,7 +448,7 @@ describe("Contacts Lib", () => {
   // another workspace uses the contact's directory.
   describe("deleteContactInWorkspace", () => {
     // The share check is part of the delete: a directory every workspace of which is the caller's, and
-    // no response or display in another workspace's survey.
+    // no response, display or survey invite in another workspace's survey.
     const otherWorkspace = { survey: { workspaceId: { not: mockWorkspaceId } } };
     const deletableWhere = {
       id: mockContactId,
@@ -429,12 +457,17 @@ describe("Contacts Lib", () => {
       },
       responses: { none: otherWorkspace },
       displays: { none: otherWorkspace },
+      surveyInvites: { none: otherWorkspace },
     };
     const responseRows = (count: number, offset = 0) =>
       Array.from({ length: count }, (_, index) => ({ id: `response-${offset + index}` }));
 
     beforeEach(() => {
+      vi.mocked(prisma.$queryRaw).mockResolvedValue([{ id: mockContactId }]);
       vi.mocked(prisma.contact.findFirst, { partial: true, deep: true }).mockResolvedValue({
+        id: mockContactId,
+      });
+      vi.mocked(prisma.contact.findUnique, { partial: true, deep: true }).mockResolvedValue({
         ...mockPrismaContact,
         workspaceId: mockWorkspaceId,
       });
@@ -459,6 +492,10 @@ describe("Contacts Lib", () => {
       const result = await deleteContactInWorkspace(mockContactId, mockWorkspaceId);
 
       expect(result).toEqual({ ...mockPrismaContact, workspaceId: mockWorkspaceId });
+      // The returned contact is read after the row lock, so a write that held it is in what it returns.
+      expect(vi.mocked(prisma.$queryRaw).mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(prisma.contact.findUnique).mock.invocationCallOrder[0]
+      );
       expect(prisma.contact.deleteMany).toHaveBeenCalledWith({ where: deletableWhere });
       expect(deleteResponsesInTransaction).not.toHaveBeenCalled();
       expect(enqueueResponsesDeletionCleanups).not.toHaveBeenCalled();

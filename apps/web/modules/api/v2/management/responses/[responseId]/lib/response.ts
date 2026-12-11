@@ -8,6 +8,7 @@ import { ValidationError } from "@formbricks/types/errors";
 import { TResponse } from "@formbricks/types/responses";
 import { getDisplayForResponseValidation } from "@/lib/display/service";
 import { normalizeResponseLanguage } from "@/lib/response/utils";
+import { hasPrismaErrorCode } from "@/lib/utils/prisma-error";
 import { deleteDisplay } from "@/modules/api/v2/management/responses/[responseId]/lib/display";
 import { getSurveyQuestions } from "@/modules/api/v2/management/responses/[responseId]/lib/survey";
 import { findAndDeleteUploadedFilesInResponse } from "@/modules/api/v2/management/responses/[responseId]/lib/utils";
@@ -19,6 +20,7 @@ import {
 } from "@/modules/ee/quotas/lib/evaluation-service";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { enqueueReplacedSignatureFileCleanup } from "@/modules/storage/lib/replaced-signature-files";
+import { recordSurveyInviteCompletion } from "@/modules/survey-invites/lib/link";
 
 export const getResponse = reactCache(async (responseId: string) => {
   try {
@@ -127,10 +129,7 @@ export const deleteResponse = async (responseId: string): Promise<Result<Respons
     return ok(deletedResponse);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (
-        error.code === PrismaErrorType.RelatedRecordNotFound ||
-        error.code === PrismaErrorType.RecordNotFound
-      ) {
+      if (hasPrismaErrorCode(error, PrismaErrorType.RelatedRecordNotFound, PrismaErrorType.RecordNotFound)) {
         return err({
           type: "not_found",
           details: [{ field: "response", issue: "not found" }],
@@ -299,10 +298,7 @@ export const updateResponse = async (
     return ok(updatedResponse);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (
-        error.code === PrismaErrorType.RelatedRecordNotFound ||
-        error.code === PrismaErrorType.RecordNotFound
-      ) {
+      if (hasPrismaErrorCode(error, PrismaErrorType.RelatedRecordNotFound, PrismaErrorType.RecordNotFound)) {
         return err({
           type: "not_found",
           details: [{ field: "response", issue: "not found" }],
@@ -352,6 +348,7 @@ export const updateResponseWithQuotaEvaluation = async (
       tx,
       quotaContext,
     });
+    if (response.finished || quotaResult.shouldEndSurvey) await recordSurveyInviteCompletion(tx, response.id);
 
     if (quotaResult.shouldEndSurvey) {
       if (quotaResult.refreshedResponse) {

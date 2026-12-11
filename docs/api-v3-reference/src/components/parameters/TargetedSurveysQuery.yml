@@ -1,0 +1,14 @@
+in: query
+name: targetedSurveys
+required: false
+schema:
+  type: string
+  enum:
+    - pause
+    - keep
+description: >-
+  What happens to the workspace's surveys that target the contact directory (in-progress or scheduled app
+  surveys whose segment has filters). `pause` pauses them in the same write (a scheduled one also loses its
+  publish date). `keep` leaves them as they are: they reach nobody until the workspace is linked to the
+  directory again, and then work again unchanged (ADR 0063). Needed only while the workspace has such
+  surveys; without it the request answers **409** listing them.

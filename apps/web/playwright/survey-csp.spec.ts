@@ -9,6 +9,7 @@ import { type TSurveyEnding } from "@formbricks/types/surveys/types";
 import { transformQuestionsToBlocks } from "@/app/lib/api/survey-transformation";
 import { buildKitchenSinkQuestions } from "./utils/kitchen-sink";
 import {
+  SDK_SCRIPTS,
   buildHostCsp,
   collectCspViolations,
   expectNoCspViolations,
@@ -73,6 +74,22 @@ const withStyledText = (element: Record<string, unknown>): Record<string, unknow
 };
 
 const i18n = (value: string) => ({ default: value });
+
+// The survey fields the Targeting list keeps (ADR 0101): what SDK Core decides with, no content.
+const TARGETING_FIELDS = [
+  "id",
+  "triggers",
+  "displayOption",
+  "displayLimit",
+  "recontactDays",
+  "displayPercentage",
+  "delay",
+  "segment",
+  "languages",
+  "autoSelectLanguage",
+  "showConditions",
+  "workspaceOverwrites",
+];
 
 const baseSurvey = {
   name: "CSP gate",
@@ -354,7 +371,7 @@ test.describe("SDK setup under a host CSP", () => {
   let assets: Awaited<ReturnType<typeof serveHostPage>>;
 
   test.beforeAll(async () => {
-    for (const bundle of ["formbricks.umd.cjs", "surveys.umd.cjs"]) {
+    for (const bundle of ["formbricks.umd.cjs", "sdk/web.umd.cjs", "surveys.umd.cjs"]) {
       expect(fs.existsSync(path.join(PUBLIC_DIR, "js", bundle)), `${bundle}: build the SDK first`).toBe(true);
     }
     assets = await serveHostPage();
@@ -365,9 +382,12 @@ test.describe("SDK setup under a host CSP", () => {
   });
 
   // Both branches carry a distinct risk: strict hosts must opt out without losing surveys, while
-  // hosts permitting prefetch must keep the default load path. Nonced styles apply in both cases.
-  for (const strict of [true, false]) {
-    test(`${strict ? "strict default-src with prefetch disabled" : "prefetch-permitting default policy"}: setup to visible survey`, async ({
+  // hosts permitting prefetch must keep the default load path. Nonced styles apply in both cases. Both
+  // web SDK scripts run them until 7.0 (ADR 0072).
+  for (const [strict, sdkScript] of [true, false].flatMap((isStrict) =>
+    SDK_SCRIPTS.map((script) => [isStrict, script] as const)
+  )) {
+    test(`${sdkScript.name}, ${strict ? "strict default-src with prefetch disabled" : "prefetch-permitting default policy"}: setup to visible survey`, async ({
       page,
     }) => {
       if (strict) {
@@ -378,6 +398,7 @@ test.describe("SDK setup under a host CSP", () => {
       const host = await serveSdkHostPage({
         appUrl: assets.origin,
         getWorkspaceId: () => WORKSPACE_ID,
+        scriptPath: sdkScript.path,
         setupOptions: strict ? { prefetch: false } : {},
         buildCsp: (nonce, appUrl) =>
           [
@@ -405,41 +426,51 @@ test.describe("SDK setup under a host CSP", () => {
           inputType: "text",
           charLimit: { enabled: false },
         };
-        await page.route(`${assets.origin}/api/v1/client/${WORKSPACE_ID}/environment`, (route) =>
-          route.fulfill({
-            json: {
-              data: {
-                expiresAt: new Date(Date.now() + 60_000).toISOString(),
-                data: {
-                  surveys: [
-                    {
-                      ...baseSurvey,
-                      id: "csp-survey",
-                      type: "app",
-                      delay: 0,
-                      autoClose: null,
-                      questions: [question],
-                      blocks: transformQuestionsToBlocks(
-                        [question] as unknown as Parameters<typeof transformQuestionsToBlocks>[0],
-                        endings
-                      ),
-                      endings,
-                      triggers: [{ actionClass: action }],
-                    },
-                  ],
-                  actionClasses: [action],
-                  workspace: {
-                    recontactDays: 0,
-                    clickOutsideClose: true,
-                    overlay: "none",
-                    placement: "bottomRight",
-                    inAppSurveyBranding: false,
-                    styling: {},
-                  },
-                },
+        const survey = {
+          ...baseSurvey,
+          id: "csp-survey",
+          type: "app",
+          delay: 0,
+          autoClose: null,
+          questions: [question],
+          blocks: transformQuestionsToBlocks(
+            [question] as unknown as Parameters<typeof transformQuestionsToBlocks>[0],
+            endings
+          ),
+          endings,
+          triggers: [{ actionClass: action }],
+        };
+        const workspaceState = (surveys: unknown[]) => ({
+          data: {
+            expiresAt: new Date(Date.now() + 60_000).toISOString(),
+            data: {
+              surveys,
+              actionClasses: [action],
+              workspace: {
+                recontactDays: 0,
+                clickOutsideClose: true,
+                overlay: "none",
+                placement: "bottomRight",
+                inAppSurveyBranding: false,
+                styling: {},
               },
             },
+          },
+        });
+        // A 6.3+ server (ADR 0101): the old JS Core reads the environment state; the web shell reads the
+        // Targeting list, then fetches the survey when it shows. `*`: the web shell adds `?sdk=&core=`.
+        await page.route(`${assets.origin}/api/v1/client/${WORKSPACE_ID}/environment*`, (route) =>
+          route.fulfill({ json: workspaceState([survey]) })
+        );
+        await page.route(`${assets.origin}/api/v2/client/${WORKSPACE_ID}/targeting*`, (route) =>
+          route.fulfill({
+            json: workspaceState([
+              Object.fromEntries(Object.entries(survey).filter(([key]) => TARGETING_FIELDS.includes(key))),
+            ]),
           })
+        );
+        await page.route(`${assets.origin}/api/v2/client/${WORKSPACE_ID}/surveys/${survey.id}*`, (route) =>
+          route.fulfill({ json: { data: survey } })
         );
         await page.route(`${assets.origin}/api/v2/client/${WORKSPACE_ID}/displays`, (route) =>
           route.fulfill({

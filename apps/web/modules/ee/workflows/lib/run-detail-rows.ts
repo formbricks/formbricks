@@ -32,9 +32,11 @@ export type TRunDetailBadge =
   | TWorkflowRunStep["status"]
   | "would_send"
   | "would_call"
+  | "would_create"
   | "sending"
   | "sent"
-  | "delivery_failed";
+  | "delivery_failed"
+  | "outcome_unknown";
 
 interface TRunDetailStepRowBase {
   /** 1-based, the trigger being 1. */
@@ -55,6 +57,8 @@ export interface TRunDetailTriggerRow {
   triggerType: TWorkflowTriggerType;
   /** The Webhook payload the run started with; null for a response-completed run. */
   payload: Record<string, unknown> | null;
+  /** A Schedule run's firing: what its steps read as `schedule.scheduledAt` and `schedule.date`. */
+  schedule: { scheduledAt: string; date: string; timeZone: string } | null;
 }
 
 export interface TRunDetailConditionResult {
@@ -104,7 +108,8 @@ export interface TRunDetailSendEmailRow extends TRunDetailStepRowBase {
   kind: "send_email";
   recipient: string | null;
   subject: string | null;
-  surveyLink: string | null;
+  /** The kit the email went out in, as it was named then; null for a run recorded before kits were kept. */
+  brandKitName: string | null;
 }
 
 export interface TRunDetailHttpRequestRow extends TRunDetailStepRowBase {
@@ -116,6 +121,22 @@ export interface TRunDetailHttpRequestRow extends TRunDetailStepRowBase {
   testSample: "used" | "missing" | null;
   /** Why no answer came, when Continue on error let the run go on. */
   httpError: string | null;
+}
+
+/**
+ * What a Create invite step filled in (ADR 0081): the invite's ID as text, never a link to it, and the
+ * link with its token masked, as the run kept it. In a Test run, what it would create.
+ */
+export interface TRunDetailCreateInviteRow extends TRunDetailStepRowBase {
+  kind: "create_invite";
+  surveyId: string | null;
+  inviteId: string | null;
+  created: boolean | null;
+  contactId: string | null;
+  externalReference: string | null;
+  expiresAt: string | null;
+  link: string | null;
+  embeddedData: [string, string | number | boolean][];
 }
 
 export interface TRunDetailNotTakenRow extends TRunDetailStepRowBase {
@@ -136,6 +157,7 @@ export type TRunDetailStepRow =
   | TRunDetailSwitchRow
   | TRunDetailSendEmailRow
   | TRunDetailHttpRequestRow
+  | TRunDetailCreateInviteRow
   | TRunDetailNotTakenRow
   | TRunDetailOtherRow;
 
@@ -152,10 +174,13 @@ const DELIVERY_BADGES: Record<NonNullable<THttpDetail["delivery"]>, TRunDetailBa
 const TEST_RUN_BADGES: Record<string, TRunDetailBadge> = {
   send_email: "would_send",
   http_request: "would_call",
+  create_invite: "would_create",
 };
 
 const getBadge = (step: TWorkflowRunStep, isDryRun: boolean): TRunDetailBadge => {
   const { detail } = step;
+  // In progress when the run was interrupted (ADR 0088): its email or call may have gone out.
+  if (step.outcomeUnknown) return "outcome_unknown";
   // A Don't wait request finishes its step at once; what the reader wants is whether it arrived.
   if (detail?.kind === "http_request" && detail.mode === "dont_wait" && detail.delivery) {
     return DELIVERY_BADGES[detail.delivery];
@@ -314,7 +339,7 @@ const toStepRow = (
         kind: "send_email",
         recipient: detail.recipient,
         subject: detail.subject,
-        surveyLink: detail.surveyLink,
+        brandKitName: detail.brandKit?.name ?? null,
       };
     case "http_request":
       return {
@@ -331,6 +356,19 @@ const toStepRow = (
           : null,
         testSample: detail.testSample,
         httpError: detail.error,
+      };
+    case "create_invite":
+      return {
+        ...base,
+        kind: "create_invite",
+        surveyId: detail.surveyId,
+        inviteId: detail.inviteId,
+        created: detail.created,
+        contactId: detail.contactId,
+        externalReference: detail.externalReference,
+        expiresAt: detail.expiresAt,
+        link: detail.link,
+        embeddedData: Object.entries(detail.embeddedData ?? {}),
       };
     default:
       return toUndecidedRow(base, step.stepType);
@@ -355,7 +393,17 @@ export const toRunDetailRows = (
     stepId: null,
     triggerType: run.triggerType,
     payload: !contentDeleted && run.triggerPayload.type === "webhook" ? run.triggerPayload.payload : null,
+    schedule:
+      run.triggerPayload.type === "schedule"
+        ? {
+            scheduledAt: run.triggerPayload.scheduledAt,
+            date: run.triggerPayload.date,
+            timeZone: run.triggerPayload.timeZone,
+          }
+        : null,
   };
+  // A skipped Schedule firing started no run (ADR 0084): it has no steps, and its summary says why.
+  if (run.status === "skipped") return [];
   // A run whose details were deleted shows the notice instead of its steps.
   if (contentDeleted) return [trigger];
   return [trigger, ...run.steps.map((step, index) => toStepRow(step, index + 2, run, definition))];

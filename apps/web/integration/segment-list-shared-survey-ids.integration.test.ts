@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import { requireV3ContactDirectoryContents } from "@/app/api/v3/lib/contact-directory-contents";
 import { listV3Segments } from "@/app/api/v3/segments/lib/operations";
 import {
   createWorkspaceOnContactDirectory,
@@ -9,27 +10,21 @@ import { resetDb } from "@/integration/reset-db";
 import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
 
 /**
- * GET /api/v3/segments against real Postgres, for a segment shared by two workspaces of one directory
+ * GET /api/v3/contact-directories/{id}/segments against real Postgres, for a segment shared by two workspaces of one directory
  * (decision 24). The list takes out survey ids the caller may not see (ENG-3282), but must keep ids of
  * the other workspace's surveys: the editor shows those as "Survey in another workspace", and a save
  * keeps only what the editor sent back, so taking them out here made any edit from the second workspace
  * drop the first workspace's survey from the filter.
  *
- * Auth and the Contacts licence are stubbed; survey visibility is the real predicate for an API key,
- * which sees no restricted survey.
+ * The directory gate is stubbed to a caller who reads only the given workspace (the real gate is proven
+ * by `contact-directories/lib/contents.integration.test.ts`); survey visibility is the real predicate
+ * for an API key, which sees no restricted survey.
  */
 
 let organizationId: string;
 
-vi.mock("@/app/api/v3/lib/auth", () => ({
-  requireV3WorkspaceAccess: vi.fn(async (_auth: unknown, workspaceId: string) => ({
-    workspaceId,
-    organizationId,
-  })),
-}));
-vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsContactsEnabled: async () => true,
+vi.mock("@/app/api/v3/lib/contact-directory-contents", () => ({
+  requireV3ContactDirectoryContents: vi.fn(),
 }));
 vi.mock("@/app/api/v3/surveys/visibility-context", () => ({
   resolveV3VisibleSurveyWhere: async () => buildVisibleSurveyWhere({ enforced: true, kind: "apiKey" }),
@@ -50,8 +45,15 @@ const createSurvey = async (workspaceId: string, extra: Record<string, unknown> 
   ).id;
 
 const listFrom = async (workspaceId: string) => {
+  vi.mocked(requireV3ContactDirectoryContents).mockResolvedValue({
+    contactDirectoryId: directoryD,
+    organizationId,
+    matchingKey: "email",
+    workspaceIds: [workspaceId],
+  });
   const response = await listV3Segments({
-    searchParams: new URLSearchParams([["workspaceId", workspaceId]]),
+    contactDirectoryId: directoryD,
+    searchParams: new URLSearchParams(),
     authentication: null,
     requestId: "req_1",
     instance: "/api/v3/segments",
@@ -104,7 +106,7 @@ beforeEach(async () => {
   });
 });
 
-describe("survey ids in a shared segment's filters, listed from the other workspace", () => {
+describe("survey ids in a shared segment's filters, listed by a reader of the other workspace only", () => {
   test("keep the other workspace's survey, drop a hidden own survey and another directory's", async () => {
     const [segment] = await listFrom(workspaceB);
 

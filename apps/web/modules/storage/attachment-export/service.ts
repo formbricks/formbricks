@@ -4,6 +4,7 @@ import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { enqueueAttachmentExportJob } from "@formbricks/jobs";
 import type { TResponseFilterCriteria } from "@formbricks/types/responses";
+import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import {
   ATTACHMENT_EXPORT_ACTIVE_STATUSES,
   type TAttachmentExport,
@@ -97,10 +98,7 @@ export const createAttachmentExport = async ({
     });
     return { row, created: true };
   } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === PrismaErrorType.UniqueConstraintViolation
-    ) {
+    if (isPrismaKnownRequestError(error, PrismaErrorType.UniqueConstraintViolation)) {
       const active = await prisma.attachmentExport.findFirst({
         where: {
           surveyId,

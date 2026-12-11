@@ -1,6 +1,6 @@
 "use client";
 
-import { FileType2Icon, MailIcon, TriangleAlertIcon, UserIcon, WebhookIcon } from "lucide-react";
+import { FileType2Icon, MailIcon, TriangleAlertIcon, UserIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
@@ -9,7 +9,11 @@ import {
   WorkflowFieldError,
   WorkflowFieldLabel,
 } from "@/modules/ee/workflows/components/inspector/workflow-field";
-import type { TRecipientVariableOption } from "@/modules/ee/workflows/lib/email-recipient";
+import {
+  getWorkflowVariableGroupLabel,
+  getWorkflowVariableOptionIcon,
+} from "@/modules/ee/workflows/components/variable-picker/response-option-display";
+import type { TRecipientVariableGroup } from "@/modules/ee/workflows/lib/email-recipient";
 import {
   type EmailSendToOption,
   findEmailSendToOption,
@@ -63,10 +67,10 @@ interface WorkflowEmailRecipientFieldProps {
   /** Selectable recipients derived from the trigger's bound survey. Empty = nothing to pick. */
   options: EmailSendToOption[];
   /**
-   * Addresses read from a Variable (a Webhook payload, ENG-7169), as `variable:<path>` values. Picking
-   * one makes the email's content fixed.
+   * Addresses read from a Variable (a Webhook payload or an earlier step, ENG-7169), as `variable:<path>`
+   * values, grouped by where they come from. Picking one makes the email's content fixed.
    */
-  variableOptions?: TRecipientVariableOption[];
+  variableGroups?: TRecipientVariableGroup[];
   /** The stored `config.to` as a select value: an element id, hidden-field id, email, "verifiedEmail" or `variable:<path>`. */
   value: string;
   isEditable: boolean;
@@ -85,7 +89,7 @@ interface WorkflowEmailRecipientFieldProps {
  */
 export const WorkflowEmailRecipientField = ({
   options,
-  variableOptions = [],
+  variableGroups = [],
   value,
   isEditable,
   isInvalid,
@@ -119,7 +123,9 @@ export const WorkflowEmailRecipientField = ({
   // normalization the runtime allowlist uses, so a `to` that only differs in case from a member's
   // address is not flagged as unavailable while it still sends.
   const matchedOption = findEmailSendToOption(options, value);
-  const isVariableValue = variableOptions.some((option) => option.value === value);
+  const isVariableValue = variableGroups.some((group) =>
+    group.options.some((option) => option.value === value)
+  );
   const isValueUnavailable = value !== "" && !matchedOption && !isVariableValue;
 
   // Radix selects by exact string match, so drive it with the resolved option's id — otherwise a
@@ -138,7 +144,7 @@ export const WorkflowEmailRecipientField = ({
       <p className="text-xs text-slate-500">
         {t("workspace.surveys.edit.follow_ups_modal_action_to_description")}
       </p>
-      {groups.length > 0 || variableOptions.length > 0 || isValueUnavailable ? (
+      {groups.length > 0 || variableGroups.length > 0 || isValueUnavailable ? (
         <Select
           value={selectedValue}
           disabled={!isEditable}
@@ -157,21 +163,26 @@ export const WorkflowEmailRecipientField = ({
             <SelectValue placeholder={t("workspace.workflows.email_to_placeholder")} />
           </SelectTrigger>
           <SelectContent>
-            {variableOptions.length > 0 ? (
-              <div className="flex flex-col">
-                <div className="flex items-center gap-x-2 p-2">
-                  <p className="text-sm text-slate-500">{t("workspace.workflows.variable_group_payload")}</p>
+            {variableGroups.map(({ group, options: groupOptions }) => {
+              // Headed and drawn as the @ picker draws the same group.
+              const Icon = getWorkflowVariableOptionIcon(group, {});
+              const label = getWorkflowVariableGroupLabel(group, t);
+              return (
+                <div key={group.kind === "step" ? group.stepId : group.kind} className="flex flex-col">
+                  <div className="flex items-center gap-x-2 p-2">
+                    <p className="text-sm text-slate-500">{label}</p>
+                  </div>
+                  {groupOptions.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      <div className="flex w-full items-center gap-x-2">
+                        <Icon className="size-4" />
+                        <span className="truncate font-mono text-sm">{option.label}</span>
+                      </div>
+                    </SelectItem>
+                  ))}
                 </div>
-                {variableOptions.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    <div className="flex w-full items-center gap-x-2">
-                      <WebhookIcon className="size-4" />
-                      <span className="truncate font-mono text-sm">{option.label}</span>
-                    </div>
-                  </SelectItem>
-                ))}
-              </div>
-            ) : null}
+              );
+            })}
             {groups.map((group) => (
               <div key={group.label} className="flex flex-col">
                 <div className="flex items-center gap-x-2 p-2">
