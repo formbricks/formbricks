@@ -204,8 +204,6 @@ expect_render_failure 'envoyRedis.image.digest is a value of the Bitnami Redis c
   --set envoyRedis.image.digest=sha256:0000
 expect_render_failure 'envoyRedis.sentinel.image is a value of the Bitnami Redis chart' \
   --set envoyRedis.sentinel.image.registry=mirror.example.com
-expect_render_failure 'envoyRedis.global.security is a value of the Bitnami Redis chart' \
-  --set envoyRedis.global.security.allowInsecureImages=true
 expect_render_failure 'envoyRedis.image.repository is bitnamilegacy/redis' \
   --set envoyRedis.image.repository=bitnamilegacy/redis
 for legacy_key in kubectl.enabled commonConfiguration rbac.create pdb.create sentinel.masterService \
@@ -271,6 +269,13 @@ expect_render_failure "the Bitnami Redis chart's Service" --namespace prod --set
   --set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis-master.prod.svc:6379
 expect_render_failure "the Bitnami Redis chart's Service" --namespace prod \
   --set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis-master.prod:6379
+# A namespace selector is another way in, so the label is not demanded then.
+helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_policy[@]}" \
+  --set 'envoyRedis.networkPolicy.ingressNSMatchLabels.kubernetes\.io/metadata\.name=default' \
+  --set envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod.labels.formbricks-envoy-redis-client=false \
+  >/dev/null
+# Helm hands a root `global` to every subchart: one set for another dependency is not a Bitnami leftover.
+helm template qa "${chart_dir}" "${common_args[@]}" --set global.security.allowInsecureImages=true >/dev/null
 # Auth with failover: replication, Sentinel and HAProxy sign in as `default`, and every password comes from
 # the Secret, none from the values.
 helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_failover[@]}" \

@@ -45,7 +45,8 @@ Rewrite the `envoyRedis` block in your values:
 | `auth.password`, `auth.existingSecret` | `auth.aclUsers.default`, with the password in `auth.usersExistingSecret`, and `REDIS_AUTH` for Envoy: see [Bundled Valkey](/self-hosting/configuration/envoy#bundled-valkey) |
 | `networkPolicy.enabled: true` | now admits only pods labelled `<fullnameOverride>-client: "true"`, which the chart sets on Envoy's rate-limit pods. If your Envoy Gateway controller runs in another namespace, admit it with `networkPolicy.ingressNSMatchLabels`; `networkPolicy.allowExternal: true` admits every pod, as the Bitnami chart did |
 | `tls.authClients` | `tls.requireClientCertificate` |
-| `image.digest`, `sentinel.image`, `kubectl.image`, `global.security.allowInsecureImages` | remove them |
+| `image.digest`, `sentinel.image`, `kubectl.image` | remove them |
+| `global.security.allowInsecureImages` under `envoyRedis` | remove it; Helm does not flag this one, since a root `global` reaches every subchart |
 | `image.registry`, `image.repository`, `image.tag` | now name the Valkey image; remove a Bitnami image, and to mirror Valkey keep the digest in `image.tag` as the chart's default does |
 
 Then set `envoy.config.envoyGateway.rateLimit.backend.redis.url`. If you keep failover, set it to

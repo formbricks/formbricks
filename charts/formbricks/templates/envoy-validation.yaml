@@ -28,8 +28,7 @@
       "auth" (list "password" "existingSecret" "sentinel")
       "image" (list "digest")
       "tls" (list "authClients" "certFilename" "certKeyFilename" "certCAFilename")
-      "metrics" (list "image")
-      "global" (list "security") -}}
+      "metrics" (list "image") -}}
 {{- range $parent := keys $legacyNested | sortAlpha -}}
 {{- $configured := get $.Values.envoyRedis $parent -}}
 {{- if kindIs "map" $configured -}}
@@ -101,7 +100,8 @@
        or on HAProxy's. Read from the Valkey chart: its defaults and its label, which it shortens for a long name. */ -}}
 {{- $networkPolicy := $valkey.Values.networkPolicy -}}
 {{- $clientLabel := include "valkey.networkPolicy.clientLabel" $valkey -}}
-{{- if and $networkPolicy.enabled (not $networkPolicy.allowExternal) $bundled (ne (toString (dig "pod" "labels" $clientLabel "" $rateLimitDeployment)) "true") -}}
+{{- /* With ingressNSMatchLabels the operator admits the clients by namespace instead; the selector cannot be judged here. */ -}}
+{{- if and $networkPolicy.enabled (not $networkPolicy.allowExternal) (not $networkPolicy.ingressNSMatchLabels) $bundled (ne (toString (dig "pod" "labels" $clientLabel "" $rateLimitDeployment)) "true") -}}
 {{- fail (printf "envoyRedis.networkPolicy with allowExternal=false admits only pods labelled %s=\"true\": set that label in envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod.labels" $clientLabel) -}}
 {{- end -}}
 {{- end -}}
