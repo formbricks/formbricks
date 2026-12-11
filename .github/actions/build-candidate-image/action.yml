@@ -1,0 +1,118 @@
+name: Build candidate image
+description: Build one architecture of the release Dockerfile on its native runner and push it under the candidate tag
+# Shared by the cloud (ECR) and community (GHCR) workflows. The calling job grants the registry's
+# write scope: id-token: write for ECR, packages: write for GHCR.
+inputs:
+  registry_type:
+    description: "ecr or ghcr"
+    required: true
+  ecr_region:
+    description: "AWS region (ECR only)"
+    required: false
+  aws_role_arn:
+    description: "AWS role (ECR only)"
+    required: false
+  arch:
+    description: "amd64 or arm64"
+    required: true
+  machine:
+    description: "Expected `uname -m` of the runner"
+    required: true
+  version:
+    description: "Resolved release version"
+    required: true
+  build_identity:
+    description: "Compiled application identity"
+    required: true
+  labels:
+    description: "Image labels"
+    required: false
+  candidate_repository:
+    description: "Repository the candidate is pushed to"
+    required: true
+  candidate_tag:
+    description: "Temporary candidate tag, without the architecture suffix"
+    required: true
+  rebuild_application:
+    description: "Bypass the application build and packaging caches"
+    required: false
+    default: "false"
+  database_url:
+    description: "Build-time placeholder"
+    required: false
+  encryption_key:
+    description: "Build-time placeholder"
+    required: false
+  redis_url:
+    description: "Build-time placeholder"
+    required: false
+  hub_api_url:
+    description: "Build-time placeholder"
+    required: false
+  hub_api_key:
+    description: "Build-time placeholder"
+    required: false
+  cubejs_api_url:
+    description: "Build-time placeholder"
+    required: false
+  cubejs_api_secret:
+    description: "Build-time placeholder"
+    required: false
+  sentry_auth_token:
+    description: "Sentry source map upload token"
+    required: false
+  posthog_key:
+    description: "PostHog key (cloud builds only)"
+    required: false
+runs:
+  using: composite
+  steps:
+    - name: Verify native architecture
+      shell: bash
+      env:
+        EXPECTED_MACHINE: ${{ inputs.machine }}
+      run: test "$(uname -m)" = "$EXPECTED_MACHINE"
+    - uses: ./.github/actions/update-package-version
+      with:
+        version: ${{ inputs.version }}
+    - uses: ./.github/actions/image-registry-login
+      with:
+        registry_type: ${{ inputs.registry_type }}
+        ecr_region: ${{ inputs.ecr_region }}
+        aws_role_arn: ${{ inputs.aws_role_arn }}
+    - uses: useblacksmith/setup-docker-builder@9657a6e02ca6445e6d6ce5ffaf370f4828dea50d # v2.4.0
+      with:
+        # Preserve the validated trial caches at cutover. PR builds use separate keys.
+        cache-key: apps/web/Dockerfile-blacksmith-trial-${{ inputs.arch }}
+        nofallback: true
+    - name: Build native candidate
+      id: build
+      uses: useblacksmith/build-push-action@9b0579bbec7a6cad2f171596c57e7ac1e7658850 # v2.3.0
+      with:
+        context: .
+        file: apps/web/Dockerfile
+        platforms: linux/${{ inputs.arch }}
+        pull: true
+        push: true
+        tags: ${{ inputs.candidate_repository }}:${{ inputs.candidate_tag }}-${{ inputs.arch }}
+        labels: ${{ inputs.labels }}
+        build-args: |
+          FORMBRICKS_DEPLOYMENT_ID=${{ inputs.build_identity }}
+          FORMBRICKS_BUILD_VARIANT=${{ inputs.registry_type }}
+        no-cache-filters: ${{ inputs.rebuild_application == 'true' && 'installer,runner' || '' }}
+        secrets: |
+          database_url=${{ inputs.database_url }}
+          encryption_key=${{ inputs.encryption_key }}
+          redis_url=${{ inputs.redis_url }}
+          hub_api_url=${{ inputs.hub_api_url }}
+          hub_api_key=${{ inputs.hub_api_key }}
+          cubejs_api_url=${{ inputs.cubejs_api_url }}
+          cubejs_api_secret=${{ inputs.cubejs_api_secret }}
+          sentry_auth_token=${{ inputs.sentry_auth_token }}
+          posthog_key=${{ inputs.posthog_key }}
+    - name: Bound persistent build cache
+      if: ${{ !cancelled() && (steps.build.outcome == 'success' || steps.build.outcome == 'failure') }}
+      shell: bash
+      run: |
+        docker buildx prune --force --max-used-space 30gb
+        docker buildx du >> "$GITHUB_STEP_SUMMARY"
