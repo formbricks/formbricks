@@ -17,6 +17,7 @@ import {
   DialogTitle,
 } from "@/modules/ui/components/dialog";
 import { useTopicDraft } from "../hooks/use-topics";
+import { TopicDraftAttempts } from "../lib/draft-attempts";
 import { MIN_OPEN_TEXT_RECORDS } from "../lib/gate";
 import { taxonomyKeys } from "../lib/query";
 import {
@@ -44,15 +45,8 @@ export const TopicDraftDialog = ({
   const query = useTopicDraft(scope, true);
   const review = query.data;
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const attempts = useRef(new Map<string, string>());
-  const receipt = (key: string) => {
-    let id = attempts.current.get(key);
-    if (!id) {
-      id = crypto.randomUUID();
-      attempts.current.set(key, id);
-    }
-    return id;
-  };
+  const attempts = useRef(new TopicDraftAttempts());
+  const receipt = (key: string) => attempts.current.receipt(key);
   const mutation = useMutation({
     mutationFn: async (action: "create" | "apply" | "discard" | "resume" | "rebuild") => {
       if (action === "create" || action === "rebuild") {
@@ -72,7 +66,7 @@ export const TopicDraftDialog = ({
           review,
           receipt(`resume:${review.job.id}:${review.job.budget.resume_count}`)
         );
-      return decideTopicDraft(scope, review.draft.id, action, receipt(`${action}:${review.draft.id}`));
+      return decideTopicDraft(scope, review.draft.id, action, attempts.current.decision(action, review));
     },
     onSuccess: async (_data, action) => {
       await client.invalidateQueries({ queryKey: taxonomyKeys.all });
