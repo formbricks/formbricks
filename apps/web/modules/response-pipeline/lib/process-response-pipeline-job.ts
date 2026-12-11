@@ -24,12 +24,14 @@ import { getResponseCountBySurveyId } from "@/lib/response/service";
 import { isSurveyOutboundAllowed, surveyOutboundVisibilitySelect } from "@/lib/survey/visibility/outbound";
 import { sendTelemetryEvents } from "@/lib/telemetry/usage-update";
 import { isNewReleaseWorkEnabled } from "@/lib/upgrade/compatibility";
+import { loggableError } from "@/lib/utils/loggable-error";
+import { getTeamEmailLogo } from "@/modules/brand-kits/lib/team-email-logo";
 import { queueAuditEventWithoutRequest } from "@/modules/ee/audit-logs/lib/handler";
 import { type TAuditStatus, UNKNOWN_DATA } from "@/modules/ee/audit-logs/types/audit-log";
 import { recordResponseCreatedMeterEvent } from "@/modules/ee/billing/lib/metering";
 import { dispatchWorkflowRunViaJobs } from "@/modules/ee/workflows/lib/runner/dispatch";
 import { enqueueResponseCompletedWorkflowRuns } from "@/modules/ee/workflows/lib/runner/enqueue-response-completed-runs";
-import { sendResponseFinishedEmail } from "@/modules/email";
+import { type TResponseFinishedEmailOrganization, sendResponseFinishedEmail } from "@/modules/email";
 import { captureSurveyResponsePostHogEvent } from "@/modules/response-pipeline/lib/posthog";
 import { sendFollowUpsForResponse } from "@/modules/survey/follow-ups/lib/follow-ups";
 import { FollowUpSendError } from "@/modules/survey/follow-ups/types/follow-up";
@@ -519,6 +521,7 @@ const handleFollowUpsSafely = async ({
 const sendNotificationEmailsSafely = async ({
   data,
   logContext,
+  organizationId,
   responseCount,
   survey,
   usersWithNotifications,
@@ -526,6 +529,7 @@ const sendNotificationEmailsSafely = async ({
 }: {
   data: TResponsePipelineJobData;
   logContext: ReturnType<typeof getPipelineLogContext>;
+  organizationId: string;
   responseCount: number | null;
   survey: TPipelineSurvey;
   usersWithNotifications: Array<{ email: string; locale: TUserLocale }>;
@@ -545,6 +549,25 @@ const sendNotificationEmailsSafely = async ({
     return;
   }
 
+  if (usersWithNotifications.length === 0) return;
+
+  // ENG-7964: resolved once for every recipient, not once per recipient.
+  let organization: TResponseFinishedEmailOrganization;
+  try {
+    organization = { id: organizationId, logo: await getTeamEmailLogo(organizationId) };
+  } catch (error) {
+    // Transient pool exhaustion retries the job, as the workflow runner's does; anything else only costs
+    // this response's alerts, like a failed per-recipient send.
+    if (isDatabasePoolExhaustionError(error)) {
+      throw error;
+    }
+    logger.error(
+      { ...logContext, err: loggableError(error), notificationRecipientCount: usersWithNotifications.length },
+      "Response pipeline notification emails skipped because the email logo could not be loaded"
+    );
+    return;
+  }
+
   await Promise.all(
     usersWithNotifications.map(async (user) => {
       try {
@@ -552,6 +575,7 @@ const sendNotificationEmailsSafely = async ({
           user.email,
           user.locale,
           workspaceId,
+          organization,
           survey,
           data.response,
           responseCount
@@ -559,7 +583,7 @@ const sendNotificationEmailsSafely = async ({
       } catch (error) {
         logger.error(
           // No address: a capped notification lands here too, at volume, and addresses do not belong in logs.
-          { ...logContext, err: error },
+          { ...logContext, err: loggableError(error) },
           "Response pipeline notification email failed"
         );
       }
@@ -790,6 +814,7 @@ const runResponseFinishedSideEffects = async ({
   await sendNotificationEmailsSafely({
     data,
     logContext,
+    organizationId,
     responseCount: await responseCountPromise,
     survey,
     usersWithNotifications,

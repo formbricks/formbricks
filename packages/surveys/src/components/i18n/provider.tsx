@@ -25,7 +25,7 @@ export const I18nProvider = ({ language, children }: { language: string; childre
   const [isReady, setIsReady] = useState(() => hasLanguageLoaded(language));
 
   useEffect(() => {
-    if (appliedLanguageRef.current === language) return;
+    if (appliedLanguageRef.current === language) return undefined;
 
     // Only the first paint is held back (`isReady` starts false). A language change after mount keeps the
     // survey mounted in the current language until the new strings land: dropping to null here would
