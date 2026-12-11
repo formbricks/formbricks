@@ -15,8 +15,11 @@ Key facts:
 
 - **Attaching a price to a product does NOT add it to existing subs.** Sub line items come from the app's
   `getCatalogItemsForPlan`; only new checkouts + plan changes pick up the workflow line item.
-- **Entitlements (product features) auto-propagate** to every active subscriber. DB limits refresh on the
-  next billing **sync** (webhook `customer.subscription.*` / `invoice.*` → `syncOrganizationBillingFromStripe`).
+- **Entitlements (product features) do NOT reach existing subscribers on their own.** Stripe applies a
+  product's new features to a subscription only at its next change or renewal (a metadata update doesn't
+  count), so an annual plan can wait up to a year. To push them now, change an item on each subscription,
+  as `scripts/q4-26-catalog.mjs --refresh-subscriptions` does. DB limits then refresh on the next billing
+  **sync** (webhook `customer.subscription.*` / `invoice.*` → `syncOrganizationBillingFromStripe`).
 - **`reconcileCloudStripeSubscriptionsForOrganization` does NOT backfill line items** — existing Scale subs
   must be backfilled manually.
 - The usage card's "included" number is the **price's free-tier boundary** (global catalog), not the
