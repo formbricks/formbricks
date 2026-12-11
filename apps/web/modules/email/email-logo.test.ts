@@ -57,21 +57,6 @@ const teamSenders: [string, string, () => Promise<unknown>][] = [
     () => sendInviteAcceptedEmail("Inviter", "Invitee", "ada@example.com", "en-US", "user", "org"),
   ],
   [
-    "sendResponseFinishedEmail",
-    "org",
-    // The response pipeline resolves the logo once per response and hands it to each recipient (ENG-7964).
-    async () =>
-      sendResponseFinishedEmail(
-        "ada@example.com",
-        "en-US",
-        "workspace",
-        { id: "org", logo: await mocks.getTeamEmailLogo("org") },
-        survey,
-        response,
-        1
-      ),
-  ],
-  [
     "sendAttachmentExportReadyEmail",
     "org",
     () =>
@@ -188,5 +173,44 @@ describe.each(teamSenders)("%s logo (ENG-7916)", (_name, organizationId, send) =
     await send();
 
     expect(sentHtml()).toContain("emails.email_template_text_1");
+  });
+});
+
+// The response alert takes the logo the pipeline resolved once per response (ENG-7964) rather than
+// looking it up itself, so it is checked with the logo handed in.
+describe("sendResponseFinishedEmail logo (ENG-7964)", () => {
+  const sendWith = (logo: TTeamEmailLogo) =>
+    sendResponseFinishedEmail(
+      "ada@example.com",
+      "en-US",
+      "workspace",
+      { id: "org", logo },
+      survey,
+      response,
+      1
+    );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  test("shows the logo it is given and looks none up", async () => {
+    await sendWith({ logoUrl: "https://cdn.example.com/kit-email-logo.png", hideLogo: false });
+
+    expect(mocks.getTeamEmailLogo).not.toHaveBeenCalled();
+    expect(imageSources()).toEqual(["https://cdn.example.com/kit-email-logo.png"]);
+    expect(sentHtml()).toContain("emails.email_template_text_1");
+  });
+
+  test("shows no logo when the kit's email logo is none", async () => {
+    await sendWith({ logoUrl: undefined, hideLogo: true });
+
+    expect(imageSources()).toEqual([]);
+  });
+
+  test("shows the Formbricks logo when the kit gives none", async () => {
+    await sendWith({ logoUrl: undefined, hideLogo: false });
+
+    expect(imageSources()).toEqual([expect.stringContaining("logo-transparent.png")]);
   });
 });

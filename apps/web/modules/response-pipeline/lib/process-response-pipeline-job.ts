@@ -556,6 +556,11 @@ const sendNotificationEmailsSafely = async ({
   try {
     organization = { id: organizationId, logo: await getTeamEmailLogo(organizationId) };
   } catch (error) {
+    // Transient pool exhaustion retries the job, as the workflow runner's does; anything else only costs
+    // this response's alerts, like a failed per-recipient send.
+    if (isDatabasePoolExhaustionError(error)) {
+      throw error;
+    }
     logger.error(
       { ...logContext, err: loggableError(error), notificationRecipientCount: usersWithNotifications.length },
       "Response pipeline notification emails skipped because the email logo could not be loaded"
@@ -578,7 +583,7 @@ const sendNotificationEmailsSafely = async ({
       } catch (error) {
         logger.error(
           // No address: a capped notification lands here too, at volume, and addresses do not belong in logs.
-          { ...logContext, err: error },
+          { ...logContext, err: loggableError(error) },
           "Response pipeline notification email failed"
         );
       }

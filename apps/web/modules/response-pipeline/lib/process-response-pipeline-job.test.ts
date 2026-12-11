@@ -909,7 +909,8 @@ describe("processResponsePipelineJob", () => {
     ).resolves.toBeUndefined();
 
     expect(mockLoggerError).toHaveBeenCalledWith(
-      expect.objectContaining({ err: expect.any(Error) }),
+      // Name and frames only: a send failure's message can carry the recipient's address.
+      expect.objectContaining({ err: expect.objectContaining({ errName: "Error" }) }),
       "Response pipeline notification email failed"
     );
     expect(JSON.stringify(mockLoggerError.mock.calls)).not.toContain("owner@example.com");
@@ -980,6 +981,19 @@ describe("processResponsePipelineJob", () => {
     );
     // The rest of the responseFinished side effects still run after the skipped alerts.
     expect(mockEnqueueResponseCompletedWorkflowRuns).toHaveBeenCalledOnce();
+  });
+
+  test("retries the job when the email logo lookup hits database pool exhaustion", async () => {
+    mockPrismaUserFindMany.mockResolvedValue([{ id: "a", email: "a@example.com", locale: "en-US" }]);
+    emailLogo.get.mockRejectedValue(
+      new Error("Timed out fetching a new connection from the connection pool")
+    );
+
+    await expect(
+      processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext)
+    ).rejects.toThrow("Timed out fetching a new connection from the connection pool");
+
+    expect(mockSendResponseFinishedEmail).not.toHaveBeenCalled();
   });
 
   test("excludes unauthorized billing subscribers even from workspace-visible response alerts", async () => {
