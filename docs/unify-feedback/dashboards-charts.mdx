@@ -73,7 +73,8 @@ The settings under the preview are saved with the chart, so they apply on every 
 settings that fit the chart type are shown.
 
 - **Bar layout**: a bar chart with several series per category, such as a second grouping or several measures,
-  shows them **Stacked** or **Side by side**.
+  shows them **Stacked** or **Side by side**. The setting appears only when every measure is a count; averages and
+  scores such as NPS can't be added up, so their series always stand side by side.
 - **Show empty values**: on a grouped bar, area, pie or matrix chart, records with no value for a grouping are
   hidden. Turn this on to show them as their own **(no value)** group.
 
@@ -254,6 +255,11 @@ A [Dashboard Viewer](/platform/features/user-management/organizations-and-roles#
 dashboards of the workspaces their teams have access to. Owners and Managers can narrow that in three ways. None
 of them applies to Owners, Managers or Members, who always see every dashboard, page and record of the
 workspaces they can read.
+
+<Note>
+  The Dashboard Viewer role and these settings need a license that includes both Access Control and Dashboards;
+  see [License](/self-hosting/advanced/license). Without both, the settings below are hidden.
+</Note>
 
 ### Limit a team to selected dashboards
 

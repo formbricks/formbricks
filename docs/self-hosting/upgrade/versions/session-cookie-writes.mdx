@@ -18,7 +18,9 @@ API key (`x-api-key` or `Authorization: Bearer`) are not affected.
 
 - **Browsers need nothing.** The host rule is the one your dashboard's server actions already had to pass.
 - **Scripts that send a browser's session cookie** to write through `/api/v1` or `/api/v3` now get `403`. The v3 reference
-  listed the cookie as an auth method until 6.3; create an API key and send that instead.
+  listed the cookie as an auth method until 6.3. For a route that accepts an API key, create one and send that
+  instead. Some routes accept only a session, such as `PATCH /api/v3/tags/{tagId}`: an API key gets `401` there, and
+  only the Formbricks app can make that change.
 - A client that sends no `Sec-Fetch-Site` header (an older browser, a proxy that strips it) is checked by its
   `Origin` instead: it must match the host the request was sent to, `WEBAPP_URL`, `BETTER_AUTH_URL` /
   `NEXTAUTH_URL`, or an origin listed in

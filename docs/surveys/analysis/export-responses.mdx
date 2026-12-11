@@ -68,7 +68,7 @@ If the survey has a file upload question, the modal also has an **Attachments** 
 ### Excel cells
 
 - An Excel cell holds at most 32,767 characters, so a longer answer is cut to fit. In the Standard export the cut text ends in `...[truncated]`. CSV files have no such limit.
-- Answers are written to Excel as text, exactly as given. An answer that starts with `=`, `+`, `-` or `@` is not run as a formula.
+- Text answers are written to Excel as text, exactly as given. Numbers, such as an NPS score in an Analysis export, stay numbers. A text answer that starts with `=`, `+`, `-` or `@` is not run as a formula.
 
 ## Files in an Analysis export
 

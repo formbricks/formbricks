@@ -71,7 +71,7 @@ Security fixes: two availability issues in survey recall handling that could mak
 Operators can raise the number of live app surveys the SDK's environment endpoint sends per workspace, from the default 30 to up to 150.
 
 **Upgrade impact: Action required** for instances that need more than 30 live app surveys: set `SDK_SURVEY_LIMIT` to a whole number from 1 to 150.
-See [environment variables](/self-hosting/configuration/environment-variables). Instances that leave it unset keep the default of 30.
+See [environment variables](/self-hosting/configuration/environment-variables). After raising it, watch the size of the SDK's environment payload and check that your SDKs still handle it. Instances that leave it unset keep the default of 30.
 
 [All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.2.9)
 </Update>
@@ -81,7 +81,7 @@ See [environment variables](/self-hosting/configuration/environment-variables). 
 
 Private segments of restricted surveys stay out of the browser for members who cannot view those surveys. Loading, copying or editing them by ID answers not found.
 
-**Upgrade impact: None.**
+**Upgrade impact: Action required** for integrations that load, copy or update the private segments of restricted surveys as a member who cannot view those surveys: these requests now answer not found. Review them before you upgrade.
 
 [All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.2.8)
 </Update>
@@ -141,7 +141,7 @@ Paid Formbricks Cloud features stay available while the license server is unreac
 
 Fix: unsent survey answers are kept when saves overlap, so a response does not finish before those answers are sent.
 
-**Upgrade impact: None.**
+**Upgrade impact: Action required** for self-hosters with custom survey flows: the order in which link, app and offline surveys send answers changes. After upgrading, check delayed saves and how a survey finishes.
 
 [All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.1.8)
 </Update>
@@ -151,7 +151,7 @@ Fix: unsent survey answers are kept when saves overlap, so a response does not f
 
 Fix: rapid Next clicks or delayed submissions can no longer skip required questions.
 
-**Upgrade impact: None.**
+**Upgrade impact: Action required** for self-hosters with custom survey flows: survey navigation and the validation on submit change. After upgrading, check rapid Next and Back clicks, required answers and uploads that finish late.
 
 [All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.2.3)
 </Update>
@@ -171,7 +171,7 @@ Security fix: a finished response's answers can no longer be changed or reopened
 
 Security fixes: authentication requests and rate-limit storage are bounded, SSO recovery needs the emailed link and an explicit confirmation, and migrations verify the database certificate when the database URL asks for it. Also fixes creative counters on Redis Cluster and updates Next.js, Node Forge and fast-xml-parser.
 
-**Upgrade impact: Action required** for databases with `sslmode=verify-full` or `verify-ca` in `DATABASE_URL`: check that the certificate and its CA are valid for migrations, which now stop instead of continuing unverified.
+**Upgrade impact: Action required** for databases with `sslmode=verify-full` or `verify-ca` in `DATABASE_URL`, or with `sslrootcert` and any `sslmode` other than `disable` or `no-verify`: check that the certificate and its CA are valid for migrations, which now stop instead of continuing unverified.
 See [Database TLS](/self-hosting/configuration/environment-variables#database-tls). SSO recovery links in flight during the upgrade may need to be requested again.
 
 [All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.2.2)
@@ -182,7 +182,7 @@ See [Database TLS](/self-hosting/configuration/environment-variables#database-tl
 
 Security fixes: authentication requests and rate-limit storage are bounded, SSO recovery needs the emailed link and an explicit confirmation, and migrations verify the database certificate when the database URL asks for it. Also updates Next.js, Node.js, Node Forge and the Hub image pin.
 
-**Upgrade impact: Action required** for databases with `sslmode=verify-full` or `verify-ca` in `DATABASE_URL`: check that the certificate and its CA are valid for migrations, which now stop instead of continuing unverified.
+**Upgrade impact: Action required** for databases with `sslmode=verify-full` or `verify-ca` in `DATABASE_URL`, or with `sslrootcert` and any `sslmode` other than `disable` or `no-verify`: check that the certificate and its CA are valid for migrations, which now stop instead of continuing unverified.
 See [Database TLS](/self-hosting/configuration/environment-variables#database-tls). SSO recovery links in flight during the upgrade may need to be requested again.
 
 [All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.1.6)
@@ -193,7 +193,7 @@ See [Database TLS](/self-hosting/configuration/environment-variables#database-tl
 
 Security fixes: authentication requests and rate-limit storage are bounded, SSO recovery needs the emailed link and an explicit confirmation, and migrations verify the database certificate when the database URL asks for it. Also updates Better Auth, Next.js, Zod, Node.js, Node Forge and the Hub image pin.
 
-**Upgrade impact: Action required** for databases with `sslmode=verify-full` or `verify-ca` in `DATABASE_URL`: check that the certificate and its CA are valid for migrations, which now stop instead of continuing unverified.
+**Upgrade impact: Action required** for databases with `sslmode=verify-full` or `verify-ca` in `DATABASE_URL`, or with `sslrootcert` and any `sslmode` other than `disable` or `no-verify`: check that the certificate and its CA are valid for migrations, which now stop instead of continuing unverified.
 See [Database TLS](/self-hosting/configuration/environment-variables#database-tls). SSO recovery links in flight during the upgrade may need to be requested again.
 
 [All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.0.8)
@@ -204,7 +204,7 @@ See [Database TLS](/self-hosting/configuration/environment-variables#database-tl
 
 Security fixes: authentication requests and rate-limit storage are bounded, SSO recovery needs the emailed link and an explicit confirmation, and migrations verify the database certificate when the database URL asks for it. Also updates Better Auth, Next.js, Zod, Node Forge and the Hub image pin. This is the final 5.4 maintenance patch.
 
-**Upgrade impact: Action required** for databases with `sslmode=verify-full` or `verify-ca` in `DATABASE_URL`: check that the certificate and its CA are valid for migrations, which now stop instead of continuing unverified.
+**Upgrade impact: Action required** for databases with `sslmode=verify-full` or `verify-ca` in `DATABASE_URL`, or with `sslrootcert` and any `sslmode` other than `disable` or `no-verify`: check that the certificate and its CA are valid for migrations, which now stop instead of continuing unverified.
 See [Database TLS](/self-hosting/configuration/environment-variables#database-tls). SSO recovery links in flight during the upgrade may need to be requested again.
 
 [All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/5.4.11)

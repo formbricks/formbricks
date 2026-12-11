@@ -56,13 +56,13 @@ Check each patch you cross. You can go straight to the latest 6.2 patch.
 | Patch | Upgrade impact |
 | --- | --- |
 | 6.2.1 | Action required for affected setups: served upload content types, survey validation patterns and SSO recovery with two-factor authentication. See [6.2.1](/platform/changelog#release-6-2-1). |
-| 6.2.2 | Action required for databases with `sslmode=verify-full` or `verify-ca`: migrations now verify the certificate. See [6.2.2](/platform/changelog#release-6-2-2). |
-| 6.2.3 | None. See [6.2.3](/platform/changelog#release-6-2-3). |
+| 6.2.2 | Action required for databases with `sslmode=verify-full` or `verify-ca`, or with `sslrootcert` and any `sslmode` other than `disable` or `no-verify`: migrations now verify the certificate. See [6.2.2](/platform/changelog#release-6-2-2). |
+| 6.2.3 | Action required for custom survey flows: check navigation, required answers and late uploads after upgrading. See [6.2.3](/platform/changelog#release-6-2-3). |
 | 6.2.4 | None. See [6.2.4](/platform/changelog#release-6-2-4). |
 | 6.2.5 | None. See [6.2.5](/platform/changelog#release-6-2-5). |
 | 6.2.6 | None. See [6.2.6](/platform/changelog#release-6-2-6). |
 | 6.2.7 | None. See [6.2.7](/platform/changelog#release-6-2-7). |
-| 6.2.8 | None. See [6.2.8](/platform/changelog#release-6-2-8). |
+| 6.2.8 | Action required for integrations that read or change the private segments of restricted surveys: review them. See [6.2.8](/platform/changelog#release-6-2-8). |
 | 6.2.9 | Action required only if you need more than 30 live app surveys: set `SDK_SURVEY_LIMIT`. See [6.2.9](/platform/changelog#release-6-2-9). |
 | 6.2.10 | None. See [6.2.10](/platform/changelog#release-6-2-10). |
 

@@ -61,10 +61,10 @@ Servers of 6.2 and 6.3 share the database, Redis and `background-jobs` while the
 - **[Online upgrade mode](/self-hosting/configuration/online-upgrade)** pauses and drains `background-jobs` only.
   `workflow-runs` stays outside it, like the other queues of their own.
 
-**Rolling back:** going back to 6.2 needs the backups restored; see the [6.3 upgrade guide](/self-hosting/upgrade/versions/6.3#if-something-goes-wrong). For workflows alone, the repair job of the 6.2 servers puts queued runs back on `background-jobs`. 6.2 can't read a run
-whose status is `skipped`, nor a workflow with a Schedule trigger or a Create survey invite step. After a rollback,
-the Workflows list and those workflows' runs answer with an error on 6.2. Nothing is lost: they read again once you
-upgrade to 6.3.
+**Rolling back:** going back to 6.2 needs the backups restored; see the [6.3 upgrade guide](/self-hosting/upgrade/versions/6.3#if-something-goes-wrong). The restore takes the database
+back to the backup, so workflows, runs and invites created on 6.3 are gone, and upgrading again doesn't bring them
+back. The restored Valkey volume holds the queue as
+it was at the backup, so runs queued on 6.3 are gone too.
 
 ## Changes for API clients
 
