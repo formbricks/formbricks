@@ -23,7 +23,7 @@ const CONTRACT_VIEW: TLicensePageView = {
  * list and no offer for a contract.
  *
  * `isContract` is the lookup's answer (`featureAccess.contract === "on"`). An active key without a plan
- * also reads as a contract (ADR 0101, E16): it fails toward fewer offers, never toward showing them.
+ * also reads as a contract (ADR 0104, E16): it fails toward fewer offers, never toward showing them.
  */
 export const getLicensePageView = ({
   active,

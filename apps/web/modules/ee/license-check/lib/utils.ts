@@ -12,7 +12,7 @@ import { getOrganizationEntitlementsContext } from "@/modules/entitlements/lib/p
 import { getLicenseFeatures } from "./license";
 
 // These helpers are thin wrappers that read On from the feature-access lookup
-// (`modules/entitlements/lib/feature-access.ts`, ADR 0100). They go call site by call site; new code
+// (`modules/entitlements/lib/feature-access.ts`, ADR 0103). They go call site by call site; new code
 // reads the lookup directly. Each reads its feature's own key; no old key stands in for a new one (E23).
 
 export const getRemoveBrandingPermission = async (organizationId: string): Promise<boolean> => {

@@ -327,7 +327,7 @@ describe("License Core Logic", () => {
       expect(license.features?.creatives).toBe(expected);
     });
 
-    // ADR 0101: the license server marks a self-serve key with `plan: lite | pro`. A key without it, or
+    // ADR 0104: the license server marks a self-serve key with `plan: lite | pro`. A key without it, or
     // with a value this app does not know, carries no plan, which the feature-access lookup reads as a
     // contract. An unknown value must not fail validation and take the license down with it.
     test.each([

@@ -18,7 +18,7 @@ const SAMPLE_FILTERS = [
 /**
  * Targeting without Contacts. While Contacts access is "upsell" the card shows the segment builder as it
  * would be, with a sample rule and switched off, and the upsell under it; when it is hidden there is no
- * card at all (ADR 0100).
+ * card at all (ADR 0103).
  */
 export const TargetingUpsellCard = () => {
   const { t } = useTranslation();

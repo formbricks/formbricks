@@ -28,7 +28,7 @@ const ZEnterpriseLicenseFeatures = z.object({
 export type TEnterpriseLicenseFeatures = z.infer<typeof ZEnterpriseLicenseFeatures>;
 
 /**
- * The self-serve plan the license server marks a key with (ADR 0101). An active key without one is a
+ * The self-serve plan the license server marks a key with (ADR 0104). An active key without one is a
  * contract, so a key from a license server that predates the field reads as a contract.
  */
 export const ZLicensePlan = z.enum(["lite", "pro"]);

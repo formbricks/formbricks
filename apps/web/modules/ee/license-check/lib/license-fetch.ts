@@ -49,7 +49,7 @@ const LicenseFeaturesSchema = z.object({
 const LicenseDetailsSchema = z.object({
   status: z.enum(["active", "expired"]),
   features: LicenseFeaturesSchema,
-  // ADR 0101: `lite` or `pro` marks a self-serve key. A missing or unknown value reads as no plan (a
+  // ADR 0104: `lite` or `pro` marks a self-serve key. A missing or unknown value reads as no plan (a
   // contract) instead of failing validation and taking the license down with it.
   plan: ZLicensePlan.optional().catch(undefined),
 });

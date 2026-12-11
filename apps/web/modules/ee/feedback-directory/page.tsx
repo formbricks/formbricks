@@ -40,7 +40,7 @@ export const FeedbackDirectoriesPage = async (props: {
 
   const pageTitle = t("workspace.settings.feedback_directories.title");
 
-  // Feedback directories are never for sale online: without them the page is not found (ADR 0102).
+  // Feedback directories are never for sale online: without them the page is not found (ADR 0105).
   if (!isFeedbackDirectoriesAllowed) notFound();
 
   if (!canManageOrganization) {

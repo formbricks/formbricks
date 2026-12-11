@@ -13,12 +13,12 @@ import { FEATURES, type TFeature, type TFeatureAccess, type TFeatureAccessMap } 
 import { getOrganizationEntitlementsContext } from "./provider";
 import type { TEntitlementSource } from "./types";
 
-// Feature access (ADR 0100): one lookup answers On, Upsell or Hidden for an organization and a feature.
+// Feature access (ADR 0103): one lookup answers On, Upsell or Hidden for an organization and a feature.
 //
 //   On      the Cloud plan or the self-hosted license includes the feature (or a fixed entry below
 //           turns it on for this way of running).
 //   Upsell  not On, the feature is for sale online for this way of running, and the organization is
-//           not a contract (ADR 0101).
+//           not a contract (ADR 0104).
 //   Hidden  everything else.
 //
 // Server code reads one answer with `getFeatureAccess`, or the whole map with `getFeatureAccessMap`
@@ -111,7 +111,7 @@ const hasLicenseFlag = (input: TEntitlementDecisionInput, feature: TFeature): bo
 };
 
 /**
- * ADR 0101. Self-hosted: an active key (grace period included) the license server did not mark `lite`
+ * ADR 0104. Self-hosted: an active key (grace period included) the license server did not mark `lite`
  * or `pro`. Cloud: the plan carries the `contract` feature; the instance license's plan does not count.
  */
 const isContract = (input: TEntitlementDecisionInput): boolean => {

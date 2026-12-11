@@ -3,7 +3,7 @@ import type { TFeature, TFeatureAccessMap } from "@/modules/entitlements/lib/fea
 // Client-safe: MainNavigation receives the access map as a prop and decides here what it lists.
 
 /**
- * The navigation items that answer to one feature of the access map (ADR 0100). Creatives is not
+ * The navigation items that answer to one feature of the access map (ADR 0103). Creatives is not
  * here: its item follows the workspace's Creatives access (`hasCreatives`), which the workspace layout
  * already reads for the survey-side creative UI.
  */
@@ -18,7 +18,7 @@ export type TNavigationModule = keyof typeof NAVIGATION_MODULE_FEATURES;
 
 /**
  * Which feature-gated navigation items leave the navigation: only a Hidden feature's item goes
- * (ADR 0102). An Upsell feature keeps its item, so its page can make the offer.
+ * (ADR 0105). An Upsell feature keeps its item, so its page can make the offer.
  */
 export const getHiddenNavigationModules = (
   featureAccess: TFeatureAccessMap

@@ -45,7 +45,7 @@ export type TOrganizationEntitlementsContext = {
   licenseActive: boolean;
   licenseStatus: TLicenseStatus;
   licenseFeatures: TEnterpriseLicenseFeatures | null;
-  // The self-serve plan the license key is marked with (ADR 0101); null when it carries none. An active
+  // The self-serve plan the license key is marked with (ADR 0104); null when it carries none. An active
   // self-hosted key without one is a contract. Cloud reads its contract marker from Stripe instead.
   licensePlan: TLicensePlan | null;
   stripeCustomerId: string | null;

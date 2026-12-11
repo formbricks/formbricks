@@ -11,7 +11,7 @@ import { type TUpsellAction, getUpsellAction } from "@/modules/upsell/lib/upsell
  * - `add-workspace`: one more workspace on the plan it has. Cloud Pro buys it on Billing (ENG-7576); a
  *   self-hosted Pro key raises its number in the license's customer portal (E11).
  * - `upsell`: the plan that adds workspaces (Pro, or a Pro license).
- * - `none`: a contract, whose contract sets the number of workspaces. It never sees an offer (ADR 0101).
+ * - `none`: a contract, whose contract sets the number of workspaces. It never sees an offer (ADR 0104).
  *   Also Cloud while a plan change is pending: Billing locks the Workspaces card until it applies, and the
  *   plan it is already on is no upsell.
  */

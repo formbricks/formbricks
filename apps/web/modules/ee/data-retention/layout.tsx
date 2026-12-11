@@ -39,7 +39,7 @@ export const DataRetentionLayout = async ({
 
   const pageTitle = t("workspace.settings.data_retention.title");
 
-  // Data retention is never for sale online: without it the page is not found (ADR 0102).
+  // Data retention is never for sale online: without it the page is not found (ADR 0105).
   if (!isDataRetentionEnabled) notFound();
 
   return (

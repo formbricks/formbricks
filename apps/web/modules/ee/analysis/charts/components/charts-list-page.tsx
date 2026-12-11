@@ -18,7 +18,7 @@ export async function ChartsListPage({ workspaceId }: Readonly<ChartsListPagePro
   const { isReadOnly, organization, isOwner, isManager, session } = await getWorkspaceAuth(workspaceId);
 
   // Charts belong to Dashboards, which is never for sale online: not On is Hidden, so not found with
-  // no upgrade prompt (ADR 0102, ENG-7846). The (analysis) layout answers the same.
+  // no upgrade prompt (ADR 0105, ENG-7846). The (analysis) layout answers the same.
   if (!(await getIsDashboardsEnabled(organization.id))) notFound();
 
   const [feedbackDataAvailability, aiConfig] = await Promise.all([

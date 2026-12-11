@@ -41,7 +41,7 @@ export interface FollowUpsTabVisibilityInput {
   followUpCount: number;
   isSurveyFollowUpsAllowed: boolean;
   isWorkflowsAllowed: boolean;
-  /** The organization's follow-ups access; "upsell" while they are for sale (ADR 0100). */
+  /** The organization's follow-ups access; "upsell" while they are for sale (ADR 0103). */
   followUpsAccess: TFeatureAccess;
 }
 

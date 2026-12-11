@@ -23,7 +23,7 @@ export const SegmentsPage = async ({
     params.workspaceId
   );
 
-  // Hidden is answered by the (contacts) layout (ADR 0102). Upsell: the layout shows the Contacts upsell card.
+  // Hidden is answered by the (contacts) layout (ADR 0105). Upsell: the layout shows the Contacts upsell card.
   const contactsAccess = await getFeatureAccess(organization.id, "contacts");
   const isContactsEnabled = contactsAccess === "on";
 

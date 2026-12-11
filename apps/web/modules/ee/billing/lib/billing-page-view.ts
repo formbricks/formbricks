@@ -23,7 +23,7 @@ const CONTRACT_VIEW: TBillingPageView = {
 };
 
 /**
- * What Cloud Billing shows (ENG-7853). A contract (`featureAccess.contract === "on"`, ADR 0101) sees its
+ * What Cloud Billing shows (ENG-7853). A contract (`featureAccess.contract === "on"`, ADR 0104) sees its
  * plan, usage and module list with no plan picker and no upsell, whatever product it is on. Everyone else
  * picks between Free and Pro under the Experience Suite band; Free starts Pro as a trial, and a legacy plan
  * is warned before it switches. A custom or unknown plan without the contract marker stays self-serve (E24).

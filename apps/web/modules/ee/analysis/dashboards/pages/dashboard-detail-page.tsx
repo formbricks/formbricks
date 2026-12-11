@@ -42,7 +42,7 @@ export async function DashboardDetailPage({
   // The page belongs to the workspace in its URL: its role, chart list and "create chart" all come from
   // there, so a dashboard of another workspace is not found here, as one that does not exist.
   if (dashboardRow?.workspaceId !== workspaceId) notFound();
-  // Never for sale online, so not On is Hidden: not found, with no upgrade prompt (ADR 0102).
+  // Never for sale online, so not On is Hidden: not found, with no upgrade prompt (ADR 0105).
   if (!isDashboardsAllowed) notFound();
 
   // A Dashboard viewer only views (ADR-0025): the datasets and AI feed chart creation and editing, which

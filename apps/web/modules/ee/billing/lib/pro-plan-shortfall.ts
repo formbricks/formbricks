@@ -6,7 +6,7 @@ import {
 } from "@/modules/entitlements/lib/feature-access-types";
 
 /**
- * Features that come with the instance's license or mark a contract (ADR 0101), not with a Cloud plan.
+ * Features that come with the instance's license or mark a contract (ADR 0104), not with a Cloud plan.
  * Switching plans does not change them, so they are never listed as lost.
  */
 const NOT_PLAN_FEATURES = ["sso", "saml", "two-factor", "audit-logs", "contract"] as const;

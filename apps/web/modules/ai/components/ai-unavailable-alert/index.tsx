@@ -25,7 +25,7 @@ interface AIUnavailableAlertProps {
  * The one way to say "AI smart tools are unavailable here". Every surface that gates on AI shows this
  * same alert, so the reason copy and the action behind it are resolved once (`lib/ai/availability`)
  * instead of per feature. While AI smart tools are for sale, the plan reason becomes their upsell, with
- * its events and its member variant; a contract without them reads Hidden and gets no offer (ADR 0100).
+ * its events and its member variant; a contract without them reads Hidden and gets no offer (ADR 0103).
  */
 export const AIUnavailableAlert = ({ title, reason, preview }: Readonly<AIUnavailableAlertProps>) => {
   const { t } = useTranslation();

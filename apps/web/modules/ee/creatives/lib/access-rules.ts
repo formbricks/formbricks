@@ -6,7 +6,7 @@
  * - `full`: the organization has Creatives (the Cloud plan's `creatives` key, or a self-hosted licence
  *   that includes them). Everything is allowed.
  * - `none`: it doesn't. Every surface is hidden or answers 403/404, on Cloud and self-hosted alike: a
- *   licence that drops Creatives hides them like any other feature (ADR 0100), and nothing is deleted, so
+ *   licence that drops Creatives hides them like any other feature (ADR 0103), and nothing is deleted, so
  *   they come back as they were once the licence includes Creatives again.
  */
 export type TCreativesAccess = "full" | "none";

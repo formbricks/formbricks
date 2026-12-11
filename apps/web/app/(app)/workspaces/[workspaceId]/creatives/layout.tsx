@@ -4,7 +4,7 @@ import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { getCreativesAccess } from "@/modules/ee/creatives/lib/access";
 import { CreativesQueryClientProvider } from "./query-client-provider";
 
-/** Creatives answer not found when the workspace has no Creatives access (ADR 0102). */
+/** Creatives answer not found when the workspace has no Creatives access (ADR 0105). */
 const CreativesLayout = async ({
   params,
   children,

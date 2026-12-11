@@ -202,7 +202,7 @@ export const ShareSurveyModal = ({
       },
     ];
 
-    // Personal links need Contacts: no tab at all while Contacts is hidden (ADR 0102).
+    // Personal links need Contacts: no tab at all while Contacts is hidden (ADR 0105).
     const visibleTabs =
       contactsAccess === "hidden" ? tabs.filter((tab) => tab.id !== ShareViaType.PERSONAL_LINKS) : tabs;
 

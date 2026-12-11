@@ -3,8 +3,8 @@
 
 /**
  * Every feature an organization can have or lack (GLOSSARY "Feature"), in the one vocabulary of
- * ADR 0100. The Stripe keys (`CLOUD_STRIPE_FEATURE_LOOKUP_KEYS`) plus the features only a license key
- * carries (`sso`, `saml`, `two-factor`, `audit-logs`). `contract` is the marker of ADR 0101: On when
+ * ADR 0103. The Stripe keys (`CLOUD_STRIPE_FEATURE_LOOKUP_KEYS`) plus the features only a license key
+ * carries (`sso`, `saml`, `two-factor`, `audit-logs`). `contract` is the marker of ADR 0104: On when
  * the organization is on a contract, Hidden otherwise. Multi-org is not here: it belongs to the
  * instance, not to one organization.
  */
