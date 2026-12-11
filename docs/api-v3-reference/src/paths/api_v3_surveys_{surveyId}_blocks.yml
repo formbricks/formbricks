@@ -4,13 +4,21 @@ patch:
   description: >
     Edits a survey's blocks in place — update, insert or remove whole blocks without resending the
     ones you are not changing. Operations apply in order against a single snapshot and are applied
-    atomically: either all of them land or none do.
+    atomically: either all of them land or none do. The survey they leave stored may be at most 4 MiB
+    as JSON, so it can still be saved in the editor; past it the edit is refused at `blocks`
+    (`limit_exceeded`), unless the survey was already past it and the edit does not grow it.
 
 
     Blocks are addressed by id, never by position, so a concurrent edit cannot silently redirect an
     operation onto a different block. An `update` replaces the target block entirely, the same
     whole-subtree rule `PATCH /api/v3/surveys/{surveyId}` uses, and the replacement must carry every
     language the survey has configured.
+
+
+    An inserted block is new, so every id it leaves out is generated: the block's and its elements',
+    options', rules' and conditions'. An `update` gets generated ids only for its logic rules,
+    conditions, actions and validation rules; its elements, options, matrix rows and columns must
+    keep their ids, because collected answers are keyed by them.
 
 
     Pass `expectedUpdatedAt` (the `updatedAt` from your last read) to make the write conditional; see
