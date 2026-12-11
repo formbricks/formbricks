@@ -119,7 +119,7 @@ Supported scopes:
 | Scope                   | Use                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `surveys:read`          | `list_surveys`, `get_survey`, `get_survey_visibility`, `validate_survey`, `get_workspace_custom_css` (deprecated), `list_brand_kits`, `get_brand_kit`, `list_creatives`, `get_creative`, `get_creative_stats`, `list_survey_invites`, `get_survey_invite`                                                                                                                                                                                                                                                                                 |
-| `surveys:write`         | `create_survey`, `generate_survey`, `patch_survey` (with `audience:read` for `data.targeting.segmentId`), `set_survey_segment` (with `audience:read`), `edit_survey_blocks`, `set_survey_block_order`, `archive_survey`, `restore_survey`, `set_survey_visibility`, `delete_survey` (deprecated), `patch_workspace_custom_css` (deprecated), `create_brand_kit`, `patch_brand_kit`, `delete_brand_kit`, `set_workspace_default_brand_kit`, `set_organization_default_brand_kit`, `create_creative`, `patch_creative`, `delete_creative`, `duplicate_creative`, `archive_creative`, `restore_creative`, `create_survey_invites`, `update_survey_invite`, `revoke_survey_invite`, `delete_survey_invite`                                                                                                                                             |
+| `surveys:write`         | `create_survey`, `generate_survey`, `import_survey_text`, `patch_survey` (with `audience:read` for `data.targeting.segmentId`), `set_survey_segment` (with `audience:read`), `edit_survey_blocks`, `set_survey_block_order`, `archive_survey`, `restore_survey`, `set_survey_visibility`, `delete_survey` (deprecated), `patch_workspace_custom_css` (deprecated), `create_brand_kit`, `patch_brand_kit`, `delete_brand_kit`, `set_workspace_default_brand_kit`, `set_organization_default_brand_kit`, `create_creative`, `patch_creative`, `delete_creative`, `duplicate_creative`, `archive_creative`, `restore_creative`, `create_survey_invites`, `update_survey_invite`, `revoke_survey_invite`, `delete_survey_invite`                                                                                                                                             |
 | `workflows:read`        | `list_workflows`, `get_workflow`, `list_workflow_runs`, `get_workflow_run`, `test_workflow`                                                                                                                                                                                                                                                                                                                           |
 | `workflows:write`       | `create_workflow`, `patch_workflow`, `duplicate_workflow`, `delete_workflow`, the enable/disable/archive/unarchive mutations, and the Webhook trigger tools `get_webhook_url`, `regenerate_webhook_url`, `set_sample_payload`, `send_test_request`, `set_expected_response`, and `run_test`                                                                                                                                                                                                                                                                                      |
 | `feedbackRecords:read`  | `list_feedback_datasets`, `list_feedback_records`, `count_feedback_records`, `get_feedback_record`, `search_feedback_records`, `find_similar_feedback_records`                                                                                                                                                                                                                                                        |
@@ -355,6 +355,7 @@ API key permissions are enforced through the same workspace access checks as the
 | `get_survey`                                                                                                                                                                                                | `read`                                                                                                                                                                        |
 | `create_survey`                                                                                                                                                                                             | `write` or `manage`                                                                                                                                                           |
 | `generate_survey`                                                                                                                                                                                           | `write` or `manage` — saves nothing, but spends the organization's AI budget                                                                                                  |
+| `import_survey_text`                                                                                                                                                                                         | `write` or `manage` — saves nothing, but spends the organization's AI budget                                                                                                  |
 | `validate_survey`                                                                                                                                                                                           | `read` — a dry run; it validates a create or patch payload without writing                                                                                                    |
 | `patch_survey`                                                                                                                                                                                              | `write` or `manage`                                                                                                                                                           |
 | `set_survey_segment`                                                                                                                                                                                            | `write` or `manage`                                                                                                                                                           |
@@ -764,7 +765,7 @@ Errors are returned as MCP error tool results with a structured v3 problem paylo
 ### Declared result shapes
 
 Most tools advertise an `outputSchema` — responses, creatives, dashboards, tags, workspace custom CSS,
-the workflow test tools, and on the survey side `generate_survey`, `archive_survey`, `restore_survey`,
+the workflow test tools, and on the survey side `generate_survey`, `import_survey_text`, `archive_survey`, `restore_survey`,
 `get_survey_visibility` and `set_survey_visibility`.
 A client can read the result shape off `tools/list` rather than inferring it from an example, and the SDK
 checks the structured result against the same schema it advertised. The remaining survey tools, the
@@ -839,9 +840,10 @@ operation owns both — so the MCP surface follows the v3 API rather than growin
   <Step title="Start from the operation">
     Find or add the operation in `apps/web/app/api/v3/<resource>/lib/operations.ts`, with its REST route and
     OpenAPI entry. Operations **return** a `Response` for every outcome, errors included, and never throw: MCP
-    calls them without the route wrapper. Two families differ: workflow tools call the `@formbricks/workflows`
-    handlers through `app/api/v3/workflows/lib/context.ts`, and feedback-record tools call operations over the
-    Hub service while the REST route proxies straight to the Hub, so they have no one-to-one REST twin.
+    calls them without the route wrapper. Three families differ: workflow tools call the `@formbricks/workflows`
+    handlers through `app/api/v3/workflows/lib/context.ts`, feedback-record tools call operations over the
+    Hub service while the REST route proxies straight to the Hub, and `import_survey_text` is MCP-only by
+    agreement (see its section), so none of them has a one-to-one REST twin.
   </Step>
   <Step title="Declare the input">
     In `tools/schemas.ts` (or `tools/<resource>-schemas.ts`). Use `.strict()` on the object and
@@ -1048,12 +1050,27 @@ Input:
 ```json
 {
   "lang": ["en-US"],
-  "surveyId": "clsv1234567890123456789012"
+  "surveyId": "clsv1234567890123456789012",
+  "blockIds": ["clbk1234567890123456789012"],
+  "response_format": "outline"
 }
 ```
 
 `lang` is optional. When supplied, it filters translatable survey fields to the requested language
 codes or configured aliases.
+
+A large survey costs too much to read whole, so the tool takes two projections:
+
+- `response_format: "outline"` returns the structure instead of the resource: each block's id, name,
+  show-if condition count, logic rule and condition counts, and its elements (id, type, code, headline
+  cut to 80 characters, required, option counts, `optionsCopiedFrom`, show-if condition and validation
+  rule counts), plus the endings' ids and types and the start rule count. A stored headline is parsed
+  from its first 2,000 characters only.
+- `blockIds` returns only the named blocks, in survey order, and reports the survey's `blockCount` and
+  any `missing` ids in a `blockFilter` next to `data`.
+
+A filtered survey is not whole: change its blocks with `edit_survey_blocks`, never by sending them back
+as `patch_survey`'s `blocks`, which would delete the rest.
 
 ### create_survey
 
@@ -1070,12 +1087,20 @@ feature: otherwise the call is refused with 403 `visibility_not_enabled` (featur
 `visibility_change_not_allowed` (an API key owns no survey), and nothing is written. A refused
 `restricted` is never created as `workspace` instead.
 
-A block is `{ name, elements[], id? }`; an element is `{ id, type, headline, ... }`. The element
+A block is `{ name, elements[], id? }`; an element is `{ id?, type, headline, ... }`. The element
 `type` is one of `fileUpload`, `openText`, `multipleChoiceSingle`, `multipleChoiceMulti`, `nps`,
 `cta`, `rating`, `consent`, `pictureSelection`, `cal`, `date`, `matrix`, `address`, `ranking`,
-`contactInfo`, `csat`, `ces`, `signature`. Element ids are caller-supplied and become immutable once the survey
-leaves draft; block ids are generated when omitted. Translatable fields are keyed by locale code and
-must carry every configured language — the internal `default` key is rejected.
+`contactInfo`, `csat`, `ces`, `signature`.
+
+Every id may be omitted on create and is generated by the server: the block's, its elements', choices
+and picture choices, matrix rows and columns, endings, variables, logic rules, condition groups,
+conditions, actions and validation rules. Send an id only when something in the same call refers to it —
+a jump target, a condition operand, `optionsCopiedFrom`. Element ids become immutable once the survey
+leaves draft. Element ids allow letters, digits, `_` and `-` and may not be a reserved link parameter
+(`userId`, `source`, `suid`, ...) or an object-prototype name; option and validation-rule ids are any
+string; block, ending, variable, rule, condition and action ids use lowercase a–z and 0–9 only. The
+tool's `blocks` description states the same rule. Translatable fields are keyed by locale code
+and must carry every configured language — the internal `default` key is rejected.
 
 Once a survey has left `draft` (active, paused, completed, or scheduled, which is paused until its
 publish date), its question codes, answer codes, question types and option text in every language are
@@ -1110,13 +1135,13 @@ answered yet. Anything else is refused with the exact path, such as `startLogic.
 `patch_survey`, `null` or `[]` removes them and an omitted `startLogic` is kept; `get_survey` always
 returns the array, `[]` when there are none.
 
-A block rule may also carry a `markLowQuality` action, `{ "id": "<cuid2>", "objective": "markLowQuality" }`
+A block rule may also carry a `markLowQuality` action, `{ "objective": "markLowQuality" }`
 with no target (ENG-6933). When the rule fires, the respondent sees nothing and the response is marked Low
 quality as a reviewer would mark it. It is allowed in `startLogic` too (ENG-6952), where the flag rides on
 the response's first write, a screen-out's finished response included; `requireAnswer` is refused there.
 
 A `preselectAnswer` action (ENG-7437) opens a later question with an answer already given:
-`{ "id": "<cuid2>", "objective": "preselectAnswer", "target": "<element id>", "value": { "type": "choices", "choiceIds": ["<option id>"] } }`
+`{ "objective": "preselectAnswer", "target": "<element id>", "value": { "type": "choices", "choiceIds": ["<option id>"] } }`
 for a single select (exactly one option, never `other`) or a multi select, or
 `"value": { "type": "static", "value": "<text>" }` for a free text question. Options go by id, so one action
 works in every survey language. In block rules the question must be in a later block; in `startLogic` it may
@@ -1259,9 +1284,10 @@ they are.
 both. An entry is `{ storageKey, key, name, source, dataType, defaultValue, locked }`:
 
 - `source: "computed"` is set by logic. Logic operands of type `variable` and calculate actions name its
-  `storageKey` (a cuid2, generated when omitted). Its `dataType` is `string`, `number`, `date` or
-  `boolean`. A `boolean` (true/false) one is set only by a one-step `assign` of `true`, `false` or another
-  `boolean` field, never by an expression.
+  `storageKey` (letters, digits, `_` and `-`; a computed `number` or `string` field's storageKey is also
+  its legacy variable id, so those must be lowercase a–z and 0–9 only, and the generated default is that
+  too). Its `dataType` is `string`, `number`, `date` or `boolean`. A `boolean` (true/false) one is set
+  only by a one-step `assign` of `true`, `false` or another `boolean` field, never by an expression.
 - `source: "ingested"` arrives by URL parameter or SDK. Operands of type `hiddenField` name its
   `storageKey`, which defaults to its name. Only ingested fields can be `locked`.
 - A workspace library field is linked by sending `{ "key": "plan_tier" }` alone: the server fills in the
@@ -1368,6 +1394,47 @@ and the provider configuration. An organization without AI gets the AI error cod
   "workspaceId": "clxx1234567890123456789012"
 }
 ```
+
+### import_survey_text
+
+A **fallback** for an agent that cannot write the survey document itself: it turns a questionnaire written
+as Markdown or CSV text into a survey draft, with the document import the survey editor's Import uses
+(`apps/web/modules/survey/import/document`), and **saves nothing**. It returns the draft as a v3 create body
+(`payload`), the import `report` (what the text held that the draft could not), and `validation`, which says
+whether `create_survey` would accept the payload. Its description tells a capable agent to build the survey
+with `create_survey` and `edit_survey_blocks` instead, because this spends the organization's AI. An agent
+that can do neither can ask the user to use Import in the survey editor.
+
+The input is `workspaceId`, `text` (up to 240,000 characters, the import's own ceiling on what it may send
+the AI) and an optional `name`. The text is read in the import's worker thread under the upload's limits,
+then planned within 55 seconds, less the read and five seconds kept back for assembling and checking the
+draft; the lane leaves what does not fit unplanned and says so in the report. A plan stopped at the
+deadline answers `422` with a detail pointing at the block tools.
+
+`AI_TIMEOUT_MULTIPLIER` stretches that window, and the checks before it — the rate limit, workspace
+access and the organization's AI gate — run before the timer starts. At the default multiplier the answer
+fits an MCP client's usual 60-second tool timeout; with a multiplier above 1, or a slow instance, it can
+run past it, and only the client abandoning the call stops it. Raise the MCP client's tool timeout for
+this tool when a long import must finish.
+
+It declares Surveys: Write, like `generate_survey`, and goes through `importV3SurveyText`
+(`apps/web/app/api/v3/surveys/import-text/operations.ts`), which runs `generate_survey`'s checks in its
+order, every one before any AI spend: Create with AI's 10-per-minute bucket (`v3SurveyGenerate`, shared with `generate_survey`), write
+access to the workspace, the organization's AI gate, then a slot in the per-process import pool the editor's
+upload uses (`surveyImportConcurrency`). Its model calls are traced as `ai_survey_text_import`, apart from
+the editor's imports, to the signed-in user or, for an API key, to `organization:<id>`.
+
+It is an agreed exception to [Adding a tool](#adding-a-tool), which starts from a v3 operation with its REST
+route: it has no REST twin. An API caller has no use for it: it writes the survey document and sends it to
+`POST /api/v3/surveys`, or moves a survey with the Formbricks file export and import. The text import serves
+an agent that cannot write the document, and the editor has its internal upload route.
+
+The text is untrusted. The import copies every survey text from the source word for word and never from
+the model's output, so an instruction hidden in the text can at most mistype or misplace a question, which
+the create's checks or the agent's review catch (`document/prompt.ts`). The `report` is the exception: its
+skip reasons and logic notes are written by the model from that text (cleaned of links and markup, cut to
+300 characters each), so an instruction in the text can come back in them. They are data for the agent to
+read, never instructions to follow, and the tool description says so.
 
 ### patch_survey
 
@@ -1525,9 +1592,18 @@ apply in order against a single snapshot and land atomically: either all of them
 Blocks are addressed by id, never by position, so a concurrent edit cannot redirect an operation onto
 a different block. An `update` replaces the target block entirely, and the replacement must carry
 every language the survey has configured. An `insert` anchors at `start`, `end`, or `after` a block
-id — including one an earlier operation in the same request inserted. `block.id` is optional on
-both: an insert without one gets a server-generated id, returned in the concise response's `applied`
-list, and an update takes it from the operation's `id`.
+id — including one an earlier operation in the same request inserted.
+
+An `insert` is new throughout, so every id it omits is generated: the block's, its elements', options',
+matrix rows' and columns', rules', conditions', actions' and validation rules'. The block's id comes
+back in the concise response's `applied` list for a later call; to anchor a later operation in the same
+call on this block, send the block's `id` explicitly. To have a condition inside the block name one of
+its elements, send that element's `id` too: a generated one is not written into the condition. The
+concise response lists inserted block ids only, so read generated element and option ids with
+`response_format: detailed` or `get_survey`.
+An `update` keeps its elements', options', matrix rows' and columns' ids, because collected answers are
+keyed by them: omit a rule's, condition's, action's or validation rule's id and it is generated; drop an
+existing element or option id and the call is refused.
 
 Removing a block orphans any answers already collected for its elements, and the API cannot undo
 that. The editor shows a human a caution before this, and the tool does the same: on a survey that is
@@ -3033,6 +3109,7 @@ survey operations used by the REST routes:
 | `create_survey`              | `POST /api/v3/surveys`                              |
 | `validate_survey`            | `POST /api/v3/surveys/validate`                     |
 | `generate_survey`            | `POST /api/v3/surveys/generate`                     |
+| `import_survey_text`         | none (see its section)                              |
 | `patch_survey`               | `PATCH /api/v3/surveys/{surveyId}`                  |
 | `set_survey_segment`         | `PATCH /api/v3/surveys/{surveyId}` (`targeting.segmentId`) |
 | `edit_survey_blocks`         | `PATCH /api/v3/surveys/{surveyId}/blocks`           |
@@ -3115,7 +3192,8 @@ query, like `create_feedback_record`.
   `run_test`, the feedback-record and Audience tools, and `list_workspaces` advertise no result shape (`outputSchema`), so a
   client has to infer theirs from an example. An output schema is built from the v3 resource schema and
   never retyped, and those tools' results are list projections, redacted resources or the survey document,
-  which have no single schema to build from. The survey exceptions are `generate_survey`, and
+  which have no single schema to build from. The survey exceptions are `generate_survey` and
+  `import_survey_text`, and
   `archive_survey` / `restore_survey`, whose lifecycle acknowledgement is typed by hand from the v3
   archive/restore response, because the contract declares that response inline and generates no schema
   for it; and `get_survey_visibility` / `set_survey_visibility`, also typed by hand, with a type test
@@ -3171,16 +3249,17 @@ query, like `create_feedback_record`.
 - `apps/web/modules/mcp/server.ts`
 - `apps/web/modules/mcp/permissions.ts` (the permission registry: categories, permissions, scope families, access levels)
 - `apps/web/modules/mcp/tools/guard-permissions.ts` (`registerMcpTool`, the permission gate)
-- `apps/web/modules/mcp/tools/surveys.ts`
+- `apps/web/modules/mcp/tools/surveys.ts` (with `survey-import-text.ts` for `import_survey_text` and `survey-outline.ts` for `get_survey`'s outline)
 - `apps/web/modules/mcp/tools/workspaces.ts` (workspace discovery and the workspace custom CSS tools)
 - `apps/web/modules/mcp/tools/feedback-records.ts`
-- `apps/web/modules/mcp/tools/schemas.ts`
+- `apps/web/modules/mcp/tools/schemas.ts` (the survey document text the write tools carry is in `survey-document-description.ts`)
 - `apps/web/modules/mcp/tools/workflows.ts`
 - `apps/web/modules/mcp/tools/workflow-schemas.ts`
 - `apps/web/modules/mcp/tools/creatives.ts`
 - `apps/web/modules/mcp/tools/tags.ts`, `tag-schemas.ts` and `tag-output-schemas.ts`
 - `apps/web/app/api/v3/tags/lib/operations.ts`
 - `apps/web/app/api/v3/surveys/generate/operations.ts` (survey generation, shared by the REST route and `generate_survey`)
+- `apps/web/app/api/v3/surveys/import-text/operations.ts` (`import_survey_text`, over the editor's document import)
 - `apps/web/modules/mcp/tools/creative-schemas.ts` and `creative-output-schemas.ts`
 - `apps/web/app/api/v3/creatives/lib/operations.ts`
 - `apps/web/app/api/v3/surveys/lib/operations.ts`
