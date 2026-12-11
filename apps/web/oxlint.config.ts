@@ -28,6 +28,15 @@ const PROCESS_ENV_MESSAGE =
 // is part of the schema, and server code should read it via `@/lib/constants`.
 const FRAMEWORK_INJECTED_ENV_VARS = "^(NEXT_RUNTIME|NEXT_PHASE)$";
 
+// Imports served code may not make; see the override that applies them.
+const SERVED_CODE_RESTRICTED_IMPORTS = [
+  nextCacheRestriction,
+  {
+    name: "@formbricks/api-v3-schemas/testing",
+    message: "Test-only entry point; import the generated schemas from @formbricks/api-v3-schemas.",
+  },
+];
+
 const PROCESS_ENV_ACCESS = '[object.object.name="process"][object.property.name="env"]';
 
 const noDirectProcessEnv = [
@@ -202,8 +211,8 @@ export default defineConfig(
           {
             /*
              * The type-aware half of typescript-eslint's recommendedTypeChecked runs here at "error"
-             * (the `next` tier). The rules below still have a backlog, counted when they were turned on
-             * (ENG-7329); each is promoted when its count reaches zero.
+             * (the `next` tier). The rules below that are "off" still have a backlog, counted when they
+             * were turned on (ENG-7329); each is promoted when its count reaches zero.
              */
             files: ["**/*.{ts,tsx,mts,cts}"],
             rules: {
@@ -211,7 +220,8 @@ export default defineConfig(
               "typescript/no-unsafe-assignment": "off",
               // 1,446, nearly all in tests.
               "typescript/no-unsafe-member-access": "off",
-              // 394.
+              // 394 when counted, nearly all in tests; source files enforce it in the override below
+              // (ENG-7873), tests are ENG-7874 and ENG-7875.
               "typescript/no-unsafe-return": "off",
               // 373.
               "typescript/no-unsafe-call": "off",
@@ -220,14 +230,33 @@ export default defineConfig(
               // 1,143, 1,071 of them async mocks in tests. Dropping `async` changes what a function
               // returns, so each needs a look rather than an autofix.
               "typescript/require-await": "off",
-              // 157: comparisons of a string-valued enum (element types, Prisma error codes) with its
-              // string literal, a pattern the codebase uses on purpose.
-              "typescript/no-unsafe-enum-comparison": "off",
-              // 243, 227 of them async JSX event handlers (`onClick={async () => …}`), React's convention.
-              // The other 16 pass an async callback to setImmediate/setInterval or a `() => void` prop;
-              // each needs its rejection handled before this is turned on.
-              "typescript/no-misused-promises": "off",
+              // Async JSX event handlers (`onClick={async () => …}`) are React's convention, so they stay
+              // allowed. Any other promise passed where a void callback is expected handles its own
+              // rejection (ENG-7412).
+              "typescript/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
+              // The Sonar-parity type-aware rules (`sonarParityTyped()` in the `next` tier) with a
+              // backlog, counted outside tests on 2026-12-09 (ENG-7882).
+              // 361, S6606 (ENG-7415, parked).
+              "typescript/prefer-nullish-coalescing": "off",
+              // 71, S1874 (ENG-7883).
+              "typescript/no-deprecated": "off",
             },
+          },
+          {
+            // Returning an `any` from a typed signature hides a wrong shape from every caller (ENG-7873).
+            // Tests still have a backlog (ENG-7874, ENG-7875). `integration/` is test support outside
+            // tsconfig.json, so its imports resolve to `any` here.
+            files: ["**/*.{ts,tsx,mts,cts}"],
+            excludeFiles: [...TEST_FILES, "**/playwright/**", "integration/**"],
+            rules: { "typescript/no-unsafe-return": "error" },
+          },
+          {
+            // A shadowed name makes a closure read a different variable than it appears to (ENG-7868).
+            // Tests still have a backlog (ENG-7869), so they fall back to the shared "off" in
+            // packages/config-oxlint/base.mjs. The Playwright specs are in ignorePatterns above anyway.
+            files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
+            excludeFiles: [...TEST_FILES, "**/playwright/**"],
+            rules: { "eslint/no-shadow": "error" },
           },
           {
             // `expect(mock.fn).toHaveBeenCalled()` passes a method unbound by design. typescript-eslint
@@ -265,16 +294,30 @@ export default defineConfig(
             // code takes the generated schemas from the package root.
             files: ["**/*.{ts,tsx,mts,mjs,js}"],
             excludeFiles: ["**/*.test.{ts,tsx}", "**/__mocks__/**", "integration/**", "scripts/**"],
+            rules: { "no-restricted-imports": ["error", { paths: SERVED_CODE_RESTRICTED_IMPORTS }] },
+          },
+          {
+            // The contact directory save is internal to the directory service (ENG-7746): everything
+            // else changes a directory through its wrappers. The same rule as above, since a later
+            // override replaces an earlier one's options, plus the module.
+            files: ["**/*.{ts,tsx,mts,mjs,js}"],
+            excludeFiles: [
+              "**/*.test.{ts,tsx}",
+              "**/__mocks__/**",
+              "integration/**",
+              "scripts/**",
+              "modules/ee/contacts/directories/lib/**",
+            ],
             rules: {
               "no-restricted-imports": [
                 "error",
                 {
-                  paths: [
-                    nextCacheRestriction,
+                  paths: SERVED_CODE_RESTRICTED_IMPORTS,
+                  patterns: [
                     {
-                      name: "@formbricks/api-v3-schemas/testing",
+                      group: ["**/directory-save"],
                       message:
-                        "Test-only entry point; import the generated schemas from @formbricks/api-v3-schemas.",
+                        "Internal to the contact directory service: use updateContactDirectory, linkWorkspaceToContactDirectory or unlinkWorkspaceFromContactDirectory.",
                     },
                   ],
                 },

@@ -468,11 +468,11 @@ export function TargetingCard({
               headerText={t("common.are_you_sure")}
               mainText={t("workspace.segments.this_action_resets_all_filters_in_this_survey")}
               onConfirm={async () => {
-                const segment = await handleResetAllFilters();
-                if (segment) {
+                const resetSegment = await handleResetAllFilters();
+                if (resetSegment) {
                   toast.success(t("workspace.segments.filters_reset_successfully"));
 
-                  setSegment(segment);
+                  setSegment(resetSegment);
                   setResetAllFiltersModalOpen(false);
 
                   router.refresh();

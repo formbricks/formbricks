@@ -71,6 +71,8 @@ declare global {
     export type ResponseTtc = TResponseTtc;
     export type ResponseMeta = TResponseMeta;
     export type ResponseContactAttributes = TResponseContactAttributes;
+    /** A survey invite's Embedded Data, keyed by field name (ADR 0095). */
+    export type SurveyInviteEmbeddedData = Record<string, string | number | boolean>;
     export type SurveyWelcomeCard = TSurveyWelcomeCard;
     // eslint-disable-next-line typescript/no-deprecated -- the legacy `questions` JSON column still exists for the v1 API
     export type SurveyQuestions = TSurveyQuestions;

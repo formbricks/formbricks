@@ -32,8 +32,10 @@ export const ActionActivityTab = ({ actionClass }: ActivityTabProps) => {
         const surveys = await getActionClassSurveys(actionClass.id);
         setActiveSurveys(surveys.activeSurveys);
         setInactiveSurveys(surveys.inactiveSurveys);
-      } catch (error) {
-        setError(new Error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again"))));
+      } catch (fetchError) {
+        setError(
+          new Error(getV3ApiErrorMessage(fetchError, t("common.something_went_wrong_please_try_again")))
+        );
       }
       setLoading(false);
     };

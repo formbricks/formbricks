@@ -1,0 +1,32 @@
+description: >-
+  The contact the invite's response is tied to, named by exactly one of its ID, email or user ID. Email
+  and user ID are looked up in the workspace's contact directory. Needs the contacts licence: a call in
+  which any row names a contact answers **403** without it.
+oneOf:
+  - type: object
+    title: By ID
+    required:
+      - id
+    additionalProperties: false
+    properties:
+      id:
+        type: string
+        format: cuid2
+  - type: object
+    title: By email
+    required:
+      - email
+    additionalProperties: false
+    properties:
+      email:
+        type: string
+        minLength: 1
+  - type: object
+    title: By user ID
+    required:
+      - userId
+    additionalProperties: false
+    properties:
+      userId:
+        type: string
+        minLength: 1

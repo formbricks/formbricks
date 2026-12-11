@@ -45,6 +45,8 @@ import type {
   WorkflowWhereInput,
   WorkflowsDb,
 } from "./ports";
+import { type WorkflowBrandKitStore, settleSendEmailBrandKits } from "./send-email-brand-kits";
+import { insertWorkflowSchedule, withScheduleTriggerPayloads } from "./workflow-schedules";
 
 /** Identifies one workflow within its workspace, for composite-key (`id`, `workspaceId`) scoping. */
 export interface WorkflowScopedParams {
@@ -57,6 +59,12 @@ export interface WorkflowUpdateInput {
   name?: string;
   description?: string | null;
   definition?: TWorkflowDefinition;
+  /**
+   * The definition `definition` replaces, as the caller read it. A Send email step that keeps its stored
+   * brand kit is not refused when that kit has since become unavailable: it moves to the Workspace default
+   * kit, so an open editor can always save (ADR 0097).
+   */
+  storedDefinition?: TWorkflowDefinition;
   /** Issue a Webhook Secret URL token with this write: the first save of a Webhook trigger. */
   issueWebhookToken?: boolean;
   /**
@@ -78,6 +86,8 @@ const LAST_RUN_INCLUDE: LastRunInclude = {
   // The Runs column counts real runs only, like the runs list's default and billing: Test runs are excluded.
   _count: { select: { runs: { where: { isDryRun: false } } } },
   secrets: { select: { id: true, boundOrigin: true } },
+  // "Next run" (ADR 0083): only an enabled Schedule workflow has a row.
+  schedule: { select: { nextRunAt: true } },
 };
 
 /** Every field a workflow update may set; mirrors the injected delegate's `update` data shape. */
@@ -222,10 +232,26 @@ export interface WorkflowsService {
     options: { name?: string; createdBy: string | null }
   ) => Promise<WorkflowRowWithLastRun>;
   deleteWorkflow: (params: WorkflowScopedParams) => Promise<void>;
-  setStatus: (params: WorkflowScopedParams, status: TWorkflowStatus) => Promise<WorkflowRowWithLastRun>;
+  /**
+   * Archive, unarchive and the like. Enabling goes through `enableWorkflow` only: it writes the version and
+   * the schedule's row, which a bare status write would skip.
+   */
+  setStatus: (
+    params: WorkflowScopedParams,
+    status: Exclude<TWorkflowStatus, "enabled">
+  ) => Promise<WorkflowRowWithLastRun>;
   enableWorkflow: (
     params: WorkflowScopedParams,
-    options: { definition: TWorkflowExecutableDefinition; publishedBy: string | null }
+    options: {
+      definition: TWorkflowExecutableDefinition;
+      publishedBy: string | null;
+      /**
+       * The `updatedAt` of the draft `definition` was read from. Enabling publishes that read, so a draft
+       * rewritten since (an editor's save, or a kit delete moving its Send email steps) is refused as stale
+       * rather than published as it was.
+       */
+      expectedUpdatedAt: Date;
+    }
   ) => Promise<WorkflowRowWithLastRun>;
   disableWorkflow: (params: WorkflowScopedParams) => Promise<WorkflowRowWithLastRun>;
   listWorkflowRuns: (input: TListWorkflowRunsServiceInput) => Promise<WorkflowRunListPage>;
@@ -246,6 +272,20 @@ export interface WorkflowsService {
     run: { triggerPayload: TWorkflowTriggerRunPayload; definition: TWorkflowExecutableDefinition }
   ) => Promise<{ id: string }>;
 }
+
+/**
+ * Sets a status other than enabled, and deletes the schedule's row in the same transaction (ADR 0083):
+ * a disabled or archived workflow has no schedule. A run already waiting still runs.
+ */
+const setStatusWithoutSchedule = (
+  prisma: WorkflowsDb,
+  params: WorkflowScopedParams,
+  status: Exclude<TWorkflowStatus, "enabled">
+): Promise<WorkflowRowWithLastRun> =>
+  prisma.$transaction(async (tx) => {
+    await tx.workflowSchedule.deleteMany({ where: { workflowId: params.workflowId } });
+    return updateWorkflowRow(tx.workflow, params, { status });
+  });
 
 /** Token columns for a newly issued Webhook Secret URL token. */
 const issueWebhookTokenColumns = (
@@ -275,9 +315,12 @@ const lastCallKey = (workflowId: string) => ({
 export const createWorkflowsService = ({
   prisma,
   webhookTokens,
+  brandKits,
 }: {
   prisma: WorkflowsDb;
   webhookTokens: WebhookTokenIssuer;
+  /** Fills and locks each Send email step's brand kit on every write of a definition (ADR 0097). */
+  brandKits: WorkflowBrandKitStore;
 }): WorkflowsService => ({
   async listWorkflows(input) {
     const cursor = input.cursor ? decodeWorkflowListCursor(input.cursor, input.sortBy) : null;
@@ -310,19 +353,25 @@ export const createWorkflowsService = ({
   },
 
   async createWorkflow(input, { createdBy }) {
-    return prisma.workflow.create({
-      data: {
-        workspaceId: input.workspaceId,
-        name: input.name,
-        description: input.description ?? null,
-        status: "draft",
-        definition: input.definition,
-        createdBy,
-        // The token is created on the first save of a Webhook trigger (ENG-7177).
-        ...(hasWebhookTrigger(input.definition) ? issueWebhookTokenColumns(webhookTokens) : {}),
-      },
-      include: LAST_RUN_INCLUDE,
-    });
+    return prisma.$transaction(async (tx) =>
+      tx.workflow.create({
+        data: {
+          workspaceId: input.workspaceId,
+          name: input.name,
+          description: input.description ?? null,
+          status: "draft",
+          definition: await settleSendEmailBrandKits(tx, brandKits, {
+            workspaceId: input.workspaceId,
+            definition: input.definition,
+            onUnavailable: "refuse",
+          }),
+          createdBy,
+          // The token is created on the first save of a Webhook trigger (ENG-7177).
+          ...(hasWebhookTrigger(input.definition) ? issueWebhookTokenColumns(webhookTokens) : {}),
+        },
+        include: LAST_RUN_INCLUDE,
+      })
+    );
   },
 
   async getWorkflowById(workflowId) {
@@ -333,14 +382,14 @@ export const createWorkflowsService = ({
   },
 
   async updateWorkflow({ workflowId, workspaceId }, data) {
-    try {
-      return await updateWorkflowRow(
-        prisma.workflow,
+    const write = (workflow: WorkflowDelegate, definition: TWorkflowDefinition | undefined) =>
+      updateWorkflowRow(
+        workflow,
         { workflowId, workspaceId },
         {
           ...(data.name !== undefined ? { name: data.name } : {}),
           ...(data.description !== undefined ? { description: data.description } : {}),
-          ...(data.definition !== undefined ? { definition: data.definition } : {}),
+          ...(definition !== undefined ? { definition } : {}),
           ...(data.issueWebhookToken ? issueWebhookTokenColumns(webhookTokens) : {}),
           // Set explicitly so a guarded write with no fields still moves updatedAt on, and past the
           // precondition even within the same millisecond, so the same read cannot win twice.
@@ -349,6 +398,21 @@ export const createWorkflowsService = ({
             : {}),
         },
         data.expectedUpdatedAt
+      );
+    try {
+      const { definition } = data;
+      if (definition === undefined) return await write(prisma.workflow, undefined);
+      // A definition's kits are filled and locked in the write's own transaction (ADR 0097).
+      return await prisma.$transaction(async (tx) =>
+        write(
+          tx.workflow,
+          await settleSendEmailBrandKits(tx, brandKits, {
+            workspaceId,
+            definition,
+            stored: data.storedDefinition,
+            onUnavailable: "refuse",
+          })
+        )
       );
     } catch (error) {
       // Under a precondition the handler has already seen the row, so a miss means it moved on (or was
@@ -366,20 +430,28 @@ export const createWorkflowsService = ({
   },
 
   async duplicateWorkflow(source, { name, createdBy }) {
+    // A copy keeps its steps' kits; one no longer available in the workspace gets the Workspace default
+    // kit instead of failing the copy (ADR 0097).
     const createCopy = (copyName: string): Promise<WorkflowRowWithLastRun> =>
-      prisma.workflow.create({
-        data: {
-          workspaceId: source.workspaceId,
-          name: copyName,
-          description: source.description,
-          status: "draft",
-          definition: source.definition,
-          createdBy,
-          // A copy never shares the source's Secret URL: it gets a token of its own (ADR 0048).
-          ...(hasWebhookTrigger(source.definition) ? issueWebhookTokenColumns(webhookTokens) : {}),
-        },
-        include: LAST_RUN_INCLUDE,
-      });
+      prisma.$transaction(async (tx) =>
+        tx.workflow.create({
+          data: {
+            workspaceId: source.workspaceId,
+            name: copyName,
+            description: source.description,
+            status: "draft",
+            definition: await settleSendEmailBrandKits(tx, brandKits, {
+              workspaceId: source.workspaceId,
+              definition: source.definition,
+              onUnavailable: "replace",
+            }),
+            createdBy,
+            // A copy never shares the source's Secret URL: it gets a token of its own (ADR 0048).
+            ...(hasWebhookTrigger(source.definition) ? issueWebhookTokenColumns(webhookTokens) : {}),
+          },
+          include: LAST_RUN_INCLUDE,
+        })
+      );
 
     // A caller-supplied name is used verbatim (names are not unique; do not rename it).
     if (name !== undefined) {
@@ -408,11 +480,11 @@ export const createWorkflowsService = ({
     await prisma.workflow.delete({ where: { id_workspaceId: { id: workflowId, workspaceId } } });
   },
 
-  async setStatus({ workflowId, workspaceId }, status) {
-    return updateWorkflowRow(prisma.workflow, { workflowId, workspaceId }, { status });
+  async setStatus(params, status) {
+    return setStatusWithoutSchedule(prisma, params, status);
   },
 
-  async enableWorkflow({ workflowId, workspaceId }, { definition, publishedBy }) {
+  async enableWorkflow({ workflowId, workspaceId }, { definition, publishedBy, expectedUpdatedAt }) {
     // Enable atomically. The state guard lives INSIDE the transaction: a conditional updateMany flips
     // exactly one draft/disabled row to enabled. The row lock serializes concurrent enables, so a
     // request that lost the race reads `count: 0` and is rejected here — a workflow can never be
@@ -422,10 +494,26 @@ export const createWorkflowsService = ({
     try {
       return await prisma.$transaction(async (tx) => {
         const { count } = await tx.workflow.updateMany({
-          where: { id: workflowId, workspaceId, status: { in: ["draft", "disabled"] } },
+          where: {
+            id: workflowId,
+            workspaceId,
+            status: { in: ["draft", "disabled"] },
+            updatedAt: expectedUpdatedAt,
+          },
           data: { status: "enabled" },
         });
         if (count !== 1) {
+          // Still enableable but rewritten since the handler read it: stale, so the caller reloads.
+          const current = await tx.workflow.findUnique({
+            where: { id: workflowId },
+            include: LAST_RUN_INCLUDE,
+          });
+          if (
+            current?.workspaceId === workspaceId &&
+            (current.status === "draft" || current.status === "disabled")
+          ) {
+            throw staleWorkflowError(current.updatedAt);
+          }
           throw new WorkflowConflictError("The workflow is no longer in a state that can be enabled.");
         }
 
@@ -437,6 +525,7 @@ export const createWorkflowsService = ({
         await tx.workflowVersion.create({
           data: { workflowId, workspaceId, version: (latest?.version ?? 0) + 1, definition, publishedBy },
         });
+        await insertWorkflowSchedule(tx, { workflowId, workspaceId }, definition, new Date());
 
         const enabled = await tx.workflow.findUnique({
           where: { id: workflowId },
@@ -458,8 +547,8 @@ export const createWorkflowsService = ({
     }
   },
 
-  async disableWorkflow({ workflowId, workspaceId }) {
-    return updateWorkflowRow(prisma.workflow, { workflowId, workspaceId }, { status: "disabled" });
+  async disableWorkflow(params) {
+    return setStatusWithoutSchedule(prisma, params, "disabled");
   },
 
   async listWorkflowRuns(input) {
@@ -477,7 +566,7 @@ export const createWorkflowsService = ({
     });
 
     const hasMore = rows.length > input.limit;
-    const runs = hasMore ? rows.slice(0, input.limit) : rows;
+    const runs = await withScheduleTriggerPayloads(prisma, hasMore ? rows.slice(0, input.limit) : rows);
     const lastRow = runs.at(-1);
 
     return {

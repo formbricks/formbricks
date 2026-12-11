@@ -1,7 +1,6 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import type { TFunction } from "i18next";
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
@@ -134,7 +133,7 @@ export const SurveyDropDownMenu = ({
   // Anyone who sees the survey may export it, read-only members and drafts included: no gate below.
   const exportSurvey = useExportSurvey();
 
-  const getStatusLabel = (t: TFunction, status: TSurveyStatus): string => {
+  const getStatusLabel = (status: TSurveyStatus): string => {
     switch (status) {
       case "inProgress":
         return t("common.in_progress");
@@ -434,7 +433,7 @@ export const SurveyDropDownMenu = ({
                         }}>
                         <span className="flex items-center gap-2">
                           <SurveyStatusIndicator status={status} />
-                          {getStatusLabel(t, status)}
+                          {getStatusLabel(status)}
                         </span>
                       </DropdownMenuRadioItem>
                     ))}

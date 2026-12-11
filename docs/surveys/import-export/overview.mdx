@@ -50,10 +50,10 @@ A Formbricks file is the survey's content, in a form any Formbricks workspace, o
 
 - questions, blocks, endings and the welcome card;
 - languages and every translation;
-- hidden fields, variables and calculated fields, logic (the rules before the first question too), show-ifs and Hidden options, and recall;
+- passed-in fields, variables and calculated fields, logic (the rules before the first question too), show-ifs and Hidden options, and recall;
 - for app surveys, triggers, display settings and targeting filters;
 - the IDs of the survey and of its blocks, questions, options and endings, so an import can find the survey again and its logic still points where it did;
-- the things the survey uses from its workspace: the actions its triggers use, the contact attributes its targeting names, shared hidden fields and variables, and the names of its languages. An import finds each of them in the target workspace, or creates it. A shared field the target's library doesn't have, with the same type, becomes a field of the survey's own.
+- the things the survey uses from its workspace: the actions its triggers use, the contact attributes its targeting names, shared passed-in fields and variables, and the names of its languages. An import finds each of them in the target workspace, or creates it. A shared field the target's library doesn't have, with the same type, becomes a field of the survey's own.
 
 Left out on purpose: **styling (custom CSS included), the link's share preview (its title, description and image), survey settings, follow-ups and quotas**. Responses and contacts never leave with the file.
 
@@ -113,7 +113,7 @@ The survey and everything it needs are created together, or not at all. If any p
 
 - **Actions** that triggers use are matched in the workspace: code actions by their key, no-code actions by their configuration. A missing one is created, with "(imported)" added if another action already has its name.
 - **Contact attributes** that targeting filters name are matched by key and created when missing.
-- **Shared hidden fields and variables** link to the workspace's library when it has one with the same key, source and data type. Otherwise the field stays local to the survey.
+- **Shared passed-in fields and variables** link to the workspace's library when it has one with the same key, source and data type. Otherwise the field stays local to the survey.
 - **Languages** are matched by code. A language the workspace doesn't have is added under the name it had where the file came from.
 
 The report lists each action and attribute the import creates.
@@ -146,7 +146,7 @@ On a Match, the review says **This file was exported from "Survey name"** and of
 
 ### What Update replaces and keeps
 
-Update replaces the survey's questions, blocks, endings, welcome card, languages, hidden fields, variables and calculated fields, logic (rules before the first question included), show-ifs and targeting with the file's. A file without a `startLogic` key, such as one exported before the flow editor, keeps the survey's rules before the first question; add `"startLogic": []` to remove them.
+Update replaces the survey's questions, blocks, endings, welcome card, languages, passed-in fields, variables and calculated fields, logic (rules before the first question included), show-ifs and targeting with the file's. A file without a `startLogic` key, such as one exported before the flow editor, keeps the survey's rules before the first question; add `"startLogic": []` to remove them.
 
 It keeps the survey's ID, name, status, responses, settings and styling. Links, embeds and QR codes keep working.
 
@@ -200,7 +200,7 @@ The report counts the texts the sheet changes and lists every row it added or le
 
 **Create a new survey** saves a copy of this survey with the sheet's changes, as a new draft.
 
-An Excel export from Formbricks 6.2 can't update its survey: it doesn't say which column holds which language. It imports as any spreadsheet does, as a new survey through Formbricks AI; without AI, the dialog says to export the survey again. Export the survey again to edit it in place.
+An Excel export from Formbricks 6.2 imports the same way, without AI. Its language columns are found by the language code in their headers, such as `(de)`, so keep the codes when you rename a column, and keep the default language's header ending as exported (such as "— default"). In a survey without languages, keep the **Text** column's header and place. Its Question ID and Type columns must stay where they were exported. Don't add a column whose header ends in a language's code, such as "Comments (de)": when two columns look alike for one language, neither is read, and the report names both. A question type in a row you add is read in the language the export was made in, which its headers tell, and in English.
 
 ## Import a document
 

@@ -27,6 +27,13 @@ export const getWorkflowApiErrorMessage = (error: unknown, fallbackMessage: stri
 const isRefusal = (error: unknown): error is V3ApiError => error instanceof V3ApiError && error.status < 500;
 
 /**
+ * The save was refused because the workflow changed since the editor read it (409, ENG-3080): another
+ * editor saved it, or a brand kit delete moved its Send email steps (ENG-7917). Only a reload helps.
+ */
+export const isWorkflowChangedElsewhere = (error: unknown): boolean =>
+  error instanceof V3ApiError && error.status === 409;
+
+/**
  * Whether a failed save is worth retrying by itself once the connection is back. Only a deliberate
  * refusal is not: re-sending an identical draft the API already rejected would just fail again.
  */
@@ -40,6 +47,16 @@ export const classifyWorkflowSaveError = (error: unknown): "unreachable" | "reje
  */
 const TRIGGER_SURVEY_FIELD = "definition.trigger.config.surveyId";
 const NOT_WORKSPACE_VISIBLE_REASON = "not visible to the whole workspace";
+
+/**
+ * Enable refused the workflow because its workspace already has the most enabled Schedule workflows
+ * (ADR 0083): a `limit_exceeded` entry on the trigger. The editor says it in the user's language.
+ */
+export const isScheduleLimitRefusal = (error: unknown): boolean =>
+  isRefusal(error) &&
+  (error.invalid_params ?? []).some(
+    (param) => param.name === "definition.trigger" && param.code === "limit_exceeded"
+  );
 
 export const isTriggerSurveyRestrictedRefusal = (error: unknown): boolean =>
   isRefusal(error) &&

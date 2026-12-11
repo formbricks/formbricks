@@ -779,7 +779,7 @@ export const resolveStorageUrlsInObject = <T>(obj: T): T => {
   if (obj instanceof Date) return obj;
 
   if (Array.isArray(obj)) {
-    return obj.map((item) => resolveStorageUrlsInObject(item)) as T;
+    return obj.map((item: unknown) => resolveStorageUrlsInObject(item)) as T;
   }
 
   const result: Record<string, unknown> = {};

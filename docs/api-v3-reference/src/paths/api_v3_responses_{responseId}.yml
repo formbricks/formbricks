@@ -3,7 +3,7 @@ get:
   summary: Get a response
   description: >
     Returns one response in the detailed view — everything the list view carries, plus `contact`,
-    `displayId`, `singleUseId`, and the stored answer map `data`.
+    `displayId`, `singleUseId`, `inviteId`, and the stored answer map `data`.
 
 
     The workspace is resolved from the response itself, so the caller cannot choose which scope it is
@@ -185,6 +185,7 @@ get:
                     userId: u_123
                   displayId: cldp1234567890123456789012
                   singleUseId: null
+                  inviteId: clin1234567890123456789012
                   data:
                     satisfaction: 4
                     signup_date: 2026-05-14
@@ -235,6 +236,7 @@ get:
                   contact: null
                   displayId: null
                   singleUseId: null
+                  inviteId: null
                   data:
                     cta_intro: clicked
     "400":
@@ -384,7 +386,9 @@ delete:
 
 
     Deletion cascades to any files uploaded with the response, which are removed from storage after
-    the row is committed. No `responseDeleted` webhook is emitted — no such trigger exists.
+    the row is committed. No `responseDeleted` webhook is emitted — no such trigger exists. A response
+    that came from a survey invite (`inviteId` set) takes its invite with it: the invite's link stops
+    working, and its external reference is free again.
 
 
     **The Hub copy is not removed.** A submission forwarded to the Hub stays there and stays

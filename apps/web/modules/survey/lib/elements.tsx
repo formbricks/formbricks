@@ -323,7 +323,7 @@ export const getCXElementNameMap = (t: TFunction) =>
     {}
   ) as Record<TSurveyElementTypeEnum, string>;
 
-export const getTSurveyElementTypeEnumName = (id: string, t: TFunction) => {
-  const elementType = getElementTypes(t).find((elementType) => elementType.id === id);
+export const getTSurveyElementTypeEnumName = (id: TSurveyElementTypeEnum, t: TFunction) => {
+  const elementType = getElementTypes(t).find((candidateType) => candidateType.id === id);
   return elementType?.label;
 };

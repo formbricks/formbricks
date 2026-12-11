@@ -210,16 +210,17 @@ model ContactAttributeKey {
 /// @property attributes - Custom attributes associated with this contact
 /// @property displays - Record of surveys shown to this contact
 model Contact {
-  id          String             @id @default(cuid())
-  createdAt   DateTime           @default(now()) @map(name: "created_at")
-  updatedAt   DateTime           @updatedAt @map(name: "updated_at")
-  workspace   Workspace?         @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
-  workspaceId String?
-  directory   ContactDirectory?  @relation(fields: [directoryId], references: [id], onDelete: Cascade)
-  directoryId String?
-  responses   Response[]
-  attributes  ContactAttribute[]
-  displays    Display[]
+  id            String             @id @default(cuid())
+  createdAt     DateTime           @default(now()) @map(name: "created_at")
+  updatedAt     DateTime           @updatedAt @map(name: "updated_at")
+  workspace     Workspace?         @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  workspaceId   String?
+  directory     ContactDirectory?  @relation(fields: [directoryId], references: [id], onDelete: Cascade)
+  directoryId   String?
+  responses     Response[]
+  attributes    ContactAttribute[]
+  displays      Display[]
+  surveyInvites SurveyInvite[]
 
   @@index([workspaceId])
   // Built concurrently after the migrations (ONLINE_INDEXES in packages/database/src/scripts/online-indexes.ts).
@@ -290,6 +291,12 @@ model Response {
   displayId         String?             @unique
   display           Display?            @relation(fields: [displayId], references: [id])
   workflowRuns      WorkflowRun[]
+  /// The survey invite whose link created this response (ADR 0094). Set only by the server, never from
+  /// API or browser input. Unique, so an invite is answered once; the response goes when its invite
+  /// does. Omitted from reads without a `select` (PRISMA_GLOBAL_OMIT): no response payload carries it yet.
+  /// Its unique index is built concurrently in a migration of its own.
+  inviteId          String?             @unique
+  invite            SurveyInvite?       @relation(fields: [inviteId], references: [id], onDelete: Cascade)
 
   @@unique([surveyId, singleUseId])
   // `id` is the keyset tie-breaker for `GET /api/v3/responses`. It has to be in the index for the
@@ -307,6 +314,55 @@ model Response {
   @@index([contactId, createdAt]) // superseded; also the monthly identified users (persons)
   @@index([contactId, createdAt, id])
   @@index([surveyId, finished]) // survey list's (surveyId, finished) count aggregation — keeps it an index-only scan
+}
+
+/// Where a survey invite was made: through the Invites API (or its MCP tools) or by a workflow's Create
+/// invite step.
+enum SurveyInviteSource {
+  api
+  workflow
+}
+
+/// One entry to a link survey that is answered once (`GLOSSARY.md`, "Survey invite"; ADRs 0091, 0092).
+/// Its link carries a random token and nothing else. There is no status column: the status is read from
+/// the timestamps (ADR 0092).
+///
+/// @property tokenHash - SHA-256 of the token, what an open finds the invite by
+/// @property tokenEncrypted - the token encrypted with ENCRYPTION_KEY, so the same link can be returned again
+/// @property embeddedData - the invite's Embedded Data, keyed by field name
+/// @property externalReference - the caller's own ID for the occasion; at most one invite per survey
+model SurveyInvite {
+  id                String             @id @default(cuid(2))
+  createdAt         DateTime           @default(now()) @map(name: "created_at")
+  updatedAt         DateTime           @updatedAt @map(name: "updated_at")
+  survey            Survey             @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  surveyId          String
+  workspace         Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId       String
+  tokenHash         String             @unique
+  tokenEncrypted    String
+  /// [SurveyInviteEmbeddedData]
+  embeddedData      Json               @default("{}")
+  contact           Contact?           @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  contactId         String?
+  externalReference String?
+  expiresAt         DateTime?
+  openedAt          DateTime?
+  startedAt         DateTime?
+  completedAt       DateTime?
+  revokedAt         DateTime?
+  source            SurveyInviteSource
+  workflow          Workflow?          @relation(fields: [workflowId], references: [id], onDelete: SetNull)
+  workflowId        String?
+  response          Response?
+
+  @@unique([surveyId, externalReference])
+  // `id` breaks ties on `created_at`: one create call writes up to 1,000 rows in one transaction, and
+  // they all share its timestamp, so the list's keyset needs the id in the index.
+  @@index([surveyId, createdAt, id])
+  @@index([contactId, createdAt])
+  @@index([workflowId])
+  @@index([workspaceId])
 }
 
 /// What a reviewer decided about a response. One value today; null on `Response.outcome` means none.
@@ -524,6 +580,7 @@ model Survey {
   /// [SurveyEnding]
   endings             Json[]                  @default([])
   responses           Response[]
+  surveyInvites       SurveyInvite[]
   quotas              SurveyQuota[]
   displayOption       displayOptions          @default(displayOnce)
   recontactDays       Int?
@@ -859,7 +916,9 @@ model Workspace {
   apiKeyWorkspaces     ApiKeyWorkspace[]
   feedbackSources      FeedbackSource[]
   workflows            Workflow[]
+  surveyInvites        SurveyInvite[]
   workflowRuns         WorkflowRun[]
+  workflowSchedules    WorkflowSchedule[]
   mcpGrants            McpGrantWorkspace[]
 
   @@unique([organizationId, name])
@@ -898,6 +957,10 @@ model Organization {
   /// remove-branding licence. Replaces the workspace columns of the same name, kept for one release.
   linkSurveyBranding    Boolean                     @default(true)
   inAppSurveyBranding   Boolean                     @default(true)
+  /// Whether respondent emails (follow-ups, the link-survey verification email, workflow Send email) print
+  /// "This email was sent via Formbricks" (ADR 0098). Hiding it needs the remove-branding licence. Team
+  /// emails keep the line either way.
+  emailBranding         Boolean                     @default(true)
   teams                 Team[]
   apiKeys               ApiKey[]
   feedbackDirectories   FeedbackDirectory[]
@@ -2496,6 +2559,9 @@ model BrandKit {
   linkPreviewImageUrl    String?
   /// Where link surveys show the logo (ENG-7668). Upgraded kits keep today's position, top left.
   logoPlacement          BrandKitLogoPlacement  @default(topLeft)
+  /// The kit's email style (ADR 0099), as `ZBrandKitEmailStyle` in apps/web: only the fields an owner set
+  /// (logo, six colors, footer HTML). null or an absent field = follow the kit's survey style.
+  email                  Json?
   /// All workspaces, or only the workspaces in `workspaces` (the `McpGrant` pattern).
   availability           BrandKitAvailability   @default(all)
   workspaces             BrandKitWorkspace[]

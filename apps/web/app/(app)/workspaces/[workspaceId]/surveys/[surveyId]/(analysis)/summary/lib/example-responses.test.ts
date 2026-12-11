@@ -15,7 +15,8 @@ import {
 } from "./example-responses";
 
 const mocks = vi.hoisted(() => ({
-  generateOrganizationAIObject: vi.fn(),
+  // Typed as async, so an async mock implementation matches what the service returns.
+  generateOrganizationAIObject: vi.fn<(input: Record<string, unknown>) => Promise<unknown>>(),
   loggerError: vi.fn(),
 }));
 

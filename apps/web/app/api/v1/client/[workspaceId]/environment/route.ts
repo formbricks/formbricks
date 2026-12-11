@@ -1,7 +1,9 @@
 import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
+import { SDK_PAYLOAD_CACHE_CONTROL } from "@/app/api/v1/client/[workspaceId]/environment/lib/cached-state";
 import { getWorkspaceState } from "@/app/api/v1/client/[workspaceId]/environment/lib/environmentState";
+import { forOldSdk, readSdkClient } from "@/app/api/v1/client/[workspaceId]/environment/lib/sdk-client";
 import { responses } from "@/app/lib/api/response";
 import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging";
 import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
@@ -70,7 +72,12 @@ export const GET = withV1ApiWrapper({
         };
       }
 
-      const { data } = workspace;
+      // The CDN caches this response per full URL, so a request with `?sdk=` never gets an Old SDK's copy
+      // or the other way round. With the 60 s cache below, this line comes about once a minute per URL
+      // behind a CDN, and once a minute per visitor without one: it samples traffic, it doesn't count it.
+      const sdkClient = readSdkClient(new URL(req.url).searchParams);
+      if (sdkClient) logger.info({ workspaceId, ...sdkClient }, "SDK Core environment request");
+      const data = sdkClient ? workspace.data : forOldSdk(workspace.data);
       const now = Date.now();
 
       return {
@@ -83,12 +90,7 @@ export const GET = withV1ApiWrapper({
             serverTime: new Date(now),
           },
           true,
-          // Cache headers aligned with Redis cache TTL (1 minute)
-          // max-age=60: 1min browser cache
-          // s-maxage=60: 1min Cloudflare CDN cache
-          // stale-while-revalidate=60: 1min stale serving during revalidation
-          // stale-if-error=60: 1min stale serving on origin errors
-          "public, s-maxage=60, max-age=60, stale-while-revalidate=60, stale-if-error=60"
+          SDK_PAYLOAD_CACHE_CONTROL
         ),
       };
     } catch (err) {

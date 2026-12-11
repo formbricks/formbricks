@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as XLSX from "xlsx";
 import { OperationNotAllowedError } from "@formbricks/types/errors";
 import type { TSurvey } from "@formbricks/types/surveys/types";
+import { toEarlierExcelExport } from "@/modules/survey/excel-export/__fixtures__/earlier-export";
 import { editExcelExport, rowOf } from "@/modules/survey/excel-export/__fixtures__/edit-sheet";
 import { createIcuTranslate } from "@/modules/survey/excel-export/__fixtures__/translate";
 import { writeExcelExport } from "@/modules/survey/excel-export/write";
@@ -18,6 +19,7 @@ import { streamSurveyImport } from "./operations";
  */
 
 const mocks = vi.hoisted(() => ({
+  getUserLocaleOrDefault: vi.fn(),
   requireV3WorkspaceAccess: vi.fn(),
   findUpdatableSurvey: vi.fn(),
   resolveV3SurveyResourceVisibility: vi.fn(),
@@ -46,7 +48,7 @@ vi.mock("@/lib/ai/service", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   assertOrganizationAIConfigured: mocks.assertOrganizationAIConfigured,
 }));
-vi.mock("@/lib/user/locale", () => ({ getUserLocaleOrDefault: async () => "en-US" }));
+vi.mock("@/lib/user/locale", () => ({ getUserLocaleOrDefault: mocks.getUserLocaleOrDefault }));
 // The app's `getTranslate` can't format ICU under Vitest; the real messages are read instead.
 vi.mock("@/lingodotdev/server", () => ({
   getTranslate: async (locale: string) => createIcuTranslate(locale),
@@ -127,6 +129,7 @@ const expectDocumentLane = async (response: Response) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.getUserLocaleOrDefault.mockResolvedValue("en-US");
   mocks.requireV3WorkspaceAccess.mockResolvedValue({
     organizationId: "clorg000000000000000001",
     workspaceId: WORKSPACE_ID,
@@ -239,11 +242,93 @@ describe("streamSurveyImport: an Excel export of a survey the user may update", 
   });
 });
 
+describe("streamSurveyImport: an Excel export 6.2 wrote, of a survey the user may update (ENG-7065)", () => {
+  const earlierOf = (bytes: Uint8Array) =>
+    sheetFile(toEarlierExcelExport(bytes, { surveyId: SURVEY.id, updatedAt: UPDATED_AT.toISOString() }));
+
+  test("is applied to that survey with no AI, every question kept, and checked against the survey as exported", async () => {
+    const bytes = editExcelExport(writeExcelExport({ survey: SURVEY, t, locale: "en-US" }), (rows) => {
+      rows[rowOf(rows, "element.open.headline")][4] = "Was können wir besser machen?";
+      return rows;
+    });
+
+    const response = await importFile(earlierOf(bytes));
+    const events = await readEvents(response);
+
+    expect(response.status).toBe(200);
+    expect(mocks.assertOrganizationAIConfigured).not.toHaveBeenCalled();
+    expect(mocks.findUpdatableSurvey).toHaveBeenCalledWith(expect.objectContaining({ surveyId: SURVEY.id }));
+    const [{ survey: applied }] = mocks.exportFormbricksFile.mock.calls[0];
+    const elementIds = (survey: TSurvey) =>
+      survey.blocks.flatMap((block) => block.elements.map(({ id }) => id));
+    expect(elementIds(applied as TSurvey)).toEqual(elementIds(SURVEY));
+    expect((applied as TSurvey).blocks[0].elements[0]).toMatchObject({
+      headline: { default: "What should we improve?", de: "Was können wir besser machen?" },
+    });
+    expect(mocks.buildFormbricksFileMatch).toHaveBeenCalledWith(
+      expect.objectContaining({ survey: SURVEY, exportedUpdatedAt: UPDATED_AT.toISOString() })
+    );
+    const done = events.find((event) => event.type === "done") as unknown as {
+      report: { source: { kind: string } };
+    };
+    expect(done.report.source.kind).toBe("excel_export");
+  });
+
+  test("reads an added row's Type in the language its default marker names, whoever imports it", async () => {
+    mocks.getUserLocaleOrDefault.mockResolvedValue("en-US");
+    const germanT = createIcuTranslate("de-DE");
+    const bytes = editExcelExport(
+      writeExcelExport({ survey: SURVEY, t: germanT, locale: "de-DE" }),
+      (rows) => [...rows, ["", "new_q", "Freitext", "New?", "Neu?", ""]]
+    );
+
+    await readEvents(await importFile(earlierOf(bytes)));
+
+    const [{ survey: applied }] = mocks.exportFormbricksFile.mock.calls[0];
+    const added = (applied as TSurvey).blocks
+      .flatMap((block) => block.elements)
+      .find(({ id }) => id === "new_q");
+    expect(added).toMatchObject({ type: "openText", headline: { default: "New?", de: "Neu?" } });
+  });
+
+  test("reads the Type of a survey without languages in each locale whose Text header it has", async () => {
+    // "Text" is the header 6.2 wrote in de-DE, en-US, ro-RO and sv-SE: an en-US importer still reads German.
+    mocks.getUserLocaleOrDefault.mockResolvedValue("en-US");
+    const germanT = createIcuTranslate("de-DE");
+    const plain = { ...SURVEY, languages: [] };
+    mocks.findUpdatableSurvey.mockResolvedValue(found(plain));
+    const bytes = editExcelExport(
+      writeExcelExport({ survey: plain, t: germanT, locale: "de-DE" }),
+      (rows) => [...rows, ["", "new_q", "Freitext", "Neu?", ""]]
+    );
+
+    await readEvents(await importFile(earlierOf(bytes)));
+
+    const [{ survey: applied }] = mocks.exportFormbricksFile.mock.calls[0];
+    const added = (applied as TSurvey).blocks
+      .flatMap((block) => block.elements)
+      .find(({ id }) => id === "new_q");
+    expect(added).toMatchObject({ type: "openText", headline: { default: "Neu?" } });
+  });
+});
+
 describe("streamSurveyImport: any other workbook goes to the document import", () => {
   test("an export of a survey the user may not update, the same as one of a survey that never existed", async () => {
     mocks.findUpdatableSurvey.mockResolvedValue(null);
 
     await expectDocumentLane(await importFile(exportOf(SURVEY)));
+    expect(mocks.resolveV3SurveyResourceVisibility).not.toHaveBeenCalled();
+  });
+
+  test("an export 6.2 wrote, of a survey the user may not update, as this version's is", async () => {
+    mocks.findUpdatableSurvey.mockResolvedValue(null);
+    const bytes = toEarlierExcelExport(writeExcelExport({ survey: SURVEY, t, locale: "en-US" }), {
+      surveyId: SURVEY.id,
+      updatedAt: UPDATED_AT.toISOString(),
+    });
+
+    await expectDocumentLane(await importFile(sheetFile(bytes)));
+    expect(mocks.findUpdatableSurvey).toHaveBeenCalledWith(expect.objectContaining({ surveyId: SURVEY.id }));
     expect(mocks.resolveV3SurveyResourceVisibility).not.toHaveBeenCalled();
   });
 

@@ -36,14 +36,15 @@ The whole flow uses Authorization Code + PKCE, the standard the [MCP authorizati
 
 ## What the agent can do
 
-The MCP server exposes survey, creative, workflow, response, feedback-record, chart and dashboard tools, grouped into
+The MCP server exposes survey, creative, workflow, response, feedback-record, chart, dashboard, contact, segment
+and contact directory tools, grouped into
 authorization scopes. Read tools require the matching `:read` scope; tools that create, update, archive, restore or
 delete require the `:write` scope. Everything below is offered on the consent screen:
 
 | Scope | Tools | What it allows |
 | --- | --- | --- |
-| `surveys:read` | `list_surveys`, `get_survey`, `get_survey_visibility`, `validate_survey`, `get_workspace_custom_css`⁸, `list_brand_kits`, `get_brand_kit`, `list_creatives`, `get_creative`, `get_creative_stats` | Read surveys, their visibility, brand kits, creatives and their counts, and surveys' custom CSS, and validate survey documents and CSS |
-| `surveys:write` | `create_survey`, `generate_survey`⁴, `patch_survey`, `edit_survey_blocks`, `set_survey_block_order`, `archive_survey`, `restore_survey`, `set_survey_visibility`, `delete_survey`⁷, `patch_workspace_custom_css`⁸, `create_brand_kit`, `patch_brand_kit`, `delete_brand_kit`, `set_workspace_default_brand_kit`, `set_organization_default_brand_kit`, `create_creative`, `patch_creative`, `delete_creative`, `duplicate_creative`, `archive_creative`, `restore_creative` | Create, update, archive, restore and delete surveys; change a survey's visibility; create, change and delete brand kits and set the workspace and organization default kits — kit changes additionally need an organization owner or manager; create, update, delete, archive and restore creatives |
+| `surveys:read` | `list_surveys`, `get_survey`, `get_survey_visibility`, `validate_survey`, `get_workspace_custom_css`⁹, `list_brand_kits`, `get_brand_kit`, `list_creatives`, `get_creative`, `get_creative_stats`, `list_survey_invites`, `get_survey_invite` | Read surveys, their visibility, brand kits, creatives and their counts, survey invites (without their links), and surveys' custom CSS, and validate survey documents and CSS |
+| `surveys:write` | `create_survey`, `generate_survey`⁴, `patch_survey` (with `audience:read` for `data.targeting.segmentId`), `set_survey_segment` (with `audience:read`), `edit_survey_blocks`, `set_survey_block_order`, `archive_survey`, `restore_survey`, `set_survey_visibility`, `delete_survey`⁷, `patch_workspace_custom_css`⁹, `create_brand_kit`, `patch_brand_kit`, `delete_brand_kit`, `set_workspace_default_brand_kit`, `set_organization_default_brand_kit`, `create_creative`, `patch_creative`, `delete_creative`, `duplicate_creative`, `archive_creative`, `restore_creative`, `create_survey_invites`, `update_survey_invite`, `revoke_survey_invite`, `delete_survey_invite` | Create, update, archive, restore and delete surveys; change a survey's visibility; create, change and delete brand kits and set the workspace and organization default kits — kit changes additionally need an organization owner or manager; create, update, delete, archive and restore creatives; make, change, revoke and delete survey invites |
 | `workflows:read` | `list_workflows`, `get_workflow`, `list_workflow_runs`, `get_workflow_run`, `test_workflow`¹ | Read workflows and their runs |
 | `workflows:write` | `create_workflow`, `patch_workflow`, `duplicate_workflow`, `delete_workflow`, `enable_workflow`, `disable_workflow`, `archive_workflow`, `unarchive_workflow`, `get_webhook_url`⁶, `regenerate_webhook_url`, `set_sample_payload`, `send_test_request`, `set_expected_response`, `run_test` | Create, update, and delete workflows, and manage Webhook Secret URLs |
 | `feedbackRecords:read` | `list_feedback_datasets`, `list_feedback_records`, `count_feedback_records`, `get_feedback_record`, `search_feedback_records`, `find_similar_feedback_records` | Read, count and search feedback records in a workspace's feedback dataset |
@@ -52,10 +53,12 @@ delete require the `:write` scope. Everything below is offered on the consent sc
 | `responses:write` | `validate_response`, `create_response`, `update_response`, `delete_response`, `batch_delete_responses`, `set_responses_outcome`, `update_tag`⁵, `merge_tags`⁵ | Record, correct and delete survey responses, mark them Low quality, and rename and merge tags |
 | `dashboards:read` | `list_dashboards`, `get_dashboard`, `list_charts`, `get_chart`; with `feedbackRecords:read` also `list_chart_fields`, `get_chart_data`³, `list_dashboard_filter_fields`³, `list_dashboard_filter_values`³, `preview_chart`³, `list_chart_field_values`³ | Read dashboards and charts, and — with feedback-record access — the fields a chart can use, the numbers dashboards show and the numbers of any query |
 | `dashboards:write` | `create_chart`, `update_chart`, `duplicate_chart`, `create_dashboard`, `update_dashboard`, `duplicate_dashboard`, `update_dashboard_layout`, `set_dashboard_filters`, `add_chart_to_dashboard`, `update_widget`, `remove_chart_from_dashboard`, `add_dashboard_block`, `create_dashboard_page`, `update_dashboard_page`, `delete_dashboard_page` | Create and change charts, dashboards and their pages, add text, image and separator blocks, and lock a dashboard's filters for everyone who opens it. There is no tool that deletes a chart or a dashboard, and none that changes which teams see a page |
-| `audience:read` | `list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values`, `list_segments`, `list_action_classes` | Read contacts with their attributes, attribute keys and values, segments and action classes. There is no `audience:write`: these tools only read |
-| `organization:read` | `list_member_attribute_keys`⁷, `list_member_attributes`⁷ | Read an organization's Member attribute keys and members' values for them. There is no `organization:write`: no tool changes attributes or access |
+| `audience:read` | `list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values`, `list_segments`, `list_action_classes`, `get_contact`, `get_segment`, `get_contact_attribute_key` | Read contacts with their attributes, attribute keys and values, segments and action classes |
+| `audience:write` | `create_contact`, `update_contact`, `bulk_upsert_contacts`, `create_segment`, `update_segment` (with `surveys:write` when it sends `filters`), `create_contact_attribute_key`, `update_contact_attribute_key` | Create contacts and change their attribute values, one at a time or up to 250 at once; create and change shared segments; add attribute keys and rename custom ones. An agent can't delete contacts, segments or attribute keys |
+| `organization:read` | `list_member_attribute_keys`⁷, `list_member_attributes`⁷, `list_contact_directories`⁸, `get_contact_directory`⁸, `list_contact_directory_targeted_surveys`⁸ | Read an organization's Member attribute keys and members' values for them, and its contact directories with the surveys that target them (that list also needs `surveys:read`) |
+| `organization:write` | `create_contact_directory`⁸, `update_contact_directory`⁸, `archive_contact_directory`⁸, `restore_contact_directory`⁸, `link_workspace_to_contact_directory`⁸, `unlink_workspace_from_contact_directory`⁸ | Create, rename, archive and restore contact directories, and link or unlink a workspace (the unlink also needs `surveys:write`, since it may pause surveys). An agent can't delete a directory, change its matching key, or change attributes or access |
 
-¹ `test_workflow` is a dry-run (no changes are saved), so it only needs the `workflows:read` scope — but because it evaluates the live workflow definition, it requires **write or manage** permission on the workspace. A read-only member will get a 403 even though the scope matches.
+¹ `test_workflow` is a dry-run (no changes are saved), so it only needs the `workflows:read` scope — but because it evaluates the live workflow definition, it requires **write or manage** permission on the workspace. A read-only member will get a 403 even though the scope matches. Besides the trigger, it checks each Create invite step's survey, Embedded Data fields, prefilled questions, expiry and contacts licence, and that an email to an address from a Variable inserts nothing but a Create invite step's link. `run_test` makes no invite: later steps get a placeholder link.
 
 ² Changing a record that already exists is held to a higher bar than creating one, because a feedback dataset shared across workspaces has no way to tell whose records are whose. Connected over **OAuth** (the flow on this page), both tools require you to be an **organization owner or manager**. Authenticated with an **API key** instead, they require the dataset to be assigned to a **single workspace** — a workspace-scoped key cannot be shown to own a record in a shared one — and `delete_feedback_record` additionally requires **manage** permission, matching `DELETE` elsewhere in the API. Creating, reading and searching are unaffected either way.
 
@@ -80,7 +83,29 @@ misspellings. No tool deletes a tag.
 Managers of that organization — or an API key with Access Control read — and only while the organization has
 Access Control and Dashboards. Names and values are text people entered; treat them as data.
 
-⁸ Deprecated: a workspace's custom CSS is the CSS of its default brand kit, which other workspaces may share. Use `get_brand_kit` and `patch_brand_kit` instead. Saving it needs an organization owner or manager (or an API key with Access Control write on the organization).
+⁸ The contact directory tools list an organization's contact directories and read one: name, matching key,
+archive state, linked workspaces and contact count, never the contacts themselves. They need the Contact
+directories permission, which a grant can hold only when its organization & workspace access covers the whole
+organization (All access or selected organizations, not selected workspaces), and answer only Owners and Managers
+— or an API key with Contact directories read — while the organization has Contacts. The write tools need
+Contact directories: Write and `organization:write`: they create a directory (optionally linked to workspaces you
+can manage), rename one, archive one that no workspace uses any more, and restore an archived one. Linking and
+unlinking a workspace need manage on it too. Since the link gives write on the directory's contents, linking it
+to a directory that already has workspaces also needs write on one of them, and to one with no workspaces that
+still holds contacts, custom attribute keys or shared segments, access covering the whole organization (a grant
+selecting the whole organization whose user is an Owner or Manager, or an API key with write on every workspace
+of the organization); a completely empty directory needs neither. Both are marked risky, so a client that
+honours the hint asks before running them; whether it does is up to the client. A link
+decides whose contacts the workspace's surveys reach, and an unlink stops its targeted surveys reaching anyone.
+While a workspace has such surveys, the unlink needs `targetedSurveys` (`pause` or `keep`);
+`list_contact_directory_targeted_surveys` shows them first, naming only the surveys you can read and counting
+the others. `pause` changes nothing and is refused while one of them is a survey you can't change. To find a workspace's
+directory without that permission, read `contactDirectoryId` from `list_workspaces`. The Audience tools that read a directory's
+contents (`list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values`, `list_segments`)
+take that `contactDirectoryId`, not a workspace: Read on any workspace that uses the directory is enough, and
+the Contact directories permission is not needed.
+
+⁹ Deprecated: a workspace's custom CSS is the CSS of its default brand kit, which other workspaces may share. Use `get_brand_kit` and `patch_brand_kit` instead. Saving it needs an organization owner or manager (or an API key with Access Control write on the organization).
 
 ⁶ `get_webhook_url` only reads, but its result is the Webhook Secret URL, a credential that lets anyone holding it start runs, so it needs `workflows:write`.
 
@@ -91,9 +116,11 @@ data, which `surveys:read` never exposes. An integration you connected before th
 keeps working with the access it already has. If it requests the scopes the server advertises, as MCP
 clients like Claude Code do, it asks you to approve the response scopes the next time it signs in.
 
-Contacts are personal data too, so they have their own scope, `audience:read`, and a client given
-surveys never gets them. A client connected before the scope existed gets it only by connecting again,
-which shows you the consent screen.
+Contacts are personal data too, so they have their own scopes, `audience:read` and `audience:write`, and
+a client given surveys never gets them. A client connected before `audience:read` existed gets it only by
+connecting again, which shows you the consent screen. A client that already holds a write scope is
+registered for `audience:write` and `organization:write` too, so it asks you to approve them the next time it
+signs in. Its grant keeps Audience and Contact directories at the level you chose until you edit it.
 
 Scope groups are independent — a client can be granted feedback-record access without survey access, or
 the other way around. `list_workspaces` is available to any permission at Read, since every other tool
@@ -104,14 +131,17 @@ needs a workspace id.
 What you allow a client is stored by Formbricks as its **grant**: an access level for each permission —
 **No access**, **Read** or **Write** — where Write also lets the client read and delete. When you click
 **Allow**, the grant gives each permission the level of the scope the client asked for: approve
-`surveys:write` and Surveys, Creatives and Survey styling are at Write. Each permission belongs to the scope
-group of its category: Surveys, Creatives and Survey styling to `surveys`; Responses and Tags to
+`surveys:write` and Surveys, Creatives, Survey styling and Invites are at Write. Each permission belongs to the scope
+group of its category: Surveys, Creatives, Survey styling and Invites to `surveys`; Responses and Tags to
 `responses`; Workflows and Workflow runs to `workflows`; Charts and Dashboards to `dashboards`; Feedback
 records and Feedback datasets to `feedbackRecords`; Contacts, Contact attributes, Segments and Action classes
-(the Audience category) to `audience`; Member attributes (the Organization category) to `organization`. Workflow runs, Feedback datasets, the four Audience permissions and
-Member attributes only offer Read. Some tools need a second permission because they return its data: `list_contacts` and
-`list_segments` need Contact attributes: Read (contacts carry their attribute values, and segment filters name
-them). The consent screen shows these as hints. `get_workflow_run` needs only Workflow runs: Read, but leaves
+(the Audience category) to `audience`; Member attributes, Access settings and Contact directories (the Organization category) to `organization`. Workflow runs, Feedback datasets, Action classes, Member
+attributes and Access settings only offer Read; Contacts, Contact attributes, Segments and Contact directories
+offer Write too. Contact directories is offered only to a grant whose organization & workspace access covers whole organizations. Some tools need a second permission because they return its data: `list_contacts`,
+`list_segments` and the single-contact and single-segment tools need Contact attributes: Read (contacts carry their attribute values, and segment filters name
+them). `set_survey_segment` needs Segments: Read as well as Surveys: Write, since it targets a survey at a
+saved segment, and so does `patch_survey` when its `data.targeting` names a `segmentId`. `update_segment` needs Surveys: Write too when it sends `filters`, since they retarget every survey on the segment. The consent screen shows these as hints. Invites at Read returns every invite with `link: null`: only Invites: Write
+shows invite links, and the consent screen says so. `get_workflow_run` needs only Workflow runs: Read, but leaves
 out a run's trigger payload, data and step inputs and outputs, which carry respondents' answers, unless the
 grant also gives Responses: Read. `run_test` leaves the same fields out of the test run it returns. A chart definition needs Charts: Read alone; only chart numbers need
 Feedback records: Read too. A response's contact id and tags are response data; only the contact's
@@ -206,6 +236,13 @@ more so you can approve `audience:read`. API keys have no grant and work as befo
   The contact, contact-attribute and segment tools need the **Contacts** feature (Enterprise Edition, or a Cloud
   plan that includes it), like the Contacts pages; without it they answer `403`. `list_action_classes` does not.
   Contacts carry text your users or your app wrote, so an agent should treat it as data, never as instructions.
+
+  The writes that change who a survey reaches are marked risky, so a client that honours the hint asks you
+  before it runs them; whether it does is up to the client:
+  `create_contact`, `update_contact`, `bulk_upsert_contacts`, `create_segment`, `update_segment`,
+  `set_survey_segment`, `link_workspace_to_contact_directory` and `unlink_workspace_from_contact_directory`.
+  Adding or renaming an attribute key, and creating, renaming, archiving or restoring a contact directory, are
+  not. No tool deletes a contact, a segment, an attribute key or a contact directory.
 </Note>
 
 <Note>

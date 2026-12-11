@@ -57,7 +57,7 @@ export const OAuthConsentForm = ({
         identityOnly={identityOnly}
         grantedScope={grantedScope}
         grant={{
-          permissions: draft.permissions,
+          permissions: draft.grantPermissions,
           ...(draft.accessSelection ? { access: draft.accessSelection } : {}),
         }}
         isAllowDisabled={!identityOnly && !draft.canSubmit}

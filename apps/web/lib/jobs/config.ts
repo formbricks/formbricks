@@ -63,6 +63,7 @@ export const getJobsWorkerBootstrapConfig = (): JobsWorkerBootstrapConfig => {
       concurrency: BULLMQ_WORKER_CONCURRENCY,
       redisUrl: env.REDIS_URL,
       workerCount: BULLMQ_WORKER_COUNT,
+      workflowRunsConcurrency: env.WORKFLOW_RUN_WORKER_CONCURRENCY,
     },
   };
 };

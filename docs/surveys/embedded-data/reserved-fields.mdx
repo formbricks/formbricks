@@ -54,6 +54,7 @@ Reserved fields are the auto-captured half of [Embedded Data](/surveys/embedded-
 | `surveyId`        | `string`  | Server          | The survey id                                                                 |
 | `openedByCreativeId` | `string` | Server | The creative whose click opened the survey, once Formbricks has checked that creative opens it |
 | `openedByCreativeName` | `string` | Server | That creative's name when the response was created, shown as **Opened by creative** |
+| `inviteId`        | `string`  | Server          | The [survey invite](/surveys/link-surveys/invite-links) the response came from, shown as **Invite ID**. Empty for every other response |
 
 <Note>
   `locale` and `language` are different questions. `locale` is how the respondent's device is configured;
@@ -106,9 +107,9 @@ Mobile SDKs render the survey in a WebView with no host page, so the page and ca
 
 ## Name Collisions
 
-A survey may already declare a hidden field called `url`, `country` or `source`. When it does, that name **resolves to the survey's own field** everywhere: in recall, in logic, in the response table and in exports. The reserved field of the same name is not offered and not exported for that survey, so there is never a column that could mean two things.
+A survey may already declare a passed-in field called `url`, `country` or `source`. When it does, that name **resolves to the survey's own field** everywhere: in recall, in logic, in the response table and in exports. The reserved field of the same name is not offered and not exported for that survey, so there is never a column that could mean two things.
 
-New fields cannot be created under a reserved name in any casing, which is what keeps this to the surveys that already had one. The rule and the full refused list live on the [Hidden Fields](/surveys/general-features/hidden-fields#naming) page.
+New fields cannot be created under a reserved name in any casing, which is what keeps this to the surveys that already had one. The rule and the full refused list live on the [Passed-in Fields](/surveys/general-features/hidden-fields#naming) page.
 
 For filling from the URL, the spelling decides:
 
@@ -124,7 +125,7 @@ The **Anonymize responses** toggle in the survey editor's **Settings** tab, unde
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Not captured**           | `country`, `latitude`, `longitude`, `ipAddress`, `browser`, `os`, `deviceType`                                                                                                            |
 | **Query string stripped**  | `url`, `pageReferrer`, `visitEntryReferrer`                                                                                                                                               |
-| **Captured unchanged**     | `source`, `action`, `pagePath`, all five `utm*`, `screenWidth`, `screenHeight`, `viewportWidth`, `viewportHeight`, `timezone`, `locale`, `visitPagesViewed`, `visitUniquePagesViewed`, `visitTimeOnSite`, `visitUrls`, `language`, `finished`, `durationSeconds`, `startedAt`, `finishedAt`, `responseId`, `surveyId`, `openedByCreativeId`, `openedByCreativeName` |
+| **Captured unchanged**     | `source`, `action`, `pagePath`, all five `utm*`, `screenWidth`, `screenHeight`, `viewportWidth`, `viewportHeight`, `timezone`, `locale`, `visitPagesViewed`, `visitUniquePagesViewed`, `visitTimeOnSite`, `visitUrls`, `language`, `finished`, `durationSeconds`, `startedAt`, `finishedAt`, `responseId`, `surveyId`, `openedByCreativeId`, `openedByCreativeName`, `inviteId` |
 
 A suppressed field resolves as **unset**, never as an empty string or a stale value, so `#recall:country/fallback:unknown#` shows `unknown` and a logic condition on it simply does not match.
 
