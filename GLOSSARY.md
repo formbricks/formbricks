@@ -205,8 +205,6 @@ programming or UI concepts, and no implementation details.
 
 **Click** — One press on a creative that opened its Destination. Dismissing a Banner is not a Click. _Avoid_: conversion, interaction.
 
-**Wind-down** — The Creatives access level of a self-hosted workspace that still has creatives after the Enterprise license stops including Creatives: they stop showing on sites and turn read-only, and authors can still pause, close and delete them.
-
 ## Recoding and exports
 
 **Question code** — The short, readable name of a question, such as `q1`, used in exported data, webhooks, and prefill and start-at links. Integrations key on it, not on the element's id. Set automatically and editable until the survey is published. _Avoid_: variable name, question number, question ID (when the readable name is meant).

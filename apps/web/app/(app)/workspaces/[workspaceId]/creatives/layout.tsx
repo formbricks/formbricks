@@ -4,11 +4,7 @@ import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { getCreativesAccess } from "@/modules/ee/creatives/lib/access";
 import { CreativesQueryClientProvider } from "./query-client-provider";
 
-/**
- * Creatives answer not found when the workspace has no Creatives access (ADR 0102). That reads the
- * Creatives access level, not the access map: the self-hosted wind-down keeps the read-only pages while
- * the workspace still has creatives, whatever the license says (ADR 0100, E18).
- */
+/** Creatives answer not found when the workspace has no Creatives access (ADR 0102). */
 const CreativesLayout = async ({
   params,
   children,

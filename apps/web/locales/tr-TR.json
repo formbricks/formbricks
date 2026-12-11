@@ -2909,9 +2909,7 @@
       "warning_action_missing": "Bir eylem tetiklendiğinde gösterilir, ancak hiç eylem ayarlanmadığı için asla gösterilmez.",
       "warning_destination_missing": "Açacak bir şey yok. İçerik sekmesinden bir anket veya bağlantı seç.",
       "warning_destination_not_allowed": "Anketi artık bir kreatif tarafından açılamıyor: Kısıtlı, tek kullanımlık veya PIN korumalı. Başka bir anket ya da bağlantı seç.",
-      "warning_overlap": "Aynı sayfada {names} ile çakışabilir.",
-      "wind_down_description": "Kreatifleriniz sitelerinizde gizlendi. Yine de bunları duraklatabilir, kapatabilir veya silebilirsiniz. Lisansınız tekrar Kreatifler'i içerdiğinde, duraklatmadığınız, kapatmadığınız veya silmediğiniz kreatifler kendiliğinden yeniden görünür.",
-      "wind_down_title": "Lisansınız Kreatifler'i içermiyor"
+      "warning_overlap": "Aynı sayfada {names} ile çakışabilir."
     },
     "custom_css": {
       "base_css_help": "Bu CSS, hem açık hem de koyu modda geçerlidir.",

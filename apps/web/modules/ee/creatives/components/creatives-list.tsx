@@ -17,7 +17,6 @@ import { useTableColumnState } from "@/modules/ui/components/table-toolbar/hooks
 import { useTableUrlState } from "@/modules/ui/components/table-toolbar/hooks/use-table-url-state";
 import { buildColumnSettings } from "@/modules/ui/components/table-toolbar/lib/column-settings";
 import { useActiveCreatives, useCreativesList } from "../hooks/use-creatives-list";
-import { type TCreativesAccess, canWriteCreatives } from "../lib/access-rules";
 import { getLinkTargetLabel } from "../lib/link-target";
 import type { TCreativeListItem } from "../lib/list-api";
 import {
@@ -78,7 +77,6 @@ const getCreativeColumns = ({
   locale,
   workspaceId,
   isReadOnly,
-  creativesAccess,
   getRowHref,
   getOverlapNames,
 }: {
@@ -86,7 +84,6 @@ const getCreativeColumns = ({
   locale: ReturnType<typeof getUiLocale>;
   workspaceId: string;
   isReadOnly: boolean;
-  creativesAccess: TCreativesAccess;
   getRowHref: (creative: TCreativeListItem) => string;
   getOverlapNames: (creative: TCreativeListItem) => string[];
 }): ColumnDef<TCreativeListItem>[] => [
@@ -157,11 +154,7 @@ const getCreativeColumns = ({
     cell: ({ row }) =>
       isReadOnly ? null : (
         <div className="flex w-full justify-end">
-          <CreativeListActions
-            workspaceId={workspaceId}
-            creative={row.original}
-            creativesAccess={creativesAccess}
-          />
+          <CreativeListActions workspaceId={workspaceId} creative={row.original} />
         </div>
       ),
   },
@@ -170,12 +163,10 @@ const getCreativeColumns = ({
 interface CreativesListProps {
   workspaceId: string;
   isReadOnly: boolean;
-  /** `full` or `windDown`: in wind-down rows open the summary and their menu only takes creatives down. */
-  creativesAccess: TCreativesAccess;
 }
 
 /** The Creatives list as a table on the shared toolbar, like Surveys and Workflows. */
-export const CreativesList = ({ workspaceId, isReadOnly, creativesAccess }: Readonly<CreativesListProps>) => {
+export const CreativesList = ({ workspaceId, isReadOnly }: Readonly<CreativesListProps>) => {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const locale = getUiLocale(i18n);
@@ -217,9 +208,9 @@ export const CreativesList = ({ workspaceId, isReadOnly, creativesAccess }: Read
   const rows = listFilters === null ? NO_CREATIVES : list.creatives;
 
   const columns = useMemo(() => {
-    // A draft has nothing to count yet, so it opens in the editor, unless the editor is out of reach.
+    // A draft has nothing to count yet, so it opens in the editor.
     const getRowHref = (creative: TCreativeListItem) =>
-      creative.displayStatus === "draft" && canWriteCreatives(creativesAccess)
+      creative.displayStatus === "draft"
         ? getCreativeEditPath(workspaceId, creative.id)
         : getCreativeSummaryPath(workspaceId, creative.id);
     const getOverlapNames = (creative: TCreativeListItem) =>
@@ -231,12 +222,11 @@ export const CreativesList = ({ workspaceId, isReadOnly, creativesAccess }: Read
         locale,
         workspaceId,
         isReadOnly,
-        creativesAccess,
         getRowHref,
         getOverlapNames,
       }),
     };
-  }, [t, locale, workspaceId, isReadOnly, creativesAccess, overlaps, activeNames]);
+  }, [t, locale, workspaceId, isReadOnly, overlaps, activeNames]);
 
   const table = useReactTable({
     data: rows,

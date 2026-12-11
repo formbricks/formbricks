@@ -4,8 +4,8 @@ import type { TFeature, TFeatureAccessMap } from "@/modules/entitlements/lib/fea
 
 /**
  * The navigation items that answer to one feature of the access map (ADR 0100). Creatives is not
- * here: its item follows its own access level (`isCreativesVisible`), because the self-hosted
- * wind-down keeps it while creatives exist, whatever the map says (ADR 0100, E18).
+ * here: its item follows the workspace's Creatives access (`hasCreatives`), which the workspace layout
+ * already reads for the survey-side creative UI.
  */
 const NAVIGATION_MODULE_FEATURES = {
   contacts: "contacts",

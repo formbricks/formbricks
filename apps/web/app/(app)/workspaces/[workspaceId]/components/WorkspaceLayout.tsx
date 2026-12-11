@@ -16,7 +16,7 @@ import {
 } from "@/modules/ee/billing/lib/cloud-plan";
 import { CreativesAccessProvider } from "@/modules/ee/creatives/components/creatives-access-provider";
 import { getCreativesAccess } from "@/modules/ee/creatives/lib/access";
-import { isCreativesVisible } from "@/modules/ee/creatives/lib/access-rules";
+import { hasCreatives } from "@/modules/ee/creatives/lib/access-rules";
 import { getPendingDowngradeSchedule } from "@/modules/ee/license-check/lib/license";
 import { getOrganizationWorkspacesLimit } from "@/modules/ee/license-check/lib/utils";
 import { getFeatureAccessMap } from "@/modules/entitlements/lib/feature-access";
@@ -169,7 +169,7 @@ export const WorkspaceLayout = async ({ layoutData, cookieStore, children }: Wor
               responseCount={responseCount}
               isFormbricksSurveysConfigured={IS_FORMBRICKS_SURVEYS_CONFIGURED}
               trialDaysRemaining={trialDaysRemaining}
-              isCreativesVisible={isCreativesVisible(creativesAccess)}
+              isCreativesVisible={hasCreatives(creativesAccess)}
               featureAccess={featureAccess}
             />
             <div id="mainContent" className="flex flex-1 flex-col overflow-hidden bg-slate-50">

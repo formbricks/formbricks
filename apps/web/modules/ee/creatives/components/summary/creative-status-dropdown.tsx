@@ -20,7 +20,7 @@ import { PILL_STATES } from "../creative-status-pill";
 interface CreativeStatusDropdownProps {
   /** The author's status, which the options set. */
   value: TSummaryStatus;
-  /** The statuses it may be set to (`getSummaryStatusControl`): only Paused and Closed in wind-down. */
+  /** The statuses it may be set to (`getSummaryStatusControl`). */
   options: readonly TSummaryStatus[];
   /** What the creative shows now, which the trigger names: the schedule and its survey have a say. */
   state: TCreativeDisplayState;

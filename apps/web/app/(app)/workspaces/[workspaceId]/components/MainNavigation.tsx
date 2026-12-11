@@ -74,8 +74,8 @@ interface NavigationProps {
   // server layout: deriving it here would mean reading `Date.now()` during render, which diverges
   // between the server pass and hydration and then goes stale as the tab sits open (ENG-2366).
   trialDaysRemaining: number | null;
-  // The workspace's Creatives access is `full` or `windDown` (ENG-6602). Hidden otherwise, with no
-  // upgrade notice: Creatives doesn't exist for that workspace.
+  // Whether the workspace has Creatives (ENG-6602). Hidden otherwise, with no upgrade notice: Creatives
+  // doesn't exist for that workspace.
   isCreativesVisible: boolean;
   // The organization's access to every feature, worked out once per request on the server
   // (ADR 0100). A Hidden feature's item leaves the navigation (ADR 0102, ENG-7846).

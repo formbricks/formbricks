@@ -6,7 +6,6 @@ One lookup in `modules/entitlements` answers, for an organization and a feature,
 
 - **A product per organization** (Formbricks Surveys or Experience Suite): rejected because it adds a second variable next to Cloud or self-hosted, and customers already buy single modules.
 - **Keeping the 21 helpers in license-check**: rejected because each feature keeps its own check and its own upsell code, and nothing can be read or tested in one place.
-- **A fourth answer for Creatives' wind-down**: rejected because the wind-down depends on whether creatives exist, not on the plan; it stays its own check beside the lookup.
 
 ## Consequences
 

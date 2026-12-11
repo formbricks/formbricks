@@ -60,13 +60,10 @@ info:
     `displayStatus`; `stats` returns its daily Impressions and Clicks.
 
 
-    Creatives needs a self-hosted license that includes it; Formbricks Cloud does not offer it. With
-    one, every operation is available. Without one, a workspace that still has creatives is in
-    **wind-down**: its creatives are no longer shown on sites, and they can only be listed, read
-    (stats included), paused (a PATCH that sets nothing but `status`, or **POST
-    /api/v3/creatives/pause**), closed (the same PATCH) or deleted. A workspace
-    with no creatives has no access at all. Anything not allowed answers **403**
-    `creatives_not_entitled`.
+    Creatives needs a Formbricks Cloud plan or a self-hosted license that includes it. With one, every
+    operation is available. Without one, every operation answers **403** `creatives_not_entitled`, also
+    in a workspace that still has creatives: they are no longer shown on sites, and nothing is deleted,
+    so they come back as they were once the plan or license includes Creatives again.
 
 
     **Workflows extension**: **GET /api/v3/workflows**, **POST

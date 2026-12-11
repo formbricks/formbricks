@@ -11,9 +11,8 @@ post:
 
 
     Read/write access to `workspaceId`, the same access pausing one creative needs; an unknown
-    `surveyId`, or one in another workspace, answers **403**. Allowed in wind-down, like pausing one
-    creative. A survey with nothing to pause answers **200** with `paused: 0`. Each paused creative is
-    audited as an update of its `status`.
+    `surveyId`, or one in another workspace, answers **403**. A survey with nothing to pause answers
+    **200** with `paused: 0`. Each paused creative is audited as an update of its `status`.
   tags:
     - V3 Creatives
   requestBody:
