@@ -137,10 +137,10 @@ export function LanguageSwitch({
   // A layout effect, so the listeners are attached when the popup is: Preact runs `useEffect` only
   // after the next frame, and an Escape pressed in between was dropped with the popup left open.
   useLayoutEffect(() => {
-    if (!showLanguageDropdown) return;
+    if (!showLanguageDropdown) return undefined;
 
     const container = containerRef.current;
-    if (!container) return;
+    if (!container) return undefined;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (!isPlainEscape(event)) return;

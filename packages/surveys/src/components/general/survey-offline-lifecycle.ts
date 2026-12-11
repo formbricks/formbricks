@@ -92,7 +92,7 @@ export function useSurveyOfflineLifecycle(inputs: TUseSurveyOfflineLifecycleInpu
   } = inputs;
   // --- Offline support: restore progress from IndexedDB on mount ---
   useEffect(() => {
-    if (!offlinePersistEnabled) return;
+    if (!offlinePersistEnabled) return undefined;
 
     let cancelled = false;
 

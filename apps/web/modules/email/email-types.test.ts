@@ -64,7 +64,6 @@ vi.mock("@/lib/jwt", () => ({
   createInviteToken: () => "token",
   createTokenForLinkSurvey: () => "token",
 }));
-vi.mock("@/lib/organization/service", () => ({ getOrganizationByWorkspaceId: async () => ({ id: "org" }) }));
 vi.mock("@/lib/responses", () => ({ getElementResponseMapping: () => [] }));
 vi.mock("@/modules/brand-kits/lib/team-email-logo", () => ({
   getTeamEmailLogo: async () => ({ logoUrl: undefined, hideLogo: false }),
@@ -218,7 +217,19 @@ const senders: [string, () => Promise<unknown>][] = [
         maxFiles: "5,000",
       }),
   ],
-  ["response_notification", () => sendResponseFinishedEmail(email, locale, "workspace", survey, response, 1)],
+  [
+    "response_notification",
+    () =>
+      sendResponseFinishedEmail(
+        email,
+        locale,
+        "workspace",
+        { id: "org", logo: { logoUrl: undefined, hideLogo: false } },
+        survey,
+        response,
+        1
+      ),
+  ],
   [
     "survey_preview",
     () =>

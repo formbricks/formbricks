@@ -225,9 +225,11 @@ describe.runIf(databaseUrl)("contact directory migration against PostgreSQL", ()
 
   test("the indexes and foreign keys complete, and the old per-workspace rules still hold", async () => {
     // The online index list is built after the last migration, so it also reads columns later
-    // migrations add (brand kits, ENG-7660). Stand in for those here.
+    // migrations add (brand kits, ENG-7660; hot query indexes, ENG-3786). Stand in for those here.
     await client.query(`ALTER TABLE "Survey" ADD COLUMN "brandKitId" text;
-      ALTER TABLE "Workspace" ADD COLUMN "defaultBrandKitId" text`);
+      ALTER TABLE "Workspace" ADD COLUMN "defaultBrandKitId" text;
+      CREATE TABLE "SurveyFollowUp" ("surveyId" text);
+      CREATE TABLE "Display" ("surveyId" text, created_at timestamp)`);
     await ensureOnlineIndexes(scopedUrl);
     const validate = await readSql("20261201120003_validate_contact_directory_foreign_keys");
     await client.query(validate);

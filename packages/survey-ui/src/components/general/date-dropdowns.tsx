@@ -66,6 +66,7 @@ function DateDropdowns({
       case "day":
         return options.days.map((day) => ({ value: day, label: formatDatePartNumber(day, locale) }));
     }
+    throw new Error(`Unhandled date part: ${String(part satisfies never)}`);
   };
 
   return (

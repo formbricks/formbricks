@@ -71,7 +71,7 @@ export function AutoCloseWrapper({
   // auto-focuses its first field, which must not count as a user interaction.
   useEffect(() => {
     const node = containerRef.current;
-    if (!node || !survey.autoClose || !isFirstQuestion) return;
+    if (!node || !survey.autoClose || !isFirstQuestion) return undefined;
 
     const handleInteraction = (): void => {
       stopCountdown();

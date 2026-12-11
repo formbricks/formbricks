@@ -102,6 +102,7 @@ export function ElementConditional({
       // Cleanup: pass null when unmounting
       return () => formRef(null);
     }
+    return undefined;
   }, [formRef]);
 
   // Wrap setTtc to also call onTtcCollect synchronously

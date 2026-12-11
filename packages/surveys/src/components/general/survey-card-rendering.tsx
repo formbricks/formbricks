@@ -271,6 +271,7 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
           />
         );
       }
+      return undefined;
     } else {
       const block = localSurvey.blocks[blockIdx];
       // Re-evaluated on every render, so a question appears or hides as the answers above it change,

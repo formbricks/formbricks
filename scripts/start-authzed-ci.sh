@@ -7,6 +7,16 @@ readonly CONTAINER_NAME="formbricks-authzed-ci"
 readonly SPICEDB_IMAGE="${SPICEDB_IMAGE_REF:-authzed/spicedb:v1.56.2}"
 readonly ZED_IMAGE="${ZED_IMAGE_REF:-authzed/zed:v1.1.1}"
 
+# SpiceDB runs on its memory datastore, which has no garbage collection: "memory usage will grow
+# monotonically with mutations" (internal/datastore/memdb/README.md, authzed/spicedb). The integration
+# suite reconciles the fixture after every seed, so the heap only ever climbs. SpiceDB sets GOMEMLIMIT to
+# 90% of this container limit, and its memory-protection middleware answers every request with
+# ResourceExhausted once the process reaches it: ~460 MiB at 512m, which the suite outgrew (ENG-8015:
+# ~580 MiB of heap in use at the end of a run), so every test file after that point failed to seed.
+# A hosted runner has 16 GB, so 4g (GOMEMLIMIT ~3.6 GiB) leaves several times the suite's current peak.
+# The protection stays on: without it the container is OOM-killed instead.
+readonly SPICEDB_MEMORY="${AUTHZED_CI_MEMORY:-4g}"
+
 AUTHZED_TOKEN="${AUTHZED_TOKEN:-}"
 if [[ -z "${AUTHZED_TOKEN}" && -f .env ]]; then
   AUTHZED_TOKEN="$(sed -n 's/^AUTHZED_TOKEN=//p' .env | tail -n 1)"
@@ -21,13 +31,12 @@ ci_pull_image "${SPICEDB_IMAGE}"
 ci_pull_image "${ZED_IMAGE}"
 docker rm --force "${CONTAINER_NAME}" >/dev/null 2>&1 || true
 
-# Leave room for the in-memory datastore and runtime inside the 512 MiB container.
+# Leave room for the in-memory datastore and runtime inside the configured container limit.
 # Percentage-based dispatch caches otherwise reserve the entire container budget.
 docker run --detach \
   --name "${CONTAINER_NAME}" \
   --network host \
-  --memory 512m \
-  --env GOMEMLIMIT=384MiB \
+  --memory "${SPICEDB_MEMORY}" \
   --env SPICEDB_DISPATCH_CACHE_MAX_COST=32MiB \
   --env SPICEDB_DISPATCH_CLUSTER_CACHE_MAX_COST=64MiB \
   --env SPICEDB_LOOKUP_RESOURCES_CHUNK_CACHE_MAX_COST=16MiB \

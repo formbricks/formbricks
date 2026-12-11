@@ -1,4 +1,5 @@
 import "server-only";
+import { reconcileUntilNotOverloaded } from "@/integration/authzed-retry";
 import { runAuthzedBackfill } from "@/lib/authzed/backfill";
 import { createAuthzedBackfillApply, createAuthzedBackfillNoopApply } from "@/lib/authzed/backfill-apply";
 import { getAuthzedClient } from "@/lib/authzed/client";
@@ -44,11 +45,9 @@ export const synchronizeAuthzedIntegrationFixture = async (): Promise<void> => {
     );
 
   for (const scope of scopes) {
-    // One apply at a time, in the order the operator CLI runs them: both write the same graph.
-    const applied = await applyScope(scope); // NOSONAR
-    if (applied.counters.failed > 0) {
-      throw new Error("AuthZed integration fixture reconciliation failed");
-    }
+    // One apply at a time, in the order the operator CLI runs them: both write the same graph. A failed
+    // one throws with its failure codes; only an overloaded SpiceDB earns a bounded retry first.
+    await reconcileUntilNotOverloaded(() => applyScope(scope)); // NOSONAR
   }
 
   const drained = await drainAuthzedOutbox();

@@ -30,6 +30,8 @@ beforeAll(async () => {
     CREATE TABLE "ContactAttributeKey" ("directoryId" text, "key" text);
     CREATE TABLE "Segment" ("directoryId" text, "title" text);
     CREATE TABLE "Workspace" ("contactDirectoryId" text, "defaultBrandKitId" text, "knowledgeGraphId" text, "organizationId" text);
+    CREATE TABLE "SurveyFollowUp" ("surveyId" text);
+    CREATE TABLE "Display" ("surveyId" text, created_at timestamp);
     CREATE TABLE "ApiKey" ("id" text, "organizationId" text);
     CREATE TABLE "FeedbackDirectory" ("knowledgeGraphId" text, "organizationId" text);
     CREATE TABLE _prisma_migrations (id text, checksum text, migration_name text, started_at timestamp, finished_at timestamp, rolled_back_at timestamp, applied_steps_count integer)`);

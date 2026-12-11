@@ -184,7 +184,7 @@ export function BlockConditional({
   // focus its first control instead of dropping focus to the body, which made
   // VoiceOver re-announce the whole survey dialog on every card change.
   useLayoutEffect(() => {
-    if (!shouldFocusOnMount) return;
+    if (!shouldFocusOnMount) return undefined;
 
     // Defer so the card's content (and any card transition) has rendered.
     let animationFrameId: number | undefined;

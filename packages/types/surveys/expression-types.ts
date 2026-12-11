@@ -230,6 +230,7 @@ export const checkExpressionTypes = (
       case "call":
         return inferCall(node.fn, node.args, path);
     }
+    return undefined;
   };
 
   const inferCall = (fn: TExpressionFunction, args: TExpression[], path: (string | number)[]): TInferred => {
