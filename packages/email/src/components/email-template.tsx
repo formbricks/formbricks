@@ -157,9 +157,9 @@ function EmailTemplateFooter({
 
   return (
     <Section className="mt-4 text-center text-sm">
+      {/* Sanitized on the server, its links already styled (brand-kits `resolveEmailStyle`). */}
+      {/* nosemgrep: javascript.react.dangerouslysetinnerhtml */}
       {emailStyle?.footerHtml ? (
-        // Sanitized on the server, its links already styled (brand-kits `resolveEmailStyle`).
-        // nosemgrep: javascript.react.dangerouslysetinnerhtml
         <div
           className="mb-2 text-sm"
           dir="auto"
