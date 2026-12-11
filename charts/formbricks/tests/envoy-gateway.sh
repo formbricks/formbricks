@@ -270,7 +270,7 @@ expect_render_failure "the Bitnami Redis chart's Service" --namespace prod --set
 expect_render_failure "the Bitnami Redis chart's Service" --namespace prod \
   --set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis-master.prod:6379
 # A namespace selector is another way in, so the label is not demanded then.
-helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_policy[@]}" \
+helm template qa "${chart_dir}" "${common_args[@]}" --set envoyRedis.networkPolicy.enabled=true \
   --set 'envoyRedis.networkPolicy.ingressNSMatchLabels.kubernetes\.io/metadata\.name=default' \
   --set envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod.labels.formbricks-envoy-redis-client=false \
   >/dev/null
