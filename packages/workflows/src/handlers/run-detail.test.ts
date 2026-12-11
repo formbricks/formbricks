@@ -20,6 +20,40 @@ const log = (row: Partial<WorkflowRunLogRow> & Pick<WorkflowRunLogRow, "stepId" 
 });
 
 describe("describeWorkflowRunSteps", () => {
+  test("shows what a Create invite step filled in, with its link masked as stored", () => {
+    const [step] = describeWorkflowRunSteps(
+      [
+        log({
+          stepId: "invite",
+          stepType: "create_invite",
+          output: {
+            surveyId: "srv_1",
+            inviteId: "inv_1",
+            created: false,
+            contactId: null,
+            externalReference: "apt_58213",
+            expiresAt: "2026-12-18T13:12:00.000Z",
+            link: "https://surveys.example.com/i/••••••?lang=de",
+            embeddedData: { branch: "Munich Central", score: 4 },
+          },
+        }),
+      ],
+      undefined
+    );
+
+    expect(ZWorkflowRunStep.parse(step).detail).toEqual({
+      kind: "create_invite",
+      surveyId: "srv_1",
+      inviteId: "inv_1",
+      created: false,
+      contactId: null,
+      externalReference: "apt_58213",
+      expiresAt: "2026-12-18T13:12:00.000Z",
+      link: "https://surveys.example.com/i/••••••?lang=de",
+      embeddedData: { branch: "Munich Central", score: 4 },
+    });
+  });
+
   test("shows the branch an If/else took and each condition as matched or not matched", () => {
     const [step] = describeWorkflowRunSteps(
       [
@@ -46,6 +80,7 @@ describe("describeWorkflowRunSteps", () => {
       error: null,
       startedAt: STARTED.toISOString(),
       finishedAt: FINISHED.toISOString(),
+      outcomeUnknown: false,
       detail: {
         kind: "if_else",
         branch: "else",
@@ -99,7 +134,7 @@ describe("describeWorkflowRunSteps", () => {
     expect(unreadable.detail).toEqual({ kind: "switch", branch: null, cases: [] });
   });
 
-  test("shows whom an email went to, its subject and the survey link", () => {
+  test("shows whom an email went to and its subject", () => {
     const [step] = describeWorkflowRunSteps(
       [
         log({
@@ -110,7 +145,6 @@ describe("describeWorkflowRunSteps", () => {
             messageId: "<x@y>",
             provider: "smtp",
             recipient: "ana@example.com",
-            surveyLink: "https://app.example.com/s/s1?plan=pro",
           },
         }),
       ],
@@ -121,7 +155,34 @@ describe("describeWorkflowRunSteps", () => {
       kind: "send_email",
       recipient: "ana@example.com",
       subject: "Welcome",
-      surveyLink: "https://app.example.com/s/s1?plan=pro",
+      // Recorded before the step kept its brand kit (ENG-7915).
+      brandKit: null,
+    });
+  });
+
+  test("shows the brand kit an email was sent in, as it was named then (ENG-7915)", () => {
+    const [step] = describeWorkflowRunSteps(
+      [
+        log({
+          stepId: "mail",
+          stepType: "send_email",
+          input: { to: "#recall:payload.email#", subject: "Welcome" },
+          output: {
+            messageId: "<x@y>",
+            provider: "smtp",
+            recipient: "ana@example.com",
+            brandKit: { id: "clkit0000000000000000001", name: "Retail Banking" },
+          },
+        }),
+      ],
+      undefined
+    );
+
+    expect(ZWorkflowRunStep.parse(step).detail).toEqual({
+      kind: "send_email",
+      recipient: "ana@example.com",
+      subject: "Welcome",
+      brandKit: { id: "clkit0000000000000000001", name: "Retail Banking" },
     });
   });
 
@@ -223,6 +284,7 @@ describe("describeWorkflowRunSteps", () => {
       error: null,
       startedAt: null,
       finishedAt: null,
+      outcomeUnknown: false,
       detail: null,
     });
   });

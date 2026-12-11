@@ -1,6 +1,8 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import type { ApiKeyPermission } from "@formbricks/database/prisma";
+import { logger } from "@formbricks/logger";
+import { isRelationMissingFromSchema } from "@/lib/authorization/schema-drift";
 import { type TAuthzedRelationshipFilter, type TAuthzedRelationshipUpdate, getAuthzedClient } from "./client";
 import { deleteOrganizationParentRelationships } from "./organization-parent";
 import {
@@ -12,12 +14,38 @@ import {
 import { deleteRelationshipsInBoundedBatches, packRelationshipUpdateGroups } from "./relationship-batches";
 import {
   ORGANIZATION_ACCESS_RELATIONS,
+  ORGANIZATION_ACCESS_RELATION_NAMES,
   type TOrganizationAccessSnapshot,
   WORKSPACE_API_KEY_RELATIONS as WORKSPACE_RELATIONS,
+  listOrganizationAccessRelations,
   normalizeOrganizationAccess,
 } from "./relationship-map";
 
 const WORKSPACE_RELATION_NAMES = Object.values(WORKSPACE_RELATIONS);
+
+/**
+ * The Contact directories relations are new in 6.3 (ADR 0096). Until the release's schema is applied,
+ * SpiceDB refuses any write or delete that names one, and a refused batch is refused whole, so they go
+ * in calls of their own: a key's parent, Access control and workspace relations always land. No key can
+ * hold a relation the schema lacks, so there is nothing to remove then either, and the backfill run by
+ * the schema apply projects them.
+ */
+const ADDED_RELATIONS: ReadonlySet<string> = new Set(
+  Object.values(ORGANIZATION_ACCESS_RELATIONS.contactDirectories)
+);
+const isAddedRelation = (relation: string): boolean => ADDED_RELATIONS.has(relation);
+
+const tolerateAddedRelationMissing = async (relation: string, write: () => Promise<void>): Promise<void> => {
+  try {
+    await write();
+  } catch (error) {
+    if (!isRelationMissingFromSchema(error, relation)) throw error;
+    logger.warn(
+      { relation },
+      "AuthZed schema predates the API-key contact directory relations; apply the release's schema to project them"
+    );
+  }
+};
 
 export type TApiKeyWorkspaceProjectionTarget = Readonly<{
   apiKeyId: string;
@@ -126,16 +154,19 @@ const createOrganizationAccessUpdates = (
   organizationId: string,
   organizationAccess: TOrganizationAccessSnapshot
 ): ReadonlyArray<TAuthzedRelationshipUpdate> =>
-  (Object.keys(ORGANIZATION_ACCESS_RELATIONS) as ReadonlyArray<keyof TOrganizationAccessSnapshot>).map(
-    (permission) => ({
-      operation: organizationAccess[permission] ? "touch" : "delete",
+  listOrganizationAccessRelations(organizationAccess)
+    // An added relation the key doesn't hold needs no delete: `writeSnapshot` has already removed every
+    // organization access relation of the key by filter, and a delete would only cost a call that the
+    // previous schema refuses.
+    .filter(({ relation, granted }) => granted || !isAddedRelation(relation))
+    .map(({ relation, granted }) => ({
+      operation: granted ? "touch" : "delete",
       relationship: {
-        relation: ORGANIZATION_ACCESS_RELATIONS[permission],
+        relation,
         resource: { objectId: organizationId, objectType: "organization" },
         subject: { objectId: apiKeyId, objectType: "api_key" },
       },
-    })
-  );
+    }));
 
 const createWorkspaceUpdates = (
   apiKeyId: string,
@@ -196,23 +227,43 @@ const writeSnapshot = async (
     }
   }
 
-  await deleteOrganizationParentRelationships(
-    client,
-    snapshot.map(({ id }) => ({ resourceId: id, resourceType: "api_key" }))
-  );
-  await deleteRelationshipsInBoundedBatches(
-    client,
+  const organizationAccessFilters = (relations: ReadonlyArray<string>): TAuthzedRelationshipFilter[] =>
     snapshot.flatMap(({ id }) =>
-      Object.values(ORGANIZATION_ACCESS_RELATIONS).map((relation) => ({
+      relations.map((relation) => ({
         relation,
         resourceType: "organization",
         subject: { objectId: id, objectType: "api_key" },
       }))
-    )
+    );
+  const legacyAccessRelations = ORGANIZATION_ACCESS_RELATION_NAMES.filter(
+    (relation) => !isAddedRelation(relation)
   );
+  const addedAccessRelations = ORGANIZATION_ACCESS_RELATION_NAMES.filter(isAddedRelation);
 
-  for (const batch of packRelationshipUpdateGroups(updateGroups)) {
+  await deleteOrganizationParentRelationships(
+    client,
+    snapshot.map(({ id }) => ({ resourceId: id, resourceType: "api_key" }))
+  );
+  await deleteRelationshipsInBoundedBatches(client, organizationAccessFilters(legacyAccessRelations));
+  for (const relation of addedAccessRelations) {
+    await tolerateAddedRelationMissing(relation, () =>
+      deleteRelationshipsInBoundedBatches(client, organizationAccessFilters([relation]))
+    );
+  }
+
+  const legacyGroups = updateGroups.map((group) =>
+    group.filter(({ relationship }) => !isAddedRelation(relationship.relation))
+  );
+  for (const batch of packRelationshipUpdateGroups(legacyGroups)) {
     await client.writeRelationships(batch);
+  }
+  for (const relation of addedAccessRelations) {
+    const addedGroups = updateGroups.map((group) =>
+      group.filter(({ relationship }) => relationship.relation === relation)
+    );
+    for (const batch of packRelationshipUpdateGroups(addedGroups)) {
+      await tolerateAddedRelationMissing(relation, () => client.writeRelationships(batch));
+    }
   }
 
   const deletionFilters: TAuthzedRelationshipFilter[] = [];

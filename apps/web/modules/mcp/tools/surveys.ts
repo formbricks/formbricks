@@ -24,6 +24,7 @@ import { isApiKeyCaller } from "./confirm-gate";
 import { runConfirmedDelete } from "./delete-confirmation";
 import { registerMcpTool } from "./guard-permissions";
 import { mapJsonResponseBody } from "./json-response";
+import { isRecord } from "./redacted-result";
 import { runMcpMutation } from "./run-mcp-mutation";
 import {
   type TMcpArchiveSurveyInput,
@@ -35,6 +36,7 @@ import {
   type TMcpListSurveysInput,
   type TMcpPatchSurveyInput,
   type TMcpSetSurveyBlockOrderInput,
+  type TMcpSetSurveySegmentInput,
   type TMcpSetSurveyVisibilityInput,
   type TMcpSurveyIdInput,
   type TMcpValidateSurveyInput,
@@ -47,10 +49,13 @@ import {
   ZMcpListSurveysInput,
   ZMcpPatchSurveyInput,
   ZMcpSetSurveyBlockOrderInput,
+  ZMcpSetSurveySegmentInput,
   ZMcpSetSurveyVisibilityInput,
   ZMcpSurveyIdInput,
   ZMcpValidateSurveyInput,
 } from "./schemas";
+import { registerImportSurveyTextTool } from "./survey-import-text";
+import { projectSurveyResponse } from "./survey-outline";
 import {
   ZMcpGeneratedSurveyOutput,
   ZMcpSurveyLifecycleOutput,
@@ -58,6 +63,7 @@ import {
   ZMcpSurveyVisibilityStateOutput,
 } from "./survey-output-schemas";
 import { surveyResultForCaller } from "./survey-targeting";
+import { DESTRUCTIVE_WRITE_ANNOTATIONS } from "./tool-context";
 
 export function buildListSurveysSearchParams(input: TMcpListSurveysInput): URLSearchParams {
   const searchParams = new URLSearchParams();
@@ -124,6 +130,13 @@ function conciseSurveyResponse(response: Response, applied: Record<string, unkno
   });
 }
 
+/** True when a `patch_survey` input's `data.targeting` names a `segmentId` (a saved segment to attach). */
+const patchTargetsSegment = (input: unknown): boolean =>
+  isRecord(input) &&
+  isRecord(input.data) &&
+  isRecord(input.data.targeting) &&
+  "segmentId" in input.data.targeting;
+
 export function registerSurveyTools(server: McpServer): void {
   registerMcpTool(
     server,
@@ -161,7 +174,7 @@ export function registerSurveyTools(server: McpServer): void {
     {
       title: "Get survey",
       description:
-        "Get one Formbricks survey using the v3 Surveys API contract, including its custom CSS source (`customCss`). An app survey's `targeting` (segment filters, which name contact attribute values) is left out unless the user's grant gives Segments and Contact attributes: Read.",
+        "Get one Formbricks survey using the v3 Surveys API contract, including its custom CSS source (`customCss`). An app survey's `targeting` (segment filters, which name contact attribute values) is left out unless the user's grant gives Segments and Contact attributes: Read. For a large survey, read `response_format: outline` first (block and element ids, types, codes, short headlines and counts of conditions and logic rules), then fetch only the blocks you edit with `blockIds`.",
       inputSchema: ZMcpGetSurveyInput,
       annotations: {
         readOnlyHint: true,
@@ -182,7 +195,10 @@ export function registerSurveyTools(server: McpServer): void {
         instance: MCP_API_ROUTE,
       });
 
-      return surveyResultForCaller(authInfo, await responseToMcpToolResult(response, requestId));
+      return surveyResultForCaller(
+        authInfo,
+        await responseToMcpToolResult(await projectSurveyResponse(response, input), requestId)
+      );
     }
   );
 
@@ -192,7 +208,7 @@ export function registerSurveyTools(server: McpServer): void {
     {
       title: "Create survey",
       description:
-        "Create a Formbricks link survey using the v3 Surveys API contract. Optional `customCss` source is processed by the server; removed constructs come back as top-level `warnings`. Optional create-only `visibility` sets who can read it (see the field). Declare Embedded Data with typed `embeddedFields` (library fields linked by `key`) or the legacy `variables` / `hiddenFields`. Optional `startLogic` holds rules that run before the first question (screen out to an ending, jump to a block, set a value from URL parameters). Returns a concise acknowledgement by default — `id`, `updatedAt` (the next call's `expectedUpdatedAt`), `blockCount`, `visibility` and any `warnings`; pass response_format: detailed for the full survey resource.",
+        "Create a Formbricks link survey using the v3 Surveys API contract. Optional `customCss` source is processed by the server; removed constructs come back as top-level `warnings`. Optional create-only `visibility` sets who can read it (see the field). Declare Embedded Data with typed `embeddedFields` (library fields linked by `key`) or the legacy `variables` / `hiddenFields`. Optional `startLogic` holds rules that run before the first question (screen out to an ending, jump to a block, set a value from URL parameters). For a long survey, such as a questionnaire read from a document, create it with its first block and settings, then add the remaining blocks with edit_survey_blocks `insert` ops a few blocks per call, passing each returned `updatedAt` as the next `expectedUpdatedAt`: a rejected call then costs one small batch, and its errors point into a payload you can read. If you cannot build the survey document yourself, use import_survey_text with the questionnaire's text, or ask the user to use Import in the Formbricks survey editor. Returns a concise acknowledgement by default — `id`, `updatedAt` (the next call's `expectedUpdatedAt`), `blockCount`, `visibility` and any `warnings`; pass response_format: detailed for the full survey resource.",
       inputSchema: ZMcpCreateSurveyInput,
       audit: { action: "created", targetType: "survey" },
       annotations: {
@@ -266,6 +282,8 @@ export function registerSurveyTools(server: McpServer): void {
     }
   );
 
+  registerImportSurveyTextTool(server);
+
   registerMcpTool(
     server,
     "validate_survey",
@@ -322,7 +340,17 @@ export function registerSurveyTools(server: McpServer): void {
         openWorldHint: true,
       },
     },
-    [{ permission: "surveys", level: "write" }],
+    // `data.targeting.segmentId` attaches a saved segment, as `set_survey_segment` does: the same
+    // Segments: Read on top of Surveys: Write.
+    {
+      byInput: (input) =>
+        patchTargetsSegment(input)
+          ? [
+              { permission: "surveys", level: "write" },
+              { permission: "segments", level: "read" },
+            ]
+          : [{ permission: "surveys", level: "write" }],
+    },
     async (input: TMcpPatchSurveyInput, ctx) => {
       const { surveyId, data, response_format: responseFormat, confirm } = input;
 
@@ -352,6 +380,55 @@ export function registerSurveyTools(server: McpServer): void {
 
   registerMcpTool(
     server,
+    "set_survey_segment",
+    {
+      title: "Target survey at saved segment",
+      description: [
+        "Target an app survey at a saved segment of its workspace's contact directory, replacing the survey's own filters: it then shows to whoever the segment matches. Risky: it changes which real people see the survey, so confirm the survey and the segment with the user first.",
+        "Find segments with list_segments. Sending the segment the survey already has changes nothing. To give the survey its own filters again, send targeting.filters with patch_survey: the survey leaves the segment, which stays as it is.",
+        "On a survey that is not a draft and already has responses, nothing changes until you pass confirm: true. Pass expectedUpdatedAt (the survey's updatedAt) to refuse the change with 409 if the survey changed since you read it.",
+        "Returns a concise acknowledgement: id, updatedAt (the next call's expectedUpdatedAt) and segmentId.",
+      ].join(" "),
+      inputSchema: ZMcpSetSurveySegmentInput,
+      audit: { action: "updated", targetType: "survey", targetIdArg: "surveyId" },
+      // The survey's own filters are discarded when it moves to the segment: not recoverable.
+      annotations: DESTRUCTIVE_WRITE_ANNOTATIONS,
+    },
+    // The segment is the directory's, read and acted on by name: Segments: Read as well as Surveys: Write.
+    [
+      { permission: "surveys", level: "write" },
+      { permission: "segments", level: "read" },
+    ],
+    async (input: TMcpSetSurveySegmentInput, ctx) => {
+      const { surveyId, segmentId, expectedUpdatedAt, confirm } = input;
+
+      return await runMcpMutation(
+        ctx,
+        { action: "updated", resource: "survey", logContext: { surveyId } },
+        async ({ authentication, requestId, auditLog }) => {
+          // The v3 survey PATCH with `targeting.segmentId`: one gate for REST and MCP. A round-tripped
+          // `updatedAt` is that PATCH's precondition.
+          const response = await patchV3SurveyResponse({
+            surveyId,
+            body: {
+              targeting: { segmentId },
+              ...(expectedUpdatedAt === undefined ? {} : { updatedAt: expectedUpdatedAt }),
+            },
+            authentication,
+            requestId,
+            instance: MCP_API_ROUTE,
+            auditLog,
+            writeConfirmation: { confirmed: confirm === true },
+          });
+
+          return conciseSurveyResponse(response, { segmentId });
+        }
+      );
+    }
+  );
+
+  registerMcpTool(
+    server,
     "edit_survey_blocks",
     {
       title: "Edit survey blocks",
@@ -360,8 +437,9 @@ export function registerSurveyTools(server: McpServer): void {
         "Use it for any wording, add or delete change — patch_survey would resend every block to alter one.",
         "Operations apply in order and atomically — either all of them land or none do.",
         "Call get_survey first and pass its `updatedAt` as `expectedUpdatedAt`; on a 409 re-read and retry.",
+        "Each op's `block` is a full block in the survey document shape: the id rule, `optionsCopiedFrom` without `choices`, `rowsShownIf` and the validation rule types are described on create_survey's and patch_survey's `blocks`.",
         "An `update` replaces the whole block, so build it from a fresh read — anything you omit is dropped, and block content must carry every configured language.",
-        "An inserted block gets an id automatically; supply your own only if a later op in the same request needs to anchor after it.",
+        "An inserted block gets every id it omits generated — its own, its elements', options', rules', conditions' and actions'. Send an id for anything the same request refers to (a later op's `after` anchor, or a condition inside the block that names one of its elements): a generated id only comes back in the response, and the concise response's `applied` lists inserted block ids only, so request `response_format: detailed` or call `get_survey` to read generated element and option ids. An update keeps its elements' and options' ids (collected answers are keyed by them) and generates its rules', conditions' and actions' ids.",
         "Removing a block orphans any answers already collected for it, and the API cannot undo that — on a survey that is not a draft, confirm with the user before removing.",
         "On a survey that is not a draft and already has responses, nothing changes until you pass confirm: true: the call returns the editor's caution text instead, so show it to the user and retry only after they agree.",
       ].join(" "),

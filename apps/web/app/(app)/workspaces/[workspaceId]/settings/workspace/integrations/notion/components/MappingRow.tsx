@@ -56,7 +56,11 @@ const MappingErrorMessage = ({
         );
       }
       case ERRORS.MAPPING: {
-        const element = getElementTypes(t).find((et) => et.id === elem.type);
+        // A mapping types its element as a plain string, so each member is matched by its value.
+        const element = getElementTypes(t).find((et) => {
+          const elementType: string = et.id;
+          return elementType === elem.type;
+        });
         if (!element) return null;
         return (
           <>

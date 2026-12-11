@@ -1,7 +1,7 @@
 import { type TTimerId, cancelTimer } from "@/bridge/timers";
 
 /**
- * One entry per survey that an action has scheduled.
+ * One entry per scheduled survey, under the action that scheduled it ("" for a creative's).
  *
  * `fired` is the whole point of this type. A pending entry means "a survey is waiting out its delay
  * and nothing is on screen yet", which is what makes cancelling it safe. Once the timeout runs the

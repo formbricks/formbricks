@@ -33,6 +33,7 @@ import {
   listBrandKits,
   updateBrandKit,
 } from "./kits";
+import { countBrandKitWorkflows, moveWorkflowSteps } from "./workflow-usage";
 
 /**
  * Kit CRUD against a mocked Prisma: what each function answers and which rule error it throws. The CSS
@@ -59,6 +60,11 @@ vi.mock("./kit-usage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./kit-usage")>()),
   readUsage: vi.fn(),
   writeAvailability: vi.fn(),
+}));
+// The JSONB workflow queries run against real PostgreSQL in workflow-usage.integration.test.ts.
+vi.mock("./workflow-usage", () => ({
+  countBrandKitWorkflows: vi.fn(async () => new Map()),
+  moveWorkflowSteps: vi.fn(async () => ({ workflowIds: [], workspaceIds: [] })),
 }));
 
 const css = (light: string) => ({
@@ -139,7 +145,14 @@ describe("updateBrandKit CSS budget", () => {
 });
 
 const UPDATED_AT = new Date("2026-12-01T00:00:00Z");
-const NO_USAGE = { surveys: [], surveyCount: 0, workspaces: [], isOrganizationDefault: false };
+const NO_USAGE = {
+  surveys: [],
+  surveyCount: 0,
+  workflows: [],
+  workflowCount: 0,
+  workspaces: [],
+  isOrganizationDefault: false,
+};
 const knownError = (code: string) =>
   new Prisma.PrismaClientKnownRequestError("database error", { code, clientVersion: "test" });
 
@@ -148,6 +161,7 @@ describe("reading kits", () => {
     vi.mocked(prisma.brandKit.findMany).mockResolvedValue([
       { ...detailRow(css("a{}")), defaultForOrganization: { id: "org-1" }, _count: { surveys: 3 } },
     ] as never);
+    vi.mocked(countBrandKitWorkflows).mockResolvedValueOnce(new Map([["kit-1", 2]]));
 
     expect(await listBrandKits("org-1")).toEqual([
       {
@@ -160,8 +174,12 @@ describe("reading kits", () => {
         isOrganizationDefault: true,
         defaultForWorkspaces: [],
         surveyCount: 3,
+        workflowCount: 2,
       },
     ]);
+    // One workflow count for the organization's kits, not one per kit.
+    expect(countBrandKitWorkflows).toHaveBeenCalledTimes(1);
+    expect(countBrandKitWorkflows).toHaveBeenCalledWith(prisma, "org-1");
     expect(vi.mocked(prisma.brandKit.findMany).mock.calls[0][0]).toMatchObject({
       where: { organizationId: "org-1" },
       orderBy: [{ name: "asc" }, { id: "asc" }],
@@ -514,6 +532,12 @@ describe("deleteBrandKit", () => {
       kit: deletedRow,
     });
     expect(deleteBrandKitFilesBestEffort).toHaveBeenCalledWith("kit-1", ["ws-1/public/logo.png"]);
+    // Steps that don't count as use (archived workflows, older versions) go to their workspace's default.
+    expect(moveWorkflowSteps).toHaveBeenCalledWith(prisma, {
+      organizationId: "org-1",
+      brandKitId: "kit-1",
+      toBrandKitId: null,
+    });
   });
 
   test("a kit of another organization is not found and nothing is deleted", async () => {
@@ -527,6 +551,7 @@ describe("deleteBrandKit", () => {
   test.each([
     { name: "the Organization default kit", usage: { ...NO_USAGE, isOrganizationDefault: true } },
     { name: "a kit surveys use", usage: { ...NO_USAGE, surveyCount: 2 } },
+    { name: "a kit only a workflow uses", usage: { ...NO_USAGE, workflowCount: 1 } },
     {
       name: "a Workspace default kit",
       usage: { ...NO_USAGE, workspaces: [{ id: "ws-1", name: "Norway" }] },
@@ -539,7 +564,12 @@ describe("deleteBrandKit", () => {
 
     expect(error).toBeInstanceOf(BrandKitInUseError);
     expect((error as BrandKitInUseError).usage).toEqual(usage);
-    expect(readUsage).toHaveBeenCalledWith(prisma, "kit-1", usage.isOrganizationDefault);
+    expect(readUsage).toHaveBeenCalledWith(prisma, {
+      organizationId: "org-1",
+      brandKitId: "kit-1",
+      isOrganizationDefault: usage.isOrganizationDefault,
+    });
+    expect(moveWorkflowSteps).not.toHaveBeenCalled();
     expect(prisma.brandKit.delete).not.toHaveBeenCalled();
   });
 
@@ -553,7 +583,11 @@ describe("deleteBrandKit", () => {
 
     expect(error).toBeInstanceOf(BrandKitInUseError);
     expect((error as BrandKitInUseError).usage).toEqual(usage);
-    expect(readUsage).toHaveBeenLastCalledWith(prisma, "kit-1", true);
+    expect(readUsage).toHaveBeenLastCalledWith(prisma, {
+      organizationId: "org-1",
+      brandKitId: "kit-1",
+      isOrganizationDefault: true,
+    });
     expect(deleteBrandKitFilesBestEffort).not.toHaveBeenCalled();
   });
 
@@ -578,6 +612,10 @@ describe("deleteBrandKit", () => {
       vi.mocked(prisma.survey.updateMany).mockResolvedValue({ count: 400 });
       vi.mocked(prisma.workspace.updateMany).mockResolvedValue({ count: 2 });
       vi.mocked(prisma.organization.updateMany).mockResolvedValue({ count: 1 });
+      vi.mocked(moveWorkflowSteps).mockResolvedValue({
+        workflowIds: ["wf-1", "wf-2"],
+        workspaceIds: ["ws-3", "ws-4"],
+      });
     });
 
     test("moves the surveys, Workspace defaults and Organization default in one statement each, then deletes", async () => {
@@ -590,6 +628,7 @@ describe("deleteBrandKit", () => {
         replacement: {
           brandKitId: "kit-2",
           surveysMoved: 400,
+          workflowsMoved: 2,
           workspacesMoved: 2,
           organizationDefaultMoved: true,
         },
@@ -606,6 +645,11 @@ describe("deleteBrandKit", () => {
         where: { id: "org-1", defaultBrandKitId: "kit-1" },
         data: { defaultBrandKitId: "kit-2" },
       });
+      expect(moveWorkflowSteps).toHaveBeenCalledWith(prisma, {
+        organizationId: "org-1",
+        brandKitId: "kit-1",
+        toBrandKitId: "kit-2",
+      });
       expect(readUsage).not.toHaveBeenCalled();
       expect(prisma.brandKit.delete).toHaveBeenCalledWith({ where: { id: "kit-1" } });
       expect(deleteBrandKitFilesBestEffort).toHaveBeenCalledWith("kit-1", ["ws-1/public/logo.png"]);
@@ -619,6 +663,7 @@ describe("deleteBrandKit", () => {
           { brandKitId: "kit-2", workspaceId: "ws-1" },
           { brandKitId: "kit-2", workspaceId: "ws-2" },
           { brandKitId: "kit-2", workspaceId: "ws-3" },
+          { brandKitId: "kit-2", workspaceId: "ws-4" },
         ],
         skipDuplicates: true,
       });

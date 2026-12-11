@@ -2,6 +2,7 @@ import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { Result, err, ok } from "@formbricks/types/error-handlers";
+import { hasPrismaErrorCode } from "@/lib/utils/prisma-error";
 import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
 
 export const deleteDisplay = async (displayId: string): Promise<Result<boolean, ApiErrorResponseV2>> => {
@@ -20,10 +21,7 @@ export const deleteDisplay = async (displayId: string): Promise<Result<boolean, 
     return ok(true);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (
-        error.code === PrismaErrorType.RelatedRecordNotFound ||
-        error.code === PrismaErrorType.RecordNotFound
-      ) {
+      if (hasPrismaErrorCode(error, PrismaErrorType.RelatedRecordNotFound, PrismaErrorType.RecordNotFound)) {
         return err({
           type: "not_found",
           details: [{ field: "display", issue: "not found" }],

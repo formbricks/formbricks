@@ -1,7 +1,8 @@
 description: |
   Trigger payload snapshot captured when a run is created, mirroring
-  `ZWorkflowTriggerRunPayload`: a completed survey response, or the JSON object a
-  Webhook Secret URL call delivered. `type` says which.
+  `ZWorkflowTriggerRunPayload`: a completed survey response, the JSON object a
+  Webhook Secret URL call delivered, or a Schedule trigger's firing. `type` says which.
 oneOf:
   - $ref: ./WorkflowResponseCompletedTriggerPayload.yml
   - $ref: ./WorkflowWebhookTriggerPayload.yml
+  - $ref: ./WorkflowScheduleTriggerPayload.yml

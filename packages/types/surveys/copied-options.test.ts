@@ -6,8 +6,17 @@ import {
   getPickedInSourceShowIf,
 } from "./copied-options";
 import { fillMissingCodes } from "./fill-missing-codes";
+import {
+  COPIED_FROM,
+  type TElementRecord,
+  element,
+  issuesOf,
+  nextId,
+  pickedIn,
+  sourceMulti,
+  withSurvey,
+} from "./test-fixtures/copied-options-fixtures";
 import { surveyFlowFixture } from "./test-fixtures/survey-flow-fixture";
-import { type TSurvey, ZSurvey } from "./types";
 
 /**
  * Copied options (ENG-6938, json-shapes §3, decision A / P18, T26): a question copies an earlier
@@ -18,37 +27,6 @@ import { type TSurvey, ZSurvey } from "./types";
  * `apple_reason` open text, …), 5 profile (…, `brand_rank` 3, `ad_pick` picture 4, …, `recommend` 12,
  * which copies from `services`).
  */
-
-type TElementRecord = Record<string, unknown>;
-
-const withSurvey = (patch: (survey: TSurvey) => void): TSurvey => {
-  const survey = structuredClone(surveyFlowFixture);
-  patch(survey);
-  return survey;
-};
-
-const element = (survey: TSurvey, blockIdx: number, elementIdx: number) =>
-  survey.blocks[blockIdx].elements[elementIdx] as unknown as TElementRecord;
-
-const issuesOf = (survey: TSurvey) =>
-  (ZSurvey.safeParse(survey).error?.issues ?? []).map((issue) => ({
-    path: issue.path,
-    message: issue.message,
-  }));
-
-const COPIED_FROM = (blockIdx: number, elementIdx: number) => [
-  "blocks",
-  blockIdx,
-  "elements",
-  elementIdx,
-  "optionsCopiedFrom",
-];
-
-let sequence = 0;
-const nextId = () => {
-  sequence += 1;
-  return `copiedid${String(sequence).padStart(16, "0")}`;
-};
 
 describe("copied options in the fixture survey", () => {
   test("a question copies its options from an earlier one and the survey stays valid", () => {
@@ -137,31 +115,6 @@ describe("the copied-options source", () => {
       },
     ]);
   });
-});
-
-const sourceMulti = {
-  id: "brands",
-  type: "multipleChoiceMulti",
-  choices: [
-    { id: "acme", label: { default: "Acme", de: "Acme DE" }, code: "1" },
-    { id: "globex", label: { default: "Globex", de: "Globex DE" }, code: "2", hidden: true },
-    { id: "other", label: { default: "Other" }, code: "3" },
-    { id: "none", label: { default: "None" }, code: "4" },
-  ],
-};
-
-const anyId: unknown = expect.any(String);
-const pickedIn = (operator: string, value: string | string[]) => ({
-  id: anyId,
-  connector: "and",
-  conditions: [
-    {
-      id: anyId,
-      leftOperand: { type: "element", value: "brands" },
-      operator,
-      rightOperand: { type: "static", value },
-    },
-  ],
 });
 
 describe("copying options", () => {

@@ -64,18 +64,19 @@ export const TemplateList = ({
         return "app";
       }
 
+      // oxlint-disable-next-line typescript/no-unsafe-return -- PrismaJson.WorkspaceConfig does not resolve in apps/web until ENG-7897
       return workspace.config.channel;
     }
 
     return "link";
   }, [workspace.config.channel]);
 
-  const createSurvey = async (activeTemplate: TTemplate) => {
+  const createSurvey = async (selectedTemplate: TTemplate) => {
     try {
       const survey = await createSurveyMutation.mutateAsync({
         workspaceId,
-        templateId: activeTemplate.id,
-        source: activeTemplate.id === CUSTOM_SURVEY_TEMPLATE_ID ? "custom" : "catalog",
+        templateId: selectedTemplate.id,
+        source: selectedTemplate.id === CUSTOM_SURVEY_TEMPLATE_ID ? "custom" : "catalog",
         surveyType,
         defaultLanguage,
       });

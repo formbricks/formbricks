@@ -62,7 +62,7 @@ An NPS answer you cannot tie to a customer is hard to act on. On the **Questions
 
 ![The Embedded Data card with the Customer ID and Plan fields, both passed in](/images/surveys/best-practices/nps-program/embedded-data.webp)
 
-The values arrive in the survey link, for example `?customer_id=C-10482&plan=Growth`. They are saved with the response, and you can filter by them later, for instance to compare plans. See [Hidden Fields](/surveys/general-features/hidden-fields).
+The values arrive in the survey link, for example `?customer_id=C-10482&plan=Growth`. They are saved with the response, and you can filter by them later, for instance to compare plans. See [Passed-in Fields](/surveys/general-features/hidden-fields).
 
 <Note>
   Pass an ID, not a name or an email address, unless you need it. The fewer personal details you collect,
@@ -124,9 +124,9 @@ Open **Workflows**, click **New workflow** and name it, for example *Alert CS ab
 
 ![The Response completed trigger set to the NPS survey and only the Thank you for being honest ending](/images/surveys/best-practices/nps-program/workflow-trigger.webp)
 
-Add a **Send email** action. Send it to the person who owns the follow-up, write a short subject and body, and turn on **Attach response data** so the email includes the score, the reason and the customer ID.
+Add a **Send email** action. Send it to the person who owns the follow-up, write a short subject and body, and turn on **Include response data** so the email includes the score, the reason and the customer ID.
 
-![The Send email action: recipient, subject, body and Attach response data turned on](/images/surveys/best-practices/nps-program/workflow-email.webp)
+![The Send email action: recipient, subject, body and Include response data turned on](/images/surveys/best-practices/nps-program/workflow-email.webp)
 
 Open the status menu and click **Enable**. See [Build a workflow](/workflows/build) for every option.
 

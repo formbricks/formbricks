@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { embeddedFieldsFromLegacyInput } from "@formbricks/types/embedded-data-mapping";
 import { type TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resolver";
 import type { TResponse } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
@@ -9,6 +8,7 @@ import {
   buildWorkflowEmailHtml,
   resolveResponseRecipient,
 } from "./survey-response-email";
+import { response, survey } from "./survey-response-email.fixtures";
 
 const {
   mockRenderFollowUpEmail,
@@ -43,27 +43,6 @@ vi.mock("@/modules/storage/utils", () => ({
 vi.mock("@/lingodotdev/server", () => ({
   getTranslate: mockGetTranslate,
 }));
-
-const response = {
-  id: "cm9zr4rsp000708l8bqccpfrx",
-  surveyId: "cm9zr4mps000008l8btfy1vtz",
-  data: { email: "jane@example.com", name: "Jane", utm: "newsletter" },
-  variables: { var1: "pro" },
-  language: "en-US",
-} as unknown as TResponse;
-
-const survey = {
-  id: "cm9zr4mps000008l8btfy1vtz",
-  blocks: [],
-  languages: [],
-  variables: [{ id: "var1", name: "plan", type: "text" }],
-  hiddenFields: { enabled: true, fieldIds: ["utm"] },
-  // The rows are what the accessors read since ENG-2412; a real survey read carries both.
-  embeddedFields: embeddedFieldsFromLegacyInput({
-    variables: [{ id: "var1", name: "plan", type: "text", value: "" }],
-    hiddenFields: { enabled: true, fieldIds: ["utm"] },
-  }),
-} as unknown as TSurvey;
 
 /** One stored ingested row whose display name need not match the key its value lives under. */
 const ingestedRow = (name: string, storageKey: string): TLinkedEmbeddedField => ({
@@ -168,6 +147,20 @@ describe("buildSurveyResponseEmailHtml", () => {
     expect(rendered.body).toBe("<p>Hi Jane</p>");
     expect(rendered.body).not.toContain("<script>");
     expect(rendered.body).not.toContain("<img");
+  });
+
+  test("a workflow's own values reach the body's recall, and the survey's value of the same name wins", async () => {
+    await buildSurveyResponseEmailHtml({
+      body: "#recall:responseLink/fallback:#",
+      survey,
+      response,
+      attachResponseData: false,
+      workflowValues: { responseLink: "https://app.example.com/r/1", name: "from the workflow" },
+    });
+
+    const lookup = mockParseRecallInfo.mock.calls[0][1];
+    expect(lookup.responseLink).toBe("https://app.example.com/r/1");
+    expect(lookup).toMatchObject(response.data);
   });
 
   // Lists used to be stripped while their items were kept, so "1. Banana / 2. Mango" arrived as
@@ -420,5 +413,33 @@ describe("buildWorkflowEmailHtml logo", () => {
     await buildWorkflowEmailHtml({ body: "Body", logoUrl: "" });
 
     expect(mockRenderFollowUpEmail.mock.calls.at(-1)?.[0].hideLogo).toBe(false);
+  });
+});
+
+describe("buildWorkflowEmailHtml with a Create invite link (ADR 0082)", () => {
+  const link = "https://surveys.example.com/i/AbCdEfGhIjKlMnOpQrStUv?lang=de&amp;source=crm";
+
+  beforeEach(() => {
+    mockGetTranslate.mockResolvedValue((key: string) => key);
+    mockParseRecallInfo.mockImplementation((body: string) => body);
+  });
+
+  test("keeps a filled-in link target and the author's text when it cleans the body", async () => {
+    await buildWorkflowEmailHtml({
+      body: `<p><a href="${link}" target="_blank" rel="noopener noreferrer" title="Create invite · Link">Start the survey</a></p>`,
+      logoUrl: "",
+    });
+
+    expect(mockRenderFollowUpEmail.mock.calls.at(-1)?.[0].body).toBe(
+      `<p><a href="${link}" target="_blank" rel="noopener noreferrer">Start the survey</a></p>`
+    );
+  });
+
+  test("keeps the link inserted with @ as a clickable address", async () => {
+    await buildWorkflowEmailHtml({ body: `<p>Your survey: <a href="${link}">${link}</a></p>`, logoUrl: "" });
+
+    expect(mockRenderFollowUpEmail.mock.calls.at(-1)?.[0].body).toBe(
+      `<p>Your survey: <a href="${link}">${link}</a></p>`
+    );
   });
 });

@@ -10,6 +10,7 @@ import {
   type TSurveyBlockLogicAction,
 } from "@formbricks/types/surveys/blocks";
 import { type TSurveyElement, type TSurveyElementChoice } from "@formbricks/types/surveys/elements";
+import { isPipedOtherOption } from "@formbricks/types/surveys/other-text-piping";
 import { type TShuffleOption } from "@formbricks/types/surveys/types";
 import { isSameLanguageCode } from "@/lib/language-options";
 import { ApiResponse, ApiSuccessResponse } from "@/types/api";
@@ -71,14 +72,15 @@ export const getShuffledChoicesIds = (
   choices: TSurveyElementChoice[],
   shuffleOption: TShuffleOption
 ): string[] => {
-  const otherOption = choices.find((choice) => {
-    return choice.id === "other";
-  });
+  // "Other" stays in place, also when it shows text piped from an earlier question (ENG-7427). Every
+  // such choice is kept, none dropped.
+  const isOther = (choice: TSurveyElementChoice) => choice.id === "other" || isPipedOtherOption(choice);
+  const otherOptions = choices.filter(isOther);
   const noneOption = choices.find((choice) => {
     return choice.id === "none";
   });
 
-  const shuffledChoices = choices.filter((choice) => choice.id !== "other" && choice.id !== "none");
+  const shuffledChoices = choices.filter((choice) => !isOther(choice) && choice.id !== "none");
 
   if (shuffleOption === "all") {
     shuffle(shuffledChoices);
@@ -107,9 +109,7 @@ export const getShuffledChoicesIds = (
     }
   }
 
-  if (otherOption) {
-    shuffledChoices.push(otherOption);
-  }
+  shuffledChoices.push(...otherOptions);
   if (noneOption) {
     shuffledChoices.push(noneOption);
   }

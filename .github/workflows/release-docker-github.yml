@@ -141,8 +141,10 @@ jobs:
           OWNER: ${{ github.repository_owner }}
         run: |
           set -euo pipefail
-          # GHCR requires lower-case repository names.
-          image="${REGISTRY}/${OWNER,,}/deployment-check"
+          # GHCR requires lower-case repository names. `tr`, not `${OWNER,,}`: the docker tests run this
+          # script with /bin/bash, which is bash 3.2 on macOS.
+          owner="$(printf '%s' "${OWNER}" | tr '[:upper:]' '[:lower:]')"
+          image="${REGISTRY}/${owner}/deployment-check"
           {
             echo "tags<<EOF"
             echo "${image}:${VERSION}"

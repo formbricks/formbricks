@@ -51,15 +51,29 @@ type TDeclaredGate = TScopeGate;
  * `list_charts` / `get_chart` need only `dashboards:read` (Charts: Read is the one bar for a chart
  * definition, D2), where they needed `feedbackRecords:read` too. `get_survey_visibility` is read-only but
  * was first gated at Surveys: Write; ENG-4109 lowers it to Read because the operation's
- * `survey.change_visibility` gate is what limits who may read its payload.
+ * `survey.change_visibility` gate is what limits who may read its payload. `set_survey_segment` also needs
+ * `audience:read` (Segments: Read, ENG-7746) for the segment it targets, and so does `patch_survey` when
+ * its `data.targeting` names a `segmentId` (pinned in its own test below).
  */
 const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
   list_surveys: ["surveys:read"],
   get_survey: ["surveys:read"],
   create_survey: ["surveys:write"],
   generate_survey: ["surveys:write"],
+  // ENG-7264: a new tool, spending AI like generate_survey.
+  import_survey_text: ["surveys:write"],
   validate_survey: ["surveys:read"],
-  patch_survey: ["surveys:write"],
+  patch_survey: {
+    byInput: {
+      viewerWithDashboard: ["surveys:write"],
+      viewerNoDashboard: ["surveys:write"],
+      otherWithDashboard: ["surveys:write"],
+      otherNoDashboard: ["surveys:write"],
+    },
+  },
+  // ENG-7746: targets a survey at a saved segment: Surveys: Write on that survey (ENG-7269), and Segments:
+  // Read, since it names a segment of the directory and acts on what that segment holds.
+  set_survey_segment: ["surveys:write", "audience:read"],
   edit_survey_blocks: ["surveys:write"],
   set_survey_block_order: ["surveys:write"],
   get_survey_visibility: ["surveys:read"],
@@ -199,10 +213,46 @@ const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
   list_contact_attribute_values: ["audience:read"],
   list_segments: ["audience:read"],
   list_action_classes: ["audience:read"],
+  // ENG-7746: contact reads and writes; the writes are the first audience:write tools.
+  get_contact: ["audience:read"],
+  create_contact: ["audience:write", "audience:read"],
+  update_contact: ["audience:write", "audience:read"],
+  bulk_upsert_contacts: ["audience:write"],
+  get_segment: ["audience:read"],
+  create_segment: ["audience:write", "audience:read"],
+  // Filters retarget every survey on the segment: they also need Surveys: Write (pinned in its own test).
+  update_segment: {
+    byInput: {
+      viewerWithDashboard: ["audience:write", "audience:read"],
+      viewerNoDashboard: ["audience:write", "audience:read"],
+      otherWithDashboard: ["audience:write", "audience:read"],
+      otherNoDashboard: ["audience:write", "audience:read"],
+    },
+  },
+  get_contact_attribute_key: ["audience:read"],
+  create_contact_attribute_key: ["audience:write"],
+  update_contact_attribute_key: ["audience:write"],
   list_member_attribute_keys: ["organization:read"],
   list_member_attributes: ["organization:read"],
+  // ENG-7746: new tools on the organization family.
+  list_contact_directories: ["organization:read"],
+  get_contact_directory: ["organization:read"],
+  create_contact_directory: ["organization:write"],
+  update_contact_directory: ["organization:write"],
+  archive_contact_directory: ["organization:write"],
+  restore_contact_directory: ["organization:write"],
+  list_contact_directory_targeted_surveys: ["organization:read", "surveys:read"],
+  link_workspace_to_contact_directory: ["organization:write"],
+  unlink_workspace_from_contact_directory: ["organization:write", "surveys:write"],
   get_team_dashboard_limits: ["organization:read"],
   get_dashboard_viewer_access: ["organization:read"],
+  // ENG-7789: survey invites, on the surveys family (Invites permission).
+  list_survey_invites: ["surveys:read"],
+  get_survey_invite: ["surveys:read"],
+  create_survey_invites: ["surveys:write"],
+  update_survey_invite: ["surveys:write"],
+  revoke_survey_invite: ["surveys:write"],
+  delete_survey_invite: ["surveys:write"],
   // ENG-7674: new tools on the existing Survey styling permission (surveys family).
   list_brand_kits: ["surveys:read"],
   get_brand_kit: ["surveys:read"],
@@ -223,8 +273,19 @@ const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
   get_survey: ["surveys:read"],
   create_survey: ["surveys:write"],
   generate_survey: ["surveys:write"],
+  // ENG-7264: a new tool, spending AI like generate_survey.
+  import_survey_text: ["surveys:write"],
   validate_survey: ["surveys:read"],
-  patch_survey: ["surveys:write"],
+  patch_survey: {
+    byInput: {
+      viewerWithDashboard: ["surveys:write"],
+      viewerNoDashboard: ["surveys:write"],
+      otherWithDashboard: ["surveys:write"],
+      otherNoDashboard: ["surveys:write"],
+    },
+  },
+  // ENG-7746: Surveys: Write on the survey (ENG-7269) and Segments: Read on the segment it is targeted at.
+  set_survey_segment: ["surveys:write", "segments:read"],
   edit_survey_blocks: ["surveys:write"],
   set_survey_block_order: ["surveys:write"],
   get_survey_visibility: ["surveys:read"],
@@ -256,6 +317,7 @@ const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
       "surveys:read",
       "creatives:read",
       "surveyStyling:read",
+      "invites:read",
       "responses:read",
       "tags:read",
       "workflows:read",
@@ -270,6 +332,7 @@ const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
       "actionClasses:read",
       "memberAttributes:read",
       "accessSettings:read",
+      "contactDirectories:read",
     ],
   },
   get_workspace_custom_css: ["surveyStyling:read"],
@@ -366,14 +429,46 @@ const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
   update_tag: ["tags:write"],
   merge_tags: ["tags:write"],
   list_contacts: ["contacts:read", "contactAttributes:read"],
+  get_contact: ["contacts:read", "contactAttributes:read"],
+  create_contact: ["contacts:write", "contactAttributes:read"],
+  update_contact: ["contacts:write", "contactAttributes:read"],
+  bulk_upsert_contacts: ["contacts:write", "contactAttributes:write"],
+  get_segment: ["segments:read", "contactAttributes:read"],
+  create_segment: ["segments:write", "contactAttributes:read"],
+  update_segment: {
+    byInput: {
+      viewerWithDashboard: ["segments:write", "contactAttributes:read"],
+      viewerNoDashboard: ["segments:write", "contactAttributes:read"],
+      otherWithDashboard: ["segments:write", "contactAttributes:read"],
+      otherNoDashboard: ["segments:write", "contactAttributes:read"],
+    },
+  },
+  get_contact_attribute_key: ["contactAttributes:read"],
+  create_contact_attribute_key: ["contactAttributes:write"],
+  update_contact_attribute_key: ["contactAttributes:write"],
   list_contact_attribute_keys: ["contactAttributes:read"],
   list_contact_attribute_values: ["contactAttributes:read"],
   list_segments: ["segments:read", "contactAttributes:read"],
   list_action_classes: ["actionClasses:read"],
   list_member_attribute_keys: ["memberAttributes:read"],
   list_member_attributes: ["memberAttributes:read"],
+  list_contact_directories: ["contactDirectories:read"],
+  get_contact_directory: ["contactDirectories:read"],
+  create_contact_directory: ["contactDirectories:write"],
+  update_contact_directory: ["contactDirectories:write"],
+  archive_contact_directory: ["contactDirectories:write"],
+  restore_contact_directory: ["contactDirectories:write"],
+  list_contact_directory_targeted_surveys: ["contactDirectories:read", "surveys:read"],
+  link_workspace_to_contact_directory: ["contactDirectories:write"],
+  unlink_workspace_from_contact_directory: ["contactDirectories:write", "surveys:write"],
   get_team_dashboard_limits: ["accessSettings:read"],
   get_dashboard_viewer_access: ["accessSettings:read"],
+  list_survey_invites: ["invites:read"],
+  get_survey_invite: ["invites:read"],
+  create_survey_invites: ["invites:write"],
+  update_survey_invite: ["invites:write"],
+  revoke_survey_invite: ["invites:write"],
+  delete_survey_invite: ["invites:write"],
   list_brand_kits: ["surveyStyling:read"],
   get_brand_kit: ["surveyStyling:read"],
   create_brand_kit: ["surveyStyling:write"],
@@ -445,8 +540,13 @@ const loadRegistrations = async () => {
   dashboards.registerDashboardTools(server);
   tags.registerTagTools(server);
   (await import("./audience")).registerAudienceTools(server);
+  (await import("./contacts")).registerContactTools(server);
+  (await import("./contact-attribute-keys")).registerContactAttributeKeyTools(server);
+  (await import("./segments")).registerSegmentTools(server);
   (await import("./member-attributes")).registerMemberAttributeTools(server);
+  (await import("./contact-directories")).registerContactDirectoryTools(server);
   (await import("./access-settings")).registerAccessSettingsTools(server);
+  (await import("./invites")).registerSurveyInviteTools(server);
   (await import("./brand-kits")).registerBrandKitTools(server);
   return registrations;
 };
@@ -493,6 +593,52 @@ describe("MCP tool permissions", () => {
       ]);
     }
   );
+
+  // ENG-7746: `data.targeting.segmentId` attaches a saved segment, as `set_survey_segment` does.
+  test(
+    "patch_survey needs Segments: Read only when data.targeting names a segmentId",
+    { timeout: 120_000 },
+    async () => {
+      const tools = new Map((await loadRegistrations()).map(({ name, permissions }) => [name, permissions]));
+      const patchSurvey = tools.get("patch_survey") as Extract<TDeclared, { byInput: unknown }>;
+      const surveyId = "clxx1234567890123456789012";
+
+      expect(
+        patchSurvey.byInput(
+          { surveyId, data: { targeting: { segmentId: "clsgshared0000000000000001" } } },
+          NOT_VIEWER
+        )
+      ).toEqual([
+        { permission: "surveys", level: "write" },
+        { permission: "segments", level: "read" },
+      ]);
+      for (const data of [{ name: "Renamed" }, { targeting: { filters: [] } }, { targeting: null }]) {
+        expect(patchSurvey.byInput({ surveyId, data }, NOT_VIEWER), JSON.stringify(data)).toEqual([
+          { permission: "surveys", level: "write" },
+        ]);
+      }
+    }
+  );
+
+  // ENG-7746: new filters retarget every survey on the segment, the effect `set_survey_segment` has.
+  test("update_segment needs Surveys: Write only when it sends filters", { timeout: 120_000 }, async () => {
+    const tools = new Map((await loadRegistrations()).map(({ name, permissions }) => [name, permissions]));
+    const updateSegment = tools.get("update_segment") as Extract<TDeclared, { byInput: unknown }>;
+    const address = {
+      contactDirectoryId: "cldir1234567890123456789",
+      segmentId: "clsg1234567890123456789012",
+    };
+    const base = [
+      { permission: "segments", level: "write" },
+      { permission: "contactAttributes", level: "read" },
+    ];
+
+    expect(updateSegment.byInput({ ...address, filters: [] }, NOT_VIEWER)).toEqual([
+      ...base,
+      { permission: "surveys", level: "write" },
+    ]);
+    expect(updateSegment.byInput({ ...address, title: "Renamed" }, NOT_VIEWER)).toEqual(base);
+  });
 
   // A tool declares every permission whose data it returns, not only the one it is named after.
   test.each([

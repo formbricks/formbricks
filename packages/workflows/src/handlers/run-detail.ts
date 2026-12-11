@@ -27,6 +27,7 @@ const ZString = z.string();
 const ZConditionResults = z.array(z.object({ id: z.string(), matched: z.boolean() }));
 const ZAttempts = z.number().int().nonnegative();
 const ZTestSample = z.enum(["used", "missing"]);
+const ZBrandKitRef = z.object({ id: z.string(), name: z.string() });
 
 const describeIfElse = (output: Record<string, unknown>): TWorkflowRunStepDetail => ({
   kind: "if_else",
@@ -52,6 +53,12 @@ const describeSwitch = (output: Record<string, unknown>): TWorkflowRunStepDetail
   cases: (readAs(ZConditionResults, output.cases) ?? []).map(({ id, matched }) => ({ id, matched })),
 });
 
+/** The kit a Send email step was sent in, as named then: only its id and name, whatever else the log holds. */
+const pickBrandKit = (value: unknown) => {
+  const brandKit = readAs(ZBrandKitRef, value);
+  return brandKit ? { id: brandKit.id, name: brandKit.name } : null;
+};
+
 const describeSendEmail = (
   input: Record<string, unknown>,
   output: Record<string, unknown>
@@ -59,7 +66,8 @@ const describeSendEmail = (
   kind: "send_email",
   recipient: readAs(ZString, output.recipient),
   subject: readAs(ZString, input.subject),
-  surveyLink: readAs(ZString, output.surveyLink),
+  // Kept at send time since ENG-7915; an older run has none.
+  brandKit: pickBrandKit(output.brandKit),
 });
 
 const pickRequest = (value: unknown) => {
@@ -102,6 +110,21 @@ const describeHttpRequest = (output: Record<string, unknown>): TWorkflowRunStepD
   error: readAs(ZString, output.error),
 });
 
+const ZEmbeddedValues = z.record(z.string(), z.union([z.string(), z.number(), z.boolean()]));
+
+/** What a Create invite step kept (ADR 0081): never the link, only its masked form. */
+const describeCreateInvite = (output: Record<string, unknown>): TWorkflowRunStepDetail => ({
+  kind: "create_invite",
+  surveyId: readAs(ZString, output.surveyId),
+  inviteId: readAs(ZString, output.inviteId),
+  created: readAs(z.boolean(), output.created),
+  contactId: readAs(ZString, output.contactId),
+  externalReference: readAs(ZString, output.externalReference),
+  expiresAt: readAs(z.iso.datetime(), output.expiresAt),
+  link: readAs(ZString, output.link),
+  embeddedData: readAs(ZEmbeddedValues, output.embeddedData),
+});
+
 const describeLog = (log: WorkflowRunLogRow): TWorkflowRunStepDetail | null => {
   const { input, output } = log;
   switch (log.stepType) {
@@ -115,6 +138,8 @@ const describeLog = (log: WorkflowRunLogRow): TWorkflowRunStepDetail | null => {
       return describeSendEmail(input, output);
     case "http_request":
       return describeHttpRequest(output);
+    case "create_invite":
+      return describeCreateInvite(output);
     default:
       return null;
   }
@@ -138,6 +163,8 @@ export const describeWorkflowRunSteps = (
     error: log.error,
     startedAt: toIso(log.startedAt),
     finishedAt: toIso(log.finishedAt),
+    // Written by the repair job on a step that was in progress when its run was interrupted (ADR 0088).
+    outcomeUnknown: log.output.outcomeUnknown === true,
     detail: withDetail ? describeLog(log) : null,
   })),
   ...(notTaken ?? []).map((step) => ({
@@ -147,6 +174,7 @@ export const describeWorkflowRunSteps = (
     error: null,
     startedAt: null,
     finishedAt: null,
+    outcomeUnknown: false,
     detail: null,
   })),
 ];
