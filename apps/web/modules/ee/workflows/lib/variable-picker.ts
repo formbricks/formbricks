@@ -201,11 +201,16 @@ const CREATE_INVITE_TYPE_HINTS: Record<TWorkflowCreateInviteOutput, TWorkflowVar
   surveyInviteId: "text",
   contactId: "text",
   contactEmail: "text",
+  isContactFound: "boolean",
   isNewInvite: "boolean",
 };
 
 /** The outputs about the invite's contact: always empty when the step names no contact. */
-const CONTACT_OUTPUTS: ReadonlySet<TWorkflowCreateInviteOutput> = new Set(["contactId", "contactEmail"]);
+const CONTACT_OUTPUTS: ReadonlySet<TWorkflowCreateInviteOutput> = new Set([
+  "contactId",
+  "contactEmail",
+  "isContactFound",
+]);
 
 /**
  * A Create survey invite step's outputs as `steps.<id>.<output>` Variables, named Survey invite link,

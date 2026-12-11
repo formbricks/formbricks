@@ -58,8 +58,15 @@ describe("parseWorkflowVariablePath", () => {
     expect(parseWorkflowVariablePath("steps.http1")).toMatchObject({ ok: false });
   });
 
-  test("a step path also reads a Create survey invite step's five outputs, each one value with nothing under it", () => {
-    for (const output of ["surveyInviteLink", "surveyInviteId", "contactId", "contactEmail", "isNewInvite"]) {
+  test("a step path also reads a Create survey invite step's six outputs, each one value with nothing under it", () => {
+    for (const output of [
+      "surveyInviteLink",
+      "surveyInviteId",
+      "contactId",
+      "contactEmail",
+      "isContactFound",
+      "isNewInvite",
+    ]) {
       expect(parseWorkflowVariablePath(`steps.invite1.${output}`)).toMatchObject({ ok: true });
       expect(parseWorkflowVariablePath(`steps.invite1.${output}.more`)).toMatchObject({ ok: false });
     }
@@ -67,7 +74,7 @@ describe("parseWorkflowVariablePath", () => {
     const refused = parseWorkflowVariablePath("steps.invite1.link");
     expect(refused.ok).toBe(false);
     expect(refused.ok ? "" : refused.error).toContain(
-      "surveyInviteLink, surveyInviteId, contactId, contactEmail or isNewInvite"
+      "surveyInviteLink, surveyInviteId, contactId, contactEmail, isContactFound or isNewInvite"
     );
   });
 });

@@ -19173,7 +19173,7 @@ components:
             - reject
             - createWithoutContact
           default: reject
-          description: '`reject`: no matching contact fails the step. `createWithoutContact`: the invite is made without a contact and `contactId` is empty. Neither covers a lapsed contacts licence, which always fails the step.'
+          description: '`reject`: no matching contact fails the step. `createWithoutContact`: the invite is made without a contact, `contactId` is empty and `steps.<id>.isContactFound` is false, so a later If/else or Filter can branch on it. Neither covers a lapsed contacts licence, which always fails the step.'
         externalReference:
           type: string
           default: ''
@@ -19285,7 +19285,7 @@ components:
       additionalProperties: false
     WorkflowCreateInviteActionNode:
       type: object
-      description: 'Create survey invite action node: makes one survey invite (`source: workflow`, with this workflow''s ID) and gives later steps `steps.<id>.surveyInviteLink`, `steps.<id>.surveyInviteId`, `steps.<id>.contactId`, `steps.<id>.contactEmail` (the contact''s email attribute; a Send email step can use it as its recipient) and `steps.<id>.isNewInvite`. It sends nothing; a later Send email or HTTP request step delivers the link. A run never stores the link: wherever a step records it, its token is shown as `••••••`.'
+      description: 'Create survey invite action node: makes one survey invite (`source: workflow`, with this workflow''s ID) and gives later steps `steps.<id>.surveyInviteLink`, `steps.<id>.surveyInviteId`, `steps.<id>.contactId`, `steps.<id>.contactEmail` (the contact''s email attribute; a Send email step can use it as its recipient), `steps.<id>.isContactFound` (false when the contact wasn''t found and the invite was made without one) and `steps.<id>.isNewInvite`. It sends nothing; a later Send email or HTTP request step delivers the link. A run never stores the link: wherever a step records it, its token is shown as `••••••`.'
       required:
         - id
         - type

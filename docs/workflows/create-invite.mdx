@@ -29,7 +29,7 @@ Only **Survey** is required.
 | **Survey**                | A link survey of the workspace, picked from the list. It can't come from a Variable.                      |
 | **Embedded Data**         | One row per field of the survey an invite can set. Each value is text, Variables, or both, at most 2 KB. A row left empty is left off the invite. Locked fields and fields the survey calculates aren't listed. |
 | **Contact**               | **No contact**, or a **Contact ID**, email or **User ID**, as text or a Variable. Shown only with the Contacts licence. |
-| **Create the invite even when the contact isn't found** | Off by default: when no contact matches, the step fails and the run stops. On: the invite is made without a contact. |
+| **Create the invite even when the contact isn't found** | Off by default: when no contact matches, the step fails and the run stops. On: the invite is made without a contact, and **Is contact found** is false. |
 | **External reference**    | Your own ID for the occasion, such as `@payload.ticket.id`. Text, Variables, or both.                     |
 | **Expires**               | **Never** (the default), **After a number of days** (1 to 3,650, counted from when the step runs), **On a date** you pick, or **From a Variable**. |
 | **Extra link parameters** | Up to 30 rows, each a key from a fixed list and a value. See [Extra link parameters](#extra-link-parameters). |
@@ -40,8 +40,8 @@ request's body.
 ### External reference
 
 A survey has one invite per external reference. A run with a reference that already has an invite gets that invite
-back, unchanged: the step's Embedded Data, contact and expiry are ignored, and **New invite** is false. So a second run
-for the same order makes no second invite. Put a [Filter](/workflows/filter) on **New invite** so that a repeated run
+back, unchanged: the step's Embedded Data, contact and expiry are ignored, and **Is new invite** is false. So a second run
+for the same order makes no second invite. Put a [Filter](/workflows/filter) on **Is new invite** so that a repeated run
 skips the steps that should run once per occasion, such as the one that delivers the link.
 
 Left empty, every run makes a new invite. When the reference fills in empty or invalid at run time, the step fails
@@ -78,7 +78,7 @@ different parameters get the same invite with different query strings.
 
 ## Use the link in later steps
 
-The step gives later steps up to five Variables. In the `@` picker they are under **Create survey invite ·** and the step's name.
+The step gives later steps up to six Variables. In the `@` picker they are under **Create survey invite ·** and the step's name.
 
 | Variable                  | Path                              | What it holds                                                                   |
 | ------------------------- | --------------------------------- | ------------------------------------------------------------------------------- |
@@ -86,11 +86,15 @@ The step gives later steps up to five Variables. In the `@` picker they are unde
 | **Survey invite ID**      | `steps.<stepId>.surveyInviteId`   | The invite's ID                                                                 |
 | **Formbricks Contact ID** | `steps.<stepId>.contactId`        | The invite's contact. Listed only when the step has a Contact; empty without a match |
 | **Contact email**         | `steps.<stepId>.contactEmail`     | The contact's email attribute. Listed only when the step has a Contact; empty without one |
-| **New invite**            | `steps.<stepId>.isNewInvite`      | False when the external reference already had an invite                         |
+| **Is contact found**      | `steps.<stepId>.isContactFound`   | True when the contact was found, so the invite has it. False when it wasn't and the switch made the invite anyway. Listed only when the step has a Contact |
+| **Is new invite**         | `steps.<stepId>.isNewInvite`      | False when the external reference already had an invite                         |
 
 - **In an email**, insert the Survey invite link with `@`, where it is sent as a clickable address, or select text in the body and
   choose the step's link with the toolbar's link button. See [Send email](/workflows/send-email#send-a-survey-invite).
 - **In an HTTP request**, insert it in the body, for example to have your marketing or SMS tool send it.
+- **To handle a contact that isn't found**, turn on **Create the invite even when the contact isn't found** and add an
+  [If/else](/workflows/if-else) or [Filter](/workflows/filter) step on **Is contact found** after this step, for example to email the
+  invite only to contacts that were found.
 - To invite the respondent of one survey to another, set the Contact to `@response.contactId` in a
   [Response completed](/workflows/response-completed) workflow.
 - **To email the contact**, choose the step's **Contact email** as a Send email step's **Send to**. The email's
@@ -143,7 +147,7 @@ run. The error names the field or the Variable, never the value.
 | ----------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | A field was removed from the survey or locked after enabling                       | The step fails. The value is not dropped.                    |
 | The survey was archived, is no longer a link survey, or was restricted             | The step fails.                                              |
-| The contact isn't found, also when its value fills in empty                        | With the switch off, the step fails. With it on, the invite is made without a contact. |
+| The contact isn't found, also when its value fills in empty                        | With the switch off, the step fails. With it on, the invite is made without a contact and **Is contact found** is false. |
 | The Contacts licence lapsed after enabling                                         | The step fails and makes no invite. The switch doesn't cover this. |
 | The external reference fills in empty, longer than 255 characters, or with control characters or spaces at either end | The step fails.                                |
 | The expiry isn't later than now, or a Variable holds a bare date                   | The step fails.                                              |

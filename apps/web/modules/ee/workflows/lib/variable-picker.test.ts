@@ -875,7 +875,7 @@ describe("a Create invite step's link in an email", () => {
     expect(getWorkflowInviteLinkTargets(groups, t, { withResponseLink: true })).toHaveLength(2);
   });
 
-  test("Formbricks Contact ID and Contact email are listed only when the step names a contact (#10349 review)", () => {
+  test("Formbricks Contact ID, Contact email and Is contact found are listed only when the step names a contact", () => {
     const stepPaths = groups.flatMap((group) =>
       group.kind === "step" && group.stepId === "invite" ? group.options.map((option) => option.path) : []
     );
@@ -892,9 +892,14 @@ describe("a Create invite step's link in an email", () => {
         contact: { by: "email" as const, value: "#recall:payload.customer.email/fallback:#" },
       },
     };
-    expect(getCreateInviteVariables(withContact).map((option) => option.path)).toContain(
-      "steps.invite.contactId"
-    );
+    expect(getCreateInviteVariables(withContact).map((option) => option.path)).toEqual([
+      "steps.invite.surveyInviteLink",
+      "steps.invite.surveyInviteId",
+      "steps.invite.contactId",
+      "steps.invite.contactEmail",
+      "steps.invite.isContactFound",
+      "steps.invite.isNewInvite",
+    ]);
   });
 });
 describe("withWorkflowVariableItems", () => {

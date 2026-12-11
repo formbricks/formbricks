@@ -6814,6 +6814,8 @@
       "create_invite_link_parameters_footer": "Les valeurs sont encodées au format URL. Pour ne pas inclure une valeur dans le lien, utilise les données intégrées.",
       "create_invite_output_contact_email": "Adresse e-mail du contact",
       "create_invite_output_contact_email_help": "L’attribut d’adresse e-mail du contact. L’action « Envoyer un e-mail » peut l’utiliser comme destinataire. Cet attribut est vide si le contact n’a pas d’adresse e-mail.",
+      "create_invite_output_contact_found": "Contact trouvé",
+      "create_invite_output_contact_found_help": "Vrai si le contact a été trouvé et associé à l’invitation. Faux s’il n’a pas été trouvé et que l’étape a créé l’invitation sans contact, car l’option « Créer une invitation même si le contact est introuvable » est activée. Utilise cette valeur dans une condition Si/sinon ou un filtre pour gérer le cas où le contact est introuvable.",
       "create_invite_output_contact_id": "Identifiant du contact Formbricks",
       "create_invite_output_contact_id_help": "L’identifiant interne d’un contact figurant dans le répertoire de contacts Formbricks",
       "create_invite_output_created": "Nouvelle invitation",

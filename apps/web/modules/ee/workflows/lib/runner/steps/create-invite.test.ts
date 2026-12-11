@@ -132,6 +132,7 @@ describe("createInviteStepExecutor", () => {
       surveyInviteId: "inv_1",
       contactId: "ct_1",
       contactEmail: "pat@example.com",
+      isContactFound: true,
       isNewInvite: true,
     });
   });
@@ -146,6 +147,7 @@ describe("createInviteStepExecutor", () => {
       created: true,
       contactId: "ct_1",
       contactEmail: "pat@example.com",
+      contactFound: true,
       externalReference: "T-81",
       expiresAt: "2026-12-18T12:00:00.000Z",
       link: `${DOMAIN}/i/••••••?lang=de`,
@@ -156,6 +158,7 @@ describe("createInviteStepExecutor", () => {
       surveyInviteId: "inv_1",
       contactId: "ct_1",
       contactEmail: "pat@example.com",
+      isContactFound: true,
       isNewInvite: true,
       maskedLink: `${DOMAIN}/i/••••••?lang=de`,
     });
@@ -173,6 +176,26 @@ describe("createInviteStepExecutor", () => {
     expect(variables).not.toHaveProperty("contactEmail");
   });
 
+  test("a contact that isn't found, with the step told to make the invite anyway, hands on isContactFound false", async () => {
+    createSurveyInvite.mockResolvedValue(created({ contactId: null, contactEmail: null }));
+    const { status, output, variables } = await run({ onContactNotFound: "createWithoutContact" });
+
+    expect(status).toBe("succeeded");
+    expect(variables).toMatchObject({ isContactFound: false, isNewInvite: true });
+    expect(variables).not.toHaveProperty("contactId");
+    // A resumed run gets it back from the saved output.
+    expect(createInviteStepExecutor.variablesFromOutput?.(output)).toMatchObject({ isContactFound: false });
+  });
+
+  test("a step that names no contact hands on no isContactFound at all", async () => {
+    createSurveyInvite.mockResolvedValue(created({ contactId: null, contactEmail: null }));
+    const { output, variables } = await run({ contact: null });
+
+    expect(variables).not.toHaveProperty("isContactFound");
+    expect(output).toMatchObject({ contactFound: null });
+    expect(createInviteStepExecutor.variablesFromOutput?.(output)).not.toHaveProperty("isContactFound");
+  });
+
   test("a Test run makes no invite and hands on the placeholder link with the parameters", async () => {
     createSurveyInvite.mockResolvedValue({
       kind: "would_create",
@@ -188,6 +211,7 @@ describe("createInviteStepExecutor", () => {
       surveyInviteLink: `${DOMAIN}/i/TEST-RUN?lang=de`,
       isNewInvite: true,
       contactId: "ct_1",
+      isContactFound: true,
     });
     expect(output).toMatchObject({ inviteId: null, link: `${DOMAIN}/i/TEST-RUN?lang=de` });
   });
