@@ -261,10 +261,16 @@ expect_render_failure "the Bitnami Redis chart's Service" \
   --set 'envoy.config.envoyGateway.rateLimit.backend.redis.url=mymaster\,formbricks-envoy-redis-master:26379'
 # A Service of the same name in another namespace, or a host outside the cluster, is not this backend.
 for foreign in formbricks-envoy-redis-master.other.svc.cluster.local:6379 formbricks-envoy-redis.other.svc:6379 \
+  formbricks-envoy-redis-master.other:6379 formbricks-envoy-redis.other:6379 \
   formbricks-envoy-redis-prod.cache.example.com:6379; do
   helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_failover[@]}" "${envoy_redis_auth[@]}" \
     --set envoy.config.envoyGateway.rateLimit.backend.redis.url="${foreign}" >/dev/null
 done
+# The backend's Services are in the release's namespace, whatever namespaceOverride says.
+expect_render_failure "the Bitnami Redis chart's Service" --namespace prod --set namespaceOverride=elsewhere \
+  --set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis-master.prod.svc:6379
+expect_render_failure "the Bitnami Redis chart's Service" --namespace prod \
+  --set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis-master.prod:6379
 # Auth with failover: replication, Sentinel and HAProxy sign in as `default`, and every password comes from
 # the Secret, none from the values.
 helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_failover[@]}" \
