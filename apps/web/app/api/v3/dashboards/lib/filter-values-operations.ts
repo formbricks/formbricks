@@ -565,7 +565,7 @@ export async function listV3DashboardFilterValues({
         );
         const results = firstStep.slice(0, queries.length);
         const groupRows = firstStep.slice(queries.length);
-        const resolved = groups.map((group, index) =>
+        const boundedOutcomes = groups.map((group, index) =>
           resolveBoundedChartValues({
             filter,
             group,
@@ -574,7 +574,7 @@ export async function listV3DashboardFilterValues({
             searchIds,
           })
         );
-        const { secondStep, groupValues } = splitBoundedOutcomes(resolved, filter.field);
+        const { secondStep, groupValues } = splitBoundedOutcomes(boundedOutcomes, filter.field);
         const secondResults = await mapWithConcurrency(secondStep, FILTER_VALUE_QUERY_CONCURRENCY, counted);
 
         const data: TV3DashboardFilterValues = withValueLabels(

@@ -1,0 +1,286 @@
+import { describe, expect, test } from "vitest";
+import { V3_SURVEY_MAX_BLOCKS } from "@/app/api/v3/surveys/schemas";
+import {
+  DE,
+  EN,
+  SURVEY,
+  added,
+  codes,
+  elementOf,
+  elementsOf,
+  exported,
+  germanT,
+  importSheet,
+} from "./__fixtures__/apply-sheet";
+import { rowOf } from "./__fixtures__/edit-sheet";
+
+describe("applyExcelExport: added rows", () => {
+  /** The rows with `added` inserted right after the last row of question `afterId`. */
+  const insertAfter = (rows: string[][], afterId: string, ...extra: string[][]) => {
+    const last = rows.findLastIndex((row) => row[0].startsWith(`element.${afterId}.`));
+    return [...rows.slice(0, last + 1), ...extra, ...rows.slice(last + 1)];
+  };
+
+  test("adds a question in its own block after the question above it, with its options and translations", async () => {
+    const applied = await importSheet((rows) =>
+      insertAfter(
+        rows,
+        "single",
+        added("fav_color", "Single-Select", "Favourite colour?", "Lieblingsfarbe?"),
+        added("fav_color", "Choice 1", "Green", "Grün"),
+        // Without a Question ID, a field row belongs to the question above it.
+        added("", "Choice 2", "Yellow")
+      )
+    );
+
+    expect(applied.survey.blocks.map((block) => block.id)).toEqual([
+      "block-1",
+      applied.survey.blocks[1].id,
+      ...SURVEY.blocks.slice(1).map((block) => block.id),
+    ]);
+    expect(applied.survey.blocks[1].elements.map((element) => element.id)).toEqual(["fav_color"]);
+    const question = elementOf(applied.survey, "fav_color");
+    expect(question.type).toBe("multipleChoiceSingle");
+    // One line, as the other imports store a plain headline.
+    expect(question.headline).toEqual({ default: "Favourite colour?", de: "Lieblingsfarbe?" });
+    expect((question.choices as { label: unknown }[]).map((choice) => choice.label)).toEqual([
+      { default: "Green", de: "Grün" },
+      { default: "Yellow" },
+    ]);
+    // The new block is the editor's, and the question gets its codes like any the editor adds.
+    expect(applied.survey.blocks[1].buttonLabel).toEqual({ default: "Next" });
+    expect(question.code).toEqual(expect.any(String));
+    expect(codes(applied)).toEqual(expect.arrayContaining(["sheet_question_added", "sheet_option_added"]));
+  });
+
+  test("reads a question type named in the export's language, or by its id", async () => {
+    const applied = await importSheet(
+      (rows) =>
+        insertAfter(
+          rows,
+          "open",
+          added("q_de", "Freitext", "Noch etwas?"),
+          added("q_id", "nps", "How likely?")
+        ),
+      { bytes: exported(SURVEY, germanT, "de-DE") }
+    );
+
+    expect(elementOf(applied.survey, "q_de").type).toBe("openText");
+    expect(elementOf(applied.survey, "q_id").type).toBe("nps");
+  });
+
+  test("adds an option to an existing question, before its Other option", async () => {
+    const applied = await importSheet((rows) =>
+      insertAfter(rows, "single", added("single", "Choice 4", "Maybe", "Vielleicht"))
+    );
+
+    expect(
+      (elementOf(applied.survey, "single").choices as { id: string; label: unknown }[]).map((c) => c.label)
+    ).toEqual([
+      { default: "Yes", de: "Ja" },
+      { default: "No", de: "Nein" },
+      { default: "Maybe", de: "Vielleicht" },
+      { default: "Other", de: "Andere" },
+    ]);
+  });
+
+  test("adds matrix rows and columns, and a field the question did not have", async () => {
+    const applied = await importSheet((rows) =>
+      insertAfter(
+        rows,
+        "matrix",
+        added("matrix", "Row 3", "Support"),
+        added("matrix", "Column 3", "Great"),
+        added("multi", "Subheader", "Pick all that apply\nOr none")
+      )
+    );
+
+    const matrix = elementOf(applied.survey, "matrix");
+    expect((matrix.rows as { label: unknown }[]).at(-1)?.label).toEqual({ default: "Support" });
+    expect((matrix.columns as { label: unknown }[]).at(-1)?.label).toEqual({ default: "Great" });
+    expect(elementOf(applied.survey, "multi").subheader).toEqual({
+      default: "<p>Pick all that apply</p><p>Or none</p>",
+    });
+  });
+
+  test("skips the rows it cannot read, saying why, and adds nothing for them", async () => {
+    const applied = await importSheet((rows) =>
+      insertAfter(
+        rows,
+        "single",
+        added("x1", "Not a type", "Huh?"),
+        added("x2", "Picture selection", "Which picture?"),
+        added("__proto__", "Free text", "Not an id"),
+        added("open", "Free text", "Taken id"),
+        added("x3", "Free text", ""),
+        added("nowhere", "Choice 1", "Lost option"),
+        added("open", "Choice 1", "Not a choice question"),
+        added("nps", "Lower label", "Already has one")
+      )
+    );
+
+    expect(applied.survey.blocks).toEqual(
+      expect.arrayContaining(SURVEY.blocks.map((block) => expect.objectContaining({ id: block.id })))
+    );
+    expect(elementsOf(applied.survey)).toHaveLength(elementsOf(SURVEY).length);
+    expect(
+      applied.issues.filter((issue) => issue.code === "sheet_row_skipped").map((issue) => issue.params?.cause)
+    ).toEqual([
+      "unknown_type",
+      "unsupported_type",
+      "id_invalid",
+      "id_taken",
+      "no_text",
+      "no_question",
+      "field_not_in_question",
+      "field_taken",
+    ]);
+  });
+
+  test("leaves out a question that would not be valid, with its block, and keeps the rest", async () => {
+    // A choice question with no options is not a question the survey can hold.
+    const applied = await importSheet((rows) =>
+      insertAfter(
+        rows,
+        "single",
+        added("empty_choice", "Single-Select", "Pick?"),
+        added("ok_text", "Free text", "Fine?")
+      )
+    );
+
+    expect(elementsOf(applied.survey).map((element) => element.id)).not.toContain("empty_choice");
+    expect(elementOf(applied.survey, "ok_text").type).toBe("openText");
+    expect(applied.survey.blocks).toHaveLength(SURVEY.blocks.length + 1);
+    expect(applied.issues).toContainEqual(
+      expect.objectContaining({
+        code: "sheet_row_skipped",
+        params: expect.objectContaining({ cause: "invalid_question" }),
+      })
+    );
+  });
+
+  test("puts back only the addition that would break a question the survey had, keeping the question's edited texts", async () => {
+    // A ranking question holds at most 25 options: the 24th added is one too many.
+    const applied = await importSheet((rows) => {
+      rows[rowOf(rows, "element.ranking.headline")][DE] = "Ordne neu";
+      return insertAfter(
+        rows,
+        "ranking",
+        ...Array.from({ length: 24 }, (_, index) =>
+          added("ranking", `Choice ${index + 3}`, `Option ${index}`)
+        )
+      );
+    });
+
+    const ranking = elementOf(applied.survey, "ranking");
+    expect(ranking.headline.de).toBe("Ordne neu");
+    expect(ranking.choices).toHaveLength(25);
+    expect(applied.issues[0]).toEqual({ code: "texts_updated", severity: "info", params: { count: 1 } });
+    expect(applied.issues.filter((issue) => issue.code === "sheet_option_added")).toHaveLength(23);
+    expect(applied.issues).toContainEqual(
+      expect.objectContaining({
+        code: "sheet_row_skipped",
+        params: expect.objectContaining({ cause: "invalid_question" }),
+      })
+    );
+  });
+
+  test("writes the edits below an added question into their own texts, not into the question that moved there", async () => {
+    // The new question's block goes in front of block-2, so every block-2 text moves one block down.
+    const applied = await importSheet((rows) => {
+      const edited = insertAfter(rows, "single", added("inserted", "Free text", "Inserted?", "Eingefügt?"));
+      edited[rowOf(edited, "element.multi.headline")][EN] = "Which ones?";
+      edited[rowOf(edited, "element.multi.headline")][DE] = "Welche?";
+      edited[rowOf(edited, "element.nps.lowerLabel")][DE] = "Gar nicht";
+      edited[rowOf(edited, "element.rating.lowerLabel")][DE] = "Mies";
+      return edited;
+    });
+
+    expect(elementOf(applied.survey, "inserted").headline).toEqual({
+      default: "Inserted?",
+      de: "Eingefügt?",
+    });
+    expect(elementOf(applied.survey, "multi").headline).toEqual({ default: "Which ones?", de: "Welche?" });
+    expect((elementOf(applied.survey, "nps").lowerLabel as Record<string, string>).de).toBe("Gar nicht");
+    expect((elementOf(applied.survey, "rating").lowerLabel as Record<string, string>).de).toBe("Mies");
+    expect(applied.issues[0]).toEqual({ code: "texts_updated", severity: "info", params: { count: 3 } });
+  });
+
+  test("writes an Other edit below an added option into Other, not into the option that took its place", async () => {
+    const applied = await importSheet((rows) => {
+      const no = rowOf(rows, "element.single.choice.no.label");
+      const edited = [
+        ...rows.slice(0, no + 1),
+        added("single", "Choice 3", "Maybe", "Vielleicht"),
+        ...rows.slice(no + 1),
+      ];
+      edited[rowOf(edited, "element.single.choice.other.label")][EN] = "Something else";
+      edited[rowOf(edited, "element.single.choice.other.label")][DE] = "Etwas anderes";
+      return edited;
+    });
+
+    expect(
+      (elementOf(applied.survey, "single").choices as { id: string; label: unknown }[]).map(
+        ({ id, label }) => (id === "other" ? { id, label } : label)
+      )
+    ).toEqual([
+      { default: "Yes", de: "Ja" },
+      { default: "No", de: "Nein" },
+      { default: "Maybe", de: "Vielleicht" },
+      { id: "other", label: { default: "Something else", de: "Etwas anderes" } },
+    ]);
+  });
+
+  test("keeps writing a question's texts after one of its additions was undone", async () => {
+    // The 24th added option is one too many for a ranking question; the option rows below it still apply.
+    const applied = await importSheet((rows) => {
+      const headline = rowOf(rows, "element.ranking.headline");
+      const edited = [
+        ...rows.slice(0, headline + 1),
+        ...Array.from({ length: 24 }, (_, index) =>
+          added("ranking", `Choice ${index + 3}`, `Option ${index}`)
+        ),
+        ...rows.slice(headline + 1),
+      ];
+      const firstChoice = edited.findIndex((row) => row[0].startsWith("element.ranking.choice."));
+      edited[firstChoice][DE] = "Erste";
+      return edited;
+    });
+
+    const ranking = elementOf(applied.survey, "ranking");
+    expect(ranking.choices).toHaveLength(25);
+    expect((ranking.choices as { label: Record<string, string> }[])[0].label.de).toBe("Erste");
+    expect(applied.issues[0]).toEqual({ code: "texts_updated", severity: "info", params: { count: 1 } });
+  });
+
+  test("adds no question past the most blocks a survey holds", async () => {
+    const full = structuredClone(SURVEY);
+    const [first] = full.blocks;
+    full.blocks = [
+      ...full.blocks,
+      ...Array.from({ length: V3_SURVEY_MAX_BLOCKS - full.blocks.length }, (_, index) => ({
+        ...structuredClone(first),
+        id: `filler-${index}`,
+        elements: [],
+      })),
+    ];
+
+    const applied = await importSheet((rows) => [...rows, added("one_more", "Free text", "One more?")], {
+      survey: full,
+    });
+
+    expect(applied.survey.blocks).toHaveLength(V3_SURVEY_MAX_BLOCKS);
+    expect(applied.issues).toContainEqual(
+      expect.objectContaining({
+        code: "sheet_row_skipped",
+        params: expect.objectContaining({ cause: "survey_full" }),
+      })
+    );
+  });
+
+  test("never removes a question, an option or a text", async () => {
+    const applied = await importSheet((rows) => [rows[0], rows[rowOf(rows, "element.open.headline")]]);
+
+    expect(elementsOf(applied.survey)).toEqual(elementsOf(SURVEY));
+  });
+});

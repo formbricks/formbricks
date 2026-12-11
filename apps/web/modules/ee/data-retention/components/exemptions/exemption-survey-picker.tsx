@@ -63,8 +63,8 @@ export const ExemptionSurveyPicker = ({
       placeholder={t("common.select_survey")}
       groupedOptions={groupSurveyOptionsByWorkspace(surveys, value)}
       value={value?.id ?? null}
-      onChangeValue={(id) => {
-        const survey = [value, ...surveys].find((option) => option?.id === id);
+      onChangeValue={(surveyId) => {
+        const survey = [value, ...surveys].find((option) => option?.id === surveyId);
         if (survey) onChange(survey);
       }}
       onSearchChange={setSearch}

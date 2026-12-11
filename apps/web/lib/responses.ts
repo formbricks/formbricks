@@ -23,13 +23,13 @@ export const convertResponseValue = (
   element: TSurveyElement
 ): string | string[] => {
   switch (element.type) {
-    case "ranking":
-    case "fileUpload":
+    case TSurveyElementTypeEnum.Ranking:
+    case TSurveyElementTypeEnum.FileUpload:
       if (typeof answer === "string") {
         return [answer];
       } else return answer as string[];
 
-    case "pictureSelection":
+    case TSurveyElementTypeEnum.PictureSelection:
       if (typeof answer === "string") {
         const imageUrl = element.choices.find((choice) => choice.id === answer)?.imageUrl;
         return imageUrl ? [imageUrl] : [];

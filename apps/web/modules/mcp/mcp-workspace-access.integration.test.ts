@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { PATCH as patchGrant } from "@/app/api/internal/mcp-grants/[clientId]/route";
 import { GET as listGrants } from "@/app/api/internal/mcp-grants/route";
@@ -385,6 +385,152 @@ describe("organization & workspace access on MCP calls", () => {
     }
     expect(await listedWorkspaceIds(setup)).toEqual([setup.inside.workspaceId]);
   }, 120_000);
+
+  // A contact directory's contents follow its linked workspaces (ADR 0096): a grant reaches them through
+  // any linked workspace it selects, and a directory only out-of-grant workspaces use is not found.
+  test("Only selected workspaces: a contact directory is reached through a linked workspace in the grant", async () => {
+    await setAccess(
+      setup,
+      { access: "workspaces", workspaceIds: [setup.inside.workspaceId] },
+      { contactAttributes: "read" }
+    );
+    const directoryOf = async (organizationId: string, name: string, workspaceIds: string[]) => {
+      const directory = await prisma.contactDirectory.create({
+        data: { organizationId, name, matchingKey: "email" },
+        select: { id: true },
+      });
+      await prisma.workspace.updateMany({
+        where: { id: { in: workspaceIds } },
+        data: { contactDirectoryId: directory.id },
+      });
+      return directory.id;
+    };
+    const shared = await directoryOf(setup.acmeId, "Shared", [
+      setup.inside.workspaceId,
+      setup.outside.workspaceId,
+    ]);
+    const outsideOnly = await directoryOf(setup.globexId, "Elsewhere", [setup.elsewhere.workspaceId]);
+    const unlinked = await directoryOf(setup.acmeId, "Unlinked", []);
+    const keysOf = (contactDirectoryId: string) =>
+      callMcpTool({ accessToken: setup.accessToken }, "list_contact_attribute_keys", { contactDirectoryId });
+
+    const reached = await keysOf(shared);
+    expect(succeeded(reached), toolText(reached)).toBe(true);
+    expectNotFound(await keysOf(outsideOnly));
+    expectNotFound(await keysOf(unlinked));
+  }, 120_000);
+
+  // ENG-7746: linking into a directory with workspaces needs contents write through one of them, which a
+  // whole-organization grant reaches as the Owner's own access does.
+  test("Only selected organizations: an Owner's grant links a workspace to a directory with contacts", async () => {
+    await setAccess(
+      setup,
+      { access: "organizations", organizationIds: [setup.acmeId] },
+      { contactDirectories: "write" }
+    );
+    const directory = await prisma.contactDirectory.create({
+      data: { organizationId: setup.acmeId, name: "With contacts", matchingKey: "email" },
+      select: { id: true },
+    });
+    await prisma.workspace.update({
+      where: { id: setup.inside.workspaceId },
+      data: { contactDirectoryId: directory.id },
+    });
+    await prisma.contact.create({
+      data: { workspaceId: setup.inside.workspaceId, directoryId: directory.id },
+    });
+
+    const linked = await callMcpTool(
+      { accessToken: setup.accessToken },
+      "link_workspace_to_contact_directory",
+      {
+        contactDirectoryId: directory.id,
+        workspaceId: setup.outside.workspaceId,
+      }
+    );
+
+    expect(succeeded(linked), toolText(linked)).toBe(true);
+    expect(
+      (await prisma.workspace.findUniqueOrThrow({ where: { id: setup.outside.workspaceId } }))
+        .contactDirectoryId
+    ).toBe(directory.id);
+  }, 120_000);
+
+  // ENG-7746: a directory with no workspaces that still holds contents gives write on all of them to the
+  // workspace linked into it, so only access covering the whole organization may link one: for a grant,
+  // one selecting the whole organization whose user is an Owner or Manager. Only those roles hold Contact
+  // directories write at all, and only whole-organization grants may carry it (`MCP_WHOLE_ORGANIZATION_
+  // PERMISSIONS`), so the check that matters here is SpiceDB's `organization.manage` under the grant's reach.
+  describe("linking into a directory with no workspaces", () => {
+    /** A directory of acme with no workspaces that keeps a contact, as an unlink leaves it. */
+    const workspacelessDirectoryWithContact = async () => {
+      const directory = await prisma.contactDirectory.create({
+        data: { organizationId: setup.acmeId, name: `No workspaces ${Date.now()}`, matchingKey: "email" },
+        select: { id: true },
+      });
+      await prisma.contact.create({
+        data: { workspaceId: setup.outside.workspaceId, directoryId: directory.id },
+      });
+      return directory.id;
+    };
+    const linkInside = (contactDirectoryId: string) =>
+      callMcpTool({ accessToken: setup.accessToken }, "link_workspace_to_contact_directory", {
+        contactDirectoryId,
+        workspaceId: setup.inside.workspaceId,
+      });
+    const directoryOfInside = async () =>
+      (await prisma.workspace.findUniqueOrThrow({ where: { id: setup.inside.workspaceId } }))
+        .contactDirectoryId;
+
+    let insideDirectory: string | null = null;
+    beforeEach(async () => {
+      // `inside` leaves its directory for the test and goes back to it after, as other tests expect it.
+      insideDirectory = await directoryOfInside();
+      await prisma.workspace.update({
+        where: { id: setup.inside.workspaceId },
+        data: { contactDirectoryId: null },
+      });
+    });
+    afterEach(async () => {
+      await prisma.workspace.update({
+        where: { id: setup.inside.workspaceId },
+        data: { contactDirectoryId: insideDirectory },
+      });
+    });
+
+    test("an Owner's grant selecting one workspace can't link into one that holds contacts", async () => {
+      // The grant can't carry Contact directories write, so the tool refuses before the operation (and its
+      // link gate) runs: the hole is closed one layer earlier for grants. The test below shows a grant
+      // covering the organization passes the gate; the gate's refusals are in directory-link-access.test.ts
+      // and workspace-links.populated-directory.integration.test.ts.
+      await setAccess(
+        setup,
+        { access: "workspaces", workspaceIds: [setup.inside.workspaceId] },
+        { contactDirectories: "write" }
+      );
+      const populated = await workspacelessDirectoryWithContact();
+
+      const refused = await linkInside(populated);
+
+      expect(refused.result?.isError, toolText(refused)).toBe(true);
+      expect(problemOf(refused)).toMatchObject({ status: 403, code: "forbidden" });
+      expect(await directoryOfInside()).toBeNull();
+    }, 120_000);
+
+    test("an Owner's grant selecting the whole organization links into one that holds contacts", async () => {
+      await setAccess(
+        setup,
+        { access: "organizations", organizationIds: [setup.acmeId] },
+        { contactDirectories: "write" }
+      );
+      const populated = await workspacelessDirectoryWithContact();
+
+      const linked = await linkInside(populated);
+
+      expect(succeeded(linked), toolText(linked)).toBe(true);
+      expect(await directoryOfInside()).toBe(populated);
+    }, 120_000);
+  });
 
   test("an id outside the grant answers exactly as a made-up one", async () => {
     await setAccess(setup, { access: "workspaces", workspaceIds: [setup.inside.workspaceId] });
@@ -1047,6 +1193,19 @@ describe("organization & workspace access on MCP calls", () => {
       tool: "list_contact_attribute_keys",
       detail: "The contacts feature is not enabled for this organization.",
       permissions: { contactAttributes: "read" },
+      // A contact directory's contents are addressed by the directory (ADR 0096): link one to the
+      // in-grant workspace, which is what reaches it.
+      args: async (setup: TSetup) => {
+        const directory = await prisma.contactDirectory.create({
+          data: { organizationId: setup.acmeId, name: "In", matchingKey: "email" },
+          select: { id: true },
+        });
+        await prisma.workspace.update({
+          where: { id: setup.inside.workspaceId },
+          data: { contactDirectoryId: directory.id },
+        });
+        return { contactDirectoryId: directory.id };
+      },
     },
     {
       feature: "Unify Feedback",
@@ -1062,15 +1221,15 @@ describe("organization & workspace access on MCP calls", () => {
     tool: string;
     detail: string;
     permissions: TMcpGrantPermissions;
+    args?: (setup: TSetup) => Promise<Record<string, unknown>>;
   }[])(
     "without $feature, the plan refusal passes through a narrowed grant",
-    async ({ unentitle, tool, detail, permissions }) => {
+    async ({ unentitle, tool, detail, permissions, args }) => {
       await setAccess(setup, { access: "workspaces", workspaceIds: [setup.inside.workspaceId] }, permissions);
+      const toolArgs = args ? await args(setup) : { workspaceId: setup.inside.workspaceId };
       unentitle();
       try {
-        const outcome = await callMcpTool({ accessToken: setup.accessToken }, tool, {
-          workspaceId: setup.inside.workspaceId,
-        });
+        const outcome = await callMcpTool({ accessToken: setup.accessToken }, tool, toolArgs);
         expect(outcome.result?.isError, toolText(outcome)).toBe(true);
         // The same 403 the REST API answers, not the not found an id outside the grant gets.
         expect(problemOf(outcome)).toMatchObject({ status: 403, code: "forbidden" });

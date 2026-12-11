@@ -54,8 +54,7 @@ export const ActionSettingsTab = ({
   const [isDeletingAction, setIsDeletingAction] = useState(false);
 
   const actionClassNames = useMemo(
-    () =>
-      actionClasses.filter((action) => action.id !== actionClass.id).map((actionClass) => actionClass.name),
+    () => actionClasses.filter((action) => action.id !== actionClass.id).map((action) => action.name),
     [actionClass.id, actionClasses]
   );
 

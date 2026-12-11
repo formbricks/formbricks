@@ -1,0 +1,32 @@
+type: object
+description: >
+  Changes a contact's attribute values. A merge over the keys sent: a key left out keeps its value, a
+  key sent with a value sets it, and a key sent with `null` removes the contact's value for it. An
+  empty `attributes` changes nothing.
+
+
+  The rules of `CreateContactRequest` apply to every value sent: an unknown key answers **422** with
+  `invalid_reference`, a value of the wrong type **422** naming the key, and an `email` or `userId`
+  another contact of the directory holds **409** `contact_attribute_value_taken`, naming the attribute
+  in `details.attribute`. The directory's matching key can be changed but not removed: `null` or an
+  empty value for it answers **422**.
+required:
+  - attributes
+properties:
+  attributes:
+    $ref: ./PatchContactAttributesInput.yml
+  expectedUpdatedAt:
+    type: string
+    format: date-time
+    description: >-
+      Optimistic-concurrency precondition: the contact's `updatedAt` from your last read. The change is
+      applied only if the contact hasn't changed through this API since; otherwise nothing is written
+      and the request answers **409** with `details.expectedUpdatedAt` and `details.currentUpdatedAt`.
+      Omit it to apply the change to the contact as it is stored when the request runs.
+additionalProperties: false
+example:
+  attributes:
+    plan: Team
+    seats: 20
+    nickname: null
+  expectedUpdatedAt: "2026-11-20T14:12:00.000Z"

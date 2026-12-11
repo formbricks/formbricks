@@ -10,7 +10,6 @@ import { SsoRecoveryFactorsRemovedEmail } from "../../emails/auth/sso-recovery-f
 import { SsoSignInHintEmail } from "../../emails/auth/sso-sign-in-hint-email";
 import { type TTwoFactorChange, TwoFactorChangedEmail } from "../../emails/auth/two-factor-changed-email";
 import { VerificationEmail } from "../../emails/auth/verification-email";
-import { EmailCustomizationPreviewEmail } from "../../emails/general/email-customization-preview-email";
 import { InviteAcceptedEmail } from "../../emails/invite/invite-accepted-email";
 import { InviteEmail } from "../../emails/invite/invite-email";
 import { MemberRetentionNoticeEmail } from "../../emails/retention/member-retention-notice-email";
@@ -31,7 +30,8 @@ import {
   ResponseFinishedEmail,
   ResponseFinishedEmailProps,
 } from "../../emails/survey/response-finished-email";
-import { TEmailTemplateLegalProps } from "../types/email";
+import { TEmailTemplateLegalProps, TEmailTemplateLogoProps } from "../types/email";
+import { TResolvedEmailStyle } from "../types/email-style";
 import { TFunction } from "../types/translations";
 
 export async function renderVerificationEmail(
@@ -147,7 +147,8 @@ export async function renderSurveyRetentionNoticeEmail(
     responseDeletions: readonly TRetentionNoticeResponseDeletion[];
     settingsLink: string;
     t: TFunction;
-  } & TEmailTemplateLegalProps
+  } & TEmailTemplateLegalProps &
+    TEmailTemplateLogoProps
 ): Promise<string> {
   return await render(SurveyRetentionNoticeEmail(props));
 }
@@ -158,7 +159,8 @@ export async function renderMemberRetentionNoticeEmail(
     deactivateDate: string;
     loginLink: string;
     t: TFunction;
-  } & TEmailTemplateLegalProps
+  } & TEmailTemplateLegalProps &
+    TEmailTemplateLogoProps
 ): Promise<string> {
   return await render(MemberRetentionNoticeEmail(props));
 }
@@ -175,7 +177,8 @@ export async function renderAttachmentExportReadyEmail(
     truncated: boolean;
     downloadLink: string;
     t: TFunction;
-  } & TEmailTemplateLegalProps
+  } & TEmailTemplateLegalProps &
+    TEmailTemplateLogoProps
 ): Promise<string> {
   return await render(AttachmentExportReadyEmail(props));
 }
@@ -187,7 +190,8 @@ export async function renderAttachmentExportFailedEmail(
     maxFiles: string;
     responsesLink: string;
     t: TFunction;
-  } & TEmailTemplateLegalProps
+  } & TEmailTemplateLegalProps &
+    TEmailTemplateLogoProps
 ): Promise<string> {
   return await render(AttachmentExportFailedEmail(props));
 }
@@ -198,7 +202,8 @@ export async function renderInviteEmail(
     inviterName: string;
     verifyLink: string;
     t: TFunction;
-  } & TEmailTemplateLegalProps
+  } & TEmailTemplateLegalProps &
+    TEmailTemplateLogoProps
 ): Promise<string> {
   return await render(InviteEmail(props));
 }
@@ -208,7 +213,8 @@ export async function renderInviteAcceptedEmail(
     inviterName: string;
     inviteeName: string;
     t: TFunction;
-  } & TEmailTemplateLegalProps
+  } & TEmailTemplateLegalProps &
+    TEmailTemplateLogoProps
 ): Promise<string> {
   return await render(InviteAcceptedEmail(props));
 }
@@ -219,6 +225,7 @@ export async function renderLinkSurveyEmail(
     surveyLink: string;
     logoUrl: string;
     hideLogo?: boolean;
+    emailStyle?: TResolvedEmailStyle;
     t: TFunction;
   } & TEmailTemplateLegalProps
 ): Promise<string> {
@@ -241,17 +248,6 @@ export async function renderResponseFinishedEmail(
   props: ResponseFinishedEmailProps & TEmailTemplateLegalProps
 ): Promise<string> {
   return await render(ResponseFinishedEmail(props));
-}
-
-export async function renderEmailCustomizationPreviewEmail(
-  props: {
-    userName: string;
-    logoUrl?: string;
-    hideLogo?: boolean;
-    t: TFunction;
-  } & TEmailTemplateLegalProps
-): Promise<string> {
-  return await render(EmailCustomizationPreviewEmail(props));
 }
 
 export async function renderFollowUpEmail(

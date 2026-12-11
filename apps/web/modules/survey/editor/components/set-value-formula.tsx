@@ -59,8 +59,15 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
+import { InfoTooltipContent } from "@/modules/ui/components/info-tooltip";
 import { Textarea } from "@/modules/ui/components/textarea";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipRenderer,
+  TooltipTrigger,
+} from "@/modules/ui/components/tooltip";
 
 const SET_VALUE_DOCS_URL = "https://formbricks.com/docs/surveys/general-features/set-value";
 
@@ -558,17 +565,18 @@ export function SetValueFormula({
         <DropdownMenu
           open={referenceMenu === "button"}
           onOpenChange={(open) => openReferenceMenu(open ? "button" : null)}>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              // The action menu's ⋮ beside it, and the condition rows' ⋮: same size, same outline.
-              variant="outline"
-              className="flex size-10 shrink-0 items-center justify-center rounded-md bg-white"
-              title={t("workspace.surveys.edit.flow.formula_insert_reference")}
-              aria-label={t("workspace.surveys.edit.flow.formula_insert_reference")}>
-              <AtSignIcon className="size-4 text-slate-700" />
-            </Button>
-          </DropdownMenuTrigger>
+          <TooltipRenderer tooltipContent={t("workspace.surveys.edit.flow.formula_insert_reference")}>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                // The action menu's ⋮ beside it, and the condition rows' ⋮: same size, same outline.
+                variant="outline"
+                className="flex size-10 shrink-0 items-center justify-center rounded-md bg-white"
+                aria-label={t("workspace.surveys.edit.flow.formula_insert_reference")}>
+                <AtSignIcon className="size-4 text-slate-700" />
+              </Button>
+            </DropdownMenuTrigger>
+          </TooltipRenderer>
           {/* Closing returns to the formula rather than the button, so a space typed next doesn't
               reopen the menu. */}
           <DropdownMenuContent
@@ -599,6 +607,19 @@ export function SetValueFormula({
             // A chip whose result can't go where the cursor is stays visible but off, and says why
             // (ENG-6950): aria-disabled rather than disabled, so its tooltip still opens.
             const fit = getFunctionFit(fn, slot);
+            // A chip that works says what it inserts, light like every button's. One that is off
+            // says why, small and dark like any disabled item.
+            const explanation = (
+              <>
+                {!fit.fits && (
+                  <p className="mb-1 font-medium">{describeUnfitFunction(fn, fit.returns, slot)}</p>
+                )}
+                <p>{describeFunction(fn)}</p>
+                <p className={cn("mt-1 font-mono", fit.fits ? "text-slate-500" : "text-slate-300")}>
+                  {FORMULA_FUNCTION_EXAMPLES[fn]}
+                </p>
+              </>
+            );
             return (
               <Tooltip key={fn}>
                 <TooltipTrigger asChild>
@@ -619,13 +640,11 @@ export function SetValueFormula({
                     {fn}()
                   </button>
                 </TooltipTrigger>
-                <TooltipContent className="max-w-64 text-xs">
-                  {!fit.fits && (
-                    <p className="mb-1 font-medium">{describeUnfitFunction(fn, fit.returns, slot)}</p>
-                  )}
-                  <p>{describeFunction(fn)}</p>
-                  <p className="mt-1 font-mono text-slate-500">{FORMULA_FUNCTION_EXAMPLES[fn]}</p>
-                </TooltipContent>
+                {fit.fits ? (
+                  <TooltipContent className="max-w-64">{explanation}</TooltipContent>
+                ) : (
+                  <InfoTooltipContent>{explanation}</InfoTooltipContent>
+                )}
               </Tooltip>
             );
           })}

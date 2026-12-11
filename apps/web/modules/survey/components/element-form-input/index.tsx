@@ -319,7 +319,7 @@ export const ElementFormInput = ({
   const getFileUrl = (): string | undefined => {
     if (isWelcomeCard) return localSurvey.welcomeCard.fileUrl;
     if (isEndingCard) {
-      if (endingCard && endingCard.type === "endScreen") return endingCard.imageUrl;
+      if (endingCard?.type === "endScreen") return endingCard.imageUrl;
     } else return currentElement.imageUrl;
   };
 
@@ -331,12 +331,12 @@ export const ElementFormInput = ({
   const getVideoUrl = (): string | undefined => {
     if (isWelcomeCard) return localSurvey.welcomeCard.videoUrl;
     if (isEndingCard) {
-      if (endingCard && endingCard.type === "endScreen") return endingCard.videoUrl;
+      if (endingCard?.type === "endScreen") return endingCard.videoUrl;
     } else return currentElement.videoUrl;
   };
 
   const debouncedHandleUpdate = useMemo(
-    () => debounce((value: string) => handleUpdate(value), 100),
+    () => debounce((nextValue: string) => handleUpdate(nextValue), 100),
     [handleUpdate]
   );
 
@@ -622,15 +622,21 @@ export const ElementFormInput = ({
         localSurvey={localSurvey}
         elementId={elementId}
         value={text[usedLanguageCode]}
-        onChange={(value, recallItems, fallbacks) => {
-          handleMultiLangChange(value, recallItems, fallbacks);
+        onChange={(nextValue, recallItems, fallbacks) => {
+          handleMultiLangChange(nextValue, recallItems, fallbacks);
         }}
         onAddFallback={() => {
           inputRef.current?.focus();
         }}
         isRecallAllowed={false}
         usedLanguageCode={usedLanguageCode}
-        render={({ value, onChange, highlightedJSX, children: recallComponents, isRecallSelectVisible }) => {
+        render={({
+          value: recallValue,
+          onChange,
+          highlightedJSX,
+          children: recallComponents,
+          isRecallSelectVisible,
+        }) => {
           return (
             <div className="flex flex-col gap-4 bg-white" ref={animationParent}>
               <div className="flex w-full items-center gap-x-2">
@@ -650,7 +656,7 @@ export const ElementFormInput = ({
                     value={
                       recallToHeadline(
                         {
-                          [usedLanguageCode]: value,
+                          [usedLanguageCode]: recallValue,
                         },
                         localSurvey,
                         false,

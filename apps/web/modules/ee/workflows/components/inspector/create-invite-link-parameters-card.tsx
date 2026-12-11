@@ -47,7 +47,8 @@ export const CreateInviteLinkParametersCard = ({
 }: Readonly<
   Omit<TCreateInviteCardProps, "recallSource"> & {
     questionIds: readonly string[];
-    questionLabels: Record<string, string>;
+    /** Looked up by id; `Map` so an id such as `constructor` finds nothing rather than a prototype member. */
+    questionLabels: ReadonlyMap<string, string>;
   }
 >) => {
   const { t } = useTranslation();
@@ -59,7 +60,7 @@ export const CreateInviteLinkParametersCard = ({
     restrictTo: fixedEmail ? "triggerOwn" : undefined,
   });
   const rowKeys = useStableRowKeys(linkParameters.length);
-  const questionLabel = (id: string) => questionLabels[id] ?? id;
+  const questionLabel = (id: string) => questionLabels.get(id) ?? id;
   const keyLabel = (key: string): string =>
     key === WORKFLOW_INVITE_PREFILL_KEY ? t("workspace.workflows.create_invite_parameter_prefill") : key;
 

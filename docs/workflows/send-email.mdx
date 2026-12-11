@@ -14,13 +14,16 @@ payload carries.
 
 Complete these fields in the step's configuration panel:
 
-| Field        | Configuration                                                                         |
-| ------------ | ------------------------------------------------------------------------------------- |
-| **Send to**  | Select one recipient source from the linked survey or workspace.                      |
-| **From**     | Shows the deployment sender address. This value is read-only in the workflow builder. |
-| **Reply to** | Enter one or more addresses that should receive replies.                              |
-| **Subject**  | Enter the email subject. Variables written through the API are filled in as text.     |
-| **Body**     | Write the message and insert survey recall values where needed.                       |
+The panel's cards go in the order you fill them: who gets the email, how it looks, then what it says.
+
+| Field         | Configuration                                                                         |
+| ------------- | ------------------------------------------------------------------------------------- |
+| **Send to**   | Select one recipient source from the linked survey or workspace.                      |
+| **From**      | Shows the deployment sender address. This value is read-only in the workflow builder. |
+| **Reply to**  | Enter one or more addresses that should receive replies.                              |
+| **Brand kit** | Pick the look of the email. See [Pick a brand kit](#pick-a-brand-kit).                |
+| **Subject**   | Enter the email subject. Variables written through the API are filled in as text.     |
+| **Body**      | Write the message and insert survey recall values where needed.                       |
 
 The **Send to** options are grouped:
 
@@ -32,13 +35,13 @@ The **Send to** options are grouped:
   [Send to an address from the payload](#send-to-an-address-from-the-payload).
 
 To send to an address collected from a response, the survey needs at least one compatible recipient source, such
-as an email question, contact information, email verification, or a hidden field.
+as an email question, contact information, email verification, or a passed-in field.
 
 ### Personalize the body
 
 Type `@` in the **Body** editor to insert a value:
 
-- **Response completed workflows** insert recall values from the linked survey (answers, Embedded Data and hidden
+- **Response completed workflows** insert recall values from the linked survey (answers, Embedded Data and passed-in
   fields; see [Recall Data](/surveys/general-features/recall)), and the outputs of earlier steps, such as an HTTP
   request's response or a Create survey invite step's link.
 - **Webhook and Schedule workflows** insert [Variables](/workflows/variables), such as a payload value or a Create
@@ -49,7 +52,7 @@ When the recipient comes from a Variable, the body is fixed: see
 
 ### Include response data
 
-Turn on **Attach response data** to include the triggering survey response with the email. You can then also
+At the bottom of the **Message** card, turn on **Include response data** to add the answers from the triggering response below your message. You can then also
 turn on **Include Embedded Data**, which adds the response's Embedded Data: the fields passed in with it and the
 ones the survey computed.
 
@@ -58,6 +61,36 @@ ones the survey computed.
   deprecated: it is still accepted, stored and returned as written until Formbricks v7.0.0. Use one name or the
   other in a step, not both.
 </Note>
+
+## Pick a brand kit
+
+The **Brand kit** card sets how the email looks: the logo, colors, font and footer text of the kit's
+[email style](/platform/features/styling-theme#email-style). It lists the kits available in the workspace, each
+with its email logo and a tiny email in its main email colors: the card in Card background on the Canvas
+background, with a bar in Buttons and links where the button sits. The Workspace default kit is marked **Default**.
+Organization owners and managers also see **Edit email style** under the list: it opens the picked kit's
+editor on its **Email** tab, in a new browser tab.
+
+![The Brand kit card with its list open: two kits, the Workspace default marked Default](/images/workflows/send-email/brand-kit-picker.webp)
+
+A new Send email step starts with the Workspace default kit. Changing the default later doesn't move existing
+steps. If someone deletes the step's kit, they pick the kit the step moves to. If the kit is gone or no longer
+available in the workspace when the email is sent, the email goes out in the Workspace default kit.
+
+In API v3 and MCP, the step's kit is `brandKitId` in its config. Leave it out and a new step gets the Workspace
+default kit, while an existing step keeps its kit. A kit that isn't available in the workflow's workspace is
+refused with `400`.
+
+### Preview the email
+
+**Preview**, under the body in the **Message** card, shows the email in the step's kit, with the subject and body as you have
+them now, saved or not. It never shows data from a run:
+
+- Variables show as their names in brackets, such as `[First name]`.
+- A Create survey invite link inserted with `@` shows as a sample link named **Survey invite link**.
+- A link or button to an invite keeps your text and points to a sample address.
+
+![The Preview dialog: the email in the ACME Bank kit, with a Start the survey button](/images/workflows/send-email/email-preview.webp)
 
 ## Send a survey invite
 
@@ -73,14 +106,27 @@ Put the link in the **Body** in one of two ways:
   link button. Under **Links to**, choose **Create survey invite ·** the step's name **· Survey invite link**. With nothing selected, type
   the link's text, such as "Start the survey", in **Text**. The text is fixed text; it can't insert a Variable.
 
-The link button offers only Create survey invite steps that run before this email. In an email whose recipient doesn't come
-from a Variable, it also offers **A web address** and, in a [Response completed](/workflows/response-completed) workflow,
-the **Response link**, which opens the response in Formbricks. A link can lead to a web address, to a Create survey invite
+The link button offers the Create survey invite steps that run before this email and **A web address** that you type.
+In a [Response completed](/workflows/response-completed) workflow whose recipient doesn't come from a Variable, it also
+offers the **Response link**, which opens the response in Formbricks. A link can lead to a web address, to a Create survey invite
 step's link or to the Response link, with nothing before or after the Variable: add parameters such as `lang` to the step's
 [Extra link parameters](/workflows/create-invite#extra-link-parameters) instead.
 
+To send the link as a button, see [Show a link as a button](#show-a-link-as-a-button).
+
 When the email is sent, the link is filled in with the invite link and the step's link parameters. Send email records
-the recipient and no body, so run detail never holds the link.
+the recipient, the brand kit and no body, so run detail never holds the link.
+
+## Show a link as a button
+
+Select a link in the **Body** and turn on **Show as button** in its popover. The email shows it as a button in the
+kit's Buttons and links color, with its text in Button text. Turn the switch off to make it a link again. You edit a button's
+text and target as you edit a link's, and it can lead where a link can: a web address, a Create survey invite
+step's link or the Response link. A plain link is sent in the kit's Buttons and links color.
+
+In API v3 and MCP, a button is a link marked `data-button`:
+`<a data-button href="#recall:steps.<stepId>.surveyInviteLink/fallback:#">Start the survey</a>`. Formbricks
+writes the button's style when it sends the email; any `style` in the body is removed.
 
 ## Send to an address from the payload
 
@@ -122,8 +168,8 @@ A Create survey invite step makes an invite with `customer_id` set to `@payload.
   </Step>
 
   <Step title="Insert the invite link">
-    Insert the Create survey invite step's **Survey invite link** with `@`, or put it behind a text with the link button. See
-    [Send a survey invite](#send-a-survey-invite).
+    Insert the Create survey invite step's **Survey invite link** with `@`, or put it behind a text or a button with the
+    link button. See [Send a survey invite](#send-a-survey-invite).
   </Step>
 </Steps>
 
@@ -134,14 +180,15 @@ let anyone send any message, links included, from your sender address. So when t
 Variable, the payload decides who gets the email but never what it says:
 
 - **The body may insert one kind of Variable:** the link of a Create survey invite step that runs before the email, with
-  `@` or behind a text. The subject and everything else stay fixed.
+  `@` or behind a text. The subject and everything else stay fixed. A web address you type is fixed text too, so a link or
+  button may lead to it.
 - **That step's Extra link parameters** may use the trigger's own Variables (`payload.`, `response.` and
   `schedule.`) and fixed text, but no step's output. Link parameters are visible in the URL, so data the workflow
   fetched, such as an HTTP request's response, never goes to an address the caller picked.
 - **That step's Embedded Data** may use any Variable. It stays in Formbricks.
 
 Enabling the workflow fails while the subject or body inserts anything else, while a link parameter of that step
-uses a step's output, or while **Attach response data** is on.
+uses a step's output, or while **Include response data** is on.
 
 A leaked Webhook Secret URL still lets its holder have invite links mailed to addresses of their choice, each one an
 entry to the survey. That is bounded by the sending limits below. A survey that shows an Embedded Data field to the
@@ -161,5 +208,9 @@ not by its value.
 
 ## Test it
 
-A [Test run](/workflows/test-runs) sends no email: run detail shows the address the email would have gone to. A
+A [Test run](/workflows/test-runs) sends no email: run detail shows the address the email would have gone to.
+
+After a real run, run detail shows the email's recipient, subject and **Brand kit**: the kit it went out in, by its name at send time, so you can tell which look was sent even after the kit is renamed or deleted, or the step moved to the Workspace default kit. Runs recorded before Formbricks kept the kit show none.
+
+To see the email itself, use [Preview](#preview-the-email). A
 Create survey invite step makes no invite in a Test run, and its link is a placeholder that opens nothing.

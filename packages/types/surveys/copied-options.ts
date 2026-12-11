@@ -1,4 +1,5 @@
 import { NONE_OPTION_ID, OTHER_OPTION_ID } from "./codes";
+import { collectElementPositions, indexPositionsById } from "./element-positions";
 import type { TConditionGroup } from "./logic";
 import { getOptionListKeys } from "./show-if";
 
@@ -11,7 +12,8 @@ import { getOptionListKeys } from "./show-if";
  * so the survey runtime, results and the API need nothing new to honour it.
  *
  * Pure and Zod-free, so the validator, `fillMissingCodes`, the v3 checks and the editor's Recode section
- * share it. The editor no longer sets copies up (P70): they arrive through the API.
+ * share it. The editor sets copies up as "Carry forward" and keeps them in sync with the source
+ * (ENG-7427, `apps/web/modules/survey/editor/lib/carry-forward.ts`); the API writes them as they are.
  *
  * - Choices copy from choices (single select, multi select, ranking), pictures from pictures. Matrix
  *   rows are not copied in 6.2 (decision A / P18): they use row show-if pointing at the source.
@@ -78,7 +80,7 @@ const getChoices = (element: unknown): TCopiedOption[] => {
 };
 
 /** The source's options a copy brings along: all but the reserved `other` and `none`. */
-const getCopyableOptions = (source: unknown): TCopiedOption[] =>
+export const getCopyableOptions = (source: unknown): TCopiedOption[] =>
   getChoices(source).filter((option) => !RESERVED_OPTION_IDS.has(option.id));
 
 /**
@@ -123,7 +125,7 @@ export const getPickedInSourceShowIf = (
 });
 
 /** Whether a show-if is exactly "picked in `source`" for `optionId`, ignoring ids. */
-const isPickedInSourceShowIf = (showIf: unknown, source: TElementLike, optionId: string): boolean => {
+export const isPickedInSourceShowIf = (showIf: unknown, source: TElementLike, optionId: string): boolean => {
   if (!isRecord(showIf) || showIf.connector !== "and" || !Array.isArray(showIf.conditions)) return false;
   if (showIf.conditions.length !== 1) return false;
   const expected = getPickedInSourceShowIf(source, optionId, () => "").conditions[0];
@@ -201,19 +203,6 @@ export type TCopiedOptionsIssue = {
   message: string;
 };
 
-type TPositioned = { blockIndex: number; elementIndex: number; flatIndex: number; element: TRecord };
-
-const collectElements = (blocks: readonly unknown[]): TPositioned[] => {
-  const elements: TPositioned[] = [];
-  blocks.forEach((block, blockIndex) => {
-    if (!isRecord(block) || !Array.isArray(block.elements)) return;
-    block.elements.forEach((element: unknown, elementIndex: number) => {
-      if (isRecord(element)) elements.push({ blockIndex, elementIndex, flatIndex: elements.length, element });
-    });
-  });
-  return elements;
-};
-
 const INCOMPATIBLE_REASON = {
   choices: "choices can only be copied from a single select, multi select or ranking",
   pictures: "pictures can only be copied from a picture selection",
@@ -225,12 +214,8 @@ const INCOMPATIBLE_REASON = {
  * kind. A question whose type cannot copy options is not checked (the schema strips the key there).
  */
 export const getCopiedOptionsIssues = (blocks: readonly unknown[]): TCopiedOptionsIssue[] => {
-  const elements = collectElements(blocks);
-  const byId = new Map<string, TPositioned>();
-  for (const entry of elements) {
-    const id = entry.element.id;
-    if (typeof id === "string" && !byId.has(id)) byId.set(id, entry);
-  }
+  const elements = collectElementPositions(blocks);
+  const byId = indexPositionsById(elements);
 
   const issues: TCopiedOptionsIssue[] = [];
   for (const { blockIndex, elementIndex, flatIndex, element } of elements) {
@@ -281,7 +266,7 @@ export const getCopyGroups = (blocks: readonly unknown[]): Map<string, string> =
     while (parent.has(root) && parent.get(root) !== root) root = parent.get(root) as string;
     return root;
   };
-  const elements = collectElements(blocks);
+  const elements = collectElementPositions(blocks);
   const ids = new Set(elements.map(({ element }) => element.id).filter((id) => typeof id === "string"));
 
   for (const { element } of elements) {

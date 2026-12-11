@@ -5,7 +5,7 @@ import { EmailTemplate } from "../../src/components/email-template";
 import { exampleData } from "../../src/lib/example-data";
 import { t as mockT } from "../../src/lib/mock-translate";
 import { getRetentionNoticeIntro } from "../../src/lib/retention-notice-intro";
-import { TEmailTemplateLegalProps } from "../../src/types/email";
+import { TEmailTemplateLegalProps, TEmailTemplateLogoProps } from "../../src/types/email";
 import { TFunction } from "../../src/types/translations";
 
 /** A survey the surveys policy will archive. Dates are already formatted for the reader. */
@@ -25,7 +25,7 @@ export type TRetentionNoticeResponseDeletion = {
   readonly deleteDate: string;
 };
 
-interface SurveyRetentionNoticeEmailProps extends TEmailTemplateLegalProps {
+interface SurveyRetentionNoticeEmailProps extends TEmailTemplateLegalProps, TEmailTemplateLogoProps {
   readonly organizationName: string;
   readonly archivedSurveys: readonly TRetentionNoticeArchivedSurvey[];
   readonly responseDeletions: readonly TRetentionNoticeResponseDeletion[];
@@ -44,11 +44,13 @@ export function SurveyRetentionNoticeEmail({
   archivedSurveys,
   responseDeletions,
   settingsLink,
+  logoUrl,
+  hideLogo,
   t = mockT,
   ...legalProps
 }: Readonly<SurveyRetentionNoticeEmailProps>): React.JSX.Element {
   return (
-    <EmailTemplate t={t} {...legalProps}>
+    <EmailTemplate logoUrl={logoUrl} hideLogo={hideLogo} t={t} {...legalProps}>
       <Container>
         <Heading>{t("emails.retention_notice_email_heading")}</Heading>
         <Text className="text-sm">

@@ -5,7 +5,7 @@ import type {
 } from "@formbricks/database/prisma";
 import type { TKeysetCursor } from "@/app/api/v3/lib/keyset-cursor";
 import { escapeLikePattern } from "@/lib/utils/like-pattern";
-import { buildContactWhereClause } from "@/modules/ee/contacts/lib/contacts";
+import { buildDirectoryContactWhereClause } from "@/modules/ee/contacts/lib/contacts";
 import type { TV3ContactAttributeFilter, TV3ContactsSort } from "./parse-v3-contacts-list-query";
 
 const INSENSITIVE = "insensitive" as const;
@@ -112,18 +112,18 @@ export const buildAttributeFilterCondition = (
 };
 
 /**
- * The full filter for the page and the count. Workspace scope first and always — the search clause
- * comes from `buildContactWhereClause`, the same helper the Contacts page uses today, so the two
- * searches cannot drift. Everything else is ANDed.
+ * The full filter for the page and the count. Directory scope first and always — the search clause
+ * comes from `buildDirectoryContactWhereClause`, which shares its search with the clause the Contacts
+ * page uses, so the two searches cannot drift. Everything else is ANDed.
  */
 export const buildV3ContactsWhere = ({
-  workspaceId,
+  contactDirectoryId,
   search,
   createdAtGte,
   createdAtLte,
   filters,
 }: {
-  workspaceId: string;
+  contactDirectoryId: string;
   search?: string;
   createdAtGte?: Date;
   createdAtLte?: Date;
@@ -138,7 +138,10 @@ export const buildV3ContactsWhere = ({
   }
 
   // Escaped for the same reason as `rowCondition`: a search for `%` would otherwise match every contact.
-  const base = buildContactWhereClause(workspaceId, search ? escapeLikePattern(search) : search);
+  const base = buildDirectoryContactWhereClause(
+    contactDirectoryId,
+    search ? escapeLikePattern(search) : search
+  );
   return and.length > 0 ? { ...base, AND: and } : base;
 };
 

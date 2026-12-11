@@ -123,8 +123,8 @@ export const WorkflowEmailRecipientField = ({
   // normalization the runtime allowlist uses, so a `to` that only differs in case from a member's
   // address is not flagged as unavailable while it still sends.
   const matchedOption = findEmailSendToOption(options, value);
-  const isVariableValue = variableGroups.some(({ options }) =>
-    options.some((option) => option.value === value)
+  const isVariableValue = variableGroups.some((group) =>
+    group.options.some((option) => option.value === value)
   );
   const isValueUnavailable = value !== "" && !matchedOption && !isVariableValue;
 

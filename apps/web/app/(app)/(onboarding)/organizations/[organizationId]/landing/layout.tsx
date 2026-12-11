@@ -13,7 +13,7 @@ const LandingLayout = async (props: {
   const { children } = props;
 
   const session = await getSession();
-  if (!session || !session.user) {
+  if (!session?.user) {
     return redirect(`/auth/login`);
   }
 
