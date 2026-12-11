@@ -5,7 +5,7 @@ const BASE = "postgresql://postgres:postgres@localhost:5432/formbricks?schema=pu
 
 describe("withE2eWorkerConnectionLimit", () => {
   test("caps the pool each Playwright worker opens", () => {
-    const url = new URL(withE2eWorkerConnectionLimit(BASE)!);
+    const url = new URL(withE2eWorkerConnectionLimit(BASE));
 
     expect(url.searchParams.get("connection_limit")).toBe(String(E2E_WORKER_CONNECTION_LIMIT));
     expect(url.searchParams.get("schema")).toBe("public");
@@ -27,13 +27,8 @@ describe("withE2eWorkerConnectionLimit", () => {
   });
 
   test("adds the query string to a URL without one", () => {
-    const url = new URL(withE2eWorkerConnectionLimit("postgresql://localhost:5432/formbricks")!);
+    const url = new URL(withE2eWorkerConnectionLimit("postgresql://localhost:5432/formbricks"));
 
     expect(url.searchParams.get("connection_limit")).toBe(String(E2E_WORKER_CONNECTION_LIMIT));
-  });
-
-  test("leaves a missing URL missing", () => {
-    expect(withE2eWorkerConnectionLimit(undefined)).toBeUndefined();
-    expect(withE2eWorkerConnectionLimit("")).toBe("");
   });
 });

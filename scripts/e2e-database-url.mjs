@@ -9,19 +9,19 @@
  * ("too many clients already"), so `POST …/billing/checkout-sessions` answered 500 and billing.spec.ts
  * waited for a Stripe hand-off that never came.
  *
- * Four per worker leaves 8 × 4 + 3 × 17 = 83. A worker runs one test at a time, so four connections cover
- * a seed's parallel writes; a burst past that waits for a free connection rather than failing.
+ * Four per worker leaves 8 × 4 + 3 × 17 = 83. A worker runs one test at a time, and its seeds run at most
+ * a few queries in parallel; a burst past four queues for a free connection, up to the pool's 5s
+ * acquire timeout.
  */
 export const E2E_WORKER_CONNECTION_LIMIT = 4;
 
 /**
  * `databaseUrl` with the Playwright worker pool cap; a `connection_limit` the URL already sets wins.
  *
- * @param {string | undefined} databaseUrl
- * @returns {string | undefined}
+ * @param {string} databaseUrl
+ * @returns {string}
  */
 export const withE2eWorkerConnectionLimit = (databaseUrl) => {
-  if (!databaseUrl) return databaseUrl;
   const url = new URL(databaseUrl);
   if (url.searchParams.has("connection_limit")) return databaseUrl;
   url.searchParams.set("connection_limit", String(E2E_WORKER_CONNECTION_LIMIT));

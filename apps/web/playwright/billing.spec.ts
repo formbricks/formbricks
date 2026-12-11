@@ -173,20 +173,22 @@ test.describe("Billing on Formbricks Cloud", () => {
         await page.route("https://checkout.stripe.com/**", (route) => route.abort());
         // Both waits are bounded: unbounded, a failed session request (ENG-8036: a 500 when Postgres ran
         // out of connections) left the redirect pending until the 120s test timeout, naming nothing.
+        const handOffTimeout = 30_000;
         const sessionResponse = page.waitForResponse(
           (response) =>
             response.request().method() === "POST" &&
             new URL(response.url()).pathname.endsWith(
               `/organizations/${organizationId}/billing/checkout-sessions`
             ),
-          { timeout: 30_000 }
+          { timeout: handOffTimeout }
         );
         const checkoutRequest = page.waitForRequest(
           (request) => request.url().startsWith("https://checkout.stripe.com/"),
-          { timeout: 30_000 }
+          { timeout: handOffTimeout }
         );
-        // Only awaited once the session request succeeded; this keeps an earlier failure from also
-        // reporting the redirect that never came as an unhandled rejection.
+        // Each is awaited below, and only after the step before it succeeded; these keep an earlier
+        // failure from also reporting the wait it never reached as an unhandled rejection.
+        sessionResponse.catch(() => undefined);
         checkoutRequest.catch(() => undefined);
         await planCard(page, "Pro").getByRole("button", { name: "Upgrade now" }).click();
 
