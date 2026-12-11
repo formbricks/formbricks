@@ -18,6 +18,8 @@ export class TopicDraftAttempts {
   }
 
   decision(action: "apply" | "discard", review: DraftAttempt): string {
-    return this.receipt(`${action}:${review.draft.id}`);
+    const key =
+      action === "apply" ? `apply:${review.draft.id}:${review.job.id}` : `discard:${review.draft.id}`;
+    return this.receipt(key);
   }
 }
