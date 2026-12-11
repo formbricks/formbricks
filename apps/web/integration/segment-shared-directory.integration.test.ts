@@ -2,7 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
-import type { TBaseFilters, TSegmentCreateInput } from "@formbricks/types/segment";
+import type { TBaseFilters, TSegmentAttributeFilter, TSegmentCreateInput } from "@formbricks/types/segment";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import {
   createWorkspaceOnContactDirectory,
@@ -186,6 +186,84 @@ describe("evaluation reads contacts and keys by directory", () => {
     const matched = await prisma.contact.findMany({ where: query.data.whereClause, select: { id: true } });
 
     expect(matched.map(({ id }) => id).sort()).toEqual([olderInA, olderInB].sort());
+  });
+
+  // ENG-7981: every key match names the directory. Directory C has keys of the same names, holding the
+  // same values, and none of its contacts ever counts toward a segment of directory D.
+  test("a key of the same name in another directory does not change which contacts match", async () => {
+    const keysOf = async (workspaceId: string, directoryId: string) => {
+      const create = (key: string, dataType: "string" | "number" | "date") =>
+        prisma.contactAttributeKey.create({
+          data: { key, dataType, workspaceId, directoryId },
+          select: { id: true },
+        });
+      return {
+        city: (await create("city", "string")).id,
+        signupDate: (await create("signupDate", "date")).id,
+      };
+    };
+    const keysD = await keysOf(workspaceA, directoryD);
+    const keysC = await keysOf(workspaceC, directoryC);
+    const contactWith = async (
+      workspaceId: string,
+      directoryId: string,
+      attributes: { attributeKeyId: string; value: string; valueNumber?: number; valueDate?: Date }[]
+    ) => {
+      const contact = await prisma.contact.create({
+        data: { workspaceId, directoryId, attributes: { create: attributes } },
+        select: { id: true },
+      });
+      return contact.id;
+    };
+    const berlinD = await contactWith(workspaceA, directoryD, [
+      { attributeKeyId: keysD.city, value: "Berlin" },
+      {
+        attributeKeyId: keysD.signupDate,
+        value: "2026-06-01T00:00:00.000Z",
+        valueDate: new Date("2026-06-01"),
+      },
+      { attributeKeyId: ageKeyD, value: "40", valueNumber: 40 },
+    ]);
+    const withoutCityD = await contactWith(workspaceB, directoryD, [
+      { attributeKeyId: ageKeyD, value: "20", valueNumber: 20 },
+    ]);
+    await contactWith(workspaceC, directoryC, [
+      { attributeKeyId: keysC.city, value: "Berlin" },
+      {
+        attributeKeyId: keysC.signupDate,
+        value: "2026-06-01T00:00:00.000Z",
+        valueDate: new Date("2026-06-01"),
+      },
+      { attributeKeyId: ageKeyC, value: "40", valueNumber: 40 },
+    ]);
+    const membersOf = async (
+      contactAttributeKey: string,
+      operator: TSegmentAttributeFilter["qualifier"]["operator"],
+      value: TSegmentAttributeFilter["value"]
+    ) => {
+      const filters: TBaseFilters = [
+        {
+          id: createId(),
+          connector: null,
+          resource: {
+            id: createId(),
+            root: { type: "attribute", contactAttributeKey },
+            value,
+            qualifier: { operator },
+          },
+        },
+      ];
+      const query = await segmentFilterToPrismaQuery(createId(), filters, directoryD, workspaceA);
+      if (!query.ok) throw new Error("the filter did not build");
+      const rows = await prisma.contact.findMany({ where: query.data.whereClause, select: { id: true } });
+      return rows.map(({ id }) => id);
+    };
+
+    expect(await membersOf("city", "isSet", "")).toEqual([berlinD]);
+    expect(await membersOf("city", "isNotSet", "")).toEqual([withoutCityD]);
+    expect(await membersOf("city", "equals", "berlin")).toEqual([berlinD]);
+    expect(await membersOf("signupDate", "isAfter", "2026-01-01")).toEqual([berlinD]);
+    expect(await membersOf("age", "greaterThan", 30)).toEqual([berlinD]);
   });
 });
 

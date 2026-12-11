@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
-import { TAttributeOperator, TBaseFilters } from "@formbricks/types/segment";
+import { TAttributeOperator, TBaseFilters, TSegmentFilterValue } from "@formbricks/types/segment";
 import { effectivelyWorkspaceVisibleWhere } from "@/lib/survey/visibility/predicate";
 import { type TSegmentWithDirectory, getSegment } from "../segments";
 import { segmentFilterToPrismaQuery } from "./prisma-query";
@@ -140,7 +140,7 @@ describe("segmentFilterToPrismaQuery", () => {
       const emailClause = {
         attributes: {
           some: {
-            attributeKey: { key: "email" },
+            attributeKey: { key: "email", directoryId: mockDirectoryId },
             value: { equals: "test@example.com", mode: "insensitive" },
           },
         },
@@ -148,7 +148,7 @@ describe("segmentFilterToPrismaQuery", () => {
       const nameClause = {
         attributes: {
           some: {
-            attributeKey: { key: "name" },
+            attributeKey: { key: "name", directoryId: mockDirectoryId },
             value: { contains: "John", mode: "insensitive" },
           },
         },
@@ -156,7 +156,7 @@ describe("segmentFilterToPrismaQuery", () => {
       const ageClause = {
         attributes: {
           some: {
-            attributeKey: { key: "age" },
+            attributeKey: { key: "age", directoryId: mockDirectoryId },
             valueNumber: { gt: 30 },
           },
         },
@@ -164,7 +164,7 @@ describe("segmentFilterToPrismaQuery", () => {
       const companyClause = {
         attributes: {
           some: {
-            attributeKey: { key: "company" },
+            attributeKey: { key: "company", directoryId: mockDirectoryId },
           },
         },
       };
@@ -237,7 +237,7 @@ describe("segmentFilterToPrismaQuery", () => {
       expect(nestedConditionsAnd).toContainEqual({
         attributes: {
           some: {
-            attributeKey: { key: "email" },
+            attributeKey: { key: "email", directoryId: mockDirectoryId },
             value: { equals: "test@example.com", mode: "insensitive" },
           },
         },
@@ -246,7 +246,7 @@ describe("segmentFilterToPrismaQuery", () => {
       expect(nestedConditionsAnd).toContainEqual({
         attributes: {
           some: {
-            attributeKey: { key: "userId" },
+            attributeKey: { key: "userId", directoryId: mockDirectoryId },
             value: { equals: "user123", mode: "insensitive" },
           },
         },
@@ -356,7 +356,7 @@ describe("segmentFilterToPrismaQuery", () => {
           {
             attributes: {
               some: {
-                attributeKey: { key: "email" },
+                attributeKey: { key: "email", directoryId: mockDirectoryId },
                 value: { equals: "test@example.com", mode: "insensitive" },
               },
             },
@@ -366,7 +366,7 @@ describe("segmentFilterToPrismaQuery", () => {
               {
                 attributes: {
                   some: {
-                    attributeKey: { key: "company" },
+                    attributeKey: { key: "company", directoryId: mockDirectoryId },
                     value: { equals: "Formbricks", mode: "insensitive" },
                   },
                 },
@@ -486,6 +486,7 @@ describe("segmentFilterToPrismaQuery", () => {
                   some: {
                     attributeKey: {
                       key: "company",
+                      directoryId: mockDirectoryId,
                     },
                     value: { equals: "Formbricks", mode: "insensitive" },
                   },
@@ -779,7 +780,7 @@ describe("segmentFilterToPrismaQuery", () => {
         NOT: {
           attributes: {
             some: {
-              attributeKey: { key: "unsubscribedAt" },
+              attributeKey: { key: "unsubscribedAt", directoryId: mockDirectoryId },
             },
           },
         },
@@ -787,7 +788,7 @@ describe("segmentFilterToPrismaQuery", () => {
       expect(subgroup.AND[1]).toStrictEqual({
         attributes: {
           some: {
-            attributeKey: { key: "email" },
+            attributeKey: { key: "email", directoryId: mockDirectoryId },
             value: { endsWith: "example.com", mode: "insensitive" },
           },
         },
@@ -795,7 +796,7 @@ describe("segmentFilterToPrismaQuery", () => {
       expect(subgroup.AND[2]).toStrictEqual({
         attributes: {
           some: {
-            attributeKey: { key: "age" },
+            attributeKey: { key: "age", directoryId: mockDirectoryId },
             valueNumber: { gte: 18 },
           },
         },
@@ -805,7 +806,7 @@ describe("segmentFilterToPrismaQuery", () => {
       expect(firstOrGroup.AND[1].AND[0]).toStrictEqual({
         attributes: {
           some: {
-            attributeKey: { key: "role" },
+            attributeKey: { key: "role", directoryId: mockDirectoryId },
             value: { equals: "admin", mode: "insensitive" },
           },
         },
@@ -816,7 +817,7 @@ describe("segmentFilterToPrismaQuery", () => {
       expect(secondOrGroup.AND[0]).toStrictEqual({
         attributes: {
           some: {
-            attributeKey: { key: "userId" },
+            attributeKey: { key: "userId", directoryId: mockDirectoryId },
             value: { equals: "user123", mode: "insensitive" },
           },
         },
@@ -824,7 +825,7 @@ describe("segmentFilterToPrismaQuery", () => {
       expect(secondOrGroup.AND[1]).toStrictEqual({
         attributes: {
           some: {
-            attributeKey: { key: "note" },
+            attributeKey: { key: "note", directoryId: mockDirectoryId },
             value: { equals: "", mode: "insensitive" },
           },
         },
@@ -1000,6 +1001,7 @@ describe("segmentFilterToPrismaQuery", () => {
           some: {
             attributeKey: {
               key: "status",
+              directoryId: mockDirectoryId,
             },
             value: "null",
           },
@@ -1180,7 +1182,7 @@ describe("segmentFilterToPrismaQuery", () => {
       expect(firstSubgroup.AND).toContainEqual({
         attributes: {
           some: {
-            attributeKey: { key: "firstName" },
+            attributeKey: { key: "firstName", directoryId: mockDirectoryId },
             value: { startsWith: "J", mode: "insensitive" },
           },
         },
@@ -1188,7 +1190,7 @@ describe("segmentFilterToPrismaQuery", () => {
       expect(firstSubgroup.AND).toContainEqual({
         attributes: {
           some: {
-            attributeKey: { key: "lastName" },
+            attributeKey: { key: "lastName", directoryId: mockDirectoryId },
             value: { endsWith: "son", mode: "insensitive" },
           },
         },
@@ -1196,7 +1198,7 @@ describe("segmentFilterToPrismaQuery", () => {
       expect(firstSubgroup.AND).toContainEqual({
         attributes: {
           some: {
-            attributeKey: { key: "title" },
+            attributeKey: { key: "title", directoryId: mockDirectoryId },
             value: { contains: "Manager", mode: "insensitive" },
           },
         },
@@ -1206,7 +1208,7 @@ describe("segmentFilterToPrismaQuery", () => {
       expect(secondSubgroup.AND).toContainEqual({
         attributes: {
           some: {
-            attributeKey: { key: "loginCount" },
+            attributeKey: { key: "loginCount", directoryId: mockDirectoryId },
             valueNumber: { gt: 5 },
           },
         },
@@ -1214,7 +1216,7 @@ describe("segmentFilterToPrismaQuery", () => {
       expect(secondSubgroup.AND).toContainEqual({
         attributes: {
           some: {
-            attributeKey: { key: "purchaseAmount" },
+            attributeKey: { key: "purchaseAmount", directoryId: mockDirectoryId },
             valueNumber: { lte: 1000 },
           },
         },
@@ -1226,7 +1228,7 @@ describe("segmentFilterToPrismaQuery", () => {
         NOT: {
           attributes: {
             some: {
-              attributeKey: { key: "unsubscribedAt" },
+              attributeKey: { key: "unsubscribedAt", directoryId: mockDirectoryId },
             },
           },
         },
@@ -1234,7 +1236,7 @@ describe("segmentFilterToPrismaQuery", () => {
       expect(thirdSubgroup.OR).toContainEqual({
         attributes: {
           some: {
-            attributeKey: { key: "company" },
+            attributeKey: { key: "company", directoryId: mockDirectoryId },
             value: { not: "Competitor Inc", mode: "insensitive" },
           },
         },
@@ -1242,7 +1244,7 @@ describe("segmentFilterToPrismaQuery", () => {
       expect(thirdSubgroup.OR).toContainEqual({
         attributes: {
           some: {
-            attributeKey: { key: "interests" },
+            attributeKey: { key: "interests", directoryId: mockDirectoryId },
             value: { not: { contains: "Spam" }, mode: "insensitive" },
           },
         },
@@ -1282,7 +1284,7 @@ describe("segmentFilterToPrismaQuery", () => {
           {
             attributes: {
               some: {
-                attributeKey: { key: "age" },
+                attributeKey: { key: "age", directoryId: mockDirectoryId },
                 valueNumber: { gt: 25 },
               },
             },
@@ -1337,7 +1339,7 @@ describe("segmentFilterToPrismaQuery", () => {
       expect(filterClause.AND[0]).toEqual({
         attributes: {
           some: {
-            attributeKey: { key: "score" },
+            attributeKey: { key: "score", directoryId: mockDirectoryId },
             valueNumber: { lte: 100 },
           },
         },
@@ -1389,7 +1391,7 @@ describe("segmentFilterToPrismaQuery", () => {
             {
               attributes: {
                 some: {
-                  attributeKey: { key: "purchaseDate", dataType: "date" },
+                  attributeKey: { key: "purchaseDate", directoryId: mockDirectoryId, dataType: "date" },
                   OR: [
                     { valueDate: { lt: new Date(targetDate) } },
                     { valueDate: null, value: { lt: new Date(targetDate).toISOString() } },
@@ -1438,7 +1440,7 @@ describe("segmentFilterToPrismaQuery", () => {
             {
               attributes: {
                 some: {
-                  attributeKey: { key: "signupDate", dataType: "date" },
+                  attributeKey: { key: "signupDate", directoryId: mockDirectoryId, dataType: "date" },
                   OR: [
                     { valueDate: { gt: new Date(targetDate) } },
                     { valueDate: null, value: { gt: new Date(targetDate).toISOString() } },
@@ -1488,7 +1490,7 @@ describe("segmentFilterToPrismaQuery", () => {
             {
               attributes: {
                 some: {
-                  attributeKey: { key: "lastActivityDate", dataType: "date" },
+                  attributeKey: { key: "lastActivityDate", directoryId: mockDirectoryId, dataType: "date" },
                   OR: [
                     { valueDate: { gte: new Date(startDate), lte: new Date(endDate) } },
                     {
@@ -1839,7 +1841,7 @@ describe("segmentFilterToPrismaQuery", () => {
         expect(andConditions[1]).toEqual({
           attributes: {
             some: {
-              attributeKey: { key: "purchaseCount" },
+              attributeKey: { key: "purchaseCount", directoryId: mockDirectoryId },
               valueNumber: { gt: 5 },
             },
           },
@@ -1848,6 +1850,86 @@ describe("segmentFilterToPrismaQuery", () => {
         // Date filter uses OR fallback with 'valueDate' and string 'value'
         expect(asClauseTree(andConditions[2]).attributes.some.OR[0].valueDate).toHaveProperty("gte");
       }
+    });
+  });
+
+  // ENG-7981: keys are unique per directory, so every key match names the directory. Postgres can then
+  // resolve the key through its (directoryId, key) index instead of every directory's key of that name.
+  describe("attribute key matches are scoped to the directory", () => {
+    const attributeFilter = (
+      contactAttributeKey: string,
+      operator: TAttributeOperator,
+      value: TSegmentFilterValue
+    ): TBaseFilters => [
+      {
+        id: "filter_1",
+        connector: null,
+        resource: {
+          id: "attr_1",
+          root: { type: "attribute", contactAttributeKey },
+          value,
+          qualifier: { operator },
+        },
+      },
+    ];
+
+    const clauseFor = async (filters: TBaseFilters) => {
+      const result = await segmentFilterToPrismaQuery(
+        mockSegmentId,
+        filters,
+        mockDirectoryId,
+        mockWorkspaceId
+      );
+      if (!result.ok) throw new Error("the filter did not build");
+      return asClauseTree(result.data.whereClause).AND[1].AND[0];
+    };
+
+    test.each<[string, TAttributeOperator, string | number]>([
+      ["isSet", "isSet", ""],
+      ["a string value", "equals", "Berlin"],
+      ["a number value", "greaterThan", 5],
+    ])("%s", async (_label, operator, value) => {
+      const clause = await clauseFor(attributeFilter("city", operator, value));
+
+      expect(clause.attributes.some.attributeKey).toMatchObject({
+        key: "city",
+        directoryId: mockDirectoryId,
+      });
+    });
+
+    test("isNotSet", async () => {
+      const clause = await clauseFor(attributeFilter("city", "isNotSet", ""));
+
+      expect(clause.NOT.attributes.some.attributeKey).toEqual({ key: "city", directoryId: mockDirectoryId });
+    });
+
+    test("a date value", async () => {
+      const clause = await clauseFor(attributeFilter("signupDate", "isAfter", "2026-01-01"));
+
+      expect(clause.attributes.some.attributeKey).toEqual({
+        key: "signupDate",
+        directoryId: mockDirectoryId,
+        dataType: "date",
+      });
+    });
+
+    test("the userId person filter", async () => {
+      const filters: TBaseFilters = [
+        {
+          id: "filter_1",
+          connector: null,
+          resource: {
+            id: "person_1",
+            root: { type: "person", personIdentifier: "userId" },
+            value: "user-1",
+            qualifier: { operator: "equals" },
+          },
+        },
+      ];
+
+      const clause = await clauseFor(filters);
+
+      expect(clause.attributes.some.attributeKey).toEqual({ key: "userId", directoryId: mockDirectoryId });
     });
   });
 });
