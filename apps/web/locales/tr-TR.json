@@ -3621,7 +3621,7 @@
           "included_and_extra": "{included} dahil, {extra} ek",
           "minimum_note": "Kullanımdaki çalışma alanı sayısının altına inemezsin. Sayıyı azaltmak için önce bir çalışma alanını sil.",
           "over_limit": "{inUse} çalışma alanı kullanıyorsun, ancak planına {onPlan} çalışma alanı dahil. Artık ihtiyacın olmayan çalışma alanlarını sil veya planını değiştir.",
-          "over_limit_add": "{inUse} çalışma alanı kullanıyorsun, ancak planına {onPlan} çalışma alanı dahil. Aşağıdan {count} ek çalışma alanı ekle veya artık ihtiyacın olmayanları sil.",
+          "over_limit_add": "{inUse} çalışma alanı kullanıyorsun, ancak planına {onPlan} çalışma alanı dahil. Aşağıdan {count} çalışma alanı daha ekle veya artık ihtiyacın olmayanları sil.",
           "payment_method_needed": "Çalışma alanı eklemek için bir ödeme yöntemi ekle.",
           "price_per_month": "Çalışma alanı başına aylık {price}",
           "price_per_year": "Çalışma alanı başına yıllık {price}",

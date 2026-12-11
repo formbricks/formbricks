@@ -3621,7 +3621,7 @@
           "included_and_extra": "{included} included, {extra} extra",
           "minimum_note": "You can't go below the workspaces in use. Delete a workspace first to lower the number.",
           "over_limit": "You use {inUse} workspaces, but your plan includes {onPlan}. Delete the workspaces you no longer need, or change your plan.",
-          "over_limit_add": "You use {inUse} workspaces, but your plan includes {onPlan}. Add {count} extra workspaces below, or delete the ones you no longer need.",
+          "over_limit_add": "You use {inUse} workspaces, but your plan includes {onPlan}. Add {count} more below, or delete the ones you no longer need.",
           "payment_method_needed": "Add a payment method to add workspaces.",
           "price_per_month": "{price} a month per workspace",
           "price_per_year": "{price} a year per workspace",

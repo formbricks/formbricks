@@ -3621,7 +3621,7 @@
           "included_and_extra": "{included} a csomagban foglalt, {extra} további",
           "minimum_note": "A munkaterületek száma nem csökkenthető a használatban lévő munkaterületek száma alá. A számuk csökkentéséhez kérjük, először töröljön egy munkaterületet.",
           "over_limit": "Ön {inUse} munkaterületet használ, előfizetési csomagja azonban {onPlan} munkaterületet tartalmaz. Kérjük, törölje azokat a munkaterületeket, amelyekre már nincs szüksége, vagy módosítsa előfizetési csomagját.",
-          "over_limit_add": "Ön {inUse} munkaterületet használ, előfizetési csomagja azonban {onPlan} munkaterületet tartalmaz. Kérjük, adjon hozzá alább {count} további munkaterületet, vagy törölje azokat, amelyekre már nincs szüksége.",
+          "over_limit_add": "Ön jelenleg {inUse} munkaterületet használ, előfizetési csomagja azonban {onPlan} munkaterületet foglal magában. Kérjük, az alábbiakban adjon hozzá további {count} munkaterületet, vagy törölje azokat, amelyekre már nincs szüksége.",
           "payment_method_needed": "Munkaterületek hozzáadásához kérjük, adjon meg egy fizetési módot.",
           "price_per_month": "{price} havonta, munkaterületenként",
           "price_per_year": "{price} évente, munkaterületenként",

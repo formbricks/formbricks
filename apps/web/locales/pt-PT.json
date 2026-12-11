@@ -3621,7 +3621,7 @@
           "included_and_extra": "{included} incluídos, {extra} adicionais",
           "minimum_note": "Não podes reduzir o número de espaços de trabalho para menos do que os que estão em utilização. Elimina primeiro um espaço de trabalho para reduzires esse número.",
           "over_limit": "Estás a utilizar {inUse} espaços de trabalho, mas o teu plano inclui {onPlan}. Elimina os espaços de trabalho de que já não precisas ou altera o teu plano.",
-          "over_limit_add": "Estás a utilizar {inUse} espaços de trabalho, mas o teu plano inclui {onPlan}. Adiciona {count} espaços de trabalho extra abaixo ou elimina aqueles de que já não precisas.",
+          "over_limit_add": "Estás a utilizar {inUse} espaços de trabalho, mas o teu plano inclui {onPlan}. Adiciona mais {count} abaixo ou elimina os de que já não precisas.",
           "payment_method_needed": "Adiciona um método de pagamento para adicionares espaços de trabalho.",
           "price_per_month": "{price} por mês por espaço de trabalho",
           "price_per_year": "{price} por ano por espaço de trabalho",

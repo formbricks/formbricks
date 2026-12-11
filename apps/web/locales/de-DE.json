@@ -3621,7 +3621,7 @@
           "included_and_extra": "{included} inklusive, {extra} zusätzlich",
           "minimum_note": "Du kannst die Anzahl nicht unter die der verwendeten Workspaces senken. Lösche zuerst einen Workspace, um die Anzahl zu verringern.",
           "over_limit": "Du nutzt {inUse} Arbeitsbereiche, aber dein Tarif umfasst nur {onPlan}. Lösche die Arbeitsbereiche, die du nicht mehr brauchst, oder wechsle deinen Tarif.",
-          "over_limit_add": "Du nutzt {inUse} Arbeitsbereiche, aber dein Tarif umfasst nur {onPlan}. Füge unten {count} zusätzliche Arbeitsbereiche hinzu oder lösche diejenigen, die du nicht mehr brauchst.",
+          "over_limit_add": "Du nutzt {inUse} Workspaces, aber dein Tarif umfasst nur {onPlan}. Füge unten {count} weitere hinzu oder lösche die, die du nicht mehr brauchst.",
           "payment_method_needed": "Füge eine Zahlungsmethode hinzu, um Workspaces hinzuzufügen.",
           "price_per_month": "{price} pro Monat und Workspace",
           "price_per_year": "{price} pro Jahr und Workspace",

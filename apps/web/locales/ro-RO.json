@@ -3621,7 +3621,7 @@
           "included_and_extra": "Incluse: {included}, suplimentare: {extra}",
           "minimum_note": "Nu poți reduce numărul sub cel al spațiilor de lucru în uz. Șterge mai întâi un spațiu de lucru pentru a reduce numărul.",
           "over_limit": "Folosești {inUse} spații de lucru, dar planul tău include {onPlan}. Șterge spațiile de lucru de care nu mai ai nevoie sau schimbă planul.",
-          "over_limit_add": "Folosești {inUse} spații de lucru, dar planul tău include {onPlan}. Adaugă mai jos {count} spații de lucru suplimentare sau șterge-le pe cele de care nu mai ai nevoie.",
+          "over_limit_add": "Folosești {inUse} spații de lucru, dar planul tău include {onPlan}. Adaugă încă {count} mai jos sau șterge-le pe cele de care nu mai ai nevoie.",
           "payment_method_needed": "Adaugă o metodă de plată pentru a adăuga spații de lucru.",
           "price_per_month": "{price} pe lună pentru fiecare spațiu de lucru",
           "price_per_year": "{price} pe an pentru fiecare spațiu de lucru",

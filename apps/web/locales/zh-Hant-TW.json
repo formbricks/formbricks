@@ -3621,7 +3621,7 @@
           "included_and_extra": "內含 {included} 個，額外 {extra} 個",
           "minimum_note": "工作區數量不能少於使用中的數量。請先刪除工作區，再減少數量。",
           "over_limit": "你目前使用 {inUse} 個工作區，但方案僅包含 {onPlan} 個。請刪除不再需要的工作區，或變更方案。",
-          "over_limit_add": "你目前使用 {inUse} 個工作區，但方案僅包含 {onPlan} 個。請在下方加購 {count} 個額外工作區，或刪除不再需要的工作區。",
+          "over_limit_add": "你目前使用 {inUse} 個工作區，但方案僅包含 {onPlan} 個。請在下方加購 {count} 個工作區，或刪除不再需要的工作區。",
           "payment_method_needed": "請先新增付款方式，才能增加工作區。",
           "price_per_month": "每個工作區每月 {price}",
           "price_per_year": "每個工作區每年 {price}",

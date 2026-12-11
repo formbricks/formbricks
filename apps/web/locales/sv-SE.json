@@ -3621,7 +3621,7 @@
           "included_and_extra": "{included} ingår, {extra} extra",
           "minimum_note": "Du kan inte ha färre arbetsytor än de som används. Ta bort en arbetsyta först för att minska antalet.",
           "over_limit": "Du använder {inUse} arbetsytor, men din plan omfattar {onPlan}. Ta bort de arbetsytor du inte längre behöver eller byt plan.",
-          "over_limit_add": "Du använder {inUse} arbetsytor, men din plan omfattar {onPlan}. Lägg till {count} extra arbetsytor nedan eller ta bort dem du inte längre behöver.",
+          "over_limit_add": "Du använder {inUse} arbetsytor, men din plan omfattar {onPlan}. Lägg till {count} till nedan eller ta bort dem du inte längre behöver.",
           "payment_method_needed": "Lägg till en betalningsmetod för att lägga till arbetsytor.",
           "price_per_month": "{price} per månad och arbetsyta",
           "price_per_year": "{price} per år och arbetsyta",

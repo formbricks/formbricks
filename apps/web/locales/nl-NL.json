@@ -3621,7 +3621,7 @@
           "included_and_extra": "{included} inbegrepen, {extra} extra",
           "minimum_note": "Je kunt het aantal werkruimtes niet verlagen tot onder het aantal dat in gebruik is. Verwijder eerst een werkruimte om het aantal te verlagen.",
           "over_limit": "Je gebruikt {inUse} werkruimtes, maar je abonnement bevat er {onPlan}. Verwijder de werkruimtes die je niet meer nodig hebt of wijzig je abonnement.",
-          "over_limit_add": "Je gebruikt {inUse} werkruimtes, maar je abonnement bevat er {onPlan}. Voeg hieronder {count} extra werkruimtes toe of verwijder de werkruimtes die je niet meer nodig hebt.",
+          "over_limit_add": "Je gebruikt {inUse} werkruimtes, maar je abonnement biedt er {onPlan}. Voeg hieronder nog {count} werkruimtes toe of verwijder de werkruimtes die je niet meer nodig hebt.",
           "payment_method_needed": "Voeg een betaalmethode toe om werkruimtes toe te voegen.",
           "price_per_month": "{price} per maand per werkruimte",
           "price_per_year": "{price} per jaar per werkruimte",
