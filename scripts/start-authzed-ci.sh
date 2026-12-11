@@ -21,10 +21,16 @@ ci_pull_image "${SPICEDB_IMAGE}"
 ci_pull_image "${ZED_IMAGE}"
 docker rm --force "${CONTAINER_NAME}" >/dev/null 2>&1 || true
 
+# Leave room for the in-memory datastore and runtime inside the 512 MiB container.
+# Percentage-based dispatch caches otherwise reserve the entire container budget.
 docker run --detach \
   --name "${CONTAINER_NAME}" \
   --network host \
   --memory 512m \
+  --env GOMEMLIMIT=384MiB \
+  --env SPICEDB_DISPATCH_CACHE_MAX_COST=32MiB \
+  --env SPICEDB_DISPATCH_CLUSTER_CACHE_MAX_COST=64MiB \
+  --env SPICEDB_LOOKUP_RESOURCES_CHUNK_CACHE_MAX_COST=16MiB \
   --env SPICEDB_DATASTORE_ENGINE=memory \
   --env SPICEDB_GRPC_PRESHARED_KEY="${AUTHZED_TOKEN}" \
   --env SPICEDB_LOG_FORMAT=json \

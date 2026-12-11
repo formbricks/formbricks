@@ -12,6 +12,7 @@ import { grantOrganizationScope } from "../../../packages/database/migration/202
 // And the audience write repair (ENG-7746).
 import { grantAudienceWriteScope } from "../../../packages/database/migration/20261209130000_grant_audience_write_scope/migration";
 import { grantOrganizationWriteScope } from "../../../packages/database/migration/20261209140000_grant_organization_write_scope/migration";
+import { grantKnowledgeGraphScopes } from "../../../packages/database/migration/20261211000013_grant_knowledge_graph_scopes/migration";
 
 /**
  * ENG-2862 against real Postgres. This migration exists because the failure it prevents is silent:
@@ -78,6 +79,7 @@ describe("ENG-2862 responses scope grant", () => {
     await grantOrganizationScope.run!({ prisma, tx: prisma as never });
     await grantAudienceWriteScope.run!({ prisma, tx: prisma as never });
     await grantOrganizationWriteScope.run!({ prisma, tx: prisma as never });
+    await grantKnowledgeGraphScopes.run!({ prisma, tx: prisma as never });
 
     const allowed = new Set(await scopesOf(identifier));
     expect(MCP_OAUTH_SCOPES.filter((scope) => !allowed.has(scope))).toEqual([]);
