@@ -3,6 +3,7 @@ import {
   E2E_POSTGRES_MAX_CONNECTIONS,
   PLAYWRIGHT_WORKER_APPLICATION_NAME,
   PLAYWRIGHT_WORKER_CONNECTION_LIMIT,
+  PLAYWRIGHT_WORKER_POOL_TIMEOUT_SECONDS,
   e2eConnectionPeak,
   withPlaywrightWorkerPool,
 } from "./e2e-database-pool";
@@ -35,6 +36,15 @@ describe("withPlaywrightWorkerPool", () => {
     expect(
       paramsOf(withPlaywrightWorkerPool(`${DEV_DATABASE_URL}&application_name=mine`)).get("application_name")
     ).toBe("mine");
+  });
+
+  test("lets a seeding burst wait longer for a pooled connection, unless the URL sets its own wait", () => {
+    expect(paramsOf(withPlaywrightWorkerPool(DEV_DATABASE_URL)).get("pool_timeout")).toBe(
+      String(PLAYWRIGHT_WORKER_POOL_TIMEOUT_SECONDS)
+    );
+    expect(
+      paramsOf(withPlaywrightWorkerPool(`${DEV_DATABASE_URL}&pool_timeout=10`)).get("pool_timeout")
+    ).toBe("10");
   });
 
   test("is idempotent, because each worker process loads the config again", () => {
