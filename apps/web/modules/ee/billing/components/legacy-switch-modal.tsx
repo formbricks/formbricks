@@ -17,8 +17,6 @@ const getPlanFeatureLabel = (feature: TPlanFeature, t: TFunction): string => {
       return t("workspace.settings.billing.legacy_switch_feature_contacts");
     case "hide-branding":
       return t("workspace.settings.billing.legacy_switch_feature_hide_branding");
-    case "whitelabel":
-      return t("workspace.settings.billing.legacy_switch_feature_whitelabel");
     case "ai-smart-tools":
       return t("workspace.settings.billing.legacy_switch_feature_ai_smart_tools");
     case "spam-protection":

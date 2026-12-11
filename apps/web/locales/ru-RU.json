@@ -3660,7 +3660,6 @@
         "legacy_switch_feature_rbac": "Роли и команды",
         "legacy_switch_feature_spam_protection": "Защита от спама",
         "legacy_switch_feature_uploads_1gb": "Загрузка файлов размером до 1 ГБ",
-        "legacy_switch_feature_whitelabel": "Письма без брендинга Formbricks",
         "legacy_switch_feature_workflows": "Рабочие процессы",
         "legacy_switch_no_way_back": "Тариф {plan} больше не продаётся. После перехода вернуться на него не получится.",
         "legacy_switch_nothing_lost": "В Pro есть всё, что есть в тарифе {plan}.",

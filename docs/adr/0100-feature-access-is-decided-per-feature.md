@@ -1,6 +1,6 @@
 # Feature access is decided per feature
 
-One lookup in `modules/entitlements` answers, for an organization and a feature, On, Upsell or Hidden. There is no product per organization. Every gated feature gets a key in the one vocabulary, including audit logs, SSO, SAML, two-factor, creatives, whitelabel, brand kits and 1 GB uploads. Behaviour that is hard-coded per way of running today (audit logs always on Cloud, SAML never on Cloud, bulk invite and custom CSS always on a self-hosted instance) becomes fixed entries in the same constant that lists what is for sale online. The access map for every feature is worked out once per request on the server and handed to layouts and components. Multi-org stays outside the lookup, because it belongs to the instance, not to one organization.
+One lookup in `modules/entitlements` answers, for an organization and a feature, On, Upsell or Hidden. There is no product per organization. Every gated feature gets a key in the one vocabulary, including audit logs, SSO, SAML, two-factor, creatives, brand kits and 1 GB uploads. Behaviour that is hard-coded per way of running today (audit logs always on Cloud, SAML never on Cloud, bulk invite and custom CSS always on a self-hosted instance) becomes fixed entries in the same constant that lists what is for sale online. The access map for every feature is worked out once per request on the server and handed to layouts and components. Multi-org stays outside the lookup, because it belongs to the instance, not to one organization.
 
 ## Considered Options
 

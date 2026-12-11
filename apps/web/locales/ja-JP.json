@@ -3660,7 +3660,6 @@
         "legacy_switch_feature_rbac": "ロールとチーム",
         "legacy_switch_feature_spam_protection": "スパム対策",
         "legacy_switch_feature_uploads_1gb": "最大1 GBのファイルアップロード",
-        "legacy_switch_feature_whitelabel": "ホワイトラベルメール",
         "legacy_switch_feature_workflows": "ワークフロー",
         "legacy_switch_no_way_back": "{plan}の販売は終了しています。一度切り替えると、元のプランには戻れません。",
         "legacy_switch_nothing_lost": "Proには、{plan}のすべての機能が含まれています。",

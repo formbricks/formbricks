@@ -3660,7 +3660,6 @@
         "legacy_switch_feature_rbac": "角色與團隊",
         "legacy_switch_feature_spam_protection": "垃圾訊息防護",
         "legacy_switch_feature_uploads_1gb": "檔案上傳大小上限為 1 GB",
-        "legacy_switch_feature_whitelabel": "白牌電子郵件",
         "legacy_switch_feature_workflows": "工作流程",
         "legacy_switch_no_way_back": "{plan} 已停售。一旦切換，就無法再切回此方案。",
         "legacy_switch_nothing_lost": "Pro 包含 {plan} 的所有功能。",

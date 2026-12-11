@@ -11,7 +11,6 @@
 export const FEATURES = [
   "contacts",
   "hide-branding",
-  "whitelabel",
   "ai-smart-tools",
   "spam-protection",
   "follow-ups",

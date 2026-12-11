@@ -3525,7 +3525,6 @@ checksums:
     workspace/settings/billing/legacy_switch_feature_rbac: be32c7c2048bb4d9fe7343be1c5f042b
     workspace/settings/billing/legacy_switch_feature_spam_protection: e1fb0dd0723044bf040b92d8fc58015d
     workspace/settings/billing/legacy_switch_feature_uploads_1gb: e3eb9d50451fe0d0c61233c05390550f
-    workspace/settings/billing/legacy_switch_feature_whitelabel: 81e9ec1d4230419f4230e6f5a318497c
     workspace/settings/billing/legacy_switch_feature_workflows: b0c9c8615a9ba7d9cb73e767290a7f72
     workspace/settings/billing/legacy_switch_no_way_back: 48fb14b9053d3b47340b1d5133d79f24
     workspace/settings/billing/legacy_switch_nothing_lost: fa16b1d0cc399d4d8b9b3bb04cc6bf6c

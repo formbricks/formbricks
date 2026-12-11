@@ -371,12 +371,13 @@ describe("getFeatureAccess", () => {
         "sso",
         "saml",
         "two-factor",
-        "whitelabel",
         "brand-kits",
         "uploads-1gb",
         "contract",
       ])
     );
+    // The licence's whitelabel flag only feeds hide-branding; it is not a feature of its own.
+    expect(FEATURES).not.toContain("whitelabel");
   });
 
   test.each(CASES)("$scenario: $feature is $expected", async ({ context, feature, expected }) => {

@@ -3660,7 +3660,6 @@
         "legacy_switch_feature_rbac": "Szerepkörök és csapatok",
         "legacy_switch_feature_spam_protection": "Spam elleni védelem",
         "legacy_switch_feature_uploads_1gb": "Legfeljebb 1 GB méretű fájlok feltöltése",
-        "legacy_switch_feature_whitelabel": "Saját márkajelzésű e-mailek",
         "legacy_switch_feature_workflows": "Munkafolyamatok",
         "legacy_switch_no_way_back": "A(z) {plan} csomag már nem érhető el értékesítésre. A váltást követően Önnek nem lesz lehetősége visszatérni erre a csomagra.",
         "legacy_switch_nothing_lost": "A Pro csomag a(z) {plan} csomag valamennyi funkcióját tartalmazza.",

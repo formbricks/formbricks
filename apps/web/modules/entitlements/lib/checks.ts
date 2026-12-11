@@ -25,7 +25,6 @@ export const LICENSE_GUARDED_ENTITLEMENTS = {
   dashboards: "dashboards",
   workflows: "workflows",
   "data-retention": "dataRetention",
-  whitelabel: "whitelabel",
   creatives: "creatives",
 } as const satisfies Partial<Record<TFeature, keyof TEnterpriseLicenseFeatures>>;
 

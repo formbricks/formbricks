@@ -3660,7 +3660,6 @@
         "legacy_switch_feature_rbac": "角色和团队",
         "legacy_switch_feature_spam_protection": "垃圾信息防护",
         "legacy_switch_feature_uploads_1gb": "支持上传最大 1 GB 的文件",
-        "legacy_switch_feature_whitelabel": "白标邮件",
         "legacy_switch_feature_workflows": "工作流",
         "legacy_switch_no_way_back": "{plan} 已停售。切换后将无法再切换回该套餐。",
         "legacy_switch_nothing_lost": "Pro 包含 {plan} 的所有功能。",
