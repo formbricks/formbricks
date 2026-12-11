@@ -89,6 +89,9 @@ frame to the app's pages**, such as an analytics snippet or a support widget. Wi
 blocks it and reports a Content Security Policy violation in its console. For a survey page, add the script as a
 [custom head script](/surveys/link-surveys/custom-head-scripts) instead. Keep such scripts off the other pages.
 
+On survey pages, custom head scripts still run and may send requests to any host. A `<style>` element, a
+stylesheet or a font that such a script adds from another host is blocked.
+
 Surveys embedded on your own site are not affected: any site may still frame a survey page.
 
 ## Bundled image versions
@@ -98,8 +101,9 @@ Use the image references from the 6.3 Compose file or chart. Keep your data volu
 | Service | 6.2 | 6.3 | What to do |
 | --- | --- | --- | --- |
 | Cube | `ghcr.io/formbricks/cube:1.8.8-3` | `ghcr.io/formbricks/cube:1.8.35-2` | Docker Compose and one-click: set the `cube` service's image and install the 6.3 [Cube model files](/self-hosting/upgrade/configuration#download-the-cube-model-files). The image and the model files belong together, and the limits for Dashboard Viewers need both. Kubernetes: nothing, the chart sets it. |
-| Valkey | 9.1.2 | 9.2.2 | Back up the Valkey volume first. Docker Compose: copy the `redis` image reference from the 6.3 Compose file. One-click: the updater keeps your current pin, so copy the reference by hand if you want 9.2.2. Kubernetes: the chart sets it, unless your values pin `redis.image.digest`. |
-| SpiceDB | `authzed/spicedb:v1.57.0` | `authzed/spicedb:v1.57.1` | Docker Compose: copy the reference to `spicedb` and `spicedb-migrate`, or keep your `SPICEDB_IMAGE_REF` and update it. |
+| Valkey | 9.1.2 (one-click installs that never changed their pin: 8.1.9) | 9.2.2 | Back up the Valkey volume first, as for the [Valkey 9 upgrade](/self-hosting/upgrade/versions/valkey-9#before). Docker Compose: copy the `redis` image reference from the 6.3 Compose file. One-click: the updater keeps your current pin, so copy the reference by hand if you want 9.2.2. Kubernetes: the chart sets it, unless your values pin `redis.image.digest`. |
+| SpiceDB | `authzed/spicedb:v1.57.0` | `authzed/spicedb:v1.57.1` | Docker Compose: copy the reference to `spicedb` and `spicedb-migrate`, or keep your `SPICEDB_IMAGE_REF` and update it. One-click: the same, by hand. Kubernetes: unchanged. |
+| PostgreSQL client for the SpiceDB bootstrap (Helm) | `postgres:18-alpine` | `postgres:19-alpine` | Nothing, unless you mirror images: mirror the new tag. Your database is not upgraded. |
 | Text Embeddings Inference (Helm) | `cpu-1.9` | `cpu-1.10` | Nothing, unless your values pin the tag. |
 | vLLM (optional `qwen` profile) | `v0.32.0` | `v0.34.0` | Nothing, unless you set `QWEN_VLLM_IMAGE`. |
 
@@ -119,8 +123,7 @@ each one.
 | `WORKFLOW_WEBHOOK_DAILY_RUN_LIMIT`, `WORKFLOW_WEBHOOK_ORG_CALLS_PER_MINUTE` | Limit calls to a workflow's Webhook Secret URL. |
 | `WORKFLOW_RUN_DATA_RETENTION_DAYS` | Days after which a finished workflow run's content is cleared. |
 | `DANGEROUSLY_ALLOW_WORKFLOW_PLAIN_HTTP`, `DANGEROUSLY_ALLOW_WORKFLOW_INTERNAL_URLS` | Let workflows use plain HTTP or reach internal addresses. Leave them unset unless you understand the risk. |
-| `FORMBRICKS_WORKSPACE_ID`, `FORMBRICKS_APP_URL` | Show surveys of one workspace inside the Formbricks app itself. |
 | `SDK_SURVEY_LIMIT` | Live app surveys the SDK's environment endpoint sends per workspace. In the 6.2 line since 6.2.9. Only older SDKs read that endpoint. |
 
-On Helm, `hub.worker.embeddingReadiness`, `hub.worker.embeddingPreflight` and `hub.embeddingClient` are new and off
-by default. The chart's `values.yaml` describes them.
+On Helm, `hub.worker.embeddingReadiness`, `hub.worker.embeddingPreflight` and `hub.embeddingClient` are new and
+change nothing until you set them. The chart's `values.yaml` describes them.

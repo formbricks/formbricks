@@ -155,6 +155,8 @@ changed underneath:
 
 ## During a rolling upgrade
 
+6.3 has no rolling upgrade: stop every 6.2 process first, as the [6.3 upgrade guide](/self-hosting/upgrade/versions/6.3) says. This section describes what happens if 6.2 processes kept running anyway.
+
 Containers of the previous version keep writing contacts, attribute keys and segments without a directory. A
 database trigger gives each of these rows the directory of its workspace, so nothing is lost.
 

@@ -124,6 +124,8 @@ container instead of dead-lettering it, so the next new type can't cause this.
 
 ## If something goes wrong
 
+Going back to 6.2 needs the backups restored; see the [6.3 upgrade guide](/self-hosting/upgrade/versions/6.3#if-something-goes-wrong). The steps below cover MCP access alone.
+
 Going back to the previous version leaves the grant tables in place; that version doesn't read them, and MCP
 clients get the access their OAuth scopes give, as before. It doesn't know `mcp_grant` outbox events either, so
 it dead-letters them, and `replay` can't deliver them. The database triggers that queue them stay after a

@@ -35,10 +35,10 @@ Formbricks 6.3 receives bug fixes and security fixes until **TBD: three months a
 | Every self-hosted deployment | Permission preparation in a maintenance window, with every 6.2 web and worker process stopped. There is no rolling upgrade, and online upgrades from 6.2 are refused: [6.3 upgrade guide](/self-hosting/upgrade/versions/6.3) |
 | Every self-hosted deployment | Keep `ENCRYPTION_KEY` and the auth secret unchanged, and give preparation the app's own values: [security hardening](/self-hosting/upgrade/versions/6.3-security-hardening#before-you-upgrade) |
 | Docker Compose and one-click | Run preparation in the `formbricks` service for this upgrade, and use the 6.3 Cube image and model files: [6.3 upgrade guide](/self-hosting/upgrade/versions/6.3#before-you-upgrade) |
-| Custom images, private certificate authorities and database TLS | The app image runs on Debian 13 and Node 26, and migrations verify the database certificate: [runtime changes](/self-hosting/upgrade/versions/6.3-runtime) |
+| Custom images, private certificate authorities and database TLS | The app image runs on Debian 13 and Node 26, and migrations apply every TLS setting in `DATABASE_URL` as the app does: [runtime changes](/self-hosting/upgrade/versions/6.3-runtime) |
 | Your own job consumer | Serve the new `workflow-runs` queue: [workflow run queue](/self-hosting/upgrade/versions/6.3-workflows) |
 | Scripts that create workspaces and then use contacts | Give each new workspace a contact directory first: [contact directories](/self-hosting/upgrade/versions/contact-directories) |
-| Slack, Google Sheets and Airtable integrations | Tokens are encrypted during the upgrade, so going back to 6.2 means reconnecting them: [security hardening](/self-hosting/upgrade/versions/6.3-security-hardening#integration-tokens-are-encrypted-at-rest) |
+| Slack, Google Sheets and Airtable integrations | Tokens are encrypted during the upgrade, and 6.2 can't read them, so going back means restoring the backup: [security hardening](/self-hosting/upgrade/versions/6.3-security-hardening#integration-tokens-are-encrypted-at-rest) |
 | API and MCP integrations | [Integration changes](/self-hosting/upgrade/versions/6.3#integration-changes-requiring-action): v1 list limits, the v2 responses total, reserved field names, country codes, contact directories and brand kits |
 
 [All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.3.0)
