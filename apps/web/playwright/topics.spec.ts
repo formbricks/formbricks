@@ -45,10 +45,11 @@ test("an analyst generates, curates, refreshes and replaces Topics without losin
   page,
   users,
 }, testInfo) => {
-  test.skip(
-    !(await isHubReachable()),
-    "Needs a running Formbricks Hub API and Taxonomy worker; CI starts neither."
-  );
+  const hubReady = await isHubReachable();
+  if (process.env.TOPICS_E2E_REQUIRED === "1") {
+    expect(hubReady, "The required CI Hub/Taxonomy stack must be healthy").toBe(true);
+  }
+  test.skip(!hubReady, "Needs a running Hub API and Taxonomy worker.");
   // Each durable admission is recovered by the production one-minute River sweep.
   // This journey exercises four separate admissions and the finite Apply catch-up.
   test.setTimeout(8 * 60_000);

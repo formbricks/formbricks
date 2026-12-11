@@ -1,3 +1,6 @@
+##########################################################
+# Optional AI taxonomy service
+##########################################################
 taxonomy:
   # Deploy the standalone taxonomy service. Disabled by default.
   enabled: false
@@ -460,7 +463,3 @@ ingress:
           pathType: "Prefix"
           serviceName: "formbricks"
   annotations: {} # Ingress annotations
-
-##########################################################
-# Envoy Gateway Bundle
-##########################################################

@@ -1,3 +1,7 @@
+##########################################################
+# Hub API Configuration
+# Formbricks Hub image: ghcr.io/formbricks/hub
+##########################################################
 hub:
   # Hub is mandatory in Formbricks 5. Keep this enabled.
   enabled: true

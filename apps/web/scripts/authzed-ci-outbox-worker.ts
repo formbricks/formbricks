@@ -4,6 +4,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { prisma } from "@formbricks/database";
 import { closeAuthzedClient } from "@/lib/authzed/client";
 import { processAuthzedProjectionDeliveryJob } from "@/lib/authzed/outbox-processor";
+import { drainTaxonomyContextDeliveries } from "@/modules/ee/knowledge-graphs/lib/context-delivery";
 import { runAuthzedCiOutboxWorker } from "./authzed-ci-outbox-worker-runner";
 
 const DELIVERY_INTERVAL_MS = 100;
@@ -25,7 +26,10 @@ const main = async (): Promise<void> => {
     }
 
     await runAuthzedCiOutboxWorker({
-      deliver: processAuthzedProjectionDeliveryJob,
+      deliver: async () => {
+        await processAuthzedProjectionDeliveryJob();
+        if (process.env.TOPICS_E2E_REQUIRED === "1") await drainTaxonomyContextDeliveries();
+      },
       heartbeat: async () => writeFile(heartbeatPath, String(Date.now()), { mode: 0o600 }),
       maxConsecutiveFailures: MAX_CONSECUTIVE_FAILURES,
       onUnexpectedFailure: (consecutiveFailures) => {

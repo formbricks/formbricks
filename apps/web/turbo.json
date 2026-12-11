@@ -8,6 +8,7 @@
         "BASE_PATH",
         "BETTER_AUTH_URL",
         "E2E_TESTING",
+        "TOPICS_E2E_REQUIRED",
         "NEXTAUTH_URL",
         "NODE_ENV",
         "POSTHOG_KEY",

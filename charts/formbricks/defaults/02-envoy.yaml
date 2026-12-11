@@ -1,3 +1,6 @@
+##########################################################
+# Envoy Gateway Bundle
+##########################################################
 envoy:
   # Enable app-bound Envoy resources (Gateway, HTTPRoutes, policies, ingress)
   enabled: false
@@ -374,8 +377,3 @@ cube:
   tolerations: []
   affinity: {}
   topologySpreadConstraints: []
-
-##########################################################
-# Hub API Configuration
-# Formbricks Hub image: ghcr.io/formbricks/hub
-##########################################################
