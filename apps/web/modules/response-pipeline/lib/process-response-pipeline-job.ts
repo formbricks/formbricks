@@ -893,17 +893,17 @@ const runResponseCreatedSideEffects = async ({
   }
 };
 
-/**
- * Loads what the job needs. Webhook delivery is a `responseUpdated` job's only side effect, and one
- * fires on almost every partial save, so that event reads the webhooks first and returns `null` when
- * none listens, before the survey and organization reads (ENG-7958).
- */
 type TPipelineJobInputs = {
   organization: TPipelineOrganization | null;
   survey: TPipelineSurvey | null;
   webhooks: TPipelineWebhook[];
 };
 
+/**
+ * Loads what the job needs. Webhook delivery is a `responseUpdated` job's only side effect, and one
+ * fires on almost every partial save, so that event reads the webhooks first and returns `null` when
+ * none listens, before the survey and organization reads (ENG-7958).
+ */
 const loadPipelineJobInputs = async (data: TResponsePipelineJobData): Promise<TPipelineJobInputs | null> => {
   const loadWebhooks = () => getWebhooksForPipeline(data.workspaceId, data.event, data.surveyId);
   const webhooksFirst = data.event === "responseUpdated" ? await loadWebhooks() : undefined;
