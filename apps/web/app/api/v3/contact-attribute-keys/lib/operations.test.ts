@@ -1,32 +1,24 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { prisma } from "@formbricks/database";
 import { DatabaseError } from "@formbricks/types/errors";
-import { requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
-import { problemForbidden } from "@/app/api/v3/lib/response";
-import { getContactAttributeKeys } from "@/modules/ee/contacts/lib/contact-attribute-keys";
-import {
-  CONTACT_DIRECTORY_MISSING_MESSAGE,
-  getWorkspaceContactDirectory,
-} from "@/modules/ee/contacts/lib/contact-directory";
-import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
+import { requireV3ContactDirectoryContents } from "@/app/api/v3/lib/contact-directory-contents";
 import { listV3ContactAttributeKeys } from "./operations";
 
 vi.mock("server-only", () => ({}));
 
-vi.mock("@/app/api/v3/lib/auth", () => ({
-  requireV3WorkspaceAccess: vi.fn(),
+// The gate (any linked workspace, licence after auth) is proven by
+// `contact-directories/lib/contents.integration.test.ts`; here it is the seam.
+vi.mock("@/app/api/v3/lib/contact-directory-contents", () => ({
+  requireV3ContactDirectoryContents: vi.fn(),
 }));
 
-vi.mock("@/modules/ee/contacts/lib/contact-attribute-keys", () => ({
-  getContactAttributeKeys: vi.fn(),
+vi.mock("@formbricks/database", () => ({
+  prisma: { contactAttributeKey: { findMany: vi.fn() } },
 }));
 
-vi.mock("@/modules/ee/contacts/lib/contact-directory", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/ee/contacts/lib/contact-directory")>()),
-  getWorkspaceContactDirectory: vi.fn(),
-}));
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({
-  getIsContactsEnabled: vi.fn(),
-}));
+// Cursors bind to a fingerprint; the global setup fakes createHash, which would make every fingerprint equal.
+vi.mock("node:crypto", async (importOriginal) => await importOriginal<typeof import("node:crypto")>());
+vi.mock("crypto", async (importOriginal) => await importOriginal<typeof import("crypto")>());
 
 vi.mock("@formbricks/logger", () => ({
   logger: {
@@ -37,7 +29,7 @@ vi.mock("@formbricks/logger", () => ({
   },
 }));
 
-const workspaceId = "clxx1234567890123456789012";
+const contactDirectoryId = "clcd1234567890123456789012";
 
 const attributeKey = {
   id: "clak1234567890123456789012",
@@ -49,15 +41,18 @@ const attributeKey = {
   description: "Subscription plan",
   type: "custom",
   dataType: "string",
-  workspaceId,
-} as unknown as Awaited<ReturnType<typeof getContactAttributeKeys>>[number];
+};
+
+const mockKeys = (keys: unknown[]) =>
+  vi.mocked(prisma.contactAttributeKey.findMany).mockResolvedValue(keys as never);
 
 const buildParams = (query: Record<string, string | string[]> = {}) => {
-  const searchParams = new URLSearchParams({ workspaceId });
+  const searchParams = new URLSearchParams();
   for (const [name, value] of Object.entries(query)) {
     for (const item of Array.isArray(value) ? value : [value]) searchParams.append(name, item);
   }
   return {
+    contactDirectoryId,
     searchParams,
     authentication: null,
     requestId: "req_1",
@@ -65,23 +60,21 @@ const buildParams = (query: Record<string, string | string[]> = {}) => {
   };
 };
 const params = buildParams();
-const accessGranted = { workspaceId, organizationId: "org_1" } as Awaited<
-  ReturnType<typeof requireV3WorkspaceAccess>
->;
+const accessGranted = {
+  contactDirectoryId,
+  organizationId: "org_1",
+  matchingKey: "email" as const,
+  workspaceIds: ["clws1234567890123456789012"] as [string, ...string[]],
+};
 
 describe("listV3ContactAttributeKeys", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    vi.mocked(getIsContactsEnabled).mockResolvedValue(true);
-    vi.mocked(getWorkspaceContactDirectory).mockResolvedValue({
-      id: "cldir0000000000000000001",
-      matchingKey: "email",
-    });
   });
 
-  test("returns the public attribute-key shape for an authorized workspace", async () => {
-    vi.mocked(requireV3WorkspaceAccess).mockResolvedValue(accessGranted);
-    vi.mocked(getContactAttributeKeys).mockResolvedValue([attributeKey]);
+  test("returns the public attribute-key shape of the directory's keys", async () => {
+    vi.mocked(requireV3ContactDirectoryContents).mockResolvedValue(accessGranted);
+    mockKeys([attributeKey]);
 
     const response = await listV3ContactAttributeKeys(params);
 
@@ -102,7 +95,9 @@ describe("listV3ContactAttributeKeys", () => {
       ],
       meta: { limit: 50, nextCursor: null, totalCount: null },
     });
-    expect(getContactAttributeKeys).toHaveBeenCalledWith(workspaceId);
+    expect(prisma.contactAttributeKey.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { directoryId: contactDirectoryId } })
+    );
   });
 
   test("paginates with limit + cursor (nextCursor points to the next page)", async () => {
@@ -111,8 +106,8 @@ describe("listV3ContactAttributeKeys", () => {
       id: "clbk1234567890123456789012",
       key: "role",
     };
-    vi.mocked(requireV3WorkspaceAccess).mockResolvedValue(accessGranted);
-    vi.mocked(getContactAttributeKeys).mockResolvedValue([attributeKey, second]);
+    vi.mocked(requireV3ContactDirectoryContents).mockResolvedValue(accessGranted);
+    mockKeys([attributeKey, second]);
 
     const page1 = await listV3ContactAttributeKeys(buildParams({ limit: "1" }));
     const body1 = await page1.json();
@@ -130,8 +125,8 @@ describe("listV3ContactAttributeKeys", () => {
   });
 
   test("returns 400 on a malformed cursor", async () => {
-    vi.mocked(requireV3WorkspaceAccess).mockResolvedValue(accessGranted);
-    vi.mocked(getContactAttributeKeys).mockResolvedValue([attributeKey]);
+    vi.mocked(requireV3ContactDirectoryContents).mockResolvedValue(accessGranted);
+    mockKeys([attributeKey]);
 
     const response = await listV3ContactAttributeKeys(buildParams({ cursor: "%%%%" }));
 
@@ -140,46 +135,24 @@ describe("listV3ContactAttributeKeys", () => {
 
   test("returns the auth response and skips fetching when access is denied", async () => {
     const denied = new Response("forbidden", { status: 403 });
-    vi.mocked(requireV3WorkspaceAccess).mockResolvedValue(denied);
+    vi.mocked(requireV3ContactDirectoryContents).mockResolvedValue(denied);
 
     const response = await listV3ContactAttributeKeys(params);
 
     expect(response).toBe(denied);
-    expect(getContactAttributeKeys).not.toHaveBeenCalled();
-  });
-
-  test("returns 403 with the no-directory message when the workspace has no contact directory", async () => {
-    vi.mocked(requireV3WorkspaceAccess).mockResolvedValue(accessGranted);
-    vi.mocked(getWorkspaceContactDirectory).mockResolvedValue(null);
-
-    const response = await listV3ContactAttributeKeys(params);
-
-    expect(response.status).toBe(403);
-    expect((await response.json()).detail).toBe(CONTACT_DIRECTORY_MISSING_MESSAGE);
-    expect(getContactAttributeKeys).not.toHaveBeenCalled();
-  });
-
-  test("returns 403 when the contacts feature is not enabled for the organization", async () => {
-    vi.mocked(requireV3WorkspaceAccess).mockResolvedValue(accessGranted);
-    vi.mocked(getIsContactsEnabled).mockResolvedValue(false);
-
-    const response = await listV3ContactAttributeKeys(params);
-
-    expect(response.status).toBe(403);
-    // Byte for byte the plain forbidden the REST API has always answered.
-    const plain = problemForbidden(
-      params.requestId,
-      "The contacts feature is not enabled for this organization.",
-      params.instance
+    expect(requireV3ContactDirectoryContents).toHaveBeenCalledWith(
+      null,
+      contactDirectoryId,
+      "read",
+      "req_1",
+      "/api/v3/contact-attribute-keys"
     );
-    expect([...response.headers]).toEqual([...plain.headers]);
-    expect(await response.text()).toBe(await plain.text());
-    expect(getContactAttributeKeys).not.toHaveBeenCalled();
+    expect(prisma.contactAttributeKey.findMany).not.toHaveBeenCalled();
   });
 
   test("returns 500 when fetching attribute keys fails", async () => {
-    vi.mocked(requireV3WorkspaceAccess).mockResolvedValue(accessGranted);
-    vi.mocked(getContactAttributeKeys).mockRejectedValue(new DatabaseError("boom"));
+    vi.mocked(requireV3ContactDirectoryContents).mockResolvedValue(accessGranted);
+    vi.mocked(prisma.contactAttributeKey.findMany).mockRejectedValue(new DatabaseError("boom"));
 
     const response = await listV3ContactAttributeKeys(params);
 
@@ -228,13 +201,8 @@ describe("listV3ContactAttributeKeys — search, filters, sort, totals", () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
-    vi.mocked(getIsContactsEnabled).mockResolvedValue(true);
-    vi.mocked(getWorkspaceContactDirectory).mockResolvedValue({
-      id: "cldir0000000000000000001",
-      matchingKey: "email",
-    });
-    vi.mocked(requireV3WorkspaceAccess).mockResolvedValue(accessGranted);
-    vi.mocked(getContactAttributeKeys).mockResolvedValue(keys);
+    vi.mocked(requireV3ContactDirectoryContents).mockResolvedValue(accessGranted);
+    mockKeys(keys);
   });
 
   test("filters by dataType (repeated and comma-separated) and type", async () => {
@@ -252,7 +220,7 @@ describe("listV3ContactAttributeKeys — search, filters, sort, totals", () => {
   test("rejects an unknown dataType or type value with 400", async () => {
     const response = await listV3ContactAttributeKeys(buildParams({ "filter[dataType][in]": "boolean" }));
     expect(response.status).toBe(400);
-    expect(getContactAttributeKeys).not.toHaveBeenCalled();
+    expect(prisma.contactAttributeKey.findMany).not.toHaveBeenCalled();
   });
 
   test("searches key, name and description case-insensitively", async () => {
@@ -282,9 +250,12 @@ describe("listV3ContactAttributeKeys — search, filters, sort, totals", () => {
     ]);
   });
 
-  test("rejects an unsupported sort or an unknown query parameter with 400", async () => {
+  test("rejects an unsupported sort, an unknown query parameter or the old workspaceId scope with 400", async () => {
     expect((await listV3ContactAttributeKeys(buildParams({ sortBy: "key" }))).status).toBe(400);
     expect((await listV3ContactAttributeKeys(buildParams({ foo: "bar" }))).status).toBe(400);
+    expect(
+      (await listV3ContactAttributeKeys(buildParams({ workspaceId: "clws1234567890123456789012" }))).status
+    ).toBe(400);
   });
 
   test("totalCount is null by default and the filtered total when requested", async () => {
@@ -319,11 +290,7 @@ describe("listV3ContactAttributeKeys — search, filters, sort, totals", () => {
   });
 
   test("pages past a name longer than a cursor can carry", async () => {
-    vi.mocked(getContactAttributeKeys).mockResolvedValue([
-      makeKey({ ...keys[0], name: `A${"a".repeat(2000)}` }),
-      keys[1],
-      keys[2],
-    ]);
+    mockKeys([makeKey({ ...keys[0], name: `A${"a".repeat(2000)}` }), keys[1], keys[2]]);
 
     const page1 = await (
       await listV3ContactAttributeKeys(buildParams({ sortBy: "name", limit: "1" }))

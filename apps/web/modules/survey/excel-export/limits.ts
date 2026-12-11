@@ -28,3 +28,17 @@ export const EXCEL_EXPORT_IMPORT_MAX_TEXT_CHARS = 2 * SURVEY_IMPORT_MAX_DRAFT_BY
  * are you to…” is less than 7"). Enough to recognize it; longer ones are cut with an ellipsis.
  */
 export const EXCEL_EXPORT_LOGIC_QUESTION_LABEL_CHARS = 60;
+
+/**
+ * The most characters of a header the import echoes back in its report: enough to tell a column, while a
+ * file of long headers can't swell the report its uploader gets.
+ */
+export const EXCEL_EXPORT_REPORTED_HEADER_MAX_CHARS = 100;
+
+/** A header as the report names it: cut to `EXCEL_EXPORT_REPORTED_HEADER_MAX_CHARS`, never mid-character. */
+export const toReportedHeader = (header: string): string => {
+  const characters = Array.from(header);
+  return characters.length <= EXCEL_EXPORT_REPORTED_HEADER_MAX_CHARS
+    ? header
+    : `${characters.slice(0, EXCEL_EXPORT_REPORTED_HEADER_MAX_CHARS - 1).join("")}…`;
+};

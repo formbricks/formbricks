@@ -1,4 +1,5 @@
 import type {
+  TTargetingSurvey,
   TUserState,
   TWorkspaceState,
   TWorkspaceStateActionClass,
@@ -121,18 +122,67 @@ export const makeUserState = (
 /** What the old JS Core saved under `formbricks-js`, and what SDK Core sends in `storage.save`. */
 export const makeSavedData = ({
   workspace = makeWorkspaceState(),
+  targeting,
   user = makeUserState(),
   workspaceId = WORKSPACE_ID,
   appUrl = APP_URL,
   status = { value: "success", expiresAt: null },
 }: {
-  workspace?: TWorkspaceStateJson;
+  /** `null` saves none. */
+  workspace?: TWorkspaceStateJson | null;
+  /** The Targeting list SDK Core saves beside `workspace` on a 6.3+ server (ADR 0101). */
+  targeting?: TWorkspaceStateJson;
   user?: TUserStateJson;
   workspaceId?: string;
   appUrl?: string;
   status?: { value: "success" | "error"; expiresAt: string | null };
 } = {}): string =>
-  JSON.stringify({ workspaceId, appUrl, workspace, user, filteredSurveys: workspace.data.surveys, status });
+  JSON.stringify({
+    workspaceId,
+    appUrl,
+    ...(workspace && { workspace }),
+    ...(targeting && { targeting }),
+    user,
+    filteredSurveys: (targeting ?? workspace)?.data.surveys ?? [],
+    status,
+  });
+
+/** The fields of a survey the Targeting list keeps: what SDK Core reads to decide, no content. */
+const TARGETING_FIELDS = [
+  "id",
+  "triggers",
+  "displayOption",
+  "displayLimit",
+  "recontactDays",
+  "displayPercentage",
+  "delay",
+  "segment",
+  "languages",
+  "autoSelectLanguage",
+  "showConditions",
+  "interactionRefresh",
+  "workspaceOverwrites",
+] as const;
+
+/** A survey as the Targeting list carries it. */
+export const toTargetingSurvey = (survey: TWorkspaceStateSurvey): TTargetingSurvey =>
+  Object.fromEntries(
+    TARGETING_FIELDS.filter((field) => field in survey).map((field) => [field, survey[field]])
+  ) as TTargetingSurvey;
+
+/** The Targeting list for these full surveys: the same envelope as the environment state, no content. */
+export const makeTargetingList = (
+  options: Parameters<typeof makeWorkspaceState>[0] = {}
+): TWorkspaceStateJson => {
+  const state = makeWorkspaceState(options);
+  return {
+    ...state,
+    data: { ...state.data, surveys: (state.data.surveys as TWorkspaceStateSurvey[]).map(toTargetingSurvey) },
+  };
+};
+
+/** The survey endpoint's success body. */
+export const surveyBody = (survey: TWorkspaceStateSurvey): string => JSON.stringify({ data: survey });
 
 /** The environment endpoint's success body. */
 export const environmentBody = (workspace: TWorkspaceStateJson): string =>

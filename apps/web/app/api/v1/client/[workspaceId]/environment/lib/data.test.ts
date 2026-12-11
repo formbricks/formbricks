@@ -99,6 +99,7 @@ const mockWorkspaceRow = (fixture: unknown) =>
 
 const mockWorkspaceData = {
   id: workspaceId,
+  organizationId: "org-1",
   appSetupCompleted: true,
   recontactDays: 30,
   clickOutsideClose: true,
@@ -162,6 +163,7 @@ describe("getWorkspaceStateData", () => {
     expect(result).toEqual({
       workspace: {
         id: workspaceId,
+        organizationId: "org-1",
         appSetupCompleted: true,
         workspaceSettings: {
           id: workspaceId,

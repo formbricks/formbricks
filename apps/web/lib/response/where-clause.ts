@@ -10,6 +10,7 @@ import {
 } from "@formbricks/types/embedded-data-resolver";
 import { InvalidInputError } from "@formbricks/types/errors";
 import { TResponseFilterCriteria, TResponseStatusFilter } from "@formbricks/types/responses";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { localizedLabelIndex } from "@formbricks/types/surveys/localized-label";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
@@ -546,8 +547,10 @@ const includesAllClauses = (
   spend: (count: number) => void
 ): Prisma.ResponseWhereInput[] => {
   if (values.length === 0) return [{ data: { path: [key], array_contains: values } }];
-  if (element?.type === "ranking") return containsEachClauses(key, element.choices, values, languages, spend);
-  if (element?.type !== "multipleChoiceMulti") return [{ data: { path: [key], array_contains: values } }];
+  if (element?.type === TSurveyElementTypeEnum.Ranking)
+    return containsEachClauses(key, element.choices, values, languages, spend);
+  if (element?.type !== TSurveyElementTypeEnum.MultipleChoiceMulti)
+    return [{ data: { path: [key], array_contains: values } }];
   const otherChoice = element.choices.find((choice) => choice.id === "other");
   const otherLabels = new Set(otherChoice ? optionTexts(otherChoice) : []);
   const predefined = values.filter((value) => !otherLabels.has(String(value)));
@@ -913,7 +916,9 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
         case "includesOne": {
           const values = new Set(val.value.map((v) => v.toString()));
           const choiceElement =
-            element && (element.type === "multipleChoiceMulti" || element.type === "multipleChoiceSingle")
+            element &&
+            (element.type === TSurveyElementTypeEnum.MultipleChoiceMulti ||
+              element.type === TSurveyElementTypeEnum.MultipleChoiceSingle)
               ? element
               : null;
           const selectedIds = selectedOptionIdsOf(choiceElement, values);
@@ -930,7 +935,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
             // another option's default one.
             const predefinedLabels = textsOfOptionsOtherThan(choiceElement.choices, selectedIds, languages);
 
-            if (choiceElement.type === "multipleChoiceMulti") {
+            if (choiceElement.type === TSurveyElementTypeEnum.MultipleChoiceMulti) {
               // A multi answer is a string[] of the chosen labels, with the "Other" write-in stored
               // as the raw typed text. "Other was chosen" therefore means: at least one entry is
               // not a predefined label. Prisma's JSON filters have no subset operator, so each

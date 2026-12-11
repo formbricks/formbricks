@@ -1,0 +1,36 @@
+description: >-
+  The logo at the top of respondent emails: the kit's own logo (`survey`), a logo of the email's own
+  (`custom`), or none (`none`). A `custom` URL follows the same rules as the kit's other images: a storage
+  path (`/storage/…`) of a workspace of the kit's organization or an http(s) URL, up to 4096 characters; a
+  new storage path of another organization's workspace is a **422** `brand_kit_image_location` naming
+  `email`.
+oneOf:
+  - type: object
+    additionalProperties: false
+    required:
+      - type
+    properties:
+      type:
+        type: string
+        const: survey
+  - type: object
+    additionalProperties: false
+    required:
+      - type
+      - url
+    properties:
+      type:
+        type: string
+        const: custom
+      url:
+        type: string
+        maxLength: 4096
+        example: https://cdn.example.com/aeg-email-logo.png
+  - type: object
+    additionalProperties: false
+    required:
+      - type
+    properties:
+      type:
+        type: string
+        const: none

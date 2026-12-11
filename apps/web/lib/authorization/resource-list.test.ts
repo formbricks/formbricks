@@ -4,13 +4,20 @@ import { AUTHZED_MAX_BULK_CHECK_ITEMS } from "@/lib/authzed/constants";
 import { AUTHZED_ERROR_CODES, AuthzedError } from "@/lib/authzed/errors";
 import { assertAuthzedProjectionFreshness } from "@/lib/authzed/outbox-freshness";
 import { isSurveyVisibilityReady } from "@/lib/authzed/scope-readiness";
-import { getAuthorizationSurface, getMcpGrantForActor, recordAuthorizationCheckIssued } from "./context";
+import {
+  getAuthorizationSurface,
+  getMcpGrantForActor,
+  recordAuthorizationCheckIssued,
+  recordMcpReachConfirmed,
+  recordMcpReachDenied,
+} from "./context";
 import { recordAuthorizationDecision } from "./metrics";
 import {
   filterReadableDashboardPageIds,
   filterReadableSurveyIds,
   lookupAuthorizedOrganizationIds,
   lookupAuthorizedWorkspaceIds,
+  lookupAuthorizedWorkspaceIdsAmong,
   lookupReadableDashboardIds,
 } from "./resource-list";
 
@@ -22,6 +29,7 @@ vi.mock("./context", () => ({
   getMcpGrantForActor: vi.fn(() => null),
   recordAuthorizationCheckIssued: vi.fn(),
   recordMcpReachDenied: vi.fn(),
+  recordMcpReachConfirmed: vi.fn(),
 }));
 vi.mock("./metrics", () => ({ recordAuthorizationDecision: vi.fn() }));
 
@@ -227,6 +235,63 @@ describe("under an MCP grant that limits organization & workspace access (ENG-71
 
     await expect(lookupAuthorizedWorkspaceIds(user)).resolves.toEqual(["ws-1"]);
     expect(lookupResources).toHaveBeenCalledOnce();
+  });
+});
+
+describe("the workspaces among a set the actor holds (a contact directory's linked workspaces, ADR 0096)", () => {
+  const user = { type: "user", id: "user-1" } as const;
+  const grantLookups = (held: string[], reached: string[]) =>
+    lookupResources.mockImplementation(async ({ subject }: { subject: { objectType: string } }) => ({
+      resourceIds: subject.objectType === "mcp_grant" ? reached : held,
+    }));
+
+  test("keeps only the candidates the actor holds, in one lookup without a grant", async () => {
+    lookupResources.mockResolvedValue({ resourceIds: ["ws-1", "ws-2", "ws-9"] });
+
+    await expect(
+      lookupAuthorizedWorkspaceIdsAmong(user, "read", Promise.resolve(["ws-2", "ws-3", "ws-1"]))
+    ).resolves.toEqual(["ws-2", "ws-1"]);
+    expect(lookupResources).toHaveBeenCalledExactlyOnceWith({
+      permission: "read",
+      resourceType: "workspace",
+      subject: { objectId: "user-1", objectType: "user" },
+    });
+    expect(recordMcpReachConfirmed).not.toHaveBeenCalled();
+    expect(recordMcpReachDenied).not.toHaveBeenCalled();
+  });
+
+  test("under a grant, a reached candidate confirms the reach, whatever else the grant drops", async () => {
+    vi.mocked(getMcpGrantForActor).mockReturnValue({ id: "grant-1", userId: "user-1" });
+    // ws-9 is held and outside the grant, but is not a candidate: it says nothing about this call.
+    grantLookups(["ws-1", "ws-2", "ws-9"], ["ws-2"]);
+
+    await expect(
+      lookupAuthorizedWorkspaceIdsAmong(user, "read", Promise.resolve(["ws-1", "ws-2"]))
+    ).resolves.toEqual(["ws-2"]);
+    expect(recordMcpReachConfirmed).toHaveBeenCalledOnce();
+    expect(recordMcpReachDenied).not.toHaveBeenCalled();
+  });
+
+  test("under a grant, held candidates none of which it reaches are a reach denial", async () => {
+    vi.mocked(getMcpGrantForActor).mockReturnValue({ id: "grant-1", userId: "user-1" });
+    grantLookups(["ws-1", "ws-2"], ["ws-3"]);
+
+    await expect(
+      lookupAuthorizedWorkspaceIdsAmong(user, "read", Promise.resolve(["ws-1", "ws-2"]))
+    ).resolves.toEqual([]);
+    expect(recordMcpReachDenied).toHaveBeenCalledOnce();
+    expect(recordMcpReachConfirmed).not.toHaveBeenCalled();
+  });
+
+  test("under a grant, candidates the actor doesn't hold record nothing", async () => {
+    vi.mocked(getMcpGrantForActor).mockReturnValue({ id: "grant-1", userId: "user-1" });
+    grantLookups(["ws-9"], ["ws-9", "ws-1"]);
+
+    await expect(lookupAuthorizedWorkspaceIdsAmong(user, "read", Promise.resolve(["ws-1"]))).resolves.toEqual(
+      []
+    );
+    expect(recordMcpReachDenied).not.toHaveBeenCalled();
+    expect(recordMcpReachConfirmed).not.toHaveBeenCalled();
   });
 });
 

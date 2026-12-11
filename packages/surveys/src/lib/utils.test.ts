@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
+import { PIPED_OTHER_OPTION_ID, withPipedOtherOption } from "@formbricks/types/surveys/other-text-piping";
 import type { TJsWorkspaceStateSurvey } from "../../../types/js";
 import { type TAllowedFileExtension, ZAllowedFileExtension, mimeTypes } from "../../../types/storage";
 import type { TSurveyLanguage } from "../../../types/surveys/types";
@@ -372,6 +373,30 @@ describe("getShuffledChoicesIds", () => {
   test('should shuffle except last (with "other") for "exceptLast", keeping "other" truly last', () => {
     setNextRandomNormalizedValue(0.1);
     expect(getShuffledChoicesIds(choicesWithOther, "exceptLast")).toEqual(["c2", "c1", "c3", "other"]);
+  });
+
+  test("keeps an Other that shows piped text last too (ENG-7427)", () => {
+    const { choices } = withPipedOtherOption(
+      { choices: [{ id: "other", label: { en: "Other" } }, ...choicesBase] },
+      "XYZ brand"
+    );
+    for (let i = 0; i < 3; i++) setNextRandomNormalizedValue(0.1);
+    expect(getShuffledChoicesIds(choices, "all").at(-1)).toBe(PIPED_OTHER_OPTION_ID);
+  });
+
+  test("leaves an authored choice whose id looks like the piped one where it is", () => {
+    const authored = [
+      { id: PIPED_OTHER_OPTION_ID, label: { en: "A" } },
+      ...choicesBase,
+      { id: "other", label: { en: "Other" } },
+    ];
+    expect(getShuffledChoicesIds(authored, "none")).toEqual([
+      PIPED_OTHER_OPTION_ID,
+      "c1",
+      "c2",
+      "c3",
+      "other",
+    ]);
   });
 
   test("should handle empty or single choice arrays", () => {

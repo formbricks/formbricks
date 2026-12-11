@@ -1,6 +1,5 @@
 import "server-only";
 import { z } from "zod";
-import { createCacheKey } from "@formbricks/cache";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
@@ -15,6 +14,7 @@ import {
 } from "@formbricks/types/custom-css";
 import { InvalidInputError, OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { cache } from "@/lib/cache";
+import { getWorkspaceStateCacheKeys } from "@/lib/cache/workspace-state-keys";
 import { invalidateBrandKitCaches } from "@/modules/brand-kits/lib/kit-cache";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
@@ -350,12 +350,12 @@ const toJsonColumn = (value: TCustomCssStored | null) => value ?? Prisma.DbNull;
 
 /**
  * Drop the server configuration caches a CSS change reaches. Workspace CSS is delivered once per
- * environment-state response, never copied into surveys, so the workspace state is all there is.
+ * environment-state response (and Targeting list), never copied into surveys, so those two are all there is.
  * Best-effort: a failed invalidation only delays the change by the cache TTL.
  */
 export const invalidateCustomCssCaches = async (workspaceId: string): Promise<void> => {
   try {
-    const result = await cache.del([createCacheKey.workspace.state(workspaceId)]);
+    const result = await cache.del(getWorkspaceStateCacheKeys(workspaceId));
     if (!result.ok) {
       logger.warn({ workspaceId }, "Could not invalidate the workspace state after a custom CSS change");
     }

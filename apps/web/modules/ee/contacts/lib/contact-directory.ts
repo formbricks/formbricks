@@ -96,17 +96,17 @@ export const withWorkspaceDirectory = async <T>(
   workspaceId: string,
   write: (tx: Prisma.TransactionClient, directory: TWorkspaceContactDirectory) => Promise<T>,
   { expectedDirectoryId, timeout }: { expectedDirectoryId?: string; timeout?: number } = {}
-): Promise<T> =>
-  prisma.$transaction(
-    async (tx) => {
-      const directory = await lockWorkspaceDirectory(tx, workspaceId);
-      if (!directory || (expectedDirectoryId !== undefined && directory.id !== expectedDirectoryId)) {
-        throw new ContactDirectoryMissingError();
-      }
-      return write(tx, directory);
-    },
-    timeout === undefined ? undefined : { timeout }
-  );
+): Promise<T> => {
+  const run = async (tx: Prisma.TransactionClient) => {
+    const directory = await lockWorkspaceDirectory(tx, workspaceId);
+    if (!directory || (expectedDirectoryId !== undefined && directory.id !== expectedDirectoryId)) {
+      throw new ContactDirectoryMissingError();
+    }
+    return write(tx, directory);
+  };
+  // No options at all without a timeout: the transaction inherits the app client's budget (ENG-3285).
+  return timeout === undefined ? prisma.$transaction(run) : prisma.$transaction(run, { timeout });
+};
 
 /**
  * The contacts a workspace sees: every contact of its directory, in the same query. A contact's own

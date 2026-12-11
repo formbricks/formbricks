@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { type TFitElement, answerFitsElement, getFittingAnswers } from "./answer-fit";
 
 const label = (en: string, de?: string) => ({ default: en, ...(de ? { de } : {}) });
@@ -11,27 +12,29 @@ const withOther = [...choices, { id: "other", label: label("Other") }];
 
 const single = (over: Partial<TFitElement> = {}): TFitElement => ({
   id: "q",
-  type: "multipleChoiceSingle",
+  type: TSurveyElementTypeEnum.MultipleChoiceSingle,
   choices,
   ...over,
 });
 const multi = (over: Partial<TFitElement> = {}): TFitElement => ({
   id: "q",
-  type: "multipleChoiceMulti",
+  type: TSurveyElementTypeEnum.MultipleChoiceMulti,
   choices,
   ...over,
 });
 
 const matrix: TFitElement = {
   id: "q",
-  type: "matrix",
+  type: TSurveyElementTypeEnum.Matrix,
   rows: [{ id: "r1", label: label("Speed", "Tempo") }],
   columns: [{ id: "k1", label: label("Good", "Gut") }],
 };
 
 describe("answerFitsElement", () => {
   test.each([undefined, null])("treats a missing answer (%s) as not given", (value) => {
-    expect(answerFitsElement({ id: "q", type: "openText" }, value as never, "default")).toBe(false);
+    expect(
+      answerFitsElement({ id: "q", type: TSurveyElementTypeEnum.OpenText }, value as never, "default")
+    ).toBe(false);
   });
 
   test.each([
@@ -40,7 +43,9 @@ describe("answerFitsElement", () => {
     ["blank text", "   ", false],
     ["a list", ["hello"], false],
   ])("an open text answer fits when it is %s: %s", (_, value, fits) => {
-    expect(answerFitsElement({ id: "q", type: "openText" }, value, "default")).toBe(fits);
+    expect(answerFitsElement({ id: "q", type: TSurveyElementTypeEnum.OpenText }, value, "default")).toBe(
+      fits
+    );
   });
 
   describe("single select", () => {
@@ -92,7 +97,7 @@ describe("answerFitsElement", () => {
   });
 
   describe("ranking", () => {
-    const ranking: TFitElement = { id: "q", type: "ranking", choices };
+    const ranking: TFitElement = { id: "q", type: TSurveyElementTypeEnum.Ranking, choices };
 
     test("fits when every ranked item is still an option", () => {
       expect(answerFitsElement(ranking, ["Blue", "Red"], "default")).toBe(true);
@@ -106,7 +111,7 @@ describe("answerFitsElement", () => {
   describe("picture selection", () => {
     const pictures = (allowMulti?: boolean): TFitElement => ({
       id: "q",
-      type: "pictureSelection",
+      type: TSurveyElementTypeEnum.PictureSelection,
       allowMulti,
       choices: [{ id: "p1" }, { id: "p2" }],
     });
@@ -125,7 +130,9 @@ describe("answerFitsElement", () => {
     });
 
     test("does not fit a question that has lost all its pictures", () => {
-      expect(answerFitsElement({ id: "q", type: "pictureSelection" }, ["p1"], "default")).toBe(false);
+      expect(
+        answerFitsElement({ id: "q", type: TSurveyElementTypeEnum.PictureSelection }, ["p1"], "default")
+      ).toBe(false);
     });
   });
 
@@ -145,7 +152,9 @@ describe("answerFitsElement", () => {
     });
 
     test("does not fit a question that has lost its rows and columns", () => {
-      expect(answerFitsElement({ id: "q", type: "matrix" }, { Speed: "Good" }, "default")).toBe(false);
+      expect(
+        answerFitsElement({ id: "q", type: TSurveyElementTypeEnum.Matrix }, { Speed: "Good" }, "default")
+      ).toBe(false);
     });
   });
 
@@ -157,51 +166,63 @@ describe("answerFitsElement", () => {
     [5.5, false],
     ["5", false],
   ])("an NPS answer of %j fits: %s", (value, fits) => {
-    expect(answerFitsElement({ id: "q", type: "nps" }, value, "default")).toBe(fits);
+    expect(answerFitsElement({ id: "q", type: TSurveyElementTypeEnum.NPS }, value, "default")).toBe(fits);
   });
 
-  test.each(["rating", "csat", "ces"])("a %s answer fits from 1 up to the question's range", (type) => {
-    const element = { id: "q", type, range: 7 };
-    expect(answerFitsElement(element, 7, "default")).toBe(true);
-    expect(answerFitsElement(element, 8, "default")).toBe(false);
-    expect(answerFitsElement(element, 0, "default")).toBe(false);
-  });
+  test.each([TSurveyElementTypeEnum.Rating, TSurveyElementTypeEnum.CSAT, TSurveyElementTypeEnum.CES])(
+    "a %s answer fits from 1 up to the question's range",
+    (type) => {
+      const element = { id: "q", type, range: 7 };
+      expect(answerFitsElement(element, 7, "default")).toBe(true);
+      expect(answerFitsElement(element, 8, "default")).toBe(false);
+      expect(answerFitsElement(element, 0, "default")).toBe(false);
+    }
+  );
 
   test("a rating without a range fits up to 5", () => {
-    expect(answerFitsElement({ id: "q", type: "rating" }, 5, "default")).toBe(true);
-    expect(answerFitsElement({ id: "q", type: "rating" }, 6, "default")).toBe(false);
+    expect(answerFitsElement({ id: "q", type: TSurveyElementTypeEnum.Rating }, 5, "default")).toBe(true);
+    expect(answerFitsElement({ id: "q", type: TSurveyElementTypeEnum.Rating }, 6, "default")).toBe(false);
   });
 
   test.each([
-    ["consent", "accepted", true],
-    ["consent", "dismissed", false],
-    ["cta", "clicked", true],
-    ["cta", "accepted", false],
+    [TSurveyElementTypeEnum.Consent, "accepted", true],
+    [TSurveyElementTypeEnum.Consent, "dismissed", false],
+    [TSurveyElementTypeEnum.CTA, "clicked", true],
+    [TSurveyElementTypeEnum.CTA, "accepted", false],
   ])("a %s answer of %s fits: %s", (type, value, fits) => {
     expect(answerFitsElement({ id: "q", type }, value, "default")).toBe(fits);
   });
 
-  test.each(["fileUpload", "address", "contactInfo"])("a %s answer fits as a list of text", (type) => {
+  test.each([
+    TSurveyElementTypeEnum.FileUpload,
+    TSurveyElementTypeEnum.Address,
+    TSurveyElementTypeEnum.ContactInfo,
+  ])("a %s answer fits as a list of text", (type) => {
     expect(answerFitsElement({ id: "q", type }, ["a", "b"], "default")).toBe(true);
     expect(answerFitsElement({ id: "q", type }, "a", "default")).toBe(false);
   });
 
-  test.each(["date", "cal", "signature"])("a %s answer fits as non-empty text", (type) => {
-    expect(answerFitsElement({ id: "q", type }, "2026-12-04", "default")).toBe(true);
-    expect(answerFitsElement({ id: "q", type }, " ", "default")).toBe(false);
-  });
+  test.each([TSurveyElementTypeEnum.Date, TSurveyElementTypeEnum.Cal, TSurveyElementTypeEnum.Signature])(
+    "a %s answer fits as non-empty text",
+    (type) => {
+      expect(answerFitsElement({ id: "q", type }, "2026-12-04", "default")).toBe(true);
+      expect(answerFitsElement({ id: "q", type }, " ", "default")).toBe(false);
+    }
+  );
 
   test("an answer to a question type it doesn't know never fits", () => {
-    expect(answerFitsElement({ id: "q", type: "hologram" }, "anything", "default")).toBe(false);
+    expect(
+      answerFitsElement({ id: "q", type: "hologram" as TSurveyElementTypeEnum }, "anything", "default")
+    ).toBe(false);
   });
 });
 
 describe("getFittingAnswers", () => {
   test("keeps only the answers to the given questions that still fit them", () => {
     const elements: TFitElement[] = [
-      { id: "name", type: "openText" },
+      { id: "name", type: TSurveyElementTypeEnum.OpenText },
       { ...single(), id: "color" },
-      { id: "score", type: "nps" },
+      { id: "score", type: TSurveyElementTypeEnum.NPS },
     ];
 
     const fitting = getFittingAnswers(
