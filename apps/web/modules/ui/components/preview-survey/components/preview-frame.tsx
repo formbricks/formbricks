@@ -1,50 +1,65 @@
 "use client";
 
-import { MonitorIcon, SmartphoneIcon } from "lucide-react";
+import { MonitorIcon, PanelRightCloseIcon, SmartphoneIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { cn } from "@/lib/cn";
 import { type TStylingAppearance } from "@/lib/styling/dark-mode";
+import { Button } from "@/modules/ui/components/button";
 import { PreviewAppearanceSwitch } from "@/modules/ui/components/styling-appearance";
 import { TabOption } from "./tab-option";
 
 /**
- * The pieces of the survey preview's frame that other previews extend (the creative editor's, ENG-4005):
- * the browser window bar above the desktop frame, and the device and appearance switches below it.
+ * The pieces of the survey preview's frame: the window bar above the desktop frame (title and
+ * controls), and the device and appearance switches below it, which the creative editor reuses (ENG-4005).
  */
 
 export type TPreviewMode = "mobile" | "desktop";
 
 interface PreviewWindowBarProps {
-  /** The page name after the dots; the creative editor's frame shows none. */
+  /** The page name; the creative editor's frame shows none. */
   title?: string;
-  /** Makes the green dot the expand / shrink button, as in the survey editor. */
-  expand?: { isExpanded: boolean; onToggle: () => void; label: string };
+  /** A control before the title, such as the survey editor's hide-preview button. */
+  leading?: ReactNode;
   /** Controls on the right, such as the language selector. */
   children?: ReactNode;
 }
 
-export const PreviewWindowBar = ({ title, expand, children }: Readonly<PreviewWindowBarProps>) => (
-  <div className="@container flex h-8 w-full items-center rounded-t-lg bg-slate-100">
-    <div className="ml-6 flex gap-x-2">
-      <div className="size-3 rounded-full bg-red-500"></div>
-      <div className="size-3 rounded-full bg-amber-500"></div>
-      {expand ? (
-        <button
-          type="button"
-          className="size-3 cursor-pointer rounded-full bg-emerald-500"
-          onClick={expand.onToggle}
-          aria-label={expand.label}></button>
-      ) : (
-        <div className="size-3 rounded-full bg-emerald-500"></div>
-      )}
-    </div>
-    <div className="ml-4 flex w-full min-w-0 items-center justify-between gap-x-2 font-mono text-sm text-slate-400">
-      {/* A narrow bar drops the title rather than crowding it against the controls. */}
-      {title && <p className="hidden min-w-0 truncate text-slate-600 @min-[26rem]:block">{title}</p>}
+export const PreviewWindowBar = ({ title, leading, children }: Readonly<PreviewWindowBarProps>) => (
+  <div className="flex h-8 w-full items-center rounded-t-lg bg-slate-100">
+    {leading ? <div className="ml-1 flex shrink-0 items-center">{leading}</div> : null}
+    <div
+      className={cn(
+        "flex w-full min-w-0 items-center justify-between gap-x-2 font-mono text-sm text-slate-400",
+        leading ? "ml-1" : "ml-3"
+      )}>
+      {/* A narrow bar truncates the title rather than dropping it, so the frame always says what it is. */}
+      {title && <p className="min-w-0 truncate font-sans text-xs text-slate-600">{title}</p>}
       <div className="ml-auto flex shrink-0 items-center">{children}</div>
     </div>
   </div>
 );
+
+/** Marks the hide button, so the editor's preview column can hand focus back to it after showing. */
+export const PREVIEW_COLLAPSE_BUTTON_ATTRIBUTE = "data-preview-collapse-button";
+
+/** Hides the survey editor's preview, from the start of the preview's window bar. */
+export const PreviewCollapseButton = ({ onCollapse }: Readonly<{ onCollapse: () => void }>) => {
+  const { t } = useTranslation();
+  const label = t("workspace.surveys.edit.hide_preview");
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      className="size-6 shrink-0 text-slate-500 hover:text-slate-700"
+      aria-label={label}
+      title={label}
+      {...{ [PREVIEW_COLLAPSE_BUTTON_ATTRIBUTE]: "" }}
+      onClick={onCollapse}>
+      <PanelRightCloseIcon />
+    </Button>
+  );
+};
 
 interface PreviewModeSwitchesProps {
   /** The frame on screen; `null` highlights neither (the survey preview's reset). */
