@@ -54,7 +54,6 @@ import { useSurveyLinkedCreatives } from "@/modules/ee/creatives/hooks/use-surve
 import type { TSurveyLinkedCreative } from "@/modules/ee/creatives/lib/survey-side";
 import type { TSurveyDataRetentionContext } from "@/modules/ee/data-retention/types";
 import { TTeamPermission } from "@/modules/ee/teams/workspace-teams/types/team";
-import { EditPublicSurveyAlertDialog } from "@/modules/survey/components/edit-public-survey-alert-dialog";
 import type { TRevealRequest } from "@/modules/survey/editor/components/block-card";
 import { EditorErrorBadge } from "@/modules/survey/editor/components/editor-error-badge";
 import { EditorIssueBar } from "@/modules/survey/editor/components/editor-issue-bar";
@@ -426,8 +425,6 @@ export const SurveyEditor = ({
     }
   }, [localWorkspace.id]);
 
-  const [isCautionDialogOpen, setIsCautionDialogOpen] = useState(false);
-
   // Both reads are settled, so this rejects only on a bug in the state updates; log that one.
   const refreshOnVisible = useCallback(() => {
     fetchLatestWorkspaceData().catch((error: unknown) => {
@@ -657,7 +654,6 @@ export const SurveyEditor = ({
         selectedLanguageCode={selectedLanguageCode}
         isCxMode={isCxMode}
         locale={locale}
-        setIsCautionDialogOpen={setIsCautionDialogOpen}
         isStorageConfigured={isStorageConfigured}
         visibilityGate={visibilityGate}
         effectiveVisibility={visibility}
@@ -840,7 +836,6 @@ export const SurveyEditor = ({
           />
         </aside>
       </div>
-      <EditPublicSurveyAlertDialog open={isCautionDialogOpen} setOpen={setIsCautionDialogOpen} />
     </div>
   );
 

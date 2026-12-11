@@ -102,7 +102,6 @@ interface SurveyMenuBarProps {
   selectedLanguageCode: string;
   isCxMode: boolean;
   locale: string;
-  setIsCautionDialogOpen: (open: boolean) => void;
   isStorageConfigured: boolean;
   /**
    * ENG-3395: the restricted-surveys gate — the server-side flags, with the controls turned off for
@@ -189,7 +188,6 @@ export const SurveyMenuBar = ({
   selectedLanguageCode,
   isCxMode,
   locale,
-  setIsCautionDialogOpen,
   isStorageConfigured = true,
   visibilityGate,
   effectiveVisibility,
@@ -899,14 +897,6 @@ export const SurveyMenuBar = ({
                   <span>{t("common.learn_more")}</span>
                 </a>
               </AlertButton>
-            </Alert>
-          </div>
-        )}
-        {responseCount > 0 && (
-          <div>
-            <Alert variant="warning" size="small" alertRole="status">
-              <AlertTitle>{t("workspace.surveys.edit.caution_text")}</AlertTitle>
-              <AlertButton onClick={() => setIsCautionDialogOpen(true)}>{t("common.learn_more")}</AlertButton>
             </Alert>
           </div>
         )}

@@ -35,6 +35,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
+import { TruncationTooltip } from "@/modules/ui/components/info-tooltip";
 import { Input } from "@/modules/ui/components/input";
 import { countChipsThatFit } from "./lib/fit-chips";
 import { filterComboboxOption } from "./lib/search";
@@ -344,31 +345,34 @@ function SelectedChips({ options }: Readonly<{ options: TComboboxOption[] }>) {
   const shown = options.slice(0, Math.max(1, visibleCount));
   const hiddenCount = options.length - shown.length;
 
+  // Every pick reads in full on hover while one is cut short or folded into "+N". The invisible copy
+  // overflows the box exactly then, which is what the tooltip's check reads.
   return (
-    <div
-      ref={boxRef}
-      className="relative flex w-full min-w-0 items-center gap-1 overflow-hidden"
-      title={options.map((option) => option.label).join(", ")}>
-      {shown.map((option, index) => (
-        <span
-          key={String(option.value)}
-          // The first chip may be cut short when it alone is wider than the box.
-          className={cn(CHIP_CLASS_NAME, index === 0 && "min-w-0 shrink truncate")}>
-          {option.label}
-        </span>
-      ))}
-      {hiddenCount > 0 && <span className={CHIP_CLASS_NAME}>+{hiddenCount}</span>}
-      <div
-        ref={measureRef}
-        aria-hidden
-        className="pointer-events-none invisible absolute top-0 left-0 flex gap-1 whitespace-nowrap">
-        {options.map((option) => (
-          <span key={String(option.value)} className={CHIP_CLASS_NAME}>
+    <TruncationTooltip
+      content={options.map((option) => option.label).join(", ")}
+      className="flex w-full min-w-0">
+      <div ref={boxRef} className="relative flex w-full min-w-0 items-center gap-1 overflow-hidden">
+        {shown.map((option, index) => (
+          <span
+            key={String(option.value)}
+            // The first chip may be cut short when it alone is wider than the box.
+            className={cn(CHIP_CLASS_NAME, index === 0 && "min-w-0 shrink truncate")}>
             {option.label}
           </span>
         ))}
+        {hiddenCount > 0 && <span className={CHIP_CLASS_NAME}>+{hiddenCount}</span>}
+        <div
+          ref={measureRef}
+          aria-hidden
+          className="pointer-events-none invisible absolute top-0 left-0 flex gap-1 whitespace-nowrap">
+          {options.map((option) => (
+            <span key={String(option.value)} className={CHIP_CLASS_NAME}>
+              {option.label}
+            </span>
+          ))}
+        </div>
       </div>
-    </div>
+    </TruncationTooltip>
   );
 }
 
