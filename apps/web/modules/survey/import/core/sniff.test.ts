@@ -266,7 +266,7 @@ describe("sniffSurveyImportFile: a text file's encoding", () => {
     const text = "No,Question\n1,¿Qué tal?\n";
     const big = new Uint8Array(2 + text.length * 2);
     big.set([0xfe, 0xff]);
-    [...text].forEach((character, index) => {
+    Array.from(text).forEach((character, index) => {
       big[2 + index * 2] = character.charCodeAt(0) >> 8;
       big[3 + index * 2] = character.charCodeAt(0) & 0xff;
     });

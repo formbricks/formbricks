@@ -37,7 +37,7 @@ describe("cutToBytes", () => {
   test("cuts Arabic (2 bytes a letter) on a character boundary, never inside one", () => {
     const cut = cutToBytes("م".repeat(200), 255);
     expect(bytes(cut)).toBe(254);
-    expect([...cut].every((char) => char === "م")).toBe(true);
+    expect(Array.from(cut).every((char) => char === "م")).toBe(true);
   });
 
   test("never splits a 4-byte character such as an emoji", () => {
