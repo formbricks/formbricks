@@ -1,5 +1,3 @@
-import type { TAuthzedBackfillResult } from "@/lib/authzed/backfill";
-
 /**
  * SpiceDB's memory-protection middleware answers `ResourceExhausted` (`authzed_overloaded`) while its
  * heap is at the limit. The product client already retries that three times; this is the harness's own
@@ -14,7 +12,16 @@ export const OVERLOAD_RETRY_BASE_DELAY_MS = 500;
 /** The `code` the product's AuthZed error taxonomy gives a `ResourceExhausted` answer. */
 const OVERLOADED_CODE = "authzed_overloaded";
 
-type TReconcileOutcome = Pick<TAuthzedBackfillResult, "counters" | "failures" | "scope">;
+/**
+ * The slice of a backfill result this helper reads. Declared here, rather than picked from
+ * `TAuthzedBackfillResult`, because `lib/authzed/backfill-boundary.test.ts` keeps the backfill module out
+ * of everything but the operator tooling; `runAuthzedBackfill`'s result satisfies it structurally.
+ */
+type TReconcileOutcome = Readonly<{
+  counters: Readonly<{ failed: number }>;
+  failures: ReadonlyArray<Readonly<{ code: string }>>;
+  scope: string;
+}>;
 
 const sleepFor = (ms: number): Promise<void> =>
   new Promise((resolve) => {

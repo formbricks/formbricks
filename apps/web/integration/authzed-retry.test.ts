@@ -6,7 +6,7 @@ import {
 } from "./authzed-retry";
 
 const outcome = (codes: string[]) => ({
-  counters: { failed: codes.length } as never,
+  counters: { failed: codes.length },
   failures: codes.map((code) => ({ attempts: 3, code, organizationId: "org", retryable: true })),
   scope: "all" as const,
 });
@@ -66,7 +66,7 @@ describe("reconcileUntilNotOverloaded", () => {
     const sleep = vi.fn();
     const apply = vi.fn().mockResolvedValue({
       ...outcome(["authzed_overloaded", "authzed_overloaded"]),
-      counters: { failed: 150 } as never,
+      counters: { failed: 150 },
     });
 
     await expect(reconcileUntilNotOverloaded(apply, sleep)).rejects.toThrow("150 failed");
@@ -75,7 +75,7 @@ describe("reconcileUntilNotOverloaded", () => {
 
   test("does not retry failures it was told nothing about", async () => {
     const sleep = vi.fn();
-    const apply = vi.fn().mockResolvedValue({ ...outcome([]), counters: { failed: 4 } as never });
+    const apply = vi.fn().mockResolvedValue({ ...outcome([]), counters: { failed: 4 } });
 
     await expect(reconcileUntilNotOverloaded(apply, sleep)).rejects.toThrow("codes: none reported");
     expect(apply).toHaveBeenCalledTimes(1);
