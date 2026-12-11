@@ -319,6 +319,32 @@ test.describe("Billing on Formbricks Cloud", () => {
     });
   });
 
+  test("the billing role changes the plan and opens the customer portal, but not the workspaces", async ({
+    page,
+    users,
+  }) => {
+    requireStripeSandbox();
+    const owner = await users.create({ withoutWorkspace: true });
+    const pro = await createCloudOrganization({
+      userId: owner.id,
+      name: "Billing role",
+      stripeState: paidStripeState("pro"),
+    });
+    const billingUser = await users.create({ withoutWorkspace: true });
+    await prisma.membership.create({
+      data: { userId: billingUser.id, organizationId: pro.organizationId, role: "billing", accepted: true },
+    });
+    await billingUser.login();
+
+    await page.goto(billingPath(pro.organizationId));
+    // The plan and the portal: their endpoints take `organization.manage_billing`, which the role has.
+    await expect(planCard(page, "Pro").getByRole("button", { name: "Cancel at period end" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Manage card details & invoices" })).toBeVisible();
+    // Extra workspaces stay with owners and managers (`organization.manage`).
+    await expect(page.getByTestId("workspaces-usage")).toBeVisible();
+    await expect(page.getByText("Extra workspaces", { exact: true })).toHaveCount(0);
+  });
+
   test("a paid plan opens gated features, and a trial keeps the ones it excludes locked", async ({
     page,
     users,

@@ -57,7 +57,7 @@ describe("POST /api/internal/organizations/{organizationId}/billing/pro-trials",
     const response = await send();
 
     expect(response.status).toBe(204);
-    expect(mocks.can).toHaveBeenCalledWith({ type: "user", id: USER_ID }, "organization.manage", {
+    expect(mocks.can).toHaveBeenCalledWith({ type: "user", id: USER_ID }, "organization.manage_billing", {
       type: "organization",
       id: ORG_ID,
     });

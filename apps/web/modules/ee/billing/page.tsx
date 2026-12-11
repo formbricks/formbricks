@@ -35,19 +35,23 @@ export const PricingPage = async (props: { readonly params: Promise<{ organizati
     notFound();
   }
 
-  const [cloudBillingDisplayContext, billingCatalog, featureAccess, canManage] = await Promise.all([
-    getCloudBillingDisplayContext(organization.id),
-    getStripeBillingCatalogDisplay(),
-    getFeatureAccessMap(organization.id),
-    // The page's buttons are for owners and managers (`organization.manage`); the billing role and members
-    // read the page without them (ENG-7853).
-    withAuthorizationSurface("page", () =>
-      can({ type: "user", id: session.user.id }, "organization.manage", {
-        type: "organization",
-        id: organization.id,
-      })
-    ),
-  ]);
+  const organizationResource = { type: "organization", id: organization.id } as const;
+  const [cloudBillingDisplayContext, billingCatalog, featureAccess, canManage, canManageBilling] =
+    await Promise.all([
+      getCloudBillingDisplayContext(organization.id),
+      getStripeBillingCatalogDisplay(),
+      getFeatureAccessMap(organization.id),
+      // Workspaces, the Experience Suite contact and feature requests are for owners and managers
+      // (`organization.manage`).
+      withAuthorizationSurface("page", () =>
+        can({ type: "user", id: session.user.id }, "organization.manage", organizationResource)
+      ),
+      // The plan buttons and the customer portal (card details and invoices) are also for the billing role
+      // (`organization.manage_billing`), as their endpoints are. Members read the page without them.
+      withAuthorizationSurface("page", () =>
+        can({ type: "user", id: session.user.id }, "organization.manage_billing", organizationResource)
+      ),
+    ]);
 
   const organizationWithSyncedBilling = {
     ...organization,
@@ -87,7 +91,7 @@ export const PricingPage = async (props: { readonly params: Promise<{ organizati
         responseCount={responseCount}
         workflowRunCount={workflowRunCount}
         isPlanComparison={planComparisonFlag === "test"}
-        canManage={canManage}
+        canManageBilling={canManageBilling}
         view={view}
         proPlanShortfall={proPlanShortfall}
         proTrialDays={PRO_TRIAL_DAYS}
@@ -103,7 +107,7 @@ export const PricingPage = async (props: { readonly params: Promise<{ organizati
         billingCatalog={billingCatalog}
         stripePublishableKey={env.STRIPE_PUBLISHABLE_KEY ?? null}
         planAddOns={
-          // Billing › Workspaces (ENG-7576): the workspaces in use and on the plan, and "Add a workspace" on Pro.
+          // Billing › Workspaces (ENG-7576): the workspaces in use against the plan, and the extra workspaces on Pro.
           <WorkspacesBillingCard
             organizationId={organization.id}
             billing={organizationWithSyncedBilling.billing}

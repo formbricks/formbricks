@@ -105,12 +105,13 @@ export async function startHobbyPlanOperation(context: TBillingRequestContext): 
 
 /**
  * `POST …/billing/pro-trials`: the onboarding "start the free trial" choice — a Pro trial subscription,
- * once per customer (403 `trial_already_used` after that). Owners and managers (`organization.manage`).
+ * once per customer (403 `trial_already_used` after that). Billing managers
+ * (`organization.manage_billing`), as Billing also offers the trial to the billing role.
  */
 export async function startProTrialOperation(context: TBillingRequestContext): Promise<Response> {
   const { organizationId, requestId, auditLog } = context;
   const access = await requireBillingAccess(context, {
-    action: "organization.manage",
+    action: "organization.manage_billing",
     chargeStateMutation: true,
   });
   if (access instanceof Response) return access;

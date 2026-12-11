@@ -105,8 +105,8 @@ interface PricingTableProps {
   readonly isPlanComparison: boolean;
   readonly usageCycleStart: Date;
   readonly usageCycleEnd: Date;
-  /** Owners and managers: only they see the page's buttons. */
-  readonly canManage: boolean;
+  /** Owners, managers and the billing role (`organization.manage_billing`): only they see the buttons. */
+  readonly canManageBilling: boolean;
   /** What this organization's Billing shows (ENG-7853): plan picker, trial, legacy warning. */
   readonly view: TBillingPageView;
   /** What the legacy plan has that Pro lacks, for the warning before it switches; null when not legacy. */
@@ -178,7 +178,7 @@ export const PricingTable = ({
   isPlanComparison,
   usageCycleStart,
   usageCycleEnd,
-  canManage,
+  canManageBilling,
   view,
   proPlanShortfall,
   planAddOns,
@@ -246,7 +246,7 @@ export const PricingTable = ({
       subscriptionCurrency,
       targetCurrency: getPlanTargetCurrency(plan, interval, billingCatalog),
     });
-  const canShowSubscriptionButton = canManage && !!organization.billing.stripeCustomerId;
+  const canShowSubscriptionButton = canManageBilling && !!organization.billing.stripeCustomerId;
   const isTrialingWithoutPayment = isTrialing && !hasPaymentMethod;
   // Trialing with a card on file: selecting a paid plan converts the trial and charges now (so the
   // user unlocks links/follow-ups immediately), behind the confirm modal so they know they're billed.
@@ -1241,7 +1241,7 @@ export const PricingTable = ({
       mostPopularLabel: t("workspace.settings.billing.most_popular"),
       currentBadgeLabel: t("workspace.settings.billing.current_plan_badge"),
       pendingBadgeLabel: t("workspace.settings.billing.pending_plan_badge"),
-      showCta: canManage,
+      showCta: canManageBilling,
       ctaLabel: getCtaLabel(planCard.plan, planCard.interval),
       ctaVariant: isSecondaryPlanCta || planCard.plan !== "pro" ? "secondary" : "default",
       ctaDisabled: isDisabled,
@@ -1296,7 +1296,7 @@ export const PricingTable = ({
               </span>
             </div>
 
-            {canManage && (
+            {canManageBilling && (
               <Button
                 variant={isSecondaryPlanCta || planCard.plan !== "pro" ? "secondary" : "default"}
                 className="mt-4 w-full"
@@ -1347,7 +1347,7 @@ export const PricingTable = ({
           // card-backed "You're all set, continues automatically" variant contradicted that model.
           <TrialAlert trialDaysRemaining={trialDaysRemaining} className="max-w-5xl">
             <AlertDescription>{t("workspace.settings.billing.trial_alert_description")}</AlertDescription>
-            {canManage && trialedPaidPlan && (
+            {canManageBilling && trialedPaidPlan && (
               <AlertButton
                 onClick={() => requestPlanAction(trialedPaidPlan, currentBillingInterval ?? "monthly")}>
                 {t("workspace.settings.billing.unlock_all_plan_features", {
@@ -1372,7 +1372,7 @@ export const PricingTable = ({
                 }),
               })}
             </AlertDescription>
-            {canManage && (
+            {canManageBilling && (
               <AlertButton onClick={() => void undoPendingChange()} loading={isPlanActionPending === "undo"}>
                 {t("workspace.settings.billing.keep_current_plan")}
               </AlertButton>
@@ -1380,7 +1380,7 @@ export const PricingTable = ({
           </Alert>
         )}
 
-        {isStripeSetupIncomplete && canManage && (
+        {isStripeSetupIncomplete && canManageBilling && (
           <Alert variant="warning" className="max-w-5xl" alertRole="status">
             <AlertTitle>{t("workspace.settings.billing.stripe_setup_incomplete")}</AlertTitle>
             <AlertDescription>
