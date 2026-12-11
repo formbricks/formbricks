@@ -1261,6 +1261,93 @@ describe("processResponsePipelineJob", () => {
     expect(mockSendTelemetryEvents).toHaveBeenCalledTimes(1);
   });
 
+  // ENG-7958: every partial save sends a responseUpdated job, and webhook delivery is its only side effect.
+  describe("responseUpdated jobs", () => {
+    const updated = { ...baseData, event: "responseUpdated" as const };
+
+    test("make one webhook query and read no survey or organization when no webhook listens", async () => {
+      mockPrismaWebhookFindMany.mockResolvedValue([]);
+
+      await expect(processResponsePipelineJob(updated, baseContext)).resolves.toBeUndefined();
+
+      expect(mockPrismaWebhookFindMany).toHaveBeenCalledTimes(1);
+      expect(mockPrismaWebhookFindMany).toHaveBeenCalledWith({
+        where: {
+          OR: [{ surveyIds: { has: "survey_123" } }, { surveyIds: { isEmpty: true } }],
+          workspaceId: "workspace_123",
+          triggers: { has: "responseUpdated" },
+        },
+        select: { id: true },
+      });
+      expect(mockPrismaSurveyFindUnique).not.toHaveBeenCalled();
+      expect(mockPrismaOrganizationFindFirst).not.toHaveBeenCalled();
+      expect(mockEnqueueWebhookDeliveryJob).not.toHaveBeenCalled();
+      expect(mockLoggerError).not.toHaveBeenCalled();
+    });
+
+    test("deliver to a listening webhook and run no created or finished side effects", async () => {
+      mockPrismaWebhookFindMany.mockResolvedValue([webhookRow]);
+
+      await expect(processResponsePipelineJob(updated, baseContext)).resolves.toBeUndefined();
+
+      expect(mockPrismaSurveyFindUnique).toHaveBeenCalledTimes(1);
+      expect(mockPrismaOrganizationFindFirst).toHaveBeenCalledTimes(1);
+      expect(mockEnqueueWebhookDeliveryJob).toHaveBeenCalledTimes(1);
+      expect(mockEnqueueWebhookDeliveryJob).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: "responseUpdated",
+          webhookId: "webhook_123",
+          webhookMessageId: expectedWebhookMessageId("job_123", "webhook_123", "responseUpdated"),
+        }),
+        { jobId: "whd-job_123-webhook_123" }
+      );
+      expect(mockRecordResponseCreatedMeterEvent).not.toHaveBeenCalled();
+      expect(mockSendTelemetryEvents).not.toHaveBeenCalled();
+      expect(mockEnqueueResponseCompletedWorkflowRuns).not.toHaveBeenCalled();
+      expect(mockHandleFeedbackSourcePipeline).not.toHaveBeenCalled();
+    });
+
+    test("send nothing from a restricted survey to a listening webhook", async () => {
+      mockPrismaWebhookFindMany.mockResolvedValue([webhookRow]);
+      mockPrismaSurveyFindUnique.mockResolvedValue({ ...survey, visibility: "restricted" });
+
+      await expect(processResponsePipelineJob(updated, baseContext)).resolves.toBeUndefined();
+
+      expect(mockEnqueueWebhookDeliveryJob).not.toHaveBeenCalled();
+    });
+
+    test("still fail fast on a missing survey when a webhook listens", async () => {
+      mockPrismaWebhookFindMany.mockResolvedValue([webhookRow]);
+      mockPrismaSurveyFindUnique.mockResolvedValue(null);
+
+      await expect(processResponsePipelineJob(updated, baseContext)).rejects.toThrow(
+        "Survey survey_123 not found"
+      );
+    });
+
+    test("still fail fast on a survey from another workspace when a webhook listens", async () => {
+      mockPrismaWebhookFindMany.mockResolvedValue([webhookRow]);
+      mockPrismaSurveyFindUnique.mockResolvedValue({ ...survey, workspaceId: "workspace_other" });
+
+      await expect(processResponsePipelineJob(updated, baseContext)).rejects.toThrow(
+        "Survey survey_123 does not belong to workspace workspace_123"
+      );
+      expect(mockEnqueueWebhookDeliveryJob).not.toHaveBeenCalled();
+    });
+  });
+
+  test.each(["responseCreated", "responseFinished"] as const)(
+    "%s jobs still read the survey and organization when no webhook listens",
+    async (event) => {
+      mockPrismaWebhookFindMany.mockResolvedValue([]);
+
+      await expect(processResponsePipelineJob({ ...baseData, event }, baseContext)).resolves.toBeUndefined();
+
+      expect(mockPrismaSurveyFindUnique).toHaveBeenCalledTimes(1);
+      expect(mockPrismaOrganizationFindFirst).toHaveBeenCalledTimes(1);
+    }
+  );
+
   test("fails fast when the workspace organization cannot be found", async () => {
     mockPrismaOrganizationFindFirst.mockResolvedValue(null);
 
