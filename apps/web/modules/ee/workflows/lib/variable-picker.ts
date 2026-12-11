@@ -201,18 +201,23 @@ const CREATE_INVITE_TYPE_HINTS: Record<TWorkflowCreateInviteOutput, TWorkflowVar
   surveyInviteId: "text",
   contactId: "text",
   contactEmail: "text",
+  isContactFound: "boolean",
   isNewInvite: "boolean",
 };
 
 /** The outputs about the invite's contact: always empty when the step names no contact. */
-const CONTACT_OUTPUTS: ReadonlySet<TWorkflowCreateInviteOutput> = new Set(["contactId", "contactEmail"]);
+const CONTACT_OUTPUTS: ReadonlySet<TWorkflowCreateInviteOutput> = new Set([
+  "contactId",
+  "contactEmail",
+  "isContactFound",
+]);
 
 /**
  * A Create survey invite step's outputs as `steps.<id>.<output>` Variables, named Survey invite link,
- * Survey invite ID, Formbricks Contact ID, Contact email and New invite (by their key without `t`). The
- * contact's ID and email only when the step names a contact: without one they are always empty. The
- * picker, the Send to field (the email is how a Schedule run reaches the contact) and the panel's
- * Variables card list them.
+ * Survey invite ID, Formbricks contact ID, Contact email, Is contact found and Is new invite (by their key
+ * without `t`). The contact ones only when the step names a contact: without one they are always
+ * empty. The picker, the Send to field (the email is how a Schedule run reaches the contact) and the
+ * panel's Variables card list them.
  */
 export const getCreateInviteVariables = (
   node: Pick<TWorkflowStepNodeOfType<"create_invite">, "id" | "config">,
@@ -242,7 +247,7 @@ export const WORKFLOW_STEP_VARIABLE_PROVIDERS: TWorkflowStepVariableProviders = 
     getTypeLabel: (t) => t("workspace.workflows.http_request"),
     getVariables: getHttpRequestVariables,
   },
-  // "Create survey invite · <step name>": its four outputs (ADR 0080), Formbricks Contact ID only with a contact.
+  // "Create survey invite · <step name>": its six outputs (ADR 0080), the contact ones only with a contact.
   create_invite: {
     getTypeLabel: (t) => t("workspace.workflows.create_invite"),
     getVariables: (node, { t }) => getCreateInviteVariables(node, t),

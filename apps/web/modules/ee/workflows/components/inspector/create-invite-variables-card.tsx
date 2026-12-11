@@ -14,6 +14,8 @@ const getOutputHelp = (path: string, t: TFunction): string | null => {
       return t("workspace.workflows.create_invite_output_contact_id_help");
     case "contactEmail":
       return t("workspace.workflows.create_invite_output_contact_email_help");
+    case "isContactFound":
+      return t("workspace.workflows.create_invite_output_contact_found_help");
     case "isNewInvite":
       return t("workspace.workflows.create_invite_output_created_help");
     default:

@@ -3,6 +3,7 @@ import { type TWorkflowCreateInviteActionConfig, WORKFLOW_SECRET_MASK } from "@f
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 import { SURVEY_INVITE_TOKEN_LENGTH } from "@/modules/survey-invites/lib/token";
 import {
+  type TFilledCreateInvite,
   buildCreateInviteLink,
   describeTemplateVariables,
   fillCreateInviteStep,
@@ -121,6 +122,56 @@ const fail = (error: string): WorkflowStepOutcome => ({
  * invite (`restoreInviteLinks`). In a Test run (ADR 0049) the effect only checks, and later steps get the
  * placeholder link.
  */
+/**
+ * What a step that made, found or would make its invite hands on: its saved output (no link, the token
+ * masked) and its Variables.
+ */
+const toCreateInviteSucceeded = ({
+  config,
+  outcome,
+  link,
+  externalReference,
+  embeddedData,
+}: {
+  config: TWorkflowCreateInviteActionConfig;
+  outcome: Extract<TWorkflowInviteOutcome, { kind: "created" } | { kind: "would_create" }>;
+  link: string;
+  externalReference: TFilledCreateInvite["externalReference"];
+  embeddedData: TFilledCreateInvite["embeddedData"];
+}): WorkflowStepOutcome => {
+  const inviteId = outcome.kind === "created" ? outcome.inviteId : outcome.existingInviteId;
+  const created = outcome.kind === "created" ? outcome.created : outcome.existingInviteId === null;
+  // Whether the invite has the contact the step names; null when it names none. False only when the
+  // contact wasn't found and the step was told to make the invite anyway, so a condition can branch on it.
+  const contactFound = config.contact ? outcome.contactId !== null : null;
+  const output = {
+    surveyId: config.surveyId,
+    inviteId,
+    created,
+    contactId: outcome.contactId,
+    // Kept so a resumed run gets it back; run detail doesn't show it.
+    contactEmail: outcome.contactEmail,
+    contactFound,
+    externalReference: externalReference ?? null,
+    expiresAt: outcome.expiresAt?.toISOString() ?? null,
+    link: toKeptLink(link),
+    embeddedData,
+  };
+  return {
+    status: "succeeded",
+    error: null,
+    output,
+    variables: {
+      surveyInviteLink: link,
+      isNewInvite: created,
+      ...(inviteId === null ? {} : { surveyInviteId: inviteId }),
+      ...(outcome.contactId === null ? {} : { contactId: outcome.contactId }),
+      ...(outcome.contactEmail === null ? {} : { contactEmail: outcome.contactEmail }),
+      ...(contactFound === null ? {} : { isContactFound: contactFound }),
+    },
+  };
+};
+
 export const createInviteStepExecutor: WorkflowStepExecutor<"create_invite"> = {
   hasEffects: true,
   failsForGood: true,
@@ -164,33 +215,13 @@ export const createInviteStepExecutor: WorkflowStepExecutor<"create_invite"> = {
       return fail(describeRefusal(outcome, config));
     }
 
-    const link = buildCreateInviteLink(outcome.bareLink, linkQuery);
-    const inviteId = outcome.kind === "created" ? outcome.inviteId : outcome.existingInviteId;
-    const created = outcome.kind === "created" ? outcome.created : outcome.existingInviteId === null;
-    const output = {
-      surveyId: config.surveyId,
-      inviteId,
-      created,
-      contactId: outcome.contactId,
-      // Kept so a resumed run gets it back; run detail doesn't show it.
-      contactEmail: outcome.contactEmail,
-      externalReference: externalReference ?? null,
-      expiresAt: outcome.expiresAt?.toISOString() ?? null,
-      link: toKeptLink(link),
+    return toCreateInviteSucceeded({
+      config,
+      outcome,
+      link: buildCreateInviteLink(outcome.bareLink, linkQuery),
+      externalReference,
       embeddedData,
-    };
-    return {
-      status: "succeeded",
-      error: null,
-      output,
-      variables: {
-        surveyInviteLink: link,
-        isNewInvite: created,
-        ...(inviteId === null ? {} : { surveyInviteId: inviteId }),
-        ...(outcome.contactId === null ? {} : { contactId: outcome.contactId }),
-        ...(outcome.contactEmail === null ? {} : { contactEmail: outcome.contactEmail }),
-      },
-    };
+    });
   },
   // The stored link is masked; the runner rebuilds the real one from the invite before a step uses it.
   variablesFromOutput: (output) => {
@@ -203,6 +234,7 @@ export const createInviteStepExecutor: WorkflowStepExecutor<"create_invite"> = {
       ...(typeof output.inviteId === "string" ? { surveyInviteId: output.inviteId } : {}),
       ...(typeof output.contactId === "string" ? { contactId: output.contactId } : {}),
       ...(typeof output.contactEmail === "string" ? { contactEmail: output.contactEmail } : {}),
+      ...(typeof output.contactFound === "boolean" ? { isContactFound: output.contactFound } : {}),
       ...(typeof output.created === "boolean" ? { isNewInvite: output.created } : {}),
       ...linkVariable,
     };

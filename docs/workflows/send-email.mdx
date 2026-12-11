@@ -153,7 +153,7 @@ A Create survey invite step makes an invite with `customer_id` set to `@payload.
   <Step title="Add a Create survey invite step">
     Before the Send email step, add a [Create survey invite](/workflows/create-invite) step. Pick the survey and fill its
     **Embedded Data** rows with payload Variables, such as `@payload.customer.id`. To avoid a second email for the
-    same ticket, set an **External reference** and add a [Filter](/workflows/filter) on its **New invite** Variable.
+    same ticket, set an **External reference** and add a [Filter](/workflows/filter) on its **Is new invite** Variable.
   </Step>
 
   <Step title="Pick the recipient">
