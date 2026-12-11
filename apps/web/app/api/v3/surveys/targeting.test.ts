@@ -894,7 +894,7 @@ describe("detachV3SurveyToOwnSegment (ENG-7746)", () => {
 
     await detach(tx);
 
-    const [sql, directoryId, keys] = tx.$queryRaw.mock.calls[0];
+    const [sql, directoryId, keys]: [readonly string[], unknown, unknown] = tx.$queryRaw.mock.calls[0];
     expect(sql.join("?")).toContain("FOR KEY SHARE");
     expect([directoryId, keys]).toEqual(["dir_1", ["plan"]]);
     expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(

@@ -103,13 +103,13 @@ describe("listV3Workspaces", () => {
     ]);
 
     const first = await (await listV3Workspaces(params(sessionAuth, { limit: 2 }))).json();
-    expect(first.data.map((w: { id: string }) => w.id)).toEqual(["w1", "w2"]);
+    expect((first.data as { id: string }[]).map((w) => w.id)).toEqual(["w1", "w2"]);
     expect(first.meta).toEqual({ limit: 2, nextCursor: expect.any(String) });
 
     const second = await (
       await listV3Workspaces(params(sessionAuth, { limit: 2, cursor: first.meta.nextCursor }))
     ).json();
-    expect(second.data.map((w: { id: string }) => w.id)).toEqual(["w3"]);
+    expect((second.data as { id: string }[]).map((w) => w.id)).toEqual(["w3"]);
     expect(second.meta.nextCursor).toBeNull();
   });
 
