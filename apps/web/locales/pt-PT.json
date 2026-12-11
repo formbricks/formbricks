@@ -5761,7 +5761,6 @@
             "xml_depth": "Este documento tem um aninhamento demasiado profundo para ser lido. Guarda-o novamente no Word e importa-o outra vez.",
             "xml_elements": "Este documento contém mais conteúdo do que a importação consegue ler. Divide-o em ficheiros mais pequenos e importa cada um deles."
           },
-          "earlier_excel_export": "Este ficheiro do Excel foi exportado por uma versão anterior do Formbricks, que não consegue atualizar um inquérito. Exporta o inquérito novamente e importa o novo ficheiro.",
           "empty_file": "Este ficheiro está vazio.",
           "excel_export_other_survey": "Nenhuma linha desta folha pertence ao inquérito a partir do qual foi exportada. Exporta o inquérito novamente, edita esse ficheiro e importa-o.",
           "failed": "A importação falhou. Tenta novamente.",
@@ -5870,7 +5869,9 @@
           "scale_changed": "A escala mudou de {from} para {to} pontos: uma avaliação do Formbricks tem 3, 4, 5, 6, 7 ou 10.",
           "script_dropped": "Um script foi removido do texto.",
           "sheet_formatting_dropped": "A linha {row} ({language}) tinha formatação, como negrito ou ligações. O texto editado está em texto simples.",
+          "sheet_language_skipped_ambiguous": "Mais do que uma coluna indica o idioma {code} ({headers}), pelo que nenhuma delas foi lida. Altera o nome da coluna que adicionaste ou elimina-a.",
           "sheet_language_skipped_column_missing": "A coluna {code} não foi encontrada, por isso os respetivos textos foram ignorados. O cabeçalho foi alterado?",
+          "sheet_language_skipped_duplicate": "Outra coluna já contém os textos que a coluna {code} iria escrever, por isso foi ignorada.",
           "sheet_language_skipped_not_in_survey": "Este inquérito já não tem o idioma {code}, por isso a respetiva coluna foi ignorada.",
           "sheet_option_added": "A linha {row} adiciona uma opção ou um campo a uma pergunta.",
           "sheet_question_added": "A linha {row} adiciona uma pergunta, num novo bloco a seguir à pergunta acima. Verifica as definições e a lógica no editor.",

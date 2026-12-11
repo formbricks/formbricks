@@ -5761,7 +5761,6 @@
             "xml_depth": "Bu belge okunamayacak kadar iç içe geçmiş. Word'de yeniden kaydet ve bir kez daha içe aktar.",
             "xml_elements": "Bu belge, içe aktarmanın okuyabileceğinden daha fazla içerik barındırıyor. Belgeyi daha küçük dosyalara böl ve her birini ayrı ayrı içe aktar."
           },
-          "earlier_excel_export": "Bu Excel dosyası, anketi güncelleyemeyen eski bir Formbricks sürümüyle dışa aktarılmış. Anketi yeniden dışa aktar ve yeni dosyayı içe aktar.",
           "empty_file": "Bu dosya boş.",
           "excel_export_other_survey": "Bu sayfadaki hiçbir satır, dışa aktarıldığı ankete ait değil. Anketi yeniden dışa aktar, o dosyayı düzenle ve içe aktar.",
           "failed": "İçe aktarma başarısız oldu. Tekrar dene.",
@@ -5870,7 +5869,9 @@
           "scale_changed": "Ölçek {from} puandan {to} puana değişti: Formbricks derecelendirmesi 3, 4, 5, 6, 7 veya 10 puan olabilir.",
           "script_dropped": "Metindeki bir betik kaldırıldı.",
           "sheet_formatting_dropped": "{row}. satırda ({language}) kalın yazı veya bağlantı gibi biçimlendirmeler vardı. Düzenlenen metin düz metindir.",
+          "sheet_language_skipped_ambiguous": "Birden fazla sütun {code} dilini belirtiyor ({headers}), bu yüzden hiçbiri okunmadı. Eklediğin sütunu yeniden adlandır veya sil.",
           "sheet_language_skipped_column_missing": "{code} sütunu bulunamadı, bu yüzden metinleri dışarıda bırakıldı. Başlığı mı değiştirildi?",
+          "sheet_language_skipped_duplicate": "{code} sütununun yazacağı metinler başka bir sütunda zaten yer aldığı için bu sütun dışarıda bırakıldı.",
           "sheet_language_skipped_not_in_survey": "Bu anket artık {code} dilini içermiyor, bu yüzden sütunu dışarıda bırakıldı.",
           "sheet_option_added": "{row}. satır bir soruya seçenek veya alan ekliyor.",
           "sheet_question_added": "{row}. satır, üstündeki sorudan sonra yeni bir blokta soru ekliyor. Ayarlarını ve mantığını düzenleyicide kontrol et.",

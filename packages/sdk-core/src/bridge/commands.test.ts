@@ -47,7 +47,7 @@ describe("commands", () => {
     await harness.advance(100);
     expect(harness.resultOf(trackId)).toBeUndefined();
 
-    harness.respond(harness.requests()[0].id, {
+    harness.respond(harness.requests(isEnvironmentRequest)[0].id, {
       status: 200,
       body: environmentBody(makeWorkspaceState({ surveys: [makeSurvey()] })),
     });
@@ -75,6 +75,8 @@ describe("commands", () => {
     harness.command("setUserId", { userId: "user-2" });
     harness.command("setEmbeddedData", { data: { plan: "pro", screen: "home" } });
     harness.command("clearEmbeddedData", { key: "screen" });
+    // The Targeting list's 404 comes first; the environment request follows it.
+    await harness.settle();
     harness.respond(harness.requests(isEnvironmentRequest)[0].id, {
       status: 200,
       body: environmentBody(makeWorkspaceState({ surveys: [makeSurvey({ segment })] })),

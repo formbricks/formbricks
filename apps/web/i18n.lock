@@ -5565,7 +5565,6 @@ checksums:
     workspace/surveys/import/errors/document_limits/text_size: 5148bb2e7e07619a9fb6d44b2b6c012a
     workspace/surveys/import/errors/document_limits/xml_depth: 19ebedff65594ac0e76903ca73eb8a42
     workspace/surveys/import/errors/document_limits/xml_elements: 95a3f5edc2ae161c41b932933a9beac1
-    workspace/surveys/import/errors/earlier_excel_export: b48062b99d1612cbb534e72ba8e4acf4
     workspace/surveys/import/errors/empty_file: 791199ebd60a85a47fceb1b3dfbb2b78
     workspace/surveys/import/errors/excel_export_other_survey: 08b10175f62a3fd073f301adf0d5b136
     workspace/surveys/import/errors/failed: 5d140c04828d85171d2ed0de040e9a79
@@ -5666,7 +5665,9 @@ checksums:
     workspace/surveys/import/issues/scale_changed: 5485ad02852c383d9cdc67377a2dbfe2
     workspace/surveys/import/issues/script_dropped: ad92cd87ee93e38e927c6709ae55dc44
     workspace/surveys/import/issues/sheet_formatting_dropped: d465920c12e566072c9539ff79a8a120
+    workspace/surveys/import/issues/sheet_language_skipped_ambiguous: b9e0eadd294f2db948b6678bb4735f37
     workspace/surveys/import/issues/sheet_language_skipped_column_missing: 4adb48686ad70122e0fac2035939183d
+    workspace/surveys/import/issues/sheet_language_skipped_duplicate: d57a5d030d4190001a0944496e68dc6b
     workspace/surveys/import/issues/sheet_language_skipped_not_in_survey: 0c3a6b4f4a029b89dc397e8230aa80d7
     workspace/surveys/import/issues/sheet_option_added: 5236514bd82fc34c19eece53dd13180c
     workspace/surveys/import/issues/sheet_question_added: 3713847c49c421c58cd00db42d162f1b

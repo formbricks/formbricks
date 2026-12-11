@@ -18,6 +18,7 @@ import {
   successResponse,
 } from "@/app/api/v3/lib/response";
 import { generateV3Survey } from "@/app/api/v3/surveys/generate/operations";
+import { importV3SurveyText } from "@/app/api/v3/surveys/import-text/operations";
 import {
   archiveV3Survey,
   createV3SurveyResponseFromRawInput,
@@ -32,6 +33,7 @@ import {
 } from "@/app/api/v3/surveys/lib/operations";
 import { changeV3SurveyVisibility, getV3SurveyVisibility } from "@/app/api/v3/surveys/visibility/operations";
 import { hostileFilters, hostileSegment } from "./__fixtures__/hostile-audience";
+import { ZMcpGetSurveyInput } from "./schemas";
 import {
   ZMcpSurveyLifecycleOutput,
   ZMcpSurveyVisibilityChangeOutput,
@@ -80,6 +82,7 @@ vi.mock("@/app/api/v3/surveys/lib/operations", () => ({
 }));
 
 vi.mock("@/app/api/v3/surveys/generate/operations", () => ({ generateV3Survey: vi.fn() }));
+vi.mock("@/app/api/v3/surveys/import-text/operations", () => ({ importV3SurveyText: vi.fn() }));
 
 vi.mock("@/app/api/v3/surveys/visibility/operations", () => ({
   changeV3SurveyVisibility: vi.fn(),
@@ -235,7 +238,7 @@ describe("registerSurveyTools", () => {
   test("registers survey tools with planning annotations", () => {
     const { server, tools } = createToolServer();
 
-    expect(server.registerTool).toHaveBeenCalledTimes(14);
+    expect(server.registerTool).toHaveBeenCalledTimes(15);
     expect(tools.get("list_surveys")?.config).toMatchObject({
       title: "List surveys",
       annotations: {
@@ -244,6 +247,10 @@ describe("registerSurveyTools", () => {
         idempotentHint: true,
       },
     });
+    // ENG-7264 #1: a long survey is built a block batch at a time, not in one create call.
+    expect(tools.get("create_survey")?.config.description).toContain(
+      "add the remaining blocks with edit_survey_blocks `insert` ops"
+    );
     expect(tools.get("get_survey")?.config).toMatchObject({
       title: "Get survey",
       annotations: {
@@ -433,6 +440,72 @@ describe("registerSurveyTools", () => {
     expect(result.structuredContent).toEqual({ data: draft, requestId: "req_tool" });
   });
 
+  test("import_survey_text is a non-idempotent read that says it is a fallback (ENG-7264)", () => {
+    const { tools } = createToolServer();
+    const config = tools.get("import_survey_text")?.config;
+
+    expect(config).toMatchObject({
+      title: "Import survey from text",
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    });
+    expect(config?.description).toContain("Fallback only");
+    expect(config?.description).toContain("create_survey and edit_survey_blocks instead");
+    // The caps are read from the code, so each must reach the text the agent reads.
+    expect(config?.description).toContain("240,000 characters");
+    expect(config?.description).toMatch(/up to \d+ seconds/);
+    expect(config?.description).toContain("10 calls per 60 seconds");
+    const inputSchema = config?.inputSchema as z.ZodObject<z.ZodRawShape> | undefined;
+    expect(Object.keys(inputSchema?.shape ?? {}).sort()).toEqual(["name", "text", "workspaceId"]);
+    expect(
+      inputSchema?.safeParse({ workspaceId: "clxx1234567890123456789012", text: "x".repeat(240_001) }).success
+    ).toBe(false);
+  });
+
+  test.each([
+    { field: "name", value: "n".repeat(200), accepted: true },
+    { field: "name", value: "n".repeat(201), accepted: false },
+    { field: "text", value: "x".repeat(240_000), accepted: true },
+    { field: "text", value: "x".repeat(240_001), accepted: false },
+  ])("import_survey_text's $field at its boundary is $accepted", ({ field, value, accepted }) => {
+    const { tools } = createToolServer();
+    const inputSchema = tools.get("import_survey_text")?.config.inputSchema as
+      | z.ZodObject<z.ZodRawShape>
+      | undefined;
+    const input = { workspaceId: "clxx1234567890123456789012", text: "1. Hi", [field]: value };
+
+    expect(inputSchema?.safeParse(input).success).toBe(accepted);
+  });
+
+  test("import_survey_text calls the shared operation with the request's signal and returns the draft", async () => {
+    const { tools } = createToolServer();
+    const draft = {
+      payload: { workspaceId: "clxx1234567890123456789012", name: "Onboarding" },
+      report: { summary: { questions: 1 } },
+      validation: { valid: true, invalid_params: [], languages: [] },
+    };
+    vi.mocked(importV3SurveyText).mockResolvedValue(successResponse(draft, { requestId: "req_tool" }));
+    const input = {
+      workspaceId: "clxx1234567890123456789012",
+      text: "1. How was onboarding?\n- Good\n- Bad",
+    };
+    const signal = new AbortController().signal;
+
+    const result = await tools.get("import_survey_text")!.handler(input, {
+      http: { authInfo: writeOnlyOAuthAuthInfo },
+      mcpReq: { signal },
+    });
+
+    expect(importV3SurveyText).toHaveBeenCalledWith({
+      body: input,
+      authentication: writeOnlyOAuthAuthInfo.extra.formbricksAuthentication,
+      requestId: "req_tool",
+      instance: "/api/mcp",
+      signal,
+    });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toEqual({ data: draft, requestId: "req_tool" });
+  });
+
   test("list_surveys calls the shared v3 list operation and returns structured content", async () => {
     const { tools } = createToolServer();
     vi.mocked(listV3Surveys).mockResolvedValue(
@@ -608,6 +681,51 @@ describe("registerSurveyTools", () => {
       data: { id: "clxx1234567890123456789012" },
       requestId: "req_tool",
     });
+  });
+
+  test("get_survey returns an outline and only the requested blocks (ENG-7264)", async () => {
+    const { tools } = createToolServer();
+    const fullSurvey = {
+      id: "clxx1234567890123456789012",
+      name: "Brands",
+      defaultLanguage: "en-US",
+      blocks: [
+        { id: "b1", name: "One", elements: [{ id: "q1", type: "openText", headline: { "en-US": "Hi" } }] },
+        { id: "b2", name: "Two", elements: [] },
+      ],
+    };
+    vi.mocked(getV3Survey).mockImplementation(async () =>
+      successResponse(fullSurvey, { requestId: "req_tool" })
+    );
+    const handler = tools.get("get_survey")!.handler;
+    const surveyId = "clxx1234567890123456789012";
+
+    const outline = await handler({ surveyId, response_format: "outline" }, { http: { authInfo } });
+    expect(outline.structuredContent.data).toMatchObject({
+      blocks: [
+        { id: "b1", elements: [{ id: "q1", type: "openText", headline: "Hi" }] },
+        { id: "b2", elements: [] },
+      ],
+    });
+
+    const filtered = await handler({ surveyId, blockIds: ["b2", "nope"] }, { http: { authInfo } });
+    expect(filtered.structuredContent).toEqual({
+      data: { ...fullSurvey, blocks: [fullSurvey.blocks[1]] },
+      blockFilter: { requested: ["b2", "nope"], blockCount: 2, missing: ["nope"] },
+      requestId: "req_tool",
+    });
+    // A filtered survey is still redacted for a caller without Segments and Contact attributes: Read.
+    vi.mocked(getV3Survey).mockImplementation(async () =>
+      successResponse({ ...fullSurvey, targeting: { filters: [] } }, { requestId: "req_tool" })
+    );
+    const redacted = await handler({ surveyId, blockIds: ["b1"] }, { http: { authInfo } });
+    expect(redacted.structuredContent.data).not.toHaveProperty("targeting");
+    expect(JSON.stringify(redacted.content)).not.toContain("targeting");
+
+    expect(ZMcpGetSurveyInput.safeParse({ surveyId, blockIds: ["x".repeat(256)] }).success).toBe(false);
+
+    // The v3 operation never sees the MCP-only arguments.
+    expect(vi.mocked(getV3Survey).mock.calls.at(-1)?.[0]).not.toHaveProperty("blockIds");
   });
 
   test("create_survey queues a successful audit log", async () => {
@@ -1740,6 +1858,7 @@ describe("registerSurveyTools", () => {
       ["set_survey_visibility", { surveyId, visibility: "workspace" }, changeV3SurveyVisibility],
       // Writes nothing, but spends AI budget on the caller's behalf: Surveys: Write, like the REST route.
       ["generate_survey", { workspaceId: surveyId, prompt: "A survey about onboarding" }, generateV3Survey],
+      ["import_survey_text", { workspaceId: surveyId, text: "1. How was it?" }, importV3SurveyText],
     ];
 
     for (const [name, input, operation] of cases) {
