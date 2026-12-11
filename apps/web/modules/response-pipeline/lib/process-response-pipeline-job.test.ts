@@ -1325,6 +1325,16 @@ describe("processResponsePipelineJob", () => {
       );
     });
 
+    test("still fail fast on a missing organization when a webhook listens", async () => {
+      mockPrismaWebhookFindMany.mockResolvedValue([webhookRow]);
+      mockPrismaOrganizationFindFirst.mockResolvedValue(null);
+
+      await expect(processResponsePipelineJob(updated, baseContext)).rejects.toThrow(
+        "Organization not found for workspace workspace_123"
+      );
+      expect(mockEnqueueWebhookDeliveryJob).not.toHaveBeenCalled();
+    });
+
     test("still fail fast on a survey from another workspace when a webhook listens", async () => {
       mockPrismaWebhookFindMany.mockResolvedValue([webhookRow]);
       mockPrismaSurveyFindUnique.mockResolvedValue({ ...survey, workspaceId: "workspace_other" });

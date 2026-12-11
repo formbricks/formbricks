@@ -898,28 +898,21 @@ const runResponseCreatedSideEffects = async ({
  * fires on almost every partial save, so that event reads the webhooks first and returns `null` when
  * none listens, before the survey and organization reads (ENG-7958).
  */
-const loadPipelineJobInputs = async (
-  data: TResponsePipelineJobData
-): Promise<{
+type TPipelineJobInputs = {
   organization: TPipelineOrganization | null;
   survey: TPipelineSurvey | null;
   webhooks: TPipelineWebhook[];
-} | null> => {
-  if (data.event === "responseUpdated") {
-    const webhooks = await getWebhooksForPipeline(data.workspaceId, data.event, data.surveyId);
-    if (webhooks.length === 0) return null;
+};
 
-    const [organization, survey] = await Promise.all([
-      getOrganizationForPipeline(data.workspaceId),
-      getSurveyForPipeline(data.surveyId),
-    ]);
-    return { organization, survey, webhooks };
-  }
+const loadPipelineJobInputs = async (data: TResponsePipelineJobData): Promise<TPipelineJobInputs | null> => {
+  const loadWebhooks = () => getWebhooksForPipeline(data.workspaceId, data.event, data.surveyId);
+  const webhooksFirst = data.event === "responseUpdated" ? await loadWebhooks() : undefined;
+  if (webhooksFirst?.length === 0) return null;
 
   const [organization, survey, webhooks] = await Promise.all([
     getOrganizationForPipeline(data.workspaceId),
     getSurveyForPipeline(data.surveyId),
-    getWebhooksForPipeline(data.workspaceId, data.event, data.surveyId),
+    webhooksFirst ?? loadWebhooks(),
   ]);
   return { organization, survey, webhooks };
 };
