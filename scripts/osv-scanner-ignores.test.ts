@@ -86,10 +86,28 @@ describe("the elliptic ignore", () => {
   });
 
   test("rests on jwk-to-pem being the only package that pulls elliptic in", () => {
-    const dependents = Object.entries<{ dependencies?: Record<string, string> }>(packages)
-      .filter(([, entry]) => entry.dependencies?.elliptic)
+    type TEntry = Record<
+      "dependencies" | "optionalDependencies" | "peerDependencies",
+      Record<string, string>
+    >;
+    const dependents = Object.entries<Partial<TEntry>>(packages)
+      .filter(
+        ([, entry]) =>
+          entry.dependencies?.elliptic ??
+          entry.optionalDependencies?.elliptic ??
+          entry.peerDependencies?.elliptic
+      )
       .map(([name]) => name);
 
     expect(dependents).toEqual(["node_modules/jwk-to-pem"]);
+  });
+
+  test("rests on one copy of elliptic, installed under its own name", () => {
+    // A nested copy can be another version, and an alias installs elliptic under a different path.
+    const copies = Object.entries<{ name?: string }>(packages)
+      .filter(([path, entry]) => path.endsWith("node_modules/elliptic") || entry.name === "elliptic")
+      .map(([path]) => path);
+
+    expect(copies).toEqual(["node_modules/elliptic"]);
   });
 });
