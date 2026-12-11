@@ -519,6 +519,7 @@ const handleFollowUpsSafely = async ({
 const sendNotificationEmailsSafely = async ({
   data,
   logContext,
+  organizationId,
   responseCount,
   survey,
   usersWithNotifications,
@@ -526,6 +527,7 @@ const sendNotificationEmailsSafely = async ({
 }: {
   data: TResponsePipelineJobData;
   logContext: ReturnType<typeof getPipelineLogContext>;
+  organizationId: string;
   responseCount: number | null;
   survey: TPipelineSurvey;
   usersWithNotifications: Array<{ email: string; locale: TUserLocale }>;
@@ -552,6 +554,7 @@ const sendNotificationEmailsSafely = async ({
           user.email,
           user.locale,
           workspaceId,
+          organizationId,
           survey,
           data.response,
           responseCount
@@ -790,6 +793,7 @@ const runResponseFinishedSideEffects = async ({
   await sendNotificationEmailsSafely({
     data,
     logContext,
+    organizationId,
     responseCount: await responseCountPromise,
     survey,
     usersWithNotifications,

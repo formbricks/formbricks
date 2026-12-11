@@ -23,9 +23,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/modules/email/lib/send-email", () => ({ sendEmail: mocks.sendEmail }));
 vi.mock("@/lingodotdev/server", () => ({ getTranslate: async () => (key: string) => key }));
 vi.mock("@/lib/jwt", () => ({ createInviteToken: () => "token" }));
-vi.mock("@/lib/organization/service", () => ({
-  getOrganizationByWorkspaceId: async () => ({ id: "org-of-workspace", name: "Acme" }),
-}));
 vi.mock("@/lib/responses", () => ({ getElementResponseMapping: () => [] }));
 vi.mock("@/modules/brand-kits/lib/team-email-logo", () => ({ getTeamEmailLogo: mocks.getTeamEmailLogo }));
 
@@ -61,8 +58,8 @@ const teamSenders: [string, string, () => Promise<unknown>][] = [
   ],
   [
     "sendResponseFinishedEmail",
-    "org-of-workspace",
-    () => sendResponseFinishedEmail("ada@example.com", "en-US", "workspace", survey, response, 1),
+    "org",
+    () => sendResponseFinishedEmail("ada@example.com", "en-US", "workspace", "org", survey, response, 1),
   ],
   [
     "sendAttachmentExportReadyEmail",

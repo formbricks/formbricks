@@ -707,6 +707,7 @@ describe("processResponsePipelineJob", () => {
       "owner@example.com",
       "en-US",
       "workspace_123",
+      "org_123",
       expect.objectContaining({ id: "survey_123" }),
       baseData.response,
       // The notification email deliberately reports the *total* response count, not the
@@ -932,6 +933,23 @@ describe("processResponsePipelineJob", () => {
       expect.objectContaining({ webhookId: webhookRow.id }),
       expect.objectContaining({ attempt: baseContext.attempt })
     );
+  });
+
+  // ENG-7964: N alert recipients share the organization the job loaded once — no per-recipient read.
+  test("loads the organization once and hands it to every alert email", async () => {
+    mockPrismaUserFindMany.mockResolvedValue([
+      { id: "a", email: "a@example.com", locale: "en-US" },
+      { id: "b", email: "b@example.com", locale: "en-US" },
+      { id: "c", email: "c@example.com", locale: "en-US" },
+    ]);
+
+    await processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext);
+
+    expect(mockPrismaOrganizationFindFirst).toHaveBeenCalledOnce();
+    expect(mockSendResponseFinishedEmail).toHaveBeenCalledTimes(3);
+    for (const call of mockSendResponseFinishedEmail.mock.calls) {
+      expect(call.slice(2, 4)).toEqual(["workspace_123", "org_123"]);
+    }
   });
 
   test("excludes unauthorized billing subscribers even from workspace-visible response alerts", async () => {
