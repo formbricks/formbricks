@@ -6817,7 +6817,7 @@
       "create_invite_output_contact_found": "是否找到联系人",
       "create_invite_output_contact_found_help": "找到联系人时为 True，表示邀请已关联该联系人。未找到联系人时为 False，表示由于启用了“即使未找到联系人也创建邀请”，此步骤创建了未关联联系人的邀请。可在“如果/否则”或“筛选”步骤中使用此值，处理未找到联系人的情况。",
       "create_invite_output_contact_id": "Formbricks 联系人 ID",
-      "create_invite_output_contact_id_help": "Formbricks 联系人目录中联系人的内部 ID",
+      "create_invite_output_contact_id_help": "联系人在 Formbricks 联系人目录中的内部 ID",
       "create_invite_output_created": "是否为新邀请",
       "create_invite_output_created_help": "如果本次运行创建了邀请，则为 true。如果已存在具有相同外部引用的邀请，并且原样返回该邀请，则为 false。未提供外部引用时，始终为 true。",
       "create_invite_output_invite_id": "问卷邀请 ID",

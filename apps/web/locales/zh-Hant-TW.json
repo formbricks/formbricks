@@ -6817,7 +6817,7 @@
       "create_invite_output_contact_found": "是否找到聯絡人",
       "create_invite_output_contact_found_help": "找到聯絡人時為 True，表示邀請已包含該聯絡人。找不到聯絡人，且因為已開啟「即使找不到聯絡人也建立邀請」，此步驟仍建立了不含聯絡人的邀請時，則為 False。可在「如果／否則」或「篩選」中使用此值，處理找不到聯絡人的情況。",
       "create_invite_output_contact_id": "Formbricks 聯絡人 ID",
-      "create_invite_output_contact_id_help": "聯絡人在 Formbricks 聯絡人目錄中的內部 ID",
+      "create_invite_output_contact_id_help": "Formbricks 聯絡人目錄中聯絡人的內部 ID",
       "create_invite_output_created": "是否為新邀請",
       "create_invite_output_created_help": "若邀請是由本次執行建立，則為真。若已存在具有相同外部參照的邀請，且直接傳回該邀請而未做變更，則為假。若未提供外部參照，則一律為真。",
       "create_invite_output_invite_id": "問卷邀請 ID",

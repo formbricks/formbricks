@@ -6817,7 +6817,7 @@
       "create_invite_output_contact_found": "Contact gevonden",
       "create_invite_output_contact_found_help": "Waar als het contact is gevonden en aan de uitnodiging is gekoppeld. Onwaar als het contact niet is gevonden en de stap de uitnodiging zonder contact heeft aangemaakt, omdat 'Uitnodiging aanmaken, ook als het contact niet is gevonden' is ingeschakeld. Gebruik deze waarde in een Als/anders-stap of een filter om af te handelen wat er gebeurt als een contact niet is gevonden.",
       "create_invite_output_contact_id": "Formbricks-contact-ID",
-      "create_invite_output_contact_id_help": "De interne ID van een contact in het contactenbestand van Formbricks",
+      "create_invite_output_contact_id_help": "De interne ID van een contactpersoon in de contactenlijst van Formbricks",
       "create_invite_output_created": "Nieuwe uitnodiging",
       "create_invite_output_created_help": "Waar als de uitnodiging tijdens deze uitvoering is aangemaakt. Onwaar als er al een uitnodiging met dezelfde externe referentie bestond en deze ongewijzigd is teruggegeven. Zonder externe referentie is de waarde altijd waar.",
       "create_invite_output_invite_id": "ID van enquête-uitnodiging",

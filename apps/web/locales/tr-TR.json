@@ -6817,7 +6817,7 @@
       "create_invite_output_contact_found": "Kişi bulundu mu",
       "create_invite_output_contact_found_help": "Kişi bulunduğunda ve dolayısıyla davet bu kişiyle ilişkilendirildiğinde True olur. Kişi bulunamadığında ve \"Kişi bulunamasa bile davet oluştur\" seçeneği açık olduğu için adım kişiye bağlı olmayan bir davet oluşturduğunda False olur. Kişinin bulunamadığı durumu ele almak için bu değeri bir Eğer/Değilse veya Filtre adımında kullan.",
       "create_invite_output_contact_id": "Formbricks kişi kimliği",
-      "create_invite_output_contact_id_help": "Formbricks kişi dizinindeki bir kişinin dahili kimliği",
+      "create_invite_output_contact_id_help": "Formbricks kişi dizininde yer alan bir kişinin dahili kimliği",
       "create_invite_output_created": "Yeni davet mi",
       "create_invite_output_created_help": "Bu yürütme sırasında davet oluşturulduysa doğru olur. Aynı harici referansa sahip bir davet zaten varsa ve değiştirilmeden döndürüldüyse yanlış olur. Harici referans yoksa her zaman doğru olur.",
       "create_invite_output_invite_id": "Anket daveti kimliği",

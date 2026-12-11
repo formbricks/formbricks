@@ -875,7 +875,7 @@ describe("a Create invite step's link in an email", () => {
     expect(getWorkflowInviteLinkTargets(groups, t, { withResponseLink: true })).toHaveLength(2);
   });
 
-  test("Formbricks Contact ID, Contact email and Is contact found are listed only when the step names a contact", () => {
+  test("Formbricks contact ID, Contact email and Is contact found are listed only when the step names a contact", () => {
     const stepPaths = groups.flatMap((group) =>
       group.kind === "step" && group.stepId === "invite" ? group.options.map((option) => option.path) : []
     );

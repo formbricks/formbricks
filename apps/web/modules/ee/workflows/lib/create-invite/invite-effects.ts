@@ -68,7 +68,7 @@ const loadSurvey = async (request: TWorkflowInviteRequest) => {
 };
 
 /**
- * The contact's `email` attribute, for the step's Formbricks Contact email Variable (so a Schedule run can
+ * The contact's `email` attribute, for the step's Contact email Variable (so a Schedule run can
  * email the contact it invites). The contact came from the invites operation's lookup in the workspace's
  * own directory, so its id needs no further scoping.
  */

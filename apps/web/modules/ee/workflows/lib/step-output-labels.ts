@@ -7,7 +7,7 @@ import {
 
 /**
  * A Create invite output's name as every surface shows it: the @ picker, a Variable's chip in a field
- * and on the canvas, and the step panel's Variables card (Survey invite link, Survey invite ID, Formbricks Contact ID, Contact email, Is contact found,
+ * and on the canvas, and the step panel's Variables card (Survey invite link, Survey invite ID, Formbricks contact ID, Contact email, Is contact found,
  * Is new invite).
  * A switch of literal keys, so the translation scan sees each one.
  */
