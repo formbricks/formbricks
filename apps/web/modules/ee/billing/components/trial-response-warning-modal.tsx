@@ -1,12 +1,13 @@
 "use client";
 
-import { InfoIcon } from "lucide-react";
 import Link from "next/link";
 import posthog from "posthog-js";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/modules/ui/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/modules/ui/components/dialog";
+import { Dialog, DialogContent } from "@/modules/ui/components/dialog";
+import { UpsellDialogLayout } from "@/modules/upsell/components/upsell-dialog";
+import { ProBadge } from "@/modules/upsell/components/upsell-parts";
 import { type TResponseWarning, getResponseWarningCookieName } from "../lib/cloud-plan";
 
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
@@ -54,28 +55,27 @@ export const TrialResponseWarningModal = ({
         if (!v) handleDismiss();
       }}>
       <DialogContent width="narrow">
-        <div className="flex flex-col items-center gap-6 px-2 py-4 text-center">
-          <div className="flex flex-col items-center gap-3">
-            <div className="rounded-full bg-info-background p-3">
-              <InfoIcon className="size-7 text-info" strokeWidth={1.5} />
-            </div>
-
-            <div className="space-y-1.5">
-              <DialogTitle className="text-lg leading-7 font-semibold text-slate-900">
-                {isLimitReached
-                  ? t("workspace.settings.billing.response_warning_limit_reached_title")
-                  : t("workspace.settings.billing.response_warning_80_percent_title")}
-              </DialogTitle>
-              <DialogDescription>
-                {isLimitReached
-                  ? t("workspace.settings.billing.response_warning_limit_reached_description", counts)
-                  : t("workspace.settings.billing.response_warning_80_percent_description", counts)}
-              </DialogDescription>
-            </div>
-          </div>
-
-          <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-center">
+        <UpsellDialogLayout
+          badge={<ProBadge />}
+          title={
+            isLimitReached
+              ? t("workspace.settings.billing.response_warning_limit_reached_title")
+              : t("workspace.settings.billing.response_warning_80_percent_title")
+          }
+          description={
+            isLimitReached
+              ? t("workspace.settings.billing.response_warning_limit_reached_description", counts)
+              : t("workspace.settings.billing.response_warning_80_percent_description", counts)
+          }
+          meter={{
+            label: t("workspace.settings.billing.responses_this_month"),
+            value: t("common.count_of_limit", counts),
+            progress: limit > 0 ? responseCount / limit : 1,
+            tone: "warning",
+          }}
+          secondaryAction={
             <Button
+              type="button"
               variant="secondary"
               onClick={() => {
                 posthog.capture("trial_response_warning_cta_clicked", {
@@ -86,6 +86,8 @@ export const TrialResponseWarningModal = ({
               }}>
               {t("workspace.settings.billing.trial_warning_remind_me_later")}
             </Button>
+          }
+          primaryAction={
             <Button
               asChild
               onClick={() => {
@@ -95,12 +97,10 @@ export const TrialResponseWarningModal = ({
                 });
                 handleDismiss();
               }}>
-              <Link href={billingHref}>
-                {t("workspace.settings.billing.trial_warning_add_payment_method")}
-              </Link>
+              <Link href={billingHref}>{t("common.upgrade_to_pro")}</Link>
             </Button>
-          </div>
-        </div>
+          }
+        />
       </DialogContent>
     </Dialog>
   );

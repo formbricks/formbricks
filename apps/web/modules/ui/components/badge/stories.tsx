@@ -19,7 +19,7 @@ const meta: Meta<typeof Badge> = {
   argTypes: {
     type: {
       control: "select",
-      options: ["warning", "success", "error", "gray", "info"],
+      options: ["warning", "success", "error", "gray", "info", "outline", "pro"],
       description: "Color variant of the badge",
       table: {
         category: "Appearance",
@@ -135,6 +135,22 @@ export const Gray: Story = {
     docs: {
       description: {
         story: "Use for neutral information or inactive states.",
+      },
+    },
+  },
+};
+
+export const Pro: Story = {
+  args: {
+    text: "Pro",
+    type: "pro",
+    size: "normal",
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          "Marks a feature of the Pro plan or license wherever it shows: beside a setting's name, on a gated page, in a limit dialog. Use the upsell module's ProBadge rather than this directly.",
       },
     },
   },

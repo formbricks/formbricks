@@ -3,7 +3,8 @@ import { cn } from "@/lib/cn";
 
 interface BadgeProps {
   text: string;
-  type: "warning" | "success" | "error" | "gray" | "info" | "outline";
+  /** `pro` marks a feature of the Pro plan or license (the upsell badge); `outline` a free Lite feature. */
+  type: "warning" | "success" | "error" | "gray" | "info" | "outline" | "pro";
   size: "tiny" | "normal" | "large";
   className?: string;
   role?: string;
@@ -37,6 +38,7 @@ export const Badge: React.FC<BadgeProps> = ({
     gray: "bg-slate-100",
     info: "bg-slate-100",
     outline: "bg-transparent",
+    pro: "bg-teal-50",
   };
 
   const borderColor = {
@@ -46,6 +48,7 @@ export const Badge: React.FC<BadgeProps> = ({
     gray: "border-slate-200",
     info: "border-slate-200",
     outline: "border-slate-300",
+    pro: "border-teal-200",
   };
 
   const textColor = {
@@ -55,6 +58,7 @@ export const Badge: React.FC<BadgeProps> = ({
     gray: "text-slate-600",
     info: "text-slate-600",
     outline: "text-slate-700",
+    pro: "text-teal-700",
   };
 
   const padding = {

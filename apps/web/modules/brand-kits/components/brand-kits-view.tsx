@@ -11,9 +11,8 @@ import type { TFeatureAccess } from "@/modules/entitlements/lib/feature-access-t
 import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { AlertDialog } from "@/modules/ui/components/alert-dialog";
 import { Button } from "@/modules/ui/components/button";
-import { Dialog, DialogContent, DialogTitle } from "@/modules/ui/components/dialog";
 import { Skeleton } from "@/modules/ui/components/skeleton";
-import { UpsellInline } from "@/modules/upsell/components/upsell-inline";
+import { UpsellDialog } from "@/modules/upsell/components/upsell-dialog";
 import {
   useBrandKits,
   useCreateBrandKit,
@@ -217,21 +216,22 @@ export const BrandKitsView = ({
         />
       )}
       {openDialog?.kind === "upgrade" && (
-        <Dialog open onOpenChange={(open) => !open && setOpenDialog(null)}>
-          <DialogContent>
-            <div className="flex flex-col gap-4">
-              <DialogTitle>{t("workspace.settings.brand_kits.upgrade_title")}</DialogTitle>
-              {/* Only owners and managers reach this page, so the upsell always carries its button. */}
-              <UpsellInline
-                feature="brand-kits"
-                organizationId={organizationId}
-                isFormbricksCloud={isFormbricksCloud}
-                isOwnerOrManager
-                description={t("workspace.settings.brand_kits.upsell_description")}
-              />
-            </div>
-          </DialogContent>
-        </Dialog>
+        // Only owners and managers reach this page, so the upsell always carries its button.
+        <UpsellDialog
+          open
+          onOpenChange={(open) => !open && setOpenDialog(null)}
+          feature="brand-kits"
+          organizationId={organizationId}
+          isFormbricksCloud={isFormbricksCloud}
+          isOwnerOrManager
+          title={t("workspace.settings.brand_kits.upgrade_title")}
+          description={t("workspace.settings.brand_kits.upsell_description")}
+          meter={{
+            label: t("workspace.settings.brand_kits.title"),
+            value: t("common.workspaces_used_of_limit", { used: kits?.length ?? 1, limit: 1 }),
+            progress: 1,
+          }}
+        />
       )}
     </SettingsCard>
   );

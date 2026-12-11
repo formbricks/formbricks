@@ -7,8 +7,7 @@ import { test } from "./lib/fixtures";
 // go-links.test.ts). The journey kept here is the one a unit test can't reach: a billing member gets the
 // page itself, read-only, rather than a denial.
 
-const ACTION_NAMES =
-  /^(Request free Lite license|Buy Pro license|Add a workspace|Talk to us|Request feature)/;
+const ACTION_NAMES = /^(Get free Lite license|Get a Pro license|Add a workspace|Talk to us|Request feature)/;
 
 const openLicensePage = async (page: Page, organizationId: string) => {
   await page.goto(`/organizations/${organizationId}/settings/enterprise`, { waitUntil: "domcontentloaded" });

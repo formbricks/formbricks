@@ -156,6 +156,33 @@ export const CreateWithAIForm = ({
       <AIUnavailableAlert
         title={t("workspace.surveys.ai_create.ai_survey_creation")}
         reason={aiUnavailableReason}
+        preview={
+          // The form as it would be, filled with the first example prompt.
+          <div className="flex flex-col gap-3">
+            <div className="min-h-24 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800">
+              {helperPrompts[0]?.prompt}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-0.5 text-xs text-slate-500">
+                {t("workspace.surveys.ai_create.try_prompt")}
+              </span>
+              {helperPrompts.map((helperPrompt) => (
+                <span
+                  key={helperPrompt.label}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700">
+                  <helperPrompt.Icon className="size-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+                  {helperPrompt.label}
+                </span>
+              ))}
+            </div>
+            <div className="flex justify-end">
+              <Button type="button" variant="ai-primary" tabIndex={-1}>
+                <AiIcon tone="ai-light" />
+                {t("workspace.surveys.ai_create.create")}
+              </Button>
+            </div>
+          </div>
+        }
       />
     );
   }

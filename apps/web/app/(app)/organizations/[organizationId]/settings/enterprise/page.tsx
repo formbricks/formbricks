@@ -92,33 +92,13 @@ const Page = async (props: Readonly<{ params: Promise<{ organizationId: string }
           />
         )}
         {view.liteCard === "request" && (
-          <div className="relative isolate overflow-hidden rounded-lg bg-slate-900 px-3 py-8 shadow-2xl sm:px-8 md:py-12 lg:px-12 lg:py-16">
-            <svg
-              viewBox="0 0 1024 1024"
-              className="absolute top-1/2 left-1/2 -z-10 size-256 -translate-y-1/2 mask-[radial-gradient(closest-side,white,transparent)] sm:left-full sm:-ml-80 lg:left-1/2 lg:ml-0 lg:-translate-x-1/2 lg:translate-y-0"
-              aria-hidden="true">
-              <circle
-                cx={512}
-                cy={512}
-                r={512}
-                fill="url(#759c1415-0410-454c-8f7c-9a820de03641)"
-                fillOpacity="0.7"
-              />
-              <defs>
-                <radialGradient id="759c1415-0410-454c-8f7c-9a820de03641">
-                  <stop stopColor="#00E6CA" />
-                  <stop offset={0} stopColor="#00C4B8" />
-                </radialGradient>
-              </defs>
-            </svg>
-            <div className="mx-auto text-center lg:mx-0 lg:text-left">
-              <h2 className="text-2xl font-bold text-white sm:text-3xl">
-                {t("workspace.settings.enterprise.surveys_hero_title")}
-              </h2>
-              <p className="text-md mt-6 leading-8 text-slate-300">
-                {t("workspace.settings.enterprise.surveys_hero_description")}
-              </p>
-            </div>
+          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 className="text-lg font-semibold text-slate-900">
+              {t("workspace.settings.enterprise.surveys_hero_title")}
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              {t("workspace.settings.enterprise.surveys_hero_description")}
+            </p>
           </div>
         )}
         <LicensePlanCards

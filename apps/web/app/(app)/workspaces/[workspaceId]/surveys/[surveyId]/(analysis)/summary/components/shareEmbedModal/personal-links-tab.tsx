@@ -1,6 +1,6 @@
 "use client";
 
-import { DownloadIcon } from "lucide-react";
+import { CalendarIcon, ChevronDownIcon, DownloadIcon } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
@@ -28,7 +28,11 @@ import {
   SelectValue,
 } from "@/modules/ui/components/select";
 import { UpsellInline } from "@/modules/upsell/components/upsell-inline";
+import { PreviewField, PreviewPicture } from "@/modules/upsell/components/upsell-parts";
 import { generatePersonalLinks } from "../../lib/api-client";
+
+// The segment in the Personal links upsell's picture of the tab. Data, not copy.
+const SAMPLE_SEGMENT = "Power users";
 
 interface PersonalLinksTabProps {
   readonly surveyId: string;
@@ -150,14 +154,39 @@ export const PersonalLinksTab = ({
     : t("workspace.surveys.share.personal_links.generate_and_download_links");
 
   if (contactsAccess === "upsell") {
+    // The tab as it would be, with a sample segment and switched off, then the upsell under it.
     return (
-      <UpsellInline
-        feature="contacts"
-        organizationId={workspace?.organizationId ?? ""}
-        isFormbricksCloud={isFormbricksCloud}
-        isOwnerOrManager={isOwnerOrManager}
-        description={t("workspace.surveys.share.personal_links.upsell_description")}
-      />
+      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <PreviewPicture className="flex flex-col gap-5 p-4">
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium text-slate-800">{t("common.recipients")}</span>
+            <PreviewField className="justify-between">
+              {SAMPLE_SEGMENT}
+              <ChevronDownIcon className="size-4 text-slate-400" aria-hidden="true" />
+            </PreviewField>
+          </div>
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium text-slate-800">
+              {t("workspace.surveys.share.personal_links.expiry_date_optional")}
+            </span>
+            <PreviewField className="w-64 text-slate-400">
+              <CalendarIcon className="size-4" aria-hidden="true" />
+            </PreviewField>
+          </div>
+          <div className="flex h-9 w-fit items-center gap-2 rounded-md bg-slate-900 px-4 text-sm font-medium text-white">
+            <DownloadIcon className="size-4" aria-hidden="true" />
+            {t("workspace.surveys.share.personal_links.generate_and_download_links")}
+          </div>
+        </PreviewPicture>
+        <UpsellInline
+          feature="contacts"
+          organizationId={workspace?.organizationId ?? ""}
+          isFormbricksCloud={isFormbricksCloud}
+          isOwnerOrManager={isOwnerOrManager}
+          variant="footer"
+          description={t("workspace.surveys.share.personal_links.upsell_description")}
+        />
+      </div>
     );
   }
 
