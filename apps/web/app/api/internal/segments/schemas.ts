@@ -86,7 +86,7 @@ const checkFilterRoot = (filter: TSegmentFilter, path: TPath, ctx: z.RefinementC
  * the route walks what it parsed instead. The shared schema has already held the tree to
  * `MAX_SEGMENT_FILTERS_PER_TREE` nodes and `MAX_SEGMENT_FILTER_DEPTH` levels, which bounds this walk.
  */
-const checkSegmentFilters = (filters: TBaseFilters, ctx: z.RefinementCtx): void => {
+export const checkSegmentFilters = (filters: TBaseFilters, ctx: z.RefinementCtx): void => {
   const pending: { group: TBaseFilters; path: TPath }[] = [{ group: filters, path: ["filters"] }];
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
     const { group, path: groupPath } = next;

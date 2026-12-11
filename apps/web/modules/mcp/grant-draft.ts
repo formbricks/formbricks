@@ -1,4 +1,9 @@
-import { type TMcpGrantAccessSelection, type TMcpGrantPermissions, isMcpGrantEmpty } from "./grant";
+import {
+  type TMcpGrantAccessSelection,
+  type TMcpGrantPermissions,
+  isMcpGrantEmpty,
+  restrictMcpGrantPermissionsToAccess,
+} from "./grant";
 import {
   type TMcpGrantAccessDraft,
   isOverMcpGrantSelectionLimit,
@@ -19,6 +24,12 @@ export type TMcpGrantDraft = { permissions: TMcpGrantPermissions; access: TMcpGr
 export type TMcpSavedGrant = { permissions: TMcpGrantPermissions; access: TMcpGrantAccessSelection };
 
 export type TMcpGrantDraftState = {
+  /**
+   * The permissions the draft saves: what was chosen, without what its access can't hold (a grant that
+   * selects workspaces never holds Contact directories, ADR 0042). The choice itself is kept, so switching
+   * back to All access restores it.
+   */
+  grantPermissions: TMcpGrantPermissions;
   /** The draft gives no permission: shown as a hint, and it can't be submitted. */
   isEmpty: boolean;
   /** The access the draft saves, or `null` for a selection with nothing picked. */
@@ -35,13 +46,15 @@ export const getMcpGrantDraftState = (
   draft: TMcpGrantDraft,
   saved: TMcpSavedGrant | null
 ): TMcpGrantDraftState => {
-  const isEmpty = isMcpGrantEmpty(draft.permissions);
+  const grantPermissions = restrictMcpGrantPermissionsToAccess(draft.permissions, draft.access.access);
+  const isEmpty = isMcpGrantEmpty(grantPermissions);
   const accessSelection = toMcpGrantAccessSelection(draft.access);
   const changed =
     saved === null ||
-    !isSameMcpGrant(draft.permissions, saved.permissions) ||
+    !isSameMcpGrant(grantPermissions, saved.permissions) ||
     (accessSelection !== null && !isSameMcpGrantAccess(accessSelection, saved.access));
   return {
+    grantPermissions,
     isEmpty,
     accessSelection,
     canSubmit:

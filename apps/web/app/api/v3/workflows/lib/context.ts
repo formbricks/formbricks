@@ -20,8 +20,9 @@ import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { getWorkspaceMemberEmails } from "@/lib/workspace/service";
 import { getIsWorkflowsEnabled } from "@/modules/ee/license-check/lib/utils";
+import { workflowBrandKitStore } from "@/modules/ee/workflows/lib/brand-kit-store";
+import { loadWorkflowCreateInviteChecks } from "@/modules/ee/workflows/lib/create-invite/survey-facts";
 import { workflowSecretStore } from "@/modules/ee/workflows/lib/secret-headers/workflow-secret-store";
-import { getWorkflowSurveyLinkSurveys } from "@/modules/ee/workflows/lib/survey-link-surveys";
 import { webhookTokenIssuer } from "@/modules/ee/workflows/lib/webhook/token";
 import { buildRecordAnalytics } from "./analytics";
 import { buildRecordSecretHeaderChanges } from "./secret-audit";
@@ -35,7 +36,11 @@ import { toWorkflowsLogger } from "./workflows-logger";
  * authenticated request. The real Prisma client structurally satisfies the package's narrow
  * `WorkflowsDb` port, so no cast is needed; the package never imports `@formbricks/database`.
  */
-export const workflowsService = createWorkflowsService({ prisma, webhookTokens: webhookTokenIssuer });
+export const workflowsService = createWorkflowsService({
+  prisma,
+  webhookTokens: webhookTokenIssuer,
+  brandKits: workflowBrandKitStore,
+});
 
 /** Singleton handlers; they are stateless and only close over the injected service. */
 export const workflowsHandlers = createWorkflowsHandlers(workflowsService);
@@ -197,12 +202,12 @@ export const buildWorkflowApiContext = (
   },
   verifyTriggerSurvey,
   verifyRecipientsAllowed,
+  loadCreateInviteChecks: loadWorkflowCreateInviteChecks,
   listUnreadableSurveyIds: buildListUnreadableSurveyIds(authentication),
   // Secret header values are stored encrypted beside the workflow (ENG-7179, ADR 0043); writes record
   // "secret set / replaced" with the header name only.
   secrets: workflowSecretStore,
   recordSecretHeaderChanges: buildRecordSecretHeaderChanges(authentication, requestId, instance),
-  verifySurveyLinkSurveys: getWorkflowSurveyLinkSurveys,
   // Test runs (ENG-7181, ADR 0049): the real runner with fake effects, inside the request. Loaded on use,
   // so the runner and the email renderer stay out of every other workflow route.
   runTest: async (run) =>

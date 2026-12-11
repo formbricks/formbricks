@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { getSurvey } from "@/lib/survey/service";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { deleteResponseFileUrls } from "@/modules/storage/lib/delete-response-files";
 import {
   collectResponseFileUrls,
@@ -17,10 +18,9 @@ import {
 const RESPONSE_FILE_SCAN_PAGE_SIZE = 500;
 
 /**
- * Storage deletes are issued in bounded chunks. `deleteResponseFileUrls` fans out with `Promise.all`
- * over every URL it is handed, so passing a whole survey's worth at once would open one storage
- * request per uploaded file. Chunking caps the in-flight requests no matter how many files the scan
- * collected.
+ * Storage deletes are issued in chunks. `deleteResponseFileUrls` already caps its own in-flight requests
+ * (`RESPONSE_FILE_DELETE_CONCURRENCY`); the chunk keeps an unexpected throw to one chunk's files, so the
+ * rest of the survey's files are still deleted.
  */
 const STORAGE_DELETE_CHUNK_SIZE = 100;
 
@@ -153,7 +153,7 @@ export const deleteSurveyResponseFiles = async (
       await deleteResponseFileUrls(chunk, workspaceId);
     } catch (error) {
       logger.error(
-        { error, surveyId, workspaceId, fileCount: chunk.length },
+        { err: loggableError(error), surveyId, workspaceId, fileCount: chunk.length },
         "Failed to delete a survey's response files from storage"
       );
     }

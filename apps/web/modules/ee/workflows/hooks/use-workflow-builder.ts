@@ -1,21 +1,22 @@
 "use client";
 
+import type { TFunction } from "i18next";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import {
-  type TPatchWorkflowInput,
   type TWorkflowDefinition,
   type TWorkflowResource,
-  ZWorkflowDefinitionInput,
+  WORKFLOW_SCHEDULE_LIMITS,
 } from "@formbricks/workflows";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 import { trackWorkflowEvent } from "@/modules/ee/workflows/lib/analytics";
 import { WORKFLOW_CLIENT_EVENTS } from "@/modules/ee/workflows/lib/analytics-events";
 import {
   MUTATION_TIMEOUT_MS,
+  type TWorkflowSavePatch,
   archiveWorkflow,
   disableWorkflow,
   enableWorkflow,
@@ -26,10 +27,13 @@ import {
 import {
   classifyWorkflowSaveError,
   getWorkflowApiErrorMessage,
+  isScheduleLimitRefusal,
   isTriggerSurveyRestrictedRefusal,
+  isWorkflowChangedElsewhere,
 } from "@/modules/ee/workflows/lib/api-error";
 import { WORKFLOW_AUTOSAVE_DELAY_MS } from "@/modules/ee/workflows/lib/constants";
 import { workflowDefinitionToFlowNodes } from "@/modules/ee/workflows/lib/definition-to-flow";
+import { type TInvalidWorkflowDraft, checkWorkflowDraft } from "@/modules/ee/workflows/lib/workflow-draft";
 import {
   hydrateWorkflowEditorAtom,
   isWorkflowDirtyAtom,
@@ -65,35 +69,42 @@ interface UseWorkflowBuilderArgs {
   loadOnMount?: boolean;
 }
 
-/** Why a draft can't be sent at all. Distinct from a save the API refused — nothing was attempted. */
-type TInvalidWorkflowDraft = { code: "name_required" | "definition"; detail?: string };
-
 /**
  * Builds the PATCH body for the current draft, or reports why it can't be sent. Lifted out of save()
  * so the wire-format rules sit in one place and save() stays inside the cognitive-complexity budget.
  */
 const buildWorkflowPatch = (state: {
   workflow: TWorkflowResource;
+  /** The version the draft's definition was read at (`definitionBase`): the save's precondition. */
+  definitionUpdatedAt: string;
   workflowName: string;
   workflowDescription: string;
   definition: TWorkflowDefinition;
 }):
-  | { patch: TPatchWorkflowInput; trimmedName: string; trimmedDescription: string | null }
+  | { patch: TWorkflowSavePatch; trimmedName: string; trimmedDescription: string | null }
   | { invalid: TInvalidWorkflowDraft } => {
+  // Whether it can be sent at all is checkWorkflowDraft's, which the save pill reads too. It leaves the
+  // definition out while the workflow is enabled: the API would answer 422; disable first.
+  const checked = checkWorkflowDraft({
+    workflowName: state.workflowName,
+    definition: state.definition,
+    status: state.workflow.status,
+  });
+  if ("invalid" in checked) return checked;
   const trimmedName = state.workflowName.trim();
-  if (!trimmedName) return { invalid: { code: "name_required" } };
-
   const trimmedDescription = state.workflowDescription.trim() || null;
-  const patch: TPatchWorkflowInput = { name: trimmedName, description: trimmedDescription };
+  const patch: TWorkflowSavePatch = { name: trimmedName, description: trimmedDescription };
 
-  // Only include the definition in the PATCH when the API will accept it. Sending it while the
-  // workflow is enabled would return a 422; disable first.
-  if (state.workflow.status !== "enabled") {
-    const parsedDefinition = ZWorkflowDefinitionInput.safeParse(state.definition);
-    if (!parsedDefinition.success) {
-      return { invalid: { code: "definition", detail: parsedDefinition.error.issues[0]?.message } };
-    }
-    patch.definition = parsedDefinition.data;
+  if (checked.definition) {
+    patch.definition = checked.definition;
+    // A definition is only written over the one this editor last read (ENG-3080): one changed
+    // elsewhere since (another editor, a kit delete moving its Send email steps, ENG-7917) answers 409
+    // instead of being overwritten. Each save hands back the new `updatedAt`, and saves never overlap,
+    // so the editor's own saves never conflict. It is the definition's version, not the snapshot's: a
+    // refresh (a webhook regeneration) can bring a newer `updatedAt` along with a definition saved
+    // elsewhere. A name or description alone is sent without it, as writes that leave the definition
+    // alone (a secret header Replace) move `updatedAt` too.
+    patch.updatedAt = state.definitionUpdatedAt;
   }
 
   return { patch, trimmedName, trimmedDescription };
@@ -106,6 +117,22 @@ const describeInvalidDraft = (invalid: TInvalidWorkflowDraft, t: (key: string) =
 };
 
 /**
+ * Why a status change failed, as the toast says it. The generic "not executable" detail says nothing
+ * about why; a restricted trigger survey (ENG-3395) and the limit on enabled Schedule workflows
+ * (ADR 0083) get copy that names the fix.
+ */
+const describeTransitionFailure = (error: unknown, fallback: string, t: TFunction): string => {
+  if (isTriggerSurveyRestrictedRefusal(error))
+    return t("workspace.workflows.enable_failed_survey_restricted");
+  if (isScheduleLimitRefusal(error)) {
+    return t("workspace.workflows.enable_failed_schedule_limit", {
+      limit: WORKFLOW_SCHEDULE_LIMITS.maxEnabledPerWorkspace,
+    });
+  }
+  return getWorkflowApiErrorMessage(error, fallback);
+};
+
+/**
  * The user-facing reason a save was refused, for the header pill's tooltip. The API answers a bad
  * payload with field-level `invalid_params` (RFC 9457) but keeps its top-level `detail` generic
  * ("The request payload is invalid."). Prefer the field-level reason so the pill can name the field
@@ -113,6 +140,7 @@ const describeInvalidDraft = (invalid: TInvalidWorkflowDraft, t: (key: string) =
  * quoting — a 5xx / no-response is "unreachable" and gets the generic tooltip, so return null there.
  */
 const describeSaveErrorDetail = (error: unknown, t: (key: string) => string): string | null => {
+  if (isWorkflowChangedElsewhere(error)) return t("workspace.workflows.changed_elsewhere");
   if (!(error instanceof V3ApiError) || error.status >= 500) return null;
   const param = error.invalid_params?.[0];
   if (param?.name === "name") return t("workspace.workflows.name_invalid");
@@ -237,6 +265,7 @@ export const useWorkflowBuilder = ({
       // silently — and a title rename committed with Enter would look like it did nothing.
       const built = buildWorkflowPatch({
         workflow: currentWorkflow,
+        definitionUpdatedAt: state.definitionBase?.updatedAt ?? currentWorkflow.updatedAt,
         workflowName: state.workflowName,
         workflowDescription: state.workflowDescription,
         definition: currentDefinition,
@@ -261,7 +290,7 @@ export const useWorkflowBuilder = ({
       setIsSaving(true);
       try {
         const savedWorkflow = await updateWorkflow(currentWorkflow.id, patch);
-        setWorkflow(savedWorkflow);
+        setWorkflow(savedWorkflow, { definitionSaved: patch.definition !== undefined });
         // Snapshot the EDITOR STATE captured at send time (not re-read, so edits that landed
         // while the PATCH was in flight still count as dirty). Deliberately the raw
         // currentDefinition rather than the parsed payload: dirty tracking asks "did the user
@@ -295,7 +324,13 @@ export const useWorkflowBuilder = ({
           detail: describeSaveErrorDetail(error, t),
         });
         trackWorkflowEvent(WORKFLOW_CLIENT_EVENTS.autosaveFailed, { error_kind: errorKind, silent });
-        if (!silent) toast.error(getWorkflowApiErrorMessage(error, t("workspace.workflows.save_failed")));
+        if (!silent) {
+          toast.error(
+            isWorkflowChangedElsewhere(error)
+              ? t("workspace.workflows.changed_elsewhere")
+              : getWorkflowApiErrorMessage(error, t("workspace.workflows.save_failed"))
+          );
+        }
         return false;
       } finally {
         setIsSaving(false);
@@ -467,13 +502,7 @@ export const useWorkflowBuilder = ({
         setWorkflow(transitioned);
         toast.success(op.success());
       } catch (error) {
-        // The generic "not executable" detail says nothing about why; a restricted trigger survey
-        // (ENG-3395) gets copy that names the fix.
-        toast.error(
-          isTriggerSurveyRestrictedRefusal(error)
-            ? t("workspace.workflows.enable_failed_survey_restricted")
-            : getWorkflowApiErrorMessage(error, op.failure())
-        );
+        toast.error(describeTransitionFailure(error, op.failure(), t));
       } finally {
         setIsTransitioning(false);
       }
@@ -485,6 +514,9 @@ export const useWorkflowBuilder = ({
     workflow,
     definition,
     isLoading,
+    /** True from mount until this mount's fetch has hydrated the editor, also while the store still
+     * holds the workflow from an earlier mount (the Runs tab), which `isLoading` doesn't cover. */
+    isFetching,
     loadError,
     isSaving,
     isDirty,

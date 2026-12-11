@@ -87,17 +87,20 @@ const getElementColumnsData = (
     return ElementHeader;
   };
 
-  const getElementHeadline = (element: TSurveyElement, survey: TSurvey) => {
+  const getElementHeadline = (headlineElement: TSurveyElement, headlineSurvey: TSurvey) => {
     return getTextContent(
-      getLocalizedValue(recallToHeadline(element.headline, survey, false, "default"), "default")
+      getLocalizedValue(
+        recallToHeadline(headlineElement.headline, headlineSurvey, false, "default"),
+        "default"
+      )
     );
   };
 
   // Helper function to render choice ID badges
-  const renderChoiceIdBadges = (choiceIds: string[], isExpanded: boolean) => {
+  const renderChoiceIdBadges = (choiceIds: string[], isBadgeListExpanded: boolean) => {
     if (choiceIds.length === 0) return null;
 
-    const containerClasses = cn("flex gap-x-1 w-full", isExpanded && "flex-wrap gap-y-1");
+    const containerClasses = cn("flex gap-x-1 w-full", isBadgeListExpanded && "flex-wrap gap-y-1");
 
     return (
       <div className={containerClasses}>
@@ -109,7 +112,7 @@ const getElementColumnsData = (
   };
 
   switch (element.type) {
-    case "matrix":
+    case TSurveyElementTypeEnum.Matrix:
       return element.rows.map((matrixRow) => {
         return {
           accessorKey: "ELEMENT_" + element.id + "_" + matrixRow.label.default,
@@ -142,7 +145,7 @@ const getElementColumnsData = (
         };
       });
 
-    case "address":
+    case TSurveyElementTypeEnum.Address:
       return addressFields.map((addressField) => {
         return {
           accessorKey: "ELEMENT_" + element.id + "_" + addressField,
@@ -166,7 +169,7 @@ const getElementColumnsData = (
         };
       });
 
-    case "contactInfo":
+    case TSurveyElementTypeEnum.ContactInfo:
       return contactInfoFields.map((contactInfoField) => {
         return {
           accessorKey: "ELEMENT_" + element.id + "_" + contactInfoField,
@@ -190,10 +193,10 @@ const getElementColumnsData = (
         };
       });
 
-    case "multipleChoiceMulti":
-    case "multipleChoiceSingle":
-    case "ranking":
-    case "pictureSelection": {
+    case TSurveyElementTypeEnum.MultipleChoiceMulti:
+    case TSurveyElementTypeEnum.MultipleChoiceSingle:
+    case TSurveyElementTypeEnum.Ranking:
+    case TSurveyElementTypeEnum.PictureSelection: {
       const elementHeadline = getElementHeadline(element, survey);
       return [
         {

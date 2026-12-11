@@ -1,9 +1,27 @@
 import { describe, expect, test } from "vitest";
 import {
   fromRecipientSelectValue,
+  getPreviewRecipient,
   getRecipientVariableOptions,
   toRecipientSelectValue,
 } from "./email-recipient";
+
+describe("the Preview's To row (ENG-7915)", () => {
+  const options = [
+    { type: "openTextElement" as const, id: "q_email", label: "Your email" },
+    { type: "user" as const, id: "jane@example.com", label: "Jane" },
+    { type: "verifiedEmail" as const, id: "verifiedEmail", label: "Verified Email" },
+  ];
+
+  test("an address shows as it is; a survey field or a Variable as its name in brackets, never an answer", () => {
+    expect(getPreviewRecipient("jane@example.com", options)).toBe("jane@example.com");
+    expect(getPreviewRecipient("q_email", options)).toBe("[Your email]");
+    expect(getPreviewRecipient("verifiedEmail", options)).toBe("[Verified Email]");
+    expect(getPreviewRecipient({ type: "variable", ref: "payload.customer.email" }, options)).toBe(
+      "[customer.email]"
+    );
+  });
+});
 
 describe("recipient select value", () => {
   test("keeps a literal or survey-field recipient as it is", () => {
@@ -47,16 +65,50 @@ describe("getRecipientVariableOptions", () => {
     },
   ];
 
-  test("offers the text Variables of the payload", () => {
+  test("offers the text Variables of the payload, under the payload's heading", () => {
     expect(getRecipientVariableOptions(groups, "")).toEqual([
-      { value: "variable:payload.customer.email", label: "@customer.email" },
+      { group: groups[0], options: [{ value: "variable:payload.customer.email", label: "@customer.email" }] },
     ]);
   });
 
-  test("keeps the current Variable listed when the sample no longer has it", () => {
+  test("keeps the current Variable listed in its group when the sample no longer has it", () => {
     expect(getRecipientVariableOptions(groups, { type: "variable", ref: "payload.contact.email" })).toEqual([
-      { value: "variable:payload.customer.email", label: "@customer.email" },
-      { value: "variable:payload.contact.email", label: "@contact.email" },
+      {
+        group: groups[0],
+        options: [
+          { value: "variable:payload.customer.email", label: "@customer.email" },
+          { value: "variable:payload.contact.email", label: "@contact.email" },
+        ],
+      },
+    ]);
+  });
+
+  test("lists an earlier step's Variables under that step, not under the payload (#10349 review)", () => {
+    const inviteGroup = {
+      kind: "step" as const,
+      stepId: "invite",
+      stepType: "create_invite" as const,
+      stepLabel: "Invite",
+      options: [
+        {
+          path: "steps.invite.surveyInviteLink",
+          label: "Survey invite link",
+          typeHint: "text" as const,
+          isPickable: true,
+        },
+        {
+          path: "steps.invite.isNewInvite",
+          label: "New invite",
+          typeHint: "boolean" as const,
+          isPickable: true,
+        },
+      ],
+    };
+    expect(getRecipientVariableOptions([inviteGroup], "")).toEqual([
+      {
+        group: inviteGroup,
+        options: [{ value: "variable:steps.invite.surveyInviteLink", label: "@Survey invite link" }],
+      },
     ]);
   });
 });

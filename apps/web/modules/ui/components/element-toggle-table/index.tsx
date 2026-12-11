@@ -88,7 +88,9 @@ export const ElementToggleTable = ({
                 }}
                 disabled={
                   // if all the other fields are hidden, this should be disabled
-                  fields.filter((currentField) => currentField.id !== field.id).every((field) => !field.show)
+                  fields
+                    .filter((currentField) => currentField.id !== field.id)
+                    .every((otherField) => !otherField.show)
                 }
               />
             </td>

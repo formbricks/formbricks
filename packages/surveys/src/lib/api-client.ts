@@ -99,6 +99,7 @@ export class ApiClient {
     variables,
     language,
     pinAuthToken,
+    inviteToken,
     markLowQuality,
     notShown,
   }: TClientResponseUpdateInput & { responseId: string }): Promise<
@@ -112,6 +113,7 @@ export class ApiClient {
       variables,
       language,
       pinAuthToken,
+      inviteToken,
       markLowQuality,
       notShown,
     });
@@ -128,6 +130,7 @@ export class ApiClient {
       surveyId,
       elementId,
       pinAuthToken,
+      inviteToken,
       singleUseId,
       url,
     }: (TUploadFileConfig & TUploadFileAccess) | undefined = {}
@@ -143,6 +146,7 @@ export class ApiClient {
       surveyId,
       elementId,
       pinAuthToken,
+      inviteToken,
       singleUseId,
       url,
     };

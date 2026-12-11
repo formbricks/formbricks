@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
+import { APPLICABLE_RULES } from "@formbricks/types/surveys/validation-rules";
 import {
   V3_SURVEY_MAX_BLOCKS,
   V3_SURVEY_MAX_ENDINGS,
@@ -11,11 +12,19 @@ import {
   V3_SURVEY_MAX_VARIABLES,
 } from "@/app/api/v3/surveys/schemas";
 import { CREATIVE_TEXTS, type TCreativeTextSpec } from "@/modules/ee/creatives/lib/creative-texts";
+import { SURVEY_INVITES_EXTERNAL_REFERENCE_FILTER_MAX } from "@/modules/survey-invites/lib/limits";
 import * as audienceSchemas from "./audience-schemas";
 import * as brandKitSchemas from "./brand-kit-schemas";
+import * as contactAttributeKeySchemas from "./contact-attribute-key-schemas";
+import * as contactDirectorySchemas from "./contact-directory-schemas";
+import * as contactSchemas from "./contact-schemas";
 import * as creativeSchemas from "./creative-schemas";
+import * as inviteSchemas from "./invite-schemas";
 import * as memberAttributeSchemas from "./member-attribute-schemas";
 import * as surveyAndFeedbackSchemas from "./schemas";
+import * as segmentSchemas from "./segment-schemas";
+import { SURVEY_BLOCK_EXAMPLE, SURVEY_SHOW_IF_EXAMPLE } from "./survey-document-description";
+import * as surveyImportTextSchemas from "./survey-import-text-schemas";
 import * as tagSchemas from "./tag-schemas";
 import * as workflowSchemas from "./workflow-schemas";
 import * as workflowTestRequestSchemas from "./workflow-test-request-schemas";
@@ -130,6 +139,7 @@ function classifyObjectNodes(name: string, schema: z.ZodType): Walked {
  */
 const allExports: [string, unknown][] = Object.entries({
   ...surveyAndFeedbackSchemas,
+  ...surveyImportTextSchemas,
   ...workflowSchemas,
   ...workflowWebhookSchemas,
   ...workflowTestRequestSchemas,
@@ -138,7 +148,12 @@ const allExports: [string, unknown][] = Object.entries({
   ...tagSchemas,
   ...audienceSchemas,
   ...memberAttributeSchemas,
+  ...inviteSchemas,
   ...brandKitSchemas,
+  ...contactDirectorySchemas,
+  ...contactSchemas,
+  ...segmentSchemas,
+  ...contactAttributeKeySchemas,
 });
 
 const allSchemas = allExports.filter((entry): entry is [string, z.ZodType] => entry[1] instanceof z.ZodType);
@@ -163,11 +178,14 @@ const creativeTextMapPaths = (content: string): string[] =>
 const workflowDefinitionUiPaths = (definition: string): string[] => [
   `${definition}.nodes[].oneOf|0.oneOf|0.ui`,
   `${definition}.nodes[].oneOf|0.oneOf|1.ui`,
+  // The Create invite step (ENG-7792): its builder metadata, like every step's.
+  `${definition}.nodes[].oneOf|0.oneOf|2.ui`,
   `${definition}.nodes[].oneOf|1.ui`,
   `${definition}.nodes[].oneOf|2.ui`,
   `${definition}.nodes[].oneOf|3.ui`,
   `${definition}.trigger.anyOf|0.oneOf|0.ui`,
   `${definition}.trigger.anyOf|0.oneOf|1.ui`,
+  `${definition}.trigger.anyOf|0.oneOf|2.ui`,
   `${definition}.ui`,
 ];
 
@@ -188,6 +206,15 @@ const EXPECTED_FREE_FORM_PATHS: Record<string, string[]> = {
     "ZMcpCreateSurveyInput.startLogic[]",
   ],
   ZMcpPatchSurveyInput: ["ZMcpPatchSurveyInput.data"],
+  // A contact's attribute values, keyed by attribute key: the keys are the directory's own, checked by
+  // the operation, so the map is free-form by design (ENG-7746).
+  ZMcpCreateContactInput: ["ZMcpCreateContactInput.attributes"],
+  ZMcpUpdateContactInput: ["ZMcpUpdateContactInput.attributes"],
+  ZMcpBulkUpsertContactsInput: ["ZMcpBulkUpsertContactsInput.contacts[].attributes"],
+  // A segment's filter tree is recursive, so each node is free-form here and the operation parses it with
+  // the shared segment filter schema (ENG-7746).
+  ZMcpCreateSegmentInput: ["ZMcpCreateSegmentInput.filters[]"],
+  ZMcpUpdateSegmentInput: ["ZMcpUpdateSegmentInput.filters[]"],
   // Both op branches that carry a block: the payload is the v3 document's block shape, validated
   // downstream by the patch pipeline exactly as `blocks[]` is on create.
   ZMcpEditSurveyBlocksInput: [
@@ -221,6 +248,10 @@ const EXPECTED_FREE_FORM_PATHS: Record<string, string[]> = {
   // Everything else in the definition is strict (ENG-2437).
   ZMcpCreateWorkflowInput: workflowDefinitionUiPaths("ZMcpCreateWorkflowInput.definition"),
   ZMcpPatchWorkflowInput: workflowDefinitionUiPaths("ZMcpPatchWorkflowInput.data.definition"),
+  // An invite's Embedded Data is keyed by the survey's field names: the keys are data, not declared
+  // fields. The operation checks each against the survey, so a misspelled field is refused (422).
+  ZMcpCreateSurveyInvitesInput: ["ZMcpCreateSurveyInvitesInput.invites[].embeddedData"],
+  ZMcpUpdateSurveyInviteInput: ["ZMcpUpdateSurveyInviteInput.embeddedData"],
 };
 
 describe("MCP tool input schemas reject undeclared arguments (ENG-2256)", () => {
@@ -317,7 +348,7 @@ describe("survey block discoverability (ENG-2180)", () => {
     const parsed = ZV3CreateSurveyBody.safeParse({
       workspaceId: "clxx1234567890123456789012",
       name: "Example",
-      blocks: [surveyAndFeedbackSchemas.SURVEY_BLOCK_EXAMPLE],
+      blocks: [SURVEY_BLOCK_EXAMPLE],
     });
 
     // A worked example that has silently stopped validating is worse than no example at all: it is a
@@ -334,7 +365,7 @@ describe("rules before the first question (ENG-6932)", () => {
     const parsed = ZMcpCreateSurveyInput.safeParse({
       workspaceId: "clxx1234567890123456789012",
       name: "Screener",
-      blocks: [surveyAndFeedbackSchemas.SURVEY_BLOCK_EXAMPLE],
+      blocks: [SURVEY_BLOCK_EXAMPLE],
       startLogic: [{ id: "r1", conditions: {}, actions: [] }],
     });
     const advertised = z.toJSONSchema(ZMcpCreateSurveyInput, { io: "input" }) as {
@@ -362,7 +393,7 @@ describe("Mark as low quality discoverability (ENG-6933)", () => {
       properties: Record<string, { description?: string }>;
     };
 
-    expect(blocks).toContain('{ "id": "<cuid2>", "objective": "markLowQuality" }');
+    expect(blocks).toContain('{ "objective": "markLowQuality" }');
     expect(blocks).toContain("Low quality");
     expect(advertised.properties.startLogic.description).toContain(
       "`markLowQuality` with no target, which marks the response Low quality"
@@ -370,11 +401,21 @@ describe("Mark as low quality discoverability (ENG-6933)", () => {
   });
 });
 
+describe("validation rule discoverability (ENG-7264)", () => {
+  test("the blocks description lists every element type's rule types from the shared map", () => {
+    const description = surveyAndFeedbackSchemas.ZMcpCreateSurveyInput.shape.blocks.description ?? "";
+
+    for (const [elementType, rules] of Object.entries(APPLICABLE_RULES)) {
+      if (rules.length > 0) expect(description).toContain(`${elementType}: ${rules.join(", ")}`);
+    }
+    expect(description).toContain("ranking: minRanked, maxRanked, rankAll");
+  });
+});
+
 describe("show-if discoverability (ENG-6931)", () => {
   test("the blocks description documents show-if, and its example validates on a follow-up element", async () => {
     const { ZV3CreateSurveyBody } = await import("@/app/api/v3/surveys/schemas");
     const description = surveyAndFeedbackSchemas.ZMcpCreateSurveyInput.shape.blocks.description ?? "";
-    const { SURVEY_BLOCK_EXAMPLE, SURVEY_SHOW_IF_EXAMPLE } = surveyAndFeedbackSchemas;
 
     expect(description).toContain("`showIf`");
     expect(description).toContain("Reference rule");
@@ -478,6 +519,24 @@ describe("array arguments are length-bounded (ENG-3384)", () => {
       workflowSchemas.ZMcpListWorkflowsInput,
       { workspaceId, filter: { status: { in: Array.from({ length: 11 }, () => "draft") } } },
       ["filter", "status", "in"],
+    ],
+    [
+      "list_survey_invites externalReference",
+      inviteSchemas.ZMcpListSurveyInvitesInput,
+      {
+        surveyId: "clsv1234567890123456789012",
+        externalReference: Array.from(
+          { length: SURVEY_INVITES_EXTERNAL_REFERENCE_FILTER_MAX + 1 },
+          () => "x"
+        ),
+      },
+      ["externalReference"],
+    ],
+    [
+      "list_survey_invites status",
+      inviteSchemas.ZMcpListSurveyInvitesInput,
+      { surveyId: "clsv1234567890123456789012", status: Array.from({ length: 7 }, () => "created") },
+      ["status"],
     ],
   ];
 

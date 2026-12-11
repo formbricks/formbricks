@@ -41,6 +41,10 @@ interface ResponseCardModalProps {
   readonly isReadOnly: boolean;
   readonly locale: TUserLocale;
   readonly outcomeActions?: TOutcomeActions;
+  /** The response open on load: the one a response link opened (ADR 0089). */
+  readonly initialResponseId?: string | null;
+  /** Called whenever the open response is cleared: the modal closed, or its response was deleted. */
+  readonly onResponseClosed?: () => void;
 }
 
 export const ResponseCardModal = ({
@@ -54,8 +58,10 @@ export const ResponseCardModal = ({
   isReadOnly,
   locale,
   outcomeActions,
+  initialResponseId = null,
+  onResponseClosed,
 }: ResponseCardModalProps) => {
-  const [selectedResponseId, setSelectedResponseId] = useState<string | null>(null);
+  const [selectedResponseId, setSelectedResponseId] = useState<string | null>(initialResponseId);
   const moveSelection = useCallback((id: string | null) => {
     startTransition(() => setSelectedResponseId(id));
   }, []);
@@ -77,6 +83,7 @@ export const ResponseCardModal = ({
   // deleting the open response), so clearing it always ends navigation.
   const selectResponse = (id: string | null) => {
     setNavigatingFromId((current) => navigatingFromIdAfterSelect(current, id));
+    if (id === null) onResponseClosed?.();
     moveSelection(id);
   };
 

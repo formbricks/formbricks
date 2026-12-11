@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { TResolvedEmailStyle } from "@formbricks/email";
 import { TOrganization } from "@formbricks/types/organizations";
 import { TResponse } from "@formbricks/types/responses";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
 import { getResponse } from "@/lib/response/service";
 import { getSurvey } from "@/lib/survey/service";
+import { getSurveyEmailStyle } from "@/modules/brand-kits/lib/survey-email-style";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { getOrganizationMemberEmails } from "@/modules/email/lib/email-actor";
 import { FollowUpSendError } from "@/modules/survey/follow-ups/types/follow-up";
@@ -44,6 +46,10 @@ vi.mock("./utils", () => ({
 
 vi.mock("@/modules/core/rate-limit/helpers", () => ({
   applyRateLimit: vi.fn(),
+}));
+
+vi.mock("@/modules/brand-kits/lib/survey-email-style", () => ({
+  getSurveyEmailStyle: vi.fn(),
 }));
 
 describe("Follow-ups", () => {
@@ -99,8 +105,23 @@ describe("Follow-ups", () => {
     },
   } as unknown as TOrganization;
 
+  // The survey's kit email style (ADR 0099), with the organization's respondent-email branding (ADR 0098).
+  const mockEmailStyle: TResolvedEmailStyle = {
+    brandColor: "#cc0000",
+    brandTextColor: "#ffffff",
+    cardBackgroundColor: "#fafafa",
+    cardTextColor: "#111111",
+    canvasBackgroundColor: "#e2e8f0",
+    canvasTextColor: "#333333",
+    logoUrl: "https://cdn.example.com/kit-email-logo.png",
+    footerHtml: "<p>AEG Kundenservice</p>",
+    fontFamily: "Arial, Helvetica, sans-serif",
+    showFormbricksBranding: false,
+  };
+
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(getSurveyEmailStyle).mockResolvedValue(mockEmailStyle);
     vi.mocked(getResponse).mockResolvedValue(mockResponse);
     vi.mocked(getSurvey).mockResolvedValue(mockSurvey);
     vi.mocked(getOrganizationByWorkspaceId).mockResolvedValue(mockOrganization);
@@ -131,8 +152,7 @@ describe("Follow-ups", () => {
           survey: mockSurvey,
           response: mockResponse,
           attachResponseData: true,
-          logoUrl: "https://example.com/logo.png",
-          hideLogo: false,
+          emailStyle: mockEmailStyle,
           // The respondent typed this address in, so it is also capped per recipient (ENG-3823).
           rateLimit: { organizationId: "org1", actorUserId: "owner-1", externalRecipient: true },
         });
@@ -257,8 +277,7 @@ describe("Follow-ups", () => {
           survey: modifiedSurvey,
           response: mockResponse,
           attachResponseData: true,
-          logoUrl: "https://example.com/logo.png",
-          hideLogo: false,
+          emailStyle: mockEmailStyle,
           // A member of the organization: its own mail, not counted against the external budget.
           rateLimit: { organizationId: "org1", actorUserId: "owner-1", externalRecipient: false },
         });
@@ -362,7 +381,7 @@ describe("Follow-ups", () => {
       expect(getOrganizationMemberEmails).toHaveBeenCalledWith("org1", ["stranger@example.com"]);
     });
 
-    test("sends with no logo when the organization removed it (ENG-545)", async () => {
+    test("sends in the survey's kit email style, not the organization's email customization", async () => {
       vi.mocked(getOrganizationByWorkspaceId).mockResolvedValue({
         ...mockOrganization,
         whitelabel: { logoUrl: null, hideLogo: true },
@@ -370,9 +389,11 @@ describe("Follow-ups", () => {
 
       await sendFollowUpsForResponse("response1");
 
-      expect(sendFollowUpEmail).toHaveBeenCalledWith(
-        expect.objectContaining({ logoUrl: "", hideLogo: true })
-      );
+      expect(getSurveyEmailStyle).toHaveBeenCalledWith("survey1", "org1");
+      const [emailArgs] = vi.mocked(sendFollowUpEmail).mock.calls[0];
+      expect(emailArgs.emailStyle).toBe(mockEmailStyle);
+      expect(emailArgs).not.toHaveProperty("logoUrl");
+      expect(emailArgs).not.toHaveProperty("hideLogo");
     });
 
     // A survey created with an API key has no owner; its organization's owner is charged instead.

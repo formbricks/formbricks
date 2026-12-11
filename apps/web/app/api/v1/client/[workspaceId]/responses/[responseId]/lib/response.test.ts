@@ -43,7 +43,7 @@ describe("updateResponseWithQuotaEvaluation", () => {
     };
     prisma.$transaction = vi.fn(async (cb) => cb(mockTx));
     mockLoadQuotaEvaluationContext.mockResolvedValue(mockQuotaContext);
-    mockLockResponseForUpdate.mockResolvedValue({ finished: false });
+    mockLockResponseForUpdate.mockResolvedValue({ finished: false, inviteId: null });
   });
 
   const mockResponseId = "response123";
@@ -233,7 +233,7 @@ describe("updateResponseWithQuotaEvaluation", () => {
   });
 
   test("refuses a response that is finished under the row lock, without writing it (ENG-6869)", async () => {
-    mockLockResponseForUpdate.mockResolvedValue({ finished: true });
+    mockLockResponseForUpdate.mockResolvedValue({ finished: true, inviteId: null });
 
     await expect(updateResponseWithQuotaEvaluation(updateArgs)).rejects.toThrow(ResponseAlreadyFinishedError);
 

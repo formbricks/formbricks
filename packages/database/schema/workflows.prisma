@@ -11,6 +11,9 @@ enum WorkflowRunStatus {
   completed
   failed
   canceled
+  /// A Schedule trigger's firing that started no run (ADR 0084): created in this status, never queued,
+  /// billed or counted. Its reason lives in `triggerPayload.skip`.
+  skipped
 }
 
 enum WorkflowRunLogStatus {
@@ -22,22 +25,26 @@ enum WorkflowRunLogStatus {
 }
 
 model Workflow {
-  id          String            @id @default(cuid(2))
-  createdAt   DateTime          @default(now()) @map(name: "created_at")
-  updatedAt   DateTime          @updatedAt @map(name: "updated_at")
-  name        String
-  description String?
-  status      WorkflowStatus    @default(draft)
-  workspace   Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  workspaceId String
-  creator     User?             @relation("workflowCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
-  createdBy   String?
+  id            String            @id @default(cuid(2))
+  createdAt     DateTime          @default(now()) @map(name: "created_at")
+  updatedAt     DateTime          @updatedAt @map(name: "updated_at")
+  name          String
+  description   String?
+  status        WorkflowStatus    @default(draft)
+  workspace     Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId   String
+  creator       User?             @relation("workflowCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  createdBy     String?
   /// [WorkflowDefinition]
-  definition  Json
-  versions    WorkflowVersion[]
-  runs        WorkflowRun[]
-  secrets     WorkflowSecret[]
-  samples     WorkflowSample[]
+  definition    Json
+  versions      WorkflowVersion[]
+  runs          WorkflowRun[]
+  secrets       WorkflowSecret[]
+  samples       WorkflowSample[]
+  /// Invites its Create invite steps made; their `workflowId` is emptied when the workflow is deleted.
+  surveyInvites SurveyInvite[]
+  /// The next-run time of an enabled Schedule workflow (ADR 0083); none for any other.
+  schedule      WorkflowSchedule?
 
   /// Webhook Secret URL token (ADRs 0048, 0057): SHA-256 hash to check calls, and an encrypted copy so
   /// the editor can show the URL again. Never part of the definition, its versions or its copies.
@@ -68,34 +75,36 @@ model WorkflowVersion {
 }
 
 model WorkflowRun {
-  id                   String            @id @default(cuid(2))
-  createdAt            DateTime          @default(now()) @map(name: "created_at")
-  updatedAt            DateTime          @updatedAt @map(name: "updated_at")
-  workflow             Workflow          @relation(fields: [workflowId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  id                   String             @id @default(cuid(2))
+  createdAt            DateTime           @default(now()) @map(name: "created_at")
+  updatedAt            DateTime           @updatedAt @map(name: "updated_at")
+  workflow             Workflow           @relation(fields: [workflowId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
   workflowId           String
-  workspace            Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspace            Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   workspaceId          String
-  workflowVersion      WorkflowVersion?  @relation(fields: [workflowVersionId], references: [id], onDelete: SetNull)
+  workflowVersion      WorkflowVersion?   @relation(fields: [workflowVersionId], references: [id], onDelete: SetNull)
   workflowVersionId    String?
-  response             Response?         @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  response             Response?          @relation(fields: [responseId], references: [id], onDelete: Cascade)
   responseId           String?
-  status               WorkflowRunStatus @default(queued)
+  status               WorkflowRunStatus  @default(queued)
   triggerType          String
   surveyId             String?
-  isDryRun             Boolean           @default(false)
+  isDryRun             Boolean            @default(false)
   idempotencyKey       String?
-  attempt              Int               @default(0)
+  attempt              Int                @default(0)
   nextAttemptAt        DateTime?
   lastErrorAt          DateTime?
   /// [WorkflowTriggerRunPayload]
   triggerPayload       Json
   /// [WorkflowRunData]
-  data                 Json              @default("{}")
+  data                 Json               @default("{}")
   error                String?
   dispatchedAt         DateTime?
   startedAt            DateTime?
   finishedAt           DateTime?
   logs                 WorkflowRunLog[]
+  /// The schedule whose last run this is, read to skip a firing while it is unfinished (ADR 0084).
+  lastRunOfSchedules   WorkflowSchedule[]
   /// The caller's IP for a run started by a Webhook Secret URL call; shown in run detail.
   callerIp             String?
   /// When the run retention job cleared the run's content (ADR 0044): payload contents, run data, step
@@ -118,6 +127,27 @@ model WorkflowRun {
   @@index([isDryRun, createdAt])
   @@index([nextAttemptAt])
   @@index([contentDeletedAt, finishedAt])
+}
+
+/// One row per enabled workflow with a Schedule trigger (ADR 0083), written in the transaction that
+/// enables, disables or archives it. Kept off the `Workflow` row so a firing never moves its `updatedAt`,
+/// which the editor uses to detect conflicting edits. The tick reads the rows whose `nextRunAt` has passed.
+model WorkflowSchedule {
+  id          String       @id @default(cuid(2))
+  createdAt   DateTime     @default(now()) @map(name: "created_at")
+  updatedAt   DateTime     @updatedAt @map(name: "updated_at")
+  workflow    Workflow     @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  workflowId  String       @unique
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId String
+  /// The next scheduled time; moved on by the tick, only from the value it read.
+  nextRunAt   DateTime
+  /// The last run this schedule started; a firing while it is queued or running is skipped.
+  lastRun     WorkflowRun? @relation(fields: [lastRunId], references: [id], onDelete: SetNull)
+  lastRunId   String?
+
+  @@index([nextRunAt])
+  @@index([workspaceId])
 }
 
 /// Per-call data kept beside a workflow (ADR 0048): one row per source, `trigger` for the Webhook

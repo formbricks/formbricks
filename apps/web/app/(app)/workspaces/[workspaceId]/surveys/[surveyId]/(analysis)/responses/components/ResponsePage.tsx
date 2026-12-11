@@ -17,6 +17,7 @@ import {
   countSurveyResponses,
   querySurveyResponses,
 } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/responses/lib/api-client";
+import type { TLinkedResponse } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/responses/lib/linked-response";
 import { getFormattedFilters } from "@/app/lib/surveys/surveys";
 import { OutcomeQueryClientProvider } from "@/modules/analysis/response-outcome/components/outcome-query-client-provider";
 import {
@@ -26,6 +27,7 @@ import {
   patchOutcomes,
 } from "@/modules/analysis/response-outcome/lib/outcome";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 
 interface ResponsePageProps {
@@ -41,6 +43,8 @@ interface ResponsePageProps {
   initialResponses?: TResponseWithQuotas[];
   /** Creatives open this survey: its table then shows "Opened by creative" by default. */
   isOpenedByCreatives: boolean;
+  /** The response a response link (`?responseId=`) names, whose card opens on load (ADR 0089). */
+  linkedResponse?: TLinkedResponse;
 }
 
 export const ResponsePage = ({
@@ -55,8 +59,13 @@ export const ResponsePage = ({
   quotas,
   initialResponses = [],
   isOpenedByCreatives,
+  linkedResponse: initialLinkedResponse = { kind: "none" },
 }: Readonly<ResponsePageProps>) => {
   const [responses, setResponses] = useState<TResponseWithQuotas[]>(initialResponses);
+  // Held apart from the list, which may not hold it; dropped once its card is closed or it is deleted.
+  const [linkedResponse, setLinkedResponse] = useState<TResponseWithQuotas | null>(
+    initialLinkedResponse.kind === "found" ? initialLinkedResponse.response : null
+  );
   const [page, setPage] = useState<number | null>(null);
   const [hasMore, setHasMore] = useState<boolean>(initialResponses.length >= responsesPerPage);
   const [isFetchingFirstPage, setIsFetchingFirstPage] = useState<boolean>(false);
@@ -128,6 +137,7 @@ export const ResponsePage = ({
   // Takes rows off the page's own list, after a delete.
   const removeResponses = useCallback((responseIds: string[]) => {
     setResponses((prev) => prev.filter((r) => !responseIds.includes(r.id)));
+    setLinkedResponse((prev) => (prev && responseIds.includes(prev.id) ? null : prev));
   }, []);
 
   const updateResponseList = (responseIds: string[]) => {
@@ -140,6 +150,7 @@ export const ResponsePage = ({
 
   const updateResponse = (responseId: string, updatedResponse: TResponseWithQuotas) => {
     setResponses((prev) => prev.map((r) => (r.id === responseId ? updatedResponse : r)));
+    setLinkedResponse((prev) => (prev?.id === responseId ? updatedResponse : prev));
   };
 
   // Patches the page's own list. Stable, so the table and the card do not re-render for it.
@@ -235,7 +246,7 @@ export const ResponsePage = ({
       try {
         // A first page that fails to load shows an empty list, as it did when the server action answered
         // an error.
-        const responses = await querySurveyResponses({
+        const firstPageResponses = await querySurveyResponses({
           surveyId,
           limit: responsesPerPage,
           offset: 0,
@@ -244,8 +255,8 @@ export const ResponsePage = ({
         if (requestId !== firstPageRequestRef.current) return;
         listCriteriaRef.current = filters;
 
-        setHasMore(responses.length >= responsesPerPage);
-        setResponses(responses);
+        setHasMore(firstPageResponses.length >= responsesPerPage);
+        setResponses(firstPageResponses);
       } finally {
         if (requestId === firstPageRequestRef.current) setIsFetchingFirstPage(false);
       }
@@ -269,9 +280,16 @@ export const ResponsePage = ({
           </Button>
         </div>
       )}
+      {initialLinkedResponse.kind === "missing" && (
+        <Alert variant="warning" alertRole="status" className="mb-3">
+          <AlertDescription>{t("workspace.surveys.responses.linked_response_not_found")}</AlertDescription>
+        </Alert>
+      )}
       <ResponseDataView
         survey={survey}
         responses={responses}
+        linkedResponse={linkedResponse}
+        onLinkedResponseClosed={() => setLinkedResponse(null)}
         user={user}
         environmentTags={environmentTags}
         isReadOnly={isReadOnly}

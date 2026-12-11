@@ -1,4 +1,5 @@
 import type { TMcpScopeFamily } from "@/modules/auth/lib/oauth-urls";
+import type { TMcpGrantAccess } from "./grant";
 
 /**
  * The MCP permission registry: every category and permission a grant is made of, the scope family that
@@ -20,9 +21,8 @@ import type { TMcpScopeFamily } from "@/modules/auth/lib/oauth-urls";
 export type TMcpAccessLevel = "none" | "read" | "write";
 
 /**
- * A scope family that caps a permission. `audience` and `organization` are read-only
- * (`MCP_READ_ONLY_SCOPE_FAMILIES`): each has `<family>:read` and no write scope, so their permissions offer
- * No access and Read only.
+ * A scope family that caps a permission. Every family has a read and a write scope; a permission still
+ * offers only the levels its tools need.
  */
 export type TMcpPermissionScopeFamily = TMcpScopeFamily;
 
@@ -54,6 +54,9 @@ export const MCP_PERMISSIONS = {
   surveys: { name: "Surveys", category: "surveys", scopeFamily: "surveys", levels: READ_WRITE },
   creatives: { name: "Creatives", category: "surveys", scopeFamily: "surveys", levels: READ_WRITE },
   surveyStyling: { name: "Survey styling", category: "surveys", scopeFamily: "surveys", levels: READ_WRITE },
+  // ENG-7789: survey invites. Read returns invites without their links; Write makes, changes, revokes and
+  // deletes them and is the only level that sees `link` (ADR 0077). On `surveys:*`, so no migration.
+  invites: { name: "Invites", category: "surveys", scopeFamily: "surveys", levels: READ_WRITE },
   responses: { name: "Responses", category: "responses", scopeFamily: "responses", levels: READ_WRITE },
   tags: { name: "Tags", category: "responses", scopeFamily: "responses", levels: READ_WRITE },
   workflows: { name: "Workflows", category: "workflows", scopeFamily: "workflows", levels: READ_WRITE },
@@ -72,17 +75,20 @@ export const MCP_PERMISSIONS = {
     scopeFamily: "feedbackRecords",
     levels: READ_ONLY,
   },
-  contacts: { name: "Contacts", category: "audience", scopeFamily: "audience", levels: READ_ONLY },
+  // ENG-7746: the Audience category gains Write (`audience:write`) for a contact directory's contents:
+  // contacts, their attribute keys and segments. The write tools come per resource (contacts first);
+  // action classes stay read-only.
+  contacts: { name: "Contacts", category: "audience", scopeFamily: "audience", levels: READ_WRITE },
   contactAttributes: {
     name: "Contact attributes",
     category: "audience",
     scopeFamily: "audience",
-    levels: READ_ONLY,
+    levels: READ_WRITE,
   },
-  segments: { name: "Segments", category: "audience", scopeFamily: "audience", levels: READ_ONLY },
+  segments: { name: "Segments", category: "audience", scopeFamily: "audience", levels: READ_WRITE },
   actionClasses: { name: "Action classes", category: "audience", scopeFamily: "audience", levels: READ_ONLY },
   // ENG-7479: the Organization category holds organization settings an agent may read, capped by the
-  // read-only `organization` family. Owners and Managers only (the v3 operations decide); no writes.
+  // `organization` family. Owners and Managers only (the v3 operations decide); no writes to these.
   // Further organization settings (Access settings: Read) slot in here at READ_ONLY with no migration.
   memberAttributes: {
     name: "Member attributes",
@@ -97,9 +103,33 @@ export const MCP_PERMISSIONS = {
     scopeFamily: "organization",
     levels: READ_ONLY,
   },
+  // ENG-7746 (ADR 0096): the organization's contact directories themselves, never their contacts. Only
+  // for grants that select whole organizations (`MCP_WHOLE_ORGANIZATION_PERMISSIONS`). Write (create,
+  // rename, archive, restore) is the first write in the family, behind `organization:write` and its
+  // ADR-0040 migrations.
+  contactDirectories: {
+    name: "Contact directories",
+    category: "organization",
+    scopeFamily: "organization",
+    levels: READ_WRITE,
+  },
 } as const satisfies Record<string, TMcpPermissionDefinition>;
 
 export type TMcpPermission = keyof typeof MCP_PERMISSIONS;
+
+/**
+ * Permissions over an organization as a whole, which a grant reaches only when it selects whole
+ * organizations (All access or Only selected organizations, ADR 0042): a grant that selects some
+ * workspaces never reaches organization-level resources, so these are neither offered to it nor honoured
+ * on it. SpiceDB's `mcp_reach` refuses the same calls; this keeps the grant from claiming them at all.
+ */
+const MCP_WHOLE_ORGANIZATION_PERMISSIONS: ReadonlySet<TMcpPermission> = new Set(["contactDirectories"]);
+
+/** Whether a grant with this organization & workspace access can hold `permission`. */
+export const isMcpPermissionOfferedForAccess = (
+  permission: TMcpPermission,
+  access: TMcpGrantAccess
+): boolean => access !== "workspaces" || !MCP_WHOLE_ORGANIZATION_PERMISSIONS.has(permission);
 
 /**
  * What a tool needs: one permission at a minimum access level. The level is typed per permission, so a

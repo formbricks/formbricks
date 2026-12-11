@@ -727,6 +727,7 @@ export class ResponseQueue {
           responseId: this.surveyState.responseId,
           // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty value is sent as null
           pinAuthToken: this.surveyState.pinAuthToken || null,
+          inviteToken: this.surveyState.inviteToken ?? undefined,
         });
 
         if (!response.ok) {
@@ -746,6 +747,7 @@ export class ResponseQueue {
           displayId: this.surveyState.displayId,
           // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty value is sent as null
           pinAuthToken: this.surveyState.pinAuthToken || null,
+          inviteToken: this.surveyState.inviteToken ?? undefined,
           recaptchaToken: this.responseRecaptchaToken ?? undefined,
         });
 

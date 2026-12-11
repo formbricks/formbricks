@@ -6,9 +6,9 @@ describe("contactQueryKeys", () => {
 
   test("every list key sits under the area root, so one invalidation reaches them all", () => {
     for (const key of [
-      contactQueryKeys.contactList("ws_1", params),
-      contactQueryKeys.attributeKeyList("ws_1", params),
-      contactQueryKeys.segmentList("ws_1", null),
+      contactQueryKeys.contactList("ws_1", "dir_1", params),
+      contactQueryKeys.attributeKeyList("ws_1", "dir_1", params),
+      contactQueryKeys.segmentList("ws_1", "dir_1", null),
       contactQueryKeys.attributeKeyValues("key_1", "ws_1"),
       contactQueryKeys.segmentFilterSurveys("ws_1"),
     ]) {
@@ -16,13 +16,17 @@ describe("contactQueryKeys", () => {
     }
   });
 
-  test("lists of different kinds, workspaces or filters never share a key", () => {
+  test("lists of different kinds, workspaces, directories or filters never share a key", () => {
     const keys = [
-      contactQueryKeys.contactList("ws_1", params),
-      contactQueryKeys.contactList("ws_2", params),
-      contactQueryKeys.contactList("ws_1", null),
-      contactQueryKeys.attributeKeyList("ws_1", params),
-      contactQueryKeys.segmentList("ws_1", params),
+      contactQueryKeys.contactList("ws_1", "dir_1", params),
+      contactQueryKeys.contactList("ws_2", "dir_1", params),
+      contactQueryKeys.contactList("ws_1", "dir_1", null),
+      // A workspace relinked to another directory is a different page, even with the same filters.
+      contactQueryKeys.contactList("ws_1", "dir_2", params),
+      contactQueryKeys.attributeKeyList("ws_1", "dir_1", params),
+      contactQueryKeys.attributeKeyList("ws_1", "dir_2", params),
+      contactQueryKeys.segmentList("ws_1", "dir_1", params),
+      contactQueryKeys.segmentList("ws_1", "dir_2", params),
       contactQueryKeys.attributeKeyValues("ws_1", "ws_1"),
       contactQueryKeys.attributeKeyValues("ws_1", "ws_2"),
       contactQueryKeys.segmentFilterSurveys("ws_1"),

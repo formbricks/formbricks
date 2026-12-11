@@ -178,6 +178,7 @@ describe("Quota Evaluation Service", () => {
     contactAttributes: {},
     ingestFlags: null,
     calBookings: null,
+    inviteId: null,
     notShown: null,
     outcome: null,
     variables: mockVariablesData,

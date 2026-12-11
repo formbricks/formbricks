@@ -10,22 +10,24 @@ vi.mock("@formbricks/database", () => ({
 }));
 
 const ORG_ID = "clorg11111111111111111111";
-const select = { linkSurveyBranding: true, inAppSurveyBranding: true };
+const select = { linkSurveyBranding: true, inAppSurveyBranding: true, emailBranding: true };
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
 describe("getOrganizationBranding", () => {
-  test("reads the organization's two branding columns", async () => {
+  test("reads the organization's three branding columns", async () => {
     vi.mocked(prisma.organization.findUnique).mockResolvedValue({
       linkSurveyBranding: false,
       inAppSurveyBranding: true,
+      emailBranding: false,
     } as never);
 
     expect(await getOrganizationBranding(ORG_ID)).toEqual({
       linkSurveyBranding: false,
       inAppSurveyBranding: true,
+      emailBranding: false,
     });
     expect(prisma.organization.findUnique).toHaveBeenCalledWith({ where: { id: ORG_ID }, select });
   });
@@ -39,17 +41,19 @@ describe("getOrganizationBranding", () => {
 describe("updateOrganizationBranding", () => {
   test("writes only the fields asked for", async () => {
     vi.mocked(prisma.organization.update).mockResolvedValue({
-      linkSurveyBranding: false,
+      linkSurveyBranding: true,
       inAppSurveyBranding: true,
+      emailBranding: false,
     } as never);
 
-    expect(await updateOrganizationBranding(ORG_ID, { linkSurveyBranding: false })).toEqual({
-      linkSurveyBranding: false,
+    expect(await updateOrganizationBranding(ORG_ID, { emailBranding: false })).toEqual({
+      linkSurveyBranding: true,
       inAppSurveyBranding: true,
+      emailBranding: false,
     });
     expect(prisma.organization.update).toHaveBeenCalledWith({
       where: { id: ORG_ID },
-      data: { linkSurveyBranding: false, inAppSurveyBranding: undefined },
+      data: { linkSurveyBranding: undefined, inAppSurveyBranding: undefined, emailBranding: false },
       select,
     });
   });

@@ -1,4 +1,9 @@
-import { type TMcpGrantPermissions, capMcpGrantPermissions, isMcpGrantEmpty } from "./grant";
+import {
+  type TMcpGrantAccess,
+  type TMcpGrantPermissions,
+  capMcpGrantPermissions,
+  isMcpGrantEmpty,
+} from "./grant";
 import {
   MCP_PERMISSIONS,
   MCP_PERMISSION_CATEGORIES,
@@ -7,6 +12,7 @@ import {
   type TMcpPermission,
   type TMcpPermissionCategory,
   type TMcpPermissionRequirement,
+  isMcpPermissionOfferedForAccess,
 } from "./permissions";
 
 /**
@@ -66,19 +72,27 @@ const withLevel = (
 
 /**
  * The categories the matrix shows, each with its permissions, in the registry's order. A Dashboard
- * viewer, who can only ever give dashboard reads (ADR-0025), sees the Dashboards category alone.
+ * viewer, who can only ever give dashboard reads (ADR-0025), sees the Dashboards category alone. A grant
+ * that selects workspaces never shows a whole-organization permission such as Contact directories
+ * (ADR 0042); a category left with none is dropped.
  */
 export const getMcpGrantEditorCategories = ({
   isDashboardViewer,
+  access,
 }: {
   isDashboardViewer: boolean;
+  access: TMcpGrantAccess;
 }): TMcpGrantEditorCategory[] =>
-  MCP_PERMISSION_CATEGORIES.filter((category) => !isDashboardViewer || category === "dashboards").map(
-    (category) => ({
+  MCP_PERMISSION_CATEGORIES.filter((category) => !isDashboardViewer || category === "dashboards")
+    .map((category) => ({
       category,
-      permissions: ALL_PERMISSIONS.filter((permission) => MCP_PERMISSIONS[permission].category === category),
-    })
-  );
+      permissions: ALL_PERMISSIONS.filter(
+        (permission) =>
+          MCP_PERMISSIONS[permission].category === category &&
+          isMcpPermissionOfferedForAccess(permission, access)
+      ),
+    }))
+    .filter(({ permissions }) => permissions.length > 0);
 
 /**
  * The levels a toggle offers for `permissions` (one permission, or a category's): every level one of them
@@ -252,9 +266,9 @@ export const getInitialMcpGrantPermissions = ({
  */
 export const getMcpGrantSummary = (
   permissions: TMcpGrantPermissions,
-  { isDashboardViewer }: { isDashboardViewer: boolean }
+  { isDashboardViewer, access }: { isDashboardViewer: boolean; access: TMcpGrantAccess }
 ): { category: TMcpPermissionCategory; level: TMcpCategoryLevel }[] =>
-  getMcpGrantEditorCategories({ isDashboardViewer }).map(
+  getMcpGrantEditorCategories({ isDashboardViewer, access }).map(
     ({ category, permissions: categoryPermissions }) => ({
       category,
       level: getMcpCategoryLevel(permissions, categoryPermissions),

@@ -18,6 +18,7 @@ import { calculateTtcTotal } from "@/lib/response/utils";
 import { getSurvey } from "@/lib/survey/service";
 import { andVisibleSurveys } from "@/lib/survey/visibility/predicate";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
+import { hasPrismaErrorCode } from "@/lib/utils/prisma-error";
 import { validateInputs } from "@/lib/utils/validate";
 import {
   evaluateResponseQuotas,
@@ -119,7 +120,7 @@ export const createResponseWithQuotaEvaluation = async (
 /** Maps a failure while creating a response to the errors this API has always returned. */
 const handleCreateResponseError = (error: unknown): never => {
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
-    if (error.code === PrismaErrorType.RecordNotFound) {
+    if (hasPrismaErrorCode(error, PrismaErrorType.RecordNotFound)) {
       throw new DatabaseError("Display ID does not exist");
     }
     throw new DatabaseError(error.message);

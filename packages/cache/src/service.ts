@@ -212,7 +212,8 @@ export class CacheService {
   }
 
   /**
-   * Delete one or more keys from cache (idempotent)
+   * Delete one or more keys from cache (idempotent). One DEL per key: a multi-key DEL fails with
+   * CROSSSLOT on Redis Cluster unless every key shares a hash slot, and callers clear unrelated keys.
    * @param keys - Array of keys to delete
    * @returns Result containing void or an error
    */
@@ -234,7 +235,7 @@ export class CacheService {
 
     try {
       if (keys.length > 0) {
-        await this.withTimeout(this.redis.del(keys));
+        await this.withTimeout(Promise.all(keys.map((key) => this.redis.del(key))));
       }
       return ok(undefined);
     } catch (error) {
