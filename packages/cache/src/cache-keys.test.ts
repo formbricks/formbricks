@@ -12,6 +12,10 @@ describe("@formbricks/cache cacheKeys", () => {
         expect(typeof key).toBe("string");
       });
 
+      test("should create the Targeting list key", () => {
+        expect(createCacheKey.workspace.targeting("ws-123")).toBe("fb:env:ws-123:targeting");
+      });
+
       test("should create environment config key", () => {
         const key = createCacheKey.workspace.config("env-abc");
         expect(key).toBe("fb:env:env-abc:config");
@@ -25,6 +29,10 @@ describe("@formbricks/cache cacheKeys", () => {
       test("should handle special characters in environment IDs", () => {
         const key = createCacheKey.workspace.state("env-test_123-special");
         expect(key).toBe("fb:env:env-test_123-special:state");
+      });
+
+      test("should create a per-survey app survey key inside the workspace's namespace", () => {
+        expect(createCacheKey.workspace.appSurvey("ws-1", "survey-1")).toBe("fb:env:ws-1:survey:survey-1");
       });
 
       test("should throw error for empty environment ID", () => {

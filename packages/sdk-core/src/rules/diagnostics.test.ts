@@ -82,6 +82,7 @@ describe("network log lines", () => {
 
     const url = `${ENVIRONMENT_URL}?sdk=ios&core=${version}`;
     expect(harness.logs("debug").filter((line) => line.includes("→"))).toEqual([
+      `GET ${APP_URL}/api/v2/client/${WORKSPACE_ID}/targeting?sdk=ios&core=${version} → 404`,
       `GET ${url} → network error`,
       `GET ${url} → 503`,
       `GET ${url} → 200`,

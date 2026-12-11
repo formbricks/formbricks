@@ -243,9 +243,9 @@ Runtime settings: [docker-compose.yml](docker-compose.yml).
 ## Explanation 41
 
 ```yaml
-    # Deprecated, temporary: live app surveys the SDK's environment endpoint sends per workspace, newest
-    # first (1 to 150). Surveys a creative opens are sent on top of it. Removed in the minor release where
-    # SDKs fetch surveys on demand
+    # Live app surveys the SDK's environment endpoint sends per workspace, newest first (1 to 150).
+    # Surveys a creative opens are sent on top of it. Only older SDKs read that endpoint: SDK Core reads
+    # up to 250 from the Targeting list and ignores this
     # SDK_SURVEY_LIMIT: 30
 ```
 
