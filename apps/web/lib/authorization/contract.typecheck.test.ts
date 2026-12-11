@@ -31,6 +31,8 @@ type TExpectedAuthorizationAction =
   | "organization.read_access"
   | "organization.manage_access"
   | "organization.manage_api_keys"
+  | "organization.read_contact_directories"
+  | "organization.manage_contact_directories"
   | "team.read"
   | "team.manage"
   | "team.delete"

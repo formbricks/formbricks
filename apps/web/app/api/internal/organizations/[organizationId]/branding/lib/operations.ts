@@ -18,7 +18,7 @@ type TRequestContext = TOrganizationRequestContext & { body: TOrganizationBrandi
 
 /**
  * `PATCH /api/internal/organizations/{organizationId}/branding`: show or hide the Formbricks badge on the
- * organization's link and in-app surveys. Owners and managers only, and only where the licence (or the
+ * organization's link and in-app surveys, and the "sent via Formbricks" line in its respondent emails. Owners and managers only, and only where the licence (or the
  * Cloud plan) includes removing branding — re-showing the badge included, as before.
  */
 export async function updateOrganizationBrandingOperation({
@@ -70,6 +70,7 @@ export async function updateOrganizationBrandingOperation({
   const brandingRemoved = [
     { type: "link", wasShown: oldBranding.linkSurveyBranding, requested: body.linkSurveyBranding },
     { type: "in_app", wasShown: oldBranding.inAppSurveyBranding, requested: body.inAppSurveyBranding },
+    { type: "email", wasShown: oldBranding.emailBranding, requested: body.emailBranding },
   ] as const;
   for (const { type, wasShown, requested } of brandingRemoved) {
     if (wasShown && requested === false) {

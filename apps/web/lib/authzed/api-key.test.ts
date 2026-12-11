@@ -159,6 +159,13 @@ describe("API key relationship projection", () => {
       resourceType: "organization",
       subject: { objectId: API_KEY_ID, objectType: "api_key" },
     });
+    for (const relation of ["api_key_contact_directory_reader", "api_key_contact_directory_writer"]) {
+      expect(clientMocks.deleteRelationships).toHaveBeenCalledWith({
+        relation,
+        resourceType: "organization",
+        subject: { objectId: API_KEY_ID, objectType: "api_key" },
+      });
+    }
     expect(Math.max(...clientMocks.deleteRelationships.mock.invocationCallOrder)).toBeLessThan(
       clientMocks.writeRelationships.mock.invocationCallOrder[0]
     );
@@ -195,6 +202,98 @@ describe("API key relationship projection", () => {
       expect(organizationUpdates.filter(({ operation }) => operation === "delete")).toHaveLength(
         2 - touchedRelations.length
       );
+    }
+  );
+
+  describe("on the 6.2 schema, which lacks the contact directory relations", () => {
+    const missingRelation = (relation: string) =>
+      new AuthzedError({
+        attempts: 1,
+        cause: { details: `relation/permission \`${relation}\` not found under definition \`organization\`` },
+        code: AUTHZED_ERROR_CODES.FAILED_PRECONDITION,
+        operation: "write_relationships",
+        retryable: false,
+      });
+    const namesAddedRelation = (relation: string | undefined) =>
+      relation === "api_key_contact_directory_reader" || relation === "api_key_contact_directory_writer";
+
+    test("still projects the key's parent, Access control and workspace relations", async () => {
+      setStableSnapshot({
+        organizationAccess: {
+          accessControl: { read: true, write: false },
+          contactDirectories: { read: true, write: false },
+        },
+      });
+      clientMocks.deleteRelationships.mockImplementation(async (filter: { relation?: string }) => {
+        if (namesAddedRelation(filter.relation)) throw missingRelation(filter.relation);
+      });
+      clientMocks.writeRelationships.mockImplementation(async (batch: TAuthzedRelationshipUpdate[]) => {
+        const added = batch.find(({ relationship }) => namesAddedRelation(relationship.relation));
+        if (added) throw missingRelation(added.relationship.relation);
+      });
+
+      const result = await reconcileApiKeyRelationships({ apiKeyIds: [API_KEY_ID] });
+
+      expect(result).toMatchObject({ status: "projected" });
+      const landed = clientMocks.writeRelationships.mock.calls
+        .flatMap(([batch]) => batch as TAuthzedRelationshipUpdate[])
+        .filter(({ relationship }) => !namesAddedRelation(relationship.relation))
+        .filter(({ operation }) => operation === "touch")
+        .map(({ relationship }) => relationship.relation);
+      expect(landed).toEqual(expect.arrayContaining(["organization", "api_key_reader", "reader"]));
+      // Every batch naming a contact directory relation names nothing else.
+      for (const [batch] of clientMocks.writeRelationships.mock.calls) {
+        const relations = (batch as TAuthzedRelationshipUpdate[]).map(
+          ({ relationship }) => relationship.relation
+        );
+        if (relations.some(namesAddedRelation)) expect(new Set(relations).size).toBe(1);
+      }
+      expect(logger.warn).toHaveBeenCalled();
+    });
+
+    test("fails on any other refusal of a contact directory write", async () => {
+      setStableSnapshot({
+        organizationAccess: {
+          accessControl: { read: false, write: false },
+          contactDirectories: { read: true, write: false },
+        },
+      });
+      clientMocks.writeRelationships.mockImplementation(async (batch: TAuthzedRelationshipUpdate[]) => {
+        if (batch.some(({ relationship }) => namesAddedRelation(relationship.relation))) {
+          throw missingRelation("api_key_reader");
+        }
+      });
+
+      const result = await reconcileApiKeyRelationships({ apiKeyIds: [API_KEY_ID] });
+
+      expect(result).not.toMatchObject({ status: "projected" });
+    });
+  });
+
+  test.each([
+    [{ read: true, write: false }, ["api_key_contact_directory_reader"]],
+    [{ read: false, write: true }, ["api_key_contact_directory_writer"]],
+    [undefined, []],
+  ] as const)(
+    "projects contact directory access %o beside access control",
+    async (contactDirectories, touchedRelations) => {
+      setStableSnapshot({
+        organizationAccess: {
+          accessControl: { read: false, write: false },
+          ...(contactDirectories ? { contactDirectories } : {}),
+        },
+      });
+
+      await reconcileApiKeyRelationships({ apiKeyIds: [API_KEY_ID] });
+
+      const touched = clientMocks.writeRelationships.mock.calls
+        .flatMap(([batch]) => batch)
+        .filter(
+          ({ operation, relationship }) =>
+            operation === "touch" && relationship.resource.objectType === "organization"
+        )
+        .map(({ relationship }) => relationship.relation);
+      expect(touched).toEqual(touchedRelations);
     }
   );
 
@@ -330,7 +429,8 @@ describe("API key relationship projection", () => {
       status: "projected",
     });
 
-    expect(clientMocks.deleteRelationships).toHaveBeenCalledTimes(6);
+    // Parent, four organization access relations by filter, and the three cleanup filters of the miss.
+    expect(clientMocks.deleteRelationships).toHaveBeenCalledTimes(8);
     expect(clientMocks.writeRelationships).toHaveBeenCalledTimes(1);
     expect(clientMocks.writeRelationships.mock.calls[0][0]).toEqual(
       expect.arrayContaining([

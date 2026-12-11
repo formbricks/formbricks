@@ -7,6 +7,7 @@ import { PrismaErrorType } from "@formbricks/database/types/error";
 import { ZId } from "@formbricks/types/common";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { TUser, TUserLocale, TUserUpdateInput, ZUserLocale, ZUserUpdateInput } from "@formbricks/types/user";
+import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import { normalizeEmailForComparison } from "../utils/email";
 import { validateInputs } from "../utils/validate";
 import { publicUserSelect } from "./public-user";
@@ -81,10 +82,7 @@ export const updateUser = async (personId: string, data: TUserUpdateInput): Prom
 
     return updatedUser;
   } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === PrismaErrorType.RecordNotFound
-    ) {
+    if (isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound)) {
       throw new ResourceNotFoundError("User", personId);
     }
     throw error; // Re-throw any other errors

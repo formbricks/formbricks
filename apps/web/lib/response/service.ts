@@ -18,6 +18,7 @@ import {
 } from "@formbricks/types/responses";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TTag } from "@formbricks/types/tags";
+import { hasPrismaErrorCode } from "@/lib/utils/prisma-error";
 import {
   getWorkspaceContactDirectoryId,
   whereContactsOfWorkspace,
@@ -744,10 +745,7 @@ export const updateResponse = async (
     return response;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (
-        error.code === PrismaErrorType.RelatedRecordNotFound ||
-        error.code === PrismaErrorType.RecordNotFound
-      ) {
+      if (hasPrismaErrorCode(error, PrismaErrorType.RelatedRecordNotFound, PrismaErrorType.RecordNotFound)) {
         throw new ResourceNotFoundError("Response", responseId);
       }
 

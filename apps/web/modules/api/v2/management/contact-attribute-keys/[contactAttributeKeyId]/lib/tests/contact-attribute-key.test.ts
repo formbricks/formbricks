@@ -4,6 +4,10 @@ import { ContactAttributeKey, Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { TContactAttributeKeyUpdateSchema } from "@/modules/api/v2/management/contact-attribute-keys/[contactAttributeKeyId]/types/contact-attribute-keys";
 import {
+  ContactAttributeKeyInUseError,
+  deleteContactAttributeKey as deleteKeyOfWorkspaceDirectory,
+} from "@/modules/ee/contacts/lib/contact-attribute-keys";
+import {
   deleteContactAttributeKey,
   getContactAttributeKey,
   updateContactAttributeKey,
@@ -30,6 +34,12 @@ vi.mock("@formbricks/database", () => ({
       findUnique: vi.fn(async () => ({ contactDirectory: { id: "directory-1", matchingKey: "email" } })),
     },
   },
+}));
+
+// The shared delete owns the lock and the "a segment names this key" refusal; its own suite covers it.
+vi.mock("@/modules/ee/contacts/lib/contact-attribute-keys", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/ee/contacts/lib/contact-attribute-keys")>()),
+  deleteContactAttributeKey: vi.fn(),
 }));
 
 // Mock data
@@ -209,44 +219,38 @@ describe("updateContactAttributeKey", () => {
 });
 
 describe("deleteContactAttributeKey", () => {
-  test("returns ok on successful delete", async () => {
-    vi.mocked(prisma.contactAttributeKey.delete).mockResolvedValueOnce(asSelected(selectedKeyFields));
-    vi.mocked(prisma.contactAttribute.findMany).mockResolvedValueOnce([
-      {
-        id: "contact1",
-        contactId: "contact1",
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        value: "test",
-        attributeKeyId: "cak123",
-        valueNumber: null,
-        valueDate: null,
-      },
-      {
-        id: "contact2",
-        contactId: "contact2",
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        value: "test",
-        attributeKeyId: "cak123",
-        valueNumber: null,
-        valueDate: null,
-      },
-    ]);
+  test("deletes through the shared directory delete, which holds the key against segments", async () => {
+    const deleted = { ...selectedKeyFields, workspaceId: "caller-workspace" };
+    vi.mocked(deleteKeyOfWorkspaceDirectory).mockResolvedValueOnce(deleted);
+
     const result = await deleteContactAttributeKey("cak123", "caller-workspace");
     expect(result.ok).toBe(true);
-
     if (result.ok) {
       expect(result.data).toEqual({ ...selectedKeyFields, workspaceId: "caller-workspace" });
       expect(result.data).not.toHaveProperty("directoryId");
     }
-    expect(prisma.contactAttributeKey.delete).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: "cak123", directoryId: "directory-1" } })
+    expect(deleteKeyOfWorkspaceDirectory).toHaveBeenCalledWith("cak123", "caller-workspace");
+  });
+
+  test("returns conflict when a segment of the directory names the key", async () => {
+    vi.mocked(deleteKeyOfWorkspaceDirectory).mockRejectedValueOnce(
+      new ContactAttributeKeyInUseError({
+        segments: [{ id: "seg_1", title: "Pro customers" }],
+        segmentCount: 1,
+        surveyTargetingCount: 0,
+      })
     );
+
+    const result = await deleteContactAttributeKey("cak123", "caller-workspace");
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.type).toBe("conflict");
+      expect(result.error.details?.[0]).toMatchObject({ field: "contactAttributeKey" });
+    }
   });
 
   test("returns not_found if record does not exist", async () => {
-    vi.mocked(prisma.contactAttributeKey.delete).mockRejectedValueOnce(prismaNotFoundError);
+    vi.mocked(deleteKeyOfWorkspaceDirectory).mockRejectedValueOnce(prismaNotFoundError);
 
     const result = await deleteContactAttributeKey("cak999", "caller-workspace");
     expect(result.ok).toBe(false);
@@ -260,7 +264,7 @@ describe("deleteContactAttributeKey", () => {
   });
 
   test("returns internal_server_error on other errors", async () => {
-    vi.mocked(prisma.contactAttributeKey.delete).mockRejectedValueOnce(new Error("Delete error"));
+    vi.mocked(deleteKeyOfWorkspaceDirectory).mockRejectedValueOnce(new Error("Delete error"));
 
     const result = await deleteContactAttributeKey("cak123", "caller-workspace");
     expect(result.ok).toBe(false);

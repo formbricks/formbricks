@@ -24,10 +24,10 @@ describe("describeDeletionWarning", () => {
     });
   });
 
-  test("a question whose options another question copies says so in the title", () => {
+  test("a question another question carries options forward from says so in the title", () => {
     expect(describeDeletionWarning("copiedOptions", t)).toEqual({
-      title: "Options copied by another question",
-      body: "Another question copies its options from this one. Are you sure you want to delete it?",
+      title: "Options carried forward by another question",
+      body: "Another question carries forward options from this one. Are you sure you want to delete it?",
     });
   });
 

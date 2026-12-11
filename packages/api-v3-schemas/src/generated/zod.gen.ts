@@ -1,6 +1,6 @@
 // GENERATED FILE — do not edit. Source of truth: docs/api-v3-reference/src/ (bundled to openapi.yml).
 // Regenerate with `pnpm api:v3:schemas`; CI verifies freshness with `pnpm api:v3:schemas:check`.
-// Scope: V3 Taxonomy, V3 Knowledge Graphs, V3 Creatives, V3 Responses, V3 Survey Invites — see packages/api-v3-schemas/scripts/adopted.ts.
+// Scope: V3 Taxonomy, V3 Knowledge Graphs, V3 Creatives, V3 Responses, V3 Contact Directories, V3 Contacts, V3 Contact Attribute Keys, V3 Survey Invites — see packages/api-v3-schemas/scripts/adopted.ts.
 import * as z from "zod";
 
 export const zTopicAutomation = z.strictObject({
@@ -95,6 +95,16 @@ export const zProblem = z.object({
       "brand_kits_plan_required",
       "chart_in_use",
       "conflict",
+      "contact_attribute_key_in_use",
+      "contact_attribute_key_taken",
+      "contact_attribute_value_taken",
+      "contact_directory_archive_has_workspaces",
+      "contact_directory_archived",
+      "contact_directory_name_taken",
+      "contact_directory_workspace_has_targeted_surveys",
+      "contact_directory_workspace_in_other_directory",
+      "contact_directory_workspace_not_movable",
+      "contact_in_shared_directory",
       "creatives_not_entitled",
       "custom_css_plan_required",
       "dashboard_access_plan_required",
@@ -109,6 +119,8 @@ export const zProblem = z.object({
       "not_found",
       "payload_too_large",
       "projection_pending",
+      "segment_in_use",
+      "segment_title_taken",
       "service_unavailable",
       "stored_survey_invalid",
       "survey_archived",
@@ -2075,6 +2087,283 @@ export const zCreativeStats = z.strictObject({
 
 export type CreativeStatsZodType = z.infer<typeof zCreativeStats>;
 
+/**
+ * A contact directory: the shared set of contacts, attribute keys and segments that every workspace linked to it uses (ADR 0096). The resource describes the directory itself and never carries its contacts, only how many it holds.
+ */
+export const zContactDirectoryResource = z.strictObject({
+  id: z.cuid2(),
+  organizationId: z.cuid2(),
+  name: z.string().min(1),
+  matchingKey: z.enum(["email", "userId"]),
+  isArchived: z.boolean(),
+  workspaces: z.array(
+    z.strictObject({
+      id: z.cuid2(),
+      name: z.string(),
+    })
+  ),
+  contactCount: z.int().gte(0),
+  createdAt: z.iso.datetime({ offset: true }),
+  updatedAt: z.iso.datetime({ offset: true }),
+});
+
+export type ContactDirectoryResourceZodType = z.infer<typeof zContactDirectoryResource>;
+
+/**
+ * The list `meta` for contact directories — pagination only.
+ */
+export const zContactDirectoryListMeta = z.strictObject({
+  limit: z.int().gte(1),
+  nextCursor: z.string().nullable(),
+});
+
+export type ContactDirectoryListMetaZodType = z.infer<typeof zContactDirectoryListMeta>;
+
+/**
+ * A contact directory to create in the organization, with its matching key and, optionally, the workspaces that use it from the start. It starts with the default attribute keys (`userId`, `email`, `firstName`, `lastName`, `language`) and no contacts.
+ *
+ * `name` is trimmed, and unique in the organization whatever its case: a name another directory holds answers **409** `contact_directory_name_taken`. At most 100 characters, not blank, without U+0000 (**400**). `matchingKey` is the attribute contacts are matched on when they are added or imported; it never changes once the directory exists.
+ *
+ * `workspaceIds` (at most 1 000) need **manage** on each workspace; an unknown workspace, one of another organization, and one you can't manage answer **403**. A workspace may use only one contact directory: one that already uses another answers **409** `contact_directory_workspace_in_other_directory`, never moving it. Leave it out, or send `[]`, to create a directory no workspace uses yet; link workspaces later.
+ *
+ */
+export const zCreateContactDirectoryRequest = z.strictObject({
+  organizationId: z.cuid2(),
+  name: z.string().min(1).max(100),
+  matchingKey: z.enum(["email", "userId"]),
+  workspaceIds: z.array(z.cuid2()).max(1000).optional(),
+});
+
+export type CreateContactDirectoryRequestZodType = z.infer<typeof zCreateContactDirectoryRequest>;
+
+/**
+ * Renames a contact directory. `name` is the only field a PATCH changes; an empty body changes nothing and answers the directory as it is. The rules of `CreateContactDirectoryRequest` apply to the name.
+ *
+ * `matchingKey` and `isArchived` are accepted only so a directory read with GET can be sent back: echoing the value the directory holds changes nothing, and any other value answers **422** `read_only_field`. The matching key never changes once the directory exists; archive and restore have their own endpoints (**POST …/archive**, **POST …/restore**). Workspaces are linked and unlinked on their own endpoints too.
+ *
+ * The body is strict: send only `name`, `matchingKey`, `isArchived` and `expectedUpdatedAt`; any other field of the GET response answers **400**. Copy the directory's `updatedAt` into `expectedUpdatedAt` for a stale-write check.
+ *
+ */
+export const zPatchContactDirectoryRequest = z.strictObject({
+  name: z.string().min(1).max(100).optional(),
+  matchingKey: z.enum(["email", "userId"]).optional(),
+  isArchived: z.boolean().optional(),
+  expectedUpdatedAt: z.iso.datetime({ offset: true }).optional(),
+});
+
+export type PatchContactDirectoryRequestZodType = z.infer<typeof zPatchContactDirectoryRequest>;
+
+/**
+ * A survey that stops reaching anyone when its workspace is unlinked from the contact directory: an app survey, not archived, in progress or scheduled, whose segment (saved or its own) has at least one filter.
+ */
+export const zContactDirectoryTargetedSurvey = z.strictObject({
+  id: z.cuid2(),
+  name: z.string(),
+  status: z.enum(["inProgress", "paused"]),
+});
+
+export type ContactDirectoryTargetedSurveyZodType = z.infer<typeof zContactDirectoryTargetedSurvey>;
+
+/**
+ * One linked workspace's surveys that target the contact directory: the first 100 by name among those you can read, and how many there are. A survey you can't read elsewhere (in a workspace you have no read access to, or a restricted survey you don't own) is never listed or named; it is only counted, in `hiddenCount`.
+ */
+export const zContactDirectoryWorkspaceTargetedSurveys = z.strictObject({
+  workspaceId: z.cuid2(),
+  surveys: z.array(zContactDirectoryTargetedSurvey).max(100),
+  totalCount: z.int().gte(0),
+  hiddenCount: z.int().gte(0),
+});
+
+export type ContactDirectoryWorkspaceTargetedSurveysZodType = z.infer<
+  typeof zContactDirectoryWorkspaceTargetedSurveys
+>;
+
+/**
+ * The surveys that target a contact directory, grouped by linked workspace: what unlinking each workspace would cut off. Every linked workspace has an entry, ordered by workspace name, with an empty list when none of its surveys targets the directory.
+ */
+export const zContactDirectoryTargetedSurveys = z.strictObject({
+  workspaces: z.array(zContactDirectoryWorkspaceTargetedSurveys),
+});
+
+export type ContactDirectoryTargetedSurveysZodType = z.infer<typeof zContactDirectoryTargetedSurveys>;
+
+/**
+ * A workspace contact as the Contacts table renders it. `userId`, `email`, `firstName` and `lastName` are lifted out of `attributes` for convenience and are `null` when the contact has no value for them. `attributes` lists every attribute the contact has a value row for, ordered by `key`; a key the contact has no row for is absent.
+ *
+ */
+export const zContactResource = z.strictObject({
+  id: z.cuid2(),
+  createdAt: z.iso.datetime({ offset: true }),
+  updatedAt: z.iso.datetime({ offset: true }),
+  userId: z.string().nullable(),
+  email: z.string().nullable(),
+  firstName: z.string().nullable(),
+  lastName: z.string().nullable(),
+  attributes: z.array(
+    z.strictObject({
+      key: z.string(),
+      name: z.string().nullable(),
+      dataType: z.enum(["string", "number", "date"]),
+      value: z.string(),
+    })
+  ),
+});
+
+export type ContactResourceZodType = z.infer<typeof zContactResource>;
+
+/**
+ * Attribute values keyed by attribute key: a string, or a JSON number for a `number` key. At most 250 keys.
+ */
+export const zContactAttributesInput = z.record(z.string(), z.union([z.string().max(10000), z.number()]));
+
+export type ContactAttributesInputZodType = z.infer<typeof zContactAttributesInput>;
+
+/**
+ * A contact to create in the contact directory, as its attribute values **keyed by attribute key** (`ContactAttributeKeyResource.key`).
+ *
+ * The directory's matching key (`matchingKey`: `email` or `userId`) is required, with a non-empty value; without it the request answers **422** naming it. Every key must already exist in the directory (create new keys with the attribute key endpoints); an unknown key answers **422** with `invalid_reference`. A value follows its key's `dataType`: a string for `string`, a JSON number for `number`, an ISO 8601 date or date-time string for `date`; another type answers **422** naming the key.
+ *
+ * `email` and `userId` are unique within the directory: a value another contact already holds answers **409** `contact_attribute_value_taken`, naming the attribute in `details.attribute`. `userId` keeps its name in v3.
+ *
+ * At most 250 attributes, keys of at most 255 characters and string values of at most 10 000 characters; a value can't contain U+0000. A breach answers **400**.
+ *
+ */
+export const zCreateContactRequest = z.strictObject({
+  attributes: zContactAttributesInput,
+});
+
+export type CreateContactRequestZodType = z.infer<typeof zCreateContactRequest>;
+
+/**
+ * Attribute values to set, keyed by attribute key: a string, or a JSON number for a `number` key; `null` removes the contact's value for that key. At most 250 keys.
+ */
+export const zPatchContactAttributesInput = z.record(
+  z.string(),
+  z.union([z.string().max(10000), z.number()]).nullable()
+);
+
+export type PatchContactAttributesInputZodType = z.infer<typeof zPatchContactAttributesInput>;
+
+/**
+ * Changes a contact's attribute values. A merge over the keys sent: a key left out keeps its value, a key sent with a value sets it, and a key sent with `null` removes the contact's value for it. An empty `attributes` changes nothing.
+ *
+ * The rules of `CreateContactRequest` apply to every value sent: an unknown key answers **422** with `invalid_reference`, a value of the wrong type **422** naming the key, and an `email` or `userId` another contact of the directory holds **409** `contact_attribute_value_taken`, naming the attribute in `details.attribute`. The directory's matching key can be changed but not removed: `null` or an empty value for it answers **422**.
+ *
+ */
+export const zPatchContactRequest = z.strictObject({
+  attributes: zPatchContactAttributesInput,
+  expectedUpdatedAt: z.iso.datetime({ offset: true }).optional(),
+});
+
+export type PatchContactRequestZodType = z.infer<typeof zPatchContactRequest>;
+
+/**
+ * Up to 250 contacts to create or update in the contact directory, each as its attribute values **keyed by attribute key** (`ContactAttributeKeyResource.key`), as in `CreateContactRequest`. More than 250 rows answers **422** `limit_exceeded` on `contacts`.
+ *
+ * Every row needs a non-empty value for the directory's matching key (`matchingKey`: `email` or `userId`); `email` must be a valid email. A row matches the existing contacts with its matching key's value: the one that also has the row's `userId` is updated, otherwise the oldest; the other matches are left alone. A row that matches no contact creates one. An update sets the keys the row names and leaves the contact's other values alone.
+ *
+ * `email` and `userId` are unique within the directory: two rows with the same value for either answer **422** `duplicate_identifier`, naming every row after the first, and nothing is written. A row that would take an `email` or `userId` another contact holds is reported `failed` and writes nothing; the other rows still apply.
+ *
+ * A key the directory doesn't have is created, named after the key, with a data type detected from the batch's values (a number, an ISO 8601 date, otherwise a string). A new key must be a safe identifier (a letter, then lowercase letters, numbers and underscores) and not one of the reserved default keys, and the directory can hold at most 150 keys; otherwise the request answers **422** and nothing is written. A value for an existing `number` or `date` key must parse as one (**422**, naming the row and key); a JSON number is sent as its text.
+ *
+ */
+export const zBulkUpsertContactsRequest = z.strictObject({
+  contacts: z
+    .array(
+      z.strictObject({
+        attributes: zContactAttributesInput,
+      })
+    )
+    .min(1)
+    .max(250),
+});
+
+export type BulkUpsertContactsRequestZodType = z.infer<typeof zBulkUpsertContactsRequest>;
+
+/**
+ * What each row of a bulk upsert did, in request order, with the totals.
+ */
+export const zBulkUpsertContactsResult = z.strictObject({
+  summary: z.strictObject({
+    created: z.int().gte(0),
+    updated: z.int().gte(0),
+    failed: z.int().gte(0),
+  }),
+  rows: z.array(
+    z.union([
+      z.strictObject({
+        index: z.int().gte(0),
+        status: z.enum(["created", "updated"]),
+        contactId: z.cuid2(),
+      }),
+      z.strictObject({
+        index: z.int().gte(0),
+        status: z.enum(["failed"]),
+        error: z.strictObject({
+          code: z.enum(["contact_attribute_value_taken"]),
+          detail: z.string(),
+          attribute: z.enum(["email", "userId"]),
+        }),
+      }),
+    ])
+  ),
+});
+
+export type BulkUpsertContactsResultZodType = z.infer<typeof zBulkUpsertContactsResult>;
+
+/**
+ * A contact attribute key of a contact directory, shared by every workspace linked to it. Use `key` as `targeting.filters[].resource.root.contactAttributeKey` on an app survey; `dataType` indicates which operators apply (e.g. `number`/`date` attributes support arithmetic/date operators).
+ *
+ */
+export const zContactAttributeKeyResource = z.strictObject({
+  id: z.cuid2(),
+  key: z.string(),
+  name: z.string().nullable(),
+  description: z.string().nullable(),
+  type: z.enum(["default", "custom"]),
+  dataType: z.enum(["string", "number", "date"]),
+  isUnique: z.boolean(),
+  createdAt: z.iso.datetime({ offset: true }),
+  updatedAt: z.iso.datetime({ offset: true }),
+});
+
+export type ContactAttributeKeyResourceZodType = z.infer<typeof zContactAttributeKeyResource>;
+
+/**
+ * A new custom contact attribute key of the contact directory. Every workspace linked to the directory sees it. `key` is what contacts, imports and targeting filters name the attribute by, and can't be changed later; neither can `dataType`.
+ *
+ * A `key` the directory already has answers **409** `contact_attribute_key_taken`. The keys `user_id`, `first_name` and `last_name` are reserved for future default attributes and answer **422** naming `key`. A directory holds at most 150 attribute keys, default ones included: one more answers **422** `limit_exceeded`.
+ *
+ */
+export const zCreateContactAttributeKeyRequest = z.strictObject({
+  key: z
+    .string()
+    .min(1)
+    .max(255)
+    .regex(/^[a-z][a-z0-9_]*$/),
+  name: z.string().min(1).max(255).optional(),
+  description: z.string().max(2000).nullish(),
+  dataType: z.enum(["string", "number", "date"]).optional().default("string"),
+});
+
+export type CreateContactAttributeKeyRequestZodType = z.infer<typeof zCreateContactAttributeKeyRequest>;
+
+/**
+ * Changes a custom contact attribute key's display name or description; a field left out keeps its value, and a request that changes nothing answers the key as it is.
+ *
+ * `key` and `dataType` can't be changed: sending the current value is accepted and changes nothing, and another value answers **422** `read_only_field`. A default key (`type: default`, such as `email` or `userId`) can't be changed at all: a new `name` or `description` for one answers **422** `read_only_field`.
+ *
+ */
+export const zPatchContactAttributeKeyRequest = z.strictObject({
+  name: z.string().min(1).max(255).optional(),
+  description: z.string().max(2000).nullish(),
+  key: z.string().max(255).optional(),
+  dataType: z.enum(["string", "number", "date"]).optional(),
+  expectedUpdatedAt: z.iso.datetime({ offset: true }).optional(),
+});
+
+export type PatchContactAttributeKeyRequestZodType = z.infer<typeof zPatchContactAttributeKeyRequest>;
+
 export const zKnowledgeGraphSummary = z.strictObject({
   id: z.cuid2(),
   name: z.string().min(1).max(200),
@@ -2304,6 +2593,41 @@ export type ResponseIdPathZodType = z.infer<typeof zResponseIdPath>;
 export const zCreativeIdPath = z.cuid2();
 
 export type CreativeIdPathZodType = z.infer<typeof zCreativeIdPath>;
+
+/**
+ * Workspace identifier.
+ */
+export const zWorkspaceIdPath = z.cuid2();
+
+export type WorkspaceIdPathZodType = z.infer<typeof zWorkspaceIdPath>;
+
+/**
+ * Contact directory identifier.
+ */
+export const zContactDirectoryIdPath = z.cuid2();
+
+export type ContactDirectoryIdPathZodType = z.infer<typeof zContactDirectoryIdPath>;
+
+/**
+ * What happens to the workspace's surveys that target the contact directory (in-progress or scheduled app surveys whose segment has filters). `pause` pauses them in the same write (a scheduled one also loses its publish date). `keep` leaves them as they are: they reach nobody until the workspace is linked to the directory again, and then work again unchanged (ADR 0063). Needed only while the workspace has such surveys; without it the request answers **409** listing them.
+ */
+export const zTargetedSurveysQuery = z.enum(["pause", "keep"]);
+
+export type TargetedSurveysQueryZodType = z.infer<typeof zTargetedSurveysQuery>;
+
+/**
+ * Contact identifier.
+ */
+export const zContactIdPath = z.cuid2();
+
+export type ContactIdPathZodType = z.infer<typeof zContactIdPath>;
+
+/**
+ * Contact attribute key identifier (`id` from the list).
+ */
+export const zContactAttributeKeyIdPath = z.cuid2();
+
+export type ContactAttributeKeyIdPathZodType = z.infer<typeof zContactAttributeKeyIdPath>;
 
 export const zGetTaxonomyAutomationV3Query = z.object({
   workspaceId: z.cuid2(),
@@ -2647,6 +2971,208 @@ export const zGetCreativeStatsV3Query = z.object({
 });
 
 export type GetCreativeStatsV3QueryZodType = z.infer<typeof zGetCreativeStatsV3Query>;
+
+export const zListContactDirectoriesV3Query = z.object({
+  organizationId: z.cuid2(),
+  limit: z.int().gte(1).lte(250).optional().default(50),
+  cursor: z.string().optional(),
+});
+
+export type ListContactDirectoriesV3QueryZodType = z.infer<typeof zListContactDirectoriesV3Query>;
+
+export const zCreateContactDirectoryV3Body = zCreateContactDirectoryRequest;
+
+export type CreateContactDirectoryV3BodyZodType = z.infer<typeof zCreateContactDirectoryV3Body>;
+
+export const zGetContactDirectoryV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+});
+
+export type GetContactDirectoryV3PathZodType = z.infer<typeof zGetContactDirectoryV3Path>;
+
+export const zPatchContactDirectoryV3Body = zPatchContactDirectoryRequest;
+
+export type PatchContactDirectoryV3BodyZodType = z.infer<typeof zPatchContactDirectoryV3Body>;
+
+export const zPatchContactDirectoryV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+});
+
+export type PatchContactDirectoryV3PathZodType = z.infer<typeof zPatchContactDirectoryV3Path>;
+
+export const zArchiveContactDirectoryV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+});
+
+export type ArchiveContactDirectoryV3PathZodType = z.infer<typeof zArchiveContactDirectoryV3Path>;
+
+export const zRestoreContactDirectoryV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+});
+
+export type RestoreContactDirectoryV3PathZodType = z.infer<typeof zRestoreContactDirectoryV3Path>;
+
+export const zUnlinkContactDirectoryWorkspaceV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+  workspaceId: z.cuid2(),
+});
+
+export type UnlinkContactDirectoryWorkspaceV3PathZodType = z.infer<
+  typeof zUnlinkContactDirectoryWorkspaceV3Path
+>;
+
+export const zUnlinkContactDirectoryWorkspaceV3Query = z.object({
+  targetedSurveys: z.enum(["pause", "keep"]).optional(),
+});
+
+export type UnlinkContactDirectoryWorkspaceV3QueryZodType = z.infer<
+  typeof zUnlinkContactDirectoryWorkspaceV3Query
+>;
+
+export const zLinkContactDirectoryWorkspaceV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+  workspaceId: z.cuid2(),
+});
+
+export type LinkContactDirectoryWorkspaceV3PathZodType = z.infer<typeof zLinkContactDirectoryWorkspaceV3Path>;
+
+export const zListContactDirectoryTargetedSurveysV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+});
+
+export type ListContactDirectoryTargetedSurveysV3PathZodType = z.infer<
+  typeof zListContactDirectoryTargetedSurveysV3Path
+>;
+
+export const zListContactsV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+});
+
+export type ListContactsV3PathZodType = z.infer<typeof zListContactsV3Path>;
+
+export const zListContactsV3Query = z.object({
+  limit: z.int().gte(1).lte(250).optional().default(50),
+  cursor: z.string().optional(),
+  includeTotalCount: z.boolean().optional().default(false),
+  search: z.string().max(512).optional(),
+  sortBy: z.enum(["-createdAt", "createdAt"]).optional().default("-createdAt"),
+  "filter[createdAt][gte]": z.iso.datetime({ offset: true }).optional(),
+  "filter[createdAt][lte]": z.iso.datetime({ offset: true }).optional(),
+});
+
+export type ListContactsV3QueryZodType = z.infer<typeof zListContactsV3Query>;
+
+export const zCreateContactV3Body = zCreateContactRequest;
+
+export type CreateContactV3BodyZodType = z.infer<typeof zCreateContactV3Body>;
+
+export const zCreateContactV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+});
+
+export type CreateContactV3PathZodType = z.infer<typeof zCreateContactV3Path>;
+
+export const zDeleteContactV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+  contactId: z.cuid2(),
+});
+
+export type DeleteContactV3PathZodType = z.infer<typeof zDeleteContactV3Path>;
+
+export const zGetContactV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+  contactId: z.cuid2(),
+});
+
+export type GetContactV3PathZodType = z.infer<typeof zGetContactV3Path>;
+
+export const zPatchContactV3Body = zPatchContactRequest;
+
+export type PatchContactV3BodyZodType = z.infer<typeof zPatchContactV3Body>;
+
+export const zPatchContactV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+  contactId: z.cuid2(),
+});
+
+export type PatchContactV3PathZodType = z.infer<typeof zPatchContactV3Path>;
+
+export const zBulkUpsertContactsV3Body = zBulkUpsertContactsRequest;
+
+export type BulkUpsertContactsV3BodyZodType = z.infer<typeof zBulkUpsertContactsV3Body>;
+
+export const zBulkUpsertContactsV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+});
+
+export type BulkUpsertContactsV3PathZodType = z.infer<typeof zBulkUpsertContactsV3Path>;
+
+export const zListContactAttributeValuesV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+});
+
+export type ListContactAttributeValuesV3PathZodType = z.infer<typeof zListContactAttributeValuesV3Path>;
+
+export const zListContactAttributeValuesV3Query = z.object({
+  key: z.string().min(1).max(255),
+  "filter[value][contains]": z.string().max(512).optional(),
+  limit: z.int().gte(1).lte(100).optional().default(50),
+});
+
+export type ListContactAttributeValuesV3QueryZodType = z.infer<typeof zListContactAttributeValuesV3Query>;
+
+export const zListContactAttributeKeysV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+});
+
+export type ListContactAttributeKeysV3PathZodType = z.infer<typeof zListContactAttributeKeysV3Path>;
+
+export const zListContactAttributeKeysV3Query = z.object({
+  limit: z.int().gte(1).lte(250).optional().default(50),
+  cursor: z.string().optional(),
+  includeTotalCount: z.boolean().optional().default(false),
+  search: z.string().max(512).optional(),
+  "filter[dataType][in]": z.array(z.enum(["string", "number", "date"])).optional(),
+  "filter[type][in]": z.array(z.enum(["default", "custom"])).optional(),
+  sortBy: z.enum(["createdAt", "-createdAt", "name", "updatedAt", "-updatedAt"]).optional(),
+});
+
+export type ListContactAttributeKeysV3QueryZodType = z.infer<typeof zListContactAttributeKeysV3Query>;
+
+export const zCreateContactAttributeKeyV3Body = zCreateContactAttributeKeyRequest;
+
+export type CreateContactAttributeKeyV3BodyZodType = z.infer<typeof zCreateContactAttributeKeyV3Body>;
+
+export const zCreateContactAttributeKeyV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+});
+
+export type CreateContactAttributeKeyV3PathZodType = z.infer<typeof zCreateContactAttributeKeyV3Path>;
+
+export const zDeleteContactAttributeKeyV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+  contactAttributeKeyId: z.cuid2(),
+});
+
+export type DeleteContactAttributeKeyV3PathZodType = z.infer<typeof zDeleteContactAttributeKeyV3Path>;
+
+export const zGetContactAttributeKeyV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+  contactAttributeKeyId: z.cuid2(),
+});
+
+export type GetContactAttributeKeyV3PathZodType = z.infer<typeof zGetContactAttributeKeyV3Path>;
+
+export const zPatchContactAttributeKeyV3Body = zPatchContactAttributeKeyRequest;
+
+export type PatchContactAttributeKeyV3BodyZodType = z.infer<typeof zPatchContactAttributeKeyV3Body>;
+
+export const zPatchContactAttributeKeyV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+  contactAttributeKeyId: z.cuid2(),
+});
+
+export type PatchContactAttributeKeyV3PathZodType = z.infer<typeof zPatchContactAttributeKeyV3Path>;
 
 export const zListKnowledgeGraphsV3Query = z.object({
   organizationId: z.cuid2(),

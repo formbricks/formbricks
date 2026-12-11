@@ -59,9 +59,12 @@ describe("OAuth protected resource metadata", () => {
         "dashboards:write",
         "knowledgeGraphs:read",
         "knowledgeGraphs:write",
+        // ENG-7151 (read) and ENG-7746 (write), each with the migrations that grant it to existing clients.
         "audience:read",
-        // ENG-7479: read-only like audience, with the migrations that grant it to existing clients.
+        "audience:write",
+        // ENG-7479 (read) and ENG-7746 (write), each with the migrations that grant it to existing clients.
         "organization:read",
+        "organization:write",
         "offline_access",
       ],
       bearer_methods_supported: ["header"],

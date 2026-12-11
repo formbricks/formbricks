@@ -22,9 +22,11 @@ const SORT_CURSOR_VERSION = 1 as const;
 const MAX_SORT_CURSOR_LENGTH = 2048;
 
 /**
- * Longest sort value a token carries. Names and titles have no stored maximum, so a longer one is left
- * out (`value: null`) and the list re-reads it from the row named by `id` — the token stays bounded
- * without capping what can be stored.
+ * Longest sort value a token's schema accepts. Names and titles have no stored maximum, so a value whose
+ * token would not fit {@link MAX_SORT_CURSOR_LENGTH} is left out (`value: null`) and the list re-reads it
+ * from the row named by `id`: the token stays bounded without capping what can be stored. The token
+ * length, not this one, decides: a value of multi-byte characters or JSON-escaped control characters
+ * grows several times over once encoded.
  */
 export const MAX_SORT_CURSOR_VALUE_LENGTH = 1024;
 
@@ -34,8 +36,9 @@ export type TSortCursor = {
   sortBy: string;
   fp: string;
   /**
-   * The sort column's value at the last row of the previous page, rendered as a string; `null` when it
-   * is longer than {@link MAX_SORT_CURSOR_VALUE_LENGTH} and has to be re-read from the row `id`.
+   * The sort column's value at the last row of the previous page, rendered as a string; `null` when the
+   * token carrying it would exceed {@link MAX_SORT_CURSOR_LENGTH}, so it has to be re-read from the row
+   * `id`.
    */
   value: string | null;
   id: string;
@@ -127,15 +130,89 @@ export const buildSortCursorPage = <T extends { id: string }>({
     return { page, nextCursor: null };
   }
 
-  const value = sortValue(last);
   return {
     page,
-    nextCursor: encodeSortCursor({
-      kind,
-      sortBy,
-      fp,
-      value: value.length > MAX_SORT_CURSOR_VALUE_LENGTH ? null : value,
-      id: last.id,
-    }),
+    nextCursor: encodeBoundedSortCursor({ kind, sortBy, fp, value: sortValue(last), id: last.id }),
   };
+};
+
+/**
+ * Encode with the value inline when the token stays within what `decodeSortCursor` accepts, else with
+ * `value: null` so the next page re-reads it from the row `id`. Deciding by the encoded length, not the
+ * value's character count, keeps every issued token decodable whatever the value's characters are.
+ */
+const encodeBoundedSortCursor = (
+  cursor: Omit<TSortCursor, "version" | "value"> & { value: string }
+): string => {
+  if (cursor.value.length <= MAX_SORT_CURSOR_VALUE_LENGTH) {
+    const inline = encodeSortCursor(cursor);
+    if (inline.length <= MAX_SORT_CURSOR_LENGTH) return inline;
+  }
+  return encodeSortCursor({ ...cursor, value: null });
+};
+
+/** Code-unit comparison: locale-independent, so every replica orders (and pages) identically. */
+const byCodeUnit = (a: string, b: string): number => {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+};
+
+type TSortPosition = { value: string; id: string };
+
+/**
+ * Sort and page a collection already read whole, for a v3 list over a bounded reference set (a
+ * workspace's attribute keys, a caller's workspaces). Rows order by `sortValue`, then `id`, both by
+ * code unit, in `direction`; the cursor is the sort-bound kind above, so a page stays correct when
+ * the row it names is deleted or renamed between requests. A value too long for the token is re-read
+ * from the row it names.
+ *
+ * Throws `InvalidInputError` for a cursor that is malformed, was issued for another sort or filter set,
+ * or names a long-valued row that is gone; the operation answers it with a 400 naming `cursor`.
+ * `decodeCursor` replaces the sort-cursor decoding, for a list that still honours an older token.
+ */
+export const pageBySortCursor = <T extends { id: string }>(
+  rows: readonly T[],
+  options: {
+    limit: number;
+    cursor?: string;
+    kind: string;
+    sortBy: string;
+    fp: string;
+    sortValue: (row: T) => string;
+    direction?: 1 | -1;
+    decodeCursor?: (raw: string) => { value: string | null; id: string };
+  }
+): { page: T[]; nextCursor: string | null; totalCount: number } => {
+  const { limit, cursor, kind, sortBy, fp, sortValue, direction = 1 } = options;
+  const position = (row: T): TSortPosition => ({ value: sortValue(row), id: row.id });
+  const compare = (a: TSortPosition, b: TSortPosition): number =>
+    (byCodeUnit(a.value, b.value) || byCodeUnit(a.id, b.id)) * direction;
+
+  const ordered = [...rows].sort((a, b) => compare(position(a), position(b)));
+
+  let remaining = ordered;
+  if (cursor) {
+    const decoded = options.decodeCursor
+      ? options.decodeCursor(cursor)
+      : decodeSortCursor(cursor, { kind, sortBy, fp });
+    let after: TSortPosition;
+    if (decoded.value === null) {
+      const anchor = rows.find((row) => row.id === decoded.id);
+      if (!anchor) throw new InvalidInputError("The cursor is invalid.");
+      after = position(anchor);
+    } else {
+      after = { value: decoded.value, id: decoded.id };
+    }
+    remaining = ordered.filter((row) => compare(position(row), after) > 0);
+  }
+
+  const { page, nextCursor } = buildSortCursorPage({
+    rows: remaining.slice(0, limit + 1),
+    limit,
+    kind,
+    sortBy,
+    fp,
+    sortValue,
+  });
+  return { page, nextCursor, totalCount: ordered.length };
 };

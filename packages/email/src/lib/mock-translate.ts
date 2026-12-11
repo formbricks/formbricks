@@ -48,10 +48,6 @@ const translations: Record<TranslationKey, TranslationValue> = {
     "You have requested to delete your Formbricks account. To confirm, please click the button below:",
   "emails.delete_account_email_warning":
     "This will permanently delete your account and all associated data. This action cannot be undone.",
-  "emails.email_customization_preview_email_heading": "Hey {userName}",
-  "emails.email_customization_preview_email_subject": "Formbricks Email Customization Preview",
-  "emails.email_customization_preview_email_text":
-    "This is an email preview to show you which logo will be rendered in the emails.",
   "emails.email_footer_text_1": "Have a great day!",
   "emails.email_footer_text_2": "The Formbricks Team",
   "emails.email_template_text_1": "This email was sent via Formbricks.",

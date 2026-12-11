@@ -196,9 +196,17 @@ Reusing `<resource>:read` / `<resource>:write` needs nothing more. A new resourc
    does. Without it, every client registered before the scope existed requests it and gets `invalid_scope`
    at its next sign-in (see [Authentication](#authentication)).
 
-A family whose tools only read goes in `MCP_READ_ONLY_SCOPE_FAMILIES` instead of `MCP_SCOPE_FAMILIES`: it gets
-`<family>:read` and no write scope, its permissions offer only No access and Read, and both migrations grant only
-the read scope (`audience`, ENG-7151: 20261112130000 and 20261112130001).
+A family whose tools only read used to get `<family>:read` alone, from a separate read-only list, with both
+migrations granting only the read scope (`organization`, ENG-7479: 20261123130000 and 20261123130001). No family
+is read-only now and the list is gone; a new family that opens only reads would bring it back.
+
+A read-only family that gains its first write tool moves to `MCP_SCOPE_FAMILIES` with two more migrations: one
+appends `<family>:write` to the MCP resource's `allowedScopes` (and lists it in `REPAIR_MIGRATIONS`), the other
+appends it to the registered clients that already hold an MCP write scope, skipping `skipConsent` clients. Audience
+did this in ENG-7746 (read: 20261112130000 and 20261112130001; write: 20261209130000 and 20261209130001); its
+permissions that gain a write tool move to `READ_WRITE`, and the rest (Action classes) stay `READ_ONLY`.
+Organization followed in the same ticket (write: 20261209140000 and 20261209140001): Contact directories moved to
+`READ_WRITE`, and Member attributes and Access settings stay `READ_ONLY`.
 
 ### What makes a tool good
 
@@ -394,6 +402,10 @@ The reference is grouped by tool family below.
 ### Audience tools
 
 [Read the reference](/development/technical-handbook/mcp-audience).
+
+### Contact directory tools
+
+[Read the reference](/development/technical-handbook/mcp-contact-directories).
 
 ### Member attribute tools
 

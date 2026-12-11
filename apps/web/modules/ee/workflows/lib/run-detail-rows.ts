@@ -108,6 +108,8 @@ export interface TRunDetailSendEmailRow extends TRunDetailStepRowBase {
   kind: "send_email";
   recipient: string | null;
   subject: string | null;
+  /** The kit the email went out in, as it was named then; null for a run recorded before kits were kept. */
+  brandKitName: string | null;
 }
 
 export interface TRunDetailHttpRequestRow extends TRunDetailStepRowBase {
@@ -337,6 +339,7 @@ const toStepRow = (
         kind: "send_email",
         recipient: detail.recipient,
         subject: detail.subject,
+        brandKitName: detail.brandKit?.name ?? null,
       };
     case "http_request":
       return {

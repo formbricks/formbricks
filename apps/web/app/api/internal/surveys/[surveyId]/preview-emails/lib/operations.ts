@@ -13,12 +13,12 @@ import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { getSurvey } from "@/lib/survey/service";
 import { getUser } from "@/lib/user/service";
 import { getOrganizationIdFromSurveyId } from "@/lib/utils/helper";
-import { getOrganizationEmailLogo } from "@/modules/ee/whitelabel/email-customization/lib/organization";
 import { sendEmbedSurveyPreviewEmail } from "@/modules/email";
 
 /**
  * `POST /api/internal/surveys/{surveyId}/preview-emails`: email the caller the survey as an email embed,
- * from the share modal's Email tab, with the organization's logo. `survey.read` first, so a forbidden
+ * from the share modal's Email tab. A team email: its frame takes the organization default kit's email
+ * logo (the sender reads it), the survey card inside wears the survey's kit. `survey.read` first, so a forbidden
  * survey and a missing one answer alike (ENG-3282). Rate-limited per sender by the email service itself
  * (and by the wrapper per user), as the server action it replaces was. Not audited: it changes nothing.
  *
@@ -49,7 +49,6 @@ export async function sendSurveyPreviewEmailOperation({
 
   // Throws `ResourceNotFoundError` for a survey deleted since the check: the wrapper's uniform 403.
   const organizationId = await getOrganizationIdFromSurveyId(surveyId);
-  const organizationLogo = await getOrganizationEmailLogo(organizationId);
 
   const survey = await getSurvey(surveyId);
   if (!survey) return problemForbidden(requestId, undefined, instance);
@@ -69,8 +68,6 @@ export async function sendSurveyPreviewEmailOperation({
       workspaceId: survey.workspaceId,
       locale: user.locale,
       actorUserId: user.id,
-      logoUrl: organizationLogo.logoUrl || "",
-      hideLogo: organizationLogo.hideLogo,
       surveyId: survey.id,
       organizationId,
     });

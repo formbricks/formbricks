@@ -19,6 +19,9 @@ and changing one is a `422` `read_only_field` rather than a silent ignore. A rou
 `updatedAt` acts as an optimistic-concurrency precondition, so the patch is rejected with `409` if
 the survey changed since your read.
 
+A `data.targeting` that names a `segmentId` attaches a saved segment, as `set_survey_segment` does, so the
+tool then needs Segments: Read as well as Surveys: Write (a `{ byInput }` permission declaration).
+
 <Note>
   For agent workflows, fetch the current survey first, modify only the intended top-level fields, run
   `validate_survey` with `operation: "patch"`, and then submit the same patch with `patch_survey`. If the
@@ -58,7 +61,7 @@ the full resource.
 
 #### Confirmation on surveys with responses
 
-`patch_survey`, `edit_survey_blocks` and `set_survey_block_order` take an optional `confirm` argument.
+`patch_survey`, `set_survey_segment`, `edit_survey_blocks` and `set_survey_block_order` take an optional `confirm` argument.
 On a survey that is not a draft and already has at least one response, a call without `confirm: true`
 changes nothing: it returns an error (`status: 428`, "Confirmation required") whose `detail` is the
 caution the editor shows a person (mixed old and new responses), followed by "Pass confirm: true after

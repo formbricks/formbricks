@@ -3,11 +3,15 @@ import { z } from "zod";
 import { CREATIVE_TEXTS, type TCreativeTextSpec } from "@/modules/ee/creatives/lib/creative-texts";
 import * as audienceSchemas from "./audience-schemas";
 import * as brandKitSchemas from "./brand-kit-schemas";
+import * as contactAttributeKeySchemas from "./contact-attribute-key-schemas";
+import * as contactDirectorySchemas from "./contact-directory-schemas";
+import * as contactSchemas from "./contact-schemas";
 import * as creativeSchemas from "./creative-schemas";
 import * as inviteSchemas from "./invite-schemas";
 import * as knowledgeGraphSchemas from "./knowledge-graph-schemas";
 import * as memberAttributeSchemas from "./member-attribute-schemas";
 import * as surveyAndFeedbackSchemas from "./schemas";
+import * as segmentSchemas from "./segment-schemas";
 import * as tagSchemas from "./tag-schemas";
 import * as workflowSchemas from "./workflow-schemas";
 import * as workflowTestRequestSchemas from "./workflow-test-request-schemas";
@@ -133,6 +137,10 @@ const allExports: [string, unknown][] = Object.entries({
   ...memberAttributeSchemas,
   ...inviteSchemas,
   ...brandKitSchemas,
+  ...contactDirectorySchemas,
+  ...contactSchemas,
+  ...segmentSchemas,
+  ...contactAttributeKeySchemas,
 });
 
 const allSchemas = allExports.filter((entry): entry is [string, z.ZodType] => entry[1] instanceof z.ZodType);
@@ -185,6 +193,15 @@ const EXPECTED_FREE_FORM_PATHS: Record<string, string[]> = {
     "ZMcpCreateSurveyInput.startLogic[]",
   ],
   ZMcpPatchSurveyInput: ["ZMcpPatchSurveyInput.data"],
+  // A contact's attribute values, keyed by attribute key: the keys are the directory's own, checked by
+  // the operation, so the map is free-form by design (ENG-7746).
+  ZMcpCreateContactInput: ["ZMcpCreateContactInput.attributes"],
+  ZMcpUpdateContactInput: ["ZMcpUpdateContactInput.attributes"],
+  ZMcpBulkUpsertContactsInput: ["ZMcpBulkUpsertContactsInput.contacts[].attributes"],
+  // A segment's filter tree is recursive, so each node is free-form here and the operation parses it with
+  // the shared segment filter schema (ENG-7746).
+  ZMcpCreateSegmentInput: ["ZMcpCreateSegmentInput.filters[]"],
+  ZMcpUpdateSegmentInput: ["ZMcpUpdateSegmentInput.filters[]"],
   // Both op branches that carry a block: the payload is the v3 document's block shape, validated
   // downstream by the patch pipeline exactly as `blocks[]` is on create.
   ZMcpEditSurveyBlocksInput: [

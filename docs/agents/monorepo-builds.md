@@ -49,6 +49,19 @@ The root `turbo.json` is strict JSON, although Turbo accepts comments: the `apps
 suites parse it with `JSON.parse` to guard its env, outputs and cache settings. After editing it, run
 `pnpm --filter @formbricks/web exec vitest run lib/turbo-`.
 
+## Web typecheck memory
+
+The web typecheck checks the complete `apps/web/tsconfig.typecheck.json` file set in five sequential
+compiler scopes, each with the existing 8 GB heap. `apps/web/scripts/typecheck.mjs` verifies that their
+union equals the original configuration before invoking TypeScript. Shared environment declarations,
+SDK globals and test matchers stay visible to each scope; the two explicit negative compile tests run
+in every scope. Assign a new source directory to a scope when extending the original configuration.
+
+Compiler diagnostic flags are forwarded. Trace files go into one subdirectory per scope, and
+`--help`, `--version` and `--showConfig` run once against the original configuration. File arguments,
+project overrides, watch mode and emitting output are rejected explicitly because they bypass the
+complete, one-shot typecheck contract.
+
 ## Shared dependency versions (pnpm catalog)
 
 Every dependency used by **two or more** workspaces is pinned once in the `catalog:` block of

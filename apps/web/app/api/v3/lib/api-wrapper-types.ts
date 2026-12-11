@@ -49,6 +49,8 @@ export type TWithV3ApiWrapperParams<S extends TV3Schemas | undefined, TProps = u
   auth?: TV3AuthMode;
   /** Only graph operations opt in; named-resource authorization still applies to every operation. */
   allowKnowledgeGraphOnlyApiKey?: boolean;
+  /** Admit a genuinely organization-only key; the operation must enforce its own resource access. */
+  allowOrganizationOnlyApiKey?: boolean;
   schemas?: S;
   rateLimit?: boolean;
   customRateLimitConfig?: TRateLimitConfig;

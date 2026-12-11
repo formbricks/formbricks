@@ -30,11 +30,11 @@ import { findMissingKnowledgeGraphMcpRefs } from "./knowledge-graph-mcp-source";
 import {
   MCP_GRANT_RELATION,
   MCP_GRANT_SUBJECT_TYPE,
-  ORGANIZATION_ACCESS_RELATIONS,
   ORGANIZATION_RELATIONS,
   TEAM_RELATIONS,
   WORKSPACE_API_KEY_RELATIONS,
   WORKSPACE_TEAM_RELATIONS,
+  listOrganizationAccessRelations,
   normalizeOrganizationAccess,
 } from "./relationship-map";
 import { expectedSurveyRelationships } from "./survey-relationships";
@@ -249,13 +249,12 @@ const getApiKeyRelationships = (
       subject: { objectId: apiKey.organizationId, objectType: "organization" },
     },
   ];
-  const access = normalizeOrganizationAccess(apiKey.organizationAccess);
-  for (const permission of Object.keys(ORGANIZATION_ACCESS_RELATIONS) as ReadonlyArray<
-    keyof typeof ORGANIZATION_ACCESS_RELATIONS
-  >) {
-    if (access[permission]) {
+  for (const { relation, granted } of listOrganizationAccessRelations(
+    normalizeOrganizationAccess(apiKey.organizationAccess)
+  )) {
+    if (granted) {
       relationships.push({
-        relation: ORGANIZATION_ACCESS_RELATIONS[permission],
+        relation,
         resource: { objectId: apiKey.organizationId, objectType: "organization" },
         subject: { objectId: apiKey.id, objectType: "api_key" },
       });

@@ -116,6 +116,15 @@ definition organization {
     /** API key with `organizationAccess.accessControl.write` — may manage org-level access-control resources. */
     relation api_key_writer: api_key
 
+    /**
+     * API key with `organizationAccess.contactDirectories.read` — may list and read the organization's
+     * contact directories themselves (ADR 0096). Never their contacts: those follow workspace access.
+     */
+    relation api_key_contact_directory_reader: api_key
+
+    /** API key with `organizationAccess.contactDirectories.write` — may also manage contact directories. */
+    relation api_key_contact_directory_writer: api_key
+
     /** MCP grants with Only selected organizations that select this organization (`McpGrantOrganization`). */
     relation mcp_grant: mcp_grant
 
@@ -159,6 +168,20 @@ definition organization {
      * Finer rules (managers may only assign the `member` role) stay in the app.
      */
     permission manage_access: user | api_key = owner + manager + api_key_writer
+
+    /**
+     * Who can list and read the organization's contact directories (ADR 0096): owners and managers,
+     * as the contact directory settings require, plus API keys holding `contactDirectories.read` or
+     * `.write`. Grants nothing on the contacts, attribute keys or segments inside a directory.
+     */
+    permission read_contact_directories: user | api_key = owner + manager + api_key_contact_directory_reader + api_key_contact_directory_writer
+
+    /**
+     * Who can create, rename, archive and restore contact directories and link or unlink workspaces:
+     * owners and managers, plus API keys holding `contactDirectories.write`. Linking and unlinking also
+     * need `manage` on the workspace, checked separately.
+     */
+    permission manage_contact_directories: user | api_key = owner + manager + api_key_contact_directory_writer
 
     /** Who can create, update, or delete API keys: owners and managers (api-keys settings actions). */
     permission manage_api_keys: user = owner + manager

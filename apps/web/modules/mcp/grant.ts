@@ -4,6 +4,7 @@ import {
   type TMcpAccessLevel,
   type TMcpPermission,
   type TMcpPermissionRequirement,
+  isMcpPermissionOfferedForAccess,
 } from "./permissions";
 
 /**
@@ -130,9 +131,11 @@ export const getMcpGrantPermissionsForScopes = (scopes: readonly string[]): TMcp
 };
 
 /**
- * The permissions that came with grants (Tags, and the Audience category). A grant nobody chose on a
- * consent screen never gives them, whatever the scopes (spec stories 40-41): the migration's grants for
- * connections made before grants, and the grants of `skipConsent` clients, which are never shown one.
+ * The permissions that came with grants (Tags, and the Audience category), and Contact directories. A
+ * grant nobody chose on a consent screen never gives them, whatever the scopes (spec stories 40-41): the
+ * migration's grants for connections made before grants, and the grants of `skipConsent` clients, which are
+ * never shown one. Such a grant is All access, so Contact directories on it would reach every directory of
+ * every organization of the user's (ENG-7746).
  */
 const PERMISSIONS_ONLY_A_USER_GIVES: ReadonlySet<TMcpPermission> = new Set([
   "knowledgeGraphs",
@@ -141,11 +144,12 @@ const PERMISSIONS_ONLY_A_USER_GIVES: ReadonlySet<TMcpPermission> = new Set([
   "contactAttributes",
   "segments",
   "actionClasses",
+  "contactDirectories",
 ]);
 
 /**
  * The grant a connection gets without a consent screen: what its scopes give
- * ({@link getMcpGrantPermissionsForScopes}), with Tags, Audience and Knowledge Graphs at No access. The rule the grant
+ * ({@link getMcpGrantPermissionsForScopes}), with Tags, Audience, Contact directories and Knowledge Graphs at No access. The rule the grant
  * migration applied to every connection made before grants.
  */
 export const getUnconsentedMcpGrantPermissions = (scopes: readonly string[]): TMcpGrantPermissions =>
@@ -269,8 +273,27 @@ export const isMcpGrantWithinCap = (permissions: TMcpGrantPermissions, cap: TMcp
     ([permission, level]) => RANK[level] <= RANK[cap[permission] ?? "none"]
   );
 
-/** True when the grant gives the requirement's permission at least the level it needs. */
+/**
+ * `permissions` without what a grant with `access` can't hold: a grant that selects workspaces never
+ * holds a whole-organization permission such as Contact directories (ADR 0042). Every grant write goes
+ * through this (`writeMcpGrant`), so a stored grant never claims one.
+ */
+export const restrictMcpGrantPermissionsToAccess = (
+  permissions: TMcpGrantPermissions,
+  access: TMcpGrantAccess
+): TMcpGrantPermissions =>
+  Object.fromEntries(
+    Object.entries(permissions).filter(([permission]) =>
+      isMcpPermissionOfferedForAccess(permission as TMcpPermission, access)
+    )
+  );
+
+/**
+ * True when the grant gives the requirement's permission at least the level it needs, and the grant's
+ * organization & workspace access can hold that permission at all.
+ */
 export const mcpGrantAllows = (grant: TMcpGrant, { permission, level }: TMcpPermissionRequirement): boolean =>
+  isMcpPermissionOfferedForAccess(permission, grant.access) &&
   RANK[grant.permissions[permission] ?? "none"] >= RANK[level];
 
 const LEVEL_NAMES = { read: "Read", write: "Write" } as const;

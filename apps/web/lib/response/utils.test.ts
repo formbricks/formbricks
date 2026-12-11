@@ -1459,6 +1459,33 @@ describe("Response Utils", () => {
       expect(result.userAttributes).toContain("email");
     });
 
+    // ENG-7858: a recalled question whose headline holds an incomplete recall token. Before the fix the
+    // headline pass never returned.
+    test("returns when a recalled question's headline holds an incomplete recall token", () => {
+      const openText = (id: string, headline: string) => ({
+        id,
+        type: TSurveyElementTypeEnum.OpenText,
+        headline: { default: headline },
+        required: false,
+        isDraft: false,
+      });
+      const survey = asRead({
+        id: "survey1",
+        blocks: [
+          {
+            id: "block1",
+            name: "Block 1",
+            elements: [openText("aaa", "Hi #recall:bbb/fallback:x# there"), openText("bbb", "Name #recall:")],
+          },
+        ],
+        hiddenFields: { enabled: false, fieldIds: [] },
+      } as unknown as Partial<TSurvey>);
+
+      const result = extractSurveyDetails(survey, []);
+
+      expect(result.elements).toEqual([["1. Hi @Name #recall: there"], ["2. Name #recall:"]]);
+    });
+
     // ENG-1847: the reserved column set is catalog-derived and stable — the four decisions below
     // (stability, shadowing, anonymize, basics dedupe) are each a rule reused from elsewhere, pinned
     // here so the export cannot drift from the response table.

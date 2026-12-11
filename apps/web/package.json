@@ -11,7 +11,7 @@
     "build:env-validator": "vite build --config vite.env-validation.config.mts",
     "build:dev": "pnpm run build",
     "start": "next start --keepAliveTimeout 70000",
-    "typecheck": "pnpm typegen && cross-env NODE_OPTIONS=--max-old-space-size=8192 tsc --noEmit --project tsconfig.typecheck.json",
+    "typecheck": "pnpm typegen && node scripts/typecheck.mjs",
     "typegen": "dotenv -e ../../.env -- tsx scripts/typegen.ts",
     "api:internal:inventory": "tsx scripts/api-boundary/internal-route-inventory.ts",
     "test": "dotenv -e ../../.env -- vitest run",

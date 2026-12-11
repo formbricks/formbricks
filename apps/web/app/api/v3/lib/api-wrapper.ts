@@ -99,6 +99,7 @@ export const withV3ApiWrapper = <S extends TV3Schemas | undefined, TProps = unkn
   const {
     auth = "both",
     allowKnowledgeGraphOnlyApiKey = false,
+    allowOrganizationOnlyApiKey = false,
     schemas,
     rateLimit = true,
     customRateLimitConfig,
@@ -172,7 +173,8 @@ export const withV3ApiWrapper = <S extends TV3Schemas | undefined, TProps = unkn
         auth,
         requestId,
         instance,
-        allowKnowledgeGraphOnlyApiKey
+        allowKnowledgeGraphOnlyApiKey,
+        allowOrganizationOnlyApiKey
       );
       if (authResult.response) {
         log.warn(

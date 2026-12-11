@@ -36,7 +36,6 @@ export const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
   move_topic: ["feedbackRecords:write"],
   merge_topics: ["feedbackRecords:write"],
   remove_topic: ["feedbackRecords:write"],
-
   preview_knowledge_graph_assignment_group: ["knowledgeGraphs:write"],
   reassign_knowledge_graph_assignment_group: ["knowledgeGraphs:write"],
   list_knowledge_graphs: ["knowledgeGraphs:read"],
@@ -50,7 +49,14 @@ export const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
   create_survey: ["surveys:write"],
   generate_survey: ["surveys:write"],
   validate_survey: ["surveys:read"],
-  patch_survey: ["surveys:write"],
+  patch_survey: {
+    byInput: {
+      viewerWithDashboard: ["surveys:write"],
+      viewerNoDashboard: ["surveys:write"],
+      otherWithDashboard: ["surveys:write"],
+      otherNoDashboard: ["surveys:write"],
+    },
+  },
   edit_survey_blocks: ["surveys:write"],
   set_survey_block_order: ["surveys:write"],
   get_survey_visibility: ["surveys:read"],
@@ -209,6 +215,38 @@ export const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
   delete_brand_kit: ["surveys:write"],
   set_workspace_default_brand_kit: ["surveys:write"],
   set_organization_default_brand_kit: ["surveys:write"],
+  // ENG-7746: targets a survey at a saved segment: Surveys: Write on that survey (ENG-7269), and Segments:
+  // Read, since it names a segment of the directory and acts on what that segment holds.
+  set_survey_segment: ["surveys:write", "audience:read"],
+  // ENG-7746: contact reads and writes; the writes are the first audience:write tools.
+  get_contact: ["audience:read"],
+  create_contact: ["audience:write", "audience:read"],
+  update_contact: ["audience:write", "audience:read"],
+  bulk_upsert_contacts: ["audience:write"],
+  get_segment: ["audience:read"],
+  create_segment: ["audience:write", "audience:read"],
+  // Filters retarget every survey on the segment: they also need Surveys: Write (pinned in its own test).
+  update_segment: {
+    byInput: {
+      viewerWithDashboard: ["audience:write", "audience:read"],
+      viewerNoDashboard: ["audience:write", "audience:read"],
+      otherWithDashboard: ["audience:write", "audience:read"],
+      otherNoDashboard: ["audience:write", "audience:read"],
+    },
+  },
+  get_contact_attribute_key: ["audience:read"],
+  create_contact_attribute_key: ["audience:write"],
+  update_contact_attribute_key: ["audience:write"],
+  // ENG-7746: new tools on the organization family.
+  list_contact_directories: ["organization:read"],
+  get_contact_directory: ["organization:read"],
+  create_contact_directory: ["organization:write"],
+  update_contact_directory: ["organization:write"],
+  archive_contact_directory: ["organization:write"],
+  restore_contact_directory: ["organization:write"],
+  list_contact_directory_targeted_surveys: ["organization:read", "surveys:read"],
+  link_workspace_to_contact_directory: ["organization:write"],
+  unlink_workspace_from_contact_directory: ["organization:write", "surveys:write"],
 };
 
 /**
@@ -243,7 +281,14 @@ export const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
   create_survey: ["surveys:write"],
   generate_survey: ["surveys:write"],
   validate_survey: ["surveys:read"],
-  patch_survey: ["surveys:write"],
+  patch_survey: {
+    byInput: {
+      viewerWithDashboard: ["surveys:write"],
+      viewerNoDashboard: ["surveys:write"],
+      otherWithDashboard: ["surveys:write"],
+      otherNoDashboard: ["surveys:write"],
+    },
+  },
   edit_survey_blocks: ["surveys:write"],
   set_survey_block_order: ["surveys:write"],
   get_survey_visibility: ["surveys:read"],
@@ -290,6 +335,7 @@ export const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
       "actionClasses:read",
       "memberAttributes:read",
       "accessSettings:read",
+      "contactDirectories:read",
       "knowledgeGraphs:read",
     ],
   },
@@ -408,4 +454,32 @@ export const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
   delete_brand_kit: ["surveyStyling:write"],
   set_workspace_default_brand_kit: ["surveyStyling:write"],
   set_organization_default_brand_kit: ["surveyStyling:write"],
+  // ENG-7746: Surveys: Write on the survey (ENG-7269) and Segments: Read on the segment it is targeted at.
+  set_survey_segment: ["surveys:write", "segments:read"],
+  get_contact: ["contacts:read", "contactAttributes:read"],
+  create_contact: ["contacts:write", "contactAttributes:read"],
+  update_contact: ["contacts:write", "contactAttributes:read"],
+  bulk_upsert_contacts: ["contacts:write", "contactAttributes:write"],
+  get_segment: ["segments:read", "contactAttributes:read"],
+  create_segment: ["segments:write", "contactAttributes:read"],
+  update_segment: {
+    byInput: {
+      viewerWithDashboard: ["segments:write", "contactAttributes:read"],
+      viewerNoDashboard: ["segments:write", "contactAttributes:read"],
+      otherWithDashboard: ["segments:write", "contactAttributes:read"],
+      otherNoDashboard: ["segments:write", "contactAttributes:read"],
+    },
+  },
+  get_contact_attribute_key: ["contactAttributes:read"],
+  create_contact_attribute_key: ["contactAttributes:write"],
+  update_contact_attribute_key: ["contactAttributes:write"],
+  list_contact_directories: ["contactDirectories:read"],
+  get_contact_directory: ["contactDirectories:read"],
+  create_contact_directory: ["contactDirectories:write"],
+  update_contact_directory: ["contactDirectories:write"],
+  archive_contact_directory: ["contactDirectories:write"],
+  restore_contact_directory: ["contactDirectories:write"],
+  list_contact_directory_targeted_surveys: ["contactDirectories:read", "surveys:read"],
+  link_workspace_to_contact_directory: ["contactDirectories:write"],
+  unlink_workspace_from_contact_directory: ["contactDirectories:write", "surveys:write"],
 };

@@ -183,20 +183,14 @@ paths:
     $ref: paths/api_v3_creatives_{creativeId}_stats.yml
   /api/v3/action-classes:
     $ref: paths/api_v3_action-classes.yml
-  /api/v3/contact-attribute-keys:
-    $ref: paths/api_v3_contact-attribute-keys.yml
-  /api/v3/contacts:
-    $ref: paths/api_v3_contacts.yml
-  /api/v3/contacts/attribute-values:
-    $ref: paths/api_v3_contacts_attribute-values.yml
-  /api/v3/segments:
-    $ref: paths/api_v3_segments.yml
   /api/v3/tags:
     $ref: paths/api_v3_tags.yml
   /api/v3/tags/{tagId}:
     $ref: paths/api_v3_tags_{tagId}.yml
   /api/v3/tags/{tagId}/merge:
     $ref: paths/api_v3_tags_{tagId}_merge.yml
+  /api/v3/workspaces:
+    $ref: paths/api_v3_workspaces.yml
   /api/v3/workspaces/{workspaceId}:
     $ref: paths/api_v3_workspaces_{workspaceId}.yml
   /api/v3/workspaces/{workspaceId}/custom-css:
@@ -207,6 +201,34 @@ paths:
     $ref: paths/api_v3_brand-kits.yml
   /api/v3/brand-kits/{brandKitId}:
     $ref: paths/api_v3_brand-kits_{brandKitId}.yml
+  /api/v3/contact-directories:
+    $ref: paths/api_v3_contact-directories.yml
+  /api/v3/contact-directories/{contactDirectoryId}:
+    $ref: paths/api_v3_contact-directories_{contactDirectoryId}.yml
+  /api/v3/contact-directories/{contactDirectoryId}/archive:
+    $ref: paths/api_v3_contact-directories_{contactDirectoryId}_archive.yml
+  /api/v3/contact-directories/{contactDirectoryId}/restore:
+    $ref: paths/api_v3_contact-directories_{contactDirectoryId}_restore.yml
+  /api/v3/contact-directories/{contactDirectoryId}/workspaces/{workspaceId}:
+    $ref: paths/api_v3_contact-directories_{contactDirectoryId}_workspaces_{workspaceId}.yml
+  /api/v3/contact-directories/{contactDirectoryId}/targeted-surveys:
+    $ref: paths/api_v3_contact-directories_{contactDirectoryId}_targeted-surveys.yml
+  /api/v3/contact-directories/{contactDirectoryId}/contacts:
+    $ref: paths/api_v3_contact-directories_{contactDirectoryId}_contacts.yml
+  /api/v3/contact-directories/{contactDirectoryId}/contacts/{contactId}:
+    $ref: paths/api_v3_contact-directories_{contactDirectoryId}_contacts_{contactId}.yml
+  /api/v3/contact-directories/{contactDirectoryId}/contacts/bulk:
+    $ref: paths/api_v3_contact-directories_{contactDirectoryId}_contacts_bulk.yml
+  /api/v3/contact-directories/{contactDirectoryId}/contacts/attribute-values:
+    $ref: paths/api_v3_contact-directories_{contactDirectoryId}_contacts_attribute-values.yml
+  /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys:
+    $ref: paths/api_v3_contact-directories_{contactDirectoryId}_contact-attribute-keys.yml
+  /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys/{contactAttributeKeyId}:
+    $ref: paths/api_v3_contact-directories_{contactDirectoryId}_contact-attribute-keys_{contactAttributeKeyId}.yml
+  /api/v3/contact-directories/{contactDirectoryId}/segments:
+    $ref: paths/api_v3_contact-directories_{contactDirectoryId}_segments.yml
+  /api/v3/contact-directories/{contactDirectoryId}/segments/{segmentId}:
+    $ref: paths/api_v3_contact-directories_{contactDirectoryId}_segments_{segmentId}.yml
   /api/v3/organizations/{organizationId}/member-attribute-keys:
     $ref: paths/api_v3_organizations_{organizationId}_member-attribute-keys.yml
   /api/v3/organizations/{organizationId}/member-attribute-keys/{keyId}:

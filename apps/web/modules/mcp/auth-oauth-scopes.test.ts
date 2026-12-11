@@ -51,7 +51,7 @@ describe("authenticateMcpRequest", () => {
       // added, the baseline auth gate has been widened and MCP is accepting a token that grants no
       // resource access.
       expect(result.response.headers.get("WWW-Authenticate")).toContain(
-        'scope="surveys:read surveys:write workflows:read workflows:write feedbackRecords:read feedbackRecords:write responses:read responses:write dashboards:read dashboards:write knowledgeGraphs:read knowledgeGraphs:write audience:read organization:read"'
+        'scope="surveys:read surveys:write workflows:read workflows:write feedbackRecords:read feedbackRecords:write responses:read responses:write dashboards:read dashboards:write knowledgeGraphs:read knowledgeGraphs:write audience:read audience:write organization:read organization:write"'
       );
     }
     expect(applyRateLimit).not.toHaveBeenCalled();

@@ -40,6 +40,14 @@ export type AuthenticateApiKeyOptions = {
   allowOrganizationOnlyApiKey?: boolean;
   /** KG operations and MCP may accept a key with explicit graph rights and no workspace access. */
   allowKnowledgeGraphOnlyApiKey?: boolean;
+  /**
+   * With {@link allowOrganizationOnlyApiKey}: admit only a key that holds no workspace grant at all, not
+   * one whose every grant was dropped as cross-organization (ENG-1749). Such a key's rows still project
+   * workspace relations into SpiceDB, where `can()` reads them without this filter, so it is not
+   * organization-only in effect. Routes that authorize organization-only work (the contact directories,
+   * MCP) set it; the v1/v2 organization routes that predate the distinction keep admitting the key.
+   */
+  requireNoWorkspaceGrants?: boolean;
 };
 
 export const authenticateApiKeyFromHeaders = async (
@@ -84,6 +92,9 @@ export const authenticateApiKeyFromHeaders = async (
   // (those routes opt in via allowOrganizationOnlyApiKey when an org-only key is acceptable).
   // Uses the filtered list so a key left with only cross-org (now-dropped) permissions is treated
   // as having no workspace access.
+  if (workspacePermissions.length === 0 && options.requireNoWorkspaceGrants && apiKeyWorkspaces.length > 0) {
+    return null;
+  }
   const authentication: TAuthenticationApiKey = {
     type: "apiKey",
     workspacePermissions,

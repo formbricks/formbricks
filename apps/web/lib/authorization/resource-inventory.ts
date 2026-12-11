@@ -199,6 +199,7 @@ export const AUDIT_TARGET_AUTHORIZATION_RESOURCE_INVENTORY = {
   // Authorized through the invite's survey, like its Prisma model above.
   surveyInvite: "parent_derived_or_data_integrity",
   tag: "workspace_inherited_resource",
+  taxonomyTopic: "parent_derived_or_data_integrity",
   team: "direct_authorization_resource",
   twoFactorAuth: "authentication_or_application",
   user: "authentication_or_application",

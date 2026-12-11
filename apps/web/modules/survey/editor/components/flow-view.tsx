@@ -11,6 +11,7 @@ import {
 import {
   type Dispatch,
   Fragment,
+  type ReactElement,
   type RefObject,
   type SetStateAction,
   useEffect,
@@ -113,9 +114,14 @@ import {
   FlowOutlineRow,
   FlowOutlineSectionLabel,
 } from "@/modules/ui/components/flow-outline";
-import { InfoTooltip, TruncationTooltip } from "@/modules/ui/components/info-tooltip";
+import {
+  InfoTooltip,
+  InfoTooltipContent,
+  InfoTooltipRenderer,
+  TruncationTooltip,
+} from "@/modules/ui/components/info-tooltip";
 import { InputCombobox } from "@/modules/ui/components/input-combo-box";
-import { TooltipRenderer } from "@/modules/ui/components/tooltip";
+import { Tooltip, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
 
 interface FlowViewProps {
   readonly localSurvey: TSurvey;
@@ -153,6 +159,19 @@ const START_RULE_KINDS: readonly TNewRuleKind[] = ["jump", "setValue", "preselec
 const BLOCK_RULE_KINDS: readonly TNewRuleKind[] = ["jump", "setValue", "preselectAnswer", "markLowQuality"];
 
 /** One icon for every ending, card or redirect, on its row and on a chip that jumps to it. */
+/** Why a read-only show-if cannot be edited, as the small dark tooltip of a non-interactive item. */
+const ReadOnlyHint = ({ children }: { readonly children: ReactElement }) => {
+  const { t } = useTranslation();
+  return (
+    <TooltipProvider delayDuration={80}>
+      <Tooltip>
+        <TooltipTrigger asChild>{children}</TooltipTrigger>
+        <InfoTooltipContent>{t("workspace.surveys.edit.flow.read_only_hint")}</InfoTooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+};
+
 const EndingIcon = ({ className }: { readonly className?: string }) => (
   <SquareArrowRightExitIcon className={className} aria-hidden="true" />
 );
@@ -464,16 +483,18 @@ export const FlowView = ({
     if (cell.level !== "question" || cell.state === "none") return null;
     if (cell.state === "set" && !cell.editable) {
       return (
-        <span className={SHOW_IF_CELL_CLASS.readOnly} title={t("workspace.surveys.edit.flow.read_only_hint")}>
-          <EyeIcon aria-hidden="true" />
-          <span className="flex min-w-0 items-center gap-1">
-            <FlowTextParts
-              parts={describeConditionGroupParts(cell.conditions, localSurvey, t, textFormat)}
-              elementIcons={elementIcons}
-              centered
-            />
+        <ReadOnlyHint>
+          <span className={SHOW_IF_CELL_CLASS.readOnly}>
+            <EyeIcon aria-hidden="true" />
+            <span className="flex min-w-0 items-center gap-1">
+              <FlowTextParts
+                parts={describeConditionGroupParts(cell.conditions, localSurvey, t, textFormat)}
+                elementIcons={elementIcons}
+                centered
+              />
+            </span>
           </span>
-        </span>
+        </ReadOnlyHint>
       );
     }
     return (
@@ -503,9 +524,11 @@ export const FlowView = ({
     if (!item) return null;
     if (cell.state === "set" && !cell.editable) {
       return (
-        <span className={SHOW_IF_CELL_CLASS.readOnly} title={t("workspace.surveys.edit.flow.read_only_hint")}>
-          <OptionsShowIfCounts showIfCount={cell.showIfCount} hiddenCount={cell.hiddenCount} />
-        </span>
+        <ReadOnlyHint>
+          <span className={SHOW_IF_CELL_CLASS.readOnly}>
+            <OptionsShowIfCounts showIfCount={cell.showIfCount} hiddenCount={cell.hiddenCount} />
+          </span>
+        </ReadOnlyHint>
       );
     }
     const key = `options:${item.id}`;
@@ -612,18 +635,18 @@ export const FlowView = ({
     if (badge && !badge.editable) {
       return (
         // The editable chip's look, without its hover; references as chips (ENG-6969 T3).
-        <span
-          className="inline-flex min-w-0 cursor-default items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600"
-          title={t("workspace.surveys.edit.flow.read_only_hint")}>
-          <EyeIcon className="size-3 shrink-0" aria-hidden="true" />
-          <span className="flex min-w-0 items-center gap-1">
-            <FlowTextParts
-              parts={describeBlockShowIfParts(badge.conditions, localSurvey, t, textFormat)}
-              elementIcons={elementIcons}
-              centered
-            />
+        <ReadOnlyHint>
+          <span className="inline-flex min-w-0 cursor-default items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600">
+            <EyeIcon className="size-3 shrink-0" aria-hidden="true" />
+            <span className="flex min-w-0 items-center gap-1">
+              <FlowTextParts
+                parts={describeBlockShowIfParts(badge.conditions, localSurvey, t, textFormat)}
+                elementIcons={elementIcons}
+                centered
+              />
+            </span>
           </span>
-        </span>
+        </ReadOnlyHint>
       );
     }
     // An open block shows how to add its show-if; a collapsed one stays quiet.
@@ -675,7 +698,7 @@ export const FlowView = ({
           </DropdownMenuItem>
         ))}
         {/* Greyed out, it says why on hover: the item itself takes no pointer events. */}
-        <TooltipRenderer
+        <InfoTooltipRenderer
           shouldRender={blockShowIfBlocker !== null}
           tooltipContent={blockShowIfBlocker}
           triggerClass="block">
@@ -692,7 +715,7 @@ export const FlowView = ({
             onClick={() => addShowIf(`block:${block.id}`)}>
             {t("workspace.surveys.edit.flow.show_block_if")}
           </DropdownMenuItem>
-        </TooltipRenderer>
+        </InfoTooltipRenderer>
       </DropdownMenuContent>
     </DropdownMenu>
   );

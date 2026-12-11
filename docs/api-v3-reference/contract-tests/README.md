@@ -72,8 +72,8 @@ Three things to know before reading the result:
 
 - **Workflow endpoints need an enterprise license.** Thirteen of the forty-five operations (every
   `/workflows` path, the two `/workflows/runs` reads included — they all authorize through
-  `buildWorkflowApiContext`), plus `contact-attribute-keys`, `contacts`,
-  `contacts/attribute-values` and `segments` (the Contacts entitlement), are entitlement-gated. Without
+  `buildWorkflowApiContext`), plus a contact directory's `contacts`, `contacts/attribute-values`,
+  `contact-attribute-keys` and `segments` (the Contacts entitlement), are entitlement-gated. Without
   `ENTERPRISE_LICENSE_KEY` they answer a documented 403, so the run stays green but tests those
   operations shallowly. A licence is necessary but not sufficient: it also has to _grant_ the
   feature. CI's key grants `contacts` and not `workflows` (ENG-2553), so the 13 workflow operations
@@ -118,6 +118,17 @@ Three things to know before reading the result:
   Dashboards in the licence. `read.organizationId` points them at the seed organization, so each is
   checked against its documented 403 on a real organization; their 200/409/422 shapes are covered by
   the unit suites.
+- **The contact directory operations run against real data** (ENG-7746). The seed key holds Contact
+  directories read and write (`seed.ts`), `read.organizationId` names the seed organization for the list,
+  and `read.contactDirectoryId` names the seed workspace's directory for the single read. The writes each
+  get a directory of their own that no workspace uses (`seedContactDirectoryWrites`). The link names the
+  seed workspace and the directory it already uses (a no-op 200), and the unlink a directory it never
+  uses (a no-op 204), since the seed key manages only that workspace and the contact operations need it
+  linked. All need Contacts in the licence, which CI's licence grants.
+- **The survey PATCH runs on an app survey on a shared segment** (ENG-7746), so its responses carry both
+  `targeting` shapes: `{ segmentId }` while the survey is on a saved segment, `{ filters }` after the
+  `detachToOwnFilters` example. `targetSavedSegment` is pointed at a second seeded shared segment. Both
+  targeting examples need Contacts in the licence; without it they answer the documented 403.
 - **The five Brand kit operations and the two organization operations answer 403 to the seed key**
   (ENG-7670), for the same reason: an API key manages kits only with Access Control read (reads) or
   write (writes). `db:seed:contract` seeds a disposable kit for the patch and another for the delete, so

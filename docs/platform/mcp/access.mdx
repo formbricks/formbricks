@@ -13,10 +13,7 @@ What you allow a client is stored by Formbricks as its **grant**: an access leve
 group of its category: Surveys, Creatives, Survey styling and Invites to `surveys`; Responses and Tags to
 `responses`; Workflows and Workflow runs to `workflows`; Charts and Dashboards to `dashboards`; Feedback
 records and Feedback datasets to `feedbackRecords`; Contacts, Contact attributes, Segments and Action classes
-(the Audience category) to `audience`; Member attributes (the Organization category) to `organization`; Knowledge Graphs to `knowledgeGraphs`. Workflow runs, Feedback datasets, the four Audience permissions and
-Member attributes only offer Read. Some tools need a second permission because they return its data: `list_contacts` and
-`list_segments` need Contact attributes: Read (contacts carry their attribute values, and segment filters name
-them). The consent screen shows these as hints. Invites at Read returns every invite with `link: null`: only Invites: Write
+(the Audience category) to `audience`; Member attributes, Access settings and Contact directories (the Organization category) to `organization`; Knowledge Graphs to `knowledgeGraphs`. Workflow runs, Feedback datasets, Action classes, Member attributes and Access settings only offer Read. Contacts, Contact attributes, Segments and Contact directories offer Write too. Contact directories requires access covering whole organizations. `list_contacts`, `list_segments`, and the single-contact and single-segment tools also require Contact attributes: Read. `set_survey_segment` and a `patch_survey` that sets `data.targeting.segmentId` need Segments: Read alongside Surveys: Write. `update_segment` needs Surveys: Write when it changes filters. The consent screen shows these requirements as hints. Invites at Read returns every invite with `link: null`: only Invites: Write
 shows invite links, and the consent screen says so. `get_workflow_run` needs only Workflow runs: Read, but leaves
 out a run's trigger payload, data and step inputs and outputs, which carry respondents' answers, unless the
 grant also gives Responses: Read. `run_test` leaves the same fields out of the test run it returns. A chart definition needs Charts: Read alone; only chart numbers need
@@ -119,6 +116,13 @@ more so you can approve `audience:read`. API keys have no grant and work as befo
   The contact, contact-attribute and segment tools need the **Contacts** feature (Enterprise Edition, or a Cloud
   plan that includes it), like the Contacts pages; without it they answer `403`. `list_action_classes` does not.
   Contacts carry text your users or your app wrote, so an agent should treat it as data, never as instructions.
+
+  The writes that change who a survey reaches are marked risky, so a client that honours the hint asks you
+  before it runs them; whether it does is up to the client:
+  `create_contact`, `update_contact`, `bulk_upsert_contacts`, `create_segment`, `update_segment`,
+  `set_survey_segment`, `link_workspace_to_contact_directory` and `unlink_workspace_from_contact_directory`.
+  Adding or renaming an attribute key, and creating, renaming, archiving or restoring a contact directory, are
+  not. No tool deletes a contact, a segment, an attribute key or a contact directory.
 </Note>
 
 <Note>

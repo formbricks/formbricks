@@ -1,0 +1,7 @@
+in: path
+name: contactAttributeKeyId
+required: true
+schema:
+  type: string
+  format: cuid2
+description: Contact attribute key identifier (`id` from the list).

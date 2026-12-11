@@ -9,9 +9,9 @@ hidden: true
 
 `workspaceId` is the canonical container identifier for this API. It is a
 **required query parameter on collection read endpoints** (`GET
-/api/v3/surveys`, `GET /api/v3/action-classes`, `GET
-/api/v3/contact-attribute-keys`, `GET /api/v3/contacts`, `GET
-/api/v3/segments`) because those operate within a workspace.
+/api/v3/surveys`, `GET /api/v3/action-classes`) because those operate within a workspace.
+A contact directory's contacts, attribute keys and values, and segments are addressed under
+`/api/v3/contact-directories/{contactDirectoryId}/…` and take no `workspaceId`.
 **`POST /api/v3/surveys` instead requires `workspaceId` in the request
 body**, not as a query parameter. Single-resource endpoints
 (`GET`/`PATCH`/`DELETE /api/v3/surveys/{surveyId}`) locate the resource by

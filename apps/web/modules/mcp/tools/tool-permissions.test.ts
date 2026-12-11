@@ -97,7 +97,11 @@ const loadRegistrations = async () => {
   dashboards.registerDashboardTools(server);
   tags.registerTagTools(server);
   (await import("./audience")).registerAudienceTools(server);
+  (await import("./contacts")).registerContactTools(server);
+  (await import("./contact-attribute-keys")).registerContactAttributeKeyTools(server);
+  (await import("./segments")).registerSegmentTools(server);
   (await import("./member-attributes")).registerMemberAttributeTools(server);
+  (await import("./contact-directories")).registerContactDirectoryTools(server);
   (await import("./access-settings")).registerAccessSettingsTools(server);
   (await import("./knowledge-graphs")).registerKnowledgeGraphTools(server);
   (await import("./taxonomy")).registerTaxonomyTools(server);
@@ -148,6 +152,52 @@ describe("MCP tool permissions", () => {
       ]);
     }
   );
+
+  // ENG-7746: `data.targeting.segmentId` attaches a saved segment, as `set_survey_segment` does.
+  test(
+    "patch_survey needs Segments: Read only when data.targeting names a segmentId",
+    { timeout: 120_000 },
+    async () => {
+      const tools = new Map((await loadRegistrations()).map(({ name, permissions }) => [name, permissions]));
+      const patchSurvey = tools.get("patch_survey") as Extract<TDeclared, { byInput: unknown }>;
+      const surveyId = "clxx1234567890123456789012";
+
+      expect(
+        patchSurvey.byInput(
+          { surveyId, data: { targeting: { segmentId: "clsgshared0000000000000001" } } },
+          NOT_VIEWER
+        )
+      ).toEqual([
+        { permission: "surveys", level: "write" },
+        { permission: "segments", level: "read" },
+      ]);
+      for (const data of [{ name: "Renamed" }, { targeting: { filters: [] } }, { targeting: null }]) {
+        expect(patchSurvey.byInput({ surveyId, data }, NOT_VIEWER), JSON.stringify(data)).toEqual([
+          { permission: "surveys", level: "write" },
+        ]);
+      }
+    }
+  );
+
+  // ENG-7746: new filters retarget every survey on the segment, the effect `set_survey_segment` has.
+  test("update_segment needs Surveys: Write only when it sends filters", { timeout: 120_000 }, async () => {
+    const tools = new Map((await loadRegistrations()).map(({ name, permissions }) => [name, permissions]));
+    const updateSegment = tools.get("update_segment") as Extract<TDeclared, { byInput: unknown }>;
+    const address = {
+      contactDirectoryId: "cldir1234567890123456789",
+      segmentId: "clsg1234567890123456789012",
+    };
+    const base = [
+      { permission: "segments", level: "write" },
+      { permission: "contactAttributes", level: "read" },
+    ];
+
+    expect(updateSegment.byInput({ ...address, filters: [] }, NOT_VIEWER)).toEqual([
+      ...base,
+      { permission: "surveys", level: "write" },
+    ]);
+    expect(updateSegment.byInput({ ...address, title: "Renamed" }, NOT_VIEWER)).toEqual(base);
+  });
 
   // A tool declares every permission whose data it returns, not only the one it is named after.
   test.each([

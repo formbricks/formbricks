@@ -54,12 +54,17 @@ function getRateLimitIdentifier(authentication: TV3Authentication): string | nul
 async function authenticateV3Request(
   req: NextRequest,
   authMode: TV3AuthMode,
-  allowKnowledgeGraphOnlyApiKey: boolean
+  allowKnowledgeGraphOnlyApiKey: boolean,
+  allowOrganizationOnlyApiKey: boolean
 ): Promise<TV3Authentication> {
   const authenticateApiKey = () =>
-    allowKnowledgeGraphOnlyApiKey
-      ? authenticateRequest(req, { allowKnowledgeGraphOnlyApiKey: true })
-      : authenticateRequest(req);
+    authenticateRequest(req, {
+      allowOrganizationOnlyApiKey,
+      ...(allowKnowledgeGraphOnlyApiKey ? { allowKnowledgeGraphOnlyApiKey: true } : {}),
+      ...(allowKnowledgeGraphOnlyApiKey || allowOrganizationOnlyApiKey
+        ? { requireNoWorkspaceGrants: true }
+        : {}),
+    });
   if (authMode === "none") {
     return null;
   }
@@ -143,11 +148,17 @@ export async function authenticateV3RequestOrRespond(
   authMode: TV3AuthMode,
   requestId: string,
   instance: string,
-  allowKnowledgeGraphOnlyApiKey: boolean
+  allowKnowledgeGraphOnlyApiKey: boolean,
+  allowOrganizationOnlyApiKey: boolean
 ): Promise<
   { authentication: TV3Authentication; response: null } | { authentication: null; response: Response }
 > {
-  const authentication = await authenticateV3Request(req, authMode, allowKnowledgeGraphOnlyApiKey);
+  const authentication = await authenticateV3Request(
+    req,
+    authMode,
+    allowKnowledgeGraphOnlyApiKey,
+    allowOrganizationOnlyApiKey
+  );
 
   if (!authentication && authMode !== "none") {
     const unauthorized = problemUnauthorized(requestId, getUnauthenticatedDetail(authMode), instance);

@@ -72,6 +72,13 @@ const READ_VERBS = ["list_", "get_", "count_", "search_", "find_", "preview_"];
 const RECOVERABLE: Record<string, string> = {
   patch_workspace_custom_css: "the replaced CSS stays recoverable as `previous` until the next change",
   set_responses_outcome: "the outcome is Low quality or none, and the same call with the other restores it",
+  // ENG-7746: the spec marks the contact directory writes not risky; they never touch a contact.
+  update_contact_directory:
+    "only the name changes, renaming back restores it, and the audit log keeps the old one",
+  archive_contact_directory: "it needs a directory no workspace uses, unlinks nothing, and restore undoes it",
+  // ENG-7746: not risky by the spec; a key is a column definition, not anyone's data.
+  update_contact_attribute_key:
+    "only a custom key's name and description change, renaming back restores them, and the audit log keeps the old ones",
 };
 
 const loadRegistrations = async (): Promise<TRegistration[]> => {
@@ -96,7 +103,11 @@ const loadRegistrations = async (): Promise<TRegistration[]> => {
   dashboards.registerDashboardTools(server);
   tags.registerTagTools(server);
   (await import("./audience")).registerAudienceTools(server);
+  (await import("./contacts")).registerContactTools(server);
+  (await import("./contact-attribute-keys")).registerContactAttributeKeyTools(server);
+  (await import("./segments")).registerSegmentTools(server);
   (await import("./member-attributes")).registerMemberAttributeTools(server);
+  (await import("./contact-directories")).registerContactDirectoryTools(server);
   (await import("./access-settings")).registerAccessSettingsTools(server);
   (await import("./knowledge-graphs")).registerKnowledgeGraphTools(server);
   (await import("./taxonomy")).registerTaxonomyTools(server);

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { can } from "@/lib/authorization";
-import { requireV3OrganizationAccess } from "./organization-access";
+import { requireV3ContactDirectoriesAccess, requireV3OrganizationAccess } from "./organization-access";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/authorization", () => ({ can: vi.fn() }));
@@ -76,5 +76,44 @@ describe("requireV3OrganizationAccess", () => {
     expect(await requireV3OrganizationAccess(session, organizationId, "read", "req")).toEqual({
       organizationId,
     });
+  });
+});
+
+describe("requireV3ContactDirectoriesAccess", () => {
+  test.each([
+    ["read", "organization.read_contact_directories"],
+    ["write", "organization.manage_contact_directories"],
+  ] as const)(
+    "asks the same Contact directories %s permission of a session and of an API key",
+    async (level, action) => {
+      vi.mocked(can).mockResolvedValue(true);
+      await requireV3ContactDirectoriesAccess(session, organizationId, level, "req");
+      await requireV3ContactDirectoriesAccess(apiKey(organizationId), organizationId, level, "req");
+      expect(
+        vi.mocked(can).mock.calls.map(([actor, asked, resource]) => [actor.type, asked, resource])
+      ).toEqual([
+        ["user", action, { type: "organization", id: organizationId }],
+        ["apiKey", action, { type: "organization", id: organizationId }],
+      ]);
+    }
+  );
+
+  test("refuses an API key of another organization without asking", async () => {
+    vi.mocked(can).mockResolvedValue(true);
+    const result = await requireV3ContactDirectoriesAccess(
+      apiKey("clother000000000000000001"),
+      organizationId,
+      "read",
+      "req"
+    );
+    expect((result as Response).status).toBe(403);
+    expect(can).not.toHaveBeenCalled();
+  });
+
+  test("answers 403 when refused", async () => {
+    vi.mocked(can).mockResolvedValue(false);
+    expect(
+      ((await requireV3ContactDirectoriesAccess(session, organizationId, "read", "req")) as Response).status
+    ).toBe(403);
   });
 });
