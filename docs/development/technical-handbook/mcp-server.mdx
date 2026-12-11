@@ -103,9 +103,10 @@ operation owns both — so the MCP surface follows the v3 API rather than growin
   <Step title="Start from the operation">
     Find or add the operation in `apps/web/app/api/v3/<resource>/lib/operations.ts`, with its REST route and
     OpenAPI entry. Operations **return** a `Response` for every outcome, errors included, and never throw: MCP
-    calls them without the route wrapper. Two families differ: workflow tools call the `@formbricks/workflows`
-    handlers through `app/api/v3/workflows/lib/context.ts`, and feedback-record tools call operations over the
-    Hub service while the REST route proxies straight to the Hub, so they have no one-to-one REST twin.
+    calls them without the route wrapper. Three families differ: workflow tools call the `@formbricks/workflows`
+    handlers through `app/api/v3/workflows/lib/context.ts`, feedback-record tools call operations over the
+    Hub service while the REST route proxies straight to the Hub, and `import_survey_text` is MCP-only by
+    agreement (see its section), so none of them has a one-to-one REST twin.
   </Step>
   <Step title="Declare the input">
     In `tools/schemas.ts` (or `tools/<resource>-schemas.ts`). Use `.strict()` on the object and
@@ -242,7 +243,6 @@ The reference is grouped by tool family below.
 ### get_survey
 
 [Read the reference](/development/technical-handbook/mcp-survey-creation).
-
 ### create_survey
 
 [Read the reference](/development/technical-handbook/mcp-survey-creation).
@@ -262,6 +262,10 @@ The reference is grouped by tool family below.
 ### generate_survey
 
 [Read the reference](/development/technical-handbook/mcp-survey-creation).
+
+### import_survey_text
+
+[Read the reference](/development/technical-handbook/mcp-survey-text-import).
 
 ### patch_survey
 

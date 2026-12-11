@@ -35,9 +35,18 @@ const OPTION_LISTS_BY_TYPE: Record<string, readonly TOptionListKey[]> = {
  * The option lists an element type has (P2): `choices` for single select, multi select, ranking and
  * picture selection, `rows` and `columns` for a matrix, none for any other type. The one table every
  * module that reads options by type uses: show-if, Hidden, copied options, answer dropping, the editor.
+ *
+ * An own-property lookup: this runs on raw request input before the schema, so a `type` like
+ * `constructor` or `__proto__` must read as "no option lists", not return a property of `Object.prototype`
+ * (ENG-7264: a plain lookup made `canHaveCopiedOptions("constructor")` throw in the copied-options fill).
+ * The own-property descriptor, not `Object.hasOwn`: this package compiles against ES2021 (as `not-shown.ts`).
  */
-export const getOptionListKeys = (type: string): readonly TOptionListKey[] =>
-  OPTION_LISTS_BY_TYPE[type] ?? [];
+export const getOptionListKeys = (type: string): readonly TOptionListKey[] => {
+  const own = Object.getOwnPropertyDescriptor(OPTION_LISTS_BY_TYPE, type)?.value as
+    | readonly TOptionListKey[]
+    | undefined;
+  return own ?? [];
+};
 
 /**
  * One option list of an element, or `[]` when its type has no such list (or the element is missing).

@@ -13,7 +13,7 @@ import {
   findArrayBudgetViolation,
   findRawArrayBudgetViolation,
 } from "./array-budget";
-import { BoundedInvalidParams } from "./invalid-params";
+import { BoundedInvalidParams, referenceDetailOf } from "./invalid-params";
 import {
   type InvalidParam,
   isInvalidParamCode,
@@ -108,6 +108,7 @@ export function formatZodIssues(error: z.ZodError, fallbackName: string): Invali
         name: issue.path.length > 0 ? issue.path.join(".") : fallbackName,
         reason: issue.message,
         ...(code ? { code } : {}),
+        ...referenceDetailOf(params),
       };
     });
   }

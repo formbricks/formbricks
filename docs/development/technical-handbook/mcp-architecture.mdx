@@ -78,6 +78,7 @@ survey operations used by the REST routes:
 | `create_survey` | `POST /api/v3/surveys` |
 | `validate_survey` | `POST /api/v3/surveys/validate` |
 | `generate_survey` | `POST /api/v3/surveys/generate` |
+| `import_survey_text` | none (see its section) |
 | `patch_survey` | `PATCH /api/v3/surveys/{surveyId}` |
 | `edit_survey_blocks` | `PATCH /api/v3/surveys/{surveyId}/blocks` |
 | `set_survey_block_order` | `PUT /api/v3/surveys/{surveyId}/blocks/order` |
@@ -139,16 +140,17 @@ query, like `create_feedback_record`.
 - `apps/web/modules/mcp/server.ts`
 - `apps/web/modules/mcp/permissions.ts` (the permission registry: categories, permissions, scope families, access levels)
 - `apps/web/modules/mcp/tools/guard-permissions.ts` (`registerMcpTool`, the permission gate)
-- `apps/web/modules/mcp/tools/surveys.ts`
+- `apps/web/modules/mcp/tools/surveys.ts` (with `survey-import-text.ts` for `import_survey_text` and `survey-outline.ts` for `get_survey`'s outline)
 - `apps/web/modules/mcp/tools/workspaces.ts` (workspace discovery and the workspace custom CSS tools)
 - `apps/web/modules/mcp/tools/feedback-records.ts`
-- `apps/web/modules/mcp/tools/schemas.ts`
+- `apps/web/modules/mcp/tools/schemas.ts` (the survey document text the write tools carry is in `survey-document-description.ts`)
 - `apps/web/modules/mcp/tools/workflows.ts`
 - `apps/web/modules/mcp/tools/workflow-schemas.ts`
 - `apps/web/modules/mcp/tools/creatives.ts`
 - `apps/web/modules/mcp/tools/tags.ts`, `tag-schemas.ts` and `tag-output-schemas.ts`
 - `apps/web/app/api/v3/tags/lib/operations.ts`
 - `apps/web/app/api/v3/surveys/generate/operations.ts` (survey generation, shared by the REST route and `generate_survey`)
+- `apps/web/app/api/v3/surveys/import-text/operations.ts` (`import_survey_text`, over the editor's document import)
 - `apps/web/modules/mcp/tools/creative-schemas.ts` and `creative-output-schemas.ts`
 - `apps/web/app/api/v3/creatives/lib/operations.ts`
 - `apps/web/app/api/v3/surveys/lib/operations.ts`

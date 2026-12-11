@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
+import { APPLICABLE_RULES } from "@formbricks/types/surveys/validation-rules";
 import {
   V3_SURVEY_MAX_BLOCKS,
   V3_SURVEY_MAX_ENDINGS,
@@ -13,6 +14,7 @@ import {
 import { SURVEY_INVITES_EXTERNAL_REFERENCE_FILTER_MAX } from "@/modules/survey-invites/lib/limits";
 import * as inviteSchemas from "./invite-schemas";
 import * as surveyAndFeedbackSchemas from "./schemas";
+import { SURVEY_BLOCK_EXAMPLE, SURVEY_SHOW_IF_EXAMPLE } from "./survey-document-description";
 import * as tagSchemas from "./tag-schemas";
 import * as workflowSchemas from "./workflow-schemas";
 
@@ -92,7 +94,7 @@ describe("survey block discoverability (ENG-2180)", () => {
     const parsed = ZV3CreateSurveyBody.safeParse({
       workspaceId: "clxx1234567890123456789012",
       name: "Example",
-      blocks: [surveyAndFeedbackSchemas.SURVEY_BLOCK_EXAMPLE],
+      blocks: [SURVEY_BLOCK_EXAMPLE],
     });
 
     // A worked example that has silently stopped validating is worse than no example at all: it is a
@@ -109,7 +111,7 @@ describe("rules before the first question (ENG-6932)", () => {
     const parsed = ZMcpCreateSurveyInput.safeParse({
       workspaceId: "clxx1234567890123456789012",
       name: "Screener",
-      blocks: [surveyAndFeedbackSchemas.SURVEY_BLOCK_EXAMPLE],
+      blocks: [SURVEY_BLOCK_EXAMPLE],
       startLogic: [{ id: "r1", conditions: {}, actions: [] }],
     });
     const advertised = z.toJSONSchema(ZMcpCreateSurveyInput, { io: "input" }) as {
@@ -137,7 +139,7 @@ describe("Mark as low quality discoverability (ENG-6933)", () => {
       properties: Record<string, { description?: string }>;
     };
 
-    expect(blocks).toContain('{ "id": "<cuid2>", "objective": "markLowQuality" }');
+    expect(blocks).toContain('{ "objective": "markLowQuality" }');
     expect(blocks).toContain("Low quality");
     expect(advertised.properties.startLogic.description).toContain(
       "`markLowQuality` with no target, which marks the response Low quality"
@@ -145,11 +147,20 @@ describe("Mark as low quality discoverability (ENG-6933)", () => {
   });
 });
 
+describe("validation rule discoverability (ENG-7264)", () => {
+  test("the blocks description lists every element type's rule types from the shared map", () => {
+    const description = surveyAndFeedbackSchemas.ZMcpCreateSurveyInput.shape.blocks.description ?? "";
+    for (const [elementType, rules] of Object.entries(APPLICABLE_RULES)) {
+      if (rules.length > 0) expect(description).toContain(`${elementType}: ${rules.join(", ")}`);
+    }
+    expect(description).toContain("ranking: minRanked, maxRanked, rankAll");
+  });
+});
+
 describe("show-if discoverability (ENG-6931)", () => {
   test("the blocks description documents show-if, and its example validates on a follow-up element", async () => {
     const { ZV3CreateSurveyBody } = await import("@/app/api/v3/surveys/schemas");
     const description = surveyAndFeedbackSchemas.ZMcpCreateSurveyInput.shape.blocks.description ?? "";
-    const { SURVEY_BLOCK_EXAMPLE, SURVEY_SHOW_IF_EXAMPLE } = surveyAndFeedbackSchemas;
 
     expect(description).toContain("`showIf`");
     expect(description).toContain("Reference rule");

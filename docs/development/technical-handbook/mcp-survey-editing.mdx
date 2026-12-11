@@ -163,9 +163,18 @@ apply in order against a single snapshot and land atomically: either all of them
 Blocks are addressed by id, never by position, so a concurrent edit cannot redirect an operation onto
 a different block. An `update` replaces the target block entirely, and the replacement must carry
 every language the survey has configured. An `insert` anchors at `start`, `end`, or `after` a block
-id — including one an earlier operation in the same request inserted. `block.id` is optional on
-both: an insert without one gets a server-generated id, returned in the concise response's `applied`
-list, and an update takes it from the operation's `id`.
+id — including one an earlier operation in the same request inserted.
+
+An `insert` is new throughout, so every id it omits is generated: the block's, its elements', options',
+matrix rows' and columns', rules', conditions', actions' and validation rules'. The block's id comes
+back in the concise response's `applied` list for a later call; to anchor a later operation in the same
+call on this block, send the block's `id` explicitly. To have a condition inside the block name one of
+its elements, send that element's `id` too: a generated one is not written into the condition. The
+concise response lists inserted block ids only, so read generated element and option ids with
+`response_format: detailed` or `get_survey`.
+An `update` keeps its elements', options', matrix rows' and columns' ids, because collected answers are
+keyed by them: omit a rule's, condition's, action's or validation rule's id and it is generated; drop an
+existing element or option id and the call is refused.
 
 Removing a block orphans any answers already collected for its elements, and the API cannot undo
 that. The editor shows a human a caution before this, and the tool does the same: on a survey that is

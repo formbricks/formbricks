@@ -33,6 +33,7 @@ export const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
   get_survey: ["surveys:read"],
   create_survey: ["surveys:write"],
   generate_survey: ["surveys:write"],
+  import_survey_text: ["surveys:write"],
   validate_survey: ["surveys:read"],
   patch_survey: {
     byInput: {
@@ -245,6 +246,7 @@ export const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
   get_survey: ["surveys:read"],
   create_survey: ["surveys:write"],
   generate_survey: ["surveys:write"],
+  import_survey_text: ["surveys:write"],
   validate_survey: ["surveys:read"],
   patch_survey: {
     byInput: {

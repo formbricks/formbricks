@@ -37,7 +37,8 @@ icon: "robot"
   `run_test`, the feedback-record and Audience tools, and `list_workspaces` advertise no result shape (`outputSchema`), so a
   client has to infer theirs from an example. An output schema is built from the v3 resource schema and
   never retyped, and those tools' results are list projections, redacted resources or the survey document,
-  which have no single schema to build from. The survey exceptions are `generate_survey`, and
+  which have no single schema to build from. The survey exceptions are `generate_survey` and
+  `import_survey_text`, and
   `archive_survey` / `restore_survey`, whose lifecycle acknowledgement is typed by hand from the v3
   archive/restore response, because the contract declares that response inline and generates no schema
   for it; and `get_survey_visibility` / `set_survey_visibility`, also typed by hand, with a type test
