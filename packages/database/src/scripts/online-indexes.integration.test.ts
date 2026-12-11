@@ -15,16 +15,18 @@ describe.runIf(databaseUrl)("online indexes against PostgreSQL", () => {
     await client.query(`CREATE SCHEMA "${schema}"`);
     await client.query(`SET search_path TO "${schema}"`);
     await client.query(
-      'CREATE TABLE "Response" (id text, created_at timestamp, "surveyId" text, "contactId" text)'
+      'CREATE TABLE "Response" (id text, created_at timestamp, "surveyId" text, "contactId" text, "inviteId" text)'
     );
     await client.query('CREATE TABLE "User" ("isBootstrapAdmin" boolean)');
     await client.query(
-      'CREATE TABLE "Survey" ("workspaceId" text, "ownerId" text, "visibilityPending" boolean)'
+      'CREATE TABLE "Survey" ("workspaceId" text, "ownerId" text, "visibilityPending" boolean, "brandKitId" text)'
     );
     await client.query(`CREATE TABLE "Contact" ("directoryId" text);
       CREATE TABLE "ContactAttributeKey" ("directoryId" text, "key" text);
       CREATE TABLE "Segment" ("directoryId" text, "title" text);
-      CREATE TABLE "Workspace" ("contactDirectoryId" text)`);
+      CREATE TABLE "Workspace" ("contactDirectoryId" text, "defaultBrandKitId" text);
+      CREATE TABLE "SurveyFollowUp" ("surveyId" text);
+      CREATE TABLE "Display" ("surveyId" text, created_at timestamp)`);
     const url = new URL(databaseUrl!);
     url.searchParams.set("options", `-c search_path=${schema}`);
     scopedUrl = url.toString();
