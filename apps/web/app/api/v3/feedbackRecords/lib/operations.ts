@@ -654,8 +654,8 @@ type TCreateV3FeedbackRecordsParams = {
 /**
  * Create several feedback records in one request.
  *
- * The Hub has no bulk-create endpoint, so this fans out to one create per record, in parallel. That makes
- * two things deliberate:
+ * The Hub has no bulk-create endpoint, so this fans out to one create per record, at most 8 at a time
+ * (`createFeedbackRecordsBatch`). That makes two things deliberate:
  *
  * - **Validation is all-or-nothing.** Every record is checked before any is written, so a malformed batch
  *   fails without leaving half of it stored. Only *upstream* failures can produce a partial result.
