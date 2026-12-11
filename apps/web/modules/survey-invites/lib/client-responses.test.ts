@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { ResponseAlreadyFinishedError } from "@formbricks/types/errors";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import { updateResponseWithQuotaEvaluation } from "@/app/api/v1/client/[workspaceId]/responses/[responseId]/lib/response";
 import { answerClientResponseUpdate } from "@/app/api/v1/client/[workspaceId]/responses/[responseId]/lib/update-answer";
 import { getContact } from "@/app/api/v2/client/[workspaceId]/responses/lib/contact";
@@ -249,7 +250,7 @@ describe("continueSurveyInviteResponse", () => {
     continueSurveyInviteResponse({
       responseId: "response1",
       workspaceId,
-      survey,
+      survey: survey as unknown as TSurvey,
       invite: { id: "invite0000000000000001" },
       input,
       ingestFlags: [
@@ -273,6 +274,8 @@ describe("continueSurveyInviteResponse", () => {
     expect(write.responseId).toBe("response1");
     expect(write.responseInput.data).toEqual({ q1: "yes" });
     expect(write.ingestFlags).toEqual([{ key: "ref", reason: "truncated" }]);
+    // The route's survey goes along, so quota evaluation doesn't read it again (ENG-7972).
+    expect(write.loadedSurvey).toBe(survey);
     expect(write.surveyInvite?.inviteId).toBe("invite0000000000000001");
   });
 

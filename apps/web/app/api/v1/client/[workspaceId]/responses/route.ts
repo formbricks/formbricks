@@ -442,7 +442,9 @@ export const POST = withV1ApiWrapper({
           ...responseInputData,
           meta: metaToStore,
         },
-        ingestResult.flags
+        ingestResult.flags,
+        undefined,
+        survey
       );
     } catch (error) {
       return handleApiError(error, { cors: true });

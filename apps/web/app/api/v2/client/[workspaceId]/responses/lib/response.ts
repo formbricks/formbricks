@@ -6,6 +6,7 @@ import { type TIngestFlag } from "@formbricks/types/embedded-data-ingest";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { TResponseWithQuotaFull } from "@formbricks/types/quota";
 import { TResponse, ZResponseInput } from "@formbricks/types/responses";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import {
   type TClientResponseCreateContext,
   buildClientResponse,
@@ -27,12 +28,16 @@ import { getContact } from "./contact";
 
 export const createResponseWithQuotaEvaluation = async (
   responseInput: TResponseInputV2,
-  ingestFlags?: readonly TIngestFlag[]
+  ingestFlags?: readonly TIngestFlag[],
+  // The full survey the route already loaded, so quota evaluation doesn't read it again (ENG-7972).
+  loadedSurvey?: TSurvey
 ): Promise<TResponseWithQuotaFull> => {
   return await createClientResponseWithQuotaEvaluation(
     responseInput,
     { resolveContext: resolveCreateResponseContext, createResponse },
-    ingestFlags
+    ingestFlags,
+    undefined,
+    loadedSurvey
   );
 };
 

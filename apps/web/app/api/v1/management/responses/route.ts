@@ -255,7 +255,7 @@ export const POST = withV1ApiWrapper({
         surveyResult.survey.isAnonymizeResponsesEnabled
       );
 
-      const response = await createResponseWithQuotaEvaluation(responseInput);
+      const response = await createResponseWithQuotaEvaluation(responseInput, surveyResult.survey);
       if (auditLog) {
         auditLog.targetId = response.id;
         auditLog.newObject = response;

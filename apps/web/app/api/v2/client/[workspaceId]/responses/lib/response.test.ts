@@ -10,13 +10,17 @@ import {
 } from "@formbricks/types/errors";
 import { TResponseWithQuotaFull, TSurveyQuota } from "@formbricks/types/quota";
 import { TResponse } from "@formbricks/types/responses";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import { TTag } from "@formbricks/types/tags";
 import { TResponseInputV2 } from "@/app/api/v2/client/[workspaceId]/responses/types/response";
 import { getOrganization } from "@/lib/organization/service";
 import { calculateTtcTotal } from "@/lib/response/utils";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { validateInputs } from "@/lib/utils/validate";
-import { evaluateResponseQuotas } from "@/modules/ee/quotas/lib/evaluation-service";
+import {
+  evaluateResponseQuotas,
+  loadQuotaEvaluationContext,
+} from "@/modules/ee/quotas/lib/evaluation-service";
 import { getContact } from "./contact";
 import { createResponse, createResponseWithQuotaEvaluation, resolveCreateResponseContext } from "./response";
 
@@ -411,6 +415,14 @@ describe("createResponseWithQuotaEvaluation V2", () => {
       response: expect.objectContaining({ id: expectedResponse.id }),
       tx: mockTx,
     });
+  });
+
+  test("hands the survey the route loaded to the quota load, so it isn't read again (ENG-7972)", async () => {
+    const loadedSurvey = { id: mockResponseInput.surveyId } as TSurvey;
+
+    await createResponseWithQuotaEvaluation(mockResponseInput, undefined, loadedSurvey);
+
+    expect(loadQuotaEvaluationContext).toHaveBeenCalledWith(mockResponseInput.surveyId, loadedSurvey);
   });
 
   test("reads the organization and contact before opening its transaction, not inside it (ENG-3285)", async () => {
