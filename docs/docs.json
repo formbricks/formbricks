@@ -427,8 +427,15 @@
                       "self-hosting/upgrade/versions/valkey-9",
                       "self-hosting/upgrade/versions/cube-memory",
                       "self-hosting/upgrade/versions/helm-bundled-database",
+                      "self-hosting/upgrade/versions/6.3",
                       "self-hosting/upgrade/versions/6.3-security-hardening",
-                      "self-hosting/upgrade/versions/6.3-workflows"
+                      "self-hosting/upgrade/versions/6.3-runtime",
+                      "self-hosting/upgrade/versions/6.3-workflows",
+                      "self-hosting/upgrade/versions/brand-kits",
+                      "self-hosting/upgrade/versions/contact-directories",
+                      "self-hosting/upgrade/versions/dashboard-access-control",
+                      "self-hosting/upgrade/versions/mcp-access",
+                      "self-hosting/upgrade/versions/session-cookie-writes"
                     ]
                   },
                   {
@@ -459,16 +466,6 @@
                       "self-hosting/upgrade/versions/2026-10-27-patches",
                       "self-hosting/upgrade/versions/2026-10-security-patches",
                       "self-hosting/upgrade/versions/cube"
-                    ]
-                  },
-                  {
-                    "group": "Upcoming changes",
-                    "pages": [
-                      "self-hosting/upgrade/versions/session-cookie-writes",
-                      "self-hosting/upgrade/versions/mcp-access",
-                      "self-hosting/upgrade/versions/contact-directories",
-                      "self-hosting/upgrade/versions/dashboard-access-control",
-                      "self-hosting/upgrade/versions/brand-kits"
                     ]
                   }
                 ]

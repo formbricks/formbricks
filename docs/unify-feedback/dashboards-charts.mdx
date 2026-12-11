@@ -62,6 +62,27 @@ the question never matches.
 
 A chart takes up to 5 answer filters, and you can combine them with other filters in AND and OR groups.
 
+For an NPS question, the answer filter also offers **NPS segment is**, with **Promoter (9–10)**, **Passive (7–8)**
+and **Detractor (0–6)**.
+
+To keep only the records of one question, filter by **Question** and pick the question from the list.
+
+### Display settings
+
+The settings under the preview are saved with the chart, so they apply on every dashboard that shows it. Only the
+settings that fit the chart type are shown.
+
+- **Bar layout**: a bar chart with several series per category, such as a second grouping or several measures,
+  shows them **Stacked** or **Side by side**.
+- **Show empty values**: on a grouped bar, area, pie or matrix chart, records with no value for a grouping are
+  hidden. Turn this on to show them as their own **(no value)** group.
+
+### Label an embedded-data field
+
+An embedded-data field is listed under its imported key. To give it a readable name, click the edit button beside
+the field in the grouping list and enter a **Label**. The label shows in every chart and dashboard of the
+workspace, and the key itself stays the same. **Remove label** goes back to the key.
+
 ### Matrix chart
 
 To chart a matrix question:
@@ -96,6 +117,7 @@ From a dashboard you can:
 
 - **Create** a new chart inline and have it added automatically.
 - **Add existing** charts.
+- **Add** an **Image**, a **Text** block with a headline and a description, or a **Separator** to structure a page.
 - **Reorder and resize** widgets.
 - **Duplicate** a chart for a quick variation; the copy lands on the same dashboard.
 - **Delete** a widget (the underlying chart stays in the workspace).
@@ -103,6 +125,21 @@ From a dashboard you can:
 A chart can sit on several dashboards, and editing it changes it on all of them. To change it on one dashboard
 only, duplicate it there and remove the original from that dashboard. A chart that is still on a dashboard can't be
 deleted: the delete dialog lists the dashboards that hold it, so you can remove it from them first.
+
+### Pages
+
+Every dashboard has one or more pages. A dashboard with one page shows no page tabs; with more, each page is a
+tab at the top.
+
+While you edit a dashboard:
+
+- Click **+** next to the tabs to add a page. A dashboard holds up to 50 pages.
+- Open a tab's menu to **Rename** or **Delete** the page. Deleting a page removes its charts from the dashboard;
+  the charts stay in the workspace. The last page can't be deleted.
+- Click **Manage pages** to rename pages, drag them into a new order, and choose which Dashboard Viewers see
+  each one. See [Limit a page to teams](#limit-a-page-to-teams).
+
+A chart sits on a page once, and can sit on several pages of the same dashboard.
 
 If someone else saves the dashboard while you are editing it, saving tells you so. Choose **Reload** to see their
 version and drop your changes, or **Save mine anyway** to keep yours; the dialog names any charts they added that
@@ -181,7 +218,7 @@ An owner, manager or member who can edit the dashboard can lock filters for ever
   </Step>
 </Steps>
 
-A locked filter applies to every reader, Dashboard viewers included, and they can't remove it; their own filters
+A locked filter applies to every reader, Dashboard Viewers included, and they can't remove it; their own filters
 narrow further. To unlock a filter, an editor clicks the **×** on its chip; **Unlock filters** takes every locked filter
 off at once, after you confirm. A dashboard holds up to 10 locked filters.
 The date range is never locked.
@@ -202,7 +239,7 @@ chart says "This chart can't be filtered by Sentiment" rather than showing no da
 without a value, such as **is not**, **contains none of** or **is not set**, still apply to it.
 
 <Note>
-  A filter's value list shows the values of that field to everyone who can open the dashboard. A Dashboard viewer
+  A filter's value list shows the values of that field to everyone who can open the dashboard. A Dashboard Viewer
   can filter only by embedded-data fields that a chart on the dashboard groups by, so they never see the values
   of a field like an email address unless a chart already shows it. Locked filters still apply to them on any
   field.
@@ -211,12 +248,57 @@ without a value, such as **is not**, **contains none of** or **is not set**, sti
 Charts and dashboards are also available through the [MCP server](/platform/mcp/overview), so an agent can build
 them for you and lock a dashboard's filters.
 
+## Access for Dashboard Viewers
+
+A [Dashboard Viewer](/platform/features/user-management/organizations-and-roles#dashboard-viewer-role) opens the
+dashboards of the workspaces their teams have access to. Owners and Managers can narrow that in three ways. None
+of them applies to Owners, Managers or Members, who always see every dashboard, page and record of the
+workspaces they can read.
+
+### Limit a team to selected dashboards
+
+Open the team under **Settings → Organization → Teams** and expand **Dashboard Viewer role settings**. Under
+**Dashboard access**, choose **All dashboards** or **Specific dashboards**, and pick the dashboards from the
+team's workspaces. The team's Dashboard Viewers then open only those.
+
+### Limit a page to teams
+
+Edit the dashboard, click **Manage pages**, and set a page to **All teams** or **Specific teams**. With
+**Specific teams**, only the Dashboard Viewers of the teams you pick see the page. Until you pick a team, no
+Dashboard Viewer sees it.
+
+### Limit the records a Dashboard Viewer sees
+
+**Dashboard Viewer access** in a Feedback Dataset's settings decides which records of that dataset a Dashboard
+Viewer sees in charts. Add up to 10 conditions under **Show a record when**. Each condition says that a dataset
+field, or an **Embedded data** key, equals one of the Dashboard Viewer's values for a
+[Member attribute](/platform/features/user-management/organizations-and-roles#member-attributes), such as their
+country or their email. Choose whether **all** or **any** of the conditions must be true.
+
+- Without conditions, Dashboard Viewers see every record.
+- Matching ignores case and surrounding spaces.
+- A condition matches nothing for a Dashboard Viewer who has no value for its attribute. When their attributes
+  match no data on a dashboard, it says "Your access hasn't been set up".
+- On the dashboard, the Dashboard Viewer sees each condition as a locked filter chip, with the hint "Set by your
+  data access".
+
+### Check what someone sees
+
+Owners and Managers have two buttons on a dashboard:
+
+- **Access** lists the teams that have access to the dashboard's workspace, each with its workspace permission and
+  whether it opens all dashboards or selected ones. **Manage access** takes you to the team settings.
+- **View as** opens the dashboard as a Member or Dashboard Viewer you pick: their pages, their records and their
+  locked filters, read-only. People who can't open the dashboard are listed with **No access**. Click **Stop
+  viewing as** to return.
+
 ## Permissions
 
 - Owners, Managers, and members with **Manage** or **Read & Write** access can create and edit dashboards and charts.
 - Members with **Read** access can view dashboards and charts but cannot edit them.
-- Dashboard viewers can open the dashboards of the Workspaces their teams have access to and use their filters, and
-  see nothing else. See [Dashboard viewer](/platform/features/user-management/organizations-and-roles#dashboard-viewer-role).
+- Dashboard Viewers can open the dashboards of the Workspaces their teams have access to and use their filters, and
+  see nothing else. Owners and Managers can limit them further, see
+  [Access for Dashboard Viewers](#access-for-dashboard-viewers). See [Dashboard Viewer](/platform/features/user-management/organizations-and-roles#dashboard-viewer-role).
 - Everyone who can open a dashboard can add their own filters, which only they see; only those who can edit it can
   lock filters for everyone or unlock them.
 

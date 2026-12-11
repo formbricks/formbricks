@@ -29,6 +29,7 @@ See [Prepare the target configuration](/self-hosting/upgrade/configuration).
 | 6.0 | Requires the v6 services and `FORMBRICKS_AUTHZED_V6_MIGRATION_ACKNOWLEDGED=true`. | Complete maintenance preparation first; the updater checks prepared permissions. |
 | 6.1 | Refreshes both Cube model files from the app's release tag, retaining the previous pair. Warns if `hub-worker` is absent. | Check refresh results and worker delivery; a warning is not successful processing. |
 | 6.1.1 | Narrows a bare host `3000:3000` binding to loopback, retaining the original file. | Traefik still serves 80/443. Review any intentional direct access from another host. |
+| 6.3 | Gives a 6.2 `authzed-ops` service the app's environment and `.env`, retaining the original file as `docker-compose.yml.before-authzed-ops-environment`. | A service you changed is left as it is. The updater says which it did; see [6.3: Security hardening](/self-hosting/upgrade/versions/6.3-security-hardening#before-you-upgrade). |
 
 For Cube, a `latest` app tag resolves models from `stable`; a digest or custom tag may prevent automatic
 refresh. Use the [manual model refresh](/self-hosting/upgrade/docker#refresh-the-cube-model) with the app's

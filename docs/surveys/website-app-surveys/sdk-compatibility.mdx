@@ -91,8 +91,8 @@ An SDK that has `setAppearance` but talks to an older self-hosted server accepts
 ## Custom CSS In Apps
 
 - **Link surveys** and **website & app surveys** get Custom CSS from the server. Nothing to change in your code.
-- **Mobile apps** need an SDK version with Custom CSS support. It passes both the workspace CSS and the survey CSS to the survey, in light and dark mode, whether or not the survey overrides the workspace theme.
-- **Older mobile SDKs** show surveys without any Custom CSS. They never apply only part of it, such as the survey CSS without the workspace CSS it builds on.
+- **Mobile apps** need an SDK version with Custom CSS support. It passes both the brand kit's CSS and the survey CSS to the survey, in light and dark mode, whether or not the survey uses its own styling.
+- **Older mobile SDKs** show surveys without any Custom CSS. They never apply only part of it, such as the survey CSS without the brand kit's CSS it builds on.
 
 Saved changes depend on separate [configuration and renderer caches](#when-changes-reach-respondents). A survey that is already open keeps the styling it opened with until the respondent finishes it.
 

@@ -1,0 +1,188 @@
+---
+title: "6.3: Upgrade guide"
+description: "What changes in 6.3 and what you need to do when you upgrade."
+icon: "arrow-up-right-dots"
+---
+
+**Upgrade from:** the latest 6.2 patch. Skipping 6.2 is not supported; see [Upgrade paths](/self-hosting/upgrade/paths).
+**Downtime:** a maintenance window. There is no rolling upgrade, and online upgrades from 6.2 are refused. **Applies to:** all editions and setups.
+
+## What changes
+
+- The permission schema changes for [brand kits](/self-hosting/upgrade/versions/brand-kits),
+  [dashboard access control](/self-hosting/upgrade/versions/dashboard-access-control) and
+  [MCP access](/self-hosting/upgrade/versions/mcp-access), so permission preparation is needed. The database
+  migrations must run before it, which the runbooks do for you.
+- Workspace themes become organization [brand kits](/self-hosting/upgrade/versions/brand-kits), which also style
+  respondent emails. Every survey keeps its look.
+- Contacts, attribute keys and segments move into [contact directories](/self-hosting/upgrade/versions/contact-directories).
+  Workspaces that used contacts get a directory of their own. A new workspace has none until you set one up.
+- Dashboards get pages, and teams and pages can limit what Dashboard Viewers open. See
+  [dashboard access control](/self-hosting/upgrade/versions/dashboard-access-control).
+- Slack, Google Sheets and Airtable tokens are encrypted, two-factor authentication moves to Better Auth, and
+  SSO accounts sign in with SSO. See [security hardening](/self-hosting/upgrade/versions/6.3-security-hardening).
+- Workflow runs get a job queue of their own, `workflow-runs`. See [workflows](/self-hosting/upgrade/versions/6.3-workflows).
+- The app image runs on Debian 13 and Node 26, migrations verify the database certificate, and the Content
+  Security Policy no longer allows inline scripts. See [runtime changes](/self-hosting/upgrade/versions/6.3-runtime).
+- A feature your license doesn't include is either offered on the License page or hidden. A hidden module, such as
+  Workflows or Dashboards, leaves the navigation and its pages are not found. Your data stays. See
+  [License](/self-hosting/advanced/license#what-you-see-without-a-feature).
+
+## Before you upgrade
+
+| Who | What to do |
+| --- | --- |
+| Everyone | Plan a maintenance window, and stop every 6.2 web and worker process before 6.3 starts. Don't run both versions side by side, not even during a rolling update. |
+| Everyone | Take a PostgreSQL and a SpiceDB backup right before the window; see [backup and restore](/self-hosting/operate/backup-restore). Going back to 6.2 always means restoring them. |
+| Everyone | Permission preparation needs the current schema digest; see [schema changes](/self-hosting/upgrade/prepare#schema-changes). |
+| Everyone | Keep `ENCRYPTION_KEY`, `BETTER_AUTH_SECRET` and `NEXTAUTH_SECRET` as they are. The migrations read them, and fail without them when there are integration tokens to encrypt or two-factor setups to copy. See [security hardening](/self-hosting/upgrade/versions/6.3-security-hardening#before-you-upgrade). |
+| Large instances | Allow extra time. The migrations give every contact its directory in batches, create one brand kit per workspace in one transaction that must finish within 30 minutes, and then give every survey its kit in batches. |
+| Docker Compose and one-click | Run preparation in the `formbricks` service for this upgrade, not in `authzed-ops`: your 6.2 `authzed-ops` service doesn't have the app's keys. See [the command](/self-hosting/upgrade/versions/6.3-security-hardening#before-you-upgrade). |
+| Docker Compose and one-click | The migration service stops after 300 seconds. With many contacts, run the migrations once without that limit, as [contact directories](/self-hosting/upgrade/versions/contact-directories#before-you-upgrade) shows. |
+| Docker Compose and one-click | Set the `cube` service's image to `ghcr.io/formbricks/cube:1.8.35-2` and use the 6.3 Cube model files. See [bundled image versions](/self-hosting/upgrade/versions/6.3-runtime#bundled-image-versions). |
+| Plain Docker or Docker Compose with workflows that call slow targets | Set `stop_grace_period: 40s` on the Formbricks service. See [workflows](/self-hosting/upgrade/versions/6.3-workflows#before-you-upgrade). |
+| Kubernetes with `upgrade.mode: online` | Set `upgrade.mode: maintenance` for this upgrade. Online mode refuses 6.2 → 6.3. |
+| Kubernetes with a preparation Job saved from an earlier guide | Use the 6.3 [preparation Job](/self-hosting/upgrade/prepare#helm-and-gitops). It reads `ENCRYPTION_KEY` and the auth secret from the app's Secret. |
+| Bundled Valkey | Back up the Valkey volume before the image changes to 9.2.2. See [bundled image versions](/self-hosting/upgrade/versions/6.3-runtime#bundled-image-versions). |
+| Your own image `FROM ghcr.io/formbricks/formbricks`, or a private certificate authority | The base image is Debian 13 with Node 26. See [runtime changes](/self-hosting/upgrade/versions/6.3-runtime#the-app-image-runs-on-debian-13-and-node-26). |
+| PostgreSQL over TLS | Check the certificate, its CA and the TLS parameters in `DATABASE_URL`. See [database TLS for migrations](/self-hosting/upgrade/versions/6.3-runtime#migrations-verify-the-database-certificate). |
+| Only `WEBAPP_URL` set, without `BETTER_AUTH_URL` or `NEXTAUTH_URL` | Check that `WEBAPP_URL` is the public URL your users sign in on. See [auth base URL](/self-hosting/upgrade/versions/6.3-security-hardening#auth-base-url-falls-back-to-webapp_url). |
+| A gateway that already rate-limits the API | Set `ENVOY_RATE_LIMITING_ENABLED=1`, or the app limits the same routes itself. See [rate limits](/self-hosting/upgrade/versions/6.3-security-hardening#rate-limits-return-without-envoy). |
+| Your own job consumer (`BULLMQ_WORKER_ENABLED=0`) | Serve the `workflow-runs` queue too. See [workflows](/self-hosting/upgrade/versions/6.3-workflows#before-you-upgrade). |
+| A reverse proxy that adds scripts to the app's pages | Check them against the new [Content Security Policy](/self-hosting/upgrade/versions/6.3-runtime#content-security-policy). |
+| Scripts that create a workspace and then use contacts | Give each new workspace a contact directory first. See [contact directories](/self-hosting/upgrade/versions/contact-directories). |
+| Automation that saves workspace custom CSS with an API key | Switch it to a key with **Access Control** write on the organization. See [brand kits](/self-hosting/upgrade/versions/brand-kits#before-you-upgrade). |
+| Users with SSO who still sign in with a password | Tell them to use the SSO button. See [SSO accounts](/self-hosting/upgrade/versions/6.3-security-hardening#sso-accounts-sign-in-with-sso). |
+| Scripts that write through the API with a browser's session cookie | Create an API key and send that instead. See [session-cookie writes](/self-hosting/upgrade/versions/session-cookie-writes). |
+| API and MCP clients | Check the [integration changes](#integration-changes-requiring-action) below. |
+
+### Patch actions
+
+Check each patch you cross. You can go straight to the latest 6.3 patch.
+
+| Patch | Upgrade impact |
+| --- | --- |
+
+## Upgrade
+
+Follow the runbook for your setup: [Kubernetes](/self-hosting/upgrade/kubernetes),
+[Docker Compose](/self-hosting/upgrade/docker) or [one-click](/self-hosting/upgrade/one-click).
+Because the permission schema changes, permission preparation asks you to confirm the change. See
+[schema changes](/self-hosting/upgrade/prepare).
+
+The order matters in 6.3. The database migrations create the brand kits and the dashboard pages and queue them, and
+permission preparation then applies the new schema and writes them to SpiceDB:
+
+1. Stop every writer: the app, its job workers and everything else that writes to the database.
+2. Run the database migrations from the 6.3 image.
+3. Run permission preparation from the 6.3 image. It must report `status: prepared` and exit `0`.
+4. Start 6.3, then run `formbricks-authzed upgrade check` in one of its containers. It must report
+   `status: ready` and exit `0`.
+
+`formbricks-authzed-prepare`, the command in the runbooks, does steps 2 and 3 in one go. Preparing before the
+migrations have run leaves the brand kits and dashboard pages out of SpiceDB: editors then can't pick a kit, and
+Dashboard Viewers see no dashboard.
+
+- **One-click:** download `formbricks.sh` from the 6.3 release before you run `./formbricks.sh update`. The update
+  stops with a schema drift (exit `2`) until preparation has run, before it stops the stack or runs migrations.
+  Run preparation [in the `formbricks` service](/self-hosting/upgrade/versions/6.3-security-hardening#before-you-upgrade),
+  then run the update again. The update gives your `authzed-ops` service the app's environment for later upgrades
+  and keeps the old file as `docker-compose.yml.before-authzed-ops-environment`. It also refreshes the Cube model
+  files.
+- **Docker Compose:** after the upgrade, change the environment of your `authzed-ops` service as the 6.3
+  `docker-compose.yml` does, so later upgrades can use the usual command. Keep its image pin, mounts and other
+  settings.
+- **Kubernetes:** if the migration Job fails on a missing key, fix the Secret, delete the failed Job and run
+  `helm upgrade` again, as [security hardening](/self-hosting/upgrade/versions/6.3-security-hardening#before-you-upgrade)
+  describes. Wait for all schema and data migrations to finish before you reopen traffic.
+
+## Check it worked
+
+- `formbricks-authzed upgrade check` reports `status: ready`.
+- Users can sign in, with their authenticator app where they use one. The
+  [two-factor query](/self-hosting/upgrade/versions/6.3-security-hardening#check-that-it-worked) returns no rows.
+- **Organization settings → Brand kits** lists one kit per workspace, and a survey looks as it did before.
+- **Organization settings → Directories** lists a directory for each workspace that used contacts, and the
+  migration log has `contactsWithoutDirectory: 0`.
+- Each dashboard opens with its widgets on a page called "Overview".
+- A response reaches Slack, Google Sheets or Airtable where you use them.
+- The `BullMQ runtime started` log line shows `workflowRunsConcurrency`, and a workflow run completes.
+- An MCP client that was connected before the upgrade still works.
+- Only then limit a team or a dashboard page, and only then invite anyone with a survey invite.
+
+Also do the [checks after the upgrade](/self-hosting/advanced/upgrade#after-the-upgrade), or run the
+[deployment check](/self-hosting/setup/deployment-check).
+
+## If something goes wrong
+
+Keep the maintenance window open and the writers stopped. 6.2 can't run on the migrated database: it reads the
+theme from the workspace, doesn't know dashboard pages, and can't read the encrypted integration tokens. To go
+back, restore the app database, Hub data, SpiceDB, the Valkey volume and your configuration from the backup; see
+[backup and restore](/self-hosting/operate/backup-restore). Reverting the app image alone doesn't undo the
+migrations. Everything changed since the upgrade is lost.
+
+If a migration fails or is interrupted, fix the cause and run it again: it carries on where it stopped. See
+[troubleshooting](/self-hosting/upgrade/troubleshooting#data-migrations).
+
+## Integration changes requiring action
+
+These changes can affect existing integrations. API v3 and the MCP server are in private beta, so their changes
+ship without a major release.
+
+**API v1 and v2**
+
+* **v1 list limits.** The v1 management list endpoints and `/api/v1/webhooks` return at most 250 items. A `limit`
+  above 250 returns `400`, and a request without `limit` returns the first page instead of every row. See
+  [v1 API list limits](/self-hosting/upgrade/versions/6.3-security-hardening#v1-api-list-limits)
+* **v2 responses total.** `meta.total` on `GET /api/v2/management/responses` stops at 10,000, and the new
+  `meta.totalRelation` says whether it is exact. Page until a page comes back short. See
+  [v2 responses list total](/self-hosting/upgrade/versions/6.3-security-hardening#v2-responses-list-total)
+* **Rate limits without a gateway.** The v1 management and client routes answer `429` over 100 requests per
+  minute. See [rate limits](/self-hosting/upgrade/versions/6.3-security-hardening#rate-limits-return-without-envoy)
+* **Country codes.** A response's country is kept only as a two-letter code in upper case. Other values in
+  `meta.country` are dropped. See [changes for API clients](/self-hosting/upgrade/versions/6.3-workflows#changes-for-api-clients)
+* **Reserved field names.** A new Embedded Data field or hidden field can't be named `contactId`, `responseLink`
+  or `inviteId`. A survey that already has one keeps it
+* **Contact attribute keys.** Deleting a key that a segment uses in its filters returns `409`. See
+  [contact directories](/self-hosting/upgrade/versions/contact-directories#api-and-mcp-changes)
+* **Contacts need a directory.** In a workspace without a contact directory, the contact APIs and `setUserId` in
+  the SDK return `403`
+* **Session cookies.** A write that authenticates with a browser's session cookie is accepted only from the
+  Formbricks app. A script that sends the cookie gets `403`: use an API key instead. See
+  [session-cookie writes](/self-hosting/upgrade/versions/session-cookie-writes)
+
+**API v3**
+
+* **Contacts and segments** are read through their contact directory. `GET /api/v3/contacts`,
+  `/api/v3/contact-attribute-keys` and `/api/v3/segments` are removed. See
+  [contact directories](/self-hosting/upgrade/versions/contact-directories#api-and-mcp-changes)
+* **Survey targeting** can be `{ "segmentId": "..." }` instead of `{ "filters": [...] }`
+* **Workflows.** Handle the run status `skipped`, the trigger type `schedule` and the action type `create_invite`.
+  A Send email step returns its brand kit as `brandKitId`
+* **Workspace custom CSS.** `GET` and `PATCH /api/v3/workspaces/{workspaceId}/custom-css` are deprecated, and the
+  write needs **Access Control** write on the organization. Use `/api/v3/brand-kits`. See
+  [brand kits](/self-hosting/upgrade/versions/brand-kits)
+
+**MCP**
+
+* **Access per organization and workspace.** Existing connections keep the access they had. See
+  [MCP access](/self-hosting/upgrade/versions/mcp-access)
+* **`delete_survey` is deprecated** and removed in 7.0. Use `archive_survey`
+* **Contact tools** take `contactDirectoryId` instead of `workspaceId`, and `list_workspaces` is paginated
+* **New scopes** `audience:write` and `organization:write`. Users see the consent screen once at the client's next
+  sign-in
+
+## More 6.3 changes
+
+- [Security hardening](/self-hosting/upgrade/versions/6.3-security-hardening)
+- [Runtime changes](/self-hosting/upgrade/versions/6.3-runtime)
+- [Workflow run queue, Schedule trigger and survey invites](/self-hosting/upgrade/versions/6.3-workflows)
+- [Brand kits](/self-hosting/upgrade/versions/brand-kits)
+- [Contact directories](/self-hosting/upgrade/versions/contact-directories)
+- [Dashboard access control](/self-hosting/upgrade/versions/dashboard-access-control)
+- [MCP access per organization and workspace](/self-hosting/upgrade/versions/mcp-access)
+- [Session-cookie writes need the Formbricks app](/self-hosting/upgrade/versions/session-cookie-writes)
+
+New optional settings in 6.3 are listed in [runtime changes](/self-hosting/upgrade/versions/6.3-runtime#new-optional-settings).
+
+See the [release notes](/platform/changelog#release-6-3-0) for 6.3.

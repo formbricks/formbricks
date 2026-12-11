@@ -19,19 +19,19 @@ Here are the different access permissions, ranked from highest to lowest access:
 2. **Manager** - Management access with some restrictions
 3. **Billing** - Billing and payment management only
 4. **Member** - Basic access to assigned Workspaces
-5. **Dashboard viewer** - Reads the dashboards of assigned Workspaces, nothing else
+5. **Dashboard Viewer** - Reads the dashboards of assigned Workspaces, nothing else
 
 ### Role Permissions and Privilege Escalation Prevention
 
 To prevent privilege escalation, the following rules apply:
 
 - **Owners** can:
-  - Invite users as owners, managers, members, or Dashboard viewers
+  - Invite users as owners, managers, members, or Dashboard Viewers
   - Assign roles up to owner level
 
 - **Managers** can:
-  - Invite users only as members or Dashboard viewers
-  - Assign the member or Dashboard viewer role only, not manager or owner
+  - Invite users only as members or Dashboard Viewers
+  - Assign the member or Dashboard Viewer role only, not manager or owner
 
 - **Members** cannot:
   - Invite users
@@ -39,7 +39,7 @@ To prevent privilege escalation, the following rules apply:
 
 ## Organization-level roles
 
-All users and their organization-level roles are listed under **Settings → Organization → Teams**. The role dropdown beside each person is where you change one.
+All users and their organization-level roles are listed under **Settings → Organization → Teams**. To change a role, open the menu at the end of a person's row, choose **Member settings**, and pick the role there. You can't change your own role.
 
 ![The organization's member list, with a role beside each person](/images/platform/features/user-management/organizations-and-roles/members.webp)
 
@@ -66,13 +66,13 @@ Users can hold any of the following org-level roles:
 - Cannot create or join Workspaces on their own and need to be assigned by owners or managers
 - Have limited permissions that depend on their Workspace-level access
 
-### Dashboard viewer
+### Dashboard Viewer
 - Can open the dashboards of the Workspaces their teams have access to, and nothing else in the organization
 - Can use each dashboard's filters and date range, which only ever narrow what the dashboard's charts show
 - Cannot see surveys, responses, contacts, Feedback Records, the chart builder, or organization and Workspace settings
 - Cannot create, edit, or delete dashboards or charts
 
-Read more in [Dashboard viewer](#dashboard-viewer-role) below.
+Read more in [Dashboard Viewer](#dashboard-viewer-role) below.
 
 ## Detailed permissions matrix
 
@@ -124,31 +124,35 @@ Read more in [Dashboard viewer](#dashboard-viewer-role) below.
 
 \*\* - for the manage permissions team members
 
-A Dashboard viewer holds none of the permissions in this table. The only thing the role can do is read
+A Dashboard Viewer holds none of the permissions in this table. The only thing the role can do is read
 dashboards, as described below.
 
-## Dashboard viewer role
+## Dashboard Viewer role
 
-The Dashboard viewer role is for people who need to follow your feedback insights without access to the raw data
+The Dashboard Viewer role is for people who need to follow your feedback insights without access to the raw data
 behind them, for example executives, other departments, or a client.
 
 <Note>
-  The Dashboard viewer role needs both **Access Control** and **Dashboards** on your plan. Until both are
+  The Dashboard Viewer role needs both **Access Control** and **Dashboards** on your plan. Until both are
   available, the role is not offered when you invite someone or change a role.
 </Note>
 
-### Which dashboards a Dashboard viewer sees
+### Which dashboards a Dashboard Viewer sees
 
-A Dashboard viewer sees the dashboards of every Workspace that one of their teams has access to. The team's
-permission on the Workspace (Read, Read & Write, or Manage) makes no difference: a Dashboard viewer only ever reads
-dashboards. To share dashboards with someone:
+A Dashboard Viewer sees the dashboards of every Workspace that one of their teams has access to. The team's
+permission on the Workspace (Read, Read & Write, or Manage) makes no difference: a Dashboard Viewer only ever reads
+dashboards. Owners and Managers can limit a team to selected dashboards, a dashboard page to selected teams, and
+the records a Dashboard Viewer sees. See
+[Access for Dashboard Viewers](/unify-feedback/dashboards-charts#access-for-dashboard-viewers).
+
+To share dashboards with someone:
 
 <Steps>
-  <Step title="Invite them as a Dashboard viewer">
-    Invite the person with the **Dashboard viewer** role, see [Invite members](/platform/features/user-management/invite-members).
+  <Step title="Invite them as a Dashboard Viewer">
+    Invite the person with the **Dashboard Viewer** role, see [Invite members](/platform/features/user-management/invite-members).
   </Step>
   <Step title="Add them to a team">
-    Add them to a team under **Settings → Organization → Teams**. A Dashboard viewer who is on no team sees no
+    Add them to a team under **Settings → Organization → Teams**. A Dashboard Viewer who is on no team sees no
     dashboards yet.
   </Step>
   <Step title="Give the team access to the Workspace">
@@ -157,7 +161,7 @@ dashboards. To share dashboards with someone:
   </Step>
 </Steps>
 
-### What a Dashboard viewer can do
+### What a Dashboard Viewer can do
 
 - Open the dashboards of their Workspaces. The navigation shows **Dashboards** and nothing else, and after signing
   in they land on the dashboards of the Workspace they used last.
@@ -166,28 +170,47 @@ dashboards. To share dashboards with someone:
 - Switch between the organizations they belong to.
 - Change their profile and notification settings, and see and revoke the apps they connected under
   **Account → Authorized apps**.
-- Connect an MCP client or another app over OAuth. The app only gets to read the dashboards the Dashboard viewer
+- Connect an MCP client or another app over OAuth. The app only gets to read the dashboards the Dashboard Viewer
   can see, whatever else it asks for. The consent screen says so.
 
-### What a Dashboard viewer can't do
+### What a Dashboard Viewer can't do
 
 - See surveys, responses, contacts, Feedback Records, Feedback Sources, or the chart builder.
 - Create, edit, duplicate, or delete dashboards or charts.
 - Open organization or Workspace settings, billing, API keys, or integrations.
 - Read a chart outside a dashboard, or run their own chart queries through the API.
 
-If a dashboard's charts show values of embedded data or answers, a Dashboard viewer can see those values in the
+If a dashboard's charts show values of embedded data or answers, a Dashboard Viewer can see those values in the
 charts and in the filters' value lists. Choose which charts and filters you put on a dashboard with that in mind.
 
 ### When the plan changes
 
-If your plan no longer includes Access Control or Dashboards, Dashboard viewers keep their role but see a
+If your plan no longer includes Access Control or Dashboards, Dashboard Viewers keep their role but see a
 "Dashboards are not available on this plan" page instead of the dashboards. They are never turned into Members, so
 they get no access they did not have. When the plan includes both again, their dashboards come back.
 
-A Dashboard viewer who belongs to several organizations keeps every role they hold elsewhere. Restrictions on
-connected apps apply only when someone is a Dashboard viewer in every organization they belong to; in an
+A Dashboard Viewer who belongs to several organizations keeps every role they hold elsewhere. Restrictions on
+connected apps apply only when someone is a Dashboard Viewer in every organization they belong to; in an
 organization where they hold another role, that role's permissions apply as usual.
+
+## Member attributes
+
+A Member attribute is a named value on a member, such as their country. Member attributes decide which records a
+Dashboard Viewer sees, see
+[Limit the records a Dashboard Viewer sees](/unify-feedback/dashboards-charts#limit-the-records-a-dashboard-viewer-sees).
+They are available when your plan includes the Dashboard Viewer role, and only Owners and Managers can change them.
+
+- **Create an attribute:** go to **Settings → Organization → Teams**, and under **Member attributes** click
+  **Create attribute**. Give it a label and a key. The key can't change after the attribute is created. An
+  organization holds up to 50 attributes. **Email** is built in and is always the member's login email.
+- **Set a member's values:** open **Member settings** from the menu at the end of the member's row. A member can
+  hold several values for one attribute.
+- **Set values for many members:** use the CSV of a [bulk invitation](/platform/features/user-management/invite-members#bulk-invitations).
+  Each column named after an attribute key sets that attribute. Separate several values in a cell with a comma
+  or a semicolon.
+
+An attribute that a Feedback Dataset's Dashboard Viewer access still uses can't be deleted. Change that access
+first.
 
 ## Best practices
 
@@ -195,4 +218,4 @@ organization where they hold another role, that role's permissions apply as usua
 - **Regular audits**: Periodically review organization members and their roles
 - **Owner role**: Limit the number of owners to reduce security risk
 - **Manager role**: Use for team leads who need to manage Workspaces but not organizational settings
-- **Dashboard viewer role**: Use for people who only need to follow results, instead of giving them Member access
+- **Dashboard Viewer role**: Use for people who only need to follow results, instead of giving them Member access
