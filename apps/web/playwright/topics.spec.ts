@@ -51,6 +51,10 @@ test("an analyst generates, curates, refreshes and replaces Topics without losin
   const user = await users.create({ skipSurveySeed: true, workspaceName: "Topic lifecycle" });
   if (!user.workspaceId) throw new Error("The fixture requires a workspace");
   const workspaceId = user.workspaceId;
+  await prisma.organization.update({
+    where: { id: user.organizationId },
+    data: { isAISmartToolsEnabled: true },
+  });
   const dataset = await prisma.feedbackDirectory.create({
     data: { organizationId: user.organizationId, name: "Original comments" },
   });

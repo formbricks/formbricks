@@ -6,6 +6,7 @@ import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
 import { hubErrorToProblemResponse } from "@/app/api/v3/lib/hub-errors";
 import { problemForbidden, problemNotFound, successResponse } from "@/app/api/v3/lib/response";
+import { requireTopicOrganizationAI } from "@/modules/ee/unify-feedback/topics-subtopics/lib/organization-ai";
 import { getTaxonomyJob, refreshTaxonomy, resumeTaxonomyJob } from "@/modules/hub/topic-jobs";
 import { requireTopicDirectoryAccess } from "./access";
 import type { TTopicDirectoryParams } from "./topic-operations";
@@ -16,6 +17,8 @@ export async function refreshV3Taxonomy(
   try {
     const access = await requireTopicDirectoryAccess({ ...params, ...params.body }, "manage");
     if (!access.ok) return access.response;
+    const aiRefusal = await requireTopicOrganizationAI(access.organizationId, params);
+    if (aiRefusal) return aiRefusal;
     const actor = getV3AuthorizationActor(params.authentication);
     if (!actor) return problemForbidden(params.requestId, undefined, params.instance);
     if (params.auditLog) {
@@ -79,6 +82,8 @@ export async function resumeV3TaxonomyJob(
   try {
     const access = await requireTopicDirectoryAccess({ ...params, ...params.body }, "manage");
     if (!access.ok) return access.response;
+    const aiRefusal = await requireTopicOrganizationAI(access.organizationId, params);
+    if (aiRefusal) return aiRefusal;
     const actor = getV3AuthorizationActor(params.authentication);
     if (!actor) return problemForbidden(params.requestId, undefined, params.instance);
     const receiving = await getTaxonomyJob(access.tenantId, params.jobId, params.requestId);

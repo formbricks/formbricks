@@ -185,6 +185,7 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/surveys/{surveyId}/export` | POST | session | dashboard | `(internal)` group | `app/api/(internal)/surveys/[surveyId]/export/route.ts` |
 | `/api/traefik-auth/{...path}` | GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS | custom | gateway | `(internal)` group | `app/api/(internal)/traefik-auth/[...path]/route.ts` |
 | `/api/unify-feedback/sources/csv/import` | POST | custom | dashboard | `(internal)` group | `app/api/(internal)/unify-feedback/sources/csv/import/route.ts` |
+| `/api/v1/hub/taxonomy-policy` | GET | custom | service | `(internal)` group | `app/api/(internal)/v1/hub/taxonomy-policy/route.ts` |
 | `/api/v3/feedbackRecords/token` | POST | session | dashboard | `/api/v3`, not in the public spec | `app/api/v3/feedbackRecords/token/route.ts` |
 | `/api/v3/gateway/token` | POST | session | dashboard | `/api/v3`, not in the public spec | `app/api/v3/gateway/token/route.ts` |
 | `/api/v3/surveys/templates` | POST | session | dashboard | `/api/v3`, not in the public spec | `app/api/v3/surveys/templates/route.ts` |

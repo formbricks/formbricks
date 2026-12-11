@@ -4274,7 +4274,7 @@
         "ai_instance_not_configured": "KI wird auf Instanzebene über Umgebungsvariablen konfiguriert. Bitte deine:n Administrator:in, AI_PROVIDER, AI_MODEL und die passenden Provider-Zugangsdaten zu setzen, bevor du KI-Funktionen aktivierst.",
         "ai_settings_updated_successfully": "KI-Einstellungen erfolgreich aktualisiert",
         "ai_smart_tools_enabled": "Smarte Funktionen (KI)",
-        "ai_smart_tools_enabled_description": "KI, die dir hilft, in kürzerer Zeit mehr zu erreichen. Greift niemals auf mit Formbricks gesammelte Daten zu. Wird nur verwendet, um z. B. Umfragen in andere Sprachen zu übersetzen.",
+        "ai_smart_tools_enabled_description": "Aktiviere KI-Funktionen für diese Organisation, einschließlich Umfragetools und der thematischen Klassifizierung von Feedback.",
         "bulk_invite_billing_not_supported": "Die Rolle „Abrechnung“ ist nur in Formbricks Cloud verfügbar: {emails}. Wähle eine andere Rolle für diese Zeilen.",
         "bulk_invite_dashboard_viewer_not_available": "Für die Rolle „Dashboard-Viewer“ sind Zugriffskontrolle und Dashboards in Deinem Tarif erforderlich: {emails}. Wähle für diese Zeilen eine andere Rolle.",
         "bulk_invite_download_template": "CSV-Vorlage herunterladen",
@@ -6846,6 +6846,7 @@
         "move_description": "Verschiebe dieses Thema und seine Unterthemen. Bei bestehenden Zuordnungen bleiben die Themenidentitäten erhalten.",
         "no_comments": "Keine passenden Kommentare. Versuche es mit einer anderen Beschreibung.",
         "no_search_results": "Keine passenden Themennamen.",
+        "organization_ai_disabled": "KI ist für diese Organisation deaktiviert. Personen mit Inhaber- oder Managerrolle in der Organisation können sie in den Einstellungen aktivieren. Bestehende Themen und Labels bleiben erhalten.",
         "outcome": {
           "failed": "Verarbeitung fehlgeschlagen. Bestehende Live-Ergebnisse bleiben verfügbar. Starte eine neue Aktualisierung, um es erneut zu versuchen.",
           "incomplete": "Die Verarbeitung wurde nicht abgeschlossen. Bestehende Live-Ergebnisse bleiben verfügbar. Nicht fertig verarbeitete Antworten werden nicht als abgeschlossen gezählt.",

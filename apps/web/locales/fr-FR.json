@@ -4274,7 +4274,7 @@
         "ai_instance_not_configured": "L'IA est configurée au niveau de l'instance via des variables d'environnement. Demandez à votre administrateur de définir AI_PROVIDER, les identifiants du fournisseur et la liste de modèles correspondante avant d'activer les fonctionnalités d'IA.",
         "ai_settings_updated_successfully": "Paramètres IA mis à jour avec succès",
         "ai_smart_tools_enabled": "Fonctionnalités intelligentes (IA)",
-        "ai_smart_tools_enabled_description": "L'IA pour vous aider à accomplir plus en moins de temps. N'accède jamais aux données collectées avec Formbricks. Utilisée uniquement pour, par exemple, traduire les sondages dans d'autres langues.",
+        "ai_smart_tools_enabled_description": "Activer les fonctionnalités d’IA pour cette organisation, notamment les outils de sondage et la classification des retours par thème.",
         "bulk_invite_billing_not_supported": "Le rôle Facturation n'est disponible que sur Formbricks Cloud : {emails}. Choisis un rôle différent pour ces lignes.",
         "bulk_invite_dashboard_viewer_not_available": "Le rôle de lecteur de tableau de bord nécessite le contrôle d'accès et les tableaux de bord dans votre formule : {emails}. Choisis un autre rôle pour ces lignes.",
         "bulk_invite_download_template": "Télécharger le modèle CSV",
@@ -6846,6 +6846,7 @@
         "move_description": "Déplace ce thème et ses sous-thèmes. Les affectations existantes restent liées aux mêmes thèmes.",
         "no_comments": "Aucun commentaire correspondant. Essaie une autre description.",
         "no_search_results": "Aucun nom de thème correspondant.",
+        "organization_ai_disabled": "L’IA est désactivée pour cette organisation. Un propriétaire ou un gestionnaire de l’organisation peut l’activer dans les paramètres. Les thèmes et les étiquettes existants sont conservés.",
         "outcome": {
           "failed": "Le traitement a échoué. Les résultats déjà en ligne restent disponibles. Réessaie en lançant une nouvelle actualisation.",
           "incomplete": "Le traitement n’est pas terminé. Les résultats déjà en ligne restent disponibles ; les réponses inachevées ne sont pas comptabilisées comme terminées.",

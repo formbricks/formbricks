@@ -4274,7 +4274,7 @@
         "ai_instance_not_configured": "AI este configurată la nivel de instanță prin variabile de mediu. Cere administratorului să configureze AI_PROVIDER, credențialele acelui furnizor și lista de modele corespunzătoare înainte de a activa funcționalitățile AI.",
         "ai_settings_updated_successfully": "Setările AI au fost actualizate cu succes",
         "ai_smart_tools_enabled": "Funcționalitate inteligentă (AI)",
-        "ai_smart_tools_enabled_description": "AI care te ajută să faci mai mult în mai puțin timp. Nu accesează niciodată datele colectate cu Formbricks. Folosit doar, de exemplu, pentru a traduce chestionare în alte limbi.",
+        "ai_smart_tools_enabled_description": "Activează funcțiile AI pentru această organizație, inclusiv instrumentele pentru sondaje și clasificarea feedbackului pe subiecte.",
         "bulk_invite_billing_not_supported": "Rolul de facturare este disponibil doar pe Formbricks Cloud: {emails}. Alege un rol diferit pentru aceste rânduri.",
         "bulk_invite_dashboard_viewer_not_available": "Rolul Vizualizator de dashboard necesită Control acces și Dashboard-uri în planul tău: {emails}. Alege un alt rol pentru aceste rânduri.",
         "bulk_invite_download_template": "Descarcă șablon CSV",
@@ -6846,6 +6846,7 @@
         "move_description": "Mută acest subiect și subsubiectele sale. Asocierile existente își păstrează identitatea subiectelor.",
         "no_comments": "Niciun comentariu corespunzător. Încearcă o altă descriere.",
         "no_search_results": "Nicio denumire de subiect corespunzătoare.",
+        "organization_ai_disabled": "AI este dezactivată pentru această organizație. Un proprietar sau un manager al organizației o poate activa din setări. Subiectele și etichetele existente sunt păstrate.",
         "outcome": {
           "failed": "Procesarea a eșuat. Rezultatele existente aflate în uz rămân disponibile. Încearcă din nou cu o nouă reîmprospătare.",
           "incomplete": "Procesarea nu s-a încheiat. Rezultatele existente aflate în uz rămân disponibile; răspunsurile nefinalizate nu sunt considerate finalizate.",

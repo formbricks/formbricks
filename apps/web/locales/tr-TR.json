@@ -4274,7 +4274,7 @@
         "ai_instance_not_configured": "Yapay zeka, ortam değişkenleri aracılığıyla instance seviyesinde yapılandırılır. Yapay zeka özelliklerini etkinleştirmeden önce yöneticinden AI_PROVIDER, AI_MODEL ve eşleşen sağlayıcı kimlik bilgilerini ayarlamasını iste.",
         "ai_settings_updated_successfully": "Yapay zeka ayarları başarıyla güncellendi",
         "ai_smart_tools_enabled": "Akıllı işlevsellik (Yapay Zeka)",
-        "ai_smart_tools_enabled_description": "Daha kısa sürede daha fazlasını başarman için yapay zeka. Formbricks ile toplanan verilere asla dokunmaz. Yalnızca örneğin anketleri diğer dillere çevirmek için kullanılır.",
+        "ai_smart_tools_enabled_description": "Anket araçları ve geri bildirim konularının sınıflandırılması dahil olmak üzere bu kuruluş için yapay zekâ özelliklerini etkinleştir.",
         "bulk_invite_billing_not_supported": "Faturalandırma rolü yalnızca Formbricks Cloud'da kullanılabilir: {emails}. Bu satırlar için farklı bir rol seçin.",
         "bulk_invite_dashboard_viewer_not_available": "Pano Görüntüleyicisi rolü, planınızda Erişim Kontrolü ve Panolar özelliklerinin bulunmasını gerektirir: {emails}. Bu satırlar için farklı bir rol seç.",
         "bulk_invite_download_template": "CSV şablonunu indir",
@@ -6846,6 +6846,7 @@
         "move_description": "Bu konuyu ve alt konularını taşı. Mevcut atamaların konu kimlikleri korunur.",
         "no_comments": "Eşleşen yorum yok. Farklı bir açıklama dene.",
         "no_search_results": "Eşleşen konu adı yok.",
+        "organization_ai_disabled": "Bu kuruluş için yapay zekâ kapalı. Kuruluş sahibi veya yöneticisi ayarlardan etkinleştirebilir. Mevcut konular ve etiketler korunur.",
         "outcome": {
           "failed": "İşlem başarısız oldu. Mevcut canlı sonuçlar kullanılabilir durumda kalır. Yeni bir yenileme işlemiyle tekrar dene.",
           "incomplete": "İşlem tamamlanmadı. Mevcut canlı sonuçlar kullanılabilir durumda kalır; tamamlanmamış yanıtlar tamamlanmış olarak sayılmaz.",

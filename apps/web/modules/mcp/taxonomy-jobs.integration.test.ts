@@ -36,7 +36,9 @@ afterAll(async () => {
 test("OAuth job tools share public processing operations, write scope and private-job refusal", async () => {
   await createUser("topic-jobs@example.com", "Correct-Horse1", "Topic manager");
   const { cookie, userId } = await signIn("topic-jobs@example.com", "Correct-Horse1");
-  const organization = await prisma.organization.create({ data: { name: "Topic processing" } });
+  const organization = await prisma.organization.create({
+    data: { name: "Topic processing", isAISmartToolsEnabled: true },
+  });
   await prisma.membership.create({
     data: { organizationId: organization.id, userId, role: "owner", accepted: true },
   });
@@ -195,6 +197,28 @@ test("OAuth job tools share public processing operations, write scope and privat
   } finally {
     await stalePolicy.close();
   }
+  await prisma.organization.update({
+    where: { id: organization.id },
+    data: { isAISmartToolsEnabled: false },
+  });
+  const pausedHub = await startHubIntegrationReceiver(job);
+  try {
+    for (const [name, input] of [
+      ["generate_topics", scope],
+      ["refresh_topics", { ...scope, treeId: job.tree_id, expectedRevision: 7, mutationId: randomUUID() }],
+      ["resume_topic_job", { ...scope, jobId: job.id, expectedRevision: 7, mutationId: randomUUID() }],
+      ["set_topic_automation", { ...scope, enabled: true, expectedUpdatedAt: null }],
+    ] as const) {
+      const denied = await call(name, input);
+      expect(succeeded(denied), toolText(denied)).toBe(false);
+      expect(toolText(denied)).toContain("AI is turned off");
+    }
+    expect(pausedHub.calls).toHaveLength(0);
+    expect(succeeded(await call("get_topic_job", { ...scope, jobId: job.id }))).toBe(true);
+  } finally {
+    await pausedHub.close();
+  }
+  await prisma.organization.update({ where: { id: organization.id }, data: { isAISmartToolsEnabled: true } });
   const privateJob = { ...topicJob(dataset.id), kind: "draft" };
   const privateHub = await startHubIntegrationReceiver(privateJob);
   try {

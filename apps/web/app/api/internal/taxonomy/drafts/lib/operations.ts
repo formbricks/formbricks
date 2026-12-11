@@ -5,6 +5,7 @@ import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
 import { hubErrorToProblemResponse } from "@/app/api/v3/lib/hub-errors";
 import { successResponse } from "@/app/api/v3/lib/response";
 import type { TTopicDirectoryParams } from "@/app/api/v3/taxonomy/lib/topic-operations";
+import { requireTopicOrganizationAI } from "@/modules/ee/unify-feedback/topics-subtopics/lib/organization-ai";
 import { createTaxonomyDraft, getCurrentTaxonomyDraft } from "@/modules/hub/topic-drafts";
 import type { ZCreateDraft } from "../schemas";
 import { requireTopicDraftAccess } from "./access";
@@ -27,6 +28,8 @@ export async function createV3TaxonomyDraft(
   try {
     const access = await requireTopicDraftAccess(params);
     if (!access.ok) return access.response;
+    const aiRefusal = await requireTopicOrganizationAI(access.organizationId, params);
+    if (aiRefusal) return aiRefusal;
     if (params.auditLog) {
       params.auditLog.organizationId = access.organizationId;
       params.auditLog.targetId = params.body.treeId;

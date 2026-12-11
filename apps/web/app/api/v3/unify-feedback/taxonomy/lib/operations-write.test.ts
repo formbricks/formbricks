@@ -14,6 +14,9 @@ import {
 } from "./operations-test-fixtures";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/modules/ee/unify-feedback/topics-subtopics/lib/organization-ai", () => ({
+  requireTopicOrganizationAI: vi.fn().mockResolvedValue(null),
+}));
 
 vi.mock("./access", () => ({
   requireUnifyDirectoryAccess: vi.fn(),

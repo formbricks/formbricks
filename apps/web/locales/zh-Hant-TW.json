@@ -4274,7 +4274,7 @@
         "ai_instance_not_configured": "AI 會透過環境變數在實例層級進行設定。啟用 AI 功能前，請管理員設定 AI_PROVIDER、該供應商的憑證，以及對應的模型清單。",
         "ai_settings_updated_successfully": "AI 設定已成功更新",
         "ai_smart_tools_enabled": "智慧功能（AI）",
-        "ai_smart_tools_enabled_description": "AI 幫你更快完成更多事。絕不會接觸 Formbricks 收集的資料，只用於像是將問卷翻譯成其他語言等用途。",
+        "ai_smart_tools_enabled_description": "為此組織啟用 AI 功能，包括問卷工具和意見回饋主題分類。",
         "bulk_invite_billing_not_supported": "帳務角色僅適用於 Formbricks Cloud：{emails}。請為這些列選擇不同的角色。",
         "bulk_invite_dashboard_viewer_not_available": "「儀表板檢視者」角色需要您的方案包含存取控制和儀表板功能：{emails}。請為這些列選擇其他角色。",
         "bulk_invite_download_template": "下載 CSV 範本",
@@ -6846,6 +6846,7 @@
         "move_description": "移動此主題及其子主題。現有歸類仍會保留原本的主題識別資訊。",
         "no_comments": "沒有符合的留言。試試其他描述。",
         "no_search_results": "沒有符合的主題名稱。",
+        "organization_ai_disabled": "此組織已停用 AI。組織擁有者或管理員可在設定中啟用。現有的主題和標籤都會保留。",
         "outcome": {
           "failed": "處理失敗。現有的正式結果仍可使用。請重新執行「重新整理」再試一次。",
           "incomplete": "處理未完成。現有的正式結果仍可使用；未處理完畢的回答不會計入已完成數量。",

@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { expect, test, vi } from "vitest";
+import { prisma } from "@formbricks/database";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { startHubIntegrationReceiver } from "@/integration/hub-receiver";
 import { cleanups, fixture } from "@/integration/topic-fixture";
@@ -67,5 +68,11 @@ test("a manager generates the first tree through the public wrapper with server-
   });
   expect(hub.calls[1].url.searchParams.get("tenant_id")).toBe(f.dataset.id);
   expect((await send({ ...input, actor_id: "forged" })).status).toBe(400);
+  expect(hub.calls).toHaveLength(2);
+  await prisma.organization.update({
+    where: { id: f.organization.id },
+    data: { isAISmartToolsEnabled: false },
+  });
+  expect((await send(input)).status).toBe(403);
   expect(hub.calls).toHaveLength(2);
 });

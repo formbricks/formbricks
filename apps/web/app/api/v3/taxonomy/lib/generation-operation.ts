@@ -6,6 +6,7 @@ import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
 import { hubErrorToProblemResponse } from "@/app/api/v3/lib/hub-errors";
 import { problemBadGateway, problemForbidden, successResponse } from "@/app/api/v3/lib/response";
+import { requireTopicOrganizationAI } from "@/modules/ee/unify-feedback/topics-subtopics/lib/organization-ai";
 import { createTaxonomyRun } from "@/modules/hub/service";
 import { getTaxonomyJob } from "@/modules/hub/topic-jobs";
 import { requireTopicDirectoryAccess } from "./access";
@@ -18,6 +19,8 @@ export async function generateV3Taxonomy(
   try {
     const access = await requireTopicDirectoryAccess({ ...params, ...params.body }, "manage");
     if (!access.ok) return access.response;
+    const aiRefusal = await requireTopicOrganizationAI(access.organizationId, params);
+    if (aiRefusal) return aiRefusal;
     const actor = getV3AuthorizationActor(params.authentication);
     if (!actor) return problemForbidden(params.requestId, undefined, params.instance);
     if (params.auditLog) {

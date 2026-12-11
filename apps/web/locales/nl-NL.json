@@ -4274,7 +4274,7 @@
         "ai_instance_not_configured": "AI wordt op instantieniveau geconfigureerd via omgevingsvariabelen. Vraag je beheerder om AI_PROVIDER, de inloggegevens voor die provider en de bijbehorende modellenlijst in te stellen voordat AI-functies worden ingeschakeld.",
         "ai_settings_updated_successfully": "AI-instellingen succesvol bijgewerkt",
         "ai_smart_tools_enabled": "Slimme functionaliteit (AI)",
-        "ai_smart_tools_enabled_description": "AI om je te helpen meer te bereiken in minder tijd. Raakt nooit data aan die met Formbricks is verzameld. Wordt alleen gebruikt om bijvoorbeeld enquêtes naar andere talen te vertalen.",
+        "ai_smart_tools_enabled_description": "Schakel AI-functies in voor deze organisatie, waaronder enquêtetools en de classificatie van feedback op onderwerp.",
         "bulk_invite_billing_not_supported": "De rol Facturering is alleen beschikbaar op Formbricks Cloud: {emails}. Kies een andere rol voor deze rijen.",
         "bulk_invite_dashboard_viewer_not_available": "Voor de rol Dashboard Viewer heb je Toegangsbeheer en Dashboards nodig in je abonnement: {emails}. Kies een andere rol voor deze rijen.",
         "bulk_invite_download_template": "Download CSV-sjabloon",
@@ -6846,6 +6846,7 @@
         "move_description": "Verplaats dit onderwerp en de bijbehorende subonderwerpen. Bij bestaande toewijzingen blijft de identiteit van het onderwerp behouden.",
         "no_comments": "Geen overeenkomende opmerkingen. Probeer een andere beschrijving.",
         "no_search_results": "Geen overeenkomende onderwerpnamen.",
+        "organization_ai_disabled": "AI is uitgeschakeld voor deze organisatie. Een eigenaar of beheerder van de organisatie kan AI inschakelen in de instellingen. Bestaande onderwerpen en labels blijven behouden.",
         "outcome": {
           "failed": "De verwerking is mislukt. Bestaande actuele resultaten blijven beschikbaar. Probeer het opnieuw via Vernieuwen.",
           "incomplete": "De verwerking is niet voltooid. Bestaande actuele resultaten blijven beschikbaar. Antwoorden waarvan de verwerking niet is afgerond, tellen niet mee als voltooid.",

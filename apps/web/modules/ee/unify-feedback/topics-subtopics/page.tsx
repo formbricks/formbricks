@@ -96,6 +96,7 @@ export const UnifyTopicsSubtopicsPage = async (
     <TopicsSubtopicsPage
       workspaceId={params.workspaceId}
       directoryMap={directoryMap}
+      canCompute={organization.isAISmartToolsEnabled}
       canWrite={canWrite}
       canStartOver={canStartOver}
     />

@@ -34,6 +34,7 @@ import { TopicsSubtopicsGate } from "./topics-subtopics-gate";
 type TTopicsProps = {
   workspaceId: string;
   directoryMap: Record<string, string>;
+  canCompute: boolean;
   canWrite: boolean;
   canStartOver: boolean;
 };
@@ -68,6 +69,7 @@ const TopicsDataset = ({
   directoryMap,
   directoryId,
   onDirectoryChange,
+  canCompute,
   canWrite,
   canStartOver,
 }: Readonly<
@@ -192,6 +194,13 @@ const TopicsDataset = ({
     );
   return (
     <div className="space-y-4">
+      {!canCompute && (
+        <Alert variant="warning" size="small">
+          <AlertDescription>
+            {t("workspace.unify.topic_management.organization_ai_disabled")}
+          </AlertDescription>
+        </Alert>
+      )}
       <TaxonomyControls
         directoryMap={directoryMap}
         directoryId={directoryId}
@@ -199,6 +208,7 @@ const TopicsDataset = ({
         textRecordCount={gate.totalOpenTextRecords}
         hasActiveTree={Boolean(tree)}
         canGenerate={
+          canCompute &&
           canWrite &&
           !busy &&
           !running &&
@@ -237,7 +247,7 @@ const TopicsDataset = ({
       {job.data && (
         <TopicJobPanel
           job={job.data}
-          canResume={canWrite}
+          canResume={canWrite && canCompute}
           onResume={() => processing.mutate("resume")}
           isResuming={processing.isPending}
         />
@@ -260,6 +270,7 @@ const TopicsDataset = ({
       )}
       <TopicEligibilityCounts excludedCount={fields.data?.excludedCount} />
       <TopicPolicyPanel
+        canCompute={canCompute}
         scope={scope}
         canWrite={canWrite}
         hasTree={Boolean(tree)}
@@ -307,6 +318,7 @@ const TopicsDataset = ({
         <TopicDraftDialog
           scope={scope}
           tree={tree}
+          canCompute={canCompute}
           canBuild={gate.totalOpenTextRecords >= MIN_OPEN_TEXT_RECORDS}
           onClose={() => setDraftOpen(false)}
         />

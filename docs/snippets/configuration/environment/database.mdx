@@ -1,0 +1,115 @@
+#### Database TLS
+
+To have Formbricks verify an external PostgreSQL server, add TLS settings to `DATABASE_URL`, and to
+`MIGRATE_DATABASE_URL` if you set it:
+
+```sh
+DATABASE_URL=postgresql://formbricks:<password>@db.example.com:5432/formbricks?sslmode=verify-full&sslrootcert=/etc/ssl/postgres/ca.pem
+```
+
+- `sslmode=verify-full` checks that the server certificate chains to a trusted CA and matches the host name in
+  the URL. Use it for any database you reach over a network.
+- `sslrootcert` names the CA file that signed the server certificate, such as your cloud provider's bundle.
+  Bundles with several certificates work. Mount the file read-only into the containers that run the app and the
+  migrations. Without `sslrootcert`, the certificate must chain to a publicly trusted CA, or to a CA you add with
+  `NODE_EXTRA_CA_CERTS` for the app and `SSL_CERT_FILE` for the migrations.
+- Migrations treat `sslmode=verify-ca` like `verify-full`: the host name must match too. With `sslrootcert` and any
+  `sslmode` other than `disable` or `no-verify`, they verify against that CA too. The app's connections behave the
+  same way unless the URL sets `uselibpqcompat=true`, which makes them follow libpq: no host name check for
+  `verify-ca`, and no certificate check for `prefer`. Migrations verify either way, so use `sslmode=verify-full`
+  to keep both consistent.
+- Migrations use TLS whenever the app's connections do: with any `sslmode` other than `disable`, or with
+  `sslaccept` when no `sslmode` is set. They never fall back to an unencrypted connection.
+- Without `sslmode`, migrations follow the other URL settings the app reads as TLS: `ssl=true` (or `ssl=1`),
+  `sslcert` and `sslkey` verify the server against the OS certificate store, `ssl=no-verify` requires TLS without
+  a check, and `ssl=0` turns TLS off. Migrations also verify with `sslnegotiation=direct`, which the app ignores. Any other `ssl` value or an empty TLS
+  setting stops the migrations, and `sslaccept` given twice with different values stops the app too. Prefer
+  `sslmode=verify-full`, which both read the same way.
+- The app ignores `PGSSLMODE` once the URL has TLS settings (other than `sslnegotiation`). Migrations then refuse
+  a `PGSSLMODE` that would weaken what the URL asks for.
+- Migrations don't pass a client certificate (`sslcert`, `sslkey`) to the database: the migration tool would
+  trust `sslcert` as a CA instead. They keep `sslcert` only as their CA, when the URL sets `sslaccept` and neither
+  `sslrootcert` nor `sslkey`.
+- Write TLS setting names without `%` escapes, and encode spaces in the URL as `%20`. A space (also one at the end
+  of the URL) or a malformed `%` escape makes the app read TLS settings differently from the migrations, so the
+  migrations stop. So does
+  a tab, newline or other control character inside the URL.
+
+If the migrations stop with Prisma error `P1011` while the app connects fine, the migration tool could not verify
+the server where the app could (a CA added only through `NODE_EXTRA_CA_CERTS`, or an IP host without an IP entry in
+the certificate). Fix the CA file or the host name. As a last resort, set `MIGRATE_DATABASE_URL` to the same URL
+with `sslaccept=accept_invalid_certs`: schema migrations still require TLS but skip the certificate check, while the
+app's connections, which use `DATABASE_URL`, keep whatever verification that URL sets. This does not help when the app's connections reject the certificate
+too: the migration runner opens the same kind of connection, so fix the certificate setup first.
+
+#### Database connection pool
+
+Each app process keeps a pool of database connections. Tune it with these `DATABASE_URL` parameters:
+
+- `connection_limit`: the pool size. Defaults to twice the CPU count plus one.
+- `pool_timeout`: how many seconds a query waits for a free connection when the pool is full, before it fails
+  with `timeout exceeded when trying to connect`. `0` waits indefinitely, for a free connection and for a new one to open.
+- `connect_timeout`: how many seconds a new connection may take to open. Defaults to 5.
+
+The pool has a single timer for both waits. When `pool_timeout` is set, it bounds both; otherwise
+`connect_timeout` does. So with `connect_timeout=0` and no `pool_timeout`, a query waits until a connection is
+free, however long that takes. Add `pool_timeout` to bound that wait. Whenever the pool's wait is unbounded
+(`pool_timeout=0`, or `connect_timeout=0` without `pool_timeout`), transactions still give up waiting after 6
+seconds; other queries wait.
+
+#### In-app surveys inside Formbricks
+
+Formbricks includes its JavaScript SDK in the authenticated app so you can show surveys to your own
+Formbricks users. Set `FORMBRICKS_WORKSPACE_ID` to the workspace that manages those surveys, and
+`FORMBRICKS_APP_URL` to the instance hosting that workspace:
+
+```dotenv
+FORMBRICKS_WORKSPACE_ID=<your-workspace-id>
+FORMBRICKS_APP_URL=https://formbricks.example.com
+```
+
+The workspace must belong to the instance at `FORMBRICKS_APP_URL`. If you omit the URL, the SDK connects
+to `https://app.formbricks.com`. If you omit the workspace ID, the SDK is not initialized. No API key or
+`IS_FORMBRICKS_CLOUD` setting is required to enable this integration.
+
+When enabled, the SDK sends each signed-in user's ID, email address, first name, and last name to the
+configured instance, or to `https://app.formbricks.com` if `FORMBRICKS_APP_URL` is unset. Choose an
+instance that may receive these user details before enabling the integration.
+
+For Docker Compose, add both variables to the app's `environment` configuration and recreate the app
+container so the new values take effect. A Compose `.env` file alone does not pass additional variables
+into the container.
+
+<Note>
+  Banners and feedback buttons use the same SDK integration, but the serving instance needs an active
+  Enterprise license that includes [Creatives](/surveys/creatives/overview).
+  Creatives are only available on self-hosted instances. Publish the creative in the configured workspace
+  and ensure its display conditions and schedule match.
+</Note>
+
+#### OAuth and MCP URLs
+
+The MCP server is available on the private/admin app at `/api/mcp`. OAuth discovery and token
+issuance are also private/admin app surfaces:
+
+```text
+{WEBAPP_URL}/api/mcp
+{WEBAPP_URL}/.well-known/oauth-protected-resource/api/mcp
+{WEBAPP_URL}/.well-known/oauth-authorization-server/api/auth
+```
+
+If you use a custom subpath, include that subpath in both `WEBAPP_URL` and `BETTER_AUTH_URL`. Do not
+point MCP or OAuth clients at `PUBLIC_URL`; that domain is reserved for public survey delivery and SDK
+traffic.
+
+#### Formbricks Hub
+
+Starting with Formbricks v5, Hub is part of the standard self-hosted runtime. When you run Formbricks with the
+bundled Docker Compose or Helm assets, the following variables apply:
+
+| Variable         | Description                                                                        | Required | Default                                             |
+| ---------------- | ---------------------------------------------------------------------------------- | -------- | --------------------------------------------------- |
+| HUB_API_KEY      | API key used by the Formbricks Hub API. Generate a strong secret and use the same value wherever your deployment supplies Hub auth configuration. | required | (e.g. `openssl rand -hex 32`)                       |
+| HUB_API_URL      | Base URL the Formbricks app uses to call Hub. With the bundled Docker stack, keep this at `http://hub:8080` unless Hub runs elsewhere.             | required | `http://hub:8080` (bundled Docker), `http://localhost:8080` (local dev) |
+| TAXONOMY_ORGANIZATION_POLICY_TOKEN | Dedicated shared secret for Hub's versioned organization AI policy callback. Set the same value on Formbricks and Hub when directory Taxonomy processing is enabled. | optional; required for Taxonomy | unset |
+| HUB_DATABASE_URL | PostgreSQL connection URL for Hub. Omit to use the same database as Formbricks.    | optional | Same as Formbricks `DATABASE_URL` (shared database) |

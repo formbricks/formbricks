@@ -7,6 +7,7 @@ import {
   successResponse,
 } from "@/app/api/v3/lib/response";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
+import { requireTopicOrganizationAI } from "@/modules/ee/unify-feedback/topics-subtopics/lib/organization-ai";
 import {
   createTaxonomyRun,
   getActiveTaxonomyTree,
@@ -237,6 +238,8 @@ export async function triggerV3TaxonomyRun(
     instance
   );
   if (access instanceof Response) return access;
+  const aiRefusal = await requireTopicOrganizationAI(access.organizationId, { requestId, instance });
+  if (aiRefusal) return aiRefusal;
 
   const actorId = getSessionUserId(authentication);
   if (!actorId) return problemUnauthorized(requestId, "Session required", instance);

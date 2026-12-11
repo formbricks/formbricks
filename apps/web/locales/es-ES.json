@@ -4274,7 +4274,7 @@
         "ai_instance_not_configured": "La IA se configura a nivel de instancia mediante variables de entorno. Pide a tu administrador que configure AI_PROVIDER, las credenciales de ese proveedor y la lista de modelos correspondiente antes de habilitar las funciones de IA.",
         "ai_settings_updated_successfully": "Configuración de IA actualizada correctamente",
         "ai_smart_tools_enabled": "Funcionalidad inteligente (IA)",
-        "ai_smart_tools_enabled_description": "IA para ayudarte a conseguir más en menos tiempo. Nunca accede a los datos recopilados con Formbricks. Solo se usa para, por ejemplo, traducir encuestas a otros idiomas.",
+        "ai_smart_tools_enabled_description": "Activa las funciones de IA para esta organización, incluidas las herramientas de encuestas y la clasificación de comentarios por temas.",
         "bulk_invite_billing_not_supported": "El rol de facturación solo está disponible en Formbricks Cloud: {emails}. Elige un rol diferente para estas filas.",
         "bulk_invite_dashboard_viewer_not_available": "El rol de Visor de paneles requiere Control de acceso y Paneles en tu plan: {emails}. Elige un rol diferente para estas filas.",
         "bulk_invite_download_template": "Descargar plantilla CSV",
@@ -6846,6 +6846,7 @@
         "move_description": "Mueve este tema y sus subtemas. Las asignaciones existentes mantienen la identidad de sus temas.",
         "no_comments": "No hay comentarios que coincidan. Prueba con otra descripción.",
         "no_search_results": "No hay nombres de temas que coincidan.",
+        "organization_ai_disabled": "La IA está desactivada para esta organización. Un propietario o administrador de la organización puede activarla en la configuración. Los temas y las etiquetas existentes se conservan.",
         "outcome": {
           "failed": "El procesamiento ha fallado. Los resultados actuales siguen disponibles. Vuelve a intentarlo con una nueva actualización.",
           "incomplete": "El procesamiento no ha finalizado. Los resultados actuales siguen disponibles; las respuestas sin terminar no se cuentan como completadas.",

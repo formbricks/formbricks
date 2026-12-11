@@ -4274,7 +4274,7 @@
         "ai_instance_not_configured": "Az MI példányszinten van beállítva környezeti változókon keresztül. Kérje meg az adminisztrátort, hogy állítsa be az AI_PROVIDER, AI_MODEL és a hozzájuk tartozó szolgáltató hitelesítési adatait, mielőtt engedélyezné az MI-funkciókat.",
         "ai_settings_updated_successfully": "Az MI-beállítások sikeresen frissítve",
         "ai_smart_tools_enabled": "Intelligens funkcionalitás (MI)",
-        "ai_smart_tools_enabled_description": "Mesterséges intelligencia ahhoz, hogy segítsen Önnek többet elérni kevesebb idő alatt. Soha sem érinti a Formbricks segítségével gyűjtött adatokat. Csak például a kérdőívek más nyelvekre történő fordításához kerül felhasználásra.",
+        "ai_smart_tools_enabled_description": "Engedélyezze a mesterséges intelligencián alapuló funkciókat e szervezet számára, beleértve a kérdőíves eszközöket és a visszajelzések témák szerinti osztályozását.",
         "bulk_invite_billing_not_supported": "A számlázás szerep csak a Formbricks-felhőben érhető el: {emails}. Válasszon más szerepet ezekhez a sorokhoz.",
         "bulk_invite_dashboard_viewer_not_available": "Az Irányítópult-megtekintő szerepkörhöz az Ön előfizetési csomagjában elérhető Hozzáférés-szabályozás és Irányítópultok szükségesek: {emails}. Kérjük, válasszon másik szerepkört ezekhez a sorokhoz.",
         "bulk_invite_download_template": "CSV-sablon letöltése",
@@ -6846,6 +6846,7 @@
         "move_description": "A téma és altémáinak áthelyezése. A meglévő hozzárendelések megőrzik a témákhoz való kapcsolódásukat.",
         "no_comments": "Nincsenek megfelelő hozzászólások. Kérjük, próbálkozzon más leírással.",
         "no_search_results": "Nincsenek megfelelő témanevek.",
+        "organization_ai_disabled": "A mesterséges intelligencia használata e szervezet számára ki van kapcsolva. A szervezet tulajdonosa vagy kezelője a beállításokban engedélyezheti. A meglévő témák és címkék megmaradnak.",
         "outcome": {
           "failed": "A feldolgozás sikertelen volt. A meglévő, éles eredmények továbbra is elérhetők. Kérjük, próbálkozzon ismét egy új frissítés indításával.",
           "incomplete": "A feldolgozás nem fejeződött be. A meglévő, éles eredmények továbbra is elérhetők; a befejezetlen válaszok nem számítanak befejezettnek.",

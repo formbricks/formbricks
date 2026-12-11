@@ -4123,7 +4123,7 @@ checksums:
     workspace/settings/general/ai_instance_not_configured: 37a80753eb22b5bfc985d0e1f2145e3f
     workspace/settings/general/ai_settings_updated_successfully: 2a6f534dc3a246ced46becd8a4a9543d
     workspace/settings/general/ai_smart_tools_enabled: 1dda984f5262c5f9120ee9a409236758
-    workspace/settings/general/ai_smart_tools_enabled_description: 1ceca6707746d3ab4a530712a06d91da
+    workspace/settings/general/ai_smart_tools_enabled_description: a67c5642fde80a7be39499b7a94e98d4
     workspace/settings/general/bulk_invite_billing_not_supported: 88980b9eb64135e6a20b1c62dbea94bd
     workspace/settings/general/bulk_invite_dashboard_viewer_not_available: f13cadf485a5789a68b5f96816a9c2e5
     workspace/settings/general/bulk_invite_download_template: f4decce8ee5f0b408ad8c5ce11c4b586
@@ -6581,6 +6581,7 @@ checksums:
     workspace/unify/topic_management/move_description: ac00e391612aceb5a9a006724ff4a716
     workspace/unify/topic_management/no_comments: 622062c0860b6d0eae22c47770498322
     workspace/unify/topic_management/no_search_results: e31f9be48e3e36ebec05e0a52178624f
+    workspace/unify/topic_management/organization_ai_disabled: 12ea691ec94496069953401fa89fb10e
     workspace/unify/topic_management/outcome/failed: 8fea9f671a420f487109975e3201485c
     workspace/unify/topic_management/outcome/incomplete: 608783b22bbe17b4048117c8970b9905
     workspace/unify/topic_management/outcome/stale: 549be02de3e59a028603e828e3f9ecd7

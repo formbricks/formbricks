@@ -4274,7 +4274,7 @@
         "ai_instance_not_configured": "AI konfigureras på instansnivå via miljövariabler. Be din administratör att ange AI_PROVIDER, autentiseringsuppgifterna för den leverantören och den tillhörande modellistan innan AI-funktioner aktiveras.",
         "ai_settings_updated_successfully": "AI-inställningarna har uppdaterats",
         "ai_smart_tools_enabled": "Smarta funktioner (AI)",
-        "ai_smart_tools_enabled_description": "AI som hjälper dig att göra mer på kortare tid. Rör aldrig data som samlats in med Formbricks. Används bara till t.ex. att översätta enkäter till andra språk.",
+        "ai_smart_tools_enabled_description": "Aktivera AI-funktioner för den här organisationen, inklusive enkätverktyg och ämnesklassificering av feedback.",
         "bulk_invite_billing_not_supported": "Faktureringsrollen är endast tillgänglig på Formbricks Cloud: {emails}. Välj en annan roll för dessa rader.",
         "bulk_invite_dashboard_viewer_not_available": "Rollen Dashboard Viewer kräver Åtkomstkontroll och Dashboards i din plan: {emails}. Välj en annan roll för de här raderna.",
         "bulk_invite_download_template": "Ladda ner CSV-mall",
@@ -6846,6 +6846,7 @@
         "move_description": "Flytta det här ämnet och dess underämnen. Befintliga tilldelningar behåller sina ämnesidentiteter.",
         "no_comments": "Inga matchande kommentarer. Prova en annan beskrivning.",
         "no_search_results": "Inga matchande ämnesnamn.",
+        "organization_ai_disabled": "AI är avstängt för den här organisationen. En organisationsägare eller administratör kan aktivera det i inställningarna. Befintliga ämnen och etiketter bevaras.",
         "outcome": {
           "failed": "Bearbetningen misslyckades. Befintliga publicerade resultat är fortfarande tillgängliga. Försök igen med en ny uppdatering.",
           "incomplete": "Bearbetningen slutfördes inte. Befintliga publicerade resultat är fortfarande tillgängliga. Ofärdiga svar räknas inte som slutförda.",

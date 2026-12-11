@@ -71,3 +71,6 @@ if grep -qE '^          securityContext:|name: taxonomy-tmp$|mountPath: /tmp$' <
   printf 'Null taxonomy container context should render no context or /tmp volume\n' >&2
   exit 1
 fi
+
+# The organization policy credential is part of the Taxonomy security boundary.
+bash "${SCRIPT_DIR}/taxonomy-organization-policy.sh"

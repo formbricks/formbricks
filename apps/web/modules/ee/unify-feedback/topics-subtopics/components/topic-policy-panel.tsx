@@ -12,11 +12,13 @@ import { type TTopicScope, readTopicAutomation, setTopicAutomation } from "../li
 
 export const TopicPolicyPanel = ({
   scope,
+  canCompute,
   canWrite,
   hasTree,
   onSelect,
 }: Readonly<{
   scope: TTopicScope;
+  canCompute: boolean;
   canWrite: boolean;
   hasTree: boolean;
   onSelect: (id: string) => void;
@@ -50,7 +52,12 @@ export const TopicPolicyPanel = ({
         <Switch
           id="topic-automation"
           checked={automation.data?.enabled ?? false}
-          disabled={!canWrite || !automation.isSuccess || mutation.isPending}
+          disabled={
+            !canWrite ||
+            (!canCompute && !automation.data?.enabled) ||
+            !automation.isSuccess ||
+            mutation.isPending
+          }
           onCheckedChange={(enabled) => mutation.mutate(enabled)}
         />
       </div>

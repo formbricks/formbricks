@@ -33,11 +33,13 @@ export const TopicDraftDialog = ({
   scope,
   tree,
   canBuild,
+  canCompute,
   onClose,
 }: Readonly<{
   scope: TTopicScope;
   tree: TopicTreeZodType;
   canBuild: boolean;
+  canCompute: boolean;
   onClose: () => void;
 }>) => {
   const { t } = useTranslation();
@@ -125,7 +127,7 @@ export const TopicDraftDialog = ({
             <>
               <TopicJobPanel
                 job={review.job}
-                canResume={!needsRebuild}
+                canResume={canCompute && !needsRebuild}
                 isResuming={mutation.isPending}
                 onResume={() => mutation.mutate("resume")}
               />
@@ -162,7 +164,7 @@ export const TopicDraftDialog = ({
             (noDraft ? (
               <Button
                 variant="ai-primary"
-                disabled={!canBuild}
+                disabled={!canCompute || !canBuild}
                 loading={mutation.isPending}
                 onClick={() => mutation.mutate("create")}>
                 {t("workspace.unify.topic_management.build_draft")}
@@ -178,14 +180,16 @@ export const TopicDraftDialog = ({
                 {needsRebuild ? (
                   <Button
                     variant="ai-primary"
-                    disabled={!canBuild}
+                    disabled={!canCompute || !canBuild}
                     loading={mutation.isPending}
                     onClick={() => mutation.mutate("rebuild")}>
                     {t("workspace.unify.topic_management.rebuild")}
                   </Button>
                 ) : (
                   <Button
-                    disabled={mutation.isPending || review?.draft.state !== "ready" || !review.tree}
+                    disabled={
+                      !canCompute || mutation.isPending || review?.draft.state !== "ready" || !review.tree
+                    }
                     loading={mutation.isPending && mutation.variables === "apply"}
                     onClick={() => mutation.mutate("apply")}>
                     {t("workspace.unify.topic_management.apply")}

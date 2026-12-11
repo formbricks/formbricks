@@ -4274,7 +4274,7 @@
         "ai_instance_not_configured": "A IA é configurada ao nível da instância através de variáveis de ambiente. Pede ao teu administrador para definir AI_PROVIDER, as credenciais desse fornecedor e a lista de modelos correspondente antes de ativar as funcionalidades de IA.",
         "ai_settings_updated_successfully": "Definições de IA atualizadas com sucesso",
         "ai_smart_tools_enabled": "Funcionalidade inteligente (IA)",
-        "ai_smart_tools_enabled_description": "IA para te ajudar a alcançar mais em menos tempo. Nunca acede aos dados recolhidos com o Formbricks. Apenas usado para, por exemplo, traduzir inquéritos para outros idiomas.",
+        "ai_smart_tools_enabled_description": "Ativa as funcionalidades de IA para esta organização, incluindo ferramentas de inquérito e classificação dos comentários por tema.",
         "bulk_invite_billing_not_supported": "A função de Faturação só está disponível no Formbricks Cloud: {emails}. Escolhe uma função diferente para estas linhas.",
         "bulk_invite_dashboard_viewer_not_available": "A função de Visualizador de Dashboards requer Controlo de Acesso e Dashboards no teu plano: {emails}. Escolhe uma função diferente para estas linhas.",
         "bulk_invite_download_template": "Transferir modelo CSV",
@@ -6846,6 +6846,7 @@
         "move_description": "Move este Tópico e os seus subtópicos. As atribuições existentes mantêm as identidades dos respetivos Tópicos.",
         "no_comments": "Não há comentários correspondentes. Experimenta outra descrição.",
         "no_search_results": "Não há nomes de Tópicos correspondentes.",
+        "organization_ai_disabled": "A IA está desativada para esta organização. Um proprietário ou gestor da organização pode ativá-la nas definições. Os temas e as etiquetas existentes são mantidos.",
         "outcome": {
           "failed": "O processamento falhou. Os resultados atuais continuam disponíveis. Tenta novamente com uma nova atualização.",
           "incomplete": "O processamento não foi concluído. Os resultados atuais continuam disponíveis; as respostas por concluir não são contabilizadas como concluídas.",

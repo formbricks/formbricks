@@ -4,6 +4,7 @@ import { hubErrorToProblemResponse } from "@/app/api/v3/lib/hub-errors";
 import { successResponse } from "@/app/api/v3/lib/response";
 import type { TTopicDirectoryParams } from "@/app/api/v3/taxonomy/lib/topic-operations";
 import { ZPrivateTopicJob } from "@/modules/ee/unify-feedback/topics-subtopics/lib/draft-contract";
+import { requireTopicOrganizationAI } from "@/modules/ee/unify-feedback/topics-subtopics/lib/organization-ai";
 import { decideTaxonomyDraft, getTaxonomyDraftReview } from "@/modules/hub/topic-drafts";
 import { resumeTaxonomyJob } from "@/modules/hub/topic-jobs";
 import type { ZDraftAction, ZResumeDraft } from "../schemas";
@@ -19,6 +20,10 @@ export async function decideV3TaxonomyDraft(
   try {
     const access = await requireTopicDraftAccess(params);
     if (!access.ok) return access.response;
+    if (decision === "apply") {
+      const aiRefusal = await requireTopicOrganizationAI(access.organizationId, params);
+      if (aiRefusal) return aiRefusal;
+    }
     recordDraftDecisionAudit(params, access.organizationId, access.tenantId);
     const result = await decideTaxonomyDraft({
       tenantId: access.tenantId,
@@ -47,6 +52,8 @@ export async function resumeV3TaxonomyDraft(
   try {
     const access = await requireTopicDraftAccess(params);
     if (!access.ok) return access.response;
+    const aiRefusal = await requireTopicOrganizationAI(access.organizationId, params);
+    if (aiRefusal) return aiRefusal;
     recordDraftDecisionAudit(params, access.organizationId, access.tenantId);
     // Derive the private job from its authoritative review; the caller cannot supply a job ID.
     const review = await getTaxonomyDraftReview(access.tenantId, params.draftId, params.requestId);

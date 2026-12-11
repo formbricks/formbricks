@@ -4274,7 +4274,7 @@
         "ai_instance_not_configured": "A IA é configurada no nível da instância por meio de variáveis de ambiente. Peça ao seu administrador para definir AI_PROVIDER, as credenciais desse provedor e a lista de modelos correspondente antes de habilitar os recursos de IA.",
         "ai_settings_updated_successfully": "Configurações de IA atualizadas com sucesso",
         "ai_smart_tools_enabled": "Funcionalidades inteligentes (IA)",
-        "ai_smart_tools_enabled_description": "IA para ajudar você a conquistar mais em menos tempo. Nunca acessa dados coletados com o Formbricks. Usado apenas para, por exemplo, traduzir pesquisas para outros idiomas.",
+        "ai_smart_tools_enabled_description": "Ative os recursos de IA para esta organização, incluindo ferramentas de pesquisa e classificação de tópicos de feedback.",
         "bulk_invite_billing_not_supported": "A função de Cobrança está disponível apenas no Formbricks Cloud: {emails}. Escolha uma função diferente para essas linhas.",
         "bulk_invite_dashboard_viewer_not_available": "A função de Visualizador de Dashboard exige Controle de Acesso e Dashboards no seu plano: {emails}. Escolha uma função diferente para essas linhas.",
         "bulk_invite_download_template": "Baixar modelo CSV",
@@ -6846,6 +6846,7 @@
         "move_description": "Mova este Tópico e seus subtópicos. As atribuições existentes mantêm suas identidades de Tópico.",
         "no_comments": "Nenhum comentário correspondente. Tente uma descrição diferente.",
         "no_search_results": "Nenhum nome de Tópico correspondente.",
+        "organization_ai_disabled": "A IA está desativada para esta organização. Um proprietário ou gerente da organização pode ativá-la nas configurações. Os tópicos e rótulos existentes são preservados.",
         "outcome": {
           "failed": "Falha no processamento. Os resultados existentes em produção continuam disponíveis. Tente novamente com uma nova atualização.",
           "incomplete": "O processamento não foi concluído. Os resultados existentes em produção continuam disponíveis; respostas inacabadas não são contadas como concluídas.",

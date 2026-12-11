@@ -4274,7 +4274,7 @@
         "ai_instance_not_configured": "AI is configured at the instance level via environment variables. Ask your administrator to set AI_PROVIDER, AI_MODEL, and the matching provider credentials before enabling AI features.",
         "ai_settings_updated_successfully": "AI settings updated successfully",
         "ai_smart_tools_enabled": "Smart functionality (AI)",
-        "ai_smart_tools_enabled_description": "AI to help you achieve more in less time. Never touches data collected with Formbricks. Only used to e.g. translate surveys to other languages.",
+        "ai_smart_tools_enabled_description": "Enable AI features for this organization, including survey tools and feedback topic classification.",
         "bulk_invite_billing_not_supported": "The Billing role is only available on Formbricks Cloud: {emails}. Choose a different role for these rows.",
         "bulk_invite_dashboard_viewer_not_available": "The Dashboard Viewer role needs Access Control and Dashboards on your plan: {emails}. Choose a different role for these rows.",
         "bulk_invite_download_template": "Download CSV template",
@@ -6846,6 +6846,7 @@
         "move_description": "Move this Topic and its subtopics. Existing assignments keep their Topic identities.",
         "no_comments": "No matching comments. Try a different description.",
         "no_search_results": "No matching Topic names.",
+        "organization_ai_disabled": "AI is turned off for this organization. An organization owner or manager can enable it in settings. Existing topics and labels are preserved.",
         "outcome": {
           "failed": "Processing failed. Existing live results remain available. Retry with a new Refresh.",
           "incomplete": "Processing did not finish. Existing live results remain available; unfinished answers are not counted as completed.",

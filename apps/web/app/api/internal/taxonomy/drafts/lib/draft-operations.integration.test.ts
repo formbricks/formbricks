@@ -27,6 +27,10 @@ vi.mock("next/server", async (importOriginal) =>
 
 test("Start over creates and recovers a private draft only for current organization administrators", async () => {
   const owner = await seedOwner("private-topics");
+  await prisma.organization.update({
+    where: { id: owner.organizationId },
+    data: { isAISmartToolsEnabled: true },
+  });
   const cookie = await signIn(owner);
   const dataset = await prisma.feedbackDirectory.create({
     data: { organizationId: owner.organizationId, name: "Answers" },

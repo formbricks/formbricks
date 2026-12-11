@@ -48,7 +48,9 @@ afterAll(async () => {
 });
 
 export const fixture = async () => {
-  const organization = await prisma.organization.create({ data: { name: "Public Topic tree" } });
+  const organization = await prisma.organization.create({
+    data: { name: "Public Topic tree", isAISmartToolsEnabled: true },
+  });
   const user = await prisma.user.create({
     data: { name: "Dataset owner", email: `topics-${organization.id}@example.com` },
   });

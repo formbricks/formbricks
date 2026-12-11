@@ -31,6 +31,7 @@ import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { listDashboardViewerOrganizations } from "@/modules/ee/analysis/lib/dashboard-viewer-access";
 import { ensureCloudStripeSetupForOrganization } from "@/modules/ee/billing/lib/organization-billing";
 import { getIsMultiOrgEnabled } from "@/modules/ee/license-check/lib/utils";
+import { isTopicOrganizationAIConfigured } from "@/modules/ee/unify-feedback/topics-subtopics/lib/organization-ai";
 import { resolveSetupOrganizationCreation } from "@/modules/setup/organization/lib/setup-organization-policy";
 import { createWorkspace } from "@/modules/workspaces/settings/lib/workspace";
 import type { TOrganizationCreateBody, TOrganizationPatchBody } from "../schemas";
@@ -86,7 +87,7 @@ export async function updateOrganizationOperation({
   if (!organization) return problemForbidden(requestId, undefined, instance);
 
   const isEnablingAI = body.isAISmartToolsEnabled === true && !organization.isAISmartToolsEnabled;
-  if (isEnablingAI && !isInstanceAIConfigured()) {
+  if (isEnablingAI && !isInstanceAIConfigured() && !(await isTopicOrganizationAIConfigured(organizationId))) {
     return problemAIUnavailable(
       requestId,
       "AI is not configured on this instance.",

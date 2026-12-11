@@ -16,6 +16,7 @@ import {
   getIsMultiOrgEnabled,
   getRemoveBrandingPermission,
 } from "@/modules/ee/license-check/lib/utils";
+import { isTopicOrganizationAIConfigured } from "@/modules/ee/unify-feedback/topics-subtopics/lib/organization-ai";
 import { BrandingSettingsCard } from "@/modules/ee/whitelabel/remove-branding/components/branding-settings-card";
 import { getOrganizationBranding } from "@/modules/ee/whitelabel/remove-branding/lib/organization";
 import { getOrganizationAuth } from "@/modules/organization/lib/utils";
@@ -43,6 +44,7 @@ const Page = async (props: Readonly<{ params: Promise<{ organizationId: string }
     getOrganizationBranding(organization.id),
   ]);
 
+  const hasConfiguredTopics = await isTopicOrganizationAIConfigured(organization.id);
   const isDeleteDisabled = !isOwner || !isMultiOrgEnabled;
   const currentUserRole = currentUserMembership?.role;
   const isOwnerOrManager = isManager || isOwner;
@@ -69,8 +71,8 @@ const Page = async (props: Readonly<{ params: Promise<{ organizationId: string }
         <AISettingsToggle
           organization={organization}
           membershipRole={currentUserRole}
-          isInstanceAIConfigured={isInstanceAIConfigured()}
-          hasAIPermission={hasAIPermission}
+          isInstanceAIConfigured={isInstanceAIConfigured() || hasConfiguredTopics}
+          hasAIPermission={hasAIPermission || hasConfiguredTopics}
           isFormbricksCloud={IS_FORMBRICKS_CLOUD}
           enterpriseLicenseRequestFormUrl={ENTERPRISE_LICENSE_REQUEST_FORM_URL}
         />
