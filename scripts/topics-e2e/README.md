@@ -1,6 +1,11 @@
 # Topics browser services
 
 The E2E workflow checks out pinned Hub and Taxonomy revisions outside the application checkout.
+The caller must supply GitHub Actions secret `TAXONOMY_E2E_READ_TOKEN`: read-only Contents
+access to `formbricks/taxonomy` only. Hub is public; Taxonomy is private. The checkout uses a
+temporary askpass helper, removes it immediately, and clears the credential before dependency
+installation or application startup. No authenticated remote URL is persisted.
+
 `stack.py` creates a disposable local PostgreSQL database, applies real Goose/River migrations,
 and starts the actual Hub API, River worker and Taxonomy HTTP application. Only the external
 language-model and embedding provider uses deterministic synthetic responses. These tests establish

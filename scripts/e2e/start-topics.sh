@@ -2,6 +2,10 @@
 # Extracted CI step; runs from the repository root.
 set -eo pipefail
 set -euo pipefail
+if [[ -z "${TAXONOMY_E2E_READ_TOKEN:-}" ]]; then
+  echo "::error::Configure TAXONOMY_E2E_READ_TOKEN with read-only Contents access to formbricks/taxonomy."
+  exit 1
+fi
 mkdir -p "$RUNNER_TEMP/topics-services"
 for repository in hub taxonomy; do
   git init "$RUNNER_TEMP/topics-services/$repository"
@@ -9,8 +13,22 @@ for repository in hub taxonomy; do
 done
 git -C "$RUNNER_TEMP/topics-services/hub" fetch --depth=1 origin 7e5dc6879ed3cea37c7189dee35bd8bafaa680a5
 git -C "$RUNNER_TEMP/topics-services/hub" checkout --detach FETCH_HEAD
-git -C "$RUNNER_TEMP/topics-services/taxonomy" fetch --depth=1 origin 31d830b339a2ed7076bd1204f31850306843a74a
+# Supply the private checkout credential without persisting it in git config or URLs.
+askpass=$(mktemp "$RUNNER_TEMP/topics-services/askpass.XXXXXX")
+trap 'rm -f "$askpass"' EXIT
+cat > "$askpass" <<'ASKPASS'
+#!/usr/bin/env bash
+case "$1" in
+  *Username*) printf '%s\n' x-access-token ;;
+  *Password*) printf '%s\n' "$TAXONOMY_E2E_READ_TOKEN" ;;
+esac
+ASKPASS
+chmod 700 "$askpass"
+GIT_ASKPASS="$askpass" GIT_TERMINAL_PROMPT=0 git -C "$RUNNER_TEMP/topics-services/taxonomy" fetch --depth=1 origin 31d830b339a2ed7076bd1204f31850306843a74a
 git -C "$RUNNER_TEMP/topics-services/taxonomy" checkout --detach FETCH_HEAD
+rm -f "$askpass"
+trap - EXIT
+unset TAXONOMY_E2E_READ_TOKEN
 uv sync --frozen --project "$RUNNER_TEMP/topics-services/taxonomy"
 go install github.com/pressly/goose/v3/cmd/goose@v3.30.0
 go install github.com/riverqueue/river/cmd/river@v0.51.2

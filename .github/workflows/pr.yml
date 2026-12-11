@@ -93,6 +93,7 @@ jobs:
     secrets:
       ENTERPRISE_LICENSE_KEY: ${{ secrets.ENTERPRISE_LICENSE_KEY }}
       E2E_STRIPE_SECRET_KEY: ${{ secrets.E2E_STRIPE_SECRET_KEY }}
+      TAXONOMY_E2E_READ_TOKEN: ${{ secrets.TAXONOMY_E2E_READ_TOKEN }}
 
   validate-authzed-schema:
     name: Validate AuthZed Schema

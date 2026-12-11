@@ -9,6 +9,9 @@ on:
       # price catalog and opens Checkout Sessions with it; it never completes a payment.
       E2E_STRIPE_SECRET_KEY:
         required: true
+      # Read-only Contents access to the private formbricks/taxonomy repository only.
+      TAXONOMY_E2E_READ_TOKEN:
+        required: false
       # A secret added here must also be named in pr.yml's e2e-test job: the caller does not
       # `inherit`, so an unnamed optional secret arrives empty and a required one fails the call.
   workflow_dispatch:
@@ -179,6 +182,8 @@ jobs:
 
       - name: Start actual Hub and Taxonomy with synthetic model provider
         timeout-minutes: 10
+        env:
+          TAXONOMY_E2E_READ_TOKEN: ${{ secrets.TAXONOMY_E2E_READ_TOKEN }}
         shell: bash
         run: bash scripts/e2e/start-topics.sh
       - name: Build App (with Playwright browser install in parallel)
