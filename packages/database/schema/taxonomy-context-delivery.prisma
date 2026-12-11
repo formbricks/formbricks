@@ -13,7 +13,7 @@ model TaxonomyContextDelivery {
   nextAttemptAt        DateTime          @default(now())
   leaseToken           String?
   leaseExpiresAt       DateTime?
-  correlationId        String            @default(dbgenerated("gen_random_uuid()::text"))
+  correlationId        String            @default(dbgenerated("(gen_random_uuid())::text"))
   lastFailureCategory  String?
   createdAt            DateTime          @default(now())
   updatedAt            DateTime          @default(now()) @updatedAt
