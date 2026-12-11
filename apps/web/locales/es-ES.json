@@ -3703,7 +3703,7 @@
         "plan_free_feature_workspaces": "1 espacio de trabajo",
         "plan_legacy": "{plan} (antiguo)",
         "plan_pro": "Pro",
-        "plan_pro_description": "Para equipos en crecimiento que necesitan límites más altos, automatizaciones y excesos dinámicos.",
+        "plan_pro_description": "Para equipos en crecimiento que necesitan límites más altos y cargos dinámicos por uso adicional.",
         "plan_pro_feature_ai_translations": "Traducciones con IA",
         "plan_pro_feature_contacts": "Gestión de contactos y segmentos",
         "plan_pro_feature_hide_branding": "Ocultar marca de Formbricks",

@@ -3703,7 +3703,7 @@
         "plan_free_feature_workspaces": "1 個工作區",
         "plan_legacy": "{plan}（舊版）",
         "plan_pro": "專業版",
-        "plan_pro_description": "適合需要更高限制、自動化功能和彈性超量使用的成長中團隊。",
+        "plan_pro_description": "適合需要更高用量上限，且超額用量可彈性計費的成長型團隊。",
         "plan_pro_feature_ai_translations": "AI 翻譯",
         "plan_pro_feature_contacts": "聯絡人與區隔管理",
         "plan_pro_feature_hide_branding": "隱藏 Formbricks 品牌標識",

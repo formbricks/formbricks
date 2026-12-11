@@ -3703,7 +3703,7 @@
         "plan_free_feature_workspaces": "1 çalışma alanı",
         "plan_legacy": "{plan} (eski sürüm)",
         "plan_pro": "Pro",
-        "plan_pro_description": "Daha yüksek limitler, otomasyonlar ve dinamik aşımlar gerektiren büyüyen ekipler için.",
+        "plan_pro_description": "Daha yüksek limitlere ve kullanıma göre ücretlendirilen limit aşımlarına ihtiyaç duyan, büyümekte olan ekipler için.",
         "plan_pro_feature_ai_translations": "Yapay zeka çevirileri",
         "plan_pro_feature_contacts": "Kişi ve segment yönetimi",
         "plan_pro_feature_hide_branding": "Formbricks markalamasını gizle",

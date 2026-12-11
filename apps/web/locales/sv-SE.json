@@ -3703,7 +3703,7 @@
         "plan_free_feature_workspaces": "1 arbetsyta",
         "plan_legacy": "{plan} (äldre version)",
         "plan_pro": "Pro",
-        "plan_pro_description": "För växande team som behöver högre gränser, automationer och dynamiska överskott.",
+        "plan_pro_description": "För växande team som behöver högre gränser och flexibel debitering för användning utöver gränserna.",
         "plan_pro_feature_ai_translations": "AI-översättningar",
         "plan_pro_feature_contacts": "Kontakt- och segmenthantering",
         "plan_pro_feature_hide_branding": "Dölj Formbricks varumärke",

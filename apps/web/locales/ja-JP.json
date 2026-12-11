@@ -3703,7 +3703,7 @@
         "plan_free_feature_workspaces": "1つのワークスペース",
         "plan_legacy": "{plan}（旧プラン）",
         "plan_pro": "Pro",
-        "plan_pro_description": "より高い制限、自動化、動的なオーバーエージが必要な成長中のチーム向け。",
+        "plan_pro_description": "より高い利用上限と、上限を超えた分の柔軟な従量課金を必要とする、成長中のチーム向け。",
         "plan_pro_feature_ai_translations": "AI翻訳",
         "plan_pro_feature_contacts": "コンタクト＆セグメント管理",
         "plan_pro_feature_hide_branding": "Formbricksブランディングを非表示",

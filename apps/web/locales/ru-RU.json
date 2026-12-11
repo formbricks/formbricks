@@ -3703,7 +3703,7 @@
         "plan_free_feature_workspaces": "1 рабочее пространство",
         "plan_legacy": "{plan} (архивный)",
         "plan_pro": "Pro",
-        "plan_pro_description": "Для растущих команд, которым нужны более высокие лимиты, автоматизация и динамические дополнительные ресурсы.",
+        "plan_pro_description": "Для растущих команд, которым нужны повышенные лимиты и оплата их превышения по фактическому использованию.",
         "plan_pro_feature_ai_translations": "AI-переводы",
         "plan_pro_feature_contacts": "Управление контактами и сегментами",
         "plan_pro_feature_hide_branding": "Скрыть брендинг Formbricks",

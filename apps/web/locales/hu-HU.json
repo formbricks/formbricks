@@ -3703,7 +3703,7 @@
         "plan_free_feature_workspaces": "1 munkaterület",
         "plan_legacy": "{plan} (korábbi csomag)",
         "plan_pro": "Pro",
-        "plan_pro_description": "Növekvő csapatoknak, akiknek magasabb korlátokra, automatizálásra és dinamikus túllépési lehetőségekre van szükségük.",
+        "plan_pro_description": "Olyan növekvő csapatok számára, amelyeknek magasabb felhasználási korlátokra és a kerettúllépés rugalmas elszámolására van szükségük.",
         "plan_pro_feature_ai_translations": "MI fordítások",
         "plan_pro_feature_contacts": "Partner- és szegmenskezelés",
         "plan_pro_feature_hide_branding": "Formbricks márkajel elrejtése",

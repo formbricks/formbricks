@@ -3703,7 +3703,7 @@
         "plan_free_feature_workspaces": "1 Arbeitsbereich",
         "plan_legacy": "{plan} (Alttarif)",
         "plan_pro": "Pro",
-        "plan_pro_description": "Für wachsende Teams, die höhere Limits, Automatisierungen und dynamische Überschreitungen benötigen.",
+        "plan_pro_description": "Für wachsende Teams, die höhere Limits und eine flexible Abrechnung bei Überschreitung benötigen.",
         "plan_pro_feature_ai_translations": "KI-Übersetzungen",
         "plan_pro_feature_contacts": "Kontakt- & Segmentverwaltung",
         "plan_pro_feature_hide_branding": "Formbricks-Branding ausblenden",

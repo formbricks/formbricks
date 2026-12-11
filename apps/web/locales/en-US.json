@@ -3703,7 +3703,7 @@
         "plan_free_feature_workspaces": "1 workspace",
         "plan_legacy": "{plan} (legacy)",
         "plan_pro": "Pro",
-        "plan_pro_description": "For growing teams that need higher limits, automations, and dynamic overages.",
+        "plan_pro_description": "For growing teams that need higher limits and dynamic overages.",
         "plan_pro_feature_ai_translations": "AI translations",
         "plan_pro_feature_contacts": "Contact & segment management",
         "plan_pro_feature_hide_branding": "Hide Formbricks branding",

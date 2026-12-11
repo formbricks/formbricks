@@ -3568,7 +3568,7 @@ checksums:
     workspace/settings/billing/plan_free_feature_workspaces: 02a34669419ed7f30f728980f54d42ef
     workspace/settings/billing/plan_legacy: 9f989aaa74c6cf74a50ae4e2737ce008
     workspace/settings/billing/plan_pro: 682b3c9feab30112b4454cb5bb7974b1
-    workspace/settings/billing/plan_pro_description: 748c848ea0d8cf81a66704762edcd6f4
+    workspace/settings/billing/plan_pro_description: fcc4e90b49d613fa86d1a2012990ccdc
     workspace/settings/billing/plan_pro_feature_ai_translations: cd22a6972d3bddf7987abf3775860a99
     workspace/settings/billing/plan_pro_feature_contacts: 7903fb57ee1b2d765432132ab8ed8567
     workspace/settings/billing/plan_pro_feature_hide_branding: 7ad42ebacfd5a093b54628c07fd1c382
