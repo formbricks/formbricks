@@ -4,7 +4,7 @@ description: "The new job queue for workflow runs, the settings that size it, an
 icon: "diagram-project"
 ---
 
-**Applies to:** the upgrade to 6.3. Check it if you run your own background-job consumer, deploy with plain Docker
+**Applies to:** the upgrade to 6.3. Part of the [6.3 upgrade guide](/self-hosting/upgrade/versions/6.3). Check it if you run your own background-job consumer, deploy with plain Docker
 or Docker Compose, or have API clients that set or read a response's country.
 
 ## What changes
@@ -41,6 +41,8 @@ its response is deleted, and the run status `skipped`. Nothing is backfilled.
 
 ## During a rolling upgrade
 
+6.3 has no rolling upgrade: stop every 6.2 process first, as the [6.3 upgrade guide](/self-hosting/upgrade/versions/6.3) says. This section describes what happens if 6.2 processes kept running anyway.
+
 Servers of 6.2 and 6.3 share the database, Redis and `background-jobs` while the upgrade runs.
 
 - **Runs already queued** on `background-jobs` are worked off there, by any server. 6.2 servers keep adding new runs
@@ -59,10 +61,10 @@ Servers of 6.2 and 6.3 share the database, Redis and `background-jobs` while the
 - **[Online upgrade mode](/self-hosting/configuration/online-upgrade)** pauses and drains `background-jobs` only.
   `workflow-runs` stays outside it, like the other queues of their own.
 
-**Rolling back:** the repair job of the 6.2 servers puts queued runs back on `background-jobs`. 6.2 can't read a run
-whose status is `skipped`, nor a workflow with a Schedule trigger or a Create survey invite step. After a rollback,
-the Workflows list and those workflows' runs answer with an error on 6.2. Nothing is lost: they read again once you
-upgrade to 6.3.
+**Rolling back:** going back to 6.2 needs the backups restored; see the [6.3 upgrade guide](/self-hosting/upgrade/versions/6.3#if-something-goes-wrong). The restore takes the database
+back to the backup, so workflows, runs and invites created on 6.3 are gone, and upgrading again doesn't bring them
+back. The restored Valkey volume holds the queue as
+it was at the backup, so runs queued on 6.3 are gone too.
 
 ## Changes for API clients
 

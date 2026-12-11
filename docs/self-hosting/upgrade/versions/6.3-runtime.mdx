@@ -1,0 +1,129 @@
+---
+title: "6.3: Runtime changes"
+description: "The new app image base, database TLS for migrations, the Content Security Policy, bundled image versions and new settings in 6.3."
+icon: "arrow-up-right-dots"
+---
+
+**Applies to:** the upgrade to 6.3. Check it if you build your own image, trust a private certificate authority,
+connect to PostgreSQL over TLS, add scripts to the app's pages, or pin the bundled images yourself.
+
+[Back to the 6.3 checklist](/self-hosting/upgrade/versions/6.3).
+
+## The app image runs on Debian 13 and Node 26
+
+The app image used to run on Alpine 3.24 and Node 24. It now runs on Debian 13 and Node 26.
+
+- **Your own image `FROM ghcr.io/formbricks/formbricks`:** replace `apk add` with `apt-get install`. The `nextjs`
+  user keeps UID 1001 and GID 101.
+- **Private certificate authorities:** Node now trusts its own bundled list of root certificates. Adding a CA to
+  `/etc/ssl/certs` or pointing `SSL_CERT_FILE` at it no longer reaches the app. To trust a private CA (an internal
+  SMTP server, S3 endpoint or AI gateway), mount it and set `NODE_EXTRA_CA_CERTS` to its path, as described in
+  [SMTP](/self-hosting/configuration/smtp).
+- **PostgreSQL certificate from a private CA:** set `sslmode=verify-full` and point `sslrootcert` in `DATABASE_URL`
+  at the mounted CA file, as described in
+  [Database TLS](/self-hosting/configuration/environment-variables#database-tls). The app and the migrations both
+  read it.
+
+## Migrations verify the database certificate
+
+This check has been in the 6.2 line since 6.2.2. Read it if you come from 6.2.0 or 6.2.1.
+
+With `sslmode=verify-full` or `verify-ca` in `DATABASE_URL` (or `MIGRATE_DATABASE_URL`), or `sslrootcert` with any
+`sslmode` other than `disable` or `no-verify`, the migrations used to connect without checking the server
+certificate. They now check it, including the host name, as the app's own connections already do (unless the URL
+sets `uselibpqcompat=true`).
+
+Before you upgrade, check that:
+
+- the CA that signed the server certificate is in the `sslrootcert` file when you set one (migrations then trust
+  only that file), or otherwise is publicly trusted or set with `SSL_CERT_FILE`;
+- the host in the URL matches the certificate.
+
+Otherwise the migrations stop with Prisma error `P1011`. An `sslmode` value libpq does not know (for example
+`Require`) now stops the migrations before they start, instead of being read as `prefer`. If the app connects but
+the migrations do not, a `MIGRATE_DATABASE_URL` with `sslaccept=accept_invalid_certs` skips the certificate check
+for schema migrations only.
+
+## Migrations follow every TLS setting the app reads
+
+New in 6.3. A `DATABASE_URL` (or `MIGRATE_DATABASE_URL`) without `sslmode` that asks for TLS with `ssl=true`,
+`ssl=1`, `sslcert` or `sslkey` used to reach the migrations unverified, and could fall back to plaintext.
+Migrations now verify the server certificate for these against the OS certificate store, as the app already does,
+so the checks in the previous section apply. They also verify with `sslnegotiation=direct`. `ssl=no-verify` now
+requires TLS without a check, and `ssl=0` keeps it off.
+
+The migrations now stop before they start, instead of connecting with weaker TLS than the app, when the URL has:
+
+- an `ssl` value other than `true`, `1`, `no-verify` or `0` (the app reads even `ssl=false` as verified TLS);
+- an empty TLS parameter;
+- `sslaccept` twice with different values (the app refuses this too);
+- a percent-encoded TLS parameter name, or a TLS value that the app decodes differently because of a space or a
+  malformed `%` escape elsewhere in the URL;
+- a tab, newline or other control character inside the URL.
+
+A `PGSSLMODE` that would weaken the TLS these URL settings ask for, which the app ignores, stops them too: set
+`sslmode` in the URL instead. See [Database TLS](/self-hosting/configuration/environment-variables#database-tls).
+
+## `pool_timeout` in `DATABASE_URL` is honoured
+
+A `pool_timeout` in `DATABASE_URL` used to be ignored. From 6.3 it bounds how long a query waits for a free
+database connection, and how long a new connection may take to open. Check any `pool_timeout` left over from an
+older setup before you upgrade: a small value now makes queries fail under load. See
+[Database connection pool](/self-hosting/configuration/environment-variables#database-connection-pool).
+
+## Content Security Policy
+
+Formbricks used to send one fixed Content Security Policy that allowed inline scripts and any `https:` host. From
+6.3 it builds the policy for each request around a fresh nonce:
+
+- A script or a `<style>` element runs only when it carries the request's nonce. Formbricks adds the nonce to
+  everything it renders, including a survey's custom head scripts.
+- No page allows a whole scheme any more, with three exceptions for content that survey authors point at any
+  host: images on workspace pages and survey pages, and requests and frames on survey pages (`/s`, `/c` and `/i`).
+- The allowed hosts come from settings you already have: the app's own URLs (`WEBAPP_URL`, `PUBLIC_URL`), your
+  storage endpoint (`S3_ENDPOINT_URL`, or the AWS bucket from `S3_BUCKET_NAME` and `S3_REGION`), `SENTRY_DSN`,
+  `FORMBRICKS_APP_URL` and `ASSET_PREFIX_URL`. Without `S3_REGION`, the AWS SDK's `AWS_REGION` is read.
+
+There is nothing to configure. One setup needs a check: **a reverse proxy that adds its own script, style or
+frame to the app's pages**, such as an analytics snippet or a support widget. Without the nonce, the browser
+blocks it and reports a Content Security Policy violation in its console. For a survey page, add the script as a
+[custom head script](/surveys/link-surveys/custom-head-scripts) instead. Keep such scripts off the other pages.
+
+On survey pages, custom head scripts still run and may send requests to any host. A `<style>` element, a
+stylesheet or a font that such a script adds from another host is blocked.
+
+Surveys embedded on your own site are not affected: any site may still frame a survey page.
+
+## Bundled image versions
+
+Use the image references from the 6.3 Compose file or chart. Keep your data volumes.
+
+| Service | 6.2 | 6.3 | What to do |
+| --- | --- | --- | --- |
+| Cube | `ghcr.io/formbricks/cube:1.8.8-3` | `ghcr.io/formbricks/cube:1.8.35-2` | Docker Compose and one-click: set the `cube` service's image and install the 6.3 [Cube model files](/self-hosting/upgrade/configuration#download-the-cube-model-files). The image and the model files belong together, and the limits for Dashboard Viewers need both. Kubernetes: nothing, the chart sets it. |
+| Valkey | 9.1.2 (one-click installs that never changed their pin: 8.1.9) | 9.2.2 | Back up the Valkey volume first, as for the [Valkey 9 upgrade](/self-hosting/upgrade/versions/valkey-9#before). Docker Compose: copy the `redis` image reference from the 6.3 Compose file. One-click: the updater keeps your current pin, so copy the reference by hand if you want 9.2.2. Kubernetes: the chart sets it, unless your values pin `redis.image.digest`. |
+| SpiceDB | `authzed/spicedb:v1.57.0` | `authzed/spicedb:v1.57.1` | Docker Compose: copy the reference to `spicedb` and `spicedb-migrate`, or keep your `SPICEDB_IMAGE_REF` and update it. One-click: the same, by hand. Kubernetes: unchanged. |
+| PostgreSQL client for the SpiceDB bootstrap (Helm) | `postgres:18-alpine` | `postgres:19-alpine` | Nothing, unless you mirror images: mirror the new tag. Your database is not upgraded. |
+| Text Embeddings Inference (Helm) | `cpu-1.9` | `cpu-1.10` | Nothing, unless your values pin the tag. |
+| vLLM (optional `qwen` profile) | `v0.32.0` | `v0.34.0` | Nothing, unless you set `QWEN_VLLM_IMAGE`. |
+
+Formbricks Hub stays on 0.14.3.
+
+## New optional settings
+
+None of these has to be set. See [environment variables](/self-hosting/configuration/environment-variables) for
+each one.
+
+| Setting | What it does |
+| --- | --- |
+| `SETUP_TOKEN` | Requires a token to create the first administrator on a fresh instance. Existing instances don't need it. |
+| `BETTER_AUTH_TRUSTED_ORIGINS` | Extra origins that may sign in, on top of the auth base URL. |
+| `ENVOY_RATE_LIMITING_ENABLED` | Tells the app that your gateway enforces the API rate limits. See [rate limits return without Envoy](/self-hosting/upgrade/versions/6.3-security-hardening#rate-limits-return-without-envoy). |
+| `WORKFLOW_RUN_WORKER_CONCURRENCY`, `WORKFLOW_RUN_ORG_CONCURRENCY`, `WORKFLOW_RUN_TIME_LIMIT_MS`, `WORKFLOW_HTTP_REQUEST_TIMEOUT_MS` | Size the workflow run queue. See [6.3: Workflows](/self-hosting/upgrade/versions/6.3-workflows). |
+| `WORKFLOW_WEBHOOK_DAILY_RUN_LIMIT`, `WORKFLOW_WEBHOOK_ORG_CALLS_PER_MINUTE` | Limit calls to a workflow's Webhook Secret URL. |
+| `WORKFLOW_RUN_DATA_RETENTION_DAYS` | Days after which a finished workflow run's content is cleared. |
+| `DANGEROUSLY_ALLOW_WORKFLOW_PLAIN_HTTP`, `DANGEROUSLY_ALLOW_WORKFLOW_INTERNAL_URLS` | Let workflows use plain HTTP or reach internal addresses. Leave them unset unless you understand the risk. |
+| `SDK_SURVEY_LIMIT` | Live app surveys the SDK's environment endpoint sends per workspace. In the 6.2 line since 6.2.9. Only older SDKs read that endpoint. |
+
+On Helm, `hub.worker.embeddingReadiness`, `hub.worker.embeddingPreflight` and `hub.embeddingClient` are new and
+change nothing until you set them. The chart's `values.yaml` describes them.

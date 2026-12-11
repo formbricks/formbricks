@@ -65,6 +65,11 @@ The Standard export is the file Formbricks has always produced, with one change:
 
 If the survey has a file upload question, the modal also has an **Attachments** section with a **Download attachments** button. It downloads the files respondents uploaded, in one zip, for the responses the current filter matches, then closes the modal. The attachments section is not offered when you open the modal for ticked rows.
 
+### Excel cells
+
+- An Excel cell holds at most 32,767 characters, so a longer answer is cut to fit. In the Standard export the cut text ends in `...[truncated]`. CSV files have no such limit.
+- Text answers are written to Excel as text, exactly as given. Numbers, such as an NPS score in an Analysis export, stay numbers. A text answer that starts with `=`, `+`, `-` or `@` is not run as a formula.
+
 ## Files in an Analysis export
 
 An export that has more than one file is always a zip.

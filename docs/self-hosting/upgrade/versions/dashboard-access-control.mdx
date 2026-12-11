@@ -1,23 +1,22 @@
 ---
-title: "Unreleased: Dashboard access control"
-description: "The permission schema change that limits Dashboard viewers to selected dashboards and pages, and the maintenance-window upgrade it needs."
+title: "6.3: Dashboard access control"
+description: "The permission schema change that limits Dashboard Viewers to selected dashboards and pages, and the maintenance-window upgrade it needs."
 icon: "chart-line"
 ---
 
-**Applies to:** the first release with Dashboard access control. This change is on `main` and not in any
-released version yet.
+**Applies to:** the upgrade to 6.3. Part of the [6.3 upgrade guide](/self-hosting/upgrade/versions/6.3).
 **Upgrade impact: Action required** for every self-hosted installation: the permission schema changes, and the
-upgrade needs a maintenance window. There is no rolling upgrade for this release.
+upgrade needs a maintenance window. There is no rolling upgrade to 6.3.
 
 ## What changes
 
-- A team can be limited to selected dashboards of its workspaces. Its Dashboard viewers then open only those.
+- A team can be limited to selected dashboards of its workspaces. Its Dashboard Viewers then open only those.
   A team without a limit still opens every dashboard of its workspaces.
 - Every dashboard gets pages. A database migration gives each existing dashboard one page called "Overview" and
   moves its widgets there, so everyone sees what they saw before. A page can be limited to selected teams; a page
   without a limit is open to everyone who can open its dashboard.
 - Owners, managers and members, and API keys, keep reaching every dashboard and page of the workspaces they can
-  read. The limits only apply to Dashboard viewers.
+  read. The limits only apply to Dashboard Viewers.
 - The permission schema (`authzed/schema.zed`) changes. Dashboards and pages are now written to SpiceDB through
   the AuthZed outbox, with the new outbox target types `dashboard` and `dashboard_page`. The migration queues
   every existing dashboard and page, and permission preparation writes them to SpiceDB.
@@ -33,7 +32,7 @@ upgrade needs a maintenance window. There is no rolling upgrade for this release
 
 The order of the steps matters: the database migrations queue the dashboards and pages, and permission preparation
 applies the new schema and then delivers what is queued. Preparing before the migrations have run leaves the
-dashboards and pages out of SpiceDB, and Dashboard viewers then see none of them.
+dashboards and pages out of SpiceDB, and Dashboard Viewers then see none of them.
 
 1. **Stop every writer.** Stop the Formbricks app, its job workers and everything else that writes to the
    database, as listed in [prepare permissions](/self-hosting/upgrade/prepare#before-the-maintenance-window).

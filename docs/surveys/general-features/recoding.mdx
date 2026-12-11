@@ -68,16 +68,23 @@ From then on:
 
 - question codes and answer codes cannot be changed
 - the question type cannot be changed, for example from Single-select to Multi-select, because it changes the columns of an export. For a Picture selection, the single or multiple selection setting is locked too
-- the text of an option cannot be changed, in any language
+- the text of an option is locked in every language, until you [unlock it](#change-an-option-text-on-a-published-survey)
 - an option that existed when the survey was published cannot be deleted. Add a new option instead
 
 You can still add new questions and new options, edit headlines and other text, and delete questions. The code of a new option stays editable until you save the survey, and then it locks too.
 
-Locked fields show a lock icon, and its popover tells you why. The reason is that answers are stored as the text the respondent saw, not as an option ID. The Analysis export finds the code of an answer by matching that text with the options of your survey, so a renamed option would leave earlier answers without a code.
+Locked fields show a lock icon, and its popover tells you why. The reason is that answers are stored as the text the respondent saw, not as an option ID. The Analysis export finds the code of an answer by matching that text with the options of your survey.
 
-<Warning>
-  Fix typos and translations **before** you activate a survey. Renaming an option on a live survey is not possible for anyone.
-</Warning>
+### Change an option text on a published survey
+
+To fix a typo or a translation on a published survey, click the lock icon next to the option text and choose **Unlock**. This unlocks that one text in the language you are editing. Change it and save the survey.
+
+Formbricks keeps the earlier texts of the option. Answers given before the change stay on their option and keep its answer code in the summary, the response filters and the Analysis export.
+
+- Use this to correct wording, not to change what an option means. To change the meaning, [hide the option](/surveys/general-features/show-if#hidden-options) and add a new one.
+- An unlocked text can't be left empty.
+- An option can't take a text that another option of the same question has, or had earlier, in that language.
+- Formbricks keeps up to 20 earlier texts per option and language on a published survey. A text the option had before counts once, and going back to an earlier text takes it off the list. Once 20 are kept, a further new text is refused: add a new option instead.
 
 ### Locks and the API
 
@@ -85,6 +92,8 @@ The lock is enforced on the server, not only in the editor. An API or MCP client
 
 - `PATCH /api/v3/surveys/{surveyId}` and the MCP tools answer `422` with an `invalid_params` entry coded `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text` or `immutable_option_deletion`.
 - `PUT /api/v1/management/surveys/{surveyId}` and the editor answer with a message that starts with `published_survey_locked:`. The editor shows it as "Your changes were not saved".
+
+To change an option text through the v3 API, name it in the `unlockedOptionTexts` field of the request. A text that another option has or had is refused with `reused_option_text`. The v1 Management API doesn't accept `unlockedOptionTexts` and keeps refusing option text changes.
 
 Leaving a code out of a request is not a change. Creating a survey through the API or MCP can still set codes and custom IDs.
 

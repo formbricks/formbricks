@@ -28,6 +28,15 @@ Patch-level changes are listed on each minor's page under **patch actions**, and
   - <span id="dashboard-viewer-role-action-required-apply-the-authzed-schema" /><span id="what-changes-for-api-and-mcp-clients" />[6.2: Dashboard viewer role](/self-hosting/upgrade/versions/dashboard-viewer)
   - <span id="cube-memory-query-timeout-and-postgresql-shared-memory" />[6.2: Cube memory and PostgreSQL shared memory](/self-hosting/upgrade/versions/cube-memory)
   - [6.2: Helm connects Cube and the SpiceDB bootstrap to the bundled database](/self-hosting/upgrade/versions/helm-bundled-database)
+- <span id="upcoming-changes" />[6.3: Upgrade guide](/self-hosting/upgrade/versions/6.3)
+  - [6.3: Security hardening](/self-hosting/upgrade/versions/6.3-security-hardening)
+  - [6.3: Runtime changes](/self-hosting/upgrade/versions/6.3-runtime)
+  - [6.3: Workflow run queue, Schedule trigger and survey invites](/self-hosting/upgrade/versions/6.3-workflows)
+  - <span id="brand-kits" />[6.3: Brand kits](/self-hosting/upgrade/versions/brand-kits)
+  - [6.3: Contact directories](/self-hosting/upgrade/versions/contact-directories)
+  - <span id="dashboard-access-control" />[6.3: Dashboard access control](/self-hosting/upgrade/versions/dashboard-access-control)
+  - <span id="mcp-access-per-organization-and-workspace" />[6.3: MCP access per organization and workspace](/self-hosting/upgrade/versions/mcp-access)
+  - <span id="session-cookie-writes-need-the-formbricks-app-action-required-only-for-scripts-using-a-session-cookie" />[6.3: Session-cookie writes need the Formbricks app](/self-hosting/upgrade/versions/session-cookie-writes)
 
 ## 5.x
 
@@ -54,34 +63,6 @@ Shared steps for patches released on several release lines at once. Each minor's
 - <span id="outgoing-email-caps" />[5.4.8 / 6.0.5 / 6.1.2: Security updates](/self-hosting/upgrade/versions/2026-10-27-patches)
 - [5.4.7 / 6.0.4 / 6.1.1: Security updates](/self-hosting/upgrade/versions/2026-10-security-patches)
 - [5.4.5 / 6.0.2: Cube image migration](/self-hosting/upgrade/versions/cube)
-
-## Upcoming changes
-
-Changes on `main` that need an action when you upgrade are listed here until they ship.
-
-- **The app image runs on Debian 13 and Node 26.** It used to run on Alpine 3.24 and Node 24.
-  - If you build your own image `FROM ghcr.io/formbricks/formbricks`, replace `apk add` with `apt-get install`. The `nextjs` user keeps UID 1001 and GID 101.
-  - Node now trusts its own bundled list of root certificates. Adding a CA to `/etc/ssl/certs` or pointing `SSL_CERT_FILE` at it no longer reaches the app. To trust a private CA (an internal SMTP server, S3 endpoint or AI gateway), mount it and set `NODE_EXTRA_CA_CERTS` to its path, as described in [SMTP](/self-hosting/configuration/smtp).
-  - If your PostgreSQL certificate comes from a private CA, set `sslmode=verify-full` and point `sslrootcert` in `DATABASE_URL` at the mounted CA file, as described in [Database TLS](/self-hosting/configuration/environment-variables#database-tls). The app and the migrations both read it.
-- **Migrations verify the database certificate.** With `sslmode=verify-full` or `verify-ca` in `DATABASE_URL` (or `MIGRATE_DATABASE_URL`), or `sslrootcert` with any `sslmode` other than `disable` or `no-verify`, the migrations used to connect without checking the server certificate. They now check it, including the host name, as the app's own connections already do (unless the URL sets `uselibpqcompat=true`). Before you upgrade, check that the CA that signed the server certificate is in the `sslrootcert` file when you set one (migrations then trust only that file), or otherwise is publicly trusted or set with `SSL_CERT_FILE`, and that the host in the URL matches the certificate. Otherwise the migrations stop with Prisma error `P1011`. An `sslmode` value libpq does not know (for example `Require`) now stops the migrations before they start, instead of being read as `prefer`. If the app connects but the migrations do not, a `MIGRATE_DATABASE_URL` with `sslaccept=accept_invalid_certs` skips the certificate check for schema migrations only. See [Database TLS](/self-hosting/configuration/environment-variables#database-tls).
-- **Migrations follow every TLS setting the app reads.** A `DATABASE_URL` (or `MIGRATE_DATABASE_URL`) without `sslmode` that asks for TLS with `ssl=true`, `ssl=1`, `sslcert` or `sslkey` used to reach the migrations unverified, and could fall back to plaintext. Migrations now verify the server certificate for these against the OS certificate store, as the app already does, so the checks in the previous item apply. They also verify with `sslnegotiation=direct`. `ssl=no-verify` now requires TLS without a check, and `ssl=0` keeps it off. The migrations now stop before they start, instead of connecting with weaker TLS than the app, when the URL has: an `ssl` value other than `true`, `1`, `no-verify` or `0` (the app reads even `ssl=false` as verified TLS); an empty TLS parameter; `sslaccept` twice with different values (the app refuses this too); a percent-encoded TLS parameter name, or a TLS value that the app decodes differently because of a space or a malformed `%` escape elsewhere in the URL; or a tab, newline or other control character inside the URL. A `PGSSLMODE` that would weaken the TLS these URL settings ask for, which the app ignores, stops them too: set `sslmode` in the URL instead. See [Database TLS](/self-hosting/configuration/environment-variables#database-tls).
-- <span id="session-cookie-writes-need-the-formbricks-app-action-required-only-for-scripts-using-a-session-cookie" />[Unreleased: Session-cookie writes need the Formbricks app](/self-hosting/upgrade/versions/session-cookie-writes)
-- <span id="mcp-access-per-organization-and-workspace" />[Unreleased: MCP access per organization and workspace](/self-hosting/upgrade/versions/mcp-access)
-- [Unreleased: Contact directories](/self-hosting/upgrade/versions/contact-directories). Scripts that create a
-  workspace and then use contacts must give it a contact directory first. The API v3 contact and segment reads
-  moved under the contact directory, and survey `targeting` can be a `segmentId`.
-- <span id="dashboard-access-control" />**Dashboard access control needs a maintenance window.** The permission schema changes,
-  and there is no rolling upgrade. Stop every writer, run the database migrations, run
-  `formbricks-authzed upgrade prepare` with `--expected-current-digest`, then start the new version and run
-  `formbricks-authzed upgrade check`. The migrations must run before `upgrade prepare`: they queue the dashboards
-  and pages it writes to SpiceDB. See
-  [Unreleased: Dashboard access control](/self-hosting/upgrade/versions/dashboard-access-control).
-- <span id="brand-kits" />**Brand kits need a maintenance window.** Workspace themes become organization brand kits,
-  every survey gets one, and the permission schema changes, so there is no rolling upgrade. Stop every writer, run
-  the database migrations, run `formbricks-authzed upgrade prepare` with `--expected-current-digest`, then start the
-  new version and run `formbricks-authzed upgrade check`. The migrations must run before `upgrade prepare`: they
-  create the brand kits and queue them for SpiceDB. The organization favicon moves into each brand kit. See
-  [Unreleased: Brand kits](/self-hosting/upgrade/versions/brand-kits).
 
 ## Older releases
 

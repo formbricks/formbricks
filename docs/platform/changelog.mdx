@@ -16,7 +16,241 @@ are on [GitHub Releases](https://github.com/formbricks/formbricks/releases), and
 
 <span id="release-unreleased" />
 
-<Update label="6.2.0" description="TBD: release date">
+<Update label="6.3.0" description="17 December 2026">
+<span id="release-6-3-0" />
+### Overview
+
+Formbricks 6.3 moves contacts into contact directories that several workspaces can share, and replaces workspace themes with organization brand kits that also style respondent emails. Workflows get Webhook and Schedule triggers, If/else, Switch, HTTP request and Create survey invite steps, Test runs and a run queue of their own, and surveys get invite links. Dashboards get pages and limits for Dashboard Viewers, MCP clients get access per organization and workspace, and SDK Core shows any of up to 250 live app surveys. Surveys add a Dropdowns display for date questions, a maximum for ranking questions, pre-selected answers and translations by Excel workbook.
+
+Self-hosters: upgrade from the latest 6.2 patch with the [standard upgrade](/self-hosting/advanced/upgrade), in a maintenance window, and follow the [6.3 upgrade guide](/self-hosting/upgrade/versions/6.3).
+
+Formbricks 6.3 receives bug fixes and security fixes until **17 March 2027**.
+
+### ⚠️ Breaking changes
+
+**Upgrade impact: Action required.** 6.3 is a minor release, but every self-hosted deployment needs to act:
+
+| Affected deployment | Check before upgrading |
+| --- | --- |
+| Every self-hosted deployment | Permission preparation in a maintenance window, with every 6.2 web and worker process stopped. There is no rolling upgrade, and online upgrades from 6.2 are refused: [6.3 upgrade guide](/self-hosting/upgrade/versions/6.3) |
+| Every self-hosted deployment | Keep `ENCRYPTION_KEY` and the auth secret unchanged, and give preparation the app's own values: [security hardening](/self-hosting/upgrade/versions/6.3-security-hardening#before-you-upgrade) |
+| Docker Compose and one-click | Run preparation in the `formbricks` service for this upgrade, and use the 6.3 Cube image and model files: [6.3 upgrade guide](/self-hosting/upgrade/versions/6.3#before-you-upgrade) |
+| Custom images, private certificate authorities and database TLS | The app image runs on Debian 13 and Node 26, and migrations apply every TLS setting in `DATABASE_URL` as the app does: [runtime changes](/self-hosting/upgrade/versions/6.3-runtime) |
+| Your own job consumer | Serve the new `workflow-runs` queue: [workflow run queue](/self-hosting/upgrade/versions/6.3-workflows) |
+| Scripts that create workspaces and then use contacts | Give each new workspace a contact directory first: [contact directories](/self-hosting/upgrade/versions/contact-directories) |
+| Slack, Google Sheets and Airtable integrations | Tokens are encrypted during the upgrade, and 6.2 can't read them, so going back means restoring the backup: [security hardening](/self-hosting/upgrade/versions/6.3-security-hardening#integration-tokens-are-encrypted-at-rest) |
+| API and MCP integrations | [Integration changes](/self-hosting/upgrade/versions/6.3#integration-changes-requiring-action): v1 list limits, the v2 responses total, reserved field names, country codes, contact directories and brand kits |
+
+[All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.3.0)
+
+</Update>
+
+<Update label="6.2.10" description="10 December 2026">
+<span id="release-6-2-10" />
+
+Security fixes: two availability issues in survey recall handling that could make the web server stop responding. Also restores editor images whose file names contain escaped characters, and updates the bundled `mongodb` dependency.
+
+**Upgrade impact: None.**
+
+[All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.2.10)
+</Update>
+
+<Update label="6.1.10" description="10 December 2026">
+<span id="release-6-1-10" />
+
+Security fixes: two availability issues in survey recall handling that could make the web server stop responding.
+
+**Upgrade impact: None.**
+
+[All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.1.10)
+</Update>
+
+<Update label="6.2.9" description="10 December 2026">
+<span id="release-6-2-9" />
+
+Operators can raise the number of live app surveys the SDK's environment endpoint sends per workspace, from the default 30 to up to 150.
+
+**Upgrade impact: Action required** for instances that need more than 30 live app surveys: set `SDK_SURVEY_LIMIT` to a whole number from 1 to 150.
+See [environment variables](/self-hosting/configuration/environment-variables). After raising it, watch the size of the SDK's environment payload and check that your SDKs still handle it. Instances that leave it unset keep the default of 30.
+
+[All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.2.9)
+</Update>
+
+<Update label="6.2.8" description="9 December 2026">
+<span id="release-6-2-8" />
+
+Private segments of restricted surveys stay out of the browser for members who cannot view those surveys. Loading, copying or editing them by ID answers not found.
+
+**Upgrade impact: Action required** for integrations that load, copy or update the private segments of restricted surveys as a member who cannot view those surveys: these requests now answer not found. Review them before you upgrade.
+
+[All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.2.8)
+</Update>
+
+<Update label="6.2.7" description="7 December 2026">
+<span id="release-6-2-7" />
+
+Security fix: the direct DOMPurify dependency moves to 3.5.0.
+
+**Upgrade impact: None.**
+
+[All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.2.7)
+</Update>
+
+<Update label="6.2.6" description="7 December 2026">
+<span id="release-6-2-6" />
+
+Security fix: the rebuilt image pins DOMPurify 3.5.0.
+
+**Upgrade impact: None.**
+
+[All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.2.6)
+</Update>
+
+<Update label="6.2.5" description="7 December 2026">
+<span id="release-6-2-5" />
+
+Security fixes: updated cross-spawn and effect dependencies, and a rebuilt image with the current base-image packages.
+
+**Upgrade impact: None.**
+
+[All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.2.5)
+</Update>
+
+<Update label="6.1.9" description="1 December 2026">
+<span id="release-6-1-9" />
+
+Fixes: the survey follow-up dialog keeps unsaved edits, and settled Redis operation timers are cleared promptly.
+
+**Upgrade impact: None.**
+
+[All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.1.9)
+</Update>
+
+<Update label="6.2.4" description="30 November 2026">
+<span id="release-6-2-4" />
+
+Paid Formbricks Cloud features stay available while the license server is unreachable. Self-hosted license checks are unchanged.
+
+**Upgrade impact: None.**
+
+[All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.2.4)
+</Update>
+
+<Update label="6.1.8" description="27 November 2026">
+<span id="release-6-1-8" />
+
+Fix: unsent survey answers are kept when saves overlap, so a response does not finish before those answers are sent.
+
+**Upgrade impact: Action required** for self-hosters with custom survey flows: the order in which link, app and offline surveys send answers changes. After upgrading, check delayed saves and how a survey finishes.
+
+[All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.1.8)
+</Update>
+
+<Update label="6.2.3" description="25 November 2026">
+<span id="release-6-2-3" />
+
+Fix: rapid Next clicks or delayed submissions can no longer skip required questions.
+
+**Upgrade impact: Action required** for self-hosters with custom survey flows: survey navigation and the validation on submit change. After upgrading, check rapid Next and Back clicks, required answers and uploads that finish late.
+
+[All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.2.3)
+</Update>
+
+<Update label="6.1.7" description="23 November 2026">
+<span id="release-6-1-7" />
+
+Security fix: a finished response's answers can no longer be changed or reopened by a late update. Also keeps answers when client response updates overlap, and stops rapid Next input from skipping required questions.
+
+**Upgrade impact: Action required** for custom client API callers: a response update that races with completion now returns `400 response_already_finished` instead of sometimes succeeding. Treat that response as final. The Formbricks survey SDK already handles it.
+
+[All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.1.7)
+</Update>
+
+<Update label="6.2.2" description="20 November 2026">
+<span id="release-6-2-2" />
+
+Security fixes: authentication requests and rate-limit storage are bounded, SSO recovery needs the emailed link and an explicit confirmation, and migrations verify the database certificate when the database URL asks for it. Also fixes creative counters on Redis Cluster and updates Next.js, Node Forge and fast-xml-parser.
+
+**Upgrade impact: Action required** for databases with `sslmode=verify-full` or `verify-ca` in `DATABASE_URL`, or with `sslrootcert` and any `sslmode` other than `disable` or `no-verify`: check that the certificate and its CA are valid for migrations, which now stop instead of continuing unverified.
+See [Database TLS](/self-hosting/configuration/environment-variables#database-tls). SSO recovery links in flight during the upgrade may need to be requested again.
+
+[All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.2.2)
+</Update>
+
+<Update label="6.1.6" description="20 November 2026">
+<span id="release-6-1-6" />
+
+Security fixes: authentication requests and rate-limit storage are bounded, SSO recovery needs the emailed link and an explicit confirmation, and migrations verify the database certificate when the database URL asks for it. Also updates Next.js, Node.js, Node Forge and the Hub image pin.
+
+**Upgrade impact: Action required** for databases with `sslmode=verify-full` or `verify-ca` in `DATABASE_URL`, or with `sslrootcert` and any `sslmode` other than `disable` or `no-verify`: check that the certificate and its CA are valid for migrations, which now stop instead of continuing unverified.
+See [Database TLS](/self-hosting/configuration/environment-variables#database-tls). SSO recovery links in flight during the upgrade may need to be requested again.
+
+[All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.1.6)
+</Update>
+
+<Update label="6.0.8" description="20 November 2026">
+<span id="release-6-0-8" />
+
+Security fixes: authentication requests and rate-limit storage are bounded, SSO recovery needs the emailed link and an explicit confirmation, and migrations verify the database certificate when the database URL asks for it. Also updates Better Auth, Next.js, Zod, Node.js, Node Forge and the Hub image pin.
+
+**Upgrade impact: Action required** for databases with `sslmode=verify-full` or `verify-ca` in `DATABASE_URL`, or with `sslrootcert` and any `sslmode` other than `disable` or `no-verify`: check that the certificate and its CA are valid for migrations, which now stop instead of continuing unverified.
+See [Database TLS](/self-hosting/configuration/environment-variables#database-tls). SSO recovery links in flight during the upgrade may need to be requested again.
+
+[All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.0.8)
+</Update>
+
+<Update label="5.4.11" description="20 November 2026">
+<span id="release-5-4-11" />
+
+Security fixes: authentication requests and rate-limit storage are bounded, SSO recovery needs the emailed link and an explicit confirmation, and migrations verify the database certificate when the database URL asks for it. Also updates Better Auth, Next.js, Zod, Node Forge and the Hub image pin. This is the final 5.4 maintenance patch.
+
+**Upgrade impact: Action required** for databases with `sslmode=verify-full` or `verify-ca` in `DATABASE_URL`, or with `sslrootcert` and any `sslmode` other than `disable` or `no-verify`: check that the certificate and its CA are valid for migrations, which now stop instead of continuing unverified.
+See [Database TLS](/self-hosting/configuration/environment-variables#database-tls). SSO recovery links in flight during the upgrade may need to be requested again.
+
+[All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/5.4.11)
+</Update>
+
+<Update label="6.2.1" description="17 November 2026">
+<span id="release-6-2-1" />
+
+Security hardening for upload handling, survey validation, survey saving and SSO recovery. Also fixes "Answer all rows" and "Rank all" rejecting a complete answer when rows or choices were not shown.
+
+**Upgrade impact: Action required** for affected setups: uploaded files with an extension outside the allowlist are served as `application/octet-stream`, survey validation patterns the linear-time engine cannot compile are skipped on the server, and accounts with two-factor authentication sign in with their password and code before finishing SSO recovery. Review integrations and custom patterns that depend on the earlier behavior.
+
+[All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.2.1)
+</Update>
+
+<Update label="6.1.5" description="17 November 2026">
+<span id="release-6-1-5" />
+
+Security hardening for upload handling, survey validation, survey saving and SSO recovery.
+
+**Upgrade impact: Action required** for affected setups: uploaded files with an extension outside the allowlist are served as `application/octet-stream`, survey validation patterns the linear-time engine cannot compile are skipped on the server, and accounts with two-factor authentication sign in with their password and code before finishing SSO recovery. Review integrations and custom patterns that depend on the earlier behavior.
+
+[All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.1.5)
+</Update>
+
+<Update label="6.0.7" description="17 November 2026">
+<span id="release-6-0-7" />
+
+Security hardening for upload handling, survey validation, survey saving and SSO recovery.
+
+**Upgrade impact: Action required** for affected setups: uploaded files with an extension outside the allowlist are served as `application/octet-stream`, survey validation patterns the linear-time engine cannot compile are skipped on the server, and accounts with two-factor authentication sign in with their password and code before finishing SSO recovery. Review integrations and custom patterns that depend on the earlier behavior.
+
+[All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.0.7)
+</Update>
+
+<Update label="5.4.10" description="17 November 2026">
+<span id="release-5-4-10" />
+
+Security hardening for upload handling, survey validation, survey saving and SSO recovery.
+
+**Upgrade impact: Action required** for affected setups: uploaded files with an extension outside the allowlist are served as `application/octet-stream`, survey validation patterns the linear-time engine cannot compile are skipped on the server, and accounts with two-factor authentication sign in with their password and code before finishing SSO recovery. Review integrations and custom patterns that depend on the earlier behavior.
+
+[All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/5.4.10)
+</Update>
+
+<Update label="6.2.0" description="13 November 2026">
 <span id="release-6-2-0" />
 ### Overview
 
@@ -24,7 +258,7 @@ Formbricks 6.2 adds the Survey Flow Editor, with show-if conditions, calculated 
 
 Self-hosters: upgrade from the latest 6.1 patch with the [standard upgrade](/self-hosting/advanced/upgrade), in a maintenance window, and follow the [6.2 upgrade guide](/self-hosting/upgrade/versions/6.2).
 
-Formbricks 6.2 receives bug fixes and security fixes until **TBD: three months after the release date**.
+Formbricks 6.2 receives bug fixes and security fixes until **13 February 2027**.
 
 ### ⚠️ Breaking changes
 
