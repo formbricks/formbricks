@@ -51,7 +51,8 @@
 {{- $redisUrl := lower $configuredRedisUrl -}}
 {{- /* Hosts are judged without scheme, credentials (up to the last `@`), port, path and domain. */ -}}
 {{- $hostPrefix := "^([a-z][a-z0-9+.-]*://)?([^/]*@)?" -}}
-{{- $redisService := regexReplaceAll $hostPrefix $redisUrl "" | splitList "/" | first | splitList ":" | first | splitList "." | first -}}
+{{- $namespace := lower (include "formbricks.namespace" .) -}}
+{{- $redisService := include "formbricks.envoy.redisUrlService" (list (regexReplaceAll $hostPrefix $redisUrl "") $namespace) -}}
 {{- $haproxyService := lower (include "valkey.fullnameWithSuffix" (list $valkey "haproxy")) -}}
 {{- /* The Valkey chart cuts a long name before it adds a suffix, to 43 characters at the least (`-sentinel`),
        so those Services start with that stem and not with the full name. A URL in Sentinel form lists several
@@ -59,7 +60,7 @@
 {{- $stem := $name | trunc 43 | trimSuffix "-" -}}
 {{- $bundled := false -}}
 {{- range $part := splitList "," $redisUrl -}}
-{{- $host := regexReplaceAll $hostPrefix $part "" | splitList "/" | first | splitList ":" | first | splitList "." | first -}}
+{{- $host := include "formbricks.envoy.redisUrlService" (list (regexReplaceAll $hostPrefix $part "") $namespace) -}}
 {{- if eq $host (printf "%s-master" $name) -}}
 {{- fail (printf "envoy.config.envoyGateway.rateLimit.backend.redis.url points at %s-master, the Bitnami Redis chart's Service. The bundled Valkey listens at %s:6379, or at %s:6379 with failover" $name $name $haproxyService) -}}
 {{- end -}}

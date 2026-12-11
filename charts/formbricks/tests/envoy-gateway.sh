@@ -199,7 +199,7 @@ expect_render_failure 'envoyRedis.replica.replicaCount is a value of the Bitnami
 expect_render_failure "points at formbricks-envoy-redis-master, the Bitnami Redis chart's Service" \
   --set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis-master:6379
 expect_render_failure "points at formbricks-envoy-redis-master, the Bitnami Redis chart's Service" \
-  --set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis-master.qa.svc.cluster.local:6379
+  --set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis-master.default.svc.cluster.local:6379
 expect_render_failure 'envoyRedis.image.digest is a value of the Bitnami Redis chart' \
   --set envoyRedis.image.digest=sha256:0000
 expect_render_failure 'envoyRedis.sentinel.image is a value of the Bitnami Redis chart' \
@@ -259,6 +259,12 @@ expect_render_failure "the Bitnami Redis chart's Service" \
   --set envoy.config.envoyGateway.rateLimit.backend.redis.url=redis://formbricks-envoy-redis-master/0
 expect_render_failure "the Bitnami Redis chart's Service" \
   --set 'envoy.config.envoyGateway.rateLimit.backend.redis.url=mymaster\,formbricks-envoy-redis-master:26379'
+# A Service of the same name in another namespace, or a host outside the cluster, is not this backend.
+for foreign in formbricks-envoy-redis-master.other.svc.cluster.local:6379 formbricks-envoy-redis.other.svc:6379 \
+  formbricks-envoy-redis-prod.cache.example.com:6379; do
+  helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_failover[@]}" "${envoy_redis_auth[@]}" \
+    --set envoy.config.envoyGateway.rateLimit.backend.redis.url="${foreign}" >/dev/null
+done
 # Auth with failover: replication, Sentinel and HAProxy sign in as `default`, and every password comes from
 # the Secret, none from the values.
 helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_failover[@]}" \
@@ -345,7 +351,7 @@ expect_render_failure "use ${long_haproxy}:6379" "${envoy_redis_failover[@]}" \
   --set envoyRedis.fullnameOverride="${long_name}" \
   --set envoy.config.envoyGateway.rateLimit.backend.redis.url="${long_name}-haproxy:6379"
 expect_render_failure 'envoyRedis.sentinel.enabled requires' "${envoy_redis_failover[@]}" \
-  --set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis.qa.svc:6379
+  --set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis.default.svc:6379
 expect_render_failure 'which exists only with envoyRedis.haproxy.enabled=true' \
   --set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis-haproxy:6379
 
