@@ -91,6 +91,12 @@ before it fails in Kubernetes.
 `.trivyignore.yaml` needs a one-line reachability statement and an `expired_at` at most 30 days out, so the
 gate turns red again and forces a re-check. Remove an entry as soon as a new base digest carries the fix.
 
+## Scorecard and `osv-scanner.toml`
+
+The OpenSSF Scorecard "Vulnerabilities" check runs OSV-Scanner over `package-lock.json` and, unlike the
+Trivy gate, also counts advisories that have no fix. `osv-scanner.toml` lists the ones accepted here, each
+with its reason and what makes it stale. It is not an image input, so editing it needs no `REVISION` bump.
+
 ## Publishing
 
 `cube-image.yml` publishes on every push to `main` that touches this directory, `docker/cube`,

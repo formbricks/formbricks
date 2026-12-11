@@ -1,0 +1,17 @@
+# Advisories that OSV-Scanner reports against package-lock.json in this directory and that are
+# accepted. The reader is the OpenSSF Scorecard "Vulnerabilities" check; the root osv-scanner.toml
+# explains the mechanism. The Dockerfile does not copy this file, so editing it changes neither the
+# image nor its tag. The Trivy gate reads .trivyignore.yaml instead (see README.md).
+
+# elliptic has no patched release: the advisory covers every version up to 6.6.1, the latest. Its only
+# consumer in the image is jwk-to-pem, which Cube's API gateway calls when a JWK URL is configured.
+# Formbricks' Cube verifies tokens with CUBEJS_API_SECRET (HS256), so jwk-to-pem never runs; and it only
+# converts keys, while the defect is in ECDSA signing. Assessed in ENG-3504; Dependabot alert #815 is
+# dismissed as "vulnerable code not used".
+# Stale when: elliptic publishes a fix (bump it and delete this entry), elliptic leaves
+# package-lock.json, or something in the image starts signing with it. The first two, and a second
+# package depending on elliptic, fail scripts/osv-scanner-ignores.test.ts.
+
+[[IgnoredVulns]]
+id = "GHSA-848j-6mx2-7j84"
+reason = "CVE-2025-14505, faulty ECDSA signatures can leak the private key. No patched elliptic release exists, and the image never signs with elliptic: jwk-to-pem only converts keys, and only when a JWK URL is set (ENG-3504)."

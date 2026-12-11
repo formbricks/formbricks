@@ -1,0 +1,31 @@
+# Advisories that OSV-Scanner reports against pnpm-lock.yaml and that do not apply to this repository.
+#
+# The reader is the OpenSSF Scorecard "Vulnerabilities" check (.github/workflows/scorecard.yml), which
+# runs OSV-Scanner over every lockfile and takes one point off per advisory. OSV-Scanner reads the
+# osv-scanner.toml in the same directory as the lockfile it scans, so this file covers pnpm-lock.yaml
+# only; docker/cube-image/package-lock.json has its own. Dependabot, `pnpm audit` and Trivy do not read
+# it.
+#
+# An entry is for an advisory that cannot be fixed by a version bump or an override in
+# pnpm-workspace.yaml. Each one gives the reason and what would make it stale, and
+# scripts/osv-scanner-ignores.test.ts pins that fact, so the change that breaks it fails a test. A new
+# entry gets its own assertion there. An ignore matches the advisory id on any package in the lockfile.
+# Format: https://google.github.io/osv-scanner/configuration/#ignore-vulnerabilities-by-id
+#
+# To check, run OSV-Scanner the way Scorecard does (version from Scorecard's go.mod):
+#   osv-scanner scan source --recursive .
+
+# xlsx (SheetJS) is vendored as apps/web/vendor/xlsx-0.20.3.tgz, the release tarball from
+# https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz. SheetJS stopped publishing to npm at 0.18.5 and
+# fixed both advisories below in releases that exist only on its own CDN. The npm advisories therefore
+# have no fixed version ("introduced: 0" with no upper bound) and match every version of `xlsx`,
+# the vendored one included.
+# Stale when: the vendored tarball is replaced by a version below 0.20.2, or `xlsx` leaves the lockfile.
+
+[[IgnoredVulns]]
+id = "GHSA-4r6h-8v6p-xvw6"
+reason = "CVE-2023-30533, prototype pollution when reading a crafted file. Fixed in SheetJS 0.19.3 (https://cdn.sheetjs.com/advisories/CVE-2023-30533), which npm never received; the vendored tarball is newer."
+
+[[IgnoredVulns]]
+id = "GHSA-5pgg-2g8v-p4x9"
+reason = "CVE-2024-22363, regular expression denial of service. Fixed in SheetJS 0.20.2 (https://cdn.sheetjs.com/advisories/CVE-2024-22363), which npm never received; the vendored tarball is newer."
