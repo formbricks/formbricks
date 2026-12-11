@@ -9,12 +9,12 @@ readonly ZED_IMAGE="${ZED_IMAGE_REF:-authzed/zed:v1.1.1}"
 
 # SpiceDB runs on its memory datastore, which has no garbage collection: "memory usage will grow
 # monotonically with mutations" (internal/datastore/memdb/README.md, authzed/spicedb). The integration
-# suite reconciles the fixture after every seed, so the heap only ever climbs, and SpiceDB's memory
-# protection middleware answers every request with ResourceExhausted once the heap reaches GOMEMLIMIT,
-# which SpiceDB derives as 70% of this limit. At 512m that is ~345 MiB, and the suite was already past
-# it (ENG-8015: ~440 MiB in use at the end of a run), so one more suite tipped it over and every later
-# test file failed to seed. A hosted runner has 16 GB, so the limit leaves several times the suite's
-# current growth. The protection stays on: without it the container is OOM-killed instead.
+# suite reconciles the fixture after every seed, so the heap only ever climbs. SpiceDB sets GOMEMLIMIT to
+# 90% of this container limit, and its memory-protection middleware answers every request with
+# ResourceExhausted once the process reaches it: ~460 MiB at 512m, which the suite outgrew (ENG-8015:
+# ~580 MiB of heap in use at the end of a run), so every test file after that point failed to seed.
+# A hosted runner has 16 GB, so 4g (GOMEMLIMIT ~3.6 GiB) leaves several times the suite's current peak.
+# The protection stays on: without it the container is OOM-killed instead.
 readonly SPICEDB_MEMORY="${AUTHZED_CI_MEMORY:-4g}"
 
 AUTHZED_TOKEN="${AUTHZED_TOKEN:-}"

@@ -62,6 +62,17 @@ describe("reconcileUntilNotOverloaded", () => {
     expect(sleep).not.toHaveBeenCalled();
   });
 
+  test("does not retry when the capped failure list hides failures of unknown code", async () => {
+    const sleep = vi.fn();
+    const apply = vi.fn().mockResolvedValue({
+      ...outcome(["authzed_overloaded", "authzed_overloaded"]),
+      counters: { failed: 150 } as never,
+    });
+
+    await expect(reconcileUntilNotOverloaded(apply, sleep)).rejects.toThrow("150 failed");
+    expect(apply).toHaveBeenCalledTimes(1);
+  });
+
   test("does not retry failures it was told nothing about", async () => {
     const sleep = vi.fn();
     const apply = vi.fn().mockResolvedValue({ ...outcome([]), counters: { failed: 4 } as never });

@@ -21,9 +21,15 @@ const sleepFor = (ms: number): Promise<void> =>
     setTimeout(resolve, ms);
   });
 
-/** Failures present, and every reported one an overload: anything else is a real failure to surface. */
-const isOnlyOverload = ({ failures }: TReconcileOutcome): boolean =>
-  failures.length > 0 && failures.every(({ code }) => code === OVERLOADED_CODE);
+/**
+ * Failures present, and every one an overload: anything else is a real failure to surface. The reported
+ * list is capped while the counter is not, so a list shorter than the counter hides failures of unknown
+ * code, and those are never retried.
+ */
+const isOnlyOverload = ({ counters, failures }: TReconcileOutcome): boolean =>
+  failures.length > 0 &&
+  failures.length === counters.failed &&
+  failures.every(({ code }) => code === OVERLOADED_CODE);
 
 const describeFailure = ({ counters, failures, scope }: TReconcileOutcome, attempts: number): string => {
   const codes = [...new Set(failures.map(({ code }) => code))].join(", ") || "none reported";
