@@ -11,7 +11,7 @@ const t = (key: string, options?: Record<string, unknown>): string =>
   (key === "common.imported_suffix"
     ? enUS.common.imported_suffix
     : enUS.common.imported_suffix_number
-  ).replace("{number}", String(options?.number ?? ""));
+  ).replace("{number}", typeof options?.number === "string" ? options.number : "");
 
 const WORKSPACE_ID = "clworkspace0000000000001";
 

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/__mocks__/database";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { AIOutputTokenLimitError } from "@formbricks/ai";
 import { prepareV3SurveyCreateInput } from "@/app/api/v3/surveys/prepare";
+import { toError } from "@/lib/utils/to-error";
 import type { TSurveyImportDraft } from "../core/draft";
 import { SurveyImportFailedError, SurveyImportInputError, SurveyImportTimeoutError } from "../core/errors";
 import { checkImportDraft } from "../core/final-gate";
@@ -574,7 +575,7 @@ describe("runQsfImport on recorded plans", () => {
     mocks.generateOrganizationAIObject.mockImplementation(
       (request: Parameters<TQsfPlanGenerate>[0]) =>
         new Promise((_resolve, reject) => {
-          request.abortSignal.addEventListener("abort", () => reject(request.abortSignal.reason), {
+          request.abortSignal.addEventListener("abort", () => reject(toError(request.abortSignal.reason)), {
             once: true,
           });
           controller.abort(new DOMException("Stopped", "AbortError"));

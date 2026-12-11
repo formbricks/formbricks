@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { jsonResponse as json, routeFetch } from "@/modules/api/lib/hook-test-utils";
+import { jsonResponse as json, requestJsonBody, routeFetch } from "@/modules/api/lib/hook-test-utils";
 import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import {
   createContactPersonalLink,
@@ -13,7 +13,7 @@ const SURVEY_ID = "clsurvey11111111111111111";
 const BASE = `/api/internal/contacts/${CONTACT_ID}`;
 const PAGE_WORKSPACE_ID = "clpage1111111111111111111";
 
-const sentBody = () => JSON.parse(String(vi.mocked(global.fetch).mock.calls[0][1]?.body));
+const sentBody = () => requestJsonBody(vi.mocked(global.fetch).mock.calls[0][1]);
 
 describe("contacts API client", () => {
   beforeEach(() => {

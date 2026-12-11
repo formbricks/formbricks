@@ -68,7 +68,8 @@ describe("promises utilities", () => {
   });
 
   test("type guard functions work correctly with Promise.allSettled", async () => {
-    const promises = [Promise.resolve("success"), Promise.reject("failure")];
+    const failure = new Error("failure");
+    const promises = [Promise.resolve("success"), Promise.reject(failure)];
 
     const results = await Promise.allSettled(promises);
 
@@ -79,6 +80,6 @@ describe("promises utilities", () => {
     expect(fulfilled[0].value).toBe("success");
 
     expect(rejected).toHaveLength(1);
-    expect(rejected[0].reason).toBe("failure");
+    expect(rejected[0].reason).toBe(failure);
   });
 });

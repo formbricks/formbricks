@@ -1,5 +1,6 @@
 import "server-only";
 import { MessageChannel, type MessagePort, Worker, receiveMessageOnPort } from "node:worker_threads";
+import { toError } from "@/lib/utils/to-error";
 import { SURVEY_IMPORT_MAX_READ_THREADS, SURVEY_IMPORT_READ_TIME_MS } from "../limits";
 import type { TSurveyImportFileLimit } from "../types";
 import { SurveyImportInputError, fromSurveyImportRefusal } from "./errors";
@@ -87,7 +88,7 @@ const takeReadThread = async (signal: AbortSignal | undefined): Promise<() => vo
       };
       const leave = () => {
         waitingForThread.splice(waitingForThread.indexOf(waiter), 1);
-        reject(signal?.reason);
+        reject(toError(signal?.reason));
       };
       signal?.addEventListener("abort", leave, { once: true });
       waitingForThread.push(waiter);
@@ -185,7 +186,7 @@ export const openSurveyImportUpload = async (
         // eslint-disable-next-line sonarjs/no-nested-functions -- every outcome runs inside `settle`, after its shared cleanup
         settle(() => {
           close();
-          reject(error);
+          reject(toError(error));
         });
       const onError = (error: Error & { code?: string }) =>
         fail(error.code === "ERR_WORKER_OUT_OF_MEMORY" ? tooCostly("read_memory") : error);

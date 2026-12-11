@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { TResponseFilterCriteria } from "@formbricks/types/responses";
-import { jsonResponse as json, routeFetch } from "@/modules/api/lib/hook-test-utils";
+import { jsonResponse as json, requestJsonBody, routeFetch } from "@/modules/api/lib/hook-test-utils";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 import { countSurveyResponses, querySurveyResponses } from "./api-client";
 
@@ -44,7 +44,7 @@ const wireResponse = {
 };
 
 const init = () => vi.mocked(global.fetch).mock.calls[0][1];
-const sentBody = () => JSON.parse(String(init()?.body));
+const sentBody = () => requestJsonBody(init());
 
 describe("survey responses API client", () => {
   beforeEach(() => {

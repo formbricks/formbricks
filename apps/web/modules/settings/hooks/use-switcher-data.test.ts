@@ -3,7 +3,12 @@
  */
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { createQueryWrapper, jsonResponse as json, routeFetch } from "@/modules/api/lib/hook-test-utils";
+import {
+  createQueryWrapper,
+  jsonResponse as json,
+  requestUrl,
+  routeFetch,
+} from "@/modules/api/lib/hook-test-utils";
 import { useOrganizationSwitcherData, useWorkspaceSwitcherData } from "./use-switcher-data";
 
 vi.mock("@formbricks/logger", () => ({ logger: { error: vi.fn() } }));
@@ -16,7 +21,7 @@ const FALLBACK = "common.failed_to_load_workspaces";
 const BETA = { id: "clws222222222222222222222", name: "Beta" };
 const ALPHA = { id: "clws111111111111111111111", name: "Alpha" };
 
-const requests = () => vi.mocked(global.fetch).mock.calls.map(([url]) => String(url));
+const requests = () => vi.mocked(global.fetch).mock.calls.map(([url]) => requestUrl(url));
 
 describe("useWorkspaceSwitcherData", () => {
   beforeEach(() => {

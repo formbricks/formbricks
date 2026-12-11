@@ -3,7 +3,12 @@
  */
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { createQueryWrapper, jsonResponse as json, routeFetch } from "@/modules/api/lib/hook-test-utils";
+import {
+  createQueryWrapper,
+  jsonResponse as json,
+  requestJsonBody,
+  routeFetch,
+} from "@/modules/api/lib/hook-test-utils";
 import { notificationSettingsKeys } from "../lib/query";
 import { useNotificationSettings, useUpdateNotificationSetting } from "./use-notification-settings";
 
@@ -21,7 +26,7 @@ const setup = (seed?: ReturnType<typeof settings>) => {
 
 const sentBody = () => {
   const call = vi.mocked(global.fetch).mock.calls.find(([, init]) => init?.method === "PATCH");
-  return JSON.parse(String(call?.[1]?.body));
+  return requestJsonBody(call?.[1]);
 };
 
 describe("notification settings hooks", () => {

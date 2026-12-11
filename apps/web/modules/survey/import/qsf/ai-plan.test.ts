@@ -2,6 +2,7 @@ import { APICallError, NoObjectGeneratedError } from "ai";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { AIOutputTokenLimitError } from "@formbricks/ai";
 import { TooManyRequestsError } from "@formbricks/types/errors";
+import { toError } from "@/lib/utils/to-error";
 import { SurveyImportTimeoutError } from "../core/errors";
 import {
   SURVEY_IMPORT_AI_CALL_TIMEOUT_MS,
@@ -509,7 +510,7 @@ describe("planQsfImport", () => {
       if (calls === 1) return Promise.reject(quota);
       siblings.push(request.abortSignal);
       return new Promise((_resolve, reject) =>
-        request.abortSignal.addEventListener("abort", () => reject(request.abortSignal.reason), {
+        request.abortSignal.addEventListener("abort", () => reject(toError(request.abortSignal.reason)), {
           once: true,
         })
       );
@@ -534,7 +535,7 @@ describe("planQsfImport", () => {
     const controller = new AbortController();
     const generate: TQsfPlanGenerate = (request) =>
       new Promise((_resolve, reject) => {
-        request.abortSignal.addEventListener("abort", () => reject(request.abortSignal.reason), {
+        request.abortSignal.addEventListener("abort", () => reject(toError(request.abortSignal.reason)), {
           once: true,
         });
         controller.abort(new DOMException("Stopped", "AbortError"));
@@ -859,7 +860,7 @@ describe("planQsfImport retrying a call itself", () => {
         "abort",
         () => {
           clearTimeout(timer);
-          reject(request.abortSignal.reason);
+          reject(toError(request.abortSignal.reason));
         },
         { once: true }
       );

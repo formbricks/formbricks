@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { type ReactNode, createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { requestJsonBody, requestUrl } from "@/modules/api/lib/hook-test-utils";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 import {
   useContactDirectories,
@@ -34,7 +35,7 @@ const json = (body: unknown, status = 200): Response =>
 /** Answers `fetch` by method and URL, so an extra refetch gets its route's answer rather than another's. */
 const routeFetch = (routes: Record<string, Response[]>) =>
   vi.mocked(global.fetch).mockImplementation(async (input, init) => {
-    const key = `${init?.method ?? "GET"} ${String(input)}`;
+    const key = `${init?.method ?? "GET"} ${requestUrl(input)}`;
     const answers = routes[key];
     if (!answers) throw new Error(`Unexpected request: ${key}`);
     return (answers.length > 1 ? answers.shift()! : answers[0]).clone();
@@ -43,7 +44,7 @@ const routeFetch = (routes: Record<string, Response[]>) =>
 const requests = (method: string, url: string) =>
   vi
     .mocked(global.fetch)
-    .mock.calls.filter(([input, init]) => String(input) === url && (init?.method ?? "GET") === method);
+    .mock.calls.filter(([input, init]) => requestUrl(input) === url && (init?.method ?? "GET") === method);
 
 const wrapperFor = (queryClient: QueryClient) => {
   const Wrapper = ({ children }: { readonly children: ReactNode }) =>
@@ -91,7 +92,7 @@ describe("contact directory hooks", () => {
     });
 
     const [, init] = requests("POST", LIST_URL)[0];
-    expect(JSON.parse(String(init?.body))).toEqual(input);
+    expect(requestJsonBody(init)).toEqual(input);
     await waitFor(() => expect(requests("GET", LIST_URL)).toHaveLength(2));
   });
 
@@ -118,7 +119,7 @@ describe("contact directory hooks", () => {
 
     expect(caught).toBeInstanceOf(V3ApiError);
     expect(caught).toMatchObject({ status: 409, code: "contact_directory_name_taken" });
-    expect(JSON.parse(String(requests("PATCH", patchUrl)[0][1]?.body))).toEqual({ name: "Taken" });
+    expect(requestJsonBody(requests("PATCH", patchUrl)[0][1])).toEqual({ name: "Taken" });
   });
 
   test("reads the targeted surveys afresh each time the confirm step opens", async () => {

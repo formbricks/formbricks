@@ -4,8 +4,10 @@ import { runKubernetesOnlineCli } from "./cli";
 import { summarizeOnlineState } from "./coordinator";
 import { KubernetesUpgrade, onlineConfigSchema } from "./kubernetes";
 import { readOnlineStatus, runOnlineCommand } from "./runtime";
+import { pathOf } from "./test-utils";
 
 vi.mock("node:fs/promises", () => ({ readFile: vi.fn() }));
+
 vi.mock("./runtime", () => ({ readOnlineStatus: vi.fn(), runOnlineCommand: vi.fn() }));
 
 const image = `app@sha256:${"b".repeat(64)}`;
@@ -33,9 +35,9 @@ beforeEach(() => {
   vi.mocked(readFile).mockImplementation((file) =>
     Promise.resolve(
       JSON.stringify(
-        String(file).endsWith("source-images.json")
+        pathOf(file).endsWith("source-images.json")
           ? { "6.0.2": [releasedDigest] }
-          : String(file).endsWith("deployment.json")
+          : pathOf(file).endsWith("deployment.json")
             ? template
             : config
       )

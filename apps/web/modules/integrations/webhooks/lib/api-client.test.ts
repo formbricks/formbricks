@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { jsonResponse as json, routeFetch } from "@/modules/api/lib/hook-test-utils";
+import { jsonResponse as json, requestJsonBody, routeFetch } from "@/modules/api/lib/hook-test-utils";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 import { createWebhook, deleteWebhook, testWebhookEndpoint, updateWebhook } from "./api-client";
 
@@ -16,7 +16,7 @@ const settings = {
 };
 
 const call = (index = 0) => vi.mocked(global.fetch).mock.calls[index];
-const sentBody = (index = 0) => JSON.parse(String(call(index)[1]?.body));
+const sentBody = (index = 0) => requestJsonBody(call(index)[1]);
 
 describe("webhooks API client", () => {
   beforeEach(() => {

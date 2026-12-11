@@ -52,6 +52,13 @@ const runSheetsWrite = (invoke: (callback: (err: Error | null) => void) => void)
     });
   });
 
+/**
+ * A header cell as text. The Sheets API answers formatted values, so a cell is a string, a number or a
+ * boolean; an empty or unexpected cell reads as "".
+ */
+const headerCellText = (cell: unknown): string =>
+  typeof cell === "string" || typeof cell === "number" || typeof cell === "boolean" ? String(cell) : "";
+
 /** Reads the header row (row 1) of the integration's sheet, with the same callback wrapping as the writes. */
 const readHeaderRow = (
   invoke: (
@@ -65,7 +72,7 @@ const readHeaderRow = (
         return;
       }
       const firstRow = res?.data?.values?.[0] ?? [];
-      resolve(firstRow.map((cell) => (cell === null || cell === undefined ? "" : String(cell))));
+      resolve(firstRow.map(headerCellText));
     });
   });
 

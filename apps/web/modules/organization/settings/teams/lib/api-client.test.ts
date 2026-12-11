@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { jsonResponse as json, routeFetch } from "@/modules/api/lib/hook-test-utils";
+import { jsonResponse as json, requestJsonBody, routeFetch } from "@/modules/api/lib/hook-test-utils";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 import {
   createInviteShareLink,
@@ -17,7 +17,7 @@ const INVITE_ID = "6a3c1a9e-2f4b-4c8d-9e1f-0a1b2c3d4e5f";
 const invitee = { email: "a@example.com", name: "A", role: "member" as const, teamIds: [] };
 
 const call = (index = 0) => vi.mocked(global.fetch).mock.calls[index];
-const sentBody = (index = 0) => JSON.parse(String(call(index)[1]?.body));
+const sentBody = (index = 0) => requestJsonBody(call(index)[1]);
 
 describe("members API client", () => {
   beforeEach(() => {

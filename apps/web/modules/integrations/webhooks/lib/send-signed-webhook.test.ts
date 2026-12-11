@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
 import { InvalidInputError } from "@formbricks/types/errors";
 import { generateStandardWebhookSignature } from "@/lib/crypto";
+import { toError } from "@/lib/utils/to-error";
 import { createPinnedDispatcher, validateAndResolveWebhookUrl } from "@/lib/utils/validate-webhook-url";
 import {
   WebhookDeliveryTimeoutError,
@@ -49,7 +50,9 @@ const stubHangingFetch = (rejectWith?: (signal: AbortSignal) => Error) =>
     (_url, init) =>
       new Promise((_, reject) => {
         const signal = init.signal as AbortSignal;
-        signal.addEventListener("abort", () => reject(rejectWith ? rejectWith(signal) : signal.reason));
+        signal.addEventListener("abort", () =>
+          reject(toError(rejectWith ? rejectWith(signal) : signal.reason))
+        );
       })
   );
 

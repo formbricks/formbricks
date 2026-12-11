@@ -234,10 +234,6 @@ export default defineConfig(
               // allowed. Any other promise passed where a void callback is expected handles its own
               // rejection (ENG-7412).
               "typescript/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
-              // 45, mostly `String(input)` on a fetch input in tests; a few React keys built from arrays.
-              "typescript/no-base-to-string": "off",
-              // 19, nearly all rejecting with an AbortSignal's `reason`, which is passed on as received.
-              "typescript/prefer-promise-reject-errors": "off",
               // The Sonar-parity type-aware rules (`sonarParityTyped()` in the `next` tier) with a
               // backlog, counted outside tests on 2026-12-09 (ENG-7882).
               // 361, S6606 (ENG-7415, parked).

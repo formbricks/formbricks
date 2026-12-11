@@ -468,7 +468,9 @@ describe("Response Utils", () => {
         if (expected === "OR" || expected === "NOT") {
           expect(JSON.stringify(result)).toMatch(
             new RegExp(
-              name === "skipped" ? `"OR":\\s*\\[` : `"not":"${"value" in filter ? String(filter.value) : ""}"`
+              name === "skipped"
+                ? `"OR":\\s*\\[`
+                : `"not":"${"value" in filter && typeof filter.value === "string" ? filter.value : ""}"`
             )
           );
         } else {

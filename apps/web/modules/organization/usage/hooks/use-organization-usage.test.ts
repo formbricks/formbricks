@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import { type ReactNode, createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { requestUrl } from "@/modules/api/lib/hook-test-utils";
 import type { TUsageRangeQuery } from "../lib/range";
 import { useOrganizationUsage } from "./use-organization-usage";
 
@@ -69,7 +70,7 @@ describe("useOrganizationUsage", () => {
 
   test("keys each range separately, so returning to a range seen before does not refetch", async () => {
     vi.mocked(global.fetch).mockImplementation(async (url) =>
-      usageResponse(String(url).includes("all_time") ? 109 : 70)
+      usageResponse(requestUrl(url).includes("all_time") ? 109 : 70)
     );
     const { result, rerender } = renderHook(
       ({ range }: { range: TUsageRangeQuery }) => useOrganizationUsage({ organizationId: ORG_ID, range }),

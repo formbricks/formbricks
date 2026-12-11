@@ -3,6 +3,7 @@
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { TCreateWorkflowInput } from "@formbricks/workflows";
+import { requestJsonBody } from "@/modules/api/lib/hook-test-utils";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 import {
   archiveWorkflow,
@@ -272,7 +273,7 @@ describe("workflows api-client requests", () => {
     expect(init).toMatchObject({ method: "POST", cache: "no-store" });
     // Mutations are timeout-bounded so a stalled request can't hang the editor spinner.
     expect((init as RequestInit).signal).toBeInstanceOf(AbortSignal);
-    expect(JSON.parse(String((init as RequestInit).body))).toMatchObject({
+    expect(requestJsonBody(init)).toMatchObject({
       workspaceId: "ws_1",
       name: "New",
     });
@@ -287,7 +288,7 @@ describe("workflows api-client requests", () => {
     const [url, init] = vi.mocked(global.fetch).mock.calls[0];
     expect(url).toBe("/api/v3/workflows/wf_1/duplicate");
     expect((init as RequestInit).signal).toBeInstanceOf(AbortSignal);
-    expect(JSON.parse(String((init as RequestInit).body))).toEqual({});
+    expect(requestJsonBody(init)).toEqual({});
   });
 
   test("archiveWorkflow posts to the archive endpoint and unwraps the resource", async () => {
@@ -481,7 +482,7 @@ describe("workflow runs api-client requests", () => {
     const [url, init] = vi.mocked(global.fetch).mock.calls[0];
     expect(url).toBe("/api/v3/workflows/wf_1/test-runs");
     expect(init).toMatchObject({ method: "POST", cache: "no-store" });
-    expect(JSON.parse(String((init as RequestInit).body))).toEqual({ payload: { channel: "call" } });
+    expect(requestJsonBody(init)).toEqual({ payload: { channel: "call" } });
   });
 
   test("createWorkflowTestRun keeps the problem code so a refusal can be explained", async () => {

@@ -130,7 +130,10 @@ describe("Better Auth sends the pinned redirect URI on the token leg too", () =>
       const requested = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       if (requested.startsWith(`${IDP}/token`)) {
         // `redirect_uri` is form-encoded in the token request body — the value under test.
-        tokenRedirectUri = new URLSearchParams(String(init?.body ?? "")).get("redirect_uri");
+        const body = init?.body;
+        tokenRedirectUri = new URLSearchParams(
+          typeof body === "string" || body instanceof URLSearchParams ? body : undefined
+        ).get("redirect_uri");
         return Response.json({
           access_token: "pinned-access-token",
           token_type: "Bearer",
