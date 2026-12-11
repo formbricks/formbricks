@@ -118,6 +118,7 @@ export async function generateExampleResponsesOperation({
     surveyId: survey.id,
     workspaceId,
     dataset: generatedDataset,
+    loadedSurvey: survey,
   });
   if (auditLog) auditLog.newObject = { createdCount };
 

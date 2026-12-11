@@ -114,8 +114,10 @@ describe("POST /api/v1/management/responses survey visibility", () => {
     const { response } = await post();
 
     expect(response.status).toBe(200);
+    // The survey the route loaded goes along, so quota evaluation doesn't read it again (ENG-7972).
     expect(createResponseWithQuotaEvaluation).toHaveBeenCalledWith(
-      expect.objectContaining({ surveyId, workspaceId })
+      expect.objectContaining({ surveyId, workspaceId }),
+      survey
     );
   });
 

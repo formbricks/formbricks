@@ -10,6 +10,7 @@ import {
 } from "@formbricks/types/errors";
 import { TSurveyQuota } from "@formbricks/types/quota";
 import { TResponseInput } from "@formbricks/types/responses";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import { getOrganization } from "@/lib/organization/service";
 import { calculateTtcTotal } from "@/lib/response/utils";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
@@ -478,7 +479,7 @@ describe("createResponseWithQuotaEvaluation", () => {
 
     await createResponseWithQuotaEvaluation(mockResponseInput);
 
-    expect(loadQuotaEvaluationContext).toHaveBeenCalledWith(mockResponseInput.surveyId);
+    expect(loadQuotaEvaluationContext).toHaveBeenCalledWith(mockResponseInput.surveyId, undefined);
     expect(vi.mocked(loadQuotaEvaluationContext).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(prisma.$transaction).mock.invocationCallOrder[0]
     );
@@ -486,5 +487,16 @@ describe("createResponseWithQuotaEvaluation", () => {
     expect(evaluateResponseQuotas).toHaveBeenCalledWith(
       expect.objectContaining({ surveyId: mockResponsePrisma.surveyId, quotaContext })
     );
+  });
+
+  test("hands the survey the route loaded to the quota load, so it isn't read again (ENG-7972)", async () => {
+    const loadedSurvey = { id: surveyId } as TSurvey;
+    vi.mocked(loadQuotaEvaluationContext).mockResolvedValue(null);
+    mockTx.response.create.mockResolvedValue(mockResponsePrisma);
+    vi.mocked(evaluateResponseQuotas).mockResolvedValue({ shouldEndSurvey: false, quotaFull: undefined });
+
+    await createResponseWithQuotaEvaluation(mockResponseInput, undefined, undefined, loadedSurvey);
+
+    expect(loadQuotaEvaluationContext).toHaveBeenCalledWith(mockResponseInput.surveyId, loadedSurvey);
   });
 });

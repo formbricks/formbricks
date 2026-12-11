@@ -11,6 +11,7 @@ import {
   TResponseInput,
   ZClientResponseInput,
 } from "@formbricks/types/responses";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import {
   type TClientResponseCreateContext,
   type TCreateResponseTxContext,
@@ -70,13 +71,16 @@ export const createResponseWithQuotaEvaluation = async (
   responseInput: TClientResponseInput,
   ingestFlags?: readonly TIngestFlag[],
   // Optional caller-owned transaction — see the comment on the client helper this delegates to.
-  txContext?: TCreateResponseTxContext
+  txContext?: TCreateResponseTxContext,
+  // The full survey the route already loaded, so quota evaluation doesn't read it again.
+  loadedSurvey?: TSurvey
 ): Promise<TResponseWithQuotaFull> => {
   return await createClientResponseWithQuotaEvaluation(
     responseInput,
     { resolveContext: resolveCreateResponseContext, createResponse },
     ingestFlags,
-    txContext
+    txContext,
+    loadedSurvey
   );
 };
 

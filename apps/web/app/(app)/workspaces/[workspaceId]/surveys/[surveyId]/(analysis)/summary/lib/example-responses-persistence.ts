@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import {
   type TGeneratedExampleDataset,
   toExampleResponseInput,
@@ -25,6 +26,8 @@ export type TPersistExampleResponseDatasetArgs = {
   surveyId: string;
   workspaceId: string;
   dataset: TGeneratedExampleDataset;
+  /** The full survey the caller already loaded, so quota evaluation doesn't read it again (ENG-7972). */
+  loadedSurvey?: TSurvey;
 };
 
 /**
@@ -44,11 +47,12 @@ export const persistExampleResponseDataset = async ({
   surveyId,
   workspaceId,
   dataset,
+  loadedSurvey,
 }: TPersistExampleResponseDatasetArgs): Promise<{ createdCount: number }> => {
   // Read once, before the transaction: every example response screens against the same definitions,
   // and belongs to the same workspace with no contact (`toExampleResponseInput` sets no `userId`).
   const [quotaContext, responseContext] = await Promise.all([
-    loadQuotaEvaluationContext(surveyId),
+    loadQuotaEvaluationContext(surveyId, loadedSurvey),
     resolveCreateResponseContext({ workspaceId }),
   ]);
 

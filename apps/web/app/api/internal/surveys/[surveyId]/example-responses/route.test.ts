@@ -146,6 +146,8 @@ describe("POST /api/internal/surveys/{surveyId}/example-responses", () => {
       surveyId: SURVEY_ID,
       workspaceId: WORKSPACE_ID,
       dataset,
+      // Passed on, so quota evaluation doesn't read the survey again (ENG-7972).
+      loadedSurvey: survey,
     });
     expect(mocks.queueAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({

@@ -205,7 +205,8 @@ export const PUT = withV1ApiWrapper({
       const updated = await updateResponseWithQuotaEvaluation(
         params.responseId,
         result.survey.id,
-        inputValidation.data
+        inputValidation.data,
+        result.survey
       );
       if (auditLog) {
         auditLog.newObject = updated;

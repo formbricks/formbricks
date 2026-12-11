@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { DatabaseError, ResourceNotFoundError, ResponseAlreadyFinishedError } from "@formbricks/types/errors";
 import { TSurveyQuota } from "@formbricks/types/quota";
 import { TResponse } from "@formbricks/types/responses";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import { lockResponseForUpdate, updateResponse } from "@/lib/response/service";
 import {
   evaluateResponseQuotas,
@@ -223,13 +224,23 @@ describe("updateResponseWithQuotaEvaluation", () => {
 
     await updateResponseWithQuotaEvaluation(updateArgs);
 
-    expect(mockLoadQuotaEvaluationContext).toHaveBeenCalledWith("survey123");
+    expect(mockLoadQuotaEvaluationContext).toHaveBeenCalledWith("survey123", undefined);
     expect(mockLoadQuotaEvaluationContext.mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(prisma.$transaction).mock.invocationCallOrder[0]
     );
     expect(mockEvaluateResponseQuotas).toHaveBeenCalledWith(
       expect.objectContaining({ quotaContext: mockQuotaContext })
     );
+  });
+
+  test("hands the survey the route loaded to the quota load, so it isn't read again (ENG-7972)", async () => {
+    const loadedSurvey = { id: "survey123" } as TSurvey;
+    mockUpdateResponse.mockResolvedValue(mockResponse);
+    mockEvaluateResponseQuotas.mockResolvedValue({ shouldEndSurvey: false });
+
+    await updateResponseWithQuotaEvaluation({ ...updateArgs, loadedSurvey });
+
+    expect(mockLoadQuotaEvaluationContext).toHaveBeenCalledWith("survey123", loadedSurvey);
   });
 
   test("refuses a response that is finished under the row lock, without writing it (ENG-6869)", async () => {

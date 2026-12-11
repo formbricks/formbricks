@@ -298,6 +298,16 @@ describe("POST /api/v1/client/[workspaceId]/responses — duplicate submissions 
     expect(mocks.sendToPipeline).not.toHaveBeenCalled();
   });
 
+  test("hands the survey it loaded to the write, so quota evaluation doesn't read it again (ENG-7972)", async () => {
+    const survey = getSurveyWithFields([]);
+    mocks.getSurvey.mockResolvedValue(survey);
+
+    await postRawBody({ q1: 5 });
+
+    expect(mocks.createResponseWithQuotaEvaluation).toHaveBeenCalledTimes(1);
+    expect(mocks.createResponseWithQuotaEvaluation.mock.calls[0][3]).toBe(survey);
+  });
+
   test("skips the contact lookup for a submission that cannot fold", async () => {
     await postRawBody({ q1: 5 }, { userId: "customer-1", finished: false });
 

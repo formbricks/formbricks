@@ -189,7 +189,8 @@ export const continueSurveyInviteResponse = async ({
 }: {
   responseId: string;
   workspaceId: string;
-  survey: TClientRouteSurvey;
+  /** The full survey the route loaded; also reused by quota evaluation instead of a second read. */
+  survey: TSurvey;
   invite: Pick<TSurveyInviteForLink, "id">;
   input: TResponseInputV2;
   ingestFlags: readonly TIngestFlag[];
@@ -214,6 +215,7 @@ export const continueSurveyInviteResponse = async ({
       },
       ingestFlags: ingestFlags.filter((flag) => !heldKeys.has(flag.key)),
       surveyInvite: { inviteId: invite.id, survey: toSurveyInviteGateSurvey(survey) },
+      loadedSurvey: survey,
     });
   } catch (error) {
     if (error instanceof SurveyInviteWriteRefusedError) return surveyInviteRefusalResponse(error.access);

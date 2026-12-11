@@ -160,6 +160,16 @@ describe("POST /api/v2/client/[workspaceId]/responses — Embedded Data ingest c
     });
   });
 
+  test("hands the survey it loaded to the write, so quota evaluation doesn't read it again (ENG-7972)", async () => {
+    const survey = getSurveyWithFields([]);
+    mocks.getSurvey.mockResolvedValue(survey);
+
+    const response = await postRawBody({ q1: "answer" });
+
+    expect(response.status).toBe(200);
+    expect(mocks.createResponseWithQuotaEvaluation.mock.calls[0][2]).toBe(survey);
+  });
+
   test("drops a key no ingested field declares", async () => {
     mocks.getSurvey.mockResolvedValue(getSurveyWithFields([ingestedField({ storageKey: "plan" })]));
 
