@@ -24,7 +24,7 @@ docker rm --force "${CONTAINER_NAME}" >/dev/null 2>&1 || true
 docker run --detach \
   --name "${CONTAINER_NAME}" \
   --network host \
-  --memory 512m \
+  --memory 2g \
   --env SPICEDB_DATASTORE_ENGINE=memory \
   --env SPICEDB_GRPC_PRESHARED_KEY="${AUTHZED_TOKEN}" \
   --env SPICEDB_LOG_FORMAT=json \
