@@ -33,7 +33,7 @@ const ENCRYPTION_KEY_ERROR = "ENCRYPTION_KEY is not set";
 type TMutableConstants = { AUTH_SECRET?: string; ENCRYPTION_KEY?: string };
 
 // Helper function to test error cases for missing secrets/keys
-const testMissingSecretsError = async <TArgs extends unknown[]>(
+const expectMissingSecretsError = async <TArgs extends unknown[]>(
   testFn: (...args: TArgs) => unknown,
   args: TArgs,
   options: {
@@ -154,7 +154,7 @@ describe("JWT Functions - Comprehensive Security Tests", () => {
     });
 
     test("should throw error if no auth secret is set", async () => {
-      await testMissingSecretsError(createToken, [mockUser.id], {
+      await expectMissingSecretsError(createToken, [mockUser.id], {
         testAuthSecret: true,
         testEncryptionKey: false,
       });
@@ -215,7 +215,7 @@ describe("JWT Functions - Comprehensive Security Tests", () => {
     });
 
     test("should throw error if no auth secret or ENCRYPTION_KEY is set", async () => {
-      await testMissingSecretsError(createTokenForLinkSurvey, ["survey-id", mockUser.email]);
+      await expectMissingSecretsError(createTokenForLinkSurvey, ["survey-id", mockUser.email]);
     });
   });
 
@@ -228,7 +228,7 @@ describe("JWT Functions - Comprehensive Security Tests", () => {
     });
 
     test("should throw error if no auth secret or ENCRYPTION_KEY is set", async () => {
-      await testMissingSecretsError(createEmailToken, [mockUser.email]);
+      await expectMissingSecretsError(createEmailToken, [mockUser.email]);
     });
   });
 
@@ -247,7 +247,7 @@ describe("JWT Functions - Comprehensive Security Tests", () => {
     });
 
     test("should throw error if no auth secret or ENCRYPTION_KEY is set", async () => {
-      await testMissingSecretsError(createEmailChangeToken, [mockUser.id, mockUser.email], {
+      await expectMissingSecretsError(createEmailChangeToken, [mockUser.id, mockUser.email], {
         isAsync: true,
       });
     });
@@ -287,7 +287,7 @@ describe("JWT Functions - Comprehensive Security Tests", () => {
     });
 
     test("should throw error if no auth secret or ENCRYPTION_KEY is set", async () => {
-      await testMissingSecretsError(createInviteToken, ["invite-id", mockUser.email]);
+      await expectMissingSecretsError(createInviteToken, ["invite-id", mockUser.email]);
     });
   });
 
@@ -312,7 +312,7 @@ describe("JWT Functions - Comprehensive Security Tests", () => {
 
     test("should throw error if no auth secret or ENCRYPTION_KEY is set", async () => {
       const token = jwt.sign({ email: "test@example.com" }, TEST_AUTH_SECRET);
-      await testMissingSecretsError(getEmailFromEmailToken, [token]);
+      await expectMissingSecretsError(getEmailFromEmailToken, [token]);
     });
 
     test("should reject a link survey token minted for another flow", () => {
@@ -590,7 +590,7 @@ describe("JWT Functions - Comprehensive Security Tests", () => {
     });
 
     test("should throw error if no auth secret is set", async () => {
-      await testMissingSecretsError(verifyToken, ["any-token"], {
+      await expectMissingSecretsError(verifyToken, ["any-token"], {
         testAuthSecret: true,
         testEncryptionKey: false,
         isAsync: true,
@@ -678,7 +678,7 @@ describe("JWT Functions - Comprehensive Security Tests", () => {
     });
 
     test("should throw error if no auth secret or ENCRYPTION_KEY is set", async () => {
-      await testMissingSecretsError(verifyInviteToken, ["any-token"]);
+      await expectMissingSecretsError(verifyInviteToken, ["any-token"]);
     });
 
     test("should throw error if inviteId is missing", () => {
@@ -735,7 +735,7 @@ describe("JWT Functions - Comprehensive Security Tests", () => {
     });
 
     test("should throw error if no auth secret or ENCRYPTION_KEY is set", async () => {
-      await testMissingSecretsError(verifyEmailChangeToken, ["any-token"], { isAsync: true });
+      await expectMissingSecretsError(verifyEmailChangeToken, ["any-token"], { isAsync: true });
     });
 
     test("should throw error if token is invalid or missing fields", async () => {

@@ -83,12 +83,8 @@ const categoryRulesOff = {
     "vitest/no-conditional-expect": "off", // 1,051
     "eslint/no-shadow": "off", // 200
     "vitest/require-to-throw-message": "off", // 98
-    // Mostly tests that assert through a helper the rule does not see (86).
-    "vitest/expect-expect": "off",
     "typescript/no-unsafe-enum-assignment": "off", // 86
     "typescript/no-useless-default-assignment": "off", // 80
-    // Mostly `expect` in shared assertion helpers outside a test block (74).
-    "vitest/no-standalone-expect": "off",
     // Removing a conversion or a `=== true` trusts the static type at runtime boundaries, so each
     // site needs a look rather than the autofix (40, 27, 22).
     "typescript/no-unnecessary-type-conversion": "off",
@@ -140,6 +136,48 @@ export const TSX_UNIT_TEST_ALLOWLIST = [
 ];
 
 /*
+ * Test helpers that assert, so `vitest/expect-expect` counts a call to one as the test's assertion. A
+ * new helper either goes here or asserts with `expect` inside the test.
+ */
+const ASSERTION_HELPERS = [
+  "expectAccepted",
+  "expectApiError",
+  "expectCap",
+  "expectCsvValidationError",
+  "expectDeniedWithReason",
+  "expectDocumentLane",
+  "expectElementIssue",
+  "expectExactlyAdmitted",
+  "expectFollowUpsOnce",
+  "expectIssue",
+  "expectIssues",
+  "expectMissingSecretsError",
+  "expectNestingRefused",
+  "expectNoDrift",
+  "expectNoSegmentWrite",
+  "expectNotEntitled",
+  "expectNotPermitted",
+  "expectNothingWritten",
+  "expectOnlyIssue",
+  "expectRefusal",
+  "expectRefused",
+  "expectRefusedBeforeAuthorization",
+  "expectRefusedBeforeSigning",
+  "expectRefusedWith",
+  "expectRejected",
+  "expectSanitized",
+  "expectSingleJsonFailure",
+  "expectStartedOnce",
+  "expectSurveyGone",
+  "expectTooLarge",
+  "expectUnauthenticated",
+  "expectUnprovenRejection",
+  "expectUnreadable",
+  "expectUnsupported",
+  "expectWordForWord",
+];
+
+/*
  * Turbo checks + test conventions + oxlint's correctness and suspicious categories + Sonar parity.
  * Every tier composes this first.
  */
@@ -175,6 +213,12 @@ export const base = compose(
       "no-unused-vars": ["error", unusedVarsOptions],
       // Vitest's `expect` takes a failure message as its second argument.
       "vitest/valid-expect": ["error", { maxArgs: 2 }],
+      // A test may assert through a helper the rule cannot see into. They are listed by name: a
+      // pattern like `expect*` would also pass a test that only calls a builder such as `expectedQuery`.
+      "vitest/expect-expect": [
+        "error",
+        { assertFunctionNames: ["expect", "expectTypeOf", "assert", "assertType", ...ASSERTION_HELPERS] },
+      ],
       // A table-driven or wrapped test takes its title from a variable, which the rule cannot type.
       "vitest/valid-title": ["error", { allowArguments: true }],
     },

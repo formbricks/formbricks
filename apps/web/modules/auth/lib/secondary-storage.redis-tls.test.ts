@@ -26,8 +26,11 @@ describe.skipIf(!process.env.REDIS_TLS_TEST_URL)("authentication storage over ve
   const key = `redis-tls-test:${randomUUID()}`;
 
   beforeAll(() => {
-    expect(new URL(process.env.REDIS_TLS_TEST_URL!).hostname).toBe("127.0.0.1");
-    expect(process.env.NODE_TLS_REJECT_UNAUTHORIZED).not.toBe("0");
+    const { hostname } = new URL(process.env.REDIS_TLS_TEST_URL!);
+    if (hostname !== "127.0.0.1") throw new Error(`refusing a non-loopback Redis: ${hostname}`);
+    if (process.env.NODE_TLS_REJECT_UNAUTHORIZED === "0") {
+      throw new Error("NODE_TLS_REJECT_UNAUTHORIZED=0 would skip the certificate check under test");
+    }
   });
 
   afterAll(async () => {

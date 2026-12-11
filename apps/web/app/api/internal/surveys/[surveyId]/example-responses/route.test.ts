@@ -100,7 +100,7 @@ const operationLimits = () =>
     .filter(([config]) => config.namespace !== rateLimitConfigs.api.internal.namespace)
     .map(([config, identifier]) => [config.namespace, identifier]);
 
-const refusedWith = async (status: number, detail: string) => {
+const expectRefusedWith = async (status: number, detail: string) => {
   const response = await generate();
   expect(response.status).toBe(status);
   expect((await response.json()).detail).toBe(detail);
@@ -167,7 +167,7 @@ describe("POST /api/internal/surveys/{surveyId}/example-responses", () => {
       }
     });
 
-    await refusedWith(429, "Maximum number of requests reached. Please try again later.");
+    await expectRefusedWith(429, "Maximum number of requests reached. Please try again later.");
     expect(mocks.can).not.toHaveBeenCalled();
     expect(mocks.queueAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ action: "updated", status: "failure" })
@@ -212,13 +212,13 @@ describe("POST /api/internal/surveys/{surveyId}/example-responses", () => {
 
   test("answers the uniform 403 to a caller who can't edit the survey", async () => {
     mocks.can.mockResolvedValue(false);
-    await refusedWith(403, "You are not authorized to access this resource");
+    await expectRefusedWith(403, "You are not authorized to access this resource");
     expect(mocks.assertOrganizationAIConfigured).not.toHaveBeenCalled();
   });
 
   test("answers the uniform 403 for a survey that doesn't exist", async () => {
     mocks.getOrganizationIdFromSurveyId.mockRejectedValue(new ResourceNotFoundError("Survey", SURVEY_ID));
-    await refusedWith(403, "You are not authorized to access this resource");
+    await expectRefusedWith(403, "You are not authorized to access this resource");
   });
 
   test("answers 403 with the AI gate's error code, attributed to the organization and survey", async () => {
@@ -226,7 +226,7 @@ describe("POST /api/internal/surveys/{surveyId}/example-responses", () => {
       new OperationNotAllowedError("ai_smart_tools_disabled")
     );
 
-    await refusedWith(403, "ai_smart_tools_disabled");
+    await expectRefusedWith(403, "ai_smart_tools_disabled");
     expect(mocks.queueAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ status: "failure", organizationId: ORG_ID, targetId: SURVEY_ID })
     );
@@ -234,12 +234,15 @@ describe("POST /api/internal/surveys/{surveyId}/example-responses", () => {
 
   test("refuses an archived survey with the reason", async () => {
     mocks.getSurvey.mockResolvedValue({ ...survey, archivedAt: new Date("2026-11-01T00:00:00.000Z") });
-    await refusedWith(403, "Cannot generate example responses for an archived survey.");
+    await expectRefusedWith(403, "Cannot generate example responses for an archived survey.");
   });
 
   test("refuses a survey that already has responses, with the reason", async () => {
     mocks.getResponseCountBySurveyId.mockResolvedValue(1);
-    await refusedWith(403, "Example responses can only be generated for a survey that has no responses yet.");
+    await expectRefusedWith(
+      403,
+      "Example responses can only be generated for a survey that has no responses yet."
+    );
   });
 
   test("answers 422 with the reason when no question can be answered, writing nothing", async () => {
