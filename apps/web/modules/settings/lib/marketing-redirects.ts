@@ -129,9 +129,11 @@ const ORGANIZATION_SETTINGS_SLUGS = new Set([
   "teams",
   "api-keys",
   "brand-kits",
-  "feedback-directories",
+  "feedback-datasets",
   "contact-directories",
 ]);
+// Renamed organization pages: an old slug from existing marketing links opens the page under its new name.
+const RENAMED_ORGANIZATION_SETTINGS_SLUGS = new Map([["feedback-directories", "feedback-datasets"]]);
 // Organization pages that 404 on Cloud; there they open General instead.
 const SELF_HOSTED_ORGANIZATION_SETTINGS_SLUGS = new Set(["usage", "domain"]);
 const ACCOUNT_SETTINGS_SLUGS = new Set(["profile", "notifications", "authorized-apps"]);
@@ -152,7 +154,8 @@ export const getSettingsDestination = (
   segments: readonly string[] | undefined,
   isFormbricksCloud: boolean
 ): TMarketingDestination => {
-  const [first = "", ...rest] = (segments ?? []).map(normalizeSegment);
+  const [requested = "", ...rest] = (segments ?? []).map(normalizeSegment);
+  const first = RENAMED_ORGANIZATION_SETTINGS_SLUGS.get(requested) ?? requested;
 
   // /settings/billing and /settings/enterprise land where /billing does.
   if (first === "billing" || first === "enterprise") return getBillingDestination(isFormbricksCloud);

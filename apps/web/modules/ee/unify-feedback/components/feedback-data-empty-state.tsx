@@ -34,7 +34,7 @@ export const FeedbackDataEmptyState = async (props: Readonly<FeedbackDataEmptySt
         </div>
         {props.isOwnerOrManager && (
           <Button asChild size="sm">
-            <Link href={`/organizations/${props.organizationId}/settings/feedback-directories`}>
+            <Link href={`/organizations/${props.organizationId}/settings/feedback-datasets`}>
               {t("workspace.unify.go_to_feedback_directories")}
             </Link>
           </Button>

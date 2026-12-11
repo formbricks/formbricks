@@ -799,7 +799,7 @@ const NoFeedbackDirectoryAlert = ({ organizationId, t }: Readonly<NoFeedbackDire
         {organizationId && (
           <a
             className="mt-1 inline-block font-medium underline"
-            href={`/organizations/${organizationId}/settings/feedback-directories`}>
+            href={`/organizations/${organizationId}/settings/feedback-datasets`}>
             {t("workspace.unify.go_to_feedback_directories")}
           </a>
         )}
