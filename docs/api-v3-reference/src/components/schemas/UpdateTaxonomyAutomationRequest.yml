@@ -4,6 +4,7 @@ required:
   - workspaceId
   - datasetId
   - enabled
+  - expectedUpdatedAt
 properties:
   workspaceId:
     type: string
@@ -14,3 +15,9 @@ properties:
   enabled:
     type: boolean
     description: Desired automation state. This sets only Topic automation and preserves other enrichment settings.
+  expectedUpdatedAt:
+    type: [string, "null"]
+    format: date-time
+    description: >-
+      Exact updatedAt from the last policy read, including null for unsaved settings. Preserve timestamp
+      precision. A stale comparison returns 409 without changing settings; reload and review before retrying.

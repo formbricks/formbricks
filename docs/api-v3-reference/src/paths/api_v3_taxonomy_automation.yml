@@ -2,8 +2,8 @@ get:
   operationId: getTaxonomyAutomationV3
   summary: Read Topic automation policy
   description: >-
-    Read whether incoming classification and weekly Topic additions are enabled for the currently
-    authorized assigned dataset. Unset policy defaults to disabled.
+    Read whether incoming classification and weekly Topic additions are enabled for the currently authorized
+    assigned dataset. Unset policy defaults to disabled.
   tags:
     - V3 Taxonomy
   parameters:
@@ -22,7 +22,7 @@ get:
         format: cuid2
       description: Explicit assigned Feedback Dataset identity; the server derives the Hub tenant.
   responses:
-    '200':
+    "200":
       description: Current Topic automation state.
       headers:
         X-Request-Id:
@@ -47,34 +47,49 @@ get:
             properties:
               data:
                 $ref: ../components/schemas/TopicAutomation.yml
-    '400':
+    "400":
       $ref: ../components/responses/V3BadRequest.yml
-    '401':
+    "401":
       $ref: ../components/responses/V3Unauthorized.yml
-    '403':
+    "403":
       $ref: ../components/responses/V3Forbidden.yml
-    '404':
+    "404":
       description: No active taxonomy exists in the authorized dataset.
       content:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
-    '429':
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
+    "429":
       $ref: ../components/responses/V3TooManyRequests.yml
-    '500':
+    "500":
       $ref: ../components/responses/V3InternalServerError.yml
-    '502':
+    "502":
       description: The feedback store is unavailable or returned an invalid response.
       content:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
-    '503':
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
+    "503":
       description: The feedback store is not configured on this deployment.
       content:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
   security:
     - sessionAuth: []
     - apiKeyAuth: []
@@ -83,10 +98,11 @@ patch:
   operationId: updateTaxonomyAutomationV3
   summary: Set Topic automation policy
   description: >-
-    Requires current workspace and assigned dataset management. Sets only incoming classification and
-    weekly Topic discovery; other enrichment settings are preserved. Pausing preserves the published tree
-    and fences late automatic work. Setting the same state is idempotent. This policy is independent of
-    the curation revision.
+    Requires current workspace and assigned dataset management. Sets only incoming classification and weekly
+    Topic discovery; other enrichment settings are preserved. Pausing preserves the published tree and fences
+    late automatic work. Send the exact updatedAt from the last policy read as expectedUpdatedAt. A stale
+    comparison returns 409 without changing settings; reload and review before retrying. Any enrichment settings
+    write invalidates an older timestamp. This comparison is independent of the curation revision.
   tags:
     - V3 Taxonomy
   requestBody:
@@ -96,7 +112,7 @@ patch:
         schema:
           $ref: ../components/schemas/UpdateTaxonomyAutomationRequest.yml
   responses:
-    '200':
+    "200":
       description: Current Topic automation state after the update.
       headers:
         X-Request-Id:
@@ -121,38 +137,62 @@ patch:
             properties:
               data:
                 $ref: ../components/schemas/TopicAutomation.yml
-    '400':
+    "400":
       $ref: ../components/responses/V3BadRequest.yml
-    '401':
+    "401":
       $ref: ../components/responses/V3Unauthorized.yml
-    '403':
+    "403":
       $ref: ../components/responses/V3Forbidden.yml
-    '404':
+    "404":
       description: No active taxonomy exists in the authorized dataset.
       content:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
-    '409':
-      $ref: ../components/responses/V3TaxonomyConflict.yml
-    '422':
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
+    "409":
+      description: The settings comparison is stale; reload the automation policy and review before retrying.
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+    "422":
       $ref: ../components/responses/V3UnprocessableContent.yml
-    '429':
+    "429":
       $ref: ../components/responses/V3TooManyRequests.yml
-    '500':
+    "500":
       $ref: ../components/responses/V3InternalServerError.yml
-    '502':
+    "502":
       description: The feedback store is unavailable or returned an invalid response.
       content:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
-    '503':
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
+    "503":
       description: The feedback store is not configured on this deployment.
       content:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
   security:
     - sessionAuth: []
     - apiKeyAuth: []

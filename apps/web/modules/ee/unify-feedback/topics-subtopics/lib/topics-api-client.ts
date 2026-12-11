@@ -12,7 +12,7 @@ import type {
   TopicTreeZodType,
   TopicWeeklyAdditionsZodType,
 } from "@formbricks/api-v3-schemas";
-import { buildApiUrl, getApiData, sendApiRequest } from "@/modules/api/lib/internal-api-client";
+import { buildApiUrl, getApiData, postApiPage, sendApiRequest } from "@/modules/api/lib/internal-api-client";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 import type { SemanticSearchResultItem } from "@/modules/hub/types";
 import { SEMANTIC_SEARCH_MIN_SCORE } from "../confidence";
@@ -27,16 +27,27 @@ export type TTopicEdit =
   | { action: "remove"; topicId: string; body: RemoveTaxonomyTopicRequestZodType };
 export type TTopicAction = TTopicEdit["action"];
 const BASE = "/api/v3/taxonomy";
+export const generateTopics = (scope: TTopicScope) =>
+  sendApiRequest<TopicProcessingJobZodType>(`${BASE}/generate`, { method: "POST", body: scope });
 const DRAFTS = "/api/internal/taxonomy/drafts";
 
-/** Existing authenticated Feedback Records gateway; resource access is checked for this dataset. */
-export const searchTopicComments = (scope: TTopicScope, query: string, signal?: AbortSignal) =>
-  sendApiRequest<SemanticSearchResultItem[]>(
-    buildApiUrl("/api/v3/feedbackRecords/search/semantic", {
+/** Search uses the shared workspace-scoped read operation; no tree or Topic write permission is needed. */
+export const searchTopicComments = (
+  scope: TTopicScope,
+  query: string,
+  cursor?: string,
+  signal?: AbortSignal
+) =>
+  postApiPage<SemanticSearchResultItem>(
+    "/api/internal/feedback-records/search",
+    {
+      ...scope,
+      query,
+      cursor,
       limit: 20,
-      min_score: SEMANTIC_SEARCH_MIN_SCORE,
-    }),
-    { method: "POST", body: { tenant_id: scope.datasetId, query }, signal }
+      minScore: SEMANTIC_SEARCH_MIN_SCORE,
+    },
+    signal
   );
 
 export const readTopicTree = async (scope: TTopicScope, signal?: AbortSignal) => {
@@ -73,10 +84,10 @@ export const resumeTopicJob = (scope: TTopicScope, job: TopicProcessingJobZodTyp
   });
 export const readTopicAutomation = (scope: TTopicScope, signal?: AbortSignal) =>
   getApiData<TopicAutomationZodType>(buildApiUrl(`${BASE}/automation`, scope), { signal });
-export const setTopicAutomation = (scope: TTopicScope, enabled: boolean) =>
+export const setTopicAutomation = (scope: TTopicScope, enabled: boolean, expectedUpdatedAt: string | null) =>
   sendApiRequest<TopicAutomationZodType>(`${BASE}/automation`, {
     method: "PATCH",
-    body: { ...scope, enabled },
+    body: { ...scope, enabled, expectedUpdatedAt },
   });
 export const readWeeklyTopics = (
   scope: TTopicScope,

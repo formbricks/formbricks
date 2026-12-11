@@ -17,19 +17,22 @@ export async function updateV3TaxonomyAutomation(
     body: UpdateTaxonomyAutomationRequestZodType;
   }
 ): Promise<Response> {
-  return runAutomation({ ...params, ...params.body }, params.body.enabled);
+  return runAutomation({ ...params, ...params.body }, params.body);
 }
 
-const runAutomation = async (params: TTopicDirectoryParams, enabled?: boolean): Promise<Response> => {
+const runAutomation = async (
+  params: TTopicDirectoryParams,
+  change?: Pick<UpdateTaxonomyAutomationRequestZodType, "enabled" | "expectedUpdatedAt">
+): Promise<Response> => {
   try {
-    const access = await requireTopicDirectoryAccess(params, enabled === undefined ? "read" : "manage");
+    const access = await requireTopicDirectoryAccess(params, change === undefined ? "read" : "manage");
     if (!access.ok) return access.response;
-    if (enabled !== undefined && params.auditLog) {
+    if (change !== undefined && params.auditLog) {
       params.auditLog.organizationId = access.organizationId;
       params.auditLog.targetId = access.tenantId;
-      params.auditLog.newObject = { datasetId: access.tenantId, enabled };
+      params.auditLog.newObject = { datasetId: access.tenantId, enabled: change.enabled };
     }
-    const result = await taxonomyAutomation(access.tenantId, params.requestId, enabled);
+    const result = await taxonomyAutomation(access.tenantId, params.requestId, change);
     if (result.error || !result.data)
       return hubErrorToProblemResponse(result.error, params.requestId, params.instance);
     return successResponse(result.data, { requestId: params.requestId });

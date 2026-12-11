@@ -3,9 +3,9 @@ get:
   summary: Read the shared live Topic tree
   description: >-
     Returns every visible topic and its stable identity on the live dataset tree. Parent IDs reconstruct
-    current paths, and the revision guards edits. Requires read access to the named workspace and its
-    assigned Feedback Dataset, plus Feedback Datasets and Topic labeling. Empty curated topics remain
-    visible. Start over drafts stay private and are unavailable through public API or MCP operations.
+    current paths, and the revision guards edits. Requires read access to the named workspace and its assigned
+    Feedback Dataset, plus Feedback Datasets and Topic labeling. Empty curated topics remain visible. Start
+    over drafts stay private and are unavailable through public API or MCP operations.
   tags: [V3 Taxonomy]
   parameters:
     - in: query
@@ -63,6 +63,11 @@ get:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
     "429":
       $ref: ../components/responses/V3TooManyRequests.yml
     "500":
@@ -73,12 +78,22 @@ get:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
     "503":
       description: The feedback store is not configured on this deployment.
       content:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
   security:
     - sessionAuth: []
     - apiKeyAuth: []
@@ -87,10 +102,10 @@ post:
   operationId: createTaxonomyTopicV3
   summary: Add an empty Topic to the live tree
   description: >-
-    Requires management of the workspace and its assigned Feedback Dataset, Feedback Datasets and
-    Topic labeling. Adds a stable topic identity without reclassifying existing answers. The parent
-    must be visible in that dataset's live tree. Concurrent edits require reloading its revision.
-    An identical mutation retry returns its original result; reusing its ID for another actor or payload conflicts.
+    Requires management of the workspace and its assigned Feedback Dataset, Feedback Datasets and Topic
+    labeling. Adds a stable topic identity without reclassifying existing answers. The parent must be visible
+    in that dataset's live tree. Concurrent edits require reloading its revision. An identical mutation retry
+    returns its original result; reusing its ID for another actor or payload conflicts.
   tags: [V3 Taxonomy]
   requestBody:
     required: true
@@ -135,6 +150,11 @@ post:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
     "429":
       $ref: ../components/responses/V3TooManyRequests.yml
     "500":
@@ -145,12 +165,22 @@ post:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
     "503":
       description: The feedback store is not configured on this deployment.
       content:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
     "409":
       $ref: ../components/responses/V3TaxonomyConflict.yml
     "422":

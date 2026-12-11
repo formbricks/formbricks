@@ -59,6 +59,11 @@ post:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
     "409":
       $ref: ../components/responses/V3TaxonomyConflict.yml
     "422":
@@ -73,12 +78,22 @@ post:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
     "503":
       description: The feedback store is not configured on this deployment.
       content:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
   security:
     - sessionAuth: []
     - apiKeyAuth: []

@@ -25,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/modules/ui/components/select";
+import { topicKeys } from "../hooks/use-topics";
 import { taxonomyKeys } from "../lib/query";
 import { topicActions } from "../lib/topic-copy";
 import { topicDestinations, topicPaths } from "../lib/topic-presentation";
@@ -57,8 +58,12 @@ export const TopicEditDialog = ({
   const destinationValid = !needsDestination || destinations.some((item) => item.id === destination);
   const mutation = useMutation({
     mutationFn: editTopic,
-    onSuccess: onClose,
-    onSettled: () => client.invalidateQueries({ queryKey: taxonomyKeys.all }),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: topicKeys.tree(scope) });
+      onClose();
+      void client.invalidateQueries({ queryKey: taxonomyKeys.all });
+    },
+    onError: () => client.invalidateQueries({ queryKey: topicKeys.tree(scope) }),
   });
   const submit = () => {
     const common = { ...scope, expectedRevision: tree.revision };

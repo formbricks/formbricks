@@ -58,10 +58,12 @@ export const createHubRecords = async (records: readonly HubRecord[], concurrenc
         method: "POST",
         headers: hubHeaders(),
         body: JSON.stringify(record),
+        signal: AbortSignal.timeout(10_000),
       });
       if (!response.ok) {
         throw new Error(`Hub refused a record (${response.status}): ${await response.text()}`);
       }
+      await response.arrayBuffer();
     }
   };
   await Promise.all(Array.from({ length: Math.min(concurrency, records.length) }, worker));
@@ -71,8 +73,11 @@ export const createHubRecords = async (records: readonly HubRecord[], concurrenc
 export const deleteHubTenant = async (tenantId: string): Promise<void> => {
   const hub = hubUrl();
   if (!hub) return;
-  await fetch(`${hub}/v1/tenants/${encodeURIComponent(tenantId)}/feedback-records`, {
+  const response = await fetch(`${hub}/v1/tenants/${encodeURIComponent(tenantId)}/feedback-records`, {
     method: "DELETE",
     headers: hubHeaders(),
+    signal: AbortSignal.timeout(10_000),
   });
+  if (!response.ok) throw new Error("Hub refused synthetic tenant cleanup: " + response.status);
+  await response.arrayBuffer();
 };

@@ -6,7 +6,7 @@ import ts from "typescript";
 
 const require = createRequire(import.meta.url);
 const root = fileURLToPath(new URL("../", import.meta.url));
-const configurations = ["app", "modules", "enterprise", "lib", "playwright"].map(
+const configurations = ["app", "modules", "enterprise", "lib", "playwright", "next"].map(
   (scope) => "tsconfig.typecheck." + scope + ".json"
 );
 
@@ -52,9 +52,13 @@ const readFiles = (name) => {
   return parsed.fileNames;
 };
 
-// Keep the original configuration as the coverage contract. New source directories must be assigned
-// to a scope; splitting the compiler's memory budget must never silently stop checking a file.
-const expected = new Set(readFiles("tsconfig.typecheck.json"));
+// Preserve the original source configuration and every generated Next.js validation file. New
+// source directories or generated contracts must be assigned to a bounded compiler scope.
+const generatedDirectory = path.join(root, ".next/types");
+if (!ts.sys.fileExists(path.join(generatedDirectory, "validator.ts")))
+  throw new Error("Next.js route validators are missing; run the package typecheck script to generate them");
+const generated = ts.sys.readDirectory(generatedDirectory, [".ts"], undefined, ["**/*.ts"]);
+const expected = new Set([...readFiles("tsconfig.typecheck.json"), ...generated]);
 const covered = new Set(configurations.flatMap(readFiles));
 const missing = [...expected].filter((name) => !covered.has(name));
 const additional = [...covered].filter((name) => !expected.has(name));

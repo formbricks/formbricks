@@ -1,0 +1,22 @@
+
+
+/**
+ * An API key principal, identified by the Prisma `ApiKey.id`.
+ *
+ * API keys are organization-owned machine principals. They receive product
+ * access exclusively through explicit per-workspace grants (`ApiKeyWorkspace`)
+ * and organization-level access-control rights (`ApiKey.organizationAccess`).
+ */
+definition api_key {
+    /** The organization that owns this API key (`ApiKey.organizationId`). */
+    relation organization: organization
+
+    /** Who may view this API key: organization owners and managers. */
+    permission read: user = organization->manage_api_keys
+
+    /** Who may update or delete this API key: organization owners and managers. */
+    permission manage: user = organization->manage_api_keys
+
+    /** MCP grants that reach the key: those reaching its whole organization. */
+    permission mcp_reach: mcp_grant = organization->mcp_reach
+}

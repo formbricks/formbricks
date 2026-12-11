@@ -92,7 +92,14 @@ export async function listV3TaxonomyFields(params: TBaseParams): Promise<Respons
     return successResponse({ fields: [], unavailable: true }, { requestId });
   }
 
-  return successResponse({ fields: result.data?.data ?? [], unavailable: false }, { requestId });
+  return successResponse(
+    {
+      fields: result.data?.data ?? [],
+      unavailable: false,
+      excludedCount: result.data?.excluded_record_count,
+    },
+    { requestId }
+  );
 }
 
 export async function getV3TaxonomyState(

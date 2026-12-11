@@ -8,16 +8,17 @@ import { type HubResult, NO_CONFIG_ERROR, createHubResultFromError, getErrorStat
 
 const ZSettings = z.object({
   tenant_id: z.string(),
+  updated_at: z.string().datetime({ offset: true }).nullable(),
   settings: z.object({
     taxonomy_automation_enabled: z.boolean().nullable().optional(),
   }),
 });
 
-/** Omitted desired state reads; an explicit boolean changes only the Topic automation member. */
+/** Changes compare the exact last-read settings timestamp and update only Topic automation. */
 export async function taxonomyAutomation(
   tenantId: string,
   requestId: string,
-  enabled?: boolean
+  change?: { enabled: boolean; expectedUpdatedAt: string | null }
 ): Promise<HubResult<TopicAutomationZodType>> {
   const client = getHubClient();
   if (!client) return { data: null, error: NO_CONFIG_ERROR };
@@ -29,17 +30,23 @@ export async function taxonomyAutomation(
       throwOnError: true as const,
     };
     const { data } =
-      enabled === undefined
+      change === undefined
         ? await client.get({ ...options, headers: { "X-Request-ID": requestId } })
         : await client.patch({
             ...options,
-            body: { taxonomy_automation_enabled: enabled },
+            body: {
+              taxonomy_automation_enabled: change.enabled,
+              taxonomy_automation_expected_updated_at: change.expectedUpdatedAt,
+            },
             headers: { "X-Request-ID": requestId, "Content-Type": "application/merge-patch+json" },
           });
     const settings = ZSettings.parse(data);
     if (settings.tenant_id !== tenantId) throw new Error("Hub returned another dataset's automation policy");
     return {
-      data: zTopicAutomation.parse({ enabled: settings.settings.taxonomy_automation_enabled ?? false }),
+      data: zTopicAutomation.parse({
+        enabled: settings.settings.taxonomy_automation_enabled ?? false,
+        updatedAt: settings.updated_at,
+      }),
       error: null,
     };
   } catch (error) {

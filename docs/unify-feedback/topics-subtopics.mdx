@@ -1,6 +1,6 @@
 ---
 title: "Topics & Subtopics (Preview)"
-description: "Vector clustering of open-text feedback into Topics and Subtopics."
+description: "Discover and maintain topics across respondent-written feedback."
 icon: "tags"
 ---
 
@@ -8,26 +8,69 @@ icon: "tags"
   Topics & Subtopics is a **Preview** feature. The schema and UI may change.
 </Warning>
 
-Open-text feedback ("Why did you give this score?", support tickets, app reviews) is rich but hard to count. Topics & Subtopics uses AI to cluster free text into a two-level taxonomy you can filter, count, and trend over time.
+Topics & Subtopics groups open-text feedback into a shared tree for each Feedback Dataset. An answer
+can match several topics when it contains several themes. Assigned workspaces share the same tree.
 
-## How it works
+## Generate a tree
 
-1. Pick a Feedback Dataset under **Analyze → Feedback Data → Topics & Subtopics**.
-2. Formbricks scans `value_text` across the dataset and proposes a set of **Topics** (broad categories) and **Subtopics** (specific themes within a topic).
-3. Each record can be assigned to one Topic and one Subtopic.
+Open **Topics & Subtopics**, select a Feedback Dataset, and choose **Generate**. Generation requires
+at least **200 eligible original answers**. Below 750 answers, the page explains that the early tree
+may change as more feedback arrives.
 
-## What you can do today
+Eligible answers include respondent-written open text and identifiable text typed into an Other
+option, including ranking questions. Canned choice, matrix, and ranking labels do not count.
+Historical answers whose write-in origin cannot be established are excluded; the page shows the
+excluded count. Imported text uses the source's declared text mapping.
 
-- **Browse** the proposed Topic / Subtopic tree for a dataset.
-- **Inspect** which records cluster under each Topic.
+Generation discovers themes from a bounded sample, then classifies eligible answers against the tree.
+The processing view reports progress and failures. Unsupported, incomplete, or failed inputs are
+reported separately from answers that were successfully checked and matched no topic.
 
-## Roadmap
+## Maintain the tree
 
-- Manual edits to topic labels and assignments.
-- Topic filters on Charts and Dashboards.
-- Per-source topic confidence scoring.
+Managers can add empty topics and organize up to four visible levels.
 
-## Requirements
+- **Rename** changes future matching. Existing assignments stay attached to the same topic.
+- **Move** changes the topic's current path and ancestor counts while retaining its assignments.
+- **Merge** combines assignments and children under the surviving topic. Source names remain matching
+  synonyms until the survivor is renamed. Conflicting children, cycles, or excessive depth prevent the edit.
+- **Remove** hides the topic and its descendants while retaining the feedback. Its retired meaning stays
+  excluded from automatic discovery for the lifetime of this tree.
+- **Refresh** checks eligible history up to a fixed cutoff, adds supported matches, and preserves
+  established assignments. It can discover additional topics without replacing existing curation.
 
-- A Feedback Dataset with records.
-- Smart functionality (AI) enabled at the organization level. See [AI Features](/platform/features/ai-features).
+Counts represent distinct original answers across a topic and its descendants. An answer matching
+two siblings counts once in each sibling and once in their common ancestor. Sibling totals can
+therefore exceed the dataset total.
+
+## Automation and weekly additions
+
+Enable automation to classify incoming eligible feedback and discover weekly additions. Automation
+starts disabled. Pausing keeps the published tree and its assignments available. Weekly additions
+appear on the page with their current names. Long jobs expose progress and resumable paused work
+when processing budgets are reached.
+
+## Start over
+
+Organization owners and managers can generate a fresh draft. The existing tree stays live during
+generation and review. **Apply** replaces it atomically, including its curation and removal exclusions;
+**Discard** retains the existing tree. New arrivals are caught up before activation. Changes to the
+live tree or successfully applied business context require rebuilding the draft before Apply.
+
+## Business context and Comment Explorer
+
+Knowledge Graphs provide versioned business context for discovery and future matching. A successfully
+synchronized update can help Refresh add historical matches without removing established links.
+If synchronization fails, processing continues with the last successfully applied context and delivery
+is retried. Classification evidence still comes from the original answer.
+
+**Comment Explorer** is a separate page for semantic search across the selected dataset. Results show
+match strength and can be paginated. Reading comments does not require a generated tree or the Topic
+labeling add-on. Dataset permissions still apply.
+
+## Access
+
+Reading Topics requires access to the assigned Feedback Dataset and the Topic labeling entitlement.
+Organization owners/managers and managers of an assigned workspace can edit the shared tree.
+Knowledge Graph administration has separate permissions; managing a workspace does not grant graph
+administration. API and MCP credentials must also have the appropriate tool scope and resource grants.

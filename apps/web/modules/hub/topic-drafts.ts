@@ -20,7 +20,8 @@ const ZHubReview = z.strictObject({
   job: ZHubTopicJob,
   tree: z
     .object({
-      run: z.object({ id: z.uuid(), curation_revision: z.number().int().positive() }),
+      run: z.object({ id: z.uuid() }),
+      revision: z.number().int().positive(),
       root: z.unknown(),
     })
     .nullable(),
@@ -51,7 +52,7 @@ const readReview = (input: unknown, tenantId: string): TTopicDraftReview => {
       ? projectTopicTree({
           tree_id: job.tree_id,
           run_id: draft.run_id,
-          revision: wire.tree.run.curation_revision,
+          revision: wire.tree.revision,
           root: wire.tree.root,
         })
       : null,

@@ -5,7 +5,7 @@ import {
   problemForbidden,
   successResponse,
 } from "@/app/api/v3/lib/response";
-import { can } from "@/lib/authorization";
+import { filterReadableKnowledgeGraphIds } from "@/lib/authorization/knowledge-graph-list";
 import {
   ZArchiveKnowledgeGraph,
   archiveKnowledgeGraph,
@@ -43,13 +43,13 @@ export const listV3KnowledgeGraphs = (
     const access = await authorizeKnowledgeGraphOrganization(params, params.organizationId, "read");
     if (access instanceof Response) return access;
     const graphs = await getKnowledgeGraphSummaries(access.organizationId);
-    const allowed = await Promise.all(
-      graphs.map((graph) =>
-        can(access.actor, "knowledgeGraph.read", { type: "knowledgeGraph", id: graph.id })
-      )
+    const allowed = await filterReadableKnowledgeGraphIds(
+      access.actor,
+      access.organizationId,
+      graphs.map((graph) => graph.id)
     );
     return successResponse(
-      graphs.filter((_, index) => allowed[index]),
+      graphs.filter((graph) => allowed.has(graph.id)),
       { requestId: params.requestId }
     );
   });

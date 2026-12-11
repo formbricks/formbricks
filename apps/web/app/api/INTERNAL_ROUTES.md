@@ -41,6 +41,7 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/feedback-datasets/{datasetId}/purge` | POST | session | dashboard | `/api/internal` | `app/api/internal/feedback-datasets/[datasetId]/purge/route.ts` |
 | `/api/internal/feedback-records/{recordId}` | GET, DELETE | session | dashboard | `/api/internal` | `app/api/internal/feedback-records/[recordId]/route.ts` |
 | `/api/internal/feedback-records/contact-lookups` | POST | session | dashboard | `/api/internal` | `app/api/internal/feedback-records/contact-lookups/route.ts` |
+| `/api/internal/feedback-records/search` | POST | session | dashboard | `/api/internal` | `app/api/internal/feedback-records/search/route.ts` |
 | `/api/internal/feedback-sources` | POST | session | dashboard | `/api/internal` | `app/api/internal/feedback-sources/route.ts` |
 | `/api/internal/feedback-sources/{feedbackSourceId}` | PATCH, DELETE | session | dashboard | `/api/internal` | `app/api/internal/feedback-sources/[feedbackSourceId]/route.ts` |
 | `/api/internal/feedback-sources/{feedbackSourceId}/imports` | POST | session | dashboard | `/api/internal` | `app/api/internal/feedback-sources/[feedbackSourceId]/imports/route.ts` |

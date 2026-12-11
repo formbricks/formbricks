@@ -16,17 +16,16 @@ import { NODE_RECORD_LIMIT, useTaxonomyNodeRecords } from "../hooks/use-taxonomy
 import { useTaxonomyRecordCounts } from "../hooks/use-taxonomy-record-counts";
 import { useTaxonomyState } from "../hooks/use-taxonomy-state";
 import { useTopicDraft, useTopicJob, useTopics } from "../hooks/use-topics";
-import { useTriggerTaxonomyRun } from "../hooks/use-trigger-taxonomy-run";
 import { getTaxonomyRun } from "../lib/api-client";
 import { MIN_OPEN_TEXT_RECORDS, computeGate } from "../lib/gate";
 import { taxonomyKeys } from "../lib/query";
 import { topicRunFailure } from "../lib/topic-copy";
-import { refreshTopics, resumeTopicJob } from "../lib/topics-api-client";
+import { generateTopics, refreshTopics, resumeTopicJob } from "../lib/topics-api-client";
 import { TaxonomyControls } from "./taxonomy-controls";
 import { TaxonomyNodeRecords } from "./taxonomy-display/taxonomy-node-records";
-import { TopicCommentExplorer } from "./topic-comment-explorer";
 import { TopicDraftDialog } from "./topic-draft-dialog";
 import { type TTopicEditSelection, TopicEditDialog } from "./topic-edit-dialog";
+import { TopicEligibilityCounts } from "./topic-eligibility-counts";
 import { TopicJobPanel } from "./topic-job-panel";
 import { TopicPolicyPanel } from "./topic-policy-panel";
 import { TopicTreePanel } from "./topic-tree-panel";
@@ -112,7 +111,10 @@ const TopicsDataset = ({
   const records = useTaxonomyNodeRecords({ workspaceId, directoryId, nodeId: selected?.id ?? null });
   const counts = useTaxonomyRecordCounts({ workspaceId, directoryId, runId: tree?.run_id ?? null });
   const recordCounts = new Map((counts.data ?? []).map((entry) => [entry.node_id, entry.record_count]));
-  const initial = useTriggerTaxonomyRun({ workspaceId, scope: legacyScope });
+  const initial = useMutation({
+    mutationFn: () => generateTopics(scope),
+    onSettled: () => client.invalidateQueries({ queryKey: taxonomyKeys.all }),
+  });
   const attempts = useRef(new Map<string, string>());
   const receipt = (key: string) => {
     let id = attempts.current.get(key);
@@ -124,13 +126,13 @@ const TopicsDataset = ({
   };
   const processing = useMutation({
     mutationFn: async (action: "refresh" | "resume") => {
-      if (!tree) throw new Error("No current tree");
       if (action === "resume" && job.data)
         return resumeTopicJob(
           scope,
           job.data,
           receipt(`resume:${job.data.id}:${job.data.budget.resume_count}`)
         );
+      if (!tree) throw new Error("No current tree");
       return refreshTopics({
         ...scope,
         treeId: tree.tree_id,
@@ -162,26 +164,24 @@ const TopicsDataset = ({
       processing.mutate("refresh");
       return;
     }
-    initial.mutate(
-      {},
-      {
-        onSuccess: (data) => {
-          acceptJob(publicJobId(data.run.params));
-          toast.success(
-            data.inProgress
-              ? t("workspace.unify.taxonomy_run_in_progress")
-              : t("workspace.unify.taxonomy_run_started")
-          );
-        },
-        onError: () => toast.error(t("workspace.unify.taxonomy_start_failed")),
-      }
-    );
+    initial.mutate(undefined, {
+      onSuccess: (data) => {
+        acceptJob(data.id);
+        toast.success(
+          data.state === "running"
+            ? t("workspace.unify.taxonomy_run_in_progress")
+            : t("workspace.unify.taxonomy_run_started")
+        );
+      },
+      onError: () => toast.error(t("workspace.unify.taxonomy_start_failed")),
+    });
   };
   const readFailed = fields.isError || topics.isError || fields.data?.unavailable;
   if (gate.gateVariant)
     return (
       <TopicsSubtopicsGate
         variant="insufficient"
+        excludedCount={fields.data?.excludedCount}
         workspaceId={workspaceId}
         current={gate.totalOpenTextRecords}
         total={MIN_OPEN_TEXT_RECORDS}
@@ -258,6 +258,7 @@ const TopicsDataset = ({
       {tree && (
         <p className="text-sm text-slate-500">{t("workspace.unify.topic_management.refresh_description")}</p>
       )}
+      <TopicEligibilityCounts excludedCount={fields.data?.excludedCount} />
       <TopicPolicyPanel
         scope={scope}
         canWrite={canWrite}
@@ -299,7 +300,6 @@ const TopicsDataset = ({
           }
         />
       )}
-      {tree && <TopicCommentExplorer scope={scope} />}
       {tree && edit && (
         <TopicEditDialog scope={scope} tree={tree} selection={edit} onClose={() => setEdit(null)} />
       )}

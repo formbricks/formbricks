@@ -271,6 +271,7 @@ current authority on every call. The service derives the actor and tenant from t
 
 | Tool | Scope | REST operation | Effect |
 | --- | --- | --- | --- |
+| `generate_topics` | write | `POST /api/v3/taxonomy/generate` | Generate the first live tree from at least 200 eligible originals; retries coalesce |
 | `create_topic` | write | `POST /api/v3/taxonomy/topics` | Add an empty Topic below `parentId` |
 | `rename_topic` | write | `PATCH /api/v3/taxonomy/topics/{topicId}` | Change future matching; retain identity and existing assignments |
 | `move_topic` | write | `POST /api/v3/taxonomy/topics/{topicId}/move` | Move the subtree to `parentId`; retain assignments |
@@ -282,6 +283,8 @@ current authority on every call. The service derives the actor and tenant from t
 | `get_weekly_topic_additions` | read | `GET /api/v3/taxonomy/weekly-additions` | Page current names from the latest completed weekly publication |
 | `get_topic_automation` | read | `GET /api/v3/taxonomy/automation` | Read whether incoming classification and weekly additions are enabled |
 | `set_topic_automation` | write | `PATCH /api/v3/taxonomy/automation` | Enable or pause both; preserve the live tree and unrelated enrichment settings |
+
+Generate takes only the workspace and assigned dataset; Hub freezes eligible originals and coalesces current initial work. Its returned public job can be read or explicitly resumed before a tree is published.
 
 Curation, Refresh and Resume require the reviewed `expectedRevision` and a UUID `mutationId`.
 Refresh also takes the live `treeId`. Reuse a mutation ID only for the identical request; a conflict
@@ -302,3 +305,14 @@ checkpoints. Changed snapshots require fresh work. Weekly pagination returns `jo
 Tools do not execute that text or allow it to choose an actor, tenant, endpoint or permission. Resource
 checks run for each request; mutations record identities, revisions and counts without copying answers
 into audit metadata.
+
+
+### Topic automation comparisons
+
+Read `get_topic_automation` before `set_topic_automation`, then send its exact `updatedAt` as
+`expectedUpdatedAt`, including `null` for unsaved settings. Preserve fractional timestamp precision.
+Any settings write invalidates an earlier comparison. A stale change returns a conflict without
+changing settings; reload and review the current choice before trying again. This comparison is
+independent of tree curation revisions. Older enrichment clients that omit the automation members
+preserve the policy. Deploy the Hub settings comparison support before the Formbricks adapter;
+responses without the comparison timestamp fail closed.

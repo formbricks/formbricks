@@ -74,10 +74,11 @@ export const TopicDraftDialog = ({
         );
       return decideTopicDraft(scope, review.draft.id, action, receipt(`${action}:${review.draft.id}`));
     },
-    onSuccess: (_data, action) => {
+    onSuccess: async (_data, action) => {
+      await client.invalidateQueries({ queryKey: taxonomyKeys.all });
       if (action === "discard") onClose();
     },
-    onSettled: () => client.invalidateQueries({ queryKey: taxonomyKeys.all }),
+    onError: () => client.invalidateQueries({ queryKey: taxonomyKeys.all }),
   });
   const conflict = mutation.error instanceof V3ApiError && mutation.error.status === 409;
   const noDraft = !review || review.draft.state === "discarded" || review.draft.state === "applied";

@@ -1,0 +1,239 @@
+enum IdentityProvider {
+  email
+  github
+  google
+  azuread
+  openid
+  saml
+}
+
+/// Stores third-party authentication account information.
+/// Enables OAuth and other external authentication methods.
+///
+/// @property id - Unique identifier for the account
+/// @property user - The Formbricks user who owns this account
+/// @property provider - The authentication provider (GitHub, Google, etc.)
+/// @property providerAccountId - User ID from the provider
+/// @property access_token - OAuth access token
+/// @property refresh_token - OAuth refresh token
+model Account {
+  id                String   @id @default(cuid())
+  createdAt         DateTime @default(now()) @map(name: "created_at")
+  updatedAt         DateTime @updatedAt @map(name: "updated_at")
+  user              User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId            String
+  type              String?
+  provider          String
+  providerAccountId String
+  access_token      String?  @db.Text
+  refresh_token     String?  @db.Text
+  expires_at        Int?
+  ext_expires_in    Int?
+  token_type        String?
+  scope             String?
+  id_token          String?  @db.Text
+  session_state     String?
+
+  // Better Auth (ENG-1054): credential password hash + OAuth token expiry timestamps.
+  // BA maps providerId←provider, accountId←providerAccountId, accessToken←access_token,
+  // refreshToken←refresh_token, idToken←id_token via account.fields in auth.ts.
+  password              String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+
+  /// Better Auth 1.7.0 (ENG-2343): the account's identity namespace. 1.7.0 keyed accounts on
+  /// (issuer, accountId) and filtered every lookup on it — findAccountByKey, findAccountOwnerByKey,
+  /// findCredentialAccount and updatePassword — so on 1.7.0 a null here locks the user out.
+  /// 1.7.3 dropped the field and 1.7.7 keys accounts on (provider, providerAccountId) again
+  /// (ENG-3880). We keep writing it (see `account.create.before` in better-auth-hooks.ts) so a
+  /// rollback to 1.7.0 still finds every row; drop it once that rollback is off the table.
+  ///
+  /// NULLABLE on purpose. A NOT NULL column would fail every INSERT from a 1.6 pod still serving
+  /// during a rolling deploy. The migration backfills every existing row; see the migration SQL for
+  /// the value derivation.
+  issuer String?
+
+  // The key Better Auth 1.6 and 1.7.7 look accounts up by. The (issuer, providerAccountId) one is
+  // 1.7.0's, kept for a rollback; together they also guard against a backfill that collapses two
+  // providers onto one issuer.
+  @@unique([provider, providerAccountId])
+  @@unique([issuer, providerAccountId])
+  @@index([userId])
+}
+
+/// Stores active authentication sessions for revocable server-side login state.
+///
+/// @property sessionToken - Opaque token stored in the browser cookie
+/// @property user - The Formbricks user who owns this session
+/// @property expires - Hard expiry for the session
+model Session {
+  id           String   @id @default(cuid())
+  createdAt    DateTime @default(now()) @map(name: "created_at")
+  updatedAt    DateTime @updatedAt @map(name: "updated_at")
+  sessionToken String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId       String
+  expires      DateTime
+
+  // Better Auth (ENG-1054): token←sessionToken, expiresAt←expires (mapped via session.fields); ipAddress + userAgent below are new BA columns.
+  ipAddress String?
+  userAgent String?
+
+  oauthAccessTokens  oauthAccessToken[]  @relation("OAuthAccessTokenSession")
+  oauthRefreshTokens oauthRefreshToken[] @relation("OAuthRefreshTokenSession")
+
+  @@index([userId])
+}
+
+/// Stores one-time verification tokens used by Auth.js adapter flows.
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+/// Better Auth (ENG-1054) two-factor secrets. Supersedes the legacy User.twoFactorSecret /
+/// User.backupCodes columns (kept until cutover). `secret` and `backupCodes` are encrypted
+/// at rest by Better Auth using BETTER_AUTH_SECRET.
+model TwoFactor {
+  id                      String    @id @default(cuid())
+  secret                  String
+  backupCodes             String
+  userId                  String
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verified                Boolean   @default(true)
+  /// Better Auth 1.6.23+ two-factor brute-force lockout: consecutive failed verification attempts.
+  failedVerificationCount Int       @default(0)
+  /// Better Auth 1.6.23+ two-factor brute-force lockout: set once failedVerificationCount trips the limit.
+  lockedUntil             DateTime?
+  /// Formbricks (ENG-7599, ADR 0065): the TOTP time step (Unix time / 30 s) of the last authenticator code
+  /// accepted, claimed in the verify hook so the same code can't be used twice. Not a Better Auth field.
+  lastAcceptedStep        Int?
+
+  @@unique([userId])
+}
+
+/// Better Auth JWT signing keys for OAuth/OIDC access and ID tokens.
+model jwks {
+  id         String    @id @default(cuid())
+  publicKey  String
+  privateKey String
+  createdAt  DateTime
+  expiresAt  DateTime?
+  /// Better Auth 1.7 (ENG-2343): the JWS algorithm this key signs with, so a keyring can hold more
+  /// than one alg and `getLatestKeyByAlg` can pick the right key per resource.
+  ///
+  /// NOT optional upstream in practice, despite being declared `required: false`: `createJwk` always
+  /// puts `alg` in the row it writes (defaulting to EdDSA), so without this column every key mint is
+  /// rejected by Prisma as an unknown argument — which breaks JWT signing, and with it the whole MCP
+  /// OAuth flow, on any deployment that has yet to mint a key. Nullable because rows written before
+  /// 1.7 have no value; upstream reads treat `alg: null` as the configured default alg, so existing
+  /// keys keep working untouched.
+  alg        String?
+  /// Better Auth 1.7 (ENG-2343): the curve for EC/OKP keys. Written whenever it can be derived from
+  /// the generated key, which it can for the default EdDSA/Ed25519 config we run, so it is on the
+  /// same always-written path as `alg` above.
+  crv        String?
+}
+
+/// Stores the active password reset token for a user.
+/// Tokens are opaque, hashed at rest, revocable, and single-use.
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now()) @map(name: "created_at")
+  updatedAt DateTime @updatedAt @map(name: "updated_at")
+  tokenHash String   @unique @map(name: "token_hash")
+  expiresAt DateTime @map(name: "expires_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String   @unique
+
+  @@index([expiresAt])
+}
+
+/// Represents a user in the Formbricks system.
+/// Central model for user authentication and profile management.
+///
+/// @property id - Unique identifier for the user
+/// @property name - Display name of the user
+/// @property email - User's email address
+/// @property twoFactorEnabled - Whether 2FA is active
+/// @property memberships - Organizations the user belongs to
+/// @property notificationSettings - User's notification preferences
+model User {
+  id                    String    @id @default(cuid())
+  createdAt             DateTime  @default(now()) @map(name: "created_at")
+  updatedAt             DateTime  @updatedAt @map(name: "updated_at")
+  name                  String
+  email                 String    @unique
+  emailVerified         Boolean   @default(false) @map(name: "email_verified")
+  // Temporary representation of the orphaned rollback column until ENG-1826 removes it; keep it out of Prisma Client.
+  legacyEmailVerifiedAt DateTime? @map(name: "email_verified_at") @ignore
+
+  twoFactorSecret           String?
+  twoFactorEnabled          Boolean              @default(false)
+  backupCodes               String?
+  password                  String?
+  identityProvider          IdentityProvider     @default(email)
+  identityProviderAccountId String?
+  memberships               Membership[]
+  accounts                  Account[]
+  sessions                  Session[]
+  twoFactor                 TwoFactor?
+  oauthClients              oauthClient[]        @relation("OAuthClientUser")
+  oauthAccessTokens         oauthAccessToken[]   @relation("OAuthAccessTokenUser")
+  oauthRefreshTokens        oauthRefreshToken[]  @relation("OAuthRefreshTokenUser")
+  oauthConsents             oauthConsent[]       @relation("OAuthConsentUser")
+  mcpGrants                 McpGrant[]
+  passwordResetToken        PasswordResetToken?
+  groupId                   String?
+  invitesCreated            Invite[]             @relation("inviteCreatedBy")
+  invitesAccepted           Invite[]             @relation("inviteAcceptedBy")
+  /// [UserNotificationSettings]
+  notificationSettings      Json                 @default("{}")
+  /// [Locale]
+  locale                    String               @default("en-US")
+  surveys                   Survey[]             @relation("SurveyCreator")
+  ownedSurveys              Survey[]             @relation("SurveyOwner")
+  charts                    Chart[]              @relation("chartCreatedBy")
+  dashboards                Dashboard[]          @relation("dashboardCreatedBy")
+  creatives                 Creative[]           @relation("CreativeCreator")
+  feedbackSources           FeedbackSource[]
+  teamUsers                 TeamUser[]
+  workflows                 Workflow[]           @relation("workflowCreatedBy")
+  workflowVersionsPublished WorkflowVersion[]    @relation("workflowVersionPublishedBy")
+  retentionPoliciesUpdated  RetentionPolicy[]    @relation("retentionPolicyUpdatedBy")
+  exemptionsCreated         RetentionExemption[] @relation("retentionExemptionCreatedBy")
+  exemptionsRevoked         RetentionExemption[] @relation("retentionExemptionRevokedBy")
+  retentionNotices          RetentionNotice[]
+  attachmentExports         AttachmentExport[]
+  lastLoginAt               DateTime?
+  isActive                  Boolean              @default(true)
+  /// When an admin last reactivated this user. Restarts the members retention clock (ENG-3713)
+  /// without touching `lastLoginAt`, which the member list, usage counts and APIs report as a real
+  /// sign-in.
+  reactivatedAt             DateTime?
+  /// When the user last completed a sign-in (`lastActivePlugin`, after any second factor) or renewed a
+  /// session (Better Auth `databaseHooks.session.update`), on the database clock and never moved
+  /// backwards. The members retention clock reads it: sessions are
+  /// deleted on sign-out and expiry, so their own timestamps can't serve as a record of activity.
+  lastActiveAt              DateTime?
+
+  // ENG-2247: marks the ONE account admitted by the fresh-instance exception (closed instance, no
+  // invite, zero users). The unique index is the serialization: two concurrent uninvited sign-ups
+  // both read `user.count() === 0`, but only one INSERT can carry the marker, so the second loses on
+  // the constraint instead of the race.
+  isBootstrapAdmin BootstrapAdminMarker? @unique
+}
+
+/// Singleton row recording that the instance's initial setup has happened (ENG-7313).
+///
+/// "Fresh instance" used to be derived from `user.count() === 0`, which re-arms the unauthenticated
+/// administrator sign-up whenever the last user deletes their account. Once this row exists the
+/// instance is never fresh again, whatever the user count. The fixed `id` is what keeps it a
+/// singleton: a second insert collides on the primary key.
+model InstanceSetup {
+  id          String   @id @default("instance")
+  completedAt DateTime @default(now())
+}

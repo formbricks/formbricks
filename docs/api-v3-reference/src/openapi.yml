@@ -43,6 +43,8 @@ security:
   - bearerAuth: []
   - sessionAuth: []
 paths:
+  /api/v3/taxonomy/generate:
+    $ref: paths/api_v3_taxonomy_generate.yml
   /api/v3/taxonomy/automation:
     $ref: paths/api_v3_taxonomy_automation.yml
   /api/v3/taxonomy/weekly-additions:

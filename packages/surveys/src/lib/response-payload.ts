@@ -1,6 +1,8 @@
 import { mergeResponseChoiceIds } from "@formbricks/types/response-provenance";
 import type { TResponseUpdate } from "@formbricks/types/responses";
 import type { ApiClient } from "./api-client";
+import type { SerializedSurveyState } from "./offline-storage";
+import type { SurveyState } from "./survey-state";
 
 type ResponseCreatePayload = Omit<
   Parameters<ApiClient["createResponse"]>[0],
@@ -29,3 +31,15 @@ export const getResponseCreatePayload = (
       ids === undefined ? undefined : mergeResponseChoiceIds(ids, update.hiddenFields ?? {}, undefined, data),
   };
 };
+
+export function serializeSurveyState(state: SurveyState): SerializedSurveyState {
+  return {
+    responseId: state.responseId,
+    displayId: state.displayId,
+    surveyId: state.surveyId,
+    singleUseId: state.singleUseId,
+    userId: state.userId,
+    contactId: state.contactId,
+    responseAcc: { ...state.responseAcc },
+  };
+}

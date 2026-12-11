@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import type { TopicAutomationZodType } from "@formbricks/api-v3-schemas";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import { Label } from "@/modules/ui/components/label";
@@ -28,7 +29,11 @@ export const TopicPolicyPanel = ({
   });
   const weekly = useWeeklyTopics(scope, hasTree);
   const mutation = useMutation({
-    mutationFn: (enabled: boolean) => setTopicAutomation(scope, enabled),
+    mutationFn: (enabled: boolean) => {
+      const observed = client.getQueryData<TopicAutomationZodType>(topicKeys.automation(scope));
+      if (!observed) throw new Error("Read the automation policy before changing it");
+      return setTopicAutomation(scope, enabled, observed.updatedAt);
+    },
     onSuccess: (data) => client.setQueryData(topicKeys.automation(scope), data),
     onSettled: () => client.invalidateQueries({ queryKey: topicKeys.automation(scope) }),
   });

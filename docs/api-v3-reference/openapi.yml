@@ -32,6 +32,96 @@ security:
   - bearerAuth: []
   - sessionAuth: []
 paths:
+  /api/v3/taxonomy/generate:
+    post:
+      operationId: generateTaxonomyV3
+      summary: Generate the first shared Topic tree
+      description: Generate the first Topic tree from all eligible original answers in the assigned dataset. At least 200 are required. Retries coalesce with current initial work under the dataset lock. A live tree requires Refresh or the app-only Start over review. Returns a durable job; no private draft is exposed.
+      tags:
+        - V3 Taxonomy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateTaxonomyRequest'
+      responses:
+        '202':
+          description: Durable initial-generation job accepted or coalesced.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TopicProcessingJob'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: The assigned dataset does not exist or is inaccessible.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '409':
+          $ref: '#/components/responses/V3TaxonomyConflict'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
   /api/v3/taxonomy/automation:
     get:
       operationId: getTaxonomyAutomationV3
@@ -92,6 +182,11 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
         '429':
           $ref: '#/components/responses/V3TooManyRequests'
         '500':
@@ -102,12 +197,22 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
         '503':
           description: The feedback store is not configured on this deployment.
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
       security:
         - sessionAuth: []
         - apiKeyAuth: []
@@ -115,7 +220,7 @@ paths:
     patch:
       operationId: updateTaxonomyAutomationV3
       summary: Set Topic automation policy
-      description: Requires current workspace and assigned dataset management. Sets only incoming classification and weekly Topic discovery; other enrichment settings are preserved. Pausing preserves the published tree and fences late automatic work. Setting the same state is idempotent. This policy is independent of the curation revision.
+      description: Requires current workspace and assigned dataset management. Sets only incoming classification and weekly Topic discovery; other enrichment settings are preserved. Pausing preserves the published tree and fences late automatic work. Send the exact updatedAt from the last policy read as expectedUpdatedAt. A stale comparison returns 409 without changing settings; reload and review before retrying. Any enrichment settings write invalidates an older timestamp. This comparison is independent of the curation revision.
       tags:
         - V3 Taxonomy
       requestBody:
@@ -162,8 +267,22 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
         '409':
-          $ref: '#/components/responses/V3TaxonomyConflict'
+          description: The settings comparison is stale; reload the automation policy and review before retrying.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '422':
           $ref: '#/components/responses/V3UnprocessableContent'
         '429':
@@ -176,12 +295,22 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
         '503':
           description: The feedback store is not configured on this deployment.
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
       security:
         - sessionAuth: []
         - apiKeyAuth: []
@@ -265,6 +394,11 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
         '409':
           $ref: '#/components/responses/V3Conflict'
         '429':
@@ -277,12 +411,22 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
         '503':
           description: The feedback store is not configured on this deployment.
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
       security:
         - sessionAuth: []
         - apiKeyAuth: []
@@ -354,6 +498,11 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
         '429':
           $ref: '#/components/responses/V3TooManyRequests'
         '500':
@@ -364,12 +513,22 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
         '503':
           description: The feedback store is not configured on this deployment.
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
       security:
         - sessionAuth: []
         - apiKeyAuth: []
@@ -425,6 +584,11 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
         '409':
           $ref: '#/components/responses/V3TaxonomyConflict'
         '422':
@@ -439,12 +603,22 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
         '503':
           description: The feedback store is not configured on this deployment.
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
       security:
         - sessionAuth: []
         - apiKeyAuth: []
@@ -508,6 +682,11 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
         '409':
           $ref: '#/components/responses/V3TaxonomyConflict'
         '422':
@@ -522,12 +701,22 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
         '503':
           description: The feedback store is not configured on this deployment.
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
       security:
         - sessionAuth: []
         - apiKeyAuth: []
@@ -604,6 +793,11 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
         '429':
           $ref: '#/components/responses/V3TooManyRequests'
         '500':
@@ -614,12 +808,22 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
         '503':
           description: The feedback store is not configured on this deployment.
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
       security:
         - sessionAuth: []
         - apiKeyAuth: []
@@ -679,6 +883,11 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
         '409':
           $ref: '#/components/responses/V3TaxonomyConflict'
         '422':
@@ -693,12 +902,22 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
         '503':
           description: The feedback store is not configured on this deployment.
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
       security:
         - sessionAuth: []
         - apiKeyAuth: []
@@ -762,6 +981,11 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
         '409':
           $ref: '#/components/responses/V3TaxonomyConflict'
         '422':
@@ -776,12 +1000,22 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
         '503':
           description: The feedback store is not configured on this deployment.
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
       security:
         - sessionAuth: []
         - apiKeyAuth: []
@@ -844,6 +1078,11 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
         '409':
           $ref: '#/components/responses/V3TaxonomyConflict'
         '422':
@@ -858,12 +1097,22 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
         '503':
           description: The feedback store is not configured on this deployment.
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
       security:
         - sessionAuth: []
         - apiKeyAuth: []
@@ -927,6 +1176,11 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
         '409':
           $ref: '#/components/responses/V3TaxonomyConflict'
         '422':
@@ -941,12 +1195,22 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
         '503':
           description: The feedback store is not configured on this deployment.
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
       security:
         - sessionAuth: []
         - apiKeyAuth: []
@@ -1010,6 +1274,11 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
         '409':
           $ref: '#/components/responses/V3TaxonomyConflict'
         '422':
@@ -1024,12 +1293,22 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
         '503':
           description: The feedback store is not configured on this deployment.
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
       security:
         - sessionAuth: []
         - apiKeyAuth: []
@@ -1109,6 +1388,11 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
         '429':
           $ref: '#/components/responses/V3TooManyRequests'
         '500':
@@ -1119,12 +1403,22 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
         '503':
           description: The feedback store is not configured on this deployment.
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
       security:
         - sessionAuth: []
         - apiKeyAuth: []
@@ -14391,15 +14685,170 @@ components:
         The same management API key, presented as `Authorization: Bearer <key>` instead of `x-api-key`. Equivalent in every way — same key, same workspace permissions — and offered because it is what most HTTP clients and SDK generators reach for by default.
         A **401** from any operation that accepts it carries `WWW-Authenticate: Bearer realm="formbricks"`. Session-only operations accept neither this nor `x-api-key`.
   schemas:
-    TopicAutomation:
+    GenerateTaxonomyRequest:
       type: object
       additionalProperties: false
       required:
-        - enabled
+        - workspaceId
+        - datasetId
       properties:
-        enabled:
-          type: boolean
-          description: Whether automatic incoming classification and weekly additions are enabled. Pausing retains the live tree.
+        workspaceId:
+          type: string
+          format: cuid2
+          description: Workspace the caller must currently manage.
+        datasetId:
+          type: string
+          format: cuid2
+          description: Assigned Feedback Dataset with at least 200 eligible original answers and no live tree.
+    TopicProcessingJob:
+      type: object
+      additionalProperties: false
+      properties:
+        budget:
+          type: object
+          additionalProperties: false
+          description: Frozen limits and admitted work for the current explicit processing window; totals span Resume windows. Batch admissions include interrupted attempts, not monetary spend. Active time includes admitted compute and conservatively charged expired leases.
+          properties:
+            compute_batch_limit:
+              type: integer
+              minimum: 1
+            active_compute_milliseconds_limit:
+              type: integer
+              minimum: 1
+            compute_batches:
+              type: integer
+              minimum: 0
+            active_compute_milliseconds:
+              type: integer
+              minimum: 0
+            total_compute_batches:
+              type: integer
+              minimum: 0
+            total_active_compute_milliseconds:
+              type: integer
+              minimum: 0
+            resume_count:
+              type: integer
+              minimum: 0
+          required:
+            - compute_batch_limit
+            - active_compute_milliseconds_limit
+            - compute_batches
+            - active_compute_milliseconds
+            - total_compute_batches
+            - total_active_compute_milliseconds
+            - resume_count
+        id:
+          type: string
+          format: uuid
+        run_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - incoming
+            - refresh
+            - weekly
+            - initial
+        state:
+          type: string
+          enum:
+            - queued
+            - running
+            - completed
+            - failed
+            - stale
+            - incomplete
+            - unsupported
+        phase:
+          type: string
+          enum:
+            - discovery
+            - classification
+        discovery_record_count:
+          type: integer
+          minimum: 0
+          maximum: 10000
+        discovery_completed_count:
+          type: integer
+          minimum: 0
+          maximum: 10000
+        discovery_candidate_count:
+          type: integer
+          minimum: 0
+        tree_id:
+          type: string
+          format: uuid
+        tree_revision:
+          type: integer
+          minimum: 1
+        context:
+          type: object
+          additionalProperties: false
+          properties:
+            graph_id:
+              type:
+                - string
+                - 'null'
+            revision:
+              type: integer
+              minimum: 0
+            configuration_revision:
+              type: integer
+              minimum: 0
+          required:
+            - graph_id
+            - revision
+            - configuration_revision
+        record_count:
+          type: integer
+          minimum: 0
+        completed_count:
+          type: integer
+          minimum: 0
+        failed_count:
+          type: integer
+          minimum: 0
+        excluded_count:
+          type: integer
+          minimum: 0
+        reason:
+          type:
+            - string
+            - 'null'
+          maxLength: 64
+        cutoff:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - budget
+        - id
+        - run_id
+        - kind
+        - state
+        - phase
+        - discovery_record_count
+        - discovery_completed_count
+        - discovery_candidate_count
+        - tree_id
+        - tree_revision
+        - context
+        - record_count
+        - completed_count
+        - failed_count
+        - excluded_count
+        - reason
+        - cutoff
+        - created_at
+        - updated_at
+      description: Durable public processing progress for the authorized Feedback Dataset. Private Start over work is unavailable.
     InvalidParam:
       type: object
       description: |
@@ -14586,6 +15035,22 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InvalidParam'
+    TopicAutomation:
+      type: object
+      additionalProperties: false
+      required:
+        - enabled
+        - updatedAt
+      properties:
+        enabled:
+          type: boolean
+          description: Whether automatic incoming classification and weekly additions are enabled. Pausing retains the live tree.
+        updatedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: Exact settings comparison timestamp, or null before any settings are saved. Send this unchanged as expectedUpdatedAt when changing automation. Any enrichment settings write invalidates older timestamps.
     UpdateTaxonomyAutomationRequest:
       type: object
       additionalProperties: false
@@ -14593,6 +15058,7 @@ components:
         - workspaceId
         - datasetId
         - enabled
+        - expectedUpdatedAt
       properties:
         workspaceId:
           type: string
@@ -14603,6 +15069,12 @@ components:
         enabled:
           type: boolean
           description: Desired automation state. This sets only Topic automation and preserves other enrichment settings.
+        expectedUpdatedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: Exact updatedAt from the last policy read, including null for unsaved settings. Preserve timestamp precision. A stale comparison returns 409 without changing settings; reload and review before retrying.
     TopicWeeklyAdditions:
       type: object
       additionalProperties: false
@@ -14648,155 +15120,6 @@ components:
         - completed_at
         - topics
         - next_after
-    TopicProcessingJob:
-      type: object
-      additionalProperties: false
-      properties:
-        budget:
-          type: object
-          additionalProperties: false
-          description: Frozen limits and admitted work for the current explicit processing window; totals span Resume windows. Batch admissions include interrupted attempts, not monetary spend. Active time includes admitted compute and conservatively charged expired leases.
-          properties:
-            compute_batch_limit:
-              type: integer
-              minimum: 1
-            active_compute_milliseconds_limit:
-              type: integer
-              minimum: 1
-            compute_batches:
-              type: integer
-              minimum: 0
-            active_compute_milliseconds:
-              type: integer
-              minimum: 0
-            total_compute_batches:
-              type: integer
-              minimum: 0
-            total_active_compute_milliseconds:
-              type: integer
-              minimum: 0
-            resume_count:
-              type: integer
-              minimum: 0
-          required:
-            - compute_batch_limit
-            - active_compute_milliseconds_limit
-            - compute_batches
-            - active_compute_milliseconds
-            - total_compute_batches
-            - total_active_compute_milliseconds
-            - resume_count
-        id:
-          type: string
-          format: uuid
-        run_id:
-          type: string
-          format: uuid
-        kind:
-          type: string
-          enum:
-            - incoming
-            - refresh
-            - weekly
-            - initial
-        state:
-          type: string
-          enum:
-            - queued
-            - running
-            - completed
-            - failed
-            - stale
-            - incomplete
-            - unsupported
-        phase:
-          type: string
-          enum:
-            - discovery
-            - classification
-        discovery_record_count:
-          type: integer
-          minimum: 0
-          maximum: 10000
-        discovery_completed_count:
-          type: integer
-          minimum: 0
-          maximum: 10000
-        discovery_candidate_count:
-          type: integer
-          minimum: 0
-        tree_id:
-          type: string
-          format: uuid
-        tree_revision:
-          type: integer
-          minimum: 1
-        context:
-          type: object
-          additionalProperties: false
-          properties:
-            graph_id:
-              type:
-                - string
-                - 'null'
-            revision:
-              type: integer
-              minimum: 0
-            configuration_revision:
-              type: integer
-              minimum: 0
-          required:
-            - graph_id
-            - revision
-            - configuration_revision
-        record_count:
-          type: integer
-          minimum: 0
-        completed_count:
-          type: integer
-          minimum: 0
-        failed_count:
-          type: integer
-          minimum: 0
-        excluded_count:
-          type: integer
-          minimum: 0
-        reason:
-          type:
-            - string
-            - 'null'
-          maxLength: 64
-        cutoff:
-          type: string
-          format: date-time
-        created_at:
-          type: string
-          format: date-time
-        updated_at:
-          type: string
-          format: date-time
-      required:
-        - budget
-        - id
-        - run_id
-        - kind
-        - state
-        - phase
-        - discovery_record_count
-        - discovery_completed_count
-        - discovery_candidate_count
-        - tree_id
-        - tree_revision
-        - context
-        - record_count
-        - completed_count
-        - failed_count
-        - excluded_count
-        - reason
-        - cutoff
-        - created_at
-        - updated_at
-      description: Durable public processing progress for the authorized Feedback Dataset. Private Start over work is unavailable.
     ResumeTaxonomyRequest:
       type: object
       additionalProperties: false
@@ -28917,6 +29240,44 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    V3TaxonomyConflict:
+      description: The live tree or curation revision changed, the requested edit conflicts with the current tree, or a mutation ID was reused for a different actor, target or payload. Reload and review the live tree before a new edit. Retry the identical request with its original mutation ID after a lost response.
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    V3UnprocessableContent:
+      description: Unprocessable Content — semantic validation failed or the requested lifecycle transition is invalid.
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     V3TooManyRequests:
       description: Rate limit exceeded.
       headers:
@@ -28942,44 +29303,6 @@ components:
             $ref: '#/components/schemas/Problem'
     V3InternalServerError:
       description: Internal Server Error.
-      headers:
-        X-Request-Id:
-          required: true
-          schema:
-            type: string
-          description: Request correlation ID
-        Cache-Control:
-          required: true
-          schema:
-            type: string
-            enum:
-              - private, no-store
-          example: private, no-store
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
-    V3TaxonomyConflict:
-      description: The live tree or curation revision changed, the requested edit conflicts with the current tree, or a mutation ID was reused for a different actor, target or payload. Reload and review the live tree before a new edit. Retry the identical request with its original mutation ID after a lost response.
-      headers:
-        X-Request-Id:
-          required: true
-          schema:
-            type: string
-          description: Request correlation ID
-        Cache-Control:
-          required: true
-          schema:
-            type: string
-            enum:
-              - private, no-store
-          example: private, no-store
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
-    V3UnprocessableContent:
-      description: Unprocessable Content — semantic validation failed or the requested lifecycle transition is invalid.
       headers:
         X-Request-Id:
           required: true
@@ -29828,6 +30151,19 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+  headers:
+    V3RequestId:
+      required: true
+      description: Request correlation ID.
+      schema:
+        type: string
+    V3PrivateNoStore:
+      required: true
+      schema:
+        type: string
+        enum:
+          - private, no-store
+      example: private, no-store
   parameters:
     SurveyIdPath:
       in: path

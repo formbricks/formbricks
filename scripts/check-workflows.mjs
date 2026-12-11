@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import yaml from "js-yaml";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -66,7 +66,8 @@ export function checkWorkflow(source) {
   return errors;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+// Node canonicalizes the entry module's path; argv can retain a symlink such as macOS /var.
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(resolve(process.argv[1]))).href) {
   const directory = fileURLToPath(new URL("../.github/workflows/", import.meta.url));
   const errors = [];
   for (const file of readdirSync(directory)

@@ -10,10 +10,16 @@ import {
 
 // Each accepted field has an authority. New body fields must be classified before generation.
 const BODIES = {
+  generateTaxonomyV3: {
+    workspaceId: "current principal must manage workspace",
+    datasetId: "currently assigned dataset must grant management; Hub freezes eligible originals",
+  },
   updateTaxonomyAutomationV3: {
     workspaceId: "current principal must manage workspace",
     datasetId: "currently assigned dataset must grant management",
     enabled: "sets only the authorized dataset Topic automation policy",
+    expectedUpdatedAt:
+      "Hub atomically compares the authorized dataset settings timestamp; null expects no stored row",
   },
   resumeTaxonomyJobV3: {
     workspaceId: "current principal must manage workspace",

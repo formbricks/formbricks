@@ -115,7 +115,8 @@ test("Start over creates and recovers a private draft only for current organizat
   }
   draft.state = "ready";
   reviewTree = {
-    run: { id: job.run_id, curation_revision: 2 },
+    revision: 2,
+    run: { id: job.run_id },
     root: {
       id: job.tree_id,
       run_id: job.run_id,

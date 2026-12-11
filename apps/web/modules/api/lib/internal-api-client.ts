@@ -123,3 +123,15 @@ export const sendApiRequest = async <T>(
     )
   );
 };
+
+/** Search endpoints POST a bounded query and retain the list cursor alongside their scored rows. */
+export const postApiPage = <T>(url: string, body: unknown, signal?: AbortSignal): Promise<TApiListPage<T>> =>
+  request<TApiListPage<T>>(url, {
+    method: "POST",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(API_MUTATION_TIMEOUT_MS)])
+      : AbortSignal.timeout(API_MUTATION_TIMEOUT_MS),
+  });

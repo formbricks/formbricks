@@ -1,0 +1,12 @@
+type: object
+additionalProperties: false
+required: [workspaceId, datasetId]
+properties:
+  workspaceId:
+    type: string
+    format: cuid2
+    description: Workspace the caller must currently manage.
+  datasetId:
+    type: string
+    format: cuid2
+    description: Assigned Feedback Dataset with at least 200 eligible original answers and no live tree.

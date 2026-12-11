@@ -1,4 +1,4 @@
-interface CardVisit {
+export interface CardVisit {
   readonly blockId: string;
 }
 

@@ -3,8 +3,6 @@ import { type TJsFileUploadParams } from "@formbricks/types/js";
 import { type TResponseChoiceIds, type TResponseData, type TResponseTtc } from "@formbricks/types/responses";
 import { type TUploadFileConfig } from "@formbricks/types/storage";
 import { type TSurveyBlock } from "@formbricks/types/surveys/blocks";
-import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
-import { type TSurveyElement, type TSurveyRankingElement } from "@formbricks/types/surveys/elements";
 import { TSurveyLanguage } from "@formbricks/types/surveys/types";
 import { TValidationErrorMap } from "@formbricks/types/surveys/validation-rules";
 import { BackButton } from "@/components/buttons/back-button";
@@ -23,47 +21,9 @@ import { getRevealedElementIds } from "@/lib/revealed-elements";
 import { type SignatureDraftStore } from "@/lib/signature-answer";
 import { cn } from "@/lib/utils";
 import { getFirstErrorMessage, validateBlockResponses } from "@/lib/validation/evaluator";
+import { focusFirstControl, validateElementForm } from "./block-dom";
 
 const AUTO_PROGRESS_SUBMIT_DELAY_MS = 350;
-
-/**
- * Anchors are deliberately absent: they are focusable, but a link is never what a card asks of the
- * respondent. A headline or subheader may carry one in its prose (a consent element pointing at a
- * privacy policy), and that link sits *before* the element's own control in the DOM — so mount
- * focus landed on a word in the question text, ringed, reading as a highlighted suggestion
- * (ENG-2415), and gave a screen-reader user "Privacy Policy, link" as their orientation instead of
- * the question's control. Excluding `a` from `[tabindex="0"]` too keeps that uniform for an anchor
- * made focusable by hand. Nothing is left unfocused by the exclusion: every block renders its
- * Submit and/or Back button inside `root`, and the only shape without one (an auto-progress
- * element on the first block) is a radio group.
- */
-const FOCUSABLE_CONTROL_SELECTOR = [
-  'input:not([type="hidden"]):not([tabindex="-1"]):not(:disabled)',
-  "textarea:not(:disabled)",
-  "select:not(:disabled)",
-  "button:not(:disabled)",
-  '[tabindex="0"]:not(a)',
-].join(", ");
-
-/**
- * Focuses the first interactive control inside `root`. With `preferInvalid`,
- * controls flagged aria-invalid win. Prose links are not candidates at all (see
- * FOCUSABLE_CONTROL_SELECTOR).
- *
- * Scrolling is always left to the caller. The first control can sit *below* the card's content — a
- * CTA block has no input of its own, so its first control is the Next button rendered after the
- * element — and letting focus scroll that into view opens an overflowing card at its end instead of
- * its start (ENG-2289). The `preferInvalid` callers scroll the field they focus into view themselves.
- */
-const focusFirstControl = (root: HTMLElement, preferInvalid = false): void => {
-  const invalidTarget = preferInvalid
-    ? root.querySelector<HTMLElement>(
-        ':is(input, textarea, select)[aria-invalid="true"]:not([tabindex="-1"]):not(:disabled)'
-      )
-    : null;
-  const target = invalidTarget ?? root.querySelector<HTMLElement>(FOCUSABLE_CONTROL_SELECTOR);
-  target?.focus({ preventScroll: true });
-};
 
 interface BlockConditionalProps {
   block: TSurveyBlock;
@@ -338,85 +298,6 @@ export function BlockConditional({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Only run once when block mounts
   }, []);
-
-  // Validate ranking element
-  const validateRankingElement = (
-    element: TSurveyRankingElement,
-    response: unknown,
-    form: HTMLFormElement
-  ): boolean => {
-    const isRequired = element.required;
-    const isValueArray = Array.isArray(response);
-    const atLeastOneRanked = isValueArray && response.length >= 1;
-
-    // If required: at least 1 option must be ranked
-    if (isRequired && (!isValueArray || !atLeastOneRanked)) {
-      form.requestSubmit();
-      return false;
-    }
-
-    // If not required: allow partial ranking (some items ranked, some not)
-    // No validation needed - user can proceed with any number of ranked items (including 0)
-
-    return true;
-  };
-
-  // Check if response is empty
-  const isEmptyResponse = (response: unknown): boolean => {
-    return (
-      response === undefined ||
-      response === null ||
-      response === "" ||
-      (Array.isArray(response) && response.length === 0) ||
-      (typeof response === "object" && !Array.isArray(response) && Object.keys(response).length === 0)
-    );
-  };
-
-  // Validate a single element's form
-  const validateElementForm = (
-    element: TSurveyElement,
-    form: HTMLFormElement,
-    answers: TResponseData
-  ): boolean => {
-    const response = answers[element.id];
-
-    if (element.type !== TSurveyElementTypeEnum.CTA && !form.checkValidity()) {
-      form.requestSubmit();
-      return false;
-    }
-
-    if (
-      element.type === TSurveyElementTypeEnum.Address ||
-      element.type === TSurveyElementTypeEnum.ContactInfo
-    ) {
-      return true;
-    }
-
-    // Custom validation for ranking questions
-    if (element.type === TSurveyElementTypeEnum.Ranking && !validateRankingElement(element, response, form)) {
-      return false;
-    }
-
-    // Custom validation for matrix questions
-    if (element.type === TSurveyElementTypeEnum.Matrix) {
-      // Required means at least 1 row must be answered
-      if (element.required && (!response || Object.keys(response).length === 0)) {
-        form.requestSubmit();
-        return false;
-      }
-    }
-
-    // For other element types, check if required fields are empty
-    // CTA elements should not block navigation even if marked required (as they are informational)
-    if (element.type !== TSurveyElementTypeEnum.CTA) {
-      if (element.required && isEmptyResponse(response)) {
-        form.requestSubmit();
-        return false;
-      }
-    }
-
-    return true;
-  };
 
   // Find the first invalid form
   const findFirstInvalidForm = (answers: TResponseData): HTMLFormElement | null => {

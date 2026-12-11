@@ -2,8 +2,8 @@ get:
   operationId: getTaxonomyJobV3
   summary: Read durable Topic processing progress
   description: >-
-    Read current progress for initial, Refresh, incoming or weekly work in the explicitly authorized
-    dataset. Private Start over and catch-up job IDs return 404.
+    Read current progress for initial, Refresh, incoming or weekly work in the explicitly authorized dataset.
+    Private Start over and catch-up job IDs return 404.
   tags:
     - V3 Taxonomy
   parameters:
@@ -29,7 +29,7 @@ get:
         format: cuid2
       description: Explicit assigned Feedback Dataset identity; the server derives the Hub tenant.
   responses:
-    '200':
+    "200":
       description: Durable phase, original-answer coverage and processing-window progress.
       headers:
         X-Request-Id:
@@ -54,34 +54,49 @@ get:
             properties:
               data:
                 $ref: ../components/schemas/TopicProcessingJob.yml
-    '400':
+    "400":
       $ref: ../components/responses/V3BadRequest.yml
-    '401':
+    "401":
       $ref: ../components/responses/V3Unauthorized.yml
-    '403':
+    "403":
       $ref: ../components/responses/V3Forbidden.yml
-    '404':
+    "404":
       description: No active taxonomy exists in the authorized dataset.
       content:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
-    '429':
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
+    "429":
       $ref: ../components/responses/V3TooManyRequests.yml
-    '500':
+    "500":
       $ref: ../components/responses/V3InternalServerError.yml
-    '502':
+    "502":
       description: The feedback store is unavailable or returned an invalid response.
       content:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
-    '503':
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
+    "503":
       description: The feedback store is not configured on this deployment.
       content:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
   security:
     - sessionAuth: []
     - apiKeyAuth: []

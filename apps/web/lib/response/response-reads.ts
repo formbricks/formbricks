@@ -1,0 +1,426 @@
+import "server-only";
+import { cache as reactCache } from "react";
+import { prisma } from "@formbricks/database";
+import { Prisma } from "@formbricks/database/prisma";
+import { ZId, ZOptionalNumber, ZString } from "@formbricks/types/common";
+import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
+import {
+  TResponse,
+  TResponseContact,
+  TResponseFilterCriteria,
+  TResponseWithQuotas,
+  ZResponseFilterCriteria,
+} from "@formbricks/types/responses";
+import { TTag } from "@formbricks/types/tags";
+import {
+  getWorkspaceContactDirectoryId,
+  whereContactsOfWorkspace,
+} from "@/modules/ee/contacts/lib/contact-directory";
+import { ITEMS_PER_PAGE } from "../constants";
+import { getSurvey } from "../survey/service";
+import { validateInputs } from "../utils/validate";
+import { getSurveyFilteringValues } from "./filtering-values";
+import { TResponseCursor, ZResponseCursor, whereAfterResponseCursor } from "./pagination";
+import { getResponseContact, mapResponsePrismaToResponse, responseSelection } from "./response-selection";
+import { toResultsResponseContact } from "./results-contact";
+import { buildWhereClause } from "./where-clause";
+
+const RESPONSES_PER_PAGE = 10;
+
+/**
+ * Scoped by workspace on purpose: this feeds the contact detail page, which is reached through a
+ * workspace id in the URL. A contact id alone is not a tenant boundary, so the contact must be in the
+ * workspace's contact directory. A shared directory shares its contacts, not their responses: only
+ * responses to this workspace's surveys are listed.
+ */
+export const getResponsesByContactId = reactCache(
+  async (
+    contactId: string,
+    workspaceId: string,
+    /** ENG-3282: the viewer's survey-visibility clause, applied to each response's survey. */
+    visibleSurveyWhere: Prisma.SurveyWhereInput,
+    page?: number
+  ): Promise<TResponseWithQuotas[]> => {
+    validateInputs([contactId, ZId], [workspaceId, ZId], [page, ZOptionalNumber]);
+
+    try {
+      const responsePrisma = await prisma.response.findMany({
+        where: {
+          contactId,
+          contact: whereContactsOfWorkspace(workspaceId),
+          survey:
+            Object.keys(visibleSurveyWhere).length > 0
+              ? { AND: [{ workspaceId }, visibleSurveyWhere] }
+              : { workspaceId },
+        },
+        select: {
+          ...responseSelection,
+          // The contact page's response cards mark what the respondent was not shown (ENG-6936).
+          notShown: true,
+          // ...and show the survey invite each response came from (ADR 0079).
+          inviteId: true,
+          quotaLinks: {
+            where: {
+              status: "screenedIn",
+            },
+            include: {
+              quota: {
+                select: {
+                  id: true,
+                  name: true,
+                },
+              },
+            },
+          },
+        },
+        take: page ? ITEMS_PER_PAGE : undefined,
+        skip: page ? ITEMS_PER_PAGE * (page - 1) : undefined,
+        orderBy: {
+          createdAt: "desc",
+        },
+      });
+
+      const responses: TResponseWithQuotas[] = [];
+
+      await Promise.all(
+        responsePrisma.map(async (response) => {
+          const responseContact: TResponseContact = {
+            id: response.contact?.id as string,
+            userId: response.contact?.attributes.find((attribute) => attribute.attributeKey.key === "userId")
+              ?.value,
+          };
+
+          responses.push({
+            ...response,
+            contact: responseContact,
+
+            tags: response.tags.map((tagPrisma: { tag: TTag }) => tagPrisma.tag),
+            quotas: response.quotaLinks.map((quotaLinkPrisma) => quotaLinkPrisma.quota),
+          });
+        })
+      );
+
+      return responses;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        throw new DatabaseError(error.message);
+      }
+
+      throw error;
+    }
+  }
+);
+
+export const getResponseBySingleUseId = reactCache(
+  async (surveyId: string, singleUseId: string): Promise<TResponse | null> => {
+    validateInputs([surveyId, ZId], [singleUseId, ZString]);
+
+    try {
+      const responsePrisma = await prisma.response.findUnique({
+        where: {
+          surveyId_singleUseId: { surveyId, singleUseId },
+        },
+        select: responseSelection,
+      });
+
+      if (!responsePrisma) {
+        return null;
+      }
+
+      return mapResponsePrismaToResponse(responsePrisma);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        throw new DatabaseError(error.message);
+      }
+
+      throw error;
+    }
+  }
+);
+
+/**
+ * One response as v1 serves it. `withInviteId` also reads the survey invite it came from (ADR 0079), for
+ * Workflows, which read it as `response.inviteId`; v1 itself never asks, so its payload stays as it was.
+ */
+export const getResponse = reactCache(
+  async (
+    responseId: string,
+    options?: { withInviteId?: boolean }
+  ): Promise<(TResponse & Pick<TResponseWithQuotas, "inviteId">) | null> => {
+    validateInputs([responseId, ZId]);
+
+    try {
+      const responsePrisma = await prisma.response.findUnique({
+        where: {
+          id: responseId,
+        },
+        select: { ...responseSelection, ...(options?.withInviteId && { inviteId: true }) },
+      });
+
+      if (!responsePrisma) {
+        return null;
+      }
+
+      return mapResponsePrismaToResponse(responsePrisma);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        throw new DatabaseError(error.message);
+      }
+
+      throw error;
+    }
+  }
+);
+
+export const getResponseWithQuotas = reactCache(
+  async (responseId: string): Promise<TResponseWithQuotas | null> => {
+    validateInputs([responseId, ZId]);
+
+    try {
+      const responsePrisma = await prisma.response.findUnique({
+        where: {
+          id: responseId,
+        },
+        select: {
+          ...responseSelection,
+          // The response card reads it to mark what the respondent was not shown (ENG-6936).
+          notShown: true,
+          // ...the survey invite it came from (ADR 0079)...
+          inviteId: true,
+          // ...and whether the survey's workspace still reaches the contact.
+          contact: { select: { ...responseSelection.contact.select, directoryId: true } },
+          survey: { select: { workspaceId: true } },
+          quotaLinks: {
+            where: { status: "screenedIn" },
+            include: { quota: { select: { id: true, name: true } } },
+          },
+        },
+      });
+
+      if (!responsePrisma) {
+        return null;
+      }
+
+      const { quotaLinks, survey, ...rest } = responsePrisma;
+      const workspaceDirectoryId = rest.contact
+        ? await getWorkspaceContactDirectoryId(survey.workspaceId)
+        : null;
+      return {
+        ...mapResponsePrismaToResponse(rest),
+        contact: toResultsResponseContact(rest.contact, workspaceDirectoryId),
+        quotas: quotaLinks.map((ql) => ql.quota),
+      };
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        throw new DatabaseError(error.message);
+      }
+
+      throw error;
+    }
+  }
+);
+
+export const getResponseSnapshotForPipeline = async (responseId: string): Promise<TResponse | null> => {
+  validateInputs([responseId, ZId]);
+
+  try {
+    const responsePrisma = await prisma.response.findUnique({
+      where: {
+        id: responseId,
+      },
+      select: responseSelection,
+    });
+
+    if (!responsePrisma) {
+      return null;
+    }
+
+    return mapResponsePrismaToResponse(responsePrisma);
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      throw new DatabaseError(error.message);
+    }
+
+    throw error;
+  }
+};
+
+export const getResponseFilteringValues = reactCache(async (surveyId: string) => {
+  validateInputs([surveyId, ZId]);
+
+  try {
+    const survey = await getSurvey(surveyId);
+    if (!survey) {
+      throw new ResourceNotFoundError("Survey", surveyId);
+    }
+
+    // Distinct-value queries scoped to the survey just loaded, not a read of every response;
+    // no cache, see `getSurveyFilteringValues` for the freshness and cost trade-off (ENG-3755).
+    return await getSurveyFilteringValues(survey);
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      throw new DatabaseError(error.message);
+    }
+
+    throw error;
+  }
+});
+
+export const getResponses = reactCache(
+  async (
+    surveyId: string,
+    limit?: number,
+    offset?: number,
+    filterCriteria?: TResponseFilterCriteria,
+    cursor?: TResponseCursor,
+    // The not-shown record (ENG-6936) is read only for the app's own results, never for the v1 management
+    // API or the standard export, which also read through here. Whether the workspace still reaches each
+    // contact is read for the app's results and the standard export, not for the v1 management API, and
+    // so is the survey invite each response came from (ADR 0079).
+    options?: { withNotShown?: boolean; withContactAvailability?: boolean; withInviteId?: boolean }
+  ): Promise<TResponseWithQuotas[]> => {
+    validateInputs(
+      [surveyId, ZId],
+      [limit, ZOptionalNumber],
+      [offset, ZOptionalNumber],
+      [filterCriteria, ZResponseFilterCriteria.optional()],
+      [cursor, ZResponseCursor.optional()]
+    );
+
+    limit = limit ?? RESPONSES_PER_PAGE;
+    const survey = await getSurvey(surveyId);
+    if (!survey) return [];
+    try {
+      const whereClause: Prisma.ResponseWhereInput = {
+        surveyId,
+        ...buildWhereClause(survey, filterCriteria),
+      };
+
+      const responses = await prisma.response.findMany({
+        where: whereAfterResponseCursor(whereClause, cursor),
+        select: {
+          ...responseSelection,
+          ...(options?.withNotShown && { notShown: true }),
+          ...(options?.withInviteId && { inviteId: true }),
+          contact: { select: { ...responseSelection.contact.select, directoryId: true } },
+          quotaLinks: {
+            where: {
+              status: "screenedIn",
+            },
+            include: {
+              quota: {
+                select: {
+                  id: true,
+                  name: true,
+                },
+              },
+            },
+          },
+        },
+        orderBy: [
+          {
+            createdAt: "desc",
+          },
+          {
+            id: "desc", // Secondary sort by ID for consistent pagination
+          },
+        ],
+        take: limit,
+        skip: offset,
+      });
+
+      // Read only when a response has a contact: an anonymous page needs no directory.
+      const workspaceDirectoryId =
+        options?.withContactAvailability && responses.some((response) => response.contact)
+          ? await getWorkspaceContactDirectoryId(survey.workspaceId)
+          : null;
+
+      const transformedResponses: TResponseWithQuotas[] = responses.map((responsePrisma) => {
+        const { quotaLinks, ...response } = responsePrisma;
+        return {
+          ...response,
+          contact: options?.withContactAvailability
+            ? toResultsResponseContact(responsePrisma.contact, workspaceDirectoryId)
+            : getResponseContact(responsePrisma),
+          tags: responsePrisma.tags.map((tagPrisma: { tag: TTag }) => tagPrisma.tag),
+          quotas: quotaLinks.map((quotaLinkPrisma) => quotaLinkPrisma.quota),
+        };
+      });
+
+      return transformedResponses;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        throw new DatabaseError(error.message);
+      }
+
+      throw error;
+    }
+  }
+);
+
+export const getResponsesByWorkspaceId = reactCache(
+  async (workspaceId: string, limit?: number, offset?: number): Promise<TResponse[]> => {
+    validateInputs([workspaceId, ZId], [limit, ZOptionalNumber], [offset, ZOptionalNumber]);
+
+    try {
+      const responses = await prisma.response.findMany({
+        where: {
+          survey: {
+            workspaceId,
+          },
+        },
+        select: responseSelection,
+        orderBy: [
+          {
+            createdAt: "desc",
+          },
+        ],
+        take: limit,
+        skip: offset,
+      });
+
+      const transformedResponses: TResponse[] = await Promise.all(
+        responses.map(async (responsePrisma) => {
+          return {
+            ...responsePrisma,
+            contact: getResponseContact(responsePrisma),
+            tags: responsePrisma.tags.map((tagPrisma: { tag: TTag }) => tagPrisma.tag),
+          };
+        })
+      );
+
+      return transformedResponses;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        throw new DatabaseError(error.message);
+      }
+
+      throw error;
+    }
+  }
+);
+
+export const getResponseCountBySurveyId = reactCache(
+  async (surveyId: string, filterCriteria?: TResponseFilterCriteria): Promise<number> => {
+    validateInputs([surveyId, ZId], [filterCriteria, ZResponseFilterCriteria.optional()]);
+
+    try {
+      const survey = await getSurvey(surveyId);
+      if (!survey) return 0;
+
+      const responseCount = await prisma.response.count({
+        where: {
+          surveyId: surveyId,
+          ...buildWhereClause(survey, filterCriteria),
+        },
+      });
+      return responseCount;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        throw new DatabaseError(error.message);
+      }
+
+      throw error;
+    }
+  }
+);

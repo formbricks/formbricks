@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { prepareKnowledgeGraphCredentialScope } from "../../migration/20261207100000_prepare_knowledge_graph_credential_scope/migration";
+import { prepareKnowledgeGraphCredentialScope } from "../../migration/20261211000003_prepare_knowledge_graph_credential_scope/migration";
 import { getPgConnectionConfig } from "../pg-connection-config";
 import { PrismaClient } from "../prisma";
 import { createPrismaPgAdapter } from "../prisma-adapter";

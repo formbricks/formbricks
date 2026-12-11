@@ -1,0 +1,74 @@
+/// Represents a feedback directory (Hub tenant) owned by an organization.
+/// Directories group feedback data and are assigned to workspaces for access control.
+///
+/// @property id - Unique identifier for the directory
+/// @property name - Display name of the directory
+/// @property isArchived - Soft delete flag
+/// @property organization - The parent organization
+/// @property workspaces - Workspaces assigned to this directory
+model FeedbackDirectory {
+  taxonomyContextDelivery TaxonomyContextDelivery?
+  id                      String                             @id @default(cuid())
+  createdAt               DateTime                           @default(now()) @map(name: "created_at")
+  updatedAt               DateTime                           @updatedAt @map(name: "updated_at")
+  name                    String
+  isArchived              Boolean                            @default(false)
+  organizationId          String
+  /// Retained when the dataset loses its last workspace; defaults only on creation.
+  knowledgeGraphId        String                             @default(dbgenerated())
+  knowledgeGraph          KnowledgeGraph                     @relation(fields: [knowledgeGraphId, organizationId], references: [id, organizationId], onDelete: NoAction)
+  organization            Organization                       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  workspaces              FeedbackDirectoryWorkspace[]
+  feedbackSources         FeedbackSource[]
+  charts                  Chart[]
+  /// How the Dashboard Viewer access conditions combine: every one ("all") or at least one ("any").
+  viewerAccessJoin        DashboardViewerAccessJoin          @default(all)
+  /// Dashboard Viewer access (ENG-7476, ADR-0061): with no conditions, Dashboard Viewers see every record.
+  viewerAccessConditions  FeedbackDirectoryViewerCondition[]
+
+  @@unique([organizationId, name])
+  @@index([knowledgeGraphId, organizationId])
+}
+
+enum DashboardViewerAccessJoin {
+  all
+  any
+}
+
+/// One condition of a Feedback Dataset's Dashboard Viewer access: the record field `field` equals one of
+/// the viewer's values for the Member attribute (ADR-0061). `field` names a string field of the Feedback
+/// Record itself or an embedded-data key. A key in use cannot be deleted (`onDelete: Restrict`).
+///
+/// @property field - A Feedback Record string field id, or `ed:<key>` for an embedded-data key
+/// @property attributeKey - The Member attribute matched against; null means the built-in Email
+model FeedbackDirectoryViewerCondition {
+  id                  String              @id @default(cuid())
+  createdAt           DateTime            @default(now()) @map(name: "created_at")
+  feedbackDirectory   FeedbackDirectory   @relation(fields: [feedbackDirectoryId], references: [id], onDelete: Cascade)
+  feedbackDirectoryId String
+  field               String
+  attributeKey        MemberAttributeKey? @relation(fields: [attributeKeyId], references: [id], onDelete: Restrict)
+  attributeKeyId      String?
+  order               Int                 @default(0)
+
+  @@index([feedbackDirectoryId, order])
+  @@index([attributeKeyId])
+}
+
+/// Links feedback directories to workspaces (workspaces).
+/// Manages which workspaces can access a given directory.
+///
+/// @property feedbackDirectory - The directory being accessed
+/// @property workspace - The workspace receiving access
+model FeedbackDirectoryWorkspace {
+  createdAt           DateTime          @default(now()) @map(name: "created_at")
+  updatedAt           DateTime          @updatedAt @map(name: "updated_at")
+  feedbackDirectoryId String
+  feedbackDirectory   FeedbackDirectory @relation(fields: [feedbackDirectoryId], references: [id], onDelete: Cascade)
+  workspaceId         String
+  workspace           Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  feedbackSources     FeedbackSource[]
+
+  @@id([feedbackDirectoryId, workspaceId])
+  @@index([workspaceId])
+}

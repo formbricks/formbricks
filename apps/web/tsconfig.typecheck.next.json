@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.typecheck.json",
+  "files": [
+    "lib/authorization/contract.typecheck.test.ts",
+    "lib/authzed/index.typecheck.test.ts",
+    ".next/types/validator.ts",
+    ".next/types/routes.d.ts",
+    ".next/types/root-params.d.ts",
+    ".next/types/cache-life.d.ts"
+  ],
+  "include": ["next-env.d.ts", "vitestSetup.ts", "lib/env.ts", "**/*.d.ts", "../../packages/types/*.d.ts"]
+}

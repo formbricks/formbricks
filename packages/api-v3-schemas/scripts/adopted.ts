@@ -12,6 +12,7 @@
  */
 export const ADOPTED_OPERATIONS: Readonly<Record<string, readonly string[]>> = {
   "V3 Taxonomy": [
+    "generateTaxonomyV3",
     "getTaxonomyAutomationV3",
     "updateTaxonomyAutomationV3",
     "getTaxonomyWeeklyAdditionsV3",

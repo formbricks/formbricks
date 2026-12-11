@@ -2,9 +2,9 @@ post:
   operationId: moveTaxonomyTopicV3
   summary: Move a Topic and its subtree
   description: >-
-    Moves the whole subtree under a visible parent while preserving topic identities and assignments.
-    Requires management of the workspace and assigned dataset. Cycles, excessive depth and conflicting
-    child names are rejected atomically. Use the current revision and a stable mutation retry ID.
+    Moves the whole subtree under a visible parent while preserving topic identities and assignments. Requires
+    management of the workspace and assigned dataset. Cycles, excessive depth and conflicting child names are
+    rejected atomically. Use the current revision and a stable mutation retry ID.
   tags: [V3 Taxonomy]
   requestBody:
     required: true
@@ -51,6 +51,11 @@ post:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
     "429":
       $ref: ../components/responses/V3TooManyRequests.yml
     "500":
@@ -61,12 +66,22 @@ post:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
     "503":
       description: The feedback store is not configured on this deployment.
       content:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
     "409":
       $ref: ../components/responses/V3TaxonomyConflict.yml
     "422":

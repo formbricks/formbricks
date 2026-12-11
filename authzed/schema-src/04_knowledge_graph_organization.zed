@@ -1,0 +1,14 @@
+
+
+/** Separate object so old organization projectors cannot erase graph-creation grants. */
+definition knowledge_graph_organization {
+    relation organization: organization
+    relation api_key_reader: api_key
+    relation api_key_creator: api_key
+    relation mcp_reader: mcp_grant
+    relation mcp_creator: mcp_grant
+    permission mcp_read: mcp_grant = mcp_reader + mcp_creator
+    permission mcp_create: mcp_grant = mcp_creator
+    permission read: user | api_key = organization->manage + api_key_reader + api_key_creator
+    permission create: user | api_key = organization->manage + api_key_creator
+}

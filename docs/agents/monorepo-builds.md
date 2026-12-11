@@ -52,8 +52,8 @@ suites parse it with `JSON.parse` to guard its env, outputs and cache settings. 
 ## Web typecheck memory
 
 The web typecheck checks the complete `apps/web/tsconfig.typecheck.json` file set in five sequential
-compiler scopes, each with the existing 8 GB heap. `apps/web/scripts/typecheck.mjs` verifies that their
-union equals the original configuration before invoking TypeScript. Shared environment declarations,
+source compiler scopes plus a generated Next.js contract scope, each with the existing 8 GB heap. `apps/web/scripts/typecheck.mjs` verifies that their
+union equals the original configuration plus every `.next/types` validation file before invoking TypeScript. Shared environment declarations,
 SDK globals and test matchers stay visible to each scope; the two explicit negative compile tests run
 in every scope. Assign a new source directory to a scope when extending the original configuration.
 
@@ -61,6 +61,11 @@ Compiler diagnostic flags are forwarded. Trace files go into one subdirectory pe
 `--help`, `--version` and `--showConfig` run once against the original configuration. File arguments,
 project overrides, watch mode and emitting output are rejected explicitly because they bypass the
 complete, one-shot typecheck contract.
+
+The web production build runs this same complete check including generated page, layout and route-export contracts before invoking Next.js. The generated
+files are explicit roots in the `next` scope so the general `.next` exclusion cannot hide them. Next's duplicate
+monolithic checker is disabled in `next.config.mjs`; use the package's `build` script (through Turbo)
+so a failed scope stops the build before compilation. Do not invoke `next build` directly.
 
 ## Shared dependency versions (pnpm catalog)
 

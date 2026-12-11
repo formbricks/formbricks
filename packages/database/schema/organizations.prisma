@@ -1,0 +1,220 @@
+/// Represents the top-level organizational hierarchy in Formbricks.
+/// Self-hosting instances typically have a single organization, while Formbricks Cloud
+/// supports multiple organizations with multi-tenancy.
+///
+/// @property id - Unique identifier for the organization
+/// @property name - Display name of the organization
+/// @property memberships - User memberships within the organization
+/// @property workspaces - Collection of workspaces owned by the organization
+/// @property billing - JSON field containing billing information
+/// @property whitelabel - Whitelabel configuration for the organization
+/// @property isAISmartToolsEnabled - Controls access to AI smart tools (e.g. translations) that never touch collected data
+/// @property displayTimeZone - Optional IANA time zone used for human-facing response timestamps (exports, integrations) and for the calendar days behind the analytics date filters (survey summary, charts, dashboards); null means UTC
+model Organization {
+  id                      String                      @id @default(cuid())
+  createdAt               DateTime                    @default(now()) @map(name: "created_at")
+  updatedAt               DateTime                    @updatedAt @map(name: "updated_at")
+  name                    String
+  memberships             Membership[]
+  workspaces              Workspace[]
+  billing                 OrganizationBilling?
+  setupCheckouts          OrganizationSetupCheckout[]
+  /// [OrganizationWhitelabel]
+  whitelabel              Json                        @default("{}")
+  invites                 Invite[]
+  isAISmartToolsEnabled   Boolean                     @default(false)
+  displayTimeZone         String?
+  /// Whether link and in-app surveys show the "Powered by Formbricks" badge. Hiding it needs the
+  /// remove-branding licence. Replaces the workspace columns of the same name, kept for one release.
+  linkSurveyBranding      Boolean                     @default(true)
+  inAppSurveyBranding     Boolean                     @default(true)
+  /// Respondent email branding; hiding it requires the remove-branding licence (ADR 0098).
+  emailBranding           Boolean                     @default(true)
+  teams                   Team[]
+  apiKeys                 ApiKey[]
+  feedbackDirectories     FeedbackDirectory[]
+  knowledgeGraphs         KnowledgeGraph[]
+  mcpKnowledgeGraphAccess McpKnowledgeGraphAccess[]
+  contactDirectories      ContactDirectory[]
+  retentionPolicies       RetentionPolicy[]
+  retentionExemptions     RetentionExemption[]
+  retentionRuns           RetentionRun[]
+  retentionNotices        RetentionNotice[]
+  mcpGrants               McpGrantOrganization[]
+  memberAttributeKeys     MemberAttributeKey[]
+  brandKits               BrandKit[]
+  /// The Organization default kit (GLOSSARY): new workspaces start with it. null = none, and a new
+  /// workspace then gets a fresh kit.
+  defaultBrandKit         BrandKit?                   @relation("OrganizationDefaultBrandKit", fields: [defaultBrandKitId], references: [id], onDelete: NoAction)
+  defaultBrandKitId       String?                     @unique
+}
+
+/// Stores billing and Stripe synchronization data for an organization.
+///
+/// @property organizationId - Reference to the organization
+/// @property stripeCustomerId - Stripe customer ID for cloud billing
+/// @property limits - Plan limits used by feature and quota checks
+/// @property usageCycleAnchor - Stable anchor used to derive the current monthly usage cycle
+/// @property stripe - Stripe synchronization snapshot data
+model OrganizationBilling {
+  organizationId   String       @id @map(name: "organization_id")
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  stripeCustomerId String?      @unique @map(name: "stripe_customer_id")
+  /// [OrganizationBillingPlanLimits]
+  limits           Json
+  usageCycleAnchor DateTime?    @map(name: "usage_cycle_anchor")
+  /// [OrganizationStripeBilling]
+  stripe           Json?
+  createdAt        DateTime     @default(now()) @map(name: "created_at")
+  updatedAt        DateTime     @updatedAt @map(name: "updated_at")
+}
+
+/// A setup-mode Stripe Checkout session whose plan upgrade has been finalized (ENG-7090). The primary key
+/// is the claim: finalizing inserts the row before it changes the card or the plan, so a second finalize
+/// of the same session, concurrent or later, finds it taken and changes nothing.
+///
+/// @property checkoutSessionId - The Stripe Checkout session id (cs_...)
+/// @property organizationId - The organization the session upgraded
+model OrganizationSetupCheckout {
+  checkoutSessionId      String       @id @map(name: "checkout_session_id")
+  organizationId         String       @map(name: "organization_id")
+  organization           Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt              DateTime     @default(now()) @map(name: "created_at")
+  /// The upgrade payment still waiting for 3D Secure, so a reload shows that step again instead of
+  /// finalizing the session a second time.
+  pendingPaymentIntentId String?      @map(name: "pending_payment_intent_id")
+
+  @@index([organizationId])
+}
+
+/// The bootstrap marker's only value (ENG-2247). A one-variant enum rather than a boolean on
+/// purpose: a unique index over a nullable boolean has a slot for `true` AND one for `false`, so the
+/// first `false` ever written would take the second slot and break every later sign-up. There is no
+/// `false` to write here, which is the same guarantee without a CHECK constraint Prisma cannot model.
+enum BootstrapAdminMarker {
+  bootstrapAdmin
+}
+
+enum OrganizationRole {
+  owner
+  manager
+  member
+  billing
+  /// Reads only the dashboards of workspaces its teams are granted. Projects to the SpiceDB relation
+  /// `organization#dashboard_viewer` (ADR-0025), which reaches `workspace#dashboard_read` and nothing else.
+  dashboard_viewer
+}
+
+/// Links users to organizations with specific roles.
+/// Manages organization membership and permissions.
+/// Core model for managing user access within organizations.
+///
+/// @property organization - The organization the user belongs to
+/// @property user - The member user
+/// @property accepted - Whether the user has accepted the membership
+/// @property role - User's role within the organization (owner, manager, member, billing)
+model Membership {
+  organization    Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId  String
+  user            User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId          String
+  accepted        Boolean                @default(false)
+  role            OrganizationRole       @default(member)
+  attributeValues MemberAttributeValue[]
+
+  @@id([userId, organizationId])
+  @@index([organizationId])
+}
+
+/// A Member attribute key (ENG-7468): one entry of an organization-wide list that Owners and Managers
+/// define, such as Country. Dashboard Viewer access matches a Feedback Record field against a viewer's
+/// values for a key. The built-in Email attribute is never stored: it is read from the login email.
+///
+/// @property key - The identifier used in Dashboard Viewer access and CSV columns. Never changes.
+/// @property label - The name shown as a column and field label
+model MemberAttributeKey {
+  id                    String                             @id @default(cuid())
+  createdAt             DateTime                           @default(now()) @map(name: "created_at")
+  updatedAt             DateTime                           @updatedAt @map(name: "updated_at")
+  organization          Organization                       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId        String
+  key                   String
+  label                 String
+  description           String?
+  values                MemberAttributeValue[]
+  inviteValues          InviteAttributeValue[]
+  dashboardViewerAccess FeedbackDirectoryViewerCondition[]
+
+  @@unique([organizationId, key])
+  @@index([organizationId, createdAt])
+}
+
+/// One value of one Member attribute for one membership. A member holds several values for a key as
+/// several rows ("Sweden", "Norway"). Deleted with the membership or the key.
+///
+/// @property value - Stored as entered (trimmed). Matching ignores case and surrounding spaces.
+/// @property normalizedValue - `lower(trim(value))`, unique per member and key, so "sweden" next to
+///                             "Sweden" is one value
+model MemberAttributeValue {
+  id              String             @id @default(cuid())
+  createdAt       DateTime           @default(now()) @map(name: "created_at")
+  attributeKey    MemberAttributeKey @relation(fields: [attributeKeyId], references: [id], onDelete: Cascade)
+  attributeKeyId  String
+  membership      Membership         @relation(fields: [userId, organizationId], references: [userId, organizationId], onDelete: Cascade)
+  userId          String
+  organizationId  String
+  value           String
+  normalizedValue String
+
+  @@unique([attributeKeyId, userId, normalizedValue])
+  @@index([userId, organizationId])
+  @@index([attributeKeyId, normalizedValue])
+}
+
+/// Member attribute values an invite carries. Copied onto the membership when the person accepts.
+model InviteAttributeValue {
+  id              String             @id @default(cuid())
+  createdAt       DateTime           @default(now()) @map(name: "created_at")
+  invite          Invite             @relation(fields: [inviteId], references: [id], onDelete: Cascade)
+  inviteId        String
+  attributeKey    MemberAttributeKey @relation(fields: [attributeKeyId], references: [id], onDelete: Cascade)
+  attributeKeyId  String
+  value           String
+  normalizedValue String
+
+  @@unique([inviteId, attributeKeyId, normalizedValue])
+  @@index([attributeKeyId])
+}
+
+/// Represents pending invitations to join an organization.
+/// Used to manage the process of adding new users to an organization.
+/// Once accepted, invites are converted into memberships.
+///
+/// @property id - Unique identifier for the invite
+/// @property email - Email address of the invited user
+/// @property name - Optional display name for the invited user
+/// @property organization - The organization sending the invite
+/// @property creator - The user who created the invite
+/// @property acceptor - The user who accepted the invite (if accepted)
+/// @property expiresAt - When the invite becomes invalid
+/// @property role - Intended role for the invited user
+/// @property teamIds - Teams the user will be added to upon acceptance
+model Invite {
+  id              String                 @id @default(uuid())
+  email           String
+  name            String?
+  organization    Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId  String
+  creator         User                   @relation("inviteCreatedBy", fields: [creatorId], references: [id])
+  creatorId       String
+  acceptor        User?                  @relation("inviteAcceptedBy", fields: [acceptorId], references: [id], onDelete: Cascade)
+  acceptorId      String?
+  createdAt       DateTime               @default(now())
+  expiresAt       DateTime
+  role            OrganizationRole       @default(member)
+  teamIds         String[]               @default([])
+  attributeValues InviteAttributeValue[]
+
+  @@index([email, organizationId])
+  @@index([organizationId])
+}

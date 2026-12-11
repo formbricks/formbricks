@@ -58,6 +58,39 @@ test("OAuth job tools share public processing operations, write scope and privat
   const readToken = await grant(cookie, await registerClient("Read processing"), "feedbackRecords:read");
   const credential = { accessToken: token.access_token };
   const scope = { workspaceId: workspace.id, datasetId: dataset.id };
+  const initialJob = { ...topicJob(dataset.id), kind: "initial" };
+  const initialHub = await startHubIntegrationReceiver(null, 200, (request) =>
+    request.method === "POST"
+      ? {
+          status: 202,
+          body: {
+            run: {
+              id: initialJob.run_id,
+              tenant_id: dataset.id,
+              scope_type: "directory",
+              params: { classification_job_id: initialJob.id },
+            },
+            in_progress: false,
+          },
+        }
+      : { status: 200, body: initialJob }
+  );
+  try {
+    const denied = await callMcpTool({ accessToken: readToken.access_token }, "generate_topics", scope);
+    expect(succeeded(denied), toolText(denied)).toBe(false);
+    expect(initialHub.calls).toHaveLength(0);
+    const generated = await callMcpTool(credential, "generate_topics", scope);
+    expect(succeeded(generated), toolText(generated)).toBe(true);
+    expect(zTopicProcessingJob.parse(JSON.parse(toolText(generated)).data).id).toBe(initialJob.id);
+    expect(initialHub.calls[0].body).toEqual({
+      scope_type: "directory",
+      tenant_id: dataset.id,
+      actor_id: `user:${userId}`,
+    });
+    await flushAfter();
+  } finally {
+    await initialHub.close();
+  }
   const job = topicJob(dataset.id);
   const hub = await startHubIntegrationReceiver(job);
   const call = async (name: string, input: Record<string, unknown>, auth = credential) => {
@@ -109,6 +142,7 @@ test("OAuth job tools share public processing operations, write scope and privat
   }
   const policy = await startHubIntegrationReceiver({
     tenant_id: dataset.id,
+    updated_at: "2026-12-11T01:02:03.123456Z",
     settings: { taxonomy_automation_enabled: true },
   });
   try {
@@ -120,17 +154,46 @@ test("OAuth job tools share public processing operations, write scope and privat
       succeeded(
         await call(
           "set_topic_automation",
-          { ...scope, enabled: true },
+          { ...scope, enabled: true, expectedUpdatedAt: "2026-12-11T01:02:03.123456Z" },
           { accessToken: readToken.access_token }
         )
       )
     ).toBe(false);
     expect(policy.calls).toHaveLength(before);
-    const result = await call("set_topic_automation", { ...scope, enabled: true });
+    const result = await call("set_topic_automation", {
+      ...scope,
+      enabled: true,
+      expectedUpdatedAt: "2026-12-11T01:02:03.123456Z",
+    });
     expect(succeeded(result), toolText(result)).toBe(true);
-    expect(policy.calls.at(-1)?.body).toEqual({ taxonomy_automation_enabled: true });
+    expect(policy.calls.at(-1)?.body).toEqual({
+      taxonomy_automation_enabled: true,
+      taxonomy_automation_expected_updated_at: "2026-12-11T01:02:03.123456Z",
+    });
   } finally {
     await policy.close();
+  }
+  const stalePolicy = await startHubIntegrationReceiver(
+    {
+      type: "about:blank",
+      title: "Conflict",
+      status: 409,
+      detail: "Topic automation changed; reload the current policy before retrying",
+      code: "conflict",
+    },
+    409
+  );
+  try {
+    const result = await call("set_topic_automation", {
+      ...scope,
+      enabled: false,
+      expectedUpdatedAt: "2026-12-11T01:02:03.123456Z",
+    });
+    expect(succeeded(result)).toBe(false);
+    expect(toolText(result)).toContain("reload the current policy");
+    expect(stalePolicy.calls).toHaveLength(1);
+  } finally {
+    await stalePolicy.close();
   }
   const privateJob = { ...topicJob(dataset.id), kind: "draft" };
   const privateHub = await startHubIntegrationReceiver(privateJob);

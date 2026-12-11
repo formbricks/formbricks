@@ -167,6 +167,7 @@ test("Topic automation changes only its own setting and requires current managem
   await synchronizeAuthzedIntegrationFixture();
   const hub = await startHubIntegrationReceiver({
     tenant_id: f.dataset.id,
+    updated_at: "2026-12-11T01:02:03.123456Z",
     settings: { taxonomy_automation_enabled: true, sentiment_enabled: false, emotions_enabled: true },
   });
   cleanups.push(hub.close);
@@ -180,13 +181,18 @@ test("Topic automation changes only its own setting and requires current managem
     { params: Promise.resolve({}) }
   );
   expect(response.status).toBe(200);
-  expect((await response.json()).data).toEqual({ enabled: true });
+  expect((await response.json()).data).toEqual({ enabled: true, updatedAt: "2026-12-11T01:02:03.123456Z" });
   const update = (index: number, extra = {}) =>
     PATCH(
       new NextRequest(path, {
         method: "PATCH",
         headers: { "x-api-key": keys[index].actualKey, "content-type": "application/json" },
-        body: JSON.stringify({ ...scope, enabled: true, ...extra }),
+        body: JSON.stringify({
+          ...scope,
+          enabled: true,
+          expectedUpdatedAt: "2026-12-11T01:02:03.123456Z",
+          ...extra,
+        }),
       }),
       { params: Promise.resolve({}) }
     );
@@ -194,10 +200,73 @@ test("Topic automation changes only its own setting and requires current managem
   expect(hub.calls).toHaveLength(1);
   const updated = await update(1);
   expect(updated.status).toBe(200);
-  expect((await updated.json()).data).toEqual({ enabled: true });
+  expect((await updated.json()).data).toEqual({ enabled: true, updatedAt: "2026-12-11T01:02:03.123456Z" });
   expect(hub.calls.at(-1)?.method).toBe("PATCH");
   expect(hub.calls.at(-1)?.url.pathname).toBe(`/v1/tenants/${f.dataset.id}/settings`);
-  expect(hub.calls.at(-1)?.body).toEqual({ taxonomy_automation_enabled: true });
+  expect(hub.calls.at(-1)?.body).toEqual({
+    taxonomy_automation_enabled: true,
+    taxonomy_automation_expected_updated_at: "2026-12-11T01:02:03.123456Z",
+  });
   expect((await update(1, { tenant_id: "another-dataset" })).status).toBe(400);
   expect(hub.calls).toHaveLength(2);
+  expect((await update(1, { expectedUpdatedAt: undefined })).status).toBe(400);
+  expect(hub.calls).toHaveLength(2);
+});
+
+test("Topic automation relays stale comparisons as conflicts and rejects unversioned Hub reads", async () => {
+  const f = await fixture();
+  const key = await createApiKey(f.organization.id, f.user.id, {
+    label: "Automation conflict manager",
+    organizationAccess: { accessControl: { read: false, write: false } },
+    workspacePermissions: [{ workspaceId: f.workspace.id, permission: "manage" }],
+  });
+  await synchronizeAuthzedIntegrationFixture();
+  const hub = await startHubIntegrationReceiver(
+    {
+      type: "about:blank",
+      title: "Conflict",
+      status: 409,
+      detail: "Topic automation changed; reload the current policy before retrying",
+      code: "conflict",
+    },
+    409
+  );
+  const { GET, PATCH } = await import("../automation/route");
+  const path = "http://localhost:3000/api/v3/taxonomy/automation";
+  const scope = { workspaceId: f.workspace.id, datasetId: f.dataset.id };
+  try {
+    const response = await PATCH(
+      new NextRequest(path, {
+        method: "PATCH",
+        headers: { "x-api-key": key.actualKey, "content-type": "application/json" },
+        body: JSON.stringify({ ...scope, enabled: false, expectedUpdatedAt: "2026-12-11T01:02:03.123456Z" }),
+      }),
+      { params: Promise.resolve({}) }
+    );
+    expect(response.status).toBe(409);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.headers.get("x-request-id")).toBeTruthy();
+    expect(await response.json()).toMatchObject({
+      status: 409,
+      code: "conflict",
+      detail: "Topic automation changed; reload the current policy before retrying",
+    });
+    expect(hub.calls).toHaveLength(1);
+  } finally {
+    await hub.close();
+  }
+  const legacy = await startHubIntegrationReceiver({
+    tenant_id: f.dataset.id,
+    settings: { taxonomy_automation_enabled: true },
+  });
+  try {
+    const response = await GET(
+      new NextRequest(`${path}?${new URLSearchParams(scope)}`, { headers: { "x-api-key": key.actualKey } }),
+      { params: Promise.resolve({}) }
+    );
+    expect(response.status).toBe(502);
+    expect(legacy.calls).toHaveLength(1);
+  } finally {
+    await legacy.close();
+  }
 });

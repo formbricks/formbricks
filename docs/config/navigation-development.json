@@ -15,6 +15,7 @@
         "development/technical-handbook/mcp-server",
         "development/technical-handbook/mcp-protocol",
         "development/technical-handbook/mcp-authentication",
+        "development/technical-handbook/mcp-api-keys",
         "development/technical-handbook/mcp-access",
         "development/technical-handbook/mcp-clients",
         "development/technical-handbook/mcp-architecture",

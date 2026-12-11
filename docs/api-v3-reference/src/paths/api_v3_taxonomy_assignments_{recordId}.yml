@@ -2,12 +2,11 @@ get:
   operationId: getFeedbackRecordTopicAssignmentsV3
   summary: Read every topic assignment for an answer
   description: >-
-    Returns all direct assignments, their current ancestor paths and honest processing/provenance
-    metadata on the live dataset tree. Requires read access to the named workspace and its assigned
-    Feedback Dataset, plus Feedback Datasets and Topic labeling. The existing feedback-record
-    detail's single taxonomy path remains a compatibility projection, not a primary topic. Missing
-    and foreign records in the resolved dataset both answer 404. A failed provider call is never
-    successful unmatched.
+    Returns all direct assignments, their current ancestor paths and honest processing/provenance metadata on
+    the live dataset tree. Requires read access to the named workspace and its assigned Feedback Dataset, plus
+    Feedback Datasets and Topic labeling. The existing feedback-record detail's single taxonomy path remains a
+    compatibility projection, not a primary topic. Missing and foreign records in the resolved dataset both
+    answer 404. A failed provider call is never successful unmatched.
   tags:
     - V3 Taxonomy
   parameters:
@@ -78,6 +77,11 @@ get:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
     "429":
       $ref: ../components/responses/V3TooManyRequests.yml
     "500":
@@ -88,12 +92,22 @@ get:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
     "503":
       description: The feedback store is not configured on this deployment.
       content:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
   security:
     - sessionAuth: []
     - apiKeyAuth: []

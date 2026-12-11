@@ -3,11 +3,52 @@
 // Scope: V3 Taxonomy, V3 Knowledge Graphs, V3 Creatives, V3 Responses, V3 Contact Directories, V3 Contacts, V3 Contact Attribute Keys, V3 Survey Invites — see packages/api-v3-schemas/scripts/adopted.ts.
 import * as z from "zod";
 
-export const zTopicAutomation = z.strictObject({
-  enabled: z.boolean(),
+export const zGenerateTaxonomyRequest = z.strictObject({
+  workspaceId: z.cuid2(),
+  datasetId: z.cuid2(),
 });
 
-export type TopicAutomationZodType = z.infer<typeof zTopicAutomation>;
+export type GenerateTaxonomyRequestZodType = z.infer<typeof zGenerateTaxonomyRequest>;
+
+/**
+ * Durable public processing progress for the authorized Feedback Dataset. Private Start over work is unavailable.
+ */
+export const zTopicProcessingJob = z.strictObject({
+  budget: z.strictObject({
+    compute_batch_limit: z.int().gte(1),
+    active_compute_milliseconds_limit: z.int().gte(1),
+    compute_batches: z.int().gte(0),
+    active_compute_milliseconds: z.int().gte(0),
+    total_compute_batches: z.int().gte(0),
+    total_active_compute_milliseconds: z.int().gte(0),
+    resume_count: z.int().gte(0),
+  }),
+  id: z.uuid(),
+  run_id: z.uuid(),
+  kind: z.enum(["incoming", "refresh", "weekly", "initial"]),
+  state: z.enum(["queued", "running", "completed", "failed", "stale", "incomplete", "unsupported"]),
+  phase: z.enum(["discovery", "classification"]),
+  discovery_record_count: z.int().gte(0).lte(10000),
+  discovery_completed_count: z.int().gte(0).lte(10000),
+  discovery_candidate_count: z.int().gte(0),
+  tree_id: z.uuid(),
+  tree_revision: z.int().gte(1),
+  context: z.strictObject({
+    graph_id: z.string().nullable(),
+    revision: z.int().gte(0),
+    configuration_revision: z.int().gte(0),
+  }),
+  record_count: z.int().gte(0),
+  completed_count: z.int().gte(0),
+  failed_count: z.int().gte(0),
+  excluded_count: z.int().gte(0),
+  reason: z.string().max(64).nullable(),
+  cutoff: z.iso.datetime({ offset: true }),
+  created_at: z.iso.datetime({ offset: true }),
+  updated_at: z.iso.datetime({ offset: true }),
+});
+
+export type TopicProcessingJobZodType = z.infer<typeof zTopicProcessingJob>;
 
 /**
  * Field-level validation error. `name` and `reason` are always intended for humans.
@@ -143,10 +184,18 @@ export const zProblem = z.object({
 
 export type ProblemZodType = z.infer<typeof zProblem>;
 
+export const zTopicAutomation = z.strictObject({
+  enabled: z.boolean(),
+  updatedAt: z.iso.datetime({ offset: true }).nullable(),
+});
+
+export type TopicAutomationZodType = z.infer<typeof zTopicAutomation>;
+
 export const zUpdateTaxonomyAutomationRequest = z.strictObject({
   workspaceId: z.cuid2(),
   datasetId: z.cuid2(),
   enabled: z.boolean(),
+  expectedUpdatedAt: z.iso.datetime({ offset: true }).nullable(),
 });
 
 export type UpdateTaxonomyAutomationRequestZodType = z.infer<typeof zUpdateTaxonomyAutomationRequest>;
@@ -167,46 +216,6 @@ export const zTopicWeeklyAdditions = z.strictObject({
 });
 
 export type TopicWeeklyAdditionsZodType = z.infer<typeof zTopicWeeklyAdditions>;
-
-/**
- * Durable public processing progress for the authorized Feedback Dataset. Private Start over work is unavailable.
- */
-export const zTopicProcessingJob = z.strictObject({
-  budget: z.strictObject({
-    compute_batch_limit: z.int().gte(1),
-    active_compute_milliseconds_limit: z.int().gte(1),
-    compute_batches: z.int().gte(0),
-    active_compute_milliseconds: z.int().gte(0),
-    total_compute_batches: z.int().gte(0),
-    total_active_compute_milliseconds: z.int().gte(0),
-    resume_count: z.int().gte(0),
-  }),
-  id: z.uuid(),
-  run_id: z.uuid(),
-  kind: z.enum(["incoming", "refresh", "weekly", "initial"]),
-  state: z.enum(["queued", "running", "completed", "failed", "stale", "incomplete", "unsupported"]),
-  phase: z.enum(["discovery", "classification"]),
-  discovery_record_count: z.int().gte(0).lte(10000),
-  discovery_completed_count: z.int().gte(0).lte(10000),
-  discovery_candidate_count: z.int().gte(0),
-  tree_id: z.uuid(),
-  tree_revision: z.int().gte(1),
-  context: z.strictObject({
-    graph_id: z.string().nullable(),
-    revision: z.int().gte(0),
-    configuration_revision: z.int().gte(0),
-  }),
-  record_count: z.int().gte(0),
-  completed_count: z.int().gte(0),
-  failed_count: z.int().gte(0),
-  excluded_count: z.int().gte(0),
-  reason: z.string().max(64).nullable(),
-  cutoff: z.iso.datetime({ offset: true }),
-  created_at: z.iso.datetime({ offset: true }),
-  updated_at: z.iso.datetime({ offset: true }),
-});
-
-export type TopicProcessingJobZodType = z.infer<typeof zTopicProcessingJob>;
 
 export const zResumeTaxonomyRequest = z.strictObject({
   workspaceId: z.cuid2(),
@@ -2628,6 +2637,10 @@ export type ContactIdPathZodType = z.infer<typeof zContactIdPath>;
 export const zContactAttributeKeyIdPath = z.cuid2();
 
 export type ContactAttributeKeyIdPathZodType = z.infer<typeof zContactAttributeKeyIdPath>;
+
+export const zGenerateTaxonomyV3Body = zGenerateTaxonomyRequest;
+
+export type GenerateTaxonomyV3BodyZodType = z.infer<typeof zGenerateTaxonomyV3Body>;
 
 export const zGetTaxonomyAutomationV3Query = z.object({
   workspaceId: z.cuid2(),
