@@ -1,0 +1,83 @@
+import { afterEach, describe, expect, test, vi } from "vitest";
+import {
+  E2E_POSTGRES_MAX_CONNECTIONS,
+  PLAYWRIGHT_WORKER_APPLICATION_NAME,
+  PLAYWRIGHT_WORKER_CONNECTION_LIMIT,
+  e2eConnectionPeak,
+  withPlaywrightWorkerPool,
+} from "./e2e-database-pool";
+
+const DEV_DATABASE_URL = "postgresql://postgres:postgres@localhost:5432/formbricks?schema=public";
+
+const paramsOf = (url: string | undefined) => new URL(url ?? "").searchParams;
+
+describe("withPlaywrightWorkerPool", () => {
+  test("caps the pool of a URL that sets no connection_limit and keeps its other parameters", () => {
+    const params = paramsOf(withPlaywrightWorkerPool(DEV_DATABASE_URL));
+
+    expect(params.get("connection_limit")).toBe(String(PLAYWRIGHT_WORKER_CONNECTION_LIMIT));
+    expect(params.get("schema")).toBe("public");
+  });
+
+  test("lowers a larger connection_limit and keeps a smaller one", () => {
+    expect(
+      paramsOf(withPlaywrightWorkerPool(`${DEV_DATABASE_URL}&connection_limit=20`)).get("connection_limit")
+    ).toBe(String(PLAYWRIGHT_WORKER_CONNECTION_LIMIT));
+    expect(
+      paramsOf(withPlaywrightWorkerPool(`${DEV_DATABASE_URL}&connection_limit=1`)).get("connection_limit")
+    ).toBe("1");
+  });
+
+  test("names the connections so pg_stat_activity tells the test workers apart, unless a name is set", () => {
+    expect(paramsOf(withPlaywrightWorkerPool(DEV_DATABASE_URL)).get("application_name")).toBe(
+      PLAYWRIGHT_WORKER_APPLICATION_NAME
+    );
+    expect(
+      paramsOf(withPlaywrightWorkerPool(`${DEV_DATABASE_URL}&application_name=mine`)).get("application_name")
+    ).toBe("mine");
+  });
+
+  test("is idempotent, because each worker process loads the config again", () => {
+    const once = withPlaywrightWorkerPool(DEV_DATABASE_URL);
+    expect(withPlaywrightWorkerPool(once)).toBe(once);
+  });
+
+  test("leaves a missing or unparseable URL for @formbricks/database to report", () => {
+    expect(withPlaywrightWorkerPool(undefined)).toBeUndefined();
+    expect(withPlaywrightWorkerPool("")).toBe("");
+    expect(withPlaywrightWorkerPool("not a url")).toBe("not a url");
+  });
+});
+
+describe("the E2E job's PostgreSQL connection budget", () => {
+  // e2e.yml runs on an 8 vCPU runner by default and on GitHub's 4 vCPU one for forks, with one Playwright
+  // worker per CPU. A worker being replaced after a failure can briefly overlap its successor, so the
+  // budget keeps one worker's pool spare.
+  test.each([4, 8])("fits under max_connections with %i CPUs and one worker per CPU", (cpus) => {
+    expect(e2eConnectionPeak({ cpus, workers: cpus })).toBeLessThanOrEqual(
+      E2E_POSTGRES_MAX_CONNECTIONS - PLAYWRIGHT_WORKER_CONNECTION_LIMIT
+    );
+  });
+});
+
+describe("playwright.config.ts", () => {
+  const originalUrl = process.env.DATABASE_URL;
+
+  afterEach(() => {
+    if (originalUrl === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = originalUrl;
+    vi.resetModules();
+  });
+
+  // The runner and every worker load the config before any spec imports @formbricks/database, whose
+  // client reads DATABASE_URL once, at import.
+  test("caps the pool every Playwright worker's Prisma client opens", async () => {
+    process.env.DATABASE_URL = DEV_DATABASE_URL;
+
+    await import("../playwright.config");
+
+    expect(paramsOf(process.env.DATABASE_URL).get("connection_limit")).toBe(
+      String(PLAYWRIGHT_WORKER_CONNECTION_LIMIT)
+    );
+  });
+});
