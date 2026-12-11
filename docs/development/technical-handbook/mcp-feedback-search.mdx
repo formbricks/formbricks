@@ -1,0 +1,81 @@
+---
+title: "MCP feedback search"
+description: "Developer reference for Formbricks MCP."
+icon: "robot"
+---
+
+### search_feedback_records
+
+Searches a workspace's feedback dataset semantically: the query is embedded and compared to record
+embeddings by cosine similarity, so it matches meaning rather than keywords. Read-only and idempotent.
+
+Input:
+
+```json
+{
+  "cursor": "opaque-cursor-from-previous-response",
+  "limit": 10,
+  "minScore": 0.5,
+  "query": "checkout is confusing",
+  "workspaceId": "clxx1234567890123456789012"
+}
+```
+
+Output is scored matches, best first — record ids with the embedded text, not full records. Pass a
+`feedback_record_id` to `get_feedback_record` for the rest of a record:
+
+```json
+{
+  "data": [
+    {
+      "feedback_record_id": "019fa338-f494-7384-b34e-01739783d280",
+      "field_label": "What can we improve?",
+      "score": 0.82,
+      "value_text": "I couldn't figure out how to pay"
+    }
+  ],
+  "meta": {
+    "datasetId": "clfd1234567890123456789012",
+    "datasetName": "Support",
+    "limit": 10,
+    "minScore": 0.5,
+    "nextCursor": null
+  },
+  "requestId": "req_..."
+}
+```
+
+
+### find_similar_feedback_records
+
+Finds the records most similar to a given one, by embedding distance — useful for gauging how widely a
+piece of feedback is echoed. Read-only and idempotent. Same output shape as `search_feedback_records`;
+the anchor record is excluded from its own results.
+
+Input:
+
+```json
+{
+  "feedbackRecordId": "019fa338-f494-7384-b34e-01739783d280",
+  "limit": 10,
+  "minScore": 0.5,
+  "workspaceId": "clxx1234567890123456789012"
+}
+```
+
+Ownership of the anchor record is verified before any neighbour is fetched (see
+[Feedback Records And The Hub](/development/technical-handbook/mcp-server#feedback-records-and-the-hub)).
+
+<Note>
+  Both search tools need embeddings, which are optional in the Hub. Without `EMBEDDING_PROVIDER` and
+  `EMBEDDING_MODEL` configured on **both** the Hub API and the Hub worker they return `503` with that
+  instruction as the detail. Embedding is also asynchronous and only covers records that have text, so a
+  record created moments ago is not searchable yet; `find_similar_feedback_records` reports that as a `409`
+  rather than an empty result, distinguishing "still being embedded, retry" from "no text, so there is no
+  embedding to wait for" — the latter also covers text cleared by an update.
+</Note>
+
+`limit` (1–100, default 10) and `minScore` (0–1, default 0.5) are validated by Formbricks rather than
+passed straight through: the Hub silently coerces out-of-range values to its own defaults, which would
+return something other than what was asked for. The default `minScore` of 0.5 is Formbricks' own — the Hub
+defaults to 0.7, which is strict enough that a fair paraphrase often falls just below it.

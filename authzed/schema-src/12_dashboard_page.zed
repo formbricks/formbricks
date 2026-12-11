@@ -1,0 +1,24 @@
+
+
+/**
+ * A Dashboard page, identified by the Prisma `DashboardPage.id` (ADR-0060). A page without a team limit
+ * carries `open_on` to its dashboard and is readable by everyone who reads the dashboard. A limited page
+ * is readable by the Dashboard Viewers of the teams it is limited to who can also read the dashboard:
+ * page limits only narrow within a dashboard, never grant it.
+ */
+definition dashboard_page {
+    /** The owning dashboard (`DashboardPage.dashboardId`). Always written. */
+    relation dashboard: dashboard
+
+    /** The owning dashboard, written only while the page has no team limit. */
+    relation open_on: dashboard
+
+    /** A team the page is limited to (`DashboardPageTeam`). */
+    relation limited_team: team
+
+    /** View the page, its widgets and their data. */
+    permission read: user | api_key = dashboard->full_read + open_on->read + (limited_team->dashboard_member & dashboard->read)
+
+    /** MCP grants that reach the page's dashboard. */
+    permission mcp_reach: mcp_grant = dashboard->mcp_reach
+}

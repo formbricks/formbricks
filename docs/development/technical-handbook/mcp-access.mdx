@@ -1,0 +1,150 @@
+---
+title: "MCP access and token lifecycle"
+description: "Developer reference for Formbricks MCP."
+icon: "robot"
+---
+
+<Note>
+Knowledge Graphs use named resource grants in addition to tool scopes and the grant's Knowledge Graphs
+permission. A selected workspace neither grants nor vetoes named graph access. See
+[Knowledge Graph authority](/development/technical-handbook/mcp-knowledge-graphs).
+</Note>
+
+
+**How a grant change reaches SpiceDB** (ADR 0042, `modules/mcp/grant-store.ts`). A grant's organization &
+workspace access is enforced through SpiceDB relationships, so the order of each write decides what a client
+can do in between:
+
+- Narrowing a grant that stays — consent re-approval (`oauth-grant-revocation.ts`) or Authorized apps' Edit
+  (`authorized-clients.ts`) — first asks SpiceDB which workspaces the user can select
+  (`readMcpGrantReadableWorkspaceIds`), before its transaction takes any lock. Then it locks the grant row
+  (`lockMcpGrant`), resolves the chosen access by the shared rule (`resolveMcpGrantSelection`, which re-checks
+  the user's memberships from PostgreSQL), and deletes what it takes away from SpiceDB before it commits
+  (`narrowMcpGrantAccess`), as the last step before the grant write: nothing that can still refuse the save
+  runs after it. Edit checks the cap first; the consent hook resolves the access before it locks the consent
+  rows and applies the delete only after its cap check (`resolveMcpGrantNarrowing`,
+  `applyMcpGrantNarrowing`), because a refusal after the delete would commit unchanged rows over
+  relationships that no longer match them. Right before that delete, it queues the grant's repair in a write
+  of its own that commits whatever the transaction does (`deleteMcpGrantRelationshipsBeforeCommit`): the
+  grant write after the delete can still fail, and a rollback discards the event its trigger queued, as does
+  a process that exits before the commit. Delivered, the repair reconciles under the grant's row `FOR SHARE`,
+  so it waits for the transaction and applies whichever rows committed; a failed save also reconciles at
+  once, best-effort (`repairMcpGrantsAfterFailedSave`). If SpiceDB can't apply the
+  delete, the request fails and the grant is unchanged: Edit answers 500 and the consent screen shows an
+  error, both `mcp_grant_not_saved`; a selection the user can't make answers 422
+  (`mcp_grant_selection_unavailable`) on both. A grant the client's scopes leave nothing of answers 400
+  `mcp_grant_beyond_scopes` on consent: it would connect a client that can do nothing (spec story 17).
+  Dependencies (`MCP_PERMISSION_DEPENDENCIES` in `permissions.ts`) are hints, not a save rule (spec story
+  16): a grant of Charts without Feedback records saves, and the chart tools answer "not permitted" naming
+  what they need. A grant the request can't read at all — unknown field or permission, a level the
+  permission doesn't offer, an empty selection — answers 400 `mcp_grant_invalid`. A selection holds at most
+  `MAX_MCP_GRANT_SELECTIONS` (100), the `/api/auth` per-list bound (`AUTH_REQUEST_MAX_ENTRIES`), because the
+  consent screen sends it in the request body; both screens hold Allow and Save back past it with a hint
+  naming the limit, and Edit's route bounds the lists in its schema. Both screens translate the code
+  (`getGrantErrorMessage`), never the server's English detail. Edit closes and refreshes on a refusal that
+  means it opened on something since changed (`mcp_grant_changed`, `mcp_grant_beyond_scopes`,
+  `mcp_grant_selection_unavailable`), and it opens on the stored grant held to the client's current cap,
+  so a grant saved before the scopes narrowed can still be edited (`openMcpGrantEdit`).
+- A consent approval whose grant can't be saved changes nothing, the consent included. Better Auth writes the
+  consent before the hook that saves the grant runs, outside any transaction the hook can join, so a
+  before-hook snapshots the client's consent rows (`snapshotConsentBeforeApprovalHandler`) and a failed save
+  puts them back: in the grant's transaction for a 422, in a transaction of its own after a 500. That restore
+  is best-effort: should it fail too, the consent stays as the provider wrote it, so a later authorization may
+  skip the consent screen until the refresh check removes the consent that has no grant.
+- What a save adds is written after the commit, best-effort (`projectMcpGrants`).
+- Deleting a grant — Revoke, member removal, the switch to Dashboard viewer, the retention sweep, SSO
+  recovery — commits first. The missing row already makes `/api/mcp` answer 401, so the relationships are
+  removed after the commit, best-effort (`removeDeletedMcpGrants`, `finishRevokedMcpGrants`).
+- The outbox event the rows' triggers queued is the repair for every best-effort write. The reconciler
+  reads each grant `FOR SHARE` and writes SpiceDB while it holds the row, each write with a gRPC deadline 5 s
+  short of its transaction's timeout (`MCP_GRANT_PROJECTION_WRITE_MARGIN_MS`); a write that misses it keeps the
+  row through those 5 s before the pass fails. So a reconcile can't put back what a narrowing just removed,
+  short of a SpiceDB commit slower than the margin, which the narrowing's own reconcile after its commit
+  repairs (ADR 0042).
+
+Every path that locks both a grant row and consent rows takes the grant first. Paths that only need the
+grant to hold still while they read the consent (the refresh check, restoring a consent after a failed
+approval) lock it `FOR SHARE` (`shareLockMcpGrant`).
+
+A revocation takes the user's row `FOR UPDATE` (`lockUserForMcpRevocation`) before it deletes, the waiting
+side of the `FOR KEY SHARE` a grant writer holds (`lockUserForMcpGrantWrite`): a grant written after the
+revocation's mark waits there, reads the mark, and doesn't write; one written before is deleted with the
+rest. That matters because a revocation writes its mark before its transaction, so the mark can be visible
+before the delete runs.
+
+Ending a user's grants from a membership change sits under two earlier locks, so the full order is: the
+organization's owner memberships (`runOwnerGuardedTransaction`), then the user's row (`lockUserActiveState`),
+then the grant rows, then the consent rows. A member removal and an owner's demotion take all four in that
+order, in one transaction. The retention members sweep takes the owners and the user's row to deactivate the
+member, commits, and then takes the grant and consent rows in a separate transaction (`revokeCredentials`).
+A consent approval creates the grant row, whose foreign key locks the user's row, so it takes that row
+`FOR KEY SHARE` first, before the grant: taken at the insert instead, it would close a cycle with a removal
+that holds the user's row and waits on the consent rows.
+
+An approval holds the user's row `FOR KEY SHARE` across its SpiceDB narrowing call, so a path that locks the
+row `FOR UPDATE` (PATCH users, Reactivate, the sweep's deactivation) can wait up to
+`MCP_GRANT_SAVE_TRANSACTION_TIMEOUT_MS` for it.
+
+**There are no exceptions, and tests are what keep it that way.** The feedback-record tools were one
+for a while — they gated inside their own handler factories and registered through
+`server.registerTool` directly, which meant every handler was checked but a _new_ tool added outside
+those factories would have registered unguarded. ENG-2119 moved all ten onto the shared registration
+function (`registerMcpTool` today) and
+made `guardMcpScopes` / `guardMcpAnyScope` private again, so the guards are no longer reachable from a
+tool module.
+
+Be precise about what that guarantees. Privacy removes the hand-rolled gate, and the compiler stops you
+forgetting `registerMcpTool`'s permissions argument — but it cannot stop a module calling
+`server.registerTool(...)` directly, because `server` is an argument to every tool module. No type
+system reaches that. The checks that do: a test pins `registerMcpTool` as the only export of
+`guard-permissions.ts`, `tool-permissions.test.ts` pins every registered tool's permissions and the
+scopes they map to (it records `registerMcpTool`'s calls, so a tool registered straight through the fake
+server's `registerTool` would not show up there), and `feedback-records.test.ts` drives all ten tools with the opposite scope, which
+goes red if a tool is registered unguarded _or_ wired to the wrong scope.
+
+**A new scope is advertised only together with a migration that grants it to existing clients.**
+`MCP_RESOURCE_SCOPES` is what the protected-resource metadata and the 401 challenge publish, and a
+spec-following client (the MCP SDK takes its scope from exactly those) asks for everything in it. The
+provider validates that request against the scopes the client _registered_ with, so advertising a scope
+to clients that registered before it existed earns them `invalid_scope`. `responses:read` /
+`responses:write` show the full sequence: added to `MCP_OAUTH_SCOPES` and to the resource's
+`allowedScopes` (ENG-2862), then to each registered client's `scopes` by a data migration that mirrors
+what the client already holds and skips `skipConsent` clients, and only then to `MCP_RESOURCE_SCOPES`
+(ENG-3470). Skip the client migration and every integration registered before the scope existed
+breaks at its next sign-in.
+
+**There is no single mandatory baseline scope.** Authentication requires _at least one_ resource scope
+(`MCP_RESOURCE_SCOPES`), so a workflows-only or `feedbackRecords:read`-only grant is a legitimate MCP
+client. `list_workspaces` — the workspaceId-discovery prerequisite for every resource tool — therefore
+gates on any resource read scope rather than one specific one; its result is derived from the caller's
+own memberships and key grants, so admitting any read scope exposes nothing extra.
+
+The authorization server supports all of the above, but the MCP protected-resource metadata
+(`/.well-known/oauth-protected-resource/api/mcp`) advertises only the resource scopes an MCP client
+needs — `surveys:read`, `surveys:write`, `workflows:read`, `workflows:write`, `feedbackRecords:read`,
+`feedbackRecords:write`, `responses:read`, `responses:write`, `dashboards:read`, `dashboards:write`,
+`knowledgeGraphs:read`, `knowledgeGraphs:write`, `audience:read`, `organization:read`, and `offline_access`. Clients derive their Dynamic Client Registration scopes
+from that list, so `offline_access` must be advertised there for clients to be issued refresh tokens
+(`openid`/`profile`/`email` are OIDC scopes the MCP resource does not require).
+
+<Warning>
+  Never advertise a new resource scope without a data migration that grants it to existing `oauthClient`
+  rows. The authorization server validates `/authorize` against the scopes the **client** registered
+  with, so a client registered before the change requests the newly advertised scope and is rejected with
+  `invalid_scope`. It does not fall back to the scopes it already holds, and re-consenting does not help,
+  because the same `client_id` is reused. Ship the migration in the same release as the list change, as
+  `responses:*` did (see [A new scope family](/development/technical-handbook/mcp-server#a-new-scope-family)), and nothing breaks: users see one
+  consent screen naming the new scopes. If a client is already stuck on `invalid_scope`, it recovers by
+  registering again: remove and re-add the MCP server (for example `claude mcp remove <name>`, then
+  `claude mcp add …`).
+</Warning>
+
+OAuth scopes gate MCP tool categories at the token layer, and the user's grant to the client
+(`modules/mcp/grant.ts`, stored by `grant-store.ts`) narrows each permission below them. Actual workspace
+access is still evaluated at tool execution through the existing v3 authorization checks for the
+signed-in Formbricks user, so scope, grant and workspace role are independent gates — a call must satisfy
+all three.
+
+Scope groups are **independent**: a token authenticates as long as it holds at least one resource
+scope, so a `feedbackRecords:read`-only grant is valid and simply can't reach the survey tools.
+`list_workspaces` is the shared discovery tool and accepts any resource read scope.

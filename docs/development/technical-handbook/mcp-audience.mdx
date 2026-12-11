@@ -1,0 +1,151 @@
+---
+title: "MCP audience and access settings"
+description: "Developer reference for Formbricks MCP."
+icon: "robot"
+---
+
+### Audience tools
+
+Five read-only, idempotent tools over the v3 Audience list operations (`modules/mcp/tools/audience.ts`), one per
+operation, and the single-contact tools below. Each list tool declares its Audience permission at Read — Contacts, Contact attributes
+(keys and values), Segments, Action classes — capped by `audience:read`. The operations own the access check
+and the Contacts entitlement (all but action classes), exactly as over REST.
+
+Contacts, attribute keys and values, and segments are a contact directory's contents (ADR 0096): those four
+tools take a `contactDirectoryId` (from `list_workspaces`), and read on any workspace linked to the directory
+reaches them, the grant's reach applied (`requireV3ContactDirectoryContents`, one SpiceDB lookup). The Contact
+directories permission is not needed and does not reach them. `list_action_classes` stays per workspace.
+
+| Tool                            | REST operation                                                               | Permission                                                                              |
+| ------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `list_contacts`                 | `GET /api/v3/contact-directories/{contactDirectoryId}/contacts`                  | Contacts: Read and Contact attributes: Read (each contact carries its attribute values) |
+| `list_contact_attribute_keys`   | `GET /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys`    | Contact attributes: Read                                                                |
+| `list_contact_attribute_values` | `GET /api/v3/contact-directories/{contactDirectoryId}/contacts/attribute-values` | Contact attributes: Read                                                                |
+| `list_segments`                 | `GET /api/v3/contact-directories/{contactDirectoryId}/segments`                  | Segments: Read and Contact attributes: Read (filters carry literal attribute values)    |
+| `list_action_classes`           | `GET /api/v3/action-classes`                                                 | Action classes: Read                                                                    |
+
+- **Smaller pages.** `list_contacts` and `list_segments` default to 20 and cap at 50 (the API allows 250): a
+  contact carries every attribute it has, a segment its filter tree. The key and value lists cap at 100.
+- **Filters in the query's own terms.** `list_contacts` takes `filter.attributes: [{ key, operator, values }]`,
+  sent as `filter[attribute.<key>][<operator>]`; the operation types each against the key's `dataType` and answers
+  `invalid_params` for a wrong operator or value. An operator that compares needs `values`; only `isSet` and
+  `isNotSet` take none, so a filter is never dropped silently.
+- **Untrusted text.** Contact attribute values are written by end users and SDK calls. The descriptions tell the
+  agent to treat them as data; nothing on our side acts on them.
+
+#### Contact tools
+
+Four tools over the v3 contact operations (`modules/mcp/tools/contacts.ts`, ENG-7746). There is no delete
+tool: an agent never deletes (ENG-7008), and `DELETE …/contacts/{contactId}` stays REST and the app.
+
+| Tool             | REST operation                                                                  | Permission                                  |
+| ---------------- | ------------------------------------------------------------------------------- | ------------------------------------------- |
+| `get_contact`    | `GET /api/v3/contact-directories/{contactDirectoryId}/contacts/{contactId}`     | Contacts: Read and Contact attributes: Read |
+| `create_contact` | `POST /api/v3/contact-directories/{contactDirectoryId}/contacts`                | Contacts: Write and Contact attributes: Read |
+| `update_contact` | `PATCH /api/v3/contact-directories/{contactDirectoryId}/contacts/{contactId}`   | Contacts: Write and Contact attributes: Read |
+| `bulk_upsert_contacts` | `PUT /api/v3/contact-directories/{contactDirectoryId}/contacts/bulk`      | Contacts: Write and Contact attributes: Write |
+
+- **Risky writes.** All three writes carry `DESTRUCTIVE_WRITE_ANNOTATIONS` and a "Risky:" description (ENG-7009), as
+  `set_survey_segment` does: they change real people's data and who surveys reach, so a client that honours the hint asks first; whether it does is up to the client.
+- **The shared rules.** The operations call `modules/ee/contacts/lib/directory-contact-writes.ts`, which the v2
+  management create calls too: the directory's matching key is required (422), an email or userId another contact
+  holds is a 409 naming it, keys must already exist (the tools never create keys), and the uniqueness check runs
+  under a transaction-scoped advisory lock per value.
+- **Bulk upsert.** `bulk_upsert_contacts` takes up to 250 rows and reports each `created`, `updated` or `failed`
+  (another contact holds its email or userId). It shares `modules/ee/contacts/lib/directory-contact-bulk-upsert.ts`
+  with the v2 bulk upload: v2's matching (the contact with the row's userId, else the oldest), missing keys created
+  (so it needs Contact attributes: Write), and a 422 that writes nothing for a missing matching key, a value
+  repeated across rows, a bad new key or a mistyped value. It takes the same per-value advisory locks as the
+  single-contact writes first, then the matched contacts' rows (`FOR NO KEY UPDATE`), the order every contact write
+  takes them, so it serializes with them without deadlocking and never blocks an insert that references a contact.
+- **Merge, with a precondition.** `update_contact` sets the keys it sends, `null` removes one, and the rest stay;
+  `expectedUpdatedAt` refuses the write with a 409 if the contact changed.
+- **Untrusted text.** Attribute values are written by end users, SDK calls and imports. `get_contact`,
+  `create_contact` and `update_contact` answer with the whole contact, so all three descriptions tell the agent to
+  treat its values as data; `contacts.test.ts` carries an injection fixture.
+
+#### Segment tools
+
+Three tools over the v3 single-segment operations (`modules/mcp/tools/segments.ts`, ENG-7746). There is no delete
+tool: an agent never deletes (ENG-7008), and `DELETE …/segments/{segmentId}` stays REST and the app.
+
+| Tool             | REST operation                                                                 | Permission                                    |
+| ---------------- | ------------------------------------------------------------------------------ | --------------------------------------------- |
+| `get_segment`    | `GET /api/v3/contact-directories/{contactDirectoryId}/segments/{segmentId}`    | Segments: Read and Contact attributes: Read   |
+| `create_segment` | `POST /api/v3/contact-directories/{contactDirectoryId}/segments`               | Segments: Write and Contact attributes: Read  |
+| `update_segment` | `PATCH /api/v3/contact-directories/{contactDirectoryId}/segments/{segmentId}`  | Segments: Write and Contact attributes: Read; with `filters`, Surveys: Write too (they retarget every survey on the segment, as `set_survey_segment` does) |
+
+- **Risky writes.** Both writes carry `DESTRUCTIVE_WRITE_ANNOTATIONS` and a "Risky:" description (ENG-7009): a
+  segment decides which real people every survey on it reaches, so a client that honours the hint asks first; whether it does is up to the client.
+- **Free-form filter nodes.** The filter tree is recursive, so the tool schema takes each node as a record; the
+  operation's own body schema (`app/api/v3/segments/lib/write-schemas.ts`) parses it with the shared segment filter
+  schema and answers 400 naming the node. Attribute keys and nested segments the directory doesn't have are a 422.
+- **The app's rules.** The operations reuse the segment rules the app's routes apply
+  (`modules/ee/contacts/segments/lib/segment-write-rules.ts`): survey ids in `surveyInteraction` filters must be the
+  caller's to see, survey ids hidden from the caller are kept on write, private segments can't be nested, and an
+  update needs write on every survey using the segment (ENG-7269). A title another segment of the directory holds is
+  a 409 `segment_title_taken`; `expectedUpdatedAt` refuses a stale write with a 409.
+- **Untrusted text.** Titles, descriptions and filter values are text people wrote; the descriptions tell the agent
+  to treat them as data.
+
+#### Contact attribute key tools
+
+Three tools over the v3 single attribute key operations (`modules/mcp/tools/contact-attribute-keys.ts`,
+ENG-7746). There is no delete tool: an agent never deletes (ENG-7008), and `DELETE …/contact-attribute-keys/{contactAttributeKeyId}`
+stays REST and the app.
+
+| Tool                           | REST operation                                                                                          | Permission                |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `get_contact_attribute_key`    | `GET /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys/{contactAttributeKeyId}`   | Contact attributes: Read  |
+| `create_contact_attribute_key` | `POST /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys`                          | Contact attributes: Write |
+| `update_contact_attribute_key` | `PATCH /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys/{contactAttributeKeyId}` | Contact attributes: Write |
+
+- **Not risky.** Both writes carry `WRITE_ANNOTATIONS` (ENG-7009): a key is a column definition, not anyone's data.
+  A create adds an empty attribute, and an update changes only a custom key's name and description, which renaming
+  back restores (`RECOVERABLE` in `tool-annotations.test.ts`). Neither changes who a survey reaches.
+- **The app's rules.** A key the directory has is a 409 `contact_attribute_key_taken`; keys reserved for future
+  default attributes and one past the directory's cap of 150 are a 422. `key` and `dataType` can't change, and a
+  default key (`email`, `userId`, …) can't change at all: the update tool doesn't take them, and over REST a change
+  is a 422 `read_only_field`. `expectedUpdatedAt` refuses a stale update with a 409.
+- **The REST delete.** A default key is a 403; a key any segment filter of the directory names (shared or a survey's
+  own targeting, whichever workspace made it) is a 409 `contact_attribute_key_in_use` naming up to 20 shared
+  segments and counting the rest (`modules/ee/contacts/segments/lib/attribute-key-use.ts`). The delete holds the
+  key row `FOR UPDATE` before it looks; a v3 segment write holds the keys it adds `FOR KEY SHARE`, so whichever
+  comes second sees the other. The app's delete applies the same check.
+- **Untrusted text.** Names and descriptions are text people wrote; the descriptions tell the agent to treat them
+  as data.
+
+### Member attribute tools
+
+Two read-only, idempotent tools over the v3 Member attribute operations (`modules/mcp/tools/member-attributes.ts`),
+with no write tools: an agent can answer "what is Anna's Country?" but cannot change anyone's attributes or
+access (ENG-7479). Both declare Member attributes: Read, in the Organization category, capped by the read-only
+`organization:read` scope (migrations 20261123130000 and 20261123130001).
+
+| Tool                         | REST operation                                                  | Permission              |
+| ---------------------------- | --------------------------------------------------------------- | ----------------------- |
+| `list_member_attribute_keys` | `GET /api/v3/organizations/{organizationId}/member-attribute-keys` | Member attributes: Read |
+| `list_member_attributes`     | `GET /api/v3/organizations/{organizationId}/member-attributes`     | Member attributes: Read |
+
+- **Owners and Managers only.** The operations ask `organization.manage` of a user (an OAuth token acts as its
+  user) and Access Control read of an API key, then the Access Control + Dashboards plan gate.
+- **Smaller pages.** `list_member_attributes` defaults to 20 and caps at 50 (the API allows 250); `search` finds
+  one person by name or email.
+- **Untrusted text.** Names, labels and values are typed by people or imported from a CSV. The descriptions
+  tell the agent to treat them as data; `member-attributes.test.ts` carries an injection fixture.
+
+### Access settings tools
+
+Two read-only, idempotent tools over the dashboard access settings (`modules/mcp/tools/access-settings.ts`),
+with no write tools: an agent can explain who sees which dashboards and records, but cannot change access
+(ENG-7479). Both declare Access settings: Read, in the Organization category, capped by `organization:read`.
+Same access as the Member attribute tools: Owners and Managers, or an API key with Access Control read, on a
+plan with Access Control and Dashboards.
+
+| Tool                          | REST operation                                                    | Permission            |
+| ----------------------------- | ----------------------------------------------------------------- | --------------------- |
+| `get_team_dashboard_limits`   | `GET /api/v3/teams/{teamId}/dashboard-limits`                     | Access settings: Read |
+| `get_dashboard_viewer_access` | `GET /api/v3/feedback-datasets/{datasetId}/dashboard-viewer-access` | Access settings: Read |
+
+- **Untrusted text.** Dashboard, workspace and attribute names and embedded-data keys are typed by people. The
+  descriptions tell the agent to treat them as data; `access-settings.test.ts` carries an injection fixture.

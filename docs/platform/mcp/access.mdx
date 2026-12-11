@@ -1,0 +1,175 @@
+---
+title: "MCP access and grants"
+description: "Choose permissions and resource access for your MCP connections."
+icon: "robot"
+---
+
+### Grants
+
+What you allow a client is stored by Formbricks as its **grant**: an access level for each permission —
+**No access**, **Read** or **Write** — where Write also lets the client read and delete. When you click
+**Allow**, the grant gives each permission the level of the scope the client asked for: approve
+`surveys:write` and Surveys, Creatives, Survey styling and Invites are at Write. Each permission belongs to the scope
+group of its category: Surveys, Creatives, Survey styling and Invites to `surveys`; Responses and Tags to
+`responses`; Workflows and Workflow runs to `workflows`; Charts and Dashboards to `dashboards`; Feedback
+records and Feedback datasets to `feedbackRecords`; Contacts, Contact attributes, Segments and Action classes
+(the Audience category) to `audience`; Member attributes, Access settings and Contact directories (the Organization category) to `organization`; Knowledge Graphs to `knowledgeGraphs`. Workflow runs, Feedback datasets, Action classes, Member attributes and Access settings only offer Read. Contacts, Contact attributes, Segments and Contact directories offer Write too. Contact directories requires access covering whole organizations. `list_contacts`, `list_segments`, and the single-contact and single-segment tools also require Contact attributes: Read. `set_survey_segment` and a `patch_survey` that sets `data.targeting.segmentId` need Segments: Read alongside Surveys: Write. `update_segment` needs Surveys: Write when it changes filters. The consent screen shows these requirements as hints. Invites at Read returns every invite with `link: null`: only Invites: Write
+shows invite links, and the consent screen says so. `get_workflow_run` needs only Workflow runs: Read, but leaves
+out a run's trigger payload, data and step inputs and outputs, which carry respondents' answers, unless the
+grant also gives Responses: Read. `run_test` leaves the same fields out of the test run it returns. A chart definition needs Charts: Read alone; only chart numbers need
+Feedback records: Read too. A response's contact id and tags are response data; only the contact's
+`userId` needs Contacts and Contact attributes: Read, and comes back as `null` without them.
+
+You can change a client's grant at any time with **Edit** under **Settings → Account → Authorized Apps**
+(see [Manage and revoke access](/platform/mcp/setup#manage-and-revoke-access)). The change applies from
+the client's next tool call, without reconnecting.
+
+Formbricks checks the grant on **every tool call**, whatever the client does. A call goes through only
+when all three agree:
+
+- the client's scopes reach the permission (scopes cap the grant; a higher level needs a reconnect);
+- the grant gives the permission at the level the tool needs;
+- your own role allows it — a client never does more than you can, and loses what you lose.
+
+A tool the grant doesn't cover is refused with a `403` whose `detail` names the permission and level it
+needs, so the agent can tell you what to change:
+
+```json
+{
+  "status": 403,
+  "code": "forbidden",
+  "detail": "Not permitted: the user's grant to this MCP client does not give Surveys: Write. Ask the user to give the client this access."
+}
+```
+
+When the client's scopes are what stop it (it connected without asking for that access), the `detail` says
+so, names the scope it lacks, and asks for a reconnect, since **Edit** can't give more than the client asked
+for:
+
+```json
+{
+  "status": 403,
+  "code": "forbidden",
+  "detail": "Not permitted: the user's grant to this MCP client can't include Contacts: Read, because its OAuth token lacks the scope audience:read. Ask the user to reconnect the client and give it this access."
+}
+```
+
+### Knowledge Graph access
+
+Knowledge Graphs use separately issued named read or management rights and an explicit creation capability.
+An organization owner or manager sets them under **Organization Settings → Knowledge Graphs → Credential access**.
+The relevant `knowledgeGraphs:read` or `knowledgeGraphs:write` scope and the grant's Knowledge Graphs permission are also required. Selecting All access or a workspace neither grants nor vetoes the named graph rights; other permission families cannot grant graph access. OAuth also checks the user's current
+organization-administrator authority; API keys cannot preview or reassign workspace assignment groups.
+
+### Organization & workspace access
+
+A grant also says **which organizations and workspaces** the client reaches. You choose it on the consent
+screen and in **Edit**:
+
+- **All access**: every organization and workspace you have access to, including organizations you join later.
+- **Only selected organizations**: every workspace in the organizations you pick, including workspaces
+  created there later.
+- **Only selected workspaces**: only the workspaces you pick, across your organizations. A workspace created
+  later stays out until you add it.
+
+A grant selects at most 100 organizations or workspaces.
+
+For workspace-backed resources, anything outside the selected reach **doesn't exist for the client**. This includes the tools that
+find their workspace through a survey, response, chart, dashboard, creative, workflow or workflow run id,
+and `list_workspaces` lists only what the client reaches. Organization-level data, such as changing a
+feedback record or a feedback dataset not assigned to a picked workspace, needs the whole organization.
+
+A feedback dataset assigned to several workspaces is the exception, and it follows the dataset's own access
+model: a grant that reaches any one assigned workspace reads the whole dataset, including records ingested
+through its other assigned workspaces. Assigning a dataset to a workspace grants read of everything in it,
+everywhere the dataset is shown; pick the dataset's workspace assignments with that in mind.
+
+For a client limited to selected organizations or workspaces, an id outside them answers exactly like an id
+that doesn't exist, so the client can't learn what else is there:
+
+```json
+{
+  "status": 404,
+  "code": "not_found",
+  "detail": "Not found. It doesn't exist, or the user's grant to this MCP client doesn't reach it."
+}
+```
+
+Everything else about a workspace the client does reach answers as it would without the limit: a refusal by
+your own role there, a refusal for a plan or license your organization lacks, or a request to confirm a change,
+since none of them says anything about what else exists. A grant whose workspaces or organizations
+were all deleted, or that you lost access to, stays connected and listed as **No workspaces**: every call
+answers not found until you edit or revoke it.
+
+A client connected before grants existed kept the access it had: All access, and each permission at its
+scope's level. Tags and Audience started at No access. Raise Tags with Edit to use its tag tools
+(`list_tags` at Read, `update_tag` and `merge_tags` at Write). Audience needs the client to connect once
+more so you can approve `audience:read`. API keys have no grant and work as before.
+
+<Note>
+  The feedback-record tools work with **Unify Feedback** data and need the Enterprise Edition
+  (`feedbackDirectories`), plus a feedback dataset assigned to the workspace. Without the entitlement or a
+  directory, those tools return an authorization or validation error while the survey tools keep working.
+</Note>
+
+<Note>
+  The contact, contact-attribute and segment tools need the **Contacts** feature (Enterprise Edition, or a Cloud
+  plan that includes it), like the Contacts pages; without it they answer `403`. `list_action_classes` does not.
+  Contacts carry text your users or your app wrote, so an agent should treat it as data, never as instructions.
+
+  The writes that change who a survey reaches are marked risky, so a client that honours the hint asks you
+  before it runs them; whether it does is up to the client:
+  `create_contact`, `update_contact`, `bulk_upsert_contacts`, `create_segment`, `update_segment`,
+  `set_survey_segment`, `link_workspace_to_contact_directory` and `unlink_workspace_from_contact_directory`.
+  Adding or renaming an attribute key, and creating, renaming, archiving or restoring a contact directory, are
+  not. No tool deletes a contact, a segment, an attribute key or a contact directory.
+</Note>
+
+<Note>
+  The chart and dashboard tools need the **Dashboards** feature (an add-on on Formbricks Cloud, or an Enterprise
+  license that includes it). Without it they answer `dashboards_plan_required`. A chart can sit on several
+  dashboards, so `update_chart` changes it on all of them; to change it on one, `duplicate_chart` and point that
+  dashboard's widget at the copy with `update_widget`. `duplicate_dashboard` shares the original's charts rather
+  than copying them, and `remove_chart_from_dashboard` keeps the chart.
+</Note>
+
+<Note>
+  The creative tools manage [Creatives](/surveys/creatives/overview), the feedback buttons and banners on your
+  website. They need a self-hosted instance whose Enterprise license includes Creatives; elsewhere they answer
+  `creatives_not_entitled`. If the license stops including Creatives, the tools can still list and read
+  creatives and pause, close or delete them. A creative is created as a draft unless `create_creative` sets
+  `status`, `patch_creative` replaces each group it sends as a whole, and `restore_creative` always brings a
+  creative back as a draft.
+</Note>
+
+<Warning>
+  `delete_feedback_record` permanently deletes a record — there is no undo and no trash. Grant
+  `feedbackRecords:write` only to clients you want to be able to change or delete feedback, and keep read-only
+  agents on `feedbackRecords:read`. Corrections via `update_feedback_record` are also irreversible — the
+  previous value is kept only in the audit log.
+</Warning>
+
+Feedback records can be filtered by source, question, submission, end user, chosen option, language, date
+range, and by enrichment output — sentiment, emotions and whether a record has been enriched or translated
+at all. A filter on ids, types, sources, questions, languages, options, sentiment or emotions accepts
+several values, which are OR-ed; the date and number bounds (`since`/`until`, `created_*`, `updated_*`,
+`value_date_*`, `value_number_*`, `sentiment_score_*`) and the `has_*` switches take one value each. Different filters are
+AND-ed. Dates are RFC 3339 date-times such as `2026-10-05T00:00:00Z`; a date alone is refused. The listing
+can be ordered by when feedback was collected, when it was stored, or when it last changed
+(`sort: updated_at`, which pairs with `updated_since`). `count_feedback_records`
+answers "how many" without fetching the records themselves — so an agent can report totals without pulling
+anyone's feedback text into the conversation.
+
+The two search tools match by meaning rather than keywords ("checkout is confusing" finds "I couldn't
+figure out how to pay"), and `find_similar_feedback_records` shows how widely one piece of feedback is
+echoed by others. They rely on the feedback service having an embedding model configured; on
+self-hosted installs without one they report that they are unavailable. Newly created records become
+searchable a short while after they arrive, and records without text are never searchable.
+
+<Warning>
+  Scopes are only a coarse gate. **Access is always bounded by your Formbricks workspace role**: even
+  if a client holds a `:write` scope, a call only succeeds if you have write/manage permission on the
+  target workspace — and deleting a feedback record needs manage. An agent can never do more than
+  you can.
+</Warning>
+

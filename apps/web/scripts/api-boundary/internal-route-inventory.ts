@@ -22,7 +22,7 @@ import {
 
 export const INVENTORY_FILE = join(WEB_ROOT, "app/api/INTERNAL_ROUTES.md");
 
-type TAudience = "dashboard" | "gateway";
+type TAudience = "dashboard" | "gateway" | "service";
 
 const GATEWAY_CALLBACK = /^\/api\/(envoy|traefik)-auth\//;
 
@@ -32,8 +32,10 @@ const describeLocation = (route: TRouteFile): string => {
   return "`/api/v3`, not in the public spec";
 };
 
-const audienceOf = (route: TRouteFile): TAudience =>
-  GATEWAY_CALLBACK.test(route.path) ? "gateway" : "dashboard";
+const audienceOf = (route: TRouteFile): TAudience => {
+  if (route.path === "/api/v1/hub/taxonomy-policy") return "service";
+  return GATEWAY_CALLBACK.test(route.path) ? "gateway" : "dashboard";
+};
 
 /** Routes the inventory lists: everything served under `/api` that the public v3 bundle doesn't document. */
 export const listInventoriedRoutes = (): TRouteFile[] => {

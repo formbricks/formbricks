@@ -87,12 +87,12 @@
     },
     "@formbricks/database#test": {
       "cache": false,
-      "dependsOn": ["@formbricks/i18n-utils#build"],
+      "dependsOn": ["@formbricks/i18n-utils#build", "@formbricks/database#build"],
       "env": ["ONLINE_UPGRADE_TEST_DATABASE_URL"]
     },
     "@formbricks/database#test:coverage": {
       "cache": false,
-      "dependsOn": ["@formbricks/i18n-utils#build"],
+      "dependsOn": ["@formbricks/i18n-utils#build", "@formbricks/database#build"],
       "env": ["ONLINE_UPGRADE_TEST_DATABASE_URL"]
     },
     "@formbricks/database#typecheck": {
@@ -112,6 +112,11 @@
     },
     "@formbricks/jobs#build": {
       "dependsOn": ["@formbricks/logger#build", "@formbricks/redis-config#build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/types/**/*.ts",
+        "$TURBO_ROOT$/packages/types/package.json"
+      ],
       "outputs": ["dist/**"]
     },
     "@formbricks/jobs#test": {
@@ -127,7 +132,12 @@
       "passThroughEnv": ["REDIS_TLS_CA"]
     },
     "@formbricks/jobs#typecheck": {
-      "dependsOn": ["@formbricks/logger#build", "@formbricks/redis-config#build"]
+      "dependsOn": ["@formbricks/logger#build", "@formbricks/redis-config#build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/types/**/*.ts",
+        "$TURBO_ROOT$/packages/types/package.json"
+      ]
     },
     "@formbricks/js-core#build": {
       "dependsOn": ["^build", "@formbricks/surveys#build"],

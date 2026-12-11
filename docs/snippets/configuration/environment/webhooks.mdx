@@ -1,0 +1,53 @@
+#### Workflow Webhook trigger behind a reverse proxy
+
+A workflow's [Webhook Secret URL](/workflows/webhook-trigger) is served on `PUBLIC_URL` when configured,
+otherwise on `WEBAPP_URL`, at `/api/v3/workflows/<workflowId>/webhook/<token>`. The outside systems that call
+the URL must be able to reach that domain. Fetching or regenerating the Secret URL remains on the admin
+domain (`WEBAPP_URL`). Configure the proxy serving the receiver's domain as described below.
+
+Configure the proxy in front of Formbricks to:
+
+- **Set `X-Forwarded-Proto`.** Formbricks refuses Secret URL calls that didn't use HTTPS and reads the scheme from
+  the first value of `X-Forwarded-Proto`. A proxy that ends TLS and doesn't send the header makes every call
+  answer `403`. Set the header to the scheme the client used, replacing any value the client sent. Only if your
+  proxy can't do this, and the network is fully private, set `DANGEROUSLY_ALLOW_WORKFLOW_PLAIN_HTTP=1`.
+- **Append the client IP to `X-Forwarded-For`,** and set `TRUSTED_PROXY_HOP_COUNT` to the number of proxies that
+  append to it. Formbricks records the caller's IP for each Webhook call and shows it in the trigger and in run
+  detail. When it can't trust the header, no IP is recorded. The Webhook rate limits count calls per workflow and
+  per organization, not per IP, so this setting doesn't change them.
+- **Keep the token out of access logs.** The token in the path is a credential. Formbricks redacts it from its own
+  logs and error reports, but your proxy, load balancer or CDN may log full request paths. Redact the last path
+  segment of `/api/v3/workflows/*/webhook/*`, or don't log those paths. With the Helm chart, Secret URL calls reach
+  Formbricks through your Ingress controller, not the chart's Envoy proxy, so set this up on the Ingress controller.
+- **Accept request bodies of at least 100 KB,** the largest payload a Secret URL accepts.
+
+For example, with nginx:
+
+```nginx
+# In the http block: log a Secret URL's path with its token replaced.
+map $request_uri $redacted_request_uri {
+  "~^(?<webhook_path>/api/v3/workflows/[^/]+/webhook/)[^/?]+(?<webhook_rest>.*)$" "${webhook_path}[redacted]${webhook_rest}";
+  default $request_uri;
+}
+log_format redacted '$remote_addr - $remote_user [$time_local] '
+                    '"$request_method $redacted_request_uri $server_protocol" $status $body_bytes_sent '
+                    '"$http_referer" "$http_user_agent"';
+
+server {
+  # …
+  access_log /var/log/nginx/access.log redacted;
+
+  location / {
+    proxy_pass http://formbricks:3000;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  }
+}
+```
+
+nginx's error log has a fixed format: when nginx can't reach Formbricks or refuses a request, it writes the full
+request line, token included. Keep the error log where only administrators can read it.
+
+
+
+Note: If you want to configure something that is not possible via above, please open an issue on our GitHub repo here or reach out to us on Github Discussions and we'll try our best to work out a solution with you.

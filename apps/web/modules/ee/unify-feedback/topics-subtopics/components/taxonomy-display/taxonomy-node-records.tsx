@@ -23,7 +23,9 @@ const COMMENT_LANGUAGE_TRANSLATED = "translated";
 const COMMENT_LANGUAGE_ORIGINAL = "original";
 
 interface TaxonomyNodeRecordsProps {
-  node: TaxonomyNode | null;
+  node: Pick<TaxonomyNode, "id" | "label" | "description"> | null;
+  workspaceId: string;
+  datasetId: string;
   records: FeedbackRecordData[];
   limit: number;
   /** Subtree record total for the selected node; undefined while counts load. */
@@ -37,6 +39,8 @@ interface TaxonomyNodeRecordsProps {
 /** Right pane: a capped sample of the feedback records under the selected topic. */
 export const TaxonomyNodeRecords = ({
   node,
+  workspaceId,
+  datasetId,
   records,
   limit,
   recordCount,
@@ -125,7 +129,13 @@ export const TaxonomyNodeRecords = ({
                 </p>
               )}
               {records.map((record) => (
-                <FeedbackRecordCard key={record.id} record={record} showOriginal={showOriginal} />
+                <FeedbackRecordCard
+                  key={record.id}
+                  record={record}
+                  showOriginal={showOriginal}
+                  workspaceId={workspaceId}
+                  datasetId={datasetId}
+                />
               ))}
             </div>
           );

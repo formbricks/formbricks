@@ -110,3 +110,34 @@ Archived for reference. These guides are no longer listed in the navigation.
 - <span id="version-1" /><span id="v16" /><span id="v1-6" /><span id="steps-to-migrate-14" /><span id="restoring-the-database-after-a-failed-upgrade" /><span id="app-surveys-with-@formbricks/js-2" /><span id="upgrade-and-pin-the-client-package" /><span id="deprecated-environment-variables" />[1.6: Upgrade guide](/self-hosting/upgrade/versions/1.6)
 - <span id="v12" /><span id="v1-2" /><span id="new-environment-variables" /><span id="deprecated-/-removed-environment-variables" />[1.2: Upgrade guide](/self-hosting/upgrade/versions/1.2)
 - <span id="v11" /><span id="v1-1" /><span id="renamed-environment-variables" /><span id="deprecated-environment-variables-2" /><span id="helper-shell-script" /><span id="docker-&-single-script-setup" />[1.1: Upgrade guide](/self-hosting/upgrade/versions/1.1)
+
+
+## Upgrade AI Taxonomy 2
+
+AI Taxonomy 2 spans the Formbricks, Hub and Taxonomy service releases. Upgrade them together in a
+maintenance window. The new authorization outbox target types are not understood by older workers;
+those workers can dead-letter events rather than leave them pending. Do not overlap old workers with
+the new migrations or resume traffic while only part of the service set has upgraded.
+
+1. Back up both databases and the SpiceDB datastore. Record the current image digests and configuration.
+   Pause ingestion, scheduled Taxonomy jobs and all old authorization/Hub workers; drain in-flight work.
+2. Apply the Formbricks additive migrations and install the release-matched SpiceDB schema. Run the
+   release authorization preparation, backfill and readiness check before serving protected routes.
+3. Configure a separate `TAXONOMY_ORGANIZATION_POLICY_TOKEN` on Formbricks and Hub, and
+   `TAXONOMY_ORGANIZATION_POLICY_URL` on Hub. Stage the new Formbricks policy endpoint without public
+   traffic first. The bundled Helm chart creates a stable dedicated policy secret independently of
+   `taxonomy.auth.existingSecret`; operators supplying their own credential use
+   `taxonomy.organizationPolicy.existingSecret` and `tokenKey`. Compose/external Hub deployments must
+   supply the same token to both services explicitly.
+4. Apply the release-matched Hub/queue migrations and upgrade Hub and the Taxonomy compute service.
+   Confirm the policy endpoint is reachable and the worker starts. Upgrade remaining Formbricks pods
+   and start only the new outbox workers before enabling new feature traffic.
+5. Reconcile authorization sources and inspect failed/dead-letter outbox entries before resuming
+   ingestion. Verify an opted-in organization can generate/classify, and an opted-out organization
+   cannot admit model work. Verify saved Topics remain readable and graph context sync recovers.
+6. New MCP consent requires the new explicit Knowledge Graph scopes and named grants. Existing tokens
+   gain no graph capability automatically; repeat consent or issue explicitly scoped credentials.
+
+Schema additions alone do not establish feature readiness. Keep backups until the coordinated smoke
+checks pass. Rolling back images requires stopping new workers first and restoring compatible schema,
+authorization state and queue handling; do not drop additive columns under running new pods.

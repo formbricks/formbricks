@@ -4,6 +4,7 @@ import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import type { V3WorkspaceContext } from "@/app/api/v3/lib/workspace-context";
 import { can } from "@/lib/authorization";
 import { getIsFeedbackDirectoriesEnabled } from "@/modules/ee/license-check/lib/utils";
+import { getIsTopicLabelingEnabled } from "@/modules/ee/unify-feedback/topics-subtopics/lib/entitlement";
 import { getSessionUserId, requireUnifyDirectoryAccess, requireUnifyDirectoryMutationAccess } from "./access";
 
 vi.mock("server-only", () => ({}));
@@ -17,6 +18,9 @@ vi.mock("@/lib/authorization", () => ({ can: vi.fn() }));
 
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({
   getIsFeedbackDirectoriesEnabled: vi.fn(),
+}));
+vi.mock("@/modules/ee/unify-feedback/topics-subtopics/lib/entitlement", () => ({
+  getIsTopicLabelingEnabled: vi.fn(),
 }));
 
 const workspaceId = "clxx1234567890123456789012";
@@ -34,6 +38,7 @@ describe("requireUnifyDirectoryAccess", () => {
         : null
     );
     vi.mocked(getIsFeedbackDirectoriesEnabled).mockResolvedValue(true);
+    vi.mocked(getIsTopicLabelingEnabled).mockResolvedValue(true);
     vi.mocked(can).mockResolvedValue(true);
   });
 
@@ -102,8 +107,7 @@ describe("requireUnifyDirectoryAccess", () => {
   });
 });
 
-// ENG-1770: a directory is shared across workspaces and its taxonomy carries no workspace, so
-// changing it is gated on the organization role, not on a workspace permission.
+// The shared taxonomy uses manage on an assigned workspace, inherited by organization admins.
 describe("requireUnifyDirectoryMutationAccess", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -114,10 +118,11 @@ describe("requireUnifyDirectoryMutationAccess", () => {
         : null
     );
     vi.mocked(getIsFeedbackDirectoriesEnabled).mockResolvedValue(true);
+    vi.mocked(getIsTopicLabelingEnabled).mockResolvedValue(true);
     vi.mocked(can).mockResolvedValue(true);
   });
 
-  test("returns the workspace context for an organization owner or manager", async () => {
+  test("returns the workspace context for an organization admin or assigned-workspace manager", async () => {
     const result = await requireUnifyDirectoryMutationAccess(
       session,
       workspaceId,
@@ -127,9 +132,9 @@ describe("requireUnifyDirectoryMutationAccess", () => {
     );
 
     expect(result).toEqual(context);
-    expect(can).toHaveBeenLastCalledWith({ type: "user", id: "user_1" }, "organization.manage", {
-      type: "organization",
-      id: context.organizationId,
+    expect(can).toHaveBeenLastCalledWith({ type: "user", id: "user_1" }, "workspace.manage", {
+      type: "workspace",
+      id: context.workspaceId,
     });
   });
 
@@ -138,7 +143,7 @@ describe("requireUnifyDirectoryMutationAccess", () => {
     expect(requireV3WorkspaceAccess).toHaveBeenCalledWith(session, workspaceId, "read", "req_1", "/x");
   });
 
-  test("returns 403 for a workspace readWrite member who is not an owner or manager", async () => {
+  test("returns 403 for a workspace readWrite member without workspace manage", async () => {
     vi.mocked(can).mockResolvedValueOnce(true).mockResolvedValueOnce(false);
 
     const result = await requireUnifyDirectoryMutationAccess(

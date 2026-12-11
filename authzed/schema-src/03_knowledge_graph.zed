@@ -1,0 +1,14 @@
+
+
+/** Organization-owned business context; workspace and access-control grants confer no authority. */
+definition knowledge_graph {
+    relation organization: organization
+    relation api_key_reader: api_key
+    relation api_key_manager: api_key
+    relation mcp_reader: mcp_grant
+    relation mcp_manager: mcp_grant
+    permission mcp_read: mcp_grant = mcp_reader + mcp_manager
+    permission mcp_manage: mcp_grant = mcp_manager
+    permission read: user | api_key = organization->manage + api_key_reader + api_key_manager
+    permission manage: user | api_key = organization->manage + api_key_manager
+}

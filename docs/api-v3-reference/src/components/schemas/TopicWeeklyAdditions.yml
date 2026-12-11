@@ -1,0 +1,44 @@
+type: object
+additionalProperties: false
+properties:
+  job_id:
+    type:
+      - string
+      - "null"
+    format: uuid
+  tree_id:
+    type:
+      - string
+      - "null"
+    format: uuid
+  completed_at:
+    type:
+      - string
+      - "null"
+    format: date-time
+  topics:
+    type: array
+    maxItems: 100
+    items:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+      required:
+        - id
+        - label
+  next_after:
+    type:
+      - string
+      - "null"
+    format: uuid
+required:
+  - job_id
+  - tree_id
+  - completed_at
+  - topics
+  - next_after

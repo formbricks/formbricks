@@ -1,0 +1,60 @@
+{
+  "groups": [
+    {
+      "group": "Overview",
+      "pages": [
+        "platform/introduction",
+        "platform/what-is-formbricks",
+        "platform/open-source",
+        "platform/accessibility",
+        "platform/changelog"
+      ]
+    },
+    {
+      "group": "Platform Features",
+      "pages": [
+        "platform/features/ai-features",
+        "platform/features/contacts",
+        "platform/features/contact-directories",
+        {
+          "group": "Integrations",
+          "icon": "bridge",
+          "pages": [
+            "platform/features/integrations/overview",
+            "platform/features/integrations/activepieces",
+            "platform/features/integrations/airtable",
+            "platform/features/integrations/attio",
+            "platform/features/integrations/contentful",
+            "platform/features/integrations/databricks",
+            "platform/features/integrations/google-sheets",
+            "platform/features/integrations/hubspot",
+            "platform/features/integrations/make",
+            "platform/features/integrations/n8n",
+            "platform/features/integrations/notion",
+            "platform/features/integrations/power-bi",
+            "platform/features/integrations/salesforce",
+            "platform/features/integrations/slack",
+            "platform/features/integrations/snowflake",
+            "platform/features/integrations/wordpress",
+            "platform/features/integrations/zapier",
+            "platform/features/integrations/webhooks"
+          ]
+        },
+        {
+          "group": "User Management",
+          "icon": "user",
+          "pages": [
+            "platform/features/user-management",
+            "platform/features/user-management/organizations-and-roles",
+            "platform/features/user-management/teams-and-roles",
+            "platform/features/user-management/invite-members",
+            "platform/features/user-management/two-factor-auth"
+          ]
+        },
+        "platform/features/styling-theme",
+        "platform/features/email-branding"
+      ]
+    }
+  ],
+  "tab": "Platform"
+}

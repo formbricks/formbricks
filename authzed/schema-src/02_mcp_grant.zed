@@ -1,0 +1,14 @@
+
+
+/**
+ * An MCP client's grant (ENG-7153, ADR-0042), identified by the Prisma `McpGrant.id`.
+ *
+ * Never a principal: it holds no permission of its own and is never checked on
+ * behalf of anyone. It names what a grant with Only selected organizations or
+ * Only selected workspaces reaches: `organization#mcp_grant` or
+ * `workspace#mcp_grant`, one relationship per selection
+ * (`McpGrantOrganization`, `McpGrantWorkspace`). A grant with All access has
+ * none. On an MCP call `can()` asks `mcp_reach` of the grant next to the
+ * user's own check, so a client reaches the intersection of both.
+ */
+definition mcp_grant {}

@@ -30,6 +30,10 @@ and `docker/` needs that config's `include` widened, or it never runs.
 package — it is in Sonar's scope (ENG-2432), so treat it as covered code, not as a types-only
 workspace.
 
+Migration suites import the Prisma facade even when their database tests are disabled. Run them after
+the database build: the build cleans and regenerates the client, so waiting only for a preceding
+generation task leaves a race. Both database test tasks wait for the build.
+
 Consuming one of those source-only packages from another package's build config
 (`../vite-plugins/node-next-dts`, `.../postcss-scope-fbjs.cjs`, `.../copy-compiled-assets`) takes two
 things: declare it in `devDependencies`, and give every build task that reads it a `^build` /
@@ -44,6 +48,24 @@ per field, so it only needs `dependsOn` when it is changing it. Guarded by
 The root `turbo.json` is strict JSON, although Turbo accepts comments: the `apps/web/lib/turbo-*.test.ts`
 suites parse it with `JSON.parse` to guard its env, outputs and cache settings. After editing it, run
 `pnpm --filter @formbricks/web exec vitest run lib/turbo-`.
+
+## Web typecheck memory
+
+The web typecheck checks the complete `apps/web/tsconfig.typecheck.json` file set in five sequential
+source compiler scopes plus a generated Next.js contract scope, each with the existing 8 GB heap. `apps/web/scripts/typecheck.mjs` verifies that their
+union equals the original configuration plus every `.next/types` validation file before invoking TypeScript. Shared environment declarations,
+SDK globals and test matchers stay visible to each scope; the two explicit negative compile tests run
+in every scope. Assign a new source directory to a scope when extending the original configuration.
+
+Compiler diagnostic flags are forwarded. Trace files go into one subdirectory per scope, and
+`--help`, `--version` and `--showConfig` run once against the original configuration. File arguments,
+project overrides, watch mode and emitting output are rejected explicitly because they bypass the
+complete, one-shot typecheck contract.
+
+The web production build runs this same complete check including generated page, layout and route-export contracts before invoking Next.js. The generated
+files are explicit roots in the `next` scope so the general `.next` exclusion cannot hide them. Next's duplicate
+monolithic checker is disabled in `next.config.mjs`; use the package's `build` script (through Turbo)
+so a failed scope stops the build before compilation. Do not invoke `next build` directly.
 
 ## Shared dependency versions (pnpm catalog)
 
@@ -86,6 +108,11 @@ The `@formbricks/surveys` package is pre-compiled (Vite → UMD + ESM) and the b
 - If changes still don't appear, restart the Next.js dev server (`pnpm dev`).
 
 ## Stale package builds after a branch switch
+
+`@formbricks/jobs` bundles shared response schemas into its runtime and declarations. Its build and
+typecheck explicitly hash the shared TypeScript sources and package manifest, since that source-only
+package has no build task to carry schema changes into the dependency hash. Keep those inputs when
+changing either task; exclude generated logs and caches from the globs.
 
 The same trap applies to **every** workspace package consumed through its built output rather than its
 source — `@formbricks/ai`, `@formbricks/database` and `@formbricks/i18n-utils` resolve via `dist/` in

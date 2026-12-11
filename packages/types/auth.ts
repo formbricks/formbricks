@@ -17,12 +17,20 @@ export const ZAPIKeyWorkspacePermission = z.object({
 
 export type TAPIKeyWorkspacePermission = z.infer<typeof ZAPIKeyWorkspacePermission>;
 
+export const ZApiKeyKnowledgeGraphScope = z.enum(["knowledgeGraphs:read", "knowledgeGraphs:write"]);
+export type TApiKeyKnowledgeGraphScope = z.infer<typeof ZApiKeyKnowledgeGraphScope>;
+
 export const ZAuthenticationApiKey = z.object({
   type: z.literal("apiKey"),
   workspacePermissions: z.array(ZAPIKeyWorkspacePermission),
   apiKeyId: z.string(),
   organizationId: z.string(),
   organizationAccess: ZOrganizationAccess,
+  /** Present only when authentication explicitly resolves the key's named graph capabilities. */
+  knowledgeGraphScopes: z
+    .array(ZApiKeyKnowledgeGraphScope)
+    .max(ZApiKeyKnowledgeGraphScope.options.length)
+    .optional(),
 });
 
 export type TAuthSession = z.infer<typeof ZAuthSession>;

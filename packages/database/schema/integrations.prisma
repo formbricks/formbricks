@@ -1,0 +1,25 @@
+enum IntegrationType {
+  googleSheets
+  notion
+  airtable
+  slack
+}
+
+/// Represents third-party service integrations.
+/// Enables data flow between Formbricks and external services.
+///
+/// @property id - Unique identifier for the integration
+/// @property type - The service being integrated (Google Sheets, Notion, etc.)
+/// @property workspace - The workspace this integration belongs to
+/// @property config - Service-specific configuration details
+model Integration {
+  id          String          @id @default(cuid())
+  type        IntegrationType
+  /// [IntegrationConfig]
+  config      Json
+  workspace   Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId String
+
+  @@unique([type, workspaceId])
+  @@index([workspaceId])
+}

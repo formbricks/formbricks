@@ -38,6 +38,7 @@ import {
   DATA_RETENTION_SWEEP_TIME_ZONE,
 } from "@/modules/ee/data-retention/sweep/constants";
 import { processDataRetentionSweepJob } from "@/modules/ee/data-retention/sweep/process-data-retention-sweep-job";
+import { processTaxonomyContextDeliveryJob } from "@/modules/ee/knowledge-graphs/lib/process-taxonomy-context-delivery-job";
 import {
   WORKFLOWS_USAGE_SNAPSHOT_DAILY_CRON_PATTERN,
   WORKFLOWS_USAGE_SNAPSHOT_TIME_ZONE,
@@ -88,6 +89,12 @@ interface RecurringJobRegistration {
  * registered at all). A test pins the pairing instead.
  */
 export const RECURRING_JOB_REGISTRATIONS_BY_KEY: Record<TRecurringJobKey, RecurringJobRegistration> = {
+  taxonomyContextDelivery: {
+    requiresReleaseActivation: true,
+    handler: processTaxonomyContextDeliveryJob,
+    job: recurringJobs.taxonomyContextDelivery,
+    schedule: { everyMs: 5_000, kind: "every" },
+  },
   attachmentExportReconcile: {
     requiresReleaseActivation: true,
     handler: processAttachmentExportReconcileJob,

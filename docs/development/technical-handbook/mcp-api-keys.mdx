@@ -1,0 +1,133 @@
+---
+title: "MCP API keys"
+description: "Named API-key permissions, scopes and authentication for Formbricks MCP."
+icon: "key"
+---
+
+## API-key fallback
+
+API-key MCP access remains supported. Authenticate with a Formbricks API key in a request header:
+
+```http
+Authorization: Bearer fbk_...
+```
+
+or:
+
+```http
+x-api-key: fbk_...
+```
+
+Do not pass credentials in the query string. The MCP route rejects query credential names such as
+`api_key`, `x-api-key`, `access_token`, `token`, and `authorization` case-insensitively.
+
+API key permissions use the same authority checks as the v3 REST API. Knowledge Graphs require separately issued named graph rights or an explicit creation capability; workspace access does not grant graph authority:
+
+| Tool | Minimum Authority |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_knowledge_graphs` | Named graph authority: read on each returned graph |
+| `get_knowledge_graph` | Named graph authority: read on the named graph |
+| `create_knowledge_graph` | Named graph authority: explicit organization graph-creation capability |
+| `update_knowledge_graph` | Named graph authority: manage on the named graph |
+| `get_knowledge_graph_archive_impact` | Named graph authority: manage on the graph |
+| `archive_knowledge_graph` | Named graph authority: manage on the graph and any replacement |
+| `preview_knowledge_graph_assignment_group` | Named graph authority: OAuth current organization owner/manager and manage on the source; API keys cannot reassign |
+| `reassign_knowledge_graph_assignment_group` | Named graph authority: OAuth current organization owner/manager and manage on both graphs; API keys cannot reassign |
+| `list_responses` | `read` |
+| `count_responses` | `read` |
+| `get_response` | `read` |
+| `validate_response` | `write` or `manage` — a dry run, but it resolves the same references the write does |
+| `create_response` | `write` or `manage` |
+| `update_response` | `write` or `manage` |
+| `delete_response` | `manage` |
+| `batch_delete_responses` | `manage` |
+| `set_responses_outcome` | `write` or `manage` |
+| `list_tags`, `update_tag`, `merge_tags` | not available: `/api/v3/tags` is session-only, so the tag tools refuse API keys and answer only OAuth callers |
+| `list_surveys` | `read` |
+| `get_survey` | `read` |
+| `create_survey` | `write` or `manage` |
+| `generate_survey` | `write` or `manage` — saves nothing, but spends the organization's AI budget |
+| `import_survey_text` | `write` or `manage` — saves nothing, but spends the organization's AI budget |
+| `validate_survey` | `read` — a dry run; it validates a create or patch payload without writing |
+| `patch_survey` | `write` or `manage` |
+| `set_survey_segment` | `write` or `manage` |
+| `edit_survey_blocks` | `write` or `manage` |
+| `set_survey_block_order` | `write` or `manage` |
+| `archive_survey` | `write` or `manage` |
+| `restore_survey` | `write` or `manage` |
+| `delete_survey` (deprecated) | `write` or `manage` |
+| `get_survey_visibility`, `set_survey_visibility` | not available: visibility needs a signed-in owner or organization owner/manager, so both tools refuse API keys |
+| `get_workspace_custom_css` | `read` |
+| `patch_workspace_custom_css` | Access Control write on the organization for an API key; an organization owner or manager for an OAuth user — stricter than `surveys:write` |
+| `list_brand_kits`, `get_brand_kit` | Access Control read on the organization (`organization.read_access`); an organization owner or manager for an OAuth user, whose grant limited to selected workspaces reads only the kits available in them, narrowed to those workspaces |
+| `create_brand_kit`, `patch_brand_kit`, `delete_brand_kit` | Access Control write on the organization (`organization.manage_access`); an organization owner or manager for an OAuth user |
+| `set_workspace_default_brand_kit` | `manage` on the workspace, and the kit available there |
+| `set_organization_default_brand_kit` | Access Control write on the organization (`organization.manage_access`); an organization owner or manager for an OAuth user |
+| `list_creatives` | `read` |
+| `get_creative` | `read` |
+| `get_creative_stats` | `read` |
+| `create_creative` | `write` or `manage` |
+| `patch_creative` | `write` or `manage` |
+| `delete_creative` | `write` or `manage` |
+| `duplicate_creative` | `write` or `manage` |
+| `archive_creative` | `write` or `manage` |
+| `restore_creative` | `write` or `manage` |
+| `list_workflows` | `read` |
+| `get_workflow` | `read` |
+| `list_workflow_runs` | `read` |
+| `get_workflow_run` | `read` |
+| `test_workflow` | `read` — a dry run; it validates the definition and resolves its trigger references, creating no run |
+| `create_workflow` | `write` or `manage` |
+| `patch_workflow` | `write` or `manage` |
+| `duplicate_workflow` | `write` or `manage` |
+| `delete_workflow` | `write` or `manage` |
+| `enable_workflow` | `write` or `manage` |
+| `disable_workflow` | `write` or `manage` |
+| `archive_workflow` | `write` or `manage` |
+| `unarchive_workflow` | `write` or `manage` |
+| `get_webhook_url` | `write` or `manage` — the Webhook Secret URL is a credential, so reading it needs write access |
+| `regenerate_webhook_url` | `write` or `manage` |
+| `set_sample_payload` | `write` or `manage` |
+| `send_test_request` | `write` or `manage` |
+| `set_expected_response` | `write` or `manage` |
+| `run_test` | `write` or `manage` |
+| `list_feedback_datasets` | `read` |
+| `list_feedback_records` | `read` |
+| `count_feedback_records` | `read` |
+| `get_feedback_record` | `read` |
+| `get_topic_tree`, `get_feedback_record_topic_assignments` | `read`; read access to the assigned Feedback Dataset, with Feedback Datasets and Topic Labeling enabled |
+| `search_feedback_records` | `read` |
+| `find_similar_feedback_records` | `read` |
+| `create_feedback_record` | `write` or `manage` |
+| `create_feedback_records` | `write` or `manage` |
+| `update_feedback_record` | `write` or `manage` |
+| `delete_feedback_record` | `manage` |
+| `list_chart_fields`, `list_charts`, `get_chart`, `list_dashboards`, `get_dashboard` | `read` |
+| `preview_chart`, `get_chart_data`, `list_chart_field_values` | `read`, and read access to the chart's feedback dataset |
+| `list_dashboard_filter_fields` | `read`; a feedback dataset the caller cannot read through the dashboard is left out of the list, and a Dashboard viewer gets only the keys a chart on the dashboard groups by |
+| `list_dashboard_filter_values` | `read`, and read access to each feedback dataset its charts read |
+| `create_chart`, `duplicate_chart` | `write` or `manage`, and write access to the feedback dataset |
+| `update_chart`, `create_dashboard`, `update_dashboard`, `duplicate_dashboard`, `update_dashboard_layout`, `set_dashboard_filters`, `add_chart_to_dashboard`, `update_widget`, `remove_chart_from_dashboard`, `add_dashboard_block`, `create_dashboard_page`, `update_dashboard_page`, `delete_dashboard_page` | `write` or `manage` |
+| `list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values`, `list_segments`, `list_action_classes` | `read`; all but `list_action_classes` also need the Contacts entitlement |
+| `get_contact` | `read` on any workspace linked to the contact directory, and the Contacts entitlement |
+| `create_contact`, `update_contact`, `bulk_upsert_contacts` | `write` or `manage` on any workspace linked to the contact directory, and the Contacts entitlement |
+| `get_segment` | `read` on any workspace linked to the contact directory, and the Contacts entitlement |
+| `create_segment`, `update_segment` | `write` or `manage` on any workspace linked to the contact directory, and the Contacts entitlement; `update_segment` also needs write on every survey using the segment in those workspaces |
+| `get_contact_attribute_key` | `read` on any workspace linked to the contact directory, and the Contacts entitlement |
+| `create_contact_attribute_key`, `update_contact_attribute_key` | `write` or `manage` on any workspace linked to the contact directory, and the Contacts entitlement |
+| `list_contact_directories`, `get_contact_directory`, `list_contact_directory_targeted_surveys` | none; Organization Access → Contact directories: Read or Write, and the Contacts entitlement |
+| `create_contact_directory`, `update_contact_directory`, `archive_contact_directory`, `restore_contact_directory` | none; Organization Access → Contact directories: Write, and the Contacts entitlement; a create that links workspaces also needs `manage` on each |
+| `link_workspace_to_contact_directory`, `unlink_workspace_from_contact_directory` | `manage` on the workspace, Organization Access → Contact directories: Write, and the Contacts entitlement; a link into a directory with workspaces also needs `write` on one of them (ADR 0096) |
+
+Synthesized MCP scopes for an API key: every `:read` scope always (`surveys`, `workflows`,
+`feedbackRecords`, `responses`, `dashboards`, `audience`, `organization`); every `:write` scope when the key has
+`write` or `manage` on any workspace, or Contact directories: Write — so every existing write key can manage
+charts and dashboards, and gets `audience:write` and `organization:write` with this release (`getMcpScopes` in
+`modules/mcp/auth.ts`). The scope
+gate and the per-workspace access check above are independent — a `:write` tool requires **both** the
+`:write` scope on the token and write/manage on the target workspace.
+
+<Warning>
+  Store fallback MCP API keys as environment variables or client secrets. Do not commit API keys into MCP
+  client config files.
+</Warning>

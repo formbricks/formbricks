@@ -41,6 +41,7 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/feedback-datasets/{datasetId}/purge` | POST | session | dashboard | `/api/internal` | `app/api/internal/feedback-datasets/[datasetId]/purge/route.ts` |
 | `/api/internal/feedback-records/{recordId}` | GET, DELETE | session | dashboard | `/api/internal` | `app/api/internal/feedback-records/[recordId]/route.ts` |
 | `/api/internal/feedback-records/contact-lookups` | POST | session | dashboard | `/api/internal` | `app/api/internal/feedback-records/contact-lookups/route.ts` |
+| `/api/internal/feedback-records/search` | POST | session | dashboard | `/api/internal` | `app/api/internal/feedback-records/search/route.ts` |
 | `/api/internal/feedback-sources` | POST | session | dashboard | `/api/internal` | `app/api/internal/feedback-sources/route.ts` |
 | `/api/internal/feedback-sources/{feedbackSourceId}` | PATCH, DELETE | session | dashboard | `/api/internal` | `app/api/internal/feedback-sources/[feedbackSourceId]/route.ts` |
 | `/api/internal/feedback-sources/{feedbackSourceId}/imports` | POST | session | dashboard | `/api/internal` | `app/api/internal/feedback-sources/[feedbackSourceId]/imports/route.ts` |
@@ -55,6 +56,9 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/invites/{inviteId}/share-links` | POST | session | dashboard | `/api/internal` | `app/api/internal/invites/[inviteId]/share-links/route.ts` |
 | `/api/internal/invites/acceptances` | POST | session | dashboard | `/api/internal` | `app/api/internal/invites/acceptances/route.ts` |
 | `/api/internal/invites/batches` | POST | session | dashboard | `/api/internal` | `app/api/internal/invites/batches/route.ts` |
+| `/api/internal/knowledge-graph-assignment-targets` | GET | session | dashboard | `/api/internal` | `app/api/internal/knowledge-graph-assignment-targets/route.ts` |
+| `/api/internal/knowledge-graph-credentials/{credentialType}/{credentialId}` | GET, PATCH | session | dashboard | `/api/internal` | `app/api/internal/knowledge-graph-credentials/[credentialType]/[credentialId]/route.ts` |
+| `/api/internal/knowledge-graph-credentials/options` | GET | session | dashboard | `/api/internal` | `app/api/internal/knowledge-graph-credentials/options/route.ts` |
 | `/api/internal/languages` | GET, POST | session | dashboard | `/api/internal` | `app/api/internal/languages/route.ts` |
 | `/api/internal/languages/{languageId}` | PATCH, DELETE | session | dashboard | `/api/internal` | `app/api/internal/languages/[languageId]/route.ts` |
 | `/api/internal/languages/{languageId}/surveys` | GET | session | dashboard | `/api/internal` | `app/api/internal/languages/[languageId]/surveys/route.ts` |
@@ -140,6 +144,10 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/surveys/import/stream` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/import/stream/route.ts` |
 | `/api/internal/surveys/imports` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/imports/route.ts` |
 | `/api/internal/tags` | POST | session | dashboard | `/api/internal` | `app/api/internal/tags/route.ts` |
+| `/api/internal/taxonomy/drafts` | GET, POST | session | dashboard | `/api/internal` | `app/api/internal/taxonomy/drafts/route.ts` |
+| `/api/internal/taxonomy/drafts/{draftId}/apply` | POST | session | dashboard | `/api/internal` | `app/api/internal/taxonomy/drafts/[draftId]/apply/route.ts` |
+| `/api/internal/taxonomy/drafts/{draftId}/discard` | POST | session | dashboard | `/api/internal` | `app/api/internal/taxonomy/drafts/[draftId]/discard/route.ts` |
+| `/api/internal/taxonomy/drafts/{draftId}/resume` | POST | session | dashboard | `/api/internal` | `app/api/internal/taxonomy/drafts/[draftId]/resume/route.ts` |
 | `/api/internal/teams` | GET, POST | session | dashboard | `/api/internal` | `app/api/internal/teams/route.ts` |
 | `/api/internal/teams/{teamId}` | GET, PATCH, DELETE | session | dashboard | `/api/internal` | `app/api/internal/teams/[teamId]/route.ts` |
 | `/api/internal/unsplash-photos` | GET | session | dashboard | `/api/internal` | `app/api/internal/unsplash-photos/route.ts` |
@@ -178,6 +186,7 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/surveys/{surveyId}/export` | POST | session | dashboard | `(internal)` group | `app/api/(internal)/surveys/[surveyId]/export/route.ts` |
 | `/api/traefik-auth/{...path}` | GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS | custom | gateway | `(internal)` group | `app/api/(internal)/traefik-auth/[...path]/route.ts` |
 | `/api/unify-feedback/sources/csv/import` | POST | custom | dashboard | `(internal)` group | `app/api/(internal)/unify-feedback/sources/csv/import/route.ts` |
+| `/api/v1/hub/taxonomy-policy` | GET | custom | service | `(internal)` group | `app/api/(internal)/v1/hub/taxonomy-policy/route.ts` |
 | `/api/v3/feedbackRecords/token` | POST | session | dashboard | `/api/v3`, not in the public spec | `app/api/v3/feedbackRecords/token/route.ts` |
 | `/api/v3/gateway/token` | POST | session | dashboard | `/api/v3`, not in the public spec | `app/api/v3/gateway/token/route.ts` |
 | `/api/v3/surveys/templates` | POST | session | dashboard | `/api/v3`, not in the public spec | `app/api/v3/surveys/templates/route.ts` |

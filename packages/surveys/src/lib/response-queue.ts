@@ -1,83 +1,35 @@
 import { Result, err, ok } from "@formbricks/types/error-handlers";
-import { ApiErrorResponse, RESPONSE_ALREADY_FINISHED_ERROR_CODE } from "@formbricks/types/errors";
+import { ApiErrorResponse } from "@formbricks/types/errors";
 import { TQuotaFullResponse } from "@formbricks/types/quota";
 import { TResponseUpdate } from "@formbricks/types/responses";
-import { RECAPTCHA_VERIFICATION_ERROR_CODE } from "@/lib/constants";
 import { TResponseErrorCodesEnum } from "@/types/response-error-codes";
 import { ApiClient } from "./api-client";
 import {
   type PendingResponseEntry,
-  type SerializedSurveyState,
   addPendingResponse,
   countPendingResponsesStrict,
   getPendingResponsesStrict,
   removePendingResponseStrict,
 } from "./offline-storage";
+import { getResponseCreatePayload, serializeSurveyState } from "./response-payload";
+import {
+  getTerminalClientErrorCode,
+  isQuotaFullResponse,
+  isRecaptchaError,
+  isTerminalClientError,
+} from "./response-queue-errors";
+import { getProcessedDbIdsPendingRemoval, removePendingDbId } from "./response-queue-state";
+import { removeProcessedQueueItemsByDbId } from "./response-queue-state";
+import {
+  type QueueConfig,
+  delay,
+  pendingDbIdsByDisplay,
+  queueByDisplay,
+  requestInProgressBySurvey,
+  sharedFor,
+  syncingBySurvey,
+} from "./response-queue-state";
 import { SurveyState } from "./survey-state";
-
-interface QueueConfig {
-  appUrl: string;
-  workspaceId: string;
-  retryAttempts: number;
-  persistOffline?: boolean;
-  surveyId?: string;
-  /**
-   * One per mounted survey display. The shared queue is keyed by it, so an answer that was never sent in an
-   * earlier display of the same survey (`displayMultiple`) is not replayed into the next one. Queues built
-   * for one display (a rebuild on a changed host callback) pass the same id and keep sharing.
-   */
-  displayKey?: string;
-  onResponseCreated?: (responseId: string) => void;
-  onResponseSendingFailed?: (responseUpdate: TResponseUpdate, errorCode?: TResponseErrorCodesEnum) => void;
-  onResponseSendingFinished?: () => void;
-  onQuotaFull?: (quotaInfo: TQuotaFullResponse) => void;
-  setSurveyState?: (state: SurveyState) => void;
-}
-
-export const delay = (ms: number): Promise<void> => {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-};
-
-// Module-level locks keyed by surveyId.
-// Survive ResponseQueue instance recreation (e.g. React useMemo recomputation)
-// so that only one sync/send runs at a time per survey, even across instances.
-const syncingBySurvey = new Map<string, boolean>();
-const requestInProgressBySurvey = new Map<string, boolean>();
-const processedDbIdsPendingRemovalBySurvey = new Map<string, Set<number>>();
-// The answers waiting to be sent, and their IndexedDB ids, are shared the same way, but per display of the
-// survey: a display that ends with an unsent answer must not hand it to the next one. The survey component
-// rebuilds its queue when a host callback changes identity, so an answer can be added to a newer instance
-// while an older one holds the send lock. If each instance kept its own list, the older one would finish
-// with nothing left to send and the newer one would never be woken.
-const queueByDisplay = new Map<string, TResponseUpdate[]>();
-const pendingDbIdsByDisplay = new Map<string, Map<TResponseUpdate, number>>();
-
-const sharedFor = <T>(registry: Map<string, T>, surveyId: string | undefined, create: () => T, own: T): T => {
-  if (!surveyId) return own;
-  let shared = registry.get(surveyId);
-  if (!shared) {
-    shared = create();
-    registry.set(surveyId, shared);
-  }
-  return shared;
-};
-
-/** @internal Exposed for tests only. */
-export const _syncLocks = {
-  clear: () => {
-    syncingBySurvey.clear();
-    requestInProgressBySurvey.clear();
-    processedDbIdsPendingRemovalBySurvey.clear();
-    queueByDisplay.clear();
-    pendingDbIdsByDisplay.clear();
-  },
-  set: (surveyId: string, value: boolean) => syncingBySurvey.set(surveyId, value),
-  get: (surveyId: string) => syncingBySurvey.get(surveyId) ?? false,
-  setRequestInProgress: (surveyId: string, value: boolean) => requestInProgressBySurvey.set(surveyId, value),
-  getRequestInProgress: (surveyId: string) => requestInProgressBySurvey.get(surveyId) ?? false,
-};
 
 export class ResponseQueue {
   private readonly ownQueue: TResponseUpdate[] = [];
@@ -134,18 +86,6 @@ export class ResponseQueue {
     this.responseRecaptchaToken = token;
   }
 
-  private serializeSurveyState(): SerializedSurveyState {
-    return {
-      responseId: this.surveyState.responseId,
-      displayId: this.surveyState.displayId,
-      surveyId: this.surveyState.surveyId,
-      singleUseId: this.surveyState.singleUseId,
-      userId: this.surveyState.userId,
-      contactId: this.surveyState.contactId,
-      responseAcc: { ...this.surveyState.responseAcc },
-    };
-  }
-
   private logOfflinePersistenceError(message: string, error: unknown) {
     console.error(`Formbricks: ${message}`, {
       error,
@@ -170,30 +110,10 @@ export class ResponseQueue {
 
     try {
       const pendingCount = await countPendingResponsesStrict(this.config.surveyId);
-      return Math.max(0, pendingCount - this.getProcessedDbIdsPendingRemoval().size);
+      return Math.max(0, pendingCount - getProcessedDbIdsPendingRemoval(this.config.surveyId).size);
     } catch (error) {
       this.logOfflinePersistenceError("Failed to count pending responses in IndexedDB", error);
       throw error;
-    }
-  }
-
-  private getProcessedDbIdsPendingRemoval(): Set<number> {
-    if (!this.config.surveyId) return new Set();
-
-    const existingIds = processedDbIdsPendingRemovalBySurvey.get(this.config.surveyId);
-    if (existingIds) return existingIds;
-
-    const ids = new Set<number>();
-    processedDbIdsPendingRemovalBySurvey.set(this.config.surveyId, ids);
-    return ids;
-  }
-
-  private removePendingDbId(dbId: number) {
-    for (const [responseUpdate, pendingDbId] of this.pendingDbIds.entries()) {
-      if (pendingDbId === dbId) {
-        this.pendingDbIds.delete(responseUpdate);
-        return;
-      }
     }
   }
 
@@ -204,95 +124,25 @@ export class ResponseQueue {
   ): Promise<boolean> {
     try {
       await removePendingResponseStrict(dbId);
-      this.getProcessedDbIdsPendingRemoval().delete(dbId);
+      getProcessedDbIdsPendingRemoval(this.config.surveyId).delete(dbId);
       if (options.removeTrackedDbIdOnSuccess ?? true) {
-        this.removePendingDbId(dbId);
+        removePendingDbId(this.pendingDbIds, dbId);
       }
       return true;
     } catch (error) {
-      this.getProcessedDbIdsPendingRemoval().add(dbId);
+      getProcessedDbIdsPendingRemoval(this.config.surveyId).add(dbId);
       this.logOfflinePersistenceError(context, error);
       return false;
     }
   }
 
   private async retryProcessedDbIdCleanup() {
-    for (const dbId of Array.from(this.getProcessedDbIdsPendingRemoval())) {
+    for (const dbId of Array.from(getProcessedDbIdsPendingRemoval(this.config.surveyId))) {
       await this.removePendingResponseFromIndexedDB(
         dbId,
         "Failed to remove processed response from IndexedDB"
       );
     }
-  }
-
-  private removeProcessedQueueItemsByDbId(processedDbIds: Set<number>) {
-    if (processedDbIds.size === 0) return;
-
-    for (let index = this.queue.length - 1; index >= 0; index--) {
-      const item = this.queue[index];
-      const pendingDbId = this.pendingDbIds.get(item);
-
-      if (pendingDbId !== undefined && processedDbIds.has(pendingDbId)) {
-        this.queue.splice(index, 1);
-      }
-    }
-
-    for (const [item, pendingDbId] of this.pendingDbIds.entries()) {
-      if (processedDbIds.has(pendingDbId)) {
-        this.pendingDbIds.delete(item);
-      }
-    }
-  }
-
-  /**
-   * 4xx client errors are permanent: the server is reachable and is rejecting the request.
-   * Re-sending the identical payload will keep failing, so these must not be retried
-   * (neither automatic backoff nor manual Retry) and the item must be dropped from the queue.
-   *
-   * Excluded (kept for retry) — the semantically transient/recoverable 4xx codes:
-   *   401 (auth may recover after a token refresh),
-   *   404 (the offline sync path treats it as "create never reached the server" and retries
-   *        as a fresh createResponse),
-   *   408 (Request Timeout) and 425 (Too Early) — explicitly retryable,
-   *   429 (rate limited — transient).
-   */
-  private static readonly RETRYABLE_CLIENT_ERROR_STATUSES = new Set([401, 404, 408, 425, 429]);
-
-  private isTerminalClientError(error?: ApiErrorResponse): boolean {
-    if (!error) return false;
-    return (
-      error.status >= 400 &&
-      error.status < 500 &&
-      !ResponseQueue.RETRYABLE_CLIENT_ERROR_STATUSES.has(error.status)
-    );
-  }
-
-  /**
-   * The response can no longer be updated because it was already finalized out-of-band
-   * (e.g. a second tab / email link scanner finished the same single-use response).
-   *
-   * Primary signal is the stable, locale-independent marker the server sets in details.code.
-   * The 409 status and the legacy English-message check are kept as fallbacks so detection
-   * still works against older servers that predate the marker.
-   */
-  private isResponseAlreadyCompletedError(error?: ApiErrorResponse): boolean {
-    if (!error) return false;
-    return (
-      error.details?.code === RESPONSE_ALREADY_FINISHED_ERROR_CODE ||
-      error.status === 409 ||
-      (error.status === 400 &&
-        typeof error.message === "string" &&
-        error.message.includes("already finished"))
-    );
-  }
-
-  private getTerminalClientErrorCode(error?: ApiErrorResponse): TResponseErrorCodesEnum {
-    // Terminal 4xx items are dropped from the queue, so a manual Retry is pointless — return a
-    // non-retryable code (never ResponseSendingError, which renders the retryable "servers
-    // cannot be reached" UI).
-    return this.isResponseAlreadyCompletedError(error)
-      ? TResponseErrorCodesEnum.ResponseAlreadyCompleted
-      : TResponseErrorCodesEnum.ResponseSendingErrorPermanent;
   }
 
   add(responseUpdate: TResponseUpdate) {
@@ -310,7 +160,7 @@ export class ResponseQueue {
       void addPendingResponse({
         surveyId: this.config.surveyId,
         responseUpdate,
-        surveyStateSnapshot: this.serializeSurveyState(),
+        surveyStateSnapshot: serializeSurveyState(this.surveyState),
         createdAt: Date.now(),
       })
         .then((dbId) => {
@@ -480,7 +330,7 @@ export class ResponseQueue {
       await this.retryProcessedDbIdCleanup();
       const entries = await getPendingResponsesStrict(this.config.surveyId);
       const entriesToSync = entries.filter((entry) => {
-        return entry.id === undefined || !this.getProcessedDbIdsPendingRemoval().has(entry.id);
+        return entry.id === undefined || !getProcessedDbIdsPendingRemoval(this.config.surveyId).has(entry.id);
       });
       if (entriesToSync.length === 0) return { success: true, syncedCount: 0 };
 
@@ -489,7 +339,7 @@ export class ResponseQueue {
       for (const entry of entriesToSync) {
         const outcome = await this.syncPersistedEntry(entry, processedDbIds);
         if (outcome === "stop") {
-          this.removeProcessedQueueItemsByDbId(processedDbIds);
+          removeProcessedQueueItemsByDbId(this.queue, this.pendingDbIds, processedDbIds);
           return { success: false, syncedCount };
         }
         if (outcome === "synced") {
@@ -498,7 +348,7 @@ export class ResponseQueue {
         }
       }
 
-      this.removeProcessedQueueItemsByDbId(processedDbIds);
+      removeProcessedQueueItemsByDbId(this.queue, this.pendingDbIds, processedDbIds);
 
       // Kick off processQueue for any entries added during sync
       if (this.queue.length > 0) {
@@ -552,7 +402,7 @@ export class ResponseQueue {
   ): Promise<"synced" | "skipped" | "stop"> {
     const result = await this.sendPersistedEntry(entry);
 
-    const isTerminal = !result.ok && Boolean(result.error) && this.isTerminalClientError(result.error);
+    const isTerminal = !result.ok && Boolean(result.error) && isTerminalClientError(result.error);
     if (!result.ok && (entry.id === undefined || !isTerminal)) return "stop";
     if (entry.id === undefined) return "synced";
 
@@ -584,7 +434,7 @@ export class ResponseQueue {
       if (res.ok) {
         this.queue.shift(); // remove the successfully sent response from the queue
 
-        if (this.isQuotaFullResponse(res.data)) {
+        if (isQuotaFullResponse(res.data)) {
           quotaFullResponse = res.data;
         }
 
@@ -595,7 +445,7 @@ export class ResponseQueue {
         return { success: true, quotaFullResponse: quotaFullResponse ?? undefined };
       }
 
-      if (this.isRecaptchaError(res.error)) {
+      if (isRecaptchaError(res.error)) {
         console.error("Formbricks: Recaptcha verification failed", {
           error: res.error,
           responseId: this.surveyState.responseId,
@@ -605,7 +455,7 @@ export class ResponseQueue {
 
       // Permanent 4xx rejection — don't retry (backoff or manual Retry would just loop on the
       // same rejection). Signal the caller to drop the item from the queue.
-      if (this.isTerminalClientError(res.error)) {
+      if (isTerminalClientError(res.error)) {
         console.error("Formbricks: Response rejected permanently, dropping from queue", {
           error: res.error,
           responseId: this.surveyState.responseId,
@@ -614,7 +464,7 @@ export class ResponseQueue {
         return {
           success: false,
           isTerminalClientError: true,
-          errorCode: this.getTerminalClientErrorCode(res.error),
+          errorCode: getTerminalClientErrorCode(res.error),
         };
       }
 
@@ -639,49 +489,6 @@ export class ResponseQueue {
     });
 
     return { success: false, isRecaptchaError: false };
-  }
-
-  private isQuotaFullResponse(data: unknown): data is TQuotaFullResponse {
-    return typeof data === "object" && data !== null && "quotaFull" in data;
-  }
-
-  private isRecaptchaError(error: any): boolean {
-    return error.details?.code === RECAPTCHA_VERIFICATION_ERROR_CODE;
-  }
-
-  private getCreatePayload(
-    responseUpdate: TResponseUpdate
-  ): Omit<
-    Parameters<ApiClient["createResponse"]>[0],
-    "contactId" | "userId" | "singleUseId" | "surveyId" | "displayId" | "recaptchaToken"
-  > {
-    if (!this.surveyState.shouldCreateResponseFromState) {
-      return {
-        finished: responseUpdate.finished,
-        data: { ...responseUpdate.data, ...responseUpdate.hiddenFields },
-        ttc: responseUpdate.ttc,
-        variables: responseUpdate.variables,
-        language: responseUpdate.language,
-        meta: responseUpdate.meta,
-        endingId: responseUpdate.endingId,
-        markLowQuality: responseUpdate.markLowQuality,
-        notShown: responseUpdate.notShown,
-      };
-    }
-
-    const accumulatedResponse = this.surveyState.responseAcc;
-
-    return {
-      finished: accumulatedResponse.finished,
-      data: { ...accumulatedResponse.data, ...responseUpdate.hiddenFields },
-      ttc: accumulatedResponse.ttc,
-      variables: accumulatedResponse.variables,
-      language: accumulatedResponse.language ?? responseUpdate.language,
-      meta: accumulatedResponse.meta ?? responseUpdate.meta,
-      endingId: accumulatedResponse.endingId ?? responseUpdate.endingId,
-      markLowQuality: accumulatedResponse.markLowQuality ?? responseUpdate.markLowQuality,
-      notShown: accumulatedResponse.notShown ?? responseUpdate.notShown,
-    };
   }
 
   private handleSuccessfulResponse(responseUpdate: TResponseUpdate, quotaFullResponse?: TQuotaFullResponse) {
@@ -734,7 +541,7 @@ export class ResponseQueue {
           return err(response.error);
         }
       } else {
-        const createPayload = this.getCreatePayload(responseUpdate);
+        const createPayload = getResponseCreatePayload(responseUpdate, this.surveyState);
         response = await this.api.createResponse({
           ...createPayload,
           surveyId: this.surveyState.surveyId,
@@ -794,3 +601,5 @@ export class ResponseQueue {
     return this.queue.reduce((acc, item) => ({ ...acc, ...item.data }), {});
   }
 }
+
+export { delay, _syncLocks } from "./response-queue-state";

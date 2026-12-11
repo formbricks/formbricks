@@ -176,6 +176,7 @@ spec:
           {{- end }}
           {{- end }}
           env:
+            {{- include "formbricks.taxonomyOrganizationPolicyEnv" (dict "root" $ "worker" false) | nindent 12 }}
             {{- if eq .Values.upgrade.mode "online" }}
             - name: FORMBRICKS_UPGRADE_MODE
               value: online
@@ -256,7 +257,9 @@ spec:
             {{- end }}
             {{- end }}
             {{- range $key, $value := .Values.deployment.env }}
+            {{- if not (and $.Values.taxonomy.enabled $.Values.taxonomy.autoConfigureHub (eq $key "TAXONOMY_ORGANIZATION_POLICY_TOKEN")) }}
             {{- include "formbricks.envVar" (dict "name" $key "value" $value "context" $) | nindent 12 }}
+            {{- end }}
             {{- end }}
           {{- if .Values.deployment.resources }}
           resources:

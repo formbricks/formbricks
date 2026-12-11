@@ -37,7 +37,7 @@
     "adr:check": "node scripts/check-adr-numbers.mjs",
     "local-refs:check": "node scripts/check-local-refs.mjs",
     "workflow:check": "node scripts/check-workflows.mjs",
-    "lint": "turbo run lint:code && pnpm api:v3:lint && pnpm api:v3:check && pnpm api:v3:schemas:check && pnpm catalog:check && pnpm workflow:check && pnpm local-refs:check && pnpm adr:check",
+    "lint": "turbo run lint:code && pnpm api:v3:lint && pnpm api:v3:check && pnpm api:v3:schemas:check && pnpm catalog:check && pnpm workflow:check && pnpm local-refs:check && pnpm adr:check && pnpm authzed:schema:check",
     "lint:code": "NODE_OPTIONS=--disable-warning=MODULE_TYPELESS_PACKAGE_JSON oxlint --type-aware",
     "lint:fix": "turbo run lint:code -- --fix",
     "typecheck": "turbo run typecheck",
@@ -63,7 +63,9 @@
     "api:v3:schemas:check": "pnpm --filter @formbricks/api-v3-schemas schemas:check",
     "api:v3:sync": "pnpm api:v3:bundle && pnpm api:v3:schemas",
     "dev:setup": "bash scripts/setup-dev-env.sh",
-    "dev:authzed": "bash scripts/dev-authzed-up.sh"
+    "dev:authzed": "bash scripts/dev-authzed-up.sh",
+    "authzed:schema:generate": "node scripts/authzed-schema.mjs",
+    "authzed:schema:check": "node scripts/authzed-schema.mjs --check"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.11.3",

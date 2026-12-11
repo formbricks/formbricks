@@ -1,7 +1,8 @@
 import { Prisma } from "@formbricks/database/prisma";
 import { TContactAttributes } from "@formbricks/types/contact-attribute";
 import { type TIngestFlag } from "@formbricks/types/embedded-data-ingest";
-import { TClientResponseInput } from "@formbricks/types/responses";
+import { type TResponseChoiceIds, mergeResponseChoiceIds } from "@formbricks/types/response-provenance";
+import { TClientResponseInput, TResponseMeta } from "@formbricks/types/responses";
 import { calBookingsForAnswers } from "@/lib/response/cal-bookings";
 import { normalizeResponseLanguage } from "@/lib/response/utils";
 
@@ -19,7 +20,8 @@ export const buildPrismaResponseData = (
   responseInput: TClientResponseInput,
   contact: { id: string; attributes: TContactAttributes } | null,
   ttc: Record<string, number>,
-  ingestFlags?: readonly TIngestFlag[]
+  ingestFlags?: readonly TIngestFlag[],
+  validatedChoiceIds?: TResponseChoiceIds
 ): Prisma.ResponseCreateInput => {
   const {
     surveyId,
@@ -38,6 +40,14 @@ export const buildPrismaResponseData = (
   } = responseInput;
 
   const keptCalBookings = calBookings && calBookingsForAnswers(calBookings, data);
+  const storedMeta: TResponseMeta = { ...meta };
+  // Only the explicit client contract writes collected identity. A management caller's arbitrary
+  // metadata must not turn a label-only historical answer into a claimed respondent write-in.
+  // Raw input is never trusted here; the writer supplies survey-validated identities separately.
+  delete storedMeta.choiceIds;
+  if (responseInput.choiceIds !== undefined) {
+    storedMeta.choiceIds = mergeResponseChoiceIds(undefined, data, validatedChoiceIds, data);
+  }
 
   return {
     survey: {
@@ -58,7 +68,7 @@ export const buildPrismaResponseData = (
       },
       contactAttributes: contact.attributes,
     }),
-    ...(meta && ({ meta } as Prisma.JsonObject)),
+    ...((meta || responseInput.choiceIds !== undefined) && ({ meta: storedMeta } as Prisma.JsonObject)),
     singleUseId,
     ...(variables && { variables }),
     // Any defined list is persisted, empty included: `null` has to keep meaning "no ingest boundary

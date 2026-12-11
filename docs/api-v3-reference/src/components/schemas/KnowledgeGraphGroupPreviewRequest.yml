@@ -1,0 +1,7 @@
+type: object
+additionalProperties: false
+required:
+  - target
+properties:
+  target:
+    $ref: KnowledgeGraphGroupTarget.yml

@@ -1,0 +1,18 @@
+description: The graph content or operation exceeds its documented processing limits.
+headers:
+  X-Request-Id:
+    schema:
+      type: string
+    description: Request correlation ID
+    required: true
+  Cache-Control:
+    schema:
+      type: string
+      enum:
+        - private, no-store
+    example: private, no-store
+    required: true
+content:
+  application/problem+json:
+    schema:
+      $ref: ../schemas/Problem.yml

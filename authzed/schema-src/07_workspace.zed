@@ -1,0 +1,86 @@
+
+
+/**
+ * The product container (surveys, responses, dashboards, contacts …),
+ * identified by the Prisma `Workspace.id`.
+ *
+ * Users are never granted workspace access directly — only via teams
+ * (`WorkspaceTeam`) or their organization role (owner/manager). API keys are
+ * the only principals with direct grants (`ApiKeyWorkspace.permission`).
+ */
+definition workspace {
+    /** The owning organization (`Workspace.organizationId`). */
+    relation organization: organization
+
+    /** API key with `ApiKeyWorkspace.permission = read` — GET-level API access. */
+    relation reader: api_key
+
+    /** API key with `ApiKeyWorkspace.permission = write` — POST/PUT/PATCH-level API access. */
+    relation writer: api_key
+
+    /** API key with `ApiKeyWorkspace.permission = manage` — full API access including DELETE. */
+    relation manager: api_key
+
+    /** Teams granted `WorkspaceTeam.permission = read` (read-only workspace access). */
+    relation reader_team: team#member
+
+    /** Teams granted `WorkspaceTeam.permission = readWrite` (create/edit surveys). */
+    relation writer_team: team#member
+
+    /** Teams granted `WorkspaceTeam.permission = manage` (full workspace control). */
+    relation manager_team: team#member
+
+    /**
+     * Full workspace control: DELETE-level operations, workspace settings, and
+     * team-access management. Held by manage-level API keys and teams, and by
+     * organization owners/managers (`organization.manage`).
+     */
+    permission manage: user | api_key = manager + manager_team + organization->manage
+
+    /** Create and edit content in the workspace (readWrite level and above). */
+    permission write: user | api_key = writer + writer_team + manage
+
+    /** View the workspace and its content (read level and above). */
+    permission read: user | api_key = reader + reader_team + write
+
+    /**
+     * Read the workspace's dashboards, a saved chart's data on one, and its
+     * dashboard filters' value lists (ADR-0025): everyone with `read`, plus the
+     * Dashboard viewers of every team granted the workspace at any level (a
+     * Manage grant does not widen the role). The arrows walk to the granted
+     * team and ask `dashboard_member` there; ignoring the `#member` subject
+     * relation of the grant is the point, so the warning is silenced.
+     */
+    // spicedb-ignore-warning: arrow-walks-subject-relation
+    permission dashboard_read: user | api_key = read + reader_team->dashboard_member + writer_team->dashboard_member + manager_team->dashboard_member
+
+    /**
+     * Read every dashboard of the workspace as a Dashboard Viewer: the viewers of the granted teams that
+     * have no dashboard limit (ADR-0060). A limited team's viewers reach only the dashboards it selected,
+     * through `dashboard#selected_by_team`.
+     */
+    // spicedb-ignore-warning: arrow-walks-subject-relation
+    permission unlimited_dashboard_read: user = reader_team->unlimited_dashboard_member + writer_team->unlimited_dashboard_member + manager_team->unlimited_dashboard_member
+
+    /**
+     * Manage who has access to the workspace (workspace team assignments).
+     * Requires manage today — mirrors the workspace access-management gate.
+     */
+    permission share: user | api_key = manage
+    /**
+     * Organization owners and managers only (`organization.manage`), never the
+     * team ladder: a team-level `manage` grant does not reach private surveys
+     * (R-10). The arm every survey permission uses to keep private surveys
+     * reachable by the organization's administrators.
+     */
+    permission administer: user = organization->manage
+
+    /** MCP grants with Only selected workspaces that select this workspace (`McpGrantWorkspace`). */
+    relation mcp_grant: mcp_grant
+
+    /**
+     * The MCP grants that reach the workspace and everything in it: those
+     * selecting it, and those selecting its organization (ADR-0042).
+     */
+    permission mcp_reach: mcp_grant = mcp_grant + organization->mcp_reach
+}

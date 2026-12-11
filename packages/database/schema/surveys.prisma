@@ -1,0 +1,262 @@
+enum SurveyStatus {
+  draft
+  inProgress
+  paused
+  completed
+}
+
+enum SurveyQuotaAction {
+  endSurvey
+  continueSurvey
+}
+
+enum ResponseQuotaLinkStatus {
+  screenedIn
+  screenedOut
+}
+
+enum SurveyType {
+  link
+  app
+}
+
+enum displayOptions {
+  displayOnce
+  displayMultiple
+  displaySome
+  respondMultiple
+}
+
+/// Who may read a survey. `workspace` is everyone with workspace access (the behaviour before ENG-3282);
+/// `restricted` is the owner and the organization's owners and managers only.
+enum SurveyVisibility {
+  restricted
+  workspace
+}
+
+enum SurveyScriptMode {
+  add
+  replace
+}
+
+/// Represents a complete survey configuration including questions, styling, and display rules.
+/// Core model for the survey functionality in Formbricks.
+///
+/// @property id - Unique identifier for the survey
+/// @property name - Display name of the survey
+/// @property type - Survey delivery method (link, web, website, app)
+/// @property status - Current state of the survey (draft, active, completed, etc)
+/// @property workspace - The workspace this survey belongs to
+/// @property questions - JSON array containing survey questions configuration
+/// @property displayOption - Rules for how often the survey can be shown
+/// @property triggers - Actions that can trigger this survey
+/// @property attributeFilters - Rules for targeting specific contacts
+/// @property customHeadScripts - Survey-specific custom HTML scripts (self-hosted only)
+/// @property customHeadScriptsMode - "add" (merge with workspace) or "replace" (override workspace)
+model Survey {
+  /// [SurveyHiddenFields]
+  hiddenFields             Json       @default("{\"enabled\": false}")
+  /// [SurveyVariables]
+  variables                Json       @default("[]")
+  // False identifies surveys written by 6.0 during the online upgrade.
+  ownershipInitialized     Boolean    @default(false)
+  // Recovery copy for deferred legacy-only field salvage; never an application read source.
+  legacyEmbeddedDataBackup Json?      @ignore
+  id                       String     @id @default(cuid())
+  createdAt                DateTime   @default(now()) @map(name: "created_at")
+  updatedAt                DateTime   @updatedAt @map(name: "updated_at")
+  name                     String
+  redirectUrl              String?
+  type                     SurveyType @default(app)
+  workspace                Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId              String
+  creator                  User?      @relation("SurveyCreator", fields: [createdBy], references: [id])
+  createdBy                String?
+
+  /// ENG-3282: authorization facts, projected into SpiceDB by the survey outbox trigger. `ownerId` is
+  /// the durable ownership source; `createdBy` stays pure attribution and is never rewritten.
+  visibility                 SurveyVisibility @default(workspace)
+  owner                      User?            @relation("SurveyOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  ownerId                    String?
+  /// Incremented by every accepted visibility change; fences projection work. An INSERT starts at 0
+  /// with `visibilityProjectedVersion` -1 (the `survey_visibility_pending` trigger): the initial
+  /// projection, decided from PostgreSQL facts until the projector acknowledges it.
+  visibilityVersion          Int              @default(0)
+  /// The `visibilityVersion` SpiceDB last acknowledged; -1 while none ever was.
+  visibilityProjectedVersion Int              @default(0)
+  /// "visibilityVersion" <> "visibilityProjectedVersion", kept by the `survey_visibility_pending`
+  /// trigger (a BEFORE trigger overrides whatever an INSERT or UPDATE supplies). Read-only: never put it
+  /// in create/update data.
+  visibilityPending          Boolean          @default(false)
+  visibilityChangedAt        DateTime?
+  visibilityChangedById      String?
+
+  status              SurveyStatus            @default(draft)
+  /// [SurveyWelcomeCard]
+  welcomeCard         Json                    @default("{\"enabled\": false}")
+  /// [SurveyQuestions]
+  questions           Json                    @default("[]")
+  /// [SurveyBlocks]
+  blocks              Json[]                  @default([])
+  /// [SurveyEnding]
+  endings             Json[]                  @default([])
+  responses           Response[]
+  surveyInvites       SurveyInvite[]
+  quotas              SurveyQuota[]
+  displayOption       displayOptions          @default(displayOnce)
+  recontactDays       Int?
+  displayLimit        Int?
+  triggers            SurveyTrigger[]
+  /// [SurveyInlineTriggers]
+  inlineTriggers      Json?
+  attributeFilters    SurveyAttributeFilter[]
+  displays            Display[]
+  autoClose           Int?
+  // Keep the ending card of an app survey open until the respondent closes it, instead of
+  // closing the widget 3 seconds after the ending card is shown (WCAG 2.2.1).
+  keepEndingCardOpen  Boolean                 @default(false)
+  autoComplete        Int?
+  delay               Int                     @default(0)
+  publishOn           DateTime?
+  closeOn             DateTime?
+  archivedAt          DateTime?
+  /// [SurveyClosedMessage]
+  surveyClosedMessage Json?
+  segmentId           String?
+  segment             Segment?                @relation(fields: [segmentId], references: [id])
+
+  /// [SurveyWorkspaceOverwrites]
+  workspaceOverwrites Json?
+
+  /// [SurveyStyling] Survey-level styling (GLOSSARY): applies only while the survey's brand kit allows it
+  /// (ADR-0067). A locked kit ignores it without deleting it.
+  styling Json?
+
+  /// The survey's brand kit (ADR-0067), required. An insert that leaves it out gets the workspace's
+  /// default kit from the `brand_kit_survey_default` trigger, so the default is DB-generated here.
+  brandKit   BrandKit @relation(fields: [brandKitId], references: [id], onDelete: NoAction)
+  brandKitId String   @default(dbgenerated())
+
+  /// [SurveySingleUse]
+  singleUse Json? @default("{\"enabled\": false, \"isEncrypted\": true}")
+
+  isVerifyEmailEnabled        Boolean                           @default(false)
+  isBackButtonHidden          Boolean                           @default(false)
+  isAutoProgressingEnabled    Boolean                           @default(false)
+  isCaptureIpEnabled          Boolean                           @default(false)
+  // Survey-level "Anonymize responses". A column of its own rather than a reading of
+  // `isCaptureIpEnabled`: that flag also defaults to false, so deriving anonymize from
+  // `!isCaptureIpEnabled` would switch every survey that exists to anonymized and silently stop
+  // capturing country and userAgent.
+  isAnonymizeResponsesEnabled Boolean                           @default(false) @map("is_anonymize_responses_enabled")
+  pin                         String?
+  displayPercentage           Decimal?
+  languages                   SurveyLanguage[]
+  embeddedData                EmbeddedData[]
+  embeddedDataLinks           SurveyEmbeddedData[]
+  showLanguageSwitch          Boolean?
+  /// Open the survey in the respondent's browser language when it matches an enabled survey
+  /// language. Null on surveys that predate the setting, which reads as off.
+  autoSelectLanguage          Boolean?
+  followUps                   SurveyFollowUp[]
+  /// [SurveyRecaptcha]
+  recaptcha                   Json?                             @default("{\"enabled\": false, \"threshold\":0.1}")
+  /// [SurveyLinkMetadata]
+  metadata                    Json                              @default("{}")
+  feedbackSourceMappings      FeedbackSourceFormbricksMapping[]
+  retentionExemptions         RetentionExemption[]
+  retentionNotices            RetentionNotice[]
+  retentionRestore            RetentionSurveyRestore?
+
+  slug String? @unique
+
+  customHeadScripts     String?
+  customHeadScriptsMode SurveyScriptMode? @default(add)
+
+  /// [CustomCssStored] Survey custom CSS (ENG-2949): source plus trusted compiled output, written only
+  /// by the shared custom CSS save service. null = no survey CSS. Kept outside `styling` (M2.07).
+  customCss Json?
+
+  /// Creatives whose Destination is this survey (ENG-3993).
+  creatives Creative[]
+
+  /// Background attachment ZIP exports of this survey (ENG-6862).
+  attachmentExports AttachmentExport[]
+
+  /// [SurveyShowConditions] App surveys: conditions checked in the browser when a trigger fires
+  /// (ENG-3873). null = no conditions, which is what every existing survey keeps.
+  showConditions Json?
+
+  /// [SurveyStartLogic] Rules before the first question (ENG-6932): block-rule format, run by the
+  /// survey on load. null = none, which is what every existing survey keeps.
+  startLogic Json?
+
+  @@unique([id, workspaceId])
+  @@index([workspaceId, updatedAt])
+  @@index([workspaceId, ownerId])
+  @@index([segmentId])
+  @@index([status, publishOn])
+  @@index([status, closeOn])
+  @@index([archivedAt])
+  // Built concurrently after the migrations (ONLINE_INDEXES in packages/database/src/scripts/online-indexes.ts).
+  @@index([brandKitId])
+}
+
+/// Represents a quota configuration for a survey.
+/// Defines response limits and conditions for quota management.
+///
+/// @property id - Unique identifier for the quota
+/// @property survey - The survey this quota belongs to
+/// @property name - Display name for the quota
+/// @property limit - Maximum number of responses allowed
+/// @property conditions - JSON object containing quota conditions
+/// @property action - Action to take when quota is reached
+/// @property endingCardId - Optional ending card to show when quota is reached
+model SurveyQuota {
+  id                      String              @id @default(cuid())
+  createdAt               DateTime            @default(now()) @map(name: "created_at")
+  updatedAt               DateTime            @updatedAt @map(name: "updated_at")
+  survey                  Survey              @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  surveyId                String
+  name                    String
+  limit                   Int
+  /// [SurveyQuotaLogic]
+  logic                   Json                @default("{}")
+  action                  SurveyQuotaAction
+  endingCardId            String?
+  quotaLinks              ResponseQuotaLink[]
+  countPartialSubmissions Boolean             @default(false)
+
+  @@unique([surveyId, name])
+}
+
+/// Junction table linking responses to quotas.
+/// Tracks which responses counted towards specific quotas and their status.
+///
+/// @property response - The response that counted towards the quota
+/// @property quota - The quota this response counted towards
+/// @property status - Whether the response was screened in or out
+model ResponseQuotaLink {
+  response   Response                @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  responseId String
+  quota      SurveyQuota             @relation(fields: [quotaId], references: [id], onDelete: Cascade)
+  quotaId    String
+  status     ResponseQuotaLinkStatus
+
+  @@id([responseId, quotaId])
+  @@index([quotaId, status])
+}
+
+enum WidgetPlacement {
+  bottomLeft
+  bottomRight
+  topLeft
+  topRight
+  center
+}
+
+enum SurveyOverlay {
+  none
+  light
+  dark
+}

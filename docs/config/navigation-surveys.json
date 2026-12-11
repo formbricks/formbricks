@@ -1,0 +1,174 @@
+{
+  "groups": [
+    {
+      "group": "Overview",
+      "pages": ["surveys/overview", "surveys/analysis/reading-results", "surveys/analysis/export-responses"]
+    },
+    {
+      "group": "Surveys",
+      "pages": [
+        {
+          "group": "General Features",
+          "icon": "wrench",
+          "pages": [
+            "surveys/general-features/add-image-or-video-question",
+            "surveys/general-features/auto-advance",
+            "surveys/general-features/flow-tab",
+            "surveys/general-features/set-value",
+            "surveys/general-features/show-if",
+            "surveys/general-features/conditional-logic",
+            "surveys/general-features/overwrite-styling",
+            "surveys/general-features/custom-css",
+            "surveys/general-features/hidden-fields",
+            "surveys/general-features/recoding",
+            "surveys/general-features/limit-submissions",
+            "surveys/general-features/survey-scheduling",
+            "surveys/general-features/multi-language-surveys",
+            "surveys/general-features/partial-submissions",
+            "surveys/general-features/recall",
+            "surveys/general-features/metadata",
+            "surveys/general-features/variables",
+            "surveys/general-features/hide-back-button",
+            "surveys/general-features/email-followups",
+            "surveys/general-features/quota-management",
+            "surveys/general-features/spam-protection",
+            "surveys/general-features/tags",
+            "surveys/general-features/validation-rules",
+            "surveys/general-features/visibility"
+          ]
+        },
+        {
+          "group": "Import & Export",
+          "icon": "file-import",
+          "pages": [
+            "surveys/import-export/overview",
+            "surveys/import-export/formbricks-file",
+            "surveys/import-export/qualtrics"
+          ]
+        },
+        {
+          "group": "Embedded Data",
+          "icon": "database",
+          "pages": [
+            "surveys/embedded-data/overview",
+            "surveys/embedded-data/library",
+            "surveys/embedded-data/reserved-fields",
+            "surveys/embedded-data/set-embedded-data",
+            "surveys/embedded-data/mobile-sdks",
+            "surveys/embedded-data/migration"
+          ]
+        },
+        {
+          "group": "Link Surveys",
+          "icon": "link",
+          "pages": [
+            "surveys/link-surveys/quickstart",
+            {
+              "group": "Features",
+              "icon": "wrench",
+              "pages": [
+                "surveys/link-surveys/data-prefilling",
+                "surveys/link-surveys/embed-surveys",
+                "surveys/link-surveys/link-settings",
+                "surveys/link-surveys/pretty-url",
+                "surveys/link-surveys/personal-links",
+                "surveys/link-surveys/invite-links",
+                "surveys/link-surveys/single-use-links",
+                "surveys/link-surveys/source-tracking",
+                "surveys/link-surveys/start-at-block",
+                "surveys/link-surveys/verify-email-before-survey",
+                "surveys/link-surveys/market-research-panel",
+                "surveys/link-surveys/pin-protected-surveys",
+                "surveys/link-surveys/custom-head-scripts",
+                "surveys/link-surveys/offline-support"
+              ]
+            }
+          ]
+        },
+        {
+          "group": "Website & App Surveys",
+          "icon": "mobile",
+          "pages": [
+            "surveys/website-app-surveys/quickstart",
+            "surveys/website-app-surveys/framework-guides",
+            "surveys/website-app-surveys/sdk-compatibility",
+            "surveys/website-app-surveys/google-tag-manager",
+            "surveys/website-app-surveys/custom-css",
+            {
+              "group": "Features",
+              "icon": "wrench",
+              "pages": [
+                "surveys/website-app-surveys/actions",
+                "surveys/website-app-surveys/user-identification",
+                "surveys/website-app-surveys/attribute-based-targeting",
+                "surveys/website-app-surveys/show-conditions",
+                "surveys/website-app-surveys/recontact",
+                "surveys/website-app-surveys/cooldown-period",
+                "surveys/website-app-surveys/survey-display-logic",
+                "surveys/website-app-surveys/show-survey-to-percent-of-users",
+                "surveys/website-app-surveys/lifecycle-events"
+              ]
+            }
+          ]
+        },
+        {
+          "group": "Question Types",
+          "icon": "question",
+          "pages": [
+            "surveys/question-type/address",
+            "surveys/question-type/ces",
+            "surveys/question-type/consent",
+            "surveys/question-type/contact-info",
+            "surveys/question-type/csat",
+            "surveys/question-type/date",
+            "surveys/question-type/file-upload",
+            "surveys/question-type/free-text",
+            "surveys/question-type/matrix",
+            "surveys/question-type/net-promoter-score",
+            "surveys/question-type/ranking",
+            "surveys/question-type/rating",
+            "surveys/question-type/schedule-a-meeting",
+            "surveys/question-type/select-multiple",
+            "surveys/question-type/select-picture",
+            "surveys/question-type/select-single",
+            "surveys/question-type/signature",
+            "surveys/question-type/statement-cta",
+            "surveys/question-type/thank-you-card"
+          ]
+        }
+      ]
+    },
+    {
+      "group": "Creatives",
+      "pages": [
+        "surveys/creatives/overview",
+        "surveys/creatives/feedback-button",
+        "surveys/creatives/banner",
+        "surveys/creatives/when-it-shows",
+        "surveys/creatives/measure-performance"
+      ]
+    },
+    {
+      "group": "Best Practices",
+      "pages": [
+        "surveys/best-practices/understanding-survey-types",
+        "surveys/best-practices/contact-form",
+        "surveys/best-practices/headless-surveys",
+        "surveys/best-practices/docs-feedback",
+        "surveys/best-practices/feature-chaser",
+        "surveys/best-practices/feedback-box",
+        "surveys/best-practices/improve-email-content",
+        "surveys/best-practices/interview-prompt",
+        "surveys/best-practices/cancel-subscription",
+        "surveys/best-practices/pmf-survey",
+        "surveys/best-practices/nps-program",
+        "surveys/best-practices/quiz-time",
+        "surveys/best-practices/age-screener",
+        "surveys/best-practices/improve-trial-cr",
+        "surveys/best-practices/research-panel",
+        "surveys/best-practices/google-reviews"
+      ]
+    }
+  ],
+  "tab": "Surveys (Ask)"
+}

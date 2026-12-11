@@ -1,31 +1,54 @@
 // GENERATED FILE — do not edit. Source of truth: docs/api-v3-reference/src/ (bundled to openapi.yml).
 // Regenerate with `pnpm api:v3:schemas`; CI verifies freshness with `pnpm api:v3:schemas:check`.
-// Scope: V3 Creatives, V3 Responses, V3 Contact Directories, V3 Contacts, V3 Contact Attribute Keys, V3 Survey Invites — see packages/api-v3-schemas/scripts/adopted.ts.
+// Scope: V3 Taxonomy, V3 Knowledge Graphs, V3 Creatives, V3 Responses, V3 Contact Directories, V3 Contacts, V3 Contact Attribute Keys, V3 Survey Invites — see packages/api-v3-schemas/scripts/adopted.ts.
 import * as z from "zod";
 
-/**
- * Custom CSS **source** as a caller writes it (ENG-3641). Both keys are required. `light` is base CSS that applies in both appearances; `dark` adds overrides on top of it when the survey renders dark. `null`, an empty string or whitespace means "no CSS" for that field. Source only: compiled output and the processor version are computed by the server on every write, and a request that supplies either is rejected. The combined source is limited to 100 000 UTF-8 bytes for a workspace and 20 000 for a survey; larger CSS is a **422** with error code `source_too_large`.
- */
-export const zCustomCssInput = z.strictObject({
-  light: z.string().nullable(),
-  dark: z.string().nullable(),
+export const zGenerateTaxonomyRequest = z.strictObject({
+  workspaceId: z.cuid2(),
+  datasetId: z.cuid2(),
 });
 
-export type CustomCssInputZodType = z.infer<typeof zCustomCssInput>;
+export type GenerateTaxonomyRequestZodType = z.infer<typeof zGenerateTaxonomyRequest>;
 
 /**
- * The pagination half of a v3 list's `meta`, shared by every paginated collection.
- *
- * Deliberately open, and never an endpoint's `meta` by itself: an endpoint composes it with `allOf` and closes the result with `unevaluatedProperties: false`. A base that closed itself could not be extended — inside an `allOf`, `additionalProperties: false` sees a sibling branch's properties as additional and rejects them. An endpoint that adds nothing still wraps it, so no `meta` anywhere is open.
- *
- * Every field here is `required`. A shared envelope that makes its fields optional is how v3's predecessor stopped honouring its own pagination contract without the schema gate noticing (ENG-2622): `meta: {}` — or no `meta` at all — validated cleanly while the endpoint returned nothing.
+ * Durable public processing progress for the authorized Feedback Dataset. Private Start over work is unavailable.
  */
-export const zListPaginationMeta = z.object({
-  limit: z.int().gte(1),
-  nextCursor: z.string().nullable(),
+export const zTopicProcessingJob = z.strictObject({
+  budget: z.strictObject({
+    compute_batch_limit: z.int().gte(1),
+    active_compute_milliseconds_limit: z.int().gte(1),
+    compute_batches: z.int().gte(0),
+    active_compute_milliseconds: z.int().gte(0),
+    total_compute_batches: z.int().gte(0),
+    total_active_compute_milliseconds: z.int().gte(0),
+    resume_count: z.int().gte(0),
+  }),
+  id: z.uuid(),
+  run_id: z.uuid(),
+  kind: z.enum(["incoming", "refresh", "weekly", "initial"]),
+  state: z.enum(["queued", "running", "completed", "failed", "stale", "incomplete", "unsupported"]),
+  phase: z.enum(["discovery", "classification"]),
+  discovery_record_count: z.int().gte(0).lte(10000),
+  discovery_completed_count: z.int().gte(0).lte(10000),
+  discovery_candidate_count: z.int().gte(0),
+  tree_id: z.uuid(),
+  tree_revision: z.int().gte(1),
+  context: z.strictObject({
+    graph_id: z.string().nullable(),
+    revision: z.int().gte(0),
+    configuration_revision: z.int().gte(0),
+  }),
+  record_count: z.int().gte(0),
+  completed_count: z.int().gte(0),
+  failed_count: z.int().gte(0),
+  excluded_count: z.int().gte(0),
+  reason: z.string().max(64).nullable(),
+  cutoff: z.iso.datetime({ offset: true }),
+  created_at: z.iso.datetime({ offset: true }),
+  updated_at: z.iso.datetime({ offset: true }),
 });
 
-export type ListPaginationMetaZodType = z.infer<typeof zListPaginationMeta>;
+export type TopicProcessingJobZodType = z.infer<typeof zTopicProcessingJob>;
 
 /**
  * Field-level validation error. `name` and `reason` are always intended for humans.
@@ -160,6 +183,227 @@ export const zProblem = z.object({
 });
 
 export type ProblemZodType = z.infer<typeof zProblem>;
+
+export const zTopicAutomation = z.strictObject({
+  enabled: z.boolean(),
+  updatedAt: z.iso.datetime({ offset: true }).nullable(),
+});
+
+export type TopicAutomationZodType = z.infer<typeof zTopicAutomation>;
+
+export const zUpdateTaxonomyAutomationRequest = z.strictObject({
+  workspaceId: z.cuid2(),
+  datasetId: z.cuid2(),
+  enabled: z.boolean(),
+  expectedUpdatedAt: z.iso.datetime({ offset: true }).nullable(),
+});
+
+export type UpdateTaxonomyAutomationRequestZodType = z.infer<typeof zUpdateTaxonomyAutomationRequest>;
+
+export const zTopicWeeklyAdditions = z.strictObject({
+  job_id: z.uuid().nullable(),
+  tree_id: z.uuid().nullable(),
+  completed_at: z.iso.datetime({ offset: true }).nullable(),
+  topics: z
+    .array(
+      z.strictObject({
+        id: z.uuid(),
+        label: z.string(),
+      })
+    )
+    .max(100),
+  next_after: z.uuid().nullable(),
+});
+
+export type TopicWeeklyAdditionsZodType = z.infer<typeof zTopicWeeklyAdditions>;
+
+export const zResumeTaxonomyRequest = z.strictObject({
+  workspaceId: z.cuid2(),
+  datasetId: z.cuid2(),
+  expectedRevision: z.int().gte(1),
+  mutationId: z.uuid(),
+});
+
+export type ResumeTaxonomyRequestZodType = z.infer<typeof zResumeTaxonomyRequest>;
+
+export const zRefreshTaxonomyRequest = z.strictObject({
+  workspaceId: z.cuid2(),
+  datasetId: z.cuid2(),
+  expectedRevision: z.int().gte(1),
+  mutationId: z.uuid(),
+  treeId: z.uuid(),
+});
+
+export type RefreshTaxonomyRequestZodType = z.infer<typeof zRefreshTaxonomyRequest>;
+
+export const zTopicTreeNode = z.strictObject({
+  id: z.uuid(),
+  parent_id: z.uuid().nullable(),
+  label: z.string(),
+  node_type: z.enum(["root", "branch", "leaf"]),
+  level: z.int().gte(0).lte(4),
+  sort_order: z.int(),
+});
+
+export type TopicTreeNodeZodType = z.infer<typeof zTopicTreeNode>;
+
+/**
+ * The complete live curated tree as a flat node roster. Parent IDs reconstruct paths; an empty tree still includes its root. No draft tree or answer text is returned.
+ */
+export const zTopicTree = z.strictObject({
+  tree_id: z.uuid(),
+  run_id: z.uuid(),
+  revision: z.int().gte(1),
+  nodes: z.array(zTopicTreeNode).min(1),
+});
+
+export type TopicTreeZodType = z.infer<typeof zTopicTree>;
+
+export const zCreateTaxonomyTopicRequest = z.strictObject({
+  workspaceId: z.cuid2(),
+  datasetId: z.cuid2(),
+  parentId: z.uuid(),
+  label: z
+    .string()
+    .min(1)
+    .max(2048)
+    .regex(/^[^\x00]*$/),
+  expectedRevision: z.int().gte(1),
+  mutationId: z.uuid(),
+});
+
+export type CreateTaxonomyTopicRequestZodType = z.infer<typeof zCreateTaxonomyTopicRequest>;
+
+export const zTopicMutation = z.strictObject({
+  topic_id: z.uuid(),
+  revision: z.int().gte(1),
+});
+
+export type TopicMutationZodType = z.infer<typeof zTopicMutation>;
+
+export const zRemoveTaxonomyTopicRequest = z.strictObject({
+  workspaceId: z.cuid2(),
+  datasetId: z.cuid2(),
+  expectedRevision: z.int().gte(1),
+  mutationId: z.uuid(),
+});
+
+export type RemoveTaxonomyTopicRequestZodType = z.infer<typeof zRemoveTaxonomyTopicRequest>;
+
+export const zRenameTaxonomyTopicRequest = z.strictObject({
+  workspaceId: z.cuid2(),
+  datasetId: z.cuid2(),
+  label: z
+    .string()
+    .min(1)
+    .max(2048)
+    .regex(/^[^\x00]*$/),
+  expectedRevision: z.int().gte(1),
+  mutationId: z.uuid(),
+});
+
+export type RenameTaxonomyTopicRequestZodType = z.infer<typeof zRenameTaxonomyTopicRequest>;
+
+export const zMoveTaxonomyTopicRequest = z.strictObject({
+  workspaceId: z.cuid2(),
+  datasetId: z.cuid2(),
+  expectedRevision: z.int().gte(1),
+  mutationId: z.uuid(),
+  parentId: z.uuid(),
+});
+
+export type MoveTaxonomyTopicRequestZodType = z.infer<typeof zMoveTaxonomyTopicRequest>;
+
+export const zMergeTaxonomyTopicRequest = z.strictObject({
+  workspaceId: z.cuid2(),
+  datasetId: z.cuid2(),
+  expectedRevision: z.int().gte(1),
+  mutationId: z.uuid(),
+  targetId: z.uuid(),
+});
+
+export type MergeTaxonomyTopicRequestZodType = z.infer<typeof zMergeTaxonomyTopicRequest>;
+
+/**
+ * Currently visible non-root nodes in root-to-leaf order; empty unless classified.
+ */
+export const zFeedbackRecordTaxonomyPath = z.array(
+  z.strictObject({
+    id: z.uuid(),
+    label: z.string(),
+    level: z.int(),
+    node_type: z.enum(["branch", "leaf"]),
+  })
+);
+
+export type FeedbackRecordTaxonomyPathZodType = z.infer<typeof zFeedbackRecordTaxonomyPath>;
+
+/**
+ * All direct matches on the live dataset tree. Multiple assignments are equally valid; ancestors are inferred in each current path.
+ */
+export const zFeedbackRecordTopicAssignments = z.strictObject({
+  status: z.enum([
+    "classified",
+    "unmatched",
+    "pending",
+    "failed",
+    "incomplete",
+    "unsupported",
+    "excluded",
+    "no_active_taxonomy",
+  ]),
+  run_id: z.uuid().nullable(),
+  tree_revision: z.int().gte(1).nullable(),
+  processing_state: z
+    .enum(["pending", "completed", "failed", "incomplete", "unsupported", "excluded"])
+    .nullable(),
+  reason: z.string().nullable(),
+  assignments: z.array(
+    z.strictObject({
+      topic_id: z.uuid(),
+      path: zFeedbackRecordTaxonomyPath,
+      provenance: z.enum(["legacy", "verified"]),
+      evidence: z.array(
+        z.strictObject({
+          start: z.int().gte(0),
+          end: z.int().gte(1),
+        })
+      ),
+      source_hash: z.string().regex(/^[a-f0-9]{64}$/),
+      matched_tree_revision: z.int().gte(1).nullable(),
+      graph_id: z.string().nullable(),
+      context_revision: z.int().gte(0).nullable(),
+      provider: z.string().nullable(),
+      model: z.string().nullable(),
+    })
+  ),
+});
+
+export type FeedbackRecordTopicAssignmentsZodType = z.infer<typeof zFeedbackRecordTopicAssignments>;
+
+/**
+ * Custom CSS **source** as a caller writes it (ENG-3641). Both keys are required. `light` is base CSS that applies in both appearances; `dark` adds overrides on top of it when the survey renders dark. `null`, an empty string or whitespace means "no CSS" for that field. Source only: compiled output and the processor version are computed by the server on every write, and a request that supplies either is rejected. The combined source is limited to 100 000 UTF-8 bytes for a workspace and 20 000 for a survey; larger CSS is a **422** with error code `source_too_large`.
+ */
+export const zCustomCssInput = z.strictObject({
+  light: z.string().nullable(),
+  dark: z.string().nullable(),
+});
+
+export type CustomCssInputZodType = z.infer<typeof zCustomCssInput>;
+
+/**
+ * The pagination half of a v3 list's `meta`, shared by every paginated collection.
+ *
+ * Deliberately open, and never an endpoint's `meta` by itself: an endpoint composes it with `allOf` and closes the result with `unevaluatedProperties: false`. A base that closed itself could not be extended — inside an `allOf`, `additionalProperties: false` sees a sibling branch's properties as additional and rejects them. An endpoint that adds nothing still wraps it, so no `meta` anywhere is open.
+ *
+ * Every field here is `required`. A shared envelope that makes its fields optional is how v3's predecessor stopped honouring its own pagination contract without the schema gate noticing (ENG-2622): `meta: {}` — or no `meta` at all — validated cleanly while the endpoint returned nothing.
+ */
+export const zListPaginationMeta = z.object({
+  limit: z.int().gte(1),
+  nextCursor: z.string().nullable(),
+});
+
+export type ListPaginationMetaZodType = z.infer<typeof zListPaginationMeta>;
 
 /**
  * Canonical locale code accepted by v3 survey APIs, for example `en-US`, `de-DE`, or `zh-Hans-CN`.
@@ -2129,6 +2373,159 @@ export const zPatchContactAttributeKeyRequest = z.strictObject({
 
 export type PatchContactAttributeKeyRequestZodType = z.infer<typeof zPatchContactAttributeKeyRequest>;
 
+export const zKnowledgeGraphSummary = z.strictObject({
+  id: z.cuid2(),
+  name: z.string().min(1).max(200),
+  revision: z.int().gte(1),
+  updatedAt: z.iso.datetime({ offset: true }),
+  isDefault: z.boolean(),
+});
+
+export type KnowledgeGraphSummaryZodType = z.infer<typeof zKnowledgeGraphSummary>;
+
+/**
+ * Versioned context content only, without graph identity or access grants. At most 2,000 items in total and 262,144 UTF-8 bytes after JSON serialization. Content IDs must be unique across sections and items. NUL characters and lone surrogate code units are rejected. Names are trimmed before measuring the canonical document byte limit.
+ */
+export const zKnowledgeGraphDocument = z.strictObject({
+  schemaVersion: z.literal(1),
+  sections: z
+    .array(
+      z.strictObject({
+        id: z.string().min(1).max(100),
+        name: z.string().min(1).max(200),
+        description: z.string().min(0).max(8000),
+        items: z
+          .array(
+            z.strictObject({
+              id: z.string().min(1).max(100),
+              name: z.string().min(1).max(200),
+              description: z.string().min(0).max(8000),
+            })
+          )
+          .max(100),
+      })
+    )
+    .max(100),
+});
+
+export type KnowledgeGraphDocumentZodType = z.infer<typeof zKnowledgeGraphDocument>;
+
+export const zKnowledgeGraphCreateRequest = z.strictObject({
+  name: z.string().min(1).max(200),
+  document: zKnowledgeGraphDocument.optional(),
+  idempotencyKey: z.uuid(),
+});
+
+export type KnowledgeGraphCreateRequestZodType = z.infer<typeof zKnowledgeGraphCreateRequest>;
+
+/**
+ * Stored version 1 context content. Reads and exports preserve existing content across changes to edit limits. New and replaced content is validated against KnowledgeGraphDocument.
+ */
+export const zKnowledgeGraphStoredDocument = z.strictObject({
+  schemaVersion: z.literal(1),
+  sections: z.array(
+    z.strictObject({
+      id: z.string(),
+      name: z.string(),
+      description: z.string(),
+      items: z.array(
+        z.strictObject({
+          id: z.string(),
+          name: z.string(),
+          description: z.string(),
+        })
+      ),
+    })
+  ),
+});
+
+export type KnowledgeGraphStoredDocumentZodType = z.infer<typeof zKnowledgeGraphStoredDocument>;
+
+export const zKnowledgeGraphResource = z.strictObject({
+  id: z.cuid2(),
+  name: z.string().min(1).max(200),
+  revision: z.int().gte(1),
+  updatedAt: z.iso.datetime({ offset: true }),
+  isDefault: z.boolean(),
+  document: zKnowledgeGraphStoredDocument,
+});
+
+export type KnowledgeGraphResourceZodType = z.infer<typeof zKnowledgeGraphResource>;
+
+export const zKnowledgeGraphUpdateRequest = z.strictObject({
+  expectedUpdatedAt: z.iso.datetime({ offset: true }),
+  name: z.string().min(1).max(200).optional(),
+  document: zKnowledgeGraphDocument.optional(),
+});
+
+export type KnowledgeGraphUpdateRequestZodType = z.infer<typeof zKnowledgeGraphUpdateRequest>;
+
+export const zKnowledgeGraphAssignmentReference = z.strictObject({
+  id: z.cuid2(),
+  name: z.string(),
+});
+
+export type KnowledgeGraphAssignmentReferenceZodType = z.infer<typeof zKnowledgeGraphAssignmentReference>;
+
+export const zKnowledgeGraphArchiveImpact = z.strictObject({
+  workspaces: z.array(zKnowledgeGraphAssignmentReference).max(10000),
+  datasets: z.array(zKnowledgeGraphAssignmentReference).max(10000),
+  graphId: z.cuid2(),
+  name: z.string(),
+  isDefault: z.boolean(),
+  workspaceIds: z.array(z.cuid2()).max(10000),
+  datasetIds: z.array(z.cuid2()).max(10000),
+  hash: z.string().regex(/^[a-f0-9]{64}$/),
+});
+
+export type KnowledgeGraphArchiveImpactZodType = z.infer<typeof zKnowledgeGraphArchiveImpact>;
+
+export const zKnowledgeGraphArchiveRequest = z.strictObject({
+  expectedImpactHash: z.string().regex(/^[a-f0-9]{64}$/),
+  replacementKnowledgeGraphId: z.cuid2().optional(),
+});
+
+export type KnowledgeGraphArchiveRequestZodType = z.infer<typeof zKnowledgeGraphArchiveRequest>;
+
+export const zKnowledgeGraphArchiveResult = z.strictObject({
+  id: z.cuid2(),
+  archivedAt: z.iso.datetime({ offset: true }),
+});
+
+export type KnowledgeGraphArchiveResultZodType = z.infer<typeof zKnowledgeGraphArchiveResult>;
+
+export const zKnowledgeGraphGroupTarget = z.strictObject({
+  type: z.enum(["workspace", "dataset"]),
+  id: z.cuid2(),
+});
+
+export type KnowledgeGraphGroupTargetZodType = z.infer<typeof zKnowledgeGraphGroupTarget>;
+
+export const zKnowledgeGraphGroupPreviewRequest = z.strictObject({
+  target: zKnowledgeGraphGroupTarget,
+});
+
+export type KnowledgeGraphGroupPreviewRequestZodType = z.infer<typeof zKnowledgeGraphGroupPreviewRequest>;
+
+export const zKnowledgeGraphGroup = z.strictObject({
+  workspaces: z.array(zKnowledgeGraphAssignmentReference).max(10000),
+  datasets: z.array(zKnowledgeGraphAssignmentReference).max(10000),
+  workspaceIds: z.array(z.cuid2()).max(10000),
+  datasetIds: z.array(z.cuid2()).max(10000),
+  knowledgeGraphId: z.cuid2(),
+  hash: z.string().regex(/^[a-f0-9]{64}$/),
+});
+
+export type KnowledgeGraphGroupZodType = z.infer<typeof zKnowledgeGraphGroup>;
+
+export const zKnowledgeGraphGroupReassignRequest = z.strictObject({
+  target: zKnowledgeGraphGroupTarget,
+  knowledgeGraphId: z.cuid2(),
+  expectedGroupHash: z.string().regex(/^[a-f0-9]{64}$/),
+});
+
+export type KnowledgeGraphGroupReassignRequestZodType = z.infer<typeof zKnowledgeGraphGroupReassignRequest>;
+
 /**
  * Survey identifier. A survey the caller can't see answers **403**, whether or not it exists.
  */
@@ -2240,6 +2637,126 @@ export type ContactIdPathZodType = z.infer<typeof zContactIdPath>;
 export const zContactAttributeKeyIdPath = z.cuid2();
 
 export type ContactAttributeKeyIdPathZodType = z.infer<typeof zContactAttributeKeyIdPath>;
+
+export const zGenerateTaxonomyV3Body = zGenerateTaxonomyRequest;
+
+export type GenerateTaxonomyV3BodyZodType = z.infer<typeof zGenerateTaxonomyV3Body>;
+
+export const zGetTaxonomyAutomationV3Query = z.object({
+  workspaceId: z.cuid2(),
+  datasetId: z.cuid2(),
+});
+
+export type GetTaxonomyAutomationV3QueryZodType = z.infer<typeof zGetTaxonomyAutomationV3Query>;
+
+export const zUpdateTaxonomyAutomationV3Body = zUpdateTaxonomyAutomationRequest;
+
+export type UpdateTaxonomyAutomationV3BodyZodType = z.infer<typeof zUpdateTaxonomyAutomationV3Body>;
+
+export const zGetTaxonomyWeeklyAdditionsV3Query = z.object({
+  workspaceId: z.cuid2(),
+  datasetId: z.cuid2(),
+  jobId: z.uuid().optional(),
+  after: z.uuid().optional(),
+  limit: z.int().gte(1).lte(100).optional(),
+});
+
+export type GetTaxonomyWeeklyAdditionsV3QueryZodType = z.infer<typeof zGetTaxonomyWeeklyAdditionsV3Query>;
+
+export const zGetTaxonomyJobV3Path = z.object({
+  jobId: z.uuid(),
+});
+
+export type GetTaxonomyJobV3PathZodType = z.infer<typeof zGetTaxonomyJobV3Path>;
+
+export const zGetTaxonomyJobV3Query = z.object({
+  workspaceId: z.cuid2(),
+  datasetId: z.cuid2(),
+});
+
+export type GetTaxonomyJobV3QueryZodType = z.infer<typeof zGetTaxonomyJobV3Query>;
+
+export const zResumeTaxonomyJobV3Body = zResumeTaxonomyRequest;
+
+export type ResumeTaxonomyJobV3BodyZodType = z.infer<typeof zResumeTaxonomyJobV3Body>;
+
+export const zResumeTaxonomyJobV3Path = z.object({
+  jobId: z.uuid(),
+});
+
+export type ResumeTaxonomyJobV3PathZodType = z.infer<typeof zResumeTaxonomyJobV3Path>;
+
+export const zRefreshTaxonomyV3Body = zRefreshTaxonomyRequest;
+
+export type RefreshTaxonomyV3BodyZodType = z.infer<typeof zRefreshTaxonomyV3Body>;
+
+export const zGetTaxonomyTopicsV3Query = z.object({
+  workspaceId: z.cuid2(),
+  datasetId: z.cuid2(),
+});
+
+export type GetTaxonomyTopicsV3QueryZodType = z.infer<typeof zGetTaxonomyTopicsV3Query>;
+
+export const zCreateTaxonomyTopicV3Body = zCreateTaxonomyTopicRequest;
+
+export type CreateTaxonomyTopicV3BodyZodType = z.infer<typeof zCreateTaxonomyTopicV3Body>;
+
+export const zRemoveTaxonomyTopicV3Body = zRemoveTaxonomyTopicRequest;
+
+export type RemoveTaxonomyTopicV3BodyZodType = z.infer<typeof zRemoveTaxonomyTopicV3Body>;
+
+export const zRemoveTaxonomyTopicV3Path = z.object({
+  topicId: z.uuid(),
+});
+
+export type RemoveTaxonomyTopicV3PathZodType = z.infer<typeof zRemoveTaxonomyTopicV3Path>;
+
+export const zRenameTaxonomyTopicV3Body = zRenameTaxonomyTopicRequest;
+
+export type RenameTaxonomyTopicV3BodyZodType = z.infer<typeof zRenameTaxonomyTopicV3Body>;
+
+export const zRenameTaxonomyTopicV3Path = z.object({
+  topicId: z.uuid(),
+});
+
+export type RenameTaxonomyTopicV3PathZodType = z.infer<typeof zRenameTaxonomyTopicV3Path>;
+
+export const zMoveTaxonomyTopicV3Body = zMoveTaxonomyTopicRequest;
+
+export type MoveTaxonomyTopicV3BodyZodType = z.infer<typeof zMoveTaxonomyTopicV3Body>;
+
+export const zMoveTaxonomyTopicV3Path = z.object({
+  topicId: z.uuid(),
+});
+
+export type MoveTaxonomyTopicV3PathZodType = z.infer<typeof zMoveTaxonomyTopicV3Path>;
+
+export const zMergeTaxonomyTopicV3Body = zMergeTaxonomyTopicRequest;
+
+export type MergeTaxonomyTopicV3BodyZodType = z.infer<typeof zMergeTaxonomyTopicV3Body>;
+
+export const zMergeTaxonomyTopicV3Path = z.object({
+  topicId: z.uuid(),
+});
+
+export type MergeTaxonomyTopicV3PathZodType = z.infer<typeof zMergeTaxonomyTopicV3Path>;
+
+export const zGetFeedbackRecordTopicAssignmentsV3Path = z.object({
+  recordId: z.uuid(),
+});
+
+export type GetFeedbackRecordTopicAssignmentsV3PathZodType = z.infer<
+  typeof zGetFeedbackRecordTopicAssignmentsV3Path
+>;
+
+export const zGetFeedbackRecordTopicAssignmentsV3Query = z.object({
+  workspaceId: z.cuid2(),
+  datasetId: z.cuid2(),
+});
+
+export type GetFeedbackRecordTopicAssignmentsV3QueryZodType = z.infer<
+  typeof zGetFeedbackRecordTopicAssignmentsV3Query
+>;
 
 export const zGetSurveyInvitesV3Path = z.object({
   surveyId: z.cuid2(),
@@ -2669,3 +3186,81 @@ export const zPatchContactAttributeKeyV3Path = z.object({
 });
 
 export type PatchContactAttributeKeyV3PathZodType = z.infer<typeof zPatchContactAttributeKeyV3Path>;
+
+export const zListKnowledgeGraphsV3Query = z.object({
+  organizationId: z.cuid2(),
+});
+
+export type ListKnowledgeGraphsV3QueryZodType = z.infer<typeof zListKnowledgeGraphsV3Query>;
+
+export const zCreateKnowledgeGraphV3Body = zKnowledgeGraphCreateRequest;
+
+export type CreateKnowledgeGraphV3BodyZodType = z.infer<typeof zCreateKnowledgeGraphV3Body>;
+
+export const zCreateKnowledgeGraphV3Query = z.object({
+  organizationId: z.cuid2(),
+});
+
+export type CreateKnowledgeGraphV3QueryZodType = z.infer<typeof zCreateKnowledgeGraphV3Query>;
+
+export const zGetKnowledgeGraphV3Path = z.object({
+  knowledgeGraphId: z.cuid2(),
+});
+
+export type GetKnowledgeGraphV3PathZodType = z.infer<typeof zGetKnowledgeGraphV3Path>;
+
+export const zUpdateKnowledgeGraphV3Body = zKnowledgeGraphUpdateRequest;
+
+export type UpdateKnowledgeGraphV3BodyZodType = z.infer<typeof zUpdateKnowledgeGraphV3Body>;
+
+export const zUpdateKnowledgeGraphV3Path = z.object({
+  knowledgeGraphId: z.cuid2(),
+});
+
+export type UpdateKnowledgeGraphV3PathZodType = z.infer<typeof zUpdateKnowledgeGraphV3Path>;
+
+export const zGetKnowledgeGraphArchiveImpactV3Path = z.object({
+  knowledgeGraphId: z.cuid2(),
+});
+
+export type GetKnowledgeGraphArchiveImpactV3PathZodType = z.infer<
+  typeof zGetKnowledgeGraphArchiveImpactV3Path
+>;
+
+export const zArchiveKnowledgeGraphV3Body = zKnowledgeGraphArchiveRequest;
+
+export type ArchiveKnowledgeGraphV3BodyZodType = z.infer<typeof zArchiveKnowledgeGraphV3Body>;
+
+export const zArchiveKnowledgeGraphV3Path = z.object({
+  knowledgeGraphId: z.cuid2(),
+});
+
+export type ArchiveKnowledgeGraphV3PathZodType = z.infer<typeof zArchiveKnowledgeGraphV3Path>;
+
+export const zPreviewKnowledgeGraphAssignmentGroupV3Body = zKnowledgeGraphGroupPreviewRequest;
+
+export type PreviewKnowledgeGraphAssignmentGroupV3BodyZodType = z.infer<
+  typeof zPreviewKnowledgeGraphAssignmentGroupV3Body
+>;
+
+export const zPreviewKnowledgeGraphAssignmentGroupV3Query = z.object({
+  organizationId: z.cuid2(),
+});
+
+export type PreviewKnowledgeGraphAssignmentGroupV3QueryZodType = z.infer<
+  typeof zPreviewKnowledgeGraphAssignmentGroupV3Query
+>;
+
+export const zReassignKnowledgeGraphAssignmentGroupV3Body = zKnowledgeGraphGroupReassignRequest;
+
+export type ReassignKnowledgeGraphAssignmentGroupV3BodyZodType = z.infer<
+  typeof zReassignKnowledgeGraphAssignmentGroupV3Body
+>;
+
+export const zReassignKnowledgeGraphAssignmentGroupV3Query = z.object({
+  organizationId: z.cuid2(),
+});
+
+export type ReassignKnowledgeGraphAssignmentGroupV3QueryZodType = z.infer<
+  typeof zReassignKnowledgeGraphAssignmentGroupV3Query
+>;

@@ -343,6 +343,7 @@ describe("@formbricks/jobs processor registry", () => {
 
   // One factory backs every recurring fallback, so they are covered together.
   test.each([
+    [JOB_NAMES.taxonomyContextDelivery, "taxonomy context delivery"],
     [JOB_NAMES.authzedProjectionDelivery, "AuthZed projection delivery"],
     [JOB_NAMES.authzedReconciliationAudit, "AuthZed reconciliation audit"],
     [JOB_NAMES.authzedSurveyAudit, "AuthZed survey audit"],

@@ -138,6 +138,7 @@ export const getMcpGrantPermissionsForScopes = (scopes: readonly string[]): TMcp
  * every organization of the user's (ENG-7746).
  */
 const PERMISSIONS_ONLY_A_USER_GIVES: ReadonlySet<TMcpPermission> = new Set([
+  "knowledgeGraphs",
   "tags",
   "contacts",
   "contactAttributes",
@@ -148,8 +149,8 @@ const PERMISSIONS_ONLY_A_USER_GIVES: ReadonlySet<TMcpPermission> = new Set([
 
 /**
  * The grant a connection gets without a consent screen: what its scopes give
- * ({@link getMcpGrantPermissionsForScopes}), with Tags, Audience and Contact directories at No access. The
- * rule the grant migration applied to every connection made before grants.
+ * ({@link getMcpGrantPermissionsForScopes}), with Tags, Audience, Contact directories and Knowledge Graphs at No access. The rule the grant
+ * migration applied to every connection made before grants.
  */
 export const getUnconsentedMcpGrantPermissions = (scopes: readonly string[]): TMcpGrantPermissions =>
   Object.fromEntries(

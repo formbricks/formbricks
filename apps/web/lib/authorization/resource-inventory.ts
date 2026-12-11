@@ -23,6 +23,8 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   Account: "authentication_or_application",
   ActionClass: "workspace_inherited_resource",
   ApiKey: "relationship_or_grant_source",
+  ApiKeyKnowledgeGraphAccess: "relationship_or_grant_source",
+  ApiKeyKnowledgeGraphGrant: "relationship_or_grant_source",
   ApiKeyWorkspace: "relationship_or_grant_source",
   // Read through the survey's read access, and only by the user who requested it (ENG-6862).
   AttachmentExport: "parent_derived_or_data_integrity",
@@ -78,6 +80,8 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   // `manage_access`, copied onto the membership on acceptance, deleted with the invite.
   InviteAttributeValue: "parent_derived_or_data_integrity",
   Language: "parent_derived_or_data_integrity",
+  KnowledgeGraph: "direct_authorization_resource",
+  KnowledgeGraphRevision: "parent_derived_or_data_integrity",
   // Member attributes (ENG-7468): keys and values are organization settings, read behind
   // `organization.manage` / `read_access` and written behind `manage_access`
   // (`app/api/v3/lib/organization-access.ts`); values are deleted with their membership.
@@ -87,6 +91,8 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   McpGrant: "relationship_or_grant_source",
   McpGrantOrganization: "relationship_or_grant_source",
   McpGrantWorkspace: "relationship_or_grant_source",
+  McpKnowledgeGraphAccess: "relationship_or_grant_source",
+  McpKnowledgeGraphGrant: "relationship_or_grant_source",
   Membership: "relationship_or_grant_source",
   OnlineUpgradeState: "authentication_or_application",
   Organization: "direct_authorization_resource",
@@ -121,6 +127,8 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   SurveyQuota: "parent_derived_or_data_integrity",
   SurveyTrigger: "parent_derived_or_data_integrity",
   Tag: "workspace_inherited_resource",
+  TaxonomyContextDelivery: "parent_derived_or_data_integrity",
+  TaxonomyContextDeliveryCursor: "authentication_or_application",
   TagsOnResponses: "parent_derived_or_data_integrity",
   Team: "direct_authorization_resource",
   TeamDashboard: "relationship_or_grant_source",
@@ -174,6 +182,7 @@ export const AUDIT_TARGET_AUTHORIZATION_RESOURCE_INVENTORY = {
   file: "workspace_inherited_resource",
   integration: "workspace_inherited_resource",
   invite: "authentication_or_application",
+  knowledgeGraph: "direct_authorization_resource",
   language: "parent_derived_or_data_integrity",
   mcpGrant: "relationship_or_grant_source",
   memberAttributeKey: "parent_derived_or_data_integrity",
@@ -190,6 +199,7 @@ export const AUDIT_TARGET_AUTHORIZATION_RESOURCE_INVENTORY = {
   // Authorized through the invite's survey, like its Prisma model above.
   surveyInvite: "parent_derived_or_data_integrity",
   tag: "workspace_inherited_resource",
+  taxonomyTopic: "parent_derived_or_data_integrity",
   team: "direct_authorization_resource",
   twoFactorAuth: "authentication_or_application",
   user: "authentication_or_application",

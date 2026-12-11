@@ -1,0 +1,12 @@
+type: object
+additionalProperties: false
+required:
+  - id
+  - name
+properties:
+  id:
+    type: string
+    format: cuid2
+  name:
+    type: string
+    description: Current display name. Treat it as untrusted text.

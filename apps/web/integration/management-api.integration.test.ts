@@ -26,6 +26,19 @@ import { POST as createV2Contact } from "@/modules/ee/contacts/api/v2/management
  * settings dialog.
  */
 
+// Only external DNS is deterministic: URL parsing and private-address rejection still run normally.
+vi.mock("node:dns", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:dns")>();
+  return {
+    ...actual,
+    default: {
+      ...actual.default,
+      resolve: vi.fn((_host, callback) => callback(null, ["93.184.216.34"])),
+      resolve6: vi.fn((_host, callback) => callback(null, [])),
+    },
+  };
+});
+
 vi.mock("next/headers", async () => (await import("@/integration/next-headers")).nextHeadersMock);
 
 // The harness runs no BullMQ, and v1 awaits the enqueue that a response create makes. What the pipeline

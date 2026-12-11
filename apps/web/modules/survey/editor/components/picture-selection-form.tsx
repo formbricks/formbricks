@@ -126,18 +126,20 @@ export const PictureSelectionForm = ({
               <span className="font-mono text-xs text-slate-500">{choice.id}</span>
             </span>
           }>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-sm"
             aria-label={t("workspace.surveys.edit.copy_option_id")}
             data-testid="copy-option-id"
             data-option-id={choice.id}
-            className="flex cursor-pointer items-center rounded-md bg-slate-100 p-1 text-slate-700 opacity-60 transition-opacity hover:opacity-100 focus-visible:opacity-100"
+            className="flex h-auto w-auto cursor-pointer items-center rounded-md bg-slate-100 p-1 text-slate-700 opacity-60 transition-opacity hover:opacity-100 not-disabled:not-aria-disabled:hover:bg-slate-100 focus-visible:opacity-100 [&_svg]:size-3.5"
             onClick={(e) => {
               e.preventDefault();
               void copyId(choice.id);
             }}>
             <CopyIcon className="size-3.5" />
-          </button>
+          </Button>
         </TooltipRenderer>
         <ImageAltTextButton
           label={label}

@@ -1,0 +1,189 @@
+---
+title: "MCP feedback record writes"
+description: "Developer reference for Formbricks MCP."
+icon: "robot"
+---
+
+### create_feedback_record
+
+Creates a feedback record in a workspace's feedback dataset. Writes data and is not idempotent, and
+requires `feedbackRecords:write` (API keys need `write` or `manage`). The tenant is derived from the
+resolved feedback dataset and is never taken from the request body. `submission_id` is optional — a
+UUID is generated when omitted.
+
+Input:
+
+```json
+{
+  "field_id": "note",
+  "field_label": "Call summary",
+  "field_type": "text",
+  "source_type": "call_notes",
+  "value_text": "Customer asked for SSO and a longer trial.",
+  "workspaceId": "clxx1234567890123456789012"
+}
+```
+
+Output is the created feedback record (Hub shape) plus the MCP `requestId`.
+
+
+### create_feedback_records
+
+Creates several feedback records in one call — the batch form of `create_feedback_record`, for imports.
+Writes data, is not idempotent, and requires `feedbackRecords:write`. Between 1 and 50 records per call.
+
+The Hub has no bulk-create endpoint (its only bulk write is the delete-by-user erasure path), so this fans
+out to one Hub create per record, in parallel. Two consequences are deliberate:
+
+- **Validation is all-or-nothing.** Every record is validated before any is written, so a malformed batch
+  is rejected without leaving half of it stored. `invalid_params` names the offending index, e.g.
+  `records.3.value_text`.
+- **Partial success is reported, not hidden.** If the Hub rejects some records — a duplicate
+  `(submission_id, field_id)`, say — the created ones are returned and `meta.failures` accounts for the
+  rest by index, so only those need retrying. If _nothing_ could be created, the upstream failure is
+  returned as the response instead, because an empty success would read as "there was nothing to do".
+
+The 50-record cap is an amplification bound as much as a payload one: one authorized request must not
+become an unbounded burst of upstream writes.
+
+<Warning>
+  **A batch is not a submission.** Each record without a `submission_id` gets its own generated one, exactly
+  as in the single-record case — so several answers that belong to the same submission (a survey response, or
+  a call with both a rating and a comment) must carry the *same* `submission_id`, set by the caller. Omit it
+  and they are stored as unrelated submissions, which nothing downstream can distinguish from the intended
+  shape.
+</Warning>
+
+Input:
+
+```json
+{
+  "records": [
+    {
+      "field_id": "note",
+      "field_type": "text",
+      "source_type": "call_notes",
+      "value_text": "Asked for SSO."
+    },
+    {
+      "field_id": "score",
+      "field_type": "nps",
+      "source_type": "call_notes",
+      "value_number": 9
+    }
+  ],
+  "workspaceId": "clxx1234567890123456789012"
+}
+```
+
+Output is **concise by default**: the id of every created record, the same `meta` (counts, failures and
+the dataset), and the MCP `requestId`. The ids are what a retry needs alongside `meta.failures`.
+`response_format: "detailed"` returns each created record in full instead.
+
+```json
+{
+  "data": [{ "id": "019fa338-…" }],
+  "meta": {
+    "created": 1,
+    "datasetId": "clfd1234567890123456789012",
+    "datasetName": "Support",
+    "failed": 1,
+    "failures": [{ "detail": "duplicate record for (tenant_id, submission_id, field_id)", "index": 1 }],
+    "requested": 2
+  },
+  "requestId": "req_..."
+}
+```
+
+Per-record failure text goes through the same relay rules as a whole-request failure: a Hub 4xx explains
+itself, anything else becomes a fixed message. Each record actually created produces its own `created`
+audit event — N creations are N events, not one summary.
+
+
+### update_feedback_record
+
+Corrects the value of an existing feedback record. Writes data, is annotated `destructiveHint: true` (it
+overwrites a stored value; the previous one survives only in the audit log), and requires
+`feedbackRecords:write` (API keys need `write` or `manage`). Only the fields sent are changed; at least one is required.
+
+For API keys, the same dataset-exclusivity rule applies as for deletes: the key may update only a
+record in a dataset assigned to exactly one workspace, where its permission unambiguously covers every
+record present (ENG-2189). A shared dataset returns 403; an integration needing to update records in
+both workspaces should use a workspace-scoped key per workspace. Session, OAuth and MCP-person
+principals are unaffected and authorize through their organization role instead.
+
+Updatable — the Hub's own mutable set: `value_text`, `value_number`, `value_boolean`, `value_date`,
+`value_id`, `user_id`, `language`, `metadata`. The schema is `.pick()`ed from the create fields, so bounds
+can't drift between creating and correcting a record.
+
+The `value_*` field being set must be one the record's `field_type` accepts — the same table `create` enforces
+(`text` takes `value_text`, `nps`/`rating`/`number` take `value_number`, `categorical` takes `value_text`
+and/or `value_id`, and so on). Because `field_type` is immutable it is not part of the patch, so this is
+checked against the _stored_ record and therefore reported after the ownership check, as a 422 naming the
+offending field. Without it a patch could assemble what `create` rejects: putting `value_number` on a `text`
+record would leave both a text and a number set, with nothing to say which one the record means. The Hub does
+not enforce this itself.
+
+**Not** updatable: a record's provenance — `source_type`, `source_id`, `source_name`, `field_id`,
+`field_type`, `field_label`, `field_group_*`, `submission_id`, `collected_at`. Correcting those means
+deleting the record and creating it again. The derived enrichment fields (`sentiment`, `sentiment_score`,
+`emotions`, `value_text_translated`, `translation_lang_key`) are not accepted from callers either — they are
+the Hub's to compute.
+
+`metadata` is the one field that is **replaced, not merged** — the Hub assigns it wholesale, so adding a key
+means sending the existing ones too. Everything else is left untouched when omitted.
+
+Ownership is verified before the update, the same way as for get and delete: `PATCH /{id}` is another Hub
+endpoint that derives the tenant from the stored record. A record deleted in the window between that check
+and the write returns the same generic authorization error, not a 502 — nothing was updated and the service
+is fine.
+
+Input:
+
+```json
+{
+  "feedbackRecordId": "019fa338-f494-7384-b34e-01739783d280",
+  "value_text": "Actually the export works fine, it was the filter that confused me",
+  "workspaceId": "clxx1234567890123456789012"
+}
+```
+
+Output is the updated record.
+
+<Warning>
+  **Editing the text resets what was derived from it.** Per the Hub's contract, changing `value_text` clears
+  `sentiment`, `sentiment_score`, `emotions`, `value_text_translated` and `translation_lang_key` and queues
+  re-enrichment; changing `language` re-queues the translation pair only. The response reflects the
+  **cleared** state, so those fields being absent right after an update means "being recomputed", not "none".
+  Changing `value_text` (or a field label) also re-queues the embedding, so semantic search catches up
+  asynchronously — and clearing a record's text removes its embedding, making it unsearchable.
+</Warning>
+
+
+### delete_feedback_record
+
+Permanently deletes one feedback record. Writes data, is not idempotent, is annotated
+`destructiveHint: true`, and requires `feedbackRecords:write` (API keys need `manage`). The
+record and its derived embedding are removed with no soft delete, so this cannot be undone — the audit log
+entry keeps the deleted record as its `oldObject` and is the only remaining trace.
+
+For API keys, the dataset must be assigned to exactly one workspace — the caller's — because a key's
+workspace permission can only identify whose records these are when the dataset is not shared
+(ENG-2189). A shared dataset returns 403 with an explanation; an integration needing to delete from
+both workspaces should use a workspace-scoped key per workspace. Session, OAuth and MCP-person
+principals are unaffected and authorize through their organization role instead.
+
+Ownership is verified before the delete: the record must belong to a feedback dataset assigned to the
+workspace, and a record in another tenant is refused with the same generic authorization error as an
+unknown id, without deleting anything. Single-record only — there is no bulk delete tool.
+
+Input:
+
+```json
+{
+  "feedbackRecordId": "019fa338-f494-7384-b34e-01739783d280",
+  "workspaceId": "clxx1234567890123456789012"
+}
+```
+
+Returns `204 No Content` on success (the tool result carries only the `requestId`).

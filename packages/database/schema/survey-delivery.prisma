@@ -1,0 +1,218 @@
+/// Where a survey invite was made: through the Invites API (or its MCP tools) or by a workflow's Create
+/// invite step.
+enum SurveyInviteSource {
+  api
+  workflow
+}
+
+/// One entry to a link survey that is answered once (`GLOSSARY.md`, "Survey invite"; ADRs 0091, 0092).
+/// Its link carries a random token and nothing else. There is no status column: the status is read from
+/// the timestamps (ADR 0092).
+///
+/// @property tokenHash - SHA-256 of the token, what an open finds the invite by
+/// @property tokenEncrypted - the token encrypted with ENCRYPTION_KEY, so the same link can be returned again
+/// @property embeddedData - the invite's Embedded Data, keyed by field name
+/// @property externalReference - the caller's own ID for the occasion; at most one invite per survey
+model SurveyInvite {
+  id                String             @id @default(cuid(2))
+  createdAt         DateTime           @default(now()) @map(name: "created_at")
+  updatedAt         DateTime           @updatedAt @map(name: "updated_at")
+  survey            Survey             @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  surveyId          String
+  workspace         Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId       String
+  tokenHash         String             @unique
+  tokenEncrypted    String
+  /// [SurveyInviteEmbeddedData]
+  embeddedData      Json               @default("{}")
+  contact           Contact?           @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  contactId         String?
+  externalReference String?
+  expiresAt         DateTime?
+  openedAt          DateTime?
+  startedAt         DateTime?
+  completedAt       DateTime?
+  revokedAt         DateTime?
+  source            SurveyInviteSource
+  workflow          Workflow?          @relation(fields: [workflowId], references: [id], onDelete: SetNull)
+  workflowId        String?
+  response          Response?
+
+  @@unique([surveyId, externalReference])
+  // `id` breaks ties on `created_at`: one create call writes up to 1,000 rows in one transaction, and
+  // they all share its timestamp, so the list's keyset needs the id in the index.
+  @@index([surveyId, createdAt, id])
+  @@index([contactId, createdAt])
+  @@index([workflowId])
+  @@index([workspaceId])
+}
+
+/// Records when a survey is shown to a user.
+/// Tracks survey display history and response status.
+///
+/// @property id - Unique identifier for the display event
+/// @property survey - The survey that was displayed
+/// @property contact - The contact who saw the survey
+/// @property response - The associated response if one exists
+/// @property creativeId - The creative that opened the survey. No foreign key, so the record survives the creative's deletion.
+model Display {
+  id         String    @id @default(cuid())
+  createdAt  DateTime  @default(now()) @map(name: "created_at")
+  updatedAt  DateTime  @updatedAt @map(name: "updated_at")
+  survey     Survey    @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  surveyId   String
+  contact    Contact?  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  contactId  String?
+  response   Response?
+  creativeId String?
+
+  @@index([surveyId, createdAt])
+  @@index([contactId, createdAt])
+}
+
+/// Links surveys to specific trigger actions.
+/// Defines which user actions should cause a survey to be displayed.
+/// This is the connection table between Surveys and ActionClasses that determines
+/// when and under what conditions a survey should be triggered.
+///
+/// @property id - Unique identifier for the trigger
+/// @property survey - The survey to be triggered
+/// @property actionClass - The action that triggers the survey
+/// @property createdAt - When the trigger was created
+/// @property updatedAt - When the trigger was last modified
+model SurveyTrigger {
+  id            String      @id @default(cuid())
+  createdAt     DateTime    @default(now()) @map(name: "created_at")
+  updatedAt     DateTime    @updatedAt @map(name: "updated_at")
+  survey        Survey      @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  surveyId      String
+  actionClass   ActionClass @relation(fields: [actionClassId], references: [id], onDelete: Cascade)
+  actionClassId String
+
+  @@unique([surveyId, actionClassId])
+}
+
+enum SurveyAttributeFilterCondition {
+  equals
+  notEquals
+}
+
+/// Defines targeting rules for surveys based on contact attributes.
+/// Used to show surveys only to contacts matching specific criteria.
+///
+/// @property id - Unique identifier for the filter
+/// @property attributeKey - The contact attribute to filter on
+/// @property survey - The survey being filtered
+/// @property condition - The comparison operator to use
+/// @property value - The value to compare against
+model SurveyAttributeFilter {
+  id             String                         @id @default(cuid())
+  createdAt      DateTime                       @default(now()) @map(name: "created_at")
+  updatedAt      DateTime                       @updatedAt @map(name: "updated_at")
+  attributeKey   ContactAttributeKey            @relation(fields: [attributeKeyId], references: [id], onDelete: Cascade)
+  attributeKeyId String
+  survey         Survey                         @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  surveyId       String
+  condition      SurveyAttributeFilterCondition
+  value          String
+
+  @@unique([surveyId, attributeKeyId])
+  @@index([attributeKeyId])
+}
+
+/// Defines follow-up actions for survey responses.
+/// Enables automated actions based on specific survey response conditions.
+///
+/// @property id - Unique identifier for the follow-up
+/// @property survey - The associated survey
+/// @property name - Display name for the follow-up
+/// @property trigger - Conditions that activate the follow-up
+/// @property action - Actions to take when triggered
+model SurveyFollowUp {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now()) @map(name: "created_at")
+  updatedAt DateTime @updatedAt @map(name: "updated_at")
+  survey    Survey   @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  surveyId  String
+  name      String
+  /// [SurveyFollowUpTrigger]
+  trigger   Json
+  /// [SurveyFollowUpAction]
+  action    Json
+
+  @@index([surveyId])
+}
+
+enum ActionType {
+  code
+  noCode
+}
+
+/// Represents a user action that can trigger surveys.
+/// Used to define points in the user journey where surveys can be shown.
+///
+/// @property id - Unique identifier for the action
+/// @property name - Display name of the action
+/// @property type - Whether this is a code or no-code action
+/// @property key - Unique identifier used in code implementation
+/// @property noCodeConfig - Configuration for no-code setup
+/// @property workspace - The workspace this action belongs to
+model ActionClass {
+  id               String            @id @default(cuid())
+  createdAt        DateTime          @default(now()) @map(name: "created_at")
+  updatedAt        DateTime          @updatedAt @map(name: "updated_at")
+  name             String
+  description      String?
+  type             ActionType
+  key              String?
+  /// [ActionClassNoCodeConfig]
+  noCodeConfig     Json?
+  workspace        Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId      String
+  surveyTriggers   SurveyTrigger[]
+  creativeTriggers CreativeTrigger[]
+
+  @@unique([key, workspaceId])
+  @@unique([name, workspaceId])
+  @@index([workspaceId, createdAt])
+}
+
+/// Represents a supported language in the system.
+/// Used for multilingual survey support.
+///
+/// @property id - Unique identifier for the language
+/// @property code - Language code (e.g., 'en-US')
+/// @property alias - Optional friendly name
+/// @property workspace - The workspace this language is enabled for
+model Language {
+  id                String             @id @default(cuid())
+  createdAt         DateTime           @default(now()) @map(name: "created_at")
+  updatedAt         DateTime           @updatedAt @map(name: "updated_at")
+  code              String
+  alias             String?
+  workspace         Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId       String
+  surveyLanguages   SurveyLanguage[]
+  creativeLanguages CreativeLanguage[]
+
+  @@unique([workspaceId, code])
+}
+
+/// Links surveys to their supported languages.
+/// Manages which languages are available for each survey.
+///
+/// @property language - The supported language
+/// @property survey - The associated survey
+/// @property default - Whether this is the default language
+/// @property enabled - Whether this language is currently active
+model SurveyLanguage {
+  language   Language @relation(fields: [languageId], references: [id], onDelete: Cascade)
+  languageId String
+  surveyId   String
+  survey     Survey   @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  default    Boolean  @default(false)
+  enabled    Boolean  @default(true)
+
+  @@id([languageId, surveyId])
+  @@index([surveyId])
+}

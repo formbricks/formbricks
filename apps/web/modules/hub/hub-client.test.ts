@@ -19,7 +19,7 @@ const { env } = await import("@/lib/env");
 
 const mutableEnv = env as unknown as Record<string, string>;
 
-const globalForHub = globalThis as unknown as { formbricksHubHeyApiClient: unknown };
+const globalForHub = globalThis as unknown as { formbricksHubContextBoundedClient: unknown };
 
 const stubFetch = (respond: () => Response = () => Response.json({ data: [], limit: 50 })) => {
   const fetchStub = vi.fn(async (_request: Request) => respond());
@@ -40,7 +40,7 @@ const getClient = async () => {
 
 beforeEach(() => {
   vi.resetModules();
-  globalForHub.formbricksHubHeyApiClient = undefined;
+  globalForHub.formbricksHubContextBoundedClient = undefined;
 });
 
 afterEach(() => {
@@ -51,6 +51,49 @@ afterEach(() => {
 });
 
 describe("getHubClient", () => {
+  test.each(["declared", "streamed"])(
+    "bounds %s context acknowledgements before the real SDK buffers JSON",
+    async (mode) => {
+      const pulls: number[] = [];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => {
+          const index = pulls.push(0) - 1;
+          const body = new ReadableStream<Uint8Array>({
+            pull(controller) {
+              if (pulls[index] === 96) {
+                controller.close();
+                return;
+              }
+              pulls[index]++;
+              controller.enqueue(new Uint8Array(65536).fill(32));
+            },
+          });
+          const headers: Record<string, string> = { "Content-Type": "application/json" };
+          if (mode === "declared") headers["Content-Length"] = String(96 * 65536);
+          return new Response(body, { headers });
+        })
+      );
+      const client = await getClient();
+      const result = await client.put({
+        url: "/v1/taxonomy/context",
+        body: {},
+        parseAs: "stream",
+        signal: AbortSignal.timeout(4000),
+      });
+      if (mode === "declared") {
+        expect(result.error).toMatchObject({ name: "HubContextResponseLimitError" });
+      } else {
+        // The SDK returns its final attempt as a stream. Its first two attempts buffer/retry;
+        // the final body's consumer must receive the same limit error without buffering past it.
+        expect(result.response?.status).toBe(200);
+        await expect(result.response?.text()).rejects.toMatchObject({ name: "HubContextResponseLimitError" });
+      }
+      expect(pulls).toHaveLength(3);
+      expect(Math.max(...pulls)).toBeLessThan(mode === "declared" ? 3 : 36);
+    }
+  );
+
   test("returns null when HUB_API_KEY is not set", async () => {
     mutableEnv.HUB_API_KEY = "";
 
@@ -64,7 +107,7 @@ describe("getHubClient", () => {
     const { getHubClient } = await import("./hub-client");
 
     expect(getHubClient()).toBe(client);
-    expect(globalForHub.formbricksHubHeyApiClient).toBe(client);
+    expect(globalForHub.formbricksHubContextBoundedClient).toBe(client);
   });
 
   test("does not cache null result so a later call with the key set can create the client", async () => {
@@ -72,7 +115,7 @@ describe("getHubClient", () => {
     const { getHubClient } = await import("./hub-client");
 
     expect(getHubClient()).toBeNull();
-    expect(globalForHub.formbricksHubHeyApiClient).toBeUndefined();
+    expect(globalForHub.formbricksHubContextBoundedClient).toBeUndefined();
 
     mutableEnv.HUB_API_KEY = "now-set";
 

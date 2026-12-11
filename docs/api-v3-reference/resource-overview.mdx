@@ -1,0 +1,188 @@
+---
+title: "API v3 resource overview"
+description: "Available resources and their main operations"
+icon: "code"
+hidden: true
+---
+
+**Surveys**: **GET /api/v3/surveys**, **POST /api/v3/surveys**, **POST
+/api/v3/surveys/generate**, **POST /api/v3/surveys/validate**, **GET
+/api/v3/surveys/{surveyId}**, **PATCH /api/v3/surveys/{surveyId}**, **PATCH
+/api/v3/surveys/{surveyId}/blocks**, **PUT /api/v3/surveys/{surveyId}/blocks/order**, and
+**DELETE /api/v3/surveys/{surveyId}**.
+
+
+**Brand kits**: an organization's kits (**GET**, **POST /api/v3/brand-kits**; **GET**, **PATCH**,
+**DELETE /api/v3/brand-kits/{brandKitId}**) — theme with its lock, logo and its placement, custom CSS,
+favicon, link preview image, and the workspaces a kit can be picked in. A survey stores its kit
+(`brandKitId` on **POST /api/v3/surveys** and **GET** / **PATCH /api/v3/surveys/{surveyId}**, which
+must be available in the survey's workspace). A workspace's default kit is `defaultBrandKitId` on
+**GET** / **PATCH /api/v3/workspaces/{workspaceId}**; the organization's on **GET** / **PATCH
+/api/v3/organizations/{organizationId}**. Organization owners and managers, or an API key with Access
+Control read (reads) or write (writes); a workspace's default needs Manage access to the workspace. A
+kit in use is never deleted or narrowed away from where it is used (**409** with what uses it).
+
+
+**Custom CSS**: survey CSS through `customCss` on **POST /api/v3/surveys**, **GET** and **PATCH
+/api/v3/surveys/{surveyId}**, a brand kit's CSS through `customCss` on **PATCH
+/api/v3/brand-kits/{brandKitId}**, the workspace default kit's CSS through the deprecated **GET**
+and **PATCH /api/v3/workspaces/{workspaceId}/custom-css**, and previews through `operation: customCss` on
+**POST /api/v3/surveys/validate**. Writes take and reads return source only; the server compiles
+it, returns removed constructs as top-level `warnings`, and never accepts compiled output.
+
+
+**Responses**: **GET /api/v3/responses**, **GET /api/v3/responses/count**, **POST
+/api/v3/responses/validate**, **POST /api/v3/responses/batch-delete**, **POST /api/v3/responses/batch-outcome**, **GET
+/api/v3/responses/{responseId}**, **POST /api/v3/responses**, **PATCH
+/api/v3/responses/{responseId}**, and **DELETE /api/v3/responses/{responseId}**.
+
+
+**Survey invites**: **GET** and **POST /api/v3/surveys/{surveyId}/invites**, **GET**, **PATCH** and
+**DELETE /api/v3/surveys/{surveyId}/invites/{inviteId}**, and **POST
+/api/v3/surveys/{surveyId}/invites/{inviteId}/revoke**. A survey invite is one entry to a link
+survey that is answered once, with private Embedded Data, an optional contact, an external
+reference and an expiry; its link carries only a random token. `link` is returned only to callers
+who can write; whoever holds the link of an unfinished invite sees the answers given so far and can
+change them. Deleting a response deletes its invite. A response carries its invite's ID as
+`inviteId`, never the external reference: to get your own ID onto the response, set an Embedded Data
+field the survey declares.
+
+
+**Creatives**: **GET /api/v3/creatives**, **POST /api/v3/creatives**, **GET**, **PATCH** and
+**DELETE /api/v3/creatives/{creativeId}**, **POST /api/v3/creatives/{creativeId}/archive**,
+**/restore** and **/duplicate**, **GET /api/v3/creatives/{creativeId}/stats**, and **POST
+/api/v3/creatives/pause**, which pauses every creative that opens a survey. A creative is a
+feedback button or a banner the web SDK renders on the customer's site; pressing it opens its
+Destination, a survey or a link. Writes set the author's `status`; reads add the derived
+`displayStatus`; `stats` returns its daily Impressions and Clicks.
+
+
+Creatives needs a self-hosted license that includes it; Formbricks Cloud does not offer it. With
+one, every operation is available. Without one, a workspace that still has creatives is in
+**wind-down**: its creatives are no longer shown on sites, and they can only be listed, read
+(stats included), paused (a PATCH that sets nothing but `status`, or **POST
+/api/v3/creatives/pause**), closed (the same PATCH) or deleted. A workspace
+with no creatives has no access at all. Anything not allowed answers **403**
+`creatives_not_entitled`.
+
+
+**Workflows extension**: **GET /api/v3/workflows**, **POST
+/api/v3/workflows**, **GET /api/v3/workflows/{workflowId}**, **PATCH
+/api/v3/workflows/{workflowId}**, **DELETE /api/v3/workflows/{workflowId}**,
+**POST /api/v3/workflows/{workflowId}/duplicate**, **POST
+/api/v3/workflows/{workflowId}/enable**, **POST
+/api/v3/workflows/{workflowId}/disable**, **POST
+/api/v3/workflows/{workflowId}/archive**, **POST
+/api/v3/workflows/{workflowId}/unarchive**, **POST
+/api/v3/workflows/{workflowId}/test**, **GET /api/v3/workflows/runs**,
+**GET /api/v3/workflows/runs/{runId}**, and for Webhook triggers **GET
+/api/v3/workflows/{workflowId}/webhook**, **POST
+/api/v3/workflows/{workflowId}/webhook/regenerate**, **PUT
+/api/v3/workflows/{workflowId}/sample**, for HTTP request steps **POST
+/api/v3/workflows/{workflowId}/steps/{stepId}/test-request** and **PUT
+/api/v3/workflows/{workflowId}/steps/{stepId}/expected-response**, Test runs **POST
+/api/v3/workflows/{workflowId}/test-runs**, and the public Webhook Secret URL
+**POST /api/v3/workflows/{workflowId}/webhook/{token}**, which takes no
+login: the token in its path is the credential.
+
+
+**Member attributes**: an organization's Member attribute keys (**GET**, **POST
+/api/v3/organizations/{organizationId}/member-attribute-keys**; **GET**, **PATCH**, **DELETE
+/api/v3/organizations/{organizationId}/member-attribute-keys/{keyId}**) and members' values for them
+(**GET /api/v3/organizations/{organizationId}/member-attributes**, **PUT
+/api/v3/organizations/{organizationId}/member-attributes/bulk**), which Dashboard Viewer access
+matches on. Owners and Managers, or an API key with Access Control read or write; they need Access
+Control and Dashboards.
+
+
+**Workspaces and contact directories**: **GET /api/v3/workspaces** lists the workspaces the caller
+can access, each with `contactDirectoryId`, the contact directory it uses (or `null`). A contact
+directory holds the contacts, attribute keys and segments that every workspace linked to it shares,
+read under **/api/v3/contact-directories/{contactDirectoryId}/contacts**, **…/contacts/attribute-values**,
+**…/contact-attribute-keys** and **…/segments**. Contacts are created with **POST …/contacts**, created or updated up to 250 at a time with
+**PUT …/contacts/bulk**, and read, changed and deleted with **GET**, **PATCH** and **DELETE
+…/contacts/{contactId}**. Segments are created with **POST …/segments**, and read,
+changed and deleted with **GET**, **PATCH** and **DELETE …/segments/{segmentId}**, under the app's
+rules (advanced targeting, and write on every survey a changed segment targets in the linked
+workspaces you can write). Those follow
+workspace permissions, as in the app: read (or write) on any workspace linked to the directory
+reaches them; a directory with no linked workspace has none reachable. The directories themselves
+(**GET**, **POST /api/v3/contact-directories**; **GET**, **PATCH
+/api/v3/contact-directories/{contactDirectoryId}**; **POST …/archive** and **POST …/restore**, which
+return the full directory; **PUT** and **DELETE …/workspaces/{workspaceId}**, which link and unlink
+a workspace; **GET …/targeted-surveys**, the surveys an unlink would cut off) need the
+organization-level Contact directories permission: Owners and Managers, or an API key with Contact
+directories read (to read) or write (to change them); a directory created with workspaces, and a
+workspace linked or unlinked, also need manage on each workspace. Linking into a directory that has
+workspaces also needs write on one of them; into one with no workspaces that still holds contacts,
+custom attribute keys or shared segments, access covering the whole organization (for an API key,
+write on every workspace of the organization). A completely empty directory needs neither. There is
+no delete. That
+permission never reaches contacts, and workspace permissions never reach the directories. They need
+Contacts on the organization's plan.
+
+
+
+**Dashboard access**: a Feedback Dataset's Dashboard Viewer access (**GET**, **PUT
+/api/v3/feedback-datasets/{datasetId}/dashboard-viewer-access**) and a team's dashboard limits
+(**GET**, **PUT /api/v3/teams/{teamId}/dashboard-limits**). Same access and plan as Member attributes.
+
+
+**Charts and dashboards**: charts on a Feedback Dataset (**GET**, **POST /api/v3/charts**;
+**GET**, **PATCH**, **DELETE /api/v3/charts/{chartId}**; **POST
+/api/v3/charts/{chartId}/duplicate**), their numbers (**GET /api/v3/charts/{chartId}/data**,
+**POST /api/v3/charts/preview**), the field catalog (**GET /api/v3/charts/fields**, **GET
+/api/v3/charts/fields/{field}/values**), and dashboards (**GET**, **POST /api/v3/dashboards**;
+**GET**, **PATCH**, **PUT**, **DELETE /api/v3/dashboards/{dashboardId}**; **POST
+/api/v3/dashboards/{dashboardId}/duplicate**; its pages (**POST
+/api/v3/dashboards/{dashboardId}/pages**; **PATCH**, **DELETE
+/api/v3/dashboards/{dashboardId}/pages/{pageId}**); **POST
+/api/v3/dashboards/{dashboardId}/widgets**; **GET**, **PATCH**, **DELETE
+/api/v3/dashboards/{dashboardId}/widgets/{widgetId}**; a widget's numbers through its dashboard,
+**GET /api/v3/dashboards/{dashboardId}/charts/{chartId}/data**; a dashboard filter's values,
+**GET /api/v3/dashboards/{dashboardId}/filters/{filterId}/values**; the embedded-data fields its
+filters can use, **GET /api/v3/dashboards/{dashboardId}/filter-fields**).
+
+- **Field catalog.** A chart query names fields exactly as `GET /api/v3/charts/fields` lists
+  them; the validator refuses anything else, and Cube options (`timezone`, `segments`, `ungrouped`,
+  …), with **422** naming each problem. Counts, filter depth, `limit` and `offset` are bounded.
+- **Date ranges.** A preset from the catalog's `datePresets`, `all-time`, or two ISO dates, both
+  inclusive, read in the organization's time zone. On the data operations a requested range
+  replaces the chart's own range on `collectedAt`, the way a dashboard's date filter does.
+- **Dashboard filters.** A person filters a dashboard by any dimension of its charts' datasets or
+  embedded-data field, up to 10 at once: each `filter[<id>]=<operator>:<field>`, with its values
+  in `picks[<id>]`, is ANDed onto every chart's saved query on the dashboard-bound operations,
+  never replacing a saved rule. The dashboard keeps no list of them.
+- **Data needs the dataset.** Reading a chart's rows, previewing one and looking up field values
+  need read access to its Feedback Dataset as well as the workspace. They share one budget of
+  **600 per minute** per user or key, sized for dashboards that load one query per widget, and at
+  most **20 run at once** (429 with `Retry-After: 1` past that).
+- **Plan.** Every operation answers **403 `dashboards_plan_required`** for an organization without
+  the Dashboards feature, after authorization.
+- **Shared charts.** A chart can sit on several dashboards; each chart says which in `dashboards`.
+  Editing it changes all of them — duplicate it and repoint one dashboard's widget to change it
+  there only. A chart still on a dashboard cannot be deleted: **409 `chart_in_use`** lists them in
+  `details.dashboards`.
+- **Pages.** A dashboard has one or more pages (tabs), each with its own grid; every widget names
+  its `pageId`. A chart appears at most once per page (**409**) but can sit on several pages of one
+  dashboard. Besides charts, a page holds layout blocks: images, text blocks and separators
+  (`kind`). A page can be limited to selected teams (`limited`, `teamIds`), or to none; the limit
+  binds Dashboard Viewers only, and only a signed-in Owner or Manager with Access Control may change
+  it.
+- **Grid.** Widgets sit on a page's 12-column grid in whole units (`1 ≤ w ≤ 12`, `x + w ≤ 12`,
+  `1 ≤ h ≤ 32`, `0 ≤ y ≤ 4000`). Gaps are allowed and overlaps on a page answer **422** naming the
+  widget. A widget added without a layout takes the first open slot at its default size.
+- **Stale-check.** `PUT /api/v3/dashboards/{dashboardId}` saves the name, the pages and every widget
+  at once, creates the new ones and removes the ones left out. Send the `updatedAt` you read: if the dashboard changed since,
+  nothing is saved and **409** carries `expectedUpdatedAt` and `currentUpdatedAt` in `details`.
+  Every widget change moves `updatedAt`.
+
+
+Authenticate all management endpoints with **`x-api-key`** (management key
+with access to the workspace).
+
+
+**Spec location:** source of truth is the multi-file tree at
+`docs/api-v3-reference/src/` (root `openapi.yml` plus one file per path and
+component); `docs/api-v3-reference/openapi.yml` is the generated
+single-file bundle (alongside v2 at `docs/api-v2-reference/openapi.yml`).

@@ -102,7 +102,7 @@ describe("AuthZed projection outbox triggers", () => {
            AND NOT tgisinternal) AS triggers
     `;
     expect(Number(catalog?.indexes)).toBe(3);
-    expect(Number(catalog?.triggers)).toBe(28);
+    expect(Number(catalog?.triggers)).toBe(36);
   });
 
   test("does not classify an accepted invite as a revocation", async () => {
@@ -215,7 +215,16 @@ describe("AuthZed projection outbox triggers", () => {
 
     await prisma.feedbackDirectory.update({
       where: { id: directory.id },
-      data: { isArchived: false, organizationId: other.id },
+      data: {
+        isArchived: false,
+        organizationId: other.id,
+        knowledgeGraphId: (
+          await prisma.knowledgeGraph.findFirstOrThrow({
+            where: { organizationId: other.id, isDefault: true },
+            select: { id: true },
+          })
+        ).id,
+      },
     });
 
     // Reconciliation clears every previous parent before restoring the current one. Treat the move as

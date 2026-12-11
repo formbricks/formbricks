@@ -113,11 +113,15 @@ describe("spicedbEvaluator", () => {
                     objectType:
                       resourceType === "apiKey"
                         ? "api_key"
-                        : resourceType === "feedbackDirectory"
-                          ? "feedback_directory"
-                          : resourceType === "feedbackDirectoryAssignment"
-                            ? "feedback_directory_assignment"
-                            : resourceType,
+                        : resourceType === "knowledgeGraph"
+                          ? "knowledge_graph"
+                          : resourceType === "knowledgeGraphOrganization"
+                            ? "knowledge_graph_organization"
+                            : resourceType === "feedbackDirectory"
+                              ? "feedback_directory"
+                              : resourceType === "feedbackDirectoryAssignment"
+                                ? "feedback_directory_assignment"
+                                : resourceType,
                   },
             subject: { objectId: "actor-1", objectType: actorType === "apiKey" ? "api_key" : "user" },
           });

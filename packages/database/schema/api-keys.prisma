@@ -1,0 +1,57 @@
+/// Represents enhanced API authentication keys with organization-level ownership.
+/// Used for authenticating API requests to Formbricks with more granular permissions.
+///
+/// @property id - Unique identifier for the API key
+/// @property label - Optional descriptive name for the key
+/// @property hashedKey - Securely stored API key
+/// @property organization - The organization this key belongs to
+/// @property createdBy - User ID who created this key
+/// @property lastUsedAt - Timestamp of last usage
+/// @property apiKeyWorkspaces - Workspaces this key has access to
+model ApiKey {
+  id                   String                      @id @default(cuid())
+  createdAt            DateTime                    @default(now())
+  createdBy            String?
+  lastUsedAt           DateTime?
+  label                String
+  hashedKey            String
+  lookupHash           String?                     @unique
+  organizationId       String
+  organization         Organization                @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  apiKeyWorkspaces     ApiKeyWorkspace[]
+  knowledgeGraphAccess ApiKeyKnowledgeGraphAccess?
+  /// [OrganizationAccess]
+  organizationAccess   Json                        @default("{}")
+
+  @@unique([id, organizationId])
+  @@index([organizationId])
+}
+
+/// Defines permission levels for API keys.
+/// Controls what operations an API key can perform.
+enum ApiKeyPermission {
+  read
+  write
+  manage
+}
+
+/// Links API keys to workspaces with specific permissions.
+/// Enables granular access control for API keys across workspaces.
+///
+/// @property id - Unique identifier for the workspace access entry
+/// @property apiKey - The associated API key
+/// @property workspace - The workspace being accessed
+/// @property permission - Level of access granted
+model ApiKeyWorkspace {
+  id          String           @id @default(cuid())
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  apiKeyId    String
+  apiKey      ApiKey           @relation(fields: [apiKeyId], references: [id], onDelete: Cascade)
+  workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId String
+  permission  ApiKeyPermission
+
+  @@unique([apiKeyId, workspaceId])
+  @@index([workspaceId])
+}

@@ -19,6 +19,7 @@ const MUTATION_TIMEOUT_MS = 15_000;
 
 export type TTaxonomyFieldsResponse = {
   fields: TaxonomyFieldOption[];
+  excludedCount?: number;
   unavailable: boolean;
 };
 

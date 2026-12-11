@@ -122,7 +122,7 @@ describe("PUT /api/internal/surveys/{surveyId}/single-use-settings", () => {
     expect(response.status).toBe(500);
     expect(JSON.stringify(body)).not.toContain("at least one block");
     expect(mocks.logError).toHaveBeenCalledWith(
-      expect.objectContaining({ err: expect.any(ValidationError), statusCode: 500 }),
+      expect.objectContaining({ errName: "ValidationError", statusCode: 500 }),
       "V3 unexpected error"
     );
   });

@@ -1,5 +1,4 @@
 import "server-only";
-import { status } from "@grpc/grpc-js";
 import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
@@ -13,7 +12,6 @@ import { getMcpGrantSelectedIds } from "@/modules/mcp/grant-access";
 import { type TAuthzedRelationship, type TAuthzedRelationshipUpdate, getAuthzedClient } from "./client";
 import { isAuthzedEnabled } from "./config";
 import { AUTHZED_MAX_PARALLEL_RELATIONSHIP_DELETES } from "./constants";
-import { AuthzedError } from "./errors";
 import {
   MCP_GRANT_PROJECTION_TRANSACTION_TIMEOUT_MS,
   MCP_GRANT_PROJECTION_WRITE_MARGIN_MS,
@@ -21,11 +19,11 @@ import {
 import { queueAuthzedOutboxEvents } from "./outbox-repository";
 import {
   AUTHZED_MAX_RECONCILIATION_PASSES,
-  AuthzedProjectionFencedError,
   AuthzedProjectionUnstableError,
   type TAuthzedProjectionResult,
   runBestEffortProjection,
 } from "./projection";
+import { writeProjectionWithinLock } from "./projection-write-fence";
 import { packRelationshipUpdateGroups } from "./relationship-batches";
 import { MCP_GRANT_RELATION, MCP_GRANT_SUBJECT_TYPE } from "./relationship-map";
 import { readAllRelationships } from "./relationship-reads";
@@ -131,7 +129,7 @@ const observeGrants = async (
  * A write that misses its deadline may still commit just after it: SpiceDB can't abandon a datastore commit
  * already sent. Rethrowing at once would roll the pass back and free the row locks while that commit is in
  * flight, so a narrowing taking the lock next could have it land after its own delete. So the pass keeps
- * its locks through the margin first ({@link holdLocksThroughMargin}), which costs a narrowing a few
+ * its locks through the margin first ({@link writeProjectionWithinLock}), which costs a narrowing a few
  * seconds only when a write missed its deadline. The margin is a heuristic bound on that commit; the
  * narrowing's own reconcile once it commits (`projectMcpGrants`) repairs one that lands later still.
  */
@@ -154,32 +152,7 @@ const writeSnapshot = async (
     for (const relationship of stale) groups.push([{ operation: "delete", relationship }]);
   }
 
-  const client = getAuthzedClient();
-  for (const batch of packRelationshipUpdateGroups(groups)) {
-    if (Date.now() >= deadline) throw new AuthzedProjectionFencedError();
-    try {
-      await client.writeRelationships(batch, { deadline });
-    } catch (error) {
-      if (isDeadlineExceeded(error)) await holdLocksThroughMargin(deadline);
-      throw error;
-    }
-  }
-};
-
-const isDeadlineExceeded = (error: unknown): boolean =>
-  error instanceof AuthzedError && error.grpcStatus === status.DEADLINE_EXCEEDED;
-
-/**
- * Waits, still inside the pass's transaction, until a second before it times out (`deadline` plus the
- * margin), so a write that missed its deadline lands, if at all, while the row locks are held. The second
- * keeps the pass ending on its own error even with the event loop lagging. Should the transaction expire
- * first anyway, the result is the same: Prisma rolls it back, the pass fails, the outbox retries it, and
- * nothing it wrote to PostgreSQL (it writes nothing there) or SpiceDB is wider than a failed pass leaves.
- */
-const LOCK_RELEASE_SLACK_MS = 1_000;
-const holdLocksThroughMargin = async (deadline: number): Promise<void> => {
-  const wait = deadline + MCP_GRANT_PROJECTION_WRITE_MARGIN_MS - LOCK_RELEASE_SLACK_MS - Date.now();
-  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+  await writeProjectionWithinLock(getAuthzedClient(), groups, deadline, MCP_GRANT_PROJECTION_WRITE_MARGIN_MS);
 };
 
 const snapshotsMatch = (left: TGrantSnapshot, right: TGrantSnapshot): boolean =>

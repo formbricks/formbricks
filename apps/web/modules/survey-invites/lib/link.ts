@@ -5,7 +5,8 @@ import { logger } from "@formbricks/logger";
 import { getIngestedEmbeddedFields } from "@formbricks/types/embedded-data-fields";
 import { type TIngestFlag, applyIngestContract } from "@formbricks/types/embedded-data-ingest";
 import type { TSurveyContinuedResponse } from "@formbricks/types/formbricks-surveys";
-import type { TResponseData, TResponseTtc } from "@formbricks/types/responses";
+import { mergeResponseChoiceIds } from "@formbricks/types/response-provenance";
+import type { TResponseData, TResponseMeta, TResponseTtc } from "@formbricks/types/responses";
 import { indexFieldsByName, matchDeclaredField } from "@/app/api/v3/responses/lib/write-plan";
 import type { TIngestContractSurvey } from "@/lib/response/ingest";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
@@ -201,14 +202,22 @@ export const getSurveyInviteContinuedResponse = async (
 ): Promise<TSurveyContinuedResponse | null> => {
   const response = await prisma.response.findUnique({
     where: { id: responseId },
-    select: { id: true, finished: true, data: true, ttc: true, language: true },
+    select: { id: true, finished: true, data: true, ttc: true, language: true, meta: true },
   });
   if (!response || response.finished) return null;
 
   const questionIds = new Set(getElementsFromBlocks(survey.blocks).map((element) => element.id));
+  const data = pickKeys(response.data as TResponseData, questionIds);
+  const choiceIds = mergeResponseChoiceIds(
+    undefined,
+    data,
+    (response.meta as TResponseMeta | null)?.choiceIds,
+    data
+  );
   return {
     id: response.id,
-    data: pickKeys(response.data as TResponseData, questionIds),
+    data,
+    ...(Object.keys(choiceIds).length > 0 ? { choiceIds } : {}),
     ttc: pickKeys(response.ttc as TResponseTtc, questionIds),
     language: response.language,
   };

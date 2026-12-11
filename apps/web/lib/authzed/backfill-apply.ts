@@ -7,6 +7,9 @@ import {
   deleteFeedbackDirectoryAssignmentRelationships,
   reconcileFeedbackDirectoryRelationships,
 } from "./feedback-directory";
+import { pruneKnowledgeGraphIdentities, repairKnowledgeGraphRelationships } from "./knowledge-graph";
+import { repairKnowledgeGraphApiKeyRelationships } from "./knowledge-graph-api-key";
+import { repairKnowledgeGraphMcpRelationships } from "./knowledge-graph-mcp";
 import { reconcileMcpGrantRelationships } from "./mcp-grant";
 import { reconcileOrganizationMemberships } from "./organization-membership";
 import { reconcileSurveyRelationships } from "./survey";
@@ -17,8 +20,12 @@ const inert = () => Promise.resolve(INERT_RESULT);
 
 /** No-op write capability used when the shared orchestrator runs in dry-run mode. */
 export const createAuthzedBackfillNoopApply = (): TAuthzedBackfillApply => ({
+  pruneKnowledgeGraphIdentities: inert,
   deleteFeedbackDirectoryAssignmentResources: inert,
   reconcileApiKeys: inert,
+  reconcileKnowledgeGraphApiKeys: inert,
+  reconcileKnowledgeGraphMcpGrants: inert,
+  reconcileKnowledgeGraphs: inert,
   reconcileBrandKits: inert,
   reconcileDashboards: inert,
   reconcileFeedbackDirectories: inert,
@@ -30,8 +37,12 @@ export const createAuthzedBackfillNoopApply = (): TAuthzedBackfillApply => ({
 
 /** Internal write capability shared by the operator CLI and the scheduled attributable repair. */
 export const createAuthzedBackfillApply = (): TAuthzedBackfillApply => ({
+  pruneKnowledgeGraphIdentities,
   deleteFeedbackDirectoryAssignmentResources: deleteFeedbackDirectoryAssignmentRelationships,
   reconcileApiKeys: reconcileApiKeyRelationships,
+  reconcileKnowledgeGraphApiKeys: repairKnowledgeGraphApiKeyRelationships,
+  reconcileKnowledgeGraphMcpGrants: repairKnowledgeGraphMcpRelationships,
+  reconcileKnowledgeGraphs: repairKnowledgeGraphRelationships,
   reconcileBrandKits: reconcileBrandKitRelationships,
   reconcileDashboards: reconcileDashboardRelationships,
   reconcileFeedbackDirectories: reconcileFeedbackDirectoryRelationships,

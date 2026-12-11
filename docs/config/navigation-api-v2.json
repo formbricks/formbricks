@@ -1,0 +1,13 @@
+{
+  "groups": [
+    {
+      "group": "API v2 Documentation (Beta)",
+      "pages": ["api-v2-reference/introduction"]
+    }
+  ],
+  "openapi": {
+    "directory": "api-v2-reference",
+    "source": "/api-v2-reference/openapi.yml"
+  },
+  "tab": "API v2 Reference (Beta)"
+}

@@ -1,0 +1,24 @@
+type: object
+additionalProperties: false
+required:
+  - workspaceId
+  - datasetId
+  - expectedRevision
+  - mutationId
+properties:
+  workspaceId:
+    type: string
+    format: cuid2
+    description: Workspace the principal must currently manage.
+  datasetId:
+    type: string
+    format: cuid2
+    description: Assigned Feedback Dataset the principal must currently manage.
+  expectedRevision:
+    type: integer
+    minimum: 1
+    description: Current curation revision.
+  mutationId:
+    type: string
+    format: uuid
+    description: Reuse only for a retry of this exact request by the same principal.

@@ -1,0 +1,181 @@
+/// Stores a user's response to a survey, including their answers and metadata.
+/// Each response is linked to a specific survey and optionally to a contact.
+///
+/// @property id - Unique identifier for the response
+/// @property finished - Whether the survey was completed
+/// @property survey - The associated survey
+/// @property contact - The optional contact who provided the response
+/// @property data - JSON object containing the actual response data
+/// @property variables - Custom variables used in the response
+/// @property ttc - Time to completion metrics
+/// @property meta - Additional metadata about the response
+model Response {
+  id                String              @id @default(cuid())
+  createdAt         DateTime            @default(now()) @map(name: "created_at")
+  updatedAt         DateTime            @default(now()) @updatedAt @map(name: "updated_at")
+  finished          Boolean             @default(false)
+  survey            Survey              @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  surveyId          String
+  contact           Contact?            @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  contactId         String?
+  endingId          String?
+  /// [ResponseData]
+  data              Json                @default("{}")
+  /// [ResponseVariables]
+  variables         Json                @default("{}")
+  /// [ResponseTtc]
+  ttc               Json                @default("{}")
+  /// [ResponseMeta]
+  meta              Json                @default("{}")
+  /// Why a value in `data` will not read back as its declared Embedded Data type — a failed coercion
+  /// or a truncated oversize value (ENG-1845). Server-computed on every ingest and never accepted
+  /// from the client. Null means no ingest boundary has written it, which is not the same claim as
+  /// an empty list: without this column a wrong-typed value is indistinguishable from an absent one,
+  /// and surfacing that in the UI (v2) would have nothing to read.
+  /// [ResponseIngestFlags]
+  ingestFlags       Json?               @map(name: "ingest_flags")
+  /// What the Cal.com elements reported when the respondent booked, `{ [Question ID]: booking }`. `data`
+  /// keeps the string "booked" for those questions, so this column is purely additive: it is omitted from
+  /// every read without a `select` (`PRISMA_GLOBAL_OMIT`), and only the webhook body (as
+  /// `calBookingsByQuestionId`) and `/api/v3/responses` read it. Server-derived from the incoming `data`,
+  /// never accepted as a field of its own.
+  /// [ResponseCalBookings]
+  calBookings       Json?               @map(name: "cal_bookings_by_question_id")
+  /// A reviewer's verdict on the response; null means none. `lowQuality` hides it from the Analysis
+  /// export by default and from Feedback Records, and nothing else: it is never deleted and every
+  /// count, list, webhook and integration still includes it (ENG-6780).
+  outcome           ResponseOutcome?
+  /// What the respondent was not shown (ENG-6936, ADR 0029): the blocks and elements a show-if kept
+  /// from them, and per element its options, matrix rows and columns, by stable ids. Written by the
+  /// survey while they answer; null means unknown (older responses and bundles), read as before.
+  /// Omitted from reads without a `select` (PRISMA_GLOBAL_OMIT), so it never reaches a v1/v2 payload,
+  /// webhook or integration.
+  /// [ResponseNotShown]
+  notShown          Json?               @map(name: "not_shown")
+  tags              TagsOnResponses[]
+  quotaLinks        ResponseQuotaLink[]
+  /// [ResponseContactAttributes]
+  contactAttributes Json?
+  // singleUseId, used to prevent multiple responses
+  singleUseId       String?
+  language          String?
+  displayId         String?             @unique
+  display           Display?            @relation(fields: [displayId], references: [id])
+  workflowRuns      WorkflowRun[]
+  /// The survey invite whose link created this response (ADR 0094). Set only by the server, never from
+  /// API or browser input. Unique, so an invite is answered once; the response goes when its invite
+  /// does. Omitted from reads without a `select` (PRISMA_GLOBAL_OMIT): no response payload carries it yet.
+  /// Its unique index is built concurrently in a migration of its own.
+  inviteId          String?             @unique
+  invite            SurveyInvite?       @relation(fields: [inviteId], references: [id], onDelete: Cascade)
+
+  @@unique([surveyId, singleUseId])
+  // `id` is the keyset tie-breaker for `GET /api/v3/responses`. It has to be in the index for the
+  // row-constructor page predicate `(created_at, id) < ($1, $2)` to land in the Index Cond; without it
+  // the planner filters and rescans the range on every page.
+  //
+  // The three narrow indexes below each remain alongside their wider replacement, deliberately and
+  // temporarily. Measured: the planner picks the wide one when both are present, so keeping them costs
+  // write amplification rather than a slow plan. ENG-3120 drops them once production confirms that
+  // choice — a drop is the half that cannot be undone by reverting a migration.
+  @@index([createdAt]) // superseded by ([createdAt, id]); pending removal
+  @@index([createdAt, id])
+  @@index([surveyId, createdAt]) // superseded; also the monthly response count
+  @@index([surveyId, createdAt, id])
+  @@index([contactId, createdAt]) // superseded; also the monthly identified users (persons)
+  @@index([contactId, createdAt, id])
+  @@index([surveyId, finished]) // survey list's (surveyId, finished) count aggregation — keeps it an index-only scan
+}
+
+/// What a reviewer decided about a response. One value today; null on `Response.outcome` means none.
+enum ResponseOutcome {
+  lowQuality
+}
+
+/// Represents a label that can be applied to survey responses.
+/// Used for categorizing and organizing responses within a workspace.
+///
+/// @property id - Unique identifier for the tag
+/// @property name - Display name of the tag
+/// @property responses - Survey responses tagged with this label
+/// @property workspace - The workspace this tag belongs to
+model Tag {
+  id          String            @id @default(cuid())
+  createdAt   DateTime          @default(now()) @map(name: "created_at")
+  updatedAt   DateTime          @updatedAt @map(name: "updated_at")
+  name        String
+  responses   TagsOnResponses[]
+  workspace   Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId String
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId])
+}
+
+/// Junction table linking tags to responses.
+/// Enables many-to-many relationship between tags and responses.
+///
+/// @property response - The tagged response
+/// @property tag - The tag applied to the response
+model TagsOnResponses {
+  responseId String
+  response   Response @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  tagId      String
+  tag        Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([responseId, tagId])
+  @@index([tagId, responseId])
+}
+
+enum AttachmentExportStatus {
+  queued
+  running
+  completed
+  failed
+  expired
+}
+
+/// A survey's response attachments built into one ZIP in object storage by a background job and
+/// downloaded through a short-lived presigned URL, so an interrupted download can resume (ENG-6862).
+/// Only the requester reads it. The reconcile job deletes the archive at `expiresAt`; deleting the
+/// survey deletes it with the survey's storage prefix.
+///
+/// A partial unique index in the migration allows one queued or running export per requester and
+/// survey, so a double click returns the export already in flight.
+model AttachmentExport {
+  id                String                 @id @default(cuid(2))
+  createdAt         DateTime               @default(now()) @map(name: "created_at")
+  updatedAt         DateTime               @updatedAt @map(name: "updated_at")
+  survey            Survey                 @relation(fields: [surveyId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  surveyId          String
+  workspace         Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId       String
+  requestedBy       User?                  @relation(fields: [requestedById], references: [id], onDelete: SetNull)
+  requestedById     String?
+  status            AttachmentExportStatus @default(queued)
+  /// The response filter at request time, a `TResponseFilterCriteria`; null exports every response.
+  filterCriteria    Json?
+  /// IANA zone the archive's folder names are stamped in: the org's display zone at request time.
+  timeZone          String
+  /// Bumped on every enqueue and part of the job id, so a re-dispatch never dedupes against a job an
+  /// older pod dropped as unknown during a rolling upgrade.
+  dispatchCount     Int                    @default(0)
+  /// The pre-flight's counts, shown while the archive builds.
+  fileCount         Int
+  responseCount     Int
+  /// What the archive actually holds, once built.
+  includedFileCount Int?
+  totalBytes        BigInt?
+  truncated         Boolean                @default(false)
+  storageKey        String?
+  /// A short code (`stale`, `storage_upload_failed`, …), never a message or file name.
+  errorCode         String?
+  startedAt         DateTime?
+  finishedAt        DateTime?
+  expiresAt         DateTime?
+
+  @@index([surveyId, requestedById, createdAt])
+  @@index([status, createdAt])
+  @@index([expiresAt])
+  @@index([workspaceId])
+}

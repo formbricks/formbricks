@@ -1,0 +1,47 @@
+type: object
+additionalProperties: false
+required:
+  - graphId
+  - name
+  - isDefault
+  - workspaceIds
+  - datasetIds
+  - workspaces
+  - datasets
+  - hash
+properties:
+  workspaces:
+    type: array
+    maxItems: 10000
+    description: Affected workspace identities and current display names, ordered by identity.
+    items:
+      $ref: ./KnowledgeGraphAssignmentReference.yml
+  datasets:
+    type: array
+    maxItems: 10000
+    description: Affected Feedback Dataset identities and current display names, ordered by identity.
+    items:
+      $ref: ./KnowledgeGraphAssignmentReference.yml
+  graphId:
+    type: string
+    format: cuid2
+  name:
+    type: string
+    description: Current Knowledge Graph display name at this reviewed snapshot.
+  isDefault:
+    type: boolean
+  workspaceIds:
+    type: array
+    maxItems: 10000
+    items:
+      type: string
+      format: cuid2
+  datasetIds:
+    type: array
+    maxItems: 10000
+    items:
+      type: string
+      format: cuid2
+  hash:
+    type: string
+    pattern: ^[a-f0-9]{64}$

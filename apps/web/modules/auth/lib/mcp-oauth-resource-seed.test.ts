@@ -83,6 +83,10 @@ const REPAIR_MIGRATIONS = [
     declaration: /const ORGANIZATION_SCOPES = \[([^\]]*)\]/,
   },
   {
+    path: "../../packages/database/migration/20261211000013_grant_knowledge_graph_scopes/migration.ts",
+    declaration: /const KNOWLEDGE_GRAPH_SCOPES = \[([^\]]*)\]/,
+  },
+  {
     path: "../../packages/database/migration/20261209130000_grant_audience_write_scope/migration.ts",
     declaration: /const AUDIENCE_SCOPES = \[([^\]]*)\]/,
   },

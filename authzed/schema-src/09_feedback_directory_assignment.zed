@@ -1,0 +1,25 @@
+
+
+/**
+ * The exact `FeedbackDirectoryWorkspace` pair. The object ID is a deterministic
+ * digest of the directory/workspace IDs and is never a public product ID.
+ */
+definition feedback_directory_assignment {
+    relation directory: feedback_directory
+    relation workspace: workspace
+
+    permission read: user | api_key = directory->administrator + workspace->read
+    permission write: user | api_key = directory->administrator + workspace->write
+    permission manage: user | api_key = directory->administrator + workspace->manage
+
+    /**
+     * Read the dataset's data through a saved chart on a dashboard of this
+     * workspace, or a dashboard filter's value list there (ADR-0025): `read`
+     * plus the workspace's Dashboard viewers. Free-form chart queries and
+     * field-value lookups keep `read`, which viewers never hold.
+     */
+    permission dashboard_read: user | api_key = directory->administrator + workspace->dashboard_read
+
+    /** MCP grants that reach the assignment's workspace. */
+    permission mcp_reach: mcp_grant = workspace->mcp_reach
+}

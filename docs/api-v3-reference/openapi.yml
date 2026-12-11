@@ -5,120 +5,7 @@
 openapi: 3.1.1
 info:
   title: Formbricks API v3
-  description: |
-    **Surveys**: **GET /api/v3/surveys**, **POST /api/v3/surveys**, **POST /api/v3/surveys/generate**, **POST /api/v3/surveys/validate**, **GET /api/v3/surveys/{surveyId}**, **PATCH /api/v3/surveys/{surveyId}**, **PATCH /api/v3/surveys/{surveyId}/blocks**, **PUT /api/v3/surveys/{surveyId}/blocks/order**, and **DELETE /api/v3/surveys/{surveyId}**.
-
-    **Brand kits**: an organization's kits (**GET**, **POST /api/v3/brand-kits**; **GET**, **PATCH**, **DELETE /api/v3/brand-kits/{brandKitId}**) — theme with its lock, logo and its placement, custom CSS, favicon, link preview image, and the workspaces a kit can be picked in. A survey stores its kit (`brandKitId` on **POST /api/v3/surveys** and **GET** / **PATCH /api/v3/surveys/{surveyId}**, which must be available in the survey's workspace). A workspace's default kit is `defaultBrandKitId` on **GET** / **PATCH /api/v3/workspaces/{workspaceId}**; the organization's on **GET** / **PATCH /api/v3/organizations/{organizationId}**. Organization owners and managers, or an API key with Access Control read (reads) or write (writes); a workspace's default needs Manage access to the workspace. A kit in use is never deleted or narrowed away from where it is used (**409** with what uses it).
-
-    **Custom CSS**: survey CSS through `customCss` on **POST /api/v3/surveys**, **GET** and **PATCH /api/v3/surveys/{surveyId}**, a brand kit's CSS through `customCss` on **PATCH /api/v3/brand-kits/{brandKitId}**, the workspace default kit's CSS through the deprecated **GET** and **PATCH /api/v3/workspaces/{workspaceId}/custom-css**, and previews through `operation: customCss` on **POST /api/v3/surveys/validate**. Writes take and reads return source only; the server compiles it, returns removed constructs as top-level `warnings`, and never accepts compiled output.
-
-    **Responses**: **GET /api/v3/responses**, **GET /api/v3/responses/count**, **POST /api/v3/responses/validate**, **POST /api/v3/responses/batch-delete**, **POST /api/v3/responses/batch-outcome**, **GET /api/v3/responses/{responseId}**, **POST /api/v3/responses**, **PATCH /api/v3/responses/{responseId}**, and **DELETE /api/v3/responses/{responseId}**.
-
-    **Survey invites**: **GET** and **POST /api/v3/surveys/{surveyId}/invites**, **GET**, **PATCH** and **DELETE /api/v3/surveys/{surveyId}/invites/{inviteId}**, and **POST /api/v3/surveys/{surveyId}/invites/{inviteId}/revoke**. A survey invite is one entry to a link survey that is answered once, with private Embedded Data, an optional contact, an external reference and an expiry; its link carries only a random token. `link` is returned only to callers who can write; whoever holds the link of an unfinished invite sees the answers given so far and can change them. Deleting a response deletes its invite. A response carries its invite's ID as `inviteId`, never the external reference: to get your own ID onto the response, set an Embedded Data field the survey declares.
-
-    **Creatives**: **GET /api/v3/creatives**, **POST /api/v3/creatives**, **GET**, **PATCH** and **DELETE /api/v3/creatives/{creativeId}**, **POST /api/v3/creatives/{creativeId}/archive**, **/restore** and **/duplicate**, **GET /api/v3/creatives/{creativeId}/stats**, and **POST /api/v3/creatives/pause**, which pauses every creative that opens a survey. A creative is a feedback button or a banner the web SDK renders on the customer's site; pressing it opens its Destination, a survey or a link. Writes set the author's `status`; reads add the derived `displayStatus`; `stats` returns its daily Impressions and Clicks.
-
-    Creatives needs a self-hosted license that includes it; Formbricks Cloud does not offer it. With one, every operation is available. Without one, a workspace that still has creatives is in **wind-down**: its creatives are no longer shown on sites, and they can only be listed, read (stats included), paused (a PATCH that sets nothing but `status`, or **POST /api/v3/creatives/pause**), closed (the same PATCH) or deleted. A workspace with no creatives has no access at all. Anything not allowed answers **403** `creatives_not_entitled`.
-
-    **Workflows extension**: **GET /api/v3/workflows**, **POST /api/v3/workflows**, **GET /api/v3/workflows/{workflowId}**, **PATCH /api/v3/workflows/{workflowId}**, **DELETE /api/v3/workflows/{workflowId}**, **POST /api/v3/workflows/{workflowId}/duplicate**, **POST /api/v3/workflows/{workflowId}/enable**, **POST /api/v3/workflows/{workflowId}/disable**, **POST /api/v3/workflows/{workflowId}/archive**, **POST /api/v3/workflows/{workflowId}/unarchive**, **POST /api/v3/workflows/{workflowId}/test**, **GET /api/v3/workflows/runs**, **GET /api/v3/workflows/runs/{runId}**, and for Webhook triggers **GET /api/v3/workflows/{workflowId}/webhook**, **POST /api/v3/workflows/{workflowId}/webhook/regenerate**, **PUT /api/v3/workflows/{workflowId}/sample**, for HTTP request steps **POST /api/v3/workflows/{workflowId}/steps/{stepId}/test-request** and **PUT /api/v3/workflows/{workflowId}/steps/{stepId}/expected-response**, Test runs **POST /api/v3/workflows/{workflowId}/test-runs**, and the public Webhook Secret URL **POST /api/v3/workflows/{workflowId}/webhook/{token}**, which takes no login: the token in its path is the credential.
-
-    **Member attributes**: an organization's Member attribute keys (**GET**, **POST /api/v3/organizations/{organizationId}/member-attribute-keys**; **GET**, **PATCH**, **DELETE /api/v3/organizations/{organizationId}/member-attribute-keys/{keyId}**) and members' values for them (**GET /api/v3/organizations/{organizationId}/member-attributes**, **PUT /api/v3/organizations/{organizationId}/member-attributes/bulk**), which Dashboard Viewer access matches on. Owners and Managers, or an API key with Access Control read or write; they need Access Control and Dashboards.
-
-    **Workspaces and contact directories**: **GET /api/v3/workspaces** lists the workspaces the caller can access, each with `contactDirectoryId`, the contact directory it uses (or `null`). A contact directory holds the contacts, attribute keys and segments that every workspace linked to it shares, read under **/api/v3/contact-directories/{contactDirectoryId}/contacts**, **…/contacts/attribute-values**, **…/contact-attribute-keys** and **…/segments**. Contacts are created with **POST …/contacts**, created or updated up to 250 at a time with **PUT …/contacts/bulk**, and read, changed and deleted with **GET**, **PATCH** and **DELETE …/contacts/{contactId}**. Segments are created with **POST …/segments**, and read, changed and deleted with **GET**, **PATCH** and **DELETE …/segments/{segmentId}**, under the app's rules (advanced targeting, and write on every survey a changed segment targets in the linked workspaces you can write). Those follow workspace permissions, as in the app: read (or write) on any workspace linked to the directory reaches them; a directory with no linked workspace has none reachable. The directories themselves (**GET**, **POST /api/v3/contact-directories**; **GET**, **PATCH /api/v3/contact-directories/{contactDirectoryId}**; **POST …/archive** and **POST …/restore**, which return the full directory; **PUT** and **DELETE …/workspaces/{workspaceId}**, which link and unlink a workspace; **GET …/targeted-surveys**, the surveys an unlink would cut off) need the organization-level Contact directories permission: Owners and Managers, or an API key with Contact directories read (to read) or write (to change them); a directory created with workspaces, and a workspace linked or unlinked, also need manage on each workspace. Linking into a directory that has workspaces also needs write on one of them; into one with no workspaces that still holds contacts, custom attribute keys or shared segments, access covering the whole organization (for an API key, write on every workspace of the organization). A completely empty directory needs neither. There is no delete. That permission never reaches contacts, and workspace permissions never reach the directories. They need Contacts on the organization's plan.
-
-    **Dashboard access**: a Feedback Dataset's Dashboard Viewer access (**GET**, **PUT /api/v3/feedback-datasets/{datasetId}/dashboard-viewer-access**) and a team's dashboard limits (**GET**, **PUT /api/v3/teams/{teamId}/dashboard-limits**). Same access and plan as Member attributes.
-
-    **Charts and dashboards**: charts on a Feedback Dataset (**GET**, **POST /api/v3/charts**; **GET**, **PATCH**, **DELETE /api/v3/charts/{chartId}**; **POST /api/v3/charts/{chartId}/duplicate**), their numbers (**GET /api/v3/charts/{chartId}/data**, **POST /api/v3/charts/preview**), the field catalog (**GET /api/v3/charts/fields**, **GET /api/v3/charts/fields/{field}/values**), and dashboards (**GET**, **POST /api/v3/dashboards**; **GET**, **PATCH**, **PUT**, **DELETE /api/v3/dashboards/{dashboardId}**; **POST /api/v3/dashboards/{dashboardId}/duplicate**; its pages (**POST /api/v3/dashboards/{dashboardId}/pages**; **PATCH**, **DELETE /api/v3/dashboards/{dashboardId}/pages/{pageId}**); **POST /api/v3/dashboards/{dashboardId}/widgets**; **GET**, **PATCH**, **DELETE /api/v3/dashboards/{dashboardId}/widgets/{widgetId}**; a widget's numbers through its dashboard, **GET /api/v3/dashboards/{dashboardId}/charts/{chartId}/data**; a dashboard filter's values, **GET /api/v3/dashboards/{dashboardId}/filters/{filterId}/values**; the embedded-data fields its filters can use, **GET /api/v3/dashboards/{dashboardId}/filter-fields**).
-    - **Field catalog.** A chart query names fields exactly as `GET /api/v3/charts/fields` lists
-      them; the validator refuses anything else, and Cube options (`timezone`, `segments`, `ungrouped`,
-      …), with **422** naming each problem. Counts, filter depth, `limit` and `offset` are bounded.
-    - **Date ranges.** A preset from the catalog's `datePresets`, `all-time`, or two ISO dates, both
-      inclusive, read in the organization's time zone. On the data operations a requested range
-      replaces the chart's own range on `collectedAt`, the way a dashboard's date filter does.
-    - **Dashboard filters.** A person filters a dashboard by any dimension of its charts' datasets or
-      embedded-data field, up to 10 at once: each `filter[<id>]=<operator>:<field>`, with its values
-      in `picks[<id>]`, is ANDed onto every chart's saved query on the dashboard-bound operations,
-      never replacing a saved rule. The dashboard keeps no list of them.
-    - **Data needs the dataset.** Reading a chart's rows, previewing one and looking up field values
-      need read access to its Feedback Dataset as well as the workspace. They share one budget of
-      **600 per minute** per user or key, sized for dashboards that load one query per widget, and at
-      most **20 run at once** (429 with `Retry-After: 1` past that).
-    - **Plan.** Every operation answers **403 `dashboards_plan_required`** for an organization without
-      the Dashboards feature, after authorization.
-    - **Shared charts.** A chart can sit on several dashboards; each chart says which in `dashboards`.
-      Editing it changes all of them — duplicate it and repoint one dashboard's widget to change it
-      there only. A chart still on a dashboard cannot be deleted: **409 `chart_in_use`** lists them in
-      `details.dashboards`.
-    - **Pages.** A dashboard has one or more pages (tabs), each with its own grid; every widget names
-      its `pageId`. A chart appears at most once per page (**409**) but can sit on several pages of one
-      dashboard. Besides charts, a page holds layout blocks: images, text blocks and separators
-      (`kind`). A page can be limited to selected teams (`limited`, `teamIds`), or to none; the limit
-      binds Dashboard Viewers only, and only a signed-in Owner or Manager with Access Control may change
-      it.
-    - **Grid.** Widgets sit on a page's 12-column grid in whole units (`1 ≤ w ≤ 12`, `x + w ≤ 12`,
-      `1 ≤ h ≤ 32`, `0 ≤ y ≤ 4000`). Gaps are allowed and overlaps on a page answer **422** naming the
-      widget. A widget added without a layout takes the first open slot at its default size.
-    - **Stale-check.** `PUT /api/v3/dashboards/{dashboardId}` saves the name, the pages and every widget
-      at once, creates the new ones and removes the ones left out. Send the `updatedAt` you read: if the dashboard changed since,
-      nothing is saved and **409** carries `expectedUpdatedAt` and `currentUpdatedAt` in `details`.
-      Every widget change moves `updatedAt`.
-
-
-    Authenticate all management endpoints with **`x-api-key`** (management key with access to the workspace).
-
-    **Spec location:** source of truth is the multi-file tree at `docs/api-v3-reference/src/` (root `openapi.yml` plus one file per path and component); `docs/api-v3-reference/openapi.yml` is the generated single-file bundle (alongside v2 at `docs/api-v2-reference/openapi.yml`).
-
-    **workspaceId**
-    `workspaceId` is the canonical container identifier for this API. It is a **required query parameter on collection read endpoints** (`GET /api/v3/surveys`, `GET /api/v3/action-classes`) because those operate within a workspace. A contact directory's contents (contacts, attribute keys and values, segments) are addressed by the directory instead, under `/api/v3/contact-directories/{contactDirectoryId}/…`, and take no `workspaceId`. **`POST /api/v3/surveys` instead requires `workspaceId` in the request body**, not as a query parameter. Single-resource endpoints (`GET`/`PATCH`/`DELETE /api/v3/surveys/{surveyId}`) locate the resource by its globally-unique id and resolve the workspace from it, so they do **not** accept a `workspaceId` query parameter — sending one returns **400** with an `invalid_params` entry naming the key itself (`name: "workspaceId"`, `reason: "Unsupported field 'workspaceId'"`), rather than one naming the body.
-
-    **Auth**
-    Authenticate with **`x-api-key`** or a Bearer token. Operations also accept the Formbricks app's own sign-in session, which is how the app calls them; it is not supported for scripts or integrations. When an API key is present, V3 checks it first. Unauthenticated callers get **401** before query validation.
-
-    **Pagination**
-    Cursor-based pagination with **limit** + opaque **cursor** token. Responses return `meta.nextCursor`; pass that value back as `cursor` to fetch the next page. Survey, contact and segment list responses also include `meta.totalCount`, the total number of items matching the current filters across all pages (`null` when `includeTotalCount=false`). The contact-attribute-key and workflow lists report it only when asked with `includeTotalCount=true`. There is no `offset` in this contract.
-    The page-size **maximum is 250** for responses, surveys, action classes, contact attribute keys, contacts and segments; only the *default* varies by resource (20 for surveys, 50 for the workspace reference lists). **The workflows and workflow-run lists remain at 100** — their bound lives in the `packages/workflows` contracts and moves with that package, so each documents the value it actually enforces. A `limit` above an endpoint's maximum is rejected with **400** rather than silently reduced, consistent with v3 rejecting unrecognized query parameters instead of ignoring them. Callers should not infer the end of a collection from a page shorter than `limit`; `meta.nextCursor` of `null` is the only end-of-collection signal. Note that array-valued *input* bounds are a separate concern and stay at 100 — `filter[id][in]` and the batch-delete id list are bounded by write and payload risk, not by page cost.
-
-    **Strictness**
-    A query parameter that an operation does not declare returns **400**, with the offending key reported in `invalid_params[].name` — including on operations that declare no query parameters at all. Unknown parameters are rejected rather than ignored on purpose: a silently-dropped filter returns *more* data than the caller believes they asked for, and a typo in a filter name is indistinguishable from no filter at all. The same applies to request bodies, where unsupported fields are rejected instead of stripped.
-    Unrecognized **headers** are tolerated, as gateways and proxies legitimately add them; strictness is about parameters and body fields, not transport metadata.
-    This is the rule for the surveys, responses, tags and workspace reference-list operations. The workflows family does not enforce it today, so treat parameter strictness there as unspecified rather than guaranteed.
-    **Request limits**
-    A request body may be at most **2 MB**; a larger one is refused with **413** before it is read. Inside a body, **no array may hold more than 1 000 items, and all arrays together may hold at most 50 000 elements**, at any depth — a body that exceeds either bound is refused with **400** and a single `invalid_params` entry naming the offending array, before any field is validated. The same holds for nesting: a body may nest at most **256** levels of objects and arrays, counted from the root, and a deeper one is refused the same way, naming where it went too deep. Fields with a tighter bound document it as `maxItems` on the field (a survey's `blocks`, `endings`, `variables`, `languages`, `hiddenFields.fieldIds` and `distribution.triggers` since 0.2.0). A 400 or 422 lists at most **50** `invalid_params` entries; when there are more, the last entry says how many were left out. Since 0.2.0.
-    **Filtering**
-    Filters use explicit operator-style query parameters under the **`filter[...]` family**. The survey list supports `filter[name][contains]`, `filter[status][in]`, and `filter[type][in]`. The workflow list supports `filter[name][contains]` and `filter[status][in]`; the workflow run list supports `filter[status][in]` and `filter[isDryRun][eq]`. Resource-scoping identifiers (`workspaceId`, `workflowId`, `responseId`) stay plain query parameters. Multi-value filters use repeated keys or comma-separated values (e.g. `filter[status][in]=draft&filter[status][in]=inProgress` or `filter[status][in]=draft,inProgress`). Sorting remains a flat `sortBy` query parameter.
-
-    **Responses**
-    The response resource is **self-describing**. Answers come back as a typed `answers[]` array in which each entry carries the element's id, label, type and value, rather than as a map keyed by element id — so a consumer holding only a response can read it without fetching the survey and joining. Hidden fields, survey variables and auto-captured context are one `embeddedData[]` collection rather than three parallel concepts, each entry declaring a `kind` and a `type`. Data whose element has since been deleted is reported in `unresolved[]` instead of being dropped silently. Labels are resolved at read time against the current survey definition, and the `resolution` object discloses that policy along with the survey's `updatedAt` so a consumer can detect wording drift.
-    Writes take answers in the **stored map form** (`data`) while reads return the typed array. Resolving ids into labelled answers is unambiguous; the reverse would mean matching caller-supplied labels back onto option ids, so the write side keeps the stored shape. To stop that costing round-trippability, the **detailed read returns `data` unchanged** — so a single-response read can be edited and sent back as `PATCH { "data": … }`, and the typed `answers[]` array is an addition rather than a replacement.
-
-    One case where that round trip does not close: a write bound applies to `data` on the way in (`ResponseDataMapInput`) and none applies to the stored map, because v1 and v2 wrote it without one. A response carrying more answer keys than the write accepts therefore cannot be corrected through `PATCH` at all — the whole map is rejected, and sending a smaller one is not a workaround, because `data` is replaced wholesale and every key left out is deleted. Correct those through the v1/v2 management API or the dashboard. This is reachable only on surveys with more elements than the bound allows.
-    Embedded Data is the exception, and it is symmetric rather than round-tripped: hidden fields and variables are read and written through `embeddedData`, addressed by **name** in both directions. No raw map of them is echoed, because a name is already what a write accepts — publishing the storage keys underneath (a variable's is its cuid) would expose a layout the caller has no use for. `data` therefore carries element answers only.
-    Of those two, only `data` carries no `readOnly`, because it is the same map on the way in and on the way out. Embedded Data is writable through the **request's own** `embeddedData` map, not through the response field of that name — so `embeddedData[]`, like every other derived view on the resource, is marked `readOnly`, per its meaning of server-managed. `ResponseResource` lists them all. The list view omits `data`, since a bulk reader is not editing. `POST /api/v3/responses/validate` exists so a caller can see what a map would produce, and what a write would do, before committing to it.
-    `createdAt` and `updatedAt` are **server-owned** on this resource: they cannot be supplied on create or changed by a patch. Response metering counts rows by `(surveyId, createdAt)`, and a client-chosen `createdAt` also lets rows be inserted into the middle of another consumer's already-paginated stream. Backdating stays available on v2 until a dedicated import path exists. The respondent's IP address and the `contactAttributes` snapshot that v1/v2 expose are not part of this resource in any view; that snapshot is copied from the contact at submission time and never refreshed, so it is stale PII by construction.
-    Response filtering is allow-listed and index-backed: `filter[createdAt][gte|gt|lte|lt]` (at most one lower and one upper bound — `gte` xor `gt`, `lte` xor `lt`), `filter[finished][eq]`, `filter[language][in]` and `filter[id][in]`. `filter[finished][eq]` and `filter[language][in]` require `surveyId` or `contactId` as well, because both are heap residuals bounded only by an anchored index range. Per-answer, hidden-field, submission-metadata, contact-attribute, quota and tag filters are **not** offered; each is a JSON path or an unindexed join on the largest table in the product. The in-app dashboard does offer them, so this API is knowingly behind the dashboard here — closing the gap requires index work and is tracked separately rather than quietly omitted.
-    `GET /api/v3/responses/count` answers "how many match?" directly. The list endpoint's `meta.totalCount` covers a caller that is already paging and is **opt-in** via `includeTotalCount` (default `false`, unlike the survey list) because responses are the highest-cardinality table in the product. Both response counts are **capped at 10 000** and carry an exactness flag — `meta.totalCountRelation` on the list, `data.relation` on `/count` — reading `eq` when the figure is exact and `gte` when the cap was reached and it is a lower bound. An exact count over this table grows superlinearly with the data while a capped one stays flat, so an uncapped total would be the only part of a response whose cost is unbounded. `/count` accepts `precision=exact` for the cases that genuinely need a precise figure, documented as the deliberate slow path. The survey list's `totalCount` stays exact and uncapped: surveys are low-cardinality and that count has a covering index built for it.
-    Bulk deletion is `POST /api/v3/responses/batch-delete`, a custom method rather than a collection-level `DELETE`, so a call that loses its filters cannot degrade into erasing everything in scope. It scope-filters rather than rejecting: foreign and already-deleted ids are ignored and the call reports how many rows it removed, which keeps it both leak-free and safe to retry.
-    **Security**
-    Missing/forbidden workspace returns **403** with a generic message (not **404**) so resource existence is not leaked. Workflow and workflow-run detail endpoints also return **403** for unknown IDs or inaccessible IDs to avoid IDOR leaks. List responses use `private, no-store`.
-
-    **AI survey creation**
-    `POST /api/v3/surveys/generate` returns a draft `POST /api/v3/surveys` payload plus validation metadata. It does not create a survey. It generates survey content for both `link` and `app` surveys; for `app` it seeds a default `distribution` (display once, no triggers, no targeting) that you finish configuring before publishing.
-    Prompt text is sent to the configured AI provider for generation, but it is not stored by this endpoint, not logged by default, and not included in audit data.
-
-    **Feedback Records** `/api/v3/feedbackRecords` is served by the **API gateway** (Envoy on Formbricks Cloud, Traefik in the one-click Docker install), which authorizes each call against the dataset and forwards it to the feedback store — not by the application routes that serve the rest of v3. Three consequences: the payload is the store's own, so members and filters are **`snake_case`** (`tenant_id`, `value_text`) rather than v3's camelCase; the dataset is named **`tenant_id`** on the wire and is required on every collection operation (it is the feedback dataset id, which the MCP `list_feedback_datasets` tool reports as `dataset_id`); and errors come in two shapes — gateway refusals (**400**, **401**, **403**, **413**, **503**) are `text/plain`, while the store's own problems are `application/problem+json` with a stable `code`. These eight operations are the whole of the gateway-served surface; any other path it receives under the prefix answers **400**. Authenticate with **`x-api-key`**: the key needs a permission on a workspace the dataset is assigned to — `read` to list, get and search, `write` to create and update, `manage` to delete — and may update or delete only in a dataset assigned to exactly one workspace.
-    **OpenAPI**
-    This spec is **not** produced by `pnpm generate-api-specs` (that script only builds v2 → `docs/api-v2-reference/openapi.yml`). When the route contract changes, edit the files under `docs/api-v3-reference/src/`, then run `pnpm api:v3:bundle` to regenerate the committed single-file bundle. `pnpm api:v3:lint` lints the source tree; `pnpm api:v3:check` (CI) fails when the bundle is stale.
-
-    **Workflows Scope 1**
-    Workflows are a follow-up extension of the existing v3 Survey API work. The Survey API establishes API-first survey authoring; Workflows build on that same v3 style to automate actions around survey responses through workspace-scoped JSON definitions. Scope 1 models the existing Follow-ups capability as workflows: one `response.completed` trigger with an optional `endingCardIds` filter, and `send_email` actions with Follow-up email field parity. The definition and run shapes mirror the shared Zod schemas in `packages/workflows` (ENG-1100), which are the implementation source of truth for this contract.
-
-    Workflows use `draft`, `enabled`, and `disabled` lifecycle states plus an `archived` soft-delete state. Status only changes through the lifecycle endpoints (`enable`, `disable`, `archive`, `unarchive`); it is not writable via `POST` or `PATCH`. Enabling validates that the definition is executable and snapshots an immutable workflow version; runs reference that snapshot via `workflowVersionId`. `POST .../test` is a dry run: it validates the definition and resolves the trigger's references synchronously, creating no run and sending no email, and returns `{ workflowId, ok, problems }` directly. `POST .../test-runs` is a Test run: it runs the draft at once with fake effects (nothing is sent or called), saves it as a dry run with no version, and returns the finished run. Real runs execute asynchronously and are polled via `GET /api/v3/workflows/runs/{runId}`.
-
-    **Overview migration note**
-    The v3-backed survey overview page intentionally removes actions that are not yet exposed by this contract: `Created by` filtering, `Duplicate`, `Copy...`, `Preview`, and `Copy link`.
-
-    **Next steps (out of scope for this spec)**
-    Optional ETag/304, field selection, translation-specific writes, and survey version history.
+  description: Formbricks API v3 is in private beta. It provides workspace-scoped management APIs for surveys, workflows, feedback records, topics, Knowledge Graphs, charts and dashboards. See the [resource overview](https://formbricks.com/docs/api-v3-reference/resource-overview) and [contract guide](https://formbricks.com/docs/api-v3-reference/contract-guide) for authentication, pagination, filtering, limits and response conventions.
   version: 0.2.0
   x-implementation-notes:
     route: apps/web/app/api/v3/surveys/route.ts
@@ -145,6 +32,1397 @@ security:
   - bearerAuth: []
   - sessionAuth: []
 paths:
+  /api/v3/taxonomy/generate:
+    post:
+      operationId: generateTaxonomyV3
+      summary: Generate the first shared Topic tree
+      description: Generate the first Topic tree from all eligible original answers in the assigned dataset. At least 200 are required. Retries coalesce with current initial work under the dataset lock. A live tree requires Refresh or the app-only Start over review. Returns a durable job; no private draft is exposed.
+      tags:
+        - V3 Taxonomy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateTaxonomyRequest'
+      responses:
+        '202':
+          description: Durable initial-generation job accepted or coalesced.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TopicProcessingJob'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: The assigned dataset does not exist or is inaccessible.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '409':
+          $ref: '#/components/responses/V3TaxonomyConflict'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/taxonomy/automation:
+    get:
+      operationId: getTaxonomyAutomationV3
+      summary: Read Topic automation policy
+      description: Read whether incoming classification and weekly Topic additions are enabled for the currently authorized assigned dataset. Unset policy defaults to disabled.
+      tags:
+        - V3 Taxonomy
+      parameters:
+        - in: query
+          name: workspaceId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Workspace with access to the Feedback Dataset.
+        - in: query
+          name: datasetId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Explicit assigned Feedback Dataset identity; the server derives the Hub tenant.
+      responses:
+        '200':
+          description: Current Topic automation state.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TopicAutomation'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: No active taxonomy exists in the authorized dataset.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    patch:
+      operationId: updateTaxonomyAutomationV3
+      summary: Set Topic automation policy
+      description: Requires current workspace and assigned dataset management. Sets only incoming classification and weekly Topic discovery; other enrichment settings are preserved. Pausing preserves the published tree and fences late automatic work. Send the exact updatedAt from the last policy read as expectedUpdatedAt. A stale comparison returns 409 without changing settings; reload and review before retrying. Any enrichment settings write invalidates an older timestamp. This comparison is independent of the curation revision.
+      tags:
+        - V3 Taxonomy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTaxonomyAutomationRequest'
+      responses:
+        '200':
+          description: Current Topic automation state after the update.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TopicAutomation'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: No active taxonomy exists in the authorized dataset.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '409':
+          description: The settings comparison is stale; reload the automation policy and review before retrying.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/taxonomy/weekly-additions:
+    get:
+      operationId: getTaxonomyWeeklyAdditionsV3
+      summary: Read weekly Topic additions
+      description: Page current visible names from the latest completed weekly publication for an authorized assigned dataset. Pending and failed work never appears. Continue with jobId and after together; a changed notice returns409 so callers reload its first page.
+      tags:
+        - V3 Taxonomy
+      parameters:
+        - in: query
+          name: workspaceId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Workspace with access to the Feedback Dataset.
+        - in: query
+          name: datasetId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Explicit assigned Feedback Dataset identity; the server derives the Hub tenant.
+        - in: query
+          name: jobId
+          schema:
+            type: string
+            format: uuid
+          description: Publication job identity from the first page.
+        - in: query
+          name: after
+          schema:
+            type: string
+            format: uuid
+          description: next_after from the previous page; supply its jobId too.
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          description: Page size; defaults to20.
+      responses:
+        '200':
+          description: Current publication metadata and one page of visible Topic additions.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TopicWeeklyAdditions'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: No active taxonomy exists in the authorized dataset.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '409':
+          $ref: '#/components/responses/V3Conflict'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/taxonomy/jobs/{jobId}:
+    get:
+      operationId: getTaxonomyJobV3
+      summary: Read durable Topic processing progress
+      description: Read current progress for initial, Refresh, incoming or weekly work in the explicitly authorized dataset. Private Start over and catch-up job IDs return 404.
+      tags:
+        - V3 Taxonomy
+      parameters:
+        - in: path
+          name: jobId
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Public processing job in the named dataset.
+        - in: query
+          name: workspaceId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Workspace with access to the Feedback Dataset.
+        - in: query
+          name: datasetId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Explicit assigned Feedback Dataset identity; the server derives the Hub tenant.
+      responses:
+        '200':
+          description: Durable phase, original-answer coverage and processing-window progress.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TopicProcessingJob'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: No active taxonomy exists in the authorized dataset.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/taxonomy/jobs/{jobId}/resume:
+    post:
+      operationId: resumeTaxonomyJobV3
+      summary: Resume unfinished Topic processing
+      description: Explicitly grant one new configured processing window to a processing-budget incomplete public job. Keeps the frozen cutoff, roster, completed checkpoints and attempts. Requires current management; rechecks tree, applied context and source versions. Reuse mutationId only for identical retries. Private Start over jobs remain app-only.
+      tags:
+        - V3 Taxonomy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResumeTaxonomyRequest'
+      responses:
+        '202':
+          description: Same frozen job queued with one explicit new processing window, or current progress on retry.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TopicProcessingJob'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: No active taxonomy exists in the authorized dataset.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '409':
+          $ref: '#/components/responses/V3TaxonomyConflict'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: jobId
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Public processing job in the authorized dataset.
+  /api/v3/taxonomy/refresh:
+    post:
+      operationId: refreshTaxonomyV3
+      summary: Refresh the shared live Topic tree
+      description: Scans all eligible history up to a frozen cutoff, adds supported topics and matches, and preserves curated structure and established assignments. Requires current workspace and assigned dataset management. Identical mutation retries coalesce. An unchanged paused snapshot requires explicit Resume; Start over remains app-only.
+      tags:
+        - V3 Taxonomy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTaxonomyRequest'
+      responses:
+        '202':
+          description: Durable Refresh job accepted or coalesced.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TopicProcessingJob'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: No active taxonomy exists in the authorized dataset.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '409':
+          $ref: '#/components/responses/V3TaxonomyConflict'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/taxonomy/topics:
+    get:
+      operationId: getTaxonomyTopicsV3
+      summary: Read the shared live Topic tree
+      description: Returns every visible topic and its stable identity on the live dataset tree. Parent IDs reconstruct current paths, and the revision guards edits. Requires read access to the named workspace and its assigned Feedback Dataset, plus Feedback Datasets and Topic labeling. Empty curated topics remain visible. Start over drafts stay private and are unavailable through public API or MCP operations.
+      tags:
+        - V3 Taxonomy
+      parameters:
+        - in: query
+          name: workspaceId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Workspace with access to the Feedback Dataset.
+        - in: query
+          name: datasetId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Explicit assigned Feedback Dataset identity; the server derives the Hub tenant.
+      responses:
+        '200':
+          description: Complete current live tree.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TopicTree'
+              example:
+                data:
+                  tree_id: 00000000-0000-4000-8000-000000000001
+                  run_id: 00000000-0000-4000-8000-000000000002
+                  revision: 1
+                  nodes:
+                    - id: 00000000-0000-4000-8000-000000000001
+                      parent_id: null
+                      label: All feedback
+                      node_type: root
+                      level: 0
+                      sort_order: 0
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: No active taxonomy exists in the authorized dataset.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    post:
+      operationId: createTaxonomyTopicV3
+      summary: Add an empty Topic to the live tree
+      description: Requires management of the workspace and its assigned Feedback Dataset, Feedback Datasets and Topic labeling. Adds a stable topic identity without reclassifying existing answers. The parent must be visible in that dataset's live tree. Concurrent edits require reloading its revision. An identical mutation retry returns its original result; reusing its ID for another actor or payload conflicts.
+      tags:
+        - V3 Taxonomy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTaxonomyTopicRequest'
+      responses:
+        '201':
+          description: Empty topic added, or the original successful result replayed.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+            Location:
+              required: true
+              schema:
+                type: string
+              description: Public identity of the created topic.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TopicMutation'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: No active taxonomy exists in the authorized dataset.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '409':
+          $ref: '#/components/responses/V3TaxonomyConflict'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/taxonomy/topics/{topicId}:
+    patch:
+      operationId: renameTaxonomyTopicV3
+      summary: Rename a Topic in the live tree
+      description: Changes future matching vocabulary while preserving the topic identity and existing assignments. Requires current management of the named workspace and assigned dataset plus Topic labeling. A stale curation revision conflicts. Reuse the same mutation ID only for an identical retry.
+      tags:
+        - V3 Taxonomy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenameTaxonomyTopicRequest'
+      parameters:
+        - in: path
+          name: topicId
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Visible topic identity in the named dataset's live tree.
+      responses:
+        '200':
+          description: Topic renamed, or the original successful result replayed.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TopicMutation'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: Topic or live tree not found in the authorized dataset.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '409':
+          $ref: '#/components/responses/V3TaxonomyConflict'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    delete:
+      operationId: removeTaxonomyTopicV3
+      summary: Remove a Topic and its subtree
+      description: Removes the subtree and its visible assignments while retaining the original feedback. Equivalent rejected meaning stays excluded for this tree lifetime. Requires management of the workspace and assigned dataset, the current revision and a stable mutation retry ID. The invisible root cannot be removed.
+      tags:
+        - V3 Taxonomy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemoveTaxonomyTopicRequest'
+      parameters:
+        - in: path
+          name: topicId
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Visible topic identity in the named dataset's live tree.
+      responses:
+        '200':
+          description: Subtree removed, or the original successful result replayed.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TopicMutation'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: Topic or live tree not found in the authorized dataset.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '409':
+          $ref: '#/components/responses/V3TaxonomyConflict'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/taxonomy/topics/{topicId}/move:
+    post:
+      operationId: moveTaxonomyTopicV3
+      summary: Move a Topic and its subtree
+      description: Moves the whole subtree under a visible parent while preserving topic identities and assignments. Requires management of the workspace and assigned dataset. Cycles, excessive depth and conflicting child names are rejected atomically. Use the current revision and a stable mutation retry ID.
+      tags:
+        - V3 Taxonomy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MoveTaxonomyTopicRequest'
+      parameters:
+        - in: path
+          name: topicId
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Visible topic identity in the named dataset's live tree.
+      responses:
+        '200':
+          description: Topic moved, or the original successful result replayed.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TopicMutation'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: Topic or live tree not found in the authorized dataset.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '409':
+          $ref: '#/components/responses/V3TaxonomyConflict'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/taxonomy/topics/{topicId}/merge:
+    post:
+      operationId: mergeTaxonomyTopicV3
+      summary: Merge a Topic into a surviving Topic
+      description: Keeps the destination identity, redirects the source, preserves children and combines assignments without duplicates. Requires management of the workspace and assigned dataset, the current revision and a stable mutation retry ID. Invalid cycles, depth and child-name conflicts reject the entire edit.
+      tags:
+        - V3 Taxonomy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MergeTaxonomyTopicRequest'
+      parameters:
+        - in: path
+          name: topicId
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Visible topic identity in the named dataset's live tree.
+      responses:
+        '200':
+          description: Topics merged, or the original result replayed; topic_id is the surviving destination.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TopicMutation'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: Topic or live tree not found in the authorized dataset.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '409':
+          $ref: '#/components/responses/V3TaxonomyConflict'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/taxonomy/assignments/{recordId}:
+    get:
+      operationId: getFeedbackRecordTopicAssignmentsV3
+      summary: Read every topic assignment for an answer
+      description: Returns all direct assignments, their current ancestor paths and honest processing/provenance metadata on the live dataset tree. Requires read access to the named workspace and its assigned Feedback Dataset, plus Feedback Datasets and Topic labeling. The existing feedback-record detail's single taxonomy path remains a compatibility projection, not a primary topic. Missing and foreign records in the resolved dataset both answer 404. A failed provider call is never successful unmatched.
+      tags:
+        - V3 Taxonomy
+      parameters:
+        - in: path
+          name: recordId
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Feedback record identity.
+        - in: query
+          name: workspaceId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Workspace with access to the Feedback Dataset.
+        - in: query
+          name: datasetId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Explicit assigned Feedback Dataset identity; the server derives the Hub tenant.
+      responses:
+        '200':
+          description: Current assignments and processing state.
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID.
+              required: true
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+              required: true
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/FeedbackRecordTopicAssignments'
+              example:
+                data:
+                  status: pending
+                  run_id: 00000000-0000-4000-8000-000000000001
+                  tree_revision: 1
+                  processing_state: pending
+                  reason: null
+                  assignments: []
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          description: No feedback record with this identity in the authorized dataset.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          description: The feedback store is unavailable or returned an invalid response.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+        '503':
+          description: The feedback store is not configured on this deployment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
   /api/v3/surveys:
     get:
       operationId: getSurveysV3
@@ -12800,6 +14078,590 @@ paths:
           $ref: '#/components/responses/FeedbackRecordsServiceUnavailable'
       security:
         - apiKeyAuth: []
+  /api/v3/knowledge-graphs:
+    get:
+      operationId: listKnowledgeGraphsV3
+      summary: List Knowledge Graphs
+      description: Returns active graphs this credential can read, ordered by stable ID. The organization has a lifetime limit of 100 graphs, so this bounded collection needs no cursor. Requires Feedback Datasets and the Topic labeling add-on. Organization owners/managers may act through their session. API/MCP credentials require an explicit named graph grant; workspace management and generic write scope confer no graph authority. Missing or inaccessible resources answer the same 403. Start over draft actions are app-only.
+      tags:
+        - V3 Knowledge Graphs
+      parameters:
+        - in: query
+          name: organizationId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Organization that owns the Knowledge Graphs.
+      responses:
+        '200':
+          description: List Knowledge Graphs succeeded
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+              required: true
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+              required: true
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    type: array
+                    maxItems: 100
+                    items:
+                      $ref: '#/components/schemas/KnowledgeGraphSummary'
+              example:
+                data:
+                  - id: clgraph000000000000000001
+                    name: Customer context
+                    revision: 1
+                    updatedAt: '2026-12-07T00:00:00.000Z'
+                    isDefault: false
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    post:
+      operationId: createKnowledgeGraphV3
+      summary: Create a Knowledge Graph
+      description: Requires an explicit organization graph-creation grant. Reusing the same idempotency key returns the same graph; conflicting content answers 409. Requires Feedback Datasets and the Topic labeling add-on. Organization owners/managers may act through their session. API/MCP credentials require an explicit named graph grant; workspace management and generic write scope confer no graph authority. Missing or inaccessible resources answer the same 403. Start over draft actions are app-only.
+      tags:
+        - V3 Knowledge Graphs
+      parameters:
+        - in: query
+          name: organizationId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Organization that owns the Knowledge Graphs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeGraphCreateRequest'
+            example:
+              name: Customer context
+              document:
+                schemaVersion: 1
+                sections: []
+              idempotencyKey: 11111111-1111-4111-8111-111111111111
+      responses:
+        '201':
+          description: Create a Knowledge Graph succeeded
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+              required: true
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+              required: true
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/KnowledgeGraphResource'
+              example:
+                data:
+                  id: clgraph000000000000000001
+                  name: Customer context
+                  revision: 1
+                  updatedAt: '2026-12-07T00:00:00.000Z'
+                  isDefault: false
+                  document:
+                    schemaVersion: 1
+                    sections: []
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3KnowledgeGraphConflict'
+        '413':
+          $ref: '#/components/responses/V3KnowledgeGraphPayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/knowledge-graphs/{knowledgeGraphId}:
+    get:
+      operationId: getKnowledgeGraphV3
+      summary: Read a Knowledge Graph
+      description: Returns its current complete document and revision. Requires Feedback Datasets and the Topic labeling add-on. Organization owners/managers may act through their session. API/MCP credentials require an explicit named graph grant; workspace management and generic write scope confer no graph authority. Missing or inaccessible resources answer the same 403. Start over draft actions are app-only.
+      tags:
+        - V3 Knowledge Graphs
+      parameters:
+        - in: path
+          name: knowledgeGraphId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Stable Knowledge Graph identity.
+      responses:
+        '200':
+          description: Read a Knowledge Graph succeeded
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+              required: true
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+              required: true
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/KnowledgeGraphResource'
+              example:
+                data:
+                  id: clgraph000000000000000001
+                  name: Customer context
+                  revision: 1
+                  updatedAt: '2026-12-07T00:00:00.000Z'
+                  isDefault: false
+                  document:
+                    schemaVersion: 1
+                    sections: []
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    patch:
+      operationId: updateKnowledgeGraphV3
+      summary: Update a Knowledge Graph
+      description: Replaces the complete document or renames the graph atomically. Supply at least one of name/document. expectedUpdatedAt protects concurrent edits; an exact retry is a no-op. Existing topic labels and assignments are retained. Requires Feedback Datasets and the Topic labeling add-on. Organization owners/managers may act through their session. API/MCP credentials require an explicit named graph grant; workspace management and generic write scope confer no graph authority. Missing or inaccessible resources answer the same 403. Start over draft actions are app-only.
+      tags:
+        - V3 Knowledge Graphs
+      parameters:
+        - in: path
+          name: knowledgeGraphId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Stable Knowledge Graph identity.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeGraphUpdateRequest'
+            example:
+              expectedUpdatedAt: '2026-12-07T00:00:00.000Z'
+              name: Updated context
+      responses:
+        '200':
+          description: Update a Knowledge Graph succeeded
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+              required: true
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+              required: true
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/KnowledgeGraphResource'
+              example:
+                data:
+                  id: clgraph000000000000000001
+                  name: Customer context
+                  revision: 1
+                  updatedAt: '2026-12-07T00:00:00.000Z'
+                  isDefault: false
+                  document:
+                    schemaVersion: 1
+                    sections: []
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3KnowledgeGraphConflict'
+        '413':
+          $ref: '#/components/responses/V3KnowledgeGraphPayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/knowledge-graphs/{knowledgeGraphId}/archive:
+    get:
+      operationId: getKnowledgeGraphArchiveImpactV3
+      summary: Preview Knowledge Graph archive
+      description: Requires management access. Review every affected workspace and retained dataset before archiving. Requires Feedback Datasets and the Topic labeling add-on. Organization owners/managers may act through their session. API/MCP credentials require an explicit named graph grant; workspace management and generic write scope confer no graph authority. Missing or inaccessible resources answer the same 403. Start over draft actions are app-only.
+      tags:
+        - V3 Knowledge Graphs
+      parameters:
+        - in: path
+          name: knowledgeGraphId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Stable Knowledge Graph identity.
+      responses:
+        '200':
+          description: Preview Knowledge Graph archive succeeded
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+              required: true
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+              required: true
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/KnowledgeGraphArchiveImpact'
+              example:
+                data:
+                  graphId: clgraph000000000000000001
+                  name: Business context
+                  isDefault: false
+                  workspaceIds: []
+                  datasetIds: []
+                  workspaces: []
+                  datasets: []
+                  hash: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    post:
+      operationId: archiveKnowledgeGraphV3
+      summary: Archive a Knowledge Graph
+      description: Uses the reviewed impact hash. A referenced/default graph needs an active replacement, also explicitly manageable by the credential. Replacement of every reference is atomic. A concurrent graph or reference change answers 409. Requires Feedback Datasets and the Topic labeling add-on. Organization owners/managers may act through their session. API/MCP credentials require an explicit named graph grant; workspace management and generic write scope confer no graph authority. Missing or inaccessible resources answer the same 403. Start over draft actions are app-only.
+      tags:
+        - V3 Knowledge Graphs
+      parameters:
+        - in: path
+          name: knowledgeGraphId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Stable Knowledge Graph identity.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeGraphArchiveRequest'
+            example:
+              expectedImpactHash: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      responses:
+        '200':
+          description: Archive a Knowledge Graph succeeded
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+              required: true
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+              required: true
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/KnowledgeGraphArchiveResult'
+              example:
+                data:
+                  id: clgraph000000000000000001
+                  archivedAt: '2026-12-07T00:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3KnowledgeGraphConflict'
+        '413':
+          $ref: '#/components/responses/V3KnowledgeGraphPayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/knowledge-graphs/assignment-group/preview:
+    post:
+      operationId: previewKnowledgeGraphAssignmentGroupV3
+      summary: Review a shared Knowledge Graph assignment group
+      description: Requires a current organization owner/manager session or OAuth user; API keys cannot administer workspace assignments. MCP also needs named management of the source and destination graphs. A target resolves the complete connected workspace/dataset group within this organization, capped at 10,000 total members. Preview every affected ID and use its hash to apply atomically. Concurrent membership or context changes answer 409. Detached datasets retain their context.
+      tags:
+        - V3 Knowledge Graphs
+      parameters:
+        - in: query
+          name: organizationId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Organization that owns the Knowledge Graphs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeGraphGroupPreviewRequest'
+            example:
+              target:
+                type: workspace
+                id: clworkspace0000000000001
+      responses:
+        '200':
+          description: Review a shared Knowledge Graph assignment group succeeded
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+              required: true
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+              required: true
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/KnowledgeGraphGroup'
+              example:
+                data:
+                  workspaceIds:
+                    - clworkspace0000000000001
+                  datasetIds: []
+                  workspaces:
+                    - id: clworkspace0000000000001
+                      name: Product feedback
+                  datasets: []
+                  knowledgeGraphId: clgraph000000000000000001
+                  hash: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3KnowledgeGraphConflict'
+        '413':
+          $ref: '#/components/responses/V3KnowledgeGraphPayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/knowledge-graphs/assignment-group:
+    patch:
+      operationId: reassignKnowledgeGraphAssignmentGroupV3
+      summary: Reassign a shared Knowledge Graph group
+      description: Requires a current organization owner/manager session or OAuth user; API keys cannot administer workspace assignments. MCP also needs named management of the source and destination graphs. A target resolves the complete connected workspace/dataset group within this organization, capped at 10,000 total members. Preview every affected ID and use its hash to apply atomically. Concurrent membership or context changes answer 409. Detached datasets retain their context.
+      tags:
+        - V3 Knowledge Graphs
+      parameters:
+        - in: query
+          name: organizationId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Organization that owns the Knowledge Graphs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeGraphGroupReassignRequest'
+            example:
+              target:
+                type: workspace
+                id: clworkspace0000000000001
+              knowledgeGraphId: clgraph000000000000000001
+              expectedGroupHash: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      responses:
+        '200':
+          description: Reassign a shared Knowledge Graph group succeeded
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+              required: true
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+              required: true
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/KnowledgeGraphGroup'
+              example:
+                data:
+                  workspaceIds:
+                    - clworkspace0000000000001
+                  datasetIds: []
+                  workspaces:
+                    - id: clworkspace0000000000001
+                      name: Product feedback
+                  datasets: []
+                  knowledgeGraphId: clgraph000000000000000001
+                  hash: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3KnowledgeGraphConflict'
+        '413':
+          $ref: '#/components/responses/V3KnowledgeGraphPayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
 components:
   securitySchemes:
     sessionAuth:
@@ -12822,6 +14684,868 @@ components:
         The same management API key, presented as `Authorization: Bearer <key>` instead of `x-api-key`. Equivalent in every way — same key, same workspace permissions — and offered because it is what most HTTP clients and SDK generators reach for by default.
         A **401** from any operation that accepts it carries `WWW-Authenticate: Bearer realm="formbricks"`. Session-only operations accept neither this nor `x-api-key`.
   schemas:
+    GenerateTaxonomyRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - workspaceId
+        - datasetId
+      properties:
+        workspaceId:
+          type: string
+          format: cuid2
+          description: Workspace the caller must currently manage.
+        datasetId:
+          type: string
+          format: cuid2
+          description: Assigned Feedback Dataset with at least 200 eligible original answers and no live tree.
+    TopicProcessingJob:
+      type: object
+      additionalProperties: false
+      properties:
+        budget:
+          type: object
+          additionalProperties: false
+          description: Frozen limits and admitted work for the current explicit processing window; totals span Resume windows. Batch admissions include interrupted attempts, not monetary spend. Active time includes admitted compute and conservatively charged expired leases.
+          properties:
+            compute_batch_limit:
+              type: integer
+              minimum: 1
+            active_compute_milliseconds_limit:
+              type: integer
+              minimum: 1
+            compute_batches:
+              type: integer
+              minimum: 0
+            active_compute_milliseconds:
+              type: integer
+              minimum: 0
+            total_compute_batches:
+              type: integer
+              minimum: 0
+            total_active_compute_milliseconds:
+              type: integer
+              minimum: 0
+            resume_count:
+              type: integer
+              minimum: 0
+          required:
+            - compute_batch_limit
+            - active_compute_milliseconds_limit
+            - compute_batches
+            - active_compute_milliseconds
+            - total_compute_batches
+            - total_active_compute_milliseconds
+            - resume_count
+        id:
+          type: string
+          format: uuid
+        run_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - incoming
+            - refresh
+            - weekly
+            - initial
+        state:
+          type: string
+          enum:
+            - queued
+            - running
+            - completed
+            - failed
+            - stale
+            - incomplete
+            - unsupported
+        phase:
+          type: string
+          enum:
+            - discovery
+            - classification
+        discovery_record_count:
+          type: integer
+          minimum: 0
+          maximum: 10000
+        discovery_completed_count:
+          type: integer
+          minimum: 0
+          maximum: 10000
+        discovery_candidate_count:
+          type: integer
+          minimum: 0
+        tree_id:
+          type: string
+          format: uuid
+        tree_revision:
+          type: integer
+          minimum: 1
+        context:
+          type: object
+          additionalProperties: false
+          properties:
+            graph_id:
+              type:
+                - string
+                - 'null'
+            revision:
+              type: integer
+              minimum: 0
+            configuration_revision:
+              type: integer
+              minimum: 0
+          required:
+            - graph_id
+            - revision
+            - configuration_revision
+        record_count:
+          type: integer
+          minimum: 0
+        completed_count:
+          type: integer
+          minimum: 0
+        failed_count:
+          type: integer
+          minimum: 0
+        excluded_count:
+          type: integer
+          minimum: 0
+        reason:
+          type:
+            - string
+            - 'null'
+          maxLength: 64
+        cutoff:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - budget
+        - id
+        - run_id
+        - kind
+        - state
+        - phase
+        - discovery_record_count
+        - discovery_completed_count
+        - discovery_candidate_count
+        - tree_id
+        - tree_revision
+        - context
+        - record_count
+        - completed_count
+        - failed_count
+        - excluded_count
+        - reason
+        - cutoff
+        - created_at
+        - updated_at
+      description: Durable public processing progress for the authorized Feedback Dataset. Private Start over work is unavailable.
+    InvalidParam:
+      type: object
+      description: |
+        Field-level validation error. `name` and `reason` are always intended for humans.
+        Optional machine-readable fields are included when the API can identify the semantic error,
+        especially for survey locale, identifier, and reference validation used by MCP and agent clients.
+      required:
+        - name
+        - reason
+      properties:
+        name:
+          type: string
+          description: Dot-path to the invalid request field.
+        reason:
+          type: string
+          description: Human-readable repair guidance.
+        code:
+          type: string
+          enum:
+            - dangling_reference
+            - document_limit_exceeded
+            - duplicate_identifier
+            - duplicate_locale
+            - excel_export_other_survey
+            - file_limit_exceeded
+            - file_type_unsupported
+            - file_unreadable
+            - forbidden_identifier
+            - immutable_answer_code
+            - immutable_date_format
+            - immutable_identifier
+            - immutable_option_deletion
+            - immutable_option_text
+            - immutable_question_code
+            - immutable_question_type
+            - invalid_locale
+            - invalid_reference
+            - limit_exceeded
+            - missing_required_field
+            - misordered_reference
+            - missing_translation
+            - qsf_limit_exceeded
+            - qsf_not_recognized
+            - read_only_field
+            - reused_option_text
+            - unsupported_field
+            - unsupported_locale
+          description: |
+            Machine-readable validation category, when available.
+
+            This is the shared error shape every v3 operation returns, so it lists what the API can emit today and nothing more — `INVALID_PARAM_CODES` in `app/api/v3/lib/response.ts` is the registry, and a code absent from it is dropped before the response is built. Categories for operations that do not exist yet are added with the code that emits them, not ahead of it.
+
+            `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text` and `immutable_option_deletion` come from the published-survey lock: once a survey has left `draft` (`inProgress`, `paused` or `completed`; a scheduled survey is `paused`), question codes, answer codes, question types and option text in every language are locked, and an option, matrix row or matrix column that existed when the survey was published cannot be deleted. `name` points at the offending field (at the option list for a deletion) and `identifier` is the option id, or the element id when the option is not the subject. Adding questions and options is still allowed. An option text listed in the PATCH body's `unlockedOptionTexts` may change.
+
+            `reused_option_text`: on a published survey, an option was given a text that another option of the same list has, or had before it was changed, in that language. Answers are stored as the text the respondent saw, so one answer would match both options. `name` points at the text and `identifier` is the option id.
+
+            `immutable_date_format`: once a survey has responses, in any status, the order (`format`) of a date question it already stored cannot change, because earlier answers are read in that order. `name` points at the question's `format` and `identifier` is the element id. The display type can still change.
+
+            `limit_exceeded`: the field is well formed but past a limit the operation states, which `reason` names together with what to change. Chart queries use it for a date range that spans more time buckets than its granularity allows; a survey PATCH uses it for an option text changed more often than a published survey keeps earlier texts for.
+
+            `qsf_not_recognized` and `qsf_limit_exceeded` come from the Qualtrics import (an internal, session-only route sharing this shape): the file is not a Qualtrics export it can read, or it is one past an import limit, which `identifier` names.
+
+            `file_type_unsupported`, `file_limit_exceeded` and `file_unreadable` come from the survey import too, about the uploaded file whatever its type: the import does not read this kind of file (`identifier` names what it recognized, if anything), the file is past an upload limit, which `identifier` names, or it is broken. A JSON file that does not parse has `identifier` `json_syntax`, and the problem's `details` give the `line` and `column` where it stops, when the parser says.
+
+            `document_limit_exceeded` comes from the survey import of a questionnaire (Word, Excel or CSV): the document is past one of the import's limits, which `identifier` names.
+
+            `excel_export_other_survey` comes from the survey import of a survey's Excel export (an internal, session-only route sharing this shape): none of the sheet's rows is a text of the survey it was exported from.
+        identifier:
+          type: string
+          description: Identifier involved in the validation failure, when available. For language errors, this can be the normalized language code.
+        referenceType:
+          type: string
+          enum:
+            - block
+            - element
+            - ending
+            - hiddenField
+            - language
+            - variable
+            - variableName
+            - recall
+          description: 'Identifier namespace involved in the validation failure. Same rule as `code`: these are the namespaces the API emits today, and more arrive with the operations that emit them.'
+        missingId:
+          type: string
+          description: Referenced id that does not exist in the submitted survey document.
+        firstUsedAt:
+          type: string
+          description: Dot-path where a duplicate identifier was first used.
+        conflictsWith:
+          type: string
+          description: Dot-path to the existing identifier that conflicts with this field.
+      additionalProperties: false
+    Problem:
+      type: object
+      description: |-
+        RFC 9457 Problem Details for HTTP APIs (`application/problem+json`). Responses typically include a machine-readable `code` field alongside `title`, `status`, `detail`, and `requestId`.
+
+        Branch on `code`, not on `detail` or `title`: `code` is stable and locale-independent, whereas `detail` is prose that may be reworded. No problem sets `type`, so per RFC 9457 §4.2.1 `title` is always the HTTP reason phrase for `status` and carries no information of its own.
+
+        Member naming is frozen as published, mixed conventions included (`requestId` alongside `invalid_params` and `details.resource_type`): renaming any of them would break every client that reads them.
+      required:
+        - title
+        - status
+        - detail
+        - requestId
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          enum:
+            - ai_features_not_enabled
+            - ai_generated_payload_invalid
+            - ai_instance_not_configured
+            - ai_output_too_long
+            - ai_provider_auth_failed
+            - ai_smart_tools_disabled
+            - bad_gateway
+            - bad_request
+            - brand_kit_availability_in_use
+            - brand_kit_changed
+            - brand_kit_image_location
+            - brand_kit_images_plan_required
+            - brand_kit_in_use
+            - brand_kit_limit_reached
+            - brand_kit_name_required
+            - brand_kit_name_taken
+            - brand_kits_plan_required
+            - chart_in_use
+            - conflict
+            - contact_attribute_key_in_use
+            - contact_attribute_key_taken
+            - contact_attribute_value_taken
+            - contact_directory_archive_has_workspaces
+            - contact_directory_archived
+            - contact_directory_name_taken
+            - contact_directory_workspace_has_targeted_surveys
+            - contact_directory_workspace_in_other_directory
+            - contact_directory_workspace_not_movable
+            - contact_in_shared_directory
+            - creatives_not_entitled
+            - custom_css_plan_required
+            - dashboard_access_plan_required
+            - dashboards_plan_required
+            - forbidden
+            - internal_server_error
+            - invalid_invite_state
+            - invalid_workflow_state
+            - member_attribute_key_in_use
+            - member_attributes_plan_required
+            - not_authenticated
+            - not_found
+            - payload_too_large
+            - projection_pending
+            - segment_in_use
+            - segment_title_taken
+            - service_unavailable
+            - stored_survey_invalid
+            - survey_archived
+            - survey_has_linked_creatives
+            - survey_not_workspace_visible
+            - too_many_requests
+            - unprocessable_content
+            - unsupported_media_type
+            - visibility_blocked_by_connections
+            - visibility_change_not_allowed
+            - visibility_not_enabled
+            - workflow_not_executable
+            - workspace_survey_limit_reached
+        requestId:
+          type: string
+        details:
+          type: object
+        invalid_params:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvalidParam'
+    TopicAutomation:
+      type: object
+      additionalProperties: false
+      required:
+        - enabled
+        - updatedAt
+      properties:
+        enabled:
+          type: boolean
+          description: Whether automatic incoming classification and weekly additions are enabled. Pausing retains the live tree.
+        updatedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: Exact settings comparison timestamp, or null before any settings are saved. Send this unchanged as expectedUpdatedAt when changing automation. Any enrichment settings write invalidates older timestamps.
+    UpdateTaxonomyAutomationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - workspaceId
+        - datasetId
+        - enabled
+        - expectedUpdatedAt
+      properties:
+        workspaceId:
+          type: string
+          format: cuid2
+        datasetId:
+          type: string
+          format: cuid2
+        enabled:
+          type: boolean
+          description: Desired automation state. This sets only Topic automation and preserves other enrichment settings.
+        expectedUpdatedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: Exact updatedAt from the last policy read, including null for unsaved settings. Preserve timestamp precision. A stale comparison returns 409 without changing settings; reload and review before retrying.
+    TopicWeeklyAdditions:
+      type: object
+      additionalProperties: false
+      properties:
+        job_id:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        tree_id:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        completed_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        topics:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              id:
+                type: string
+                format: uuid
+              label:
+                type: string
+            required:
+              - id
+              - label
+        next_after:
+          type:
+            - string
+            - 'null'
+          format: uuid
+      required:
+        - job_id
+        - tree_id
+        - completed_at
+        - topics
+        - next_after
+    ResumeTaxonomyRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - workspaceId
+        - datasetId
+        - expectedRevision
+        - mutationId
+      properties:
+        workspaceId:
+          type: string
+          format: cuid2
+          description: Workspace the principal must currently manage.
+        datasetId:
+          type: string
+          format: cuid2
+          description: Assigned Feedback Dataset the principal must currently manage.
+        expectedRevision:
+          type: integer
+          minimum: 1
+          description: Current curation revision.
+        mutationId:
+          type: string
+          format: uuid
+          description: Reuse only for a retry of this exact request by the same principal.
+    RefreshTaxonomyRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - workspaceId
+        - datasetId
+        - expectedRevision
+        - mutationId
+        - treeId
+      properties:
+        workspaceId:
+          type: string
+          format: cuid2
+          description: Workspace the principal must currently manage.
+        datasetId:
+          type: string
+          format: cuid2
+          description: Assigned Feedback Dataset the principal must currently manage.
+        expectedRevision:
+          type: integer
+          minimum: 1
+          description: Current curation revision.
+        mutationId:
+          type: string
+          format: uuid
+          description: Reuse only for a retry of this exact request by the same principal.
+        treeId:
+          type: string
+          format: uuid
+          description: Live tree identity reviewed by the caller.
+    TopicTreeNode:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - parent_id
+        - label
+        - node_type
+        - level
+        - sort_order
+      properties:
+        id:
+          type: string
+          format: uuid
+        parent_id:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: Parent identity; null only for the hidden root.
+        label:
+          type: string
+          description: Stored label, treated as data. Historical labels have no new write-size cap on reads.
+        node_type:
+          type: string
+          enum:
+            - root
+            - branch
+            - leaf
+        level:
+          type: integer
+          minimum: 0
+          maximum: 4
+        sort_order:
+          type: integer
+    TopicTree:
+      type: object
+      additionalProperties: false
+      required:
+        - tree_id
+        - run_id
+        - revision
+        - nodes
+      description: The complete live curated tree as a flat node roster. Parent IDs reconstruct paths; an empty tree still includes its root. No draft tree or answer text is returned.
+      properties:
+        tree_id:
+          type: string
+          format: uuid
+          description: Stable root identity. The root is not editable.
+        run_id:
+          type: string
+          format: uuid
+        revision:
+          type: integer
+          minimum: 1
+          description: Current curation token for compare-and-set edits.
+        nodes:
+          type: array
+          minItems: 1
+          description: Every current visible node, including the hidden root; no business-level read cap.
+          items:
+            $ref: '#/components/schemas/TopicTreeNode'
+    CreateTaxonomyTopicRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - workspaceId
+        - datasetId
+        - parentId
+        - label
+        - expectedRevision
+        - mutationId
+      properties:
+        workspaceId:
+          type: string
+          format: cuid2
+          description: Workspace the principal must currently manage.
+        datasetId:
+          type: string
+          format: cuid2
+          description: Assigned Feedback Dataset the principal must currently manage.
+        parentId:
+          type: string
+          format: uuid
+          description: Visible parent in the live tree including its root.
+        label:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          pattern: ^[^\x00]*$
+          description: Topic name treated as data.
+        expectedRevision:
+          type: integer
+          minimum: 1
+          description: Current curation revision.
+        mutationId:
+          type: string
+          format: uuid
+          description: Reuse only for a retry of this exact request by the same principal.
+    TopicMutation:
+      type: object
+      additionalProperties: false
+      required:
+        - topic_id
+        - revision
+      properties:
+        topic_id:
+          type: string
+          format: uuid
+          description: Stable identity of the resulting topic.
+        revision:
+          type: integer
+          minimum: 1
+          description: Resulting curation revision; retries return their original result.
+    RemoveTaxonomyTopicRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - workspaceId
+        - datasetId
+        - expectedRevision
+        - mutationId
+      properties:
+        workspaceId:
+          type: string
+          format: cuid2
+          description: Workspace the principal must currently manage.
+        datasetId:
+          type: string
+          format: cuid2
+          description: Assigned Feedback Dataset the principal must currently manage.
+        expectedRevision:
+          type: integer
+          minimum: 1
+          description: Current curation revision.
+        mutationId:
+          type: string
+          format: uuid
+          description: Reuse only for a retry of this exact request by the same principal.
+    RenameTaxonomyTopicRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - workspaceId
+        - datasetId
+        - label
+        - expectedRevision
+        - mutationId
+      properties:
+        workspaceId:
+          type: string
+          format: cuid2
+          description: Workspace the principal must currently manage.
+        datasetId:
+          type: string
+          format: cuid2
+          description: Assigned Feedback Dataset the principal must currently manage.
+        label:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          pattern: ^[^\x00]*$
+          description: New Topic name; changes future matching and preserves existing assignments.
+        expectedRevision:
+          type: integer
+          minimum: 1
+          description: Current curation revision.
+        mutationId:
+          type: string
+          format: uuid
+          description: Reuse only for a retry of this exact request by the same principal.
+    MoveTaxonomyTopicRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - workspaceId
+        - datasetId
+        - parentId
+        - expectedRevision
+        - mutationId
+      properties:
+        workspaceId:
+          type: string
+          format: cuid2
+          description: Workspace the principal must currently manage.
+        datasetId:
+          type: string
+          format: cuid2
+          description: Assigned Feedback Dataset the principal must currently manage.
+        expectedRevision:
+          type: integer
+          minimum: 1
+          description: Current curation revision.
+        mutationId:
+          type: string
+          format: uuid
+          description: Reuse only for a retry of this exact request by the same principal.
+        parentId:
+          type: string
+          format: uuid
+          description: Visible destination parent in the same live tree, including its root.
+    MergeTaxonomyTopicRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - workspaceId
+        - datasetId
+        - targetId
+        - expectedRevision
+        - mutationId
+      properties:
+        workspaceId:
+          type: string
+          format: cuid2
+          description: Workspace the principal must currently manage.
+        datasetId:
+          type: string
+          format: cuid2
+          description: Assigned Feedback Dataset the principal must currently manage.
+        expectedRevision:
+          type: integer
+          minimum: 1
+          description: Current curation revision.
+        mutationId:
+          type: string
+          format: uuid
+          description: Reuse only for a retry of this exact request by the same principal.
+        targetId:
+          type: string
+          format: uuid
+          description: Visible destination topic in the same live tree; its identity survives the merge.
+    FeedbackRecordTaxonomyPath:
+      type: array
+      description: Currently visible non-root nodes in root-to-leaf order; empty unless classified.
+      items:
+        type: object
+        additionalProperties: false
+        required:
+          - id
+          - label
+          - level
+          - node_type
+        properties:
+          id:
+            type: string
+            format: uuid
+          label:
+            type: string
+          level:
+            type: integer
+          node_type:
+            type: string
+            enum:
+              - branch
+              - leaf
+    FeedbackRecordTopicAssignments:
+      type: object
+      description: All direct matches on the live dataset tree. Multiple assignments are equally valid; ancestors are inferred in each current path.
+      additionalProperties: false
+      required:
+        - status
+        - run_id
+        - tree_revision
+        - processing_state
+        - reason
+        - assignments
+      properties:
+        status:
+          type: string
+          enum:
+            - classified
+            - unmatched
+            - pending
+            - failed
+            - incomplete
+            - unsupported
+            - excluded
+            - no_active_taxonomy
+        run_id:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        tree_revision:
+          type:
+            - integer
+            - 'null'
+          minimum: 1
+        processing_state:
+          type:
+            - string
+            - 'null'
+          enum:
+            - pending
+            - completed
+            - failed
+            - incomplete
+            - unsupported
+            - excluded
+            - null
+        reason:
+          type:
+            - string
+            - 'null'
+        assignments:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - topic_id
+              - path
+              - provenance
+              - evidence
+              - source_hash
+              - matched_tree_revision
+              - graph_id
+              - context_revision
+              - provider
+              - model
+            properties:
+              topic_id:
+                type: string
+                format: uuid
+              path:
+                $ref: '#/components/schemas/FeedbackRecordTaxonomyPath'
+              provenance:
+                type: string
+                enum:
+                  - legacy
+                  - verified
+              evidence:
+                type: array
+                description: Unicode code-point offsets in the original answer, never copied answer text. Legacy links may have no evidence.
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                    - start
+                    - end
+                  properties:
+                    start:
+                      type: integer
+                      minimum: 0
+                    end:
+                      type: integer
+                      minimum: 1
+              source_hash:
+                type: string
+                pattern: ^[a-f0-9]{64}$
+              matched_tree_revision:
+                type:
+                  - integer
+                  - 'null'
+                minimum: 1
+              graph_id:
+                type:
+                  - string
+                  - 'null'
+              context_revision:
+                type:
+                  - integer
+                  - 'null'
+                minimum: 0
+              provider:
+                type:
+                  - string
+                  - 'null'
+              model:
+                type:
+                  - string
+                  - 'null'
     SurveyVisibility:
       type: string
       enum:
@@ -15315,192 +18039,6 @@ components:
               description: Present with `view=full` only, and always then. Ids of surveys on this page that were left out of `data` because they use the legacy question-based shape, which `GET /api/v3/surveys/{surveyId}` also refuses. Empty when nothing was left out; the cursor moves past them either way.
       unevaluatedProperties: false
       description: The list `meta` for surveys — pagination, the filtered total, and the workspace total. Both counting fields are `required` but nullable, gated on `includeTotalCount`.
-    InvalidParam:
-      type: object
-      description: |
-        Field-level validation error. `name` and `reason` are always intended for humans.
-        Optional machine-readable fields are included when the API can identify the semantic error,
-        especially for survey locale, identifier, and reference validation used by MCP and agent clients.
-      required:
-        - name
-        - reason
-      properties:
-        name:
-          type: string
-          description: Dot-path to the invalid request field.
-        reason:
-          type: string
-          description: Human-readable repair guidance.
-        code:
-          type: string
-          enum:
-            - dangling_reference
-            - document_limit_exceeded
-            - duplicate_identifier
-            - duplicate_locale
-            - excel_export_other_survey
-            - file_limit_exceeded
-            - file_type_unsupported
-            - file_unreadable
-            - forbidden_identifier
-            - immutable_answer_code
-            - immutable_date_format
-            - immutable_identifier
-            - immutable_option_deletion
-            - immutable_option_text
-            - immutable_question_code
-            - immutable_question_type
-            - invalid_locale
-            - invalid_reference
-            - limit_exceeded
-            - missing_required_field
-            - misordered_reference
-            - missing_translation
-            - qsf_limit_exceeded
-            - qsf_not_recognized
-            - read_only_field
-            - reused_option_text
-            - unsupported_field
-            - unsupported_locale
-          description: |
-            Machine-readable validation category, when available.
-
-            This is the shared error shape every v3 operation returns, so it lists what the API can emit today and nothing more — `INVALID_PARAM_CODES` in `app/api/v3/lib/response.ts` is the registry, and a code absent from it is dropped before the response is built. Categories for operations that do not exist yet are added with the code that emits them, not ahead of it.
-
-            `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text` and `immutable_option_deletion` come from the published-survey lock: once a survey has left `draft` (`inProgress`, `paused` or `completed`; a scheduled survey is `paused`), question codes, answer codes, question types and option text in every language are locked, and an option, matrix row or matrix column that existed when the survey was published cannot be deleted. `name` points at the offending field (at the option list for a deletion) and `identifier` is the option id, or the element id when the option is not the subject. Adding questions and options is still allowed. An option text listed in the PATCH body's `unlockedOptionTexts` may change.
-
-            `reused_option_text`: on a published survey, an option was given a text that another option of the same list has, or had before it was changed, in that language. Answers are stored as the text the respondent saw, so one answer would match both options. `name` points at the text and `identifier` is the option id.
-
-            `immutable_date_format`: once a survey has responses, in any status, the order (`format`) of a date question it already stored cannot change, because earlier answers are read in that order. `name` points at the question's `format` and `identifier` is the element id. The display type can still change.
-
-            `limit_exceeded`: the field is well formed but past a limit the operation states, which `reason` names together with what to change. Chart queries use it for a date range that spans more time buckets than its granularity allows; a survey PATCH uses it for an option text changed more often than a published survey keeps earlier texts for.
-
-            `qsf_not_recognized` and `qsf_limit_exceeded` come from the Qualtrics import (an internal, session-only route sharing this shape): the file is not a Qualtrics export it can read, or it is one past an import limit, which `identifier` names.
-
-            `file_type_unsupported`, `file_limit_exceeded` and `file_unreadable` come from the survey import too, about the uploaded file whatever its type: the import does not read this kind of file (`identifier` names what it recognized, if anything), the file is past an upload limit, which `identifier` names, or it is broken. A JSON file that does not parse has `identifier` `json_syntax`, and the problem's `details` give the `line` and `column` where it stops, when the parser says.
-
-            `document_limit_exceeded` comes from the survey import of a questionnaire (Word, Excel or CSV): the document is past one of the import's limits, which `identifier` names.
-
-            `excel_export_other_survey` comes from the survey import of a survey's Excel export (an internal, session-only route sharing this shape): none of the sheet's rows is a text of the survey it was exported from.
-        identifier:
-          type: string
-          description: Identifier involved in the validation failure, when available. For language errors, this can be the normalized language code.
-        referenceType:
-          type: string
-          enum:
-            - block
-            - element
-            - ending
-            - hiddenField
-            - language
-            - variable
-            - variableName
-            - recall
-          description: 'Identifier namespace involved in the validation failure. Same rule as `code`: these are the namespaces the API emits today, and more arrive with the operations that emit them.'
-        missingId:
-          type: string
-          description: Referenced id that does not exist in the submitted survey document.
-        firstUsedAt:
-          type: string
-          description: Dot-path where a duplicate identifier was first used.
-        conflictsWith:
-          type: string
-          description: Dot-path to the existing identifier that conflicts with this field.
-      additionalProperties: false
-    Problem:
-      type: object
-      description: |-
-        RFC 9457 Problem Details for HTTP APIs (`application/problem+json`). Responses typically include a machine-readable `code` field alongside `title`, `status`, `detail`, and `requestId`.
-
-        Branch on `code`, not on `detail` or `title`: `code` is stable and locale-independent, whereas `detail` is prose that may be reworded. No problem sets `type`, so per RFC 9457 §4.2.1 `title` is always the HTTP reason phrase for `status` and carries no information of its own.
-
-        Member naming is frozen as published, mixed conventions included (`requestId` alongside `invalid_params` and `details.resource_type`): renaming any of them would break every client that reads them.
-      required:
-        - title
-        - status
-        - detail
-        - requestId
-      properties:
-        type:
-          type: string
-          format: uri
-        title:
-          type: string
-        status:
-          type: integer
-        detail:
-          type: string
-        instance:
-          type: string
-        code:
-          type: string
-          enum:
-            - ai_features_not_enabled
-            - ai_generated_payload_invalid
-            - ai_instance_not_configured
-            - ai_output_too_long
-            - ai_provider_auth_failed
-            - ai_smart_tools_disabled
-            - bad_gateway
-            - bad_request
-            - brand_kit_availability_in_use
-            - brand_kit_changed
-            - brand_kit_image_location
-            - brand_kit_images_plan_required
-            - brand_kit_in_use
-            - brand_kit_limit_reached
-            - brand_kit_name_required
-            - brand_kit_name_taken
-            - brand_kits_plan_required
-            - chart_in_use
-            - conflict
-            - contact_attribute_key_in_use
-            - contact_attribute_key_taken
-            - contact_attribute_value_taken
-            - contact_directory_archive_has_workspaces
-            - contact_directory_archived
-            - contact_directory_name_taken
-            - contact_directory_workspace_has_targeted_surveys
-            - contact_directory_workspace_in_other_directory
-            - contact_directory_workspace_not_movable
-            - contact_in_shared_directory
-            - creatives_not_entitled
-            - custom_css_plan_required
-            - dashboard_access_plan_required
-            - dashboards_plan_required
-            - forbidden
-            - internal_server_error
-            - invalid_invite_state
-            - invalid_workflow_state
-            - member_attribute_key_in_use
-            - member_attributes_plan_required
-            - not_authenticated
-            - not_found
-            - payload_too_large
-            - projection_pending
-            - segment_in_use
-            - segment_title_taken
-            - service_unavailable
-            - stored_survey_invalid
-            - survey_archived
-            - survey_has_linked_creatives
-            - survey_not_workspace_visible
-            - too_many_requests
-            - unprocessable_content
-            - unsupported_media_type
-            - visibility_blocked_by_connections
-            - visibility_change_not_allowed
-            - visibility_not_enabled
-            - workflow_not_executable
-            - workspace_survey_limit_reached
-        requestId:
-          type: string
-        details:
-          type: object
-        invalid_params:
-          type: array
-          items:
-            $ref: '#/components/schemas/InvalidParam'
     LocaleCode:
       type: string
       pattern: ^[a-z]{2}(?:-[A-Z][a-z]{3})?-[A-Z]{2}$
@@ -25866,29 +28404,7 @@ components:
               format: uuid
             - type: 'null'
         path:
-          type: array
-          description: Currently visible non-root nodes in root-to-leaf order; empty unless classified.
-          items:
-            type: object
-            additionalProperties: false
-            required:
-              - id
-              - label
-              - level
-              - node_type
-            properties:
-              id:
-                type: string
-                format: uuid
-              label:
-                type: string
-              level:
-                type: integer
-              node_type:
-                type: string
-                enum:
-                  - branch
-                  - leaf
+          $ref: '#/components/schemas/FeedbackRecordTaxonomyPath'
     FeedbackRecord:
       type: object
       description: 'One piece of feedback in the normalized Feedback Record shape. Field names are `snake_case`: the payload is the Hub''s, passed through the API gateway unchanged. Optional members are **absent** (not `null`) when unset, except `taxonomy` on the get-one response, which is null if its lookup fails.'
@@ -26316,6 +28832,366 @@ components:
             - 'null'
           additionalProperties: {}
           description: '**Replaces** the stored metadata wholesale — it is not merged, so send every key you want to keep. Same value rules and **400** rejections as on create.'
+    KnowledgeGraphSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - revision
+        - updatedAt
+        - isDefault
+      properties:
+        id:
+          type: string
+          format: cuid2
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Nonempty after trimming; NUL characters are rejected.
+        revision:
+          type: integer
+          minimum: 1
+        updatedAt:
+          type: string
+          format: date-time
+        isDefault:
+          type: boolean
+    KnowledgeGraphDocument:
+      type: object
+      additionalProperties: false
+      required:
+        - schemaVersion
+        - sections
+      properties:
+        schemaVersion:
+          type: integer
+          enum:
+            - 1
+        sections:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - name
+              - description
+              - items
+            properties:
+              id:
+                type: string
+                minLength: 1
+                maxLength: 100
+              name:
+                type: string
+                minLength: 1
+                maxLength: 200
+                description: Nonempty after trimming; NUL characters and lone surrogate code units are rejected. Names are trimmed before measuring the canonical document byte limit.
+              description:
+                type: string
+                minLength: 0
+                maxLength: 8000
+              items:
+                type: array
+                maxItems: 100
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                    - id
+                    - name
+                    - description
+                  properties:
+                    id:
+                      type: string
+                      minLength: 1
+                      maxLength: 100
+                    name:
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+                      description: Nonempty after trimming; NUL characters and lone surrogate code units are rejected. Names are trimmed before measuring the canonical document byte limit.
+                    description:
+                      type: string
+                      minLength: 0
+                      maxLength: 8000
+      description: Versioned context content only, without graph identity or access grants. At most 2,000 items in total and 262,144 UTF-8 bytes after JSON serialization. Content IDs must be unique across sections and items. NUL characters and lone surrogate code units are rejected. Names are trimmed before measuring the canonical document byte limit.
+    KnowledgeGraphCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - idempotencyKey
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Nonempty after trimming; NUL characters are rejected.
+        document:
+          $ref: '#/components/schemas/KnowledgeGraphDocument'
+        idempotencyKey:
+          type: string
+          format: uuid
+    KnowledgeGraphStoredDocument:
+      type: object
+      additionalProperties: false
+      required:
+        - schemaVersion
+        - sections
+      properties:
+        schemaVersion:
+          type: integer
+          enum:
+            - 1
+        sections:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - name
+              - description
+              - items
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              description:
+                type: string
+              items:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                    - id
+                    - name
+                    - description
+                  properties:
+                    id:
+                      type: string
+                    name:
+                      type: string
+                    description:
+                      type: string
+      description: Stored version 1 context content. Reads and exports preserve existing content across changes to edit limits. New and replaced content is validated against KnowledgeGraphDocument.
+    KnowledgeGraphResource:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - revision
+        - updatedAt
+        - isDefault
+        - document
+      properties:
+        id:
+          type: string
+          format: cuid2
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Nonempty after trimming; NUL characters are rejected.
+        revision:
+          type: integer
+          minimum: 1
+        updatedAt:
+          type: string
+          format: date-time
+        isDefault:
+          type: boolean
+        document:
+          $ref: '#/components/schemas/KnowledgeGraphStoredDocument'
+    KnowledgeGraphUpdateRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - expectedUpdatedAt
+      properties:
+        expectedUpdatedAt:
+          type: string
+          format: date-time
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Nonempty after trimming; NUL characters are rejected.
+        document:
+          $ref: '#/components/schemas/KnowledgeGraphDocument'
+    KnowledgeGraphAssignmentReference:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          format: cuid2
+        name:
+          type: string
+          description: Current display name. Treat it as untrusted text.
+    KnowledgeGraphArchiveImpact:
+      type: object
+      additionalProperties: false
+      required:
+        - graphId
+        - name
+        - isDefault
+        - workspaceIds
+        - datasetIds
+        - workspaces
+        - datasets
+        - hash
+      properties:
+        workspaces:
+          type: array
+          maxItems: 10000
+          description: Affected workspace identities and current display names, ordered by identity.
+          items:
+            $ref: '#/components/schemas/KnowledgeGraphAssignmentReference'
+        datasets:
+          type: array
+          maxItems: 10000
+          description: Affected Feedback Dataset identities and current display names, ordered by identity.
+          items:
+            $ref: '#/components/schemas/KnowledgeGraphAssignmentReference'
+        graphId:
+          type: string
+          format: cuid2
+        name:
+          type: string
+          description: Current Knowledge Graph display name at this reviewed snapshot.
+        isDefault:
+          type: boolean
+        workspaceIds:
+          type: array
+          maxItems: 10000
+          items:
+            type: string
+            format: cuid2
+        datasetIds:
+          type: array
+          maxItems: 10000
+          items:
+            type: string
+            format: cuid2
+        hash:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+    KnowledgeGraphArchiveRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - expectedImpactHash
+      properties:
+        expectedImpactHash:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        replacementKnowledgeGraphId:
+          type: string
+          format: cuid2
+    KnowledgeGraphArchiveResult:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - archivedAt
+      properties:
+        id:
+          type: string
+          format: cuid2
+        archivedAt:
+          type: string
+          format: date-time
+    KnowledgeGraphGroupTarget:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - id
+      properties:
+        type:
+          type: string
+          enum:
+            - workspace
+            - dataset
+        id:
+          type: string
+          format: cuid2
+    KnowledgeGraphGroupPreviewRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - target
+      properties:
+        target:
+          $ref: '#/components/schemas/KnowledgeGraphGroupTarget'
+    KnowledgeGraphGroup:
+      type: object
+      additionalProperties: false
+      required:
+        - workspaceIds
+        - datasetIds
+        - workspaces
+        - datasets
+        - knowledgeGraphId
+        - hash
+      properties:
+        workspaces:
+          type: array
+          maxItems: 10000
+          description: Affected workspace identities and current display names, ordered by identity.
+          items:
+            $ref: '#/components/schemas/KnowledgeGraphAssignmentReference'
+        datasets:
+          type: array
+          maxItems: 10000
+          description: Affected Feedback Dataset identities and current display names, ordered by identity.
+          items:
+            $ref: '#/components/schemas/KnowledgeGraphAssignmentReference'
+        workspaceIds:
+          type: array
+          maxItems: 10000
+          items:
+            type: string
+            format: cuid2
+        datasetIds:
+          type: array
+          maxItems: 10000
+          items:
+            type: string
+            format: cuid2
+        knowledgeGraphId:
+          type: string
+          format: cuid2
+        hash:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+    KnowledgeGraphGroupReassignRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - target
+        - knowledgeGraphId
+        - expectedGroupHash
+      properties:
+        target:
+          $ref: '#/components/schemas/KnowledgeGraphGroupTarget'
+        knowledgeGraphId:
+          type: string
+          format: cuid2
+        expectedGroupHash:
+          type: string
+          pattern: ^[a-f0-9]{64}$
   responses:
     V3BadRequest:
       description: Bad Request — malformed JSON, invalid query/body/params, duplicate name, or unsupported field.
@@ -26380,6 +29256,44 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    V3TaxonomyConflict:
+      description: The live tree or curation revision changed, the requested edit conflicts with the current tree, or a mutation ID was reused for a different actor, target or payload. Reload and review the live tree before a new edit. Retry the identical request with its original mutation ID after a lost response.
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    V3UnprocessableContent:
+      description: Unprocessable Content — semantic validation failed or the requested lifecycle transition is invalid.
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     V3TooManyRequests:
       description: Rate limit exceeded.
       headers:
@@ -26405,6 +29319,25 @@ components:
             $ref: '#/components/schemas/Problem'
     V3InternalServerError:
       description: Internal Server Error.
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    V3Conflict:
+      description: Conflict — an `Idempotency-Key` retry arrived while the original request was still being processed (IETF `draft-ietf-httpapi-idempotency-key-header` semantics). Retry after the original request completes to receive its stored result.
       headers:
         X-Request-Id:
           required: true
@@ -26589,25 +29522,6 @@ components:
             detail: The visibility change is queued but not yet enforced. Re-read the survey's visibility.
             code: projection_pending
             requestId: req_01j8z7
-    V3UnprocessableContent:
-      description: Unprocessable Content — semantic validation failed or the requested lifecycle transition is invalid.
-      headers:
-        X-Request-Id:
-          required: true
-          schema:
-            type: string
-          description: Request correlation ID
-        Cache-Control:
-          required: true
-          schema:
-            type: string
-            enum:
-              - private, no-store
-          example: private, no-store
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
     V3InvalidInviteState:
       description: Conflict — the invite's status doesn't allow this change (`invalid_invite_state`). `details.status` is the invite's status and `details.field` what can't change (`embeddedData`, `expiresAt`, `revoke` or `delete`). Nothing was written.
       headers:
@@ -26660,25 +29574,6 @@ components:
             properties:
               data:
                 $ref: '#/components/schemas/WorkflowResource'
-    V3Conflict:
-      description: Conflict — an `Idempotency-Key` retry arrived while the original request was still being processed (IETF `draft-ietf-httpapi-idempotency-key-header` semantics). Retry after the original request completes to receive its stored result.
-      headers:
-        X-Request-Id:
-          required: true
-          schema:
-            type: string
-          description: Request correlation ID
-        Cache-Control:
-          required: true
-          schema:
-            type: string
-            enum:
-              - private, no-store
-          example: private, no-store
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
     WorkflowResourceResponse:
       description: Workflow returned successfully
       headers:
@@ -27234,6 +30129,57 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/HubProblem'
+    V3KnowledgeGraphConflict:
+      description: The graph, affected references or idempotent request changed. Reload and review before retrying.
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+          required: true
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+          required: true
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    V3KnowledgeGraphPayloadTooLarge:
+      description: The graph content or operation exceeds its documented processing limits.
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+          required: true
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+          required: true
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  headers:
+    V3RequestId:
+      required: true
+      description: Request correlation ID.
+      schema:
+        type: string
+    V3PrivateNoStore:
+      required: true
+      schema:
+        type: string
+        enum:
+          - private, no-store
+      example: private, no-store
   parameters:
     SurveyIdPath:
       in: path

@@ -1,0 +1,142 @@
+enum FeedbackSourceType {
+  formbricks_survey
+  csv
+}
+
+enum FeedbackSourceStatus {
+  active
+  paused
+  error
+}
+
+/// Which survey responses a Formbricks feedback source imports into Hub.
+/// completedOnly matches the live ingestion path, which only runs on responseFinished.
+/// all additionally imports partial responses — answers a respondent typed but never submitted.
+enum FeedbackSourceImportMode {
+  completedOnly
+  all
+}
+
+/// Whether a formbricks_survey source tracks every supported element of the surveys it maps, or an
+/// explicit subset the operator curated. Ignored by csv sources, which map fields instead.
+///
+/// Orthogonal to FeedbackSourceImportMode: that decides which responses are imported, this decides
+/// which questions a response is imported for.
+///
+/// This exists because a question added to a survey after the source was connected is
+/// indistinguishable, from stored state alone, from a question the operator deliberately excluded —
+/// survey elements carry no timestamps. Recording the intent at write time (where the full candidate
+/// set IS known) is the same approach webhooks take with `surveyIds: []` meaning "all surveys", and
+/// segment survey-interaction filters with `surveyScope: "any" | "specific"`.
+///
+/// Defaults to `specific` so sources that predate the column keep their current behaviour: they gain
+/// no mappings on their own until the operator next saves the source, at which point the scope is
+/// derived from the selection they submit.
+enum FeedbackSourceElementScope {
+  all
+  specific
+}
+
+enum HubFieldType {
+  text
+  categorical
+  nps
+  csat
+  ces
+  rating
+  number
+  boolean
+  date
+}
+
+/// A feedback source — connects external data into Unify Feedback for record creation.
+/// Naming note: "FeedbackSource" is the Unify Feedback domain term; the word "Connector"
+/// is reserved for the Workflows domain (see docs/development/standards/practices/naming-conventions.mdx).
+///
+/// @property id - Unique identifier for the feedback source
+/// @property name - Display name for the feedback source
+/// @property type - Type of feedback source (formbricks_survey, csv, …)
+/// @property status - Current state of the feedback source (active, paused, error)
+/// @property workspace - The workspace this feedback source belongs to
+/// @property feedbackDirectory - Hub directory the feedback source writes into
+/// @property formbricksMappings - Element mappings for Formbricks feedback sources
+/// @property fieldMappings - Field mappings for other feedback source types
+model FeedbackSource {
+  id                  String                            @id @default(cuid())
+  createdAt           DateTime                          @default(now()) @map(name: "created_at")
+  updatedAt           DateTime                          @updatedAt @map(name: "updated_at")
+  name                String
+  type                FeedbackSourceType
+  status              FeedbackSourceStatus              @default(active)
+  /// Defaults to completedOnly so a new source agrees with the live ingestion path, which only
+  /// fires on responseFinished. Existing rows take the default; nothing is re-imported.
+  importMode          FeedbackSourceImportMode          @default(completedOnly) @map(name: "import_mode")
+  elementScope        FeedbackSourceElementScope        @default(specific)
+  workspaceId         String
+  workspace           Workspace                         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  feedbackDirectoryId String
+  feedbackDirectory   FeedbackDirectory                 @relation(fields: [feedbackDirectoryId], references: [id], onDelete: Cascade)
+  formbricksMappings  FeedbackSourceFormbricksMapping[]
+  fieldMappings       FeedbackSourceFieldMapping[]
+  lastSyncAt          DateTime?                         @map(name: "last_sync_at")
+  createdBy           String?                           @map(name: "created_by")
+  creator             User?                             @relation(fields: [createdBy], references: [id], onDelete: SetNull)
+
+  // Composite FK anchoring the source to an actual directory<->workspace assignment.
+  // Defense-in-depth on top of the action-layer check: the DB refuses any (directory, workspace)
+  // pair that is not assigned. onDelete: NoAction (checked at statement end) lets the direct
+  // workspace/feedbackDirectory Cascade FKs delete the source first when their parent is removed.
+  feedbackDirectoryWorkspace FeedbackDirectoryWorkspace @relation(fields: [feedbackDirectoryId, workspaceId], references: [feedbackDirectoryId, workspaceId], onDelete: NoAction, onUpdate: Cascade)
+
+  @@unique([id, workspaceId])
+  @@unique([workspaceId, name])
+  @@index([type])
+  @@index([feedbackDirectoryId, workspaceId])
+}
+
+/// Maps survey elements to Hub FeedbackRecords for Formbricks feedback sources.
+/// Each row represents one element that will create FeedbackRecords when answered.
+///
+/// @property id - Unique identifier for the mapping
+/// @property feedbackSource - The parent feedback source
+/// @property survey - The survey containing the element
+/// @property elementId - The element ID within the survey (from blocks[].elements[].id)
+/// @property hubFieldType - The field_type to use in Hub (text, nps, rating, etc.)
+/// @property customFieldLabel - Optional override for the element headline as field_label in Hub
+model FeedbackSourceFormbricksMapping {
+  id               String         @id @default(cuid())
+  createdAt        DateTime       @default(now()) @map(name: "created_at")
+  feedbackSourceId String         @map(name: "feedback_source_id")
+  workspaceId      String
+  feedbackSource   FeedbackSource @relation(fields: [feedbackSourceId, workspaceId], references: [id, workspaceId], onDelete: Cascade, map: "FeedbackSourceFormbricksMapping_feedbackSourceId_workspaceId_fk")
+  surveyId         String
+  survey           Survey         @relation(fields: [surveyId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  elementId        String
+  hubFieldType     HubFieldType
+  customFieldLabel String?        @map(name: "custom_field_label")
+
+  @@unique([workspaceId, feedbackSourceId, surveyId, elementId], map: "FeedbackSourceFormbricksMapping_workspaceId_feedbackSourceId_su")
+  @@index([workspaceId, surveyId])
+  @@index([surveyId])
+}
+
+/// Generic field mapping for non-Formbricks feedback sources (CSV today; webhook/email/slack later).
+/// Maps source fields to Hub FeedbackRecord fields.
+///
+/// @property id - Unique identifier for the mapping
+/// @property feedbackSource - The parent feedback source
+/// @property sourceFieldId - Field path for webhook (e.g., "user.id"), column name for CSV
+/// @property targetFieldId - Hub field (collected_at, field_id, value_text, etc.)
+/// @property staticValue - If set, use this value instead of reading from sourceFieldId
+model FeedbackSourceFieldMapping {
+  id               String         @id @default(cuid())
+  createdAt        DateTime       @default(now()) @map(name: "created_at")
+  feedbackSourceId String         @map(name: "feedback_source_id")
+  workspaceId      String
+  feedbackSource   FeedbackSource @relation(fields: [feedbackSourceId, workspaceId], references: [id, workspaceId], onDelete: Cascade, map: "FeedbackSourceFieldMapping_feedbackSourceId_workspaceId_fkey")
+  sourceFieldId    String         @map(name: "source_field_id")
+  targetFieldId    String         @map(name: "target_field_id")
+  staticValue      String?        @map(name: "static_value")
+
+  @@unique([workspaceId, feedbackSourceId, sourceFieldId, targetFieldId], map: "FeedbackSourceFieldMapping_workspaceId_feedbackSourceId_sourceF")
+}

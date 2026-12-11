@@ -16,6 +16,7 @@ import {
   getElementCategories,
   getElementTypes,
 } from "@/modules/survey/lib/elements";
+import { Button } from "@/modules/ui/components/button";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 interface AddElementButtonProps {
@@ -67,9 +68,10 @@ export const AddElementButton = ({ addElement, workspace, isCxMode }: AddElement
         </p>
         {elements.map((elementType) => (
           <TooltipRenderer key={elementType.id} tooltipContent={elementType.description} triggerClass="block">
-            <button
+            <Button
               type="button"
-              className="group flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+              variant="ghost"
+              className="group flex h-auto w-full items-center justify-start gap-2.5 rounded-md px-2 py-1.5 text-left text-sm font-medium whitespace-normal text-slate-700 hover:bg-slate-100 hover:text-slate-900"
               onClick={() => handleAddElement(elementType)}>
               <span
                 className={cn(
@@ -79,7 +81,7 @@ export const AddElementButton = ({ addElement, workspace, isCxMode }: AddElement
                 <elementType.icon className="size-4" aria-hidden="true" />
               </span>
               <span>{elementType.label}</span>
-            </button>
+            </Button>
           </TooltipRenderer>
         ))}
       </div>
@@ -96,7 +98,7 @@ export const AddElementButton = ({ addElement, workspace, isCxMode }: AddElement
       )}>
       {/* Not `asChild` with a `div`: Radix forwards the click handler and aria state to the child but
           adds no role and no tabIndex, so the control was unreachable by keyboard — a user could not
-          open the element picker at all. Letting Radix render its own `<button>` fixes that and
+          open the element picker at all. Letting Radix render its own `<Button>` fixes that and
           gives tests a real button role; the data-testid keeps them off the rendered copy, which
           also appears in the live preview. */}
       <Collapsible.CollapsibleTrigger

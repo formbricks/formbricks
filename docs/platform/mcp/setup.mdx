@@ -152,7 +152,7 @@ consent screen is listed too.
 
 Click **Edit** to change what a client may do. It opens the same editor as the consent screen, filled in
 with the client's current grant: choose **All access**, **Only selected organizations** or **Only selected
-workspaces** (see [Organization & workspace access](/platform/mcp/overview#organization-workspace-access)),
+workspaces** (see [Organization & workspace access](/platform/mcp/access#organization-&-workspace-access)),
 and set each permission to **No access**, **Read** or **Write**, or
 use **Read-only**, **Select all** or **Deselect all**. Levels above what the client asked for when you
 connected it can't be chosen; to give more, reconnect it so it asks again. **Save changes** applies from
@@ -207,8 +207,8 @@ re-confirmed periodically for safety.
     The client requested a scope it isn't registered for. Reconnect from scratch so it re-registers
     with the scopes the server advertises (`surveys:read`, `surveys:write`, `workflows:read`,
     `workflows:write`, `feedbackRecords:read`, `feedbackRecords:write`, `responses:read`,
-    `responses:write`, `dashboards:read`, `dashboards:write`, `audience:read`, `audience:write`,
-    `organization:read`, `organization:write`, `offline_access`).
+    `responses:write`, `dashboards:read`, `dashboards:write`, `knowledgeGraphs:read`, `knowledgeGraphs:write`,
+    `audience:read`, `audience:write`, `organization:read`, `organization:write`, `offline_access`).
   </Accordion>
   <Accordion title="Stuck in a consent loop / keeps asking you to sign in">
     Usually a cookie or stale-session issue. Make sure you're signed in to Formbricks in the same

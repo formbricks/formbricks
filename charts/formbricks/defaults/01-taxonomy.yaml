@@ -1,0 +1,465 @@
+##########################################################
+# Optional AI taxonomy service
+##########################################################
+taxonomy:
+  # Deploy the standalone taxonomy service. Disabled by default.
+  enabled: false
+  replicas: 1
+
+  # When enabled, automatically points Hub API at the in-cluster taxonomy service.
+  # Disable only when you want to wire Hub manually through hub.env.
+  autoConfigureHub: true
+
+  image:
+    repository: "ghcr.io/formbricks/taxonomy"
+    tag: "0.1.15"
+    digest: ""
+    pullPolicy: IfNotPresent
+
+  port: 8000
+
+  service:
+    type: ClusterIP
+    port: 8000
+    annotations: {}
+    additionalLabels: {}
+
+  # Dedicated ServiceAccount for the taxonomy pod, so a cloud workload identity (EKS Pod Identity,
+  # IRSA, GKE Workload Identity) can be bound to taxonomy alone instead of to rbac.serviceAccount,
+  # which the web app and migration job share.
+  serviceAccount:
+    # Create `name`, or `<nameOverride or chart name>-taxonomy` (formbricks-taxonomy by default).
+    # When false, `name` selects an existing ServiceAccount; leaving both unset keeps the
+    # namespace default ServiceAccount.
+    create: false
+    name: ""
+    # Applied only when create=true, e.g. eks.amazonaws.com/role-arn for IRSA.
+    annotations: {}
+    additionalLabels: {}
+    # Taxonomy does not call the Kubernetes API. IRSA and Pod Identity project their own token.
+    automountServiceAccountToken: false
+
+  auth:
+    # Existing secret must contain serviceTokenKey and hubInternalApiTokenKey.
+    existingSecret: ""
+    serviceTokenKey: TAXONOMY_SERVICE_TOKEN
+    hubInternalApiTokenKey: HUB_INTERNAL_API_TOKEN
+    serviceToken: ""
+    hubInternalApiToken: ""
+
+  organizationPolicy:
+    # Separate from auth.existingSecret, so upgrades do not require changing an existing secret.
+    # Empty creates and retains a dedicated policy secret shared by web and Hub worker.
+    existingSecret: ""
+    tokenKey: TAXONOMY_ORGANIZATION_POLICY_TOKEN
+
+  llm:
+    # Select the taxonomy runtime adapter. The chart defaults to the provider-neutral
+    # OpenAI-compatible protocol; Vertex and Bedrock settings are rendered only when selected.
+    # Supported values: openai-compatible, bedrock, vertex-gemini.
+    provider: openai-compatible
+    # Provider/deployment-specific model identifier. Override this for the selected LLM.
+    model: qwen3-14b-awq
+    # Defaults to the bundled vLLM router URL when llm.enabled=true. Required otherwise.
+    baseUrl: ""
+    # Selects the enabled llm.servingEngineSpec.modelSpec entry used by taxonomy. It may
+    # remain empty only when exactly one bundled model is enabled.
+    bundledModelSpecName: ""
+    # Existing secret must contain apiKeySecretKey. When unset, the chart creates a non-empty dummy key.
+    existingSecret: ""
+    apiKeySecretKey: TAXONOMY_LLM_API_KEY
+    apiKey: ""
+    temperature: "0.1"
+    # auto delegates the output mode to the selected runtime adapter. Set json-schema
+    # explicitly only when the exact provider/model deployment passes preflight.
+    structuredOutputMode: auto
+    # Must match the exact configured provider/model deployment. Taxonomy validates its
+    # complete prompt/output budget during startup and readiness. It may remain empty while
+    # taxonomy is disabled, but is required when taxonomy.enabled=true.
+    contextWindowTokens: ""
+    labelMaxTokens: "4096"
+    treeMaxTokens: "16384"
+    promptTokenReserve: "4096"
+    providerMaxAttempts: "3"
+    # Semantic repair attempts across branch plans, assignments, and hierarchy plans.
+    maxAttempts: "4"
+    timeoutSeconds: "60"
+    bedrock:
+      region: ""
+    vertex:
+      project: ""
+      location: ""
+      thinkingBudget: "0"
+      # Optional thinking level; when set, replaces thinkingBudget in the request.
+      thinkingLevel: ""
+      # Existing secret must contain credentialsJsonSecretKey.
+      existingSecret: ""
+      credentialsJsonSecretKey: TAXONOMY_GOOGLE_CLOUD_CREDENTIALS_JSON
+      credentialsJson: ""
+
+  embeddingDimension: "768"
+  minEmbeddedRecords: "20"
+  maxRecords: "10000"
+  # Kept as a chart value for configuration compatibility. Production Taxonomy images
+  # enforce the 80-cluster quality invariant at startup.
+  maxClusters: "80"
+  randomSeed: "42"
+  hubClientTimeoutSeconds: "120"
+  hubClientMaxAttempts: "3"
+  # Set to 0 only when intentionally disabling Taxonomy heartbeats. Keep the default well
+  # below hubStaleRunTimeoutSeconds for normal production operation.
+  heartbeatIntervalSeconds: "30"
+  runDeadlineSeconds: "900"
+  # Keep this compatible with the default v0.1.0 image, which does not heartbeat through
+  # terminal Hub callbacks. The chart requires it to exceed runDeadlineSeconds while that
+  # image is pinned; relax that guard when moving to a heartbeat-capable image.
+  hubStaleRunTimeoutSeconds: "1800"
+  hubReaperIntervalSeconds: "60"
+  terminationGracePeriodSeconds: 930
+
+  envFrom: []
+  # The v0.1.0 image runs uv at startup, which needs a writable cache as a non-root user.
+  env:
+    UV_CACHE_DIR: /tmp/uv-cache
+
+  resources:
+    requests:
+      cpu: "1"
+      memory: 2Gi
+    limits:
+      memory: 4Gi
+
+  autoscaling:
+    enabled: false
+    additionalLabels: {}
+    annotations: {}
+    minReplicas: 1
+    maxReplicas: 3
+    metrics:
+      - type: Resource
+        resource:
+          name: cpu
+          target:
+            type: Utilization
+            averageUtilization: 70
+      - type: Resource
+        resource:
+          name: memory
+          target:
+            type: Utilization
+            averageUtilization: 80
+    behavior: {}
+
+  # Disabled by default because the default taxonomy replica count is 1.
+  pdb:
+    enabled: false
+    additionalLabels: {}
+    annotations: {}
+    minAvailable: 1
+    # maxUnavailable: 1
+    # unhealthyPodEvictionPolicy: AlwaysAllow
+
+  probes:
+    startupProbe:
+      failureThreshold: 30
+      periodSeconds: 10
+      httpGet:
+        path: /health
+        port: http
+    readinessProbe:
+      failureThreshold: 6
+      periodSeconds: 10
+      timeoutSeconds: 5
+      httpGet:
+        # The default v0.1.0 image exposes /health. Override this to /ready only
+        # when using a taxonomy image that implements the readiness contract.
+        path: /health
+        port: http
+    livenessProbe:
+      failureThreshold: 6
+      periodSeconds: 20
+      timeoutSeconds: 5
+      httpGet:
+        path: /health
+        port: http
+
+  podAnnotations: {}
+  podLabels: {}
+  podSecurityContext:
+    fsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+    readOnlyRootFilesystem: true
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  topologySpreadConstraints: []
+
+##########################################################
+# Horizontal Pod Autoscaler (HPA)
+##########################################################
+autoscaling:
+  enabled: true # Enable/disable HPA
+  additionalLabels: {} # Additional labels for the HPA resource
+  annotations: {} # Annotations for HPA
+  minReplicas: 1 # Minimum number of replicas
+  maxReplicas: 10 # Maximum number of replicas
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 60
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300 # Wait 5 minutes before scaling down to prevent thrashing
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 120 # Remove at most 1 pod every 2 minutes
+    scaleUp:
+      stabilizationWindowSeconds: 60 # Wait 1 minute before scaling up
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 60 # Add at most 2 pods every minute
+
+##########################################################
+# Pod Disruption Budget (PDB)
+#
+# Ensures a minimum number of pods remain available during
+# voluntary disruptions (node drains, cluster upgrades, etc.).
+#
+# IMPORTANT:
+#   - minAvailable and maxUnavailable are MUTUALLY EXCLUSIVE.
+#     Setting both will cause a helm install/upgrade failure.
+#     To switch, set the unused one to null in your override file.
+#   - Accepts an integer (e.g., 1) or a percentage string (e.g., "25%").
+#   - For PDB to provide real HA protection, ensure
+#     autoscaling.minReplicas >= 2 (or deployment.replicas >= 2
+#     if HPA is disabled). With only 1 replica and minAvailable: 1,
+#     the PDB will block ALL node drains and cluster upgrades.
+##########################################################
+pdb:
+  enabled: true
+  additionalLabels: {}
+  annotations: {}
+
+  # Minimum pods that must remain available during disruptions.
+  # Set to null and configure maxUnavailable instead if preferred.
+  minAvailable: 1
+
+  # Maximum pods that can be unavailable during disruptions.
+  # Mutually exclusive with minAvailable — uncomment and set
+  # minAvailable to null to use this instead.
+  # maxUnavailable: 1
+
+  # Eviction policy for unhealthy pods (Kubernetes 1.27+).
+  # "IfHealthy"    — unhealthy pods count toward the budget (default).
+  # "AlwaysAllow"  — unhealthy pods can always be evicted,
+  #                  preventing them from blocking node drain.
+  # unhealthyPodEvictionPolicy: AlwaysAllow
+
+##########################################################
+# Service Configuration
+##########################################################
+service:
+  enabled: true # Enable/disable Kubernetes Service
+  additionalLabels: {} # Additional labels for Service
+  annotations: {} # Annotations for Service
+  type: ClusterIP # Service type (ClusterIP, NodePort, LoadBalancer)
+  ports: [] # Additional ports
+
+##########################################################
+# Role-Based Access Control (RBAC)
+##########################################################
+rbac:
+  enabled: false # Enable/disable RBAC
+  serviceAccount:
+    enabled: false # Enable/disable ServiceAccount
+    name: "" # Custom ServiceAccount name
+    additionalLabels: {} # Additional labels
+    annotations: {} # Annotations
+
+##########################################################
+# Kubernetes Secret Configuration (Quick Start)
+##########################################################
+secret:
+  enabled: true
+
+##########################################################
+# External Secrets Configuration
+##########################################################
+externalSecret:
+  enabled: false # Enable/disable ExternalSecrets
+  secretStore:
+    name: aws-secrets-manager # Secret store reference name
+    kind: ClusterSecretStore # Type of secret store
+  refreshInterval: "1h" # Frequency of secret sync
+  files: {}
+
+##########################################################
+# SpiceDB Authorization Configuration
+##########################################################
+authzed:
+  # Formbricks v6 uses SpiceDB as its sole authorization decision engine.
+  enabled: true
+
+  # Existing releases must complete the documented schema/backfill/audit preparation before their
+  # first v6 Helm upgrade. Fresh installs do not need to set this value.
+  migrationAcknowledged: false
+
+  initialization:
+    # Fresh self-hosted installs run the release-matched schema and relationship preparation Job.
+    # Set this to false only when an operator performs the same guarded cutover externally, and set
+    # migrationAcknowledged=true only after that preparation has completed successfully.
+    enabled: true
+    # Container-only overrides for the initialization / upgrade-check hook, not the web or migration Job.
+    # Defaults keep non-root enforcement, a read-only root, no privilege escalation, and all capabilities dropped.
+    # UID precedence: this runAsUser override > deployment.securityContext.runAsUser > 1001 (official image).
+    # Custom images using another UID must set it here or in deployment.securityContext.
+    securityContext: {}
+
+  # selfHosted creates a SpiceDBCluster. external only configures the app client.
+  mode: selfHosted
+
+  # Stable identifier used by the Formbricks authorization model.
+  systemKey: formbricks
+
+  # grpc:// is intentionally omitted. AuthZed SDKs accept host:port endpoints.
+  # For selfHosted mode this defaults to formbricks-spicedb:50051.
+  endpoint: ""
+  # null selects the safe mode-specific default: plaintext for the internal
+  # selfHosted service and TLS for external endpoints. Set true explicitly only
+  # when an external endpoint intentionally accepts plaintext gRPC.
+  insecure: null
+  consistency: fully_consistent
+
+  auth:
+    # Secret must contain tokenKey. When empty in selfHosted mode, the chart
+    # creates a stable secret and reuses it across Helm upgrades.
+    existingSecret: ""
+    tokenKey: preshared_key
+
+  datastore:
+    # Production deployments should provision a dedicated database and role,
+    # then expose its URI through this secret. The secret may be the same as auth.existingSecret.
+    existingSecret: ""
+    uriKey: datastore_uri
+
+  cluster:
+    name: ""
+    version: v1.56.2
+    channel: stable
+    replicas: 2
+    config:
+      datastoreEngine: postgres
+      logLevel: info
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        memory: 512Mi
+    # Operator patches are applied after the generated resource patch and can
+    # override it when a deployment needs more specific container settings.
+    patches: []
+
+  # Creates the dedicated `spicedb` database and role only when the bundled
+  # PostgreSQL dependency is enabled and no datastore secret is supplied.
+  bundledPostgresqlBootstrap:
+    enabled: true
+    image: postgres:19-alpine
+    backoffLimit: 10
+    # The administrative role the bootstrap Job connects as to create the
+    # dedicated `spicedb` role and database. It needs CREATEROLE and CREATEDB,
+    # not necessarily superuser.
+    #
+    # CREATE DATABASE ... OWNER also requires being able to SET ROLE to the
+    # owner, which CREATEROLE alone does not give, so the Job grants itself the
+    # `spicedb` role first. From PostgreSQL 16 that works only for a role it
+    # holds ADMIN OPTION on — which creating the role confers, so the only
+    # unsupported case is a `spicedb` role someone else already created. See the
+    # chart README.
+    #
+    # Leave all four admin* values empty to connect as the role the bundled
+    # server was initialised with: postgresql.auth.username on
+    # postgresql.auth.database, with the password the server reads
+    # (postgresql.auth.existingSecret / secretKeys.userPasswordKey). The bundled
+    # pgvector/pgvector image is the official PostgreSQL image, which makes that
+    # role a superuser and creates no `postgres` role. When the data directory
+    # was initialised by a Bitnami image instead, that role is not a superuser,
+    # so the Job falls back to the `postgres` superuser and its admin password.
+    #
+    # Setting any of them selects an explicit administrator, with the previous
+    # defaults for the rest: `postgres` on the `postgres` database with the
+    # bundled admin password. Point them at whichever role holds the privileges
+    # above instead of disabling bootstrap wholesale.
+    adminUsername: ""
+    adminDatabase: ""
+    # Where that role's password lives. With an explicit adminUsername other
+    # than `postgres`, both are required. Setting the name without the key is
+    # refused as well: the key would otherwise fall back to the subchart's own
+    # key name and be looked up inside your Secret, which fails only once the
+    # Pod is created.
+    adminPasswordSecretName: ""
+    adminPasswordKey: ""
+
+  # Cloud installations can bootstrap a dedicated database on an existing
+  # PostgreSQL server. The admin Secret is read only by the short-lived Job.
+  # Its URL must explicitly set sslmode=require, verify-ca, or verify-full.
+  externalPostgresqlBootstrap:
+    enabled: false
+    image: postgres:19-alpine
+    backoffLimit: 10
+    adminSecretName: ""
+    adminUrlKey: DATABASE_URL
+    databaseNameKey: database_name
+    databaseUsernameKey: database_username
+    databasePasswordKey: database_password
+
+  # Install one operator per cluster. Disable this when a shared operator
+  # already watches the Formbricks namespace (the Formbricks Cloud topology).
+  operator:
+    # Breaking in v6: the default changed from false to true. Existing clusters with a compatible
+    # shared operator must keep this false to prevent two operators reconciling the same cluster.
+    # Set false when a compatible cluster-wide operator already watches this namespace.
+    install: true
+
+# Values passed to the bundled spicedb-operator dependency when
+# authzed.operator.install=true.
+spicedbOperator:
+  # The camelCase dependency alias is a values key, not a valid Kubernetes name.
+  nameOverride: spicedb-operator
+  watchNamespaces: []
+  serviceMonitor:
+    enabled: false
+
+##########################################################
+# Ingress Configuration
+##########################################################
+ingress:
+  enabled: false # Enable/disable Ingress
+  ingressClassName: alb # Specify the Ingress class
+  hosts:
+    - host: k8s.formbricks.com
+      paths:
+        - path: /
+          pathType: "Prefix"
+          serviceName: "formbricks"
+  annotations: {} # Ingress annotations

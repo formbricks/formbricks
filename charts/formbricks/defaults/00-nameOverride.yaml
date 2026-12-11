@@ -1,0 +1,363 @@
+# Override the name for the application.
+# If not set, the chart name will be used.
+nameOverride: ""
+
+# Override the name of the application component.
+# Defaults to the same value as nameOverride.
+componentOverride: ""
+
+# Override the application "part-of" label.
+# Defaults to the chart name if not set.
+partOfOverride: ""
+
+##########################################################
+# Formbricks Configuration
+##########################################################
+formbricks:
+  # REQUIRED: Base URL of the site (e.g., https://formbricks.example.com)
+  # This is used for WEBAPP_URL and BETTER_AUTH_URL
+  webappUrl: ""
+
+  # Optional: Public URL for surveys (defaults to webappUrl if not set)
+  publicUrl: ""
+
+  # Optional: Server-side Better Auth JWKS endpoint for MCP OAuth verification.
+  # Leave empty to fetch keys from the public Better Auth issuer. Set an internal HTTP URL only when
+  # the cluster cannot reach its public origin and the application network is trusted. Include the
+  # configured service port and complete custom subpath, if any.
+  mcpOauthJwksUrl: ""
+
+##########################################################
+# Enterprise Configuration
+##########################################################
+enterprise:
+  # Deprecated compatibility field. Templates do not consume it; omit it from new values files.
+  enabled: false
+  # Adds ENTERPRISE_LICENSE_KEY to the chart-generated app Secret when secret.enabled=true.
+  # With an existing Secret or ExternalSecret, provide ENTERPRISE_LICENSE_KEY there instead.
+  licenseKey: ""
+
+##########################################################
+# Database Migration Job Configuration Helm
+##########################################################
+migration:
+  # Enable the migration job. In Argo CD, it runs as a Sync hook in wave -1
+  # after chart-managed secrets and bundled PostgreSQL are healthy. When enabled,
+  # the startup migration in the application container is skipped.
+  enabled: true
+
+  # Additional annotations for the migration job
+  annotations: {}
+
+  # Time to keep the job after completion (seconds)
+  ttlSecondsAfterFinished: 300
+
+  # Number of retries before marking the job as failed
+  backoffLimit: 3
+
+  # Wait for the effective migration database endpoint before starting migrations.
+  # MIGRATE_DATABASE_URL takes precedence over DATABASE_URL, matching the migration runner.
+  waitForDatabase:
+    enabled: true
+    timeoutSeconds: 900
+    intervalSeconds: 5
+    connectionTimeoutSeconds: 5
+
+  # Resource requests and limits for the migration job
+  resources:
+    limits:
+      memory: 512Mi
+    requests:
+      memory: 256Mi
+      cpu: "100m"
+
+##########################################################
+# Deployment Configuration
+##########################################################
+deployment:
+  # Deployment strategy configuration
+  strategy:
+    type: RollingUpdate # Type of deployment strategy (RollingUpdate/Recreate)
+    # rollingUpdate:
+    #   maxSurge: 25%
+    #   maxUnavailable: 25%
+
+  # Time Kubernetes allows the Pod to stop gracefully
+  # Must exceed any preStop drain below because lifecycle hooks run inside this budget
+  terminationGracePeriodSeconds: 30
+
+  # Optional app container lifecycle hooks
+  lifecycle: {}
+  # Native sleep requires Kubernetes >= 1.29; use an exec handler on older clusters
+  #   preStop:
+  #     sleep:
+  #       seconds: 20
+
+  # Automatically reload deployment when ConfigMaps or Secrets change
+  reloadOnChange: false
+
+  # NodeSelector for scheduling pods on specific nodes
+  nodeSelector: {}
+
+  # Additional labels for Deployment
+  additionalLabels: {}
+
+  # Additional pod labels to be used in the Service's label selector
+  additionalPodLabels: {}
+
+  # Deployment annotations
+  annotations: {}
+
+  # Additional pod annotations
+  additionalPodAnnotations: {}
+
+  # Number of replicas when autoscaling is disabled
+  replicas: 1
+
+  # Image pull secrets for private container registries
+  imagePullSecrets: ""
+
+  # Environment variables from ConfigMaps or Secrets
+  envFrom:
+    # app-secrets:
+    #   type: secret
+    #   nameSuffix: app-secrets
+
+  # Environment variables passed to the app container.
+  # Cube is bundled by default (see the `cube` section below). To use an external Cube cluster instead,
+  # set `cube.enabled: false` and provide CUBEJS_API_URL / CUBEJS_API_SECRET here via deployment.env or envFrom.
+  # When bundled Cube is enabled, CUBEJS_API_URL is rendered automatically unless set here.
+  # For self-hosted Qwen/vLLM AI, set only the OpenAI-compatible variables you need, for example:
+  # AI_PROVIDER: openai-compatible
+  # AI_MODEL: qwen3-14b-awq
+  # AI_OPENAI_COMPATIBLE_BASE_URL: http://vllm:8000/v1
+  # AI_OPENAI_COMPATIBLE_PROVIDER_NAME: vllm
+  # AI_OPENAI_COMPATIBLE_SUPPORTS_STRUCTURED_OUTPUTS: "1"
+  # Secret values can use valueFrom.secretKeyRef; omit unused provider variables.
+  env:
+    # The app sits behind exactly one reverse proxy (Traefik/Envoy) in this chart, so the client address
+    # is the last X-Forwarded-For entry. Pinned here rather than relying on the code default (also 1) so
+    # the assumption is visible next to the ingress it describes. Raise it if you put further proxies —
+    # a CDN, a corporate load balancer — in front of the ingress; setting it higher than the real chain
+    # lets callers spoof their address by prepending entries. It also assumes every request comes through the
+    # ingress: a client that reaches the app another way (service.type NodePort or LoadBalancer, hostNetwork)
+    # writes the header itself, even when a proxy also sits in front. Keep the Service on ClusterIP and
+    # hostNetwork off, or block direct access so only the proxies reach the app. ClusterIP keeps outside
+    # clients off, but any pod can still call the Service: if in-cluster workloads are not trusted, add a
+    # NetworkPolicy that admits only the trusted proxies, including the ingress controller. "0" stops the
+    # spoofing but makes every client one address, so one client can use up the sign-in limits for everyone:
+    # a stopgap.
+    TRUSTED_PROXY_HOP_COUNT: "1"
+
+  # Additional pod volumes and app container mounts. These are useful for custom CA bundles and
+  # provider-specific runtime files without placing their contents directly in Helm values.
+  extraVolumes: []
+  extraVolumeMounts: []
+
+  # Tolerations for scheduling pods on tainted nodes
+  tolerations: []
+
+  # Pod affinity and anti-affinity rules
+  affinity: {}
+
+  # Topology spread constraints for better scheduling
+  topologySpreadConstraints: []
+
+  # Number of previous ReplicaSet versions to retain
+  revisionHistoryLimit: 2
+
+  # Application container image
+  image:
+    repository: "ghcr.io/formbricks/formbricks"
+    tag: "" # Defaults to appVersion if not set
+    digest: "" # If set, digest takes precedence over the tag
+    pullPolicy: IfNotPresent
+
+  # Health probes configuration
+  probes:
+    startupProbe:
+      failureThreshold: 30
+      periodSeconds: 10
+      tcpSocket:
+        port: 3000
+
+    readinessProbe:
+      failureThreshold: 5
+      periodSeconds: 10
+      successThreshold: 1
+      timeoutSeconds: 5
+      initialDelaySeconds: 10
+      httpGet:
+        path: /health
+        port: 3000
+
+    livenessProbe:
+      failureThreshold: 5
+      periodSeconds: 10
+      successThreshold: 1
+      timeoutSeconds: 5
+      initialDelaySeconds: 10
+      httpGet:
+        path: /health
+        port: 3000
+
+  # Resource requests and limits
+  resources:
+    limits:
+      memory: 2Gi
+    requests:
+      memory: 1Gi
+      cpu: "1"
+
+  # Container security context for the web container. The image's `nextjs` user is UID 1001;
+  # the kubelet needs a numeric UID to enforce runAsNonRoot.
+  # Container-level fields win over deployment.securityContext. With readOnlyRootFilesystem, the chart mounts
+  # emptyDir volumes on /tmp, the Next.js cache, and (when startup migrations run) the Prisma migration
+  # staging directory. The migration Job retains a writable root and uses deployment.securityContext only.
+  containerSecurityContext:
+    readOnlyRootFilesystem: true
+    runAsNonRoot: true
+    runAsUser: 1001
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+
+  # Pod security context
+  securityContext: {}
+
+  # Command override
+  command: []
+
+  # Arguments override
+  args: []
+
+  # Container ports
+  ports:
+    http:
+      containerPort: 3000
+      protocol: TCP
+      exposed: true
+    metrics:
+      containerPort: 9464
+      protocol: TCP
+      exposed: true
+
+##########################################################
+# Optional bundled web LLM runtime
+##########################################################
+llm:
+  # Deploy Formbricks-provided Qwen through the vLLM OpenAI-compatible runtime.
+  # Disabled by default; keep using deployment.env for Google Vertex, Azure, Bedrock,
+  # or externally managed OpenAI-compatible providers.
+  enabled: false
+
+  # When enabled, automatically points the Formbricks app at the bundled vLLM router.
+  # Any AI_* value explicitly set in deployment.env takes precedence over these defaults.
+  autoConfigureApp: true
+
+  # Formbricks app-facing settings for the bundled runtime.
+  formbricks:
+    # Defaults to http://<release-name>-router-service:<llm.routerSpec.servicePort>/v1 when empty.
+    baseUrl: ""
+    model: qwen3-14b-awq
+    providerName: vllm
+    supportsStructuredOutputs: "1"
+
+  servingEngineSpec:
+    enableEngine: true
+    labels:
+      environment: llm
+      release: vllm
+    imagePullPolicy: IfNotPresent
+    servicePort: 8000
+    runtimeClassName: ""
+    strategy:
+      type: Recreate
+    modelSpec:
+      - name: qwen
+        enabled: true
+        repository: vllm/vllm-openai
+        tag: v0.14.0
+        modelURL: Qwen/Qwen3-14B-AWQ
+        replicaCount: 1
+        requestCPU: 4
+        requestMemory: 24Gi
+        limitCPU: 8
+        limitMemory: 32Gi
+        requestGPU: 1
+        requestGPUType: nvidia.com/gpu
+        pvcStorage: 100Gi
+        runtimeClassName: ""
+        shmSize: 8Gi
+        vllmConfig:
+          maxModelLen: 8192
+          dtype: float16
+          tensorParallelSize: 1
+          maxNumSeqs: 8
+          gpuMemoryUtilization: 0.9
+          extraArgs:
+            - --served-model-name
+            - qwen3-14b-awq
+            - --default-chat-template-kwargs
+            - '{"enable_thinking": false}'
+        lmcacheConfig:
+          enabled: false
+        keda:
+          enabled: false
+    startupProbe:
+      initialDelaySeconds: 30
+      periodSeconds: 10
+      failureThreshold: 180
+      httpGet:
+        path: /health
+        port: 8000
+    livenessProbe:
+      initialDelaySeconds: 30
+      periodSeconds: 10
+      failureThreshold: 6
+      httpGet:
+        path: /health
+        port: 8000
+    readinessProbe:
+      initialDelaySeconds: 15
+      periodSeconds: 10
+      failureThreshold: 12
+      httpGet:
+        path: /health
+        port: 8000
+
+  routerSpec:
+    enableRouter: true
+    imagePullPolicy: IfNotPresent
+    serviceType: ClusterIP
+    servicePort: 8000
+    serviceDiscovery: k8s
+    k8sServiceDiscoveryType: service-name
+    resources:
+      requests:
+        cpu: 400m
+        memory: 1Gi
+      limits:
+        memory: 2Gi
+    startupProbe:
+      initialDelaySeconds: 10
+      periodSeconds: 5
+      failureThreshold: 120
+      httpGet:
+        path: /health
+        port: router-port
+    livenessProbe:
+      initialDelaySeconds: 30
+      periodSeconds: 10
+      failureThreshold: 6
+      httpGet:
+        path: /health
+        port: router-port
+    readinessProbe:
+      initialDelaySeconds: 10
+      periodSeconds: 10
+      failureThreshold: 30
+      httpGet:
+        path: /health
+        port: router-port

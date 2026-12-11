@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { useTranslation } from "react-i18next";
 import { SingleSelect, type SingleSelectOption } from "@formbricks/survey-ui";
-import { type TResponseData, type TResponseTtc } from "@formbricks/types/responses";
+import { type TResponseChoiceIds, type TResponseData, type TResponseTtc } from "@formbricks/types/responses";
 import type { TSurveyMultipleChoiceElement } from "@formbricks/types/surveys/elements";
 import { htmlToPlainText } from "@/lib/html-utils";
 import { getLocalizedValue } from "@/lib/i18n";
@@ -11,7 +11,8 @@ import { getShuffledChoicesIds } from "@/lib/utils";
 interface MultipleChoiceSingleElementProps {
   element: TSurveyMultipleChoiceElement;
   value?: string;
-  onChange: (responseData: TResponseData) => void;
+  onChange: (responseData: TResponseData, choiceIds?: TResponseChoiceIds) => void;
+  collectedChoiceIds?: TResponseChoiceIds[string];
   languageCode: string;
   ttc: TResponseTtc;
   setTtc: (ttc: TResponseTtc) => void;
@@ -25,6 +26,7 @@ export function MultipleChoiceSingleElement({
   element,
   value,
   onChange,
+  collectedChoiceIds,
   languageCode,
   ttc,
   setTtc,
@@ -74,6 +76,7 @@ export function MultipleChoiceSingleElement({
   // Determine if "other" is selected
   const isOtherSelected = useMemo(() => {
     if (!otherOption) return false;
+    if (collectedChoiceIds?.[0]) return collectedChoiceIds[0] === otherOption.id;
 
     // Special-case: empty string means "other selected but not filled yet"
     if (value === "") return true;
@@ -83,14 +86,14 @@ export function MultipleChoiceSingleElement({
     const choiceLabels = elementChoices
       .filter((c) => c && c.id !== "other")
       .map((c) => getLocalizedValue(c!.label, languageCode));
-    const choiceIds = elementChoices.filter((c) => c && c.id !== "other").map((c) => c!.id);
+    const regularChoiceIds = elementChoices.filter((c) => c && c.id !== "other").map((c) => c!.id);
 
-    if (choiceIds.includes(value)) return false;
+    if (regularChoiceIds.includes(value)) return false;
     if (choiceLabels.includes(value)) return false;
 
     // Otherwise, it's a custom value => "other"
     return true;
-  }, [value, otherOption, elementChoices, languageCode]);
+  }, [value, otherOption, elementChoices, languageCode, collectedChoiceIds]);
 
   useEffect(() => {
     if (isOtherSelected) setOtherValue(value ?? "");
@@ -102,10 +105,10 @@ export function MultipleChoiceSingleElement({
       onChange({ [element.id]: undefined });
     } else if (selectedValue === otherOption?.id) {
       setOtherValue("");
-      onChange({ [element.id]: "" });
+      onChange({ [element.id]: "" }, { [element.id]: [otherOption.id] });
     } else {
       const matchingOption = allOptions.find((opt) => opt.id === selectedValue);
-      onChange({ [element.id]: matchingOption?.label ?? selectedValue });
+      onChange({ [element.id]: matchingOption?.label ?? selectedValue }, { [element.id]: [selectedValue] });
     }
     const updatedTtcObj = getUpdatedTtc(ttc, element.id, performance.now() - startTime);
     setTtc(updatedTtcObj);
@@ -113,7 +116,7 @@ export function MultipleChoiceSingleElement({
 
   const handleOtherValueChange = (newOtherValue: string) => {
     setOtherValue(newOtherValue);
-    onChange({ [element.id]: newOtherValue });
+    onChange({ [element.id]: newOtherValue }, { [element.id]: ["other"] });
   };
 
   // Convert element choices to SingleSelect options
@@ -143,6 +146,7 @@ export function MultipleChoiceSingleElement({
   // Determine the selected value
   const selectedValue = useMemo(() => {
     if (!value && value !== "") return undefined;
+    if (collectedChoiceIds?.[0]) return collectedChoiceIds[0];
 
     // Empty string => other selected (but not filled)
     if (value === "" && otherOption) return otherOption.id;
@@ -159,7 +163,7 @@ export function MultipleChoiceSingleElement({
     if (otherOption && isOtherSelected) return otherOption.id;
 
     return undefined;
-  }, [value, otherOption, allOptions, isOtherSelected]);
+  }, [value, otherOption, allOptions, isOtherSelected, collectedChoiceIds]);
 
   const handleSubmit = (e: Event) => {
     e.preventDefault();

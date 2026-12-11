@@ -1,0 +1,17 @@
+type: object
+additionalProperties: false
+required:
+  - enabled
+  - updatedAt
+properties:
+  enabled:
+    type: boolean
+    description: >-
+      Whether automatic incoming classification and weekly additions are enabled. Pausing retains the
+      live tree.
+  updatedAt:
+    type: [string, "null"]
+    format: date-time
+    description: >-
+      Exact settings comparison timestamp, or null before any settings are saved. Send this unchanged as
+      expectedUpdatedAt when changing automation. Any enrichment settings write invalidates older timestamps.

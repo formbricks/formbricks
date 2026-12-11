@@ -1,0 +1,146 @@
+get:
+  operationId: getKnowledgeGraphArchiveImpactV3
+  summary: Preview Knowledge Graph archive
+  description: >-
+    Requires management access. Review every affected workspace and retained dataset before
+    archiving. Requires Feedback Datasets and the Topic labeling add-on. Organization
+    owners/managers may act through their session. API/MCP credentials require an explicit named
+    graph grant; workspace management and generic write scope confer no graph authority. Missing or
+    inaccessible resources answer the same 403. Start over draft actions are app-only.
+  tags:
+    - V3 Knowledge Graphs
+  parameters:
+    - in: path
+      name: knowledgeGraphId
+      required: true
+      schema:
+        type: string
+        format: cuid2
+      description: Stable Knowledge Graph identity.
+  responses:
+    "200":
+      description: Preview Knowledge Graph archive succeeded
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+          required: true
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+          required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/KnowledgeGraphArchiveImpact.yml
+          example:
+            data:
+              graphId: clgraph000000000000000001
+              name: Business context
+              isDefault: false
+              workspaceIds: []
+              datasetIds: []
+              workspaces: []
+              datasets: []
+              hash: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []
+post:
+  operationId: archiveKnowledgeGraphV3
+  summary: Archive a Knowledge Graph
+  description: >-
+    Uses the reviewed impact hash. A referenced/default graph needs an active replacement, also
+    explicitly manageable by the credential. Replacement of every reference is atomic. A concurrent
+    graph or reference change answers 409. Requires Feedback Datasets and the Topic labeling add-on.
+    Organization owners/managers may act through their session. API/MCP credentials require an
+    explicit named graph grant; workspace management and generic write scope confer no graph
+    authority. Missing or inaccessible resources answer the same 403. Start over draft actions are
+    app-only.
+  tags:
+    - V3 Knowledge Graphs
+  parameters:
+    - in: path
+      name: knowledgeGraphId
+      required: true
+      schema:
+        type: string
+        format: cuid2
+      description: Stable Knowledge Graph identity.
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/KnowledgeGraphArchiveRequest.yml
+        example:
+          expectedImpactHash: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  responses:
+    "200":
+      description: Archive a Knowledge Graph succeeded
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+          required: true
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+          required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/KnowledgeGraphArchiveResult.yml
+          example:
+            data:
+              id: clgraph000000000000000001
+              archivedAt: "2026-12-07T00:00:00.000Z"
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "409":
+      $ref: ../components/responses/V3KnowledgeGraphConflict.yml
+    "413":
+      $ref: ../components/responses/V3KnowledgeGraphPayloadTooLarge.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

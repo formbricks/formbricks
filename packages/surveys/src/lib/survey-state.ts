@@ -1,3 +1,4 @@
+import { mergeResponseChoiceIds } from "@formbricks/types/response-provenance";
 import { TResponseUpdate } from "@formbricks/types/responses";
 
 /** What a survey's state starts with besides its survey: each one optional, `null` when not given. */
@@ -103,10 +104,20 @@ export class SurveyState {
    * @param responseUpdate - The new response data to add
    */
   accumulateResponse(responseUpdate: TResponseUpdate) {
+    const data = { ...this.responseAcc.data, ...responseUpdate.data };
     this.responseAcc = {
       finished: responseUpdate.finished,
       ttc: { ...this.responseAcc.ttc, ...responseUpdate.ttc },
-      data: { ...this.responseAcc.data, ...responseUpdate.data },
+      data,
+      choiceIds:
+        this.responseAcc.choiceIds === undefined && responseUpdate.choiceIds === undefined
+          ? undefined
+          : mergeResponseChoiceIds(
+              this.responseAcc.choiceIds,
+              responseUpdate.data,
+              responseUpdate.choiceIds,
+              data
+            ),
       variables: responseUpdate.variables ?? this.responseAcc.variables,
       displayId: responseUpdate.displayId ?? this.responseAcc.displayId,
       language: responseUpdate.language ?? this.responseAcc.language,

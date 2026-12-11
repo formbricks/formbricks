@@ -165,6 +165,7 @@ export type FeedbackRecordTaxonomy = FeedbackRecordTaxonomyOutputBody;
 
 export type TaxonomyFieldsResponse = {
   data: TaxonomyFieldOption[];
+  excluded_record_count?: number;
 };
 
 export type CreateTaxonomyRunInput = TaxonomyScopeInput & {

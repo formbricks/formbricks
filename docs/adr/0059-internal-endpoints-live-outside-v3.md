@@ -17,3 +17,12 @@ An endpoint that only our own UI calls lives at `/api/internal/<resource>`: sess
 - The internal API needs versioning the day it gains a consumer we don't ship in the same commit (a mobile app, the CLI, another service).
 - Session-only UI routes outside `/api/internal` are exceptions waiting to move there: the older ones under `/api/v3` (the `unify-feedback` taxonomy and enrichment-status routes, tags, `gateway/token`, `feedbackRecords/token`, `surveys/templates`; ENG-2533, ENG-3984), and the UI routes in the `(internal)` route group served under `/api/` (survey export and attachment exports, for example). The group's proxy auth hooks (`envoy-auth`, `traefik-auth`) are not UI routes and stay.
 - The `feedbackRecords/[[...path]]` Hub proxy stays under `/api/v3`: it is a documented public pass-through to the Hub API.
+
+## Versioned Hub policy callback
+
+`GET /api/v1/hub/taxonomy-policy` is a service protocol consumed by the separately deployed Hub worker,
+not a dashboard endpoint. Its owning route lives in the `(internal)` group and uses a dedicated bearer
+credential (`TAXONOMY_ORGANIZATION_POLICY_TOKEN`), never sessions or organization API keys. Versioning
+lets Formbricks deploy before Hub. The callback reads current organization AI opt-in and Topic entitlement
+for the requested dataset, returns only `{tenant_id, enabled}`, and sends `Cache-Control: no-store`.
+It authenticates before querying any tenant. The internal inventory identifies its service audience.

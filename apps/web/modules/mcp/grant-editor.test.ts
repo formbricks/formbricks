@@ -23,6 +23,9 @@ const EVERY_SCOPE = [
   "workflows:write",
   "dashboards:write",
   "feedbackRecords:write",
+  "audience:read",
+  "organization:read",
+  "knowledgeGraphs:write",
   "audience:write",
   "organization:write",
 ];
@@ -41,6 +44,7 @@ describe("getMcpGrantEditorCategories", () => {
       "feedback",
       "audience",
       "organization",
+      "knowledgeGraphs",
     ]);
     expect(categories[0].permissions).toEqual(["surveys", "creatives", "surveyStyling", "invites"]);
     expect(categories.flatMap(({ permissions }) => permissions)).toEqual(ALL_PERMISSIONS);
@@ -416,6 +420,7 @@ describe("getMcpGrantSummary", () => {
       { category: "feedback", level: "none" },
       { category: "audience", level: "none" },
       { category: "organization", level: "none" },
+      { category: "knowledgeGraphs", level: "none" },
     ]);
   });
 

@@ -18,6 +18,9 @@ import {
 const PERMISSIONS_ADDED_BY_THIS_RELEASE: ReadonlySet<string> = new Set([
   "dashboard_read",
   MCP_REACH_PERMISSION,
+  "mcp_read",
+  "mcp_manage",
+  "mcp_create",
   "read_contact_directories",
   "manage_contact_directories",
 ]);
@@ -42,6 +45,20 @@ const namesMissingSchemaElement = (error: AuthzedError, name: string): boolean =
   const text = [cause?.details, cause?.message].filter((part) => typeof part === "string").join(" ");
   return text.includes(name) && text.includes("not found");
 };
+
+/** New graph definitions can be absent during a rolling upgrade; other missing definitions are errors. */
+export const isKnowledgeGraphDefinitionMissingFromSchema = (error: unknown, definition: string): boolean =>
+  (definition === "knowledge_graph" || definition === "knowledge_graph_organization") &&
+  error instanceof AuthzedError &&
+  (error.code === AUTHZED_ERROR_CODES.FAILED_PRECONDITION ||
+    error.code === AUTHZED_ERROR_CODES.INVALID_REQUEST) &&
+  namesMissingSchemaElement(error, definition);
+
+/** Credential projectors write only new graph namespaces; an older schema grants no graph access. */
+export const isKnowledgeGraphProjectionSchemaMissing = (error: unknown): boolean =>
+  ["knowledge_graph", "knowledge_graph_organization"].some((name) =>
+    isKnowledgeGraphDefinitionMissingFromSchema(error, name)
+  );
 
 /**
  * Whether `error` is SpiceDB refusing a relationship write because the schema does not define

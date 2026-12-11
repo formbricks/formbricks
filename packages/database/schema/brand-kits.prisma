@@ -1,0 +1,73 @@
+/// A brand kit (GLOSSARY "Brand kit", ADR-0067): an organization-level look that surveys use. Every
+/// survey stores its kit; a workspace stores its Workspace default kit; an organization may store an
+/// Organization default kit.
+model BrandKit {
+  id                     String                 @id @default(cuid())
+  createdAt              DateTime               @default(now()) @map(name: "created_at")
+  updatedAt              DateTime               @updatedAt @map(name: "updated_at")
+  name                   String
+  organizationId         String
+  organization           Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// [Styling] The theme, in the workspace styling shape. `allowStyleOverwrite` is the kit's
+  /// "Allow survey-level styling" lock: false locks the kit, which then ignores Survey-level styling.
+  styling                Json                   @default("{\"allowStyleOverwrite\":true}")
+  /// [Logo] The kit's logo. null = none.
+  logo                   Json?
+  /// [CustomCssStored] The kit's custom CSS, light and dark, written only by the shared save service.
+  customCss              Json?
+  /// [CustomCssStored] The one recoverable previous CSS revision, source included.
+  customCssPrevious      Json?
+  /// Favicon URL for link surveys (ENG-7667). The upgrade copies the organization's whitelabel favicon.
+  faviconUrl             String?
+  /// Link preview (Open Graph) image URL (ENG-7667). A survey's own preview image wins over it.
+  linkPreviewImageUrl    String?
+  /// Where link surveys show the logo (ENG-7668). Upgraded kits keep today's position, top left.
+  logoPlacement          BrandKitLogoPlacement  @default(topLeft)
+  /// The kit's email style (ADR 0099), as `ZBrandKitEmailStyle` in apps/web: only the fields an owner set
+  /// (logo, six colors, footer HTML). null or an absent field = follow the kit's survey style.
+  email                  Json?
+  /// All workspaces, or only the workspaces in `workspaces` (the `McpGrant` pattern).
+  availability           BrandKitAvailability   @default(all)
+  workspaces             BrandKitWorkspace[]
+  surveys                Survey[]
+  defaultForWorkspaces   Workspace[]            @relation("WorkspaceDefaultBrandKit")
+  defaultForOrganization Organization?          @relation("OrganizationDefaultBrandKit")
+  retainedFiles          BrandKitRetainedFile[]
+
+  @@unique([organizationId, name])
+}
+
+enum BrandKitAvailability {
+  all
+  workspaces
+}
+
+enum BrandKitLogoPlacement {
+  topLeft
+  topCenter
+  topRight
+  card
+}
+
+/// A workspace a brand kit with `workspaces` availability is available in.
+model BrandKitWorkspace {
+  brandKitId  String
+  brandKit    BrandKit  @relation(fields: [brandKitId], references: [id], onDelete: Cascade)
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@id([brandKitId, workspaceId])
+  @@index([workspaceId])
+}
+
+/// A public file a deleted workspace left in storage because a kit still showed it. The storage route
+/// serves it for the kit by this key, so it never scans kits per request.
+model BrandKitRetainedFile {
+  /// The object key as the storage route reads it: `{workspace or environment id}/public/{file name}`.
+  storageKey String
+  brandKitId String
+  brandKit   BrandKit @relation(fields: [brandKitId], references: [id], onDelete: Cascade)
+
+  @@id([storageKey, brandKitId])
+  @@index([brandKitId])
+}

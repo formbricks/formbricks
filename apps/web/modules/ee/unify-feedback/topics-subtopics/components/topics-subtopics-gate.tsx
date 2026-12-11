@@ -14,8 +14,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/modules/ui/components/select";
+import { TopicEligibilityCounts } from "./topic-eligibility-counts";
 
 interface TopicsSubtopicsGateProps {
+  excludedCount?: number;
   variant: "insufficient" | "embedding";
   workspaceId: string;
   /** Current progress numerator (records collected, or records embedded). */
@@ -29,6 +31,7 @@ interface TopicsSubtopicsGateProps {
 
 export const TopicsSubtopicsGate = ({
   variant,
+  excludedCount,
   workspaceId,
   current,
   total,
@@ -100,6 +103,8 @@ export const TopicsSubtopicsGate = ({
                 })}
           </p>
         </GateProgress>
+
+        <TopicEligibilityCounts excludedCount={excludedCount} />
 
         {isInsufficient && (
           <Button asChild size="sm">

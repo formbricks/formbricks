@@ -6,7 +6,12 @@ import {
   SURVEY_FLOW_FIXTURE_IDS as ids,
 } from "@formbricks/types/surveys/test-fixtures/survey-flow-fixture";
 import { type Fixtures, test } from "./lib/fixtures";
+import { runChoiceProvenanceJourney } from "./utils/choice-provenance";
 import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
+
+test("respondent choice identities survive matching labels and ranking moves", async ({ page, users }) => {
+  await runChoiceProvenanceJourney(page, users);
+});
 
 /**
  * **Survey flow, end to end (ENG-6939).**

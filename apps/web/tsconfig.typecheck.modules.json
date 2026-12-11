@@ -1,0 +1,13 @@
+{
+  "exclude": ["../../.env", ".next", "node_modules", "modules/ee"],
+  "extends": "./tsconfig.typecheck.json",
+  "include": [
+    "next-env.d.ts",
+    "vitestSetup.ts",
+    "**/*.d.ts",
+    "lib/env.ts",
+    "modules/**/*.ts",
+    "modules/**/*.tsx",
+    "../../packages/types/*.d.ts"
+  ]
+}

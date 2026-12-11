@@ -1,0 +1,130 @@
+
+
+/**
+ * The billing and membership boundary, identified by the Prisma
+ * `Organization.id`. Roles mirror `Membership.role` (exactly one per user).
+ */
+definition organization {
+    /** Organization owner (`Membership.role = owner`). Full control, including organization update/delete. */
+    relation owner: user
+
+    /**
+     * Organization manager (`Membership.role = manager`). Full product access and
+     * member/billing/API-key management, but no organization update/delete.
+     */
+    relation manager: user
+
+    /**
+     * Organization member (`Membership.role = member`). No product access on its
+     * own; workspace access comes only through team membership.
+     */
+    relation member: user
+
+    /**
+     * Billing-only role (`Membership.role = billing`, Formbricks Cloud only).
+     * Sees billing surfaces exclusively; excluded from all product data.
+     */
+    relation billing: user
+
+    /**
+     * Dashboard viewer (`Membership.role = dashboard_viewer`, ADR-0025). Reads
+     * the dashboards of the workspaces its teams are granted and nothing else:
+     * no organization `read`, no workspace `read`, and so no survey, response,
+     * contact or Feedback Record permission. Only `workspace.dashboard_read`
+     * and the dashboard-bound Feedback Dataset read reach it.
+     */
+    relation dashboard_viewer: user
+
+    /** API key with `organizationAccess.accessControl.read` — may read org-level access-control resources. */
+    relation api_key_reader: api_key
+
+    /** API key with `organizationAccess.accessControl.write` — may manage org-level access-control resources. */
+    relation api_key_writer: api_key
+
+    /**
+     * API key with `organizationAccess.contactDirectories.read` — may list and read the organization's
+     * contact directories themselves (ADR 0096). Never their contacts: those follow workspace access.
+     */
+    relation api_key_contact_directory_reader: api_key
+
+    /** API key with `organizationAccess.contactDirectories.write` — may also manage contact directories. */
+    relation api_key_contact_directory_writer: api_key
+
+    /** MCP grants with Only selected organizations that select this organization (`McpGrantOrganization`). */
+    relation mcp_grant: mcp_grant
+
+    /**
+     * The MCP grants that reach the organization as a whole, and so every
+     * workspace in it, later ones included (ADR-0042). A grant selecting some of
+     * its workspaces does not reach the organization itself.
+     */
+    permission mcp_reach: mcp_grant = mcp_grant
+
+    /** Who can see the organization exists (any membership role or org-scoped API key). */
+    permission read: user | api_key = owner + manager + member + billing + api_key_reader + api_key_writer
+
+    /**
+     * Who can update or delete the organization record itself. Owner only —
+     * mirrors `verifyUserRoleAccess` (managers lack org create/update/delete).
+     */
+    permission write: user = owner
+
+    /**
+     * Full product access across all of the organization's workspaces. This is
+     * the arrow target that grants owners and managers unrestricted access to
+     * every workspace, survey, response, and dashboard.
+     */
+    permission manage: user = owner + manager
+
+    /** Who can access billing: owners, managers, and the billing role (`verifyUserRoleAccess.hasBillingAccess`). */
+    permission manage_billing: user = owner + manager + billing
+
+    /**
+     * Who can read organization access-control resources such as teams and
+     * workspace-team assignments. The management API accepts
+     * `accessControl.read` and `accessControl.write` keys for these GET routes.
+     */
+    permission read_access: user | api_key = owner + manager + member + api_key_reader + api_key_writer
+
+    /**
+     * Who can manage members, invites, teams, and workspace-team access:
+     * owners and managers (`USER_MANAGEMENT_MINIMUM_ROLE`, team actions), plus
+     * API keys holding `accessControl.write` (org access-control endpoints).
+     * Finer rules (managers may only assign the `member` role) stay in the app.
+     */
+    permission manage_access: user | api_key = owner + manager + api_key_writer
+
+    /**
+     * Who can list and read the organization's contact directories (ADR 0096): owners and managers,
+     * as the contact directory settings require, plus API keys holding `contactDirectories.read` or
+     * `.write`. Grants nothing on the contacts, attribute keys or segments inside a directory.
+     */
+    permission read_contact_directories: user | api_key = owner + manager + api_key_contact_directory_reader + api_key_contact_directory_writer
+
+    /**
+     * Who can create, rename, archive and restore contact directories and link or unlink workspaces:
+     * owners and managers, plus API keys holding `contactDirectories.write`. Linking and unlinking also
+     * need `manage` on the workspace, checked separately.
+     */
+    permission manage_contact_directories: user | api_key = owner + manager + api_key_contact_directory_writer
+
+    /** Who can create, update, or delete API keys: owners and managers (api-keys settings actions). */
+    permission manage_api_keys: user = owner + manager
+
+    /**
+     * Members eligible for product data: every membership role EXCEPT `billing`.
+     *
+     * This exists to be intersected into `team#member`, so that team-derived workspace access
+     * carries the same two preconditions the application enforces before it consults the team
+     * ladder at all: the principal must hold a membership
+     * in this organization, and that membership must not be `billing`.
+     */
+    permission product_member: user = owner + manager + member
+
+    /**
+     * Members a team grant may carry dashboard reads to: every product member
+     * plus the Dashboard viewer. Never `billing`. Intersected into
+     * `team#dashboard_member`, which only `workspace#dashboard_read` reads.
+     */
+    permission dashboard_member: user = product_member + dashboard_viewer
+}

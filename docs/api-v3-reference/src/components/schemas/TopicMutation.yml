@@ -1,0 +1,11 @@
+type: object
+additionalProperties: false
+required: [topic_id, revision]
+properties:
+  topic_id: { type: string, format: uuid, description: Stable identity of the resulting topic. }
+  revision:
+    {
+      type: integer,
+      minimum: 1,
+      description: Resulting curation revision; retries return their original result.,
+    }

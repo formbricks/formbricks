@@ -31,6 +31,11 @@ export const UnifyConfigNavigation = ({
       href: `${baseHref}/feedback-records`,
     },
     {
+      id: "comment-explorer",
+      label: t("workspace.unify.topic_management.comment_explorer"),
+      href: `${baseHref}/comment-explorer`,
+    },
+    {
       id: "taxonomy",
       label: t("workspace.unify.topics_and_subtopics"),
       href: `${baseHref}/taxonomy`,
