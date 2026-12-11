@@ -18,24 +18,11 @@ const tx = {
   $executeRaw: vi.fn(),
 };
 
-/**
- * The join's segment reads, in order: the directoryless public segments, the titles already held for the
- * renamed ones (only when some title is a survey id), then the directory's titles for the others.
- */
-const givenSegments = ({
-  orphans,
-  held = [],
-  taken = [],
-}: {
-  orphans: TSegmentRow[];
-  held?: string[];
-  taken?: string[];
-}) => {
-  tx.segment.findMany.mockImplementation(async ({ where }: { where: Record<string, unknown> }) => {
-    if (where.isPrivate === false) return orphans;
-    if ("OR" in where) return held.map((title) => ({ title }));
-    return taken.map((title) => ({ title }));
-  });
+/** The join's segment reads: the directoryless public segments, then the directory's titles among the others. */
+const givenSegments = ({ orphans, taken = [] }: { orphans: TSegmentRow[]; taken?: string[] }) => {
+  tx.segment.findMany.mockImplementation(async ({ where }: { where: Record<string, unknown> }) =>
+    where.isPrivate === false ? orphans : taken.map((title) => ({ title }))
+  );
 };
 
 const join = () =>
@@ -63,46 +50,32 @@ beforeEach(() => {
 });
 
 describe("addWorkspacesToDirectory: directoryless public segments (ENG-7561)", () => {
-  test("renames a segment titled with a survey id of the organization to `<title>-<segment id>`, in one statement", async () => {
+  test("renames each segment titled with a survey id of the organization to `<title>-<random id>`, in one statement", async () => {
     givenSegments({
       orphans: [
         { id: "seg-1", title: "survey-x" },
-        { id: "seg-2", title: "survey-y" },
+        { id: "seg-2", title: "survey-x" },
       ],
     });
-    tx.survey.findMany.mockResolvedValue([{ id: "survey-x" }, { id: "survey-y" }]);
+    tx.survey.findMany.mockResolvedValue([{ id: "survey-x" }]);
 
     await join();
 
     expect(tx.survey.findMany).toHaveBeenCalledWith({
       where: {
-        id: { in: ["survey-x", "survey-y"] },
+        id: { in: ["survey-x", "survey-x"] },
         workspace: { organization: { contactDirectories: { some: { id: DIRECTORY } } } },
       },
       select: { id: true },
     });
-    expect(renamedRows()).toEqual([
-      ["seg-1", "survey-x-seg-1"],
-      ["seg-2", "survey-y-seg-2"],
-    ]);
-    expect(tx.segment.findMany).toHaveBeenCalledWith({
-      where: {
-        title: { in: ["survey-x-seg-1", "survey-y-seg-2"] },
-        OR: [{ directoryId: DIRECTORY }, { workspaceId: { in: [WORKSPACE] } }],
-      },
-      select: { title: true },
-    });
-  });
-
-  test("gives a new title already held in the directory or a joining workspace a random suffix", async () => {
-    givenSegments({ orphans: [{ id: "seg-1", title: "survey-x" }], held: ["survey-x-seg-1"] });
-    tx.survey.findMany.mockResolvedValue([{ id: "survey-x" }]);
-
-    await join();
-
-    const [[id, title]] = renamedRows();
-    expect(id).toBe("seg-1");
-    expect(title).toMatch(/^survey-x-seg-1-[a-z0-9]+$/);
+    const rows = renamedRows();
+    expect(rows.map(([id]) => id)).toEqual(["seg-1", "seg-2"]);
+    for (const [, title] of rows) expect(title).toMatch(/^survey-x-[a-z0-9]{24}$/);
+    expect(rows[0][1]).not.toBe(rows[1][1]);
+    // Nothing else is moved: the renamed segments aren't adopted a second time under their old titles.
+    expect(tx.segment.updateMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { in: expect.anything() } } })
+    );
   });
 
   test("adopts the other segments under their titles unless the directory holds one, the first of a pair only", async () => {
@@ -119,13 +92,17 @@ describe("addWorkspacesToDirectory: directoryless public segments (ENG-7561)", (
     await join();
 
     expect(tx.$executeRaw).not.toHaveBeenCalled();
+    expect(tx.segment.findMany).toHaveBeenCalledWith({
+      where: { directoryId: DIRECTORY, title: { in: ["Power users", "VIP", "Churned", "Churned"] } },
+      select: { title: true },
+    });
     expect(tx.segment.updateMany).toHaveBeenLastCalledWith({
       where: { id: { in: ["seg-free", "seg-dup-1"] } },
       data: { directoryId: DIRECTORY },
     });
   });
 
-  test("leaves every other segment out when the directory holds all their titles", async () => {
+  test("sends no adopt write when the directory holds every title", async () => {
     givenSegments({ orphans: [{ id: "seg-taken", title: "VIP" }], taken: ["VIP"] });
 
     await join();

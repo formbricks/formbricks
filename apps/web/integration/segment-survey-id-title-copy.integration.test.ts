@@ -527,38 +527,20 @@ describe("a workspace with no directory joining one", () => {
       select: { id: true },
     });
 
-    // The first one's new title already held in the directory, the second one's in its own workspace (a
-    // directoryless segment, unique per workspace): each gets a random suffix instead.
-    await prisma.segment.create({
-      data: {
-        title: `${victim}-${planted.id}`,
-        isPrivate: false,
-        filters: [],
-        workspaceId: s.b.workspaceId,
-        directoryId: s.b.directoryId,
-      },
-    });
-    const holder = await prisma.segment.create({
-      data: { title: `${victim}-${plantedToo.id}`, isPrivate: false, filters: [], workspaceId: bare2 },
-      select: { id: true },
-    });
-
     await updateContactDirectory({
       organizationId: s.organizationId,
       directoryId: s.b.directoryId,
       workspaceIds: [s.b.workspaceId, s.bare, bare2],
     });
 
+    // Renamed with a fresh random suffix: a title no segment holds, and different for the two.
     const renamed = await readSegment(planted.id);
-    expect(renamed.directoryId).toBe(s.b.directoryId);
-    expect(renamed.title).toMatch(new RegExp(String.raw`^${victim}-${planted.id}-[a-z0-9]+$`));
-    expect(await readSegment(holder.id)).toMatchObject({
-      directoryId: s.b.directoryId,
-      title: `${victim}-${plantedToo.id}`,
-    });
     const renamedToo = await readSegment(plantedToo.id);
-    expect(renamedToo.directoryId).toBe(s.b.directoryId);
-    expect(renamedToo.title).toMatch(new RegExp(String.raw`^${victim}-${plantedToo.id}-[a-z0-9]+$`));
+    for (const segment of [renamed, renamedToo]) {
+      expect(segment.directoryId).toBe(s.b.directoryId);
+      expect(segment.title).toMatch(new RegExp(String.raw`^${victim}-[a-z0-9]{24}$`));
+    }
+    expect(renamed.title).not.toBe(renamedToo.title);
     // A nested segment resolves only within the nesting segment's directory (`prisma-query.ts`, the
     // segment filter's directory check): both now share it.
     expect(await readSegment(nesting.id)).toMatchObject({ directoryId: s.b.directoryId });

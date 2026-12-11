@@ -1175,7 +1175,7 @@ const planAppSurveySegmentCreation = async (
       });
     } catch (error) {
       // Saves of this survey queue on its row, so a clash after the read is another writer taking the
-      // title meanwhile (a segment create or a copy): answered as a concurrent change; a retry gets the 400.
+      // title meanwhile (a segment create or a copy): answered as a concurrent change; a retry gets the refusal (422).
       if (isUniqueConstraintError(error)) throw new SurveySegmentChangedError();
       throw error;
     }

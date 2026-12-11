@@ -54,29 +54,20 @@ const mergeAttributeKey = async (tx: TClient, fromId: string, toId: string): Pro
 };
 
 /**
- * Moves `segments` into the directory as `<title>-<segment id>`, keeping their ids so the segments nesting
- * them still resolve, in one statement. A title some segment already holds in the directory or in a joining
- * workspace (both unique indexes) gets a random suffix instead, so a planted title can't fail the join.
+ * Moves `segments` into the directory as `<title>-<random id>`, keeping their ids so the segments nesting
+ * them still resolve, in one statement. The suffix is a fresh cuid: no title anyone could hold or take
+ * meanwhile, in the directory or a joining workspace (both unique indexes), so no read is needed first and
+ * no other write can fail the join.
  */
 const adoptRenamed = async (
   tx: TClient,
   directoryId: string,
-  workspaceIds: string[],
   segments: { id: string; title: string }[]
 ): Promise<void> => {
   if (segments.length === 0) return;
-  const renamed = segments.map(({ id, title }) => ({ id, title: `${title}-${id}` }));
-  const held = await tx.segment.findMany({
-    where: {
-      title: { in: renamed.map(({ title }) => title) },
-      OR: [{ directoryId }, { workspaceId: { in: workspaceIds } }],
-    },
-    select: { title: true },
-  });
-  const heldTitles = new Set(held.map(({ title }) => title));
-  const rows = renamed.map(({ id, title }) => {
-    const free = heldTitles.has(title) ? `${title}-${createId()}` : title;
-    return Prisma.sql`(${id}, ${free})`;
+  const rows = segments.map(({ id, title }) => {
+    const renamed = `${title}-${createId()}`;
+    return Prisma.sql`(${id}, ${renamed})`;
   });
   await tx.$executeRaw`
     UPDATE "Segment" AS s
@@ -94,10 +85,9 @@ const adoptRenamed = async (
  *   may take (ENG-7561), though one written before that check fails the join;
  * - a key joins unless the directory already has one by that name, which then takes over its attribute
  *   values and survey filters (the directory's own defaults always do: `email`, `userId`, ...);
- * - a public segment titled with a survey id of the organization joins renamed to `<title>-<segment id>`:
+ * - a public segment titled with a survey id of the organization joins renamed to `<title>-<random id>`:
  *   that title is the survey's private-segment key (ENG-7561), joining keeps the segments that nest it
- *   resolving, and the id keeps two such segments of different workspaces apart (a title held already
- *   gets a random suffix instead);
+ *   resolving, and the random suffix keeps two such segments of different workspaces apart;
  * - any other public segment joins unless the directory already has one by that title; such a segment
  *   stays where it is, still linked to its surveys.
  * Rows that already carry a directory (a workspace removed from one keeps them there) are left alone here;
@@ -154,7 +144,6 @@ const adoptDirectorylessRows = async (
     await adoptRenamed(
       tx,
       directoryId,
-      workspaceIds,
       orphanSegments.filter(({ title }) => surveyIdTitles.has(title))
     );
 
