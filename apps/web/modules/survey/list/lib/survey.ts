@@ -38,6 +38,7 @@ import {
   assertSegmentSurveyFiltersVisible,
 } from "@/modules/ee/contacts/segments/lib/helper";
 import { whereSegmentsOfDirectoryOrWorkspace } from "@/modules/ee/contacts/segments/lib/segment-scope";
+import { isTitleASurveyId } from "@/modules/ee/contacts/segments/lib/segment-titles";
 import { getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { getQuotas } from "@/modules/ee/quotas/lib/quotas";
 import { assertCanWriteCustomHeadScripts } from "@/modules/survey/lib/custom-head-scripts-permission";
@@ -465,17 +466,24 @@ const buildCopiedSegment = async (
   // ENG-7269: the copy is a new tree in the target workspace's directory, where an id its filters name can be a private
   // segment the source workspace never had.
   await assertNoAddedPrivateSegmentReferences(segment.filters, [], targetWorkspaceId, targetDirectoryId);
-  const existingSegmentInTarget = await prisma.segment.findFirst({
-    where: {
-      title: segment.title,
-      isPrivate: false,
-      ...whereSegmentsOfDirectoryOrWorkspace(targetDirectoryId, targetWorkspaceId),
-    },
-  });
+  // ENG-7561: the copy's title is the source's, written before this check covered the whole organization. In
+  // the target it can be another survey's id, which that survey's save would take as its own private
+  // segment, so it is renamed like a title the target already holds.
+  const [existingSegmentInTarget, titleIsTargetSurveyId] = await Promise.all([
+    prisma.segment.findFirst({
+      where: {
+        title: segment.title,
+        isPrivate: false,
+        ...whereSegmentsOfDirectoryOrWorkspace(targetDirectoryId, targetWorkspaceId),
+      },
+    }),
+    isTitleASurveyId(targetDirectoryId, targetWorkspaceId, segment.title),
+  ]);
 
   return {
     create: {
-      title: existingSegmentInTarget ? `${segment.title}-${Date.now()}` : segment.title,
+      title:
+        existingSegmentInTarget || titleIsTargetSurveyId ? `${segment.title}-${Date.now()}` : segment.title,
       isPrivate: false,
       filters: segment.filters,
       ...owner,
