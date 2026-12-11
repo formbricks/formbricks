@@ -101,7 +101,6 @@ interface PricingTableProps {
   readonly userId: string;
   readonly organization: TOrganization;
   readonly responseCount: number;
-  readonly workspaceCount: number;
   readonly workflowRunCount: number;
   readonly isPlanComparison: boolean;
   readonly usageCycleStart: Date;
@@ -175,7 +174,6 @@ export const PricingTable = ({
   userId,
   organization,
   responseCount,
-  workspaceCount,
   workflowRunCount,
   isPlanComparison,
   usageCycleStart,
@@ -277,7 +275,6 @@ export const PricingTable = ({
     timeZone: "UTC",
   })}`;
   const responsesUnlimitedCheck = organization.billing.limits.monthly.responses === null;
-  const workspacesUnlimitedCheck = organization.billing.limits.workspaces === null;
   // The workflow-runs card's included volume comes from the billing catalog (derived from the price's
   // own free tier), NOT the entitlement limit, so the number shown is exactly what Stripe leaves
   // uncharged — the two can't drift and reassure a customer they're inside an allowance while being
@@ -1482,14 +1479,6 @@ export const PricingTable = ({
                 unlimitedLabel={t("workspace.settings.billing.unlimited_workflow_runs")}
               />
             )}
-
-            <UsageCard
-              metric={t("common.workspaces")}
-              currentCount={workspaceCount}
-              limit={organization.billing.limits.workspaces}
-              isUnlimited={workspacesUnlimitedCheck}
-              unlimitedLabel={t("workspace.settings.billing.unlimited_workspaces")}
-            />
           </div>
         </SettingsCard>
 

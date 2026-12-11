@@ -2,7 +2,6 @@
 
 import { useMutation } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
-import { PlusIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "react-hot-toast";
@@ -10,9 +9,11 @@ import { useTranslation } from "react-i18next";
 import type { TCloudBillingInterval } from "@formbricks/types/organizations";
 import { SettingsCard } from "@/app/(app)/workspaces/[workspaceId]/settings/components/SettingsCard";
 import { formatDateForDisplay } from "@/lib/utils/datetime";
+import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
 import { NumberStepper } from "@/modules/ui/components/number-stepper";
+import { UsageMeter } from "@/modules/upsell/components/upsell-parts";
 import { getActionErrorMessage } from "../lib/action-error-message";
 import { changeExtraWorkspaces, getBillingErrorReason, newBillingIntentKey } from "../lib/api-client";
 import { formatCents } from "../lib/format-money";
@@ -52,16 +53,19 @@ const getErrorMessage = (reason: string, t: TFunction) => {
 };
 
 /**
- * Billing › Workspaces (ENG-7576): the workspaces in use and on the plan, and on Cloud Pro "Add a
- * workspace" with its price from Stripe and the number of extra workspaces. Self-contained: the billing page
- * places it and hands it the model (`getWorkspacesCardModel`).
+ * Billing › Workspaces (ENG-7576), the one place the billing page shows workspaces: how many are in use
+ * of the plan's, a warning when that is more than the plan has, and on Cloud Pro one control for the
+ * number of extra workspaces, priced from Stripe, which adds and removes them. Self-contained: the
+ * billing page places it and hands it the model (`getWorkspacesCardModel`).
  */
 export const WorkspacesCard = ({ organizationId, model, workspacePrice, interval }: WorkspacesCardProps) => {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const locale = i18n.resolvedLanguage ?? i18n.language ?? "en-US";
   const committedQuantity = model.scheduled?.quantity ?? model.extra;
-  const [draftQuantity, setDraftQuantity] = useState(committedQuantity);
+  const missing = model.onPlan === null ? 0 : Math.max(0, model.inUse - model.onPlan);
+  // Over the plan, the stepper starts at the number that covers the workspaces in use.
+  const [draftQuantity, setDraftQuantity] = useState(Math.max(committedQuantity, model.minimumExtra));
   const [pendingQuantity, setPendingQuantity] = useState<number | null>(null);
 
   const price = formatPrice(workspacePrice, locale);
@@ -114,30 +118,43 @@ export const WorkspacesCard = ({ organizationId, model, workspacePrice, interval
         title={t("workspace.settings.billing.extra_workspaces.title")}
         description={t("workspace.settings.billing.extra_workspaces.description")}>
         <div className="flex flex-col gap-4 pb-4">
-          <dl className="grid grid-cols-2 gap-4 text-sm">
-            <div>
-              <dt className="text-slate-500">{t("workspace.settings.billing.extra_workspaces.in_use")}</dt>
-              <dd className="text-lg font-semibold text-slate-900" data-testid="workspaces-in-use">
-                {model.inUse}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-slate-500">
-                {t("workspace.settings.billing.extra_workspaces.on_your_plan")}
-              </dt>
-              <dd className="text-lg font-semibold text-slate-900" data-testid="workspaces-on-plan">
-                {model.onPlan ?? t("workspace.settings.billing.extra_workspaces.unlimited")}
-              </dd>
-              {model.included !== null && model.extra > 0 && (
-                <dd className="text-xs text-slate-500">
-                  {t("workspace.settings.billing.extra_workspaces.included_and_extra", {
-                    included: model.included,
-                    extra: model.extra,
-                  })}
-                </dd>
-              )}
-            </div>
-          </dl>
+          <div data-testid="workspaces-usage">
+            <UsageMeter
+              label={t("common.workspaces")}
+              value={
+                model.onPlan === null
+                  ? t("workspace.settings.billing.extra_workspaces.in_use_unlimited", { count: model.inUse })
+                  : t("common.workspaces_used_of_limit", { used: model.inUse, limit: model.onPlan })
+              }
+              progress={model.onPlan ? Math.min(1, model.inUse / model.onPlan) : 0}
+              tone={missing > 0 ? "warning" : "default"}
+            />
+            {model.included !== null && model.extra > 0 && (
+              <p className="mt-1.5 text-xs text-slate-500">
+                {t("workspace.settings.billing.extra_workspaces.included_and_extra", {
+                  included: model.included,
+                  extra: model.extra,
+                })}
+              </p>
+            )}
+          </div>
+
+          {missing > 0 && (
+            <Alert variant="warning" size="small">
+              <AlertDescription>
+                {isAvailable
+                  ? t("workspace.settings.billing.extra_workspaces.over_limit_add", {
+                      inUse: model.inUse,
+                      onPlan: model.onPlan,
+                      count: missing,
+                    })
+                  : t("workspace.settings.billing.extra_workspaces.over_limit", {
+                      inUse: model.inUse,
+                      onPlan: model.onPlan,
+                    })}
+              </AlertDescription>
+            </Alert>
+          )}
 
           {model.scheduled && (
             <p className="text-sm text-slate-600">
@@ -160,36 +177,22 @@ export const WorkspacesCard = ({ organizationId, model, workspacePrice, interval
 
           {isAvailable && (
             <div className="flex flex-col gap-4 border-t border-slate-200 pt-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="text-sm">
-                  <p className="font-medium text-slate-900">
-                    {t("workspace.settings.billing.extra_workspaces.add_a_workspace")}
-                  </p>
-                  <p className="text-slate-500">{priceLabel}</p>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={mutation.isPending || model.extra >= MAX_EXTRA_WORKSPACES}
-                  onClick={() => setPendingQuantity(model.extra + 1)}>
-                  <PlusIcon className="size-4" />
-                  {t("workspace.settings.billing.extra_workspaces.add_a_workspace")}
-                </Button>
-              </div>
-
               <div className="flex flex-wrap items-end justify-between gap-3">
-                <div className="w-40">
-                  <label htmlFor="extra-workspaces" className="mb-1 block text-sm font-medium text-slate-700">
+                <div>
+                  <label htmlFor="extra-workspaces" className="block text-sm font-medium text-slate-700">
                     {t("workspace.settings.billing.extra_workspaces.extra_workspaces")}
                   </label>
-                  <NumberStepper
-                    id="extra-workspaces"
-                    value={draftQuantity}
-                    onChange={setDraftQuantity}
-                    min={model.minimumExtra}
-                    max={MAX_EXTRA_WORKSPACES}
-                    disabled={mutation.isPending}
-                  />
+                  <p className="mb-1.5 text-xs text-slate-500">{priceLabel}</p>
+                  <div className="w-40">
+                    <NumberStepper
+                      id="extra-workspaces"
+                      value={draftQuantity}
+                      onChange={setDraftQuantity}
+                      min={model.minimumExtra}
+                      max={MAX_EXTRA_WORKSPACES}
+                      disabled={mutation.isPending}
+                    />
+                  </div>
                 </div>
                 <Button
                   type="button"

@@ -85,7 +85,6 @@ export const PricingPage = async (props: { readonly params: Promise<{ organizati
         userId={session.user.id}
         organization={organizationWithSyncedBilling}
         responseCount={responseCount}
-        workspaceCount={workspaceCount}
         workflowRunCount={workflowRunCount}
         isPlanComparison={planComparisonFlag === "test"}
         canManage={canManage}
