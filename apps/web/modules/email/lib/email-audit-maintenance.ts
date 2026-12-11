@@ -187,7 +187,7 @@ export const requestEmailAuditErasureBeforeUserDeletion = async (
     await reportEmailAuditFailure("email_audit_erasure_request_failed", {
       phase: erasureFailurePhase(error),
     });
-    throw new Error("Email audit erasure could not be prepared");
+    throw new Error("Email audit erasure could not be prepared", { cause: error });
   }
 };
 

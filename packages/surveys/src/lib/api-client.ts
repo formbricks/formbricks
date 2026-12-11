@@ -209,7 +209,7 @@ export class ApiClient {
       formData.append("file", blob);
     } catch (err) {
       console.error(err);
-      throw new Error("Error uploading file");
+      throw new Error("Error uploading file", { cause: err });
     }
 
     let uploadResponse: Response;
