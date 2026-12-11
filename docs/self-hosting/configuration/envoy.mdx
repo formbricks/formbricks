@@ -184,7 +184,8 @@ can run on; with fewer, the extra pods stay pending. The disruption budgets cove
 
 Replication needs a volume per pod, and Sentinel needs a password of its own. The chart refuses to render
 without either, and refuses Sentinel while Envoy points at any Service of the backend other than `-haproxy`,
-since the others reach replicas, which refuse writes. Every other setting is the Valkey chart's:
+since the others reach replicas, which refuse writes. That includes a URL that lists the Sentinels: Envoy goes
+through HAProxy. Every other setting is the Valkey chart's:
 see its [values](https://github.com/valkey-io/valkey-helm/tree/main/valkey).
 
 ### Your own Redis/Valkey

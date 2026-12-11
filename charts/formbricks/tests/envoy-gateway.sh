@@ -242,6 +242,23 @@ expect_render_failure 'must read the password with valueFrom.secretKeyRef' "${en
   --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].valueFrom.configMapKeyRef.key=password'
 expect_render_failure 'envoyRedis.sentinel.enabled requires' "${envoy_redis_failover[@]}" \
   --set 'envoy.config.envoyGateway.rateLimit.backend.redis.url=mymaster\,formbricks-envoy-redis-sentinel:26379'
+expect_render_failure 'must read the password with valueFrom.secretKeyRef' "${envoy_redis_auth[@]}" \
+  --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].name=REDIS_AUTH' \
+  --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].valueFrom.secretKeyRef.name=envoy-redis'
+envoy_redis_auth_env=(
+  --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].name=REDIS_AUTH'
+  --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].valueFrom.secretKeyRef.name=envoy-redis'
+  --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].valueFrom.secretKeyRef.key=default'
+)
+expect_render_failure 'must not carry credentials' "${envoy_redis_auth[@]}" "${envoy_redis_auth_env[@]}" \
+  --set envoy.config.envoyGateway.rateLimit.backend.redis.url=default:render-only@formbricks-envoy-redis:6379
+# The host is what follows the last `@` and precedes a path, and every host of a Sentinel-form URL counts.
+expect_render_failure 'envoyRedis.sentinel.enabled requires' "${envoy_redis_failover[@]}" \
+  --set 'envoy.config.envoyGateway.rateLimit.backend.redis.url=redis://u:p@w@formbricks-envoy-redis:6379'
+expect_render_failure "the Bitnami Redis chart's Service" \
+  --set envoy.config.envoyGateway.rateLimit.backend.redis.url=redis://formbricks-envoy-redis-master/0
+expect_render_failure "the Bitnami Redis chart's Service" \
+  --set 'envoy.config.envoyGateway.rateLimit.backend.redis.url=mymaster\,formbricks-envoy-redis-master:26379'
 # Auth with failover: replication, Sentinel and HAProxy sign in as `default`, and every password comes from
 # the Secret, none from the values.
 helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_failover[@]}" \
@@ -320,6 +337,10 @@ test -n "${long_headless}" && test "${long_headless#"${long_name}"}" = "${long_h
 expect_render_failure "use ${long_haproxy}:6379" "${envoy_redis_failover[@]}" \
   --set envoyRedis.fullnameOverride="${long_name}" \
   --set envoy.config.envoyGateway.rateLimit.backend.redis.url="${long_headless}:6379"
+# The Sentinel Service is cut shortest, to 43 characters.
+expect_render_failure "use ${long_haproxy}:6379" "${envoy_redis_failover[@]}" \
+  --set envoyRedis.fullnameOverride="${long_name}" \
+  --set envoy.config.envoyGateway.rateLimit.backend.redis.url="${long_name:0:43}-sentinel:26379"
 expect_render_failure "use ${long_haproxy}:6379" "${envoy_redis_failover[@]}" \
   --set envoyRedis.fullnameOverride="${long_name}" \
   --set envoy.config.envoyGateway.rateLimit.backend.redis.url="${long_name}-haproxy:6379"
