@@ -7,6 +7,16 @@ readonly CONTAINER_NAME="formbricks-authzed-ci"
 readonly SPICEDB_IMAGE="${SPICEDB_IMAGE_REF:-authzed/spicedb:v1.56.2}"
 readonly ZED_IMAGE="${ZED_IMAGE_REF:-authzed/zed:v1.1.1}"
 
+# SpiceDB runs on its memory datastore, which has no garbage collection: "memory usage will grow
+# monotonically with mutations" (internal/datastore/memdb/README.md, authzed/spicedb). The integration
+# suite reconciles the fixture after every seed, so the heap only ever climbs, and SpiceDB's memory
+# protection middleware answers every request with ResourceExhausted once the heap reaches GOMEMLIMIT,
+# which SpiceDB derives as 70% of this limit. At 512m that is ~345 MiB, and the suite was already past
+# it (ENG-8015: ~440 MiB in use at the end of a run), so one more suite tipped it over and every later
+# test file failed to seed. A hosted runner has 16 GB, so the limit leaves several times the suite's
+# current growth. The protection stays on: without it the container is OOM-killed instead.
+readonly SPICEDB_MEMORY="${AUTHZED_CI_MEMORY:-4g}"
+
 AUTHZED_TOKEN="${AUTHZED_TOKEN:-}"
 if [[ -z "${AUTHZED_TOKEN}" && -f .env ]]; then
   AUTHZED_TOKEN="$(sed -n 's/^AUTHZED_TOKEN=//p' .env | tail -n 1)"
@@ -24,7 +34,7 @@ docker rm --force "${CONTAINER_NAME}" >/dev/null 2>&1 || true
 docker run --detach \
   --name "${CONTAINER_NAME}" \
   --network host \
-  --memory 512m \
+  --memory "${SPICEDB_MEMORY}" \
   --env SPICEDB_DATASTORE_ENGINE=memory \
   --env SPICEDB_GRPC_PRESHARED_KEY="${AUTHZED_TOKEN}" \
   --env SPICEDB_LOG_FORMAT=json \
