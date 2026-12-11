@@ -79,7 +79,8 @@ export default async function CommentExplorerPage(
   return (
     <CommentExplorerClient
       workspaceId={params.workspaceId}
-      directories={frds.map(({ id, name }) => ({ id, name }))}
+      // A workspace has one Feedback Dataset; the page reads it, never picks one.
+      datasetId={frds[0].id}
     />
   );
 }

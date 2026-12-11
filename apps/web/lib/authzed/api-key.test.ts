@@ -429,8 +429,8 @@ describe("API key relationship projection", () => {
       status: "projected",
     });
 
-    // Parent, four organization access relations by filter, and the three cleanup filters of the miss.
-    expect(clientMocks.deleteRelationships).toHaveBeenCalledTimes(8);
+    // Parent, six organization access relations by filter, and the three cleanup filters of the miss.
+    expect(clientMocks.deleteRelationships).toHaveBeenCalledTimes(10);
     expect(clientMocks.writeRelationships).toHaveBeenCalledTimes(1);
     expect(clientMocks.writeRelationships.mock.calls[0][0]).toEqual(
       expect.arrayContaining([

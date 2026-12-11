@@ -11,6 +11,8 @@ type TSide = "top" | "right" | "bottom" | "left";
 type TAlign = "start" | "center" | "end";
 
 interface InfoTooltipContentProps {
+  /** Extra classes, e.g. a wider max width for longer lines. */
+  readonly className?: string;
   readonly children: ReactNode;
   readonly side?: TSide;
   readonly align?: TAlign;
@@ -30,6 +32,7 @@ export const InfoTooltipContent = ({
   side = "top",
   align = "center",
   collisionBoundary,
+  className,
 }: InfoTooltipContentProps) => (
   <TooltipContent
     side={side}
@@ -38,7 +41,10 @@ export const InfoTooltipContent = ({
     collisionPadding={8}
     // The arrow sits outside the box: the default overflow-hidden would clip it. A long unbroken value
     // (a pasted URL or token) wraps inside the box instead of running past it.
-    className="max-w-[300px] overflow-visible border-slate-900 bg-slate-900 px-2.5 py-1.5 text-xs leading-relaxed [overflow-wrap:anywhere] text-white">
+    className={cn(
+      "max-w-[300px] overflow-visible border-slate-900 bg-slate-900 px-2.5 py-1.5 text-xs leading-relaxed [overflow-wrap:anywhere] text-white",
+      className
+    )}>
     {children}
     <TooltipPrimitive.Arrow className="fill-slate-900" width={10} height={5} />
   </TooltipContent>

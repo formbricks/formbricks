@@ -1,7 +1,14 @@
 import type { TFunction } from "i18next";
 import { describe, expect, test } from "vitest";
 import { HUB_EMOTION_VALUES, HUB_SENTIMENT_VALUES } from "@formbricks/types/feedback-source";
-import { appendHubQuery, getRecordFilterProperties, toHubRecordQuery } from "./table-filters";
+import { parseTableFilters } from "@/modules/ui/components/table-toolbar/lib/url-codec";
+import {
+  SOURCE_NAME_FILTER_PARAM,
+  appendHubQuery,
+  getRecordFilterProperties,
+  getSourceNameFilterHref,
+  toHubRecordQuery,
+} from "./table-filters";
 
 const now = new Date("2026-10-26T10:00:00Z");
 
@@ -193,5 +200,21 @@ describe("getRecordFilterProperties — Hub vocabularies", () => {
     const options = optionsOf("emotion");
     expect(options?.map((option) => option.value)).toEqual([...HUB_EMOTION_VALUES]);
     expect(new Set(options?.map((option) => option.label)).size).toBe(HUB_EMOTION_VALUES.length);
+  });
+});
+
+describe("getSourceNameFilterHref", () => {
+  const t = ((key: string) => key) as TFunction;
+
+  test("opens Feedback Records filtered to exactly that Source Name", () => {
+    const sourceName = "Acme, Inc & Co";
+    const href = getSourceNameFilterHref("ws1", sourceName);
+    const url = new URL(href, "https://app.formbricks.test");
+    expect(url.pathname).toBe("/workspaces/ws1/unify/feedback-records");
+    // The records table reads the linked name from this key and adds it to the filter's options.
+    expect(url.searchParams.getAll(SOURCE_NAME_FILTER_PARAM)).toEqual([sourceName]);
+    expect(
+      parseTableFilters(url.searchParams, getRecordFilterProperties(t, { sourceNames: [sourceName] }))
+    ).toEqual([{ property: "source", operator: "equals", values: [sourceName] }]);
   });
 });

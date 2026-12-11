@@ -11,6 +11,7 @@ import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper
 import { PageHeader } from "@/modules/ui/components/page-header";
 import { UpgradePrompt } from "@/modules/ui/components/upgrade-prompt";
 import { KnowledgeGraphList } from "./components/graph-list";
+import { getKnowledgeGraphWorkspaces } from "./lib/workspace-assignments";
 
 export const KnowledgeGraphsPage = async ({
   params,
@@ -52,10 +53,15 @@ export const KnowledgeGraphsPage = async ({
           ]}
         />
       )}
-      {enabled && !canManage && <p>{t("common.you_are_not_authorized_to_perform_this_action")}</p>}
+      {enabled && !canManage && (
+        <p className="text-sm text-slate-500">{t("common.you_are_not_authorized_to_perform_this_action")}</p>
+      )}
       {enabled && canManage && (
         <ApiQueryClientProvider>
-          <KnowledgeGraphList organizationId={organization.id} canManage={canManage} />
+          <KnowledgeGraphList
+            organizationId={organization.id}
+            workspaces={await getKnowledgeGraphWorkspaces(organization.id)}
+          />
         </ApiQueryClientProvider>
       )}
     </PageContentWrapper>

@@ -29,12 +29,14 @@ const PERMISSIONS_ADDED_BY_THIS_RELEASE: ReadonlySet<string> = new Set([
  * Relations this release adds to the AuthZed schema. On the previous one (6.1) SpiceDB rejects a write
  * that names one — and, since `WriteRelationships` is atomic, the whole batch with it. `mcp_grant` is
  * also the name of the definition its subject lives in, so a read naming it is refused the same way.
- * The API-key Contact directories relations (ADR 0096) are new in 6.3.
+ * The API-key Contact directories relations (ADR 0096) are new in 6.3, and so are the API-key Knowledge
+ * Graphs relations.
  */
 const RELATIONS_ADDED_BY_THIS_RELEASE: ReadonlySet<string> = new Set([
   "dashboard_viewer",
   MCP_GRANT_RELATION,
   ...Object.values(ORGANIZATION_ACCESS_RELATIONS.contactDirectories),
+  ...Object.values(ORGANIZATION_ACCESS_RELATIONS.knowledgeGraphs),
 ]);
 
 /** SpiceDB's own words for a schema element it does not have, read from the error's cause. */
@@ -53,12 +55,6 @@ export const isKnowledgeGraphDefinitionMissingFromSchema = (error: unknown, defi
   (error.code === AUTHZED_ERROR_CODES.FAILED_PRECONDITION ||
     error.code === AUTHZED_ERROR_CODES.INVALID_REQUEST) &&
   namesMissingSchemaElement(error, definition);
-
-/** Credential projectors write only new graph namespaces; an older schema grants no graph access. */
-export const isKnowledgeGraphProjectionSchemaMissing = (error: unknown): boolean =>
-  ["knowledge_graph", "knowledge_graph_organization"].some((name) =>
-    isKnowledgeGraphDefinitionMissingFromSchema(error, name)
-  );
 
 /**
  * Whether `error` is SpiceDB refusing a relationship write because the schema does not define

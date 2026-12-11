@@ -100,19 +100,20 @@ disagree, the code is right.
 
 ### Overlays and feedback
 
-| Need                                                                    | Use                                                                                                      |
-| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Modal                                                                   | `dialog`; with tabs `modal-with-tabs`                                                                    |
-| Confirm an action                                                       | `confirmation-modal`, `alert-dialog`                                                                     |
-| Confirm a delete                                                        | `delete-dialog`                                                                                          |
-| Side panel                                                              | `sheet`                                                                                                  |
-| Anchored panel, menu                                                    | `popover`, `dropdown-menu`                                                                               |
-| Hint on hover; info icon with help text; full text of a truncated label | `tooltip`, `info-tooltip`                                                                                |
-| Inline message: info, warning, error, success                           | `alert`                                                                                                  |
-| Toast                                                                   | `react-hot-toast` (`toast.success`, `toast.error`); the mount is `toaster-client`                        |
-| Error page body                                                         | `error-component`                                                                                        |
-| Feature behind a plan                                                   | `upgrade-prompt`                                                                                         |
-| Banners for plan limits and storage setup                               | `limits-reached-banner`, `pending-downgrade-banner`, `storage-not-configured-toast`, `no-mobile-overlay` |
+| Need                                                                            | Use                                                                                                      |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Modal                                                                           | `dialog`; with tabs `modal-with-tabs`                                                                    |
+| Confirm an action                                                               | `confirmation-modal`, `alert-dialog`                                                                     |
+| Confirm a delete                                                                | `delete-dialog`                                                                                          |
+| Side panel                                                                      | `sheet`                                                                                                  |
+| Anchored panel, menu                                                            | `popover`, `dropdown-menu`                                                                               |
+| One button for a few variants of an action, each with icon tile and description | `action-menu-button`                                                                                     |
+| Hint on hover; info icon with help text; full text of a truncated label         | `tooltip`, `info-tooltip`                                                                                |
+| Inline message: info, warning, error, success                                   | `alert`                                                                                                  |
+| Toast                                                                           | `react-hot-toast` (`toast.success`, `toast.error`); the mount is `toaster-client`                        |
+| Error page body                                                                 | `error-component`                                                                                        |
+| Feature behind a plan                                                           | `upgrade-prompt`                                                                                         |
+| Banners for plan limits and storage setup                                       | `limits-reached-banner`, `pending-downgrade-banner`, `storage-not-configured-toast`, `no-mobile-overlay` |
 
 ### Text, code and brand
 

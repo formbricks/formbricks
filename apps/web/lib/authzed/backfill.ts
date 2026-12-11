@@ -6,9 +6,6 @@ import {
   findMismatchedParentEdges,
   findMissingSourceRefs,
   organizationExists,
-  readKnowledgeGraphApiKeySource,
-  readKnowledgeGraphMcpGrantIdPage,
-  readKnowledgeGraphMcpSource,
   readOrganizationIdPage,
   readOrganizationSource,
   readSurveyIdPage,
@@ -29,9 +26,6 @@ import { AUTHZED_MAX_PRUNED_RESOURCES_PER_RUN } from "./constants";
 import { AUTHZED_ERROR_CODES, AuthzedError } from "./errors";
 
 export const defaultBackfillSource: TAuthzedBackfillSource = {
-  readKnowledgeGraphMcpGrantIdPage,
-  readKnowledgeGraphMcpSource,
-  readKnowledgeGraphApiKeySource,
   findMismatchedParentEdges,
   findMissingSourceRefs,
   organizationExists,

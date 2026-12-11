@@ -32,8 +32,6 @@ describe("scope and observation completeness", () => {
       { resourceId: "team-1", resourceType: "team" },
       { resourceId: "ws-1", resourceType: "workspace" },
       { resourceId: "key-1", resourceType: "api_key" },
-      { resourceType: "knowledge_graph", subject: { objectType: "api_key", objectId: "key-1" } },
-      { resourceType: "knowledge_graph_organization", subject: { objectType: "api_key", objectId: "key-1" } },
       { resourceType: "organization" },
     ]);
   });

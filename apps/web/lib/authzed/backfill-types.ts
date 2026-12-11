@@ -11,13 +11,10 @@ import {
   type TAuthzedWorkspaceSource,
 } from "./backfill-source";
 import type { TBrandKitProjectionTargets } from "./brand-kit";
-import type { TAuthzedClient, TAuthzedRelationship } from "./client";
+import type { TAuthzedClient } from "./client";
 import type { TDashboardProjectionTargets } from "./dashboard";
 import type { TFeedbackDirectoryProjectionTargets } from "./feedback-directory";
 import type { TKnowledgeGraphProjectionTargets } from "./knowledge-graph";
-import type { TKnowledgeGraphApiKeyRepairTargets } from "./knowledge-graph-api-key";
-import type { TKnowledgeGraphMcpRepairTargets } from "./knowledge-graph-mcp";
-import type { TKnowledgeGraphMcpIdPageReader } from "./knowledge-graph-mcp-source";
 import type { TMcpGrantProjectionTargets } from "./mcp-grant";
 import type { TOrganizationMembershipProjectionTargets } from "./organization-membership";
 import type { TAuthzedProjectionResult } from "./projection";
@@ -48,12 +45,6 @@ import type { TTeamWorkspaceProjectionTargets } from "./team-workspace";
 export type TAuthzedBackfillApply = Readonly<{
   pruneKnowledgeGraphIdentities: (
     targets: TKnowledgeGraphProjectionTargets
-  ) => Promise<TAuthzedProjectionResult>;
-  reconcileKnowledgeGraphApiKeys: (
-    targets: TKnowledgeGraphApiKeyRepairTargets
-  ) => Promise<TAuthzedProjectionResult>;
-  reconcileKnowledgeGraphMcpGrants: (
-    targets: TKnowledgeGraphMcpRepairTargets
   ) => Promise<TAuthzedProjectionResult>;
   reconcileKnowledgeGraphs: (targets: TKnowledgeGraphProjectionTargets) => Promise<TAuthzedProjectionResult>;
   deleteFeedbackDirectoryAssignmentResources: (
@@ -107,9 +98,6 @@ export type TAuthzedBackfillRequest = Readonly<{
  * them does not weaken the dry-run guarantee.
  */
 export type TAuthzedBackfillSource = Readonly<{
-  readKnowledgeGraphMcpGrantIdPage: TKnowledgeGraphMcpIdPageReader;
-  readKnowledgeGraphMcpSource: (grantId: string) => Promise<ReadonlyArray<TAuthzedRelationship>>;
-  readKnowledgeGraphApiKeySource: (apiKeyId: string) => Promise<ReadonlyArray<TAuthzedRelationship>>;
   findMismatchedParentEdges: (
     edges: ReadonlyArray<TAuthzedParentEdge>
   ) => Promise<ReadonlyArray<TAuthzedParentEdge>>;

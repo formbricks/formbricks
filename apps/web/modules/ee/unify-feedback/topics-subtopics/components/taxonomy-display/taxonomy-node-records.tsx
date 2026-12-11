@@ -15,8 +15,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/modules/ui/components/select";
+import { FeedbackRecordCard } from "../../../components/feedback-record-card";
 import { resolveFeedbackDisplayText } from "../../../lib/utils";
-import { FeedbackRecordCard } from "./feedback-record-card";
 import { RecordCountPlaceholder } from "./record-count-placeholder";
 
 const COMMENT_LANGUAGE_TRANSLATED = "translated";

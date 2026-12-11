@@ -1,6 +1,6 @@
 "use client";
 
-import { Trash2Icon } from "lucide-react";
+import { PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "react-hot-toast";
@@ -17,7 +17,7 @@ import {
   setOrganizationAccessFlag,
 } from "@/modules/organization/settings/api-keys/lib/organization-access-groups";
 import { TOrganizationWorkspace } from "@/modules/organization/settings/api-keys/types/api-keys";
-import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
+import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import {
   Dialog,
@@ -79,6 +79,7 @@ export const AddApiKeyModal = ({
   const organizationAccessLabels: Record<TOrganizationAccessGroup, string> = {
     accessControl: t("workspace.api_keys.organization_access_access_control"),
     contactDirectories: t("workspace.api_keys.organization_access_contact_directories"),
+    knowledgeGraphs: t("workspace.api_keys.organization_access_knowledge_graphs"),
   };
 
   const getInitialPermissions = (): Record<string, PermissionRecord> => {
@@ -215,6 +216,8 @@ export const AddApiKeyModal = ({
               <Input
                 placeholder="e.g. GitHub, PostHog, Slack"
                 maxLength={255}
+                // A label is new each time: the browser's list of past entries only covers the field.
+                autoComplete="off"
                 {...register("label", { required: true, validate: (value) => value.trim() !== "" })}
               />
             </div>
@@ -223,9 +226,6 @@ export const AddApiKeyModal = ({
               <Label>{t("workspace.api_keys.workspace_access")}</Label>
               <p className="text-sm text-slate-500">{t("workspace.api_keys.workspace_access_description")}</p>
               <div className="space-y-2">
-                {Object.keys(selectedPermissions).length === 0 && (
-                  <p className="text-sm text-slate-500">{t("workspace.api_keys.workspace_access_empty")}</p>
-                )}
                 {/* Permission rows */}
                 {Object.keys(selectedPermissions).map((key) => {
                   const permissionIndex = parseInt(key.split("-")[1]);
@@ -272,11 +272,12 @@ export const AddApiKeyModal = ({
                 {/* Add permission button */}
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   onClick={addPermission}
                   id="add_permission__button"
                   data-testid="add_permission__button__test">
-                  <span className="mr-2">+</span> {t("workspace.settings.api_keys.add_permission")}
+                  <PlusIcon />
+                  {t("workspace.settings.api_keys.add_permission")}
                 </Button>
               </div>
             </div>
@@ -311,8 +312,9 @@ export const AddApiKeyModal = ({
                     </div>
                     {canOfferOrganizationAccessWrite(group, canGrantOrganizationWriteAccess) && (
                       <div className="flex items-center gap-2">
+                        {/* Stored as the `write` flag; it covers everything in its area, so it reads as Manage. */}
                         <Label htmlFor={`organization-access-${group}-write`}>
-                          {t("workspace.api_keys.permission_write")}
+                          {t("workspace.api_keys.permission_manage")}
                         </Label>
                         <Switch
                           id={`organization-access-${group}-write`}
@@ -336,7 +338,7 @@ export const AddApiKeyModal = ({
               )}
             </div>
             <Alert variant="warning" alertRole="status">
-              <AlertTitle>{t("workspace.api_keys.api_key_security_warning")}</AlertTitle>
+              <AlertDescription>{t("workspace.api_keys.api_key_security_warning")}</AlertDescription>
             </Alert>
           </DialogBody>
           <DialogFooter>

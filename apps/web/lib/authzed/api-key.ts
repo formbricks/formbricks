@@ -24,15 +24,16 @@ import {
 const WORKSPACE_RELATION_NAMES = Object.values(WORKSPACE_RELATIONS);
 
 /**
- * The Contact directories relations are new in 6.3 (ADR 0096). Until the release's schema is applied,
+ * The Contact directories (ADR 0096) and Knowledge Graphs relations are new. Until the release's schema is applied,
  * SpiceDB refuses any write or delete that names one, and a refused batch is refused whole, so they go
  * in calls of their own: a key's parent, Access control and workspace relations always land. No key can
  * hold a relation the schema lacks, so there is nothing to remove then either, and the backfill run by
  * the schema apply projects them.
  */
-const ADDED_RELATIONS: ReadonlySet<string> = new Set(
-  Object.values(ORGANIZATION_ACCESS_RELATIONS.contactDirectories)
-);
+const ADDED_RELATIONS: ReadonlySet<string> = new Set([
+  ...Object.values(ORGANIZATION_ACCESS_RELATIONS.contactDirectories),
+  ...Object.values(ORGANIZATION_ACCESS_RELATIONS.knowledgeGraphs),
+]);
 const isAddedRelation = (relation: string): boolean => ADDED_RELATIONS.has(relation);
 
 const tolerateAddedRelationMissing = async (relation: string, write: () => Promise<void>): Promise<void> => {
@@ -42,7 +43,7 @@ const tolerateAddedRelationMissing = async (relation: string, write: () => Promi
     if (!isRelationMissingFromSchema(error, relation)) throw error;
     logger.warn(
       { relation },
-      "AuthZed schema predates the API-key contact directory relations; apply the release's schema to project them"
+      "AuthZed schema predates the API-key contact directory or Knowledge Graph relations; apply the release's schema to project them"
     );
   }
 };

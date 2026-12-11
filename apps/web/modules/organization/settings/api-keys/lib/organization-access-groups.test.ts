@@ -12,8 +12,8 @@ import {
 const legacyKeyAccess = { accessControl: { read: true, write: false } };
 
 describe("organization access groups", () => {
-  test("offers Access control, then Contact directories", () => {
-    expect(ORGANIZATION_ACCESS_GROUPS).toEqual(["accessControl", "contactDirectories"]);
+  test("offers Access control, then Contact directories, then Knowledge Graphs", () => {
+    expect(ORGANIZATION_ACCESS_GROUPS).toEqual(["accessControl", "contactDirectories", "knowledgeGraphs"]);
   });
 
   test("a new key starts with no organization access", () => {
@@ -22,6 +22,13 @@ describe("organization access groups", () => {
 
   test("a key minted before Contact directories existed has no Contact directories access", () => {
     expect(getOrganizationAccessFlags(legacyKeyAccess, OrganizationAccess.ContactDirectories)).toEqual({
+      read: false,
+      write: false,
+    });
+  });
+
+  test("a key minted before Knowledge Graphs existed has no Knowledge Graphs access", () => {
+    expect(getOrganizationAccessFlags(legacyKeyAccess, OrganizationAccess.KnowledgeGraphs)).toEqual({
       read: false,
       write: false,
     });
