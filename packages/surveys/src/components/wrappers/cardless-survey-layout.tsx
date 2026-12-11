@@ -70,7 +70,7 @@ export function CardlessSurveyLayout({
 
   useEffect(() => {
     const element = scrollRef.current;
-    if (!element) return;
+    if (!element) return undefined;
 
     const handleScroll = () => {
       checkScroll();

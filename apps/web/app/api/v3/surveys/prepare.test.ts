@@ -8,6 +8,7 @@ import type { TSurvey } from "@formbricks/types/surveys/types";
 import { prepareV3SurveyCreate, prepareV3SurveyCreateInput, prepareV3SurveyPatchInput } from "./prepare";
 import { type TV3SurveyDocument, ZV3CreateSurveyBody } from "./schemas";
 import { serializeV3SurveyResource } from "./serializers";
+import { V3_SURVEY_DOCUMENT_MAX_BYTES } from "./stored-size";
 import { getV3SurveyIntroducedMediaInvalidParams } from "./validation";
 
 // ENG-3282: marker off, a session user — every survey reads as workspace-visible, no controls.
@@ -152,6 +153,26 @@ describe("v3 survey preparation", () => {
     expect(preparation.languageRequests).toEqual([
       { code: "en-US", default: true, enabled: true },
       { code: "de-DE", default: false, enabled: true },
+    ]);
+  });
+
+  test("refuses a create whose stored survey would pass the editor-saveable size (ENG-7264)", () => {
+    const [block] = createBody.blocks;
+    const [element] = block.elements;
+    const oversized = {
+      ...createBody,
+      blocks: [
+        {
+          ...block,
+          elements: [{ ...element, headline: { "en-US": "x".repeat(V3_SURVEY_DOCUMENT_MAX_BYTES) } }],
+        },
+      ],
+    } as typeof createBody;
+
+    const preparation = prepareV3SurveyCreate(oversized);
+
+    expect(!preparation.ok && preparation.validation.invalidParams).toEqual([
+      expect.objectContaining({ name: "blocks", code: "limit_exceeded" }),
     ]);
   });
 
@@ -1882,6 +1903,23 @@ describe("typed Embedded Data on the v3 document (ENG-6930)", () => {
 
   test("refuses a computed field the legacy variables leave out, at its embeddedFields entry", () => {
     const preparation = prepareV3SurveyPatchInput(survey, { embeddedFields: [scoreField], variables: [] });
+
+    expect(preparation.ok).toBe(false);
+    if (preparation.ok) return;
+    expect(preparation.validation.invalidParams.map((param) => param.name)).toEqual(["embeddedFields.0"]);
+  });
+
+  test("refuses a computed number field whose storage key is not a legacy variable id", () => {
+    // A computed number or string field's storageKey is also its legacy variable id, which must be
+    // lowercase a–z and 0–9: the schema admits `sales_score`, preparation refuses it (ENG-7264 docs).
+    const preparation = prepareV3SurveyCreate(
+      ZV3CreateSurveyBody.parse({
+        ...rawCreateBody,
+        embeddedFields: [
+          { name: "sales", source: "computed", dataType: "number", storageKey: "sales_score" },
+        ],
+      })
+    );
 
     expect(preparation.ok).toBe(false);
     if (preparation.ok) return;

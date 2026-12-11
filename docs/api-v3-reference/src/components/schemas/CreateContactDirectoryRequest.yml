@@ -1,0 +1,49 @@
+type: object
+description: >
+  A contact directory to create in the organization, with its matching key and, optionally, the
+  workspaces that use it from the start. It starts with the default attribute keys (`userId`, `email`,
+  `firstName`, `lastName`, `language`) and no contacts.
+
+
+  `name` is trimmed, and unique in the organization whatever its case: a name another directory holds
+  answers **409** `contact_directory_name_taken`. At most 100 characters, not blank, without U+0000
+  (**400**). `matchingKey` is the attribute contacts are matched on when they are added or imported; it
+  never changes once the directory exists.
+
+
+  `workspaceIds` (at most 1 000) need **manage** on each workspace; an unknown workspace, one of another
+  organization, and one you can't manage answer **403**. A workspace may use only one contact directory:
+  one that already uses another answers **409** `contact_directory_workspace_in_other_directory`, never
+  moving it. Leave it out, or send `[]`, to create a directory no workspace uses yet; link workspaces
+  later.
+required:
+  - organizationId
+  - name
+  - matchingKey
+properties:
+  organizationId:
+    type: string
+    format: cuid2
+    description: The organization the directory belongs to. An API key only ever reaches its own.
+  name:
+    type: string
+    minLength: 1
+    maxLength: 100
+  matchingKey:
+    type: string
+    enum:
+      - email
+      - userId
+  workspaceIds:
+    type: array
+    maxItems: 1000
+    items:
+      type: string
+      format: cuid2
+additionalProperties: false
+example:
+  organizationId: clorg123456789012345678901
+  name: Northwind EU
+  matchingKey: email
+  workspaceIds:
+    - clws1234567890123456789012

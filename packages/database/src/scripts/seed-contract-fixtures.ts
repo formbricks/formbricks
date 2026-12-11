@@ -68,8 +68,27 @@ const CONTRACT_IDS = {
   RESPONSE_READ: "clctresponseread00000001",
   RESPONSE_OUTCOME: "clctresponseoutcome00001",
   ATTRIBUTE_KEY_PLAN: "clctattributekeyplan0001",
+  // ENG-7746: the custom attribute keys the single-key writes change and delete.
+  ATTRIBUTE_KEY_PATCH: "clctattributekeypatch001",
+  ATTRIBUTE_KEY_DELETE: "clctattributekeydelete01",
   CONTACT_READ: "clctcontactread000000001",
+  // ENG-7746: the contacts the single-contact writes change and delete.
+  CONTACT_PATCH: "clctcontactpatch00000001",
+  CONTACT_DELETE: "clctcontactdelete0000001",
   SEGMENT_READ: "clctsegmentread000000001",
+  // ENG-7746: the shared segment the patch survey is targeted with, and the one its `targetSavedSegment`
+  // example moves it to.
+  SEGMENT_TARGETING: "clctsegmenttargeting0001",
+  SEGMENT_ATTACH: "clctsegmentattach0000001",
+  // ENG-7746: the shared segments the single-segment writes change and delete.
+  SEGMENT_PATCH: "clctsegmentpatch00000001",
+  SEGMENT_DELETE: "clctsegmentdelete0000001",
+  // ENG-7746: the contact directories the directory writes rename, archive and restore.
+  CONTACT_DIRECTORY_PATCH: "clctcontactdirpatch00001",
+  CONTACT_DIRECTORY_ARCHIVE: "clctcontactdirarchive001",
+  CONTACT_DIRECTORY_RESTORE: "clctcontactdirrestore001",
+  // ENG-7746: the directory the unlink names, which the seed workspace never uses.
+  CONTACT_DIRECTORY_UNLINK: "clctcontactdirunlink0001",
   DATASET: "clctdataset0000000000001",
   CHART_READ: "clctchartread00000000001",
   CHART_PATCH: "clctchartpatch0000000001",
@@ -423,9 +442,9 @@ async function seedCustomCss(readSurveyId: string): Promise<void> {
 }
 
 /**
- * One contact with a custom string attribute, and one public segment, so
- * `GET /api/v3/contacts`, `/contacts/attribute-values` and `/segments` return a populated item rather
- * than an empty page (which validates the envelope and never the resource). The segment is
+ * One contact with a custom string attribute, and one public segment, in the seed workspace's contact
+ * directory, so `GET /api/v3/contact-directories/{contactDirectoryId}/contacts`,
+ * `…/contacts/attribute-values` and `…/segments` return a populated item rather than an empty page (which validates the envelope and never the resource). The segment is
  * `isPrivate: false` because private segments are never listed. It is attached to no survey on
  * purpose: attaching it to a fixture survey would change that survey's targeting and with it the
  * survey operations' responses.
@@ -502,6 +521,199 @@ async function seedContactsAndSegment(): Promise<void> {
     where: { id: CONTRACT_IDS.SEGMENT_READ },
     update: segmentFields,
     create: { id: CONTRACT_IDS.SEGMENT_READ, ...segmentFields },
+  });
+}
+
+/** The email `createContactV3` creates a contact with; the seed frees it, so each run's create answers 201. */
+const CONTRACT_CREATE_CONTACT_EMAIL = "contract-create@example.com";
+
+/**
+ * ENG-7746: the single-contact writes. `patchContactV3` changes a contact of its own, put back to the
+ * pinned `updatedAt` on every run so its `expectedUpdatedAt` holds; `deleteContactV3` removes one the
+ * seed recreates (the seed workspace's directory is used by no other workspace, so the delete is not
+ * refused as shared); and `createContactV3`'s email is freed, so the create isn't a 409 from the run before.
+ */
+async function seedContactWrites(contactDirectoryId: string): Promise<void> {
+  const emailKey = await prisma.contactAttributeKey.findFirst({
+    where: { key: "email", directoryId: contactDirectoryId },
+    select: { id: true },
+  });
+  if (!emailKey) {
+    throw new Error(`Contact directory ${contactDirectoryId} has no email key — re-run \`db:seed\`.`);
+  }
+
+  await prisma.contact.deleteMany({
+    where: {
+      directoryId: contactDirectoryId,
+      attributes: { some: { attributeKeyId: emailKey.id, value: CONTRACT_CREATE_CONTACT_EMAIL } },
+    },
+  });
+
+  for (const [id, email] of [
+    [CONTRACT_IDS.CONTACT_PATCH, "contract-patch@example.com"],
+    [CONTRACT_IDS.CONTACT_DELETE, "contract-delete@example.com"],
+  ] as const) {
+    await prisma.contact.upsert({
+      where: { id },
+      update: { updatedAt: CONTRACT_FIXTURE_UPDATED_AT },
+      create: { id, workspaceId: SEED_IDS.WORKSPACE, updatedAt: CONTRACT_FIXTURE_UPDATED_AT },
+    });
+    await prisma.contactAttribute.upsert({
+      where: { contactId_attributeKeyId: { contactId: id, attributeKeyId: emailKey.id } },
+      update: { value: email },
+      create: { contactId: id, attributeKeyId: emailKey.id, value: email },
+    });
+  }
+}
+
+/** The title `createSegmentV3` creates a segment with; the seed frees it, so each run's create answers 201. */
+const CONTRACT_CREATE_SEGMENT_TITLE = "Contract fixture — created segment";
+
+/**
+ * ENG-7746: the single-segment writes. `patchSegmentV3` changes a shared segment of its own, put back to its
+ * title and the pinned `updatedAt` on every run so its `expectedUpdatedAt` holds; `deleteSegmentV3` removes
+ * one the seed recreates, used by no survey and nested in no segment, so the delete is not refused as in use;
+ * and `createSegmentV3`'s title is freed, so the create isn't a 409 from the run before. Each filters on the
+ * contract attribute key, which the directory has, or every write is the documented 422.
+ */
+async function seedSegmentWrites(contactDirectoryId: string): Promise<void> {
+  await prisma.segment.deleteMany({
+    where: { directoryId: contactDirectoryId, title: CONTRACT_CREATE_SEGMENT_TITLE },
+  });
+
+  for (const [id, title] of [
+    [CONTRACT_IDS.SEGMENT_PATCH, "Contract fixture — segment to patch"],
+    [CONTRACT_IDS.SEGMENT_DELETE, "Contract fixture — segment to delete"],
+  ] as const) {
+    const fields = {
+      title,
+      description: "Disposable fixture for the v3 API contract tests.",
+      isPrivate: false,
+      filters: [
+        {
+          id: `${id}f`,
+          connector: null,
+          resource: {
+            id: `${id}r`,
+            root: { type: "attribute", contactAttributeKey: CONTRACT_ATTRIBUTE_KEY },
+            qualifier: { operator: "equals" },
+            value: "Enterprise",
+          },
+        },
+      ] satisfies TBaseFilters,
+      workspaceId: SEED_IDS.WORKSPACE,
+      directoryId: contactDirectoryId,
+      updatedAt: CONTRACT_FIXTURE_UPDATED_AT,
+    };
+    await prisma.segment.upsert({ where: { id }, update: fields, create: { id, ...fields } });
+  }
+}
+
+/** The key `createContactAttributeKeyV3` creates; the seed frees it, so each run's create answers 201. */
+const CONTRACT_CREATE_ATTRIBUTE_KEY = "contract_created_key";
+
+/**
+ * ENG-7746: the single attribute key writes. `patchContactAttributeKeyV3` changes a custom key of its own,
+ * put back to its name, description and the pinned `updatedAt` on every run so its `expectedUpdatedAt`
+ * holds; `deleteContactAttributeKeyV3` removes one the seed recreates, which no segment filter names, so
+ * the delete is not refused as in use; and `createContactAttributeKeyV3`'s key is freed, so the create
+ * isn't a 409 from the run before.
+ */
+async function seedAttributeKeyWrites(contactDirectoryId: string): Promise<void> {
+  await prisma.contactAttributeKey.deleteMany({
+    where: { directoryId: contactDirectoryId, key: CONTRACT_CREATE_ATTRIBUTE_KEY },
+  });
+
+  for (const [id, key, name] of [
+    [CONTRACT_IDS.ATTRIBUTE_KEY_PATCH, "contract_patch_key", "Contract fixture — key to patch"],
+    [CONTRACT_IDS.ATTRIBUTE_KEY_DELETE, "contract_delete_key", "Contract fixture — key to delete"],
+  ] as const) {
+    const fields = {
+      name,
+      description: "Disposable fixture for the v3 API contract tests.",
+      updatedAt: CONTRACT_FIXTURE_UPDATED_AT,
+    };
+    await prisma.contactAttributeKey.upsert({
+      where: { id },
+      update: fields,
+      create: {
+        id,
+        key,
+        type: "custom",
+        dataType: "string",
+        workspaceId: SEED_IDS.WORKSPACE,
+        directoryId: contactDirectoryId,
+        ...fields,
+      },
+    });
+  }
+}
+
+/** The name `createContactDirectoryV3` creates a directory with; the seed frees it, so each run's create answers 201. */
+const CONTRACT_CREATE_CONTACT_DIRECTORY_NAME = "Contract fixture — created directory";
+
+/**
+ * ENG-7746: the contact directory writes, each on a directory of its own that no workspace uses, so none
+ * is the documented 409 for linked workspaces. `patchContactDirectoryV3` renames one put back to its name
+ * and the pinned `updatedAt` on every run, so its `expectedUpdatedAt` holds; `archiveContactDirectoryV3`
+ * archives one the seed puts back to active, and `restoreContactDirectoryV3` restores one the seed puts
+ * back to archived. `unlinkContactDirectoryWorkspaceV3` unlinks the seed workspace from one it never
+ * uses, so every run is the documented 204 and the workspace keeps its own directory for the other
+ * operations. The directory `createContactDirectoryV3` made last run is deleted (with its default
+ * keys, by cascade), so the create isn't a 409 from the run before.
+ */
+async function seedContactDirectoryWrites(): Promise<void> {
+  await prisma.contactDirectory.deleteMany({
+    where: { organizationId: SEED_IDS.ORGANIZATION, name: CONTRACT_CREATE_CONTACT_DIRECTORY_NAME },
+  });
+
+  for (const [id, name, isArchived] of [
+    [CONTRACT_IDS.CONTACT_DIRECTORY_PATCH, "Contract fixture — directory to rename", false],
+    [CONTRACT_IDS.CONTACT_DIRECTORY_ARCHIVE, "Contract fixture — directory to archive", false],
+    [CONTRACT_IDS.CONTACT_DIRECTORY_RESTORE, "Contract fixture — directory to restore", true],
+    [CONTRACT_IDS.CONTACT_DIRECTORY_UNLINK, "Contract fixture — directory to unlink from", false],
+  ] as const) {
+    const fields = { name, isArchived, updatedAt: CONTRACT_FIXTURE_UPDATED_AT };
+    await prisma.contactDirectory.upsert({
+      where: { id },
+      update: fields,
+      create: { id, organizationId: SEED_IDS.ORGANIZATION, matchingKey: "email", ...fields },
+    });
+  }
+}
+
+/**
+ * ENG-7746: the patch survey is an app survey on a shared segment, so `PATCH /api/v3/surveys/{surveyId}`
+ * answers with both `targeting` shapes: `{ segmentId }` while the survey is on a saved segment (every
+ * example that leaves targeting alone, and `targetSavedSegment`, which the overrides point at
+ * `SEGMENT_ATTACH`), and `{ filters }` once `detachToOwnFilters` gives it filters of its own. A draft, so
+ * it needs no trigger (an app survey that isn't a draft needs one). Both segments name no survey in their
+ * filters and are seeded without filters, so moving the survey between them changes nothing else. Re-run,
+ * the seed puts the survey back on `SEGMENT_TARGETING`; the private segment a detach left is reused by the
+ * next one.
+ */
+async function seedPatchSurveyTargeting(): Promise<void> {
+  for (const [id, title] of [
+    [CONTRACT_IDS.SEGMENT_TARGETING, "Contract fixture — survey targeting"],
+    [CONTRACT_IDS.SEGMENT_ATTACH, "Contract fixture — segment to target"],
+  ] as const) {
+    const fields = {
+      title,
+      description: "Disposable fixture for the v3 API contract tests.",
+      isPrivate: false,
+      filters: [] satisfies TBaseFilters,
+      workspaceId: SEED_IDS.WORKSPACE,
+    };
+    await prisma.segment.upsert({ where: { id }, update: fields, create: { id, ...fields } });
+  }
+  await prisma.survey.update({
+    where: { id: CONTRACT_IDS.SURVEY_PATCH },
+    data: {
+      type: "app",
+      status: "draft",
+      segment: { connect: { id: CONTRACT_IDS.SEGMENT_TARGETING } },
+      updatedAt: CONTRACT_FIXTURE_UPDATED_AT,
+    },
   });
 }
 
@@ -872,6 +1084,14 @@ async function main(): Promise<void> {
   if (!workspace) {
     throw new Error(`Workspace ${SEED_IDS.WORKSPACE} is missing — run \`db:seed\` before this script.`);
   }
+  // `db:seed` links the workspace to a contact directory of its own; the contact directory operations
+  // read it, and every contacts fixture below lands in it.
+  const contactDirectoryId = workspace.contactDirectoryId;
+  if (!contactDirectoryId) {
+    throw new Error(
+      `Workspace ${SEED_IDS.WORKSPACE} has no contact directory — re-run \`db:seed\` before this script.`
+    );
+  }
 
   await seedSurvey(CONTRACT_IDS.SURVEY_READ, "Contract fixture — read", false);
   await seedSurveyLanguages(CONTRACT_IDS.SURVEY_READ, READ_SURVEY_LANGUAGES);
@@ -963,6 +1183,11 @@ async function main(): Promise<void> {
   });
 
   await seedContactsAndSegment();
+  await seedContactWrites(contactDirectoryId);
+  await seedSegmentWrites(contactDirectoryId);
+  await seedAttributeKeyWrites(contactDirectoryId);
+  await seedContactDirectoryWrites();
+  await seedPatchSurveyTargeting();
   await seedDashboards(workspace.organizationId);
   // The read kit is the seed workspace's default kit (`read.brandKitId`); the seed key has no Access
   // Control grant, so the kit operations answer their documented 403 on real kits.
@@ -1095,6 +1320,14 @@ async function main(): Promise<void> {
       // Access Control grant (seed.ts), so they are checked against their documented 403 on a real
       // organization rather than a generated id.
       organizationId: SEED_IDS.ORGANIZATION,
+      // The seed workspace's directory. The seed key holds Contact directories read (seed.ts), so the
+      // contact directory reads are checked against a real directory, not only their documented 403;
+      // its manage on the seed workspace reaches the directory's contents (contacts, attribute keys
+      // and values, segments), which follow workspace access (ADR 0096).
+      contactDirectoryId,
+      contactId: CONTRACT_IDS.CONTACT_READ,
+      segmentId: CONTRACT_IDS.SEGMENT_READ,
+      contactAttributeKeyId: CONTRACT_IDS.ATTRIBUTE_KEY_PLAN,
       // Brand kits (ENG-7670): the seed workspace's default kit, so a workspace or survey write naming it
       // changes nothing and answers 200; the kit operations answer the seed key's documented 403.
       brandKitId: readBrandKitId,
@@ -1111,7 +1344,12 @@ async function main(): Promise<void> {
       // Real data, so the 200 `{ updated }` body is checked and not only the empty scope-filtered one.
       // The call is idempotent, so the generated `lowQuality` / `null` alternate without drifting.
       batchSetResponsesOutcomeV3: { body: { ids: [CONTRACT_IDS.RESPONSE_OUTCOME] } },
-      patchSurveyV3: { path: { surveyId: CONTRACT_IDS.SURVEY_PATCH } },
+      // An app survey on a shared segment (seedPatchSurveyTargeting); `segmentId` points the
+      // `targetSavedSegment` example at another shared segment of the workspace's directory.
+      patchSurveyV3: {
+        path: { surveyId: CONTRACT_IDS.SURVEY_PATCH },
+        body: { segmentId: CONTRACT_IDS.SEGMENT_ATTACH },
+      },
       deleteSurveyV3: { path: { surveyId: CONTRACT_IDS.SURVEY_DELETE } },
       archiveSurveyV3: { path: { surveyId: CONTRACT_IDS.SURVEY_ARCHIVE } },
       // No `id`/`blockId` override on purpose — the survey is seeded with the example's own ids (see
@@ -1159,6 +1397,98 @@ async function main(): Promise<void> {
       // `key` is required and must name an attribute of the workspace, or the operation only ever
       // exercises its documented 400.
       listContactAttributeValuesV3: { query: { key: CONTRACT_ATTRIBUTE_KEY } },
+      // ENG-7746: the single-contact writes, each on its own contact (seedContactWrites). Only keys the
+      // directory has, or every call is the documented 422; the patch pins the seeded `updatedAt`.
+      createContactV3: {
+        body: { attributes: { email: CONTRACT_CREATE_CONTACT_EMAIL, [CONTRACT_ATTRIBUTE_KEY]: "Starter" } },
+      },
+      patchContactV3: {
+        path: { contactId: CONTRACT_IDS.CONTACT_PATCH },
+        body: {
+          attributes: { [CONTRACT_ATTRIBUTE_KEY]: "Team" },
+          expectedUpdatedAt: CONTRACT_FIXTURE_UPDATED_AT.toISOString(),
+        },
+      },
+      deleteContactV3: { path: { contactId: CONTRACT_IDS.CONTACT_DELETE } },
+      // ENG-7746: the bulk upsert writes one contact by email and a key the directory has. Safe to rerun:
+      // the first run creates the contact, every later run matches it and reports it `updated`.
+      bulkUpsertContactsV3: {
+        body: {
+          contacts: [
+            { attributes: { email: "contract-bulk@example.com", [CONTRACT_ATTRIBUTE_KEY]: "Starter" } },
+          ],
+        },
+      },
+      // ENG-7746: the single-segment writes, each on its own segment (seedSegmentWrites). The filters name
+      // only the contract attribute key; the patch pins the seeded `updatedAt`.
+      createSegmentV3: {
+        body: {
+          title: CONTRACT_CREATE_SEGMENT_TITLE,
+          description: "Created by the v3 API contract tests.",
+          filters: [
+            {
+              id: "clctsegcreatefilter00001",
+              connector: null,
+              resource: {
+                id: "clctsegcreatefilterres01",
+                root: { type: "attribute", contactAttributeKey: CONTRACT_ATTRIBUTE_KEY },
+                qualifier: { operator: "equals" },
+                value: "Starter",
+              },
+            },
+          ],
+        },
+      },
+      patchSegmentV3: {
+        path: { segmentId: CONTRACT_IDS.SEGMENT_PATCH },
+        body: {
+          description: "Patched by the v3 API contract tests.",
+          expectedUpdatedAt: CONTRACT_FIXTURE_UPDATED_AT.toISOString(),
+        },
+      },
+      deleteSegmentV3: { path: { segmentId: CONTRACT_IDS.SEGMENT_DELETE } },
+      // ENG-7746: the single attribute key writes, each on its own key (seedAttributeKeyWrites). The patch
+      // pins the seeded `updatedAt`; the read uses the contract attribute key (the `read` defaults).
+      createContactAttributeKeyV3: {
+        body: { key: CONTRACT_CREATE_ATTRIBUTE_KEY, name: "Contract fixture — created key" },
+      },
+      patchContactAttributeKeyV3: {
+        path: { contactAttributeKeyId: CONTRACT_IDS.ATTRIBUTE_KEY_PATCH },
+        body: {
+          description: "Patched by the v3 API contract tests.",
+          expectedUpdatedAt: CONTRACT_FIXTURE_UPDATED_AT.toISOString(),
+        },
+      },
+      deleteContactAttributeKeyV3: { path: { contactAttributeKeyId: CONTRACT_IDS.ATTRIBUTE_KEY_DELETE } },
+      // ENG-7746: the contact directory writes, each on its own directory (seedContactDirectoryWrites).
+      // The seed key holds Contact directories write (seed.ts). The create links no workspace: the seed
+      // workspace already uses a directory, which would only ever be the documented 409.
+      createContactDirectoryV3: {
+        body: {
+          organizationId: SEED_IDS.ORGANIZATION,
+          name: CONTRACT_CREATE_CONTACT_DIRECTORY_NAME,
+          workspaceIds: [],
+        },
+      },
+      patchContactDirectoryV3: {
+        path: { contactDirectoryId: CONTRACT_IDS.CONTACT_DIRECTORY_PATCH },
+        body: {
+          name: "Contract fixture — directory renamed",
+          expectedUpdatedAt: CONTRACT_FIXTURE_UPDATED_AT.toISOString(),
+        },
+      },
+      archiveContactDirectoryV3: { path: { contactDirectoryId: CONTRACT_IDS.CONTACT_DIRECTORY_ARCHIVE } },
+      restoreContactDirectoryV3: { path: { contactDirectoryId: CONTRACT_IDS.CONTACT_DIRECTORY_RESTORE } },
+      // Link and unlink (ENG-7746). The seed key manages only the seed workspace, so the link names the
+      // directory it already uses (a link of a linked workspace changes nothing: the documented 200 with
+      // the directory), and the unlink names a directory it never uses (the documented 204). Unlinking it
+      // for real would take the contact operations' directory away mid-run.
+      linkContactDirectoryWorkspaceV3: {
+        path: { contactDirectoryId, workspaceId: SEED_IDS.WORKSPACE },
+      },
+      unlinkContactDirectoryWorkspaceV3: {
+        path: { contactDirectoryId: CONTRACT_IDS.CONTACT_DIRECTORY_UNLINK, workspaceId: SEED_IDS.WORKSPACE },
+      },
       // Charts and dashboards (ENG-6596). Layouts are pinned to free grid cells: a generated one is as
       // likely to overlap a seeded widget, which only ever exercises the documented 422.
       updateChartV3: { path: { chartId: CONTRACT_IDS.CHART_PATCH } },

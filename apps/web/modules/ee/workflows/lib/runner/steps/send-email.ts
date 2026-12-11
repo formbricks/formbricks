@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import type { TResolvedEmailStyle } from "@formbricks/email";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import { type TUserLocale, ZUserLocale } from "@formbricks/types/user";
 import {
@@ -135,7 +136,8 @@ const resolveRecipient = (
 const renderEmailHtml = async (
   config: TWorkflowSendEmailActionConfig,
   context: TWorkflowRunContext,
-  environment: WorkflowRunEnvironment
+  environment: WorkflowRunEnvironment,
+  emailStyle: TResolvedEmailStyle
 ): Promise<string> => {
   // Variables go in HTML-escaped and a Create invite link as a link (ADR 0082), before the body's
   // HTML is cleaned. The response's link is the one built here from the app's address, never a value
@@ -152,11 +154,7 @@ const renderEmailHtml = async (
   const body = renderWorkflowEmailBody(config.body, context, { responseLink });
 
   if (!environment.surveyResponse) {
-    return buildWorkflowEmailHtml({
-      body,
-      logoUrl: environment.logoUrl,
-      hideLogo: environment.hideLogo,
-    });
+    return buildWorkflowEmailHtml({ body, emailStyle });
   }
   const { survey, response } = environment.surveyResponse;
   return buildSurveyResponseEmailHtml({
@@ -166,8 +164,7 @@ const renderEmailHtml = async (
     attachResponseData: config.attachResponseData,
     includeVariables: getIncludeEmbeddedData(config),
     includeHiddenFields: config.includeHiddenFields,
-    logoUrl: environment.logoUrl,
-    hideLogo: environment.hideLogo,
+    emailStyle,
     locale: toResponseLocale(response.language),
     workflowValues: pickWorkflowResponseValues(context.response?.data),
   });
@@ -179,7 +176,8 @@ const renderEmailHtml = async (
  * with its Variables and Create invite links filled in, plus optional response-data blocks, or the
  * fixed body of a run without a response), and sends HTML-only through the effects port. The subject
  * has its Variables filled in as text and is sanitized (control chars stripped) and a stable RFC `Message-ID` is recorded on both the sent
- * header and the step output, with the recipient, so run detail shows who got it (ENG-7117). No body
+ * header and the step output, with the recipient and the brand kit, so run detail shows who got it
+ * (ENG-7117) in which kit (ENG-7915). No body
  * is recorded, so no invite link is stored (ADR 0081).
  */
 export const sendEmailStepExecutor: WorkflowStepExecutor<"send_email"> = {
@@ -191,15 +189,25 @@ export const sendEmailStepExecutor: WorkflowStepExecutor<"send_email"> = {
     const recipient = resolveRecipient(config.to, context, environment);
     if (!recipient.ok) return recipient.outcome;
 
-    const sentTo = { recipient: recipient.email };
     const messageId = buildMessageId(environment.runId, node.id, config.from);
     // Variables go in as plain text (a survey answer's bare-id token stays as written).
     const subject = stripControlChars(
       renderWorkflowSubject(config.subject, context, WORKFLOW_EMAIL_MAX_SUBJECT_LENGTH)
     );
 
+    // The step's brand kit, or the Workspace default kit when it is gone (ADR 0097), loaded with the run.
+    const stepStyle = environment.emailStyles.get(node.id);
+    if (!stepStyle) return failed("No email style was loaded for this step");
+
+    // Whom it went to and the kit it went out in, by name as it was then (a kit can be renamed or deleted
+    // later), so run detail shows which look was sent (ENG-7915).
+    const sentTo = {
+      recipient: recipient.email,
+      brandKit: stepStyle.brandKit,
+    };
+
     try {
-      const html = await renderEmailHtml(config, context, environment);
+      const html = await renderEmailHtml(config, context, environment, stepStyle.style);
 
       // No `from` — the deployment MAIL_FROM default applies, exactly like survey Follow-Ups.
       // `config.from` is only used to derive the stable Message-ID domain, never as the actual sender.

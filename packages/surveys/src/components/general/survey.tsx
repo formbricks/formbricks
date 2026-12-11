@@ -26,6 +26,7 @@ import { getLinkSurveyCardMaxWidth } from "@formbricks/types/styling";
 import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { TSurveyElement } from "@formbricks/types/surveys/elements";
 import { getNotShownElementIds } from "@formbricks/types/surveys/not-shown";
+import { getPipedOtherText, withPipedOtherOption } from "@formbricks/types/surveys/other-text-piping";
 import { dropAnswers, withOptionsShown } from "@formbricks/types/surveys/show-if";
 import { BlockConditional } from "@/components/general/block-conditional";
 import { CardLogo } from "@/components/general/card-logo";
@@ -933,7 +934,7 @@ export function Survey({
 
   // --- Offline support: restore progress from IndexedDB on mount ---
   useEffect(() => {
-    if (!offlinePersistEnabled) return;
+    if (!offlinePersistEnabled) return undefined;
 
     let cancelled = false;
 
@@ -1803,6 +1804,7 @@ export function Survey({
           />
         );
       }
+      return undefined;
     } else {
       const block = localSurvey.blocks[blockIdx];
       // Re-evaluated on every render, so a question appears or hides as the answers above it change,
@@ -1816,6 +1818,13 @@ export function Survey({
         reservedFieldValues: reservedValues,
       });
       const { visibleElementIds, optionsNotShown } = pageVisibility;
+      // The page shows its answers as rewritten (options no longer offered dropped, piped Other text
+      // brought up to date); recall on the page reads the same answers, so it never shows the stale one.
+      const pageAnswers = getPageAnswers(responseData, pageVisibility);
+      const pageRecallValues =
+        pageAnswers === responseData
+          ? recallValues
+          : buildEmbeddedLookup(localSurvey, reservedValues, pageAnswers);
       return (
         Boolean(block) && (
           <BlockConditional
@@ -1824,20 +1833,28 @@ export function Survey({
             surveyId={localSurvey.id}
             block={{
               ...block,
-              elements: block.elements.map((element) =>
-                withOptionsShown(
+              elements: block.elements.map((element) => {
+                const shown = withOptionsShown(
                   parseRecallInformation(
                     element,
                     selectedLanguage,
-                    recallValues,
+                    pageRecallValues,
                     currentVariables,
                     dayFirstLocale
                   ),
                   optionsNotShown[element.id]
-                )
-              ),
+                );
+                // ENG-7427: "Other" shows the text typed into an earlier question's "Other", ready to pick.
+                // The text is checked against every option, hidden ones included, so it never stands in
+                // for an authored option.
+                if (!("choices" in shown)) return shown;
+                return withPipedOtherOption(
+                  shown,
+                  getPipedOtherText(localSurvey.blocks, element, pageVisibility.data, selectedLanguage)
+                );
+              }),
             }}
-            value={getPageAnswers(responseData, pageVisibility)}
+            value={pageAnswers}
             onChange={onChange}
             onSubmit={(data, ttc) => onSubmit(block.id, data, ttc)}
             onBack={() => onBack(block.id)}

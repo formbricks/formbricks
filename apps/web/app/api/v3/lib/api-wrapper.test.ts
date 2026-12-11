@@ -321,6 +321,63 @@ describe("withV3ApiWrapper", () => {
     expect(mockGetSession).not.toHaveBeenCalled();
   });
 
+  test("refuses an organization-only API key by default", async () => {
+    mockAuthenticateRequest.mockResolvedValue(null);
+
+    const wrapped = withV3ApiWrapper({
+      auth: "both",
+      handler: vi.fn(async () => Response.json({ ok: true })),
+    });
+
+    const response = await wrapped(
+      new NextRequest("http://localhost/api/v3/surveys", { headers: { "x-api-key": "fbk_test" } }),
+      {}
+    );
+
+    expect(response.status).toBe(401);
+    expect(mockAuthenticateRequest).toHaveBeenCalledWith(expect.anything(), {
+      allowOrganizationOnlyApiKey: false,
+    });
+  });
+
+  test("admits an organization-only API key on a route that opts in (ENG-7746)", async () => {
+    mockAuthenticateRequest.mockResolvedValue({
+      type: "apiKey",
+      apiKeyId: "key_org",
+      organizationId: "org_1",
+      organizationAccess: {
+        accessControl: { read: false, write: false },
+        contactDirectories: { read: true, write: true },
+      },
+      workspacePermissions: [],
+    });
+
+    const handler = vi.fn(async ({ authentication }) => {
+      expect(authentication).toMatchObject({ apiKeyId: "key_org", workspacePermissions: [] });
+      return Response.json({ ok: true });
+    });
+
+    const wrapped = withV3ApiWrapper({
+      auth: "both",
+      allowOrganizationOnlyApiKey: true,
+      handler,
+    });
+
+    const response = await wrapped(
+      new NextRequest("http://localhost/api/v3/contact-directories", {
+        headers: { "x-api-key": "fbk_test" },
+      }),
+      {}
+    );
+
+    expect(response.status).toBe(200);
+    expect(handler).toHaveBeenCalledOnce();
+    expect(mockAuthenticateRequest).toHaveBeenCalledWith(expect.anything(), {
+      allowOrganizationOnlyApiKey: true,
+      requireNoWorkspaceGrants: true,
+    });
+  });
+
   test("returns 401 problem response when authentication is required but missing", async () => {
     const handler = vi.fn(async () => Response.json({ ok: true }));
     const wrapped = withV3ApiWrapper({
@@ -1012,6 +1069,39 @@ describe("5xx reporting", () => {
 
     expect(response.status).toBe(502);
     await expect(response.json()).resolves.toEqual({ x: 1 });
+  });
+});
+
+describe("formatZodIssues — the reference a refusal names (ENG-7264)", () => {
+  // `POST /api/v3/surveys` parses its body in the wrapper, so this formatter, not the survey one, shapes
+  // that 400: a create must name the reference a fill could not resolve, as a PATCH does.
+  test("carries the identifier, reference type and missing id of a custom issue", () => {
+    const body = z.object({ copy: z.string() }).superRefine((_value, ctx) => {
+      ctx.addIssue({
+        code: "custom",
+        path: ["copy"],
+        message: 'copies its options from "nowhere", which does not exist',
+        params: {
+          code: "dangling_reference",
+          identifier: "copy",
+          referenceType: "element",
+          missingId: "nowhere",
+        },
+      });
+    });
+    const parsed = body.safeParse({ copy: "x" });
+    if (parsed.success) throw new Error("expected the refinement to reject");
+
+    expect(formatZodIssues(parsed.error, "body")).toEqual([
+      {
+        name: "copy",
+        reason: 'copies its options from "nowhere", which does not exist',
+        code: "dangling_reference",
+        identifier: "copy",
+        referenceType: "element",
+        missingId: "nowhere",
+      },
+    ]);
   });
 });
 

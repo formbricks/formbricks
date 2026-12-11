@@ -140,6 +140,32 @@ describe("getSurveyImportIssueLine", () => {
     expect(line).toBe('Q12: logic_not_imported {"description":"Skip to Q7 if Q3 is \\"No\\""}');
   });
 
+  test.each([
+    ["column_missing", 'sheet_language_skipped_column_missing {"code":"de"}'],
+    ["not_in_survey", 'sheet_language_skipped_not_in_survey {"code":"de"}'],
+    ["duplicate", 'sheet_language_skipped_duplicate {"code":"de"}'],
+  ])("says why a sheet's language column was left out: %s", (cause, line) => {
+    expect(
+      getSurveyImportIssueLine(
+        { code: "sheet_language_skipped", severity: "warning", params: { code: "de", cause } },
+        t
+      )
+    ).toBe(line);
+  });
+
+  test("names every header of a language more than one column names", () => {
+    expect(
+      getSurveyImportIssueLine(
+        {
+          code: "sheet_language_skipped",
+          severity: "warning",
+          params: { code: "de", cause: "ambiguous", headers: "Comments (de) · German (de)" },
+        },
+        t
+      )
+    ).toBe('sheet_language_skipped_ambiguous {"code":"de","headers":"Comments (de) · German (de)"}');
+  });
+
   test("passes both names of a renamed field", () => {
     expect(
       getSurveyImportIssueLine(

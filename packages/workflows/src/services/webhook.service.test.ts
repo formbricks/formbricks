@@ -66,7 +66,8 @@ const prisma = {
   workflowVersion: {},
   workflowRun: {},
   workflowSample: { findUnique: sampleFindUnique, upsert: sampleUpsert },
-  $transaction: vi.fn(),
+  // Definition writes run in a transaction, for the Send email steps' kit locks (ADR 0097).
+  $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn({ workflow }),
 } as unknown as WorkflowsDb;
 
 let issued = 0;
@@ -78,7 +79,16 @@ const webhookTokens: WebhookTokenIssuer = {
   reveal: (encrypted) => `token-of-${encrypted}`,
 };
 
-const service = createWorkflowsService({ prisma, webhookTokens });
+const service = createWorkflowsService({
+  prisma,
+  webhookTokens,
+  brandKits: {
+    getWorkspaceDefaultBrandKitId: vi.fn(() => Promise.resolve("clkitdefault0000000000001")),
+    lockBrandKitsForUse: vi.fn((_tx, { brandKitIds }: { brandKitIds: readonly string[] }) =>
+      Promise.resolve(new Set(brandKitIds))
+    ),
+  },
+});
 
 beforeEach(() => {
   vi.clearAllMocks();

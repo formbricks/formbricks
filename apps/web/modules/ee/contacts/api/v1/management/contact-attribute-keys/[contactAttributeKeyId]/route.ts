@@ -6,7 +6,10 @@ import { transformErrorToDetails } from "@/app/lib/api/validator";
 import { TApiKeyAuthentication, THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging";
 import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/permission-action";
 import { findApiKeyWorkspaceOnDirectory } from "@/modules/ee/contacts/lib/api-key-directory-access";
-import { withCallerWorkspace } from "@/modules/ee/contacts/lib/contact-attribute-keys";
+import {
+  ContactAttributeKeyInUseError,
+  withCallerWorkspace,
+} from "@/modules/ee/contacts/lib/contact-attribute-keys";
 import { CONTACTS_API_V1_NOT_ENABLED_MESSAGE } from "@/modules/ee/contacts/lib/contacts-entitlement";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import {
@@ -121,6 +124,11 @@ export const DELETE = withV1ApiWrapper({
         response: responses.successResponse(deletedContactAttributeKey),
       };
     } catch (error) {
+      // ENG-7746: a segment of the directory names the key, so deleting it would leave the segment's
+      // filters naming a gone key and silently change who they match.
+      if (error instanceof ContactAttributeKeyInUseError) {
+        return { response: responses.conflictResponse(error.message) };
+      }
       return handleErrorResponse(error);
     }
   },

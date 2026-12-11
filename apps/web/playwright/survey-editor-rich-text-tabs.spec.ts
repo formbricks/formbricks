@@ -1,4 +1,5 @@
 import { type Page, expect } from "@playwright/test";
+import type { LexicalEditor } from "lexical";
 import { type Fixtures, test } from "./lib/fixtures";
 import { gotoSurveyList } from "./lib/utils";
 import { createSurveyFromScratch } from "./utils/helper";
@@ -12,7 +13,10 @@ import { createSurveyFromScratch } from "./utils/helper";
  * items Tab must keep its default behavior and move focus out of the editor —
  * a deliberate a11y requirement (no keyboard trap).
  *
- * Both scenarios run in one test on the welcome card panel, which renders two rich text
+ * A click on a link in the editor opens its popover, which must keep focus once the editor has
+ * committed the click's selection (ENG-7920).
+ *
+ * All scenarios run in one test on the welcome card panel, which renders two rich text
  * editors: "Note*" (headline) and "Welcome message" (description).
  */
 
@@ -46,6 +50,7 @@ const editorField = (page: Page, labelText: string) => {
   return {
     input: container.locator(".editor-input").first(),
     bulletListButton: container.getByRole("button", { name: "Bulleted list", exact: true }),
+    insertLinkButton: container.getByRole("button", { name: "Insert link", exact: true }),
   };
 };
 
@@ -77,8 +82,27 @@ const listNestingDepth = async (input: ReturnType<typeof editorField>["input"]):
     return Math.max(0, ...Array.from(editor.querySelectorAll("li"), depthOf));
   });
 
-test.describe("Survey editor rich text editor Tab behavior", () => {
-  test("Tab indents list items and leaves the editor from plain text", async ({ page, users }) => {
+/**
+ * The text the editor's committed selection covers, read from the Lexical editor Lexical keeps on its root
+ * element. Committing an update is also when Lexical puts its selection in the page, so once this reads the
+ * clicked link's text, that update has run.
+ */
+const committedSelectionText = async (
+  input: ReturnType<typeof editorField>["input"]
+): Promise<string | null> =>
+  input.evaluate((root) => {
+    const editorState = (
+      root as HTMLElement & { __lexicalEditor?: LexicalEditor }
+    ).__lexicalEditor?.getEditorState();
+    if (!editorState) return null;
+    return editorState.read(() => editorState._selection?.getTextContent() ?? "");
+  });
+
+test.describe("Survey editor rich text editor keyboard and links", () => {
+  test("Tab indents list items and leaves plain text, and a click on a link opens its popover", async ({
+    page,
+    users,
+  }) => {
     await gotoFreshSurveyEditorWelcomeCard(page, users);
 
     await test.step("Tab nests a bullet list item and Shift+Tab flattens it back", async () => {
@@ -132,6 +156,54 @@ test.describe("Survey editor rich text editor Tab behavior", () => {
       await noteInput.press("Tab");
       await expect(noteInput).not.toBeFocused();
       await expect.poll(() => noteInput.evaluate((el) => el.contains(document.activeElement))).toBe(false);
+    });
+
+    // A real browser, not jsdom: putting the clicked link's selection in the page focuses the editor in
+    // Chrome, which closed a popover opened before it (ENG-7920). jsdom moves no focus there.
+    await test.step("A click on a link opens its popover, which keeps focus, edits its text, and follows nothing", async () => {
+      const { input, insertLinkButton } = editorField(page, "Welcome message");
+      const url = "https://example.com/guide";
+
+      await clearEditor(input);
+      await input.pressSequentially("Read the guide", { delay: 50 });
+      await input.press("ControlOrMeta+a");
+      await insertLinkButton.click();
+      const urlInput = page.getByPlaceholder("https://example.com");
+      // The popover's "Text" field (a label other fields on the page share).
+      const textInput = page.locator("#editor-link-text");
+      // A new link from a selection: the Text field starts with the selected text.
+      await expect(textInput).toHaveValue("Read the guide");
+      await urlInput.fill(url);
+      await urlInput.press("Enter");
+      const link = input.locator(`a[href="${url}"]`);
+      await expect(link).toHaveText("Read the guide");
+
+      // Close the popover and put the caret outside the link, then click the link once.
+      await input.press("End");
+      await expect(urlInput).toBeHidden();
+      const pageUrl = page.url();
+      await link.click();
+
+      await expect(urlInput).toBeFocused();
+      await expect(urlInput).toHaveValue(url);
+      await expect(textInput).toHaveValue("Read the guide");
+      // Still open once the editor has committed the click's selection: putting that selection in the page
+      // focused the editor, and the regression closed the popover a few milliseconds after it opened.
+      await expect.poll(() => committedSelectionText(input)).toBe("Read the guide");
+      await expect(urlInput).toBeFocused();
+      expect(page.url()).toBe(pageUrl);
+      expect(page.context().pages()).toHaveLength(1);
+
+      // The Text field renames the link; the link stays selected after the save, and a click on it opens
+      // the popover again (Chrome keeps that selection through the click).
+      await textInput.fill("Read the handbook");
+      await textInput.press("Enter");
+      await expect(urlInput).toBeHidden();
+      await expect(link).toHaveText("Read the handbook");
+      await link.click();
+      await expect(textInput).toHaveValue("Read the handbook");
+      await urlInput.press("Escape");
+      await expect(urlInput).toBeHidden();
     });
   });
 });

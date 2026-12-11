@@ -11,18 +11,23 @@ import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { surveyToV3Distribution } from "@/app/api/v3/surveys/distribution";
 import { isPlainObject } from "@/app/api/v3/surveys/guards";
 import { getSessionUserId } from "@/app/api/v3/surveys/lib/operations";
-import { V3SurveyArchivedError, assertV3SurveyPrecondition, patchV3Survey } from "@/app/api/v3/surveys/patch";
+import { patchV3Survey } from "@/app/api/v3/surveys/patch-entry";
+import { V3SurveyArchivedError, assertV3SurveyPrecondition } from "@/app/api/v3/surveys/patch-write-outcomes";
 import { prepareV3SurveyPatchInput } from "@/app/api/v3/surveys/prepare";
 import { V3SurveyReferenceValidationError } from "@/app/api/v3/surveys/reference-validation";
 import { ZV3CreateSurveyBody, formatV3ZodInvalidParams } from "@/app/api/v3/surveys/schemas";
+import { areV3SurveyTargetingFiltersEqual } from "@/app/api/v3/surveys/targeting";
 import { type TAuthorizationActor, can } from "@/lib/authorization";
+import { isOwnPrivateSegment } from "@/lib/survey/segment-ownership";
 import { selectSurveyWithCustomCss } from "@/lib/survey/service";
 import { transformPrismaSurvey } from "@/lib/survey/utils";
 import { runInSurveyWriteTransaction } from "@/lib/survey/write-transaction";
+import { lockWorkspaceDirectory } from "@/modules/ee/contacts/lib/contact-directory";
 import { isAppSurveyBlockedFromPublishing } from "@/modules/ee/creatives/lib/survey-publish";
 import type { TSurveyImportFileDraft } from "@/modules/survey/import/core/draft";
 import { nameFromSurvey } from "@/modules/survey/import/core/errors";
 import { getImporterTranslate } from "@/modules/survey/import/core/imported-survey-name";
+import type { TSurveyImportPipelineIssue } from "@/modules/survey/import/core/report";
 import type {
   TSurveyImportMatch,
   TSurveyImportTriggersChoice,
@@ -30,7 +35,7 @@ import type {
 } from "@/modules/survey/import/types";
 import type { TFormbricksFileReferences, TFormbricksFileSource } from "./envelope";
 import { prepareFormbricksFileDraft, refuseDraft, withTargetTriggers } from "./import";
-import { readFormbricksFileContent } from "./read";
+import { readFormbricksFileUpdateContent } from "./read";
 import {
   type TFormbricksFileCreatedReferences,
   type TFormbricksFileReferencePlan,
@@ -75,6 +80,32 @@ const UPDATE_CONTENT_KEYS = [
   "embeddedFields",
   "targeting",
 ] as const;
+
+/**
+ * What the file's targeting does to a survey on a saved segment, one it doesn't own alone (ENG-7746):
+ * nothing to decide (`none`: no segment of that kind, or no targeting in the file), the survey's own
+ * targeting coming back (`keep`), or a change that moves it to a private segment of its own (`detach`).
+ *
+ * A file never names a segment: its export carries the segment's filters. So filters equal to the saved
+ * segment's are what the survey already has, and the Update keeps the survey on the segment rather than
+ * detaching it, which the v3 patch does for any `{ filters }` it is sent on such a survey. Only different
+ * filters detach, and the preview warns about it (`targeting_detached`).
+ */
+const getSavedSegmentTargeting = (
+  survey: Pick<TSurvey, "id" | "type" | "segment">,
+  draft: Record<string, unknown>
+): "none" | "keep" | "detach" => {
+  const segment = survey.segment;
+  if (survey.type !== "app" || !segment || isOwnPrivateSegment(survey, segment.id)) return "none";
+  if (!isPlainObject(draft.targeting)) return "none";
+  return areV3SurveyTargetingFiltersEqual(segment.filters, draft.targeting.filters) ? "keep" : "detach";
+};
+
+/** The preview's warning that the Update moves the survey off its saved segment, or none. */
+const getTargetingIssues = (survey: TSurvey, draft: TSurveyImportFileDraft): TSurveyImportPipelineIssue[] =>
+  survey.segment && getSavedSegmentTargeting(survey, draft) === "detach"
+    ? [{ code: "targeting_detached", severity: "warning", params: { segment: survey.segment.title } }]
+    : [];
 
 /** The survey is active: an Update never writes over a survey that is collecting responses. */
 export class SurveyImportUpdateActiveError extends Error {
@@ -226,7 +257,10 @@ export const buildFormbricksFileMatch = async ({
     updatedAt: survey.updatedAt.toISOString(),
     exportedUpdatedAt,
     triggers,
-    issues: hasResponses ? getFormbricksFileRemovals(survey.blocks, draft.blocks) : [],
+    issues: [
+      ...getTargetingIssues(survey, draft),
+      ...(hasResponses ? getFormbricksFileRemovals(survey.blocks, draft.blocks) : []),
+    ],
     updateRefusal: getUpdateRefusal(survey, draft, hasResponses),
   };
 };
@@ -279,8 +313,12 @@ const withoutDistribution = (draft: TSurveyImportFileDraft): TSurveyImportFileDr
  * patch that sends `distribution`, a draft's unfinished show-condition rows are not kept.
  */
 const toUpdatePatch = (draft: Record<string, unknown>, survey: TSurvey): Record<string, unknown> => {
+  // The saved segment's own filters coming back keep the survey on it (`getSavedSegmentTargeting`).
+  const keepsTargeting = getSavedSegmentTargeting(survey, draft) === "keep";
   const patch = Object.fromEntries(
-    UPDATE_CONTENT_KEYS.filter((key) => key in draft).map((key) => [key, draft[key]])
+    UPDATE_CONTENT_KEYS.filter((key) => key in draft && !(keepsTargeting && key === "targeting")).map(
+      (key) => [key, draft[key]]
+    )
   );
   if (!isPlainObject(draft.distribution)) return patch;
   return {
@@ -360,7 +398,7 @@ export const updateSurveyFromFormbricksFile = async ({
   requestId: string;
 }): Promise<{ before: TSurvey; after: TSurvey; createdReferences: TFormbricksFileCreatedReferences }> => {
   const { id: surveyId, workspaceId } = authorizedSurvey;
-  const read = readFormbricksFileContent({ survey: body.survey, references: body.references });
+  const read = readFormbricksFileUpdateContent({ survey: body.survey, references: body.references });
   const { draft } = await prepareFormbricksFileDraft({
     read,
     workspaceId,
@@ -376,6 +414,10 @@ export const updateSurveyFromFormbricksFile = async ({
 
   return await runInSurveyWriteTransaction(async (transaction) => {
     const { tx } = transaction;
+    // The workspace's directory, then the workspace, before the survey: a directory save locks them in
+    // that order and then pauses the directory's surveys, and this write locks the directory again later
+    // (the file's attribute keys, its targeting). Taking the survey first could deadlock with an unlink.
+    await lockWorkspaceDirectory(tx, workspaceId);
     const locked = await lockSurvey(tx, surveyId, workspaceId);
     if (!locked) throw new ResourceNotFoundError("Survey", surveyId);
     if (locked.archivedAt) throw new V3SurveyArchivedError();

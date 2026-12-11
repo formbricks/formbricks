@@ -6,7 +6,16 @@ import { useForm } from "react-hook-form";
 import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { ApiKeyPermission } from "@formbricks/database/prisma-browser";
-import { TOrganizationAccess } from "@formbricks/types/api-key";
+import { OrganizationAccessType, type TOrganizationAccess } from "@formbricks/types/api-key";
+import {
+  NO_ORGANIZATION_ACCESS,
+  ORGANIZATION_ACCESS_GROUPS,
+  type TOrganizationAccessGroup,
+  canOfferOrganizationAccessWrite,
+  getOrganizationAccessFlags,
+  hasOrganizationAccess,
+  setOrganizationAccessFlag,
+} from "@/modules/organization/settings/api-keys/lib/organization-access-groups";
 import { TOrganizationWorkspace } from "@/modules/organization/settings/api-keys/types/api-keys";
 import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
@@ -41,7 +50,8 @@ interface AddApiKeyModalProps {
    * Whether the signed-in user clears USER_MANAGEMENT_MINIMUM_ROLE (ENG-3075). A key with
    * organization write access can manage the org's users, teams and workspace-team grants, so the
    * toggle is withheld rather than disabled when the floor is not cleared — `POST /api/internal/api-keys`
-   * refuses the same request, and this keeps the form from offering it. Read access is not gated.
+   * refuses the same request, and this keeps the form from offering it. Read access is not gated, and
+   * neither is Contact directories write.
    */
   canGrantOrganizationWriteAccess: boolean;
 }
@@ -64,15 +74,12 @@ export const AddApiKeyModal = ({
   const { t } = useTranslation();
   const { register, getValues, handleSubmit, reset, watch } = useForm<{ label: string }>();
   const apiKeyLabel = watch("label");
-  const defaultOrganizationAccess: TOrganizationAccess = {
-    accessControl: {
-      read: false,
-      write: false,
-    },
-  };
-
   const [selectedOrganizationAccess, setSelectedOrganizationAccess] =
-    useState<TOrganizationAccess>(defaultOrganizationAccess);
+    useState<TOrganizationAccess>(NO_ORGANIZATION_ACCESS);
+  const organizationAccessLabels: Record<TOrganizationAccessGroup, string> = {
+    accessControl: t("workspace.api_keys.organization_access_access_control"),
+    contactDirectories: t("workspace.api_keys.organization_access_contact_directories"),
+  };
 
   const getInitialPermissions = (): Record<string, PermissionRecord> => {
     if (workspaces.length > 0) {
@@ -171,7 +178,7 @@ export const AddApiKeyModal = ({
 
     reset();
     setSelectedPermissions({});
-    setSelectedOrganizationAccess(defaultOrganizationAccess);
+    setSelectedOrganizationAccess(NO_ORGANIZATION_ACCESS);
   };
 
   const isSubmitDisabled = () => {
@@ -183,22 +190,16 @@ export const AddApiKeyModal = ({
     // Check if at least one workspace permission is set or one organization access toggle is ON
     const hasWorkspaceAccess = Object.keys(selectedPermissions).length > 0;
 
-    const hasOrganizationAccess = Object.values(selectedOrganizationAccess).some((accessGroup) =>
-      Object.values(accessGroup).some((value) => value === true)
-    );
-
     // Disable submit if no access rights are granted
-    return !(hasWorkspaceAccess || hasOrganizationAccess);
+    return !(hasWorkspaceAccess || hasOrganizationAccess(selectedOrganizationAccess));
   };
 
-  const setSelectedOrganizationAccessValue = (key: string, accessType: string, value: boolean) => {
-    setSelectedOrganizationAccess((prev) => ({
-      ...prev,
-      [key]: {
-        ...prev[key],
-        [accessType]: value,
-      },
-    }));
+  const setSelectedOrganizationAccessValue = (
+    group: TOrganizationAccessGroup,
+    flag: OrganizationAccessType,
+    value: boolean
+  ) => {
+    setSelectedOrganizationAccess((previous) => setOrganizationAccessFlag(previous, group, flag, value));
   };
 
   return (
@@ -287,29 +288,45 @@ export const AddApiKeyModal = ({
               <p className="text-sm text-slate-500">
                 {t("workspace.api_keys.organization_access_description")}
               </p>
-              {Object.keys(selectedOrganizationAccess).map((key) => (
-                <div key={key} className="mt-2 flex items-center gap-6">
-                  <div className="flex items-center gap-2">
-                    <Label>Read</Label>
-                    <Switch
-                      data-testid={`organization-access-${key}-read`}
-                      checked={selectedOrganizationAccess[key].read || selectedOrganizationAccess[key].write}
-                      onCheckedChange={(newVal) => setSelectedOrganizationAccessValue(key, "read", newVal)}
-                      disabled={selectedOrganizationAccess[key].write}
-                    />
-                  </div>
-                  {canGrantOrganizationWriteAccess && (
+              {ORGANIZATION_ACCESS_GROUPS.map((group) => {
+                const flags = getOrganizationAccessFlags(selectedOrganizationAccess, group);
+                return (
+                  <fieldset key={group} className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-2">
+                    <legend className="mb-1 text-sm font-medium text-slate-700">
+                      {organizationAccessLabels[group]}
+                    </legend>
                     <div className="flex items-center gap-2">
-                      <Label>Write</Label>
+                      <Label htmlFor={`organization-access-${group}-read`}>
+                        {t("workspace.api_keys.permission_read")}
+                      </Label>
                       <Switch
-                        data-testid={`organization-access-${key}-write`}
-                        checked={selectedOrganizationAccess[key].write}
-                        onCheckedChange={(newVal) => setSelectedOrganizationAccessValue(key, "write", newVal)}
+                        id={`organization-access-${group}-read`}
+                        data-testid={`organization-access-${group}-read`}
+                        checked={flags.read || flags.write}
+                        onCheckedChange={(newVal) =>
+                          setSelectedOrganizationAccessValue(group, OrganizationAccessType.Read, newVal)
+                        }
+                        disabled={flags.write}
                       />
                     </div>
-                  )}
-                </div>
-              ))}
+                    {canOfferOrganizationAccessWrite(group, canGrantOrganizationWriteAccess) && (
+                      <div className="flex items-center gap-2">
+                        <Label htmlFor={`organization-access-${group}-write`}>
+                          {t("workspace.api_keys.permission_write")}
+                        </Label>
+                        <Switch
+                          id={`organization-access-${group}-write`}
+                          data-testid={`organization-access-${group}-write`}
+                          checked={flags.write}
+                          onCheckedChange={(newVal) =>
+                            setSelectedOrganizationAccessValue(group, OrganizationAccessType.Write, newVal)
+                          }
+                        />
+                      </div>
+                    )}
+                  </fieldset>
+                );
+              })}
               {isFormbricksCloud && (
                 <Alert variant="info" alertRole="status">
                   <AlertDescription>

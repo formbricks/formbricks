@@ -60,6 +60,31 @@ vi.mock("./run-step-gate", async (importOriginal) => ({
   checkBeforeWorkflowStep: mockCheckBeforeWorkflowStep,
 }));
 
+// Each Send email step's kit is read from Postgres (send-email-styles.test.ts covers the fallback); here
+// every step gets one resolved style.
+const runBrandKit = vi.hoisted(() => ({ id: "clkitretail0000000000001", name: "Retail Banking" }));
+const runEmailStyle = vi.hoisted(() => ({
+  brandColor: "#0f766e",
+  brandTextColor: "#ffffff",
+  cardBackgroundColor: "#ffffff",
+  cardTextColor: "#0f172a",
+  canvasBackgroundColor: "#e2e8f0",
+  canvasTextColor: "#334155",
+  logoUrl: "https://cdn.example.com/kit-logo.png",
+  footerHtml: null,
+  showFormbricksBranding: true,
+}));
+vi.mock("./send-email-styles", () => ({
+  loadSendEmailStyles: vi.fn(
+    async ({ definition }: { definition: { nodes: { id: string; actionType?: string }[] } }) =>
+      new Map(
+        definition.nodes
+          .filter((node) => node.actionType === "send_email")
+          .map((node) => [node.id, { style: runEmailStyle, brandKit: runBrandKit }])
+      )
+  ),
+}));
+
 // Survey visibility (ENG-3282) is not enforced here: the readiness marker is off, not read from a database.
 vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: vi.fn(async () => false) }));
 
@@ -340,7 +365,7 @@ describe("processWorkflowRunJob", () => {
     expect(mockGetSurvey).toHaveBeenCalledWith(triggerPayload.surveyId);
     expect(mockGetOrganizationByWorkspaceId).toHaveBeenCalledWith(data.workspaceId);
 
-    // Branded HTML built from the recall body + gating flags, org logo threaded in.
+    // Branded HTML built from the recall body + gating flags, in the step's brand kit (ADR 0097).
     expect(mockBuildHtml).toHaveBeenCalledWith(
       expect.objectContaining({
         body: "<p>Hi #recall:name/fallback:there#</p>",
@@ -349,10 +374,11 @@ describe("processWorkflowRunJob", () => {
         attachResponseData: true,
         includeVariables: true,
         includeHiddenFields: true,
-        logoUrl: "logo.png",
+        emailStyle: runEmailStyle,
         locale: "en-US",
       })
     );
+    expect(mockBuildHtml.mock.calls[0][0]).not.toHaveProperty("logoUrl");
 
     // HTML-only send (no `text`), resolved recipient, sanitized subject, stable Message-ID.
     expect(mockSendEmail).toHaveBeenCalledTimes(1);
@@ -392,7 +418,12 @@ describe("processWorkflowRunJob", () => {
         where: { runId_stepId: { runId: baseRun.id, stepId: "send-email" } },
         data: expect.objectContaining({
           status: "succeeded",
-          output: { provider: "smtp", messageId: sendArgs.messageId, recipient: "jane@example.com" },
+          output: {
+            provider: "smtp",
+            messageId: sendArgs.messageId,
+            recipient: "jane@example.com",
+            brandKit: runBrandKit,
+          },
         }),
       })
     );
@@ -726,25 +757,6 @@ describe("processWorkflowRunJob", () => {
     const failure = mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0];
     expect(failure.data.status).toBe("failed");
     expect(failure.data.error).toMatch(/does not belong to survey/);
-  });
-
-  test("uses an empty logo url when the organization has no whitelabel logo", async () => {
-    mockGetOrganizationByWorkspaceId.mockResolvedValue({ id: "org1", whitelabel: null });
-
-    await processWorkflowRunJob(data, baseContext);
-
-    expect(mockBuildHtml).toHaveBeenCalledWith(expect.objectContaining({ logoUrl: "", hideLogo: false }));
-  });
-
-  test("renders no logo when the organization removed it (ENG-545)", async () => {
-    mockGetOrganizationByWorkspaceId.mockResolvedValue({
-      id: "org1",
-      whitelabel: { logoUrl: null, hideLogo: true },
-    });
-
-    await processWorkflowRunJob(data, baseContext);
-
-    expect(mockBuildHtml).toHaveBeenCalledWith(expect.objectContaining({ hideLogo: true }));
   });
 
   test("returns without double-processing when the queued -> running claim loses the race", async () => {
@@ -1327,6 +1339,7 @@ describe("processWorkflowRunJob", () => {
         messageId: expect.any(String),
         provider: "smtp",
         recipient: "lena@example.com",
+        brandKit: runBrandKit,
       });
     });
 

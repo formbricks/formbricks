@@ -16,6 +16,7 @@ import {
   getPlaceHolderById,
   getWelcomeCardText,
   isValueIncomplete,
+  segmentRecallChips,
 } from "./utils";
 
 vi.mock("@/lib/i18n/utils", async () => {
@@ -493,5 +494,59 @@ describe("computeRecallItemRemoval", () => {
     computeRecallItemRemoval([{ ...nameItem }], "gone", "gone", fallbacks);
 
     expect(fallbacks).toEqual({ q1: "a", q2: "b" });
+  });
+});
+
+// The editor paints a rendered headline as a transparent overlay behind the input; every character of
+// it has to line up, so the chip must cover exactly the `@Label` that `recallToHeadline` printed.
+describe("segmentRecallChips", () => {
+  test("splits the rendered text into the runs around each chip", () => {
+    expect(segmentRecallChips("Hi @Name from @City!", ["Name", "City"])).toEqual([
+      { kind: "text", value: "Hi " },
+      { kind: "recall", value: "@Name" },
+      { kind: "text", value: " from " },
+      { kind: "recall", value: "@City" },
+      { kind: "text", value: "!" },
+    ]);
+  });
+
+  test("chips a label that only reads as a token after its nested blanking", () => {
+    // ENG-7858: `replaceRecallInfoWithUnderline` blanks a complete nested token, and the `___` it
+    // inserts does not get rescanned, so a label can hold `#recall:a` + `___` + `/fallback:z#` — text
+    // that only reads as a complete token afterwards. A matcher that re-parsed it would look up `a___`
+    // and paint no chip, leaving the label without its highlight.
+    expect(segmentRecallChips("Hi @#recall:a___/fallback:z# there", ["#recall:a___/fallback:z#"])).toEqual([
+      { kind: "text", value: "Hi " },
+      { kind: "recall", value: "@#recall:a___/fallback:z#" },
+      { kind: "text", value: " there" },
+    ]);
+  });
+
+  test("chips a label at the very start, with no empty run before it", () => {
+    expect(segmentRecallChips("@Name and @City", ["Name", "City"])).toEqual([
+      { kind: "recall", value: "@Name" },
+      { kind: "text", value: " and " },
+      { kind: "recall", value: "@City" },
+    ]);
+  });
+
+  test("chips each occurrence when the same label is held for both", () => {
+    // `extractCompleteRecallIds` yields one id per token occurrence, so a text that recalls the same
+    // element twice carries the label twice; the second occurrence must not stay unpainted.
+    expect(segmentRecallChips("@Name vs @Name", ["Name", "Name"])).toEqual([
+      { kind: "recall", value: "@Name" },
+      { kind: "text", value: " vs " },
+      { kind: "recall", value: "@Name" },
+    ]);
+  });
+
+  test("keeps the whole text when no label is in it", () => {
+    expect(segmentRecallChips("Nothing recalled", ["Name"])).toEqual([
+      { kind: "text", value: "Nothing recalled" },
+    ]);
+  });
+
+  test("returns nothing to paint for an empty text", () => {
+    expect(segmentRecallChips("", ["Name"])).toEqual([]);
   });
 });
