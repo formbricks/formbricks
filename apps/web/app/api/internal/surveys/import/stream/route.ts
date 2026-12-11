@@ -17,7 +17,7 @@
  * that spends AI tokens is charged Create with AI's bucket on top, once the operation knows the type.
  */
 import { withV3ApiWrapper } from "@/app/api/v3/lib/api-wrapper";
-import { surveyUploadConcurrency } from "@/modules/survey/import/core/concurrency";
+import { surveyImportConcurrency } from "@/modules/survey/import/core/concurrency";
 import {
   SURVEY_IMPORT_MAX_BODY_BYTES,
   SURVEY_IMPORT_RETRY_AFTER_SECONDS,
@@ -33,7 +33,7 @@ export const fetchCache = "force-no-store";
 export const POST = withV3ApiWrapper({
   auth: "session",
   bodyLimitBytes: SURVEY_IMPORT_MAX_BODY_BYTES,
-  concurrency: { limiter: surveyUploadConcurrency, retryAfterSeconds: SURVEY_IMPORT_RETRY_AFTER_SECONDS },
+  concurrency: { limiter: surveyImportConcurrency, retryAfterSeconds: SURVEY_IMPORT_RETRY_AFTER_SECONDS },
   schemas: {
     formData: ZSurveyImportStreamForm,
   },

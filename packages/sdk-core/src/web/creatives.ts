@@ -12,7 +12,8 @@ import { Logger } from "@/lib/common/logger";
 import { getIsSetup } from "@/lib/common/status";
 import { TimeoutStack } from "@/lib/common/timeout-stack";
 import { closeSurvey, getOpenSurveyIds, renderWidget, setIsSurveyRunning } from "@/lib/survey/widget";
-import type { TWorkspaceStateSurvey } from "@/types/config";
+import { getActiveState } from "@/lib/workspace/active-state";
+import type { TTargetingSurvey } from "@/types/config";
 import { countClick, countImpressions, stopCountingCreatives } from "@/web/creative-events";
 import { sendWebMessage } from "@/web/host";
 import { WEB_STORAGE_KEYS } from "@/web/messages";
@@ -122,7 +123,8 @@ const drawCreatives = (): void => {
   try {
     const config = Config.getInstance().peek();
     if (!config) return;
-    const { workspace, user } = config;
+    const { user } = config;
+    const workspace = getActiveState(config);
     const now = Date.now() + (workspace.clockOffset ?? 0);
     getShareRoll ??= createShareRolls(shareStorage);
 
@@ -196,7 +198,7 @@ const handleDestinationOpened = (view: TCreativeView): void => {
  * guard, no segment, no show conditions, no delay and no auto-close.
  */
 const openSurveyForCreative = async (
-  survey: TWorkspaceStateSurvey,
+  survey: TTargetingSurvey,
   creativeId: string,
   close: readonly string[]
 ): Promise<void> => {
@@ -209,11 +211,22 @@ const openSurveyForCreative = async (
   setIsSurveyRunning(false);
 
   creativeOpeners.set(survey.id, creativeId);
-  const isScheduled = await renderWidget({ ...survey, delay: 0, autoClose: null });
-  if (!isScheduled) {
+  // A press whose survey never shows leaves nothing behind, or a later ordinary show of that survey would
+  // pass as this press: no show conditions, and a click counted for this creative.
+  const forgetThisPress = (): void => {
+    // A later press for the same survey replaced both entries: they are that press's now.
+    if (creativeOpeners.get(survey.id) !== creativeId) return;
     creativeOpeners.delete(survey.id);
     pendingCreativeClicks.delete(survey.id);
-  }
+  };
+  const isScheduled = await renderWidget(
+    { ...survey, delay: 0 },
+    undefined,
+    undefined,
+    { delay: 0, autoClose: null },
+    forgetThisPress
+  );
+  if (!isScheduled) forgetThisPress();
 };
 
 /** `creative.click`: what pressing the creative does. Never the survey trigger. */
@@ -229,9 +242,9 @@ export const handleCreativeClick = (id: string): void => {
     return;
   }
 
-  const survey = Config.getInstance()
-    .peek()
-    ?.workspace.data.surveys.find(({ id: surveyId }) => surveyId === click.surveyId);
+  const config = Config.getInstance().peek();
+  const survey =
+    config && getActiveState(config).data.surveys.find(({ id: surveyId }) => surveyId === click.surveyId);
   if (!survey) {
     Logger.getInstance().debug(`Creative "${view.id}" opens survey "${click.surveyId}", which isn't loaded.`);
     return;

@@ -1,5 +1,5 @@
 import { withV3ApiWrapper } from "@/app/api/v3/lib/api-wrapper";
-import { surveyUploadConcurrency } from "@/modules/survey/import/core/concurrency";
+import { surveyImportConcurrency } from "@/modules/survey/import/core/concurrency";
 import {
   SURVEY_IMPORT_MAX_BODY_BYTES,
   SURVEY_IMPORT_RETRY_AFTER_SECONDS,
@@ -16,7 +16,7 @@ export const POST = withV3ApiWrapper({
   bodyLimitBytes: SURVEY_IMPORT_MAX_BODY_BYTES,
   // The import's pool, not a second one: this preview reads its workbook with the same reader and spends
   // the same memory, and the limits were measured for one pool of three.
-  concurrency: { limiter: surveyUploadConcurrency, retryAfterSeconds: SURVEY_IMPORT_RETRY_AFTER_SECONDS },
+  concurrency: { limiter: surveyImportConcurrency, retryAfterSeconds: SURVEY_IMPORT_RETRY_AFTER_SECONDS },
   schemas: {
     params: ZTranslationsPreviewParams,
     formData: ZTranslationsPreviewForm,

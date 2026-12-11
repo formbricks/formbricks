@@ -74,7 +74,7 @@ const pending = <T>() => {
 };
 
 // The preview reads its workbook with the survey import's reader, so it takes its slot from the import's
-// pool (`surveyUploadConcurrency`): one upload per user across both routes. The dialog words the 429.
+// pool (`surveyImportConcurrency`): one upload per user across every import entry point. The dialog words the 429.
 describe("POST /api/internal/surveys/{surveyId}/translations/preview: the shared upload pool", () => {
   beforeEach(() => {
     vi.clearAllMocks();

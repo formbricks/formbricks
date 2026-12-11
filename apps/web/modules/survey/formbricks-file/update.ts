@@ -35,7 +35,7 @@ import type {
 } from "@/modules/survey/import/types";
 import type { TFormbricksFileReferences, TFormbricksFileSource } from "./envelope";
 import { prepareFormbricksFileDraft, refuseDraft, withTargetTriggers } from "./import";
-import { readFormbricksFileContent } from "./read";
+import { readFormbricksFileUpdateContent } from "./read";
 import {
   type TFormbricksFileCreatedReferences,
   type TFormbricksFileReferencePlan,
@@ -398,7 +398,7 @@ export const updateSurveyFromFormbricksFile = async ({
   requestId: string;
 }): Promise<{ before: TSurvey; after: TSurvey; createdReferences: TFormbricksFileCreatedReferences }> => {
   const { id: surveyId, workspaceId } = authorizedSurvey;
-  const read = readFormbricksFileContent({ survey: body.survey, references: body.references });
+  const read = readFormbricksFileUpdateContent({ survey: body.survey, references: body.references });
   const { draft } = await prepareFormbricksFileDraft({
     read,
     workspaceId,
