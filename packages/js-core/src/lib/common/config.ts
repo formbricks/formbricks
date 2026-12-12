@@ -6,6 +6,8 @@ import { type Result, err, ok } from "@/types/error";
 export class Config {
   private static instance: Config | null = null;
   private config: TConfig | null = null;
+  /** The JSON last read from or written to storage, so a write that would change nothing is skipped. */
+  private saved: string | null = null;
 
   private constructor() {
     const savedConfig = this.loadFromLocalStorage();
@@ -20,7 +22,11 @@ export class Config {
     return Config.instance;
   }
 
-  public update(newConfig: TConfigUpdateInput): void {
+  /**
+   * `persist: false` keeps the change in memory, for one made often that can wait (the user state's
+   * expiry tick): the next `save()` writes it, at the latest on `pagehide` (ENG-3777).
+   */
+  public update(newConfig: TConfigUpdateInput, persist = true): void {
     this.config = {
       ...this.config,
       ...newConfig,
@@ -30,7 +36,7 @@ export class Config {
       },
     };
 
-    this.saveToStorage();
+    if (persist) this.save();
   }
 
   public get(): TConfig {
@@ -44,6 +50,7 @@ export class Config {
     if (typeof window !== "undefined") {
       const savedConfig = localStorage.getItem(JS_LOCAL_STORAGE_KEY);
       if (savedConfig) {
+        this.saved = savedConfig;
         // TODO: validate config
         // This is a hack to get around the fact that we don't have a proper
         // way to validate the config yet.
@@ -55,9 +62,13 @@ export class Config {
     return err(new Error("No or invalid config in local storage"));
   }
 
-  private saveToStorage(): Result<void> {
-    return wrapThrows(() => {
-      localStorage.setItem(JS_LOCAL_STORAGE_KEY, JSON.stringify(this.config));
+  /** Writes the config, unless storage already holds exactly this value or there is no config. */
+  public save(): void {
+    const value = JSON.stringify(this.config);
+    if (!this.config || value === this.saved) return;
+    wrapThrows(() => {
+      localStorage.setItem(JS_LOCAL_STORAGE_KEY, value);
+      this.saved = value;
     })();
   }
 
@@ -65,6 +76,7 @@ export class Config {
 
   public resetConfig(): Result<void> {
     this.config = null;
+    this.saved = null;
 
     return wrapThrows(() => {
       localStorage.removeItem(JS_LOCAL_STORAGE_KEY);

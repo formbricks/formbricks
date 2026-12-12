@@ -27,8 +27,10 @@ import { build } from "vite";
  * Raised from 21 300 for ENG-7951 (~21.35 KB): the update queue clears only the attributes a send carried
  * and sends the ones set while it was in flight in a follow-up request, instead of dropping them, and a
  * user switch drops the previous user's queued attributes (~105 B).
+ * Raised from 21 400 for ENG-3777 (~21.4 KB): the stored config is parsed once and written only when it
+ * changed, and the user state's 60 s expiry tick is kept in memory and written on `pagehide` (~50 B).
  */
-const JS_CORE_MAX_GZIP_BYTES = 21_400;
+const JS_CORE_MAX_GZIP_BYTES = 21_450;
 
 /**
  * The creatives renderer on its own: `resolve`, `render` and their helpers (about 6 KB gz).

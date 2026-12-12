@@ -30,11 +30,16 @@ import {
   okVoid,
 } from "@/types/error";
 
-const migrateLocalStorage = (): { changed: boolean; newState?: TLegacyConfig } => {
-  const existingConfig = localStorage.getItem(JS_LOCAL_STORAGE_KEY);
+// Reads the config `Config` already parsed from storage rather than parsing it a second time (ENG-3777).
+const migrateLocalStorage = (config: Config): { changed: boolean; newState?: TLegacyConfig } => {
+  let parsedConfig: TLegacyConfig | undefined;
+  try {
+    parsedConfig = config.get() as unknown as TLegacyConfig;
+  } catch {
+    // nothing stored
+  }
 
-  if (existingConfig) {
-    let parsedConfig = JSON.parse(existingConfig) as TLegacyConfig;
+  if (parsedConfig) {
     let changed = false;
 
     // Migrate intermediate format: environmentId → workspaceId, environment → workspace
@@ -128,7 +133,7 @@ export const setup = async (
 
   let config = Config.getInstance();
 
-  const { changed, newState } = migrateLocalStorage();
+  const { changed, newState } = migrateLocalStorage(config);
 
   if (changed) {
     config.resetConfig();

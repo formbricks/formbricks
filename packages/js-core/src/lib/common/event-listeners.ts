@@ -1,3 +1,4 @@
+import { Config } from "@/lib/common/config";
 import { removeCreatives } from "@/lib/creatives/creatives";
 import {
   addClickEventListener,
@@ -37,6 +38,10 @@ export const addCleanupEventListeners = (): void => {
     removeExitIntentListener();
     removeScrollDepthListener();
     clearTimeOnPageTimers();
+  });
+  // Changes kept in memory (the user state's expiry tick) are written once, as the page goes away.
+  window.addEventListener("pagehide", () => {
+    Config.getInstance().save();
   });
   areRemoveEventListenersAdded = true;
 };

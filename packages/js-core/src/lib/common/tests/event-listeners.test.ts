@@ -12,6 +12,11 @@ import * as workspaceStateModule from "@/lib/workspace/state";
 
 // 1) Mock all the imported dependencies
 
+const saveConfig = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/common/config", () => ({
+  Config: { getInstance: () => ({ save: saveConfig }) },
+}));
+
 vi.mock("@/lib/workspace/state", () => ({
   addWorkspaceStateExpiryCheckListener: vi.fn(),
   clearWorkspaceStateExpiryCheckListener: vi.fn(),
@@ -81,6 +86,21 @@ describe("event-listeners file", () => {
     // By default, we haven't added cleanup events yet
     addCleanupEventListeners();
     expect(window.addEventListener).toHaveBeenCalledWith("beforeunload", expect.any(Function));
+  });
+
+  test("addCleanupEventListeners saves the config kept in memory on 'pagehide'", () => {
+    removeCleanupEventListeners();
+    addCleanupEventListeners();
+
+    const pagehide = (window.addEventListener as unknown as Mock).mock.calls.find(
+      ([type]) => type === "pagehide"
+    )?.[1] as (() => void) | undefined;
+    expect(pagehide).toBeDefined();
+    expect(saveConfig).not.toHaveBeenCalled();
+
+    pagehide?.();
+
+    expect(saveConfig).toHaveBeenCalledTimes(1);
   });
 
   test("addCleanupEventListeners does nothing if already added once", () => {
