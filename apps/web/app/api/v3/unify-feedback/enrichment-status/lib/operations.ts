@@ -1,12 +1,25 @@
 import "server-only";
+import { createCacheKey } from "@formbricks/cache";
 import { requireUnifyFeedbackWorkspaceAccess } from "@/app/api/v3/lib/feedback-access";
 import { successResponse } from "@/app/api/v3/lib/response";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
+import { cache } from "@/lib/cache";
 import { getFeedbackDirectoriesByWorkspaceId } from "@/modules/ee/feedback-directory/lib/feedback-directory";
-import type { TEnrichmentStatusResponse } from "@/modules/ee/unify-feedback/enrichment-status/lib/enrichment";
+import {
+  ENRICHMENT_POLL_INTERVAL_MS,
+  type TEnrichmentStatusResponse,
+} from "@/modules/ee/unify-feedback/enrichment-status/lib/enrichment";
 import { getEnrichmentStatus } from "@/modules/hub/service";
 import type { EnrichmentStatusResponse } from "@/modules/hub/types";
 import { aggregateEnrichmentStatus } from "./aggregate";
+
+/**
+ * How long one workspace's aggregate is reused (ENG-8010). Every open tab polls this route each
+ * `ENRICHMENT_POLL_INTERVAL_MS`, and each request re-counts live Hub aggregates for every directory; kept no
+ * longer than one poll interval, the viewers of a workspace share one count per interval while each of them
+ * still sees progress at the cadence the indicator promises.
+ */
+export const ENRICHMENT_STATUS_CACHE_TTL_MS = ENRICHMENT_POLL_INTERVAL_MS;
 
 /**
  * Enrichment progress for every feedback directory assigned to a workspace.
@@ -16,9 +29,13 @@ import { aggregateEnrichmentStatus } from "./aggregate";
  * the tenant ids are read off the workspace's own directories. Nothing tenant-identifying comes from
  * the caller.
  *
+ * The access check runs on every request; only what follows it is read from the cache, keyed on the
+ * workspace the check resolved, so a cached count never lets a caller skip it.
+ *
  * The indicator is a non-critical enhancement above the records table, so a Hub that is down or
  * unconfigured degrades to `unavailable: true` with a 200 rather than erroring — the client reads that
- * flag to render nothing and stop polling, exactly as the taxonomy fields read does.
+ * flag to render nothing and stop polling, exactly as the taxonomy fields read does. That answer is never
+ * cached, so a Hub that comes back is seen on the next request.
  */
 export async function getV3EnrichmentStatus(params: {
   authentication: TV3Authentication;
@@ -37,10 +54,24 @@ export async function getV3EnrichmentStatus(params: {
   );
   if (context instanceof Response) return context;
 
-  const directories = await getFeedbackDirectoriesByWorkspaceId(context.workspaceId);
-  if (directories.length === 0) {
-    return successResponse<TEnrichmentStatusResponse>({ enrichments: [], unavailable: false }, { requestId });
+  const key = createCacheKey.hub.enrichmentStatus(context.workspaceId);
+  const cached = await cache.get<TEnrichmentStatusResponse>(key);
+  if (cached.ok && cached.data) {
+    return successResponse<TEnrichmentStatusResponse>(cached.data, { requestId });
   }
+
+  const status = await countEnrichmentStatus(context.workspaceId);
+  // With the cache down, `get` already failed: count every time rather than try to write.
+  if (!status.unavailable && cached.ok) {
+    await cache.set(key, status, ENRICHMENT_STATUS_CACHE_TTL_MS);
+  }
+
+  return successResponse<TEnrichmentStatusResponse>(status, { requestId });
+}
+
+const countEnrichmentStatus = async (workspaceId: string): Promise<TEnrichmentStatusResponse> => {
+  const directories = await getFeedbackDirectoriesByWorkspaceId(workspaceId);
+  if (directories.length === 0) return { enrichments: [], unavailable: false };
 
   const results = await Promise.all(directories.map((directory) => getEnrichmentStatus(directory.id)));
 
@@ -50,12 +81,7 @@ export async function getV3EnrichmentStatus(params: {
     .map((result) => result.data)
     .filter((data): data is EnrichmentStatusResponse => data !== null);
 
-  if (statuses.length === 0) {
-    return successResponse<TEnrichmentStatusResponse>({ enrichments: [], unavailable: true }, { requestId });
-  }
+  if (statuses.length === 0) return { enrichments: [], unavailable: true };
 
-  return successResponse<TEnrichmentStatusResponse>(
-    { enrichments: aggregateEnrichmentStatus(statuses), unavailable: false },
-    { requestId }
-  );
-}
+  return { enrichments: aggregateEnrichmentStatus(statuses), unavailable: false };
+};

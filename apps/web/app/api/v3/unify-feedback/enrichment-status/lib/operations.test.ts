@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { requireUnifyFeedbackWorkspaceAccess } from "@/app/api/v3/lib/feedback-access";
 import type { V3WorkspaceContext } from "@/app/api/v3/lib/workspace-context";
 import { getFeedbackDirectoriesByWorkspaceId } from "@/modules/ee/feedback-directory/lib/feedback-directory";
@@ -6,9 +6,30 @@ import type { TEnrichmentStatusResponse } from "@/modules/ee/unify-feedback/enri
 import { getEnrichmentStatus } from "@/modules/hub/service";
 import type { EnrichmentStatusResponse } from "@/modules/hub/types";
 import { NO_CONFIG_ERROR } from "@/modules/hub/utils";
-import { getV3EnrichmentStatus } from "./operations";
+import { ENRICHMENT_STATUS_CACHE_TTL_MS, getV3EnrichmentStatus } from "./operations";
 
 vi.mock("server-only", () => ({}));
+
+// An in-memory stand-in for Redis that honours the TTL against the (fake) clock.
+const { cacheStore, cacheDown } = vi.hoisted(() => ({
+  cacheStore: new Map<string, { value: unknown; expiresAt: number }>(),
+  cacheDown: { value: false },
+}));
+
+vi.mock("@/lib/cache", () => ({
+  cache: {
+    get: vi.fn(async (key: string) => {
+      if (cacheDown.value) return { ok: false, error: { code: "redis_connection_error" } };
+      const entry = cacheStore.get(key);
+      if (!entry || entry.expiresAt <= Date.now()) return { ok: true, data: null };
+      return { ok: true, data: entry.value };
+    }),
+    set: vi.fn(async (key: string, value: unknown, ttlMs: number) => {
+      cacheStore.set(key, { value, expiresAt: Date.now() + ttlMs });
+      return { ok: true, data: undefined };
+    }),
+  },
+}));
 
 vi.mock("@/app/api/v3/lib/feedback-access", () => ({
   requireUnifyFeedbackWorkspaceAccess: vi.fn(),
@@ -39,6 +60,8 @@ const readBody = async (response: Response): Promise<TEnrichmentStatusResponse> 
 describe("getV3EnrichmentStatus", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    cacheStore.clear();
+    cacheDown.value = false;
     vi.mocked(requireUnifyFeedbackWorkspaceAccess).mockResolvedValue(context);
   });
 
@@ -112,6 +135,100 @@ describe("getV3EnrichmentStatus", () => {
     await expect(readBody(response)).resolves.toEqual({
       enrichments: [{ kind: "translation", eligible: 100, done: 25, failedTerminal: 0, pending: 75 }],
       unavailable: false,
+    });
+  });
+
+  describe("per-workspace cache", () => {
+    const oneDirectory = () => {
+      vi.mocked(getFeedbackDirectoriesByWorkspaceId).mockResolvedValue([{ id: "frd-1" }] as Awaited<
+        ReturnType<typeof getFeedbackDirectoriesByWorkspaceId>
+      >);
+    };
+    const expected = {
+      enrichments: [{ kind: "translation", eligible: 100, done: 40, failedTerminal: 0, pending: 60 }],
+      unavailable: false,
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-12-12T10:00:00.000Z"));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    test("keeps the TTL within the client's poll interval", () => {
+      expect(ENRICHMENT_STATUS_CACHE_TTL_MS).toBeGreaterThan(0);
+      expect(ENRICHMENT_STATUS_CACHE_TTL_MS).toBeLessThanOrEqual(5000);
+    });
+
+    test("answers a second call within the TTL without reaching the Hub, and recounts after it", async () => {
+      oneDirectory();
+      vi.mocked(getEnrichmentStatus).mockImplementation(async (tenantId: string) => ({
+        data: hubStatus(tenantId, 40),
+        error: null,
+      }));
+
+      await expect(readBody(await getV3EnrichmentStatus(base))).resolves.toEqual(expected);
+      vi.advanceTimersByTime(ENRICHMENT_STATUS_CACHE_TTL_MS - 1);
+      await expect(readBody(await getV3EnrichmentStatus(base))).resolves.toEqual(expected);
+      expect(getEnrichmentStatus).toHaveBeenCalledTimes(1);
+
+      vi.advanceTimersByTime(1);
+      await expect(readBody(await getV3EnrichmentStatus(base))).resolves.toEqual(expected);
+      expect(getEnrichmentStatus).toHaveBeenCalledTimes(2);
+    });
+
+    test("still runs the access check on a cached answer", async () => {
+      oneDirectory();
+      vi.mocked(getEnrichmentStatus).mockResolvedValue({ data: hubStatus("frd-1", 40), error: null });
+      await getV3EnrichmentStatus(base);
+
+      const forbidden = new Response(null, { status: 403 });
+      vi.mocked(requireUnifyFeedbackWorkspaceAccess).mockResolvedValue(forbidden);
+
+      await expect(getV3EnrichmentStatus(base)).resolves.toBe(forbidden);
+      expect(requireUnifyFeedbackWorkspaceAccess).toHaveBeenCalledTimes(2);
+    });
+
+    test("keeps one workspace's count apart from another's", async () => {
+      oneDirectory();
+      vi.mocked(getEnrichmentStatus).mockResolvedValue({ data: hubStatus("frd-1", 40), error: null });
+      await getV3EnrichmentStatus(base);
+
+      const otherWorkspaceId = "clyy1234567890123456789012";
+      vi.mocked(requireUnifyFeedbackWorkspaceAccess).mockResolvedValue({
+        workspaceId: otherWorkspaceId,
+        organizationId: "org_2",
+      });
+      await getV3EnrichmentStatus({ ...base, workspaceId: otherWorkspaceId });
+
+      expect(getFeedbackDirectoriesByWorkspaceId).toHaveBeenLastCalledWith(otherWorkspaceId);
+      expect(getEnrichmentStatus).toHaveBeenCalledTimes(2);
+    });
+
+    test("does not cache an unavailable answer", async () => {
+      oneDirectory();
+      vi.mocked(getEnrichmentStatus).mockResolvedValueOnce({ data: null, error: { ...NO_CONFIG_ERROR } });
+      vi.mocked(getEnrichmentStatus).mockResolvedValueOnce({ data: hubStatus("frd-1", 40), error: null });
+
+      await expect(readBody(await getV3EnrichmentStatus(base))).resolves.toEqual({
+        enrichments: [],
+        unavailable: true,
+      });
+      await expect(readBody(await getV3EnrichmentStatus(base))).resolves.toEqual(expected);
+      expect(getEnrichmentStatus).toHaveBeenCalledTimes(2);
+    });
+
+    test("counts on every call when the cache is down", async () => {
+      cacheDown.value = true;
+      oneDirectory();
+      vi.mocked(getEnrichmentStatus).mockResolvedValue({ data: hubStatus("frd-1", 40), error: null });
+
+      await expect(readBody(await getV3EnrichmentStatus(base))).resolves.toEqual(expected);
+      await expect(readBody(await getV3EnrichmentStatus(base))).resolves.toEqual(expected);
+      expect(getEnrichmentStatus).toHaveBeenCalledTimes(2);
     });
   });
 });
