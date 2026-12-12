@@ -157,9 +157,10 @@ export const buildV3ContactsCursorWhere = (
   sortBy: TV3ContactsSort
 ): Prisma.ContactWhereInput => {
   const value = new Date(cursor.value);
-  const comparison = sortBy === "-createdAt" ? "lt" : "gt";
+  const descending = sortBy === "-createdAt";
+  const comparison = descending ? "lt" : "gt";
   return {
-    createdAt: sortBy === "-createdAt" ? { lte: value } : { gte: value },
+    createdAt: descending ? { lte: value } : { gte: value },
     OR: [{ createdAt: { [comparison]: value } }, { createdAt: value, id: { [comparison]: cursor.id } }],
   };
 };
