@@ -7,6 +7,7 @@ import { DatabaseError } from "@formbricks/types/errors";
 import { ZUserEmail } from "@formbricks/types/user";
 import { validateInputs } from "@/lib/utils/validate";
 import { whereDirectoryAttributeKey } from "@/modules/ee/contacts/lib/attribute-key-scope";
+import { buildAttributeValuesQuery } from "@/modules/ee/contacts/lib/attribute-values-query";
 import { whereContactsOfWorkspace } from "@/modules/ee/contacts/lib/contact-directory";
 import { readAttributeValue } from "./attribute-storage";
 
@@ -131,27 +132,27 @@ export const hasUserIdAttribute = reactCache(
   }
 );
 
-/** The values contacts hold for a key of `directoryId`; none for a key of another directory. */
+/** The segment editor's autocomplete shows up to 100 values (it always has: 50, over-fetched twice). */
+const DISTINCT_ATTRIBUTE_VALUES_LIMIT = 100;
+
+/**
+ * The distinct non-empty values contacts hold for a key of `directoryId`, in value order, at most
+ * `limit` of them; none for a key of another directory. One bounded query (ENG-7983).
+ */
 export const getDistinctAttributeValues = reactCache(
-  async (attributeKeyId: string, directoryId: string, limit: number = 50): Promise<string[]> => {
+  async (
+    attributeKeyId: string,
+    directoryId: string,
+    limit: number = DISTINCT_ATTRIBUTE_VALUES_LIMIT
+  ): Promise<string[]> => {
     validateInputs([attributeKeyId, ZId], [directoryId, ZId]);
 
     try {
-      const results = await prisma.contactAttribute.findMany({
-        where: {
-          attributeKeyId,
-          attributeKey: { directoryId },
-          value: { not: "" },
-        },
-        select: {
-          value: true,
-        },
-        distinct: ["value"],
-        take: limit * 2, // Get more than needed to account for filtering
-        orderBy: { value: "asc" },
-      });
+      const rows = await prisma.$queryRaw<{ value: string }[]>(
+        buildAttributeValuesQuery({ attributeKeyId, directoryId, limit })
+      );
 
-      return results.map((r) => r.value);
+      return rows.map((r) => r.value);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         throw new DatabaseError(error.message);
