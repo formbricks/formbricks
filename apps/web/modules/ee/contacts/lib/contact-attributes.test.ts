@@ -6,12 +6,14 @@ import { DatabaseError } from "@formbricks/types/errors";
 import {
   getContactAttributes,
   getContactAttributesWithKeyInfo,
+  getDistinctAttributeValues,
   hasEmailAttribute,
   hasUserIdAttribute,
 } from "./contact-attributes";
 
 vi.mock("@formbricks/database", () => ({
   prisma: {
+    $queryRaw: vi.fn(),
     contactAttribute: {
       findMany: vi.fn(),
       findFirst: vi.fn(),
@@ -319,5 +321,52 @@ describe("error handling edge cases", () => {
         }),
       })
     );
+  });
+});
+
+describe("getDistinctAttributeValues", () => {
+  const attributeKeyId = "attribute-key-1";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  // ENG-7983: Prisma's `distinct` without `nativeDistinct` reads every value of the key and
+  // de-duplicates in memory. The values must come from one `SELECT DISTINCT … LIMIT` in Postgres.
+  test("reads the values with one SELECT DISTINCT … ORDER BY value LIMIT query, all inputs bound", async () => {
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([{ value: "a@example.com" }, { value: "b@example.com" }]);
+
+    const result = await getDistinctAttributeValues(attributeKeyId, directoryId, 25);
+
+    expect(result).toEqual(["a@example.com", "b@example.com"]);
+    expect(prisma.contactAttribute.findMany).not.toHaveBeenCalled();
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    const [strings, ...values] = vi.mocked(prisma.$queryRaw).mock.calls[0] as [
+      TemplateStringsArray,
+      ...unknown[],
+    ];
+    const sql = strings.join("?").replaceAll(/\s+/g, " ");
+    expect(sql).toMatch(/SELECT DISTINCT .*"value"/);
+    expect(sql).toMatch(/"value" <> ''/);
+    expect(sql).toMatch(/ORDER BY .*"value" LIMIT \?/);
+    expect(values).toEqual(expect.arrayContaining([attributeKeyId, directoryId, 25]));
+  });
+
+  // The segment editor calls without a limit and has always been shown up to 100 values (50 × 2).
+  test("keeps the segment editor at 100 values when no limit is passed", async () => {
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([]);
+
+    await getDistinctAttributeValues(attributeKeyId, directoryId);
+
+    const [, ...values] = vi.mocked(prisma.$queryRaw).mock.calls[0] as [TemplateStringsArray, ...unknown[]];
+    expect(values.at(-1)).toBe(100);
+  });
+
+  test("throws a DatabaseError when the query fails with a known Prisma error", async () => {
+    vi.mocked(prisma.$queryRaw).mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("Raw query failed", { code: "P2010", clientVersion: "test" })
+    );
+
+    await expect(getDistinctAttributeValues(attributeKeyId, directoryId)).rejects.toThrow(DatabaseError);
   });
 });

@@ -132,26 +132,31 @@ export const hasUserIdAttribute = reactCache(
 );
 
 /** The values contacts hold for a key of `directoryId`; none for a key of another directory. */
+/**
+ * The distinct non-empty values of one attribute key, in value order, for the segment editor's value
+ * autocomplete. One `SELECT DISTINCT … ORDER BY value LIMIT n` in Postgres (ENG-7983): Prisma's
+ * `distinct` without the `nativeDistinct` preview feature reads every value of the key and de-duplicates
+ * in memory. The `(attributeKeyId, value)` index lets Postgres stop after `limit` distinct values.
+ */
 export const getDistinctAttributeValues = reactCache(
-  async (attributeKeyId: string, directoryId: string, limit: number = 50): Promise<string[]> => {
+  async (attributeKeyId: string, directoryId: string, limit: number = 100): Promise<string[]> => {
     validateInputs([attributeKeyId, ZId], [directoryId, ZId]);
 
     try {
-      const results = await prisma.contactAttribute.findMany({
-        where: {
-          attributeKeyId,
-          attributeKey: { directoryId },
-          value: { not: "" },
-        },
-        select: {
-          value: true,
-        },
-        distinct: ["value"],
-        take: limit * 2, // Get more than needed to account for filtering
-        orderBy: { value: "asc" },
-      });
+      const rows = await prisma.$queryRaw<{ value: string }[]>`
+        SELECT DISTINCT ca."value"
+        FROM "ContactAttribute" ca
+        WHERE ca."attributeKeyId" = ${attributeKeyId}
+          AND ca."value" <> ''
+          AND EXISTS (
+            SELECT 1 FROM "ContactAttributeKey" cak
+            WHERE cak."id" = ${attributeKeyId} AND cak."directoryId" = ${directoryId}
+          )
+        ORDER BY ca."value"
+        LIMIT ${limit}
+      `;
 
-      return results.map((r) => r.value);
+      return rows.map((r) => r.value);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         throw new DatabaseError(error.message);
