@@ -38,7 +38,7 @@ import { FieldTypeIcon } from "../lib/field-type-icons";
 import {
   DEFAULT_RECORD_SORT,
   RECORD_SORT_VALUES,
-  SOURCE_NAME_FILTER_PARAM,
+  getLinkedSourceNames,
   getRecordFilterProperties,
   getRecordSortOptions,
   toHubRecordQuery,
@@ -293,7 +293,7 @@ export const FeedbackRecordsTable = ({
 
   // A Source Name that arrives in the URL (a record card's source link) is a valid filter even when the
   // configured sources can't list it, e.g. a CSV import that maps source_name from a column.
-  const linkedSourceNames = useSearchParams().getAll(SOURCE_NAME_FILTER_PARAM);
+  const linkedSourceNames = getLinkedSourceNames(useSearchParams());
   const filterProperties = getRecordFilterProperties(t, {
     sourceNames: [...sourceNames, ...linkedSourceNames],
   });

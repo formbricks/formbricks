@@ -5,6 +5,7 @@ import { parseTableFilters } from "@/modules/ui/components/table-toolbar/lib/url
 import {
   SOURCE_NAME_FILTER_PARAM,
   appendHubQuery,
+  getLinkedSourceNames,
   getRecordFilterProperties,
   getSourceNameFilterHref,
   toHubRecordQuery,
@@ -216,5 +217,24 @@ describe("getSourceNameFilterHref", () => {
     expect(
       parseTableFilters(url.searchParams, getRecordFilterProperties(t, { sourceNames: [sourceName] }))
     ).toEqual([{ property: "source", operator: "equals", values: [sourceName] }]);
+  });
+});
+
+describe("getLinkedSourceNames", () => {
+  test("keeps a linked Source Name after the quick filter moves it from equals to in", () => {
+    const linked = new URL(getSourceNameFilterHref("ws1", "CSV import"), "https://app.formbricks.test");
+    expect(getLinkedSourceNames(linked.searchParams)).toEqual(["CSV import"]);
+
+    const afterQuickFilter = new URLSearchParams();
+    afterQuickFilter.append("filter[source][in]", "CSV import");
+    afterQuickFilter.append("filter[source][in]", "Website");
+    expect(getLinkedSourceNames(afterQuickFilter)).toEqual(["CSV import", "Website"]);
+  });
+
+  test("lists each name once", () => {
+    const both = new URLSearchParams();
+    both.append(SOURCE_NAME_FILTER_PARAM, "CSV import");
+    both.append("filter[source][in]", "CSV import");
+    expect(getLinkedSourceNames(both)).toEqual(["CSV import"]);
   });
 });

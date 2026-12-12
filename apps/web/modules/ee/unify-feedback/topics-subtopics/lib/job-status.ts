@@ -89,3 +89,10 @@ export const getTopicJobProgress = (job: TTopicJob): number => {
   const total = discoveryTotal + job.record_count;
   return total > 0 ? Math.min(1, (discoveryDone + classificationDone) / total) : 0;
 };
+
+/** Records sorted so far, for the "X of Y open text records" label; the discovery sample isn't counted. */
+export const getTopicJobProcessedRecords = (job: TTopicJob): number => {
+  if (job.state === "completed") return job.record_count;
+  if (job.phase === "discovery") return 0;
+  return Math.min(job.record_count, job.completed_count + job.failed_count);
+};

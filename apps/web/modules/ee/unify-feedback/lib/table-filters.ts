@@ -76,6 +76,21 @@ const sourceNameFilter = (sourceName: string): TTableFilter => ({
 /** The URL key a Source Name filter is written under: `filter[source][equals]`. */
 export const SOURCE_NAME_FILTER_PARAM = serializeTableFilters([sourceNameFilter("")])[0][0];
 
+const SOURCE_NAME_IN_FILTER_PARAM = serializeTableFilters([
+  { property: "source", operator: "in", values: [""] },
+])[0][0];
+
+/**
+ * Every Source Name the URL filters on, under either key: a linked `equals` name stays a valid option
+ * after the user picks it in the quick filter (`in`) and removes the original chip.
+ */
+export const getLinkedSourceNames = (searchParams: Pick<URLSearchParams, "getAll">): string[] => [
+  ...new Set([
+    ...searchParams.getAll(SOURCE_NAME_FILTER_PARAM),
+    ...searchParams.getAll(SOURCE_NAME_IN_FILTER_PARAM),
+  ]),
+];
+
 /** The Feedback Records list, filtered to one Source Name: what a record card's source links to. */
 export const getSourceNameFilterHref = (workspaceId: string, sourceName: string): string =>
   `/workspaces/${workspaceId}/unify/feedback-records?${new URLSearchParams(serializeTableFilters([sourceNameFilter(sourceName)]))}`;

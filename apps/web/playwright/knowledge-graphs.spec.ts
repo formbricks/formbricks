@@ -23,12 +23,16 @@ const openGraph = async (page: Page, name: string) => {
         response.url().includes("/api/v3/knowledge-graphs/") && response.request().method() === "GET"
     ),
     clickUntilVisible(
-      page.getByRole("row").filter({ hasText: name }).getByRole("button", { name: "Edit", exact: true }),
+      page.getByRole("row").filter({ hasText: name }).getByRole("button", { name: "Manage", exact: true }),
       page.getByRole("dialog")
     ),
   ]);
   expect(response.status()).toBe(200);
 };
+
+/** Sections open collapsed; expanding the first one shows its items. */
+const expandFirstSection = (page: Page) =>
+  page.getByRole("dialog").getByRole("button", { name: "Expand", exact: true }).first().click();
 
 test("an administrator manages business context, assignments and integration access", async ({
   page,
@@ -59,7 +63,7 @@ test("an administrator manages business context, assignments and integration acc
   await test.step("create a graph with a section and item", async () => {
     await clickUntilVisible(create, page.getByRole("dialog"));
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Knowledge Graph name", { exact: true }).fill(name);
+    await dialog.getByLabel("Name", { exact: true }).fill(name);
     await dialog.getByRole("button", { name: "Add section", exact: true }).click();
     await dialog.getByLabel("Section 1 name", { exact: true }).fill("Products");
     await dialog.getByRole("button", { name: "Add item", exact: true }).click();
@@ -72,6 +76,7 @@ test("an administrator manages business context, assignments and integration acc
   await test.step("reload and edit the persisted document", async () => {
     await page.reload();
     await openGraph(page, name);
+    await expandFirstSection(page);
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByLabel("Item 1 description", { exact: true })).toHaveValue(
       "The customer sign-in area"
@@ -81,6 +86,7 @@ test("an administrator manages business context, assignments and integration acc
     await expect(dialog).toBeHidden();
     await page.reload();
     await openGraph(page, name);
+    await expandFirstSection(page);
     await expect(page.getByRole("dialog").getByLabel("Item 1 description", { exact: true })).toHaveValue(
       "A customer's product account"
     );
@@ -107,6 +113,7 @@ test("an administrator manages business context, assignments and integration acc
       mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify(content)),
     });
+    await expandFirstSection(page);
     await expect(dialog.getByLabel("Item 1 description", { exact: true })).toHaveValue("Customer sign-in 🚀");
     await saveGraph(page, "PATCH", () => dialog.getByRole("button", { name: "Save", exact: true }).click());
     await expect(dialog).toBeHidden();
@@ -121,6 +128,7 @@ test("an administrator manages business context, assignments and integration acc
     expect(JSON.parse(Buffer.concat(chunks).toString("utf8"))).toEqual(content);
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
     await openGraph(page, name);
+    await expandFirstSection(page);
     await expect(dialog.getByLabel("Item 1 description", { exact: true })).toHaveValue("Customer sign-in 🚀");
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   });
@@ -210,10 +218,13 @@ test("an administrator manages business context, assignments and integration acc
     });
   });
   await test.step("review references and archive with an atomic replacement", async () => {
-    const dialog = page.getByRole("dialog");
+    // Archiving starts in the graph's settings and opens its own dialog on top.
+    const dialog = page.getByRole("dialog", { name: "Archive Knowledge Graph", exact: true });
     const original = page.getByRole("row").filter({ hasText: "Default Knowledge Graph" });
-    const archive = original.getByRole("button", { name: "Archive", exact: true });
-    await expect(archive).toBeVisible();
+    await openGraph(page, "Default Knowledge Graph");
+    const archive = page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Archive Knowledge Graph", exact: true });
     const [impact] = await Promise.all([
       page.waitForResponse(
         (response) => response.url().includes("/archive") && response.request().method() === "GET"
@@ -233,7 +244,8 @@ test("an administrator manages business context, assignments and integration acc
       confirm.click(),
     ]);
     expect(result.status()).toBe(200);
-    await expect(dialog).toBeHidden();
+    // The settings dialog closes with it, since its graph left the list.
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(original).toHaveCount(0);
     await expect(
       page.getByRole("row").filter({ hasText: name }).getByText("Default", { exact: true })

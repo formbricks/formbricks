@@ -24,7 +24,7 @@ vi.mock("next/server", async (original) =>
   (await import("@/integration/after")).withAfterMock(await original())
 );
 
-test("Comment Explorer reads scored pages without a Topic tree or labeling add-on and rejects another dataset", async () => {
+test("Comment Explorer reads scored pages without a Topic tree or labeling add-on, and never returns another dataset's records", async () => {
   await createUser("comment-explorer@example.com", "Correct-Horse1", "Comment reader");
   const { cookie, userId } = await signIn("comment-explorer@example.com", "Correct-Horse1");
   const f = await fixture();
@@ -33,23 +33,41 @@ test("Comment Explorer reads scored pages without a Topic tree or labeling add-o
     data: { organizationId: f.organization.id, userId, role: "owner", accepted: true },
   });
   await synchronizeAuthzedIntegrationFixture();
-  const hub = await startHubIntegrationReceiver(null, 200, (call) => ({
-    status: 200,
-    body: {
-      data: [
-        {
-          feedback_record_id: call.url.searchParams.has("cursor")
-            ? "b429dc46-3075-4239-bcbe-a7154096aba6"
-            : "15cda9e8-0eda-494d-9e3f-39be117fa378",
-          score: 0.87,
+  const otherDatasetRecordId = "b429dc46-3075-4239-bcbe-a7154096aba6";
+  const isSearch = (call: { url: URL }) => call.url.pathname === "/v1/feedback-records/search/semantic";
+  const hub = await startHubIntegrationReceiver(null, 200, (call) => {
+    if (!isSearch(call)) {
+      // Hydration: one record read per match. The second page's record belongs to another dataset,
+      // so the route must drop it instead of returning another tenant's record.
+      const id = call.url.pathname.split("/").pop();
+      return {
+        status: 200,
+        body: {
+          id,
+          tenant_id: id === otherDatasetRecordId ? "otherdataset" : f.dataset.id,
           field_label: "Experience",
           value_text: "The payment screen was confusing",
         },
-      ],
-      limit: 20,
-      ...(call.url.searchParams.has("cursor") ? {} : { next_cursor: "next-search-page" }),
-    },
-  }));
+      };
+    }
+    return {
+      status: 200,
+      body: {
+        data: [
+          {
+            feedback_record_id: call.url.searchParams.has("cursor")
+              ? otherDatasetRecordId
+              : "15cda9e8-0eda-494d-9e3f-39be117fa378",
+            score: 0.87,
+            field_label: "Experience",
+            value_text: "The payment screen was confusing",
+          },
+        ],
+        limit: 20,
+        ...(call.url.searchParams.has("cursor") ? {} : { next_cursor: "next-search-page" }),
+      },
+    };
+  });
   cleanups.push(hub.close);
   const { POST } = await import("./route");
   const scope = { workspaceId: f.workspace.id, datasetId: f.dataset.id };
@@ -68,6 +86,8 @@ test("Comment Explorer reads scored pages without a Topic tree or labeling add-o
   expect(page.data[0].score).toBe(0.87);
   expect(page.meta.nextCursor).toBe("next-search-page");
   expect(page.meta.datasetId).toBe(f.dataset.id);
+  expect(page.data[0].record).toMatchObject({ dataset_id: f.dataset.id });
+  expect(page.data[0].record).not.toHaveProperty("tenant_id");
   const second = await send({
     ...scope,
     query: "checkout",
@@ -79,16 +99,15 @@ test("Comment Explorer reads scored pages without a Topic tree or labeling add-o
   const later = await second.json();
   expect(later.meta.nextCursor).toBeNull();
   expect(later.data[0].feedback_record_id).not.toBe(page.data[0].feedback_record_id);
-  expect(hub.calls).toHaveLength(2);
-  expect(hub.calls[1].url.searchParams.get("cursor")).toBe("next-search-page");
-  expect(
-    hub.calls.every(
-      (call) =>
-        call.url.pathname === "/v1/feedback-records/search/semantic" &&
-        (call.body as { tenant_id: string }).tenant_id === f.dataset.id
-    )
-  ).toBe(true);
+  expect(later.data[0].record).toBeNull();
+  const searches = hub.calls.filter(isSearch);
+  expect(searches).toHaveLength(2);
+  expect(searches[1].url.searchParams.get("cursor")).toBe("next-search-page");
+  expect(searches.every((call) => (call.body as { tenant_id: string }).tenant_id === f.dataset.id)).toBe(
+    true
+  );
+  expect(hub.calls.filter((call) => !isSearch(call)).map((call) => call.method)).toEqual(["GET", "GET"]);
   expect((await send({ ...scope, datasetId: "unassigneddataset", query: "checkout" })).status).toBe(403);
   expect((await send({ ...scope, query: "checkout", tenant_id: "forged" })).status).toBe(400);
-  expect(hub.calls).toHaveLength(2);
+  expect(hub.calls).toHaveLength(4);
 });

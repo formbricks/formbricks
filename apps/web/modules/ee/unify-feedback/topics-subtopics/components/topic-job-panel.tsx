@@ -10,6 +10,7 @@ import { ProgressBar } from "@/modules/ui/components/progress-bar";
 import {
   type TTopicJob,
   type TTopicJobNotice,
+  getTopicJobProcessedRecords,
   getTopicJobProgress,
   getTopicJobStatus,
 } from "../lib/job-status";
@@ -69,7 +70,8 @@ export const TopicJobPanel = ({
   };
   const progress = getTopicJobProgress(job);
   const total = job.record_count;
-  const processed = Math.round(progress * total);
+  // The bar weighs in the discovery sample; the label counts only records actually sorted.
+  const processed = getTopicJobProcessedRecords(job);
   return (
     <section className="space-y-3 rounded-lg border border-slate-200 bg-white p-4" aria-live="polite">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">

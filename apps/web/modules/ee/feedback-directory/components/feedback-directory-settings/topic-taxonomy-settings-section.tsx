@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Ref, useImperativeHandle, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -37,6 +37,7 @@ export const TopicTaxonomySettingsSection = ({
   ref,
 }: Readonly<TopicTaxonomySettingsSectionProps>) => {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const scope = useMemo(() => ({ workspaceId, datasetId }), [workspaceId, datasetId]);
   const automation = useQuery({
     queryKey: topicKeys.automation(scope),
@@ -51,7 +52,10 @@ export const TopicTaxonomySettingsSection = ({
       save: async () => {
         if (draft === null || !automation.data || draft === automation.data.enabled) return true;
         try {
-          await setTopicAutomation(scope, draft, automation.data.updatedAt);
+          const saved = await setTopicAutomation(scope, draft, automation.data.updatedAt);
+          // Cached at once: if the dataset save after this one fails, a retry compares against what the
+          // server now has and sends its current token.
+          queryClient.setQueryData(topicKeys.automation(scope), saved);
           return true;
         } catch (error) {
           toast.error(getV3ApiErrorMessage(error, t("workspace.unify.topic_management.automation_failed")));
@@ -59,7 +63,7 @@ export const TopicTaxonomySettingsSection = ({
         }
       },
     }),
-    [draft, automation.data, scope, t]
+    [draft, automation.data, scope, t, queryClient]
   );
 
   return (

@@ -65,7 +65,9 @@ export const KnowledgeGraphContentFiles = ({
           type="file"
           accept=".json,application/json"
           aria-label={t("knowledge_graphs.import_json")}
-          className="sr-only"
+          // The shared Input's w-full and padding outlast `sr-only` in the cascade; the explicit size
+          // replaces them, or the hidden input spans the dialog and scrolls it sideways on focus.
+          className="sr-only h-px w-px border-0 p-0"
           disabled={disabled}
           onChange={(event) => {
             const file = event.currentTarget.files?.[0];

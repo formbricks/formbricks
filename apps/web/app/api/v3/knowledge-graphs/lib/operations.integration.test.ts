@@ -12,6 +12,7 @@ import {
   getV3KnowledgeGraph,
   getV3KnowledgeGraphArchiveImpact,
   listV3KnowledgeGraphs,
+  setV3KnowledgeGraphDefault,
   updateV3KnowledgeGraph,
 } from "./operations";
 
@@ -427,4 +428,38 @@ test("archive requires a reviewed impact and explicit management of its replacem
   expect(await prisma.knowledgeGraph.findUniqueOrThrow({ where: { id: replacement.id } })).toMatchObject({
     isDefault: true,
   });
+});
+
+test("only a manager of the graph's own organization sets the default", async () => {
+  const f = await fixture();
+  const replacement = await createKnowledgeGraph(f.organization.id, {
+    name: "Replacement default",
+    document: { schemaVersion: 1, sections: [] },
+    idempotencyKey: crypto.randomUUID(),
+  });
+  const foreign = await fixture();
+  const member = await fixture("member");
+  await synchronizeAuthzedIntegrationFixture();
+  const isDefault = async (id: string) =>
+    (await prisma.knowledgeGraph.findUniqueOrThrow({ where: { id } })).isDefault;
+
+  // Another organization's owner is refused, and nothing moves.
+  const crossOrganization = await setV3KnowledgeGraphDefault({
+    ...foreign.context,
+    knowledgeGraphId: replacement.id,
+  });
+  expect(crossOrganization.status).toBe(403);
+  // A member of the organization can't manage its graphs either.
+  expect(
+    (await setV3KnowledgeGraphDefault({ ...member.context, knowledgeGraphId: member.graph.id })).status
+  ).toBe(403);
+  expect(await isDefault(replacement.id)).toBe(false);
+  expect(await isDefault(f.graph.id)).toBe(true);
+
+  const response = await setV3KnowledgeGraphDefault({ ...f.context, knowledgeGraphId: replacement.id });
+  expect(response.status).toBe(200);
+  expect((await response.json()).data).toMatchObject({ id: replacement.id, previousDefaultId: f.graph.id });
+  expect(await isDefault(replacement.id)).toBe(true);
+  expect(await isDefault(f.graph.id)).toBe(false);
+  expect(await isDefault(foreign.graph.id)).toBe(true);
 });

@@ -112,6 +112,7 @@ export const FeedbackRecordCard = ({
               // Opens Feedback Records filtered to this Source Name.
               <Link
                 href={getSourceNameFilterHref(workspaceId, record.source_name)}
+                title={record.source_name}
                 className="max-w-[220px] truncate rounded-sm underline decoration-slate-300 decoration-dotted underline-offset-2 transition-colors hover:text-slate-900 hover:decoration-slate-500">
                 {sourceName}
               </Link>

@@ -59,8 +59,11 @@ import { KnowledgeGraphContentFiles } from "./content-file-controls";
 import { KnowledgeGraphDocumentEditor } from "./document-editor";
 
 type TMove = { workspaceId: string; toGraphId: string };
-/** Workspaces and datasets that move only because they share a Feedback Dataset with a chosen workspace. */
-type TCoupled = { workspaces: string[]; datasets: string[] };
+/**
+ * Workspaces and datasets that move only because they share a Feedback Dataset with a chosen workspace,
+ * and each chosen workspace's group hash as the user reviewed it.
+ */
+type TCoupled = { workspaces: string[]; datasets: string[]; hashes: Map<string, string> };
 
 const KnowledgeGraphForm = ({
   organizationId,
@@ -80,8 +83,9 @@ const KnowledgeGraphForm = ({
   const { t } = useTranslation();
   const router = useRouter();
   const queryClient = useQueryClient();
-  // Content and its comparison token are one immutable editing snapshot, even if the query refetches.
-  const [baseline] = useState(graph);
+  // Content and its comparison token are one editing snapshot, even if the query refetches. It advances
+  // only on a write this dialog made, so a retry after a partial save diffs against what the server has.
+  const [baseline, setBaseline] = useState(graph);
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const [importing, setImporting] = useState(false);
   const [coupled, setCoupled] = useState<TCoupled | null>(null);
@@ -93,6 +97,9 @@ const KnowledgeGraphForm = ({
     () => (graph ? workspaces.filter((ws) => ws.knowledgeGraphId === graph.id).map((ws) => ws.id) : []),
     [graph, workspaces]
   );
+  // The workspaces the server has on this graph: the page's list, plus every move this dialog completed,
+  // so a retry after a failed move doesn't redo the done ones or forget to undo them.
+  const [assignedWorkspaceIds, setAssignedWorkspaceIds] = useState(initialWorkspaceIds);
 
   // Errors show once Save is pressed, then follow each change (react-hook-form's default), so a new empty
   // section isn't flagged while it is being filled in.
@@ -125,8 +132,8 @@ const KnowledgeGraphForm = ({
     .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }));
 
   const moves = (workspaceIds: string[], graphId: string): TMove[] => {
-    const added = workspaceIds.filter((id) => !initialWorkspaceIds.includes(id));
-    const removed = isDefault ? [] : initialWorkspaceIds.filter((id) => !workspaceIds.includes(id));
+    const added = workspaceIds.filter((id) => !assignedWorkspaceIds.includes(id));
+    const removed = isDefault ? [] : assignedWorkspaceIds.filter((id) => !workspaceIds.includes(id));
     return [
       ...added.map((workspaceId) => ({ workspaceId, toGraphId: graphId })),
       ...(defaultGraphId ? removed.map((workspaceId) => ({ workspaceId, toGraphId: defaultGraphId })) : []),
@@ -138,25 +145,28 @@ const KnowledgeGraphForm = ({
     const chosen = new Set(moves(workspaceIds, graph?.id ?? "").map((move) => move.workspaceId));
     const coupledWorkspaces = new Map<string, string>();
     const coupledDatasets = new Map<string, string>();
+    const hashes = new Map<string, string>();
     for (const workspaceId of chosen) {
       const group = await previewKnowledgeGraphAssignment(organizationId, {
         type: "workspace",
         id: workspaceId,
       });
+      hashes.set(workspaceId, group.hash);
       for (const ws of group.workspaces) if (!chosen.has(ws.id)) coupledWorkspaces.set(ws.id, ws.name);
       for (const ds of group.datasets) coupledDatasets.set(ds.id, ds.name);
     }
-    return { workspaces: [...coupledWorkspaces.values()], datasets: [...coupledDatasets.values()] };
+    return { workspaces: [...coupledWorkspaces.values()], datasets: [...coupledDatasets.values()], hashes };
   };
 
   const save = useMutation({
     mutationFn: async (values: TKnowledgeGraphFormData): Promise<"saved" | "confirm" | null> => {
       let saved: TKnowledgeGraph;
+      let reviewed = coupled;
       try {
-        if (!coupled) {
-          const found = await findCoupled(values.workspaceIds);
-          if (found.workspaces.length > 0) {
-            setCoupled(found);
+        if (!reviewed) {
+          reviewed = await findCoupled(values.workspaceIds);
+          if (reviewed.workspaces.length > 0) {
+            setCoupled(reviewed);
             return "confirm";
           }
         }
@@ -173,24 +183,33 @@ const KnowledgeGraphForm = ({
             idempotencyKey,
           });
         }
+        if (saved !== baseline) setBaseline(saved);
       } catch (error) {
         if (!(error instanceof ZodError)) throw error;
         // The field rules passed, so what is left is the content as a whole (characters, size, IDs).
         setError("document", { message: t("knowledge_graphs.invalid_document") });
         return null;
       }
-      // A group moves as a whole; read its current hash right before moving it.
+      // A group moves as a whole. It moves only as the user reviewed it: if its membership changed since,
+      // the server refuses the stale hash and the next Save reviews the group again.
       for (const move of moves(values.workspaceIds, saved.id)) {
         const group = await previewKnowledgeGraphAssignment(organizationId, {
           type: "workspace",
           id: move.workspaceId,
         });
-        if (group.knowledgeGraphId === move.toGraphId) continue;
-        await reassignKnowledgeGraphRequest(organizationId, {
-          target: { type: "workspace", id: move.workspaceId },
-          knowledgeGraphId: move.toGraphId,
-          expectedGroupHash: group.hash,
-        });
+        if (group.knowledgeGraphId !== move.toGraphId) {
+          await reassignKnowledgeGraphRequest(organizationId, {
+            target: { type: "workspace", id: move.workspaceId },
+            knowledgeGraphId: move.toGraphId,
+            expectedGroupHash: reviewed.hashes.get(move.workspaceId) ?? group.hash,
+          });
+        }
+        const movedIds = new Set(group.workspaceIds);
+        setAssignedWorkspaceIds((previous) =>
+          move.toGraphId === saved.id
+            ? [...new Set([...previous, ...group.workspaceIds])]
+            : previous.filter((id) => !movedIds.has(id))
+        );
       }
       return "saved";
     },
@@ -203,13 +222,24 @@ const KnowledgeGraphForm = ({
       onClose();
     },
     // As in the Contact Directory dialog: a save the server refuses is a toast, field rules sit at the field.
-    onError: (error) => toast.error(getV3ApiErrorMessage(error, t("knowledge_graphs.save_failed"))),
+    // The reviewed groups are dropped with it, so the next Save reviews them against the server again.
+    onError: (error) => {
+      setCoupled(null);
+      toast.error(getV3ApiErrorMessage(error, t("knowledge_graphs.save_failed")));
+    },
   });
 
   // Nothing moves now: only new workspaces and datasets, and workspaces taken off a graph, land here.
   const makeDefault = useMutation({
-    mutationFn: (graphId: string) => setDefaultKnowledgeGraphRequest(graphId),
-    onSuccess: async () => {
+    mutationFn: async (graphId: string) => {
+      await setDefaultKnowledgeGraphRequest(graphId);
+      // Setting the default writes this graph, so its edit token moves; unsaved form values stay.
+      return readKnowledgeGraph(graphId);
+    },
+    onSuccess: async (updated) => {
+      setBaseline((previous) =>
+        previous ? { ...previous, isDefault: updated.isDefault, updatedAt: updated.updatedAt } : previous
+      );
       await queryClient.invalidateQueries({ queryKey: knowledgeGraphKeys.all });
       router.refresh();
       toast.success(t("knowledge_graphs.default_set", { name: baseline?.name ?? "" }));

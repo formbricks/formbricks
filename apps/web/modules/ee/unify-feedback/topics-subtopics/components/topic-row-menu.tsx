@@ -9,7 +9,7 @@ import {
   PlusIcon,
   TrashIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TopicTreeZodType } from "@formbricks/api-v3-schemas";
 import { Button } from "@/modules/ui/components/button";
@@ -48,6 +48,8 @@ const DestinationSubmenu = ({
 }>) => {
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const paths = topicPaths(tree);
   const labelOf = (item: TopicTreeZodType["nodes"][number]) =>
     item.node_type === "root" ? t("workspace.unify.topic_management.top_level") : (paths.get(item.id) ?? "");
@@ -82,10 +84,20 @@ const DestinationSubmenu = ({
       </DropdownMenuSubTrigger>
       <DropdownMenuPortal>
         {/* One scroll area: the box keeps the search field fixed, only the list scrolls. */}
-        <DropdownMenuSubContent className="flex w-72 flex-col overflow-hidden p-1">
+        <DropdownMenuSubContent
+          className="flex w-72 flex-col overflow-hidden p-1"
+          // Opened by keyboard, the menu focuses itself; hand that focus to the search field.
+          onFocus={(event) => {
+            if (event.target === event.currentTarget) searchRef.current?.focus();
+          }}>
           <Input
-            // Typing must reach the field, not the menu's type-to-select.
+            ref={searchRef}
+            // Typing must reach the field, not the menu's type-to-select. ArrowDown moves to the results.
             onKeyDown={(event) => {
+              if (event.key === "ArrowDown") {
+                event.preventDefault();
+                listRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+              }
               if (event.key !== "Escape") event.stopPropagation();
             }}
             value={search}
@@ -94,7 +106,7 @@ const DestinationSubmenu = ({
             aria-label={t("workspace.unify.topic_management.search_topics")}
             className="mb-1 h-auto shrink-0 rounded-none border-0 border-b border-slate-100 px-2 py-2 text-sm focus:border-slate-100 focus:ring-0 focus:ring-offset-0"
           />
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto">
             {siblings.length > 0 && (
               <>
                 <DropdownMenuLabel className={sectionHeading}>

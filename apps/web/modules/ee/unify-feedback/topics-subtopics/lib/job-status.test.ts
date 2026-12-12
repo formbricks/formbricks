@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest";
 import type { TopicProcessingJobZodType } from "@formbricks/api-v3-schemas";
-import { type TTopicJob, getTopicJobProgress, getTopicJobStatus } from "./job-status";
+import {
+  type TTopicJob,
+  getTopicJobProcessedRecords,
+  getTopicJobProgress,
+  getTopicJobStatus,
+} from "./job-status";
 
 const job = (overrides: Partial<TopicProcessingJobZodType> = {}): TopicProcessingJobZodType => ({
   budget: {
@@ -114,5 +119,15 @@ describe("getTopicJobProgress", () => {
     expect(
       getTopicJobProgress(job({ discovery_record_count: 0, discovery_completed_count: 0, record_count: 0 }))
     ).toBe(0);
+  });
+});
+
+describe("getTopicJobProcessedRecords", () => {
+  test("counts sorted records only, not the weighted discovery share", () => {
+    const sorting = job({ completed_count: 400, failed_count: 50 });
+    expect(getTopicJobProgress(sorting)).toBe(0.55);
+    expect(getTopicJobProcessedRecords(sorting)).toBe(450);
+    expect(getTopicJobProcessedRecords(job({ phase: "discovery", discovery_completed_count: 50 }))).toBe(0);
+    expect(getTopicJobProcessedRecords(job({ state: "completed", completed_count: 0 }))).toBe(900);
   });
 });
