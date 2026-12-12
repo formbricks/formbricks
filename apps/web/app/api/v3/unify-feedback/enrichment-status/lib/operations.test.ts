@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { requireUnifyFeedbackWorkspaceAccess } from "@/app/api/v3/lib/feedback-access";
 import type { V3WorkspaceContext } from "@/app/api/v3/lib/workspace-context";
+import { cache } from "@/lib/cache";
 import { getFeedbackDirectoriesByWorkspaceId } from "@/modules/ee/feedback-directory/lib/feedback-directory";
-import type { TEnrichmentStatusResponse } from "@/modules/ee/unify-feedback/enrichment-status/lib/enrichment";
+import {
+  ENRICHMENT_POLL_INTERVAL_MS,
+  type TEnrichmentStatusResponse,
+} from "@/modules/ee/unify-feedback/enrichment-status/lib/enrichment";
 import { getEnrichmentStatus } from "@/modules/hub/service";
 import type { EnrichmentStatusResponse } from "@/modules/hub/types";
 import { NO_CONFIG_ERROR } from "@/modules/hub/utils";
@@ -160,7 +164,7 @@ describe("getV3EnrichmentStatus", () => {
 
     test("keeps the TTL within the client's poll interval", () => {
       expect(ENRICHMENT_STATUS_CACHE_TTL_MS).toBeGreaterThan(0);
-      expect(ENRICHMENT_STATUS_CACHE_TTL_MS).toBeLessThanOrEqual(5000);
+      expect(ENRICHMENT_STATUS_CACHE_TTL_MS).toBeLessThanOrEqual(ENRICHMENT_POLL_INTERVAL_MS);
     });
 
     test("answers a second call within the TTL without reaching the Hub, and recounts after it", async () => {
@@ -229,6 +233,7 @@ describe("getV3EnrichmentStatus", () => {
       await expect(readBody(await getV3EnrichmentStatus(base))).resolves.toEqual(expected);
       await expect(readBody(await getV3EnrichmentStatus(base))).resolves.toEqual(expected);
       expect(getEnrichmentStatus).toHaveBeenCalledTimes(2);
+      expect(cache.set).not.toHaveBeenCalled();
     });
   });
 });
