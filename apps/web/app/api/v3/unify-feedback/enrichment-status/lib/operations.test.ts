@@ -225,6 +225,37 @@ describe("getV3EnrichmentStatus", () => {
       expect(getEnrichmentStatus).toHaveBeenCalledTimes(2);
     });
 
+    test("does not cache an answer with nothing pending, which stops the client's polling", async () => {
+      // A cached zero would answer the refetch the CSV import triggers, and the client would stay dark on
+      // the new backlog: polling stops at zero and nothing asks again once the entry expires.
+      oneDirectory();
+      vi.mocked(getEnrichmentStatus).mockResolvedValueOnce({ data: hubStatus("frd-1", 100), error: null });
+      vi.mocked(getEnrichmentStatus).mockResolvedValueOnce({ data: hubStatus("frd-1", 40), error: null });
+
+      await expect(readBody(await getV3EnrichmentStatus(base))).resolves.toEqual({
+        enrichments: [{ kind: "translation", eligible: 100, done: 100, failedTerminal: 0, pending: 0 }],
+        unavailable: false,
+      });
+      await expect(readBody(await getV3EnrichmentStatus(base))).resolves.toEqual(expected);
+      expect(getEnrichmentStatus).toHaveBeenCalledTimes(2);
+    });
+
+    test("caches a partial answer when only some directories fail", async () => {
+      vi.mocked(getFeedbackDirectoriesByWorkspaceId).mockResolvedValue([
+        { id: "frd-1" },
+        { id: "frd-2" },
+      ] as Awaited<ReturnType<typeof getFeedbackDirectoriesByWorkspaceId>>);
+      vi.mocked(getEnrichmentStatus).mockImplementation(async (tenantId: string) =>
+        tenantId === "frd-1"
+          ? { data: hubStatus(tenantId, 40), error: null }
+          : { data: null, error: { ...NO_CONFIG_ERROR } }
+      );
+
+      await expect(readBody(await getV3EnrichmentStatus(base))).resolves.toEqual(expected);
+      await expect(readBody(await getV3EnrichmentStatus(base))).resolves.toEqual(expected);
+      expect(getEnrichmentStatus).toHaveBeenCalledTimes(2);
+    });
+
     test("counts on every call when the cache is down", async () => {
       cacheDown.value = true;
       oneDirectory();

@@ -8,6 +8,7 @@ import { getFeedbackDirectoriesByWorkspaceId } from "@/modules/ee/feedback-direc
 import {
   ENRICHMENT_POLL_INTERVAL_MS,
   type TEnrichmentStatusResponse,
+  totalPendingEnrichments,
 } from "@/modules/ee/unify-feedback/enrichment-status/lib/enrichment";
 import { getEnrichmentStatus } from "@/modules/hub/service";
 import type { EnrichmentStatusResponse } from "@/modules/hub/types";
@@ -34,8 +35,12 @@ export const ENRICHMENT_STATUS_CACHE_TTL_MS = ENRICHMENT_POLL_INTERVAL_MS;
  *
  * The indicator is a non-critical enhancement above the records table, so a Hub that is down or
  * unconfigured degrades to `unavailable: true` with a 200 rather than erroring — the client reads that
- * flag to render nothing and stop polling, exactly as the taxonomy fields read does. That answer is never
- * cached, so a Hub that comes back is seen on the next request.
+ * flag to render nothing and stop polling, exactly as the taxonomy fields read does.
+ *
+ * Only an answer with work pending is cached: it is the one answer that keeps clients polling, so a client
+ * always asks again after the entry expires. An `unavailable` or nothing-pending answer stops the poll, and
+ * the next request after that (a remount, or the CSV import's invalidation) must see the Hub live, or a
+ * new backlog stays dark.
  */
 export async function getV3EnrichmentStatus(params: {
   authentication: TV3Authentication;
@@ -62,7 +67,7 @@ export async function getV3EnrichmentStatus(params: {
 
   const status = await countEnrichmentStatus(context.workspaceId);
   // With the cache down, `get` already failed: count every time rather than try to write.
-  if (!status.unavailable && cached.ok) {
+  if (cached.ok && !status.unavailable && totalPendingEnrichments(status.enrichments) > 0) {
     await cache.set(key, status, ENRICHMENT_STATUS_CACHE_TTL_MS);
   }
 
