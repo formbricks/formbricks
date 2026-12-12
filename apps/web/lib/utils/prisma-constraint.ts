@@ -46,8 +46,6 @@ const toColumnNames = (fields: unknown[]): string[] =>
 const UNIQUE_INDEX_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   // Partial (`WHERE "status" IN ('queued', 'running')`): the `active` suffix names the predicate.
   AttachmentExport_surveyId_requestedById_active_key: ["surveyId", "requestedById"],
-  ApiKeyKnowledgeGraphAccess_pkey: ["apiKeyId"],
-  ApiKeyKnowledgeGraphGrant_pkey: ["apiKeyId", "graphId"],
   AuthzedProjectionScopeState_pkey: ["scope"],
   BrandKitRetainedFile_pkey: ["storageKey", "brandKitId"],
   BrandKitWorkspace_pkey: ["brandKitId", "workspaceId"],
@@ -75,8 +73,6 @@ const UNIQUE_INDEX_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   ],
   KnowledgeGraph_one_default: ["organizationId"],
   KnowledgeGraphRevision_pkey: ["graphId", "revision"],
-  McpKnowledgeGraphAccess_pkey: ["grantId", "organizationId"],
-  McpKnowledgeGraphGrant_pkey: ["grantId", "graphId"],
   McpGrantOrganization_pkey: ["grantId", "organizationId"],
   McpGrantWorkspace_pkey: ["grantId", "workspaceId"],
   Membership_pkey: ["userId", "organizationId"],

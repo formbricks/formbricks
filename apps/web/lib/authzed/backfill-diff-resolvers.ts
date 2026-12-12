@@ -2,8 +2,6 @@ import "server-only";
 import { byCodeUnit } from "./backfill-diff-keys";
 import { type TAuthzedSourceRef } from "./backfill-diff-types";
 import type { TAuthzedRelationship } from "./client";
-import { toKnowledgeGraphCredentialRef } from "./knowledge-graph-credential-ref";
-import { toKnowledgeGraphMcpRef } from "./knowledge-graph-mcp-ref";
 import {
   BRAND_KIT_RELATIONS,
   DASHBOARD_PAGE_RELATIONS,
@@ -251,13 +249,11 @@ const SOURCE_REF_RESOLVERS = {
   knowledge_graph: ({ relation, resource, subject }) =>
     relation === PARENT_RELATION && subject.objectType === "organization"
       ? { graphId: resource.objectId, kind: "knowledgeGraph" }
-      : (toKnowledgeGraphCredentialRef({ relation, resource, subject }) ??
-        toKnowledgeGraphMcpRef({ relation, resource, subject })),
+      : null,
   knowledge_graph_organization: ({ relation, resource, subject }) =>
     relation === PARENT_RELATION && subject.objectType === "organization"
       ? { kind: "knowledgeGraphOrganization", organizationId: resource.objectId }
-      : (toKnowledgeGraphCredentialRef({ relation, resource, subject }) ??
-        toKnowledgeGraphMcpRef({ relation, resource, subject })),
+      : null,
   api_key: toApiKeySourceRef,
   brand_kit: toBrandKitSourceRef,
   dashboard: toDashboardSourceRef,

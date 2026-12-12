@@ -8,7 +8,7 @@ import {
 import { GET as listGraphs } from "@/app/api/v3/knowledge-graphs/route";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { resetDb } from "@/integration/reset-db";
-import { setApiKeyKnowledgeGraphAccess } from "@/modules/ee/knowledge-graphs/lib/credential-access";
+import { drainAuthzedOutbox } from "@/lib/authzed/outbox-processor";
 import { getKnowledgeGraphs } from "@/modules/ee/knowledge-graphs/lib/service";
 import { createApiKey } from "@/modules/organization/settings/api-keys/lib/api-key";
 import { withV3ApiWrapper } from "./api-wrapper";
@@ -30,7 +30,7 @@ afterAll(async () => {
   await synchronizeAuthzedIntegrationFixture();
 });
 
-test("only an opted-in graph route accepts a real key with named graph access and no workspace grants", async () => {
+test("only an opted-in graph route accepts a real key with Knowledge Graphs access and no workspace grants", async () => {
   const organization = await prisma.organization.create({ data: { name: "Graph-only API access" } });
   const user = await prisma.user.create({
     data: { name: "Graph key owner", email: "graph-key-wrapper@example.com" },
@@ -39,16 +39,15 @@ test("only an opted-in graph route accepts a real key with named graph access an
     data: { organizationId: organization.id, userId: user.id, role: "owner", accepted: true },
   });
   const key = await createApiKey(organization.id, user.id, {
-    label: "Named graph only",
-    organizationAccess: { accessControl: { read: false, write: false } },
+    label: "Knowledge Graphs read only",
+    organizationAccess: {
+      accessControl: { read: false, write: false },
+      knowledgeGraphs: { read: true, write: false },
+    },
     workspacePermissions: [],
   });
+  expect(await drainAuthzedOutbox()).toMatchObject({ status: "drained", failed: 0 });
   const [graph] = await getKnowledgeGraphs(organization.id);
-  await setApiKeyKnowledgeGraphAccess(organization.id, key.id, {
-    expectedUpdatedAt: null,
-    canCreate: false,
-    grants: [{ graphId: graph.id, permission: "read" }],
-  });
   const request = () =>
     new NextRequest("http://localhost:18300/api/v3/knowledge-graphs", {
       headers: { "x-api-key": key.actualKey },
@@ -108,11 +107,57 @@ test("only an opted-in graph route accepts a real key with named graph access an
     { params: Promise.resolve({ knowledgeGraphId: graph.id }) }
   );
   expect(malformedResponse.status).toBe(400);
-  const saved = await prisma.apiKeyKnowledgeGraphAccess.findUniqueOrThrow({ where: { apiKeyId: key.id } });
-  await setApiKeyKnowledgeGraphAccess(organization.id, key.id, {
-    expectedUpdatedAt: saved.updatedAt.toISOString(),
-    canCreate: false,
-    grants: [],
+  // A read flag reads every graph in its organization but cannot manage one.
+  const renameResponse = await patchGraph(
+    new NextRequest(`http://localhost:18300/api/v3/knowledge-graphs/${graph.id}`, {
+      method: "PATCH",
+      headers: { "x-api-key": key.actualKey, "content-type": "application/json" },
+      body: JSON.stringify({ expectedUpdatedAt: graph.updatedAt.toISOString(), name: "Renamed by a reader" }),
+    }),
+    { params: Promise.resolve({ knowledgeGraphId: graph.id }) }
+  );
+  expect(renameResponse.status).toBe(403);
+  expect((await prisma.knowledgeGraph.findUniqueOrThrow({ where: { id: graph.id } })).name).toBe(graph.name);
+  await prisma.apiKey.update({
+    where: { id: key.id },
+    data: { organizationAccess: { accessControl: { read: false, write: false } } },
   });
+  expect(await drainAuthzedOutbox()).toMatchObject({ status: "drained", failed: 0 });
   expect((await graphRoute(request(), undefined)).status).toBe(401);
+});
+
+test("a Knowledge Graphs key never reaches another organization's graph", async () => {
+  const [own, foreign] = await Promise.all(
+    ["Key organization", "Foreign organization"].map((name) => prisma.organization.create({ data: { name } }))
+  );
+  const user = await prisma.user.create({
+    data: { name: "Cross-org key owner", email: "graph-key-cross-org@example.com" },
+  });
+  await prisma.membership.create({
+    data: { organizationId: own.id, userId: user.id, role: "owner", accepted: true },
+  });
+  const key = await createApiKey(own.id, user.id, {
+    label: "Knowledge Graphs write",
+    organizationAccess: {
+      accessControl: { read: false, write: false },
+      knowledgeGraphs: { read: true, write: true },
+    },
+    workspacePermissions: [],
+  });
+  expect(await drainAuthzedOutbox()).toMatchObject({ status: "drained", failed: 0 });
+  const [foreignGraph] = await getKnowledgeGraphs(foreign.id);
+  const listResponse = await listGraphs(
+    new NextRequest(`http://localhost:18300/api/v3/knowledge-graphs?organizationId=${foreign.id}`, {
+      headers: { "x-api-key": key.actualKey },
+    }),
+    undefined
+  );
+  expect(listResponse.status).toBe(403);
+  const graphResponse = await readGraph(
+    new NextRequest(`http://localhost:18300/api/v3/knowledge-graphs/${foreignGraph.id}`, {
+      headers: { "x-api-key": key.actualKey },
+    }),
+    { params: Promise.resolve({ knowledgeGraphId: foreignGraph.id }) }
+  );
+  expect(graphResponse.status).toBe(403);
 });

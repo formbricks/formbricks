@@ -4,7 +4,6 @@ import { prisma } from "@formbricks/database";
 import type { TAuthenticationApiKey } from "@formbricks/types/auth";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { resetDb } from "@/integration/reset-db";
-import { setApiKeyKnowledgeGraphAccess } from "@/modules/ee/knowledge-graphs/lib/credential-access";
 import { getKnowledgeGraphs } from "@/modules/ee/knowledge-graphs/lib/service";
 import { createKnowledgeGraph } from "@/modules/ee/knowledge-graphs/lib/service";
 import {
@@ -13,6 +12,7 @@ import {
   getV3KnowledgeGraph,
   getV3KnowledgeGraphArchiveImpact,
   listV3KnowledgeGraphs,
+  setV3KnowledgeGraphDefault,
   updateV3KnowledgeGraph,
 } from "./operations";
 
@@ -258,40 +258,55 @@ test.each(["member", "billing"] as const)(
   }
 );
 
-test("named API grants constrain inventory and writes independently of broad organization access", async () => {
+test("the Knowledge Graphs API key flag, not broad organization access, decides inventory and writes", async () => {
   const f = await fixture();
-  const hidden = await createKnowledgeGraph(f.organization.id, {
-    name: "Unselected",
+  const other = await createKnowledgeGraph(f.organization.id, {
+    name: "Second graph",
     idempotencyKey: crypto.randomUUID(),
   });
   const foreign = await prisma.organization.create({ data: { name: "Foreign graph owner" } });
   const [foreignGraph] = await getKnowledgeGraphs(foreign.id);
-  const key = await prisma.apiKey.create({
-    data: { organizationId: f.organization.id, label: "Named reader", hashedKey: "synthetic-graph-reader" },
+  const createKey = (label: string, organizationAccess: TAuthenticationApiKey["organizationAccess"]) =>
+    prisma.apiKey.create({
+      data: { organizationId: f.organization.id, label, hashedKey: `synthetic-${label}`, organizationAccess },
+    });
+  const generic = await createKey("generic", { accessControl: { read: true, write: true } });
+  const reader = await createKey("reader", {
+    accessControl: { read: false, write: false },
+    knowledgeGraphs: { read: true, write: false },
+  });
+  const writer = await createKey("writer", {
+    accessControl: { read: false, write: false },
+    knowledgeGraphs: { read: true, write: true },
   });
   await synchronizeAuthzedIntegrationFixture();
-  const authentication: TAuthenticationApiKey = {
-    type: "apiKey",
-    apiKeyId: key.id,
-    organizationId: f.organization.id,
-    workspacePermissions: [],
-    organizationAccess: { accessControl: { read: true, write: true } },
-  };
-  const context = { authentication, requestId: "native-named-graph" };
-  expect((await getV3KnowledgeGraph({ ...context, knowledgeGraphId: f.graph.id })).status).toBe(403);
-  const initial = await setApiKeyKnowledgeGraphAccess(f.organization.id, key.id, {
-    expectedUpdatedAt: null,
-    canCreate: false,
-    grants: [{ graphId: f.graph.id, permission: "read" }],
+  const contextFor = (key: typeof generic) => ({
+    authentication: {
+      type: "apiKey",
+      apiKeyId: key.id,
+      organizationId: f.organization.id,
+      workspacePermissions: [],
+      organizationAccess: key.organizationAccess as TAuthenticationApiKey["organizationAccess"],
+    } satisfies TAuthenticationApiKey,
+    requestId: "native-graph-flag",
   });
+  // Access control, even with write, confers no Knowledge Graph authority.
+  const broad = contextFor(generic);
+  expect((await getV3KnowledgeGraph({ ...broad, knowledgeGraphId: f.graph.id })).status).toBe(403);
+  // A read flag reads every graph in its own organization, and nothing in another one.
+  const context = contextFor(reader);
   await parseGraph(await getV3KnowledgeGraph({ ...context, knowledgeGraphId: f.graph.id }));
+  await parseGraph(await getV3KnowledgeGraph({ ...context, knowledgeGraphId: other.id }));
   const list = await listV3KnowledgeGraphs({ ...context, organizationId: f.organization.id });
-  expect(await list.json()).toMatchObject({ data: [{ id: f.graph.id }] });
-  expect((await getV3KnowledgeGraph({ ...context, knowledgeGraphId: hidden.id })).status).toBe(403);
+  expect((await list.json()).data.map(({ id }: { id: string }) => id).sort()).toEqual(
+    [f.graph.id, other.id].sort()
+  );
+  expect((await listV3KnowledgeGraphs({ ...context, organizationId: foreign.id })).status).toBe(403);
   const denied = await getV3KnowledgeGraph({ ...context, knowledgeGraphId: foreignGraph.id });
   const absent = await getV3KnowledgeGraph({ ...context, knowledgeGraphId: "absentgraphid" });
   expect(denied.status).toBe(403);
   expect(await denied.text()).toBe(await absent.text());
+  // It cannot manage: no edit and no create.
   expect(
     (
       await updateV3KnowledgeGraph({
@@ -306,28 +321,31 @@ test("named API grants constrain inventory and writes independently of broad org
       await createV3KnowledgeGraph({
         ...context,
         organizationId: f.organization.id,
-        body: { name: "Reader creation", idempotencyKey: crypto.randomUUID() },
+        body: { name: "Reader create", idempotencyKey: crypto.randomUUID() },
       })
     ).status
   ).toBe(403);
-  const manager = await setApiKeyKnowledgeGraphAccess(f.organization.id, key.id, {
-    expectedUpdatedAt: initial.updatedAt?.toISOString(),
-    canCreate: false,
-    grants: [{ graphId: f.graph.id, permission: "manage" }],
-  });
+  // A write flag manages its own organization's graphs, never a foreign one.
+  const managing = contextFor(writer);
   await parseGraph(
     await updateV3KnowledgeGraph({
-      ...context,
+      ...managing,
       knowledgeGraphId: f.graph.id,
       body: { expectedUpdatedAt: f.graph.updatedAt.toISOString(), name: "Managed context" },
     })
   );
-  await setApiKeyKnowledgeGraphAccess(f.organization.id, key.id, {
-    expectedUpdatedAt: manager.updatedAt?.toISOString(),
-    canCreate: false,
-    grants: [],
-  });
-  expect((await getV3KnowledgeGraph({ ...context, knowledgeGraphId: f.graph.id })).status).toBe(403);
+  expect(
+    (
+      await updateV3KnowledgeGraph({
+        ...managing,
+        knowledgeGraphId: foreignGraph.id,
+        body: { expectedUpdatedAt: foreignGraph.updatedAt.toISOString(), name: "Foreign edit" },
+      })
+    ).status
+  ).toBe(403);
+  expect((await prisma.knowledgeGraph.findUniqueOrThrow({ where: { id: foreignGraph.id } })).revision).toBe(
+    1
+  );
 });
 
 test.each(["active", "datasets"] as const)(
@@ -371,24 +389,24 @@ test("archive requires a reviewed impact and explicit management of its replacem
   const key = await prisma.apiKey.create({
     data: {
       organizationId: f.organization.id,
-      label: "Archive manager",
-      hashedKey: "synthetic-archive-manager",
+      label: "Archive reader",
+      hashedKey: "synthetic-archive-reader",
+      organizationAccess: {
+        accessControl: { read: false, write: false },
+        knowledgeGraphs: { read: true, write: false },
+      },
     },
   });
-  await setApiKeyKnowledgeGraphAccess(f.organization.id, key.id, {
-    expectedUpdatedAt: null,
-    canCreate: false,
-    grants: [
-      { graphId: f.graph.id, permission: "manage" },
-      { graphId: replacement.id, permission: "read" },
-    ],
-  });
+  await synchronizeAuthzedIntegrationFixture();
   const authentication: TAuthenticationApiKey = {
     type: "apiKey",
     apiKeyId: key.id,
     organizationId: f.organization.id,
     workspacePermissions: [],
-    organizationAccess: { accessControl: { read: true, write: true } },
+    organizationAccess: {
+      accessControl: { read: false, write: false },
+      knowledgeGraphs: { read: true, write: false },
+    },
   };
   const body = { expectedImpactHash: data.hash, replacementKnowledgeGraphId: replacement.id };
   expect(
@@ -410,4 +428,38 @@ test("archive requires a reviewed impact and explicit management of its replacem
   expect(await prisma.knowledgeGraph.findUniqueOrThrow({ where: { id: replacement.id } })).toMatchObject({
     isDefault: true,
   });
+});
+
+test("only a manager of the graph's own organization sets the default", async () => {
+  const f = await fixture();
+  const replacement = await createKnowledgeGraph(f.organization.id, {
+    name: "Replacement default",
+    document: { schemaVersion: 1, sections: [] },
+    idempotencyKey: crypto.randomUUID(),
+  });
+  const foreign = await fixture();
+  const member = await fixture("member");
+  await synchronizeAuthzedIntegrationFixture();
+  const isDefault = async (id: string) =>
+    (await prisma.knowledgeGraph.findUniqueOrThrow({ where: { id } })).isDefault;
+
+  // Another organization's owner is refused, and nothing moves.
+  const crossOrganization = await setV3KnowledgeGraphDefault({
+    ...foreign.context,
+    knowledgeGraphId: replacement.id,
+  });
+  expect(crossOrganization.status).toBe(403);
+  // A member of the organization can't manage its graphs either.
+  expect(
+    (await setV3KnowledgeGraphDefault({ ...member.context, knowledgeGraphId: member.graph.id })).status
+  ).toBe(403);
+  expect(await isDefault(replacement.id)).toBe(false);
+  expect(await isDefault(f.graph.id)).toBe(true);
+
+  const response = await setV3KnowledgeGraphDefault({ ...f.context, knowledgeGraphId: replacement.id });
+  expect(response.status).toBe(200);
+  expect((await response.json()).data).toMatchObject({ id: replacement.id, previousDefaultId: f.graph.id });
+  expect(await isDefault(replacement.id)).toBe(true);
+  expect(await isDefault(f.graph.id)).toBe(false);
+  expect(await isDefault(foreign.graph.id)).toBe(true);
 });

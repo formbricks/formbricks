@@ -1,6 +1,10 @@
 // @vitest-environment node
 import { expect, test, vi } from "vitest";
-import { readKnowledgeGraphContentFile, serializeKnowledgeGraphContentFile } from "./content-file";
+import {
+  knowledgeGraphContentFileName,
+  readKnowledgeGraphContentFile,
+  serializeKnowledgeGraphContentFile,
+} from "./content-file";
 import { KNOWLEDGE_GRAPH_LIMITS } from "./document";
 
 test("reads portable UTF-8 business context without depending on the filename or MIME hint", async () => {
@@ -67,4 +71,15 @@ test.each([
     code: "invalid_content",
     message: "invalid_content",
   });
+});
+
+test("names the export after the graph, as plain ASCII, and falls back to a generic name", () => {
+  expect(knowledgeGraphContentFileName("Retail stores")).toBe(
+    "retail_stores_formbricks_knowledge_graph.json"
+  );
+  expect(knowledgeGraphContentFileName("  Café & Bäckerei! ")).toBe(
+    "cafe_backerei_formbricks_knowledge_graph.json"
+  );
+  expect(knowledgeGraphContentFileName("商品")).toBe("formbricks_knowledge_graph.json");
+  expect(knowledgeGraphContentFileName()).toBe("formbricks_knowledge_graph.json");
 });

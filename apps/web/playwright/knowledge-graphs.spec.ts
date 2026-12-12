@@ -23,12 +23,16 @@ const openGraph = async (page: Page, name: string) => {
         response.url().includes("/api/v3/knowledge-graphs/") && response.request().method() === "GET"
     ),
     clickUntilVisible(
-      page.getByRole("row").filter({ hasText: name }).getByRole("button", { name: "Edit", exact: true }),
+      page.getByRole("row").filter({ hasText: name }).getByRole("button", { name: "Manage", exact: true }),
       page.getByRole("dialog")
     ),
   ]);
   expect(response.status()).toBe(200);
 };
+
+/** Sections open collapsed; expanding the first one shows its items. */
+const expandFirstSection = (page: Page) =>
+  page.getByRole("dialog").getByRole("button", { name: "Expand", exact: true }).first().click();
 
 test("an administrator manages business context, assignments and integration access", async ({
   page,
@@ -59,7 +63,7 @@ test("an administrator manages business context, assignments and integration acc
   await test.step("create a graph with a section and item", async () => {
     await clickUntilVisible(create, page.getByRole("dialog"));
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Knowledge Graph name", { exact: true }).fill(name);
+    await dialog.getByLabel("Name", { exact: true }).fill(name);
     await dialog.getByRole("button", { name: "Add section", exact: true }).click();
     await dialog.getByLabel("Section 1 name", { exact: true }).fill("Products");
     await dialog.getByRole("button", { name: "Add item", exact: true }).click();
@@ -72,6 +76,7 @@ test("an administrator manages business context, assignments and integration acc
   await test.step("reload and edit the persisted document", async () => {
     await page.reload();
     await openGraph(page, name);
+    await expandFirstSection(page);
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByLabel("Item 1 description", { exact: true })).toHaveValue(
       "The customer sign-in area"
@@ -81,6 +86,7 @@ test("an administrator manages business context, assignments and integration acc
     await expect(dialog).toBeHidden();
     await page.reload();
     await openGraph(page, name);
+    await expandFirstSection(page);
     await expect(page.getByRole("dialog").getByLabel("Item 1 description", { exact: true })).toHaveValue(
       "A customer's product account"
     );
@@ -107,6 +113,7 @@ test("an administrator manages business context, assignments and integration acc
       mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify(content)),
     });
+    await expandFirstSection(page);
     await expect(dialog.getByLabel("Item 1 description", { exact: true })).toHaveValue("Customer sign-in 🚀");
     await saveGraph(page, "PATCH", () => dialog.getByRole("button", { name: "Save", exact: true }).click());
     await expect(dialog).toBeHidden();
@@ -121,23 +128,37 @@ test("an administrator manages business context, assignments and integration acc
     expect(JSON.parse(Buffer.concat(chunks).toString("utf8"))).toEqual(content);
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
     await openGraph(page, name);
+    await expandFirstSection(page);
     await expect(dialog.getByLabel("Item 1 description", { exact: true })).toHaveValue("Customer sign-in 🚀");
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   });
-  await test.step("grant and revoke a named graph for an integration", async () => {
+  await test.step("integration access follows the organization's Knowledge Graphs access", async () => {
     const origin = new URL(page.url()).origin;
     const headers = { origin, "sec-fetch-site": "same-origin" };
-    const created = await page.request.post(`/api/internal/api-keys?organizationId=${user.organizationId}`, {
-      headers,
-      data: {
-        label: "Graph integration",
-        organizationAccess: { accessControl: { read: true, write: true } },
-        workspacePermissions: [{ workspaceId: user.workspaceId, permission: "manage" }],
-      },
+    const createKey = async (label: string, organizationAccess: Record<string, unknown>) => {
+      const created = await page.request.post(
+        `/api/internal/api-keys?organizationId=${user.organizationId}`,
+        {
+          headers,
+          data: {
+            label,
+            organizationAccess,
+            workspacePermissions: [{ workspaceId: user.workspaceId, permission: "manage" }],
+          },
+        }
+      );
+      expect(created.status()).toBe(201);
+      const { data } = await created.json();
+      return data as { id: string; apiKey: string };
+    };
+    const generic = await createKey("Access control integration", {
+      accessControl: { read: true, write: true },
     });
-    expect(created.status()).toBe(201);
-    const { data: credential } = await created.json();
-    await waitForAuthzedOutbox([credential.id]);
+    const reader = await createKey("Graph reader integration", {
+      accessControl: { read: false, write: false },
+      knowledgeGraphs: { read: true, write: false },
+    });
+    await waitForAuthzedOutbox([generic.id, reader.id]);
     const inventory = await page.request.get(
       `/api/v3/knowledge-graphs?organizationId=${user.organizationId}`
     );
@@ -145,116 +166,42 @@ test("an administrator manages business context, assignments and integration acc
     const { data: graphs } = await inventory.json();
     const graph = graphs.find(({ isDefault }: { isDefault: boolean }) => isDefault);
     expect(graph).toBeDefined();
-    const machine = await request.newContext({
-      baseURL: origin,
-      extraHTTPHeaders: { "x-api-key": credential.apiKey },
-    });
+    const machine = (apiKey: string) =>
+      request.newContext({ baseURL: origin, extraHTTPHeaders: { "x-api-key": apiKey } });
     const graphPath = `/api/v3/knowledge-graphs/${graph.id}`;
+    const [withoutFlag, withReadFlag] = await Promise.all([machine(generic.apiKey), machine(reader.apiKey)]);
     try {
-      expect((await machine.get(graphPath)).status()).toBe(403);
-      const entry = page.getByRole("button", { name: "Credential access", exact: true });
-      await expect(entry).toBeVisible();
-      const dialog = page.getByRole("dialog");
-      const open = async () => {
-        const [choices] = await Promise.all([
-          page.waitForResponse(
-            (response) =>
-              response.url().includes("/knowledge-graph-credentials/options?") &&
-              response.request().method() === "GET"
-          ),
-          clickUntilVisible(entry, dialog),
-        ]);
-        expect(choices.status()).toBe(200);
-        await dialog.getByRole("radio", { name: /Graph integration/ }).check();
-        const [savedAccess] = await Promise.all([
-          page.waitForResponse(
-            (response) =>
-              response.url().includes(`/knowledge-graph-credentials/apiKey/${credential.id}`) &&
-              response.request().method() === "GET"
-          ),
-          dialog.getByRole("button", { name: "Edit graph access", exact: true }).click(),
-        ]);
-        expect(savedAccess.status()).toBe(200);
-      };
-      const save = async () => {
-        const [response] = await Promise.all([
-          page.waitForResponse(
-            (response) =>
-              response.url().includes(`/knowledge-graph-credentials/apiKey/${credential.id}`) &&
-              response.request().method() === "PATCH"
-          ),
-          dialog.getByRole("button", { name: "Save access", exact: true }).click(),
-        ]);
-        expect(response.status()).toBe(200);
-        await expect(dialog).toBeHidden();
-      };
-      await open();
-      const permission = dialog.getByRole("combobox", { name: `Access to ${graph.name}`, exact: true });
-      await permission.click();
-      await page.getByRole("option", { name: "Read", exact: true }).click();
-      await save();
-      expect((await machine.get(graphPath)).status()).toBe(200);
-      await open();
-      await permission.click();
-      await page.getByRole("option", { name: "No access", exact: true }).click();
-      await save();
-      expect((await machine.get(graphPath)).status()).toBe(403);
+      expect((await withoutFlag.get(graphPath)).status()).toBe(403);
+      expect((await withReadFlag.get(graphPath)).status()).toBe(200);
+      const rename = await withReadFlag.patch(graphPath, {
+        data: { expectedUpdatedAt: graph.updatedAt, name: "Renamed by a reader" },
+      });
+      expect(rename.status()).toBe(403);
     } finally {
-      await machine.dispose();
+      await Promise.all([withoutFlag.dispose(), withReadFlag.dispose()]);
     }
   });
   await test.step("review and reassign a shared dataset group", async () => {
-    const dialog = page.getByRole("dialog");
+    const headers = { origin: new URL(page.url()).origin, "sec-fetch-site": "same-origin" };
     const inventory = await page.request.get(
       `/api/v3/knowledge-graphs?organizationId=${user.organizationId}`
     );
     expect(inventory.status()).toBe(200);
     const { data: graphs } = await inventory.json();
     const destinationId = graphs.find((graph: { name: string }) => graph.name === name).id;
-    const manage = page.getByRole("button", { name: "Manage assignments", exact: true });
-    await expect(manage).toBeVisible();
-    const [targets] = await Promise.all([
-      page.waitForResponse(
-        (response) =>
-          response.url().includes("/knowledge-graph-assignment-targets?") &&
-          response.request().method() === "GET"
-      ),
-      clickUntilVisible(manage, dialog),
-    ]);
-    expect(targets.status()).toBe(200);
-    const workspace = dialog.getByRole("radio", { name: /Product feedback/ });
-    await expect(workspace).toBeVisible();
-    await workspace.check();
-    const [preview] = await Promise.all([
-      page.waitForResponse(
-        (response) =>
-          response.url().includes("/assignment-group/preview") && response.request().method() === "POST"
-      ),
-      dialog.getByRole("button", { name: "Review affected group", exact: true }).click(),
-    ]);
+    const previewPath = `/api/v3/knowledge-graphs/assignment-group/preview?organizationId=${user.organizationId}`;
+    const target = { type: "workspace", id: user.workspaceId };
+    const preview = await page.request.post(previewPath, { headers, data: { target } });
     expect(preview.status()).toBe(200);
     const { data: original } = await preview.json();
-    await expect(dialog.getByText("Product feedback", { exact: true })).toBeVisible();
-    await expect(dialog.getByText("Support feedback", { exact: true })).toBeVisible();
-    await expect(dialog.getByText("Customer comments", { exact: true })).toBeVisible();
-    await expect(dialog.getByText("Retained comments", { exact: true })).toHaveCount(0);
-    await dialog.getByRole("combobox", { name: "Destination Knowledge Graph", exact: true }).click();
-    await page.getByRole("option", { name: name, exact: true }).click();
-    const [saved] = await Promise.all([
-      page.waitForResponse(
-        (response) => response.url().includes("/assignment-group?") && response.request().method() === "PATCH"
-      ),
-      dialog.getByRole("button", { name: "Reassign group", exact: true }).click(),
-    ]);
+    expect(original.datasetIds).toEqual([shared.id]);
+    const saved = await page.request.patch(
+      `/api/v3/knowledge-graphs/assignment-group?organizationId=${user.organizationId}`,
+      { headers, data: { target, knowledgeGraphId: destinationId, expectedGroupHash: original.hash } }
+    );
     expect(saved.status()).toBe(200);
-    await expect(dialog).toBeHidden();
-    const headers = { origin: new URL(page.url()).origin, "sec-fetch-site": "same-origin" };
-    const previewPath = `/api/v3/knowledge-graphs/assignment-group/preview?organizationId=${user.organizationId}`;
     const [assigned, retained] = await Promise.all([
-      page.request.post(previewPath, {
-        headers,
-        data: { target: { type: "workspace", id: user.workspaceId } },
-      }),
+      page.request.post(previewPath, { headers, data: { target } }),
       page.request.post(previewPath, { headers, data: { target: { type: "dataset", id: detached.id } } }),
     ]);
     expect(assigned.status()).toBe(200);
@@ -271,10 +218,13 @@ test("an administrator manages business context, assignments and integration acc
     });
   });
   await test.step("review references and archive with an atomic replacement", async () => {
-    const dialog = page.getByRole("dialog");
+    // Archiving starts in the graph's settings and opens its own dialog on top.
+    const dialog = page.getByRole("dialog", { name: "Archive Knowledge Graph", exact: true });
     const original = page.getByRole("row").filter({ hasText: "Default Knowledge Graph" });
-    const archive = original.getByRole("button", { name: "Archive", exact: true });
-    await expect(archive).toBeVisible();
+    await openGraph(page, "Default Knowledge Graph");
+    const archive = page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Archive Knowledge Graph", exact: true });
     const [impact] = await Promise.all([
       page.waitForResponse(
         (response) => response.url().includes("/archive") && response.request().method() === "GET"
@@ -294,7 +244,8 @@ test("an administrator manages business context, assignments and integration acc
       confirm.click(),
     ]);
     expect(result.status()).toBe(200);
-    await expect(dialog).toBeHidden();
+    // The settings dialog closes with it, since its graph left the list.
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(original).toHaveCount(0);
     await expect(
       page.getByRole("row").filter({ hasText: name }).getByText("Default", { exact: true })

@@ -16,6 +16,10 @@ import {
   type TDashboardViewerAccessHandle,
 } from "@/modules/ee/feedback-directory/components/feedback-directory-settings/dashboard-viewer-access-section";
 import { PurgeFeedbackDirectoryData } from "@/modules/ee/feedback-directory/components/feedback-directory-settings/purge-feedback-directory-data";
+import {
+  type TTopicTaxonomySettingsHandle,
+  TopicTaxonomySettingsSection,
+} from "@/modules/ee/feedback-directory/components/feedback-directory-settings/topic-taxonomy-settings-section";
 import { FeedbackDirectoryQueryClientProvider } from "@/modules/ee/feedback-directory/components/query-client-provider";
 import { createFeedbackDataset, updateFeedbackDataset } from "@/modules/ee/feedback-directory/lib/api-client";
 import { getWorkspaceAccessConflictState } from "@/modules/ee/feedback-directory/lib/workspace-access-conflicts";
@@ -54,6 +58,8 @@ interface FeedbackDirectorySettingsModalProps {
   membershipRole: TOrganizationRole;
   /** Access Control and Dashboards: the plan Dashboard Viewer access needs (ENG-7476). */
   isDashboardViewerAccessEnabled?: boolean;
+  /** The organization's AI tools; off means topic automation can only be switched off. */
+  isAIEnabled?: boolean;
 }
 
 export const FeedbackDirectorySettingsModal = ({
@@ -65,6 +71,7 @@ export const FeedbackDirectorySettingsModal = ({
   workspaceAccessByWorkspace,
   membershipRole,
   isDashboardViewerAccessEnabled = false,
+  isAIEnabled = false,
 }: Readonly<FeedbackDirectorySettingsModalProps>) => {
   const { t } = useTranslation();
   const { isOwner, isManager } = getAccessFlags(membershipRole);
@@ -77,6 +84,8 @@ export const FeedbackDirectorySettingsModal = ({
   const [addedWorkspaceIds, setAddedWorkspaceIds] = useState<string[]>([]);
   // Dashboard Viewer access is edited in its own section but saved with this dialog's Save.
   const viewerAccessRef = useRef<TDashboardViewerAccessHandle>(null);
+  // Topic taxonomy settings live in Hub, edited here and saved with this dialog's Save.
+  const topicSettingsRef = useRef<TTopicTaxonomySettingsHandle>(null);
 
   const workspaceAccessMap = useMemo(
     () => new Map(workspaceAccessByWorkspace.map((assignment) => [assignment.workspaceId, assignment])),
@@ -179,6 +188,9 @@ export const FeedbackDirectorySettingsModal = ({
         // dataset update below changes. The section reports its own failure (a conflict, a refused field);
         // the dialog stays open and nothing else is saved.
         if (viewerAccessRef.current && !(await viewerAccessRef.current.save())) {
+          return false;
+        }
+        if (topicSettingsRef.current && !(await topicSettingsRef.current.save())) {
           return false;
         }
         await updateFeedbackDataset(directory.id, { name: data.name, workspaceIds: data.workspaceIds });
@@ -365,6 +377,18 @@ export const FeedbackDirectorySettingsModal = ({
                     datasetId={directory.id}
                     organizationId={organizationId}
                     canEdit={isOwnerOrManager}
+                  />
+                </FeedbackDirectoryQueryClientProvider>
+              )}
+
+              {isEdit && initialWorkspaceIds[0] && (
+                <FeedbackDirectoryQueryClientProvider>
+                  <TopicTaxonomySettingsSection
+                    ref={topicSettingsRef}
+                    datasetId={directory.id}
+                    workspaceId={initialWorkspaceIds[0]}
+                    canEdit={isOwnerOrManager}
+                    canEnable={isAIEnabled}
                   />
                 </FeedbackDirectoryQueryClientProvider>
               )}

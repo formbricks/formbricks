@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { V3ApiError, isAuthFailure } from "@/modules/api/lib/v3-client";
@@ -16,7 +16,13 @@ import { NODE_RECORD_LIMIT, useTaxonomyNodeRecords } from "../hooks/use-taxonomy
 import { useTaxonomyRecordCounts } from "../hooks/use-taxonomy-record-counts";
 import { useTaxonomyState } from "../hooks/use-taxonomy-state";
 import { useTopicDraft, useTopicJob, useTopics } from "../hooks/use-topics";
+import { getActiveTopicJob, isTopicGenerationRunning } from "../lib/active-job";
 import { getTaxonomyRun } from "../lib/api-client";
+import {
+  dismissTopicJob,
+  readDismissedTopicJob,
+  subscribeToDismissedTopicJob,
+} from "../lib/dismissed-job-store";
 import { MIN_OPEN_TEXT_RECORDS, computeGate } from "../lib/gate";
 import { taxonomyKeys } from "../lib/query";
 import { topicRunFailure } from "../lib/topic-copy";
@@ -28,12 +34,18 @@ import { type TTopicEditSelection, TopicEditDialog } from "./topic-edit-dialog";
 import { TopicEligibilityCounts } from "./topic-eligibility-counts";
 import { TopicJobPanel } from "./topic-job-panel";
 import { TopicPolicyPanel } from "./topic-policy-panel";
+import { TopicRefreshDialog } from "./topic-refresh-dialog";
 import { TopicTreePanel } from "./topic-tree-panel";
 import { TopicsSubtopicsGate } from "./topics-subtopics-gate";
 
 type TTopicsProps = {
   workspaceId: string;
-  directoryMap: Record<string, string>;
+  datasetId: string;
+  datasetName: string;
+  organizationId: string;
+  /** organization.manage: owners and managers, who open Dataset and Knowledge Graph settings. */
+  canManageDatasets: boolean;
+  knowledgeGraph: { id: string; name: string } | null;
   canCompute: boolean;
   canWrite: boolean;
   canStartOver: boolean;
@@ -41,18 +53,12 @@ type TTopicsProps = {
 
 export const TopicsSubtopicsContainer = (props: Readonly<TTopicsProps>) => {
   const { t } = useTranslation();
-  const [directoryId, setDirectoryId] = useState(Object.keys(props.directoryMap)[0] ?? "");
   return (
     <PageContentWrapper>
       <PageHeader pageTitle={t("workspace.unify.feedback_data")}>
         <UnifyConfigNavigation workspaceId={props.workspaceId} activeId="taxonomy" />
       </PageHeader>
-      <TopicsDataset
-        key={directoryId}
-        {...props}
-        directoryId={directoryId}
-        onDirectoryChange={setDirectoryId}
-      />
+      <TopicsDataset {...props} />
     </PageContentWrapper>
   );
 };
@@ -66,18 +72,15 @@ const publicJobId = (params: Record<string, unknown> | undefined): string | null
 
 const TopicsDataset = ({
   workspaceId,
-  directoryMap,
-  directoryId,
-  onDirectoryChange,
+  datasetId: directoryId,
+  datasetName,
+  organizationId,
+  canManageDatasets,
+  knowledgeGraph,
   canCompute,
   canWrite,
   canStartOver,
-}: Readonly<
-  TTopicsProps & {
-    directoryId: string;
-    onDirectoryChange: (id: string) => void;
-  }
->) => {
+}: Readonly<TTopicsProps>) => {
   const { t } = useTranslation();
   const client = useQueryClient();
   const scope = useMemo(() => ({ workspaceId, datasetId: directoryId }), [workspaceId, directoryId]);
@@ -110,6 +113,21 @@ const TopicsDataset = ({
     null;
   const [edit, setEdit] = useState<TTopicEditSelection | null>(null);
   const [draftOpen, setDraftOpen] = useState(false);
+  // When Apply finishes, the draft leaves the review (applied drafts aren't listed): say so, close the
+  // dialog and reload the new live taxonomy. Watching here also covers a dialog closed while applying.
+  // Only settled reads count, so a refetch in flight can't hide the switch.
+  const draftState = draft.data?.draft.state;
+  const previousDraftState = useRef(draftState);
+  useEffect(() => {
+    if (draft.isFetching) return;
+    const was = previousDraftState.current;
+    previousDraftState.current = draftState;
+    if (was === "applying" && (draftState === undefined || draftState === "applied")) {
+      toast.success(t("workspace.unify.topic_management.draft_applied"));
+      setDraftOpen(false);
+      void client.invalidateQueries({ queryKey: taxonomyKeys.all });
+    }
+  }, [draftState, draft.isFetching, client, t]);
   const records = useTaxonomyNodeRecords({ workspaceId, directoryId, nodeId: selected?.id ?? null });
   const counts = useTaxonomyRecordCounts({ workspaceId, directoryId, runId: tree?.run_id ?? null });
   const recordCounts = new Map((counts.data ?? []).map((entry) => [entry.node_id, entry.record_count]));
@@ -154,16 +172,27 @@ const TopicsDataset = ({
     isError: fields.isError || topics.isError,
     unavailable: fields.data?.unavailable ?? false,
   });
-  const runGone = metadata.error instanceof V3ApiError && metadata.error.status === 404;
   const runStatus = metadata.data?.status ?? latestRun?.status;
-  const running =
-    job.data?.state === "queued" ||
-    job.data?.state === "running" ||
-    (!tree && !runGone && (runStatus === "pending" || runStatus === "running"));
+  const generationInput = {
+    job: job.data,
+    hasTree: Boolean(tree),
+    runStatus,
+    runGone: metadata.error instanceof V3ApiError && metadata.error.status === 404,
+  };
+  const running = isTopicGenerationRunning(generationInput);
   const busy = initial.isPending || processing.isPending;
+  const activeJob = getActiveTopicJob({ ...generationInput, draftState, isStarting: busy });
+  const [refreshOpen, setRefreshOpen] = useState(false);
+  // An ended job's card can be dismissed; remembered per dataset, so it stays hidden until the next job.
+  // The server has no storage: the client reads it after hydration, so both renders match.
+  const dismissedJobId = useSyncExternalStore(
+    subscribeToDismissedTopicJob,
+    () => readDismissedTopicJob(directoryId),
+    () => null
+  );
   const generate = () => {
     if (tree) {
-      processing.mutate("refresh");
+      setRefreshOpen(true);
       return;
     }
     initial.mutate(undefined, {
@@ -187,9 +216,6 @@ const TopicsDataset = ({
         workspaceId={workspaceId}
         current={gate.totalOpenTextRecords}
         total={MIN_OPEN_TEXT_RECORDS}
-        directoryMap={directoryMap}
-        directoryId={directoryId}
-        onDirectoryChange={onDirectoryChange}
       />
     );
   return (
@@ -202,11 +228,17 @@ const TopicsDataset = ({
         </Alert>
       )}
       <TaxonomyControls
-        directoryMap={directoryMap}
-        directoryId={directoryId}
-        onDirectoryChange={onDirectoryChange}
-        textRecordCount={gate.totalOpenTextRecords}
-        hasActiveTree={Boolean(tree)}
+        datasetSettingsHref={`/organizations/${organizationId}/settings/feedback-directories?datasetId=${directoryId}`}
+        canManageDatasets={canManageDatasets}
+        datasetName={datasetName}
+        knowledgeGraph={
+          knowledgeGraph && {
+            name: knowledgeGraph.name,
+            href: `/organizations/${organizationId}/settings/knowledge-graphs?graphId=${knowledgeGraph.id}`,
+          }
+        }
+        // While the tree loads, show Regenerate (disabled) rather than flashing "Generate taxonomy".
+        hasActiveTree={Boolean(tree) || topics.isLoading}
         canGenerate={
           canCompute &&
           canWrite &&
@@ -222,11 +254,16 @@ const TopicsDataset = ({
         onGenerate={generate}
         onStartOver={() => setDraftOpen(true)}
         hasDraft={Boolean(draft.data)}
+        activeJob={activeJob}
+        lastUpdatedAt={tree ? metadata.data?.updated_at : undefined}
       />
-      {gate.showEarlyTreeNote && (
-        <Alert variant="warning" size="small">
-          <AlertDescription>{t("workspace.unify.taxonomy_early_tree_note")}</AlertDescription>
-        </Alert>
+      {refreshOpen && (
+        <TopicRefreshDialog
+          recordCount={gate.totalOpenTextRecords}
+          isStarting={processing.isPending}
+          onClose={() => setRefreshOpen(false)}
+          onConfirm={() => processing.mutate("refresh", { onSuccess: () => setRefreshOpen(false) })}
+        />
       )}
       {readFailed && (
         <Alert variant="error" size="small">
@@ -244,9 +281,10 @@ const TopicsDataset = ({
           </AlertButton>
         </Alert>
       )}
-      {job.data && (
+      {job.data && job.data.id !== dismissedJobId && (
         <TopicJobPanel
           job={job.data}
+          onDismiss={() => dismissTopicJob(directoryId, job.data.id)}
           canResume={canWrite && canCompute}
           onResume={() => processing.mutate("resume")}
           isResuming={processing.isPending}
@@ -265,28 +303,35 @@ const TopicsDataset = ({
           </AlertDescription>
         </Alert>
       )}
-      {tree && (
-        <p className="text-sm text-slate-500">{t("workspace.unify.topic_management.refresh_description")}</p>
-      )}
-      <TopicEligibilityCounts excludedCount={fields.data?.excludedCount} />
-      <TopicPolicyPanel
-        canCompute={canCompute}
-        scope={scope}
-        canWrite={canWrite}
-        hasTree={Boolean(tree)}
-        onSelect={setChosenNodeId}
-      />
+      <TopicPolicyPanel scope={scope} hasTree={Boolean(tree)} onSelect={setChosenNodeId} />
       {topics.isLoading && <LoadingSpinner />}
       {!topics.isLoading && tree && (
         <div className="grid items-start gap-4 lg:grid-cols-2">
-          <TopicTreePanel
-            tree={tree}
-            selectedId={selected?.id ?? null}
-            onSelect={setChosenNodeId}
-            onEdit={setEdit}
-            canWrite={canWrite}
-            recordCounts={recordCounts}
-          />
+          <div className="space-y-4">
+            <TopicTreePanel
+              tree={tree}
+              selectedId={selected?.id ?? null}
+              onSelect={setChosenNodeId}
+              onEdit={setEdit}
+              canWrite={canWrite}
+              recordCounts={recordCounts}
+              // Edits during a Refresh would leave it out of date, so they wait until it ends.
+              lockedReason={
+                activeJob === "refresh"
+                  ? t("workspace.unify.topic_management.edits_locked_while_refreshing")
+                  : undefined
+              }
+            />
+            <TopicEligibilityCounts
+              eligibleCount={gate.totalOpenTextRecords}
+              excludedCount={fields.data?.excludedCount}
+            />
+            {gate.showEarlyTreeNote && (
+              <Alert variant="warning">
+                <AlertDescription>{t("workspace.unify.taxonomy_early_tree_note")}</AlertDescription>
+              </Alert>
+            )}
+          </div>
           <TaxonomyNodeRecords
             workspaceId={workspaceId}
             datasetId={directoryId}

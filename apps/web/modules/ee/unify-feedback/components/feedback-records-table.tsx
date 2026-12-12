@@ -5,6 +5,7 @@ import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-
 import { TFunction } from "i18next";
 import { ChevronDownIcon, PlusIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -37,6 +38,7 @@ import { FieldTypeIcon } from "../lib/field-type-icons";
 import {
   DEFAULT_RECORD_SORT,
   RECORD_SORT_VALUES,
+  getLinkedSourceNames,
   getRecordFilterProperties,
   getRecordSortOptions,
   toHubRecordQuery,
@@ -289,7 +291,12 @@ export const FeedbackRecordsTable = ({
   const [isBulkDeleteDialogOpen, setIsBulkDeleteDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const filterProperties = getRecordFilterProperties(t, { sourceNames });
+  // A Source Name that arrives in the URL (a record card's source link) is a valid filter even when the
+  // configured sources can't list it, e.g. a CSV import that maps source_name from a column.
+  const linkedSourceNames = getLinkedSourceNames(useSearchParams());
+  const filterProperties = getRecordFilterProperties(t, {
+    sourceNames: [...sourceNames, ...linkedSourceNames],
+  });
   const tableState = useTableUrlState({
     properties: filterProperties,
     sortOptions: RECORD_SORT_VALUES,

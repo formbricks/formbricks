@@ -9,7 +9,6 @@ import { can } from "@/lib/authorization";
 import { withAuthorizationSurface } from "@/lib/authorization/context";
 import { getAuthzedClient } from "@/lib/authzed/client";
 import { MCP_OAUTH_SCOPES, getMcpResourceUrl } from "@/modules/auth/lib/oauth-urls";
-import { setMcpKnowledgeGraphAccess } from "@/modules/ee/knowledge-graphs/lib/credential-access";
 import { getKnowledgeGraphs } from "@/modules/ee/knowledge-graphs/lib/service";
 import { handleAuthenticatedMcpRequest } from "./auth";
 
@@ -75,96 +74,70 @@ const request = (f: TFixture, graphId = f.graph.id) =>
     async () => Response.json(await decisions(f, graphId))
   );
 
-const select = (f: TFixture, permission: "read" | "manage", canCreate = false) =>
-  setMcpKnowledgeGraphAccess(f.organization.id, f.userId, f.connection.id, {
-    expectedUpdatedAt: null,
-    canCreate,
-    grants: [{ graphId: f.graph.id, permission }],
+/** Only selected organizations: the grant reaches the given organizations and nothing else. */
+const selectOrganizations = async (f: TFixture, organizationIds: ReadonlyArray<string>) => {
+  await prisma.mcpGrant.update({ where: { id: f.connection.id }, data: { access: "organizations" } });
+  await prisma.mcpGrantOrganization.createMany({
+    data: organizationIds.map((organizationId) => ({ grantId: f.connection.id, organizationId })),
   });
+  await synchronizeAuthzedIntegrationFixture();
+};
 
-test("an All access OAuth token grants no graph authority until explicitly selected", async () => {
+const OWNER = { read: true, manage: true, discover: true, create: true, workspace: true };
+const NOTHING = { read: false, manage: false, discover: false, create: false };
+
+test("an All access OAuth token holds the owner's own graph authority", async () => {
   const f = await fixture();
   const response = await request(f);
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({
-    read: false,
-    manage: false,
-    discover: false,
-    create: false,
-    workspace: true,
+  expect(await response.json()).toEqual(OWNER);
+  const other = await prisma.knowledgeGraph.create({
+    data: { organizationId: f.organization.id, name: "Second graph" },
   });
+  await synchronizeAuthzedIntegrationFixture();
+  expect(await (await request(f, other.id)).json()).toMatchObject({ read: true, manage: true });
 });
 
-test("named read and creation rights restrict the current owner's authority independently", async () => {
+test("a grant that selects organizations reaches only their graphs, even where the user owns others", async () => {
   const f = await fixture();
-  const saved = await select(f, "read");
-  expect(await (await request(f)).json()).toEqual({
-    read: true,
-    manage: false,
-    discover: true,
-    create: false,
-    workspace: true,
+  const other = await prisma.organization.create({ data: { name: "Other owned organization" } });
+  await prisma.membership.create({
+    data: { userId: f.userId, organizationId: other.id, role: "owner", accepted: true },
   });
-  await setMcpKnowledgeGraphAccess(f.organization.id, f.userId, f.connection.id, {
-    expectedUpdatedAt: saved.updatedAt?.toISOString(),
-    canCreate: true,
-    grants: [{ graphId: f.graph.id, permission: "manage" }],
-  });
-  expect(await (await request(f)).json()).toEqual({
-    read: true,
-    manage: true,
-    discover: true,
-    create: true,
-    workspace: true,
-  });
+  const [otherGraph] = await getKnowledgeGraphs(other.id);
+  await selectOrganizations(f, [f.organization.id]);
+  expect(await (await request(f)).json()).toEqual(OWNER);
+  expect(await (await request(f, otherGraph.id)).json()).toMatchObject({ read: false, manage: false });
 });
 
-test("selected workspace reach neither grants nor vetoes named graph access", async () => {
+test("selected workspace reach never reaches the organization's graphs", async () => {
   const f = await fixture();
   await prisma.mcpGrant.update({ where: { id: f.connection.id }, data: { access: "workspaces" } });
-  await synchronizeAuthzedIntegrationFixture();
-  expect(await (await request(f)).json()).toEqual({
-    read: false,
-    manage: false,
-    discover: false,
-    create: false,
-    workspace: false,
-  });
-  await select(f, "manage", true);
-  expect(await (await request(f)).json()).toEqual({
-    read: true,
-    manage: true,
-    discover: true,
-    create: true,
-    workspace: false,
-  });
-});
-
-test("named grants cannot reach another graph even when the user owns its organization", async () => {
-  const f = await fixture();
-  await select(f, "manage", true);
-  const other = await prisma.knowledgeGraph.create({
-    data: { organizationId: f.organization.id, name: "Not selected" },
+  await prisma.mcpGrantWorkspace.create({
+    data: { grantId: f.connection.id, workspaceId: f.workspace.id },
   });
   await synchronizeAuthzedIntegrationFixture();
-  expect(await (await request(f, other.id)).json()).toMatchObject({ read: false, manage: false });
+  expect(await (await request(f)).json()).toEqual({ ...NOTHING, workspace: true });
 });
 
-test("role changes still revoke named graph access and revoking the connection rejects its token", async () => {
+test("a graph in another organization stays out of reach even for an All access grant", async () => {
   const f = await fixture();
-  await select(f, "manage", true);
+  const foreign = await prisma.organization.create({ data: { name: "Foreign graph owner" } });
+  const [foreignGraph] = await getKnowledgeGraphs(foreign.id);
+  await synchronizeAuthzedIntegrationFixture();
+  expect(await (await request(f, foreignGraph.id)).json()).toMatchObject({ read: false, manage: false });
+});
+
+test("role changes revoke graph access and revoking the connection rejects its token", async () => {
+  const f = await fixture();
+  await selectOrganizations(f, [f.organization.id]);
   expect(await (await request(f)).json()).toMatchObject({ read: true, manage: true, create: true });
   await prisma.membership.update({
     where: { userId_organizationId: { userId: f.userId, organizationId: f.organization.id } },
     data: { role: "member" },
   });
   await synchronizeAuthzedIntegrationFixture();
-  expect(await (await request(f)).json()).toMatchObject({
-    read: false,
-    manage: false,
-    discover: false,
-    create: false,
-  });
+  expect(await (await request(f)).json()).toMatchObject(NOTHING);
   await prisma.mcpGrant.delete({ where: { id: f.connection.id } });
   expect((await request(f)).status).toBe(401);
 });
@@ -172,40 +145,23 @@ test("role changes still revoke named graph access and revoking the connection r
 test("an MCP user check without trusted OAuth credential context fails closed, while app access remains", async () => {
   const f = await fixture();
   expect(await decisions(f)).toMatchObject({ read: true, manage: true, create: true });
-  expect(await withAuthorizationSurface("mcp", () => decisions(f))).toMatchObject({
-    read: false,
-    manage: false,
-    discover: false,
-    create: false,
-  });
+  expect(await withAuthorizationSurface("mcp", () => decisions(f))).toMatchObject(NOTHING);
 });
 
-test("a schema without named graph permissions denies only graph access and recovers after repair", async () => {
+test("a schema without the MCP graph permissions denies a selected-organizations grant and recovers after repair", async () => {
   const f = await fixture();
-  await select(f, "manage", true);
+  await selectOrganizations(f, [f.organization.id]);
   const client = getAuthzedClient();
   const { schemaText } = await client.readSchema();
-  const namedPermissions = /^\s*permission mcp_(?:read|manage|create)\b.*$/gm;
-  expect(schemaText.match(namedPermissions)).toHaveLength(4);
-  const prior = schemaText.replace(namedPermissions, "");
+  const reachPermissions = /^\s*permission mcp_(?:read|manage|create)\b.*$/gm;
+  expect(schemaText.match(reachPermissions)).toHaveLength(4);
+  const prior = schemaText.replace(reachPermissions, "");
   expect(prior).not.toBe(schemaText);
   try {
     await client.writeSchema(prior);
-    expect(await (await request(f)).json()).toEqual({
-      read: false,
-      manage: false,
-      discover: false,
-      create: false,
-      workspace: true,
-    });
+    expect(await (await request(f)).json()).toEqual({ ...NOTHING, workspace: true });
   } finally {
     await client.writeSchema(schemaText);
   }
-  expect(await (await request(f)).json()).toEqual({
-    read: true,
-    manage: true,
-    discover: true,
-    create: true,
-    workspace: true,
-  });
+  expect(await (await request(f)).json()).toEqual(OWNER);
 });

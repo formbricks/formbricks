@@ -936,81 +936,56 @@ checksums:
     knowledge_graphs/add_section: 32ba152eee01f06a487a385ff870af94
     knowledge_graphs/affected_datasets: b18c244d5660ed9a03b3c9adc7d6dc20
     knowledge_graphs/affected_workspaces: 598b2031026f0b27368549faab68c2ce
-    knowledge_graphs/api_key: 542874289b9d4a6a04aa3c29e253887e
     knowledge_graphs/archive_description: ada05753b3ee9a8ae5422e24aa0738af
     knowledge_graphs/archive_failed: c1ee23fe09661ba62c1218b610506d3f
     knowledge_graphs/archive_replace: 154549e22809c3ed13e378a4fd7548fb
     knowledge_graphs/archive_replacement_help: 4391469ee105046e57915a8150c1da71
     knowledge_graphs/archive_title: 5f60fcb5757f14307cd29e60f53f5e5a
-    knowledge_graphs/assignments_description: 20d7664867cd75ce3ddaa96f5ea16d7a
-    knowledge_graphs/assignments_title: a3470f2a4b1365baf2c6254468e06bfd
-    knowledge_graphs/authorized_apps: 4f7da2cd10a8f71d3262dcf82851af80
-    knowledge_graphs/choose_another_credential: c78ba750ce45ca564c1c92ed3d5ab37b
-    knowledge_graphs/choose_destination: 0053e9ad91db733f7c55924f9acd9bc2
     knowledge_graphs/choose_replacement: 261dc1efce70178dc309f566273fca4c
+    knowledge_graphs/content: 669b337031ef165af577f04f2b7fd54f
+    knowledge_graphs/content_help: af8cc0abcea4bb9dd9ecf3526316b05b
     knowledge_graphs/create: 974668b92e54abee573c72d7143683fa
-    knowledge_graphs/credential_access: 92c3314672344451bc5f4af86e62a397
-    knowledge_graphs/credential_access_description: e1d05eb7b327becbe1e54adc6a1cbaa8
-    knowledge_graphs/credential_access_title: 69f84118ef6d6c25c89c2f8d63984631
-    knowledge_graphs/credential_can_create: 25e89d422c156687d3d1cdfd9145636a
-    knowledge_graphs/credential_graph_access: ff38493ee0bd08d7c140a5485d0d7251
-    knowledge_graphs/credential_invalid_selection: cf4d438e2be2ce6cc44ff85191b5acea
-    knowledge_graphs/credential_mcp_scope: a2fc3f6e52511485726c64341ceedeaa
-    knowledge_graphs/credential_preserve_selection: 56df6eefcecc197a983bc3bc64d420d8
-    knowledge_graphs/credential_reload_help: 7510bf4336c5abffc516e113e221a815
-    knowledge_graphs/credential_save_failed: bde87196761b49899f6471e74d60f789
-    knowledge_graphs/credential_type: 2ea46e86099b3e93181fda2e68c7b570
-    knowledge_graphs/current_graph: eefdad9f69934b5717b7ff506538e6c4
-    knowledge_graphs/dataset: b964b69f8f1bec9e5cd8b8e7307568b9
     knowledge_graphs/default: d9c6dc5c412fe94143dfd1d332ec81d4
+    knowledge_graphs/default_set: fd9a936031109f2df81fd92666c5cb18
     knowledge_graphs/description: 3d3f6bb9daaee0b73db7f3b241a1c02e
-    knowledge_graphs/destination: 4fae4dfa760649c1102845ce3265e30a
-    knowledge_graphs/destination_help: 7ac2940bfa923339787ecfb5bd92f83c
-    knowledge_graphs/edit: b79e5ba483309e08303da3d3e932f10b
-    knowledge_graphs/edit_credential: 621638362c613a1de441c1478a0df45b
+    knowledge_graphs/empty_state: 382d490075f80f7a7343f85e8144cb42
+    knowledge_graphs/error_item_name_required: 8e8c71997051ae3eac574246adc49bf9
+    knowledge_graphs/error_name_required: a00df3262006f3c2db941a51969496f2
+    knowledge_graphs/error_section_name_required: f3b7f03389ddc83657dea25e6da99d76
+    knowledge_graphs/error_too_long: 1b4af5acae1db617ba8adf1d56bd2476
+    knowledge_graphs/error_too_many_items: c891fc7620da29af43b588e006e4a3e5
     knowledge_graphs/export_json: 350bf9d5b7780f13cfb8ff829fdc94a3
     knowledge_graphs/file_help: 7a559392672e00a3c10d06f70debcdab
+    knowledge_graphs/graph_id: 39e441094f46a59da24cb7fd94ca0bf8
     knowledge_graphs/import_json: f0400ebbfb2e0be361db625af62b5648
-    knowledge_graphs/invalid_document: 16b7e99037e2268382ad1893a7f1733f
+    knowledge_graphs/invalid_document: 3863dc375ce71dd0023e8ddec2dc94a8
+    knowledge_graphs/item_count: ca6f4ebc175edcec8876868ba6d24a20
     knowledge_graphs/item_description: bd044b9be46d8a0910329bcf526db40e
     knowledge_graphs/item_name: 782a4ad0f8707e7e7f77acdaa6cb4f73
     knowledge_graphs/item_page: 6d29786b2f96d3e5e6748340e613784a
     knowledge_graphs/load_failed: c9d86bf30867c363b9e952db30f335af
-    knowledge_graphs/manage_access: a3d40c0267b81ae53c9598eaeb05087d
-    knowledge_graphs/manage_assignments: 3b7c49e4090a10c1a0fb0edd8d0987fc
-    knowledge_graphs/mcp_connection: a184f374eb8bc2de44aed1958a5ebc89
-    knowledge_graphs/name: 2197ef3746c01ab208c63b4839a20d3e
-    knowledge_graphs/no_access: cdb44adb343d96f0a793f0ef31946d96
-    knowledge_graphs/no_credentials: 9e962bc82043c1e698eadbe74da36c85
+    knowledge_graphs/moves_together: c7344e4ed93cfdd92eccda552e0b832e
     knowledge_graphs/no_references: d163ad01ba50118a86047c8b73fbe922
-    knowledge_graphs/no_targets: dbf102e19cddecf396bf0351c735680d
     knowledge_graphs/not_enabled: 93cb365e568a24c779dc6df0e9d1709c
-    knowledge_graphs/read_access: 2494ca23d10e5b6381eb271aceeb5270
-    knowledge_graphs/reassign_failed: 4a95c8b507166fc03ee2195082fba77b
-    knowledge_graphs/reassign_group: 3491454a61105726254d7e96f9e35b48
-    knowledge_graphs/reassigned: 502782bee1ab92f9c8bd8d63c2831998
     knowledge_graphs/reference_page: 8bf5486450f9bfeddf0f5c82386c498e
-    knowledge_graphs/reload_saved_access: f49fd660e02072463f5aa33cc46db034
     knowledge_graphs/remove_item: 586bb92d7960b7ef9a1a7e9ab906f081
     knowledge_graphs/remove_section: d144fda705a5d4c48ace4dc8d637e47d
     knowledge_graphs/replacement: c3d232567a10f6ed166416df8c7f2093
     knowledge_graphs/review_again: 8cb54c620efcf21e77339708da3c3561
-    knowledge_graphs/review_group: 5045ba4e0600383bb07ae2a2ee8baf93
-    knowledge_graphs/revision: f82ac826114ce29753b4b8d73bb0b03a
-    knowledge_graphs/save_access: 069c67fee573868c6e0d93c9fec697eb
+    knowledge_graphs/save_and_move: 2488c2db8d75248c5cbfe6789fb06c5d
     knowledge_graphs/save_failed: dd4d0b3292f75c4ca4c300e954eb87a2
-    knowledge_graphs/search_credentials: b68239f973af3fa41e30c08be520e4bf
-    knowledge_graphs/search_targets: d0f9e92778f8a80c4472d410aabd653a
+    knowledge_graphs/saved: 6347436926315c11775d8260e9667f98
     knowledge_graphs/section_description: 0d75325bc09704d659fed4c465e5484d
+    knowledge_graphs/section_description_placeholder: 693a2f89cd31acb2b0e4a202d48a54ea
     knowledge_graphs/section_name: dd690beb1c0b5e0aead631b0da3a590b
-    knowledge_graphs/select_credential: 64af8318b5bceaa3bfbc5afd68499ed5
-    knowledge_graphs/select_section: 947e3917d05b23b82a96fbc14dea2c9c
-    knowledge_graphs/select_target: adce177c2ee2f73abb12de917bb80e6a
-    knowledge_graphs/target_type: 394599a56a9f723ce07920a60d4cc743
+    knowledge_graphs/section_name_placeholder: 36539a272fd68495a8bb4f16e7ecc8ca
+    knowledge_graphs/select_workspaces: 7d8c8f5910b264525f73bd32107765db
+    knowledge_graphs/set_as_default: dcbc0ab506e0ed94bb83f5db42c419aa
+    knowledge_graphs/settings_title: 7d84b7e1bdf068d506f51836170658e3
     knowledge_graphs/title: faffca5031209dc132309c1906ee4075
-    knowledge_graphs/unnamed_section: 169a41316dd0171155e378a8b1d7c4ef
     knowledge_graphs/upgrade_title: ab7a9a76600c13c7883a248576e45e44
-    knowledge_graphs/workspace: b63ef0e99ee6f7fef6cbe4971ca6cf0f
+    knowledge_graphs/workspace_in_graph: abb119e37b8e948cdb4c71aae4a19f2e
+    knowledge_graphs/workspaces_help: d60b2ae3b5681bf1a67c6e7405e9a43e
     organizations/landing/no_workspaces_warning_subtitle: 305578d27209f1c4f706fccd53559f52
     organizations/landing/no_workspaces_warning_title: ba051776860ec4d73c7d177b1379bbda
     organizations/workspaces/new/survey/create_with_ai_description: c343fffd7f274733b5513fa5aa3dae2c
@@ -2429,35 +2404,35 @@ checksums:
     workspace/analysis/no_feedback_records_message: 9e877c86e7cc2ba897af65a8838b4e12
     workspace/analysis/no_feedback_records_with_sources_message: 4b72636a55afb4dcf977161ad5a15467
     workspace/analysis/setup_feedback_source: 76dca85e62b8a1904af0975e4dc31c4f
-    workspace/api_keys/add_api_key: 3c7633bae18a6e19af7a5af12f9bc3da
-    workspace/api_keys/api_key: ce825fec5b3e1f8e27c45b1a63619985
+    workspace/api_keys/add_api_key: 70ed8431c6ed5f7fdef122cc34f75b41
+    workspace/api_keys/api_key: 542874289b9d4a6a04aa3c29e253887e
     workspace/api_keys/api_key_copied_to_clipboard: daeeac786ba09ffa650e206609b88f9c
     workspace/api_keys/api_key_created: 8dbb2b60a719b0d120e774d6666c8c45
-    workspace/api_keys/api_key_deleted: 6b63d1a15bea4b41acdd8432e680751a
-    workspace/api_keys/api_key_label: 66e9effa26d3dccd76383eb858e18dd4
+    workspace/api_keys/api_key_deleted: a685a621a636249a374345dd60ba1022
+    workspace/api_keys/api_key_label: ce2e7df28a9572b8aea5f57e944189af
     workspace/api_keys/api_key_security_warning: 7c52e973ec6eaaa847beea823b506229
-    workspace/api_keys/api_key_updated: 0e03754eb33742b4ee8d5fdad64c9b3f
+    workspace/api_keys/api_key_updated: 22d34b23f3217920ed39a725e89f79b5
     workspace/api_keys/delete_api_key_confirmation: b2f0342d4e55f0cb244fe121eeeb10a3
     workspace/api_keys/duplicate_access: 7ac7ac5ba755ce94e6fc81afa5a21997
     workspace/api_keys/no_api_keys_yet: 58593ed9f7e507dcd7ca7fe069add599
-    workspace/api_keys/no_workspace_permissions_found: 1d719624828a9d3e433cdf6b387549f3
-    workspace/api_keys/organization_access: 96a92fa907b15e0c0e47e33cac15be88
-    workspace/api_keys/organization_access_access_control: a38d60efa30fd4e349cd7abe73c83d68
+    workspace/api_keys/no_workspace_permissions_found: 5b291552cd83ce38832fbb9396d67905
+    workspace/api_keys/organization_access: dba6b1bf95e3c436272ceddd26da2849
+    workspace/api_keys/organization_access_access_control: 8f3f2a37bd73e7afd06680eb4f9a288f
     workspace/api_keys/organization_access_cloud_note: afb6cefacc0ecef63384f820e63462e9
     workspace/api_keys/organization_access_contact_directories: 85d9d4004b2bbff0ab18bda751fe8e86
-    workspace/api_keys/organization_access_description: 50ae106f1555d03e9cdfc24ced7902b6
+    workspace/api_keys/organization_access_description: 4eec056214df05c63b719f4b2b5fd154
+    workspace/api_keys/organization_access_knowledge_graphs: cfa85b7dab43f2d89038f460a45ae5c9
     workspace/api_keys/permission_manage: a3d40c0267b81ae53c9598eaeb05087d
     workspace/api_keys/permission_read: 2494ca23d10e5b6381eb271aceeb5270
     workspace/api_keys/permission_write: 0c8cd5e85bbf4a4ef271c6df37736df3
     workspace/api_keys/permissions: 2160be68b1d6b6577e64634e9feba2ed
     workspace/api_keys/secret: f041e5eb96121c8b4f2b8af7e0f83a9b
     workspace/api_keys/unable_to_copy_api_key: 148506832e31d033fa3569ce292d2120
-    workspace/api_keys/unable_to_delete_api_key: 1fd76d9a22c5f5f8c241c4891fca8295
+    workspace/api_keys/unable_to_delete_api_key: 25070c48b06dd59cbccfe4708ae3b9df
     workspace/api_keys/unknown_workspace: 4b0df2d07ebc9ab084158b1b9525ae5e
     workspace/api_keys/view_permissions_for: 6d75535b1849f75fa94449ea46bc484b
-    workspace/api_keys/workspace_access: b38cb73197ef5f5fa6653b88c68aa0bd
-    workspace/api_keys/workspace_access_description: ac787b9e4c81dd8b3a7caf6cc1eecf3c
-    workspace/api_keys/workspace_access_empty: bf73cc7b68bea2f7bfa6550762a28d35
+    workspace/api_keys/workspace_access: 32407b39cf878fb579559c1ed3660892
+    workspace/api_keys/workspace_access_description: e0c14fe10602fe86c50a7df1872459ed
     workspace/app-connection/app_connection: d363e1d1e173e71f064030b75dbbc36e
     workspace/app-connection/app_connection_description: ed025bfc386fc5c6cb59cbffba5231ce
     workspace/app-connection/cache_update_delay_description: 3368e4a8090b7684117a16c94f0c409c
@@ -3470,8 +3445,8 @@ checksums:
     workspace/segments/view_filters: 791cd4bacb11e3eb0ffccee131270561
     workspace/segments/where: 23aecda7d27f26121b057ec7f7327069
     workspace/segments/within_last: 479a8346b02dad41c41d771d351fce73
-    workspace/settings/api_keys/add_api_key: 1c11117b1d4665ccdeb68530381c6a9d
-    workspace/settings/api_keys/add_permission: 4f0481d26a32aef6137ee6f18aaf8e89
+    workspace/settings/api_keys/add_api_key: 70ed8431c6ed5f7fdef122cc34f75b41
+    workspace/settings/api_keys/add_permission: 92dac43cacdb0dac5d668fdbada82253
     workspace/settings/api_keys/api_keys_description: 42c2d587834d54f124b9541b32ff7133
     workspace/settings/api_keys/connect_app_banner_description: 76e44d7824850bd9f1713a6101f87714
     workspace/settings/api_keys/connect_app_banner_link: 1b4522cd48be097df8948fdc201c4580
@@ -3848,7 +3823,7 @@ checksums:
     workspace/settings/contact_directories/title: 85d9d4004b2bbff0ab18bda751fe8e86
     workspace/settings/contact_directories/unarchive_directory: ca09a33b41029ea05e886f6de98f119c
     workspace/settings/contact_directories/unarchive_directory_description: bcb03c17aef0c4b34d7cca47d635d4ae
-    workspace/settings/contact_directories/workspace_in_directory: 5649794f64eae6bdc880473a943a93d0
+    workspace/settings/contact_directories/workspace_in_directory: 63c4ea884d22249e1e728c9024df6373
     workspace/settings/contact_directories/workspaces_help: 6b862fc4d000b21b24b3bd494e6b8742
     workspace/settings/data_retention/add_exemption: ffd32798505e9cbe470c6ef07e8940b9
     workspace/settings/data_retention/add_exemption_description: 36eb90ad00003f8e911556e9fd905fcf
@@ -4108,6 +4083,7 @@ checksums:
     workspace/settings/feedback_directories/select_workspaces_placeholder: 42ae13921b0154dcd95a59e88301e225
     workspace/settings/feedback_directories/show_archived: c4c1c3bbddc1bb1540c079b589a2d3de
     workspace/settings/feedback_directories/title: b04ebff0a4919047c98caab1b3b1a27b
+    workspace/settings/feedback_directories/topic_taxonomy_settings: 775e6f75a12cdfff66c2b4758a6d529d
     workspace/settings/feedback_directories/unarchive: 671fc7e9d7c8cb4d182a25a46551c168
     workspace/settings/feedback_directories/unarchive_workspace_conflict: 97bc05d8eef0d9d326ffd9acac9e061a
     workspace/settings/feedback_directories/upgrade_prompt_description: 688a5dcb04d28ffb53c046cf4a1c4736
@@ -6569,7 +6545,7 @@ checksums:
     workspace/unify/taxonomy_assignment_unavailable: a577f30f419b76ebb9f35a0d1c74f9fe
     workspace/unify/taxonomy_assignment_unclassified: 42067d3248e25a0ba6e2bbf7cfce554c
     workspace/unify/taxonomy_collapse: d64b33ae34d2ff729b0232220dbd9a99
-    workspace/unify/taxonomy_early_tree_note: 61bae258910c3e5f18449966842cb5eb
+    workspace/unify/taxonomy_early_tree_note: 2f7a7fd29e4a4e18765b213810a0387d
     workspace/unify/taxonomy_emotion_label: eb3a31ead51b5c8a8d365d5f904e9206
     workspace/unify/taxonomy_empty_no_active: a9d0c4a7959fba388f10b7f260736da9
     workspace/unify/taxonomy_expand: 1bffd02092bb2dd1ac0455fe93ceb1f2
@@ -6611,7 +6587,9 @@ checksums:
     workspace/unify/taxonomy_upgrade_title: aaa74a27b00696e1bac205d2e15d3b23
     workspace/unify/topic_management/add: 2fd149af36d2cdf2a98864e2b37af305
     workspace/unify/topic_management/add_description: 5a892f5e32ef8c1c815b3d05cc8d0847
-    workspace/unify/topic_management/answer_topics: 3004a771f229610e43c3f82f7dcd73e7
+    workspace/unify/topic_management/add_subtopic: cc92522c963a25a529d0c5fe9ea618af
+    workspace/unify/topic_management/all_topic_assignments: 6b4e4cdedbc9bc442ba6c09a60909eba
+    workspace/unify/topic_management/all_topics: a6e67b05838aff95096397e32b76b69f
     workspace/unify/topic_management/apply: 6e42849b7c27c18f1c5b7c33a305848c
     workspace/unify/topic_management/assignment_state/classified: f291b9ad895899b9f11e48bc744ea0fc
     workspace/unify/topic_management/assignment_state/excluded: eda1ae2f63d9f1b0fe860c32573ad9b8
@@ -6623,87 +6601,112 @@ checksums:
     workspace/unify/topic_management/assignment_state/unsupported: ac7d0e6ef2221cf504ca950cfe9f95ac
     workspace/unify/topic_management/assignments_failed: 9cf9d4ea061f04a1f6c04663168f809f
     workspace/unify/topic_management/automation: a86f5765e7648c91a1027a65ed5af43e
-    workspace/unify/topic_management/automation_description: 37591d80b113e36e02bb055594cda9cf
+    workspace/unify/topic_management/automation_description: 77e9c802986a0200b3d5f4dccf2a06d3
     workspace/unify/topic_management/automation_failed: 858bef253c1f0060237c3f15cd447c1d
-    workspace/unify/topic_management/budget_paused: 947ef99d4c36b4300b68a5bec3dffd43
-    workspace/unify/topic_management/budget_usage: 81d2cf1deebfea57cd3dd49b712643f8
-    workspace/unify/topic_management/build_draft: 674c247eec3c886b848e1882b00119e7
+    workspace/unify/topic_management/budget_paused: 234c610f06b69841fb506903b3b62c02
+    workspace/unify/topic_management/build_draft: 143c1de94a02985ded882886bc132647
+    workspace/unify/topic_management/building_draft: 8927b7f2d01c8b036ef4ff63ff2ece57
+    workspace/unify/topic_management/built_with_dataset: 6952c466085224d52d1c1b57a5e2dbde
+    workspace/unify/topic_management/built_with_knowledge_graph: 57512fbc3f7672af616a1b1489c1ef33
+    workspace/unify/topic_management/cancel_and_discard: c4b8ab26887be1d865df12d444b5751d
     workspace/unify/topic_management/choose_destination: 0053e9ad91db733f7c55924f9acd9bc2
-    workspace/unify/topic_management/classification_progress: f3b9254d92d5df35876b8beba38a83fe
     workspace/unify/topic_management/comment_explorer: d525fa302c94c4b4ea2d2981f5cfb8fe
     workspace/unify/topic_management/comment_explorer_description: 51d860bfbba1926624a3c43a7d2a345c
     workspace/unify/topic_management/comment_query: 26990f27f6126ca418cd17b9b48737ea
     workspace/unify/topic_management/comment_sample: 0b6dfc54b7afd01d25b0f3d5dbfba569
     workspace/unify/topic_management/comment_search_failed: a78ac5e43278f838c93d79b36a1eb62e
     workspace/unify/topic_management/conflict: d4dadd591837f599aa82f4b0892e569c
-    workspace/unify/topic_management/coverage: fb07abdc11c8a0a81089d796b3af074e
     workspace/unify/topic_management/discard: c4282d656568d5fd74f37003ee3fa125
-    workspace/unify/topic_management/discovery_progress: be985282feed9119353210da970b5cd4
-    workspace/unify/topic_management/draft_applying: 04dbbd2993a70bf7315f317d5624fb23
+    workspace/unify/topic_management/dismiss: c2f298165cbfc17041b795065bfeb57c
+    workspace/unify/topic_management/draft_applied: 6643400e5c7fe3fd5195c7a9ba031cbf
+    workspace/unify/topic_management/draft_applying: 8a9c97167c24bacb678f6b88ef88a440
     workspace/unify/topic_management/draft_conflict: 5cd11839acaa05814681f39ae5310fc9
-    workspace/unify/topic_management/draft_live_unchanged: 9212380b7d908c387153ccbc072f5501
-    workspace/unify/topic_management/draft_minimum: 57f843917e05f7ba820908ee0723e9f5
-    workspace/unify/topic_management/draft_needs_rebuild: d1bfa5a25f13cd2b1b8530c03b567f5a
+    workspace/unify/topic_management/draft_minimum: 1cf6c3bb18f5320b157d4686cc815c34
+    workspace/unify/topic_management/draft_out_of_date: fcf9df4f31234351414b95c57247c8a8
     workspace/unify/topic_management/draft_read_failed: e56586653a00982c1d5f5eedd0edcb2a
-    workspace/unify/topic_management/edit_selected: 6b732277b872f6353382d0a8a5f0c1e8
-    workspace/unify/topic_management/eligible_answers: c94221e4cde6e45fb52c9226900bffc1
+    workspace/unify/topic_management/draft_records_unfinished: 5d7edbcabd6976c6ca268ccbbc65cf78
+    workspace/unify/topic_management/duration_hours: e9734227d2687f4227155ff94ad6cd5f
+    workspace/unify/topic_management/duration_minutes: f9aedcd82949485793dfdb819421fa43
+    workspace/unify/topic_management/edits_locked_while_refreshing: d7e58f01c71ef8c61dc9a1403a82fd8c
     workspace/unify/topic_management/empty_tree: 48615f263477f5653b2cc129d092aadd
-    workspace/unify/topic_management/excluded_originals: f0fc7445a0e683213848049c04fb012f
     workspace/unify/topic_management/exclusions_unavailable: bdabfc8d9a953ccf4d9d1572dec1658e
     workspace/unify/topic_management/first_tree_processing: 8c5d874de94c695a6e873d3f510ab460
+    workspace/unify/topic_management/generating_topics: 1a6e780ff81ac3314c7c9347ebf7303f
     workspace/unify/topic_management/invalid_label: 855355d36c50ec3f75124267e9f7b20d
-    workspace/unify/topic_management/job_kind/draft: be66be800fff2743392d5c2f2b98c0be
-    workspace/unify/topic_management/job_kind/draft_catchup: c6c18b2cc11625949b4319b83797bc11
-    workspace/unify/topic_management/job_kind/incoming: b07f211ace760ebb4f84854fbb006b7a
-    workspace/unify/topic_management/job_kind/initial: ebf456936aeaeb933c47975809d5fc06
-    workspace/unify/topic_management/job_kind/refresh: 12c1f993513184888a0920309b54231d
-    workspace/unify/topic_management/job_kind/weekly: d1853d83c73797f7c0a07d0fda12dd88
+    workspace/unify/topic_management/job_kind/draft: f91c96bd23eed27df39ed94de805b6ad
+    workspace/unify/topic_management/job_kind/draft_catchup: 6ce5d9fc5bd441ffb7c79b822fceacd4
+    workspace/unify/topic_management/job_kind/incoming: c3c3cdfa6d214b6190a1d57355e1c649
+    workspace/unify/topic_management/job_kind/initial: 1a6e780ff81ac3314c7c9347ebf7303f
+    workspace/unify/topic_management/job_kind/refresh: e11a73506eff40b98947807f64077963
+    workspace/unify/topic_management/job_kind/weekly: 8ebc6f2c7f33050bc60bb8315cf01da0
     workspace/unify/topic_management/job_state/completed: 0e4bbce9985f25eb673d9a054c8d5334
     workspace/unify/topic_management/job_state/failed: 99f87615af1fffa2b8802866b096705a
     workspace/unify/topic_management/job_state/incomplete: e03eeb8a29adc1697409e0cd82c7106b
     workspace/unify/topic_management/job_state/queued: e19b621b39112ea373d249523599ac98
-    workspace/unify/topic_management/job_state/running: 49cca5adf81af202043e861473586df5
-    workspace/unify/topic_management/job_state/stale: 1553ce9ec33f5d6c715f3f2f89c7710a
+    workspace/unify/topic_management/job_state/running: 37ed44b513208422558f8e053cf08b85
+    workspace/unify/topic_management/job_state/stale: 281c94e03e8b460c319c86e20696ae28
     workspace/unify/topic_management/job_state/unsupported: 9de360b43a24b7bd1cbfc942bd3c61e5
     workspace/unify/topic_management/label: ac2747f8aa279dbdc46adc9107f96d29
+    workspace/unify/topic_management/last_updated: 2e7da7416c6be08f09df3c56213e64d9
     workspace/unify/topic_management/legacy_assignment: 98e3aed89fa31396896120cd6064ce3d
     workspace/unify/topic_management/match_strength: cc6b0dc20f69a124c8858f1e3226857a
-    workspace/unify/topic_management/merge: 95051c859b8778be51226b43be6f1075
-    workspace/unify/topic_management/merge_description: 3db14841f29183a4b29eedf719b58803
+    workspace/unify/topic_management/merge: c63eb9a8d9ff41bf91b58d78e5d40c1a
+    workspace/unify/topic_management/merge_description: cd26ca65af9509f1f051f0977374bef9
+    workspace/unify/topic_management/merge_into: 57a0c10eb645f458823325f9eea787ab
     workspace/unify/topic_management/merge_target: f2d9391f9dbd31b2c26373bd26c29422
     workspace/unify/topic_management/more_additions: 3a6079ef40ba518be8007fbf1e4d56ee
     workspace/unify/topic_management/more_comments: 68ba4150d2e44b6bcf58f637a8af3d0c
     workspace/unify/topic_management/move: 2d768c5078f1a7c55063b00b09933ae7
     workspace/unify/topic_management/move_description: ac00e391612aceb5a9a006724ff4a716
+    workspace/unify/topic_management/move_to: b26d21e3dfbedac802e2c0d7f5b861b5
     workspace/unify/topic_management/no_comments: 622062c0860b6d0eae22c47770498322
     workspace/unify/topic_management/no_search_results: e31f9be48e3e36ebec05e0a52178624f
+    workspace/unify/topic_management/open_text_records_used: 3911dabb7751ca5a1d69d6e8f2e9bea3
     workspace/unify/topic_management/organization_ai_disabled: 12ea691ec94496069953401fa89fb10e
-    workspace/unify/topic_management/outcome/failed: 8fea9f671a420f487109975e3201485c
+    workspace/unify/topic_management/outcome/failed: aa2c096d154f77929cf5094caf81cd13
     workspace/unify/topic_management/outcome/incomplete: 608783b22bbe17b4048117c8970b9905
-    workspace/unify/topic_management/outcome/stale: 549be02de3e59a028603e828e3f9ecd7
+    workspace/unify/topic_management/outcome/stale: 7990170111ec423c7d4fbef12cbbd49d
     workspace/unify/topic_management/outcome/unsupported: cfadfba3906edb3ceec109fb672d78f2
     workspace/unify/topic_management/overlapping_counts: 7abc4ccebe80a187d7a6205ce0d3611b
     workspace/unify/topic_management/parent: af5081518c50db504a1a7bc80eedd27f
-    workspace/unify/topic_management/private_preview: 04f2ba9bd180aeebe9ac5dad0cd8880d
+    workspace/unify/topic_management/private_preview: c173ed3e1c6339572deaa7c24d2c6d99
     workspace/unify/topic_management/processing_failed: 28b2ed104a386dd3fd18abc1697d7f26
     workspace/unify/topic_management/processing_progress: c3bacaa9a1b783058c6124b3d527c998
     workspace/unify/topic_management/progress_failed: 9aa86022eb195eae683d9088f71d0686
     workspace/unify/topic_management/rebuild: 5929d6f9caad797a64d909e864d6844d
-    workspace/unify/topic_management/refresh: c0aec3f31be4c984bae9a482572d2857
-    workspace/unify/topic_management/refresh_description: 7de178dd617cef69232b667d963289c6
+    workspace/unify/topic_management/records_progress: 20aec87966fc2d77a9eb36634898f040
+    workspace/unify/topic_management/records_unfinished: 7d70465ffd7ebbd7c76a92f1bc1f6cee
+    workspace/unify/topic_management/records_unfinished_unknown: 7de59bc34f1eef75b2604fa0ebfaedd4
+    workspace/unify/topic_management/refresh_dialog_body: cee3d04f0da77ca27de674bc17b41a17
+    workspace/unify/topic_management/refresh_dialog_description: 3ca8e661f9a715d1cdb9254cff788442
+    workspace/unify/topic_management/refresh_dialog_estimate: 4cd18e9613be9d1f81ad0a3f7aa2af77
+    workspace/unify/topic_management/refresh_topics: 4c0f1de9e1b992ae60a5c8b8d43f7d12
+    workspace/unify/topic_management/refresh_topics_description: 04616ae5fd3a5f3733bf68204577f141
+    workspace/unify/topic_management/refreshing_topics: e11a73506eff40b98947807f64077963
+    workspace/unify/topic_management/regenerate: 79bc737effc16d0546c048c6aa2ec415
     workspace/unify/topic_management/remove: dba2fe5fe9f83f8078c687f28cba4b52
     workspace/unify/topic_management/remove_description: 4bc6e594c3addb735ff33c6cd0e5a05b
     workspace/unify/topic_management/rename: 6f9413e4606e8d83a010685008fb2931
     workspace/unify/topic_management/rename_description: d9155198ca7058cd612cf742b7abeaaf
     workspace/unify/topic_management/resume: cf8b3eb1ef66177869213433095d9136
     workspace/unify/topic_management/review_draft: 894f38a54d58c9ee4f849b3725398e71
+    workspace/unify/topic_management/review_draft_description: a6e05df26f91594440e42c94c74aaae3
     workspace/unify/topic_management/save_failed: 50fb8562bb6e659d5cc390cd64937fcf
     workspace/unify/topic_management/search: b96cb51574e2b538b5b1002015bf7ffc
+    workspace/unify/topic_management/search_topics: 75aa2ec893d554273afd7d7e33712071
+    workspace/unify/topic_management/sibling_topics: 0a88a842f0d1973705f442beed22b736
     workspace/unify/topic_management/start_over: d701faa77dda62d88ad6ce5159ffbb29
-    workspace/unify/topic_management/start_over_description: 4db19dbbdf63f00ef6abda9733ec3dc1
+    workspace/unify/topic_management/start_over_apply: 6eda3e82c4adb7f71a4ff13e53c868fd
+    workspace/unify/topic_management/start_over_description: 6ee00f5cb47051871dd1d2410b5c2ab4
+    workspace/unify/topic_management/start_over_irreversible: 914a7e95c2f3c48eeebe5a6ed442c672
+    workspace/unify/topic_management/start_over_menu_description: db0e76292a202707c947cf843061e9fc
+    workspace/unify/topic_management/start_over_review: 3dbef18728b53864d88892314e9b2569
+    workspace/unify/topic_management/start_over_title: 1d23a80685dc067653f896464c5c17cc
+    workspace/unify/topic_management/start_over_when: 13cc9efd0faef55c5e750dd6e9cdb5a5
     workspace/unify/topic_management/top_level: 71db1704df4009da746127fa39f1a3bf
+    workspace/unify/topic_management/topic_actions: ddb3445c4c6656b3cdee368b2c31a30f
+    workspace/unify/topic_management/topic_added: 9676dc034d3fda2e0489c9566648e4e5
     workspace/unify/topic_management/topic_gone: c6a710057bf2d37931758399409e8cde
-    workspace/unify/topic_management/verified_assignment: 17963bd2c482bcc8f8f0bb561e5c4897
     workspace/unify/topic_management/weekly_additions: e19ae2b978fe83b08385dc6c6893a24e
     workspace/unify/topic_management/weekly_failed: 6cbbe525e50e6332351de0efc7d7e455
     workspace/unify/topics_and_subtopics: 1148eca01a1993fadca932efcdea7641

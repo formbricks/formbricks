@@ -164,9 +164,15 @@ describe("isMcpPermissionOfferedForAccess (ADR 0042)", () => {
     expect(isMcpPermissionOfferedForAccess("contactDirectories", "workspaces")).toBe(false);
   });
 
+  test("offers Knowledge Graphs only to grants that select whole organizations", () => {
+    expect(isMcpPermissionOfferedForAccess("knowledgeGraphs", "all")).toBe(true);
+    expect(isMcpPermissionOfferedForAccess("knowledgeGraphs", "organizations")).toBe(true);
+    expect(isMcpPermissionOfferedForAccess("knowledgeGraphs", "workspaces")).toBe(false);
+  });
+
   test("offers every other permission whatever the grant selects", () => {
     for (const permission of Object.keys(MCP_PERMISSIONS)) {
-      if (permission === "contactDirectories") continue;
+      if (permission === "contactDirectories" || permission === "knowledgeGraphs") continue;
       expect(
         isMcpPermissionOfferedForAccess(permission as keyof typeof MCP_PERMISSIONS, "workspaces"),
         permission

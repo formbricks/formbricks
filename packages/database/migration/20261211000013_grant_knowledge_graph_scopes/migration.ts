@@ -1,6 +1,6 @@
 import type { MigrationScript } from "../../src/scripts/migration-runner";
 
-// Repair existing resource ceilings. This grants no token, connection permission or named graph access.
+// Repair existing resource ceilings. This grants no token and no MCP grant `knowledgeGraphs` permission.
 const KNOWLEDGE_GRAPH_SCOPES = ["knowledgeGraphs:read", "knowledgeGraphs:write"] as const;
 
 export const grantKnowledgeGraphScopes: MigrationScript = {

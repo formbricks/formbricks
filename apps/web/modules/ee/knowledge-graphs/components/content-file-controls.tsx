@@ -1,11 +1,13 @@
 "use client";
 
+import { DownloadIcon, UploadIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/modules/ui/components/button";
 import { Input } from "@/modules/ui/components/input";
 import {
   KnowledgeGraphContentFileError,
+  knowledgeGraphContentFileName,
   readKnowledgeGraphContentFile,
   serializeKnowledgeGraphContentFile,
 } from "../lib/content-file";
@@ -13,11 +15,14 @@ import type { TKnowledgeGraphDocument } from "../lib/document";
 
 export const KnowledgeGraphContentFiles = ({
   savedDocument,
+  savedName,
   disabled,
   onImport,
   onBusyChange,
 }: Readonly<{
   savedDocument?: TKnowledgeGraphDocument;
+  /** Names the export file: "<name>_formbricks_knowledge_graph.json". */
+  savedName?: string;
   disabled: boolean;
   onImport: (document: TKnowledgeGraphDocument) => void;
   onBusyChange: (busy: boolean) => void;
@@ -45,7 +50,7 @@ export const KnowledgeGraphContentFiles = ({
     );
     const link = document.createElement("a");
     link.href = url;
-    link.download = "knowledge-graph.json";
+    link.download = knowledgeGraphContentFileName(savedName);
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -54,13 +59,15 @@ export const KnowledgeGraphContentFiles = ({
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1">
         <Input
           ref={input}
           type="file"
           accept=".json,application/json"
           aria-label={t("knowledge_graphs.import_json")}
-          className="sr-only"
+          // The shared Input's w-full and padding outlast `sr-only` in the cascade; the explicit size
+          // replaces them, or the hidden input spans the dialog and scrolls it sideways on focus.
+          className="sr-only h-px w-px border-0 p-0"
           disabled={disabled}
           onChange={(event) => {
             const file = event.currentTarget.files?.[0];
@@ -68,11 +75,18 @@ export const KnowledgeGraphContentFiles = ({
             if (file) void importFile(file);
           }}
         />
-        <Button type="button" variant="secondary" disabled={disabled} onClick={() => input.current?.click()}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={disabled}
+          onClick={() => input.current?.click()}>
+          <UploadIcon />
           {t("knowledge_graphs.import_json")}
         </Button>
         {savedDocument && (
-          <Button type="button" variant="secondary" disabled={disabled} onClick={exportFile}>
+          <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={exportFile}>
+            <DownloadIcon />
             {t("knowledge_graphs.export_json")}
           </Button>
         )}

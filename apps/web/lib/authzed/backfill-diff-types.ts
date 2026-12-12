@@ -1,7 +1,5 @@
 import "server-only";
 import type { TAuthzedRelationship } from "./client";
-import { type TKnowledgeGraphCredentialRef } from "./knowledge-graph-credential-ref";
-import { type TKnowledgeGraphMcpRef } from "./knowledge-graph-mcp-ref";
 
 export type TAuthzedRelationshipRef = Readonly<{
   objectId: string;
@@ -16,8 +14,6 @@ export type TAuthzedRelationshipRef = Readonly<{
  * needs in order to act: "this membership has no row" is diagnosable, "this tuple looks wrong" is not.
  */
 export type TAuthzedSourceRef =
-  | TKnowledgeGraphMcpRef
-  | TKnowledgeGraphCredentialRef
   | Readonly<{ graphId: string; kind: "knowledgeGraph" }>
   | Readonly<{ kind: "knowledgeGraphOrganization"; organizationId: string }>
   | Readonly<{ apiKeyId: string; kind: "apiKey" }>

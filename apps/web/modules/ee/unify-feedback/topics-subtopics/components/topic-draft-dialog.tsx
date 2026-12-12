@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TopicTreeZodType } from "@formbricks/api-v3-schemas";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
+import { AiIcon } from "@/modules/ui/components/ai";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import {
@@ -87,17 +88,43 @@ export const TopicDraftDialog = ({
       onOpenChange={(open) => {
         if (!open && !mutation.isPending) onClose();
       }}>
-      <DialogContent width="wide" disableCloseOnOutsideClick={mutation.isPending}>
+      {/* Narrow to start; wide once there is a draft tree to review. */}
+      <DialogContent width={noDraft ? "narrow" : "wide"} disableCloseOnOutsideClick={mutation.isPending}>
         <DialogHeader>
-          <DialogTitle>{t("workspace.unify.topic_management.start_over")}</DialogTitle>
+          <DialogTitle>{t("workspace.unify.topic_management.start_over_title")}</DialogTitle>
           <DialogDescription>
             {t("workspace.unify.topic_management.start_over_description")}
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="space-y-4">
-          <Alert variant="info" size="small">
-            <AlertDescription>{t("workspace.unify.topic_management.draft_live_unchanged")}</AlertDescription>
-          </Alert>
+          {noDraft ? (
+            // Before building: when to choose this over Refresh, then what Apply does, as a warning
+            // because it can't be undone.
+            <div className="space-y-3">
+              <p className="text-sm text-slate-700">
+                {t("workspace.unify.topic_management.start_over_when")}
+              </p>
+              <Alert variant="info">
+                <AlertDescription>{t("workspace.unify.topic_management.start_over_apply")}</AlertDescription>
+              </Alert>
+              <Alert variant="warning">
+                <AlertDescription>
+                  {t("workspace.unify.topic_management.start_over_irreversible")}
+                </AlertDescription>
+              </Alert>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <Alert variant="info">
+                <AlertDescription>{t("workspace.unify.topic_management.start_over_review")}</AlertDescription>
+              </Alert>
+              <Alert variant="warning">
+                <AlertDescription>
+                  {t("workspace.unify.topic_management.start_over_irreversible")}
+                </AlertDescription>
+              </Alert>
+            </div>
+          )}
           {!canBuild && (
             <Alert variant="warning" size="small">
               <AlertDescription>
@@ -125,19 +152,17 @@ export const TopicDraftDialog = ({
           )}
           {!noDraft && review && (
             <>
+              {/* The same card as Refresh: status, progress, what went wrong and the one way out. */}
               <TopicJobPanel
                 job={review.job}
                 canResume={canCompute && !needsRebuild}
-                isResuming={mutation.isPending}
+                isResuming={mutation.isPending && mutation.variables === "resume"}
                 onResume={() => mutation.mutate("resume")}
+                needsRebuild={Boolean(review.requires_rebuild)}
+                canRebuild={canCompute && canBuild && !mutation.isPending}
+                isRebuilding={mutation.isPending && mutation.variables === "rebuild"}
+                onRebuild={() => mutation.mutate("rebuild")}
               />
-              {needsRebuild && (
-                <Alert variant="warning" size="small">
-                  <AlertDescription>
-                    {t("workspace.unify.topic_management.draft_needs_rebuild")}
-                  </AlertDescription>
-                </Alert>
-              )}
               {review.draft.state === "applying" && (
                 <p className="text-sm text-slate-600">
                   {t("workspace.unify.topic_management.draft_applying")}
@@ -167,6 +192,7 @@ export const TopicDraftDialog = ({
                 disabled={!canCompute || !canBuild}
                 loading={mutation.isPending}
                 onClick={() => mutation.mutate("create")}>
+                <AiIcon tone="ai-light" />
                 {t("workspace.unify.topic_management.build_draft")}
               </Button>
             ) : (
@@ -175,17 +201,12 @@ export const TopicDraftDialog = ({
                   variant="secondary"
                   disabled={mutation.isPending}
                   onClick={() => mutation.mutate("discard")}>
-                  {t("workspace.unify.topic_management.discard")}
+                  {/* While applying, Discard also stops the sorting; the live taxonomy stays as it is. */}
+                  {review?.draft.state === "applying"
+                    ? t("workspace.unify.topic_management.cancel_and_discard")
+                    : t("workspace.unify.topic_management.discard")}
                 </Button>
-                {needsRebuild ? (
-                  <Button
-                    variant="ai-primary"
-                    disabled={!canCompute || !canBuild}
-                    loading={mutation.isPending}
-                    onClick={() => mutation.mutate("rebuild")}>
-                    {t("workspace.unify.topic_management.rebuild")}
-                  </Button>
-                ) : (
+                {!needsRebuild && (
                   <Button
                     disabled={
                       !canCompute || mutation.isPending || review?.draft.state !== "ready" || !review.tree

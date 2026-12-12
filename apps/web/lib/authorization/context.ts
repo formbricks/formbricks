@@ -54,7 +54,7 @@ export type TAuthorizationMcpGrant = Readonly<{
   userId: string;
 }>;
 
-/** Every verified OAuth connection, including All access. Named graph grants always restrict it. */
+/** Every verified OAuth connection, including All access. An MCP Knowledge Graph check fails closed without it. */
 export type TAuthorizationMcpCredential = TAuthorizationMcpGrant;
 
 type TAuthorizationOptions = Readonly<{

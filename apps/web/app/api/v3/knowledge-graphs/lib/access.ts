@@ -86,7 +86,7 @@ export const runKnowledgeGraphOperation = async (
   }
 };
 
-/** Reassigning workspace context remains organization administration, also for a named graph manager. */
+/** Reassigning workspace context remains organization administration, also for a Knowledge Graphs API key. */
 export const authorizeKnowledgeGraphAssignmentAdministration = async (
   params: TV3KnowledgeGraphRequest,
   organizationId: string

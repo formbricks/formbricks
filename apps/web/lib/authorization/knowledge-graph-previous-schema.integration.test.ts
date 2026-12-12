@@ -9,7 +9,6 @@ import { resetDb } from "@/integration/reset-db";
 import { can } from "@/lib/authorization";
 import { getAuthzedClient } from "@/lib/authzed/client";
 import { drainAuthzedOutbox } from "@/lib/authzed/outbox-processor";
-import { setApiKeyKnowledgeGraphAccess } from "@/modules/ee/knowledge-graphs/lib/credential-access";
 import { getKnowledgeGraphs } from "@/modules/ee/knowledge-graphs/lib/service";
 
 test("the previous real schema denies graph access, drains new events and preserves workspace access until schema repair", async () => {
@@ -24,16 +23,16 @@ test("the previous real schema denies graph access, drains new events and preser
   });
   const [graph] = await getKnowledgeGraphs(organization.id);
   const key = await prisma.apiKey.create({
-    data: { organizationId: organization.id, label: "Rolling graph key", hashedKey: "synthetic-rolling-key" },
-  });
-  const access = await setApiKeyKnowledgeGraphAccess(organization.id, key.id, {
-    expectedUpdatedAt: null,
-    canCreate: true,
-    grants: [{ graphId: graph.id, permission: "manage" }],
+    data: {
+      organizationId: organization.id,
+      label: "Rolling graph key",
+      hashedKey: "synthetic-rolling-key",
+      organizationAccess: { accessControl: { read: false, write: false } },
+    },
   });
   await synchronizeAuthzedIntegrationFixture();
   const keyActor = { type: "apiKey", id: key.id } as const;
-  expect(await can(keyActor, "knowledgeGraph.manage", { type: "knowledgeGraph", id: graph.id })).toBe(true);
+  expect(await can(keyActor, "knowledgeGraph.read", { type: "knowledgeGraph", id: graph.id })).toBe(false);
   const client = getAuthzedClient();
   const actor = { type: "user", id: owner.id } as const;
   const graphResource = { type: "knowledgeGraph", id: graph.id } as const;
@@ -51,11 +50,17 @@ test("the previous real schema denies graph access, drains new events and preser
       })
     ).toBe(false);
     expect(await can(keyActor, "knowledgeGraph.read", graphResource)).toBe(false);
-    await setApiKeyKnowledgeGraphAccess(organization.id, key.id, {
-      expectedUpdatedAt: access.updatedAt?.toISOString() ?? null,
-      canCreate: false,
-      grants: [{ graphId: graph.id, permission: "read" }],
+    // A Knowledge Graphs flag saved while the previous schema is live must not dead-letter the key's event.
+    await prisma.apiKey.update({
+      where: { id: key.id },
+      data: {
+        organizationAccess: {
+          accessControl: { read: false, write: false },
+          knowledgeGraphs: { read: true, write: false },
+        },
+      },
     });
+    expect(await can(keyActor, "knowledgeGraph.read", graphResource)).toBe(false);
     await prisma.knowledgeGraph.update({
       where: { id: graph.id },
       data: { organizationId: organization.id },

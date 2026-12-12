@@ -11,10 +11,13 @@ export enum OrganizationAccessType {
  * - `accessControl`: members, invites, teams and workspace-team access.
  * - `contactDirectories`: the organization's contact directories themselves (ADR 0096), never the
  *   contacts in them, which follow the key's workspace permissions.
+ * - `knowledgeGraphs`: the organization's Knowledge Graphs (read: list and read; write: create, edit,
+ *   assign and archive). Never inferred from workspace access or `accessControl`.
  */
 export enum OrganizationAccess {
   AccessControl = "accessControl",
   ContactDirectories = "contactDirectories",
+  KnowledgeGraphs = "knowledgeGraphs",
 }
 
 const ZOrganizationAccessFlags = z.strictObject({
@@ -31,6 +34,7 @@ export type TOrganizationAccessFlags = z.infer<typeof ZOrganizationAccessFlags>;
 export const ZOrganizationAccess = z.object({
   [OrganizationAccess.AccessControl]: ZOrganizationAccessFlags,
   [OrganizationAccess.ContactDirectories]: ZOrganizationAccessFlags.optional(),
+  [OrganizationAccess.KnowledgeGraphs]: ZOrganizationAccessFlags.optional(),
 });
 
 export type TOrganizationAccess = z.infer<typeof ZOrganizationAccess>;

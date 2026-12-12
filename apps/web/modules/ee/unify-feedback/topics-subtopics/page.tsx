@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { can } from "@/lib/authorization";
 import { ENTERPRISE_LICENSE_REQUEST_FORM_URL, IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { getTranslate } from "@/lingodotdev/server";
+import { getDatasetKnowledgeGraph } from "@/modules/ee/knowledge-graphs/lib/workspace-assignments";
 import { FeedbackDataEmptyState } from "@/modules/ee/unify-feedback/components/feedback-data-empty-state";
 import { UnifyConfigNavigation } from "@/modules/ee/unify-feedback/components/unify-config-navigation";
 import { getAuthorizedWorkspaceFeedbackDirectories } from "@/modules/ee/unify-feedback/lib/access";
@@ -79,23 +80,29 @@ export const UnifyTopicsSubtopicsPage = async (
     );
   }
 
-  const directoryMap = Object.fromEntries(directories.map((directory) => [directory.id, directory.name]));
+  // A workspace has one Feedback Dataset; pages inside the workspace read it, never pick one.
+  const datasetId = directories[0].id;
   // Workspace managers curate the shared tree. Start over has a separate organization-admin guard.
   const canWrite = await can({ type: "user", id: session.user.id }, "workspace.manage", {
     type: "workspace",
     id: params.workspaceId,
   });
-  const canStartOver =
-    canWrite &&
-    (await can({ type: "user", id: session.user.id }, "organization.manage", {
-      type: "organization",
-      id: organization.id,
-    }));
+  // Datasets are managed under organization.manage, the same check the Feedback Datasets page uses.
+  const canManageDatasets = await can({ type: "user", id: session.user.id }, "organization.manage", {
+    type: "organization",
+    id: organization.id,
+  });
+  const canStartOver = canWrite && canManageDatasets;
+  const knowledgeGraph = await getDatasetKnowledgeGraph(datasetId);
 
   return (
     <TopicsSubtopicsPage
       workspaceId={params.workspaceId}
-      directoryMap={directoryMap}
+      datasetId={datasetId}
+      datasetName={directories[0].name}
+      organizationId={organization.id}
+      canManageDatasets={canManageDatasets}
+      knowledgeGraph={knowledgeGraph}
       canCompute={organization.isAISmartToolsEnabled}
       canWrite={canWrite}
       canStartOver={canStartOver}

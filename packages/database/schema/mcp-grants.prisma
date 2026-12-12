@@ -4,24 +4,23 @@
 /// and settles them later. Every MCP request reads it; without one the request is refused. The client's
 /// OAuth scopes stay on the consent and cap it.
 model McpGrant {
-  id                   String                    @id @default(cuid())
-  createdAt            DateTime                  @default(now()) @map(name: "created_at")
-  updatedAt            DateTime                  @updatedAt @map(name: "updated_at")
-  userId               String
-  user                 User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  clientId             String
-  client               oauthClient               @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+  id            String                 @id @default(cuid())
+  createdAt     DateTime               @default(now()) @map(name: "created_at")
+  updatedAt     DateTime               @updatedAt @map(name: "updated_at")
+  userId        String
+  user          User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clientId      String
+  client        oauthClient            @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
   /// Which organizations and workspaces the grant reaches (ENG-7153): All access, only the organizations
   /// in `organizations` (and every workspace in them, later ones included), or only the workspaces in
   /// `workspaces`. Enforced in SpiceDB through `can()` (ADR-0042); a value no row backs reaches nothing.
-  access               McpGrantAccess            @default(all)
+  access        McpGrantAccess         @default(all)
   /// The access level per permission of `apps/web/modules/mcp/permissions.ts`: `{ "surveys": "write" }`.
   /// A permission that is absent has No access.
-  permissions          Json                      @default("{}")
+  permissions   Json                   @default("{}")
   /// The selections behind `organizations` and `workspaces` access (ENG-7153).
-  organizations        McpGrantOrganization[]
-  workspaces           McpGrantWorkspace[]
-  knowledgeGraphAccess McpKnowledgeGraphAccess[]
+  organizations McpGrantOrganization[]
+  workspaces    McpGrantWorkspace[]
 
   @@unique([userId, clientId])
   @@index([clientId])

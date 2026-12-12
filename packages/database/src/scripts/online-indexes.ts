@@ -10,18 +10,10 @@ export type OnlineIndex = Readonly<{
   predicate?: string;
 }>;
 
-export const API_KEY_KNOWLEDGE_GRAPH_SCOPE_INDEX: OnlineIndex = {
-  name: "ApiKey_id_organizationId_key",
-  table: "ApiKey",
-  columns: ["id", "organizationId"],
-  unique: true,
-};
-
 // Every entry is built by `ensureOnlineIndexes` after the last migration has run. Tests that call it on a
 // fixture schema (online-upgrade.integration.test.ts, the contact-directory migration test) create the
 // columns this list reads: a new entry adds its columns there too.
 export const ONLINE_INDEXES: readonly OnlineIndex[] = [
-  API_KEY_KNOWLEDGE_GRAPH_SCOPE_INDEX,
   {
     name: "Workspace_knowledgeGraphId_organizationId_idx",
     table: "Workspace",

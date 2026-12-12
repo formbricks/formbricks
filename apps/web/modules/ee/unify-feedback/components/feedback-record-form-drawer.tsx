@@ -1,6 +1,6 @@
 "use client";
 
-import { LanguagesIcon, SparklesIcon } from "lucide-react";
+import { LanguagesIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "react-hot-toast";
@@ -13,6 +13,7 @@ import {
   getTranslatedDimensionValueLabel,
 } from "@/modules/ee/analysis/lib/schema-definition";
 import type { FeedbackRecordData, FeedbackRecordTaxonomy } from "@/modules/hub/types";
+import { AiIcon } from "@/modules/ui/components/ai";
 import { Button } from "@/modules/ui/components/button";
 import { DeleteDialog } from "@/modules/ui/components/delete-dialog";
 import { FormControl, FormField, FormItem, FormLabel, FormProvider } from "@/modules/ui/components/form";
@@ -164,15 +165,15 @@ export const FeedbackRecordFormDrawer = ({
   }
 
   const renderAiEnrichment = () => (
-    <div className="space-y-1.5 rounded-md bg-slate-50 p-3">
+    <div className="space-y-1.5 rounded-md border border-ai-dark/25 bg-slate-50 p-3">
       <div className="flex items-center gap-2">
-        <SparklesIcon className="size-3.5 text-slate-500" aria-hidden="true" />
+        <AiIcon tone="ai-dark" className="size-3.5" aria-hidden="true" />
         <span className="text-sm font-medium text-slate-700">{t("workspace.unify.ai_enrichment")}</span>
       </div>
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm text-slate-500">{t("workspace.unify.sentiment")}</span>
         {sentimentLabel ? (
-          <span className="text-sm text-slate-700">
+          <span className="text-sm text-slate-900">
             {sentimentLabel}
             {sentimentScoreLabel ? ` (${sentimentScoreLabel})` : ""}
           </span>
@@ -183,7 +184,7 @@ export const FeedbackRecordFormDrawer = ({
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm text-slate-500">{t("workspace.unify.emotions")}</span>
         {emotionsLabel ? (
-          <span className="text-sm text-slate-700">{emotionsLabel}</span>
+          <span className="text-sm text-slate-900">{emotionsLabel}</span>
         ) : (
           <span className="text-sm text-slate-400 italic">{t("workspace.unify.not_enriched")}</span>
         )}
@@ -202,15 +203,15 @@ export const FeedbackRecordFormDrawer = ({
   };
 
   const renderTaxonomyAssignment = () => (
-    <div className="space-y-1.5 rounded-md bg-slate-50 p-3">
+    <div className="space-y-1.5 rounded-md border border-ai-dark/25 bg-slate-50 p-3">
       <div className="flex items-center gap-2">
-        <SparklesIcon className="size-3.5 text-slate-500" aria-hidden="true" />
+        <AiIcon tone="ai-dark" className="size-3.5" aria-hidden="true" />
         <span className="text-sm font-medium text-slate-700">
           {t("workspace.unify.topics_and_subtopics")}
         </span>
       </div>
       {taxonomyDisplay.path ? (
-        <p className="text-sm break-words text-slate-700">{taxonomyDisplay.path}</p>
+        <p className="text-sm break-words text-slate-900">{taxonomyDisplay.path}</p>
       ) : (
         <p className="text-sm text-slate-500">{getTaxonomyStatusLabel()}</p>
       )}
@@ -476,9 +477,9 @@ export const FeedbackRecordFormDrawer = ({
                 </div>
 
                 {translatedText && (
-                  <div className="space-y-1.5 rounded-md bg-slate-50 p-3">
+                  <div className="space-y-1.5 rounded-md border border-ai-dark/25 bg-slate-50 p-3">
                     <div className="flex items-center gap-2">
-                      <LanguagesIcon className="size-3.5 text-slate-500" aria-hidden="true" />
+                      <LanguagesIcon className="size-3.5 text-ai-dark" aria-hidden="true" />
                       <span className="text-sm font-medium text-slate-700">
                         {t("workspace.unify.translated_text")}
                       </span>
@@ -486,7 +487,7 @@ export const FeedbackRecordFormDrawer = ({
                         <span className="text-xs text-slate-500">{translatedLangLabel}</span>
                       )}
                     </div>
-                    <p className="text-sm whitespace-pre-wrap text-slate-700">{translatedText}</p>
+                    <p className="text-sm whitespace-pre-wrap text-slate-900">{translatedText}</p>
                     <p className="text-xs text-slate-400">{t("workspace.unify.translated_text_hint")}</p>
                   </div>
                 )}

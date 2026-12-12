@@ -187,6 +187,8 @@ describe("authenticateMcpRequest", () => {
   test("grants only read scopes to a read-only API key", async () => {
     vi.mocked(authenticateApiKeyFromHeaders).mockResolvedValue({
       ...apiKeyAuth,
+      // Read-only everywhere: an organization-level write (ENG-7746) would rightly grant write scopes.
+      organizationAccess: { accessControl: { read: true, write: false } },
       workspacePermissions: [
         { workspaceId: "workspace_1", workspaceName: "Workspace", permission: ApiKeyPermission.read },
       ],

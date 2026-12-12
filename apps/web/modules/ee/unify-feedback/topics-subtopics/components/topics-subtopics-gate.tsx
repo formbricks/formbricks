@@ -7,13 +7,6 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/modules/ui/components/button";
 import { LoadingSpinner } from "@/modules/ui/components/loading-spinner";
 import { ProgressBar } from "@/modules/ui/components/progress-bar";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/modules/ui/components/select";
 import { TopicEligibilityCounts } from "./topic-eligibility-counts";
 
 interface TopicsSubtopicsGateProps {
@@ -24,9 +17,6 @@ interface TopicsSubtopicsGateProps {
   current: number;
   /** Progress denominator (the 750 threshold, or the total open-text records). */
   total: number;
-  directoryMap: Record<string, string>;
-  directoryId: string;
-  onDirectoryChange: (directoryId: string) => void;
 }
 
 export const TopicsSubtopicsGate = ({
@@ -35,41 +25,14 @@ export const TopicsSubtopicsGate = ({
   workspaceId,
   current,
   total,
-  directoryMap,
-  directoryId,
-  onDirectoryChange,
 }: Readonly<TopicsSubtopicsGateProps>) => {
   const { t } = useTranslation();
-  const directoryIds = Object.keys(directoryMap);
-  const showDirectorySelector = directoryIds.length > 1;
   const progress = total > 0 ? current / total : 0;
 
   const isInsufficient = variant === "insufficient";
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-8 shadow-xs">
-      {showDirectorySelector && (
-        <div className="mb-6 flex justify-center">
-          <div className="w-full max-w-xs space-y-1">
-            <span className="block text-xs font-medium text-slate-600">
-              {t("workspace.unify.feedback_directory")}
-            </span>
-            <Select value={directoryId} onValueChange={onDirectoryChange}>
-              <SelectTrigger>
-                <SelectValue placeholder={t("workspace.unify.select_feedback_directory")} />
-              </SelectTrigger>
-              <SelectContent>
-                {directoryIds.map((id) => (
-                  <SelectItem key={id} value={id}>
-                    {directoryMap[id]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-      )}
-
       <div className="mx-auto flex max-w-xl flex-col items-center gap-4 text-center">
         {isInsufficient ? (
           <MessageSquareDashedIcon className="size-8 text-slate-400" />
@@ -104,7 +67,7 @@ export const TopicsSubtopicsGate = ({
           </p>
         </GateProgress>
 
-        <TopicEligibilityCounts excludedCount={excludedCount} />
+        <TopicEligibilityCounts eligibleCount={current} excludedCount={excludedCount} />
 
         {isInsufficient && (
           <Button asChild size="sm">

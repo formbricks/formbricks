@@ -293,7 +293,7 @@ export const ContactDirectoryDialog = ({
                     className="w-auto">
                     <Button
                       type="button"
-                      variant="secondary"
+                      variant="destructive"
                       aria-disabled={!canArchive || undefined}
                       disabled={isSaving}
                       onClick={archiveDirectory}>
