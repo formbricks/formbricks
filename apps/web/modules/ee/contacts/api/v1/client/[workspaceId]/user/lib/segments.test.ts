@@ -52,10 +52,12 @@ vi.mock("react", async () => {
 const mockWorkspaceId = "workspace-id-mock";
 const mockDirectoryId = "directory-id-mock";
 // Decision 24: the directory's shared segments, whichever workspace made them, and this workspace's
-// private ones; another workspace's private segments target only its own surveys.
+// private ones; another workspace's private segments target only its own surveys. ENG-1932: only those
+// some survey uses, whatever its status.
 const workspaceSegmentsWhere = {
   directoryId: mockDirectoryId,
   OR: [{ isPrivate: false }, { workspaceId: mockWorkspaceId }],
+  surveys: { some: {} },
 };
 const mockContactId = "test-contact-id";
 const mockContactUserId = "test-contact-user-id";
