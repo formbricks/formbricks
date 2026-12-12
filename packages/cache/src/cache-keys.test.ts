@@ -233,6 +233,12 @@ describe("@formbricks/cache cacheKeys", () => {
           "Invalid Cache key: Parts cannot be empty"
         );
       });
+
+      test("keys the enrichment-status aggregate on the workspace", () => {
+        expect(createCacheKey.hub.enrichmentStatus("workspace-1")).toBe(
+          "fb:hub:workspace-1:enrichment_status"
+        );
+      });
     });
 
     describe("survey import namespace", () => {
