@@ -36,7 +36,7 @@ const migrateLocalStorage = (config: Config): { changed: boolean; newState?: TLe
   try {
     parsedConfig = config.get() as unknown as TLegacyConfig;
   } catch {
-    // nothing stored
+    // The one error `get()` throws: "config is null", nothing was stored, so there is nothing to migrate.
   }
 
   if (parsedConfig) {

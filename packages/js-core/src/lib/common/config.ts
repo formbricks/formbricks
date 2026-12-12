@@ -1,7 +1,7 @@
 import { JS_LOCAL_STORAGE_KEY } from "@/lib/common/constants";
 import { wrapThrows } from "@/lib/common/utils";
 import type { TConfig, TConfigUpdateInput } from "@/types/config";
-import { type Result, err, ok } from "@/types/error";
+import { type Result, err, ok, okVoid } from "@/types/error";
 
 export class Config {
   private static instance: Config | null = null;
@@ -62,11 +62,15 @@ export class Config {
     return err(new Error("No or invalid config in local storage"));
   }
 
-  /** Writes the config, unless storage already holds exactly this value or there is no config. */
-  public save(): void {
+  /**
+   * Writes the config, unless there is none or it equals what this instance last read or wrote. Another
+   * tab's write in between is not seen (there is no `storage` listener). A failed write leaves `saved`
+   * as it was, so the next call tries again.
+   */
+  public save(): Result<void> {
     const value = JSON.stringify(this.config);
-    if (!this.config || value === this.saved) return;
-    wrapThrows(() => {
+    if (!this.config || value === this.saved) return okVoid();
+    return wrapThrows(() => {
       localStorage.setItem(JS_LOCAL_STORAGE_KEY, value);
       this.saved = value;
     })();
