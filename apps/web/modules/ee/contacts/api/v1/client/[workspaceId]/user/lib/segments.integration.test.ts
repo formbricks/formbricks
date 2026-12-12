@@ -88,16 +88,13 @@ const personSegmentIds = () =>
 
 describe("getPersonSegmentIds prunes segments no survey uses (ENG-1932)", () => {
   test("a segment with no survey is not evaluated, even one that would always match", async () => {
-    const unusedEveryone = await createSegment("Unused everyone", []);
-    const unusedPro = await createSegment("Unused pro", planIs("pro"));
+    await createSegment("Unused everyone", []);
+    await createSegment("Unused pro", planIs("pro"));
     const usedPro = await createSegment("Used pro", planIs("pro"));
     await createSurveyOn(usedPro);
 
     expect((await getSegments(ids.workspaceId)).map((segment) => segment.id)).toEqual([usedPro]);
-    const result = await personSegmentIds();
-    expect(result).toEqual([usedPro]);
-    expect(result).not.toContain(unusedEveryone);
-    expect(result).not.toContain(unusedPro);
+    expect(await personSegmentIds()).toEqual([usedPro]);
   });
 
   test("segments on a draft, paused, completed and in-progress survey are all evaluated", async () => {
