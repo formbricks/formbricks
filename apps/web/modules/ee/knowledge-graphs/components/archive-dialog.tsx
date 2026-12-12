@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
@@ -43,6 +44,7 @@ export const KnowledgeGraphArchiveDialog = ({
 }>) => {
   const { t } = useTranslation();
   const cache = useQueryClient();
+  const router = useRouter();
   const [replacementId, setReplacementId] = useState("");
   const impact = useQuery({
     queryKey: knowledgeGraphKeys.archive(organizationId, graph.id),
@@ -66,6 +68,9 @@ export const KnowledgeGraphArchiveDialog = ({
     onSuccess: async (result) => {
       if (!result) return;
       await cache.invalidateQueries({ queryKey: knowledgeGraphKeys.list(organizationId) });
+      // The archived graph's workspaces moved to its replacement; their assignments come from the
+      // server-rendered page, as after a save.
+      router.refresh();
       onClose();
     },
   });
