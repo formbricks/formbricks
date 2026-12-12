@@ -5,6 +5,7 @@ import { TOrganization } from "@formbricks/types/organizations";
 import { can } from "@/lib/authorization";
 import { getMembershipByUserIdOrganizationId } from "@/lib/membership/service";
 import { getOrganization } from "@/lib/organization/service";
+import { getTranslate } from "@/lingodotdev/server";
 import { getSession } from "@/modules/auth/lib/session";
 import { getOrganizationAuth } from "./utils";
 
@@ -29,7 +30,7 @@ vi.mock("@/lib/organization/service", () => ({
   getOrganization: vi.fn(),
 }));
 vi.mock("@/lingodotdev/server", () => ({
-  getTranslate: vi.fn(() => Promise.resolve((k: string) => k)),
+  getTranslate: vi.fn(() => Promise.resolve((k: string) => `translated:${k}`)),
 }));
 vi.mock("@/modules/auth/lib/session", () => ({
   getSession: vi.fn(),
@@ -116,5 +117,27 @@ describe("getOrganizationAuth", () => {
       type: "organization",
       id: "org-1",
     });
+  });
+
+  // Same prologue as getWorkspaceAuth (ENG-7990): every organization settings page waited for a fresh
+  // i18next instance it only needs to word the missing-session error.
+  test("resolves a member without creating a translator", async () => {
+    vi.mocked(getTranslate).mockClear();
+    vi.mocked(getSession).mockResolvedValue(mockSession);
+    vi.mocked(getOrganization).mockResolvedValue(mockOrg);
+    vi.mocked(getMembershipByUserIdOrganizationId).mockResolvedValue(mockMembership);
+
+    await getOrganizationAuth("org-1");
+
+    expect(getTranslate).not.toHaveBeenCalled();
+  });
+
+  test("throws the translated not-authenticated error when there is no session", async () => {
+    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(getOrganization).mockResolvedValue(mockOrg);
+
+    await expect(getOrganizationAuth("org-1")).rejects.toThrow(
+      new AuthenticationError("translated:common.not_authenticated")
+    );
   });
 });
