@@ -1092,6 +1092,7 @@ describe("setup.ts", () => {
           user: { data: { userId: "XYZ" } },
         }),
         update: vi.fn(),
+        save: vi.fn(),
       };
 
       getInstanceConfigMock.mockReturnValue(mockConfig as unknown as Config);
@@ -1101,8 +1102,11 @@ describe("setup.ts", () => {
       expect(mockConfig.update).toHaveBeenCalledWith(
         expect.objectContaining({
           user: DEFAULT_USER_STATE_NO_USER_ID,
-        })
+        }),
+        false
       );
+      // Forced: another tab may have identified a user since this tab last saved (ENG-3777).
+      expect(mockConfig.save).toHaveBeenCalledWith(true);
       expect(filterSurveys).toHaveBeenCalled();
       // The next visitor's page-view actions evaluate again on the same URL (ENG-3780).
       expect(resetPageUrlCheck).toHaveBeenCalled();

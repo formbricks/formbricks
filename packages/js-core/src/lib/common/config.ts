@@ -65,11 +65,12 @@ export class Config {
   /**
    * Writes the config, unless there is none or it equals what this instance last read or wrote. Another
    * tab's write in between is not seen (there is no `storage` listener). A failed write leaves `saved`
-   * as it was, so the next call tries again.
+   * as it was, so the next call tries again. `force` writes even an unchanged value, for an identity
+   * reset another tab may have overwritten.
    */
-  public save(): Result<void> {
+  public save(force = false): Result<void> {
     const value = JSON.stringify(this.config);
-    if (!this.config || value === this.saved) return okVoid();
+    if (!this.config || (!force && value === this.saved)) return okVoid();
     return wrapThrows(() => {
       localStorage.setItem(JS_LOCAL_STORAGE_KEY, value);
       this.saved = value;

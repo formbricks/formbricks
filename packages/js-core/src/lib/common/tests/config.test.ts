@@ -158,6 +158,16 @@ describe("Config", () => {
       expect(JSON.parse(setItemMock.mock.calls[0][1] as string)).toEqual({ ...mockConfig, user });
     });
 
+    test("save(true) writes even a config this instance already saved", () => {
+      // Another tab may have written since: an identity reset must still reach storage.
+      const config = loadFresh(mockConfig);
+
+      config.save(true);
+
+      expect(setItemMock).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(setItemMock.mock.calls[0][1] as string)).toEqual(mockConfig);
+    });
+
     test("save() writes nothing once the config was reset", () => {
       const config = loadFresh(mockConfig);
       config.resetConfig();

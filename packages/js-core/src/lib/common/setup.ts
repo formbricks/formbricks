@@ -460,12 +460,17 @@ export const tearDown = (): void => {
 
   logger.debug("Setting user state to default");
 
-  // clear the user state and set it to the default value
-  appConfig.update({
-    ...appConfig.get(),
-    user: DEFAULT_USER_STATE_NO_USER_ID,
-    filteredSurveys,
-  });
+  // clear the user state and set it to the default value. Written even if it matches what this tab last
+  // saved: another tab may have identified a user since, and logout must not leave that user in storage.
+  appConfig.update(
+    {
+      ...appConfig.get(),
+      user: DEFAULT_USER_STATE_NO_USER_ID,
+      filteredSurveys,
+    },
+    false
+  );
+  appConfig.save(true);
   // The anonymous visitor can be eligible for surveys the identified user was not.
   prefetchSurveysScriptIfEligible();
 
