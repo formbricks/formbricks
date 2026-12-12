@@ -22,6 +22,11 @@ import { whereSegmentsOfWorkspace } from "@/modules/ee/contacts/segments/lib/seg
  * The segments the workspace's surveys can target: the shared ones of its contact directory, whichever
  * workspace made them (decision 24), and its own surveys' private ones. Cached per workspace, so a shared
  * segment edited in another workspace reaches this one's SDK within the TTL, as an edit here does.
+ *
+ * Only segments some survey uses, of any status, are listed (ENG-1932): the SDK reads a contact's segments
+ * only to match a survey's segment, so membership in an unused one is never read. Drafts, paused and
+ * completed surveys keep their segments listed, so publishing or resuming one reaches users already in a
+ * session, as before. A segment used only as a nested filter is still evaluated: the filter loads it by id.
  */
 export const getSegments = reactCache(
   async (workspaceId: string) =>
@@ -32,7 +37,7 @@ export const getSegments = reactCache(
           if (!directory) return [];
 
           const segments = await prisma.segment.findMany({
-            where: whereSegmentsOfWorkspace(workspaceId, directory.id),
+            where: { ...whereSegmentsOfWorkspace(workspaceId, directory.id), surveys: { some: {} } },
             select: {
               id: true,
               filters: true,
