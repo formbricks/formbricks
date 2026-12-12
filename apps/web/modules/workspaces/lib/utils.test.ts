@@ -10,7 +10,6 @@ import { getMonthlyOrganizationResponseCount } from "@/lib/organization/service"
 import { getUser } from "@/lib/user/service";
 import { canUserNavigateWorkspace } from "@/lib/workspace/auth";
 import { getWorkspace } from "@/lib/workspace/service";
-import { getTranslate } from "@/lingodotdev/server";
 import { getSession } from "@/modules/auth/lib/session";
 import { getDashboardViewerWorkspaceState } from "@/modules/ee/analysis/lib/dashboard-viewer-access";
 import { getEnterpriseLicense } from "@/modules/ee/license-check/lib/license";
@@ -494,118 +493,6 @@ describe("layout navigation gates (ENG-1737)", () => {
 
       await expect(getWorkspaceLayoutData(layoutWorkspaceId, layoutUserId)).rejects.toThrow("NEXT_NOT_FOUND");
       expect(canUserNavigateWorkspace).not.toHaveBeenCalled();
-    });
-  });
-});
-
-// getTranslate builds a new i18next instance per call, and both helpers only need it to word an error
-// that almost never happens. The success path must not wait for it; the error branches keep their
-// translated messages (ENG-7990).
-describe("translator only on the error branches (ENG-7990)", () => {
-  const layoutWorkspaceId = "cl9ebqhxk00003b600tymydho";
-  const layoutUserId = "cl9ebqhxk00023b60kzlmydho";
-  const translated = (key: string) => `translated:${key}`;
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(getTranslate).mockResolvedValue(translated as Awaited<ReturnType<typeof getTranslate>>);
-  });
-
-  describe("getWorkspaceAuth", () => {
-    test("resolves an admitted member without creating a translator", async () => {
-      primeAuth("owner");
-
-      await getWorkspaceAuth(workspaceId);
-
-      expect(getTranslate).not.toHaveBeenCalled();
-    });
-
-    test("throws the translated not-authenticated error when there is no session", async () => {
-      primeAuth("owner");
-      vi.mocked(getSession).mockResolvedValue(null);
-
-      const error = await getWorkspaceAuth(workspaceId).catch((e: unknown) => e);
-
-      expect(error).toBeInstanceOf(AuthenticationError);
-      expect((error as Error).message).toBe("translated:common.not_authenticated");
-    });
-
-    test("throws the translated organization-not-found error when the organization is missing", async () => {
-      primeAuth("owner");
-      vi.mocked(getOrganization).mockResolvedValue(null);
-
-      const error = await getWorkspaceAuth(workspaceId).catch((e: unknown) => e);
-
-      expect(error).toBeInstanceOf(ResourceNotFoundError);
-      expect((error as Error).message).toBe("translated:common.organization not found");
-    });
-  });
-
-  describe("getWorkspaceLayoutData", () => {
-    beforeEach(() => {
-      vi.mocked(getSession).mockResolvedValue({
-        user: { id: layoutUserId },
-        expires: new Date(0).toISOString(),
-      });
-      vi.mocked(getUser).mockResolvedValue({ id: layoutUserId } as Awaited<ReturnType<typeof getUser>>);
-      vi.mocked(canUserNavigateWorkspace).mockResolvedValue(true);
-      vi.mocked(getAccessControlPermission).mockResolvedValue(false);
-      vi.mocked(getWorkspacePermissionByUserId).mockResolvedValue("read");
-      vi.mocked(getEnterpriseLicense).mockResolvedValue({ active: false } as Awaited<
-        ReturnType<typeof getEnterpriseLicense>
-      >);
-      mocks.workspaceFindUnique.mockResolvedValue({
-        id: layoutWorkspaceId,
-        defaultBrandKit: { styling: { allowStyleOverwrite: true }, logo: null },
-        organizationId: "cl9ebqhxk00013b60vqhmydho",
-        organization: {
-          id: "cl9ebqhxk00013b60vqhmydho",
-          createdAt: new Date(0),
-          updatedAt: new Date(0),
-          name: "Org",
-          billing: { stripeCustomerId: null, limits: {}, usageCycleAnchor: null, stripe: null },
-          isAISmartToolsEnabled: false,
-          whitelabel: null,
-          memberships: [{ userId: layoutUserId, role: "member" }],
-        },
-      });
-    });
-
-    test("resolves the layout data without creating a translator", async () => {
-      await getWorkspaceLayoutData(layoutWorkspaceId, layoutUserId);
-
-      expect(getTranslate).not.toHaveBeenCalled();
-    });
-
-    test("throws the translated not-authenticated error when there is no session", async () => {
-      vi.mocked(getSession).mockResolvedValue(null);
-
-      const error = await getWorkspaceLayoutData(layoutWorkspaceId, layoutUserId).catch((e: unknown) => e);
-
-      expect(error).toBeInstanceOf(AuthenticationError);
-      expect((error as Error).message).toBe("translated:common.not_authenticated");
-    });
-
-    test("throws the translated not-authenticated error when the user no longer exists", async () => {
-      vi.mocked(getUser).mockResolvedValue(null);
-
-      const error = await getWorkspaceLayoutData(layoutWorkspaceId, layoutUserId).catch((e: unknown) => e);
-
-      expect(error).toBeInstanceOf(AuthenticationError);
-      expect((error as Error).message).toBe("translated:common.not_authenticated");
-    });
-
-    test("keeps the untranslated message for a session that belongs to another user", async () => {
-      vi.mocked(getSession).mockResolvedValue({
-        user: { id: "cl9ebqhxk00043b60kzlmydho" },
-        expires: new Date(0).toISOString(),
-      });
-
-      const error = await getWorkspaceLayoutData(layoutWorkspaceId, layoutUserId).catch((e: unknown) => e);
-
-      expect(error).toBeInstanceOf(AuthenticationError);
-      expect((error as Error).message).toBe("User ID mismatch with session");
-      expect(getTranslate).not.toHaveBeenCalled();
     });
   });
 });

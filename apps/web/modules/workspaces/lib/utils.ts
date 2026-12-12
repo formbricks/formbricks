@@ -33,7 +33,7 @@ import { TWorkspaceAuth, TWorkspaceLayoutData } from "@/modules/workspaces/types
  * helpers below only need it to word an error that almost never happens, so the success path skips it
  * (ENG-7990).
  */
-const translate = async (key: string): Promise<string> => (await getTranslate())(key);
+const translateOnError = async (key: string): Promise<string> => (await getTranslate())(key);
 
 /**
  * Resolves a workspace and returns the caller's authorization context for it.
@@ -62,13 +62,13 @@ const resolveWorkspaceAuth = async (workspaceId: string): Promise<TWorkspaceAuth
   }
 
   if (!session) {
-    throw new AuthenticationError(await translate("common.not_authenticated"));
+    throw new AuthenticationError(await translateOnError("common.not_authenticated"));
   }
 
   const organization = await getOrganization(workspace.organizationId);
 
   if (!organization) {
-    throw new ResourceNotFoundError(await translate("common.organization"), null);
+    throw new ResourceNotFoundError(await translateOnError("common.organization"), null);
   }
 
   const currentUserMembership = await getMembershipByUserIdOrganizationId(session.user.id, organization.id);
@@ -361,7 +361,7 @@ const resolveWorkspaceLayoutData = async (
   const session = await getSession();
 
   if (!session?.user) {
-    throw new AuthenticationError(await translate("common.not_authenticated"));
+    throw new AuthenticationError(await translateOnError("common.not_authenticated"));
   }
 
   if (session.user.id !== userId) {
@@ -370,7 +370,7 @@ const resolveWorkspaceLayoutData = async (
 
   const user = await getUser(userId);
   if (!user) {
-    throw new AuthenticationError(await translate("common.not_authenticated"));
+    throw new AuthenticationError(await translateOnError("common.not_authenticated"));
   }
 
   // Resolved first so the navigation gate below can name the owning organization. This is

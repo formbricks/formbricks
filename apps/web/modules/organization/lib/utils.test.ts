@@ -30,7 +30,7 @@ vi.mock("@/lib/organization/service", () => ({
   getOrganization: vi.fn(),
 }));
 vi.mock("@/lingodotdev/server", () => ({
-  getTranslate: vi.fn(() => Promise.resolve((k: string) => k)),
+  getTranslate: vi.fn(() => Promise.resolve((k: string) => `translated:${k}`)),
 }));
 vi.mock("@/modules/auth/lib/session", () => ({
   getSession: vi.fn(),
@@ -133,9 +133,6 @@ describe("getOrganizationAuth", () => {
   });
 
   test("throws the translated not-authenticated error when there is no session", async () => {
-    vi.mocked(getTranslate).mockResolvedValueOnce(
-      ((key: string) => `translated:${key}`) as Awaited<ReturnType<typeof getTranslate>>
-    );
     vi.mocked(getSession).mockResolvedValue(null);
     vi.mocked(getOrganization).mockResolvedValue(mockOrg);
 
