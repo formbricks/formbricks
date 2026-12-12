@@ -71,6 +71,8 @@ export class Config {
   public save(force = false): Result<void> {
     const value = JSON.stringify(this.config);
     if (!this.config || (!force && value === this.saved)) return okVoid();
+    // A forced write that fails must not look saved, or the next save would skip its retry.
+    if (force) this.saved = null;
     return wrapThrows(() => {
       localStorage.setItem(JS_LOCAL_STORAGE_KEY, value);
       this.saved = value;

@@ -168,6 +168,18 @@ describe("Config", () => {
       expect(JSON.parse(setItemMock.mock.calls[0][1] as string)).toEqual(mockConfig);
     });
 
+    test("a forced write that fails is tried again by the next save()", () => {
+      const config = loadFresh(mockConfig);
+      setItemMock.mockImplementationOnce(() => {
+        throw new Error("QuotaExceededError");
+      });
+
+      config.save(true);
+      config.save();
+
+      expect(setItemMock).toHaveBeenCalledTimes(2);
+    });
+
     test("save() writes nothing once the config was reset", () => {
       const config = loadFresh(mockConfig);
       config.resetConfig();
