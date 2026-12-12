@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { TContactAttribute } from "@formbricks/types/contact-attribute";
 import { DatabaseError } from "@formbricks/types/errors";
+import { buildAttributeValuesQuery } from "./attribute-values-query";
 import {
   getContactAttributes,
   getContactAttributesWithKeyInfo,
@@ -332,34 +333,18 @@ describe("getDistinctAttributeValues", () => {
   });
 
   // ENG-7983: Prisma's `distinct` without `nativeDistinct` reads every value of the key and
-  // de-duplicates in memory. The values must come from one `SELECT DISTINCT … LIMIT` in Postgres.
-  test("reads the values with one SELECT DISTINCT … ORDER BY value LIMIT query, all inputs bound", async () => {
-    vi.mocked(prisma.$queryRaw).mockResolvedValue([{ value: "a@example.com" }, { value: "b@example.com" }]);
-
-    const result = await getDistinctAttributeValues(attributeKeyId, directoryId, 25);
-
-    expect(result).toEqual(["a@example.com", "b@example.com"]);
-    expect(prisma.contactAttribute.findMany).not.toHaveBeenCalled();
-    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
-    const [strings, ...values] = vi.mocked(prisma.$queryRaw).mock.calls[0] as [
-      TemplateStringsArray,
-      ...unknown[],
-    ];
-    const sql = strings.join("?").replaceAll(/\s+/g, " ");
-    expect(sql).toMatch(/SELECT DISTINCT .*"value"/);
-    expect(sql).toMatch(/"value" <> ''/);
-    expect(sql).toMatch(/ORDER BY .*"value" LIMIT \?/);
-    expect(values).toEqual(expect.arrayContaining([attributeKeyId, directoryId, 25]));
-  });
-
-  // The segment editor calls without a limit and has always been shown up to 100 values (50 × 2).
-  test("keeps the segment editor at 100 values when no limit is passed", async () => {
+  // de-duplicates in memory. Which rows the query returns is proven against Postgres in
+  // contact-attributes.integration.test.ts; this proves the read is one bounded, directory-scoped query.
+  test("reads with one directory-scoped query, bounded at 100 values when no limit is passed", async () => {
     vi.mocked(prisma.$queryRaw).mockResolvedValue([]);
 
     await getDistinctAttributeValues(attributeKeyId, directoryId);
 
-    const [, ...values] = vi.mocked(prisma.$queryRaw).mock.calls[0] as [TemplateStringsArray, ...unknown[]];
-    expect(values.at(-1)).toBe(100);
+    expect(prisma.contactAttribute.findMany).not.toHaveBeenCalled();
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(prisma.$queryRaw).mock.calls[0][0]).toEqual(
+      buildAttributeValuesQuery({ attributeKeyId, directoryId, limit: 100 })
+    );
   });
 
   test("throws a DatabaseError when the query fails with a known Prisma error", async () => {

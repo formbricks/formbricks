@@ -7,6 +7,7 @@ import { DatabaseError } from "@formbricks/types/errors";
 import { ZUserEmail } from "@formbricks/types/user";
 import { validateInputs } from "@/lib/utils/validate";
 import { whereDirectoryAttributeKey } from "@/modules/ee/contacts/lib/attribute-key-scope";
+import { buildAttributeValuesQuery } from "@/modules/ee/contacts/lib/attribute-values-query";
 import { whereContactsOfWorkspace } from "@/modules/ee/contacts/lib/contact-directory";
 import { readAttributeValue } from "./attribute-storage";
 
@@ -131,30 +132,25 @@ export const hasUserIdAttribute = reactCache(
   }
 );
 
-/** The values contacts hold for a key of `directoryId`; none for a key of another directory. */
+/** The segment editor's autocomplete shows up to 100 values (it always has: 50, over-fetched twice). */
+const DISTINCT_ATTRIBUTE_VALUES_LIMIT = 100;
+
 /**
- * The distinct non-empty values of one attribute key, in value order, for the segment editor's value
- * autocomplete. One `SELECT DISTINCT … ORDER BY value LIMIT n` in Postgres (ENG-7983): Prisma's
- * `distinct` without the `nativeDistinct` preview feature reads every value of the key and de-duplicates
- * in memory. The `(attributeKeyId, value)` index lets Postgres stop after `limit` distinct values.
+ * The distinct non-empty values contacts hold for a key of `directoryId`, in value order, at most
+ * `limit` of them; none for a key of another directory. One bounded query (ENG-7983).
  */
 export const getDistinctAttributeValues = reactCache(
-  async (attributeKeyId: string, directoryId: string, limit: number = 100): Promise<string[]> => {
+  async (
+    attributeKeyId: string,
+    directoryId: string,
+    limit: number = DISTINCT_ATTRIBUTE_VALUES_LIMIT
+  ): Promise<string[]> => {
     validateInputs([attributeKeyId, ZId], [directoryId, ZId]);
 
     try {
-      const rows = await prisma.$queryRaw<{ value: string }[]>`
-        SELECT DISTINCT ca."value"
-        FROM "ContactAttribute" ca
-        WHERE ca."attributeKeyId" = ${attributeKeyId}
-          AND ca."value" <> ''
-          AND EXISTS (
-            SELECT 1 FROM "ContactAttributeKey" cak
-            WHERE cak."id" = ${attributeKeyId} AND cak."directoryId" = ${directoryId}
-          )
-        ORDER BY ca."value"
-        LIMIT ${limit}
-      `;
+      const rows = await prisma.$queryRaw<{ value: string }[]>(
+        buildAttributeValuesQuery({ attributeKeyId, directoryId, limit })
+      );
 
       return rows.map((r) => r.value);
     } catch (error) {
