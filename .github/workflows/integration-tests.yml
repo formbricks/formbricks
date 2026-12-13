@@ -35,7 +35,8 @@ jobs:
   integration:
     name: Better Auth integration tests
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The existing suite uses almost 30 minutes including setup; V8 collection needs headroom.
+    timeout-minutes: ${{ inputs.coverage && 45 || 30 }}
     outputs:
       coverage-available: ${{ inputs.coverage && steps.harness.outputs.present == 'true' }}
     services:
