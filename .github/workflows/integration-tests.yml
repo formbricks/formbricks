@@ -5,32 +5,20 @@ name: Integration Tests
 # (no DB mocks). The unit suite (`pnpm test`) mocks @formbricks/database, so these would otherwise
 # only run locally. Services + .env setup mirror e2e.yml.
 
+# Called by PR Update and the main Sonar workflow so native coverage belongs to the same run.
+# The caller owns concurrency: a callee group based on github.workflow would cancel its parent.
 on:
-  pull_request:
-    # apps/web holds the auth code under test; packages/** because the harness transitively imports
-    # several workspace packages (@formbricks/logger, cache, types, email, database) whose changes
-    # can affect the BA boundary. The dependency/toolchain files are included because a lockfile-only
-    # Better Auth/Prisma transitive bump, a workspace/root-manifest change, or an edit to the shared
-    # checkout action can all alter this job's behavior without touching apps/web or packages/**.
-    paths:
-      - "apps/web/**"
-      - "packages/**"
-      - "pnpm-lock.yaml"
-      - "package.json"
-      - "pnpm-workspace.yaml"
-      - ".github/actions/dangerous-git-checkout/action.yml"
-      - ".github/actions/restore-test-services/action.yml"
-      - ".github/workflows/integration-tests.yml"
-  # Also run in the merge queue (matches pr.yml / docker-build-validation.yml) so this suite can be
-  # promoted to a required check that actually gates merges. merge_group events ignore `paths`, so the
-  # job always runs in the queue regardless of the PR-event filter above.
-  merge_group:
+  workflow_call:
+    inputs:
+      coverage:
+        type: boolean
+        default: false
   workflow_dispatch:
-
-# Cancel superseded runs on the same PR/ref (matches pr.yml).
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+    inputs:
+      coverage:
+        type: boolean
+        default: false
+        description: Collect the native integration coverage report
 
 permissions:
   contents: read
@@ -202,10 +190,26 @@ jobs:
       - name: Run Better Auth integration tests
         if: steps.harness.outputs.present == 'true'
         # The DB is provisioned above, so global-setup skips its docker-exec clone (TEST_DB_PROVISIONED).
-        run: cd apps/web && pnpm test:integration
+        working-directory: apps/web
+        run: |
+          if [ "$COLLECT_COVERAGE" = "true" ]; then
+            pnpm test:integration --coverage
+          else
+            pnpm test:integration
+          fi
         env:
           TEST_DB_PROVISIONED: "1"
+          COLLECT_COVERAGE: ${{ inputs.coverage }}
         shell: bash
+
+      - name: Upload native integration coverage
+        if: success() && inputs.coverage && steps.harness.outputs.present == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-integration-coverage-web
+          path: apps/web/coverage-integration/lcov.info
+          if-no-files-found: error
+          retention-days: 1
 
       # SpiceDB's memory datastore never frees what the suite writes, so its heap only climbs over a run
       # (ENG-8015). Printing where it ended, pass or fail, shows how much of the limit in

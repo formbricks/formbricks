@@ -29,13 +29,21 @@ jobs:
       # `merge_group`, so the merge queue collects coverage as before.
       coverage: ${{ !startsWith(github.base_ref, 'release/') }}
 
-  # The required `SonarQube` check. It scans the coverage the unit-test run above already produced
+  # Native integration coverage is produced in this run, alongside the unit reports.
+  # Neither reusable test workflow receives repository secrets.
+  integration:
+    name: Run Native Integration Tests
+    uses: ./.github/workflows/integration-tests.yml
+    with:
+      coverage: ${{ !startsWith(github.base_ref, 'release/') }}
+
+  # The required `SonarQube` check. It scans the coverage the unit and native runs above already produced
   # instead of running the whole suite a second time (ENG-7529); sonarqube.yml still scans pushes to
   # `main`. A job, not a reusable workflow, so the check keeps the bare name branch protection
   # requires. No `required` entry: it never had one. Fork pull requests get no SONAR_TOKEN, as before.
   sonarqube:
     name: SonarQube
-    needs: test
+    needs: [test, integration]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -130,6 +138,7 @@ jobs:
         lint,
         typecheck,
         test,
+        integration,
         helm-chart-validation,
         coderabbit-config-validation,
         e2e-test,
