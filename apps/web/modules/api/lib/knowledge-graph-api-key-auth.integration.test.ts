@@ -141,12 +141,12 @@ test("archiving the last selected graph or revoking its key removes graph-only a
   expect(await authenticateApiKeyFromHeaders(f.headers, { allowKnowledgeGraphOnlyApiKey: true })).toBeNull();
 });
 
-test("Access Control-only keys get generic scopes without Knowledge Graph access", async () => {
+test("Access Control-only keys get organization write without workspace or Knowledge Graph write", async () => {
   const f = await fixture(undefined, true);
   const result = await mcp(f);
   expect(result.ok).toBe(true);
   if (!result.ok) throw new Error("The organization Access Control key was refused");
   expect(result.authInfo.scopes).toContain("surveys:read");
-  expect(result.authInfo.scopes).toContain("surveys:write");
+  expect(result.authInfo.scopes.filter((scope) => scope.endsWith(":write"))).toEqual(["organization:write"]);
   expect(result.authInfo.scopes.filter((scope) => scope.startsWith("knowledgeGraphs:"))).toEqual([]);
 });
