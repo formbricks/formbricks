@@ -90,7 +90,7 @@ export function registerTaxonomyProcessingTools(server: McpServer): void {
     {
       title: "Resume unfinished Topic processing",
       description:
-        "Explicitly grant one configured processing window to a public processing-budget incomplete job. Keeps the frozen cutoff, completed checkpoints and attempts. Requires current management and a reviewed revision. Reuse mutationId for an identical retry; changed snapshots require fresh work. Private Start over work is unavailable.",
+        "Grant one configured window to a budget-paused public job or unfinished failed/unsupported/incomplete live-tree work with resumable: true. Keeps its cutoff, completed checkpoints and input attempts; exhausted inputs cannot retry. Requires current management, organization AI opt-in and a reviewed revision; tree, context and sources are rechecked. Reuse mutationId only for identical retries. Private Start over work is unavailable.",
       inputSchema: describeTaxonomyInput(ZResume),
       outputSchema,
       annotations: writeAnnotations,

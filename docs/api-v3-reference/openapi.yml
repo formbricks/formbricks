@@ -537,7 +537,7 @@ paths:
     post:
       operationId: resumeTaxonomyJobV3
       summary: Resume unfinished Topic processing
-      description: Explicitly grant one new configured processing window to a processing-budget incomplete public job. Keeps the frozen cutoff, roster, completed checkpoints and attempts. Requires current management; rechecks tree, applied context and source versions. Reuse mutationId only for identical retries. Private Start over jobs remain app-only.
+      description: Explicitly grant one configured processing window to a budget-paused public job, or unfinished failed/unsupported/incomplete live-tree work whose resumable hint is true. Keeps the frozen cutoff, roster, completed checkpoints and input attempts; exhausted inputs cannot receive more attempts. Requires current management and organization AI opt-in; rechecks tree, applied context and source versions. Reuse mutationId only for identical retries. Private Start over jobs remain app-only.
       tags:
         - V3 Taxonomy
       requestBody:
