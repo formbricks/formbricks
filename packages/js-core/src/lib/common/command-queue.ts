@@ -26,6 +26,7 @@ export class CommandQueue {
   private running = false;
   private resolvePromise: (() => void) | null = null;
   private commandPromise: Promise<void> | null = null;
+  private drainWaiters: (() => void)[] = [];
   private static instance: CommandQueue | null = null;
 
   public static getInstance(): CommandQueue {
@@ -70,6 +71,17 @@ export class CommandQueue {
     }
   }
 
+  /**
+   * Resolves once every queued command has run, or right away when the queue is idle. Unlike `wait()`,
+   * it also works from inside the first command of a run, before `commandPromise` is assigned.
+   */
+  public whenDrained(): Promise<void> {
+    if (!this.running) return Promise.resolve();
+    return new Promise((resolve) => {
+      this.drainWaiters.push(resolve);
+    });
+  }
+
   private async run(): Promise<void> {
     this.running = true;
 
@@ -80,6 +92,9 @@ export class CommandQueue {
     }
 
     this.running = false;
+    const drainWaiters = this.drainWaiters;
+    this.drainWaiters = [];
+    for (const resolveDrain of drainWaiters) resolveDrain();
     if (this.resolvePromise) {
       this.resolvePromise();
       this.resolvePromise = null;
@@ -100,7 +115,8 @@ const executeQueueItem = async (item: InternalQueueItem): Promise<void> => {
     const updateQueue = UpdateQueue.getInstance();
     if (!updateQueue.isEmpty()) {
       console.log("🧱 Formbricks - Waiting for pending updates to complete before executing command");
-      await updateQueue.processUpdates();
+      // Send now: an update waiting for the queue to drain would wait on this very command.
+      await updateQueue.flushNow();
     }
   }
 

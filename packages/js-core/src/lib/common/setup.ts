@@ -248,16 +248,32 @@ export const setup = async (
       let workspace: TWorkspaceState = existingConfig.workspace;
       let userState: TUserState = existingConfig.user;
 
-      if (isWorkspaceStateExpired || isDebug) {
-        if (isDebug) {
-          logger.debug("Debug mode is active, refetching workspace state");
-        }
+      const refetchWorkspace = isWorkspaceStateExpired || isDebug;
+      const refetchUser = isUserStateExpired || isDebug;
+      if (isDebug) {
+        logger.debug("Debug mode is active, refetching workspace and user state");
+      }
 
-        const workspaceResponse = await fetchWorkspaceState({
-          appUrl: configInput.appUrl,
-          workspaceId: effectiveId,
-        });
+      // If the existing person state (expired) has a userId, we need to fetch the person state
+      // If the existing person state (expired) has no userId, we need to set the person state to the default
+      const expiredUserId = refetchUser ? userState.data.userId : null;
 
+      // Both requests start together; their outcomes are handled in the order they were before, so a
+      // failed workspace fetch still wins over a failed user update.
+      const [workspaceResponse, updatesResponse] = await Promise.all([
+        refetchWorkspace
+          ? fetchWorkspaceState({ appUrl: configInput.appUrl, workspaceId: effectiveId })
+          : null,
+        expiredUserId
+          ? sendUpdatesToBackend({
+              appUrl: configInput.appUrl,
+              workspaceId: effectiveId,
+              updates: { userId: expiredUserId },
+            })
+          : null,
+      ]);
+
+      if (workspaceResponse) {
         if (workspaceResponse.ok) {
           workspace = workspaceResponse.data;
           logger.debug(`Fetched ${workspace.data.surveys.length.toString()} surveys from the backend`);
@@ -276,43 +292,26 @@ export const setup = async (
         }
       }
 
-      if (isUserStateExpired || isDebug) {
-        // If the existing person state (expired) has a userId, we need to fetch the person state
-        // If the existing person state (expired) has no userId, we need to set the person state to the default
-
-        if (isDebug) {
-          logger.debug("Debug mode is active, refetching user state");
-        }
-
-        if (userState.data.userId) {
-          const updatesResponse = await sendUpdatesToBackend({
-            appUrl: configInput.appUrl,
-            workspaceId: effectiveId,
-            updates: {
-              userId: userState.data.userId,
-            },
+      if (updatesResponse) {
+        if (updatesResponse.ok) {
+          userState = updatesResponse.data.state;
+        } else {
+          logger.error(
+            `Error updating user state: ${updatesResponse.error.code} - ${updatesResponse.error.responseMessage ?? ""}`
+          );
+          removeCreatives();
+          return err({
+            code: "network_error",
+            message: "Error updating user state",
+            status: 500,
+            url: new URL(
+              `${configInput.appUrl}/api/v1/client/${effectiveId}/update/contacts/${String(expiredUserId)}`
+            ),
+            responseMessage: "Unknown error",
           });
-
-          if (updatesResponse.ok) {
-            userState = updatesResponse.data.state;
-          } else {
-            logger.error(
-              `Error updating user state: ${updatesResponse.error.code} - ${updatesResponse.error.responseMessage ?? ""}`
-            );
-            removeCreatives();
-            return err({
-              code: "network_error",
-              message: "Error updating user state",
-              status: 500,
-              url: new URL(
-                `${configInput.appUrl}/api/v1/client/${effectiveId}/update/contacts/${userState.data.userId}`
-              ),
-              responseMessage: "Unknown error",
-            });
-          }
-        } else if (!isDebug) {
-          userState = DEFAULT_USER_STATE_NO_USER_ID;
         }
+      } else if (refetchUser && !isDebug) {
+        userState = DEFAULT_USER_STATE_NO_USER_ID;
       }
 
       // filter the workspace state wrt the person state
@@ -343,16 +342,6 @@ export const setup = async (
     // The person state will be fetched when the `setUserId` method is called.
 
     try {
-      const workspaceResponse = await fetchWorkspaceState({
-        appUrl: configInput.appUrl,
-        workspaceId: effectiveId,
-      });
-
-      if (!workspaceResponse.ok) {
-        // eslint-disable-next-line @typescript-eslint/only-throw-error -- the catch below feeds this structured ApiErrorResponse (code/responseMessage) to handleErrorOnFirstSetup
-        throw workspaceResponse.error;
-      }
-
       let userState: TUserState = DEFAULT_USER_STATE_NO_USER_ID;
 
       // A migrated legacy config reaches this branch whenever it carried no workspace state to
@@ -367,17 +356,29 @@ export const setup = async (
       const setupUserId = "userId" in configInput && configInput.userId ? configInput.userId : null;
       const userId = setupUserId ?? migratedUser?.data.userId ?? null;
 
-      if (userId) {
-        const updatesResponse = await sendUpdatesToBackend({
-          appUrl: configInput.appUrl,
-          workspaceId: effectiveId,
-          updates: {
-            userId,
-            // Attributes only ever come from the setup call, never from the migrated state.
-            ...(setupUserId && "attributes" in configInput ? { attributes: configInput.attributes } : {}),
-          },
-        });
+      // Both requests start together. A failed workspace fetch still fails the setup whatever the user
+      // update returned.
+      const [workspaceResponse, updatesResponse] = await Promise.all([
+        fetchWorkspaceState({ appUrl: configInput.appUrl, workspaceId: effectiveId }),
+        userId
+          ? sendUpdatesToBackend({
+              appUrl: configInput.appUrl,
+              workspaceId: effectiveId,
+              updates: {
+                userId,
+                // Attributes only ever come from the setup call, never from the migrated state.
+                ...(setupUserId && "attributes" in configInput ? { attributes: configInput.attributes } : {}),
+              },
+            })
+          : null,
+      ]);
 
+      if (!workspaceResponse.ok) {
+        // eslint-disable-next-line @typescript-eslint/only-throw-error -- the catch below feeds this structured ApiErrorResponse (code/responseMessage) to handleErrorOnFirstSetup
+        throw workspaceResponse.error;
+      }
+
+      if (updatesResponse) {
         if (updatesResponse.ok) {
           userState = updatesResponse.data.state;
         } else {
