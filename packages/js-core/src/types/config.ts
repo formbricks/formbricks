@@ -198,7 +198,8 @@ export interface TConfig {
   /**
    * The attribute values last sent successfully for `userId` (ENG-7954), so a repeated
    * `setAttributes` with the same values sends nothing. Absent means nothing sent yet: every value goes
-   * out. Cleared on logout, on a user switch and when the user state is refetched after expiry.
+   * out. Cleared on logout, on a user switch and whenever setup refetches the user state (after expiry,
+   * or on every load in debug mode).
    */
   sentAttributes?: TSentAttributes;
   status: {
@@ -215,11 +216,6 @@ export type TConfigUpdateInput = Omit<TConfig, "status"> & {
 };
 
 export type TAttributes = Record<string, string | number>;
-
-export interface TSentAttributes {
-  userId: string;
-  attributes: TAttributes;
-}
 
 export interface TConfigInput {
   /** @deprecated Use `workspaceId` instead. Still works as a backward-compatible alias. */
@@ -325,6 +321,9 @@ export interface TUpdates {
   userId: string;
   attributes?: TAttributes;
 }
+
+/** Attribute values the backend accepted for `userId` (ENG-7954). */
+export type TSentAttributes = Required<TUpdates>;
 
 export interface TLegacyConfigInput {
   apiHost: string;

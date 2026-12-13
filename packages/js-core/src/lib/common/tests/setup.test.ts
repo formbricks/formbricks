@@ -579,11 +579,16 @@ describe("setup.ts", () => {
         // The workspace expiry check, then the user one; `Once` so nothing leaks into later tests.
         const expired = (date: Date): boolean => date.getTime() < Date.now();
         vi.mocked(isNowExpired).mockImplementationOnce(expired).mockImplementationOnce(expired);
-        (sendUpdatesToBackend as unknown as Mock).mockResolvedValueOnce({
+        vi.mocked(sendUpdatesToBackend).mockResolvedValueOnce({
           ok: true,
-          data: { state: { expiresAt: new Date(), data: { userId: "user_abc", segments: [] } } },
+          data: {
+            state: {
+              ...DEFAULT_USER_STATE_NO_USER_ID,
+              data: { ...DEFAULT_USER_STATE_NO_USER_ID.data, userId: "user_abc" },
+            },
+          },
         });
-        (filterSurveys as unknown as Mock).mockReturnValueOnce([]);
+        vi.mocked(filterSurveys).mockReturnValueOnce([]);
 
         const result = await setup({ workspaceId: "ws_123", appUrl: "https://my.url" });
 

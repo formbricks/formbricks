@@ -33,7 +33,12 @@ export class UpdateQueue {
     // Get userId from updates first, then fallback to config
     const userId = this.updates?.userId ?? config.get().user.data.userId ?? "";
     // Values the backend already has from the last successful send are not queued again (ENG-7954).
-    const changed = getChangedAttributes(userId, attributes, this.updates?.attributes);
+    const changed = getChangedAttributes(
+      config.get().sentAttributes,
+      userId,
+      attributes,
+      this.updates?.attributes
+    );
     if (Object.keys(changed).length === 0) return;
 
     if (!this.updates) {
@@ -227,10 +232,8 @@ const sendUserUpdates = async (
     return;
   }
 
-  // A response with errors may have skipped some of the values, and it does not say which: record
-  // nothing then, so they go out again next time.
-  if (hasAttributes && !result.data.hasWarnings) {
-    recordSentAttributes(userId, updates.attributes ?? {});
+  if (hasAttributes) {
+    recordSentAttributes(userId, updates.attributes ?? {}, !result.data.hasWarnings);
   }
 
   if (isNewUser) {

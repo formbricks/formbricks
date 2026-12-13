@@ -1,7 +1,9 @@
 import { type Mock, afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import formbricks from "@/index";
 import { Config } from "@/lib/common/config";
 import { JS_LOCAL_STORAGE_KEY } from "@/lib/common/constants";
 import { tearDown } from "@/lib/common/setup";
+import { setIsSetup } from "@/lib/common/status";
 import { setAttributes } from "@/lib/user/attribute";
 import { UpdateQueue } from "@/lib/user/update-queue";
 import type { TConfig } from "@/types/config";
@@ -45,6 +47,13 @@ const okResponse = (userId: string): Response =>
   ({
     ok: true,
     json: () => Promise.resolve({ data: { state: userState(userId) } }),
+  }) as unknown as Response;
+
+/** A 200 whose body reports errors: the backend may have skipped some values without saying which. */
+const okWithErrorsResponse = (userId: string): Response =>
+  ({
+    ok: true,
+    json: () => Promise.resolve({ data: { state: userState(userId), errors: ["bad attribute"] } }),
   }) as unknown as Response;
 
 const failedResponse = (): Response =>
@@ -135,6 +144,27 @@ describe("sending only changed attributes (ENG-7954)", () => {
     expect(sentPayloads().at(-1)).toEqual({ userId: USER_ID, attributes: { plan: "pro" } });
   });
 
+  test("a response with errors drops the sent keys from the record, so they go out again", async () => {
+    await setAndFlush({ plan: "free", seats: 5 });
+    fetchMock.mockResolvedValueOnce(okWithErrorsResponse(USER_ID));
+    await setAndFlush({ plan: "pro", badKey: "x" });
+    // The backend may hold "pro" now, so going back to "free" must not be skipped as unchanged.
+    await setAndFlush({ plan: "free", seats: 5 });
+
+    expect(sentPayloads()).toEqual([
+      { userId: USER_ID, attributes: { plan: "free", seats: 5 } },
+      { userId: USER_ID, attributes: { plan: "pro", badKey: "x" } },
+      { userId: USER_ID, attributes: { plan: "free" } },
+    ]);
+  });
+
+  test("keys named like Object.prototype members are compared as data", async () => {
+    await setAndFlush({ constructor: "a", toString: "b" });
+    await setAndFlush({ constructor: "a", toString: "b" });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   test("a stored config without the record sends everything", async () => {
     const legacy = storedConfig(USER_ID);
     expect(legacy).not.toHaveProperty("sentAttributes");
@@ -178,15 +208,24 @@ describe("sending only changed attributes (ENG-7954)", () => {
     expect(stored).not.toHaveProperty("sentAttributes");
   });
 
-  test("setEmail, setAttribute and setLanguage values go through the same check", async () => {
-    // index.ts routes all three through `setAttributes` with a one-key object.
-    await setAndFlush({ email: "a@example.com" });
-    await setAndFlush({ language: "de" });
-    await setAndFlush({ email: "a@example.com" });
-    await setAndFlush({ language: "de" });
+  test("setEmail, setAttribute and setLanguage go through the same check", async () => {
+    setIsSetup(true);
+    const flush = async (call: Promise<void>): Promise<void> => {
+      await call;
+      await vi.runAllTimersAsync();
+    };
+
+    await flush(formbricks.setEmail("a@example.com"));
+    await flush(formbricks.setAttribute("plan", "pro"));
+    await flush(formbricks.setLanguage("de"));
+    await flush(formbricks.setEmail("a@example.com"));
+    await flush(formbricks.setAttribute("plan", "pro"));
+    await flush(formbricks.setLanguage("de"));
+    setIsSetup(false);
 
     expect(sentPayloads()).toEqual([
       { userId: USER_ID, attributes: { email: "a@example.com" } },
+      { userId: USER_ID, attributes: { plan: "pro" } },
       { userId: USER_ID, attributes: { language: "de" } },
     ]);
   });

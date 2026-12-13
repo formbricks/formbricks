@@ -1,34 +1,41 @@
 import { Config } from "@/lib/common/config";
-import type { TAttributes } from "@/types/config";
+import type { TAttributes, TSentAttributes } from "@/types/config";
 
 /**
- * The attributes worth sending for `userId` (ENG-7954): those whose value differs from the last
- * successful send. A key already queued is kept whatever its value, so a later value equal to the last
- * send still replaces a different one waiting in the queue.
+ * The attributes worth sending for `userId` (ENG-7954): those whose value differs from `record`, the
+ * last successful send. A key already queued is kept whatever its value, so a later value equal to the
+ * last send still replaces a different one waiting in the queue.
  */
 export const getChangedAttributes = (
+  record: TSentAttributes | undefined,
   userId: string,
   attributes: TAttributes,
-  queued: TAttributes | undefined
+  queued: TAttributes = {}
 ): TAttributes => {
-  const record = Config.getInstance().get().sentAttributes;
   if (record?.userId !== userId) return attributes;
 
   const changed: TAttributes = {};
   for (const [key, value] of Object.entries(attributes)) {
-    if ((queued && key in queued) || !Object.is(record.attributes[key], value)) changed[key] = value;
+    const unchanged = Object.hasOwn(record.attributes, key) && Object.is(record.attributes[key], value);
+    if (Object.hasOwn(queued, key) || !unchanged) changed[key] = value;
   }
   return changed;
 };
 
-/** Records `attributes` as sent for `userId`, after the backend accepted them. */
-export const recordSentAttributes = (userId: string, attributes: TAttributes): void => {
+/**
+ * Updates the record after the backend answered a send of `attributes` for `userId`. A response with
+ * errors may have skipped some values without saying which, so those keys leave the record and go out
+ * again next time.
+ */
+export const recordSentAttributes = (userId: string, attributes: TAttributes, accepted: boolean): void => {
   const config = Config.getInstance();
   const current = config.get();
-  const previous = current.sentAttributes?.userId === userId ? current.sentAttributes.attributes : {};
+
+  const kept = { ...(current.sentAttributes?.userId === userId ? current.sentAttributes.attributes : {}) };
+  for (const key of Object.keys(attributes)) delete kept[key];
 
   config.update({
     ...current,
-    sentAttributes: { userId, attributes: { ...previous, ...attributes } },
+    sentAttributes: { userId, attributes: accepted ? { ...kept, ...attributes } : kept },
   });
 };
