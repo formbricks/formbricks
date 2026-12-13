@@ -258,21 +258,20 @@ export const setup = async (
       // If the existing person state (expired) has no userId, we need to set the person state to the default
       const expiredUserId = refetchUser ? userState.data.userId : null;
 
-      // Both requests start together; their outcomes are handled in the order they were before, so a
-      // failed workspace fetch still wins over a failed user update.
-      const [workspaceResponse, updatesResponse] = await Promise.all([
-        refetchWorkspace
-          ? fetchWorkspaceState({ appUrl: configInput.appUrl, workspaceId: effectiveId })
-          : null,
-        expiredUserId
-          ? sendUpdatesToBackend({
-              appUrl: configInput.appUrl,
-              workspaceId: effectiveId,
-              updates: { userId: expiredUserId },
-            })
-          : null,
-      ]);
+      // Both requests start together. The workspace result is awaited first, so a failed workspace
+      // fetch is handled at once (and still wins over a failed user update) without waiting on the user.
+      const workspaceRequest = refetchWorkspace
+        ? fetchWorkspaceState({ appUrl: configInput.appUrl, workspaceId: effectiveId })
+        : null;
+      const userRequest = expiredUserId
+        ? sendUpdatesToBackend({
+            appUrl: configInput.appUrl,
+            workspaceId: effectiveId,
+            updates: { userId: expiredUserId },
+          })
+        : null;
 
+      const workspaceResponse = await workspaceRequest;
       if (workspaceResponse) {
         if (workspaceResponse.ok) {
           workspace = workspaceResponse.data;
@@ -292,6 +291,7 @@ export const setup = async (
         }
       }
 
+      const updatesResponse = await userRequest;
       if (updatesResponse) {
         if (updatesResponse.ok) {
           userState = updatesResponse.data.state;
@@ -356,28 +356,28 @@ export const setup = async (
       const setupUserId = "userId" in configInput && configInput.userId ? configInput.userId : null;
       const userId = setupUserId ?? migratedUser?.data.userId ?? null;
 
-      // Both requests start together. A failed workspace fetch still fails the setup whatever the user
-      // update returned.
-      const [workspaceResponse, updatesResponse] = await Promise.all([
-        fetchWorkspaceState({ appUrl: configInput.appUrl, workspaceId: effectiveId }),
-        userId
-          ? sendUpdatesToBackend({
-              appUrl: configInput.appUrl,
-              workspaceId: effectiveId,
-              updates: {
-                userId,
-                // Attributes only ever come from the setup call, never from the migrated state.
-                ...(setupUserId && "attributes" in configInput ? { attributes: configInput.attributes } : {}),
-              },
-            })
-          : null,
-      ]);
+      // Both requests start together. The workspace result is awaited first, so a failed workspace
+      // fetch fails the setup at once, whatever the user update returns.
+      const workspaceRequest = fetchWorkspaceState({ appUrl: configInput.appUrl, workspaceId: effectiveId });
+      const userRequest = userId
+        ? sendUpdatesToBackend({
+            appUrl: configInput.appUrl,
+            workspaceId: effectiveId,
+            updates: {
+              userId,
+              // Attributes only ever come from the setup call, never from the migrated state.
+              ...(setupUserId && "attributes" in configInput ? { attributes: configInput.attributes } : {}),
+            },
+          })
+        : null;
 
+      const workspaceResponse = await workspaceRequest;
       if (!workspaceResponse.ok) {
         // eslint-disable-next-line @typescript-eslint/only-throw-error -- the catch below feeds this structured ApiErrorResponse (code/responseMessage) to handleErrorOnFirstSetup
         throw workspaceResponse.error;
       }
 
+      const updatesResponse = await userRequest;
       if (updatesResponse) {
         if (updatesResponse.ok) {
           userState = updatesResponse.data.state;

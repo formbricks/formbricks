@@ -1247,6 +1247,35 @@ describe("setup.ts", () => {
       expect(mockConfig.read()?.user).toEqual(userOk.data.state);
     });
 
+    test("expired state: a failed workspace fetch is handled without waiting for a stalled user update", async () => {
+      getInstanceConfigMock.mockReturnValue(expiredConfig() as unknown as Config);
+      (isNowExpired as unknown as Mock).mockReturnValue(true);
+      (fetchWorkspaceState as unknown as Mock).mockResolvedValueOnce({
+        ok: false,
+        error: { code: "network_error", message: "down", responseMessage: "down" },
+      });
+      (sendUpdatesToBackend as unknown as Mock).mockReturnValueOnce(deferred<typeof userOk>().promise);
+
+      const result = await setup({ workspaceId: "ws_123", appUrl: "https://my.url" });
+
+      expect(result.ok).toBe(false);
+      expect(removeCreatives).toHaveBeenCalledTimes(1);
+    });
+
+    test("first visit with a user id: a failed workspace fetch fails setup without waiting for a stalled user update", async () => {
+      const mockConfig = createStatefulConfigMock();
+      getInstanceConfigMock.mockReturnValue(mockConfig as unknown as Config);
+      (fetchWorkspaceState as unknown as Mock).mockResolvedValueOnce({
+        ok: false,
+        error: { code: "forbidden", responseMessage: "No access" },
+      });
+      (sendUpdatesToBackend as unknown as Mock).mockReturnValueOnce(deferred<typeof userOk>().promise);
+
+      await expect(
+        setup({ workspaceId: "ws_123", appUrl: "https://my.url", userId: "user_abc", attributes: {} })
+      ).rejects.toThrow("Could not set up formbricks");
+    });
+
     test("first visit with a user id: a failed workspace fetch still puts Formbricks in the error state", async () => {
       const mockConfig = createStatefulConfigMock();
       getInstanceConfigMock.mockReturnValue(mockConfig as unknown as Config);
