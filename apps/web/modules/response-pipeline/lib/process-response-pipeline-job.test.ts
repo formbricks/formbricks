@@ -707,7 +707,13 @@ describe("processResponsePipelineJob", () => {
         ],
       },
     });
-    expect(mockSendFollowUpsForResponse).toHaveBeenCalledWith("response_123", "de-DE");
+    // ENG-7960: the job's own response, survey and organization, so follow-ups read none of them again.
+    expect(mockSendFollowUpsForResponse).toHaveBeenCalledWith({
+      response: baseData.response,
+      survey: expect.objectContaining({ id: "survey_123", followUps: [{ id: "followup_123" }] }),
+      organizationId: "org_123",
+      locale: "de-DE",
+    });
     expect(mockSendResponseFinishedEmail).toHaveBeenCalledWith(
       "owner@example.com",
       "en-US",
@@ -1132,7 +1138,13 @@ describe("processResponsePipelineJob", () => {
     ).resolves.toBeUndefined();
 
     expect(mockHandleIntegrations).toHaveBeenCalledTimes(1);
-    expect(mockSendFollowUpsForResponse).toHaveBeenCalledWith("response_123", undefined);
+    // ENG-7960: the job's own response, survey and organization, so follow-ups read none of them again.
+    expect(mockSendFollowUpsForResponse).toHaveBeenCalledWith({
+      response: baseData.response,
+      survey: expect.objectContaining({ id: "survey_123", followUps: [{ id: "followup_123" }] }),
+      organizationId: "org_123",
+      locale: undefined,
+    });
     expect(mockSendResponseFinishedEmail).toHaveBeenCalledTimes(1);
     expect(mockPrismaSurveyUpdate).toHaveBeenCalledTimes(1);
     expect(mockLoggerError).toHaveBeenCalledWith(

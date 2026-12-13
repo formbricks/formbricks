@@ -68,6 +68,8 @@ const pipelineSurveySelect = {
   // (ENG-2404) the source the legacy `variables` / `hiddenFields` keys are derived from.
   embeddedDataLinks: selectSurveyEmbeddedDataLinks,
   followUps: true,
+  // ENG-7960: follow-ups charge their email limits to the survey's owner.
+  ownerId: true,
   autoComplete: true,
   languages: {
     select: {
@@ -486,10 +488,12 @@ const getUsersWithNotifications = async ({
 const handleFollowUpsSafely = async ({
   data,
   logContext,
+  organizationId,
   survey,
 }: {
   data: TResponsePipelineJobData;
   logContext: ReturnType<typeof getPipelineLogContext>;
+  organizationId: string;
   survey: TPipelineSurvey;
 }): Promise<void> => {
   if (!survey.followUps?.length) {
@@ -497,7 +501,12 @@ const handleFollowUpsSafely = async ({
   }
 
   try {
-    const followUpsResult = await sendFollowUpsForResponse(data.response.id, data.locale);
+    const followUpsResult = await sendFollowUpsForResponse({
+      response: data.response,
+      survey,
+      organizationId,
+      locale: data.locale,
+    });
     if (!followUpsResult.ok && followUpsResult.error.code !== FollowUpSendError.FOLLOW_UP_NOT_ALLOWED) {
       logger.error(
         {
@@ -689,6 +698,7 @@ const runOutboundResponseFinishedEffects = async ({
   displayTimeZone,
   integrations,
   logContext,
+  organizationId,
   outboundAllowed,
   survey,
   workspaceId,
@@ -697,6 +707,7 @@ const runOutboundResponseFinishedEffects = async ({
   displayTimeZone: string | null;
   integrations: Awaited<ReturnType<typeof loadIntegrationsSafely>>;
   logContext: ReturnType<typeof getPipelineLogContext>;
+  organizationId: string;
   outboundAllowed: boolean;
   survey: TPipelineSurvey;
   workspaceId: string;
@@ -743,6 +754,7 @@ const runOutboundResponseFinishedEffects = async ({
   await handleFollowUpsSafely({
     data,
     logContext,
+    organizationId,
     survey,
   });
 };
@@ -806,6 +818,7 @@ const runResponseFinishedSideEffects = async ({
     displayTimeZone,
     integrations,
     logContext,
+    organizationId,
     outboundAllowed,
     survey,
     workspaceId,
