@@ -81,6 +81,11 @@ describe("@formbricks/cache cacheKeys", () => {
         expect(key).toBe("fb:org:org-123:monthly-response-count:1793491200000");
       });
 
+      test("should create the PostHog response counter key scoped to the survey", () => {
+        const key = createCacheKey.response.postHogResponseCount("survey-123");
+        expect(key).toBe("fb:response:survey-123:posthog-count");
+      });
+
       test("should handle complex organization IDs", () => {
         const key = createCacheKey.organization.billing("org-enterprise-team_123");
         expect(key).toBe("fb:org:org-enterprise-team_123:billing");

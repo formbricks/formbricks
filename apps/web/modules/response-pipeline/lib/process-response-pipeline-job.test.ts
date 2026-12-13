@@ -7,6 +7,8 @@ import { processResponsePipelineJob } from "./process-response-pipeline-job";
 
 const online = vi.hoisted(() => ({ enabled: true, deliver: vi.fn(async () => {}) }));
 const emailLogo = vi.hoisted(() => ({ get: vi.fn() }));
+const posthog = vi.hoisted(() => ({ key: undefined as string | undefined, count: vi.fn() }));
+vi.mock("./posthog-response-count", () => ({ countSurveyResponseForPostHog: posthog.count }));
 vi.mock("@/modules/brand-kits/lib/team-email-logo", () => ({ getTeamEmailLogo: emailLogo.get }));
 vi.mock("@/lib/upgrade/compatibility", () => ({ isNewReleaseWorkEnabled: async () => online.enabled }));
 vi.mock("./process-webhook-delivery-job", () => ({ processWebhookDeliveryJob: online.deliver }));
@@ -105,7 +107,9 @@ vi.mock(import("@/lib/constants"), async (importOriginal) => {
 
   return {
     ...actual,
-    POSTHOG_KEY: undefined,
+    get POSTHOG_KEY() {
+      return posthog.key;
+    },
   };
 });
 
@@ -249,6 +253,7 @@ describe("processResponsePipelineJob", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     online.enabled = true;
+    posthog.key = undefined;
     mockFilterAuthorizedUserIds.mockImplementation(async (ids: string[]) => new Set(ids));
     mockPrismaOrganizationFindFirst.mockResolvedValue(organization);
     emailLogo.get.mockResolvedValue(teamEmailLogo);
@@ -422,6 +427,19 @@ describe("processResponsePipelineJob", () => {
     });
     expect(mockSendTelemetryEvents).toHaveBeenCalledTimes(1);
     expect(mockHandleIntegrations).not.toHaveBeenCalled();
+  });
+
+  test("reads a responseCreated job's PostHog milestone count from the counter, not a response COUNT (ENG-7959)", async () => {
+    posthog.key = "phc_test";
+    posthog.count.mockResolvedValue(10);
+
+    await expect(processResponsePipelineJob(baseData, baseContext)).resolves.toBeUndefined();
+
+    expect(posthog.count).toHaveBeenCalledWith("survey_123");
+    expect(mockGetResponseCountBySurveyId).not.toHaveBeenCalled();
+    expect(mockCaptureSurveyResponsePostHogEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ surveyId: "survey_123", responseCount: 10 })
+    );
   });
 
   test("hands the delivery job the Question ID to question code map of the survey's coded questions", async () => {

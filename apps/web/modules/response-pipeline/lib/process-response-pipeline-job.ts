@@ -33,6 +33,7 @@ import { dispatchWorkflowRunViaJobs } from "@/modules/ee/workflows/lib/runner/di
 import { enqueueResponseCompletedWorkflowRuns } from "@/modules/ee/workflows/lib/runner/enqueue-response-completed-runs";
 import { type TResponseFinishedEmailOrganization, sendResponseFinishedEmail } from "@/modules/email";
 import { captureSurveyResponsePostHogEvent } from "@/modules/response-pipeline/lib/posthog";
+import { countSurveyResponseForPostHog } from "@/modules/response-pipeline/lib/posthog-response-count";
 import { sendFollowUpsForResponse } from "@/modules/survey/follow-ups/lib/follow-ups";
 import { FollowUpSendError } from "@/modules/survey/follow-ups/types/follow-up";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
@@ -886,7 +887,7 @@ const runResponseCreatedSideEffects = async ({
 
   if (POSTHOG_KEY) {
     try {
-      const responseCount = await getResponseCountBySurveyId(data.surveyId);
+      const responseCount = await countSurveyResponseForPostHog(data.surveyId);
       captureSurveyResponsePostHogEvent({
         organizationId,
         surveyId: data.surveyId,
