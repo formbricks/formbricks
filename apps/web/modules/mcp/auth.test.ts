@@ -187,6 +187,7 @@ describe("authenticateMcpRequest", () => {
   test("grants only read scopes to a read-only API key", async () => {
     vi.mocked(authenticateApiKeyFromHeaders).mockResolvedValue({
       ...apiKeyAuth,
+      organizationAccess: { accessControl: { read: true, write: false } },
       workspacePermissions: [
         { workspaceId: "workspace_1", workspaceName: "Workspace", permission: ApiKeyPermission.read },
       ],
@@ -214,14 +215,12 @@ describe("authenticateMcpRequest", () => {
     }
   });
 
-  test("grants the write scopes to a key whose only write is Contact directories (ENG-7746)", async () => {
+  test("keeps a workspace read-only when Access Control grants organization write", async () => {
     vi.mocked(authenticateApiKeyFromHeaders).mockResolvedValue({
       ...apiKeyAuth,
-      organizationAccess: {
-        accessControl: { read: false, write: false },
-        contactDirectories: { read: true, write: true },
-      },
-      workspacePermissions: [],
+      workspacePermissions: [
+        { workspaceId: "workspace_1", workspaceName: "Workspace", permission: ApiKeyPermission.read },
+      ],
     });
 
     const result = await authenticateMcpRequest(
@@ -230,18 +229,45 @@ describe("authenticateMcpRequest", () => {
 
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.authInfo.scopes).toEqual(
-        expect.arrayContaining(["organization:read", "organization:write"])
-      );
+      expect(result.authInfo.scopes).toContain("surveys:read");
+      expect(result.authInfo.scopes.filter((scope) => scope.endsWith(":write"))).toEqual([
+        "organization:write",
+      ]);
     }
-    // The real authenticator refuses a key with no workspace permission unless the caller opts in,
-    // and only admits one that held no workspace grant at all.
-    expect(authenticateApiKeyFromHeaders).toHaveBeenCalledWith(expect.anything(), {
-      allowKnowledgeGraphOnlyApiKey: true,
-      allowOrganizationOnlyApiKey: true,
-      requireNoWorkspaceGrants: true,
-    });
   });
+
+  test.each(["accessControl", "contactDirectories"] as const)(
+    "limits a key with only %s write to organization write scopes",
+    async (capability) => {
+      vi.mocked(authenticateApiKeyFromHeaders).mockResolvedValue({
+        ...apiKeyAuth,
+        organizationAccess: {
+          accessControl: { read: false, write: false },
+          contactDirectories: { read: false, write: false },
+          [capability]: { read: true, write: true },
+        },
+        workspacePermissions: [],
+      });
+
+      const result = await authenticateMcpRequest(
+        createRequest("http://localhost/api/mcp", { "x-api-key": "fbk_test" })
+      );
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.authInfo.scopes).toContain("organization:read");
+        expect(result.authInfo.scopes.filter((scope) => scope.endsWith(":write"))).toEqual([
+          "organization:write",
+        ]);
+      }
+      // Organization-only keys must opt in without bypassing revoked workspace grants.
+      expect(authenticateApiKeyFromHeaders).toHaveBeenCalledWith(expect.anything(), {
+        allowKnowledgeGraphOnlyApiKey: true,
+        allowOrganizationOnlyApiKey: true,
+        requireNoWorkspaceGrants: true,
+      });
+    }
+  );
 
   test("returns 429 when rate limited", async () => {
     vi.mocked(authenticateApiKeyFromHeaders).mockResolvedValue(apiKeyAuth);
