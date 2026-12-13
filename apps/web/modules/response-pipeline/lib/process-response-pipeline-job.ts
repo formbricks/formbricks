@@ -501,6 +501,20 @@ const handleFollowUpsSafely = async ({
   }
 
   try {
+    // The job carries the response as it was when it was queued. A response deleted since then sends no
+    // follow-ups, as when follow-ups read the row themselves (ENG-7960).
+    const stillExists = await prisma.response.findUnique({
+      where: { id: data.response.id },
+      select: { id: true },
+    });
+    if (!stillExists) {
+      logger.info(
+        logContext,
+        "Response pipeline skipped follow-ups for a response deleted since it was queued"
+      );
+      return;
+    }
+
     const followUpsResult = await sendFollowUpsForResponse({
       response: data.response,
       survey,

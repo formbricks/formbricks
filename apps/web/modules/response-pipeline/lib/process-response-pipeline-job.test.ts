@@ -1110,6 +1110,21 @@ describe("processResponsePipelineJob", () => {
     );
   });
 
+  test("sends no follow-ups for a response deleted after the job was queued", async () => {
+    mockPrismaSurveyFindUnique.mockResolvedValue({ ...survey, followUps: [{ id: "followup_123" }] });
+    mockPrismaResponseFindUnique.mockResolvedValue(null);
+
+    await processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext);
+
+    expect(mockPrismaResponseFindUnique).toHaveBeenCalledWith({
+      where: { id: "response_123" },
+      select: { id: true },
+    });
+    expect(mockSendFollowUpsForResponse).not.toHaveBeenCalled();
+    // Only follow-ups read the row again; the other finished-response work still runs.
+    expect(mockEnqueueResponseCompletedWorkflowRuns).toHaveBeenCalledTimes(1);
+  });
+
   test("continues responseFinished side effects when the fan-out fails on the final attempt", async () => {
     const enqueueError = new Error("redis unavailable");
     mockGetIntegrations.mockResolvedValue([{ id: "integration_123", type: "slack" }]);
