@@ -227,13 +227,15 @@ const sendUserUpdates = async (
     },
   });
 
+  // A failed send may still have stored the values (the backend writes them before it builds the
+  // response), so the record must not keep vouching for the older ones either.
+  if (hasAttributes) {
+    recordSentAttributes(userId, updates.attributes ?? {}, result.ok && !result.data.hasWarnings);
+  }
+
   if (!result.ok) {
     logger.error(`Failed to send updates: ${result.error.responseMessage ?? result.error.message}`);
     return;
-  }
-
-  if (hasAttributes) {
-    recordSentAttributes(userId, updates.attributes ?? {}, !result.data.hasWarnings);
   }
 
   if (isNewUser) {

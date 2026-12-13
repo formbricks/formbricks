@@ -120,7 +120,7 @@ describe("sending only changed attributes (ENG-7954)", () => {
     ]);
   });
 
-  test("a failed send leaves the record as it was, so the next call retries", async () => {
+  test("a failed send records nothing new, so the next call retries", async () => {
     await setAndFlush({ plan: "pro" });
     fetchMock.mockResolvedValueOnce(failedResponse());
     await setAndFlush({ plan: "enterprise" });
@@ -130,6 +130,21 @@ describe("sending only changed attributes (ENG-7954)", () => {
       { userId: USER_ID, attributes: { plan: "pro" } },
       { userId: USER_ID, attributes: { plan: "enterprise" } },
       { userId: USER_ID, attributes: { plan: "enterprise" } },
+    ]);
+  });
+
+  test("a failed send drops its keys from the record, since the backend may have stored them", async () => {
+    await setAndFlush({ plan: "pro", seats: 5 });
+    fetchMock.mockResolvedValueOnce(failedResponse());
+    await setAndFlush({ plan: "enterprise" });
+    // The backend may hold "enterprise" now, so going back to "pro" must not be skipped as unchanged;
+    // `seats` was not part of the failed send and stays recorded.
+    await setAndFlush({ plan: "pro", seats: 5 });
+
+    expect(sentPayloads()).toEqual([
+      { userId: USER_ID, attributes: { plan: "pro", seats: 5 } },
+      { userId: USER_ID, attributes: { plan: "enterprise" } },
+      { userId: USER_ID, attributes: { plan: "pro" } },
     ]);
   });
 

@@ -23,9 +23,9 @@ export const getChangedAttributes = (
 };
 
 /**
- * Updates the record after the backend answered a send of `attributes` for `userId`. A response with
- * errors may have skipped some values without saying which, so those keys leave the record and go out
- * again next time.
+ * Updates the record after a send of `attributes` for `userId`. Unless the backend `accepted` all of
+ * them, the outcome per key is unknown (a response with errors does not say which it skipped, and a
+ * failed send may have stored them anyway), so those keys leave the record and go out again next time.
  */
 export const recordSentAttributes = (userId: string, attributes: TAttributes, accepted: boolean): void => {
   const config = Config.getInstance();
