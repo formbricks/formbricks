@@ -67,6 +67,7 @@ jobs:
       - uses: ./.github/actions/sonarqube-scan
         with:
           coverage: ${{ !startsWith(github.base_ref, 'release/') }}
+          native-coverage: ${{ needs.integration.outputs.coverage-available }}
           sonar-token: ${{ secrets.SONAR_TOKEN }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
