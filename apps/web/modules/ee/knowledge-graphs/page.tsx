@@ -52,10 +52,12 @@ export const KnowledgeGraphsPage = async ({
           ]}
         />
       )}
-      {enabled && !canManage && <p>{t("common.you_are_not_authorized_to_perform_this_action")}</p>}
+      {enabled && !canManage && (
+        <p className="text-sm text-slate-500">{t("common.you_are_not_authorized_to_perform_this_action")}</p>
+      )}
       {enabled && canManage && (
         <ApiQueryClientProvider>
-          <KnowledgeGraphList organizationId={organization.id} canManage={canManage} />
+          <KnowledgeGraphList organizationId={organization.id} />
         </ApiQueryClientProvider>
       )}
     </PageContentWrapper>

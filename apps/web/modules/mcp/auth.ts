@@ -128,8 +128,9 @@ export async function authenticateMcpRequest(request: NextRequest): Promise<TMcp
 }
 
 /**
- * Verified connection identity for every OAuth request. All access only exempts generic workspace
- * reach; Knowledge Graphs still require separately issued named grants.
+ * Verified connection identity for every OAuth request. Knowledge Graphs are organization resources: an
+ * All access grant reaches them through the user's own authority, a grant that selects organizations
+ * through `organization->mcp_reach`, and a grant that selects workspaces not at all.
  */
 const getAuthorizationMcpCredential = (authInfo: TMcpAuthInfo): TAuthorizationMcpCredential | undefined => {
   if (authInfo.extra.authMethod !== "oauth") return undefined;

@@ -8,6 +8,7 @@ import { assertAuthzedProjectionFreshness } from "@/lib/authzed/outbox-freshness
 import {
   getAuthorizationSurface,
   getMcpCredentialForActor,
+  getMcpGrantForActor,
   recordAuthorizationCheckIssued,
   recordMcpReachConfirmed,
   recordMcpReachDenied,
@@ -72,7 +73,27 @@ const checkKnowledgeGraphPages = async (
   return allowed;
 };
 
-/** Bounded list candidates retain current source scope and named credential/user intersection. */
+/**
+ * The graphs this actor may read. On MCP the user's connection must be present; an All access grant (no
+ * selected organizations) reaches every graph the user can read, so reach is checked only for grants
+ * that select organizations, as the single-graph check does.
+ */
+const checkReadableGraphs = async (
+  actor: TAuthorizationActor,
+  graphs: readonly { id: string }[],
+  actorValid: boolean
+): Promise<Set<string>> => {
+  const mcp = getAuthorizationSurface() === "mcp" && actor.type === "user";
+  const credential = mcp ? getMcpCredentialForActor(actor) : null;
+  if (!actorValid || (mcp && !credential)) {
+    if (mcp) recordMcpReachDenied();
+    return new Set();
+  }
+  const reachCredential = credential && getMcpGrantForActor(actor) !== null ? credential : null;
+  return checkKnowledgeGraphPages(actor, graphs, reachCredential);
+};
+
+/** Bounded list candidates keep the current source scope and intersect the user with any MCP reach. */
 export const filterReadableKnowledgeGraphIds = async (
   actor: TAuthorizationActor,
   organizationId: string,
@@ -98,12 +119,7 @@ export const filterReadableKnowledgeGraphIds = async (
         ? isAuthorizationUserActive(actor.id)
         : getApiKeyOrganizationId(actor.id).then((id) => id === organizationId),
     ]);
-    const mcp = getAuthorizationSurface() === "mcp" && actor.type === "user";
-    const credential = mcp ? getMcpCredentialForActor(actor) : null;
-    let allowed = new Set<string>();
-    if (actorValid && (!mcp || credential)) {
-      allowed = await checkKnowledgeGraphPages(actor, graphs, credential);
-    } else if (mcp) recordMcpReachDenied();
+    const allowed = await checkReadableGraphs(actor, graphs, actorValid);
     recordAuthorizationDecision({
       ...metric,
       durationMs: performance.now() - startedAt,

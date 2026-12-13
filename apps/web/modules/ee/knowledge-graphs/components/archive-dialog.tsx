@@ -65,7 +65,7 @@ export const KnowledgeGraphArchiveDialog = ({
     },
     onSuccess: async (result) => {
       if (!result) return;
-      await cache.invalidateQueries({ queryKey: knowledgeGraphKeys.list(organizationId) });
+      await cache.invalidateQueries({ queryKey: knowledgeGraphKeys.all });
       onClose();
     },
   });

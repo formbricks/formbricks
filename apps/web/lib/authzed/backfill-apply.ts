@@ -8,8 +8,6 @@ import {
   reconcileFeedbackDirectoryRelationships,
 } from "./feedback-directory";
 import { pruneKnowledgeGraphIdentities, repairKnowledgeGraphRelationships } from "./knowledge-graph";
-import { repairKnowledgeGraphApiKeyRelationships } from "./knowledge-graph-api-key";
-import { repairKnowledgeGraphMcpRelationships } from "./knowledge-graph-mcp";
 import { reconcileMcpGrantRelationships } from "./mcp-grant";
 import { reconcileOrganizationMemberships } from "./organization-membership";
 import { reconcileSurveyRelationships } from "./survey";
@@ -23,8 +21,6 @@ export const createAuthzedBackfillNoopApply = (): TAuthzedBackfillApply => ({
   pruneKnowledgeGraphIdentities: inert,
   deleteFeedbackDirectoryAssignmentResources: inert,
   reconcileApiKeys: inert,
-  reconcileKnowledgeGraphApiKeys: inert,
-  reconcileKnowledgeGraphMcpGrants: inert,
   reconcileKnowledgeGraphs: inert,
   reconcileBrandKits: inert,
   reconcileDashboards: inert,
@@ -40,8 +36,6 @@ export const createAuthzedBackfillApply = (): TAuthzedBackfillApply => ({
   pruneKnowledgeGraphIdentities,
   deleteFeedbackDirectoryAssignmentResources: deleteFeedbackDirectoryAssignmentRelationships,
   reconcileApiKeys: reconcileApiKeyRelationships,
-  reconcileKnowledgeGraphApiKeys: repairKnowledgeGraphApiKeyRelationships,
-  reconcileKnowledgeGraphMcpGrants: repairKnowledgeGraphMcpRelationships,
   reconcileKnowledgeGraphs: repairKnowledgeGraphRelationships,
   reconcileBrandKits: reconcileBrandKitRelationships,
   reconcileDashboards: reconcileDashboardRelationships,

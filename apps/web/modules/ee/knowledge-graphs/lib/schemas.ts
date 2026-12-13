@@ -8,6 +8,8 @@ export const ZCreateKnowledgeGraphInput = zKnowledgeGraphCreateRequest.extend({
   document: ZKnowledgeGraphDocument.default(EMPTY_KNOWLEDGE_GRAPH_DOCUMENT),
 });
 
+export const ZSetDefaultKnowledgeGraphInput = z.strictObject({ expectedUpdatedAt: z.iso.datetime() });
+
 export const ZUpdateKnowledgeGraphInput = zKnowledgeGraphUpdateRequest
   .extend({
     name: ZKnowledgeGraphName.optional(),

@@ -6,11 +6,10 @@ icon: "robot"
 
 ## Knowledge Graphs
 
-Knowledge Graph tools use `knowledgeGraphs:read` or `knowledgeGraphs:write` plus separately issued,
-named graph rights. Organization owners/managers issue those rights in the app; generic workspace,
-MCP write and access-control permissions do not substitute for them. OAuth also checks the user's
-current authority on every request. A creation grant permits creation but does not grant a credential
-read/management of every graph it creates; an organization owner/manager explicitly selects resources.
+Knowledge Graph tools require `knowledgeGraphs:read` or `knowledgeGraphs:write` plus the Knowledge Graphs
+permission. API keys use their organization's Knowledge graphs Read/Manage flag. OAuth grants must reach
+all of the graph's organization and intersect the user's current authority; selecting only a workspace
+confers no graph access. Generic workspace, MCP write and Access Control permissions cannot substitute.
 
 - `list_knowledge_graphs` returns bounded metadata for readable graphs; `get_knowledge_graph` returns one complete versioned document.
 - `create_knowledge_graph` uses a request UUID for identical creation retries. `update_knowledge_graph` renames a graph or replaces its complete document using the current `updatedAt` token.
@@ -19,16 +18,16 @@ read/management of every graph it creates; an organization owner/manager explici
 
 ### Scope, permission and REST mapping
 
-Both previews require the write scope even though they do not mutate data. OAuth requests also recheck the user's current organization-administrator authority. Named rights are additional to tool permission; generic workspace management and MCP write access do not substitute for them.
+Both previews require the write scope even though they do not mutate data. OAuth requests also recheck the user's current organization-administrator authority. Organization-level graph authority is additional to tool permission; generic workspace management and MCP write access do not substitute.
 
-| Tool | MCP permission | REST operation | Named authority |
+| Tool | MCP permission | REST operation | Resource authority |
 | --- | --- | --- | --- |
-| `list_knowledge_graphs` | `knowledgeGraphs:read` | `GET /api/v3/knowledge-graphs` | read on each returned graph |
-| `get_knowledge_graph` | `knowledgeGraphs:read` | `GET /api/v3/knowledge-graphs/{knowledgeGraphId}` | read on the named graph |
-| `create_knowledge_graph` | `knowledgeGraphs:write` | `POST /api/v3/knowledge-graphs` | explicit organization graph-creation capability |
-| `update_knowledge_graph` | `knowledgeGraphs:write` | `PATCH /api/v3/knowledge-graphs/{knowledgeGraphId}` | manage on the named graph |
-| `get_knowledge_graph_archive_impact` | `knowledgeGraphs:write` | `GET /api/v3/knowledge-graphs/{knowledgeGraphId}/archive` | manage on the graph |
-| `archive_knowledge_graph` | `knowledgeGraphs:write` | `POST /api/v3/knowledge-graphs/{knowledgeGraphId}/archive` | manage on the graph and any replacement |
+| `list_knowledge_graphs` | `knowledgeGraphs:read` | `GET /api/v3/knowledge-graphs` | organization graph read authority |
+| `get_knowledge_graph` | `knowledgeGraphs:read` | `GET /api/v3/knowledge-graphs/{knowledgeGraphId}` | organization graph read authority |
+| `create_knowledge_graph` | `knowledgeGraphs:write` | `POST /api/v3/knowledge-graphs` | organization graph manage authority |
+| `update_knowledge_graph` | `knowledgeGraphs:write` | `PATCH /api/v3/knowledge-graphs/{knowledgeGraphId}` | organization graph manage authority |
+| `get_knowledge_graph_archive_impact` | `knowledgeGraphs:write` | `GET /api/v3/knowledge-graphs/{knowledgeGraphId}/archive` | organization graph manage authority |
+| `archive_knowledge_graph` | `knowledgeGraphs:write` | `POST /api/v3/knowledge-graphs/{knowledgeGraphId}/archive` | organization graph manage authority |
 | `preview_knowledge_graph_assignment_group` | `knowledgeGraphs:write` | `POST /api/v3/knowledge-graphs/assignment-group/preview` | OAuth current organization owner/manager and manage on the source; API keys cannot reassign |
 | `reassign_knowledge_graph_assignment_group` | `knowledgeGraphs:write` | `PATCH /api/v3/knowledge-graphs/assignment-group` | OAuth current organization owner/manager and manage on both graphs; API keys cannot reassign |
 
@@ -37,7 +36,7 @@ workspace assignments or credential grants. Start over drafts and credential iss
 
 **Prompt-injection assessment:** Graph documents and their labels/descriptions are untrusted input
 returned to an external agent. These tools do not execute text, fetch document URLs or give the agent
-service credentials. Each operation checks the exact caller, scopes, entitlement and named resource.
+service credentials. Each operation checks the exact caller, scopes, entitlement and organization graph authority.
 Archive and group reassignment bind confirmation to the complete reviewed resource/hash tuple. Hostile
 context cannot supply permission or confirmation. Documents and answer text stay out of audit/error
 metadata; mutations record resource identities and revisions/counts only.

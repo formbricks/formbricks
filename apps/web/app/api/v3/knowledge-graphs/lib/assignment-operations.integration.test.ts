@@ -4,7 +4,6 @@ import { prisma } from "@formbricks/database";
 import type { TAuthenticationApiKey } from "@formbricks/types/auth";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { resetDb } from "@/integration/reset-db";
-import { setApiKeyKnowledgeGraphAccess } from "@/modules/ee/knowledge-graphs/lib/credential-access";
 import { createKnowledgeGraph, getKnowledgeGraphs } from "@/modules/ee/knowledge-graphs/lib/service";
 import {
   previewV3KnowledgeGraphAssignmentGroup,
@@ -105,16 +104,21 @@ test("a changed affected set rejects the stale reviewed hash without moving any 
     (await prisma.feedbackDirectory.findUniqueOrThrow({ where: { id: f.dataset.id } })).knowledgeGraphId
   ).toBe(f.source.id);
 });
-test("named graph management and access-control administration do not let an API key reassign workspaces", async () => {
+test("Knowledge Graphs write and access-control administration do not let an API key reassign workspaces", async () => {
   const f = await fixture();
+  const organizationAccess = {
+    accessControl: { read: true, write: true },
+    knowledgeGraphs: { read: true, write: true },
+  };
   const key = await prisma.apiKey.create({
-    data: { organizationId: f.organization.id, label: "Graph manager", hashedKey: "synthetic-group-manager" },
+    data: {
+      organizationId: f.organization.id,
+      label: "Graph manager",
+      hashedKey: "synthetic-group-manager",
+      organizationAccess,
+    },
   });
-  await setApiKeyKnowledgeGraphAccess(f.organization.id, key.id, {
-    expectedUpdatedAt: null,
-    canCreate: true,
-    grants: [f.source, f.destination].map((g) => ({ graphId: g.id, permission: "manage" })),
-  });
+  await synchronizeAuthzedIntegrationFixture();
   const authentication: TAuthenticationApiKey = {
     type: "apiKey",
     apiKeyId: key.id,
@@ -124,7 +128,7 @@ test("named graph management and access-control administration do not let an API
       workspaceName: w.name,
       permission: "manage",
     })),
-    organizationAccess: { accessControl: { read: true, write: true } },
+    organizationAccess,
   };
   expect(
     (

@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { type TopicTreeZodType, zCreateTaxonomyTopicRequest } from "@formbricks/api-v3-schemas";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
@@ -31,7 +32,8 @@ import { topicActions } from "../lib/topic-copy";
 import { topicDestinations, topicPaths } from "../lib/topic-presentation";
 import { type TTopicAction, type TTopicEdit, type TTopicScope, editTopic } from "../lib/topics-api-client";
 
-export type TTopicEditSelection = { action: TTopicAction; topicId: string };
+/** `destinationId` is the parent or merge target already picked in the row menu. */
+export type TTopicEditSelection = { action: TTopicAction; topicId: string; destinationId?: string };
 export const TopicEditDialog = ({
   scope,
   tree,
@@ -48,7 +50,9 @@ export const TopicEditDialog = ({
   const actions = topicActions(t);
   const node = tree.nodes.find((item) => item.id === selection.topicId);
   const [label, setLabel] = useState(selection.action === "rename" ? (node?.label ?? "") : "");
-  const [destination, setDestination] = useState(selection.action === "add" ? selection.topicId : "");
+  const [destination, setDestination] = useState(
+    selection.destinationId ?? (selection.action === "add" ? selection.topicId : "")
+  );
   const attempt = useRef<{ key: string; mutationId: string } | null>(null);
   const paths = topicPaths(tree);
   const destinations = topicDestinations(tree, selection);
@@ -56,10 +60,17 @@ export const TopicEditDialog = ({
   const needsDestination = ["add", "move", "merge"].includes(selection.action);
   const labelValid = !needsLabel || zCreateTaxonomyTopicRequest.shape.label.safeParse(label.trim()).success;
   const destinationValid = !needsDestination || destinations.some((item) => item.id === destination);
+  // A row menu's Add subtopic already knows its parent; only a top-level add picks one here.
+  const addsTopLevel = selection.action === "add" && selection.topicId === tree.tree_id;
+  const addsSubtopic = selection.action === "add" && !addsTopLevel;
+  const showDestination = needsDestination && !addsSubtopic;
   const mutation = useMutation({
     mutationFn: editTopic,
-    onSuccess: async () => {
+    onSuccess: async (_result, edit) => {
       await client.invalidateQueries({ queryKey: topicKeys.tree(scope) });
+      // A new topic starts empty: only a Refresh classifies existing feedback into it.
+      if (edit.action === "add")
+        toast.success(t("workspace.unify.topic_management.topic_added", { name: edit.body.label }));
       onClose();
       void client.invalidateQueries({ queryKey: taxonomyKeys.all });
     },
@@ -90,6 +101,8 @@ export const TopicEditDialog = ({
     }
     mutation.mutate(edit);
   };
+  const canSubmit = Boolean(node) && labelValid && destinationValid && !mutation.isPending;
+  const submitRef = useRef<HTMLButtonElement>(null);
   const conflict = mutation.error instanceof V3ApiError && mutation.error.status === 409;
   return (
     <Dialog
@@ -97,79 +110,103 @@ export const TopicEditDialog = ({
       onOpenChange={(open) => {
         if (!open && !mutation.isPending) onClose();
       }}>
-      <DialogContent width="narrow" disableCloseOnOutsideClick={mutation.isPending}>
+      <DialogContent
+        width="narrow"
+        disableCloseOnOutsideClick={mutation.isPending}
+        // Without a name to type, focus the submit button so Enter confirms right away.
+        onOpenAutoFocus={(event) => {
+          if (needsLabel) return;
+          event.preventDefault();
+          submitRef.current?.focus();
+        }}>
         <DialogHeader>
-          <DialogTitle>{actions[selection.action].label}</DialogTitle>
+          <DialogTitle>
+            {addsSubtopic
+              ? t("workspace.unify.topic_management.add_subtopic")
+              : actions[selection.action].label}
+          </DialogTitle>
           <DialogDescription>{actions[selection.action].description}</DialogDescription>
         </DialogHeader>
-        <DialogBody className="space-y-4">
-          {selection.action !== "add" && (
-            <p className="break-words whitespace-pre-wrap text-slate-700">{paths.get(selection.topicId)}</p>
-          )}
-          {needsLabel && (
-            <div className="space-y-2">
-              <Label htmlFor="topic-label">{t("workspace.unify.topic_management.label")}</Label>
-              <Input
-                id="topic-label"
-                value={label}
-                disabled={mutation.isPending}
-                onChange={(event) => setLabel(event.target.value)}
-              />
-              {!labelValid && label.length > 0 && (
-                <p className="text-sm text-red-700">{t("workspace.unify.topic_management.invalid_label")}</p>
-              )}
-            </div>
-          )}
-          {needsDestination && (
-            <div className="space-y-2">
-              <Label htmlFor="topic-destination">
-                {selection.action === "merge"
-                  ? t("workspace.unify.topic_management.merge_target")
-                  : t("workspace.unify.topic_management.parent")}
-              </Label>
-              <Select value={destination} onValueChange={setDestination} disabled={mutation.isPending}>
-                <SelectTrigger id="topic-destination">
-                  <SelectValue placeholder={t("workspace.unify.topic_management.choose_destination")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {destinations.map((item) => (
-                    <SelectItem key={item.id} value={item.id}>
-                      {item.node_type === "root"
-                        ? t("workspace.unify.topic_management.top_level")
-                        : paths.get(item.id)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-          {mutation.isError && (
-            <Alert variant="error" size="small">
-              <AlertDescription>
-                {conflict
-                  ? t("workspace.unify.topic_management.conflict")
-                  : t("workspace.unify.topic_management.save_failed")}
-              </AlertDescription>
-            </Alert>
-          )}
-          {!node && (
-            <Alert variant="warning" size="small">
-              <AlertDescription>{t("workspace.unify.topic_management.topic_gone")}</AlertDescription>
-            </Alert>
-          )}
-        </DialogBody>
-        <DialogFooter>
-          <Button variant="secondary" onClick={onClose} disabled={mutation.isPending}>
-            {t("common.cancel")}
-          </Button>
-          <Button
-            variant={selection.action === "remove" ? "destructive" : "default"}
-            loading={mutation.isPending}
-            disabled={!node || !labelValid || !destinationValid}
-            onClick={submit}>
-            {selection.action === "remove" ? actions.remove.label : t("common.save_changes")}
-          </Button>
-        </DialogFooter>
+        <form
+          className="contents"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (canSubmit) submit();
+          }}>
+          <DialogBody className="space-y-4">
+            {/* Rename already shows the name in its field. */}
+            {selection.action !== "rename" && !addsTopLevel && (
+              <p className="break-words whitespace-pre-wrap text-slate-700">{paths.get(selection.topicId)}</p>
+            )}
+            {needsLabel && (
+              <div className="space-y-2">
+                <Label htmlFor="topic-label">{t("workspace.unify.topic_management.label")}</Label>
+                <Input
+                  id="topic-label"
+                  value={label}
+                  disabled={mutation.isPending}
+                  onChange={(event) => setLabel(event.target.value)}
+                />
+                {!labelValid && label.length > 0 && (
+                  <p className="text-sm text-red-700">
+                    {t("workspace.unify.topic_management.invalid_label")}
+                  </p>
+                )}
+              </div>
+            )}
+            {showDestination && (
+              <div className="space-y-2">
+                <Label htmlFor="topic-destination">
+                  {selection.action === "merge"
+                    ? t("workspace.unify.topic_management.merge_target")
+                    : t("workspace.unify.topic_management.parent")}
+                </Label>
+                <Select value={destination} onValueChange={setDestination} disabled={mutation.isPending}>
+                  <SelectTrigger id="topic-destination">
+                    <SelectValue placeholder={t("workspace.unify.topic_management.choose_destination")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {destinations.map((item) => (
+                      <SelectItem key={item.id} value={item.id}>
+                        {item.node_type === "root"
+                          ? t("workspace.unify.topic_management.top_level")
+                          : paths.get(item.id)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            {mutation.isError && (
+              <Alert variant="error" size="small">
+                <AlertDescription>
+                  {conflict
+                    ? t("workspace.unify.topic_management.conflict")
+                    : t("workspace.unify.topic_management.save_failed")}
+                </AlertDescription>
+              </Alert>
+            )}
+            {!node && (
+              <Alert variant="warning" size="small">
+                <AlertDescription>{t("workspace.unify.topic_management.topic_gone")}</AlertDescription>
+              </Alert>
+            )}
+          </DialogBody>
+          <DialogFooter>
+            <Button type="button" variant="secondary" onClick={onClose} disabled={mutation.isPending}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant={selection.action === "remove" ? "destructive" : "default"}
+              loading={mutation.isPending}
+              ref={submitRef}
+              type="submit"
+              disabled={!node || !labelValid || !destinationValid}>
+              {selection.action === "remove" ? actions.remove.label : t("common.save_changes")}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

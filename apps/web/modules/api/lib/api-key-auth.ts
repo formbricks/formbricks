@@ -103,7 +103,7 @@ export const authenticateApiKeyFromHeaders = async (
     organizationAccess: apiKeyData.organizationAccess,
   };
   if (options.allowKnowledgeGraphOnlyApiKey) {
-    authentication.knowledgeGraphScopes = await getApiKeyKnowledgeGraphScopes(authentication);
+    authentication.knowledgeGraphScopes = getApiKeyKnowledgeGraphScopes(authentication);
   }
   const hasOrganizationAccess = Object.values(authentication.organizationAccess).some(
     (access) => access?.read === true || access?.write === true

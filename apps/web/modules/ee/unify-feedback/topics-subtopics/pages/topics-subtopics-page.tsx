@@ -4,7 +4,11 @@ import { TopicsSubtopicsContainer } from "../components/topics-subtopics-contain
 
 interface TopicsSubtopicsPageProps {
   workspaceId: string;
-  directoryMap: Record<string, string>;
+  datasetId: string;
+  datasetName: string;
+  organizationId: string;
+  canManageDatasets: boolean;
+  knowledgeGraph: { id: string; name: string } | null;
   canCompute: boolean;
   canWrite: boolean;
   canStartOver: boolean;
@@ -13,14 +17,22 @@ interface TopicsSubtopicsPageProps {
 /** Reads through the workspace layout's `ApiQueryClientProvider`, so the house retry rule applies. */
 export const TopicsSubtopicsPage = ({
   workspaceId,
-  directoryMap,
+  datasetId,
+  datasetName,
+  organizationId,
+  canManageDatasets,
+  knowledgeGraph,
   canCompute,
   canWrite,
   canStartOver,
 }: Readonly<TopicsSubtopicsPageProps>) => (
   <TopicsSubtopicsContainer
     workspaceId={workspaceId}
-    directoryMap={directoryMap}
+    datasetId={datasetId}
+    datasetName={datasetName}
+    organizationId={organizationId}
+    canManageDatasets={canManageDatasets}
+    knowledgeGraph={knowledgeGraph}
     canCompute={canCompute}
     canWrite={canWrite}
     canStartOver={canStartOver}

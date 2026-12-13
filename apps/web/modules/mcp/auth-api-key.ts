@@ -14,7 +14,7 @@ import type { TMcpAuthInfo, TMcpAuthenticationResult } from "./auth-types";
 
 /**
  * Existing workspace families follow the key's workspace permissions. Knowledge Graph scopes are
- * derived separately, only from its named graph selections or explicit creation capability. Organization
+ * derived separately from its explicit organization-level Knowledge Graph Read/Manage flag. Organization
  * grants add only organization:write; they cannot turn workspace read permissions into write scopes.
  *
  * Existing workspace families include `responses:*` (ENG-2862) and `dashboards:*` (ENG-6581). The

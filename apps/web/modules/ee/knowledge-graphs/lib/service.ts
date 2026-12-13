@@ -15,6 +15,7 @@ import {
   ZUpdateKnowledgeGraphInput,
   knowledgeGraphInputError,
 } from "./schemas";
+import { nextKnowledgeGraphUpdatedAt } from "./update-token";
 
 const graphSelect = {
   id: true,
@@ -189,7 +190,7 @@ export const updateKnowledgeGraph = async (organizationId: string, graphId: stri
         name,
         document,
         revision: { increment: 1 },
-        updatedAt: new Date(Math.max(Date.now(), current.updatedAt.getTime() + 1)),
+        updatedAt: nextKnowledgeGraphUpdatedAt(current.updatedAt),
       },
       select: graphSelect,
     });

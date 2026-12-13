@@ -21,18 +21,18 @@ x-api-key: fbk_...
 Do not pass credentials in the query string. The MCP route rejects query credential names such as
 `api_key`, `x-api-key`, `access_token`, `token`, and `authorization` case-insensitively.
 
-API key permissions use the same authority checks as the v3 REST API. Knowledge Graphs require separately issued named graph rights or an explicit creation capability; workspace access does not grant graph authority:
+API key permissions use the same authority checks as the v3 REST API. Knowledge Graphs require Organization Access → Knowledge graphs: Read or Manage; workspace and Access Control permissions do not grant graph authority:
 
 | Tool | Minimum Authority |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list_knowledge_graphs` | Named graph authority: read on each returned graph |
-| `get_knowledge_graph` | Named graph authority: read on the named graph |
-| `create_knowledge_graph` | Named graph authority: explicit organization graph-creation capability |
-| `update_knowledge_graph` | Named graph authority: manage on the named graph |
-| `get_knowledge_graph_archive_impact` | Named graph authority: manage on the graph |
-| `archive_knowledge_graph` | Named graph authority: manage on the graph and any replacement |
-| `preview_knowledge_graph_assignment_group` | Named graph authority: OAuth current organization owner/manager and manage on the source; API keys cannot reassign |
-| `reassign_knowledge_graph_assignment_group` | Named graph authority: OAuth current organization owner/manager and manage on both graphs; API keys cannot reassign |
+| `list_knowledge_graphs` | Knowledge graphs: Read or Manage within the key's organization |
+| `get_knowledge_graph` | Knowledge graphs: Read or Manage within the key's organization |
+| `create_knowledge_graph` | Knowledge graphs: Manage within the key's organization |
+| `update_knowledge_graph` | Knowledge graphs: Manage within the key's organization |
+| `get_knowledge_graph_archive_impact` | Knowledge graphs: Manage within the key's organization |
+| `archive_knowledge_graph` | Knowledge graphs: Manage within the key's organization |
+| `preview_knowledge_graph_assignment_group` | OAuth current organization owner/manager and manage on the source; API keys cannot reassign |
+| `reassign_knowledge_graph_assignment_group` | OAuth current organization owner/manager and manage on both graphs; API keys cannot reassign |
 | `list_responses` | `read` |
 | `count_responses` | `read` |
 | `get_response` | `read` |
@@ -123,7 +123,7 @@ Keys with workspace permissions or an Organization Access grant receive the exis
 (`surveys`, `workflows`, `feedbackRecords`, `responses`, `dashboards`, `audience`, `organization`). A key with
 `write` or `manage` on any workspace also receives those families' `:write` scopes. Access Control: Write or
 Contact directories: Write adds only `organization:write`, preserving read-only workspace scopes. Knowledge
-Graph scopes come separately from named graph rights or creation capability (`getMcpScopes` in
+Graph scopes come separately from the organization's Knowledge graphs Read/Manage flag (`getMcpScopes` in
 `modules/mcp/auth-api-key.ts`). The scope gate and resource authority checks above are independent: a tool
 requires both its scope and the corresponding permission on the resource it names.
 

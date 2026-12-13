@@ -1,7 +1,7 @@
 import type { MigrationScript } from "../../src/scripts/migration-runner";
 
 // Frozen pre-family ceilings. Read-only clients stay read-only, and skipConsent clients are excluded.
-// Existing consents, refresh tokens, client-credentials scopes and named graph grants stay unchanged.
+// Existing consents, refresh tokens, client-credentials scopes and MCP grant permissions stay unchanged.
 const MCP_READ_SCOPES = [
   "surveys:read",
   "workflows:read",

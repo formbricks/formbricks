@@ -9,16 +9,11 @@ import {
   type TAuthzedWorkspaceTeamTarget,
 } from "./backfill-source";
 import { type TAuthzedBackfillApply } from "./backfill-types";
-import type { TKnowledgeGraphCredentialRef } from "./knowledge-graph-credential-ref";
-import type { TKnowledgeGraphMcpRef } from "./knowledge-graph-mcp-ref";
 import type { TAuthzedProjectionResult } from "./projection";
 import { runChunked } from "./projection-chunks";
 
-/** Bounded target lists, with credential deletions kept separate from source restoration. */
+/** Bounded target lists, with graph identity deletions kept separate from source restoration. */
 type TReconcileTargets = Readonly<{
-  knowledgeGraphApiKeyIds: ReadonlyArray<string>;
-  knowledgeGraphApiKeyPruneRefs: ReadonlyArray<TKnowledgeGraphCredentialRef>;
-  knowledgeGraphMcpPruneRefs: ReadonlyArray<TKnowledgeGraphMcpRef>;
   knowledgeGraphIds: ReadonlyArray<string>;
   knowledgeGraphPruneIds: ReadonlyArray<string>;
   knowledgeGraphOrganizationPruneIds: ReadonlyArray<string>;
@@ -41,9 +36,6 @@ type TReconcileTargets = Readonly<{
 }>;
 
 export const NO_TARGETS: TReconcileTargets = {
-  knowledgeGraphApiKeyIds: [],
-  knowledgeGraphApiKeyPruneRefs: [],
-  knowledgeGraphMcpPruneRefs: [],
   knowledgeGraphIds: [],
   knowledgeGraphPruneIds: [],
   knowledgeGraphOrganizationPruneIds: [],
@@ -74,9 +66,6 @@ export const NO_TARGETS: TReconcileTargets = {
  * indirection is the core reason repair is safe.
  */
 export const toRepairTargets = (refs: ReadonlyArray<TAuthzedSourceRef>): TReconcileTargets => {
-  const knowledgeGraphApiKeyIds: string[] = [];
-  const knowledgeGraphApiKeyPruneRefs: TKnowledgeGraphCredentialRef[] = [];
-  const knowledgeGraphMcpPruneRefs: TKnowledgeGraphMcpRef[] = [];
   const knowledgeGraphIds: string[] = [];
   const knowledgeGraphPruneIds: string[] = [];
   const knowledgeGraphOrganizationPruneIds: string[] = [];
@@ -99,14 +88,6 @@ export const toRepairTargets = (refs: ReadonlyArray<TAuthzedSourceRef>): TReconc
 
   for (const ref of refs) {
     switch (ref.kind) {
-      case "knowledgeGraphMcpGrant":
-      case "knowledgeGraphMcpOrganization":
-        knowledgeGraphMcpPruneRefs.push(ref);
-        break;
-      case "knowledgeGraphApiKeyGrant":
-      case "knowledgeGraphApiKeyOrganization":
-        knowledgeGraphApiKeyPruneRefs.push(ref);
-        break;
       case "knowledgeGraph":
         knowledgeGraphPruneIds.push(ref.graphId);
         break;
@@ -166,9 +147,6 @@ export const toRepairTargets = (refs: ReadonlyArray<TAuthzedSourceRef>): TReconc
   }
 
   return {
-    knowledgeGraphApiKeyIds,
-    knowledgeGraphApiKeyPruneRefs,
-    knowledgeGraphMcpPruneRefs,
     knowledgeGraphIds,
     knowledgeGraphPruneIds,
     knowledgeGraphOrganizationPruneIds,
@@ -196,12 +174,6 @@ export const toMcpGrantIds = (
 ): ReadonlyArray<string> => [...new Set(selections.map(({ grantId }) => grantId))];
 
 export const mergeTargets = (left: TReconcileTargets, right: TReconcileTargets): TReconcileTargets => ({
-  knowledgeGraphMcpPruneRefs: [...left.knowledgeGraphMcpPruneRefs, ...right.knowledgeGraphMcpPruneRefs],
-  knowledgeGraphApiKeyIds: [...left.knowledgeGraphApiKeyIds, ...right.knowledgeGraphApiKeyIds],
-  knowledgeGraphApiKeyPruneRefs: [
-    ...left.knowledgeGraphApiKeyPruneRefs,
-    ...right.knowledgeGraphApiKeyPruneRefs,
-  ],
   knowledgeGraphIds: [...left.knowledgeGraphIds, ...right.knowledgeGraphIds],
   knowledgeGraphPruneIds: [...left.knowledgeGraphPruneIds, ...right.knowledgeGraphPruneIds],
   knowledgeGraphOrganizationPruneIds: [
@@ -249,17 +221,6 @@ export const reconcileTargets = async (
   // Stops at the first reconciler that does not project. Continuing would spend two more three-attempt
   // retry budgets against an instance already known to be unreachable, and the unit is failed either way.
   const steps = [
-    () =>
-      runChunked(
-        (page: Readonly<{ pruneRefs: ReadonlyArray<TKnowledgeGraphMcpRef> }>) =>
-          apply.reconcileKnowledgeGraphMcpGrants(page),
-        { pruneRefs: targets.knowledgeGraphMcpPruneRefs }
-      ),
-    () =>
-      runChunked(apply.reconcileKnowledgeGraphApiKeys, {
-        apiKeyIds: targets.knowledgeGraphApiKeyIds,
-        pruneRefs: targets.knowledgeGraphApiKeyPruneRefs,
-      }),
     () =>
       runChunked(apply.reconcileKnowledgeGraphs, {
         graphIds: targets.knowledgeGraphIds,

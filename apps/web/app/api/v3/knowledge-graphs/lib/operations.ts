@@ -11,6 +11,8 @@ import {
   archiveKnowledgeGraph,
   getKnowledgeGraphArchiveImpact,
 } from "@/modules/ee/knowledge-graphs/lib/archive";
+import { setDefaultKnowledgeGraph } from "@/modules/ee/knowledge-graphs/lib/default";
+import { ZSetDefaultKnowledgeGraphInput } from "@/modules/ee/knowledge-graphs/lib/schemas";
 import {
   createKnowledgeGraph,
   getKnowledgeGraph,
@@ -127,5 +129,30 @@ export const archiveV3KnowledgeGraph = (
     }
     const graph = await archiveKnowledgeGraph(access.organizationId, params.knowledgeGraphId, parsed.data);
     recordGraphWrite(params, access.organizationId, graph);
+    return successResponse(graph, { requestId: params.requestId });
+  });
+
+/** Makes a graph the organization's default; the same Manage check as archiving it. */
+export const setV3KnowledgeGraphDefault = (
+  params: TV3KnowledgeGraphRequest & { knowledgeGraphId: string; body?: unknown }
+): Promise<Response> =>
+  runKnowledgeGraphOperation(params, "knowledgeGraphs.setDefault", async () => {
+    const access = await authorizeKnowledgeGraph(params, params.knowledgeGraphId, "manage");
+    if (access instanceof Response) return access;
+    const parsed = ZSetDefaultKnowledgeGraphInput.safeParse(params.body);
+    if (!parsed.success) return problemBadRequest(params.requestId, "Invalid Knowledge Graph update token");
+    const graph = await setDefaultKnowledgeGraph(
+      access.organizationId,
+      params.knowledgeGraphId,
+      parsed.data.expectedUpdatedAt
+    );
+    recordGraphWrite(params, access.organizationId, graph);
+    // Say what changed: which graph became the default, and which one stopped being it.
+    if (params.auditLog)
+      params.auditLog.newObject = {
+        knowledgeGraphId: graph.id,
+        isDefault: true,
+        previousDefaultId: graph.previousDefaultId,
+      };
     return successResponse(graph, { requestId: params.requestId });
   });

@@ -14,9 +14,12 @@ import type {
 } from "@formbricks/api-v3-schemas";
 import { buildApiUrl, getApiData, postApiPage, sendApiRequest } from "@/modules/api/lib/internal-api-client";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
-import type { SemanticSearchResultItem } from "@/modules/hub/types";
+import type { FeedbackRecordData, SemanticSearchResultItem } from "@/modules/hub/types";
 import { SEMANTIC_SEARCH_MIN_SCORE } from "../confidence";
 import type { TTopicDraft, TTopicDraftReview } from "./draft-contract";
+
+/** A search match with its full record (null when it could not be read), for the record card. */
+export type TCommentMatch = SemanticSearchResultItem & { record: FeedbackRecordData | null };
 
 export type TTopicScope = { workspaceId: string; datasetId: string };
 export type TTopicEdit =
@@ -38,7 +41,7 @@ export const searchTopicComments = (
   cursor?: string,
   signal?: AbortSignal
 ) =>
-  postApiPage<SemanticSearchResultItem>(
+  postApiPage<TCommentMatch>(
     "/api/internal/feedback-records/search",
     {
       ...scope,

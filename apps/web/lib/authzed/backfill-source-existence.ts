@@ -5,8 +5,6 @@ import { inChunks } from "./backfill-source-batches";
 import { AUTHZED_PROJECTED_USER, AUTHZED_TARGET_CHUNK_SIZE } from "./constants";
 import { getFeedbackDirectoryAssignmentObjectId } from "./feedback-directory-assignment-id";
 import { readKnowledgeGraphProjectionReferences } from "./knowledge-graph";
-import { findMissingKnowledgeGraphCredentialRefs } from "./knowledge-graph-api-key-source";
-import { findMissingKnowledgeGraphMcpRefs } from "./knowledge-graph-mcp-source";
 
 const byKind = <TKind extends TAuthzedSourceRef["kind"]>(
   refs: ReadonlyArray<TAuthzedSourceRef>,
@@ -46,16 +44,6 @@ export const findMissingSourceRefs = async (
     return inChunks(refs, findMissingSourceRefs);
   }
 
-  const missingCredentialRefs = new Set([
-    ...(await findMissingKnowledgeGraphCredentialRefs([
-      ...byKind(refs, "knowledgeGraphApiKeyGrant"),
-      ...byKind(refs, "knowledgeGraphApiKeyOrganization"),
-    ])),
-    ...(await findMissingKnowledgeGraphMcpRefs([
-      ...byKind(refs, "knowledgeGraphMcpGrant"),
-      ...byKind(refs, "knowledgeGraphMcpOrganization"),
-    ])),
-  ]);
   const graphRefs = byKind(refs, "knowledgeGraph");
   const graphOrganizationRefs = byKind(refs, "knowledgeGraphOrganization");
   const apiKeyRefs = byKind(refs, "apiKey");
@@ -254,11 +242,6 @@ export const findMissingSourceRefs = async (
 
   const isPresent = (ref: TAuthzedSourceRef): boolean => {
     switch (ref.kind) {
-      case "knowledgeGraphApiKeyGrant":
-      case "knowledgeGraphApiKeyOrganization":
-      case "knowledgeGraphMcpGrant":
-      case "knowledgeGraphMcpOrganization":
-        return !missingCredentialRefs.has(ref);
       case "knowledgeGraph":
         return existingGraphIds.has(ref.graphId);
       case "knowledgeGraphOrganization":

@@ -50,6 +50,12 @@ definition organization {
     /** API key with `organizationAccess.contactDirectories.write` — may also manage contact directories. */
     relation api_key_contact_directory_writer: api_key
 
+    /** API key with `organizationAccess.knowledgeGraphs.read` — may list and read the Knowledge Graphs. */
+    relation api_key_knowledge_graph_reader: api_key
+
+    /** API key with `organizationAccess.knowledgeGraphs.write` — may also create, edit and archive them. */
+    relation api_key_knowledge_graph_writer: api_key
+
     /** MCP grants with Only selected organizations that select this organization (`McpGrantOrganization`). */
     relation mcp_grant: mcp_grant
 
@@ -107,6 +113,12 @@ definition organization {
      * need `manage` on the workspace, checked separately.
      */
     permission manage_contact_directories: user | api_key = owner + manager + api_key_contact_directory_writer
+
+    /** Who can list and read Knowledge Graphs: owners, managers and keys with `knowledgeGraphs.read`/`.write`. */
+    permission read_knowledge_graphs: user | api_key = owner + manager + api_key_knowledge_graph_reader + api_key_knowledge_graph_writer
+
+    /** Who can create, edit, assign and archive Knowledge Graphs: owners, managers and keys with `knowledgeGraphs.write`. */
+    permission manage_knowledge_graphs: user | api_key = owner + manager + api_key_knowledge_graph_writer
 
     /** Who can create, update, or delete API keys: owners and managers (api-keys settings actions). */
     permission manage_api_keys: user = owner + manager

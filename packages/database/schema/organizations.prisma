@@ -11,42 +11,41 @@
 /// @property isAISmartToolsEnabled - Controls access to AI smart tools (e.g. translations) that never touch collected data
 /// @property displayTimeZone - Optional IANA time zone used for human-facing response timestamps (exports, integrations) and for the calendar days behind the analytics date filters (survey summary, charts, dashboards); null means UTC
 model Organization {
-  id                      String                      @id @default(cuid())
-  createdAt               DateTime                    @default(now()) @map(name: "created_at")
-  updatedAt               DateTime                    @updatedAt @map(name: "updated_at")
-  name                    String
-  memberships             Membership[]
-  workspaces              Workspace[]
-  billing                 OrganizationBilling?
-  setupCheckouts          OrganizationSetupCheckout[]
+  id                    String                      @id @default(cuid())
+  createdAt             DateTime                    @default(now()) @map(name: "created_at")
+  updatedAt             DateTime                    @updatedAt @map(name: "updated_at")
+  name                  String
+  memberships           Membership[]
+  workspaces            Workspace[]
+  billing               OrganizationBilling?
+  setupCheckouts        OrganizationSetupCheckout[]
   /// [OrganizationWhitelabel]
-  whitelabel              Json                        @default("{}")
-  invites                 Invite[]
-  isAISmartToolsEnabled   Boolean                     @default(false)
-  displayTimeZone         String?
+  whitelabel            Json                        @default("{}")
+  invites               Invite[]
+  isAISmartToolsEnabled Boolean                     @default(false)
+  displayTimeZone       String?
   /// Whether link and in-app surveys show the "Powered by Formbricks" badge. Hiding it needs the
   /// remove-branding licence. Replaces the workspace columns of the same name, kept for one release.
-  linkSurveyBranding      Boolean                     @default(true)
-  inAppSurveyBranding     Boolean                     @default(true)
+  linkSurveyBranding    Boolean                     @default(true)
+  inAppSurveyBranding   Boolean                     @default(true)
   /// Respondent email branding; hiding it requires the remove-branding licence (ADR 0098).
-  emailBranding           Boolean                     @default(true)
-  teams                   Team[]
-  apiKeys                 ApiKey[]
-  feedbackDirectories     FeedbackDirectory[]
-  knowledgeGraphs         KnowledgeGraph[]
-  mcpKnowledgeGraphAccess McpKnowledgeGraphAccess[]
-  contactDirectories      ContactDirectory[]
-  retentionPolicies       RetentionPolicy[]
-  retentionExemptions     RetentionExemption[]
-  retentionRuns           RetentionRun[]
-  retentionNotices        RetentionNotice[]
-  mcpGrants               McpGrantOrganization[]
-  memberAttributeKeys     MemberAttributeKey[]
-  brandKits               BrandKit[]
+  emailBranding         Boolean                     @default(true)
+  teams                 Team[]
+  apiKeys               ApiKey[]
+  feedbackDirectories   FeedbackDirectory[]
+  knowledgeGraphs       KnowledgeGraph[]
+  contactDirectories    ContactDirectory[]
+  retentionPolicies     RetentionPolicy[]
+  retentionExemptions   RetentionExemption[]
+  retentionRuns         RetentionRun[]
+  retentionNotices      RetentionNotice[]
+  mcpGrants             McpGrantOrganization[]
+  memberAttributeKeys   MemberAttributeKey[]
+  brandKits             BrandKit[]
   /// The Organization default kit (GLOSSARY): new workspaces start with it. null = none, and a new
   /// workspace then gets a fresh kit.
-  defaultBrandKit         BrandKit?                   @relation("OrganizationDefaultBrandKit", fields: [defaultBrandKitId], references: [id], onDelete: NoAction)
-  defaultBrandKitId       String?                     @unique
+  defaultBrandKit       BrandKit?                   @relation("OrganizationDefaultBrandKit", fields: [defaultBrandKitId], references: [id], onDelete: NoAction)
+  defaultBrandKitId     String?                     @unique
 }
 
 /// Stores billing and Stripe synchronization data for an organization.

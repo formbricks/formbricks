@@ -9,21 +9,19 @@
 /// @property lastUsedAt - Timestamp of last usage
 /// @property apiKeyWorkspaces - Workspaces this key has access to
 model ApiKey {
-  id                   String                      @id @default(cuid())
-  createdAt            DateTime                    @default(now())
-  createdBy            String?
-  lastUsedAt           DateTime?
-  label                String
-  hashedKey            String
-  lookupHash           String?                     @unique
-  organizationId       String
-  organization         Organization                @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  apiKeyWorkspaces     ApiKeyWorkspace[]
-  knowledgeGraphAccess ApiKeyKnowledgeGraphAccess?
+  id                 String            @id @default(cuid())
+  createdAt          DateTime          @default(now())
+  createdBy          String?
+  lastUsedAt         DateTime?
+  label              String
+  hashedKey          String
+  lookupHash         String?           @unique
+  organizationId     String
+  organization       Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  apiKeyWorkspaces   ApiKeyWorkspace[]
   /// [OrganizationAccess]
-  organizationAccess   Json                        @default("{}")
+  organizationAccess Json              @default("{}")
 
-  @@unique([id, organizationId])
   @@index([organizationId])
 }
 

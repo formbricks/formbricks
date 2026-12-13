@@ -2,9 +2,12 @@
 
 import { ChevronRightIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import type { TopicTreeZodType } from "@formbricks/api-v3-schemas";
 import { cn } from "@/lib/cn";
 import { Button } from "@/modules/ui/components/button";
 import type { TTopicTreeView } from "../lib/topic-presentation";
+import type { TTopicEditSelection } from "./topic-edit-dialog";
+import { TopicRowMenu } from "./topic-row-menu";
 
 type TBranchProps = {
   parentId: string;
@@ -15,6 +18,11 @@ type TBranchProps = {
   recordCounts?: Map<string, number>;
   onToggle: (id: string) => void;
   onSelect: (id: string) => void;
+  tree: TopicTreeZodType;
+  /** Set when the viewer can edit; each row then gets its ⋯ menu. */
+  onEdit?: (selection: TTopicEditSelection) => void;
+  /** Set while a job runs: edits are locked and this explains why. */
+  lockedReason?: string;
 };
 export const TopicTreeBranch = (props: Readonly<TBranchProps>) => (
   <>
@@ -26,7 +34,19 @@ export const TopicTreeBranch = (props: Readonly<TBranchProps>) => (
 
 const TopicTreeRow = (props: Readonly<TBranchProps & { id: string }>) => {
   const { t } = useTranslation();
-  const { id, model, expanded, selectedId, preview, recordCounts, onToggle, onSelect } = props;
+  const {
+    id,
+    model,
+    expanded,
+    selectedId,
+    preview,
+    recordCounts,
+    onToggle,
+    onSelect,
+    tree,
+    onEdit,
+    lockedReason,
+  } = props;
   const node = model.nodes.get(id);
   if (!node || (model.searching && !model.visible.has(id))) return null;
   const hasChildren = Boolean(model.children.get(id)?.length);
@@ -36,7 +56,7 @@ const TopicTreeRow = (props: Readonly<TBranchProps & { id: string }>) => {
     <div>
       <div
         className={cn(
-          "flex items-center gap-1 rounded-md py-1 pr-2",
+          "group flex items-center gap-1 rounded-md py-1 pr-1",
           selected ? "bg-slate-100" : "hover:bg-slate-50"
         )}
         style={{ paddingLeft: (node.level - 1) * 16 + 4 }}>
@@ -62,6 +82,16 @@ const TopicTreeRow = (props: Readonly<TBranchProps & { id: string }>) => {
           <span className="shrink-0 text-xs text-slate-500">
             {recordCounts?.get(id)?.toLocaleString() ?? "—"}
           </span>
+        )}
+        {onEdit && (
+          <TopicRowMenu
+            tree={tree}
+            topicId={id}
+            level={node.level}
+            label={node.label}
+            onEdit={onEdit}
+            lockedReason={lockedReason}
+          />
         )}
       </div>
       {hasChildren && isOpen && <TopicTreeBranch {...props} parentId={id} />}

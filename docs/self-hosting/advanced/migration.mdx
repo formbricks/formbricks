@@ -135,8 +135,9 @@ the new migrations or resume traffic while only part of the service set has upgr
 5. Reconcile authorization sources and inspect failed/dead-letter outbox entries before resuming
    ingestion. Verify an opted-in organization can generate/classify, and an opted-out organization
    cannot admit model work. Verify saved Topics remain readable and graph context sync recovers.
-6. New MCP consent requires the new explicit Knowledge Graph scopes and named grants. Existing tokens
-   gain no graph capability automatically; repeat consent or issue explicitly scoped credentials.
+6. New MCP consent requires the Knowledge Graph scopes, the Knowledge Graphs permission and whole-organization
+   reach. API keys require the organization Knowledge graphs Read/Manage flag. Existing generic workspace
+   or Access Control grants confer no graph capability; repeat consent or explicitly enable graph access.
 
 Schema additions alone do not establish feature readiness. Keep backups until the coordinated smoke
 checks pass. Rolling back images requires stopping new workers first and restoring compatible schema,

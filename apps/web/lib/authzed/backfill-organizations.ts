@@ -6,13 +6,10 @@ import {
   findUnprojectedSourceRefs,
   summarizeObservation,
 } from "./backfill-diff";
-import { auditKnowledgeGraphCredentials } from "./backfill-graph-credentials";
-import { auditKnowledgeGraphMcpCredentials, visitKnowledgeGraphMcpGrantPages } from "./backfill-graph-mcp";
 import {
   observeOrganizationResources,
   recordObservationSummary,
   recordScopedOrphans,
-  tallySweepPage,
 } from "./backfill-observation";
 import { type TAuthzedOrganizationSource } from "./backfill-source";
 import { toSourceRefs } from "./backfill-source-refs";
@@ -26,13 +23,10 @@ import {
   recordProjectionFailure,
 } from "./backfill-state";
 import { mergeTargets, reconcileTargets, toMcpGrantIds, toRepairTargets } from "./backfill-targets";
-import type { TAuthzedRelationship } from "./client";
 import {
   AUTHZED_BACKFILL_ORGANIZATION_CONCURRENCY,
   AUTHZED_BACKFILL_ORGANIZATION_PAGE_SIZE,
 } from "./constants";
-import type { TAuthzedProjectionResult } from "./projection";
-import { runChunked } from "./projection-chunks";
 
 /**
  * Observe one organization's own resources and record what that implies.
@@ -59,46 +53,13 @@ const observeOrganization = async (
     );
   }
 
-  const initialOrphans = state.orphaned;
-  const parentDecision = ctx.ownsOrphanAccounting
-    ? (await recordObservationSummary(ctx, summary), await recordScopedOrphans(ctx, summary))
-    : { overBudget: false, refs: [] };
-  const credentialRefs: TAuthzedSourceRef[] = [];
-  const seen = new Set<string>();
-  let credentialOrphans = 0;
-  const onMissing = (refs: ReadonlyArray<TAuthzedSourceRef>) => {
-    state.missingCount += refs.length;
-  };
-  const onObserved = async (rows: ReadonlyArray<TAuthzedRelationship>) => {
-    if (!ctx.ownsOrphanAccounting) return;
-    const fresh = await tallySweepPage(ctx, seen, rows);
-    credentialOrphans += fresh.length;
-    if (credentialOrphans <= ctx.maxPrune) credentialRefs.push(...fresh);
-  };
-  await auditKnowledgeGraphCredentials({
-    client: ctx.client,
-    source,
-    readSource: ctx.sourceReads.readKnowledgeGraphApiKeySource,
-    auditMissing: ctx.mode === "dry_run",
-    auditReceivingGraphs: ctx.ownsOrphanAccounting,
-    onMissing,
-    onObserved,
-  });
-  await auditKnowledgeGraphMcpCredentials({
-    client: ctx.client,
-    source,
-    organizationId,
-    readPage: ctx.sourceReads.readKnowledgeGraphMcpGrantIdPage,
-    readSource: ctx.sourceReads.readKnowledgeGraphMcpSource,
-    auditMissing: ctx.mode === "dry_run",
-    onMissing,
-    onObserved,
-  });
-  if (parentDecision.overBudget || state.orphaned - initialOrphans > ctx.maxPrune) {
-    if (!parentDecision.overBudget) state.skipped++;
-    return { overBudget: true, refs: [] };
+  if (!ctx.ownsOrphanAccounting) {
+    return { overBudget: false, refs: [] };
   }
-  return { overBudget: false, refs: [...parentDecision.refs, ...(ctx.isPruning ? credentialRefs : [])] };
+
+  await recordObservationSummary(ctx, summary);
+
+  return recordScopedOrphans(ctx, summary);
 };
 
 export const processOrganization = async (ctx: TRunContext, organizationId: string): Promise<void> => {
@@ -146,9 +107,6 @@ export const processOrganization = async (ctx: TRunContext, organizationId: stri
     ctx.apply,
     mergeTargets(
       {
-        knowledgeGraphApiKeyIds: source.apiKeyIds,
-        knowledgeGraphApiKeyPruneRefs: [],
-        knowledgeGraphMcpPruneRefs: [],
         knowledgeGraphIds: source.knowledgeGraphIds,
         knowledgeGraphPruneIds: [],
         knowledgeGraphOrganizationPruneIds: [],
@@ -176,29 +134,6 @@ export const processOrganization = async (ctx: TRunContext, organizationId: stri
   if (failure) {
     recordProjectionFailure(state, organizationId, failure);
 
-    return;
-  }
-
-  const mcpResult: { failure: TAuthzedProjectionResult | null } = { failure: null };
-  try {
-    await visitKnowledgeGraphMcpGrantPages(
-      organizationId,
-      ctx.sourceReads.readKnowledgeGraphMcpGrantIdPage,
-      async (grantIds) => {
-        mcpResult.failure = await runChunked(
-          (targets: Readonly<{ grantIds: ReadonlyArray<string> }>) =>
-            ctx.apply.reconcileKnowledgeGraphMcpGrants({ ...targets, sourceOrganizationId: organizationId }),
-          { grantIds }
-        );
-        return mcpResult.failure === null || mcpResult.failure.status === "projected";
-      }
-    );
-  } catch (error) {
-    recordFailure(state, organizationId, error);
-    return;
-  }
-  if (mcpResult.failure && mcpResult.failure.status !== "projected") {
-    recordProjectionFailure(state, organizationId, mcpResult.failure);
     return;
   }
 

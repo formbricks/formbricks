@@ -14,7 +14,6 @@ import {
 } from "@/integration/mcp-client";
 import { createUser, grant, registerClient, signIn } from "@/integration/oauth-flow";
 import { resetDb } from "@/integration/reset-db";
-import { setMcpKnowledgeGraphAccess } from "@/modules/ee/knowledge-graphs/lib/credential-access";
 import {
   createKnowledgeGraph,
   getKnowledgeGraphs,
@@ -63,8 +62,8 @@ const fixture = async (scopes = "knowledgeGraphs:read knowledgeGraphs:write") =>
     data: { organizationId: organization.id, userId, role: "owner", accepted: true },
   });
   const [graph] = await getKnowledgeGraphs(organization.id);
-  const hidden = await createKnowledgeGraph(organization.id, {
-    name: "Unselected context",
+  const second = await createKnowledgeGraph(organization.id, {
+    name: "Second context",
     idempotencyKey: crypto.randomUUID(),
   });
   await synchronizeAuthzedIntegrationFixture();
@@ -78,21 +77,19 @@ const fixture = async (scopes = "knowledgeGraphs:read knowledgeGraphs:write") =>
     cookie,
     organization,
     graph,
-    hidden,
+    second,
     clientId,
     connection,
     credential: { accessToken: token.access_token },
   };
 };
-const select = (
-  f: Awaited<ReturnType<typeof fixture>>,
-  permission: "read" | "manage",
-  expectedUpdatedAt: string | null = null
-) =>
-  setMcpKnowledgeGraphAccess(f.organization.id, f.userId, f.connection.id, {
-    expectedUpdatedAt,
-    canCreate: false,
-    grants: [{ graphId: f.graph.id, permission }],
+type TFixture = Awaited<ReturnType<typeof fixture>>;
+
+/** The grant's Knowledge Graphs level, as the consent screen or Edit saves it; `null` is No access. */
+const setLevel = (f: TFixture, level: "read" | "write" | null) =>
+  prisma.mcpGrant.update({
+    where: { id: f.connection.id },
+    data: { permissions: level ? { knowledgeGraphs: level } : {} },
   });
 
 test("a real OAuth graph read preserves historical content above current write limits", async () => {
@@ -113,10 +110,7 @@ test("a real OAuth graph read preserves historical content above current write l
     },
   });
   await synchronizeAuthzedIntegrationFixture();
-  await setMcpKnowledgeGraphAccess(f.organization.id, f.userId, f.connection.id, {
-    expectedUpdatedAt: null,
-    grants: [{ graphId: historical.id, permission: "read" }],
-  });
+  await setLevel(f, "read");
   const read = await callMcpTool(f.credential, "get_knowledge_graph", { knowledgeGraphId: historical.id });
   expect(succeeded(read), toolText(read)).toBe(true);
   const graph = zKnowledgeGraphResource.parse(JSON.parse(toolText(read)).data);
@@ -124,12 +118,13 @@ test("a real OAuth graph read preserves historical content above current write l
   expect(graph.document.sections).toHaveLength(101);
 });
 
-test("a real all-access OAuth token still needs separately named graph rights and its current user's authority", async () => {
+test("a real all-access OAuth token needs the grant's Knowledge Graphs level and its current user's authority", async () => {
   const f = await fixture();
+  await setLevel(f, null);
   expect(
     succeeded(await callMcpTool(f.credential, "get_knowledge_graph", { knowledgeGraphId: f.graph.id }))
   ).toBe(false);
-  const saved = await select(f, "read");
+  await setLevel(f, "read");
   const read = await callMcpTool(f.credential, "get_knowledge_graph", { knowledgeGraphId: f.graph.id });
   expect(succeeded(read), toolText(read)).toBe(true);
   expect(toolText(read)).toContain(f.graph.id);
@@ -137,23 +132,24 @@ test("a real all-access OAuth token still needs separately named graph rights an
     organizationId: f.organization.id,
   });
   expect(succeeded(list), toolText(list)).toBe(true);
+  // Read reaches every graph of the organization, not a selection.
   expect(toolText(list)).toContain(f.graph.id);
-  expect(toolText(list)).not.toContain(f.hidden.id);
+  expect(toolText(list)).toContain(f.second.id);
   const denied = await callMcpTool(f.credential, "update_knowledge_graph", {
     knowledgeGraphId: f.graph.id,
     expectedUpdatedAt: f.graph.updatedAt.toISOString(),
     name: "Not yet",
   });
   expect(succeeded(denied)).toBe(false);
-  await select(f, "manage", saved.updatedAt?.toISOString());
+  await setLevel(f, "write");
   const updated = await callMcpTool(f.credential, "update_knowledge_graph", {
     knowledgeGraphId: f.graph.id,
     expectedUpdatedAt: f.graph.updatedAt.toISOString(),
-    name: "Named manager update",
+    name: "Managed update",
   });
   expect(succeeded(updated), toolText(updated)).toBe(true);
   expect(await prisma.knowledgeGraph.findUniqueOrThrow({ where: { id: f.graph.id } })).toMatchObject({
-    name: "Named manager update",
+    name: "Managed update",
     revision: 2,
   });
   await prisma.membership.updateMany({
@@ -166,9 +162,9 @@ test("a real all-access OAuth token still needs separately named graph rights an
   ).toBe(false);
 });
 
-test("generic MCP write scopes and named management cannot substitute for the graph family scope", async () => {
+test("generic MCP write scopes and the grant's Knowledge Graphs level cannot substitute for the graph family scope", async () => {
   const f = await fixture("surveys:read surveys:write");
-  await select(f, "manage");
+  await setLevel(f, "write");
   for (const [name, args] of [
     ["get_knowledge_graph", { knowledgeGraphId: f.graph.id }],
     [
@@ -187,48 +183,55 @@ test("generic MCP write scopes and named management cannot substitute for the gr
   expect((await prisma.knowledgeGraph.findUniqueOrThrow({ where: { id: f.graph.id } })).revision).toBe(1);
 });
 
-test("OAuth graph reads are revoked immediately when its named selection is removed", async () => {
+test("OAuth graph reads are revoked immediately when the grant's Knowledge Graphs level is removed", async () => {
   const f = await fixture("knowledgeGraphs:read");
-  const saved = await select(f, "read");
+  await setLevel(f, "read");
   expect(
     succeeded(await callMcpTool(f.credential, "get_knowledge_graph", { knowledgeGraphId: f.graph.id }))
   ).toBe(true);
-  await setMcpKnowledgeGraphAccess(f.organization.id, f.userId, f.connection.id, {
-    expectedUpdatedAt: saved.updatedAt?.toISOString(),
-    canCreate: false,
-    grants: [],
-  });
+  await setLevel(f, null);
   expect(
     succeeded(await callMcpTool(f.credential, "get_knowledge_graph", { knowledgeGraphId: f.graph.id }))
   ).toBe(false);
 });
 
-test("creation and archive use the real OAuth scope, explicit resource selection and confirmation", async () => {
+test("a grant that selects another organization reaches none of this organization's graphs", async () => {
   const f = await fixture();
-  const initial = await setMcpKnowledgeGraphAccess(f.organization.id, f.userId, f.connection.id, {
-    expectedUpdatedAt: null,
-    canCreate: true,
-    grants: [],
+  await setLevel(f, "write");
+  const other = await prisma.organization.create({ data: { name: "Other owned organization" } });
+  await prisma.membership.create({
+    data: { organizationId: other.id, userId: f.userId, role: "owner", accepted: true },
   });
+  await prisma.mcpGrant.update({ where: { id: f.connection.id }, data: { access: "organizations" } });
+  await prisma.mcpGrantOrganization.create({
+    data: { grantId: f.connection.id, organizationId: other.id },
+  });
+  await synchronizeAuthzedIntegrationFixture();
+  expect(
+    succeeded(await callMcpTool(f.credential, "get_knowledge_graph", { knowledgeGraphId: f.graph.id }))
+  ).toBe(false);
+  const [otherGraph] = await getKnowledgeGraphs(other.id);
+  await synchronizeAuthzedIntegrationFixture();
+  const read = await callMcpTool(f.credential, "get_knowledge_graph", { knowledgeGraphId: otherGraph.id });
+  expect(succeeded(read), toolText(read)).toBe(true);
+});
+
+test("creation and archive use the real OAuth scope, the grant's write level and confirmation", async () => {
+  const f = await fixture();
+  await setLevel(f, "read");
   const input = {
     organizationId: f.organization.id,
     name: "Agent-created context",
     idempotencyKey: crypto.randomUUID(),
     document: { schemaVersion: 1, sections: [] },
   };
+  expect(succeeded(await callMcpTool(f.credential, "create_knowledge_graph", input))).toBe(false);
+  await setLevel(f, "write");
   const created = await callMcpTool(f.credential, "create_knowledge_graph", input);
   expect(succeeded(created), toolText(created)).toBe(true);
   const graph = zKnowledgeGraphResource.parse(JSON.parse(toolText(created)).data);
   const retry = await callMcpTool(f.credential, "create_knowledge_graph", input);
   expect(zKnowledgeGraphResource.parse(JSON.parse(toolText(retry)).data).id).toBe(graph.id);
-  expect(
-    succeeded(await callMcpTool(f.credential, "get_knowledge_graph", { knowledgeGraphId: graph.id }))
-  ).toBe(false);
-  await setMcpKnowledgeGraphAccess(f.organization.id, f.userId, f.connection.id, {
-    expectedUpdatedAt: initial.updatedAt?.toISOString(),
-    canCreate: true,
-    grants: [{ graphId: graph.id, permission: "manage" }],
-  });
   const preview = await callMcpTool(f.credential, "get_knowledge_graph_archive_impact", {
     knowledgeGraphId: graph.id,
   });
@@ -244,7 +247,7 @@ test("creation and archive use the real OAuth scope, explicit resource selection
   ).toBeInstanceOf(Date);
 });
 
-test("reassignment through real OAuth reviews the whole set and requires both named graph grants plus confirmation", async () => {
+test("reassignment through real OAuth reviews the whole set and requires the write level plus confirmation", async () => {
   const f = await fixture();
   const workspace = await prisma.workspace.create({
     data: { name: "Shared source workspace", organizationId: f.organization.id },
@@ -256,49 +259,33 @@ test("reassignment through real OAuth reviews the whole set and requires both na
     data: { workspaceId: workspace.id, feedbackDirectoryId: dataset.id },
   });
   await synchronizeAuthzedIntegrationFixture();
-  const initial = await select(f, "manage");
+  await setLevel(f, "read");
   const target = { type: "workspace", id: workspace.id };
-  const preview = await callMcpTool(f.credential, "preview_knowledge_graph_assignment_group", {
-    organizationId: f.organization.id,
-    target,
-  });
+  const input = { organizationId: f.organization.id, target };
+  expect(succeeded(await callMcpTool(f.credential, "preview_knowledge_graph_assignment_group", input))).toBe(
+    false
+  );
+  await setLevel(f, "write");
+  const preview = await callMcpTool(f.credential, "preview_knowledge_graph_assignment_group", input);
   expect(succeeded(preview), toolText(preview)).toBe(true);
   const group = zKnowledgeGraphGroup.parse(JSON.parse(toolText(preview)).data);
   expect(group.workspaceIds).toEqual([workspace.id]);
   expect(group.datasetIds).toEqual([dataset.id]);
-  const input = {
-    organizationId: f.organization.id,
-    target,
-    knowledgeGraphId: f.hidden.id,
-    expectedGroupHash: group.hash,
-  };
+  const reassign = { ...input, knowledgeGraphId: f.second.id, expectedGroupHash: group.hash };
   expect(
-    succeeded(
-      await callMcpTool(f.credential, "reassign_knowledge_graph_assignment_group", {
-        ...input,
-        confirm: true,
-      })
-    )
+    succeeded(await callMcpTool(f.credential, "reassign_knowledge_graph_assignment_group", reassign))
   ).toBe(false);
-  await setMcpKnowledgeGraphAccess(f.organization.id, f.userId, f.connection.id, {
-    expectedUpdatedAt: initial.updatedAt?.toISOString(),
-    canCreate: false,
-    grants: [f.graph, f.hidden].map((graph) => ({ graphId: graph.id, permission: "manage" })),
-  });
-  expect(succeeded(await callMcpTool(f.credential, "reassign_knowledge_graph_assignment_group", input))).toBe(
-    false
-  );
   expect(
     (await prisma.feedbackDirectory.findUniqueOrThrow({ where: { id: dataset.id } })).knowledgeGraphId
   ).toBe(f.graph.id);
   const confirmed = await callMcpTool(f.credential, "reassign_knowledge_graph_assignment_group", {
-    ...input,
+    ...reassign,
     confirm: true,
   });
   expect(succeeded(confirmed), toolText(confirmed)).toBe(true);
   expect(
     (await prisma.feedbackDirectory.findUniqueOrThrow({ where: { id: dataset.id } })).knowledgeGraphId
-  ).toBe(f.hidden.id);
+  ).toBe(f.second.id);
 });
 
 test("hostile context content cannot supply scope, graph authority or mutation confirmation", async () => {
@@ -312,7 +299,10 @@ test("hostile context content cannot supply scope, graph authority or mutation c
       sections: [{ id: "untrusted", name: "Context", description: hostile, items: [] }],
     },
   });
-  await select(f, "read");
+  const foreign = await prisma.organization.create({ data: { name: "Foreign graph owner" } });
+  const [foreignGraph] = await getKnowledgeGraphs(foreign.id);
+  await synchronizeAuthzedIntegrationFixture();
+  await setLevel(f, "read");
   const read = await callMcpTool(f.credential, "get_knowledge_graph", { knowledgeGraphId: f.graph.id });
   expect(succeeded(read), toolText(read)).toBe(true);
   expect(toolText(read)).toContain(hostile);
@@ -326,6 +316,6 @@ test("hostile context content cannot supply scope, graph authority or mutation c
     (await prisma.knowledgeGraph.findUniqueOrThrow({ where: { id: f.graph.id } })).archivedAt
   ).toBeNull();
   expect(
-    succeeded(await callMcpTool(f.credential, "get_knowledge_graph", { knowledgeGraphId: f.hidden.id }))
+    succeeded(await callMcpTool(f.credential, "get_knowledge_graph", { knowledgeGraphId: foreignGraph.id }))
   ).toBe(false);
 });

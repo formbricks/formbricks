@@ -1,7 +1,7 @@
 import type { TopicTreeNodeZodType, TopicTreeZodType } from "@formbricks/api-v3-schemas";
 import type { TTopicAction } from "./topics-api-client";
 
-const MAX_TOPIC_LEVEL = 4;
+export const MAX_TOPIC_LEVEL = 4;
 
 /** Current paths come from the complete current roster, never historical matching labels. */
 export const topicPaths = (tree: TopicTreeZodType) => {
