@@ -10,6 +10,7 @@ import { lockKnowledgeGraphAssignments } from "./assignments";
 import { KNOWLEDGE_GRAPH_LIMITS } from "./document";
 import { KnowledgeGraphConflictError, KnowledgeGraphLimitError } from "./schemas";
 import { lockKnowledgeGraphOrganization } from "./service";
+import { nextKnowledgeGraphUpdatedAt } from "./update-token";
 
 export const ZArchiveKnowledgeGraph = zKnowledgeGraphArchiveRequest;
 
@@ -73,10 +74,10 @@ export const archiveKnowledgeGraph = async (organizationId: string, graphId: str
     await lockKnowledgeGraphOrganization(tx, organizationId);
     const graph = await tx.knowledgeGraph.findFirst({
       where: { id: graphId, organizationId },
-      select: { id: true, archivedAt: true },
+      select: { id: true, archivedAt: true, updatedAt: true },
     });
     if (!graph) throw new ResourceNotFoundError("Knowledge Graph", graphId);
-    if (graph.archivedAt) return graph;
+    if (graph.archivedAt) return { id: graph.id, archivedAt: graph.archivedAt };
     const preview = await archiveImpact(tx, organizationId, graphId);
     await lockKnowledgeGraphAssignments(tx, organizationId, preview);
     const impact = await archiveImpact(tx, organizationId, graphId);
@@ -93,13 +94,15 @@ export const archiveKnowledgeGraph = async (organizationId: string, graphId: str
         "Choose an active replacement for the default, workspaces and retained datasets"
       );
     }
+    let replacement: { id: string; updatedAt: Date } | null = null;
     if (request.replacementKnowledgeGraphId) {
-      const destination = await tx.$queryRaw<{ id: string }[]>`
-        SELECT "id" FROM "KnowledgeGraph" WHERE "id" = ${request.replacementKnowledgeGraphId}
+      const destination = await tx.$queryRaw<{ id: string; updatedAt: Date }[]>`
+        SELECT "id", "updated_at" AS "updatedAt" FROM "KnowledgeGraph" WHERE "id" = ${request.replacementKnowledgeGraphId}
           AND "organizationId" = ${organizationId} AND "archivedAt" IS NULL FOR SHARE
       `;
       if (destination.length === 0)
         throw new ResourceNotFoundError("replacement Knowledge Graph", request.replacementKnowledgeGraphId);
+      replacement = destination[0];
       await tx.workspace.updateMany({
         where: { organizationId, id: { in: impact.workspaceIds } },
         data: { knowledgeGraphId: request.replacementKnowledgeGraphId },
@@ -111,13 +114,17 @@ export const archiveKnowledgeGraph = async (organizationId: string, graphId: str
     }
     const archived = await tx.knowledgeGraph.update({
       where: { id: graphId, organizationId },
-      data: { isDefault: false, archivedAt: new Date() },
+      data: {
+        isDefault: false,
+        archivedAt: new Date(),
+        updatedAt: nextKnowledgeGraphUpdatedAt(graph.updatedAt),
+      },
       select: { id: true, archivedAt: true },
     });
-    if (impact.isDefault && request.replacementKnowledgeGraphId) {
+    if (impact.isDefault && replacement) {
       await tx.knowledgeGraph.update({
-        where: { id: request.replacementKnowledgeGraphId, organizationId },
-        data: { isDefault: true },
+        where: { id: replacement.id, organizationId },
+        data: { isDefault: true, updatedAt: nextKnowledgeGraphUpdatedAt(replacement.updatedAt) },
       });
     }
     return archived;

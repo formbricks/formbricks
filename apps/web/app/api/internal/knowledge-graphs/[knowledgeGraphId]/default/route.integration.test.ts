@@ -7,6 +7,11 @@ import { setHeadersInFlight } from "@/integration/next-headers";
 import { createUser, signIn } from "@/integration/oauth-flow";
 import { fixture } from "@/integration/topic-fixture";
 import {
+  archiveKnowledgeGraph,
+  getKnowledgeGraphArchiveImpact,
+} from "@/modules/ee/knowledge-graphs/lib/archive";
+import { setDefaultKnowledgeGraph } from "@/modules/ee/knowledge-graphs/lib/default";
+import {
   createKnowledgeGraph,
   getKnowledgeGraphs,
   updateKnowledgeGraph,
@@ -133,4 +138,33 @@ test("workspace assignments are scoped to the session's organization and reject 
     data: { organizationId: f.organization.id, knowledgeGraphId: graph.id, name: "Overflow workspace" },
   });
   expect((await send(f.organization.id)).status).toBe(413);
+});
+
+test("default and archive flag transitions advance even deliberately future editing tokens", async () => {
+  const f = await fixture();
+  const [previous] = await getKnowledgeGraphs(f.organization.id);
+  const target = await createKnowledgeGraph(f.organization.id, {
+    name: "Future default",
+    idempotencyKey: crypto.randomUUID(),
+  });
+  const future = new Date(Date.now() + 60_000);
+  await prisma.knowledgeGraph.updateMany({
+    where: { id: { in: [previous.id, target.id] } },
+    data: { updatedAt: future },
+  });
+  const changed = await setDefaultKnowledgeGraph(f.organization.id, target.id, future.toISOString());
+  expect(changed.updatedAt.getTime()).toBeGreaterThan(future.getTime());
+  const former = await prisma.knowledgeGraph.findUniqueOrThrow({ where: { id: previous.id } });
+  expect(former.isDefault).toBe(false);
+  expect(former.updatedAt.getTime()).toBeGreaterThan(future.getTime());
+  const replacementFuture = new Date(future.getTime() + 60_000);
+  await prisma.knowledgeGraph.update({ where: { id: previous.id }, data: { updatedAt: replacementFuture } });
+  const impact = await getKnowledgeGraphArchiveImpact(f.organization.id, target.id);
+  await archiveKnowledgeGraph(f.organization.id, target.id, {
+    expectedImpactHash: impact.hash,
+    replacementKnowledgeGraphId: previous.id,
+  });
+  const replacement = await prisma.knowledgeGraph.findUniqueOrThrow({ where: { id: previous.id } });
+  expect(replacement.isDefault).toBe(true);
+  expect(replacement.updatedAt.getTime()).toBeGreaterThan(replacementFuture.getTime());
 });

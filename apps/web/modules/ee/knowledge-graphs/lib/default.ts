@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { KnowledgeGraphConflictError } from "./schemas";
 import { lockKnowledgeGraphOrganization } from "./service";
+import { nextKnowledgeGraphUpdatedAt } from "./update-token";
 
 /**
  * Makes an active graph the organization's default: the one new workspaces and datasets start on, and
@@ -29,15 +30,16 @@ export const setDefaultKnowledgeGraph = async (
     if (graph.isDefault) return { ...graph, previousDefaultId: graph.id };
     const previous = await tx.knowledgeGraph.findFirst({
       where: { organizationId, isDefault: true },
-      select: { id: true },
+      select: { id: true, updatedAt: true },
     });
-    await tx.knowledgeGraph.updateMany({
-      where: { organizationId, isDefault: true },
-      data: { isDefault: false },
-    });
+    if (previous)
+      await tx.knowledgeGraph.update({
+        where: { id: previous.id, organizationId },
+        data: { isDefault: false, updatedAt: nextKnowledgeGraphUpdatedAt(previous.updatedAt) },
+      });
     const updated = await tx.knowledgeGraph.update({
       where: { id: graphId, organizationId },
-      data: { isDefault: true },
+      data: { isDefault: true, updatedAt: nextKnowledgeGraphUpdatedAt(graph.updatedAt) },
       select: { id: true, isDefault: true, updatedAt: true },
     });
     return { ...updated, previousDefaultId: previous?.id ?? null };
