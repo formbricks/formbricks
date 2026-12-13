@@ -29,6 +29,7 @@ const {
   mockLoggerWarn,
   mockHandleFeedbackSourcePipeline,
   mockPrismaOrganizationFindFirst,
+  mockPrismaResponseFindFirst,
   mockPrismaResponseFindUnique,
   mockPrismaSurveyFindUnique,
   mockPrismaSurveyUpdate,
@@ -56,6 +57,7 @@ const {
     mockLoggerWarn: vi.fn(),
     mockHandleFeedbackSourcePipeline: vi.fn(),
     mockPrismaOrganizationFindFirst: vi.fn(),
+    mockPrismaResponseFindFirst: vi.fn(),
     mockPrismaResponseFindUnique: vi.fn(),
     mockPrismaSurveyFindUnique: vi.fn(),
     mockPrismaSurveyUpdate: vi.fn(),
@@ -75,6 +77,7 @@ vi.mock("@formbricks/database", () => ({
       findFirst: mockPrismaOrganizationFindFirst,
     },
     response: {
+      findFirst: mockPrismaResponseFindFirst,
       findUnique: mockPrismaResponseFindUnique,
     },
     survey: {
@@ -269,6 +272,7 @@ describe("processResponsePipelineJob", () => {
     mockSendTelemetryEvents.mockResolvedValue(undefined);
     mockPrismaSurveyUpdate.mockResolvedValue(undefined);
     mockPrismaResponseFindUnique.mockResolvedValue({ outcome: null });
+    mockPrismaResponseFindFirst.mockResolvedValue({ id: "response_123" });
     mockHandleFeedbackSourcePipeline.mockResolvedValue(undefined);
   });
 
@@ -1112,12 +1116,13 @@ describe("processResponsePipelineJob", () => {
 
   test("sends no follow-ups for a response deleted after the job was queued", async () => {
     mockPrismaSurveyFindUnique.mockResolvedValue({ ...survey, followUps: [{ id: "followup_123" }] });
-    mockPrismaResponseFindUnique.mockResolvedValue(null);
+    mockPrismaResponseFindFirst.mockResolvedValue(null);
 
     await processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext);
 
-    expect(mockPrismaResponseFindUnique).toHaveBeenCalledWith({
-      where: { id: "response_123" },
+    // Scoped to the job's survey, so a response id from another survey or workspace never matches.
+    expect(mockPrismaResponseFindFirst).toHaveBeenCalledWith({
+      where: { id: "response_123", surveyId: "survey_123" },
       select: { id: true },
     });
     expect(mockSendFollowUpsForResponse).not.toHaveBeenCalled();

@@ -502,9 +502,10 @@ const handleFollowUpsSafely = async ({
 
   try {
     // The job carries the response as it was when it was queued. A response deleted since then sends no
-    // follow-ups, as when follow-ups read the row themselves (ENG-7960).
-    const stillExists = await prisma.response.findUnique({
-      where: { id: data.response.id },
+    // follow-ups, as when follow-ups read the row themselves (ENG-7960). Scoped to the job's survey, which
+    // the job already checked belongs to its workspace.
+    const stillExists = await prisma.response.findFirst({
+      where: { id: data.response.id, surveyId: survey.id },
       select: { id: true },
     });
     if (!stillExists) {
