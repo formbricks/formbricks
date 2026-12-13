@@ -6,7 +6,7 @@ name: Integration Tests
 # only run locally. Services + .env setup mirror e2e.yml.
 
 # Called by PR Update and the main Sonar workflow so native coverage belongs to the same run.
-# The caller owns concurrency: a callee group based on github.workflow would cancel its parent.
+# A separate concurrency group also cancels superseded manual runs without cancelling the caller.
 on:
   workflow_call:
     inputs:
@@ -22,6 +22,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: native-integration-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   integration:
