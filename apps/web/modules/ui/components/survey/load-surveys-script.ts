@@ -81,7 +81,8 @@ let pendingLoad: Promise<void> | null = null;
  * is installed already; a caller that arrives while a download runs gets that download, and resolves
  * with it, instead of being turned away. The brand kit editor remounts its preview when Light / Dark
  * swaps link for app, so a second survey mounts mid-download, and it stayed empty (ENG-7829). A failed
- * download is not kept, so the next caller tries again.
+ * download is not kept, so the next caller tries again. A caller joining a running download gets it
+ * whatever URL it passed: the page holds one renderer, and every caller asks for the app's own.
  */
 export const loadSurveysScriptOnce = (scriptUrl: string, init: RequestInit = {}): Promise<void> => {
   if (isSurveysRendererReady()) return Promise.resolve();

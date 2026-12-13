@@ -51,7 +51,7 @@ export const SurveyInline = (props: TSurveyInlineProps) => {
   };
 
   useEffect(() => {
-    // One download per instance: renders during it would otherwise start more.
+    // Renders during the download would only repeat the reCAPTCHA load and the await.
     if (hasLoadedRef.current || isLoadingRef.current) {
       return;
     }
