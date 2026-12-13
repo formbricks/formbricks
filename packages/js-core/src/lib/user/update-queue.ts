@@ -136,7 +136,7 @@ export class UpdateQueue {
 
     this.pendingFlush = flushPromise;
     this.startScheduledSend = startSend;
-    void CommandQueue.getInstance().whenDrained().then(startSend);
+    void CommandQueue.getInstance().wait().then(startSend);
     return flushPromise;
   }
 

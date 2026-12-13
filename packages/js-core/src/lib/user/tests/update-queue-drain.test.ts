@@ -93,4 +93,75 @@ describe("identify requests and the command queue", () => {
     expect(order).toEqual(["send", "track"]);
     expect(sendUpdates).toHaveBeenCalledTimes(1);
   });
+
+  test("a survey waiting on identification inside a running command gets it without the timeout", async () => {
+    let identified: boolean | null = null;
+    const showSurvey = async (): Promise<ReturnType<typeof okVoid>> => {
+      UpdateQueue.getInstance().updateUserId("user_1");
+      void UpdateQueue.getInstance().processUpdates();
+      identified = await UpdateQueue.getInstance().waitForPendingWork();
+      return okVoid();
+    };
+
+    void queue.add(showSurvey, CommandType.UserAction, true);
+    // Well short of the 5 s pending-work timeout.
+    await vi.advanceTimersByTimeAsync(10);
+
+    expect(identified).toBe(true);
+    expect(sendUpdates).toHaveBeenCalledTimes(1);
+  });
+
+  test("an update queued while a general action's flush is in flight is sent before the action runs", async () => {
+    const order: string[] = [];
+    let resolveFirst: () => void = () => {};
+    vi.mocked(sendUpdates)
+      .mockImplementationOnce(() => {
+        order.push("send 1");
+        return new Promise((resolve) => {
+          resolveFirst = () => {
+            resolve({ ok: true, data: { hasWarnings: false } });
+          };
+        });
+      })
+      .mockImplementation(() => {
+        order.push("send 2");
+        return Promise.resolve({ ok: true, data: { hasWarnings: false } });
+      });
+    const track = (): ReturnType<typeof okVoid> => {
+      order.push("track");
+      return okVoid();
+    };
+
+    void queue.add(setAttributes, CommandType.UserAction, true, { plan: "free" });
+    void queue.add(track, CommandType.GeneralAction, true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(order).toEqual(["send 1"]);
+
+    UpdateQueue.getInstance().updateAttributes({ company: "Acme" });
+    resolveFirst();
+    await vi.advanceTimersByTimeAsync(10);
+
+    expect(order).toEqual(["send 1", "send 2", "track"]);
+    expect(sendUpdates).toHaveBeenLastCalledWith({
+      updates: { userId: "user_0", attributes: { company: "Acme" } },
+    });
+  });
+
+  test("a failed flush before a general action neither skips the action nor stops the queue", async () => {
+    vi.mocked(sendUpdates).mockRejectedValueOnce(new Error("network down"));
+    const track = vi.fn(() => okVoid());
+
+    void queue.add(setAttributes, CommandType.UserAction, true, { plan: "free" });
+    void queue.add(track, CommandType.GeneralAction, true);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(track).toHaveBeenCalledTimes(1);
+
+    void queue.add(setAttributes, CommandType.UserAction, true, { plan: "pro" });
+    await vi.advanceTimersByTimeAsync(10);
+
+    expect(sendUpdates).toHaveBeenCalledTimes(2);
+    expect(sendUpdates).toHaveBeenLastCalledWith({
+      updates: { userId: "user_0", attributes: { plan: "pro" } },
+    });
+  });
 });

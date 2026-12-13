@@ -325,7 +325,6 @@ describe("UpdateQueue", () => {
         updates: { userId: mockUserId1, attributes: { company: "Acme" } },
       });
 
-      await vi.advanceTimersByTimeAsync(500);
       await firstFlush;
 
       expect(sendUpdates).toHaveBeenCalledTimes(2);
@@ -355,7 +354,6 @@ describe("UpdateQueue", () => {
         updates: { userId: mockUserId1, attributes: { plan: "pro" } },
       });
 
-      await vi.advanceTimersByTimeAsync(500);
       await firstFlush;
 
       expect(sendUpdates).toHaveBeenCalledTimes(2);
@@ -381,7 +379,6 @@ describe("UpdateQueue", () => {
       // what was left goes out in the follow-up request, without a fixed delay
       expect(sendUpdates).toHaveBeenNthCalledWith(2, { updates: { userId: mockUserId2, attributes: {} } });
 
-      await vi.advanceTimersByTimeAsync(500);
       await firstFlush;
 
       expect(sendUpdates).toHaveBeenLastCalledWith({ updates: { userId: mockUserId2, attributes: {} } });
@@ -408,7 +405,6 @@ describe("UpdateQueue", () => {
         updates: { userId: mockUserId2, attributes: { plan: "free" } },
       });
 
-      await vi.advanceTimersByTimeAsync(500);
       await firstFlush;
 
       expect(sendUpdates).toHaveBeenLastCalledWith({
@@ -430,7 +426,6 @@ describe("UpdateQueue", () => {
       updateQueue.updateUserId(mockUserId2);
 
       firstSend.resolve(okResult);
-      await vi.advanceTimersByTimeAsync(500);
       await firstFlush;
 
       expect(sendUpdates).toHaveBeenCalledTimes(2);
