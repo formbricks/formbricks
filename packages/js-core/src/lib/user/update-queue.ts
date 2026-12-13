@@ -1,5 +1,6 @@
 import { Config } from "@/lib/common/config";
 import { Logger } from "@/lib/common/logger";
+import { getChangedAttributes, recordSentAttributes } from "@/lib/user/sent-attributes";
 import { sendUpdates } from "@/lib/user/update";
 import type { TAttributes, TUpdates } from "@/types/config";
 
@@ -31,17 +32,20 @@ export class UpdateQueue {
     const config = Config.getInstance();
     // Get userId from updates first, then fallback to config
     const userId = this.updates?.userId ?? config.get().user.data.userId ?? "";
+    // Values the backend already has from the last successful send are not queued again (ENG-7954).
+    const changed = getChangedAttributes(userId, attributes, this.updates?.attributes);
+    if (Object.keys(changed).length === 0) return;
 
     if (!this.updates) {
       this.updates = {
         userId,
-        attributes,
+        attributes: changed,
       };
     } else {
       this.updates = {
         ...this.updates,
         userId,
-        attributes: { ...this.updates.attributes, ...attributes },
+        attributes: { ...this.updates.attributes, ...changed },
       };
     }
   }
@@ -221,6 +225,12 @@ const sendUserUpdates = async (
   if (!result.ok) {
     logger.error(`Failed to send updates: ${result.error.responseMessage ?? result.error.message}`);
     return;
+  }
+
+  // A response with errors may have skipped some of the values, and it does not say which: record
+  // nothing then, so they go out again next time.
+  if (hasAttributes && !result.data.hasWarnings) {
+    recordSentAttributes(userId, updates.attributes ?? {});
   }
 
   if (isNewUser) {

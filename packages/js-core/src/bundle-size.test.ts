@@ -27,8 +27,11 @@ import { build } from "vite";
  * Raised from 21 300 for ENG-7951 (~21.35 KB): the update queue clears only the attributes a send carried
  * and sends the ones set while it was in flight in a follow-up request, instead of dropping them, and a
  * user switch drops the previous user's queued attributes (~105 B).
+ * Raised from 21 400 for ENG-7954 (~21.51 KB): the SDK keeps the attribute values it last sent
+ * successfully and skips unchanged ones, so a host that sets the same attributes on every page load
+ * sends one request instead of one per page (~160 B).
  */
-const JS_CORE_MAX_GZIP_BYTES = 21_400;
+const JS_CORE_MAX_GZIP_BYTES = 21_550;
 
 /**
  * The creatives renderer on its own: `resolve`, `render` and their helpers (about 6 KB gz).

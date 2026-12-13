@@ -195,6 +195,12 @@ export interface TConfig {
   workspace: TWorkspaceState;
   user: TUserState;
   filteredSurveys: TWorkspaceStateSurvey[];
+  /**
+   * The attribute values last sent successfully for `userId` (ENG-7954), so a repeated
+   * `setAttributes` with the same values sends nothing. Absent means nothing sent yet: every value goes
+   * out. Cleared on logout, on a user switch and when the user state is refetched after expiry.
+   */
+  sentAttributes?: TSentAttributes;
   status: {
     value: "success" | "error";
     expiresAt: Date | null;
@@ -209,6 +215,11 @@ export type TConfigUpdateInput = Omit<TConfig, "status"> & {
 };
 
 export type TAttributes = Record<string, string | number>;
+
+export interface TSentAttributes {
+  userId: string;
+  attributes: TAttributes;
+}
 
 export interface TConfigInput {
   /** @deprecated Use `workspaceId` instead. Still works as a backward-compatible alias. */

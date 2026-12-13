@@ -554,6 +554,47 @@ describe("setup.ts", () => {
       );
     });
 
+    test.each([
+      ["refetched after expiry", true, undefined],
+      ["still valid", false, { userId: "user_abc", attributes: { plan: "pro" } }],
+    ])(
+      "keeps the record of sent attributes only while the user state is not refetched (%s)",
+      async (_case, userExpired, expectedRecord) => {
+        const sentAttributes = { userId: "user_abc", attributes: { plan: "pro" } };
+        const mockConfig = {
+          get: vi.fn().mockReturnValue({
+            workspaceId: "ws_123",
+            appUrl: "https://my.url",
+            workspace: { expiresAt: new Date(Date.now() + 60_000), data: { actionClasses: [] } },
+            user: {
+              data: { userId: "user_abc" },
+              expiresAt: new Date(Date.now() + (userExpired ? -5000 : 60_000)),
+            },
+            status: { value: "success", expiresAt: null },
+            sentAttributes,
+          }),
+          update: vi.fn(),
+        };
+        getInstanceConfigMock.mockReturnValue(mockConfig as unknown as Config);
+        // The workspace expiry check, then the user one; `Once` so nothing leaks into later tests.
+        const expired = (date: Date): boolean => date.getTime() < Date.now();
+        vi.mocked(isNowExpired).mockImplementationOnce(expired).mockImplementationOnce(expired);
+        (sendUpdatesToBackend as unknown as Mock).mockResolvedValueOnce({
+          ok: true,
+          data: { state: { expiresAt: new Date(), data: { userId: "user_abc", segments: [] } } },
+        });
+        (filterSurveys as unknown as Mock).mockReturnValueOnce([]);
+
+        const result = await setup({ workspaceId: "ws_123", appUrl: "https://my.url" });
+
+        expect(result.ok).toBe(true);
+        const written = mockConfig.update.mock.calls.at(-1)?.[0] as TConfigUpdateInput;
+        expect(written.sentAttributes).toEqual(expectedRecord);
+        // The valid case never refetches, so its queued response must not reach the next test.
+        vi.mocked(sendUpdatesToBackend).mockReset();
+      }
+    );
+
     test("shows the cached state's creatives before it waits for the refresh, even when that state expired", async () => {
       const mockConfig = {
         get: vi.fn().mockReturnValue({
