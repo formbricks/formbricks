@@ -69,7 +69,7 @@ describe("authenticateMcpRequest", () => {
         issuer: "https://app.example.com/api/auth",
         typ: "at+jwt",
       },
-      jwksUrl: "http://formbricks:3000/api/auth/jwks",
+      jwksUrl: "http://127.0.0.1:3000/api/auth/jwks",
     });
     // One read answers whether the user is active, whether they are only a Dashboard viewer, and the
     // connection's grant.

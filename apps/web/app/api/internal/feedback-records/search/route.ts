@@ -46,10 +46,7 @@ export const POST = withV3ApiWrapper({
       const record = records[index].data;
       return {
         ...match,
-        record:
-          record && record.tenant_id === parsedInput.body.datasetId
-            ? serializeV3FeedbackRecord(record)
-            : null,
+        record: record?.tenant_id === parsedInput.body.datasetId ? serializeV3FeedbackRecord(record) : null,
       };
     });
     const headers = new Headers(response.headers);

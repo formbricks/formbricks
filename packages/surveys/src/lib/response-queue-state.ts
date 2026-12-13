@@ -64,11 +64,15 @@ export const sharedFor = <T>(
 /** @internal Exposed for tests only. */
 export const _syncLocks = {
   clear: () => {
-    syncingBySurvey.clear();
-    requestInProgressBySurvey.clear();
-    processedDbIdsPendingRemovalBySurvey.clear();
-    queueByDisplay.clear();
-    pendingDbIdsByDisplay.clear();
+    for (const registry of [
+      syncingBySurvey,
+      requestInProgressBySurvey,
+      processedDbIdsPendingRemovalBySurvey,
+      queueByDisplay,
+      pendingDbIdsByDisplay,
+    ]) {
+      registry.clear();
+    }
   },
   set: (surveyId: string, value: boolean) => syncingBySurvey.set(surveyId, value),
   get: (surveyId: string) => syncingBySurvey.get(surveyId) ?? false,

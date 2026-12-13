@@ -14,7 +14,7 @@ export async function startHubIntegrationReceiver(
   const requests: URL[] = [];
   const calls: THubIntegrationCall[] = [];
   const server = createServer((request, response) => {
-    const url = new URL(request.url ?? "/", "http://receiver");
+    const url = new URL(request.url ?? "/", "http://127.0.0.1");
     requests.push(url);
     const receive = async () => {
       const chunks: Buffer[] = [];

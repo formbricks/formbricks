@@ -24,7 +24,11 @@ type TKnowledgeGraphProjectionSnapshot = Readonly<{
   organizationIds: ReadonlyArray<string>;
 }>;
 
-const normalizedIds = (ids: ReadonlyArray<string> = []) => [...new Set(ids)].toSorted();
+const normalizedIds = (ids: ReadonlyArray<string> = []) =>
+  [...new Set(ids)].toSorted((left, right) => {
+    if (left < right) return -1;
+    return left > right ? 1 : 0;
+  });
 type TProjectionMode = "event" | "source_repair" | "orphan_repair";
 
 /** Closed organization source for repair/audit, containing no context document or names. */

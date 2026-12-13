@@ -68,7 +68,7 @@ vi.mock("@/modules/auth/lib/oauth-urls", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/auth/lib/oauth-urls")>()),
   getAuthIssuerUrl: vi.fn(() => "https://app.example.com/api/auth"),
   getMcpOrigin: vi.fn(() => "https://app.example.com"),
-  getMcpOAuthJwksUrl: vi.fn(() => "http://formbricks:3000/api/auth/jwks"),
+  getMcpOAuthJwksUrl: vi.fn(() => "http://127.0.0.1:3000/api/auth/jwks"),
   getMcpProtectedResourceMetadataUrl: vi.fn(
     () => "https://app.example.com/.well-known/oauth-protected-resource/api/mcp"
   ),

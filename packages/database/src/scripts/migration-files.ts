@@ -20,7 +20,7 @@ export const MIGRATIONS_DIR = isBuilt
 // From src/scripts to migration
 export const PRISMA_MIGRATIONS_DIR = path.resolve(__dirname, "../../.prisma-migrations");
 
-const DATABASE_PACKAGE_DIR = isBuilt ? path.resolve(__dirname, "../..") : path.resolve(__dirname, "../..");
+const DATABASE_PACKAGE_DIR = path.resolve(__dirname, "../..");
 
 export const REPO_ROOT_DIR = path.resolve(DATABASE_PACKAGE_DIR, "../..");
 
@@ -92,7 +92,10 @@ export const loadMigrations = async (): Promise<RunnableMigration[]> => {
   const migrationDirs = entries
     .filter((dirent) => dirent.isDirectory())
     .map((d) => d.name)
-    .sort(); // Assuming timestamped names, sorting ensures the correct order
+    .sort((left, right) => {
+      if (left < right) return -1;
+      return left > right ? 1 : 0;
+    }); // Timestamped directory names use a stable code-point order.
 
   // Separate sets for schema and data migrations
   const schemaMigrationNames = new Set<string>();
@@ -119,11 +122,11 @@ export const loadMigrations = async (): Promise<RunnableMigration[]> => {
 
     // Extract the migration name (underscored part after timestamp)
     const migrationNameMatch = /^\d+_(?<migrationName>.+)$/.exec(dirName);
-    if (!migrationNameMatch) {
+    if (!migrationNameMatch?.groups?.migrationName) {
       throw new Error(`Invalid migration directory name format: ${dirName}`);
     }
 
-    const migrationName = migrationNameMatch[1];
+    const { migrationName } = migrationNameMatch.groups;
 
     if (hasSchemaMigration) {
       // It's a schema migration

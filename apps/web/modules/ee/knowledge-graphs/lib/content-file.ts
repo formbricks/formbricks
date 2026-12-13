@@ -35,7 +35,7 @@ export const knowledgeGraphContentFileName = (name?: string) => {
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "");
+    .replace(/^_|_$/g, "");
   const prefix = slug ? `${slug}_` : "";
   return `${prefix}formbricks_knowledge_graph.json`;
 };

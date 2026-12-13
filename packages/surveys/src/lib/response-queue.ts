@@ -18,13 +18,14 @@ import {
   isRecaptchaError,
   isTerminalClientError,
 } from "./response-queue-errors";
-import { getProcessedDbIdsPendingRemoval, removePendingDbId } from "./response-queue-state";
-import { removeProcessedQueueItemsByDbId } from "./response-queue-state";
 import {
   type QueueConfig,
   delay,
+  getProcessedDbIdsPendingRemoval,
   pendingDbIdsByDisplay,
   queueByDisplay,
+  removePendingDbId,
+  removeProcessedQueueItemsByDbId,
   requestInProgressBySurvey,
   sharedFor,
   syncingBySurvey,
