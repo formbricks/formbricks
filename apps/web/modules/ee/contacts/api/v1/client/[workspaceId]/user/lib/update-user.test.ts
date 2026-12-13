@@ -52,12 +52,28 @@ const mockContactId = "test-contact-id";
 const mockContactData = {
   id: mockContactId,
   attributes: [
-    { attributeKey: { key: "userId" }, value: mockUserId },
-    { attributeKey: { key: "email" }, value: "test@example.com" },
+    {
+      attributeKey: { key: "userId", dataType: "string" as const },
+      value: mockUserId,
+      valueNumber: null,
+      valueDate: null,
+    },
+    {
+      attributeKey: { key: "email", dataType: "string" as const },
+      value: "test@example.com",
+      valueNumber: null,
+      valueDate: null,
+    },
   ],
   responses: [],
   displays: [],
 };
+
+// The loaded attributes identify hands to updateAttributes, so it neither re-reads nor rewrites them.
+const mockStoredAttributes = [
+  { key: "userId", dataType: "string", value: mockUserId, valueNumber: null, valueDate: null },
+  { key: "email", dataType: "string", value: "test@example.com", valueNumber: null, valueDate: null },
+];
 
 describe("updateUser", () => {
   beforeEach(() => {
@@ -103,8 +119,10 @@ describe("updateUser", () => {
         id: true,
         attributes: {
           select: {
-            attributeKey: { select: { key: true } },
+            attributeKey: { select: { key: true, dataType: true } },
             value: true,
+            valueNumber: true,
+            valueDate: true,
           },
         },
         responses: {
@@ -179,10 +197,17 @@ describe("updateUser", () => {
 
     // `en` is stored as its canonical BCP-47 tag `en-US`, but echoed back to the SDK in its bare legacy
     // form `en` (transitional SDK back-compat — see toLegacyLanguageCodes).
-    expect(updateAttributes).toHaveBeenCalledWith(mockContactId, mockUserId, mockWorkspaceId, {
-      email: "new@example.com",
-      language: "en-US",
-    });
+    expect(updateAttributes).toHaveBeenCalledWith(
+      mockContactId,
+      mockUserId,
+      mockWorkspaceId,
+      {
+        email: "new@example.com",
+        language: "en-US",
+      },
+      false,
+      mockStoredAttributes
+    );
     expect(result.state.data?.language).toBe("en");
     expect(result.messages).toBeUndefined();
   });
@@ -193,10 +218,17 @@ describe("updateUser", () => {
 
     const result = await updateUser(mockWorkspaceId, mockUserId, "desktop", newAttributes);
 
-    expect(updateAttributes).toHaveBeenCalledWith(mockContactId, mockUserId, mockWorkspaceId, {
-      email: "new@example.com",
-      language: "de-DE",
-    });
+    expect(updateAttributes).toHaveBeenCalledWith(
+      mockContactId,
+      mockUserId,
+      mockWorkspaceId,
+      {
+        email: "new@example.com",
+        language: "de-DE",
+      },
+      false,
+      mockStoredAttributes
+    );
     // stored canonical `de-DE`, echoed back to the SDK as bare legacy `de`
     expect(result.state.data?.language).toBe("de");
   });
@@ -208,9 +240,16 @@ describe("updateUser", () => {
     const result = await updateUser(mockWorkspaceId, mockUserId, "desktop", newAttributes);
 
     // invalid language is removed from the write payload; the rest of the attributes still persist
-    expect(updateAttributes).toHaveBeenCalledWith(mockContactId, mockUserId, mockWorkspaceId, {
-      email: "new@example.com",
-    });
+    expect(updateAttributes).toHaveBeenCalledWith(
+      mockContactId,
+      mockUserId,
+      mockWorkspaceId,
+      {
+        email: "new@example.com",
+      },
+      false,
+      mockStoredAttributes
+    );
     expect(result.state.data?.language).toBeUndefined();
     // ...and the caller is told the language was ignored
     expect(result.messages).toContain(
@@ -229,10 +268,17 @@ describe("updateUser", () => {
     const result = await updateUser(mockWorkspaceId, mockUserId, "desktop", newAttributes);
 
     // The alias doesn't canonicalize, but it matches a configured language -> stored verbatim, not dropped.
-    expect(updateAttributes).toHaveBeenCalledWith(mockContactId, mockUserId, mockWorkspaceId, {
-      email: "new@example.com",
-      language: "deutsch",
-    });
+    expect(updateAttributes).toHaveBeenCalledWith(
+      mockContactId,
+      mockUserId,
+      mockWorkspaceId,
+      {
+        email: "new@example.com",
+        language: "deutsch",
+      },
+      false,
+      mockStoredAttributes
+    );
     // ...and it is echoed back verbatim so the SDK still matches the survey's "deutsch" alias.
     expect(result.state.data?.language).toBe("deutsch");
     expect(result.messages).toBeUndefined();
@@ -251,10 +297,17 @@ describe("updateUser", () => {
 
     const result = await updateUser(mockWorkspaceId, mockUserId, "desktop", newAttributes);
 
-    expect(updateAttributes).toHaveBeenCalledWith(mockContactId, mockUserId, mockWorkspaceId, {
-      email: "new@example.com",
-      language: "deutsch",
-    });
+    expect(updateAttributes).toHaveBeenCalledWith(
+      mockContactId,
+      mockUserId,
+      mockWorkspaceId,
+      {
+        email: "new@example.com",
+        language: "deutsch",
+      },
+      false,
+      mockStoredAttributes
+    );
     expect(result.state.data?.language).toBe("deutsch");
     expect(result.messages).toBeUndefined();
   });
@@ -265,9 +318,16 @@ describe("updateUser", () => {
 
     const result = await updateUser(mockWorkspaceId, mockUserId, "desktop", newAttributes);
 
-    expect(updateAttributes).toHaveBeenCalledWith(mockContactId, mockUserId, mockWorkspaceId, {
-      email: "new@example.com",
-    });
+    expect(updateAttributes).toHaveBeenCalledWith(
+      mockContactId,
+      mockUserId,
+      mockWorkspaceId,
+      {
+        email: "new@example.com",
+      },
+      false,
+      mockStoredAttributes
+    );
     expect(result.state.data?.language).toBeUndefined();
     expect(result.messages).toContain("Ignored invalid language code '0'. The existing value was preserved.");
   });
@@ -278,9 +338,16 @@ describe("updateUser", () => {
 
     const result = await updateUser(mockWorkspaceId, mockUserId, "desktop", newAttributes);
 
-    expect(updateAttributes).toHaveBeenCalledWith(mockContactId, mockUserId, mockWorkspaceId, {
-      email: "new@example.com",
-    });
+    expect(updateAttributes).toHaveBeenCalledWith(
+      mockContactId,
+      mockUserId,
+      mockWorkspaceId,
+      {
+        email: "new@example.com",
+      },
+      false,
+      mockStoredAttributes
+    );
     expect(result.state.data?.language).toBeUndefined();
     expect(result.messages).toBeUndefined();
   });
@@ -304,7 +371,14 @@ describe("updateUser", () => {
 
     const result = await updateUser(mockWorkspaceId, mockUserId, "desktop", newAttributes);
 
-    expect(updateAttributes).toHaveBeenCalledWith(mockContactId, mockUserId, mockWorkspaceId, newAttributes);
+    expect(updateAttributes).toHaveBeenCalledWith(
+      mockContactId,
+      mockUserId,
+      mockWorkspaceId,
+      newAttributes,
+      false,
+      mockStoredAttributes
+    );
     expect(result.messages).toEqual(["Created new attribute 'company' with type 'string'"]);
   });
 

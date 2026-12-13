@@ -862,3 +862,112 @@ describe("formatAttributeMessage", () => {
     expect(formatAttributeMessage({ code: "some_unmapped_code", params: {} })).toBe("some_unmapped_code");
   });
 });
+
+// ENG-7955: identify passes the attributes it already loaded, so they are not read again and an
+// unchanged value takes no row lock.
+describe("updateAttributes with the stored attributes the caller loaded", () => {
+  const stored = (key: string, value: string, typed: { valueNumber?: number; valueDate?: Date } = {}) =>
+    ({
+      key,
+      dataType: typed.valueNumber !== undefined ? "number" : typed.valueDate ? "date" : "string",
+      value,
+      valueNumber: typed.valueNumber ?? null,
+      valueDate: typed.valueDate ?? null,
+    }) as const;
+  const signedUpAt = new Date("2026-01-01T00:00:00.000Z");
+  const typedKeys = [
+    ...attributeKeys,
+    { ...keyRow("key-seats", "seats"), dataType: "number" as const },
+    { ...keyRow("key-signed-up", "signedUpAt"), dataType: "date" as const },
+  ];
+  const storedAttributes = [
+    stored("name", "Jane"),
+    stored("email", "jane@example.com"),
+    stored("seats", "12", { valueNumber: 12 }),
+    stored("signedUpAt", signedUpAt.toISOString(), { valueDate: new Date(signedUpAt) }),
+  ];
+  const sameAttributes = {
+    name: "Jane",
+    email: "jane@example.com",
+    seats: 12,
+    signedUpAt: "2026-01-01T00:00:00.000Z",
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(requireWorkspaceContactDirectory).mockResolvedValue({ id: directoryId, matchingKey: "email" });
+    vi.mocked(getContactAttributeKeysOfDirectory).mockResolvedValue(typedKeys);
+    vi.mocked(hasEmailAttribute).mockResolvedValue(false);
+    vi.mocked(hasUserIdAttribute).mockResolvedValue(false);
+    vi.mocked(prisma.contact.findFirst).mockResolvedValue({ id: contactId } as never);
+    vi.mocked(prisma.$transaction).mockResolvedValue(undefined);
+  });
+
+  test("does not read the contact's attributes again", async () => {
+    await updateAttributes(contactId, userId, workspaceId, sameAttributes, false, storedAttributes);
+
+    expect(getContactAttributes).not.toHaveBeenCalled();
+  });
+
+  test("writes nothing when every value equals the stored typed columns", async () => {
+    const result = await updateAttributes(
+      contactId,
+      userId,
+      workspaceId,
+      sameAttributes,
+      false,
+      storedAttributes
+    );
+
+    expect(prisma.contactAttribute.upsert).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      success: true,
+      messages: undefined,
+      errors: undefined,
+      ignoreEmailAttribute: false,
+      ignoreUserIdAttribute: false,
+    });
+  });
+
+  test("writes only the values that changed", async () => {
+    await updateAttributes(
+      contactId,
+      userId,
+      workspaceId,
+      { ...sameAttributes, seats: 13, signedUpAt: "2026-02-01T00:00:00.000Z" },
+      false,
+      storedAttributes
+    );
+
+    expect(vi.mocked(prisma.contactAttribute.upsert).mock.calls.map(([args]) => args.update)).toEqual([
+      { value: "13", valueNumber: 13, valueDate: null },
+      {
+        value: "2026-02-01T00:00:00.000Z",
+        valueNumber: null,
+        valueDate: new Date("2026-02-01T00:00:00.000Z"),
+      },
+    ]);
+  });
+
+  test("a value whose typed column differs from the stored one is written", async () => {
+    // Same text, but the row predates the key's number type and has no valueNumber.
+    await updateAttributes(contactId, userId, workspaceId, sameAttributes, false, [
+      ...storedAttributes.filter(({ key }) => key !== "seats"),
+      stored("seats", "12"),
+    ]);
+
+    expect(vi.mocked(prisma.contactAttribute.upsert).mock.calls.map(([args]) => args.update)).toEqual([
+      { value: "12", valueNumber: 12, valueDate: null },
+    ]);
+  });
+
+  test("without stored attributes every existing value is written, as before", async () => {
+    vi.mocked(getContactAttributes).mockResolvedValue({ name: "Jane", email: "jane@example.com" });
+
+    await updateAttributes(contactId, userId, workspaceId, sameAttributes);
+
+    expect(getContactAttributes).toHaveBeenCalledWith(contactId);
+    expect(prisma.contactAttribute.upsert).toHaveBeenCalledTimes(4);
+  });
+});

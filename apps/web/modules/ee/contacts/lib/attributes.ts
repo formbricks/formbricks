@@ -2,7 +2,12 @@ import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { ZId, ZString } from "@formbricks/types/common";
-import { TContactAttributesInput, ZContactAttributesInput } from "@formbricks/types/contact-attribute";
+import {
+  TContactAttributes,
+  TContactAttributesInput,
+  ZContactAttributesInput,
+} from "@formbricks/types/contact-attribute";
+import { TContactAttributeDataType } from "@formbricks/types/contact-attribute-key";
 import { ResourceNotFoundError, ValidationError } from "@formbricks/types/errors";
 import { formatSnakeCaseToTitleCase, isSafeIdentifier } from "@formbricks/types/safe-identifier";
 import { MAX_ATTRIBUTE_CLASSES_PER_ENVIRONMENT } from "@/lib/constants";
@@ -15,7 +20,10 @@ import {
 } from "@/modules/ee/contacts/lib/attribute-key-policy";
 import { whereAttributeKeysOfDirectory } from "@/modules/ee/contacts/lib/attribute-key-scope";
 import { TAttributeUpdateMessage } from "@/modules/ee/contacts/lib/attribute-messages";
-import { prepareNewSDKAttributeForStorage } from "@/modules/ee/contacts/lib/attribute-storage";
+import {
+  prepareNewSDKAttributeForStorage,
+  readAttributeValue,
+} from "@/modules/ee/contacts/lib/attribute-storage";
 import {
   TDirectoryAttributeKey,
   getContactAttributeKeysOfDirectory,
@@ -91,6 +99,48 @@ type TExistingAttributeWrite = {
   columns: { value: string; valueNumber: number | null; valueDate: Date | null };
 };
 type TNewAttributeWrite = { key: string; value: string | number };
+
+/** One attribute value of the contact as stored, with the data type of its key. */
+export type TStoredContactAttribute = {
+  key: string;
+  dataType: TContactAttributeDataType;
+  value: string;
+  valueNumber: number | null;
+  valueDate: Date | null;
+};
+
+/** The stored attributes in the shape `getContactAttributes` returns. */
+const toContactAttributes = (storedAttributes: TStoredContactAttribute[]): TContactAttributes =>
+  Object.fromEntries(
+    storedAttributes.map((attribute) => [attribute.key, readAttributeValue(attribute, attribute.dataType)])
+  );
+
+/** The caller's loaded attributes as `getContactAttributes` returns them, or a fresh read without them. */
+const readCurrentAttributes = async (
+  contactId: string,
+  storedAttributes: TStoredContactAttribute[] | undefined
+): Promise<TContactAttributes> =>
+  storedAttributes ? toContactAttributes(storedAttributes) : getContactAttributes(contactId);
+
+/** Whether the write would set exactly the typed columns already stored, so it can be skipped. */
+const isStoredUnchanged = (
+  stored: TStoredContactAttribute | undefined,
+  columns: TExistingAttributeWrite["columns"]
+): boolean =>
+  stored !== undefined &&
+  stored.value === columns.value &&
+  stored.valueNumber === columns.valueNumber &&
+  (stored.valueDate?.getTime() ?? null) === (columns.valueDate?.getTime() ?? null);
+
+/** The writes that would change a stored value; all of them when the caller loaded nothing. */
+const selectChangedAttributes = (
+  existingAttributes: TExistingAttributeWrite[],
+  storedAttributes: TStoredContactAttribute[] | undefined
+): TExistingAttributeWrite[] => {
+  if (!storedAttributes) return existingAttributes;
+  const storedByKey = new Map(storedAttributes.map((attribute) => [attribute.key, attribute]));
+  return existingAttributes.filter(({ key, columns }) => !isStoredUnchanged(storedByKey.get(key), columns));
+};
 
 /** `email` or `userId` as text, or null when the payload leaves it out. */
 const toOptionalString = (value: unknown): string | null =>
@@ -452,13 +502,17 @@ const createAttributeKeysAndValues = async ({
  * @param contactAttributesParam - The attributes to update/create
  * @param deleteRemovedAttributes - When true, deletes attributes that exist in DB but are not in the payload.
  * Use this for UI forms where all attributes are submitted. Default is false (merge behavior) for API calls.
+ * @param storedAttributes - The contact's attribute values as the caller already loaded them (ENG-7955).
+ * When given, they are not read again, and a value whose typed columns equal the stored ones is not
+ * written. Pass every stored attribute of this contact, read in the same request.
  */
 export const updateAttributes = async (
   contactId: string,
   userId: string,
   workspaceId: string,
   contactAttributesParam: TContactAttributesInput,
-  deleteRemovedAttributes: boolean = false
+  deleteRemovedAttributes: boolean = false,
+  storedAttributes?: TStoredContactAttribute[]
 ): Promise<{
   success: boolean;
   messages?: TAttributeUpdateMessage[];
@@ -504,7 +558,7 @@ export const updateAttributes = async (
     existingUserIdAttribute,
   ] = await Promise.all([
     prisma.contact.findFirst({ where: { id: contactId, directoryId }, select: { id: true } }),
-    getContactAttributes(contactId),
+    readCurrentAttributes(contactId, storedAttributes),
     getContactAttributeKeysOfDirectory(directoryId),
     emailValue ? hasEmailAttribute(emailValue, directoryId, contactId) : Promise.resolve(null),
     userIdValue ? hasUserIdAttribute(userIdValue, directoryId, contactId) : Promise.resolve(null),
@@ -574,8 +628,11 @@ export const updateAttributes = async (
   // take the locks in the same order, so no cycle can form between identify calls. The bounded retry
   // covers what ordering can't: collisions with other write paths touching the same rows. Both are
   // safe because a deadlock rolls the whole transaction back and the upserts are idempotent.
-  if (existingAttributes.length > 0) {
-    await upsertExistingAttributes(contactId, workspaceId, existingAttributes);
+  //
+  // A value the caller loaded and that the write would leave as it is takes no row lock (ENG-7955).
+  const changedExistingAttributes = selectChangedAttributes(existingAttributes, storedAttributes);
+  if (changedExistingAttributes.length > 0) {
+    await upsertExistingAttributes(contactId, workspaceId, changedExistingAttributes);
   }
 
   // Then create the new attributes, if any survived the checks
