@@ -6900,7 +6900,6 @@
         "draft_records_unfinished": "{count, plural, one {# szabad szöveges rekord feldolgozása sikertelen volt, ezért a tervezet létrehozása leállt.} other {# szabad szöveges rekord feldolgozása sikertelen volt, ezért a tervezet létrehozása leállt.}} Kérjük, az ismételt próbálkozáshoz hozza létre újra a tervezetet.",
         "duration_hours": "{count, plural, one {# óra} other {# óra}}",
         "duration_minutes": "{count, plural, one {# perc} other {# perc}}",
-        "edits_locked_while_refreshing": "A témák frissítésének ideje alatt Ön nem módosíthatja a jelenlegi témalistát.",
         "empty_tree": "Ez a fastruktúra még nem tartalmaz témákat. Kérjük, adjon hozzá egy témát, vagy a Frissítés funkcióval tárja fel a támogatott témaköröket.",
         "exclusions_unavailable": "A kizárások számát nem sikerült betölteni.",
         "first_tree_processing": "Az Ön első témafájának feldolgozása folyamatban van. Az oldal elhagyásakor a rendszer menti az előrehaladást.",

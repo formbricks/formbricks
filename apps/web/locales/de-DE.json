@@ -6900,7 +6900,6 @@
         "draft_records_unfinished": "{count, plural, one {# Freitexteintrag konnte nicht verarbeitet werden. Deshalb wurde die Erstellung des Entwurfs gestoppt.} other {# Freitexteinträge konnten nicht verarbeitet werden. Deshalb wurde die Erstellung des Entwurfs gestoppt.}} Erstelle den Entwurf neu, um es noch einmal zu versuchen.",
         "duration_hours": "{count, plural, one {# Stunde} other {# Stunden}}",
         "duration_minutes": "{count, plural, one {# Minute} other {# Minuten}}",
-        "edits_locked_while_refreshing": "Du kannst die aktuelle Themenliste nicht ändern, während wir die Themen für dich aktualisieren.",
         "empty_tree": "Dieser Baum enthält noch keine Themen. Füge ein Thema hinzu oder klicke auf „Aktualisieren“, um unterstützte Themenbereiche zu entdecken.",
         "exclusions_unavailable": "Die Anzahl der ausgeschlossenen Antworten konnte nicht geladen werden.",
         "first_tree_processing": "Dein erster Themenbaum wird verarbeitet. Der Fortschritt wird gespeichert, wenn du diese Seite verlässt.",

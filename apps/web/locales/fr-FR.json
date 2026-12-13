@@ -6900,7 +6900,6 @@
         "draft_records_unfinished": "{count, plural, one {# retour en texte libre n’a pas pu être traité, ce qui a interrompu la création du brouillon.} many {# retours en texte libre n’ont pas pu être traités, ce qui a interrompu la création du brouillon.} other {# retours en texte libre n’ont pas pu être traités, ce qui a interrompu la création du brouillon.}} Génère à nouveau le brouillon pour réessayer.",
         "duration_hours": "{count, plural, one {# heure} many {# heures} other {# heures}}",
         "duration_minutes": "{count, plural, one {# minute} many {# minutes} other {# minutes}}",
-        "edits_locked_while_refreshing": "Tu ne peux pas modifier la liste actuelle des thèmes pendant que nous les actualisons pour toi.",
         "empty_tree": "Cette arborescence ne contient pas encore de sujets. Ajoute un sujet ou clique sur Actualiser pour découvrir les thèmes pris en charge.",
         "exclusions_unavailable": "Impossible de charger le nombre de réponses exclues.",
         "first_tree_processing": "Ta première arborescence de sujets est en cours de traitement. La progression est enregistrée lorsque tu quittes cette page.",

@@ -6900,7 +6900,6 @@
         "draft_records_unfinished": "{count, plural, one {Não foi possível processar # registro em texto livre, por isso a criação do rascunho foi interrompida.} many {Não foi possível processar # registros em texto livre, por isso a criação do rascunho foi interrompida.} other {Não foi possível processar # registros em texto livre, por isso a criação do rascunho foi interrompida.}} Recrie o rascunho para tentar novamente.",
         "duration_hours": "{count, plural, one {# hora} many {# horas} other {# horas}}",
         "duration_minutes": "{count, plural, one {# minuto} many {# minutos} other {# minutos}}",
-        "edits_locked_while_refreshing": "Você não pode alterar a lista atual de tópicos enquanto atualizamos os tópicos para você.",
         "empty_tree": "Esta árvore ainda não tem tópicos. Adicione um tópico ou atualize para descobrir temas compatíveis.",
         "exclusions_unavailable": "Não foi possível carregar as contagens de exclusões.",
         "first_tree_processing": "Sua primeira árvore de tópicos está sendo processada. O progresso é salvo quando você sai desta página.",

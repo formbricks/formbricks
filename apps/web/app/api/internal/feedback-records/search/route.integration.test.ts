@@ -34,6 +34,7 @@ test("Comment Explorer reads scored pages without a Topic tree or labeling add-o
   });
   await synchronizeAuthzedIntegrationFixture();
   const otherDatasetRecordId = "b429dc46-3075-4239-bcbe-a7154096aba6";
+  let hydrationStatus = 200;
   const isSearch = (call: { url: URL }) => call.url.pathname === "/v1/feedback-records/search/semantic";
   const hub = await startHubIntegrationReceiver(null, 200, (call) => {
     if (!isSearch(call)) {
@@ -41,7 +42,7 @@ test("Comment Explorer reads scored pages without a Topic tree or labeling add-o
       // so the route must drop it instead of returning another tenant's record.
       const id = call.url.pathname.split("/").pop();
       return {
-        status: 200,
+        status: hydrationStatus,
         body: {
           id,
           tenant_id: id === otherDatasetRecordId ? "otherdataset" : f.dataset.id,
@@ -53,16 +54,24 @@ test("Comment Explorer reads scored pages without a Topic tree or labeling add-o
     return {
       status: 200,
       body: {
-        data: [
-          {
-            feedback_record_id: call.url.searchParams.has("cursor")
-              ? otherDatasetRecordId
-              : "15cda9e8-0eda-494d-9e3f-39be117fa378",
-            score: 0.87,
-            field_label: "Experience",
-            value_text: "The payment screen was confusing",
-          },
-        ],
+        data:
+          call.url.searchParams.get("limit") === "25"
+            ? Array.from({ length: 25 }, () => ({
+                feedback_record_id: crypto.randomUUID(),
+                score: 0.87,
+                field_label: "Experience",
+                value_text: "Checkout",
+              }))
+            : [
+                {
+                  feedback_record_id: call.url.searchParams.has("cursor")
+                    ? otherDatasetRecordId
+                    : "15cda9e8-0eda-494d-9e3f-39be117fa378",
+                  score: 0.87,
+                  field_label: "Experience",
+                  value_text: "The payment screen was confusing",
+                },
+              ],
         limit: 20,
         ...(call.url.searchParams.has("cursor") ? {} : { next_cursor: "next-search-page" }),
       },
@@ -110,4 +119,18 @@ test("Comment Explorer reads scored pages without a Topic tree or labeling add-o
   expect((await send({ ...scope, datasetId: "unassigneddataset", query: "checkout" })).status).toBe(403);
   expect((await send({ ...scope, query: "checkout", tenant_id: "forged" })).status).toBe(400);
   expect(hub.calls).toHaveLength(4);
+  expect((await send({ ...scope, query: "checkout", limit: 0 })).status).toBe(400);
+  expect((await send({ ...scope, query: "checkout", limit: 26 })).status).toBe(400);
+  expect(hub.calls).toHaveLength(4);
+  const maximum = await send({ ...scope, query: "checkout", limit: 25 });
+  expect(maximum.status).toBe(200);
+  expect((await maximum.json()).data).toHaveLength(25);
+  expect(hub.calls.filter((call) => !isSearch(call))).toHaveLength(27);
+  hydrationStatus = 404;
+  const erased = await send({ ...scope, query: "checkout", limit: 1 });
+  expect(erased.status).toBe(200);
+  expect((await erased.json()).data[0].record).toBeNull();
+  hydrationStatus = 503;
+  const unavailable = await send({ ...scope, query: "checkout", limit: 1 });
+  expect(unavailable.status).toBe(503);
 });

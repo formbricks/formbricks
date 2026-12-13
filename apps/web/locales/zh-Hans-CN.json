@@ -6900,7 +6900,6 @@
         "draft_records_unfinished": "{count, plural, other {# 条开放式文本记录无法处理，因此草稿构建已停止。}}请重新构建草稿以重试。",
         "duration_hours": "{count, plural, other {# 小时}}",
         "duration_minutes": "{count, plural, other {# 分钟}}",
-        "edits_locked_while_refreshing": "我们为你刷新主题期间，你无法更改当前主题列表。",
         "empty_tree": "此主题树尚无主题。添加主题或点击“刷新”，以发现有内容支持的主题。",
         "exclusions_unavailable": "无法加载已排除的回答数量。",
         "first_tree_processing": "你的第一个主题树正在处理中。离开此页面时，进度会自动保存。",

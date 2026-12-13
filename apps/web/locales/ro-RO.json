@@ -6900,7 +6900,6 @@
         "draft_records_unfinished": "{count, plural, one {O înregistrare cu text liber nu a putut fi procesată, așa că generarea schiței s-a oprit.} few {# înregistrări cu text liber nu au putut fi procesate, așa că generarea schiței s-a oprit.} other {# de înregistrări cu text liber nu au putut fi procesate, așa că generarea schiței s-a oprit.}} Regenerează schița pentru a încerca din nou.",
         "duration_hours": "{count, plural, one {# oră} few {# ore} other {# de ore}}",
         "duration_minutes": "{count, plural, one {# minut} few {# minute} other {# de minute}}",
-        "edits_locked_while_refreshing": "Nu poți modifica lista actuală de subiecte cât timp actualizăm subiectele pentru tine.",
         "empty_tree": "Acest arbore nu are încă subiecte. Adaugă un subiect sau reîmprospătează pentru a descoperi temele acceptate.",
         "exclusions_unavailable": "Numărul răspunsurilor excluse nu a putut fi încărcat.",
         "first_tree_processing": "Primul tău arbore de subiecte este în curs de procesare. Progresul este salvat când părăsești această pagină.",

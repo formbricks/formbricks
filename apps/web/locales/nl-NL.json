@@ -6900,7 +6900,6 @@
         "draft_records_unfinished": "{count, plural, one {# record met vrije tekst kon niet worden verwerkt, waardoor het opbouwen van het concept is gestopt.} other {# records met vrije tekst konden niet worden verwerkt, waardoor het opbouwen van het concept is gestopt.}} Bouw het concept opnieuw op om het nog eens te proberen.",
         "duration_hours": "{count, plural, one {# uur} other {# uur}}",
         "duration_minutes": "{count, plural, one {# minuut} other {# minuten}}",
-        "edits_locked_while_refreshing": "Je kunt de huidige onderwerpenlijst niet wijzigen terwijl we de onderwerpen voor je vernieuwen.",
         "empty_tree": "Deze boomstructuur heeft nog geen onderwerpen. Voeg een onderwerp toe of klik op Vernieuwen om ondersteunde thema's te ontdekken.",
         "exclusions_unavailable": "De aantallen uitgesloten antwoorden konden niet worden geladen.",
         "first_tree_processing": "Je eerste onderwerpenboom wordt verwerkt. De voortgang wordt opgeslagen als je deze pagina verlaat.",

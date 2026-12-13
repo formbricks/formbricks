@@ -3,7 +3,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { NetworkIcon } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
@@ -81,7 +80,6 @@ const KnowledgeGraphForm = ({
   onArchive: () => void;
 }>) => {
   const { t } = useTranslation();
-  const router = useRouter();
   const queryClient = useQueryClient();
   // Content and its comparison token are one editing snapshot, even if the query refetches. It advances
   // only on a write this dialog made, so a retry after a partial save diffs against what the server has.
@@ -215,9 +213,7 @@ const KnowledgeGraphForm = ({
     },
     onSuccess: async (result) => {
       if (result !== "saved") return;
-      await queryClient.invalidateQueries({ queryKey: knowledgeGraphKeys.list(organizationId) });
-      // Workspace counts come from the server-rendered page.
-      router.refresh();
+      await queryClient.invalidateQueries({ queryKey: knowledgeGraphKeys.all });
       toast.success(t("knowledge_graphs.saved"));
       onClose();
     },
@@ -231,17 +227,13 @@ const KnowledgeGraphForm = ({
 
   // Nothing moves now: only new workspaces and datasets, and workspaces taken off a graph, land here.
   const makeDefault = useMutation({
-    mutationFn: async (graphId: string) => {
-      await setDefaultKnowledgeGraphRequest(graphId);
-      // Setting the default writes this graph, so its edit token moves; unsaved form values stay.
-      return readKnowledgeGraph(graphId);
-    },
+    mutationFn: (currentGraph: TKnowledgeGraph) =>
+      setDefaultKnowledgeGraphRequest(currentGraph.id, currentGraph.updatedAt),
     onSuccess: async (updated) => {
       setBaseline((previous) =>
         previous ? { ...previous, isDefault: updated.isDefault, updatedAt: updated.updatedAt } : previous
       );
       await queryClient.invalidateQueries({ queryKey: knowledgeGraphKeys.all });
-      router.refresh();
       toast.success(t("knowledge_graphs.default_set", { name: baseline?.name ?? "" }));
     },
     onError: (error) => toast.error(getV3ApiErrorMessage(error, t("knowledge_graphs.save_failed"))),
@@ -345,7 +337,7 @@ const KnowledgeGraphForm = ({
                   variant="secondary"
                   disabled={busy}
                   loading={makeDefault.isPending}
-                  onClick={() => makeDefault.mutate(baseline.id)}>
+                  onClick={() => makeDefault.mutate(baseline)}>
                   {t("knowledge_graphs.set_as_default")}
                 </Button>
               )}

@@ -6900,7 +6900,6 @@
         "draft_records_unfinished": "{count, plural, other {自由記述のレコード#件を処理できなかったため、下書きの作成を中止しました。}} 下書きを再作成して、もう一度お試しください。",
         "duration_hours": "{count, plural, other {#時間}}",
         "duration_minutes": "{count, plural, other {#分}}",
-        "edits_locked_while_refreshing": "トピックの更新中は、現在のトピックリストを変更できません。",
         "empty_tree": "このツリーにはまだトピックがありません。トピックを追加するか、更新して対応するテーマを見つけてください。",
         "exclusions_unavailable": "除外件数を読み込めませんでした。",
         "first_tree_processing": "最初のトピックツリーを処理しています。このページを離れても進行状況は保存されます。",

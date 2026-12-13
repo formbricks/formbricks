@@ -6900,7 +6900,6 @@
         "draft_records_unfinished": "{count, plural, one {# open text record couldn’t be processed, so the draft stopped.} other {# open text records couldn’t be processed, so the draft stopped.}} Rebuild the draft to try again.",
         "duration_hours": "{count, plural, one {# hour} other {# hours}}",
         "duration_minutes": "{count, plural, one {# minute} other {# minutes}}",
-        "edits_locked_while_refreshing": "You cannot change the current topics list while we refresh topics for you.",
         "empty_tree": "This tree has no Topics yet. Add a Topic or Refresh to discover supported themes.",
         "exclusions_unavailable": "Exclusion counts could not be loaded.",
         "first_tree_processing": "Your first Topic tree is processing. Progress is saved when you leave this page.",

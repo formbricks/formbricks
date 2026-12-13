@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hubErrorToProblemResponse } from "@/app/api/v3/feedbackRecords/lib/errors";
 import { searchV3FeedbackRecords } from "@/app/api/v3/feedbackRecords/lib/operations";
 import { ZV3FeedbackRecordSearchFilters } from "@/app/api/v3/feedbackRecords/lib/schemas";
 import { serializeV3FeedbackRecord } from "@/app/api/v3/feedbackRecords/lib/serializers";
@@ -34,6 +35,13 @@ export const POST = withV3ApiWrapper({
     const records = await mapWithConcurrency(page.data, HYDRATION_CONCURRENCY, (match) =>
       retrieveFeedbackRecord(match.feedback_record_id)
     );
+    const failed = records.find((record) => record.error && record.error.status !== 404);
+    if (failed?.error)
+      return hubErrorToProblemResponse(
+        failed.error,
+        context.requestId,
+        context.instance ?? "/api/internal/feedback-records/search"
+      );
     const data = page.data.map((match, index) => {
       const record = records[index].data;
       return {

@@ -456,7 +456,11 @@ test("only a manager of the graph's own organization sets the default", async ()
   expect(await isDefault(replacement.id)).toBe(false);
   expect(await isDefault(f.graph.id)).toBe(true);
 
-  const response = await setV3KnowledgeGraphDefault({ ...f.context, knowledgeGraphId: replacement.id });
+  const response = await setV3KnowledgeGraphDefault({
+    ...f.context,
+    knowledgeGraphId: replacement.id,
+    body: { expectedUpdatedAt: replacement.updatedAt.toISOString() },
+  });
   expect(response.status).toBe(200);
   expect((await response.json()).data).toMatchObject({ id: replacement.id, previousDefaultId: f.graph.id });
   expect(await isDefault(replacement.id)).toBe(true);

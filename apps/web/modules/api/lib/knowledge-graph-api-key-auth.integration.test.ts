@@ -162,13 +162,13 @@ test("an archived graph is unreadable, and clearing the flag or revoking the key
   expect(await authenticateApiKeyFromHeaders(f.headers, { allowKnowledgeGraphOnlyApiKey: true })).toBeNull();
 });
 
-test("Access Control-only keys get generic scopes without Knowledge Graph access", async () => {
+test("Access Control-only keys get organization write without workspace or Knowledge Graph write", async () => {
   const f = await fixture({ accessControl: true });
   const result = await mcp(f);
   expect(result.ok).toBe(true);
   if (!result.ok) throw new Error("The organization Access Control key was refused");
   expect(result.authInfo.scopes).toContain("surveys:read");
-  expect(result.authInfo.scopes).toContain("surveys:write");
+  expect(result.authInfo.scopes.filter((scope) => scope.endsWith(":write"))).toEqual(["organization:write"]);
   expect(result.authInfo.scopes.filter((scope) => scope.startsWith("knowledgeGraphs:"))).toEqual([]);
   expect(await keyCan(f, "knowledgeGraph.read", f.graph.id)).toBe(false);
 });

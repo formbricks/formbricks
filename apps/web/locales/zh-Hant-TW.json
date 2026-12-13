@@ -6900,7 +6900,6 @@
         "draft_records_unfinished": "{count, plural, other {有 # 筆開放式文字紀錄無法處理，因此草稿建立作業已停止。}}請重新建立草稿以再試一次。",
         "duration_hours": "{count, plural, other {# 小時}}",
         "duration_minutes": "{count, plural, other {# 分鐘}}",
-        "edits_locked_while_refreshing": "我們為你更新主題時，你無法變更目前的主題清單。",
         "empty_tree": "這個樹狀結構還沒有主題。新增主題或重新整理，即可探索支援的主題。",
         "exclusions_unavailable": "無法載入排除數量。",
         "first_tree_processing": "你的第一個主題樹狀結構正在處理中。離開此頁面時，進度會自動儲存。",

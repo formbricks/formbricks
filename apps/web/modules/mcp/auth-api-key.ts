@@ -14,7 +14,8 @@ import type { TMcpAuthInfo, TMcpAuthenticationResult } from "./auth-types";
 
 /**
  * Existing workspace families follow the key's workspace permissions. Knowledge Graph scopes are
- * derived separately, only from the key's `organizationAccess.knowledgeGraphs` read/write flags.
+ * derived separately from its explicit organization-level Knowledge Graph Read/Manage flag. Organization
+ * grants add only organization:write; they cannot turn workspace read permissions into write scopes.
  *
  * Existing workspace families include `responses:*` (ENG-2862) and `dashboards:*` (ENG-6581). The
  * scope only opens the tool, and the operation behind it still checks the key's
@@ -26,14 +27,15 @@ import type { TMcpAuthInfo, TMcpAuthenticationResult } from "./auth-types";
 function getMcpScopes(authentication: TAuthenticationApiKey): string[] {
   const accessControl = authentication.organizationAccess.accessControl;
   const contactDirectories = authentication.organizationAccess.contactDirectories;
-  const canWrite =
-    authentication.workspacePermissions.some(
-      (permission) => permission.permission === "write" || permission.permission === "manage"
-    ) ||
-    contactDirectories?.write === true ||
-    accessControl?.write === true;
+  const canWrite = authentication.workspacePermissions.some(
+    (permission) => permission.permission === "write" || permission.permission === "manage"
+  );
 
-  const workspaceScopes = canWrite ? [...MCP_READ_SCOPES, ...MCP_WRITE_SCOPES] : [...MCP_READ_SCOPES];
+  const organizationWriteScopes =
+    contactDirectories?.write === true || accessControl?.write === true ? ["organization:write"] : [];
+  const workspaceScopes = canWrite
+    ? [...MCP_READ_SCOPES, ...MCP_WRITE_SCOPES]
+    : [...MCP_READ_SCOPES, ...organizationWriteScopes];
   const generic =
     authentication.workspacePermissions.length ||
     contactDirectories?.read ||

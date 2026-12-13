@@ -11,7 +11,6 @@ import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper
 import { PageHeader } from "@/modules/ui/components/page-header";
 import { UpgradePrompt } from "@/modules/ui/components/upgrade-prompt";
 import { KnowledgeGraphList } from "./components/graph-list";
-import { getKnowledgeGraphWorkspaces } from "./lib/workspace-assignments";
 
 export const KnowledgeGraphsPage = async ({
   params,
@@ -58,10 +57,7 @@ export const KnowledgeGraphsPage = async ({
       )}
       {enabled && canManage && (
         <ApiQueryClientProvider>
-          <KnowledgeGraphList
-            organizationId={organization.id}
-            workspaces={await getKnowledgeGraphWorkspaces(organization.id)}
-          />
+          <KnowledgeGraphList organizationId={organization.id} />
         </ApiQueryClientProvider>
       )}
     </PageContentWrapper>

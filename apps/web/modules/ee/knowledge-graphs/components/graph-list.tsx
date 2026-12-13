@@ -12,8 +12,12 @@ import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
 import { SettingsTable, type TSettingsTableColumn } from "@/modules/ui/components/settings-table";
-import { type TKnowledgeGraphSummary, knowledgeGraphKeys, listKnowledgeGraphs } from "../lib/api-client";
-import type { TKnowledgeGraphWorkspace } from "../lib/workspace-assignments";
+import {
+  type TKnowledgeGraphSummary,
+  knowledgeGraphKeys,
+  listKnowledgeGraphWorkspaces,
+  listKnowledgeGraphs,
+} from "../lib/api-client";
 import { KnowledgeGraphEditor } from "./graph-editor";
 
 /** Module level, as Feedback Datasets and Contact Directories do (Sonar typescript:S6478). */
@@ -64,16 +68,18 @@ const getKnowledgeGraphColumns = ({
 /** Which dialog is open. Holds the graph's id only: the graph itself stays in the query cache. */
 type TOpenDialog = { kind: "create" } | { kind: "manage"; graphId: string } | null;
 
-export const KnowledgeGraphList = ({
-  organizationId,
-  workspaces,
-}: Readonly<{ organizationId: string; workspaces: TKnowledgeGraphWorkspace[] }>) => {
+export const KnowledgeGraphList = ({ organizationId }: Readonly<{ organizationId: string }>) => {
   const { t } = useTranslation();
   const [openDialog, setOpenDialog] = useState<TOpenDialog>(null);
   const graphs = useQuery({
     queryKey: knowledgeGraphKeys.list(organizationId),
     queryFn: ({ signal }) => listKnowledgeGraphs(organizationId, signal),
   });
+  const assignments = useQuery({
+    queryKey: knowledgeGraphKeys.workspaces(organizationId),
+    queryFn: ({ signal }) => listKnowledgeGraphWorkspaces(organizationId, signal),
+  });
+  const workspaces = assignments.data ?? [];
   // `?graphId=` (from the Topics page) opens that graph's settings once it is listed, until a dialog
   // is opened or closed here.
   const linkedGraphId = useSearchParams().get("graphId");
@@ -102,18 +108,24 @@ export const KnowledgeGraphList = ({
       bodyVariant="flush">
       {/* The table runs edge to edge, so the controls above it carry the card's gutter themselves. */}
       <div className="mb-4 flex items-center justify-end gap-2 px-4 pt-4">
-        <Button size="sm" disabled={!graphs.data} onClick={() => showDialog({ kind: "create" })}>
+        <Button
+          size="sm"
+          disabled={!graphs.data || !assignments.data}
+          onClick={() => showDialog({ kind: "create" })}>
           <PlusIcon aria-hidden="true" />
           {t("knowledge_graphs.create")}
         </Button>
       </div>
 
-      {graphs.isError ? (
+      {graphs.isError || assignments.isError ? (
         <div className="px-4 pb-4">
           <Alert variant="error">
             <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-              {getV3ApiErrorMessage(graphs.error, t("knowledge_graphs.load_failed"))}
-              <Button variant="secondary" size="sm" onClick={() => void graphs.refetch()}>
+              {getV3ApiErrorMessage(graphs.error ?? assignments.error, t("knowledge_graphs.load_failed"))}
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void Promise.all([graphs.refetch(), assignments.refetch()])}>
                 {t("common.try_again")}
               </Button>
             </AlertDescription>
@@ -129,12 +141,12 @@ export const KnowledgeGraphList = ({
           rows={graphs.data ?? []}
           getRowId={(graph) => graph.id}
           emptyMessage={t("knowledge_graphs.empty_state")}
-          isLoading={graphs.isPending}
+          isLoading={graphs.isPending || assignments.isPending}
           aria-label={t("knowledge_graphs.title")}
         />
       )}
 
-      {graphs.data && dialog ? (
+      {graphs.data && assignments.data && dialog ? (
         <KnowledgeGraphEditor
           key={dialog.kind === "manage" ? dialog.graphId : "create"}
           organizationId={organizationId}

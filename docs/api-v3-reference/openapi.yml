@@ -14082,7 +14082,7 @@ paths:
     get:
       operationId: listKnowledgeGraphsV3
       summary: List Knowledge Graphs
-      description: Returns active graphs this credential can read, ordered by stable ID. The organization has a lifetime limit of 100 graphs, so this bounded collection needs no cursor. Requires Feedback Datasets and the Topic labeling add-on. Organization owners/managers may act through their session. API/MCP credentials require an explicit named graph grant; workspace management and generic write scope confer no graph authority. Missing or inaccessible resources answer the same 403. Start over draft actions are app-only.
+      description: Returns active graphs this credential can read, ordered by stable ID. The organization has a lifetime limit of 100 graphs, so this bounded collection needs no cursor. Requires Feedback Datasets and the Topic labeling add-on. Organization owners/managers may act through their session. API/MCP credentials require explicit organization-level Knowledge Graph authority; workspace management and generic write scope confer no graph authority. Missing or inaccessible resources answer the same 403. Start over draft actions are app-only.
       tags:
         - V3 Knowledge Graphs
       parameters:
@@ -14146,7 +14146,7 @@ paths:
     post:
       operationId: createKnowledgeGraphV3
       summary: Create a Knowledge Graph
-      description: Requires an explicit organization graph-creation grant. Reusing the same idempotency key returns the same graph; conflicting content answers 409. Requires Feedback Datasets and the Topic labeling add-on. Organization owners/managers may act through their session. API/MCP credentials require an explicit named graph grant; workspace management and generic write scope confer no graph authority. Missing or inaccessible resources answer the same 403. Start over draft actions are app-only.
+      description: Requires an explicit organization graph-creation grant. Reusing the same idempotency key returns the same graph; conflicting content answers 409. Requires Feedback Datasets and the Topic labeling add-on. Organization owners/managers may act through their session. API/MCP credentials require explicit organization-level Knowledge Graph authority; workspace management and generic write scope confer no graph authority. Missing or inaccessible resources answer the same 403. Start over draft actions are app-only.
       tags:
         - V3 Knowledge Graphs
       parameters:
@@ -14227,7 +14227,7 @@ paths:
     get:
       operationId: getKnowledgeGraphV3
       summary: Read a Knowledge Graph
-      description: Returns its current complete document and revision. Requires Feedback Datasets and the Topic labeling add-on. Organization owners/managers may act through their session. API/MCP credentials require an explicit named graph grant; workspace management and generic write scope confer no graph authority. Missing or inaccessible resources answer the same 403. Start over draft actions are app-only.
+      description: Returns its current complete document and revision. Requires Feedback Datasets and the Topic labeling add-on. Organization owners/managers may act through their session. API/MCP credentials require explicit organization-level Knowledge Graph authority; workspace management and generic write scope confer no graph authority. Missing or inaccessible resources answer the same 403. Start over draft actions are app-only.
       tags:
         - V3 Knowledge Graphs
       parameters:
@@ -14291,7 +14291,7 @@ paths:
     patch:
       operationId: updateKnowledgeGraphV3
       summary: Update a Knowledge Graph
-      description: Replaces the complete document or renames the graph atomically. Supply at least one of name/document. expectedUpdatedAt protects concurrent edits; an exact retry is a no-op. Existing topic labels and assignments are retained. Requires Feedback Datasets and the Topic labeling add-on. Organization owners/managers may act through their session. API/MCP credentials require an explicit named graph grant; workspace management and generic write scope confer no graph authority. Missing or inaccessible resources answer the same 403. Start over draft actions are app-only.
+      description: Replaces the complete document or renames the graph atomically. Supply at least one of name/document. expectedUpdatedAt protects concurrent edits; an exact retry is a no-op. Existing topic labels and assignments are retained. Requires Feedback Datasets and the Topic labeling add-on. Organization owners/managers may act through their session. API/MCP credentials require explicit organization-level Knowledge Graph authority; workspace management and generic write scope confer no graph authority. Missing or inaccessible resources answer the same 403. Start over draft actions are app-only.
       tags:
         - V3 Knowledge Graphs
       parameters:
@@ -14433,7 +14433,7 @@ paths:
     post:
       operationId: archiveKnowledgeGraphV3
       summary: Archive a Knowledge Graph
-      description: Uses the reviewed impact hash. A referenced/default graph needs an active replacement, also explicitly manageable by the credential. Replacement of every reference is atomic. A concurrent graph or reference change answers 409. Requires Feedback Datasets and the Topic labeling add-on. Organization owners/managers may act through their session. API/MCP credentials require an explicit named graph grant; workspace management and generic write scope confer no graph authority. Missing or inaccessible resources answer the same 403. Start over draft actions are app-only.
+      description: Uses the reviewed impact hash. A referenced/default graph needs an active replacement, also explicitly manageable by the credential. Replacement of every reference is atomic. A concurrent graph or reference change answers 409. Requires Feedback Datasets and the Topic labeling add-on. Organization owners/managers may act through their session. API/MCP credentials require an explicit organization-level Knowledge Graph authority; workspace management and generic write scope confer no graph authority. Missing or inaccessible resources answer the same 403. Start over draft actions are app-only.
       tags:
         - V3 Knowledge Graphs
       parameters:

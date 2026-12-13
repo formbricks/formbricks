@@ -57,6 +57,7 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/invites/acceptances` | POST | session | dashboard | `/api/internal` | `app/api/internal/invites/acceptances/route.ts` |
 | `/api/internal/invites/batches` | POST | session | dashboard | `/api/internal` | `app/api/internal/invites/batches/route.ts` |
 | `/api/internal/knowledge-graphs/{knowledgeGraphId}/default` | POST | session | dashboard | `/api/internal` | `app/api/internal/knowledge-graphs/[knowledgeGraphId]/default/route.ts` |
+| `/api/internal/knowledge-graphs/workspaces` | GET | session | dashboard | `/api/internal` | `app/api/internal/knowledge-graphs/workspaces/route.ts` |
 | `/api/internal/languages` | GET, POST | session | dashboard | `/api/internal` | `app/api/internal/languages/route.ts` |
 | `/api/internal/languages/{languageId}` | PATCH, DELETE | session | dashboard | `/api/internal` | `app/api/internal/languages/[languageId]/route.ts` |
 | `/api/internal/languages/{languageId}/surveys` | GET | session | dashboard | `/api/internal` | `app/api/internal/languages/[languageId]/surveys/route.ts` |

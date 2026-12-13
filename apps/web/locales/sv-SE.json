@@ -6900,7 +6900,6 @@
         "draft_records_unfinished": "{count, plural, one {# fritextpost kunde inte bearbetas, så arbetet med utkastet avbröts.} other {# fritextposter kunde inte bearbetas, så arbetet med utkastet avbröts.}} Skapa om utkastet för att försöka igen.",
         "duration_hours": "{count, plural, one {# timme} other {# timmar}}",
         "duration_minutes": "{count, plural, one {# minut} other {# minuter}}",
-        "edits_locked_while_refreshing": "Du kan inte ändra den nuvarande ämneslistan medan vi uppdaterar ämnena åt dig.",
         "empty_tree": "Det här trädet har inga ämnen än. Lägg till ett ämne eller uppdatera för att upptäcka teman som stöds.",
         "exclusions_unavailable": "Det gick inte att läsa in antalet uteslutna svar.",
         "first_tree_processing": "Ditt första ämnesträd bearbetas. Förloppet sparas när du lämnar den här sidan.",

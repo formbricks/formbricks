@@ -11,6 +11,7 @@ import type {
   KnowledgeGraphUpdateRequestZodType,
 } from "@formbricks/api-v3-schemas";
 import { buildApiUrl, getApiData, sendApiRequest } from "@/modules/api/lib/internal-api-client";
+import type { TKnowledgeGraphWorkspace } from "./workspace-assignments";
 
 export type TKnowledgeGraph = KnowledgeGraphResourceZodType;
 export type TKnowledgeGraphSummary = KnowledgeGraphSummaryZodType;
@@ -21,11 +22,18 @@ const graphPath = (id: string) => `${base}/${encodeURIComponent(id)}`;
 
 export const knowledgeGraphKeys = {
   all: ["knowledge-graphs"] as const,
+  workspaces: (organizationId: string) => ["knowledge-graphs", "workspaces", organizationId] as const,
   list: (organizationId: string) => ["knowledge-graphs", "list", organizationId] as const,
   detail: (organizationId: string, id: string) => ["knowledge-graphs", "detail", organizationId, id] as const,
   archive: (organizationId: string, id: string) =>
     ["knowledge-graphs", "archive", organizationId, id] as const,
 };
+
+export const listKnowledgeGraphWorkspaces = (organizationId: string, signal?: AbortSignal) =>
+  getApiData<TKnowledgeGraphWorkspace[]>(
+    buildApiUrl("/api/internal/knowledge-graphs/workspaces", { organizationId }),
+    { signal }
+  );
 
 export const listKnowledgeGraphs = (organizationId: string, signal?: AbortSignal) =>
   getApiData<TKnowledgeGraphSummary[]>(buildApiUrl(base, { organizationId }), { signal });
@@ -63,7 +71,11 @@ export const reassignKnowledgeGraphRequest = (
   });
 
 /** Make a graph the organization's default (session only). */
-export const setDefaultKnowledgeGraphRequest = (id: string) =>
-  sendApiRequest<{ id: string }>(`/api/internal/knowledge-graphs/${encodeURIComponent(id)}/default`, {
-    method: "POST",
-  });
+export const setDefaultKnowledgeGraphRequest = (id: string, expectedUpdatedAt: string) =>
+  sendApiRequest<{ id: string; isDefault: boolean; updatedAt: string }>(
+    `/api/internal/knowledge-graphs/${encodeURIComponent(id)}/default`,
+    {
+      method: "POST",
+      body: { expectedUpdatedAt },
+    }
+  );

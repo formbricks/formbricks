@@ -52,6 +52,30 @@ type Story = StoryObj<typeof meta>;
 /** Two variants of one AI action, as on the Topics page. */
 export const Default: Story = {};
 
+export const Disabled: Story = { args: { disabled: true } };
+export const WithoutIcon: Story = { args: { icon: undefined } };
+export const WithIcon: Story = { args: { icon: <AiIcon tone="ai-light" /> } };
+export const Variants: Story = {
+  render: (args) => (
+    <div className="flex flex-wrap gap-3">
+      {(
+        [
+          "default",
+          "secondary",
+          "destructive",
+          "outline",
+          "ghost",
+          "link",
+          "ai-primary",
+          "ai-secondary",
+        ] as const
+      ).map((variant) => (
+        <ActionMenuButton key={variant} {...args} variant={variant} label={variant} />
+      ))}
+    </div>
+  ),
+};
+
 /** One variant can't run now: it stays listed, disabled. */
 export const WithDisabledItem: Story = {
   args: {

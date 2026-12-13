@@ -6900,7 +6900,6 @@
         "draft_records_unfinished": "{count, plural, one {No se ha podido procesar # registro de texto libre, por lo que se ha detenido la generación del borrador.} many {No se han podido procesar # registros de texto libre, por lo que se ha detenido la generación del borrador.} other {No se han podido procesar # registros de texto libre, por lo que se ha detenido la generación del borrador.}} Vuelve a generar el borrador para intentarlo de nuevo.",
         "duration_hours": "{count, plural, one {# hora} many {# horas} other {# horas}}",
         "duration_minutes": "{count, plural, one {# minuto} many {# minutos} other {# minutos}}",
-        "edits_locked_while_refreshing": "No puedes modificar la lista actual de temas mientras los actualizamos.",
         "empty_tree": "Este árbol aún no tiene temas. Añade un tema o pulsa Actualizar para descubrir temáticas compatibles.",
         "exclusions_unavailable": "No se ha podido cargar el número de respuestas excluidas.",
         "first_tree_processing": "Se está procesando tu primer árbol de temas. El progreso se guarda cuando sales de esta página.",

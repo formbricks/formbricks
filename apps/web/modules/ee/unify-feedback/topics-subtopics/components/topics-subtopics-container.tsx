@@ -285,7 +285,7 @@ const TopicsDataset = ({
         <TopicJobPanel
           job={job.data}
           onDismiss={() => dismissTopicJob(directoryId, job.data.id)}
-          canResume={canWrite && canCompute}
+          canResume={canWrite && canCompute && !activeJob}
           onResume={() => processing.mutate("resume")}
           isResuming={processing.isPending}
         />
@@ -315,12 +315,6 @@ const TopicsDataset = ({
               onEdit={setEdit}
               canWrite={canWrite}
               recordCounts={recordCounts}
-              // Edits during a Refresh would leave it out of date, so they wait until it ends.
-              lockedReason={
-                activeJob === "refresh"
-                  ? t("workspace.unify.topic_management.edits_locked_while_refreshing")
-                  : undefined
-              }
             />
             <TopicEligibilityCounts
               eligibleCount={gate.totalOpenTextRecords}

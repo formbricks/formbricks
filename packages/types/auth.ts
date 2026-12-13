@@ -26,7 +26,7 @@ export const ZAuthenticationApiKey = z.object({
   apiKeyId: z.string(),
   organizationId: z.string(),
   organizationAccess: ZOrganizationAccess,
-  /** Present only when authentication explicitly resolves the key's named graph capabilities. */
+  /** Present when authentication resolves the key's organization-level Knowledge Graph capabilities. */
   knowledgeGraphScopes: z
     .array(ZApiKeyKnowledgeGraphScope)
     .max(ZApiKeyKnowledgeGraphScope.options.length)

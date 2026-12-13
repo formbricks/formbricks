@@ -6900,7 +6900,6 @@
         "draft_records_unfinished": "{count, plural, one {# serbest metin kaydı işlenemediği için taslak oluşturma işlemi durduruldu.} other {# serbest metin kaydı işlenemediği için taslak oluşturma işlemi durduruldu.}} Tekrar denemek için taslağı yeniden oluştur.",
         "duration_hours": "{count, plural, one {# saat} other {# saat}}",
         "duration_minutes": "{count, plural, one {# dakika} other {# dakika}}",
-        "edits_locked_while_refreshing": "Konularını yenilerken mevcut konu listesini değiştiremezsin.",
         "empty_tree": "Bu ağaçta henüz konu yok. Desteklenen temaları keşfetmek için bir konu ekle veya Yenile'ye tıkla.",
         "exclusions_unavailable": "Hariç tutulan yanıtların sayıları yüklenemedi.",
         "first_tree_processing": "İlk konu ağacın işleniyor. Bu sayfadan ayrıldığında ilerleme kaydedilir.",

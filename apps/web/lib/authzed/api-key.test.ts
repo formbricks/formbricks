@@ -1,128 +1,25 @@
+import {
+  API_KEY_ID,
+  AUTHZED_ERROR_CODES,
+  AUTHZED_MAX_PARALLEL_RELATIONSHIP_DELETES,
+  AuthzedError,
+  ORGANIZATION_ID,
+  type TAuthzedRelationshipUpdate,
+  WORKSPACE_ID,
+  clientMocks,
+  createSnapshot,
+  getAuthzedClient,
+  isAuthzedEnabled,
+  logger,
+  prisma,
+  reconcileApiKeyRelationships,
+  resetApiKeyProjectionMocks,
+  setStableSnapshot,
+} from "./__mocks__/api-key-fixtures";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { prisma } from "@formbricks/database";
-import { logger } from "@formbricks/logger";
-import { reconcileApiKeyRelationships } from "./api-key";
-import { type TAuthzedRelationshipUpdate, getAuthzedClient } from "./client";
-import { isAuthzedEnabled } from "./config";
-import { AUTHZED_MAX_PARALLEL_RELATIONSHIP_DELETES } from "./constants";
-import { AUTHZED_ERROR_CODES, AuthzedError } from "./errors";
-
-const clientMocks = {
-  deleteRelationships: vi.fn(),
-  writeRelationships: vi.fn(),
-};
-
-vi.mock("@formbricks/database", () => ({
-  prisma: {
-    apiKey: {
-      findMany: vi.fn(),
-    },
-  },
-}));
-
-vi.mock("@formbricks/logger", () => ({
-  logger: {
-    debug: vi.fn(),
-    warn: vi.fn(),
-  },
-}));
-
-vi.mock("./client", () => ({
-  getAuthzedClient: vi.fn(),
-}));
-
-vi.mock("./config", () => ({
-  isAuthzedEnabled: vi.fn(),
-}));
-
-const API_KEY_ID = "api-key-private-id";
-const ORGANIZATION_ID = "organization-private-id";
-const WORKSPACE_ID = "workspace-private-id";
-
-const createSnapshot = ({
-  apiKeyId = API_KEY_ID,
-  organizationAccess = {
-    accessControl: {
-      read: false,
-      write: false,
-    },
-  },
-  permission = "read",
-  workspaceId = WORKSPACE_ID,
-}: Readonly<{
-  apiKeyId?: string;
-  organizationAccess?: unknown;
-  permission?: "manage" | "read" | "write" | null;
-  workspaceId?: string;
-}> = {}) => ({
-  apiKeyWorkspaces:
-    permission === null
-      ? []
-      : [
-          {
-            permission,
-            workspaceId,
-          },
-        ],
-  id: apiKeyId,
-  organizationAccess,
-  organizationId: ORGANIZATION_ID,
-});
-
-const setStableSnapshot = (
-  options: Parameters<typeof createSnapshot>[0] = {}
-): ReturnType<typeof createSnapshot> => {
-  const snapshot = createSnapshot(options);
-  vi.mocked(prisma.apiKey.findMany).mockResolvedValue([snapshot] as never);
-  return snapshot;
-};
 
 describe("API key relationship projection", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(isAuthzedEnabled).mockReturnValue(true);
-    vi.mocked(getAuthzedClient).mockReturnValue(
-      clientMocks as unknown as ReturnType<typeof getAuthzedClient>
-    );
-    clientMocks.deleteRelationships.mockResolvedValue(undefined);
-    clientMocks.writeRelationships.mockResolvedValue(undefined);
-    setStableSnapshot();
-  });
-
-  test("reads only authorization-bearing API key fields", async () => {
-    await reconcileApiKeyRelationships({ apiKeyIds: [API_KEY_ID] });
-
-    expect(prisma.apiKey.findMany).toHaveBeenCalledWith({
-      where: {
-        id: {
-          in: [API_KEY_ID],
-        },
-      },
-      select: {
-        apiKeyWorkspaces: {
-          select: {
-            permission: true,
-            workspaceId: true,
-          },
-          orderBy: {
-            workspaceId: "asc",
-          },
-        },
-        id: true,
-        organizationAccess: true,
-        organizationId: true,
-      },
-      orderBy: {
-        id: "asc",
-      },
-    });
-
-    const serializedQuery = JSON.stringify(vi.mocked(prisma.apiKey.findMany).mock.calls[0]);
-    expect(serializedQuery).not.toContain("hashedKey");
-    expect(serializedQuery).not.toContain("lookupHash");
-    expect(serializedQuery).not.toContain("lastUsedAt");
-    expect(serializedQuery).not.toContain("createdBy");
-  });
+  beforeEach(resetApiKeyProjectionMocks);
 
   test("projects the API key organization parent", async () => {
     await reconcileApiKeyRelationships({ apiKeyIds: [API_KEY_ID] });
