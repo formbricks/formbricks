@@ -6940,7 +6940,7 @@
         "open_text_records_used": "Für den Taxonomiebaum werden nur Freitext-Feedbackeinträge verwendet ({used} von {total} Einträgen).",
         "organization_ai_disabled": "KI ist für diese Organisation deaktiviert. Personen mit Inhaber- oder Managerrolle in der Organisation können sie in den Einstellungen aktivieren. Bestehende Themen und Labels bleiben erhalten.",
         "outcome": {
-          "failed": "Die Verarbeitung ist fehlgeschlagen. Deine aktuellen Themen bleiben unverändert. Starte eine neue Aktualisierung, um es noch einmal zu versuchen.",
+          "failed": "Die Verarbeitung ist fehlgeschlagen. Starte eine neue Aktualisierung, um es erneut zu versuchen.",
           "incomplete": "Die Verarbeitung wurde nicht abgeschlossen. Bestehende Live-Ergebnisse bleiben verfügbar. Nicht fertig verarbeitete Antworten werden nicht als abgeschlossen gezählt.",
           "stale": "Der Knowledge Graph oder die Taxonomie-Einstellungen wurden während der Aktualisierung geändert. Starte die Aktualisierung erneut, um die Änderungen einzubeziehen.",
           "unsupported": "Der konfigurierte Dienst kann diese Eingabe nicht verarbeiten. Bestehende Live-Ergebnisse bleiben verfügbar."

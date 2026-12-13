@@ -17,7 +17,7 @@ export type TTopicJobNotice =
 export type TTopicJobStatus = {
   /** The state the badge shows, which can differ from the job's own. */
   shownState: TJobState;
-  /** Resume continues it: a budget pause, or a public job whose records failed. */
+  /** Resume continues a budget pause or unfinished public records with attempts remaining. */
   resumable: boolean;
   /** A draft that must be built again: out of date, or stopped by failed records. */
   needsDraftRebuild: boolean;
@@ -26,8 +26,8 @@ export type TTopicJobStatus = {
   notice: TTopicJobNotice;
 };
 
-const getShownState = (job: TTopicJob, failedRecoverable: boolean, needsRebuild: boolean): TJobState => {
-  if (failedRecoverable) return "incomplete";
+const getShownState = (job: TTopicJob, recoverable: boolean, needsRebuild: boolean): TJobState => {
+  if (recoverable) return "incomplete";
   if (needsRebuild && job.state === "completed") return "stale";
   return job.state;
 };
@@ -37,29 +37,31 @@ const getNotice = (
     draftOutOfDate: boolean;
     draftFailed: boolean;
     paused: boolean;
-    failedRecoverable: boolean;
+    recoverable: boolean;
     unfinished: number;
   }>
 ): TTopicJobNotice => {
   if (status.draftOutOfDate) return "draft_out_of_date";
   if (status.draftFailed) return "draft_records_unfinished";
   if (status.paused) return "budget_paused";
-  if (status.failedRecoverable)
-    return status.unfinished > 0 ? "records_unfinished" : "records_unfinished_unknown";
+  if (status.recoverable) return status.unfinished > 0 ? "records_unfinished" : "records_unfinished_unknown";
   return "outcome";
 };
 
 /**
- * How the job card presents a job. A recoverable failure isn't lost work: Resume retries only the
+ * How the job card presents a job. Hub reports whether unfinished records have attempts remaining.
+ * A recoverable failure isn't lost work: Resume retries only the
  * unfinished records, so it shows as Incomplete (yellow), like a budget pause, and says what to do; red
  * stays for what can't be resumed. Hub resumes a draft only after a budget pause, so a failed or out-of-date
  * draft is rebuilt instead.
  */
 export const getTopicJobStatus = (job: TTopicJob, needsRebuild: boolean): TTopicJobStatus => {
   const paused = job.state === "incomplete" && job.reason === "processing_budget";
-  const failedRecoverable =
-    job.state === "failed" &&
-    (job.reason === "classification_failed" || job.reason === "discovery_failed") &&
+  // Older Hub versions provide no eligibility metadata; only a budget pause promises Resume.
+  const retryAllowed = job.resumable ?? paused;
+  const recoverable =
+    retryAllowed &&
+    (job.state === "failed" || job.state === "unsupported" || job.state === "incomplete") &&
     (job.kind === "refresh" || job.kind === "incoming" || job.kind === "weekly");
   const unfinished =
     job.phase === "discovery"
@@ -69,11 +71,11 @@ export const getTopicJobStatus = (job: TTopicJob, needsRebuild: boolean): TTopic
   const draftOutOfDate = isDraft && (needsRebuild || job.state === "stale");
   const draftFailed = isDraft && job.state === "failed";
   return {
-    shownState: getShownState(job, failedRecoverable, needsRebuild),
-    resumable: (paused || failedRecoverable) && !draftOutOfDate,
+    shownState: getShownState(job, recoverable, needsRebuild),
+    resumable: retryAllowed && (paused || recoverable) && !draftOutOfDate,
     needsDraftRebuild: draftOutOfDate || draftFailed,
     unfinished,
-    notice: getNotice({ draftOutOfDate, draftFailed, paused, failedRecoverable, unfinished }),
+    notice: getNotice({ draftOutOfDate, draftFailed, paused, recoverable, unfinished }),
   };
 };
 

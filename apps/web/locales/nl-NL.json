@@ -6940,7 +6940,7 @@
         "open_text_records_used": "Voor de taxonomieboom worden alleen feedbackrecords met vrije tekst gebruikt ({used} van de {total} records).",
         "organization_ai_disabled": "AI is uitgeschakeld voor deze organisatie. Een eigenaar of beheerder van de organisatie kan AI inschakelen in de instellingen. Bestaande onderwerpen en labels blijven behouden.",
         "outcome": {
-          "failed": "Verwerken mislukt. Je huidige onderwerpen zijn niet gewijzigd. Start een nieuwe vernieuwing om het nog eens te proberen.",
+          "failed": "Verwerking mislukt. Vernieuw opnieuw om het nog eens te proberen.",
           "incomplete": "De verwerking is niet voltooid. Bestaande actuele resultaten blijven beschikbaar. Antwoorden waarvan de verwerking niet is afgerond, tellen niet mee als voltooid.",
           "stale": "De Knowledge Graph of de taxonomie-instellingen zijn gewijzigd tijdens het vernieuwen. Start het vernieuwen opnieuw om de wijzigingen mee te nemen.",
           "unsupported": "De ingestelde service kan deze invoer niet verwerken. Bestaande actuele resultaten blijven beschikbaar."

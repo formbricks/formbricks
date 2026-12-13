@@ -6940,7 +6940,7 @@
         "open_text_records_used": "Seuls les retours en texte libre sont utilisés pour l’arborescence de la taxonomie ({used} retours sur {total}).",
         "organization_ai_disabled": "L’IA est désactivée pour cette organisation. Un propriétaire ou un gestionnaire de l’organisation peut l’activer dans les paramètres. Les thèmes et les étiquettes existants sont conservés.",
         "outcome": {
-          "failed": "Le traitement a échoué. Tes thèmes actuels restent inchangés. Lance une nouvelle actualisation pour réessayer.",
+          "failed": "Le traitement a échoué. Relance l’actualisation pour réessayer.",
           "incomplete": "Le traitement n’est pas terminé. Les résultats déjà en ligne restent disponibles ; les réponses inachevées ne sont pas comptabilisées comme terminées.",
           "stale": "Le graphe de connaissances ou les paramètres de la taxonomie ont changé pendant l’actualisation. Relance l’actualisation pour inclure ces changements.",
           "unsupported": "Le service configuré ne peut pas traiter ces données d’entrée. Les résultats déjà en ligne restent disponibles."

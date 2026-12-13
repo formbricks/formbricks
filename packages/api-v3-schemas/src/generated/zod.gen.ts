@@ -43,6 +43,7 @@ export const zTopicProcessingJob = z.strictObject({
   failed_count: z.int().gte(0),
   excluded_count: z.int().gte(0),
   reason: z.string().max(64).nullable(),
+  resumable: z.boolean().optional(),
   cutoff: z.iso.datetime({ offset: true }),
   created_at: z.iso.datetime({ offset: true }),
   updated_at: z.iso.datetime({ offset: true }),

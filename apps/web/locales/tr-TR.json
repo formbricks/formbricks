@@ -6940,7 +6940,7 @@
         "open_text_records_used": "Taksonomi ağacı için yalnızca serbest metin geri bildirim kayıtları kullanılır (toplam {total} kayıttan {used} tanesi).",
         "organization_ai_disabled": "Bu kuruluş için yapay zekâ kapalı. Kuruluş sahibi veya yöneticisi ayarlardan etkinleştirebilir. Mevcut konular ve etiketler korunur.",
         "outcome": {
-          "failed": "İşlem başarısız oldu. Mevcut konuların değişmedi. Tekrar denemek için yeni bir yenileme işlemi başlat.",
+          "failed": "İşlem başarısız oldu. Tekrar denemek için yeni bir yenileme başlat.",
           "incomplete": "İşlem tamamlanmadı. Mevcut canlı sonuçlar kullanılabilir durumda kalır; tamamlanmamış yanıtlar tamamlanmış olarak sayılmaz.",
           "stale": "Yenileme sürerken bilgi grafiği veya taksonomi ayarları değişti. Değişiklikleri dahil etmek için yenilemeyi yeniden başlat.",
           "unsupported": "Yapılandırılan hizmet bu girdiyi işleyemiyor. Mevcut canlı sonuçlar kullanılabilir durumda kalır."

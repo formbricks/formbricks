@@ -53,16 +53,20 @@ describe("getTopicJobStatus", () => {
 
   test("a public job whose records failed shows as Incomplete and counts what is left", () => {
     expect(
-      getTopicJobStatus(job({ state: "failed", reason: "classification_failed", failed_count: 3 }), false)
+      getTopicJobStatus(
+        job({ state: "failed", reason: "classification_failed", failed_count: 3, resumable: true }),
+        false
+      )
     ).toMatchObject({
       shownState: "incomplete",
       resumable: true,
       unfinished: 3,
       notice: "records_unfinished",
     });
-    expect(getTopicJobStatus(job({ state: "failed", reason: "classification_failed" }), false).notice).toBe(
-      "records_unfinished_unknown"
-    );
+    expect(
+      getTopicJobStatus(job({ state: "failed", reason: "classification_failed", resumable: true }), false)
+        .notice
+    ).toBe("records_unfinished_unknown");
   });
 
   test("in discovery, the unread sample records are what is left", () => {
@@ -81,6 +85,13 @@ describe("getTopicJobStatus", () => {
   });
 
   test("a failure Resume can't recover stays red with its own outcome", () => {
+    expect(
+      getTopicJobStatus(job({ state: "failed", reason: "classification_failed", resumable: false }), false)
+    ).toMatchObject({
+      shownState: "failed",
+      resumable: false,
+      notice: "outcome",
+    });
     expect(getTopicJobStatus(job({ state: "failed", reason: "other" }), false)).toMatchObject({
       shownState: "failed",
       resumable: false,
@@ -90,6 +101,27 @@ describe("getTopicJobStatus", () => {
       getTopicJobStatus(job({ kind: "initial", state: "failed", reason: "classification_failed" }), false)
         .shownState
     ).toBe("failed");
+  });
+
+  test.each(["unsupported", "incomplete"] as const)(
+    "unfinished %s work follows Hub retry eligibility",
+    (state) => {
+      expect(
+        getTopicJobStatus(job({ state, reason: "processing_limit", resumable: true, failed_count: 2 }), false)
+      ).toMatchObject({
+        shownState: "incomplete",
+        resumable: true,
+        unfinished: 2,
+        notice: "records_unfinished",
+      });
+      expect(getTopicJobStatus(job({ state, resumable: false }), false).resumable).toBe(false);
+    }
+  );
+
+  test("older Hub failures do not promise a Resume it may refuse", () => {
+    expect(
+      getTopicJobStatus(job({ state: "failed", reason: "classification_failed" }), false).resumable
+    ).toBe(false);
   });
 
   test("a draft is rebuilt, not resumed, once it is out of date or its records failed", () => {

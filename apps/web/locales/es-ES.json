@@ -6940,7 +6940,7 @@
         "open_text_records_used": "Solo se utilizan los registros de comentarios de texto libre para el árbol de taxonomía ({used} de {total} registros).",
         "organization_ai_disabled": "La IA está desactivada para esta organización. Un propietario o administrador de la organización puede activarla en la configuración. Los temas y las etiquetas existentes se conservan.",
         "outcome": {
-          "failed": "El procesamiento ha fallado. Tus temas actuales no han cambiado. Inicia una nueva actualización para intentarlo de nuevo.",
+          "failed": "El procesamiento ha fallado. Inicia una nueva actualización para volver a intentarlo.",
           "incomplete": "El procesamiento no ha finalizado. Los resultados actuales siguen disponibles; las respuestas sin terminar no se cuentan como completadas.",
           "stale": "El grafo de conocimiento o la configuración de la taxonomía han cambiado durante la actualización. Vuelve a iniciar la actualización para incluir los cambios.",
           "unsupported": "El servicio configurado no puede procesar estos datos de entrada. Los resultados actuales siguen disponibles."

@@ -6940,7 +6940,7 @@
         "open_text_records_used": "Pentru arborele taxonomic se folosesc doar înregistrările de feedback cu text liber ({used} din {total} înregistrări).",
         "organization_ai_disabled": "AI este dezactivată pentru această organizație. Un proprietar sau un manager al organizației o poate activa din setări. Subiectele și etichetele existente sunt păstrate.",
         "outcome": {
-          "failed": "Procesarea a eșuat. Subiectele tale actuale au rămas neschimbate. Pornește o nouă actualizare pentru a încerca din nou.",
+          "failed": "Procesarea a eșuat. Pornește o nouă actualizare pentru a încerca din nou.",
           "incomplete": "Procesarea nu s-a încheiat. Rezultatele existente aflate în uz rămân disponibile; răspunsurile nefinalizate nu sunt considerate finalizate.",
           "stale": "Graful de cunoștințe sau setările taxonomiei s-au modificat în timpul actualizării. Pornește din nou actualizarea pentru a include modificările.",
           "unsupported": "Serviciul configurat nu poate procesa aceste date de intrare. Rezultatele existente aflate în uz rămân disponibile."

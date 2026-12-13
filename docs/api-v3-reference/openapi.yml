@@ -14817,6 +14817,9 @@ components:
             - string
             - 'null'
           maxLength: 64
+        resumable:
+          type: boolean
+          description: Whether processing can receive another window with unfinished inputs below their attempt limit. Snapshot freshness, organization AI policy and caller authority are checked again on Resume. Older Hub versions may omit this hint; only processing-budget pauses are resumable without it.
         cutoff:
           type: string
           format: date-time

@@ -6940,7 +6940,7 @@
         "open_text_records_used": "Only open text feedback records are used for the taxonomy tree ({used} out of {total} records).",
         "organization_ai_disabled": "AI is turned off for this organization. An organization owner or manager can enable it in settings. Existing topics and labels are preserved.",
         "outcome": {
-          "failed": "Processing failed. Your current topics are unchanged. Start a new refresh to try again.",
+          "failed": "Processing failed. Start a new refresh to try again.",
           "incomplete": "Processing did not finish. Existing live results remain available; unfinished answers are not counted as completed.",
           "stale": "The Knowledge Graph or taxonomy settings changed while the refresh was running. Start the refresh again to include the changes.",
           "unsupported": "The configured service cannot process this input. Existing live results remain available."

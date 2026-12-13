@@ -6940,7 +6940,7 @@
         "open_text_records_used": "Endast feedbackposter med fritext används för taxonomiträdet ({used} av {total} poster).",
         "organization_ai_disabled": "AI är avstängt för den här organisationen. En organisationsägare eller administratör kan aktivera det i inställningarna. Befintliga ämnen och etiketter bevaras.",
         "outcome": {
-          "failed": "Bearbetningen misslyckades. Dina nuvarande ämnen är oförändrade. Starta en ny uppdatering för att försöka igen.",
+          "failed": "Bearbetningen misslyckades. Starta en ny uppdatering för att försöka igen.",
           "incomplete": "Bearbetningen slutfördes inte. Befintliga publicerade resultat är fortfarande tillgängliga. Ofärdiga svar räknas inte som slutförda.",
           "stale": "Kunskapsgrafen eller taxonomiinställningarna ändrades medan uppdateringen pågick. Starta uppdateringen igen för att få med ändringarna.",
           "unsupported": "Den konfigurerade tjänsten kan inte bearbeta dessa indata. Befintliga publicerade resultat är fortfarande tillgängliga."

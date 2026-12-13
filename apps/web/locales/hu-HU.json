@@ -6940,7 +6940,7 @@
         "open_text_records_used": "A taxonómiafához kizárólag szabad szöveges visszajelzési rekordokat használunk fel ({total} rekordból {used} rekordot).",
         "organization_ai_disabled": "A mesterséges intelligencia használata e szervezet számára ki van kapcsolva. A szervezet tulajdonosa vagy kezelője a beállításokban engedélyezheti. A meglévő témák és címkék megmaradnak.",
         "outcome": {
-          "failed": "A feldolgozás sikertelen volt. Az Ön jelenlegi témái változatlanok maradtak. Kérjük, az ismételt próbálkozáshoz indítson új frissítést.",
+          "failed": "A feldolgozás sikertelen volt. Kérjük, indítson új frissítést az ismételt próbálkozáshoz.",
           "incomplete": "A feldolgozás nem fejeződött be. A meglévő, éles eredmények továbbra is elérhetők; a befejezetlen válaszok nem számítanak befejezettnek.",
           "stale": "A tudásgráf vagy a taxonómia beállításai a frissítés során megváltoztak. Kérjük, indítsa újra a frissítést a módosítások figyelembevételéhez.",
           "unsupported": "A beállított szolgáltatás nem képes feldolgozni ezt a bemenetet. A meglévő, éles eredmények továbbra is elérhetők."

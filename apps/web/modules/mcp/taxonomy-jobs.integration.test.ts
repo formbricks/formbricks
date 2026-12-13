@@ -105,6 +105,7 @@ test("OAuth job tools share public processing operations, write scope and privat
     const result = await call("refresh_topics", refresh);
     expect(succeeded(result), toolText(result)).toBe(true);
     expect(zTopicProcessingJob.parse(JSON.parse(toolText(result)).data).id).toBe(job.id);
+    expect(zTopicProcessingJob.parse(JSON.parse(toolText(result)).data).resumable).toBe(false);
     expect(hub.calls[0].body).toMatchObject({ tenant_id: dataset.id, actor_id: `user:${userId}` });
     expect(
       succeeded(
