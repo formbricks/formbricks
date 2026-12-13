@@ -2,7 +2,6 @@ import { z } from "zod";
 import type { TResolvedEmailStyle } from "@formbricks/email";
 import { logger } from "@formbricks/logger";
 import { Result, err } from "@formbricks/types/error-handlers";
-import { ValidationError } from "@formbricks/types/errors";
 import { TResponse } from "@formbricks/types/responses";
 import { TSurveyFollowUp } from "@formbricks/types/surveys/follow-up";
 import { TSurvey } from "@formbricks/types/surveys/types";
@@ -299,14 +298,6 @@ export const sendFollowUpsForResponse = async ({
       },
       "Unexpected error while sending follow-ups"
     );
-
-    if (error instanceof ValidationError) {
-      return err({
-        code: FollowUpSendError.VALIDATION_ERROR,
-        message: error.message,
-        meta: { responseId },
-      });
-    }
 
     return err({
       code: FollowUpSendError.UNEXPECTED_ERROR,
