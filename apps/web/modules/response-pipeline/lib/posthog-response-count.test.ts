@@ -83,7 +83,7 @@ describe("countSurveyResponseForPostHog", () => {
     expect(fake.values.get(KEY)).toBe(42);
   });
 
-  test("each increment refreshes the TTL", async () => {
+  test("each increment hands the script a 30-day TTL", async () => {
     const fake = createFakeRedis();
     fake.values.set(KEY, 7);
     fake.ttls.set(KEY, 5);
@@ -91,8 +91,11 @@ describe("countSurveyResponseForPostHog", () => {
 
     await countSurveyResponseForPostHog(SURVEY_ID);
 
-    expect(fake.ttls.get(KEY)).toBe(POSTHOG_RESPONSE_COUNT_TTL_SECONDS);
-    expect(POSTHOG_RESPONSE_COUNT_TTL_SECONDS).toBe(30 * 24 * 60 * 60);
+    expect(fake.client.eval).toHaveBeenCalledWith(expect.any(String), {
+      keys: [KEY],
+      arguments: ["2592000"],
+    });
+    expect(fake.ttls.get(KEY)).toBe(2_592_000);
   });
 
   test("a cold key counts once and seeds the counter; later jobs only increment", async () => {
@@ -158,5 +161,16 @@ describe("countSurveyResponseForPostHog", () => {
     vi.mocked(getResponseCountBySurveyId).mockResolvedValue(12);
 
     await expect(countSurveyResponseForPostHog(SURVEY_ID)).resolves.toBe(12);
+  });
+
+  test("a failing response count on a cold key is thrown, not counted again", async () => {
+    const fake = createFakeRedis();
+    useRedis(fake);
+    vi.mocked(getResponseCountBySurveyId).mockRejectedValue(new Error("pool exhausted"));
+
+    await expect(countSurveyResponseForPostHog(SURVEY_ID)).rejects.toThrow("pool exhausted");
+
+    expect(getResponseCountBySurveyId).toHaveBeenCalledTimes(1);
+    expect(fake.values.has(KEY)).toBe(false);
   });
 });

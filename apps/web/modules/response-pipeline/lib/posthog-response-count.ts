@@ -3,6 +3,7 @@ import { createCacheKey } from "@formbricks/cache";
 import { logger } from "@formbricks/logger";
 import { cache } from "@/lib/cache";
 import { getResponseCountBySurveyId } from "@/lib/response/service";
+import { loggableError } from "@/lib/utils/loggable-error";
 
 /** Refreshed on every increment, so only a survey without responses for 30 days loses its counter. */
 export const POSTHOG_RESPONSE_COUNT_TTL_SECONDS = 30 * 24 * 60 * 60;
@@ -31,6 +32,22 @@ const incrementIfPresent = async (key: string): Promise<number | null> => {
   return typeof reply === "number" ? reply : null;
 };
 
+/** Runs one Redis command, or logs why it couldn't and returns `undefined` so the caller falls back. */
+const tryRedis = async <T>(
+  surveyId: string,
+  command: () => Promise<T>
+): Promise<{ value: T } | undefined> => {
+  try {
+    return { value: await command() };
+  } catch (error) {
+    logger.warn(
+      { ...loggableError(error), surveyId },
+      "PostHog response counter unavailable; counting responses"
+    );
+    return undefined;
+  }
+};
+
 /**
  * The survey's response count, including the response that was just created, for deciding whether a
  * PostHog milestone event fires (ENG-7959). Counting every response on every job made a survey's
@@ -38,33 +55,38 @@ const incrementIfPresent = async (key: string): Promise<number | null> => {
  * touching the database; a cold one is seeded once from the count with `SET NX`, and a job that loses
  * that race increments the winner's value instead.
  *
- * The counter is approximate. A retried job increments twice, and a response created between a cold
- * count and the seed is counted once by both jobs. An occasional skipped or doubled milestone is fine
- * for an analytics event; nothing else may read this count.
+ * The counter is approximate, and nothing but the milestone check may read it:
+ * - a retried job increments twice;
+ * - a cold seed already includes responses whose jobs are still queued, and those jobs then increment
+ *   on top of it, so a busy survey can run ahead by the queue's lag (on first use and after each expiry);
+ * - deleting a response doesn't decrement it.
+ * An occasional skipped or doubled milestone is fine for an analytics event.
  *
- * Without Redis, or when a Redis command fails, it falls back to counting the survey's responses.
+ * Without Redis, or when a Redis command fails, it falls back to counting the survey's responses. A
+ * failing count is not caught here: the caller logs it like any other PostHog failure.
  */
 export const countSurveyResponseForPostHog = async (surveyId: string): Promise<number> => {
   if (!(await cache.getRedisClient())) {
+    logger.warn({ surveyId }, "PostHog response counter unavailable: no Redis client; counting responses");
     return getResponseCountBySurveyId(surveyId);
   }
 
   const key = createCacheKey.response.postHogResponseCount(surveyId);
 
-  try {
-    const incremented = await incrementIfPresent(key);
-    if (incremented !== null) return incremented;
+  const incremented = await tryRedis(surveyId, () => incrementIfPresent(key));
+  if (!incremented) return getResponseCountBySurveyId(surveyId);
+  if (incremented.value !== null) return incremented.value;
 
-    const count = await getResponseCountBySurveyId(surveyId);
-    const seeded = await cache.runRedisOperation((redis) =>
+  const count = await getResponseCountBySurveyId(surveyId);
+  const seeded = await tryRedis(surveyId, () =>
+    cache.runRedisOperation((redis) =>
       redis.set(key, String(count), { NX: true, EX: POSTHOG_RESPONSE_COUNT_TTL_SECONDS })
-    );
-    if (seeded === "OK") return count;
+    )
+  );
+  // A failed seed keeps the count; the next job tries again.
+  if (!seeded || seeded.value === "OK") return count;
 
-    // Another job seeded the key between our increment and our seed.
-    return (await incrementIfPresent(key)) ?? count;
-  } catch (error) {
-    logger.warn({ err: error, surveyId }, "PostHog response counter unavailable; counting responses");
-    return getResponseCountBySurveyId(surveyId);
-  }
+  // Another job seeded the key between our increment and our seed.
+  const afterRace = await tryRedis(surveyId, () => incrementIfPresent(key));
+  return afterRace?.value ?? count;
 };
