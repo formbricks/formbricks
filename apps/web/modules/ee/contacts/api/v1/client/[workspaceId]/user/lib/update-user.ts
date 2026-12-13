@@ -11,8 +11,9 @@ import {
   whereDirectoryAttributeKey,
 } from "@/modules/ee/contacts/lib/attribute-key-scope";
 import { formatAttributeMessage } from "@/modules/ee/contacts/lib/attribute-messages";
-import { TStoredContactAttribute, updateAttributes } from "@/modules/ee/contacts/lib/attributes";
+import { updateAttributes } from "@/modules/ee/contacts/lib/attributes";
 import { requireWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
+import { TStoredContactAttribute } from "@/modules/ee/contacts/lib/stored-attributes";
 import { getPersonSegmentIds } from "./segments";
 
 /** Message codes whose presence alone reveals whether an identifier is already a contact here. */
@@ -30,6 +31,7 @@ const contactStateSelect = {
   id: true,
   attributes: {
     select: {
+      attributeKeyId: true,
       attributeKey: { select: { key: true, dataType: true } },
       value: true,
       valueNumber: true,
@@ -220,7 +222,8 @@ const toResponseLanguage = (language: string | undefined): string | undefined =>
 const toStoredAttributes = (
   attributes: NonNullable<Awaited<ReturnType<typeof getContactWithFullData>>>["attributes"]
 ): TStoredContactAttribute[] =>
-  attributes.map(({ attributeKey, value, valueNumber, valueDate }) => ({
+  attributes.map(({ attributeKeyId, attributeKey, value, valueNumber, valueDate }) => ({
+    attributeKeyId,
     key: attributeKey.key,
     dataType: attributeKey.dataType,
     value,
@@ -270,7 +273,9 @@ export const updateUser = async (
 
   // Handle attribute updates efficiently
   if (normalizedAttributes && Object.keys(normalizedAttributes).length > 0) {
-    // Single pass comparison - check if any attribute has changed
+    // Fast path: skip updateAttributes and its reads when every value matches the stored text. It
+    // compares raw values, so a number or date always passes here; updateAttributes then compares the
+    // typed columns and writes only what really changed (ENG-7955).
     const hasChanges = Object.entries(normalizedAttributes).some(
       ([key, value]) => value !== contactAttributes[key]
     );

@@ -868,6 +868,7 @@ describe("formatAttributeMessage", () => {
 describe("updateAttributes with the stored attributes the caller loaded", () => {
   const stored = (key: string, value: string, typed: { valueNumber?: number; valueDate?: Date } = {}) =>
     ({
+      attributeKeyId: typedKeys.find((attributeKey) => attributeKey.key === key)?.id ?? `stale-${key}`,
       key,
       dataType: typed.valueNumber !== undefined ? "number" : typed.valueDate ? "date" : "string",
       value,
@@ -899,7 +900,7 @@ describe("updateAttributes with the stored attributes the caller loaded", () => 
     vi.mocked(getContactAttributeKeysOfDirectory).mockResolvedValue(typedKeys);
     vi.mocked(hasEmailAttribute).mockResolvedValue(false);
     vi.mocked(hasUserIdAttribute).mockResolvedValue(false);
-    vi.mocked(prisma.contact.findFirst).mockResolvedValue({ id: contactId } as never);
+    vi.mocked(prisma.contact.findFirst, { partial: true }).mockResolvedValue({ id: contactId });
     vi.mocked(prisma.$transaction).mockResolvedValue(undefined);
   });
 
@@ -959,6 +960,18 @@ describe("updateAttributes with the stored attributes the caller loaded", () => 
 
     expect(vi.mocked(prisma.contactAttribute.upsert).mock.calls.map(([args]) => args.update)).toEqual([
       { value: "12", valueNumber: 12, valueDate: null },
+    ]);
+  });
+
+  test("a stored row under another key of the same name does not count as the current value", async () => {
+    // The row belongs to a key the directory no longer has (e.g. after a directory change).
+    await updateAttributes(contactId, userId, workspaceId, sameAttributes, false, [
+      ...storedAttributes.filter(({ key }) => key !== "name"),
+      { ...stored("name", "Jane"), attributeKeyId: "key-of-the-old-directory" },
+    ]);
+
+    expect(vi.mocked(prisma.contactAttribute.upsert).mock.calls.map(([args]) => args.where)).toEqual([
+      { contactId_attributeKeyId: { contactId, attributeKeyId: "key-1" } },
     ]);
   });
 

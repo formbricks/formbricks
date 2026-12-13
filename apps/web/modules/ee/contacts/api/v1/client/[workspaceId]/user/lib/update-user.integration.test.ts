@@ -282,9 +282,12 @@ describe("updateUser writes only the attribute values that changed", () => {
 
   test("a new key is still created next to unchanged values", async () => {
     const { workspaceId, contactId } = await setUpContactWithTenAttributes();
+    // The new key's value is written inside its own interactive transaction, not through this client.
+    const upsert = vi.spyOn(prisma.contactAttribute, "upsert");
 
     const result = await updateUser(workspaceId, USER_ID, "desktop", { ...TEN_ATTRIBUTES, team: "core" });
 
+    expect(upsert).not.toHaveBeenCalled();
     expect(result.messages).toEqual(["Created new attribute 'team' with type 'string'"]);
     expect(
       await prisma.contactAttribute.findFirst({

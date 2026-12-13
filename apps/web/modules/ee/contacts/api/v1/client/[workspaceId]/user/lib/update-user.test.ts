@@ -53,12 +53,14 @@ const mockContactData = {
   id: mockContactId,
   attributes: [
     {
+      attributeKeyId: "key-user-id",
       attributeKey: { key: "userId", dataType: "string" as const },
       value: mockUserId,
       valueNumber: null,
       valueDate: null,
     },
     {
+      attributeKeyId: "key-email",
       attributeKey: { key: "email", dataType: "string" as const },
       value: "test@example.com",
       valueNumber: null,
@@ -71,8 +73,22 @@ const mockContactData = {
 
 // The loaded attributes identify hands to updateAttributes, so it neither re-reads nor rewrites them.
 const mockStoredAttributes = [
-  { key: "userId", dataType: "string", value: mockUserId, valueNumber: null, valueDate: null },
-  { key: "email", dataType: "string", value: "test@example.com", valueNumber: null, valueDate: null },
+  {
+    attributeKeyId: "key-user-id",
+    key: "userId",
+    dataType: "string",
+    value: mockUserId,
+    valueNumber: null,
+    valueDate: null,
+  },
+  {
+    attributeKeyId: "key-email",
+    key: "email",
+    dataType: "string",
+    value: "test@example.com",
+    valueNumber: null,
+    valueDate: null,
+  },
 ];
 
 describe("updateUser", () => {
@@ -119,6 +135,7 @@ describe("updateUser", () => {
         id: true,
         attributes: {
           select: {
+            attributeKeyId: true,
             attributeKey: { select: { key: true, dataType: true } },
             value: true,
             valueNumber: true,

@@ -7,7 +7,6 @@ import {
   TContactAttributesInput,
   ZContactAttributesInput,
 } from "@formbricks/types/contact-attribute";
-import { TContactAttributeDataType } from "@formbricks/types/contact-attribute-key";
 import { ResourceNotFoundError, ValidationError } from "@formbricks/types/errors";
 import { formatSnakeCaseToTitleCase, isSafeIdentifier } from "@formbricks/types/safe-identifier";
 import { MAX_ATTRIBUTE_CLASSES_PER_ENVIRONMENT } from "@/lib/constants";
@@ -20,10 +19,7 @@ import {
 } from "@/modules/ee/contacts/lib/attribute-key-policy";
 import { whereAttributeKeysOfDirectory } from "@/modules/ee/contacts/lib/attribute-key-scope";
 import { TAttributeUpdateMessage } from "@/modules/ee/contacts/lib/attribute-messages";
-import {
-  prepareNewSDKAttributeForStorage,
-  readAttributeValue,
-} from "@/modules/ee/contacts/lib/attribute-storage";
+import { prepareNewSDKAttributeForStorage } from "@/modules/ee/contacts/lib/attribute-storage";
 import {
   TDirectoryAttributeKey,
   getContactAttributeKeysOfDirectory,
@@ -34,6 +30,11 @@ import {
   hasUserIdAttribute,
 } from "@/modules/ee/contacts/lib/contact-attributes";
 import { requireWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
+import {
+  TStoredContactAttribute,
+  selectChangedWrites,
+  toContactAttributes,
+} from "@/modules/ee/contacts/lib/stored-attributes";
 import {
   formatValidationError,
   validateAndParseAttributeValue,
@@ -100,47 +101,12 @@ type TExistingAttributeWrite = {
 };
 type TNewAttributeWrite = { key: string; value: string | number };
 
-/** One attribute value of the contact as stored, with the data type of its key. */
-export type TStoredContactAttribute = {
-  key: string;
-  dataType: TContactAttributeDataType;
-  value: string;
-  valueNumber: number | null;
-  valueDate: Date | null;
-};
-
-/** The stored attributes in the shape `getContactAttributes` returns. */
-const toContactAttributes = (storedAttributes: TStoredContactAttribute[]): TContactAttributes =>
-  Object.fromEntries(
-    storedAttributes.map((attribute) => [attribute.key, readAttributeValue(attribute, attribute.dataType)])
-  );
-
 /** The caller's loaded attributes as `getContactAttributes` returns them, or a fresh read without them. */
 const readCurrentAttributes = async (
   contactId: string,
   storedAttributes: TStoredContactAttribute[] | undefined
 ): Promise<TContactAttributes> =>
   storedAttributes ? toContactAttributes(storedAttributes) : getContactAttributes(contactId);
-
-/** Whether the write would set exactly the typed columns already stored, so it can be skipped. */
-const isStoredUnchanged = (
-  stored: TStoredContactAttribute | undefined,
-  columns: TExistingAttributeWrite["columns"]
-): boolean =>
-  stored !== undefined &&
-  stored.value === columns.value &&
-  stored.valueNumber === columns.valueNumber &&
-  (stored.valueDate?.getTime() ?? null) === (columns.valueDate?.getTime() ?? null);
-
-/** The writes that would change a stored value; all of them when the caller loaded nothing. */
-const selectChangedAttributes = (
-  existingAttributes: TExistingAttributeWrite[],
-  storedAttributes: TStoredContactAttribute[] | undefined
-): TExistingAttributeWrite[] => {
-  if (!storedAttributes) return existingAttributes;
-  const storedByKey = new Map(storedAttributes.map((attribute) => [attribute.key, attribute]));
-  return existingAttributes.filter(({ key, columns }) => !isStoredUnchanged(storedByKey.get(key), columns));
-};
 
 /** `email` or `userId` as text, or null when the payload leaves it out. */
 const toOptionalString = (value: unknown): string | null =>
@@ -630,7 +596,7 @@ export const updateAttributes = async (
   // safe because a deadlock rolls the whole transaction back and the upserts are idempotent.
   //
   // A value the caller loaded and that the write would leave as it is takes no row lock (ENG-7955).
-  const changedExistingAttributes = selectChangedAttributes(existingAttributes, storedAttributes);
+  const changedExistingAttributes = selectChangedWrites(existingAttributes, storedAttributes);
   if (changedExistingAttributes.length > 0) {
     await upsertExistingAttributes(contactId, workspaceId, changedExistingAttributes);
   }
