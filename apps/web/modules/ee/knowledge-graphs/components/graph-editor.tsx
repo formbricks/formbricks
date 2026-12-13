@@ -409,7 +409,7 @@ export const KnowledgeGraphEditor = ({
   });
   const summary = graphs.find((item) => item.id === graphId);
 
-  // Archived from here: the graph leaves the list, so this dialog closes with it.
+  // Also close if another action removes this graph from the refreshed list.
   useEffect(() => {
     if (graphId && !summary) onClose();
   }, [graphId, summary, onClose]);
@@ -457,6 +457,7 @@ export const KnowledgeGraphEditor = ({
           graph={summary}
           graphs={graphs}
           onClose={() => setArchiving(false)}
+          onArchived={onClose}
         />
       )}
     </Dialog>

@@ -35,11 +35,13 @@ export const KnowledgeGraphArchiveDialog = ({
   graph,
   graphs,
   onClose,
+  onArchived,
 }: Readonly<{
   organizationId: string;
   graph: TKnowledgeGraphSummary;
   graphs: TKnowledgeGraphSummary[];
   onClose: () => void;
+  onArchived: () => void;
 }>) => {
   const { t } = useTranslation();
   const cache = useQueryClient();
@@ -65,8 +67,12 @@ export const KnowledgeGraphArchiveDialog = ({
     },
     onSuccess: async (result) => {
       if (!result) return;
-      await cache.invalidateQueries({ queryKey: knowledgeGraphKeys.all });
-      onClose();
+      // Close after the successful write; refresh the lists without rereading the archived graph.
+      onArchived();
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: knowledgeGraphKeys.list(organizationId) }),
+        cache.invalidateQueries({ queryKey: knowledgeGraphKeys.workspaces(organizationId) }),
+      ]);
     },
   });
   return (

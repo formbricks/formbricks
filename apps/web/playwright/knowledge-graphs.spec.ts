@@ -233,10 +233,26 @@ test("an administrator manages business context, assignments and integration acc
     ]);
     expect(impact.status()).toBe(200);
     await expect(dialog.getByText("Retained comments", { exact: true })).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(
+      page.getByRole("dialog", { name: "Default Knowledge Graph Settings", exact: true })
+    ).toBeVisible();
+    await clickUntilVisible(archive, dialog);
+    await expect(dialog.getByText("Retained comments", { exact: true })).toBeVisible();
     const confirm = dialog.getByRole("button", { name: "Archive and replace", exact: true });
     await expect(confirm).toBeDisabled();
     await dialog.getByRole("combobox", { name: "Replacement Knowledge Graph", exact: true }).click();
     await page.getByRole("option", { name, exact: true }).click();
+    // Archiving succeeds independently of the next list read. Keep that read failed until the user retries.
+    const listRoute = `**/api/v3/knowledge-graphs?organizationId=${user.organizationId}`;
+    await page.route(listRoute, (route) =>
+      route.fulfill({
+        status: 403,
+        contentType: "application/problem+json",
+        json: { title: "Forbidden", status: 403, detail: "Archive list refresh unavailable" },
+      })
+    );
     const [result] = await Promise.all([
       page.waitForResponse(
         (response) => response.url().includes("/archive") && response.request().method() === "POST"
@@ -244,8 +260,13 @@ test("an administrator manages business context, assignments and integration acc
       confirm.click(),
     ]);
     expect(result.status()).toBe(200);
-    // The settings dialog closes with it, since its graph left the list.
+    // Both dialogs close on the successful write, even while the list still has the archived graph.
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(
+      page.getByRole("alert").filter({ hasText: "Archive list refresh unavailable" })
+    ).toBeVisible();
+    await page.unroute(listRoute);
+    await page.getByRole("button", { name: "Try again", exact: true }).click();
     await expect(original).toHaveCount(0);
     await expect(
       page.getByRole("row").filter({ hasText: name }).getByText("Default", { exact: true })
