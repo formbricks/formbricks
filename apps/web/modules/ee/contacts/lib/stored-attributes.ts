@@ -26,8 +26,8 @@ export const toContactAttributes = (storedAttributes: TStoredContactAttribute[])
 
 /** Whether a write would set exactly the typed columns already stored. */
 const isStoredUnchanged = (stored: TTypedColumns | undefined, columns: TTypedColumns): boolean =>
-  stored !== undefined &&
-  stored.value === columns.value &&
+  // `value` is never undefined on a write, so a missing stored row fails the first comparison.
+  stored?.value === columns.value &&
   stored.valueNumber === columns.valueNumber &&
   (stored.valueDate?.getTime() ?? null) === (columns.valueDate?.getTime() ?? null);
 
