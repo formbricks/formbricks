@@ -31,10 +31,18 @@ import { SurveyPurgingError } from "@/modules/survey/archive/lib/survey-purging-
  * transaction. So a delete that would be refused (no such survey, or linked creatives open it) is refused
  * before any invite goes; the transaction checks again under the row lock.
  */
-const refuseDeleteBeforeInvites = async (surveyId: string): Promise<void> => {
+const assertSurveyDeletable = async (surveyId: string): Promise<void> => {
   const survey = await prisma.survey.findUnique({ where: { id: surveyId }, select: { workspaceId: true } });
   if (!survey) throw new ResourceNotFoundError("Survey", surveyId);
-  const linkedCreatives = await findLinkedCreatives(prisma, { surveyId, workspaceId: survey.workspaceId });
+  await refuseIfLinkedCreatives(prisma, { surveyId, workspaceId: survey.workspaceId });
+};
+
+/** Refuses the delete (`SurveyLinkedCreativesError`, 409) while linked creatives open the survey. */
+const refuseIfLinkedCreatives = async (
+  client: Parameters<typeof findLinkedCreatives>[0],
+  survey: Parameters<typeof findLinkedCreatives>[1]
+): Promise<void> => {
+  const linkedCreatives = await findLinkedCreatives(client, survey);
   if (linkedCreatives.length > 0) {
     throw new SurveyLinkedCreativesError("delete", linkedCreatives);
   }
@@ -52,8 +60,9 @@ const refuseDeleteBeforeInvites = async (surveyId: string): Promise<void> => {
  *    that lands first wins: the survey is treated as gone (ResourceNotFoundError) and nothing is written.
  * 2. and 3. `deleteSurveyRowsInBatches` deletes its responses, then its displays, in bounded batches.
  * 4. The transaction below deletes the survey row, guarded on `purgingAt` being set.
- * Every delete, the purge's and the app's, first deletes the survey's invites in bounded batches
- * (`deleteSurveyInvitesInBatches`, ENG-7803): millions of them would run the transaction past its timeout.
+ * Every delete, the purge's and the app's, deletes the survey's invites in bounded batches before the
+ * transaction below (`deleteSurveyInvitesInBatches`, ENG-7803): as its cascade, millions of them ran it
+ * past its timeout.
  * A purge interrupted anywhere after step 1 is finished by the next run, eligible or not: a survey already
  * marked skips step 1's check and scan.
  *
@@ -90,7 +99,7 @@ export const deleteSurvey = async (
       await markSurveyPurging(surveyId, purgeCutoff);
       await deleteSurveyRowsInBatches(surveyId);
     } else {
-      await refuseDeleteBeforeInvites(surveyId);
+      await assertSurveyDeletable(surveyId);
     }
 
     // The responses still left (all of them, outside the purge) go by FK cascade, taking the upload URLs
@@ -126,10 +135,7 @@ export const deleteSurvey = async (
 
       const survey = { surveyId, workspaceId: locked.workspaceId };
       if (!isPurge) {
-        const linkedCreatives = await findLinkedCreatives(tx, survey);
-        if (linkedCreatives.length > 0) {
-          throw new SurveyLinkedCreativesError("delete", linkedCreatives);
-        }
+        await refuseIfLinkedCreatives(tx, survey);
       }
       // The Destination foreign key is NO ACTION: every creative still pointing here must go
       // first, or the delete below fails.
