@@ -58,7 +58,8 @@ const collectPageFileUrls = (
  * statements that delete them to queue in their own transaction (ENG-7803): a key that is only read once
  * its response is gone, or read before an update adds it, can't be queued. Returns `null` when the survey
  * has no current File upload element, as a flat key only counts under one: then there is nothing to read,
- * and the delete needs no `data` back. A survey already gone reads nothing either.
+ * and the delete needs no `data` back. A survey already gone reads nothing either. Once the survey is marked
+ * (`purgingAt`), no save can change its upload elements, so every statement of the delete reads by the same ones.
  */
 export const getSurveyFlatFileKeyReader = async (
   surveyId: string

@@ -586,6 +586,7 @@ describe("Tests for updateSurvey", () => {
       expect(updateArg?.where).toEqual({
         id: updateSurveyInput.id,
         workspaceId: mockSurveyOutput.workspaceId,
+        purgingAt: null,
         updatedAt: mockSurveyOutput.updatedAt,
       });
     });
@@ -4121,6 +4122,7 @@ describe("updateSurveyDraftAction", () => {
             workspaceId: mockDraftSurveyOutput.workspaceId,
             status: "draft",
             archivedAt: null,
+            purgingAt: null,
           },
         })
       );
@@ -4153,8 +4155,25 @@ describe("updateSurveyDraftAction", () => {
 
       expect(prisma.survey.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: updateSurveyInput.id, workspaceId: mockSurveyOutput.workspaceId },
+          where: { id: updateSurveyInput.id, workspaceId: mockSurveyOutput.workspaceId, purgingAt: null },
         })
+      );
+    });
+
+    // ENG-7803: a survey being deleted keeps the upload elements its delete reads flat file keys by.
+    test("answers a save that misses a survey being deleted as not found", async () => {
+      prisma.survey.findUnique
+        .mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" })
+        .mockResolvedValueOnce({ purgingAt: new Date() } as never);
+      prisma.survey.update.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError("Record to update not found.", {
+          code: PrismaErrorType.RecordNotFound,
+          clientVersion: "0.0.1",
+        })
+      );
+
+      await expect(updateSurvey({ ...updateSurveyInput, status: "draft" })).rejects.toBeInstanceOf(
+        ResourceNotFoundError
       );
     });
 

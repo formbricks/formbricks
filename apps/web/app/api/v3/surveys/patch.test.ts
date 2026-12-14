@@ -439,7 +439,7 @@ describe("patchV3Survey", () => {
 
     expect(prisma.survey.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: currentSurvey.id, archivedAt: null },
+        where: { id: currentSurvey.id, archivedAt: null, purgingAt: null },
         data: expect.objectContaining({
           name: "Start from scratch (MCP QA test renamed)",
           metadata: currentSurvey.metadata,
@@ -905,7 +905,7 @@ describe("patchV3Survey", () => {
     );
     expect(prisma.survey.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: currentSurvey.id, archivedAt: null },
+        where: { id: currentSurvey.id, archivedAt: null, purgingAt: null },
         data: expect.objectContaining({
           name: "Updated Feedback",
           metadata: {
@@ -2829,7 +2829,7 @@ describe("patchV3Survey", () => {
 
       expect(prisma.survey.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: currentSurvey.id, archivedAt: null, updatedAt: expectedUpdatedAt },
+          where: { id: currentSurvey.id, archivedAt: null, purgingAt: null, updatedAt: expectedUpdatedAt },
         })
       );
     });
@@ -2842,7 +2842,7 @@ describe("patchV3Survey", () => {
       );
 
       expect(prisma.survey.update).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: currentSurvey.id, archivedAt: null } })
+        expect.objectContaining({ where: { id: currentSurvey.id, archivedAt: null, purgingAt: null } })
       );
     });
 
@@ -2862,7 +2862,12 @@ describe("patchV3Survey", () => {
       });
       expect(prisma.survey.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: currentSurvey.id, archivedAt: null, updatedAt: currentSurvey.updatedAt },
+          where: {
+            id: currentSurvey.id,
+            archivedAt: null,
+            purgingAt: null,
+            updatedAt: currentSurvey.updatedAt,
+          },
         })
       );
     });
@@ -2882,7 +2887,12 @@ describe("patchV3Survey", () => {
       ).rejects.toMatchObject({ name: "V3SurveyStaleError", detectedAt: "write" });
       expect(prisma.survey.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: currentSurvey.id, archivedAt: null, updatedAt: currentSurvey.updatedAt },
+          where: {
+            id: currentSurvey.id,
+            archivedAt: null,
+            purgingAt: null,
+            updatedAt: currentSurvey.updatedAt,
+          },
         })
       );
     });
@@ -2919,7 +2929,7 @@ describe("patchV3Survey", () => {
 
       expect(prisma.survey.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: currentSurvey.id, archivedAt: null, updatedAt: expectedUpdatedAt },
+          where: { id: currentSurvey.id, archivedAt: null, purgingAt: null, updatedAt: expectedUpdatedAt },
         })
       );
     });
@@ -3016,7 +3026,7 @@ describe("patchV3Survey", () => {
       );
 
       expect(prisma.survey.update).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: currentSurvey.id, archivedAt: null } })
+        expect.objectContaining({ where: { id: currentSurvey.id, archivedAt: null, purgingAt: null } })
       );
     });
 
@@ -3030,6 +3040,20 @@ describe("patchV3Survey", () => {
       await expect(
         patchV3Survey(currentSurvey, { name: "x" }, { requestId: "req_cas_7", organizationId: "org_1" })
       ).rejects.toBeInstanceOf(DatabaseError);
+    });
+
+    // ENG-7803: a survey being deleted keeps the upload elements its delete reads flat file keys by.
+    test("answers a P2025 on a survey being deleted as not found", async () => {
+      rejectWithP2025();
+      vi.mocked(prisma.survey.findFirst).mockResolvedValue({
+        updatedAt: currentSurvey.updatedAt,
+        archivedAt: null,
+        purgingAt: new Date(),
+      } as never);
+
+      await expect(
+        patchV3Survey(currentSurvey, { name: "x" }, { requestId: "req_cas_8", organizationId: "org_1" })
+      ).rejects.toBeInstanceOf(ResourceNotFoundError);
     });
 
     test("V3SurveyStaleError carries both timestamps for the 409 body", () => {

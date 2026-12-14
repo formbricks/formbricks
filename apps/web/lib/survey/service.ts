@@ -1366,6 +1366,12 @@ const buildSurveyWriteData = ({
   return writeData;
 };
 
+/** Whether the survey is gone or being deleted (`purgingAt` set), so a save that missed it finds no survey. */
+const isSurveyGoneOrDeleting = async (tx: Prisma.TransactionClient, surveyId: string): Promise<boolean> => {
+  const survey = await tx.survey.findUnique({ where: { id: surveyId }, select: { purgingAt: true } });
+  return !survey || Boolean(survey.purgingAt);
+};
+
 /** The survey row's write in `updateSurveyInternal`, on the guards that call explains. */
 const writeSurveyRow = async (
   tx: Prisma.TransactionClient,
@@ -1382,11 +1388,20 @@ const writeSurveyRow = async (
   const guardsEarlierTexts = writesLiveSurvey && Array.isArray(data.blocks);
   try {
     await tx.survey.update({
+      // `purgingAt: null`: a survey being deleted keeps the upload elements its delete reads flat file keys
+      // by (ENG-7803), so a save can't remove them while its responses go in batches.
       where: skipValidation
-        ? { id: surveyId, workspaceId: currentSurvey.workspaceId, status: "draft", archivedAt: null }
+        ? {
+            id: surveyId,
+            workspaceId: currentSurvey.workspaceId,
+            status: "draft",
+            archivedAt: null,
+            purgingAt: null,
+          }
         : {
             id: surveyId,
             workspaceId: currentSurvey.workspaceId,
+            purgingAt: null,
             ...(guardsEarlierTexts ? { updatedAt: currentSurvey.updatedAt } : {}),
           },
       data,
@@ -1394,6 +1409,9 @@ const writeSurveyRow = async (
     });
   } catch (error) {
     const matchedNoRow = isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound);
+    if (matchedNoRow && (await isSurveyGoneOrDeleting(tx, surveyId))) {
+      throw new ResourceNotFoundError("Survey", surveyId);
+    }
     if (skipValidation && matchedNoRow) {
       throw new OperationNotAllowedError("Only draft surveys can be updated without validation");
     }

@@ -216,6 +216,8 @@ export async function executeV3SurveyPatch(params: {
         where: {
           id: currentSurvey.id,
           archivedAt: null,
+          // ENG-7803: a survey being deleted keeps the upload elements its delete reads flat file keys by.
+          purgingAt: null,
           ...(expectedUpdatedAt ? { updatedAt: expectedUpdatedAt } : {}),
           // ENG-7269: a targeting write goes to the segment the survey had at the read. The survey must
           // still be on it, or another save moved it after that write and the PATCH would report targeting
