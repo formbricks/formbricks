@@ -33,8 +33,11 @@ import { build } from "vite";
  * Raised from 21 450 for ENG-7954 (~21.64 KB): the SDK keeps the attribute values it last sent
  * successfully and skips unchanged ones, so a host that sets the same attributes on every page load
  * sends one request instead of one per page (~205 B).
+ * Raised from 21 700 for ENG-3777 (~21.72 KB): the stored config is parsed once and written only when it
+ * changed, the user state's 60 s expiry tick is kept in memory and written on `pagehide`, and logout
+ * forces its write (~81 B).
  */
-const JS_CORE_MAX_GZIP_BYTES = 21_700;
+const JS_CORE_MAX_GZIP_BYTES = 21_750;
 
 /**
  * The creatives renderer on its own: `resolve`, `render` and their helpers (about 6 KB gz).
