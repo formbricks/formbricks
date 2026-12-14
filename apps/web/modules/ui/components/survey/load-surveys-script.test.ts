@@ -7,6 +7,7 @@ import {
   SurveysRendererNotInstalledError,
   isSurveysRendererReady,
   loadSurveysScript,
+  loadSurveysScriptOnce,
 } from "./load-surveys-script";
 
 const SCRIPT_URL = "https://app.example.com/js/surveys.umd.cjs?v=6.2.0";
@@ -153,5 +154,48 @@ describe("isSurveysRendererReady", () => {
     (window as unknown as { formbricksSurveys: object }).formbricksSurveys = {};
 
     expect(isSurveysRendererReady()).toBe(false);
+  });
+});
+
+describe("loadSurveysScriptOnce", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  // ENG-7829: the brand kit editor's Light / Dark switch remounts its preview, so a second survey asks
+  // for the renderer while the first one's download is still running.
+  test("hands a caller that arrives mid-download the same download, and resolves it with the renderer", async () => {
+    const fetchMock = respondWith(WHOLE_BUNDLE);
+
+    const first = loadSurveysScriptOnce(SCRIPT_URL);
+    const second = loadSurveysScriptOnce(SCRIPT_URL);
+
+    expect(second).toBe(first);
+    await second;
+    expect(isSurveysRendererReady()).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  test("resolves without a download once the renderer is installed", async () => {
+    const fetchMock = respondWith(WHOLE_BUNDLE);
+    await loadSurveysScriptOnce(SCRIPT_URL);
+
+    await loadSurveysScriptOnce(SCRIPT_URL);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  test("lets the next caller try again after a failed download", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("", { status: 503 }))
+      .mockResolvedValueOnce(new Response(WHOLE_BUNDLE, { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(loadSurveysScriptOnce(SCRIPT_URL)).rejects.toThrow("Failed to load the surveys package");
+    await loadSurveysScriptOnce(SCRIPT_URL);
+
+    expect(isSurveysRendererReady()).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
