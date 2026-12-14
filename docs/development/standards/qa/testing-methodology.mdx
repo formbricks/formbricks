@@ -43,8 +43,9 @@ We use Vitest as our primary testing framework. All unit tests follow these conv
    - In CI the unit-test jobs collect coverage while they run the suite, once. The web app's shards
      (`vitest --shard`, blob reporter) go to the `Unit Tests (web coverage)` job, which merges them
      with `vitest run --merge-reports --coverage`. The thresholds are checked there, against the whole
-     suite, on pull requests and in the merge queue; a single shard skips them. The `SonarQube` job
-     reads the merged lcov report and the packages' lcov reports
+     suite, wherever coverage is collected: pull requests into `main`, the merge queue and pushes to
+     `main`. A single shard skips them. The `SonarQube` job reads the merged lcov report and the
+     packages' lcov reports
    - Coverage is tracked using the V8 provider
    - Coverage reports include:
      - Text summaries

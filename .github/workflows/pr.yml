@@ -65,8 +65,9 @@ jobs:
         with:
           coverage: ${{ !startsWith(github.base_ref, 'release/') }}
           # The check fails when the quality gate fails, so a pull request into `main` cannot merge with
-          # a red gate. Backports keep the gate advisory, as they keep Sonar off their coverage.
-          wait-for-quality-gate: ${{ github.event_name == 'pull_request' && !startsWith(github.base_ref, 'release/') }}
+          # a red gate. Any other base (a backport, a stacked pull request) keeps the gate advisory;
+          # `github.base_ref` is empty outside pull requests.
+          wait-for-quality-gate: ${{ github.base_ref == 'main' }}
           sonar-token: ${{ secrets.SONAR_TOKEN }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 

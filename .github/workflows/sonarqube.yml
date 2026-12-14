@@ -1,7 +1,8 @@
 name: SonarQube
 # Pushes to `main` only. Pull requests scan in pr.yml's `SonarQube` job, from the coverage its
 # unit-test run already produced, so the suite runs once per pull request (ENG-7529). The merge queue
-# skips that job, so this run is the scan of every merged commit.
+# skips that job, so this run is the first scan of what the queue merged: one per push, which can
+# carry several pull requests.
 # This run is also the one that saves the Turborepo cache of package builds that pull requests restore.
 on:
   workflow_dispatch:
