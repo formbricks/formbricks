@@ -240,36 +240,72 @@ describe("POST /api/internal/surveys/import/stream", () => {
     await done;
   });
 
-  test("holds no slot while an upload is still arriving, so a slow upload blocks no one", async () => {
+  test("holds the user's slot while an upload is still arriving, so a second upload is refused unread", async () => {
     // The headers and the first bytes of an upload, the rest never sent: a client trickling its body.
     const { bytes, contentType } = await encodeForm(uploadForm());
     let upload: ReadableStreamDefaultController<Uint8Array> | undefined;
+    let trickledPulls = 0;
     const trickling = POST(
       new NextRequest(URL_PATH, {
         method: "POST",
         headers: { "Content-Type": contentType },
-        body: new ReadableStream<Uint8Array>({
-          start(controller) {
-            upload = controller;
-            controller.enqueue(bytes.subarray(0, 16));
+        body: new ReadableStream<Uint8Array>(
+          {
+            start(controller) {
+              upload = controller;
+            },
+            pull(controller) {
+              trickledPulls += 1;
+              if (trickledPulls === 1) {
+                controller.enqueue(bytes.subarray(0, 16));
+              }
+            },
           },
-        }),
+          { highWaterMark: 0 }
+        ),
         duplex: "half",
       } as ConstructorParameters<typeof NextRequest>[1]),
       {} as never
     );
-    // Let the first request get as far as reading its body.
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // Wait until the first request is reading its body, so it holds the slot.
+    await vi.waitFor(() => expect(trickledPulls).toBeGreaterThan(1));
 
-    const next = await post();
+    // The same user is turned away before a byte of the second body is read (ENG-8055).
+    let secondBodyPulls = 0;
+    const refused = await POST(
+      new NextRequest(URL_PATH, {
+        method: "POST",
+        headers: { "Content-Type": contentType },
+        body: new ReadableStream<Uint8Array>(
+          {
+            pull(controller) {
+              secondBodyPulls += 1;
+              controller.enqueue(bytes);
+              controller.close();
+            },
+          },
+          { highWaterMark: 0 }
+        ),
+        duplex: "half",
+      } as ConstructorParameters<typeof NextRequest>[1]),
+      {} as never
+    );
+    expect(refused.status).toBe(429);
+    expect(secondBodyPulls).toBe(0);
+    expect(mocks.streamSurveyImport).not.toHaveBeenCalled();
 
-    expect(next.status).toBe(200);
-    expect(mocks.streamSurveyImport).toHaveBeenCalledTimes(1);
-    await next.text();
+    // Another user is not held up by it.
+    mocks.getSession.mockResolvedValueOnce({ user: { id: "user_2" }, expires: "2099-01-01" });
+    const other = await post();
+    expect(other.status).toBe(200);
+    await other.text();
 
-    // The client gives up: the request ends without ever having taken a slot.
+    // The client gives up: the slot is given back, and the user can start again.
     upload?.error(new Error("The client went away"));
     expect((await trickling).status).toBeGreaterThanOrEqual(400);
+    const again = await post();
+    expect(again.status).toBe(200);
+    await again.text();
   });
 
   test("lets the user start again once they stop the import", async () => {

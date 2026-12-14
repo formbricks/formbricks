@@ -4,7 +4,7 @@ import { z } from "zod";
 import { ResourceNotFoundError, TooManyRequestsError } from "@formbricks/types/errors";
 import { reportApiError } from "@/app/lib/api/api-error-reporter";
 import { ConcurrencyLimiter } from "@/app/lib/api/concurrency-limiter";
-import { DEFAULT_REQUEST_BODY_LIMIT_BYTES } from "@/app/lib/api/request-body";
+import { DEFAULT_REQUEST_BODY_LIMIT_BYTES, requestBodyReadDeadlineMs } from "@/app/lib/api/request-body";
 import { formatZodIssues, withV3ApiWrapper } from "./api-wrapper";
 import { V3_REQUEST_ARRAY_MAX_ITEMS, V3_REQUEST_MAX_DEPTH } from "./array-budget";
 import { V3_INVALID_PARAMS_MAX } from "./invalid-params";
@@ -1206,21 +1206,48 @@ describe("per-route concurrency limit", () => {
     mockGetSession.mockResolvedValue(sessionUser);
   });
 
-  test("answers 503 capacity_reached with Retry-After when every slot is taken, once the body is read", async () => {
+  /**
+   * A chunked POST whose body counts how often it is pulled: `highWaterMark: 0` keeps the stream from
+   * pulling on its own, so `pulls()` is 0 unless the wrapper reads it. A `gate` holds the first pull, like a
+   * client sending slowly; one that never resolves is a client that stalls.
+   */
+  const countingPost = (body: string, contentType = "application/json", gate?: Promise<void>) => {
+    let pulls = 0;
+    const request = new NextRequest("http://localhost/api/internal/surveys/import/stream", {
+      method: "POST",
+      headers: { "Content-Type": contentType },
+      body: new ReadableStream<Uint8Array>(
+        {
+          async pull(controller) {
+            pulls += 1;
+            await gate;
+            controller.enqueue(new TextEncoder().encode(body));
+            controller.close();
+          },
+        },
+        { highWaterMark: 0 }
+      ),
+      duplex: "half",
+    } as ConstructorParameters<typeof NextRequest>[1]);
+    return { request, pulls: () => pulls };
+  };
+
+  test("answers 503 capacity_reached with Retry-After when every slot is taken, before the body is read", async () => {
     const limiter = new ConcurrencyLimiter(1);
     const held = limiter.tryAcquire("someone_else");
     const handler = vi.fn(async () => Response.json({ ok: true }));
+    const malformed = countingPost("not json");
+    const valid = countingPost('{"a":"x"}');
 
-    // The body is read before admission, so a slot bounds the work and never a client's upload: a
-    // malformed body is a 400 whatever the slots, and only a valid one meets the limit.
-    const malformed = await limitedRoute(limiter, handler)(postJson("not json"), {} as never);
-    expect(malformed.status).toBe(400);
-
-    const response = await limitedRoute(limiter, handler)(postJson('{"a":"x"}'), {} as never);
+    // A malformed body hears the same 503 as a valid one: nothing is read to tell them apart (ENG-8055).
+    expect((await limitedRoute(limiter, handler)(malformed.request, {} as never)).status).toBe(503);
+    const response = await limitedRoute(limiter, handler)(valid.request, {} as never);
 
     expect(response.status).toBe(503);
     expect(response.headers.get("Retry-After")).toBe("7");
     expect(handler).not.toHaveBeenCalled();
+    expect(malformed.pulls()).toBe(0);
+    expect(valid.pulls()).toBe(0);
     await expect(response.json()).resolves.toMatchObject({ code: "capacity_reached", status: 503 });
     if (held.ok) held.release();
   });
@@ -1229,10 +1256,12 @@ describe("per-route concurrency limit", () => {
     const limiter = new ConcurrencyLimiter(3, { maxPerKey: 1 });
     const mine = limiter.tryAcquire("user_1");
     const handler = vi.fn(async () => Response.json({ ok: true }));
+    const upload = countingPost('{"a":"x"}');
 
-    const response = await limitedRoute(limiter, handler)(postJson('{"a":"x"}'), {} as never);
+    const response = await limitedRoute(limiter, handler)(upload.request, {} as never);
 
     expect(response.status).toBe(429);
+    expect(upload.pulls()).toBe(0);
     expect(response.headers.get("Retry-After")).toBe("7");
     // Its own code, not the rate limit's: the caller waits for its own request rather than slowing down.
     await expect(response.json()).resolves.toMatchObject({ code: "concurrency_limit_reached" });
@@ -1290,13 +1319,202 @@ describe("per-route concurrency limit", () => {
     const held = limiter.tryAcquire("someone_else");
     vi.mocked(applyRateLimit).mockRejectedValueOnce(new TooManyRequestsError("slow down", 60));
 
+    const upload = countingPost('{"a":"x"}');
+
     const response = await limitedRoute(limiter, async () => Response.json({ ok: true }))(
-      postJson('{"a":"x"}'),
+      upload.request,
       {} as never
     );
 
     expect(response.status).toBe(429);
+    expect(upload.pulls()).toBe(0);
     await expect(response.json()).resolves.toMatchObject({ code: "too_many_requests" });
+    if (held.ok) held.release();
+  });
+
+  test("holds the slot while the body is still arriving, so a second upload is refused unread", async () => {
+    const limiter = new ConcurrencyLimiter(3, { maxPerKey: 1 });
+    let bodyArrives: () => void = () => undefined;
+    const arrival = new Promise<void>((resolve) => {
+      bodyArrives = resolve;
+    });
+    const route = limitedRoute(limiter, async () => Response.json({ ok: true }));
+    const slow = countingPost('{"a":"x"}', "application/json", arrival);
+
+    const first = route(slow.request, {} as never);
+    await vi.waitFor(() => expect(slow.pulls()).toBe(1));
+    expect(limiter.inFlight).toBe(1);
+
+    const second = countingPost('{"a":"x"}');
+    expect((await route(second.request, {} as never)).status).toBe(429);
+    expect(second.pulls()).toBe(0);
+
+    bodyArrives();
+    const response = await first;
+    await response.text();
+
+    expect(response.status).toBe(200);
+    expect(limiter.inFlight).toBe(0);
+  });
+
+  test.each([
+    ["is not valid JSON", "not json", 400],
+    ["is over the route's limit", `{"a":"${"x".repeat(DEFAULT_REQUEST_BODY_LIMIT_BYTES)}"}`, 413],
+  ])("frees the slot when the body %s", async (_label, body, status) => {
+    const limiter = new ConcurrencyLimiter(1);
+
+    const response = await limitedRoute(limiter, async () => Response.json({ ok: true }))(
+      countingPost(body).request,
+      {} as never
+    );
+
+    expect(response.status).toBe(status);
+    expect(limiter.inFlight).toBe(0);
+  });
+
+  describe("a body that does not arrive in time", () => {
+    const stalled = new Promise<void>(() => undefined);
+    const DEADLINE_PROBLEM = {
+      invalid_params: [
+        {
+          name: "body",
+          reason: `The request body was not received within ${Math.ceil(requestBodyReadDeadlineMs(DEFAULT_REQUEST_BODY_LIMIT_BYTES) / 1000)} seconds`,
+        },
+      ],
+    };
+    /** What `AbortSignal.timeout` hands the wrapper, so a test decides when the deadline passes. */
+    const controlDeadline = () => {
+      const deadline = new AbortController();
+      const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(deadline.signal);
+      return { expire: () => deadline.abort(), timeout };
+    };
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    test("is refused with a 400 that names the deadline, and frees the slot", async () => {
+      const { expire, timeout } = controlDeadline();
+      const limiter = new ConcurrencyLimiter(1);
+      const handler = vi.fn(async () => Response.json({ ok: true }));
+      const upload = countingPost('{"a":"x"}', "application/json", stalled);
+
+      const pending = limitedRoute(limiter, handler)(upload.request, {} as never);
+      await vi.waitFor(() => expect(upload.pulls()).toBe(1));
+      expect(limiter.inFlight).toBe(1);
+      expire();
+      const response = await pending;
+
+      expect(timeout).toHaveBeenCalledWith(requestBodyReadDeadlineMs(DEFAULT_REQUEST_BODY_LIMIT_BYTES));
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toMatchObject(DEADLINE_PROBLEM);
+      expect(handler).not.toHaveBeenCalled();
+      expect(limiter.inFlight).toBe(0);
+    });
+
+    test("is refused the same way for a multipart upload", async () => {
+      const { expire } = controlDeadline();
+      const limiter = new ConcurrencyLimiter(1);
+      const route = withV3ApiWrapper({
+        auth: "session",
+        schemas: { formData: z.object({ file: z.instanceof(File) }) },
+        concurrency: { limiter, retryAfterSeconds: 7 },
+        handler: async () => Response.json({ ok: true }),
+      });
+      const upload = countingPost("--b\r\n", "multipart/form-data; boundary=b", stalled);
+
+      const pending = route(upload.request, {} as never);
+      await vi.waitFor(() => expect(upload.pulls()).toBe(1));
+      expire();
+      const response = await pending;
+
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toMatchObject(DEADLINE_PROBLEM);
+      expect(limiter.inFlight).toBe(0);
+    });
+
+    test("is refused the same way on a route that declares no body schema", async () => {
+      const { expire } = controlDeadline();
+      const limiter = new ConcurrencyLimiter(1);
+      const handler = vi.fn(async () => Response.json({ ok: true }));
+      const route = withV3ApiWrapper({
+        auth: "session",
+        concurrency: { limiter, retryAfterSeconds: 7 },
+        handler,
+      });
+      const upload = countingPost('{"a":"x"}', "application/json", stalled);
+
+      const pending = route(upload.request, {} as never);
+      await vi.waitFor(() => expect(upload.pulls()).toBe(1));
+      expire();
+      const response = await pending;
+
+      expect(response.status).toBe(400);
+      expect(handler).not.toHaveBeenCalled();
+      expect(limiter.inFlight).toBe(0);
+    });
+
+    test("gives a route with a larger body limit a longer deadline, and names it", async () => {
+      const { expire, timeout } = controlDeadline();
+      const limiter = new ConcurrencyLimiter(1);
+      const bodyLimitBytes = 15.5 * 1024 * 1024;
+      const route = withV3ApiWrapper({
+        auth: "session",
+        schemas: { body: z.object({ a: z.string() }) },
+        bodyLimitBytes,
+        concurrency: { limiter, retryAfterSeconds: 7 },
+        handler: async () => Response.json({ ok: true }),
+      });
+      const upload = countingPost('{"a":"x"}', "application/json", stalled);
+
+      const pending = route(upload.request, {} as never);
+      await vi.waitFor(() => expect(upload.pulls()).toBe(1));
+      expire();
+      const response = await pending;
+
+      const deadlineMs = requestBodyReadDeadlineMs(bodyLimitBytes);
+      expect(deadlineMs).toBeGreaterThan(requestBodyReadDeadlineMs(DEFAULT_REQUEST_BODY_LIMIT_BYTES));
+      expect(timeout).toHaveBeenCalledWith(deadlineMs);
+      await expect(response.json()).resolves.toMatchObject({
+        invalid_params: [
+          {
+            name: "body",
+            reason: `The request body was not received within ${Math.ceil(deadlineMs / 1000)} seconds`,
+          },
+        ],
+      });
+    });
+
+    test("is not timed on a route that holds no slot", async () => {
+      const timeout = vi.spyOn(AbortSignal, "timeout");
+      const route = withV3ApiWrapper({
+        auth: "session",
+        schemas: { body: z.object({ a: z.string() }) },
+        handler: async () => Response.json({ ok: true }),
+      });
+
+      expect((await route(postJson('{"a":"x"}'), {} as never)).status).toBe(200);
+      expect(timeout).not.toHaveBeenCalledWith(requestBodyReadDeadlineMs(DEFAULT_REQUEST_BODY_LIMIT_BYTES));
+    });
+  });
+
+  test("a request the limit does not apply to has its body read, and is never refused for a slot", async () => {
+    const limiter = new ConcurrencyLimiter(1);
+    const held = limiter.tryAcquire("someone_else");
+    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const route = withV3ApiWrapper({
+      auth: "session",
+      schemas: { body: z.object({ a: z.string() }) },
+      concurrency: { limiter, retryAfterSeconds: 7, appliesTo: () => false },
+      handler,
+    });
+    const upload = countingPost('{"a":"x"}');
+
+    const response = await route(upload.request, {} as never);
+
+    expect(response.status).toBe(200);
+    expect(upload.pulls()).toBeGreaterThan(0);
+    expect(handler).toHaveBeenCalledTimes(1);
     if (held.ok) held.release();
   });
 
