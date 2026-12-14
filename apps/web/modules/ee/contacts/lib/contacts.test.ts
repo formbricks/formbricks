@@ -295,9 +295,10 @@ describe("Contacts Lib", () => {
         createdAt: lastCreatedAt,
         attributes: [],
       }));
+      const lastPage = [{ id: "contact-last", createdAt: lastCreatedAt, attributes: [] }];
       vi.mocked(prisma.contact.findMany, { partial: true, deep: true })
         .mockResolvedValueOnce(fullPage)
-        .mockResolvedValueOnce([{ id: "contact-last", createdAt: lastCreatedAt, attributes: [] }]);
+        .mockResolvedValueOnce(lastPage);
 
       const result = await getContactsInSegment(mockSegmentId, mockWorkspaceId);
 
@@ -1423,11 +1424,12 @@ describe("Contacts Lib", () => {
         ok: true,
         data: { whereClause: { workspaceId: mockWorkspaceId } },
       } as unknown as Awaited<ReturnType<typeof segmentFilterToPrismaQuery>>);
-      vi.mocked(prisma.contact.findMany, { partial: true, deep: true }).mockResolvedValue([
+      const segmentContacts = [
         { id: "contact-1", attributes: [] },
         { id: "contact-2", attributes: [] },
         { id: "contact-3", attributes: [] },
-      ]);
+      ];
+      vi.mocked(prisma.contact.findMany, { partial: true, deep: true }).mockResolvedValue(segmentContacts);
       vi.mocked(buildContactSurveyLink).mockReturnValue({ ok: true, data: "https://survey.com/c/token" });
 
       const result = await generatePersonalLinks(mockSurveyId, mockSegmentId, memberActor);

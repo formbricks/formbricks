@@ -21,8 +21,8 @@ import { getSurvey } from "@/modules/survey/lib/survey";
 export const CONTACT_SURVEY_LINK_PURPOSE = "contact_survey_link";
 
 const missingEncryptionKeyError = () =>
-  err<ApiErrorResponseV2>({
-    type: "internal_server_error",
+  err({
+    type: "internal_server_error" as const,
     message: "Encryption key not found - cannot create personalized survey link",
   });
 
