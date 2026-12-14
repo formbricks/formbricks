@@ -327,6 +327,21 @@ test.describe("Embedded Data library @slow", () => {
       await expect(embeddedFieldRow(page, renamed)).toBeVisible();
 
       await addEmbeddedField(page, { name: local, source: "Passed in", type: "Text" });
+
+      // ENG-7503: "Changes saved." shows when the save answers, before the refresh it starts brings the
+      // saved survey back from the server. An author can promote inside that gap, and on a busy runner
+      // so did this test. Holding the refresh until the promote is done makes the gap certain instead
+      // of a matter of timing.
+      let releaseRefresh = () => {};
+      const refreshReleased = new Promise<void>((resolve) => {
+        releaseRefresh = resolve;
+      });
+      const isEditorRefresh = (url: URL) => url.pathname.endsWith(`/surveys/${surveyId}/edit`);
+      await page.route(isEditorRefresh, async (route) => {
+        const headers = route.request().headers();
+        if (headers.rsc === "1" && headers["next-router-prefetch"] === undefined) await refreshReleased;
+        await route.fallback();
+      });
       await saveDraft(page);
 
       await embeddedFieldRow(page, local)
@@ -336,6 +351,9 @@ test.describe("Embedded Data library @slow", () => {
       await page.getByRole("dialog").getByRole("button", { name: "Add to library" }).click();
       await expect(page.getByText(`${local} is now a library field`)).toBeVisible();
       await expect.poll(async () => (await storedField(local))?.surveyId).toBeNull();
+
+      releaseRefresh();
+      await page.unroute(isEditorRefresh);
     });
 
     await test.step("see where a field is used, and fail to delete it while it is", async () => {

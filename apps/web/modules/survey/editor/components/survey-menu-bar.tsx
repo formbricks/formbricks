@@ -126,6 +126,11 @@ interface SurveyMenuBarProps {
    * for it; `true` until the response has landed.
    */
   onWritePendingChange?: (pending: boolean) => void;
+  /**
+   * A manual save stored the survey it returns. The editor's `survey` prop only follows once the
+   * refresh the save starts has landed, so a check that needs the stored survey reads this first.
+   */
+  onManualSave?: (savedSurvey: TSurvey) => void;
   /** Why this user can see the survey; `null` while the gate is off. */
   surveyAccess: TSurveyAccess | null;
   /** The author's display name; `null` when the survey has no owner or the gate is off. */
@@ -201,6 +206,7 @@ export const SurveyMenuBar = ({
   onVisibilityChanged,
   onVisibilityNotEnabled,
   onWritePendingChange,
+  onManualSave,
   surveyAccess,
   ownerName,
   customCssValidationStatus = "empty",
@@ -630,6 +636,7 @@ export const SurveyMenuBar = ({
       setIsSurveySaving(false);
       setLocalSurvey(savedSurvey);
       lastSavedSurveyRef.current = structuredClone(savedSurvey);
+      onManualSave?.(savedSurvey);
       toast.success(t("workspace.surveys.edit.changes_saved"));
       isSuccessfullySavedRef.current = true;
       if (saveAttemptOrder.settle(attempt)) setAutoSaveFailure(null);
@@ -673,6 +680,7 @@ export const SurveyMenuBar = ({
       setIsSurveySaving(false);
       setLocalSurvey(updatedSurvey);
       lastSavedSurveyRef.current = structuredClone(updatedSurvey);
+      onManualSave?.(updatedSurvey);
       toast.success(t("workspace.surveys.edit.changes_saved"));
       // Set flag to prevent beforeunload warning while the route re-renders
       isSuccessfullySavedRef.current = true;

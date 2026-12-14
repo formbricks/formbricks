@@ -87,6 +87,7 @@ import {
   getIssueSummaryLabel,
   mergeRepeatedIssues,
 } from "@/modules/survey/editor/lib/issue-summary";
+import { type TManualSave, getPersistedSurvey } from "@/modules/survey/editor/lib/persisted-survey";
 import { scrollElementCardIntoView } from "@/modules/survey/editor/lib/utils";
 import {
   type TEditorIssue,
@@ -341,6 +342,14 @@ export const SurveyEditor = ({
   const [localWorkspaceLanguages, setLocalWorkspaceLanguages] = useState<Language[]>(workspaceLanguages);
   /** A manual save or publish is in flight; its response replaces the editor's survey when it lands. */
   const [isSurveyWritePending, setIsSurveyWritePending] = useState(false);
+  // ENG-7503. "Changes saved." shows when the save answers, but `survey` only follows once the refresh
+  // that save starts has landed, so the Embedded Data card reads the save's own answer until then.
+  const [lastManualSave, setLastManualSave] = useState<TManualSave | null>(null);
+  const handleManualSave = useCallback(
+    (savedSurvey: TSurvey) => setLastManualSave({ serverSurvey: survey, savedSurvey }),
+    [survey]
+  );
+  const embeddedDataPersistedSurvey = getPersistedSurvey(survey, lastManualSave);
 
   /** A translations upload created a workspace language; put it in the picker without waiting for a tab switch. */
   const handleWorkspaceLanguageCreated = (language: Language) => {
@@ -682,6 +691,7 @@ export const SurveyEditor = ({
         onVisibilityChanged={handleVisibilityChanged}
         onVisibilityNotEnabled={handleVisibilityNotEnabled}
         onWritePendingChange={setIsSurveyWritePending}
+        onManualSave={handleManualSave}
         surveyAccess={surveyAccess}
         ownerName={ownerName}
         customCssValidationStatus={surveyCustomCssValidation.status}
@@ -718,6 +728,7 @@ export const SurveyEditor = ({
               localSurvey={localSurvey}
               setLocalSurvey={setLocalSurveyNonNull}
               persistedSurvey={survey}
+              embeddedDataPersistedSurvey={embeddedDataPersistedSurvey}
               activeElementId={activeElementId}
               setActiveElementId={setActiveElementId}
               workspace={localWorkspace}

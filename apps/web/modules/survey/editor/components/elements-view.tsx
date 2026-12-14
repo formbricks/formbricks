@@ -66,8 +66,13 @@ const POINTER_SENSOR_OPTIONS = { activationConstraint: { distance: 5 } };
 interface ElementsViewProps {
   localSurvey: TSurvey;
   setLocalSurvey: React.Dispatch<SetStateAction<TSurvey>>;
-  /** The survey as stored. The Embedded Data card reads it for promote and for the name guard. */
+  /** The survey as the server rendered it. The question cards read their locks from it. */
   persistedSurvey: TSurvey;
+  /**
+   * The survey as stored, including a manual save whose refresh has not landed yet (ENG-7503). The
+   * Embedded Data card reads it for promote and for the name guard.
+   */
+  embeddedDataPersistedSurvey: TSurvey;
   activeElementId: string | null;
   setActiveElementId: (elementId: string | null) => void;
   workspace: TWorkspaceWithoutCustomCss;
@@ -92,6 +97,7 @@ export const ElementsView = ({
   localSurvey,
   setLocalSurvey,
   persistedSurvey,
+  embeddedDataPersistedSurvey,
   workspace,
   invalidElements,
   revealRequest,
@@ -754,7 +760,7 @@ export const ElementsView = ({
             <EmbeddedDataCard
               localSurvey={localSurvey}
               setLocalSurvey={setLocalSurvey}
-              persistedSurvey={persistedSurvey}
+              persistedSurvey={embeddedDataPersistedSurvey}
               activeElementId={activeElementId}
               setActiveElementId={setActiveElementId}
               quotas={quotas}
