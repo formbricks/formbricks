@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { resetDb } from "@/integration/reset-db";
-import { collectSurveyResponseFileUrls } from "@/modules/storage/lib/survey-response-files";
 import { SURVEY_PURGE_ROW_BATCH_SIZE } from "./constants";
 import { purgeExpiredArchivedSurveys } from "./process-survey-archive-purge-job";
 import { deleteSurveyRowsInBatches } from "./purge-survey-data";
@@ -15,11 +14,6 @@ vi.mock("@/modules/storage/service", () => ({
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({
   queueAuditEventWithoutRequest: vi.fn().mockResolvedValue(undefined),
 }));
-// The real scan, wrapped so a test can hand it the flat keys a survey's responses hold.
-vi.mock("@/modules/storage/lib/survey-response-files", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/modules/storage/lib/survey-response-files")>();
-  return { ...actual, collectSurveyResponseFileUrls: vi.fn(actual.collectSurveyResponseFileUrls) };
-});
 // Storage is mocked above, so the instance has it, whatever the environment says (CI sets no bucket).
 vi.mock("@/lib/constants", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/constants")>()),
@@ -101,8 +95,6 @@ describe("purging an archived survey in batches (real Postgres)", () => {
   test("a purge interrupted after a batch is finished by the next run, even once the survey is held", async () => {
     const surveyId = await createArchivedSurvey();
     await addResponsesAndDisplays(surveyId, SURVEY_PURGE_ROW_BATCH_SIZE + 5, 2);
-    const fileUrls = [`/storage/${workspaceId}/private/a.png`, `/storage/${workspaceId}/private/b.png`];
-    vi.mocked(collectSurveyResponseFileUrls).mockResolvedValueOnce({ fileUrls, workspaceId });
     const { spy } = recordStatements();
     const executeRaw = spy.getMockImplementation()!;
     spy.mockImplementation((async (...args: Parameters<typeof executeRaw>) => {
@@ -118,9 +110,6 @@ describe("purging an archived survey in batches (real Postgres)", () => {
     });
     expect(marked.purgingAt).toBeInstanceOf(Date);
     expect(await prisma.response.count({ where: { surveyId } })).toBe(5);
-    // The upload keys were queued before the first response went, so the resume can't lose them.
-    const fileRows = await prisma.deletionCleanup.findMany({ where: { kind: "storageFiles", surveyId } });
-    expect(fileRows.flatMap((row) => row.fileKeys).sort()).toEqual(fileUrls);
 
     // A hold added after the purge started doesn't stop it: the data is already partly gone.
     await prisma.retentionExemption.create({
@@ -133,10 +122,6 @@ describe("purging an archived survey in batches (real Postgres)", () => {
     expect(await prisma.survey.count({ where: { id: surveyId } })).toBe(0);
     expect(await prisma.response.count()).toBe(0);
     expect(await prisma.display.count()).toBe(0);
-    // The resume didn't scan or queue the files again.
-    expect(await prisma.deletionCleanup.count({ where: { kind: "storageFiles", surveyId } })).toBe(
-      fileRows.length
-    );
   });
 
   test("a survey held before the purge marks it is left alone", async () => {

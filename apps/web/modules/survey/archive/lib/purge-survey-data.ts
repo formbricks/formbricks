@@ -3,36 +3,24 @@ import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { enqueueResponseFilesDeletionCleanup } from "@/modules/deletion-cleanup/lib/enqueue";
-import { collectSurveyResponseFileUrls } from "@/modules/storage/lib/survey-response-files";
+import { getSurveyFlatFileKeyReader } from "@/modules/storage/lib/survey-response-files";
 import {
   SURVEY_INVITE_DELETE_BATCH_SIZE,
   SURVEY_PURGE_MAX_ROW_BATCHES,
   SURVEY_PURGE_ROW_BATCH_SIZE,
 } from "./constants";
-import { getSurveyPurgeCandidateWhere, getSurveyPurgeEligibleWhere } from "./purge-eligibility";
+import { getSurveyPurgeEligibleWhere } from "./purge-eligibility";
 
 /**
  * Step 1 of the archive purge: mark the survey as being purged (`purgingAt`), from which point it can't be
  * restored and every later run finishes it. A survey already marked is left as it is, so an interrupted
  * purge resumes; one neither marked nor still eligible at `cutoff` is not found (`ResourceNotFoundError`).
  *
- * The flat upload keys (pre-#8044, outside the survey's upload folder) exist only in `response.data`, and
- * the next steps delete responses in batches that each commit on their own. So they are read here, before
- * any response goes, and their deletion is queued in the transaction that sets `purgingAt`: a mark that
- * commits always has its files queued, and a resume never has to find them again. The scan runs outside the
- * transaction, so it holds no lock; the survey is re-checked under the lock, as the delete does.
+ * The mark reads no upload keys: every statement that deletes responses afterwards queues the flat keys
+ * of the rows it deletes, in its own transaction (`deleteSurveyRowsInBatches`).
  */
 export const markSurveyPurging = async (surveyId: string, cutoff: Date): Promise<void> => {
-  const candidate = await prisma.survey.findFirst({
-    where: { id: surveyId, ...getSurveyPurgeCandidateWhere(cutoff) },
-    select: { purgingAt: true },
-  });
-  if (!candidate) throw new ResourceNotFoundError("Survey", surveyId);
-  if (candidate.purgingAt) return;
-
-  const { fileUrls } = await collectSurveyResponseFileUrls(surveyId, { flatKeysOnly: true });
-
-  await commitSurveyMark(surveyId, fileUrls, async (tx) => {
+  await commitSurveyMark(surveyId, async (tx) => {
     const eligible = await tx.survey.findFirst({
       where: { id: surveyId, ...getSurveyPurgeEligibleWhere(cutoff) },
       select: { id: true },
@@ -48,61 +36,70 @@ export type TSurveyDeleteGuard = (
 ) => Promise<void>;
 
 /**
- * The app's delete counterpart of `markSurveyPurging` (ENG-7803): marks the survey (`purgingAt`) and
- * queues its flat upload keys in one transaction, so its rows can then go in batches that each commit on
- * their own. `refuse` runs before the scan, and again under the row lock, before anything is written: a
- * refused delete changes nothing. A creative write that links a survey takes the same lock and treats a
- * marked survey as gone (`lockDestinationSurvey`), so no linked creative can appear once the mark commits.
- * A survey already marked (an interrupted delete or purge) is left as it is, so the caller finishes it.
+ * The app's delete counterpart of `markSurveyPurging` (ENG-7803): marks the survey (`purgingAt`), so its
+ * rows can then go in batches that each commit on their own. `refuse` runs under the row lock, before
+ * anything is written: a refused delete changes nothing. A creative write that links a survey takes the
+ * same lock and treats a marked survey as gone (`lockDestinationSurvey`), so no linked creative can appear
+ * once the mark commits. A survey already marked (an interrupted delete or purge) is left as it is, so the
+ * caller finishes it.
  */
 export const markSurveyDeleting = async (surveyId: string, refuse: TSurveyDeleteGuard): Promise<void> => {
-  const survey = await prisma.survey.findUnique({
-    where: { id: surveyId },
-    select: { workspaceId: true, purgingAt: true },
-  });
-  if (!survey) throw new ResourceNotFoundError("Survey", surveyId);
-  if (survey.purgingAt) return;
-  await refuse(prisma, { surveyId, workspaceId: survey.workspaceId });
-
-  const { fileUrls } = await collectSurveyResponseFileUrls(surveyId, { flatKeysOnly: true });
-
-  await commitSurveyMark(surveyId, fileUrls, (tx, locked) =>
-    refuse(tx, { surveyId, workspaceId: locked.workspaceId })
-  );
+  await commitSurveyMark(surveyId, (tx, locked) => refuse(tx, { surveyId, workspaceId: locked.workspaceId }));
 };
 
 /**
- * Under the survey's row lock: runs `check`, then queues the deletion of `fileUrls` and sets `purgingAt`.
- * A survey gone meanwhile is not found; one marked meanwhile was marked by another run, which queued its
- * files, so nothing is written.
+ * Under the survey's row lock: runs `check`, then sets `purgingAt`. A survey gone meanwhile is not found;
+ * one already marked is left as it is, without `check`.
  */
 const commitSurveyMark = async (
   surveyId: string,
-  fileUrls: string[],
   check: (tx: Prisma.TransactionClient, locked: { workspaceId: string }) => Promise<void>
 ): Promise<void> => {
   await prisma.$transaction(async (tx) => {
-    const [locked] = await tx.$queryRaw<
-      { workspaceId: string; organizationId: string; purgingAt: Date | null }[]
-    >`
-      SELECT s."workspaceId", w."organizationId", s."purgingAt"
-      FROM "Survey" s
-      JOIN "Workspace" w ON w."id" = s."workspaceId"
-      WHERE s."id" = ${surveyId}
-      FOR UPDATE OF s
+    const [locked] = await tx.$queryRaw<{ workspaceId: string; purgingAt: Date | null }[]>`
+      SELECT "workspaceId", "purgingAt" FROM "Survey" WHERE "id" = ${surveyId} FOR UPDATE
     `;
     if (!locked) throw new ResourceNotFoundError("Survey", surveyId);
-    // Another run marked it in between, and queued its files.
     if (locked.purgingAt) return;
     await check(tx, locked);
-
-    await enqueueResponseFilesDeletionCleanup(tx, {
-      organizationId: locked.organizationId,
-      workspaceId: locked.workspaceId,
-      surveyId,
-      fileUrls,
-    });
     await tx.survey.update({ where: { id: surveyId }, data: { purgingAt: new Date() } });
+  });
+};
+
+/** What a delete statement needs to queue the flat upload keys of the responses it deletes. */
+type TFlatKeyCapture = {
+  read: (responses: { data: unknown }[]) => string[];
+  organizationId: string;
+  workspaceId: string;
+};
+
+/**
+ * `null` when the survey's responses can hold no flat key (no current File upload element) or the survey
+ * is gone: then its responses are deleted without reading them.
+ */
+const getFlatKeyCapture = async (surveyId: string): Promise<TFlatKeyCapture | null> => {
+  const read = await getSurveyFlatFileKeyReader(surveyId);
+  if (!read) return null;
+  const survey = await prisma.survey.findUnique({
+    where: { id: surveyId },
+    select: { workspaceId: true, workspace: { select: { organizationId: true } } },
+  });
+  if (!survey) return null;
+  return { read, workspaceId: survey.workspaceId, organizationId: survey.workspace.organizationId };
+};
+
+/** Queues the flat upload keys of `responses`, which `tx` just deleted. */
+const queueFlatKeys = async (
+  tx: Prisma.TransactionClient,
+  capture: TFlatKeyCapture,
+  surveyId: string,
+  responses: { data: unknown }[]
+): Promise<void> => {
+  await enqueueResponseFilesDeletionCleanup(tx, {
+    organizationId: capture.organizationId,
+    workspaceId: capture.workspaceId,
+    surveyId,
+    fileUrls: capture.read(responses),
   });
 };
 
@@ -111,6 +108,10 @@ const commitSurveyMark = async (
  * `batchSize` rows per statement, each statement its own short transaction. A response's tag links, quota
  * links and workflow runs cascade with it, so they are bounded by the batch too. Responses go first: a
  * display deleted before its response would only rewrite that response's `displayId`.
+ *
+ * Each response batch returns the rows' `data` and queues their flat upload keys in its own transaction
+ * (ENG-7803): a key added by an update that commits before the batch is in the returned row, and an update
+ * that comes after finds the row gone, so no key is deleted without a cleanup record.
  *
  * Call it only once `markSurveyPurging` or `markSurveyDeleting` has committed: every batch that commits is
  * gone for good. Each table stops after `SURVEY_PURGE_MAX_ROW_BATCHES` full batches with an error, so rows
@@ -121,13 +122,22 @@ export const deleteSurveyRowsInBatches = async (
   surveyId: string,
   batchSize: number = SURVEY_PURGE_ROW_BATCH_SIZE
 ): Promise<{ responses: number; displays: number }> => {
-  const responses = await deleteInBatches(
-    surveyId,
-    batchSize,
-    () => prisma.$executeRaw`
-      DELETE FROM "Response"
-      WHERE "id" IN (SELECT "id" FROM "Response" WHERE "surveyId" = ${surveyId} LIMIT ${batchSize})
-    `
+  const capture = await getFlatKeyCapture(surveyId);
+  const responses = await deleteInBatches(surveyId, batchSize, () =>
+    capture
+      ? prisma.$transaction(async (tx) => {
+          const deleted = await tx.$queryRaw<{ data: unknown }[]>`
+            DELETE FROM "Response"
+            WHERE "id" IN (SELECT "id" FROM "Response" WHERE "surveyId" = ${surveyId} LIMIT ${batchSize})
+            RETURNING "data"
+          `;
+          await queueFlatKeys(tx, capture, surveyId, deleted);
+          return deleted.length;
+        })
+      : prisma.$executeRaw`
+          DELETE FROM "Response"
+          WHERE "id" IN (SELECT "id" FROM "Response" WHERE "surveyId" = ${surveyId} LIMIT ${batchSize})
+        `
   );
   const displays = await deleteInBatches(
     surveyId,
@@ -145,20 +155,37 @@ export const deleteSurveyRowsInBatches = async (
  * own short transaction (ENG-7803). Every survey delete runs it before the transaction that deletes the
  * survey row: as a cascade inside that transaction, millions of invites ran it past its timeout, so the
  * survey could never be deleted. An answered invite takes its response with it (`Response.inviteId` is
- * ON DELETE CASCADE), so only answered invites cost more than their own row.
+ * ON DELETE CASCADE), so only answered invites cost more than their own row. When the survey's responses
+ * can hold flat upload keys, a batch locks its invites, deletes their answers itself and queues those keys
+ * in the same transaction, as `deleteSurveyRowsInBatches` does: the cascade would take them unread.
  *
  * Call it only once the survey is marked (`markSurveyPurging` or `markSurveyDeleting`): every batch that
  * commits is gone for good. An invite created meanwhile goes with the survey row.
  */
 export const deleteSurveyInvitesInBatches = async (surveyId: string): Promise<number> => {
   const batchSize = SURVEY_INVITE_DELETE_BATCH_SIZE;
-  return deleteInBatches(
-    surveyId,
-    batchSize,
-    () => prisma.$executeRaw`
-      DELETE FROM "SurveyInvite"
-      WHERE "id" IN (SELECT "id" FROM "SurveyInvite" WHERE "surveyId" = ${surveyId} LIMIT ${batchSize})
-    `
+  const capture = await getFlatKeyCapture(surveyId);
+  return deleteInBatches(surveyId, batchSize, () =>
+    capture
+      ? prisma.$transaction(async (tx) => {
+          // Locked first, so no response can be created for them before they go.
+          const invites = await tx.$queryRaw<{ id: string }[]>`
+            SELECT "id" FROM "SurveyInvite" WHERE "surveyId" = ${surveyId} LIMIT ${batchSize} FOR UPDATE
+          `;
+          if (invites.length === 0) return 0;
+          const inviteIds = invites.map((invite) => invite.id);
+          const answers = await tx.$queryRaw<{ data: unknown }[]>`
+            DELETE FROM "Response" WHERE "inviteId" = ANY(${inviteIds}) RETURNING "data"
+          `;
+          await queueFlatKeys(tx, capture, surveyId, answers);
+          // An answered invite already went with its answer (a trigger), so count the ones locked.
+          await tx.$executeRaw`DELETE FROM "SurveyInvite" WHERE "id" = ANY(${inviteIds})`;
+          return inviteIds.length;
+        })
+      : prisma.$executeRaw`
+          DELETE FROM "SurveyInvite"
+          WHERE "id" IN (SELECT "id" FROM "SurveyInvite" WHERE "surveyId" = ${surveyId} LIMIT ${batchSize})
+        `
   );
 };
 

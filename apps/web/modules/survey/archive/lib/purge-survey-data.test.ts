@@ -2,34 +2,44 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { enqueueResponseFilesDeletionCleanup } from "@/modules/deletion-cleanup/lib/enqueue";
-import { collectSurveyResponseFileUrls } from "@/modules/storage/lib/survey-response-files";
-import { getSurveyPurgeCandidateWhere, getSurveyPurgeEligibleWhere } from "./purge-eligibility";
-import { deleteSurveyRowsInBatches, markSurveyDeleting, markSurveyPurging } from "./purge-survey-data";
+import { getSurveyFlatFileKeyReader } from "@/modules/storage/lib/survey-response-files";
+import { getSurveyPurgeEligibleWhere } from "./purge-eligibility";
+import {
+  deleteSurveyInvitesInBatches,
+  deleteSurveyRowsInBatches,
+  markSurveyDeleting,
+  markSurveyPurging,
+} from "./purge-survey-data";
 
 vi.mock("@formbricks/database", () => ({
   prisma: {
     $transaction: vi.fn(),
     $executeRaw: vi.fn(),
-    survey: { findFirst: vi.fn(), findUnique: vi.fn() },
+    survey: { findUnique: vi.fn() },
   },
 }));
 vi.mock("@/modules/deletion-cleanup/lib/enqueue", () => ({ enqueueResponseFilesDeletionCleanup: vi.fn() }));
 // A low cap, so the backstop is reachable in a test.
-vi.mock("./constants", () => ({ SURVEY_PURGE_ROW_BATCH_SIZE: 1000, SURVEY_PURGE_MAX_ROW_BATCHES: 3 }));
-vi.mock("@/modules/storage/lib/survey-response-files", () => ({ collectSurveyResponseFileUrls: vi.fn() }));
+vi.mock("./constants", () => ({
+  SURVEY_PURGE_ROW_BATCH_SIZE: 1000,
+  SURVEY_PURGE_MAX_ROW_BATCHES: 3,
+  SURVEY_INVITE_DELETE_BATCH_SIZE: 2,
+}));
+vi.mock("@/modules/storage/lib/survey-response-files", () => ({ getSurveyFlatFileKeyReader: vi.fn() }));
 
 const surveyId = "clq5n7p1q0000m7z0h5p6g3r1";
 const workspaceId = "clq5n7p1q0000m7z0h5p6g3r2";
 const organizationId = "clq5n7p1q0000m7z0h5p6g3r3";
 const cutoff = new Date("2026-07-01T00:00:00.000Z");
-const fileUrls = [`/storage/${workspaceId}/private/a.png`];
+
+const sqlOf = (call: unknown[]) => (call[0] as TemplateStringsArray).join("?");
 
 describe("markSurveyPurging", () => {
   const mockTransaction = ({
-    locked = { workspaceId, organizationId, purgingAt: null as Date | null },
+    locked = { workspaceId, purgingAt: null as Date | null },
     eligible = true,
   }: {
-    locked?: { workspaceId: string; organizationId: string; purgingAt: Date | null } | null;
+    locked?: { workspaceId: string; purgingAt: Date | null } | null;
     eligible?: boolean;
   } = {}) => {
     const tx = {
@@ -40,72 +50,42 @@ describe("markSurveyPurging", () => {
     return tx;
   };
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(prisma.survey.findFirst).mockResolvedValue({ purgingAt: null } as never);
-    vi.mocked(collectSurveyResponseFileUrls).mockResolvedValue({ fileUrls, workspaceId });
-  });
+  beforeEach(() => vi.clearAllMocks());
 
-  test("scans the flat keys first, then queues them and sets purgingAt under the lock", async () => {
+  test("checks the survey is still eligible under its lock, then sets purgingAt, queueing no files", async () => {
     const tx = mockTransaction();
 
     await markSurveyPurging(surveyId, cutoff);
 
-    expect(prisma.survey.findFirst).toHaveBeenCalledWith({
-      where: { id: surveyId, ...getSurveyPurgeCandidateWhere(cutoff) },
-      select: { purgingAt: true },
-    });
-    expect(collectSurveyResponseFileUrls).toHaveBeenCalledWith(surveyId, { flatKeysOnly: true });
+    expect(sqlOf(tx.$queryRaw.mock.calls[0])).toContain("FOR UPDATE");
     expect(tx.survey.findFirst).toHaveBeenCalledWith({
       where: { id: surveyId, ...getSurveyPurgeEligibleWhere(cutoff) },
       select: { id: true },
-    });
-    expect(enqueueResponseFilesDeletionCleanup).toHaveBeenCalledWith(tx, {
-      organizationId,
-      workspaceId,
-      surveyId,
-      fileUrls,
     });
     expect(tx.survey.update).toHaveBeenCalledWith({
       where: { id: surveyId },
       data: { purgingAt: expect.any(Date) },
     });
+    // The batches that delete the responses queue their files (deleteSurveyRowsInBatches).
+    expect(enqueueResponseFilesDeletionCleanup).not.toHaveBeenCalled();
   });
 
-  test("leaves a survey already marked as it is, without scanning it again", async () => {
-    vi.mocked(prisma.survey.findFirst).mockResolvedValue({ purgingAt: new Date() } as never);
+  test("leaves a survey already marked as it is, even one no longer eligible", async () => {
+    const tx = mockTransaction({ locked: { workspaceId, purgingAt: new Date() }, eligible: false });
 
     await markSurveyPurging(surveyId, cutoff);
 
-    expect(collectSurveyResponseFileUrls).not.toHaveBeenCalled();
-    expect(prisma.$transaction).not.toHaveBeenCalled();
-  });
-
-  test("doesn't find a survey neither marked nor eligible", async () => {
-    vi.mocked(prisma.survey.findFirst).mockResolvedValue(null);
-
-    await expect(markSurveyPurging(surveyId, cutoff)).rejects.toThrow(ResourceNotFoundError);
-    expect(collectSurveyResponseFileUrls).not.toHaveBeenCalled();
-  });
-
-  test("writes nothing when another run marked it in between", async () => {
-    const tx = mockTransaction({ locked: { workspaceId, organizationId, purgingAt: new Date() } });
-
-    await markSurveyPurging(surveyId, cutoff);
-
-    expect(enqueueResponseFilesDeletionCleanup).not.toHaveBeenCalled();
+    expect(tx.survey.findFirst).not.toHaveBeenCalled();
     expect(tx.survey.update).not.toHaveBeenCalled();
   });
 
-  test.each([
-    ["deleted", { locked: null }],
-    ["restored or held", { eligible: false }],
-  ])("doesn't find a survey %s between the scan and the lock, and writes nothing", async (_, state) => {
-    const tx = mockTransaction(state);
-
+  test("doesn't find a survey no longer eligible under the lock, or gone", async () => {
+    const tx = mockTransaction({ eligible: false });
     await expect(markSurveyPurging(surveyId, cutoff)).rejects.toThrow(ResourceNotFoundError);
-    expect(enqueueResponseFilesDeletionCleanup).not.toHaveBeenCalled();
     expect(tx.survey.update).not.toHaveBeenCalled();
+
+    mockTransaction({ locked: null });
+    await expect(markSurveyPurging(surveyId, cutoff)).rejects.toThrow(ResourceNotFoundError);
   });
 });
 
@@ -113,84 +93,68 @@ describe("markSurveyDeleting", () => {
   const refusal = new Error("linked creatives");
 
   const mockTransaction = (
-    locked: { workspaceId: string; organizationId: string; purgingAt: Date | null } | null = {
-      workspaceId,
-      organizationId,
-      purgingAt: null,
-    }
+    locked: { workspaceId: string; purgingAt: Date | null } | null = { workspaceId, purgingAt: null }
   ) => {
     const tx = { $queryRaw: vi.fn().mockResolvedValue(locked ? [locked] : []), survey: { update: vi.fn() } };
     vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(tx as never));
     return tx;
   };
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(prisma.survey.findUnique).mockResolvedValue({ workspaceId, purgingAt: null } as never);
-    vi.mocked(collectSurveyResponseFileUrls).mockResolvedValue({ fileUrls, workspaceId });
-  });
+  beforeEach(() => vi.clearAllMocks());
 
-  test("checks first, scans the flat keys, then checks again, queues them and sets purgingAt under the lock", async () => {
+  test("checks under the lock, then sets purgingAt", async () => {
     const tx = mockTransaction();
     const refuse = vi.fn().mockResolvedValue(undefined);
 
     await markSurveyDeleting(surveyId, refuse);
 
-    expect(refuse).toHaveBeenNthCalledWith(1, prisma, { surveyId, workspaceId });
-    expect(collectSurveyResponseFileUrls).toHaveBeenCalledWith(surveyId, { flatKeysOnly: true });
-    // Checked again under the row lock a creative link also takes, so one linked meanwhile can't slip past.
-    expect(refuse).toHaveBeenNthCalledWith(2, tx, { surveyId, workspaceId });
-    expect(enqueueResponseFilesDeletionCleanup).toHaveBeenCalledWith(tx, {
-      organizationId,
-      workspaceId,
-      surveyId,
-      fileUrls,
-    });
+    // Under the row lock a creative link also takes, so one linked meanwhile can't slip past.
+    expect(refuse).toHaveBeenCalledExactlyOnceWith(tx, { surveyId, workspaceId });
     expect(tx.survey.update).toHaveBeenCalledWith({
       where: { id: surveyId },
       data: { purgingAt: expect.any(Date) },
     });
   });
 
-  test("a refusal before the scan writes nothing", async () => {
-    await expect(markSurveyDeleting(surveyId, vi.fn().mockRejectedValue(refusal))).rejects.toBe(refusal);
-    expect(collectSurveyResponseFileUrls).not.toHaveBeenCalled();
-    expect(prisma.$transaction).not.toHaveBeenCalled();
-  });
-
-  test("a refusal under the lock (a creative linked after the first check) queues nothing and marks nothing", async () => {
+  test("a refusal marks nothing", async () => {
     const tx = mockTransaction();
-    const refuse = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(refusal);
 
-    await expect(markSurveyDeleting(surveyId, refuse)).rejects.toBe(refusal);
-    expect(enqueueResponseFilesDeletionCleanup).not.toHaveBeenCalled();
+    await expect(markSurveyDeleting(surveyId, vi.fn().mockRejectedValue(refusal))).rejects.toBe(refusal);
     expect(tx.survey.update).not.toHaveBeenCalled();
   });
 
-  test("leaves a survey already marked as it is, checking and scanning nothing", async () => {
-    vi.mocked(prisma.survey.findUnique).mockResolvedValue({ workspaceId, purgingAt: new Date() } as never);
+  test("leaves a survey already marked as it is, checking nothing", async () => {
+    const tx = mockTransaction({ workspaceId, purgingAt: new Date() });
     const refuse = vi.fn();
 
     await markSurveyDeleting(surveyId, refuse);
 
     expect(refuse).not.toHaveBeenCalled();
-    expect(collectSurveyResponseFileUrls).not.toHaveBeenCalled();
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(tx.survey.update).not.toHaveBeenCalled();
   });
 
-  test("doesn't find a survey that doesn't exist, or is deleted before the lock", async () => {
-    vi.mocked(prisma.survey.findUnique).mockResolvedValueOnce(null);
+  test("doesn't find a survey that doesn't exist", async () => {
+    mockTransaction(null);
     await expect(markSurveyDeleting(surveyId, vi.fn())).rejects.toThrow(ResourceNotFoundError);
-    expect(collectSurveyResponseFileUrls).not.toHaveBeenCalled();
-
-    const tx = mockTransaction(null);
-    await expect(markSurveyDeleting(surveyId, vi.fn())).rejects.toThrow(ResourceNotFoundError);
-    expect(tx.survey.update).not.toHaveBeenCalled();
   });
 });
 
+/** A survey whose responses can hold flat keys: the reader returns every `data.file` it is given. */
+const withFlatKeyReader = () => {
+  vi.mocked(getSurveyFlatFileKeyReader).mockResolvedValue((responses) =>
+    responses.map((response) => (response.data as { file: string }).file)
+  );
+  vi.mocked(prisma.survey.findUnique).mockResolvedValue({
+    workspaceId,
+    workspace: { organizationId },
+  } as never);
+};
+
 describe("deleteSurveyRowsInBatches", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getSurveyFlatFileKeyReader).mockResolvedValue(null);
+  });
 
   test("deletes responses until a short batch, then displays, a batch per statement", async () => {
     vi.mocked(prisma.$executeRaw)
@@ -215,6 +179,30 @@ describe("deleteSurveyRowsInBatches", () => {
       expect(sql).toContain("LIMIT ?");
       expect(values).toEqual([surveyId, 2]);
     }
+    // No upload element can hold a flat key, so no response is read.
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  test("queues each response batch's flat keys in the transaction that deletes it", async () => {
+    withFlatKeyReader();
+    const batches = [[{ data: { file: "a" } }, { data: { file: "b" } }], [{ data: { file: "c" } }]];
+    const txs = batches.map((deleted) => ({ $queryRaw: vi.fn().mockResolvedValue(deleted) }));
+    for (const tx of txs) {
+      vi.mocked(prisma.$transaction).mockImplementationOnce(async (callback) => callback(tx as never));
+    }
+    vi.mocked(prisma.$executeRaw).mockResolvedValueOnce(0);
+
+    await expect(deleteSurveyRowsInBatches(surveyId, 2)).resolves.toEqual({ responses: 3, displays: 0 });
+
+    for (const tx of txs) {
+      const sql = sqlOf(tx.$queryRaw.mock.calls[0]);
+      expect(sql).toContain(`DELETE FROM "Response"`);
+      expect(sql).toContain(`RETURNING "data"`);
+    }
+    expect(vi.mocked(enqueueResponseFilesDeletionCleanup).mock.calls).toEqual([
+      [txs[0], { organizationId, workspaceId, surveyId, fileUrls: ["a", "b"] }],
+      [txs[1], { organizationId, workspaceId, surveyId, fileUrls: ["c"] }],
+    ]);
   });
 
   test("stops with an error after the cap when every batch comes back full", async () => {
@@ -224,5 +212,60 @@ describe("deleteSurveyRowsInBatches", () => {
       "still had rows after 3 delete batches"
     );
     expect(prisma.$executeRaw).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("deleteSurveyInvitesInBatches", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getSurveyFlatFileKeyReader).mockResolvedValue(null);
+  });
+
+  test("deletes invites by statement, leaving their answers to the cascade, when no flat key can exist", async () => {
+    vi.mocked(prisma.$executeRaw).mockResolvedValueOnce(2).mockResolvedValueOnce(1);
+
+    await expect(deleteSurveyInvitesInBatches(surveyId)).resolves.toBe(3);
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(sqlOf(vi.mocked(prisma.$executeRaw).mock.calls[0])).toContain(`DELETE FROM "SurveyInvite"`);
+  });
+
+  test("locks each batch of invites, deletes their answers and queues those keys, then the invites", async () => {
+    withFlatKeyReader();
+    const tx = {
+      $queryRaw: vi
+        .fn()
+        .mockResolvedValueOnce([{ id: "invite-1" }])
+        .mockResolvedValueOnce([{ data: { file: "a" } }]),
+      $executeRaw: vi.fn().mockResolvedValue(1),
+    };
+    vi.mocked(prisma.$transaction).mockImplementationOnce(async (callback) => callback(tx as never));
+
+    await expect(deleteSurveyInvitesInBatches(surveyId)).resolves.toBe(1);
+
+    const [lockInvites, deleteAnswers] = tx.$queryRaw.mock.calls;
+    expect(sqlOf(lockInvites)).toContain("FOR UPDATE");
+    expect(sqlOf(deleteAnswers)).toContain(
+      `DELETE FROM "Response" WHERE "inviteId" = ANY(?) RETURNING "data"`
+    );
+    expect(deleteAnswers[1]).toEqual(["invite-1"]);
+    expect(enqueueResponseFilesDeletionCleanup).toHaveBeenCalledWith(tx, {
+      organizationId,
+      workspaceId,
+      surveyId,
+      fileUrls: ["a"],
+    });
+    expect(sqlOf(tx.$executeRaw.mock.calls[0])).toContain(`DELETE FROM "SurveyInvite" WHERE "id" = ANY(?)`);
+  });
+
+  test("ends on a batch that finds no invite", async () => {
+    withFlatKeyReader();
+    const tx = { $queryRaw: vi.fn().mockResolvedValueOnce([]), $executeRaw: vi.fn() };
+    vi.mocked(prisma.$transaction).mockImplementationOnce(async (callback) => callback(tx as never));
+
+    await expect(deleteSurveyInvitesInBatches(surveyId)).resolves.toBe(0);
+
+    expect(tx.$queryRaw).toHaveBeenCalledOnce();
+    expect(tx.$executeRaw).not.toHaveBeenCalled();
   });
 });

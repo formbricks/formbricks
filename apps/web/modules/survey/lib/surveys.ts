@@ -17,7 +17,7 @@ import {
   unlinkSurveyCreatives,
 } from "@/modules/ee/creatives/lib/linked-creatives";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
-import { collectSurveyResponseFileUrls } from "@/modules/storage/lib/survey-response-files";
+import { getSurveyFlatFileKeyReader } from "@/modules/storage/lib/survey-response-files";
 import {
   type TSurveyDeleteGuard,
   deleteSurveyInvitesInBatches,
@@ -42,9 +42,8 @@ const refuseIfLinkedCreatives: TSurveyDeleteGuard = async (client, survey) => {
  *
  * Every delete works in steps, so that no statement or transaction grows with the survey's size (ENG-7967,
  * ENG-7803):
- * 1. The survey is marked (`purgingAt`) in a short transaction under its row lock, which also queues the
- *    deletion of its flat upload keys, read before any response goes. From then on it can't be restored or
- *    linked by a creative, and every later attempt finishes it.
+ * 1. The survey is marked (`purgingAt`) in a short transaction under its row lock. From then on it can't
+ *    be restored or linked by a creative, and every later attempt finishes it.
  *    - The archive purge (`options.purgeCutoff`, `markSurveyPurging`) marks it while it is still eligible
  *      at the cutoff (archived before it, not held by a retention exemption; `getSurveyPurgeEligibleWhere`).
  *      A restore or an exemption that lands first wins: the survey is treated as gone
@@ -57,7 +56,11 @@ const refuseIfLinkedCreatives: TSurveyDeleteGuard = async (client, survey) => {
  *    millions of them ran the transaction below past its timeout.
  * 4. The transaction below deletes the survey row, guarded on `purgingAt` being set.
  * A delete interrupted anywhere after step 1 is finished by the next attempt, or by the next archive purge
- * run, which picks up every marked survey: a survey already marked skips step 1's checks and scan.
+ * run, which picks up every marked survey: a survey already marked skips step 1's checks.
+ *
+ * Every statement that deletes responses (steps 2 and 3, and the transaction below) queues the flat upload
+ * keys (pre-#8044, outside the survey's upload folder) of the rows it deletes, read from those rows in the
+ * same transaction: a key a response update adds while the delete runs can't escape the queue.
  *
  * The rest of the cleanup is queued in the same transaction (`enqueueSurveyDeletionCleanups`): a delete
  * that commits always gets it, retried until done, and one that rolls back touches no file and no Hub
@@ -95,11 +98,9 @@ export const deleteSurvey = async (
     await deleteSurveyRowsInBatches(surveyId);
     await deleteSurveyInvitesInBatches(surveyId);
 
-    // A response that landed after the mark's scan goes by FK cascade, taking the upload URLs in
-    // `response.data` with it, so read those first. Outside the transaction on purpose: the scan must not
-    // hold the row lock the guard takes. Flat keys only: the folder delete takes every key filed under the
-    // survey, including ones the scan can't see; a key filed under another survey is never ours to delete.
-    const { fileUrls } = await collectSurveyResponseFileUrls(surveyId, { flatKeysOnly: true });
+    // Flat keys only: the folder delete takes every key filed under the survey; a key filed under another
+    // survey is never ours to delete.
+    const readFlatKeys = await getSurveyFlatFileKeyReader(surveyId);
 
     const { deletedSurvey, drainNowIds, unlinked } = await prisma.$transaction(async (tx) => {
       const [locked] = await tx.$queryRaw<{ workspaceId: string; organizationId: string }[]>`
@@ -118,6 +119,17 @@ export const deleteSurvey = async (
       if (!locked || !stillMarked) {
         throw new ResourceNotFoundError("Survey", surveyId);
       }
+
+      // A response that landed after the batches would go by FK cascade, taking the upload keys in
+      // `response.data` with it, so it is deleted here and its keys queued below. No new one can land:
+      // creating a response takes a key-share lock on the survey row, which the lock above holds off.
+      const fileUrls = readFlatKeys
+        ? readFlatKeys(
+            await tx.$queryRaw<{ data: unknown }[]>`
+              DELETE FROM "Response" WHERE "surveyId" = ${surveyId} RETURNING "data"
+            `
+          )
+        : [];
 
       // The Destination foreign key is NO ACTION: every creative still pointing here must go
       // first, or the delete below fails.

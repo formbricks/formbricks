@@ -3,8 +3,8 @@ import { prisma } from "@formbricks/database";
 import { resetDb } from "@/integration/reset-db";
 import { SurveyLinkedCreativesError } from "@/modules/ee/creatives/lib/linked-creatives";
 import { lockDestinationSurvey } from "@/modules/ee/creatives/lib/repository";
-import { collectSurveyResponseFileUrls } from "@/modules/storage/lib/survey-response-files";
 import { purgeExpiredArchivedSurveys } from "@/modules/survey/archive/lib/process-survey-archive-purge-job";
+import { deleteSurveyInvitesInBatches } from "@/modules/survey/archive/lib/purge-survey-data";
 import { deleteSurvey } from "@/modules/survey/lib/surveys";
 
 // The boundaries a survey delete talks to beyond the database; the delete, its guards and the queue are real.
@@ -16,11 +16,6 @@ vi.mock("@/modules/storage/service", () => ({
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({
   queueAuditEventWithoutRequest: vi.fn().mockResolvedValue(undefined),
 }));
-// The real scan, wrapped so a test can hand it the flat keys a survey's responses hold.
-vi.mock("@/modules/storage/lib/survey-response-files", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/modules/storage/lib/survey-response-files")>();
-  return { ...actual, collectSurveyResponseFileUrls: vi.fn(actual.collectSurveyResponseFileUrls) };
-});
 vi.mock("@/lib/constants", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/constants")>()),
   IS_STORAGE_CONFIGURED: true,
@@ -37,7 +32,8 @@ const DAY = 24 * 60 * 60 * 1000;
  * Deleting a survey deletes its survey invites in bounded batches, each its own statement, before the
  * transaction that deletes the survey row (ENG-7803): a survey with millions of invites no longer runs
  * that transaction past its timeout. The batches come after the survey is marked, so a refused delete
- * keeps everything and an interrupted one can't be linked or lose an upload. Against a real database,
+ * keeps everything and an interrupted one can't be linked. Every statement that deletes responses queues
+ * their flat upload keys in its own transaction, so no key escapes the queue. Against a real database,
  * through the app's delete and the archive purge.
  */
 describe("deleting a survey's invites in batches (real Postgres)", () => {
@@ -139,11 +135,9 @@ describe("deleting a survey's invites in batches (real Postgres)", () => {
     expect(await prisma.response.count({ where: { surveyId } })).toBe(1);
   });
 
-  test("a delete interrupted after the mark keeps the survey from being linked and loses no upload", async () => {
+  test("a delete interrupted after the mark keeps the survey from being linked", async () => {
     const surveyId = await createSurvey();
     await addInvites(surveyId, 3, 1);
-    const fileUrls = [`/storage/${workspaceId}/private/a.png`];
-    vi.mocked(collectSurveyResponseFileUrls).mockResolvedValueOnce({ fileUrls, workspaceId });
     recordInviteDeletes({ failInviteDeletes: true });
 
     await expect(deleteSurvey(surveyId)).rejects.toThrow("connection lost");
@@ -155,9 +149,6 @@ describe("deleting a survey's invites in batches (real Postgres)", () => {
     });
     expect(marked.purgingAt).toBeInstanceOf(Date);
     expect(await prisma.response.count({ where: { surveyId } })).toBe(0);
-    // The upload keys were queued with the mark, before the first response went.
-    const fileRows = await prisma.deletionCleanup.findMany({ where: { kind: "storageFiles", surveyId } });
-    expect(fileRows.flatMap((row) => row.fileKeys)).toEqual(fileUrls);
     // A creative write can no longer link it: under the survey's lock, it is gone.
     await expect(prisma.$transaction((tx) => lockDestinationSurvey(tx, surveyId, workspaceId))).resolves.toBe(
       null
@@ -168,5 +159,79 @@ describe("deleting a survey's invites in batches (real Postgres)", () => {
 
     expect(await prisma.survey.count({ where: { id: surveyId } })).toBe(0);
     expect(await prisma.surveyInvite.count({ where: { surveyId } })).toBe(0);
+  });
+
+  describe("a survey whose responses can hold flat upload keys", () => {
+    const flatKey = (name: string) => `/storage/${workspaceId}/private/${name}`;
+    const queuedFileKeys = async (surveyId: string) =>
+      (await prisma.deletionCleanup.findMany({ where: { kind: "storageFiles", surveyId } }))
+        .flatMap((row) => row.fileKeys)
+        .sort();
+
+    const createUploadSurvey = async () =>
+      (
+        await prisma.survey.create({
+          data: {
+            name: "Claims",
+            type: "link",
+            workspaceId,
+            status: "paused",
+            blocks: [
+              {
+                id: "block-1",
+                name: "Block 1",
+                elements: [
+                  {
+                    id: "upload",
+                    type: "fileUpload",
+                    headline: { default: "Your receipt" },
+                    required: false,
+                    allowMultipleFiles: true,
+                  },
+                ],
+              },
+            ],
+          },
+        })
+      ).id;
+
+    test("queues a flat key a response update adds after the mark, with the batch that deletes it", async () => {
+      const surveyId = await createUploadSurvey();
+      const { id: responseId } = await prisma.response.create({
+        data: { surveyId, data: { upload: [flatKey("before.png")] }, finished: false },
+      });
+      // A management update lands right after the mark commits, adding an upload to the response.
+      const transaction = prisma.$transaction.bind(prisma);
+      vi.spyOn(prisma, "$transaction").mockImplementationOnce(async (...args: unknown[]) => {
+        const marked = await (transaction as (...a: unknown[]) => Promise<unknown>)(...args);
+        await prisma.response.update({
+          where: { id: responseId },
+          data: { data: { upload: [flatKey("before.png"), flatKey("after.png")] }, finished: true },
+        });
+        return marked;
+      });
+
+      await deleteSurvey(surveyId);
+
+      expect(await prisma.survey.count({ where: { id: surveyId } })).toBe(0);
+      expect(await queuedFileKeys(surveyId)).toEqual([flatKey("after.png"), flatKey("before.png")]);
+    });
+
+    test("an invite batch deletes the answers of its invites itself, queueing their flat keys", async () => {
+      const surveyId = await createUploadSurvey();
+      await addInvites(surveyId, 3, 0);
+      const [answered] = await prisma.surveyInvite.findMany({ where: { surveyId }, select: { id: true } });
+      // An answer that landed after the response batches: only the invite batch can still read it.
+      await prisma.response.create({
+        data: { surveyId, inviteId: answered.id, data: { upload: [flatKey("late.png")] }, finished: true },
+      });
+      await prisma.survey.update({ where: { id: surveyId }, data: { purgingAt: new Date() } });
+
+      await expect(deleteSurveyInvitesInBatches(surveyId)).resolves.toBe(3);
+
+      expect(await prisma.surveyInvite.count({ where: { surveyId } })).toBe(0);
+      expect(await prisma.response.count({ where: { surveyId } })).toBe(0);
+      expect(await queuedFileKeys(surveyId)).toEqual([flatKey("late.png")]);
+    });
   });
 });
