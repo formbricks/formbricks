@@ -337,8 +337,8 @@ const LONGEST_HTML_ENTITY_LENGTH = "&quot;".length;
  */
 const cutRecalledValue = (value: string, maxLength: number, escaped: boolean): string => {
   let cut = value.slice(0, maxLength);
-  const lastCode = cut.charCodeAt(cut.length - 1);
-  if (lastCode >= 0xd800 && lastCode <= 0xdbff) cut = cut.slice(0, -1);
+  // A cut ending on the first half of a surrogate pair drops that half.
+  if (/[\uD800-\uDBFF]$/.test(cut)) cut = cut.slice(0, -1);
   if (!escaped) return cut;
   // Only the tail can hold a cut entity: the longest escapeHtml writes is `&quot;`.
   const entityStart = cut.lastIndexOf("&");
