@@ -559,26 +559,51 @@ read_existing_app_secret() {
   fi
 }
 
-# Reads the RustFS credentials an earlier install wrote into .env, so a rerun keeps the accounts the rustfs-data volume
-# already holds instead of switching the app to new ones (ENG-7615). Sets the rustfs_* credential variables and succeeds
-# only when all four are there.
-read_existing_rustfs_credentials() {
+# Sets the rustfs_* credential variables for the bundled RustFS. A rerun keeps the credentials an earlier install
+# wrote into .env, because the rustfs-data volume already holds those accounts (ENG-7615); only an install with none
+# of them gets new ones. An incomplete set stops the install: generating all four would overwrite the ones still there.
+prepare_rustfs_credentials() {
   local env_file="${1:-.env}"
-  local admin_user admin_password service_user service_password
+  local admin_user="" admin_password="" service_user="" service_password=""
+  local present=0
+  local key
 
-  [ -f "$env_file" ] || return 1
-  admin_user=$(read_dotenv_raw_value "$env_file" FORMBRICKS_RUSTFS_ADMIN_USER)
-  admin_password=$(read_dotenv_raw_value "$env_file" FORMBRICKS_RUSTFS_ADMIN_PASSWORD)
-  service_user=$(read_dotenv_raw_value "$env_file" FORMBRICKS_RUSTFS_SERVICE_USER)
-  service_password=$(read_dotenv_raw_value "$env_file" FORMBRICKS_RUSTFS_SERVICE_PASSWORD)
-  if [ -z "$admin_user" ] || [ -z "$admin_password" ] || [ -z "$service_user" ] || [ -z "$service_password" ]; then
+  if [ -f "$env_file" ]; then
+    admin_user=$(read_dotenv_raw_value "$env_file" FORMBRICKS_RUSTFS_ADMIN_USER)
+    admin_password=$(read_dotenv_raw_value "$env_file" FORMBRICKS_RUSTFS_ADMIN_PASSWORD)
+    service_user=$(read_dotenv_raw_value "$env_file" FORMBRICKS_RUSTFS_SERVICE_USER)
+    service_password=$(read_dotenv_raw_value "$env_file" FORMBRICKS_RUSTFS_SERVICE_PASSWORD)
+  fi
+  for key in "$admin_user" "$admin_password" "$service_user" "$service_password"; do
+    if [ -n "$key" ]; then
+      present=$((present + 1))
+    fi
+  done
+
+  if [ "$present" -eq 4 ]; then
+    echo "🔑 Keeping the existing RustFS credentials from .env."
+    rustfs_admin_user="$admin_user"
+    rustfs_admin_password="$admin_password"
+    rustfs_service_user="$service_user"
+    rustfs_service_password="$service_password"
+    return 0
+  fi
+
+  if [ "$present" -gt 0 ]; then
+    echo "❌ $env_file holds only some of the RustFS credentials (FORMBRICKS_RUSTFS_ADMIN_USER, FORMBRICKS_RUSTFS_ADMIN_PASSWORD, FORMBRICKS_RUSTFS_SERVICE_USER, FORMBRICKS_RUSTFS_SERVICE_PASSWORD). Refusing to replace them." >&2
+    echo "Restore the missing values in $env_file, then rerun this script." >&2
     return 1
   fi
 
-  rustfs_admin_user="$admin_user"
-  rustfs_admin_password="$admin_password"
-  rustfs_service_user="$service_user"
-  rustfs_service_password="$service_password"
+  echo "🔑 Generating RustFS credentials..."
+  rustfs_admin_user="formbricks-$(openssl rand -hex 4)"
+  rustfs_admin_password=$(openssl rand -base64 20)
+  rustfs_service_user="formbricks-service-$(openssl rand -hex 4)"
+  rustfs_service_password=$(openssl rand -base64 20)
+  if [ -z "$rustfs_admin_password" ] || [ -z "$rustfs_service_password" ]; then
+    echo "❌ Could not generate the RustFS credentials with openssl." >&2
+    return 1
+  fi
 }
 
 # Prints the last `KEY=value` of a .env file as upsert_dotenv_var wrote it, unquoted and unescaped.
@@ -1275,14 +1300,8 @@ EOT
       read -p "🔗 Enter the files subdomain for object storage (e.g., $default_files_domain): " files_domain
       if [[ -z $files_domain ]]; then files_domain="$default_files_domain"; fi
 
-      if read_existing_rustfs_credentials ".env"; then
-        echo "🔑 Keeping the existing RustFS credentials from .env."
-      else
-        echo "🔑 Generating RustFS credentials..."
-        rustfs_admin_user="formbricks-$(openssl rand -hex 4)"
-        rustfs_admin_password=$(openssl rand -base64 20)
-        rustfs_service_user="formbricks-service-$(openssl rand -hex 4)"
-        rustfs_service_password=$(openssl rand -base64 20)
+      if ! prepare_rustfs_credentials ".env"; then
+        exit 1
       fi
       rustfs_bucket_name="formbricks-uploads"
       rustfs_policy_name="formbricks-policy"

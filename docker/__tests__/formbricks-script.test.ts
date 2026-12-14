@@ -3331,46 +3331,74 @@ write_install_secrets docker-compose.yml .env "$existing_postgres_password"`,
     expect(install).not.toMatch(/(AUTH_SECRET|ENCRYPTION_KEY|CRON_SECRET)[^\n]*openssl rand/);
   });
 
-  test("a rerun keeps the RustFS credentials .env holds, and generates them only when one is missing", () => {
-    const envPath = join(createTempDir(), ".env");
-    const readCredentials = () =>
-      spawnSync(
-        "bash",
-        [
-          "-c",
-          'source "$1"; read_existing_rustfs_credentials "$2" || exit 3; printf "%s|%s|%s|%s" "$rustfs_admin_user" "$rustfs_admin_password" "$rustfs_service_user" "$rustfs_service_password"',
-          "bash",
-          formbricksScriptPath,
-          envPath,
-        ],
-        { encoding: "utf8" }
-      );
-    writeFileSync(
-      envPath,
+  // The install's RustFS steps, in its order: settle the credentials, then write them to .env.
+  const runRustfsCredentialSteps = (envPath: string) =>
+    spawnSync(
+      "bash",
       [
-        "FORMBRICKS_RUSTFS_ADMIN_USER=formbricks-1a2b3c4d",
-        "FORMBRICKS_RUSTFS_ADMIN_PASSWORD=ab+c/d=",
-        "FORMBRICKS_RUSTFS_SERVICE_USER=formbricks-service-5e6f7a8b",
-        "FORMBRICKS_RUSTFS_SERVICE_PASSWORD=ef/gh+ij==",
-        "",
-      ].join("\n")
+        "-c",
+        'source "$1"; prepare_rustfs_credentials "$2" || exit 1; rustfs_bucket_name=formbricks-uploads; rustfs_policy_name=formbricks-policy; write_rustfs_env_file "$2"',
+        "bash",
+        formbricksScriptPath,
+        envPath,
+      ],
+      { encoding: "utf8" }
     );
+  const existingRustfsCredentials = [
+    "FORMBRICKS_RUSTFS_ADMIN_USER=formbricks-1a2b3c4d",
+    "FORMBRICKS_RUSTFS_ADMIN_PASSWORD=ab+c/d=",
+    "FORMBRICKS_RUSTFS_SERVICE_USER=formbricks-service-5e6f7a8b",
+    "FORMBRICKS_RUSTFS_SERVICE_PASSWORD=ef/gh+ij==",
+  ];
 
-    const kept = readCredentials();
-    expect(kept.status).toBe(0);
-    expect(kept.stdout).toBe("formbricks-1a2b3c4d|ab+c/d=|formbricks-service-5e6f7a8b|ef/gh+ij==");
+  test("a rerun keeps the RustFS credentials .env holds", () => {
+    const envPath = join(createTempDir(), ".env");
+    writeFileSync(envPath, `${existingRustfsCredentials.join("\n")}\n`);
 
-    writeFileSync(envPath, "FORMBRICKS_RUSTFS_ADMIN_USER=formbricks-1a2b3c4d\n");
-    expect(readCredentials().status).toBe(3);
+    const result = runRustfsCredentialSteps(envPath);
+    const env = readFileSync(envPath, "utf8");
 
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Keeping the existing RustFS credentials from .env.");
+    for (const line of existingRustfsCredentials) expect(env).toContain(`${line}\n`);
+  });
+
+  test("a rerun refuses an incomplete set of RustFS credentials and leaves .env unchanged", () => {
+    const envPath = join(createTempDir(), ".env");
+    // Bhagya's reproduction: three values kept, the service password missing.
+    const contents = `${existingRustfsCredentials.slice(0, 3).join("\n")}\n`;
+    writeFileSync(envPath, contents);
+
+    const result = runRustfsCredentialSteps(envPath);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("holds only some of the RustFS credentials");
+    expect(readFileSync(envPath, "utf8")).toBe(contents);
+  });
+
+  test("an install with no RustFS credentials generates all four", () => {
+    const envPath = join(createTempDir(), ".env");
+    writeFileSync(envPath, "POSTGRES_PASSWORD=password\n");
+
+    const result = runRustfsCredentialSteps(envPath);
+    const env = readFileSync(envPath, "utf8");
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Generating RustFS credentials...");
+    expect(env).toMatch(/^FORMBRICKS_RUSTFS_ADMIN_USER=formbricks-[a-f0-9]{8}$/m);
+    expect(env).toMatch(/^FORMBRICKS_RUSTFS_ADMIN_PASSWORD=.+$/m);
+    expect(env).toMatch(/^FORMBRICKS_RUSTFS_SERVICE_USER=formbricks-service-[a-f0-9]{8}$/m);
+    expect(env).toMatch(/^FORMBRICKS_RUSTFS_SERVICE_PASSWORD=.+$/m);
+  });
+
+  test("install_formbricks settles the RustFS credentials through prepare_rustfs_credentials", () => {
     const script = readFileSync(formbricksScriptPath, "utf8");
     const install = script.slice(
       script.indexOf("install_formbricks() {"),
       script.indexOf("uninstall_formbricks() {")
     );
-    expect(install.indexOf('if read_existing_rustfs_credentials ".env"; then')).toBeGreaterThan(-1);
-    expect(install.indexOf('if read_existing_rustfs_credentials ".env"; then')).toBeLessThan(
-      install.indexOf("rustfs_admin_password=$(openssl rand -base64 20)")
-    );
+
+    expect(install).toContain('if ! prepare_rustfs_credentials ".env"; then');
+    expect(install).not.toContain("openssl rand -base64 20");
   });
 });
