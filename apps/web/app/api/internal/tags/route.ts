@@ -1,6 +1,5 @@
 import { withV3ApiWrapper } from "@/app/api/v3/lib/api-wrapper";
-import { listTagsOperation } from "./lib/manage-tags";
-import { createTagOperation } from "./lib/operations";
+import { createTagOperation, listTagsOperation } from "./lib/operations";
 import { ZCreateTagBody, ZTagListQuery } from "./schemas";
 
 /**

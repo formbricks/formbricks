@@ -3,7 +3,7 @@ import {
   listTagsOperation,
   mergeTagsOperation,
   renameTagOperation,
-} from "@/app/api/internal/tags/lib/manage-tags";
+} from "@/app/api/internal/tags/lib/operations";
 import { problemForbidden } from "@/app/api/v3/lib/response";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { MCP_API_ROUTE } from "@/modules/mcp/constants";

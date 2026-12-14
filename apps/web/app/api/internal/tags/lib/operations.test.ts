@@ -1,13 +1,16 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
+import { applyRateLimitOrRespond } from "@/app/api/v3/lib/operation-rate-limit";
 import { getTag, getTagInWorkspace, getTagsByWorkspaceId } from "@/lib/tag/service";
 import { getTagsOnResponsesCount } from "@/lib/tagOnResponse/service";
+import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { deleteTag, mergeTags, updateTagName } from "@/modules/workspaces/settings/lib/tag";
-import { deleteTagOperation, listTagsOperation, mergeTagsOperation, renameTagOperation } from "./manage-tags";
+import { deleteTagOperation, listTagsOperation, mergeTagsOperation, renameTagOperation } from "./operations";
 
 vi.mock("server-only", () => ({}));
 
 vi.mock("@/app/api/v3/lib/auth", () => ({ requireV3WorkspaceAccess: vi.fn() }));
+vi.mock("@/app/api/v3/lib/operation-rate-limit", () => ({ applyRateLimitOrRespond: vi.fn() }));
 vi.mock("@/lib/tag/service", () => ({
   getTag: vi.fn(),
   getTagInWorkspace: vi.fn(),
@@ -50,6 +53,7 @@ beforeEach(() => {
   // Rename reads the workspace's counts to fill `count`, so every rename test needs this
   // resolved. Tests where the count itself is the subject override it.
   vi.mocked(getTagsOnResponsesCount).mockResolvedValue([]);
+  vi.mocked(applyRateLimitOrRespond).mockResolvedValue(null);
 });
 
 describe("listTagsOperation", () => {
@@ -307,5 +311,58 @@ describe("mergeTagsOperation", () => {
     const response = await mergeTagsOperation({ ...base, tagId, newTagId: otherTagId });
 
     expect(response.status).toBe(500);
+  });
+});
+
+/**
+ * Under `/api/internal` the wrapper's default bucket is the looser internal one, so every tag write charges
+ * the workspace's state-mutation budget itself, as create does and the server actions did (ENG-2533).
+ */
+describe("tag writes charge the workspace's state-mutation budget", () => {
+  const limited = new Response(null, { status: 429 });
+
+  const writes = [
+    {
+      name: "rename",
+      run: () => renameTagOperation({ ...base, tagId, name: "Renamed" }),
+      write: updateTagName,
+    },
+    { name: "delete", run: () => deleteTagOperation({ ...base, tagId }), write: deleteTag },
+    {
+      name: "merge",
+      run: () => mergeTagsOperation({ ...base, tagId, newTagId: otherTagId }),
+      write: mergeTags,
+    },
+  ];
+
+  test.each(writes)(
+    "$name answers the 429 and writes nothing once the budget is spent",
+    async ({ run, write }) => {
+      vi.mocked(getTag).mockResolvedValue(tag);
+      vi.mocked(getTagInWorkspace).mockResolvedValue({ ...tag, id: otherTagId });
+      grantAccess();
+      vi.mocked(applyRateLimitOrRespond).mockResolvedValue(limited);
+
+      const response = await run();
+
+      expect(response).toBe(limited);
+      expect(applyRateLimitOrRespond).toHaveBeenCalledWith(
+        rateLimitConfigs.actions.stateMutation,
+        workspaceId,
+        {
+          requestId: "req_1",
+          instance: "/api/internal/tags",
+        }
+      );
+      expect(write).not.toHaveBeenCalled();
+    }
+  );
+
+  test("an unauthorized write is refused before it spends from the budget", async () => {
+    vi.mocked(getTag).mockResolvedValue(null);
+
+    await renameTagOperation({ ...base, tagId, name: "Renamed" });
+
+    expect(applyRateLimitOrRespond).not.toHaveBeenCalled();
   });
 });

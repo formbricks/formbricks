@@ -6,7 +6,7 @@
  * it is authorized against. Session-only, matching the actions these replace.
  */
 import { withV3ApiWrapper } from "@/app/api/v3/lib/api-wrapper";
-import { deleteTagOperation, renameTagOperation } from "../lib/manage-tags";
+import { deleteTagOperation, renameTagOperation } from "../lib/operations";
 import { ZRenameTagBody, ZTagIdParams } from "../schemas";
 
 export const PATCH = withV3ApiWrapper({

@@ -3,7 +3,7 @@
  * `{tagId}`. Both tags must belong to the same workspace; the operation rejects a cross-workspace merge.
  */
 import { withV3ApiWrapper } from "@/app/api/v3/lib/api-wrapper";
-import { mergeTagsOperation } from "../../lib/manage-tags";
+import { mergeTagsOperation } from "../../lib/operations";
 import { ZMergeTagBody, ZTagIdParams } from "../../schemas";
 
 export const POST = withV3ApiWrapper({

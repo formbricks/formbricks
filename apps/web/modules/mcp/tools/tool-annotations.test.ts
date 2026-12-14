@@ -52,7 +52,7 @@ vi.mock("./guard-permissions", () => ({
 // annotations under test do not depend on them.
 vi.mock("@/app/api/v3/responses/lib/operations", () => ({}));
 vi.mock("@/app/api/v3/responses/lib/validate-operations", () => ({}));
-vi.mock("@/app/api/internal/tags/lib/manage-tags", () => ({}));
+vi.mock("@/app/api/internal/tags/lib/operations", () => ({}));
 
 /** A tool named with one of these verbs overwrites or removes something. */
 const DESTRUCTIVE_VERBS = [

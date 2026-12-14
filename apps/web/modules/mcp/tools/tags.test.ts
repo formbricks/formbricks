@@ -4,7 +4,7 @@ import {
   listTagsOperation,
   mergeTagsOperation,
   renameTagOperation,
-} from "@/app/api/internal/tags/lib/manage-tags";
+} from "@/app/api/internal/tags/lib/operations";
 import { successResponse } from "@/app/api/v3/lib/response";
 import { ZMcpTagListOutput } from "./tag-output-schemas";
 import { ZMcpMergeTagsInput, ZMcpUpdateTagInput } from "./tag-schemas";
@@ -15,7 +15,7 @@ import { elicitingOAuthContext } from "./test-utils";
 vi.mock("node:crypto", async (importOriginal) => await importOriginal<typeof import("node:crypto")>());
 vi.mock("crypto", async (importOriginal) => await importOriginal<typeof import("crypto")>());
 
-vi.mock("@/app/api/internal/tags/lib/manage-tags", () => ({
+vi.mock("@/app/api/internal/tags/lib/operations", () => ({
   listTagsOperation: vi.fn(),
   renameTagOperation: vi.fn(),
   mergeTagsOperation: vi.fn(),
