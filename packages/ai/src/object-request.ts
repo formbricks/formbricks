@@ -1,11 +1,11 @@
 import { asSchema } from "ai";
 import { getOpenAICompatibleProviderName } from "./providers/openai-compatible";
 import { getAIEnvironment, parseBooleanFlag, resolveActiveAIProvider } from "./shared";
-import type { AIEnvironment, TObjectOutputOptions } from "./types";
+import type { AIEnvironment, TGenerateObjectOptions } from "./types";
 
 /** The request fields an object generation sets beyond the caller's own, shared by `generateObject` and `streamObject`. */
 type TObjectRequestFields = Pick<
-  TObjectOutputOptions,
+  TGenerateObjectOptions,
   "schema" | "system" | "providerOptions" | "strictSchema"
 >;
 
@@ -22,9 +22,9 @@ const toCamelCase = (name: string): string =>
  * does not hide them from the Azure adapter.
  */
 const withoutStrictSchema = (
-  providerOptions: TObjectOutputOptions["providerOptions"],
+  providerOptions: TGenerateObjectOptions["providerOptions"],
   environment?: AIEnvironment
-): NonNullable<TObjectOutputOptions["providerOptions"]> => {
+): NonNullable<TGenerateObjectOptions["providerOptions"]> => {
   const providerName = getOpenAICompatibleProviderName(getAIEnvironment(environment));
   const keys = new Set([
     "openai",
@@ -59,7 +59,7 @@ const providerDecodesSchema = (environment?: AIEnvironment): boolean => {
  * What a provider asked only for "a JSON object" is told about the answer's shape: the JSON Schema it
  * must match, compact. Exported so a caller that budgets its prompt can count it.
  */
-export const buildSchemaInstructions = async (schema: TObjectOutputOptions["schema"]): Promise<string> => {
+export const buildSchemaInstructions = async (schema: TGenerateObjectOptions["schema"]): Promise<string> => {
   const jsonSchema = JSON.stringify(await asSchema(schema).jsonSchema);
   return `Answer with one JSON object that matches this JSON Schema exactly: the same property names and nesting, every required property present, no other properties.\n${jsonSchema}`;
 };
@@ -74,9 +74,9 @@ export const SCHEMA_INSTRUCTIONS_SEPARATOR = "\n\n";
  * system message of its own after them.
  */
 const withSchemaInstructions = async (
-  system: TObjectOutputOptions["system"],
-  schema: TObjectOutputOptions["schema"]
-): Promise<TObjectOutputOptions["system"]> => {
+  system: TGenerateObjectOptions["system"],
+  schema: TGenerateObjectOptions["schema"]
+): Promise<TGenerateObjectOptions["system"]> => {
   const instructions = await buildSchemaInstructions(schema);
   if (system === undefined || system === "") return instructions;
   if (typeof system === "string") return `${system}${SCHEMA_INSTRUCTIONS_SEPARATOR}${instructions}`;
@@ -92,7 +92,7 @@ const withSchemaInstructions = async (
 export const buildObjectRequestFields = async (
   { schema, system, providerOptions, strictSchema }: TObjectRequestFields,
   environment?: AIEnvironment
-): Promise<Partial<Pick<TObjectOutputOptions, "system" | "providerOptions">>> => ({
+): Promise<Partial<Pick<TGenerateObjectOptions, "system" | "providerOptions">>> => ({
   ...(providerDecodesSchema(environment) ? {} : { system: await withSchemaInstructions(system, schema) }),
   ...(strictSchema === false ? { providerOptions: withoutStrictSchema(providerOptions, environment) } : {}),
 });

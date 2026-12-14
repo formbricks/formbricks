@@ -29,15 +29,12 @@ export const streamObject = async <T = unknown>(
     schemaName,
     schemaDescription,
     output: _output,
-    strictSchema,
+    strictSchema: _strictSchema,
     onError,
     ...textOptions
   } = options;
   const model = getAiModel(environment);
-  const objectRequestFields = await buildObjectRequestFields(
-    { ...textOptions, schema, strictSchema },
-    environment
-  );
+  const objectRequestFields = await buildObjectRequestFields(options, environment);
 
   // The real provider failure (APICallError / RetryError) reaches user code only through `onError`.
   // When no step was recorded the SDK rejects `finishReason` with a bare NoOutputGeneratedError,

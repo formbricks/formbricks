@@ -14,11 +14,18 @@ export const generateObject = async <T = unknown>(
   environment?: AIEnvironment,
   wrapModel?: (model: AIResolvedLanguageModel) => AIResolvedLanguageModel
 ): Promise<TGenerateObjectResult<T>> => {
-  const { schema, schemaName, schemaDescription, output: _output, strictSchema, ...textOptions } = options;
+  const {
+    schema,
+    schemaName,
+    schemaDescription,
+    output: _output,
+    strictSchema: _strictSchema,
+    ...textOptions
+  } = options;
   const model = getAiModel(environment);
   const request = {
     ...textOptions,
-    ...(await buildObjectRequestFields({ ...textOptions, schema, strictSchema }, environment)),
+    ...(await buildObjectRequestFields(options, environment)),
     model: wrapModel ? wrapModel(model as AIResolvedLanguageModel) : model,
     output: Output.object<T>({
       schema,

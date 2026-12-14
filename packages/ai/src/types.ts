@@ -90,13 +90,6 @@ export type TGenerateObjectOptions<T = unknown> = Omit<
 > &
   TObjectOutputFields<T>;
 
-/** The options `generateObject` and `streamObject` share, which shape the object request the same way. */
-export type TObjectOutputOptions<T = unknown> = Pick<
-  TGenerateObjectOptions<T>,
-  "system" | "providerOptions"
-> &
-  TObjectOutputFields<T>;
-
 export interface TGenerateObjectResult<T = unknown> {
   readonly object: T;
   readonly reasoning: GenerateTextResult["reasoningText"];
