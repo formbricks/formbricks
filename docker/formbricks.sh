@@ -418,13 +418,11 @@ start_formbricks_stack() {
   run_formbricks_startup_step "starting Formbricks" up -d || return
 }
 
-read_rendered_compose_password() {
+# Prints the rendered Compose model of an installation as JSON. The keys an installation keeps in its own files are
+# unset first, because Compose prefers a shell value over .env and the installer's shell must not stand in for them.
+render_existing_compose() {
   local compose_file="$1"
   local env_file="${2:-}"
-  local encoded_password
-  local rendered_config
-  local rendered_password
-  local without_escaped_dollars
   local compose_args=(-f "$compose_file")
 
   if [ -n "$env_file" ]; then
@@ -435,25 +433,45 @@ read_rendered_compose_password() {
     return 1
   fi
 
-  rendered_config=$(
-    unset POSTGRES_PASSWORD POSTGRES_PASSWORD_URL_ENCODED
+  (
+    unset POSTGRES_PASSWORD POSTGRES_PASSWORD_URL_ENCODED BETTER_AUTH_SECRET NEXTAUTH_SECRET ENCRYPTION_KEY CRON_SECRET
     run_formbricks_docker_compose "${compose_args[@]}" config --format json 2>/dev/null
-  ) || return 1
-  encoded_password=$(printf '%s' "$rendered_config" | jq -er '
-      .services.postgres.environment.POSTGRES_PASSWORD
+  )
+}
+
+# Reads one service's environment value from a rendered Compose model on stdin. Fails when the value is unset, empty,
+# spans lines, or still holds an unresolved dollar sign.
+rendered_compose_env_value() {
+  local service="$1"
+  local key="$2"
+  local encoded_value
+  local rendered_value
+  local without_escaped_dollars
+
+  encoded_value=$(jq -er --arg service "$service" --arg key "$key" '
+      .services[$service].environment[$key]
       | select(type == "string" and length > 0)
       | select((contains("\n") or contains("\r")) | not)
       | @base64
     ') || return 1
 
-  rendered_password=$(printf '%s' "$encoded_password" | base64 --decode) || return 1
+  rendered_value=$(printf '%s' "$encoded_value" | base64 --decode) || return 1
   # Compose doubles literal dollar signs in its rendered model so that the model can be parsed again.
-  without_escaped_dollars=${rendered_password//\$\$/}
+  without_escaped_dollars=${rendered_value//\$\$/}
   if [[ "$without_escaped_dollars" == *\$* ]]; then
     return 1
   fi
 
-  printf '%s' "${rendered_password//\$\$/\$}"
+  printf '%s' "${rendered_value//\$\$/\$}"
+}
+
+read_rendered_compose_password() {
+  local compose_file="$1"
+  local env_file="${2:-}"
+  local rendered_config
+
+  rendered_config=$(render_existing_compose "$compose_file" "$env_file") || return 1
+  printf '%s' "$rendered_config" | rendered_compose_env_value postgres POSTGRES_PASSWORD
 }
 
 read_existing_postgres_password() {
@@ -487,6 +505,117 @@ read_existing_postgres_password() {
   fi
 
   return 0
+}
+
+# Reads the secrets an earlier install wrote into docker-compose.yml, before the installer downloads a fresh one over
+# it, so a rerun writes them back instead of new ones (ENG-7615). New ones would sign every user out, lock out every
+# 2FA user and make single-use links and encrypted integration tokens unreadable. Sets existing_auth_secret,
+# existing_encryption_key and existing_cron_secret, each left empty when the earlier install has no value for it.
+read_existing_install_secrets() {
+  local compose_file="${1:-docker-compose.yml}"
+  local env_file="${2:-.env}"
+  local rendered_config
+
+  existing_auth_secret=""
+  existing_encryption_key=""
+  existing_cron_secret=""
+
+  if [ ! -f "$compose_file" ]; then
+    return 0
+  fi
+  if [ ! -f "$env_file" ]; then
+    env_file=""
+  fi
+
+  if ! rendered_config=$(render_existing_compose "$compose_file" "$env_file"); then
+    echo "❌ Could not read the existing secrets from $compose_file. Refusing to replace them." >&2
+    return 1
+  fi
+
+  # An install from before the rename keeps its auth secret under the legacy key only.
+  existing_auth_secret=$(printf '%s' "$rendered_config" | rendered_compose_env_value formbricks BETTER_AUTH_SECRET) ||
+    existing_auth_secret=$(printf '%s' "$rendered_config" | rendered_compose_env_value formbricks NEXTAUTH_SECRET) ||
+    existing_auth_secret=""
+  existing_encryption_key=$(printf '%s' "$rendered_config" | rendered_compose_env_value formbricks ENCRYPTION_KEY) ||
+    existing_encryption_key=""
+  existing_cron_secret=$(printf '%s' "$rendered_config" | rendered_compose_env_value formbricks CRON_SECRET) ||
+    existing_cron_secret=""
+}
+
+# Writes the app's secrets into a freshly downloaded docker-compose.yml and into .env. A value read from the earlier
+# install by read_existing_install_secrets, or already in .env, is written back; only a missing one is generated
+# (ENG-7615).
+write_install_secrets() {
+  local compose_file="${1:-docker-compose.yml}"
+  local env_file="${2:-.env}"
+  local postgres_password="${3:-}"
+  local auth_secret
+  local encryption_key
+  local cron_secret
+  local env_file_existed="n"
+
+  # One value written under both keys. Two `openssl` calls would hand a fresh install the two-secrets-disagreeing
+  # configuration on day one. The legacy key is still written because this script seds a docker-compose.yml freshly
+  # downloaded from `stable`, so script and compose file are version-skewed by design: an older compose file has only
+  # the legacy key to match.
+  auth_secret=${existing_auth_secret:-$(openssl rand -hex 32)}
+  set_compose_secret "$compose_file" BETTER_AUTH_SECRET "$auth_secret"
+  set_compose_secret "$compose_file" NEXTAUTH_SECRET "$auth_secret"
+  # Report what actually landed. An older docker-compose.yml from `stable` carries only the legacy key and the first
+  # sed matches nothing, so claiming success either way would hide an install left with an empty secret.
+  if grep -qF "BETTER_AUTH_SECRET: $(serialize_dotenv_value "$auth_secret")" "$compose_file"; then
+    report_install_secret "BETTER_AUTH_SECRET" "$existing_auth_secret"
+  elif grep -qF "NEXTAUTH_SECRET: $(serialize_dotenv_value "$auth_secret")" "$compose_file"; then
+    report_install_secret "NEXTAUTH_SECRET" "$existing_auth_secret"
+  else
+    echo "❌ Could not set an auth secret in $compose_file - no BETTER_AUTH_SECRET or NEXTAUTH_SECRET line to update."
+    return 1
+  fi
+
+  encryption_key=${existing_encryption_key:-$(openssl rand -hex 32)}
+  set_compose_secret "$compose_file" ENCRYPTION_KEY "$encryption_key"
+  report_install_secret "ENCRYPTION_KEY" "$existing_encryption_key"
+
+  cron_secret=${existing_cron_secret:-$(openssl rand -hex 32)}
+  set_compose_secret "$compose_file" CRON_SECRET "$cron_secret"
+  report_install_secret "CRON_SECRET" "$existing_cron_secret"
+
+  if [ -f "$env_file" ]; then
+    env_file_existed="y"
+  fi
+  write_generated_env_file "$env_file" "$postgres_password" || return 1
+  if [ "$env_file_existed" = "y" ]; then
+    echo "🚗 Kept the existing PostgreSQL, Hub, Cube, and AuthZed secrets in .env and generated any that were missing."
+  elif [ -n "$postgres_password" ]; then
+    echo "🚗 Kept the existing PostgreSQL password and generated Hub, Cube, and AuthZed secrets in .env."
+  else
+    echo "🚗 Generated PostgreSQL, Hub, Cube, and AuthZed secrets in .env successfully!"
+  fi
+}
+
+# Fills the empty `KEY:` line of a freshly downloaded docker-compose.yml. A kept secret need not be hex, so the value is
+# written as a double-quoted YAML string that Compose renders back unchanged, then escaped for sed.
+set_compose_secret() {
+  local compose_file="$1"
+  local key="$2"
+  local scalar
+
+  scalar=$(serialize_dotenv_value "$3")
+  scalar=${scalar//\\/\\\\}
+  scalar=${scalar//&/\\&}
+  scalar=${scalar//|/\\|}
+  sed -i "/${key}:$/s|${key}:.*|${key}: ${scalar}|" "$compose_file"
+}
+
+report_install_secret() {
+  local key="$1"
+  local existing_value="$2"
+
+  if [ -n "$existing_value" ]; then
+    echo "🚗 Kept the existing $key."
+  else
+    echo "🚗 $key updated successfully!"
+  fi
 }
 
 url_encode() {
@@ -563,21 +692,25 @@ write_generated_env_file() (
   tmp_file=$(mktemp "${env_file}.tmp.XXXXXX")
   trap 'rm -f "$tmp_file"' EXIT
 
+  # A Hub key or Cube secret the file already holds stays, like the AuthZed ones below: the Hub's callers and Cube's
+  # tokens are bound to it (ENG-7615). Only an empty one is replaced.
   if [ -f "$env_file" ]; then
     awk '
-      !/^[[:space:]]*(export[[:space:]]+)?(POSTGRES_PASSWORD|POSTGRES_PASSWORD_URL_ENCODED|HUB_API_KEY|CUBEJS_API_SECRET|CUBEJS_JWT_ISSUER|CUBEJS_JWT_AUDIENCE)[[:space:]]*=/
+      /^[[:space:]]*(export[[:space:]]+)?(POSTGRES_PASSWORD|POSTGRES_PASSWORD_URL_ENCODED|CUBEJS_JWT_ISSUER|CUBEJS_JWT_AUDIENCE)[[:space:]]*=/ { next }
+      /^[[:space:]]*(export[[:space:]]+)?(HUB_API_KEY|CUBEJS_API_SECRET)[[:space:]]*=[[:space:]]*("")?[[:space:]]*$/ { next }
+      { print }
     ' "$env_file" >"$tmp_file"
   fi
 
   cat <<EOF >>"$tmp_file"
 POSTGRES_PASSWORD=$serialized_postgres_password
 POSTGRES_PASSWORD_URL_ENCODED=$postgres_password_url_encoded
-HUB_API_KEY=$hub_api_key
-CUBEJS_API_SECRET=$cubejs_api_secret
 CUBEJS_JWT_ISSUER=formbricks-web
 CUBEJS_JWT_AUDIENCE=formbricks-cube
 EOF
 
+  append_if_missing "HUB_API_KEY" "$hub_api_key"
+  append_if_missing "CUBEJS_API_SECRET" "$cubejs_api_secret"
   append_if_missing "AUTHZED_TOKEN" "$authzed_token"
   append_if_missing "AUTHZED_DATABASE_PASSWORD" "$authzed_database_password"
   append_if_missing "AUTHZED_ENABLED" "true"
@@ -898,6 +1031,11 @@ install_formbricks() {
       exit 1
     fi
   fi
+  # Read before docker-compose.yml is downloaded again below, which drops the secrets this install wrote into it.
+  if ! read_existing_install_secrets "docker-compose.yml" ".env"; then
+    echo "Fix docker-compose.yml so that \`docker compose config\` renders it, then rerun this script."
+    exit 1
+  fi
 
   # Ask the user for their domain name (recommend surveys subdomain)
   echo "🔗 Please enter your app domain (e.g., surveys.example.com). 🚨 Do NOT enter the protocol (http/https):"
@@ -1116,48 +1254,10 @@ EOT
   sed -i "/BETTER_AUTH_URL:/s|BETTER_AUTH_URL:.*|BETTER_AUTH_URL: \"https://$domain_name\"|" docker-compose.yml
   sed -i "/NEXTAUTH_URL:/s|NEXTAUTH_URL:.*|NEXTAUTH_URL: \"https://$domain_name\"|" docker-compose.yml
 
-  # One generated value written under both keys. Two `openssl` calls would hand a fresh install the
-  # two-secrets-disagreeing configuration on day one. The legacy key is still written because this
-  # script seds a docker-compose.yml freshly downloaded from `stable`, so script and compose file are
-  # version-skewed by design: an older compose file has only the legacy key to match.
-  auth_secret=$(openssl rand -hex 32)
-  sed -i "/BETTER_AUTH_SECRET:$/s/BETTER_AUTH_SECRET:.*/BETTER_AUTH_SECRET: $auth_secret/" docker-compose.yml
-  sed -i "/NEXTAUTH_SECRET:$/s/NEXTAUTH_SECRET:.*/NEXTAUTH_SECRET: $auth_secret/" docker-compose.yml
-  # Report what actually landed. This script patches a docker-compose.yml downloaded from `stable`, so an
-  # older one carries only the legacy key and the first sed matches nothing — claiming success either way
-  # would hide an install left with an empty secret.
-  if grep -q "BETTER_AUTH_SECRET: $auth_secret" docker-compose.yml; then
-    echo "🚗 BETTER_AUTH_SECRET updated successfully!"
-  elif grep -q "NEXTAUTH_SECRET: $auth_secret" docker-compose.yml; then
-    echo "🚗 NEXTAUTH_SECRET updated successfully!"
-  else
-    echo "❌ Could not set an auth secret in docker-compose.yml - no BETTER_AUTH_SECRET or NEXTAUTH_SECRET line to update."
+  if ! write_install_secrets "docker-compose.yml" ".env" "$existing_postgres_password"; then
     exit 1
   fi
 
-  encryption_key=$(openssl rand -hex 32) && sed -i "/ENCRYPTION_KEY:$/s/ENCRYPTION_KEY:.*/ENCRYPTION_KEY: $encryption_key/" docker-compose.yml
-  echo "🚗 ENCRYPTION_KEY updated successfully!"
-
-  cron_secret=$(openssl rand -hex 32) && sed -i "/CRON_SECRET:$/s/CRON_SECRET:.*/CRON_SECRET: $cron_secret/" docker-compose.yml	
-  echo "🚗 CRON_SECRET updated successfully!"
-
-  hub_api_key=$(openssl rand -hex 32)
-  cubejs_api_secret=$(openssl rand -hex 32)
-  authzed_token=$(openssl rand -hex 32)
-  authzed_database_password=$(openssl rand -hex 32)
-  write_generated_env_file \
-    ".env" \
-    "$existing_postgres_password" \
-    "$hub_api_key" \
-    "$cubejs_api_secret" \
-    "$authzed_token" \
-    "$authzed_database_password"
-  if [ -n "$existing_postgres_password" ]; then
-    echo "🚗 Preserved the existing PostgreSQL password and AuthZed credentials while refreshing .env."
-  else
-    echo "🚗 Generated PostgreSQL, Hub, Cube, and AuthZed secrets in .env successfully!"
-  fi
-  
   if [[ -n $mail_from ]]; then
     sed -i "s|# MAIL_FROM:|MAIL_FROM: \"$mail_from\"|" docker-compose.yml
     sed -i "s|# MAIL_FROM_NAME:|MAIL_FROM_NAME: \"$mail_from_name\"|" docker-compose.yml

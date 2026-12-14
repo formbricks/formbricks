@@ -708,7 +708,9 @@ export HUB_API_KEY=replace-me
     expect(firstEnvContents).toContain("# Operator-managed settings");
     expect(firstEnvContents).toContain("PUBLIC_URL=https://surveys.example.com");
     expect(firstEnvContents).toContain("CUSTOM_SECRET=keep-me");
-    expect(firstEnvContents).not.toContain("HUB_API_KEY=replace-me");
+    // A Hub key the file already holds is kept: the Hub's callers are bound to it (ENG-7615).
+    expect(firstEnvContents).toContain("export HUB_API_KEY=replace-me");
+    expect(getRenderedServiceEnvironment(renderedConfig, "hub").API_KEY).toBe("replace-me");
     expect(firstEnvContents).toContain('POSTGRES_PASSWORD="legacy$$PASSWORD_SENTINEL"');
     expect(firstEnvContents).toContain(`POSTGRES_PASSWORD_URL_ENCODED=${encodedPassword}`);
     expect(firstEnvContents).toContain("AUTHZED_TOKEN=test-authzed-token");
@@ -735,7 +737,7 @@ export HUB_API_KEY=replace-me
     expect(rerunEnvContents).toContain("PUBLIC_URL=https://surveys.example.com");
     expect(rerunEnvContents).toContain("CUSTOM_SECRET=keep-me");
     expect(rerunEnvContents.match(/^POSTGRES_PASSWORD=/gm)).toHaveLength(1);
-    expect(rerunEnvContents.match(/^HUB_API_KEY=/gm)).toHaveLength(1);
+    expect(rerunEnvContents.match(/^(export )?HUB_API_KEY=/gm)).toHaveLength(1);
     expect(rerunEnvContents.match(/^AUTHZED_TOKEN=/gm)).toHaveLength(1);
     expect(rerunEnvContents.match(/^AUTHZED_DATABASE_PASSWORD=/gm)).toHaveLength(1);
     expect(statSync(envPath).mode & 0o777).toBe(0o600);
@@ -3039,5 +3041,189 @@ exit 0
     expect(readFileSync(composePath, "utf8")).toBe(composeContents);
     expect(result.stdout).toContain("it needs Docker Engine 27.0 or later");
     expect(result.stdout).toContain("one-click#ipv6-visitors");
+  });
+});
+
+// Rerunning the installer over an existing install downloads a fresh docker-compose.yml and rewrites .env. Every
+// secret the earlier install generated must survive that: new ones sign every user out, lock out every 2FA user and
+// make single-use links and encrypted integration tokens unreadable (ENG-7615).
+describe("docker/formbricks.sh installer rerun keeps the existing secrets (ENG-7615)", () => {
+  const appSecretKeys = ["BETTER_AUTH_SECRET", "NEXTAUTH_SECRET", "ENCRYPTION_KEY", "CRON_SECRET"] as const;
+  const envSecretKeys = [
+    "POSTGRES_PASSWORD",
+    "HUB_API_KEY",
+    "CUBEJS_API_SECRET",
+    "AUTHZED_TOKEN",
+    "AUTHZED_DATABASE_PASSWORD",
+  ] as const;
+
+  // The secret steps of install_formbricks, in its order: read what the earlier install left, download the
+  // compose file again (here: copy the template), then write the secrets.
+  const runInstallSecretSteps = (installationDir: string) => {
+    const result = spawnSync(
+      "bash",
+      [
+        "-c",
+        `source "$1"
+cd "$2"
+existing_postgres_password=""
+if [ -f .env ] || [ -f docker-compose.yml ]; then
+  existing_postgres_password=$(read_existing_postgres_password .env docker-compose.yml) || exit 1
+fi
+read_existing_install_secrets docker-compose.yml .env || exit 1
+cp "$3" docker-compose.yml
+write_install_secrets docker-compose.yml .env "$existing_postgres_password"`,
+        "bash",
+        formbricksScriptPath,
+        installationDir,
+        dockerComposeTemplatePath,
+      ],
+      { encoding: "utf8", env: getDockerComposeProcessEnv(), timeout: 30_000 }
+    );
+
+    expect(result.stderr).toBe("");
+    expect(result.status).toBe(0);
+    return result.stdout;
+  };
+
+  const readInstalledSecrets = (installationDir: string): Record<string, string> => {
+    const config = JSON.parse(
+      runDockerCompose([
+        "--env-file",
+        join(installationDir, ".env"),
+        "-f",
+        join(installationDir, "docker-compose.yml"),
+        "config",
+        "--format",
+        "json",
+      ])
+    ) as RenderedDockerComposeConfig;
+    const app = getRenderedServiceEnvironment(config, "formbricks");
+    const env = parseEnvFile(readFileSync(join(installationDir, ".env"), "utf8"));
+    const secrets: Record<string, string> = {};
+
+    // The rendered model doubles a literal dollar sign so that it can be parsed again.
+    for (const key of appSecretKeys) secrets[key] = (app[key] ?? "").replaceAll("$$", "$");
+    for (const key of envSecretKeys) secrets[key] = env.get(key) ?? "";
+    return secrets;
+  };
+
+  dockerComposeTest("a rerun writes back every secret the first install generated", () => {
+    const installationDir = createTempDir();
+
+    const firstOutput = runInstallSecretSteps(installationDir);
+    const firstSecrets = readInstalledSecrets(installationDir);
+    const secondOutput = runInstallSecretSteps(installationDir);
+    const secondSecrets = readInstalledSecrets(installationDir);
+
+    for (const value of Object.values(firstSecrets)) expect(value).not.toBe("");
+    expect(firstSecrets.NEXTAUTH_SECRET).toBe(firstSecrets.BETTER_AUTH_SECRET);
+    expect(secondSecrets).toEqual(firstSecrets);
+    expect(firstOutput).toContain("BETTER_AUTH_SECRET updated successfully!");
+    expect(secondOutput).toContain("Kept the existing BETTER_AUTH_SECRET.");
+    expect(secondOutput).toContain("Kept the existing ENCRYPTION_KEY.");
+    expect(secondOutput).toContain("Kept the existing CRON_SECRET.");
+    expect(secondOutput).toContain("Kept the existing PostgreSQL, Hub, Cube, and AuthZed secrets in .env");
+  });
+
+  dockerComposeTest("a rerun over an install from before the rename keeps its legacy auth secret", () => {
+    const installationDir = createTempDir();
+    const legacySecret = "legacy-auth-secret";
+    writeFileSync(
+      join(installationDir, ".env"),
+      withRequiredComposeEnv("POSTGRES_PASSWORD=legacy-password\n")
+    );
+    writeFileSync(
+      join(installationDir, "docker-compose.yml"),
+      readFileSync(dockerComposeTemplatePath, "utf8")
+        .replace(/^ {4}BETTER_AUTH_SECRET:\n/m, "")
+        .replace(/^ {4}NEXTAUTH_SECRET:$/m, `    NEXTAUTH_SECRET: ${legacySecret}`)
+        .replace(/^ {4}ENCRYPTION_KEY:$/m, "    ENCRYPTION_KEY: legacy-encryption-key")
+        .replace(/^ {4}CRON_SECRET:$/m, "    CRON_SECRET: legacy-cron-secret")
+    );
+
+    runInstallSecretSteps(installationDir);
+    const secrets = readInstalledSecrets(installationDir);
+
+    expect(secrets.BETTER_AUTH_SECRET).toBe(legacySecret);
+    expect(secrets.NEXTAUTH_SECRET).toBe(legacySecret);
+    expect(secrets.ENCRYPTION_KEY).toBe("legacy-encryption-key");
+    expect(secrets.CRON_SECRET).toBe("legacy-cron-secret");
+    expect(secrets.POSTGRES_PASSWORD).toBe('"legacy-password"');
+  });
+
+  dockerComposeTest("a kept secret with characters sed and YAML treat specially comes back unchanged", () => {
+    const installationDir = createTempDir();
+    const secret = 'a/b&c|d\\e"f$g h#i';
+    writeFileSync(join(installationDir, ".env"), withRequiredComposeEnv("POSTGRES_PASSWORD=password\n"));
+    writeFileSync(
+      join(installationDir, "docker-compose.yml"),
+      // Compose reads `$$` as one literal dollar sign. A replacer function, because a replacement string reads it too.
+      readFileSync(dockerComposeTemplatePath, "utf8").replace(
+        /^ {4}ENCRYPTION_KEY:$/m,
+        () => `    ENCRYPTION_KEY: '${secret.replaceAll("$", () => "$$")}'`
+      )
+    );
+
+    runInstallSecretSteps(installationDir);
+
+    expect(readInstalledSecrets(installationDir).ENCRYPTION_KEY).toBe(secret);
+  });
+
+  test("keeps the Hub key, Cube secret and AuthZed values .env already holds, and fills empty ones", () => {
+    const envPath = join(createTempDir(), ".env");
+    writeFileSync(
+      envPath,
+      [
+        'POSTGRES_PASSWORD="old-password"',
+        "HUB_API_KEY=existing-hub-key",
+        "CUBEJS_API_SECRET=existing-cube-secret",
+        "AUTHZED_TOKEN=existing-authzed-token",
+        "AUTHZED_DATABASE_PASSWORD=existing-authzed-password",
+        "",
+      ].join("\n")
+    );
+
+    writeGeneratedEnvFile(envPath, "old-password");
+    const env = parseEnvFile(readFileSync(envPath, "utf8"));
+
+    expect(env.get("POSTGRES_PASSWORD")).toBe('"old-password"');
+    expect(env.get("HUB_API_KEY")).toBe("existing-hub-key");
+    expect(env.get("CUBEJS_API_SECRET")).toBe("existing-cube-secret");
+    expect(env.get("AUTHZED_TOKEN")).toBe("existing-authzed-token");
+    expect(env.get("AUTHZED_DATABASE_PASSWORD")).toBe("existing-authzed-password");
+
+    writeFileSync(envPath, 'POSTGRES_PASSWORD="old-password"\nHUB_API_KEY=\nCUBEJS_API_SECRET=""\n');
+    writeGeneratedEnvFile(envPath, "old-password");
+    const filled = readFileSync(envPath, "utf8");
+
+    expect(filled).toMatch(/^HUB_API_KEY=[a-f0-9]{64}$/m);
+    expect(filled).toMatch(/^CUBEJS_API_SECRET=[a-f0-9]{64}$/m);
+    expect(filled.match(/^HUB_API_KEY=/gm)).toHaveLength(1);
+    expect(filled.match(/^CUBEJS_API_SECRET=/gm)).toHaveLength(1);
+  });
+
+  test("a compose-only install keeps its PostgreSQL password and says the other .env secrets are new", () => {
+    const installationDir = createTempDir();
+    const composePath = join(installationDir, "docker-compose.yml");
+    writeFileSync(composePath, readFileSync(dockerComposeTemplatePath, "utf8"));
+
+    const result = spawnSync(
+      "bash",
+      [
+        "-c",
+        'source "$1"; cd "$2"; existing_auth_secret=""; write_install_secrets docker-compose.yml .env kept-password',
+        "bash",
+        formbricksScriptPath,
+        installationDir,
+      ],
+      { encoding: "utf8" }
+    );
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(
+      "Kept the existing PostgreSQL password and generated Hub, Cube, and AuthZed secrets in .env."
+    );
+    expect(result.stdout).not.toContain("AuthZed credentials");
   });
 });
