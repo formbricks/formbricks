@@ -345,13 +345,53 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
     expect(backup).toBeUndefined();
   });
 
-  test("is not rewritten when Compose may load another file", () => {
+  // The service may then come from a file this step has not read, so the rendered project decides.
+  const otherFiles = [
+    { name: "a compose.yaml beside it", extraFiles: { "compose.yaml": "services: {}\n" } },
+    { name: "COMPOSE_FILE in .env", env: "COMPOSE_FILE=docker-compose.yml:custom.yml\n" },
+  ];
+
+  test.each(otherFiles)("is not rewritten with $name, and the update stops", ({ extraFiles, env }) => {
     const { result, unchanged } = run(composeWith(service62), {
-      extraFiles: { "compose.yaml": "services: {}\n" },
+      extraFiles: { ...extraFiles, ...(env && { ".env": env }) },
+      rendered: JSON.stringify({
+        services: { "formbricks-migrate": { command: ["x"], entrypoint: ["sh", "-c"] } },
+      }),
     });
 
     expect(result.status).toBe(1);
-    expect(result.stdout).toContain("Docker Compose may load another file");
+    expect(result.stdout).toContain("Docker Compose loads files other than docker-compose.yml");
+    expect(unchanged).toBe(true);
+  });
+
+  test.each(otherFiles)(
+    "stops the update with $name when another file gives the service a shell",
+    ({ extraFiles, env }) => {
+      const template = readFileSync(dockerComposeTemplatePath, "utf8");
+      const { result, unchanged } = run(template, {
+        extraFiles: { ...extraFiles, ...(env && { ".env": env }) },
+        rendered: JSON.stringify({
+          services: { "formbricks-migrate": { command: ["x"], entrypoint: ["sh", "-c"] } },
+        }),
+      });
+
+      expect(result.status).toBe(1);
+      expect(unchanged).toBe(true);
+    }
+  );
+
+  test.each([
+    { name: "the image's command", service: { command: null, entrypoint: ["formbricks-migrate"] } },
+    { name: "Node from the command alone", service: { command: ["node", "x.js"], entrypoint: null } },
+    { name: "the image's CMD", service: { command: null, entrypoint: null } },
+  ])("goes on with COMPOSE_FILE in .env when the rendered service starts $name", ({ service }) => {
+    const { result, commands, unchanged } = run(composeWith(service62), {
+      extraFiles: { ".env": "COMPOSE_FILE=docker-compose.yml:custom.yml\n" },
+      rendered: JSON.stringify({ services: { "formbricks-migrate": service } }),
+    });
+
+    expect(result.status).toBe(0);
+    expect(commands).toEqual(["docker compose config --format json formbricks-migrate"]);
     expect(unchanged).toBe(true);
   });
 });

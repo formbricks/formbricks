@@ -1898,6 +1898,23 @@ formbricks_migrate_runs_image_command() {
   fi
 }
 
+# Whether the formbricks-migrate service, as Docker Compose renders it from whichever files it loads, starts Node or
+# one of the image's own commands (or the image's CMD). For the installations whose files this script cannot read
+# one by one: COMPOSE_FILE in .env, or a compose.yaml beside docker-compose.yml.
+formbricks_migrate_renders_image_program() {
+  local rendered first
+  rendered=$(render_compose_project "$1" --format json formbricks-migrate | tr -d '[:space:]') || return 1
+  # A project without the service has no migration command to judge; the update fails on that as it did before.
+  [[ "$rendered" == *'"formbricks-migrate":'* ]] || return 0
+  # The first item of the entrypoint, or of the command when there is no entrypoint. Neither: the image's CMD.
+  first=$(printf '%s' "$rendered" | grep -oE '"entrypoint":\["[^"]*"' | head -n 1)
+  [[ -n "$first" ]] || first=$(printf '%s' "$rendered" | grep -oE '"command":\["[^"]*"' | head -n 1)
+  [[ -n "$first" ]] || return 0
+  first="${first##*\[\"}"
+  first="${first%\"}"
+  [[ "$first" =~ ^(/usr/local/bin/)?(node|formbricks-migrate|formbricks-authzed|formbricks-authzed-prepare|formbricks-authzed-initialize)$ ]]
+}
+
 # From 6.3 the app image has no shell (ENG-7336), so a formbricks-migrate service that still starts the migration
 # through `sh -c`, as every Compose file up to 6.2 does, cannot start: the update would fail at the migration, with
 # the stack already down. This gives the service the 6.3 shape: the image's `formbricks-migrate` command, which
@@ -2068,8 +2085,15 @@ migrate_formbricks_migrate_command() {
     awk -v stock_command= -v stock_command_5_1= "$rewrite_program" "$override_file" "$override_file" >/dev/null ||
       override_status=$?
   fi
+  # With COMPOSE_FILE set in .env, or a compose.yaml that Compose prefers beside it, the service may come from files
+  # this step has not read. The rendered project decides then, and such a service is never rewritten.
+  local unread_files=false
+  if env_sets_compose_file "$compose_file" || ! compose_loads_file "$compose_file"; then
+    unread_files=true
+    formbricks_migrate_renders_image_program "$compose_file" && return 0
+  fi
   # The usual case from the second 6.3 update on, and for every new installation: no command is run for it.
-  [[ $status -eq 3 && $override_status -eq 3 ]] && return 0
+  [[ $unread_files == false && $status -eq 3 && $override_status -eq 3 ]] && return 0
 
   # An installation pinned to a release before 6.3 keeps its shell, and its service as it is. Node is in every
   # release's image, so it can say whether the command is.
@@ -2091,10 +2115,8 @@ migrate_formbricks_migrate_command() {
     echo "❌ The formbricks-migrate service in $compose_file starts a command of your own. The Formbricks image now holds only Node and its own commands, no shell, so the migration may not start, and the update left the service as it was. $by_hand"
     return 1
   fi
-  # With COMPOSE_FILE set in .env, or a compose.yaml that Compose prefers beside it, the project the check below
-  # renders may not hold this file, so the rewrite could not be validated.
-  if [[ $status -eq 0 ]] && { env_sets_compose_file "$compose_file" || ! compose_loads_file "$compose_file"; }; then
-    echo "❌ The formbricks-migrate service in $compose_file starts a shell, which the Formbricks image no longer has, and Docker Compose may load another file, so the update left it as it was. $by_hand"
+  if [[ $unread_files == true ]]; then
+    echo "❌ The formbricks-migrate service starts a command the Formbricks image may no longer hold (it has no shell), and Docker Compose loads files other than $compose_file, so the update changed nothing. $by_hand"
     return 1
   fi
 
