@@ -73,7 +73,7 @@ import {
   SurveyWriteAfterCommitError,
   type TSurveyWriteTransaction,
 } from "@/lib/survey/write-transaction";
-import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
+import { isPrismaKnownRequestError, isUniqueConstraintError } from "@/lib/utils/prisma-error";
 import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
 import { lockBrandKitForUse } from "@/modules/brand-kits/lib/kit-use";
 import {
@@ -95,7 +95,9 @@ import {
   checkReferencedSegmentsForRecursion,
   getAddedSegmentSurveyIds,
 } from "@/modules/ee/contacts/segments/lib/helper";
+import { SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE } from "@/modules/ee/contacts/segments/lib/segment-errors";
 import { privateSegmentKey } from "@/modules/ee/contacts/segments/lib/segment-scope";
+import { isSurveyIdTitleHeldByOtherSegment } from "@/modules/ee/contacts/segments/lib/segment-titles";
 import { deletePrivateSegmentIfUnused } from "@/modules/ee/contacts/segments/lib/segments";
 import {
   assertNoLinkedCreatives,
@@ -1141,25 +1143,42 @@ const planAppSurveySegmentCreation = async (
   const workspaceId = currentSurvey.workspaceId;
   const directoryId = await getWorkspaceContactDirectoryId(workspaceId);
   return afterSurveyRow(async (client) => {
-    await client.survey.update({
-      where: {
-        id: surveyId,
-      },
-      data: {
-        segment: {
-          connectOrCreate: {
-            where: privateSegmentKey(workspaceId, directoryId, surveyId),
-            create: {
-              title: surveyId,
-              isPrivate: true,
-              filters: [],
-              workspaceId,
-              directoryId,
+    // ENG-7561: only this survey's own private segment is its targeting. Another segment holding the title
+    // (a shared one, or a private one other surveys use) is refused before the write, so the survey is
+    // never linked to a segment someone else controls; the `where` below repeats the rule for the write.
+    if (await isSurveyIdTitleHeldByOtherSegment(client, { surveyId, workspaceId, directoryId })) {
+      throw new InvalidInputError(SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE);
+    }
+    try {
+      await client.survey.update({
+        where: {
+          id: surveyId,
+        },
+        data: {
+          segment: {
+            connectOrCreate: {
+              where: {
+                ...privateSegmentKey(workspaceId, directoryId, surveyId),
+                isPrivate: true,
+                surveys: { every: { id: surveyId } },
+              },
+              create: {
+                title: surveyId,
+                isPrivate: true,
+                filters: [],
+                workspaceId,
+                directoryId,
+              },
             },
           },
         },
-      },
-    });
+      });
+    } catch (error) {
+      // Saves of this survey queue on its row, so a clash after the read is another writer taking the
+      // title meanwhile (a segment create or a copy): answered as a concurrent change; a retry gets the refusal (422).
+      if (isUniqueConstraintError(error)) throw new SurveySegmentChangedError();
+      throw error;
+    }
   });
 };
 
@@ -1595,11 +1614,12 @@ export const updateSurveyInternal = async (
       workspaceId: updatedSurvey.workspaceId,
     });
   } catch (error) {
-    logger.error(error, "Error updating survey");
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      logger.error({ ...loggableError(error), prismaCode: error.code }, "Error updating survey");
       throw new DatabaseError(error.message);
     }
 
+    logger.error(loggableError(error), "Error updating survey");
     throw error;
   }
 };
@@ -1850,6 +1870,9 @@ const planAppSurveySegmentWrite = async (
           });
         } catch (error) {
           logger.error(loggableError(error), "Error updating survey");
+          // The message of a failed segment write can quote the segment filters, and `reportApiError`
+          // reports every cause's message, so the raw error stays off the thrown one.
+          // oxlint-disable-next-line eslint/preserve-caught-error -- see the comment above
           throw new Error("Error updating survey");
         }
         if (written.count === 0) {

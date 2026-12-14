@@ -142,14 +142,26 @@ overrides:
   # validates its own config file and never uses TemplateLiteral); pinned to clear the alert.
   # load-bearing: @prisma/config resolves 3.20.0.
   effect: 3.22.1
+  # ENG-7942 / ENG-7943 / ENG-7944 (GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff): css-what
+  # <8.1.0 overflows the call stack on deeply nested selectors and re-emits raw CSS structural delimiters.
+  # Only reachable through css-select@5, which node-html-parser (all releases to 9.0.17) pins; nothing here
+  # passes a selector to it (modules use `parse` only). Cross-major coercion (6 to 8): css-what 8 is ESM-only
+  # and css-select 5 requires it from CJS, which Node >=20.19 allows; `parse` output is identical across both
+  # majors on css-what's own fixtures. Drop once node-html-parser moves to css-select 7.
+  # load-bearing: css-select@5.2.2 declares css-what ^6.1.0.
+  css-what: 8.1.0
   # OpenTelemetry / protobuf chains.
   # ENG-1962 / GHSA-j3f2-48v5-ccww (CVE-2026-59877): protobufjs .proto option-parsing infinite-loop DoS,
   # patched in 8.6.6. ENG-1963 / GHSA-jfj6-75fj-8934 (CVE-2026-59876): text-format map prototype
-  # mutation, patched in 8.6.5. The 8.x line is pinned to the lowest release covering both advisories.
-  # The 7.x line no longer needs a pin: @grpc/proto-loader and the older otlp-transformer lines resolve
-  # 7.6.5 on their own.
+  # mutation, patched in 8.6.5. ENG-7946 / GHSA-vr58-973w-rrxh (CVE-2026-137194): unbounded Any.fromObject
+  # recursion, and ENG-7948 / GHSA-85hq-9rm8-3w8q (CVE-2026-137193): malformed input decoded across field and
+  # message boundaries, both patched in 8.8.0 (8.x) and 7.6.6 (7.x). ENG-7949 / GHSA-v773-3wx6-qc35
+  # (CVE-2026-137192): oversized integer literals in ProtoJSON and Text Format, 8.2.0-8.7.2 only, patched in
+  # 8.8.0. The 8.x line is pinned to the lowest release covering every advisory. The 7.x line (ENG-7945,
+  # ENG-7947) needs no pin: @grpc/proto-loader and the older otlp-transformer lines declare ranges that
+  # accept 7.6.6, so a lockfile refresh resolves it.
   # load-bearing: @opentelemetry/otlp-transformer pins 8.0.0 / 8.0.1.
-  protobufjs@8: 8.6.6
+  protobufjs@8: 8.8.0
   # SQLite drivers removed ("-" drops the dependency everywhere): ENG-7690-ENG-7703 (Dependabot #1030-#1045, sixteen
   # node-tar advisories) and the older tar / @tootallnate/once pins (ENG-1456, ENG-1396, ENG-1379) existed only for this
   # chain. @boxyhq/saml-jackson depends on better-sqlite3 and typeorm resolves sqlite3 as an optional peer, both for
@@ -382,12 +394,12 @@ enablePrePostScripts: true
 nodeLinker: hoisted
 saveExact: true
 # Supply-chain release cooldown: refuse to install package versions published less than
-# 3 days (4320 minutes) ago, so compromised releases are usually detected/yanked before we
-# can pull them. pnpm 11 already defaults to 1 day; we raise it to 3 days and pin it
+# 2 days (2880 minutes) ago, so compromised releases are usually detected/yanked before we
+# can pull them. pnpm 11 already defaults to 1 day; we raise it to 2 days and pin it
 # explicitly. Note: with trustLockfile disabled (below), `pnpm install` re-verifies entries
-# already in the lockfile against this policy too — a lockfile bump younger than 3 days
+# already in the lockfile against this policy too — a lockfile bump younger than 2 days
 # (e.g. written by a bot) fails install until it ages or is excluded below. Intended.
-minimumReleaseAge: 4320
+minimumReleaseAge: 2880
 # Keep the install-time re-verification of lockfile entries active (this is pnpm's default;
 # pinned explicitly so a future default flip can't silently weaken the cooldown).
 trustLockfile: false

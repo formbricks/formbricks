@@ -1,0 +1,159 @@
+---
+title: "Security Assurance"
+description: "What you can and cannot expect from Formbricks in terms of security, and the assurance case that shows why the requirements are met"
+icon: "shield-halved"
+---
+
+This page has two parts. The first part states the security requirements of Formbricks: what you can and
+cannot expect. The second part is the assurance case: the argument that the requirements are met, with a
+pointer to where each control lives.
+
+To report a vulnerability, follow the
+[security policy](https://github.com/formbricks/formbricks/blob/main/SECURITY.md).
+
+## Security Requirements
+
+### What You Can Expect
+
+- **Tenant isolation.** One instance serves many organizations, and each organization has one or more
+  workspaces. A user, API key or MCP client reads and changes only the organizations and workspaces it was
+  given access to. See [Tenant separation](/development/technical-handbook/tenant-separation).
+- **Authentication.** Users sign in with email and password, or through single sign-on. Passwords are
+  stored as bcrypt hashes. New passwords are checked against known breaches, unless the operator turns the
+  check off. Two-factor authentication
+  is available with an Enterprise license. On a self-hosted instance, sign-up is disabled by default, so
+  new users need an invite. The one exception is a fresh instance, where the first administrator signs up
+  without an invite; set `SETUP_TOKEN` to require a token for that step. See [Auth behavior](/self-hosting/auth-behavior).
+- **Authorization.** Every request from a user, an API key or an MCP client is checked against the
+  caller's organization role, team permission, API key permission or MCP grant. If the authorization service cannot answer, the request is refused.
+- **Encryption in transit.** The app tells browsers to use HTTPS only (HSTS). The one-click installer sets
+  up HTTPS with a Let's Encrypt certificate. Outgoing webhooks can carry a signature, so the receiver can
+  check where they come from.
+- **Secrets.** Secrets are read from environment variables, and the app does not start when a required
+  one is missing. API keys are stored as hashes only. Formbricks encrypts these stored
+  secrets with keys from the instance's configuration: integration access and refresh tokens, workflow secret headers
+  and webhook URL tokens, and second-factor secrets. Not every stored credential is encrypted. Webhook
+  signing secrets, a refresh token returned by Notion, and a Slack, Google Sheets or Airtable token
+  written by an older version are stored as they are. An integration token encrypted by an older version
+  can still use AES-256-CBC instead of AES-256-GCM until it is written again.
+- **Security fixes.** High and Critical vulnerabilities are fixed on every maintained version. See the
+  [release and maintenance policy](/self-hosting/advanced/release-maintenance-policy) for which releases
+  receive security fixes, and for how long.
+- **Signed release images.** The Formbricks and Cube container images are signed. See
+  [Verify release signatures](/self-hosting/advanced/verify-release-signatures).
+
+### What You Cannot Expect
+
+- **Protection from the operator.** There is no instance-admin role inside the app. Whoever runs the
+  server, the database, Redis, SpiceDB or the object storage can read all data.
+- **Encryption of all data at rest.** Formbricks encrypts the stored secrets named above and nothing else. Treat access to the database as access to the credentials that are stored as they are. Survey responses,
+  contacts and uploaded files are stored as they are. Encrypting the database and the storage is up to
+  the operator.
+- **Separate infrastructure per tenant.** Tenants on one instance share the database, Redis, object
+  storage and SpiceDB. Isolation is enforced by the application.
+- **Audit logs without an Enterprise license.** See
+  [Audit logging](/self-hosting/advanced/enterprise-features/audit-logging).
+- **A check that your identity provider used a second factor.** With single sign-on, Formbricks relies on
+  the identity provider to ask for a second factor and does not verify that it did.
+- **Fixes for versions past their support-end date.**
+- **Protection against denial-of-service attacks on the network.** The app limits request rates, but
+  network-level protection is up to the operator.
+
+### What a Self-Hoster Is Responsible For
+
+- **TLS.** Terminate HTTPS at your reverse proxy or load balancer, and use TLS for the connections to the
+  database, Redis and object storage where they cross a network you do not trust. See
+  [Custom SSL certificate](/self-hosting/configuration/custom-ssl).
+- **Database and network security.** Keep PostgreSQL, Redis, SpiceDB and Cube on a private network. Limit
+  who can reach the servers and the secrets.
+- **Secrets.** Generate strong values, store them safely and keep them out of version control. See
+  [Environment variables](/self-hosting/configuration/environment-variables).
+- **Backups.** Take, encrypt and test them. See [Backup and restore](/self-hosting/operate/backup-restore).
+- **Keeping up to date.** Run a maintained version and install its patch releases. See
+  [Upgrade paths](/self-hosting/upgrade/paths).
+- **Rate limiting at the edge.** See [Rate limiting](/self-hosting/configuration/rate-limiting).
+
+### Out of Scope
+
+The [security policy](https://github.com/formbricks/formbricks/blob/main/SECURITY.md) excludes attacks on
+physical security, social engineering, distributed denial of service, spam and applications of third
+parties. The threat model also excludes a misconfiguration of one installation, and any attack that needs
+control of the server or its data stores.
+
+## Assurance Case
+
+The claim is that Formbricks meets the requirements above. The four sections below give the argument.
+
+### Threat Model
+
+The full threat model is in
+[`.oss-scanner/threat_model.md`](https://github.com/formbricks/formbricks/blob/main/.oss-scanner/threat_model.md).
+In short:
+
+- **Assets.** Survey responses and contact data, user accounts and sessions, API keys and other
+  credentials, and the availability of the instance for every tenant.
+- **Attackers.** An anonymous visitor of a public survey. A signed-in user with any organization role or
+  team permission. The holder of an API key. An MCP client that acts for a user. A person who can write
+  content that others see or that an AI model reads.
+- **Entry points.** The public survey pages and client API, the REST APIs, the app's internal API, the
+  sign-in and OAuth surfaces, stored tenant content, outgoing requests such as webhooks, and request
+  metadata such as IP headers.
+- **Trusted.** The operator of the server and of its data stores.
+- **Main threats.** Reading or changing data across a tenant boundary. Taking over an account. Raising a
+  role or permission. Stored cross-site scripting. Server-side request forgery. A request that exhausts the
+  process for all tenants.
+
+The threat model rates each of these from Low to Critical. Analytics queries have their own threat model
+in [Cube tenant isolation](/development/technical-handbook/cube-tenant-isolation), and code that calls an
+AI model follows [Code that calls an AI model](/development/technical-handbook/ai-code).
+
+### Trust Boundaries
+
+| # | Boundary | What crosses it | Control at the boundary |
+| --- | --- | --- | --- |
+| 1 | Internet to app, anonymous | Survey responses, file uploads, SDK calls | Input validation, input limits, rate limits |
+| 2 | Internet to app, authenticated | Requests from sessions, API keys and MCP clients | Authentication, then an authorization check for each request |
+| 3 | Tenant to tenant | Nothing should cross | Organization and workspace checks in SpiceDB, and queries scoped to the authorized workspace |
+| 4 | App to PostgreSQL, Redis, object storage and SpiceDB | Queries and stored data | Credentials from the operator's environment. These services are trusted. |
+| 5 | App to Cube | Analytics queries | A short-lived signed token for each request. Cube adds the tenant filter itself. |
+| 6 | Gateway to Hub | Feedback record requests | The gateway asks the app to authorize each proxied request. See [API gateway](/development/technical-handbook/api-gateway). |
+| 7 | App to external services | Webhooks, workflow HTTP requests, integration calls | Webhook and HTTP request targets are checked against private and reserved address ranges |
+| 8 | App to AI model | Prompts and model output | Model input and output are treated as untrusted data |
+| 9 | Operator to instance | Configuration and secrets | The operator is trusted. Required settings are validated at startup. |
+| 10 | Release pipeline to self-hoster | Container images | Images are built in GitHub Actions and signed |
+
+### Secure Design Principles
+
+The table uses the design principles of Saltzer and Schroeder.
+
+| Principle | How Formbricks applies it | Where |
+| --- | --- | --- |
+| Economy of mechanism | One authorization evaluator answers every access decision. A gate such as a role floor is one function that every entry point calls. One resolver decides the client IP. | [ADR-0018](https://github.com/formbricks/formbricks/blob/main/docs/adr/0018-spicedb-is-the-only-authorization-evaluator.md), [ADR-0019](https://github.com/formbricks/formbricks/blob/main/docs/adr/0019-one-client-ip-resolver.md), "API Design" in [`CODING_STANDARDS.md`](https://github.com/formbricks/formbricks/blob/main/CODING_STANDARDS.md) |
+| Fail-safe defaults | Authorization refuses the request when SpiceDB cannot answer. Abuse limits refuse the request when Redis is down. Sign-up is disabled by default on self-hosted instances once the first administrator exists. An MCP permission that is absent means no access. Unknown request fields are rejected. | [ADR-0018](https://github.com/formbricks/formbricks/blob/main/docs/adr/0018-spicedb-is-the-only-authorization-evaluator.md), [ADR-0016](https://github.com/formbricks/formbricks/blob/main/docs/adr/0016-abuse-limits-fail-closed.md), [Auth behavior](/self-hosting/auth-behavior), [MCP server](/development/technical-handbook/mcp-server) |
+| Complete mediation | Every access decision is a fully consistent SpiceDB check, from pages, all API versions and MCP. An id from the caller is loaded with a query filtered on the authorized workspace. Cube adds the tenant filter to every query. | [ADR-0018](https://github.com/formbricks/formbricks/blob/main/docs/adr/0018-spicedb-is-the-only-authorization-evaluator.md), "Database & Prisma Performance" in [`CODING_STANDARDS.md`](https://github.com/formbricks/formbricks/blob/main/CODING_STANDARDS.md), [Cube tenant isolation](/development/technical-handbook/cube-tenant-isolation) |
+| Open design | The source code, the threat model and the architecture decisions are public. Security depends on keys and secrets, not on a hidden design. | [Repository](https://github.com/formbricks/formbricks), [`docs/adr`](https://github.com/formbricks/formbricks/tree/main/docs/adr) |
+| Separation of privilege | A change needs a pull request, passing checks and the approval of a second person. A step that changes an account from an emailed link needs a confirming request from a page. Two-factor authentication is available with an Enterprise license. | [Code reviews](/development/standards/qa/code-reviews), "Security" in [`CODING_STANDARDS.md`](https://github.com/formbricks/formbricks/blob/main/CODING_STANDARDS.md) |
+| Least privilege | Organization roles, team permissions per workspace, API key permissions per workspace, and MCP grants that only narrow what the user may do. The app container runs as a non-root user. CI workflows set minimal token permissions. | [Threat model](https://github.com/formbricks/formbricks/blob/main/.oss-scanner/threat_model.md), [`apps/web/Dockerfile`](https://github.com/formbricks/formbricks/blob/main/apps/web/Dockerfile), "GitHub Actions" in [`CODING_STANDARDS.md`](https://github.com/formbricks/formbricks/blob/main/CODING_STANDARDS.md) |
+| Least common mechanism | Partly applied. Tenants share the database, Redis, object storage and SpiceDB. Queries are scoped to the workspace, and Cube tokens are minted for one request and one tenant. A self-hosted instance gives an organization its own infrastructure. | [Threat model](https://github.com/formbricks/formbricks/blob/main/.oss-scanner/threat_model.md), [Cube tenant isolation](/development/technical-handbook/cube-tenant-isolation) |
+| Psychological acceptability | The secure setting is the default, so it needs no extra step: sign-up is closed after the first administrator is created, security headers are sent by the app, and the one-click installer sets up HTTPS. An error for a limit names the limit. | [Auth behavior](/self-hosting/auth-behavior), [One-click setup](/self-hosting/setup/one-click), "Input Limits" in [`CODING_STANDARDS.md`](https://github.com/formbricks/formbricks/blob/main/CODING_STANDARDS.md) |
+
+### Common Implementation Weaknesses
+
+The table uses the OWASP Top 10 of 2021.
+
+| Weakness | Countermeasure | Where |
+| --- | --- | --- |
+| A01 Broken access control | SpiceDB answers every access decision and fails closed. Most API routes declare their authentication in one wrapper. Ids from the caller are loaded with tenant-scoped queries. | [ADR-0018](https://github.com/formbricks/formbricks/blob/main/docs/adr/0018-spicedb-is-the-only-authorization-evaluator.md), [ADR-0010](https://github.com/formbricks/formbricks/blob/main/docs/adr/0010-workspace-level-authorization.md), "Database & Prisma Performance" in [`CODING_STANDARDS.md`](https://github.com/formbricks/formbricks/blob/main/CODING_STANDARDS.md) |
+| A02 Cryptographic failures | Passwords are hashed with bcrypt. An API key is stored as a bcrypt hash plus a SHA-256 hash used to look it up; keys created in the older format are stored as a SHA-256 hash only. Integration access and refresh tokens and workflow secrets are encrypted with AES-256-GCM, or AES-256-CBC for some values written by older versions. Second-factor secrets are stored encrypted. Not addressed: webhook signing secrets, Notion refresh tokens and integration tokens written by older versions are stored unencrypted. The app sends an HSTS header. Encryption of the database and the storage is left to the operator. | [`apps/web/lib/crypto.ts`](https://github.com/formbricks/formbricks/blob/main/apps/web/lib/crypto.ts), [`apps/web/next.config.mjs`](https://github.com/formbricks/formbricks/blob/main/apps/web/next.config.mjs) |
+| A03 Injection | Database access goes through Prisma, which sends values as query parameters. The coding standards require request schemas that reject unknown fields. Pages get a Content Security Policy with a nonce for each request. Patterns from users run in a linear-time regex engine. Exported spreadsheet cells cannot run as formulas. | [`apps/web/lib/csp`](https://github.com/formbricks/formbricks/tree/main/apps/web/lib/csp), "API Design", "Security" and "File Uploads and Downloads" in [`CODING_STANDARDS.md`](https://github.com/formbricks/formbricks/blob/main/CODING_STANDARDS.md) |
+| A04 Insecure design | A written threat model. Architecture decision records. A review gate for every change. Hard caps on every dimension of user input. A written prompt-injection assessment for each AI feature. | [Threat model](https://github.com/formbricks/formbricks/blob/main/.oss-scanner/threat_model.md), "The Review Gate" and "Input Limits" in [`CODING_STANDARDS.md`](https://github.com/formbricks/formbricks/blob/main/CODING_STANDARDS.md), [Code that calls an AI model](/development/technical-handbook/ai-code) |
+| A05 Security misconfiguration | Environment variables are validated at startup. Security headers are set by the app. Webhook targets inside private networks are refused unless the operator opts in. The images that the Compose files and Helm chart reference are scanned daily. | [`apps/web/lib/env.ts`](https://github.com/formbricks/formbricks/blob/main/apps/web/lib/env.ts), [`apps/web/next.config.mjs`](https://github.com/formbricks/formbricks/blob/main/apps/web/next.config.mjs), [`container-security.yml`](https://github.com/formbricks/formbricks/blob/main/.github/workflows/container-security.yml) |
+| A06 Vulnerable and outdated components | Dependabot raises alerts and version updates. Trivy scans the release image when it is built and the latest image daily. The maintenance policy says which versions get dependency fixes. | [`dependabot.yml`](https://github.com/formbricks/formbricks/blob/main/.github/dependabot.yml), [`docker-security-scan.yml`](https://github.com/formbricks/formbricks/blob/main/.github/workflows/docker-security-scan.yml), [Release and maintenance policy](/self-hosting/advanced/release-maintenance-policy) |
+| A07 Identification and authentication failures | Passwords are hashed with bcrypt and checked against known breaches. Limits on sign-up, password reset and other brute-force targets fail closed. The coding standards require that no sign-in path creates a session weaker than the account requires. Not addressed: Formbricks does not verify that an identity provider used a second factor. | [ADR-0016](https://github.com/formbricks/formbricks/blob/main/docs/adr/0016-abuse-limits-fail-closed.md), "Security" in [`CODING_STANDARDS.md`](https://github.com/formbricks/formbricks/blob/main/CODING_STANDARDS.md) |
+| A08 Software and data integrity failures | CI actions are pinned to a commit. Dependencies are installed from a frozen lockfile. Release images are promoted by digest and signed. Outgoing webhooks can carry a signature. | [`promote-verified-image`](https://github.com/formbricks/formbricks/blob/main/.github/actions/promote-verified-image/action.yml), [Verify release signatures](/self-hosting/advanced/verify-release-signatures), [`apps/web/lib/crypto.ts`](https://github.com/formbricks/formbricks/blob/main/apps/web/lib/crypto.ts) |
+| A09 Security logging and monitoring failures | Partly addressed. Audit logs record who did what, but need an Enterprise license. Each Cube query writes an audit event. Monitoring and alerting are up to the operator. | [Audit logging](/self-hosting/advanced/enterprise-features/audit-logging), [Cube tenant isolation](/development/technical-handbook/cube-tenant-isolation) |
+| A10 Server-side request forgery | Webhook and workflow HTTP request targets are resolved and checked against private, loopback, link-local and reserved address ranges. The connection is pinned to the address that was checked. | [`validate-webhook-url.ts`](https://github.com/formbricks/formbricks/blob/main/apps/web/lib/utils/validate-webhook-url.ts) |
+
+Beyond these countermeasures, SonarQube Cloud analyses every change before it is merged, and the
+[security policy](https://github.com/formbricks/formbricks/blob/main/SECURITY.md) commits to a penetration
+test by an independent third party each year.

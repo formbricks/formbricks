@@ -361,7 +361,9 @@ async function getLocaleFiles(localesDir: string): Promise<string[]> {
     return files.filter((file) => file.endsWith(".json")).map((file) => file.replace(".json", ""));
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : "Unknown error";
-    throw new Error(`❌ Failed to read locales directory at ${localesDir}: ${errorMessage}`);
+    throw new Error(`❌ Failed to read locales directory at ${localesDir}: ${errorMessage}`, {
+      cause: error,
+    });
   }
 }
 
@@ -388,7 +390,7 @@ async function loadLocaleTranslations(locale: string, localesDir: string): Promi
     };
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : "Unknown error";
-    throw new Error(`❌ Failed to parse ${localePath}: ${errorMessage}`);
+    throw new Error(`❌ Failed to parse ${localePath}: ${errorMessage}`, { cause: error });
   }
 }
 
@@ -478,7 +480,8 @@ function buildPlaceholderReference(defaultValues: Record<string, string>): Map<s
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       throw new Error(
-        `❌ Default locale message "${key}" is not valid ICU (${reason}). Escape literal braces as '{' and '}'.`
+        `❌ Default locale message "${key}" is not valid ICU (${reason}). Escape literal braces as '{' and '}'.`,
+        { cause: error }
       );
     }
   }

@@ -67,6 +67,10 @@ const request = async <T>(
 
 const unwrap = <T>(envelope: { data: T } | undefined): T => envelope?.data as T;
 
+/** A body the browser must frame itself, with the boundary it chose: no JSON, no Content-Type of ours. */
+const isMultipart = (body: unknown): body is FormData =>
+  typeof FormData !== "undefined" && body instanceof FormData;
+
 /** `GET` a resource and unwrap its `{ data }` envelope. Throws a `V3ApiError` on any failure. */
 export const getApiData = async <T>(url: string, { signal }: { signal?: AbortSignal } = {}): Promise<T> =>
   unwrap(await request<{ data: T }>(url, { method: "GET", cache: "no-store", signal }));
@@ -80,6 +84,9 @@ export const getApiPage = <T>(
 /**
  * Send a write and unwrap its `{ data }` envelope (`undefined` for a 204). Throws a `V3ApiError` on any
  * failure, which callers turn into a message with `getV3ApiErrorMessage`.
+ *
+ * A `FormData` body goes as it is, multipart: the browser sets `Content-Type` with the boundary, so none
+ * is set here, and the timeout and caller cancellation apply to the upload like any other write.
  */
 export const sendApiRequest = async <T>(
   url: string,
@@ -105,18 +112,19 @@ export const sendApiRequest = async <T>(
 ): Promise<T> => {
   const timeout = timeoutMs === null ? undefined : AbortSignal.timeout(timeoutMs);
   const combined = signal && timeout ? AbortSignal.any([signal, timeout]) : (signal ?? timeout);
+  const multipart = isMultipart(body);
+  const requestHeaders: Record<string, string> = {
+    ...(body === undefined || multipart ? {} : { "Content-Type": "application/json" }),
+    ...headers,
+  };
   return unwrap(
     await request<{ data: T }>(
       url,
       {
         method,
         cache: "no-store",
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        ...(body === undefined && !headers
-          ? {}
-          : {
-              headers: { ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...headers },
-            }),
+        ...(body === undefined ? {} : { body: multipart ? body : JSON.stringify(body) }),
+        ...(Object.keys(requestHeaders).length === 0 ? {} : { headers: requestHeaders }),
         ...(combined ? { signal: combined } : {}),
       },
       onResponse

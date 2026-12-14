@@ -8,29 +8,25 @@ import { getV3AuthorizationActor, requireV3WorkspaceAccess } from "@/app/api/v3/
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
 import { loggableError } from "@/app/api/v3/lib/loggable-error";
 import { applyV3OperationRateLimit } from "@/app/api/v3/lib/operation-rate-limit";
-import { problemInternalError } from "@/app/api/v3/lib/response";
+import { problemInternalError, problemUnprocessableContent } from "@/app/api/v3/lib/response";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { getSessionUserId } from "@/app/api/v3/surveys/lib/operations";
 import { resolveV3SurveyResourceVisibility } from "@/app/api/v3/surveys/visibility-context";
 import { assertOrganizationAIConfigured } from "@/lib/ai/service";
 import { getAITimeoutMs } from "@/lib/ai/timeout";
 import { findUpdatableSurvey } from "@/modules/survey/formbricks-file/update";
-import {
-  SurveyImportFileTooLargeError,
-  SurveyImportTimeoutError,
-  toRefusalResponse,
-} from "@/modules/survey/import/core/errors";
+import { SurveyImportTimeoutError, toRefusalResponse } from "@/modules/survey/import/core/errors";
 import type { TSurveyImportLane, TSurveyImportResult } from "@/modules/survey/import/core/lane";
+import { openSurveyFileUpload } from "@/modules/survey/import/core/open-file-upload";
 import { type TSpreadsheetRead, readingOrThrow } from "@/modules/survey/import/core/read-upload";
 import {
   type TSurveyImportUpload,
-  openSurveyImportUpload,
   readSurveyImportUploadAs,
 } from "@/modules/survey/import/core/upload-thread";
 import { DOCUMENT_IMPORT_LANES } from "@/modules/survey/import/document/lane";
 import { type TExcelExportTarget, excelExportImportLane } from "@/modules/survey/import/excel-export/lane";
 import { formbricksFileImportLane } from "@/modules/survey/import/formbricks/lane";
-import { SURVEY_IMPORT_DEADLINE_MS, SURVEY_IMPORT_MAX_FILE_BYTES } from "@/modules/survey/import/limits";
+import { SURVEY_IMPORT_DEADLINE_MS } from "@/modules/survey/import/limits";
 import { qsfImportLane } from "@/modules/survey/import/qsf/lane";
 import type { TSurveyImportStage } from "@/modules/survey/import/types";
 import { SURVEY_IMPORT_HEARTBEAT_MS } from "./constants";
@@ -85,15 +81,8 @@ type TImportOutcome = "done" | "failed" | "timed_out" | "aborted";
  * JSON budget for a JSON file). Throws the refusals `toRefusalResponse` maps, and stops when the client
  * leaves.
  */
-const openUpload = async (file: File, signal: AbortSignal): Promise<TSurveyImportUpload> => {
-  if (file.size > SURVEY_IMPORT_MAX_FILE_BYTES) {
-    throw new SurveyImportFileTooLargeError(
-      "file_size",
-      `The file must not exceed ${SURVEY_IMPORT_MAX_FILE_BYTES} bytes`
-    );
-  }
-  return openSurveyImportUpload(new Uint8Array(await file.arrayBuffer()), { signal });
-};
+const openUpload = async (file: File, signal: AbortSignal): Promise<TSurveyImportUpload> =>
+  openSurveyFileUpload(file, signal);
 
 /**
  * What a request whose client left is answered with: nobody reads it, and it is no failure of the
@@ -281,6 +270,19 @@ const streamSpreadsheetImport = async ({
   }
 
   const { excelExport, document } = spreadsheet;
+  const translations = "refusal" in spreadsheet.translations ? null : spreadsheet.translations;
+
+  // A translations workbook is not a questionnaire: refuse it before the document lane spends an AI
+  // call on it, and point the user to the editor where it belongs. A workbook that only carries the
+  // sheet name is left to its own lane; it is not positively one of ours.
+  if (translations?.status === "read" || (translations?.status === "invalid" && translations.recognized)) {
+    return problemUnprocessableContent(
+      lane.requestId,
+      "This is a translations file. Upload it from the survey editor's Language tab.",
+      { instance: lane.instance, code: "translations_workbook_elsewhere" }
+    );
+  }
+
   const target = excelExport ? await findExcelExportTarget(excelExport.surveyId, lane) : null;
 
   if (excelExport && target) {

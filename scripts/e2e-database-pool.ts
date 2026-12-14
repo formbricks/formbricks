@@ -1,6 +1,6 @@
 /**
  * The PostgreSQL connection budget of the E2E job (.github/workflows/e2e.yml), and the pool cap that keeps
- * the Playwright workers inside it (ENG-8037).
+ * the Playwright workers inside it (ENG-8036, ENG-8037).
  *
  * Every process that imports `@formbricks/database` opens its own pg pool. Without `connection_limit` in
  * DATABASE_URL the pool grows to 2 × CPUs + 1 connections and keeps an idle connection for 5 minutes
