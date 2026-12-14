@@ -18,7 +18,7 @@ describe("getEmailVerificationDetails", () => {
   });
 
   test("returns not-verified status when no token is provided", async () => {
-    const result = await getEmailVerificationDetails(testSurveyId, "");
+    const result = getEmailVerificationDetails(testSurveyId, "");
 
     expect(result).toEqual({ status: "not-verified" });
     expect(mockedVerifyTokenForLinkSurvey).not.toHaveBeenCalled();
@@ -28,7 +28,7 @@ describe("getEmailVerificationDetails", () => {
     mockedVerifyTokenForLinkSurvey.mockReturnValueOnce(testEmail);
     const testToken = "valid-token";
 
-    const result = await getEmailVerificationDetails(testSurveyId, testToken);
+    const result = getEmailVerificationDetails(testSurveyId, testToken);
 
     expect(result).toEqual({ status: "verified", email: testEmail });
     expect(mockedVerifyTokenForLinkSurvey).toHaveBeenCalledWith(testToken, testSurveyId);
@@ -38,7 +38,7 @@ describe("getEmailVerificationDetails", () => {
     mockedVerifyTokenForLinkSurvey.mockReturnValueOnce("");
     const testToken = "fishy-token";
 
-    const result = await getEmailVerificationDetails(testSurveyId, testToken);
+    const result = getEmailVerificationDetails(testSurveyId, testToken);
 
     expect(result).toEqual({ status: "fishy" });
     expect(mockedVerifyTokenForLinkSurvey).toHaveBeenCalledWith(testToken, testSurveyId);
@@ -50,7 +50,7 @@ describe("getEmailVerificationDetails", () => {
     });
     const testToken = "error-token";
 
-    const result = await getEmailVerificationDetails(testSurveyId, testToken);
+    const result = getEmailVerificationDetails(testSurveyId, testToken);
 
     expect(result).toEqual({ status: "not-verified" });
     expect(mockedVerifyTokenForLinkSurvey).toHaveBeenCalledWith(testToken, testSurveyId);

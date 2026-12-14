@@ -64,7 +64,7 @@ export const GoogleSheetWrapper = ({
     void validateConnection();
   }, [validateConnection]);
 
-  const handleGoogleAuthorization = async () => {
+  const handleGoogleAuthorization = () => {
     void authorize(workspaceId, webAppUrl).then((url: string) => {
       if (url) {
         window.location.replace(url);

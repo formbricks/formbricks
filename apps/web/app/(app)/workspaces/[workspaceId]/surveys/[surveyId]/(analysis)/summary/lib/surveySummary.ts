@@ -1114,12 +1114,12 @@ const summarizeElement = (
   }
 };
 
-export const getElementSummary = async (
+export const getElementSummary = (
   survey: TSurvey,
   elements: TSurveyElement[],
   allResponses: TSurveySummaryResponse[],
   dropOff: TSurveySummary["dropOff"]
-): Promise<TSurveySummary["summary"]> => {
+): TSurveySummary["summary"] => {
   const summary: TSurveySummary["summary"] = [];
   const isNotShown = createNotShownLookup(survey);
 
@@ -1206,7 +1206,7 @@ export const getSurveySummary = reactCache(
 
       const dropOff = getSurveySummaryDropOff(survey, elements, responses, displayCount);
       const meta = getSurveySummaryMeta(survey, responses, displayCount, quotas);
-      const elementSummary = await getElementSummary(survey, elements, responses, dropOff);
+      const elementSummary = getElementSummary(survey, elements, responses, dropOff);
 
       return {
         meta,

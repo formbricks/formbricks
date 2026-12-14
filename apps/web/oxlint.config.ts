@@ -238,8 +238,8 @@ export default defineConfig(
               "typescript/no-unsafe-return": "off",
               // 226.
               "typescript/no-unsafe-argument": "off",
-              // 1,143, 1,071 of them async mocks in tests. Dropping `async` changes what a function
-              // returns, so each needs a look rather than an autofix.
+              // Off in tests, which hold about 1,070 async mocks; source files enforce it in the override
+              // below.
               "typescript/require-await": "off",
               // Async JSX event handlers (`onClick={async () => …}`) are React's convention, so they stay
               // allowed. Any other promise passed where a void callback is expected handles its own
@@ -262,6 +262,15 @@ export default defineConfig(
             files: ["**/*.{ts,tsx,mts,cts}"],
             excludeFiles: [...TEST_FILES, "**/playwright/**", "integration/**"],
             rules: { "typescript/no-unsafe-return": "error" },
+          },
+          {
+            // An `async` function that neither awaits nor returns a promise wraps a plain value in one for
+            // no reason. A stub whose signature requires a promise returns `Promise.resolve(…)`. A hook or
+            // handler a library types as async, or a guard that blocks by rejecting, keeps `async` with an
+            // inline disable that says so. Tests and `integration/` keep their async mocks.
+            files: ["**/*.{ts,tsx,mts,cts}"],
+            excludeFiles: [...TEST_FILES, "**/playwright/**", "integration/**"],
+            rules: { "typescript/require-await": "error" },
           },
           {
             // A shadowed name makes a closure read a different variable than it appears to (ENG-7868).

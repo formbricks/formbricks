@@ -94,16 +94,16 @@ const toIntegrationFieldSelection = (config: {
   includeContactAttributes: Boolean(config.includeContactAttributes),
 });
 
-const processDataForIntegration = async (
+const processDataForIntegration = (
   integrationType: TIntegrationType,
   data: TIntegrationPipelineData,
   survey: TPipelineIntegrationSurvey,
   selection: TIntegrationFieldSelection,
   displayTimeZone: string = "UTC"
-): Promise<{
+): {
   responses: string[];
   elements: string[];
-}> => {
+} => {
   const {
     elementIds,
     includeCreatedAt,
@@ -114,7 +114,7 @@ const processDataForIntegration = async (
   } = selection;
   const ingestedStorageKeys = getIngestedStorageKeys(survey);
   const ids = includeHiddenFields ? [...elementIds, ...ingestedStorageKeys] : elementIds;
-  const { responses, elements } = await extractResponses(integrationType, data, ids, survey);
+  const { responses, elements } = extractResponses(integrationType, data, ids, survey);
 
   if (includeMetadata) {
     responses.push(convertMetaObjectToString(data.response.meta));
@@ -214,7 +214,7 @@ const handleAirtableIntegration = async (
     if (integration.config.data.length > 0) {
       for (const element of integration.config.data) {
         if (element.surveyId === data.surveyId) {
-          const values = await processDataForIntegration(
+          const values = processDataForIntegration(
             "airtable",
             data,
             survey,
@@ -248,7 +248,7 @@ const handleGoogleSheetsIntegration = async (
     if (integration.config.data.length > 0) {
       for (const element of integration.config.data) {
         if (element.surveyId === data.surveyId) {
-          const values = await processDataForIntegration(
+          const values = processDataForIntegration(
             "googleSheets",
             data,
             survey,
@@ -287,7 +287,7 @@ const handleSlackIntegration = async (
     if (integration.config.data.length > 0) {
       for (const element of integration.config.data) {
         if (element.surveyId === data.surveyId) {
-          const values = await processDataForIntegration(
+          const values = processDataForIntegration(
             "slack",
             data,
             survey,
@@ -359,15 +359,15 @@ const createEmptyResponseObject = (responseData: Record<string, unknown>): Recor
   );
 };
 
-const extractResponses = async (
+const extractResponses = (
   integrationType: TIntegrationType,
   pipelineData: TIntegrationPipelineData,
   elementIds: string[],
   survey: TPipelineIntegrationSurvey
-): Promise<{
+): {
   responses: string[];
   elements: string[];
-}> => {
+} => {
   const responses: string[] = [];
   const elements: string[] = [];
   const surveyElements = getElementsFromBlocks(survey.blocks);

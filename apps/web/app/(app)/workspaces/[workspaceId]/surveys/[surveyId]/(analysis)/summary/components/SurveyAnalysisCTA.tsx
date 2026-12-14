@@ -330,7 +330,7 @@ export const SurveyAnalysisCTA = ({
           open={isCautionDialogOpen}
           setOpen={setIsCautionDialogOpen}
           isLoading={loading}
-          primaryButtonAction={async () => {
+          primaryButtonAction={() => {
             setIsCautionDialogOpen(false);
             router.push(`/workspaces/${workspace?.id}/surveys/${survey.id}/edit`);
           }}

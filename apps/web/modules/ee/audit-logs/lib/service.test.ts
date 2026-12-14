@@ -38,7 +38,7 @@ describe("logAuditEvent", () => {
   });
 
   test("derives scalar actor and target search fields from the event", async () => {
-    await logAuditEvent(validEvent);
+    logAuditEvent(validEvent);
     expect(logger.audit).toHaveBeenCalledWith({
       ...validEvent,
       actorId: "user-1",
@@ -50,7 +50,7 @@ describe("logAuditEvent", () => {
 
   test("logs event if access is granted and event is valid", async () => {
     getIsAuditLogsEnabled.mockResolvedValue(true);
-    await logAuditEvent(validEvent);
+    logAuditEvent(validEvent);
     expect(logger.audit).toHaveBeenCalledWith(expect.objectContaining(validEvent));
     expect(logger.error).not.toHaveBeenCalled();
   });
@@ -58,7 +58,7 @@ describe("logAuditEvent", () => {
   test("throws and logs error for invalid event", async () => {
     getIsAuditLogsEnabled.mockResolvedValue(true);
     const invalidEvent = { ...validEvent, action: "invalid.action" };
-    await logAuditEvent(invalidEvent as Parameters<typeof logAuditEvent>[0]);
+    logAuditEvent(invalidEvent as Parameters<typeof logAuditEvent>[0]);
     expect(logger.audit).not.toHaveBeenCalled();
     expect(logger.error).toHaveBeenCalled();
   });
@@ -66,7 +66,7 @@ describe("logAuditEvent", () => {
   test("handles UNKNOWN_DATA organizationId", async () => {
     getIsAuditLogsEnabled.mockResolvedValue(true);
     const event = { ...validEvent, organizationId: UNKNOWN_DATA };
-    await logAuditEvent(event);
+    logAuditEvent(event);
     expect(logger.audit).toHaveBeenCalledWith(expect.objectContaining(event));
   });
 
@@ -75,7 +75,7 @@ describe("logAuditEvent", () => {
     vi.mocked(logger.audit).mockImplementation(() => {
       throw new Error("fail");
     });
-    await logAuditEvent(validEvent);
+    logAuditEvent(validEvent);
     expect(logger.error).toHaveBeenCalled();
   });
 
@@ -88,20 +88,20 @@ describe("logAuditEvent", () => {
     });
 
     test("drops the event when apiUrl is a bare path", async () => {
-      await logAuditEvent({ ...validEvent, apiUrl: "/api/mcp" });
+      logAuditEvent({ ...validEvent, apiUrl: "/api/mcp" });
       expect(logger.audit).not.toHaveBeenCalled();
       expect(logger.error).toHaveBeenCalled();
     });
 
     test("logs the event when apiUrl is absolute", async () => {
       const event = { ...validEvent, apiUrl: "http://localhost:3000/api/mcp" };
-      await logAuditEvent(event);
+      logAuditEvent(event);
       expect(logger.audit).toHaveBeenCalledWith(expect.objectContaining(event));
       expect(logger.error).not.toHaveBeenCalled();
     });
 
     test("logs the event when apiUrl is omitted (optional, unlike a malformed one)", async () => {
-      await logAuditEvent(validEvent);
+      logAuditEvent(validEvent);
       expect(logger.audit).toHaveBeenCalledWith(expect.objectContaining(validEvent));
       expect(logger.error).not.toHaveBeenCalled();
     });
@@ -110,7 +110,7 @@ describe("logAuditEvent", () => {
     // validator accepts, which is the invariant that broke.
     test("accepts the apiUrl the MCP tools actually pass", async () => {
       const { getMcpResourceUrl } = await import("@/modules/auth/lib/oauth-urls");
-      await logAuditEvent({ ...validEvent, apiUrl: getMcpResourceUrl() });
+      logAuditEvent({ ...validEvent, apiUrl: getMcpResourceUrl() });
       expect(logger.audit).toHaveBeenCalled();
       expect(logger.error).not.toHaveBeenCalled();
     });

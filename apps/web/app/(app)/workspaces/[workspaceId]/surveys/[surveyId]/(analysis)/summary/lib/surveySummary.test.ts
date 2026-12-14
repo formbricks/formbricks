@@ -550,12 +550,7 @@ describe("getQuestionSummary", () => {
   });
 
   test("summarizes OpenText questions", async () => {
-    const summary = await getElementSummary(
-      survey,
-      getElementsFromBlocks(survey.blocks),
-      responses,
-      mockDropOff
-    );
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, mockDropOff);
     const openTextSummary = summary.find((s) => "element" in s && s.element.id === "q_open");
     expect(openTextSummary?.type).toBe(TSurveyElementTypeEnum.OpenText);
     expect(openTextSummary?.responseCount).toBe(1);
@@ -564,12 +559,7 @@ describe("getQuestionSummary", () => {
   });
 
   test("summarizes MultipleChoiceSingle questions", async () => {
-    const summary = await getElementSummary(
-      survey,
-      getElementsFromBlocks(survey.blocks),
-      responses,
-      mockDropOff
-    );
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, mockDropOff);
     const multiSingleSummary = summary.find((s) => "element" in s && s.element.id === "q_multi_single");
     expect(multiSingleSummary?.type).toBe(TSurveyElementTypeEnum.MultipleChoiceSingle);
     expect(multiSingleSummary?.responseCount).toBe(1);
@@ -640,7 +630,7 @@ describe("getQuestionSummary", () => {
       },
     ];
 
-    const summary = await getElementSummary(
+    const summary = getElementSummary(
       surveyWithNone as unknown as TSurvey,
       getElementsFromBlocks((surveyWithNone as unknown as TSurvey).blocks),
       responsesWithNone,
@@ -662,12 +652,7 @@ describe("getQuestionSummary", () => {
   });
 
   test("summarizes HiddenFields", async () => {
-    const summary = await getElementSummary(
-      survey,
-      getElementsFromBlocks(survey.blocks),
-      responses,
-      mockDropOff
-    );
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, mockDropOff);
     const hiddenFieldSummary = summary.find((s) => s.type === "hiddenField" && s.id === "hidden1");
     expect(hiddenFieldSummary).toBeDefined();
     expect(hiddenFieldSummary?.responseCount).toBe(1);
@@ -701,7 +686,7 @@ describe("getQuestionSummary", () => {
       { ...responses[0], data: { utm_campaign: "spring_sale" } },
     ] as unknown as typeof responses;
 
-    const summary = await getElementSummary(
+    const summary = getElementSummary(
       renamedSurvey as unknown as TSurvey,
       getElementsFromBlocks((renamedSurvey as unknown as TSurvey).blocks),
       renamedResponses,
@@ -774,12 +759,7 @@ describe("getQuestionSummary", () => {
         { elementId: "ranking-q1", impressions: 2, dropOffCount: 0, dropOffPercentage: 0 },
       ] as unknown as TSurveySummary["dropOff"];
 
-      const summary = await getElementSummary(
-        survey,
-        getElementsFromBlocks(survey.blocks),
-        responses,
-        dropOff
-      );
+      const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
       expect(summary).toHaveLength(1);
       const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Ranking);
@@ -850,12 +830,7 @@ describe("getQuestionSummary", () => {
         { elementId: "ranking-q1", impressions: 3, dropOffCount: 0, dropOffPercentage: 0 },
       ] as unknown as TSurveySummary["dropOff"];
 
-      const summary = await getElementSummary(
-        survey,
-        getElementsFromBlocks(survey.blocks),
-        responses,
-        dropOff
-      );
+      const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
       const choices = (summary[0] as TSurveyElementSummaryRanking).choices;
       expect(choices.map((c) => c.value)).toEqual(["Item 1", "Item 2", "Other"]);
@@ -922,7 +897,7 @@ describe("getQuestionSummary", () => {
         },
       ];
 
-      const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, [
+      const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, [
         { elementId: "ranking-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
       ] as unknown as TSurveySummary["dropOff"]);
 
@@ -963,7 +938,7 @@ describe("getQuestionSummary", () => {
         },
       ];
 
-      const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, [
+      const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, [
         { elementId: "ranking-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
       ] as unknown as TSurveySummary["dropOff"]);
 
@@ -1017,12 +992,7 @@ describe("getQuestionSummary", () => {
         { elementId: "ranking-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
       ] as unknown as TSurveySummary["dropOff"];
 
-      const summary = await getElementSummary(
-        survey,
-        getElementsFromBlocks(survey.blocks),
-        responses,
-        dropOff
-      );
+      const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
       expect(summary).toHaveLength(1);
       const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Ranking);
@@ -1105,12 +1075,7 @@ describe("getQuestionSummary", () => {
         { elementId: "ranking-q1", impressions: 2, dropOffCount: 2, dropOffPercentage: 100 },
       ] as unknown as TSurveySummary["dropOff"];
 
-      const summary = await getElementSummary(
-        survey,
-        getElementsFromBlocks(survey.blocks),
-        responses,
-        dropOff
-      );
+      const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
       expect(summary).toHaveLength(1);
       const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Ranking);
@@ -1171,12 +1136,7 @@ describe("getQuestionSummary", () => {
         { elementId: "ranking-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
       ] as unknown as TSurveySummary["dropOff"];
 
-      const summary = await getElementSummary(
-        survey,
-        getElementsFromBlocks(survey.blocks),
-        responses,
-        dropOff
-      );
+      const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
       expect(summary).toHaveLength(1);
       const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Ranking);
@@ -1237,12 +1197,7 @@ describe("getQuestionSummary", () => {
         { elementId: "ranking-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
       ] as unknown as TSurveySummary["dropOff"];
 
-      const summary = await getElementSummary(
-        survey,
-        getElementsFromBlocks(survey.blocks),
-        responses,
-        dropOff
-      );
+      const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
       expect(summary).toHaveLength(1);
       const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Ranking);
@@ -1780,7 +1735,7 @@ describe("Address and ContactInfo question types", () => {
       { elementId: "address-q1", impressions: 2, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Address);
@@ -1852,7 +1807,7 @@ describe("Address and ContactInfo question types", () => {
       { elementId: "contact-q1", impressions: 2, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.ContactInfo);
@@ -1902,7 +1857,7 @@ describe("Address and ContactInfo question types", () => {
       { elementId: "address-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Address);
@@ -1970,7 +1925,7 @@ describe("Address and ContactInfo question types", () => {
       { elementId: "contact-q1", impressions: 3, dropOffCount: 3, dropOffPercentage: 100 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.ContactInfo);
@@ -2034,7 +1989,7 @@ describe("Address and ContactInfo question types", () => {
       { elementId: "address-q1", impressions: 2, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Address);
@@ -2090,7 +2045,7 @@ describe("Address and ContactInfo question types", () => {
       { elementId: "contact-q1", impressions: 100, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.ContactInfo);
@@ -2172,7 +2127,7 @@ describe("Matrix question type tests", () => {
       { elementId: "matrix-q1", impressions: 2, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Matrix);
@@ -2277,7 +2232,7 @@ describe("Matrix question type tests", () => {
       { elementId: "matrix-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Matrix);
     expect(entry.data.map((row) => [row.rowLabel, row.totalResponsesForRow, row.columnPercentages])).toEqual([
@@ -2373,7 +2328,7 @@ describe("Matrix question type tests", () => {
       return "";
     });
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     // Reset the mock after test
     vi.mocked(getLocalizedValue).mockImplementation(getLocalizedValueOriginal);
@@ -2506,7 +2461,7 @@ describe("Matrix question type tests", () => {
       { elementId: "matrix-q1", impressions: 4, dropOffCount: 4, dropOffPercentage: 100 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Matrix);
@@ -2599,7 +2554,7 @@ describe("Matrix question type tests", () => {
       { elementId: "matrix-q1", impressions: 2, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Matrix);
@@ -2703,7 +2658,7 @@ describe("Matrix question type tests", () => {
       { elementId: "matrix-q1", impressions: 1, dropOffCount: 1, dropOffPercentage: 100 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Matrix);
@@ -2781,7 +2736,7 @@ describe("Matrix question type tests", () => {
       { elementId: "matrix-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Matrix);
@@ -2883,7 +2838,7 @@ describe("Matrix question type tests", () => {
       { elementId: "matrix-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Matrix);
@@ -3021,7 +2976,7 @@ describe("Matrix question type tests", () => {
       return "";
     });
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     // Reset mock
     vi.mocked(getLocalizedValue).mockImplementation(originalGetLocalizedValue);
@@ -3098,7 +3053,7 @@ describe("Matrix question type tests", () => {
       { elementId: "matrix-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Matrix);
@@ -3192,7 +3147,7 @@ describe("NPS question type tests", () => {
       { elementId: "nps-q1", impressions: 4, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.NPS);
@@ -3281,7 +3236,7 @@ describe("NPS question type tests", () => {
       { elementId: "nps-q1", impressions: 3, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.NPS);
@@ -3343,7 +3298,7 @@ describe("NPS question type tests", () => {
       { elementId: "nps-q1", impressions: 1, dropOffCount: 1, dropOffPercentage: 100 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.NPS);
@@ -3424,7 +3379,7 @@ describe("NPS question type tests", () => {
       { elementId: "nps-q1", impressions: 3, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.NPS);
@@ -3513,7 +3468,7 @@ describe("Rating question type tests", () => {
       { elementId: "rating-q1", impressions: 4, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Rating);
@@ -3620,7 +3575,7 @@ describe("Rating question type tests", () => {
       { elementId: "rating-q1", impressions: 3, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Rating);
@@ -3675,7 +3630,7 @@ describe("Rating question type tests", () => {
       { elementId: "rating-q1", impressions: 1, dropOffCount: 1, dropOffPercentage: 100 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Rating);
@@ -3750,7 +3705,7 @@ describe("PictureSelection question type tests", () => {
       { elementId: "picture-q1", impressions: 2, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.PictureSelection);
@@ -3830,7 +3785,7 @@ describe("PictureSelection question type tests", () => {
       { elementId: "picture-q1", impressions: 2, dropOffCount: 2, dropOffPercentage: 100 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.PictureSelection);
@@ -3889,7 +3844,7 @@ describe("PictureSelection question type tests", () => {
       { elementId: "picture-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.PictureSelection);
@@ -3985,7 +3940,7 @@ describe("CTA question type tests", () => {
       },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.CTA);
@@ -4046,7 +4001,7 @@ describe("CTA question type tests", () => {
       },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.CTA);
@@ -4105,7 +4060,7 @@ describe("CTA question type tests", () => {
       },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary: unknown = await getElementSummary(
+    const summary: unknown = getElementSummary(
       survey,
       getElementsFromBlocks(survey.blocks),
       responses,
@@ -4178,7 +4133,7 @@ describe("Consent question type tests", () => {
       { elementId: "consent-q1", impressions: 3, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Consent);
@@ -4233,7 +4188,7 @@ describe("Consent question type tests", () => {
       { elementId: "consent-q1", impressions: 1, dropOffCount: 1, dropOffPercentage: 100 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Consent);
@@ -4284,7 +4239,7 @@ describe("Consent question type tests", () => {
       { elementId: "consent-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Consent);
@@ -4344,7 +4299,7 @@ describe("Date question type tests", () => {
       { elementId: "date-q1", impressions: 2, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Date);
@@ -4398,7 +4353,7 @@ describe("Date question type tests", () => {
       { elementId: "date-q1", impressions: 1, dropOffCount: 1, dropOffPercentage: 100 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Date);
@@ -4444,7 +4399,7 @@ describe("Date question type tests", () => {
       { elementId: "date-q1", impressions: 100, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Date);
@@ -4507,7 +4462,7 @@ describe("FileUpload question type tests", () => {
       { elementId: "file-q1", impressions: 2, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.FileUpload);
@@ -4558,7 +4513,7 @@ describe("FileUpload question type tests", () => {
       { elementId: "file-q1", impressions: 1, dropOffCount: 1, dropOffPercentage: 100 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.FileUpload);
@@ -4597,12 +4552,12 @@ describe("Signature question type tests", () => {
       { ...base, id: "r3", data: {}, ttc: {} },
     ];
 
-    const summary = (await getElementSummary(
+    const summary = getElementSummary(
       survey,
       getElementsFromBlocks(survey.blocks),
       responses,
       []
-    )) as TSurveyElementSummarySignature[];
+    ) as TSurveyElementSummarySignature[];
 
     expect(summary).toHaveLength(1);
     expect(summary[0]).toMatchObject({
@@ -4677,7 +4632,7 @@ describe("Cal question type tests", () => {
       { elementId: "cal-q1", impressions: 3, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Cal);
@@ -4733,7 +4688,7 @@ describe("Cal question type tests", () => {
       { elementId: "cal-q1", impressions: 1, dropOffCount: 1, dropOffPercentage: 100 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Cal);
@@ -4785,7 +4740,7 @@ describe("Cal question type tests", () => {
       { elementId: "cal-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Cal);
@@ -4863,7 +4818,7 @@ describe("CSAT question type tests", () => {
       { elementId: "csat-q1", impressions: 4, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.CSAT);
@@ -4953,7 +4908,7 @@ describe("CSAT question type tests", () => {
       { elementId: "csat-q1", impressions: 3, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.CSAT);
@@ -4999,7 +4954,7 @@ describe("CSAT question type tests", () => {
       { elementId: "csat-q1", impressions: 1, dropOffCount: 1, dropOffPercentage: 100 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.CSAT);
@@ -5086,7 +5041,7 @@ describe("CSAT question type tests", () => {
       { elementId: "csat-q1", impressions: 5, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.CSAT);
 
     // satisfied = ratings 4 and 5 = 3 out of 5
@@ -5163,7 +5118,7 @@ describe("CES question type tests", () => {
       { elementId: "ces-q1", impressions: 4, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.CES);
@@ -5252,7 +5207,7 @@ describe("CES question type tests", () => {
       { elementId: "ces-q1", impressions: 3, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.CES);
@@ -5310,7 +5265,7 @@ describe("CES question type tests", () => {
       { elementId: "ces-q1", impressions: 2, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.CES);
@@ -5354,7 +5309,7 @@ describe("CES question type tests", () => {
       { elementId: "ces-q1", impressions: 1, dropOffCount: 1, dropOffPercentage: 100 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.CES);
@@ -5433,7 +5388,7 @@ describe("not shown (ENG-6936)", () => {
     const responses = [skipped, notShown, rated];
     const dropOff = getSurveySummaryDropOff(survey, elements, responses, 3);
 
-    const summary = await getElementSummary(survey, elements, responses, dropOff);
+    const summary = getElementSummary(survey, elements, responses, dropOff);
     const rating = asSummaryOf(
       summary.find((entry) => "element" in entry && entry.element.id === "sat_netflix"),
       TSurveyElementTypeEnum.Rating
@@ -5499,7 +5454,7 @@ describe("option bases (ENG-6937)", () => {
     type: TType
   ) => {
     const dropOff = getSurveySummaryDropOff(survey, elements, responses, responses.length);
-    const summary = await getElementSummary(survey, elements, responses, dropOff);
+    const summary = getElementSummary(survey, elements, responses, dropOff);
     return asSummaryOf(
       summary.find((entry) => "element" in entry && entry.element.id === elementId),
       type
@@ -5629,7 +5584,7 @@ describe("option bases (ENG-6937)", () => {
       const legacyElements = getElementsFromBlocks(legacySurvey.blocks);
       const responses = [response({ [legacyId]: "Netflix" }, { options: { bundle: ["netflix_apple"] } })];
       const dropOff = getSurveySummaryDropOff(legacySurvey, legacyElements, responses, responses.length);
-      const summary = await getElementSummary(legacySurvey, legacyElements, responses, dropOff);
+      const summary = getElementSummary(legacySurvey, legacyElements, responses, dropOff);
       const fav = asSummaryOf(
         summary.find((entry) => "element" in entry && entry.element.id === legacyId),
         TSurveyElementTypeEnum.MultipleChoiceSingle
@@ -5678,7 +5633,7 @@ describe("earlier texts and unmapped values (ADR 0069)", () => {
     }));
 
   const summarize = async (survey: TSurvey, responses: TSummaryResponse[]) =>
-    (await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, []))[0];
+    getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, [])[0];
 
   test("counts an answer given before a rename, or in another language, on its option; the rest are unmapped", async () => {
     const survey = surveyWith({

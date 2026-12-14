@@ -8,6 +8,7 @@ export const GET = async (request: NextRequest) =>
   authenticatedApiClient({
     request,
     allowOrganizationOnlyApiKey: true,
+    // oxlint-disable-next-line typescript/require-await -- the v2 wrapper takes a handler that returns a promise
     handler: async () => {
       const res = getRoles();
 
