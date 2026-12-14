@@ -1,24 +1,13 @@
 # syntax=docker/dockerfile:1.20
 # The syntax line must stay first: `COPY --parents` below needs Dockerfile frontend 1.20.
 
-# Node is the official release binary from nodejs.org, taken from the Docker Official Image and pinned by
-# digest; Dependabot moves the digests (.github/dependabot.yml). The tag must hold the exact .nvmrc version,
-# which node-version-alignment.test.ts enforces. glibc is a Tier 1 Node platform; Alpine's musl is not.
-#
-# The binary embeds OpenSSL and Mozilla's root CA list, so TLS and CA fixes arrive as Node security
-# releases (a new .nvmrc version), not as OS package upgrades. Node trusts its bundled list, not the OS
-# store; that list also blocks the compromised eMudhra intermediates (ENG-4065), and NODE_EXTRA_CA_CERTS
-# adds private CAs on top.
+# Official glibc Node binary; Dependabot updates the digest and node-version-alignment.test.ts checks .nvmrc.
+# Node updates supply OpenSSL and Mozilla CA fixes, including eMudhra distrust (ENG-4065).
+# Node uses its bundled roots; NODE_EXTRA_CA_CERTS adds private CAs.
 FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS base
 
-# The runtime gets only the node binary: no npm, npx, corepack or yarn. libatomic1 is the one library the
-# binary links that Debian's slim image lacks. Prisma's schema engine, which runs the migrations, is a
-# native binary that links OpenSSL (libssl3t64) and verifies database TLS against the OS CA bundle
-# (ca-certificates); Node itself reads neither. apt-get upgrade picks up Debian security fixes released
-# after the pinned digest.
-#
-# Debian's bundle still ships emSign roots that Mozilla and Node have dropped or distrust (ENG-4065), so
-# they are deselected here; verify-runtime.mjs fails the build if one comes back.
+# Runtime: Node without package managers, libatomic1, and Prisma's OpenSSL and OS CA dependencies.
+# Upgrade Debian security fixes; remove distrusted emSign roots (ENG-4065), checked by verify-runtime.mjs.
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime-base
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
@@ -59,19 +48,14 @@ ENV pnpm_config_verify_deps_before_run=error
 # Set the working directory
 WORKDIR /app
 
-# Copy only what the install reads, so a source-only change reuses the install layer. Everything
-# that busts this layer (the secrets script, BASE_PATH) is declared after it. xlsx is a `file:`
-# dependency on a tarball under apps/web/vendor, so the install needs that directory too. Keep these
-# COPYs in sync with the timestamp reset after `COPY . .` below.
+# Install inputs, including xlsx's vendor tarball, precede source COPY for cache reuse.
+# Keep these COPYs aligned with the timestamp reset below.
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY patches ./patches
 COPY --parents apps/*/package.json packages/*/package.json docker/package.json ./
 COPY apps/web/vendor ./apps/web/vendor
 
-# Install the dependencies. The store and metadata cache live in cache mounts rather than the layer:
-# a persistent builder (Depot) re-links from a warm store when a manifest changes, and a cold one
-# just downloads as before. No --offline: the release-age re-check (trustLockfile: false in
-# pnpm-workspace.yaml) needs registry metadata whenever the cache mount is empty.
+# Cache downloads outside the image layer. Avoid --offline: release-age checks need registry metadata.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     --mount=type=cache,id=pnpm-cache,target=/root/.cache/pnpm \
     pnpm install --ignore-scripts --frozen-lockfile --prefer-offline --store-dir=/pnpm/store
@@ -91,14 +75,9 @@ ENV BASE_PATH=${BASE_PATH}
 # Prepare the build
 COPY . .
 
-# Before each `pnpm run`, pnpm 11 re-checks every install input whose mtime is newer than the install's
-# last validation: a newer patch fails as "Patches were modified", a newer manifest gets a deep check
-# against the lockfile that rejects apps/web's `file:` tarball dependency. A reused install layer
-# (Depot's persistent cache) is always older than this checkout, so COPY . . above makes every install
-# input look newer. Their content is exactly what the install read (the COPYs before it are its cache
-# key), so set their timestamps back to before the install, as a fresh install would leave them. The
-# list mirrors those COPYs. Not `COPY --exclude`: BuildKit then follows the apps/web/.env symlink to the
-# root .env, which stays out of the context.
+# pnpm 11 revalidates newer install inputs, rejecting patches and the local xlsx tarball after a cached
+# install. Content matches the install-layer COPY cache key; restore those inputs' older timestamps.
+# Keep this list aligned with those COPYs. COPY --exclude follows apps/web/.env to the excluded root .env.
 RUN touch -c -t 200001010000 pnpm-lock.yaml pnpm-workspace.yaml package.json docker/package.json \
       apps/*/package.json packages/*/package.json \
     && find patches apps/web/vendor -type f -exec touch -t 200001010000 {} +
@@ -210,12 +189,8 @@ RUN mkdir -p ./node_modules/.bin \
 COPY --from=installer /app/node_modules/dotenv ./node_modules/dotenv
 RUN chmod -R 755 ./node_modules/dotenv
 
-# @prisma/config + its transitive chain. Required at runtime because the
-# Prisma CLI hard-requires `@prisma/config` at module load (every invocation
-# of `prisma migrate deploy`, including the one at container boot). Removing
-# any of these triggers MODULE_NOT_FOUND from inside @prisma/config or its
-# deps. Do NOT trim this list without first relocating migrations out of the
-# runtime image (e.g. via a dedicated K8s migration job + SKIP_STARTUP_MIGRATION=true).
+# Prisma CLI loads @prisma/config and these transitive dependencies on every invocation.
+# Retain them while runtime migrations remain supported; missing packages prevent startup.
 COPY --from=installer /app/node_modules/@standard-schema ./node_modules/@standard-schema
 COPY --from=installer /app/node_modules/c12 ./node_modules/c12
 COPY --from=installer /app/node_modules/confbox ./node_modules/confbox
