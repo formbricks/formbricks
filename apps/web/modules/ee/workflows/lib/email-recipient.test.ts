@@ -98,7 +98,7 @@ describe("getRecipientVariableOptions", () => {
         },
         {
           path: "steps.invite.isNewInvite",
-          label: "New invite",
+          label: "Is new invite",
           typeHint: "boolean" as const,
           isPickable: true,
         },

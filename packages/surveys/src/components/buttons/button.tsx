@@ -15,7 +15,11 @@ const buttonVariantClasses: Record<ButtonProps["variant"], string> = {
   ghost: "enabled:hover:bg-input-bg rounded-custom px-3 py-3 text-base font-medium",
 };
 
-const buttonVariantStyles: Record<ButtonProps["variant"], CSSProperties> = {
+// Preact's `CSSProperties` extends `CSSStyleDeclaration`, which declares an iterator, so a spread of it
+// reads as spreading an iterable. Inline style objects are plain property bags: type them as one.
+type TInlineStyle = Record<string, string | number | null | undefined>;
+
+const buttonVariantStyles: Record<ButtonProps["variant"], TInlineStyle> = {
   primary: {
     borderRadius: "var(--fb-button-border-radius)",
     backgroundColor: "var(--fb-button-bg-color)",
@@ -41,7 +45,7 @@ const isCssProperties = (style: ButtonProps["style"]): style is CSSProperties =>
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ({ variant, className, children, style, dir = "auto", ...props }: Readonly<ButtonProps>, ref) => {
     const incomingClassName = typeof className === "string" ? className : undefined;
-    const incomingStyle = isCssProperties(style) ? style : undefined;
+    const incomingStyle: TInlineStyle | undefined = isCssProperties(style) ? style : undefined;
 
     return (
       <button

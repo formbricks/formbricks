@@ -17,6 +17,13 @@ export default defineConfig(
             "turbo/no-undeclared-env-vars": ["error", { allowList: ["BUILD_UMD", "ANALYZE"] }],
           },
         },
+        {
+          // `expect(mock.fn).toHaveBeenCalled()` and `vi.mocked(obj.fn)` pass a method unbound by
+          // design. typescript-eslint points tests at the jest/vitest-aware variant, which oxlint does
+          // not implement. apps/web, js-core and sdk-core exempt their tests the same way.
+          files: ["**/*.test.{ts,tsx}"],
+          rules: { "typescript/unbound-method": "off" },
+        },
       ],
     })
   )

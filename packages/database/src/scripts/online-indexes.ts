@@ -56,6 +56,11 @@ export const ONLINE_INDEXES: readonly OnlineIndex[] = [
   // 20261209120002_add_response_invite_id_unique_index. Listed so an interrupted build, which leaves an
   // INVALID index that the migration's `IF NOT EXISTS` would skip on a retry, is rebuilt here.
   { name: "Response_inviteId_key", table: "Response", columns: ["inviteId"], unique: true },
+  // Hot query shapes (ENG-3786): built concurrently by their own migrations,
+  // 20261210150000_add_survey_follow_up_survey_id_index and 20261210150001_add_display_survey_id_created_at_index.
+  // Listed for the same reason as the invite index: an interrupted build is rebuilt here.
+  { name: "SurveyFollowUp_surveyId_idx", table: "SurveyFollowUp", columns: ["surveyId"] },
+  { name: "Display_surveyId_created_at_idx", table: "Display", columns: ["surveyId", "created_at"] },
 ];
 
 const quote = (identifier: string): string => `"${identifier.replaceAll('"', '""')}"`;

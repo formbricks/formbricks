@@ -82,7 +82,14 @@ export interface TSurveyText {
   isRichText: boolean;
 }
 
-const RICH_TEXT_PROPERTIES = new Set<TSurveyTextProperty>(["headline", "subheader", "html"]);
+const RICH_TEXT_PROPERTIES = new Set<string>([
+  "headline",
+  "subheader",
+  "html",
+] satisfies TSurveyTextProperty[]);
+
+/** Whether a text property is stored as HTML from the rich-text editor (`TSurveyText.isRichText`). */
+export const isRichTextProperty = (property: string): boolean => RICH_TEXT_PROPERTIES.has(property);
 
 /** An id as a text key holds it: percent-encoded, dots included, so a key splits back into its segments. */
 export const encodeKeySegment = (id: string): string => encodeURIComponent(id).replaceAll(".", "%2E");
@@ -122,6 +129,13 @@ export const hasDefaultText = (text: TSurveyText): boolean => {
   const defaultText = text.value?.default ?? "";
   return (text.isRichText ? getTextContent(defaultText) : defaultText).trim() !== "";
 };
+
+/**
+ * Whether a text is an "Other" choice's placeholder. Its default is the editor's fallback rather than a
+ * stored source text: the survey renderer shows it when the survey never stored one.
+ */
+export const isOtherOptionPlaceholder = (text: TSurveyText): boolean =>
+  text.field.kind === "property" && text.field.property === "otherOptionPlaceholder";
 
 class SurveyTextCollector {
   readonly texts: TSurveyText[] = [];

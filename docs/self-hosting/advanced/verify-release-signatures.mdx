@@ -1,0 +1,121 @@
+---
+title: "Verify Release Signatures"
+description: "Check that a Formbricks container image was built and signed by the Formbricks release workflow before you deploy it."
+icon: "signature"
+---
+
+Formbricks signs its release container images with [cosign](https://docs.sigstore.dev/cosign/system_config/installation/)
+from the Sigstore project. Verifying a signature proves that the image was built by a GitHub Actions
+workflow in the `formbricks/formbricks` repository and was not changed afterwards.
+
+## What Is Signed
+
+| Artifact | Signed | Signed by |
+| --- | --- | --- |
+| `ghcr.io/formbricks/formbricks` (the app image) | ✅ | The release workflow, for every release and release candidate |
+| `ghcr.io/formbricks/cube` (the bundled Cube image) | ✅ | The Cube image workflow, on `main` |
+| Helm chart `oci://ghcr.io/formbricks/helm-charts/formbricks` | ❌ | |
+| `ghcr.io/formbricks/deployment-check` | ❌ | |
+| `ghcr.io/formbricks/hub` and `ghcr.io/formbricks/taxonomy` | ❌ | |
+| Source archives and Git tags on GitHub Releases | ❌ | |
+
+Images from other projects, such as PostgreSQL, Valkey and SpiceDB, are signed or not by their own
+publishers. See [Container images](/self-hosting/deployment-components#container-images) for the full list.
+
+## How Signing Works
+
+Formbricks uses keyless signing. There is no long-lived private key, so there is no key to keep secret, to
+steal or to publish:
+
+1. The release job asks GitHub for a short-lived OIDC token that names the workflow and the Git ref it runs
+   on.
+2. cosign creates a key pair that exists only for that job. Sigstore's certificate authority issues a
+   short-lived certificate that binds the public key to the workflow identity in the token.
+3. cosign signs the image digest and stores the signature and the certificate next to the image in the
+   registry. The signing event is also recorded in Sigstore's public transparency log, Rekor.
+4. The private key is discarded when the job ends. It is never stored on GitHub, in the registry or
+   anywhere else.
+
+You do not download a Formbricks public key. cosign reads the certificate that is stored with the
+signature, checks it against Sigstore's public root of trust and the transparency log, and compares the
+identity in it with the one you pass on the command line.
+
+## Verify the Formbricks Image
+
+<Steps>
+  <Step title="Install cosign">
+    Install cosign version 2 or later on the machine you deploy from. See the
+    [cosign installation guide](https://docs.sigstore.dev/cosign/system_config/installation/).
+  </Step>
+  <Step title="Verify the release you deploy">
+    Replace `6.2.8` with the version you deploy.
+
+    ```bash
+    cosign verify ghcr.io/formbricks/formbricks:6.2.8 \
+      --certificate-identity-regexp '^https://github\.com/formbricks/formbricks/\.github/workflows/release-docker-github\.yml@refs/tags/' \
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com
+    ```
+
+    The identity is the release workflow in the `formbricks/formbricks` repository, run for a release tag. A
+    copy of the workflow in a fork has a different identity and fails the check.
+
+    To accept one release only, pass its exact identity instead:
+
+    ```bash
+    cosign verify ghcr.io/formbricks/formbricks:6.2.8 \
+      --certificate-identity https://github.com/formbricks/formbricks/.github/workflows/release-docker-github.yml@refs/tags/6.2.8 \
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com
+    ```
+
+  </Step>
+  <Step title="Read the result">
+    A valid signature prints this, followed by the signature as JSON, and exits with code 0:
+
+    ```text
+    Verification for ghcr.io/formbricks/formbricks:6.2.8 --
+    The following checks were performed on each of these signatures:
+      - The cosign claims were validated
+      - Existence of the claims in the transparency log was verified offline
+      - The code-signing certificate was verified using trusted certificate authority certificates
+    ```
+
+    The JSON contains the image digest in `critical.image.docker-manifest-digest`. If the image is not
+    signed, or was signed by another identity, cosign prints `Error: no signatures found` or
+    `Error: no matching signatures` and exits with a non-zero code. Do not deploy that image.
+
+  </Step>
+  <Step title="Deploy the digest you verified">
+    A tag can be moved, a digest cannot. To run exactly what you verified, use the digest from the
+    result. Copy the whole `docker-manifest-digest` value, including `sha256:`. In a Compose file, use it
+    as the image reference of every service that runs the Formbricks image (`formbricks`,
+    `formbricks-migrate`, `authzed-initialize` and `authzed-ops` in the Compose file from this repository):
+
+    ```yaml
+    image: ghcr.io/formbricks/formbricks@<digest-from-the-result>
+    ```
+
+    In Helm values, the repository and the digest are separate fields, and the digest takes precedence
+    over the tag:
+
+    ```yaml
+    deployment:
+      image:
+        repository: ghcr.io/formbricks/formbricks
+        digest: <digest-from-the-result>
+    ```
+
+  </Step>
+</Steps>
+
+## Verify the Cube Image
+
+The Cube image is published by a different workflow, which runs on the `main` branch. Replace `1.8.35-2`
+with the tag in your Compose file or Helm values.
+
+```bash
+cosign verify ghcr.io/formbricks/cube:1.8.35-2 \
+  --certificate-identity https://github.com/formbricks/formbricks/.github/workflows/cube-image.yml@refs/heads/main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+The result has the same form as for the Formbricks image.

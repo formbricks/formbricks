@@ -402,6 +402,7 @@ model TagsOnResponses {
   tag        Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
 
   @@id([responseId, tagId])
+  @@index([tagId, responseId])
 }
 
 enum SurveyStatus {
@@ -430,7 +431,7 @@ model Display {
   response   Response?
   creativeId String?
 
-  @@index([surveyId])
+  @@index([surveyId, createdAt])
   @@index([contactId, createdAt])
 }
 
@@ -745,6 +746,8 @@ model SurveyFollowUp {
   trigger   Json
   /// [SurveyFollowUpAction]
   action    Json
+
+  @@index([surveyId])
 }
 
 enum ActionType {
