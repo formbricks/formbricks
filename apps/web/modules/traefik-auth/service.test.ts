@@ -165,8 +165,6 @@ describe("authorizeTraefikRequest", () => {
     expect(response.headers.get("x-envoy-auth-headers-to-remove")).toBeNull();
   });
 
-  // ENG-3658: the Docker installer's forwardAuth forwards the body too (`forwardbody=true`), so the same
-  // refusal has to hold on this transport.
   test("returns the gateway rate-limit 429 without running authorization", async () => {
     mockGetApiKeyFromHeaders.mockReturnValue("fbk_test");
     mockAuthenticateApiKeyFromHeaders.mockResolvedValue({
@@ -198,6 +196,8 @@ describe("authorizeTraefikRequest", () => {
     expect(mockCan).not.toHaveBeenCalled();
   });
 
+  // ENG-3658: the Docker installer's forwardAuth forwards the body too (`forwardbody=true`), so the same
+  // refusal has to hold on this transport.
   test("refuses a create body carrying a case variant of tenant_id", async () => {
     mockGetApiKeyFromHeaders.mockReturnValue("fbk_test");
     mockAuthenticateApiKeyFromHeaders.mockResolvedValue({

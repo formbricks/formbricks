@@ -67,8 +67,8 @@ A [Feedback Record](/unify-feedback/feedback-records) is one piece of feedback i
 you list, filter, search, create, correct and delete them.
 
 They are served by the **API gateway** rather than by the application routes that serve the rest of v3: the
-gateway authenticates you, checks that the API key may act on the dataset, then forwards the call to the
-feedback store. Three things follow from that, and they trip people up.
+gateway authenticates you, enforces the shared `api.v3` rate limit, checks that the API key may act on the dataset,
+then forwards the call to the feedback store. Three things follow from that, and they trip people up.
 
 ### `tenant_id` is your dataset id
 

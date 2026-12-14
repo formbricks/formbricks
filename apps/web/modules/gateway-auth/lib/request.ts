@@ -7,6 +7,7 @@ import { TooManyRequestsError } from "@formbricks/types/errors";
 import { authenticateApiKeyFromHeaders, getApiKeyFromHeaders } from "@/modules/api/lib/api-key-auth";
 import { getProxySession } from "@/modules/auth/lib/proxy-session";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
+import { getRateLimitPrincipal } from "@/modules/core/rate-limit/principal";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 
 export type TGatewayOriginalRequest = {
@@ -58,10 +59,6 @@ export const buildGatewayStatusResponse = (status: number, message: string): Res
 
 export const allowGatewayRequest = (): TGatewayAuthorizationDecision => ({ status: "allow" });
 
-/** The same principal choice the v3 wrapper makes: the API key, or the user behind a session or token. */
-const getGatewayRateLimitIdentifier = (principal: TGatewayAuthenticatedPrincipal): string =>
-  principal.type === "apiKey" ? principal.authentication.apiKeyId : principal.userId;
-
 /**
  * Counts an authenticated request against the principal's shared v3 budget before the authorizer
  * resolves the tenant, checks entitlements and checks permissions. Without this a caller holding any
@@ -75,7 +72,10 @@ const limitAuthenticatedPrincipal = async (
   requestId: string
 ): Promise<Response | null> => {
   try {
-    await applyRateLimit(rateLimitConfigs.api.v3, getGatewayRateLimitIdentifier(principal));
+    const identifier = getRateLimitPrincipal(
+      principal.type === "apiKey" ? principal.authentication : { userId: principal.userId }
+    );
+    await applyRateLimit(rateLimitConfigs.api.v3, identifier);
     return null;
   } catch (error) {
     if (!(error instanceof TooManyRequestsError)) {
