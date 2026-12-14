@@ -340,17 +340,27 @@ describe("Auth Utils", () => {
     });
 
     describe("Redis Available - All Branch Coverage", () => {
-      let mockRedis: { multi: Mock; zRange: Mock; isReady: boolean };
+      let mockRedis: { multi: Mock; isReady: boolean };
       let mockMulti: Record<string, Mock>;
 
+      // The transaction's replies, in queue order: zRemRangeByScore, zCard (failures before this
+      // attempt), zRangeWithScores (the newest of them), zAdd, expire.
+      const execReplies = (count: number, previous: Array<{ value: string; score: number }> = []) => [
+        null,
+        count,
+        previous,
+        null,
+        null,
+      ];
+      const entryAt = (score: number) => ({ value: `${score}:uuid1`, score });
+
       beforeEach(() => {
-        // Clear mocks first
         vi.clearAllMocks();
 
-        // Create comprehensive Redis mock
         mockMulti = {
           zRemRangeByScore: vi.fn().mockReturnThis(),
           zCard: vi.fn().mockReturnThis(),
+          zRangeWithScores: vi.fn().mockReturnThis(),
           zAdd: vi.fn().mockReturnThis(),
           expire: vi.fn().mockReturnThis(),
           exec: vi.fn(),
@@ -358,231 +368,82 @@ describe("Auth Utils", () => {
 
         mockRedis = {
           multi: vi.fn().mockReturnValue(mockMulti),
-          zRange: vi.fn(),
-          isReady: true, // Add isReady property
-        };
-
-        // Reset the Redis mock for these specific tests
-        mockCache.getRedisClient.mockReset();
-        mockCache.getRedisClient.mockResolvedValue(mockRedis); // Use mockResolvedValue since it's now async
-      });
-
-      test("should handle Redis transaction failure - !results branch", async () => {
-        // Create fresh mock objects for this test
-        const testMockMulti = {
-          zRemRangeByScore: vi.fn().mockReturnThis(),
-          zCard: vi.fn().mockReturnThis(),
-          zAdd: vi.fn().mockReturnThis(),
-          expire: vi.fn().mockReturnThis(),
-          exec: vi.fn().mockResolvedValue(null), // Mock transaction returning null
-        };
-
-        const testMockRedis = {
-          multi: vi.fn().mockReturnValue(testMockMulti),
-          zRange: vi.fn(),
           isReady: true,
         };
 
-        // Reset and setup mock for this specific test
         mockCache.getRedisClient.mockReset();
-        mockCache.getRedisClient.mockResolvedValue(testMockRedis);
+        mockCache.getRedisClient.mockResolvedValue(mockRedis);
+      });
 
-        const email = "transaction-failure@example.com";
-        const result = await shouldLogAuthFailure(email, false);
+      test("should handle Redis transaction failure - !results branch", async () => {
+        mockMulti.exec.mockResolvedValue(null);
+
+        const result = await shouldLogAuthFailure("transaction-failure@example.com", false);
 
         // Function should return false when Redis transaction fails (fail-closed behavior)
         expect(result).toBe(false);
-        expect(mockCache.getRedisClient).toHaveBeenCalled();
-        expect(testMockRedis.multi).toHaveBeenCalled();
-        expect(testMockMulti.zRemRangeByScore).toHaveBeenCalled();
-        expect(testMockMulti.zCard).toHaveBeenCalled();
-        expect(testMockMulti.zAdd).toHaveBeenCalled();
-        expect(testMockMulti.expire).toHaveBeenCalled();
-        expect(testMockMulti.exec).toHaveBeenCalled();
+        expect(mockRedis.multi).toHaveBeenCalled();
+        expect(mockMulti.exec).toHaveBeenCalled();
       });
 
       test("should allow logging when currentCount <= AGGREGATION_THRESHOLD", async () => {
-        // Mock Redis transaction returning count <= threshold (assuming threshold is 3)
-        mockMulti.exec.mockResolvedValue([
-          null, // zRemRangeByScore result
-          2, // zCard result - below threshold
-          null, // zAdd result
-          null, // expire result
-        ]);
+        mockMulti.exec.mockResolvedValue(execReplies(3, [entryAt(Date.now() - 1000)]));
 
-        const email = "below-threshold@example.com";
-        const result = await shouldLogAuthFailure(email, false);
-
-        expect(result).toBe(true);
-        expect(mockMulti.exec).toHaveBeenCalled();
+        expect(await shouldLogAuthFailure("below-threshold@example.com", false)).toBe(true);
       });
 
-      test("should allow logging when recentEntries.length === 0", async () => {
-        // Mock Redis transaction returning count above threshold
-        mockMulti.exec.mockResolvedValue([
-          null, // zRemRangeByScore result
-          5, // zCard result - above threshold
-          null, // zAdd result
-          null, // expire result
-        ]);
+      test("should allow logging when there is no previous entry", async () => {
+        mockMulti.exec.mockResolvedValue(execReplies(5, []));
 
-        // Mock zRange returning empty array
-        mockRedis.zRange.mockResolvedValue([]);
-
-        const email = "no-recent-entries@example.com";
-        const result = await shouldLogAuthFailure(email, false);
-
-        expect(result).toBe(true);
-        expect(mockRedis.zRange).toHaveBeenCalledWith(expect.stringContaining("rate_limit:auth:"), -10, -1);
+        expect(await shouldLogAuthFailure("no-previous-entry@example.com", false)).toBe(true);
       });
 
       test("should allow logging on every 10th attempt - currentCount % 10 === 0", async () => {
-        const now = Date.now();
+        mockMulti.exec.mockResolvedValue(execReplies(10, [entryAt(Date.now() - 30000)]));
 
-        // Mock Redis transaction returning count that is divisible by 10
-        mockMulti.exec.mockResolvedValue([
-          null, // zRemRangeByScore result
-          10, // zCard result - 10th attempt
-          null, // zAdd result
-          null, // expire result
-        ]);
-
-        // Mock zRange returning recent entries
-        mockRedis.zRange.mockResolvedValue([
-          `${now - 30000}:uuid1`, // 30 seconds ago
-        ]);
-
-        const email = "tenth-attempt@example.com";
-        const result = await shouldLogAuthFailure(email, false);
-
-        expect(result).toBe(true);
-        expect(mockRedis.zRange).toHaveBeenCalled();
+        expect(await shouldLogAuthFailure("tenth-attempt@example.com", false)).toBe(true);
       });
 
-      test("should allow logging after 1 minute gap - timeSinceLastLog > 60000", async () => {
-        const now = Date.now();
+      test("should allow logging more than 1 minute after the previous failure", async () => {
+        mockMulti.exec.mockResolvedValue(execReplies(7, [entryAt(Date.now() - 120000)]));
 
-        // Mock Redis transaction returning count not divisible by 10
-        mockMulti.exec.mockResolvedValue([
-          null, // zRemRangeByScore result
-          7, // zCard result - 7th attempt (not divisible by 10)
-          null, // zAdd result
-          null, // expire result
-        ]);
-
-        // Mock zRange returning entry older than 1 minute
-        mockRedis.zRange.mockResolvedValue([
-          `${now - 120000}:uuid1`, // 2 minutes ago
-        ]);
-
-        const email = "one-minute-gap@example.com";
-        const result = await shouldLogAuthFailure(email, false);
-
-        expect(result).toBe(true);
-        expect(mockRedis.zRange).toHaveBeenCalled();
+        expect(await shouldLogAuthFailure("one-minute-gap@example.com", false)).toBe(true);
       });
 
       test("should block logging when neither condition is met", async () => {
-        const now = Date.now();
+        mockMulti.exec.mockResolvedValue(execReplies(7, [entryAt(Date.now() - 30000)]));
 
-        // Mock Redis transaction returning count not divisible by 10
-        mockMulti.exec.mockResolvedValue([
-          null, // zRemRangeByScore result
-          7, // zCard result - 7th attempt (not divisible by 10)
-          null, // zAdd result
-          null, // expire result
-        ]);
-
-        // Mock zRange returning recent entry (less than 1 minute)
-        mockRedis.zRange.mockResolvedValue([
-          `${now - 30000}:uuid1`, // 30 seconds ago
-        ]);
-
-        const email = "blocked-logging@example.com";
-        const result = await shouldLogAuthFailure(email, false);
-
-        expect(result).toBe(false);
-        expect(mockRedis.zRange).toHaveBeenCalled();
+        expect(await shouldLogAuthFailure("blocked-logging@example.com", false)).toBe(false);
       });
 
       test("should handle Redis operation errors gracefully", async () => {
-        // Mock Redis multi throwing an error
         mockMulti.exec.mockRejectedValue(new Error("Redis operation failed"));
 
-        const email = "redis-error@example.com";
-        const result = await shouldLogAuthFailure(email, false);
+        const result = await shouldLogAuthFailure("redis-error@example.com", false);
 
         expect(result).toBe(false);
         expect(mockMulti.exec).toHaveBeenCalled();
       });
 
-      test("should handle zRange errors gracefully", async () => {
-        // Mock successful transaction but zRange failing
-        mockMulti.exec.mockResolvedValue([
-          null, // zRemRangeByScore result
-          5, // zCard result - above threshold
-          null, // zAdd result
-          null, // expire result
-        ]);
+      test("should read the previous entry before adding this attempt, in one transaction", async () => {
+        mockMulti.exec.mockResolvedValue(execReplies(2));
 
-        mockRedis.zRange.mockRejectedValue(new Error("zRange failed"));
+        await shouldLogAuthFailure("key-generation@example.com", false);
 
-        const email = "zrange-error@example.com";
-        const result = await shouldLogAuthFailure(email, false);
-
-        expect(result).toBe(false);
-        expect(mockRedis.zRange).toHaveBeenCalled();
-      });
-
-      test("should handle malformed timestamp in recent entries", async () => {
-        // Mock Redis transaction returning count not divisible by 10
-        mockMulti.exec.mockResolvedValue([
-          null, // zRemRangeByScore result
-          7, // zCard result - 7th attempt
-          null, // zAdd result
-          null, // expire result
-        ]);
-
-        // Mock zRange returning entry with malformed timestamp
-        mockRedis.zRange.mockResolvedValue(["invalid-timestamp:uuid1"]);
-
-        const email = "malformed-timestamp@example.com";
-        const result = await shouldLogAuthFailure(email, false);
-
-        // Should handle parseInt(NaN) gracefully and still make a decision
-        expect(typeof result).toBe("boolean");
-        expect(mockRedis.zRange).toHaveBeenCalled();
-      });
-
-      test("should verify correct Redis key generation and operations", async () => {
-        mockMulti.exec.mockResolvedValue([
-          null, // zRemRangeByScore result
-          2, // zCard result - below threshold
-          null, // zAdd result
-          null, // expire result
-        ]);
-
-        const email = "key-generation@example.com";
-        await shouldLogAuthFailure(email, false);
-
-        // Verify correct Redis operations were called
-        expect(mockRedis.multi).toHaveBeenCalled();
-        expect(mockMulti.zRemRangeByScore).toHaveBeenCalledWith(
-          expect.stringContaining("rate_limit:auth:"),
-          0,
-          expect.any(Number)
-        );
-        expect(mockMulti.zCard).toHaveBeenCalledWith(expect.stringContaining("rate_limit:auth:"));
+        const key = expect.stringContaining("rate_limit:auth:");
+        expect(mockMulti.zRemRangeByScore).toHaveBeenCalledWith(key, 0, expect.any(Number));
+        expect(mockMulti.zCard).toHaveBeenCalledWith(key);
+        expect(mockMulti.zRangeWithScores).toHaveBeenCalledWith(key, -1, -1);
         expect(mockMulti.zAdd).toHaveBeenCalledWith(
-          expect.stringContaining("rate_limit:auth:"),
+          key,
           expect.objectContaining({
             score: expect.any(Number),
             value: expect.stringMatching(/^\d+:.+$/),
           })
         );
-        expect(mockMulti.expire).toHaveBeenCalledWith(
-          expect.stringContaining("rate_limit:auth:"),
-          expect.any(Number)
+        expect(mockMulti.expire).toHaveBeenCalledWith(key, expect.any(Number));
+        expect(mockMulti.zRangeWithScores.mock.invocationCallOrder[0]).toBeLessThan(
+          mockMulti.zAdd.mock.invocationCallOrder[0]
         );
       });
 

@@ -170,7 +170,7 @@ export const logEmailVerificationAttempt = (
 
 // Rate limiting constants
 const RATE_LIMIT_WINDOW = 5 * 60 * 1000; // 5 minutes
-const AGGREGATION_THRESHOLD = 3; // After 3 failures, start aggregating
+const AGGREGATION_THRESHOLD = 3; // Counted before the insert, so the first 4 failures are logged
 
 /**
  * Rate limiting decision function for authentication audit logs.
@@ -179,8 +179,8 @@ const AGGREGATION_THRESHOLD = 3; // After 3 failures, start aggregating
  * **What this function does:**
  * - Returns true/false to indicate whether an auth attempt should be logged
  * - Always returns true for successful authentications (no rate limiting)
- * - For failures: allows first 3 attempts per identifier within 5-minute window
- * - After 3 failures: allows every 10th attempt OR after 1+ minute gap
+ * - For failures: allows first 4 attempts per identifier within 5-minute window
+ * - After 4 failures: allows every 10th attempt OR one coming 1+ minute after the previous failure
  * - Uses hashed identifiers to protect PII while enabling tracking
  * - Returns false if Redis is unavailable (fail closed)
  *
@@ -227,9 +227,11 @@ export const shouldLogAuthFailure = async (
     const results = await cache.runRedisOperation((client) => {
       const multi = client.multi();
 
-      // Remove expired entries and count recent failures
+      // Count earlier failures and read the newest one BEFORE adding this attempt: read after the
+      // zAdd, the newest entry is always this attempt, and the 1-minute gap rule could never fire.
       multi.zRemRangeByScore(rateLimitKey, 0, bucketStart);
       multi.zCard(rateLimitKey);
+      multi.zRangeWithScores(rateLimitKey, -1, -1);
       multi.zAdd(rateLimitKey, { score: now, value: `${now}:${randomUUID()}` });
       multi.expire(rateLimitKey, Math.ceil(RATE_LIMIT_WINDOW / 1000));
       return multi.exec();
@@ -245,14 +247,13 @@ export const shouldLogAuthFailure = async (
       return true;
     }
 
-    // Check if we should log (every 10th or after 1 minute gap)
-    const recentEntries = await cache.runRedisOperation((client) => client.zRange(rateLimitKey, -10, -1));
-    if (recentEntries.length === 0) return true;
+    // Check if we should log (every 10th or after 1 minute gap since the previous failure)
+    const previousEntry = (results[2] as unknown as Array<{ value: string; score: number }>)[0];
+    if (!previousEntry) return true;
 
-    const lastLogTime = Number.parseInt(recentEntries[recentEntries.length - 1].split(":")[0]);
-    const timeSinceLastLog = now - lastLogTime;
+    const timeSincePreviousFailure = now - previousEntry.score;
 
-    return currentCount % 10 === 0 || timeSinceLastLog > 60000;
+    return currentCount % 10 === 0 || timeSincePreviousFailure > 60000;
   } catch (error) {
     logger.warn({ error }, "Redis rate limiting failed, not logging due to Redis requirement");
     // If Redis fails, do not log as Redis is required for audit logs
