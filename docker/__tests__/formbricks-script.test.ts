@@ -3254,6 +3254,38 @@ write_install_secrets docker-compose.yml .env "$existing_postgres_password"`,
     );
     expect(result.stdout).not.toContain("AuthZed credentials");
   });
+  dockerComposeTest("reads the secrets from the installation's files, not from the installer's shell", () => {
+    const installationDir = createTempDir();
+    writeFileSync(join(installationDir, ".env"), withRequiredComposeEnv("POSTGRES_PASSWORD=password\n"));
+    writeFileSync(
+      join(installationDir, "docker-compose.yml"),
+      readFileSync(dockerComposeTemplatePath, "utf8")
+    );
+
+    // An empty `KEY:` line makes Compose take the value from the shell, so an exported one would otherwise be read.
+    const result = spawnSync(
+      "bash",
+      [
+        "-c",
+        'source "$1"; cd "$2"; read_existing_install_secrets docker-compose.yml .env || exit 1; printf "[%s][%s]" "$existing_auth_secret" "$existing_encryption_key"',
+        "bash",
+        formbricksScriptPath,
+        installationDir,
+      ],
+      {
+        encoding: "utf8",
+        env: getDockerComposeProcessEnv({
+          BETTER_AUTH_SECRET: "shell-auth-secret",
+          ENCRYPTION_KEY: "shell-encryption-key",
+        }),
+        timeout: 30_000,
+      }
+    );
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe("[][]");
+  });
+
   dockerComposeTest("refuses to replace an existing secret it cannot read back exactly", () => {
     const installationDir = createTempDir();
     writeFileSync(join(installationDir, ".env"), withRequiredComposeEnv("POSTGRES_PASSWORD=password\n"));
