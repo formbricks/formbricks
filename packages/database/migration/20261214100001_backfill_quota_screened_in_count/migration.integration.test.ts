@@ -85,10 +85,14 @@ const useSeededSchema = ({ migrated }: { migrated: boolean }) => {
     db.prisma = new PrismaClient({ adapter: createPrismaPgAdapter(url.toString()).adapter });
   });
 
+  // Setup can fail before `db.prisma` is assigned; the schema and the client still get cleaned up.
   afterAll(async () => {
-    await db.prisma.$disconnect();
-    await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
-    await client.end();
+    try {
+      await (db as { prisma?: PrismaClient }).prisma?.$disconnect();
+      await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+    } finally {
+      await client.end();
+    }
   });
 
   const counts = async () =>
