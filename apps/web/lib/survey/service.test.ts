@@ -461,7 +461,7 @@ describe("Tests for getSurveysByIds (ENG-7961)", () => {
     });
   });
 
-  test("keeps the archive filter and the visibility clause when the caller is unrestricted", async () => {
+  test("adds no visibility clause, but keeps the archive filter, when the caller is unrestricted", async () => {
     prisma.survey.findMany.mockResolvedValueOnce([]);
 
     await getSurveysByIds(mockId, surveyIds, {});
