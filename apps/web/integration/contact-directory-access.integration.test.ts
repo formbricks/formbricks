@@ -342,11 +342,12 @@ describe("a contact's responses and displays (decision 16)", () => {
       await prisma.display.create({ data: { surveyId, contactId: layout.contactFromA } });
     }
 
-    const responsesInB = await getResponsesByContactId(layout.contactFromA, layout.workspaceB, {});
-    const displaysInB = await getDisplaysByContactId(layout.contactFromA, layout.workspaceB, {});
+    const firstPage = { take: 25, order: "desc" as const, after: null };
+    const responsesInB = await getResponsesByContactId(layout.contactFromA, layout.workspaceB, {}, firstPage);
+    const displaysInB = await getDisplaysByContactId(layout.contactFromA, layout.workspaceB, {}, firstPage);
 
     expect(responsesInB.map(({ surveyId }) => surveyId)).toEqual([surveyOfB]);
     expect(displaysInB.map(({ surveyId }) => surveyId)).toEqual([surveyOfB]);
-    expect(await getResponsesByContactId(layout.contactFromA, layout.workspaceC, {})).toEqual([]);
+    expect(await getResponsesByContactId(layout.contactFromA, layout.workspaceC, {}, firstPage)).toEqual([]);
   });
 });
