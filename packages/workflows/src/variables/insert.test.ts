@@ -232,4 +232,10 @@ describe("the filled-in characters budget (ENG-7940)", () => {
 
     expect(renderWorkflowSubject(`Hi ${token("payload.name")}`, newlines, 998)).toBe("Hi Ana");
   });
+
+  test("control characters in a value don't take the subject's room either", () => {
+    const controls: TWorkflowRunContext = { ...context, payload: { name: `${"\u0001\t".repeat(499)}Ana` } };
+
+    expect(renderWorkflowSubject(`Hi ${token("payload.name")}`, controls, 998)).toBe("Hi Ana");
+  });
 });

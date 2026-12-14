@@ -241,6 +241,9 @@ export const buildWorkflowQueryString = (
 
 const LINE_BREAKS = /[\r\n\u2028\u2029]/g;
 const stripLineBreaks = (text: string): string => text.replaceAll(LINE_BREAKS, "");
+// eslint-disable-next-line no-control-regex -- matching control characters is the point: they are stripped
+const SUBJECT_UNSAFE = /[\x00-\x1f\x7f\u2028\u2029]/g;
+const stripSubjectUnsafe = (text: string): string => text.replaceAll(SUBJECT_UNSAFE, "");
 
 /** A header value with line breaks stripped, so an inserted value can't start another header. */
 export const renderWorkflowHeaderValue = (
@@ -252,16 +255,17 @@ export const renderWorkflowHeaderValue = (
 /**
  * An email subject: Variables filled in as plain text, line breaks stripped so the subject stays one
  * header line, and cut at `maxLength` (RFC 5322's 998), since a filled-in value can make it longer. The
- * Variables are cut at the same length as they go in, so a long value is never built whole first. Line
- * breaks leave each value before the budget counts it, so they never take the subject's room.
+ * Variables are cut at the same length as they go in, so the subject is never built past that length.
+ * Line breaks and other control characters leave each value before the budget counts it, so they never
+ * take the subject's room; that costs one pass over each value, once per path.
  */
 export const renderWorkflowSubject = (
   template: string,
   context: TWorkflowRunContext,
   maxLength: number
 ): string =>
-  stripLineBreaks(
-    renderWorkflowText(template, context, createWorkflowTextBudget(maxLength), stripLineBreaks)
+  stripSubjectUnsafe(
+    renderWorkflowText(template, context, createWorkflowTextBudget(maxLength), stripSubjectUnsafe)
   ).slice(0, maxLength);
 
 /**
