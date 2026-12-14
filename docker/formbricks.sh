@@ -2133,24 +2133,24 @@ migrate_formbricks_migrate_command() {
 
   local status=0
   "${rewrite[@]}" >/dev/null || status=$?
-  # An override file Compose loads beside it can replace the service's command, so it is read the same way. A
-  # command of its own there is never rewritten: the operator put it there.
-  local override_file override_status=3
-  override_file="$(compose_override_file "$compose_file")"
-  if [[ -n "$override_file" ]]; then
-    override_status=0
-    awk -v stock_command= -v stock_command_5_1= "$rewrite_program" "$override_file" "$override_file" >/dev/null ||
-      override_status=$?
-  fi
   # With COMPOSE_FILE set in .env, or a compose.yaml that Compose prefers beside it, the service may come from files
-  # this step has not read. The rendered project decides then, and such a service is never rewritten.
-  local unread_files=false
+  # this step has not read, and it is never rewritten then. An override file beside it that names the service can
+  # change its entrypoint or its command, and the two files merge key by key. In both cases only the rendered
+  # project says what the service starts.
+  local unread_files=false override_file override_names_service=false
   if env_sets_compose_file "$compose_file" || ! compose_loads_file "$compose_file"; then
     unread_files=true
-    formbricks_migrate_renders_image_program "$compose_file" && return 0
   fi
-  # The usual case from the second 6.3 update on, and for every new installation: no command is run for it.
-  [[ $unread_files == false && $status -eq 3 && $override_status -eq 3 ]] && return 0
+  override_file="$(compose_override_file "$compose_file")"
+  if [[ -n "$override_file" ]] && grep -Eq '^[[:space:]]+["'"'"']?formbricks-migrate["'"'"']?[[:space:]]*:' "$override_file"; then
+    override_names_service=true
+  fi
+  if [[ $unread_files == true || $override_names_service == true ]]; then
+    formbricks_migrate_renders_image_program "$compose_file" && return 0
+  elif [[ $status -eq 3 ]]; then
+    # The usual case from the second 6.3 update on, and for every new installation: no command is run for it.
+    return 0
+  fi
 
   # An installation pinned to a release before 6.3 keeps its shell, and its service as it is. Node is in every
   # release's image, so it can say whether the command is.
@@ -2164,16 +2164,17 @@ migrate_formbricks_migrate_command() {
   fi
 
   local by_hand="Replace its entrypoint and command with 'entrypoint: [\"formbricks-migrate\"]', or see $migrate_command_upgrade_note_url"
-  if [[ $override_status -ne 3 ]]; then
-    echo "❌ The formbricks-migrate service in $override_file starts a command of your own. The Formbricks image now holds only Node and its own commands, no shell, so the migration may not start, and the update left the service as it was. $by_hand"
-    return 1
-  fi
   if [[ $status -eq 4 ]]; then
     echo "❌ The formbricks-migrate service in $compose_file starts a command of your own. The Formbricks image now holds only Node and its own commands, no shell, so the migration may not start, and the update left the service as it was. $by_hand"
     return 1
   fi
   if [[ $unread_files == true ]]; then
     echo "❌ The formbricks-migrate service starts a command the Formbricks image may no longer hold (it has no shell), and Docker Compose loads files other than $compose_file, so the update changed nothing. $by_hand"
+    return 1
+  fi
+  # The file's own service is fine, so what the image cannot start comes from the override file.
+  if [[ $status -eq 3 ]]; then
+    echo "❌ With $override_file, the formbricks-migrate service starts a command the Formbricks image cannot run: it holds only Node and its own commands, no shell, and formbricks-migrate takes no arguments. The update changed nothing. $by_hand"
     return 1
   fi
 

@@ -324,26 +324,68 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
     expect(unchanged).toBe(true);
   });
 
-  test.each([
-    { name: "the image's command", service: undefined },
-    { name: "the stock shell command", service: service62 },
-  ])(
-    "stops the update when an override file starts a shell and the file itself holds $name",
-    ({ service }) => {
-      const template = readFileSync(dockerComposeTemplatePath, "utf8");
-      const { result, unchanged, backup } = run(service ? composeWith(service) : template, {
-        extraFiles: {
-          "docker-compose.override.yml":
-            'services:\n  formbricks-migrate:\n    entrypoint: ["sh", "-c"]\n    command: ["exit 0"]\n',
-        },
-      });
+  const shellOverride =
+    'services:\n  formbricks-migrate:\n    entrypoint: ["sh", "-c"]\n    command: ["exit 0"]\n';
+  const renderedShell = JSON.stringify({
+    services: { "formbricks-migrate": { command: ["exit 0"], entrypoint: ["sh", "-c"] } },
+  });
 
-      expect(result.status).toBe(1);
-      expect(result.stdout).toContain("docker-compose.override.yml starts a command of your own");
-      expect(unchanged).toBe(true);
-      expect(backup).toBeUndefined();
-    }
-  );
+  test("stops the update when an override file gives a migrated service a shell", () => {
+    const { result, unchanged, backup } = run(readFileSync(dockerComposeTemplatePath, "utf8"), {
+      extraFiles: { "docker-compose.override.yml": shellOverride },
+      rendered: renderedShell,
+    });
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain(
+      "With docker-compose.override.yml, the formbricks-migrate service starts"
+    );
+    expect(unchanged).toBe(true);
+    expect(backup).toBeUndefined();
+  });
+
+  test("undoes the rewrite of a stock service when an override file still gives it a shell", () => {
+    const { result, unchanged } = run(composeWith(service62), {
+      extraFiles: { "docker-compose.override.yml": shellOverride },
+      rendered: renderedShell,
+    });
+
+    expect(result.status).toBe(1);
+    expect(unchanged).toBe(true);
+  });
+
+  // Each file is fine on its own; Compose merges them into the image's command with an argument, which it refuses.
+  test("stops the update when an override file adds a command to the image's command", () => {
+    const { result, unchanged } = run(readFileSync(dockerComposeTemplatePath, "utf8"), {
+      extraFiles: {
+        "docker-compose.override.yml":
+          'services:\n  formbricks-migrate:\n    command: ["node", "script.js"]\n',
+      },
+      rendered: JSON.stringify({
+        services: {
+          "formbricks-migrate": { command: ["node", "script.js"], entrypoint: ["formbricks-migrate"] },
+        },
+      }),
+    });
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain(
+      "With docker-compose.override.yml, the formbricks-migrate service starts"
+    );
+    expect(unchanged).toBe(true);
+  });
+
+  test("goes on when an override file only changes other keys of the service", () => {
+    const { result, commands, unchanged } = run(readFileSync(dockerComposeTemplatePath, "utf8"), {
+      extraFiles: {
+        "docker-compose.override.yml": "services:\n  formbricks-migrate:\n    environment:\n      A: b\n",
+      },
+    });
+
+    expect(result.status).toBe(0);
+    expect(commands).toEqual(["docker compose config --format json formbricks-migrate"]);
+    expect(unchanged).toBe(true);
+  });
 
   test("leaves an override file that does not touch the service alone", () => {
     const template = readFileSync(dockerComposeTemplatePath, "utf8");
