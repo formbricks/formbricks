@@ -2,7 +2,7 @@
 
 import { useTranslation } from "react-i18next";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
-import { UpgradePrompt } from "@/modules/ui/components/upgrade-prompt";
+import { FeatureUpsellInline } from "@/modules/upsell/components/feature-upsell-context";
 import type { TBrandKitUploadTarget } from "../../lib/api-client";
 import { BRAND_KIT_FAVICON_MAX_SIZE_MB, type TBrandKitImages } from "../../lib/kit-images";
 import { KitImageInput } from "./kit-image-input";
@@ -16,18 +16,14 @@ export interface KitImagesFieldProps {
   isStorageConfigured: boolean;
   /** `getRemoveBrandingPermission`: `hide-branding` on Cloud, the licence self-hosted. */
   isRemoveBrandingAllowed: boolean;
-  isFormbricksCloud: boolean;
-  /** Billing on Cloud, the licence request form self-hosted. */
-  upgradeHref: string;
   /** Said when an upload of the kit starts or ends, under a key per field (`logo`, `favicon`, ...). */
   onUploadingChange?: (key: string, isUploading: boolean) => void;
 }
 
 /**
  * The kit's favicon and link preview image (ENG-7667), in the Logo and images panel. Both follow
- * remove-branding: without it the fields are locked behind an upgrade prompt, and a stored image is kept
- * (and can be removed) but link surveys don't show it. Renders one section per field (and the upgrade
- * prompt), for the panel's divided list.
+ * hide-branding: without it the fields are locked (behind the upsell while it is for sale), and a stored image is kept
+ * (and can be removed) but link surveys don't show it. Renders one section per field (and the upsell), for the panel's divided list.
  */
 export const KitImagesField = ({
   images,
@@ -35,8 +31,6 @@ export const KitImagesField = ({
   uploadTarget,
   isStorageConfigured,
   isRemoveBrandingAllowed,
-  isFormbricksCloud,
-  upgradeHref,
   onUploadingChange,
 }: Readonly<KitImagesFieldProps>) => {
   const { t } = useTranslation();
@@ -83,17 +77,9 @@ export const KitImagesField = ({
   return (
     <>
       <div className="space-y-4">
-        <UpgradePrompt
-          title={t("workspace.settings.brand_kits.editor.images_upgrade_title")}
+        <FeatureUpsellInline
+          feature="hide-branding"
           description={t("workspace.settings.brand_kits.editor.images_upgrade_description")}
-          feature="brand_kit_images"
-          buttons={[
-            {
-              text: isFormbricksCloud ? t("common.upgrade_plan") : t("common.request_trial_license"),
-              href: upgradeHref,
-            },
-            { text: t("common.learn_more"), href: upgradeHref },
-          ]}
         />
         {hasStoredImage && (
           <Alert variant="info" alertRole="status">

@@ -21,10 +21,8 @@ import {
   updateBrandKit,
 } from "@/modules/brand-kits/lib/kits";
 import { withPrecondition } from "@/modules/brand-kits/lib/precondition";
-import {
-  getMultipleBrandKitsPermission,
-  getRemoveBrandingPermission,
-} from "@/modules/ee/license-check/lib/utils";
+import { getRemoveBrandingPermission } from "@/modules/ee/license-check/lib/utils";
+import { isFeatureOn } from "@/modules/entitlements/lib/feature-access";
 import { requireV3BrandKitAccess, requireV3BrandKitsAccess } from "./access";
 import { brandKitErrorToProblem, brandKitNameLimitProblem } from "./problems";
 import type { TV3BrandKitCreateBody, TV3BrandKitPatchBody } from "./schemas";
@@ -147,7 +145,7 @@ export async function createV3BrandKit({
     const created = await createBrandKit({
       organizationId: access.organizationId,
       name: body.name,
-      isMultipleKitsAllowed: await getMultipleBrandKitsPermission(access.organizationId),
+      isMultipleKitsAllowed: await isFeatureOn(access.organizationId, "brand-kits"),
     });
     if (auditLog) auditLog.targetId = created.id;
 

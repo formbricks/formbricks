@@ -26,8 +26,8 @@ import {
 } from "@/modules/survey/editor/lib/utils";
 import { START_LOGIC_USE_INDEX } from "@/modules/survey/lib/field-use";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
-import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
 import { OptionsSwitch } from "@/modules/ui/components/options-switch";
+import { FeatureUpsellInline } from "@/modules/upsell/components/feature-upsell-context";
 
 interface EditEndingCardProps {
   readonly localSurvey: TSurvey;
@@ -299,27 +299,30 @@ export const EditEndingCard = ({
           </div>
         </Collapsible.CollapsibleTrigger>
         <Collapsible.CollapsibleContent className={`flex flex-col px-4 ${open && "mt-3 pb-6"}`}>
-          <InfoTooltipRenderer
-            shouldRender={endingCard.type === "endScreen" && isRedirectToUrlDisabled}
-            tooltipContent={t("workspace.surveys.edit.external_urls_paywall_tooltip")}
-            triggerClass="w-full">
-            <OptionsSwitch
-              options={endingCardTypes}
-              currentOption={endingCard.type}
-              handleOptionChange={(newType) => {
-                const selectedOption = endingCardTypes.find((option) => option.value === newType);
-                if (!selectedOption?.disabled) {
-                  updateSurvey(
-                    getEndingCardTypeChangePatch(
-                      endingCard,
-                      newType === "redirectToUrl" ? "redirectToUrl" : "endScreen",
-                      extractLanguageCodes(localSurvey.languages)
-                    )
-                  );
-                }
-              }}
-            />
-          </InfoTooltipRenderer>
+          <OptionsSwitch
+            options={endingCardTypes}
+            currentOption={endingCard.type}
+            handleOptionChange={(newType) => {
+              const selectedOption = endingCardTypes.find((option) => option.value === newType);
+              if (!selectedOption?.disabled) {
+                updateSurvey(
+                  getEndingCardTypeChangePatch(
+                    endingCard,
+                    newType === "redirectToUrl" ? "redirectToUrl" : "endScreen",
+                    extractLanguageCodes(localSurvey.languages)
+                  )
+                );
+              }
+            }}
+          />
+          {endingCard.type === "endScreen" && isRedirectToUrlDisabled && (
+            <div className="mt-3">
+              <FeatureUpsellInline
+                feature="custom-redirect-url"
+                description={t("workspace.surveys.edit.custom_redirect_url_upsell_description")}
+              />
+            </div>
+          )}
           {endingCard.type === "endScreen" && (
             <EndScreenForm
               localSurvey={localSurvey}

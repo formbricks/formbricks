@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   getMembershipByUserIdOrganizationId: vi.fn(),
   getTeamsWhereUserIsAdmin: vi.fn(),
   checkRoleManagementPermission: vi.fn(),
-  getBulkInvitePermission: vi.fn(),
+  isFeatureOn: vi.fn(),
   getIsDashboardViewerRoleEnabled: vi.fn(),
   inviteUser: vi.fn(),
   sendInviteMemberEmail: vi.fn(),
@@ -58,9 +58,9 @@ vi.mock("@/modules/ee/role-management/lib/permission", async (importOriginal) =>
 }));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({
   getAccessControlPermission: vi.fn().mockResolvedValue(true),
-  getBulkInvitePermission: mocks.getBulkInvitePermission,
   getIsDashboardViewerRoleEnabled: mocks.getIsDashboardViewerRoleEnabled,
 }));
+vi.mock("@/modules/entitlements/lib/feature-access", () => ({ isFeatureOn: mocks.isFeatureOn }));
 vi.mock("@/modules/organization/settings/teams/lib/invite", () => ({ inviteUser: mocks.inviteUser }));
 vi.mock("@/modules/organization/settings/teams/lib/invite-rate-limit", () => ({
   reserveInviteRateLimit: mocks.reserveInviteRateLimit,
@@ -133,7 +133,7 @@ beforeEach(() => {
   callerIs("owner");
   mocks.getTeamsWhereUserIsAdmin.mockResolvedValue([]);
   mocks.checkRoleManagementPermission.mockResolvedValue(undefined);
-  mocks.getBulkInvitePermission.mockResolvedValue(true);
+  mocks.isFeatureOn.mockResolvedValue(true);
   mocks.getIsDashboardViewerRoleEnabled.mockResolvedValue(true);
   mocks.inviteUser.mockResolvedValue(INVITE_ID);
   mocks.sendInviteMemberEmail.mockResolvedValue(true);
@@ -447,7 +447,7 @@ describe("POST /api/internal/invites/batches", () => {
   });
 
   test("refuses the bulk invite without its entitlement", async () => {
-    mocks.getBulkInvitePermission.mockResolvedValue(false);
+    mocks.isFeatureOn.mockResolvedValue(false);
 
     const response = await bulk([row("a@example.com")]);
 

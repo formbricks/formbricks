@@ -7,15 +7,9 @@ const WorkflowPage = async (
   props: Readonly<{ params: Promise<{ workspaceId: string; workflowId: string }> }>
 ) => {
   const params = await props.params;
-  const { isReadOnly, isWorkflowsEnabled, isOwnerOrManager } = await getWorkflowsRouteAuth(
-    params.workspaceId
-  );
-
-  // Pages render in parallel with the gating layout; skip the server-side context resolution and
-  // contribute nothing when not entitled so the builder never mounts against the now-403 API.
-  if (!isWorkflowsEnabled) {
-    return null;
-  }
+  // Pages render in parallel with the gating layout, so the page runs the gate too: an organization
+  // without Workflows gets not found before the server-side context is resolved.
+  const { isReadOnly, isOwnerOrManager } = await getWorkflowsRouteAuth(params.workspaceId);
 
   // Resolve the bound survey + team/sender context server-side so the send_email inspector renders
   // Follow-Ups-parity controls (recall body, recipient options) from fully-formed props.

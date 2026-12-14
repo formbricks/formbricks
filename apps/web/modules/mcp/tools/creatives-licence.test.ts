@@ -134,27 +134,24 @@ const callTool = (name: string, input: Record<string, unknown>): Promise<TToolRe
 };
 
 /** Every tool, and `patch_creative` once per operation its body can be. */
-const CALLS: { label: string; tool: string; input: Record<string, unknown>; windDown: boolean }[] = [
-  { label: "list_creatives", tool: "list_creatives", input: { workspaceId }, windDown: true },
-  { label: "get_creative", tool: "get_creative", input: { creativeId }, windDown: true },
-  { label: "get_creative_stats", tool: "get_creative_stats", input: { creativeId }, windDown: true },
+const CALLS: { label: string; tool: string; input: Record<string, unknown> }[] = [
+  { label: "list_creatives", tool: "list_creatives", input: { workspaceId } },
+  { label: "get_creative", tool: "get_creative", input: { creativeId } },
+  { label: "get_creative_stats", tool: "get_creative_stats", input: { creativeId } },
   {
     label: "patch_creative pausing",
     tool: "patch_creative",
     input: { creativeId, data: { status: "paused" } },
-    windDown: true,
   },
   {
     label: "patch_creative closing",
     tool: "patch_creative",
     input: { creativeId, data: { status: "completed" } },
-    windDown: true,
   },
   {
     label: "delete_creative",
     tool: "delete_creative",
     input: { creativeId, confirm: true },
-    windDown: true,
   },
   {
     label: "create_creative",
@@ -165,29 +162,25 @@ const CALLS: { label: string; tool: string; input: Record<string, unknown>; wind
       type: "feedbackButton",
       content: { label: { "en-US": "Feedback" }, icon: null },
     },
-    windDown: false,
   },
   {
     label: "patch_creative resuming",
     tool: "patch_creative",
     input: { creativeId, data: { status: "inProgress" } },
-    windDown: false,
   },
   {
     label: "patch_creative changing content",
     tool: "patch_creative",
     input: { creativeId, data: { name: "Renamed" } },
-    windDown: false,
   },
   {
     label: "patch_creative pausing and renaming",
     tool: "patch_creative",
     input: { creativeId, data: { status: "paused", name: "Renamed" } },
-    windDown: false,
   },
-  { label: "duplicate_creative", tool: "duplicate_creative", input: { creativeId }, windDown: false },
-  { label: "archive_creative", tool: "archive_creative", input: { creativeId }, windDown: false },
-  { label: "restore_creative", tool: "restore_creative", input: { creativeId }, windDown: false },
+  { label: "duplicate_creative", tool: "duplicate_creative", input: { creativeId } },
+  { label: "archive_creative", tool: "archive_creative", input: { creativeId } },
+  { label: "restore_creative", tool: "restore_creative", input: { creativeId } },
 ];
 
 const withAccess = (access: TCreativesAccess) => vi.mocked(getCreativesAccess).mockResolvedValue(access);
@@ -240,28 +233,14 @@ describe("creative tools under the Creatives licence (ENG-6602)", () => {
     }
   });
 
-  test("without it and nothing to wind down, every tool answers the not-entitled 403 as a tool error", async () => {
+  // No wind-down (ENG-7847): without the licence an agent can't read, pause, close or delete creatives
+  // either.
+  test("without it, every tool answers the not-entitled 403 as a tool error", async () => {
     withAccess("none");
 
     for (const { label, tool, input } of CALLS) {
       expectNotEntitled(await callTool(tool, input), label);
     }
     expectNothingWritten();
-  });
-
-  test("in wind-down, an agent can list, read, pause, close and delete creatives, and nothing else", async () => {
-    withAccess("windDown");
-
-    for (const { label, tool, input } of CALLS.filter(({ windDown }) => !windDown)) {
-      expectNotEntitled(await callTool(tool, input), label);
-    }
-    expectNothingWritten();
-
-    for (const { label, tool, input } of CALLS.filter(({ windDown }) => windDown)) {
-      const result = await callTool(tool, input);
-      expect(result.isError, `${label}: ${JSON.stringify(result.structuredContent)}`).toBeUndefined();
-    }
-    expect(replaceCreativeRecord).toHaveBeenCalledTimes(2);
-    expect(deleteCreativeRecord).toHaveBeenCalledTimes(1);
   });
 });

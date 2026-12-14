@@ -1,20 +1,20 @@
 ---
 title: "License Activation"
-description: "How to activate your Formbricks Enterprise License"
+description: "How to activate your Formbricks license key"
 icon: "key"
 ---
 
-To unlock Formbricks Enterprise Edition features, you need to activate your Enterprise License Key. Follow these steps to activate your license:
+A Lite license, a Pro license and a contract all come as a license key. [Get a key](/self-hosting/advanced/license#the-license-page), then follow these steps to activate it:
 
 <Steps>
   <Step title="Set the License Key">
-    Add your Enterprise License Key as an environment variable in your deployment:
+    Add your license key as an environment variable in your deployment:
 
     ```bash
     ENTERPRISE_LICENSE_KEY=
     ```
 
-    - Add your Enterprise License Key after `ENTERPRISE_LICENSE_KEY=` with the key you received from Formbricks.
+    - Add the key you received from Formbricks after `ENTERPRISE_LICENSE_KEY=`.
     - How you set environment variables depends on your deployment (Docker, Kubernetes, .env file, etc.).
   </Step>
 
@@ -23,11 +23,11 @@ To unlock Formbricks Enterprise Edition features, you need to activate your Ente
   </Step>
 
   <Step title="Verify License Activation">
-    To verify if your license is active, visit **Settings → Organization → License** to check the confirmation screen.
+    Open **Organization settings → License**. The page shows the license status and which license you have.
   </Step>
 
   <Step title="Ensure License Server is Reachable">
-    Your Formbricks instance performs a daily license check to verify your Enterprise License. If you're deploying Formbricks behind a firewall or have network restrictions, you need to whitelist the following:
+    Your Formbricks instance performs a daily license check to verify your license. If you're deploying Formbricks behind a firewall or have network restrictions, you need to whitelist the following:
 
     - **Domain**: `ee.formbricks.com`
     - **URL**: `https://ee.formbricks.com/api/licenses/check`
@@ -35,7 +35,7 @@ To unlock Formbricks Enterprise Edition features, you need to activate your Ente
     - **Method**: POST
     - **Frequency**: Every 24 hours
 
-    The license check includes a 3-day grace period. If a check fails temporarily — or reports your key as expired — your instance continues using its cached license information for up to 3 days before falling back to the Community Edition.
+    The license check includes a 3-day grace period. If a check fails temporarily — or reports your key as expired — your instance continues using its cached license information for up to 3 days before falling back to Community. The features that need a license key then turn off; the ones every instance has stay on, and your data stays.
   </Step>
 </Steps>
 

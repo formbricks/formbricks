@@ -1,16 +1,13 @@
 import { TopControlBar } from "@/app/(app)/workspaces/[workspaceId]/components/TopControlBar";
 import { WorkspaceContextWrapper } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
-import {
-  ENTERPRISE_LICENSE_REQUEST_FORM_URL,
-  IS_FORMBRICKS_CLOUD,
-  IS_FORMBRICKS_SURVEYS_CONFIGURED,
-} from "@/lib/constants";
+import { IS_FORMBRICKS_SURVEYS_CONFIGURED } from "@/lib/constants";
 import { ApiQueryClientProvider } from "@/modules/api/components/api-query-client-provider";
 import { getPendingDowngradeSchedule } from "@/modules/ee/license-check/lib/license";
 import { SettingsNavigation } from "@/modules/settings/components/settings-navigation";
 import type { TSettingsLayoutData } from "@/modules/settings/lib/navigation-data";
 import { LimitsReachedBanner } from "@/modules/ui/components/limits-reached-banner";
 import { PendingDowngradeBanner } from "@/modules/ui/components/pending-downgrade-banner";
+import { getWorkspaceLimitOffer } from "@/modules/workspaces/lib/workspace-limit-action";
 
 interface SettingsShellProps {
   data: TSettingsLayoutData;
@@ -52,6 +49,7 @@ export const SettingsShell = ({ data, children }: Readonly<SettingsShellProps>) 
             organizationName={data.organization.name}
             membershipRole={data.membershipRole}
             isFormbricksCloud={data.isFormbricksCloud}
+            featureAccess={data.featureAccess}
             isFormbricksSurveysConfigured={IS_FORMBRICKS_SURVEYS_CONFIGURED}
             backUrl={data.backUrl}
           />
@@ -63,8 +61,14 @@ export const SettingsShell = ({ data, children }: Readonly<SettingsShellProps>) 
                 currentOrganizationId={data.organization.id}
                 isMultiOrgEnabled={data.isMultiOrgEnabled}
                 organizationWorkspacesLimit={data.organizationWorkspacesLimit}
+                workspaceLimitOffer={getWorkspaceLimitOffer({
+                  organizationId: data.organization.id,
+                  isFormbricksCloud: data.isFormbricksCloud,
+                  isContract: data.featureAccess.contract === "on",
+                  stripe: data.organization.billing?.stripe,
+                  license: data.license,
+                })}
                 isFormbricksCloud={data.isFormbricksCloud}
-                isLicenseActive={active}
                 isNoLicense={status === "no-license"}
                 isOwnerOrManager={data.isOwnerOrManager}
                 isAccessControlAllowed={data.isAccessControlAllowed}
@@ -85,13 +89,7 @@ export const SettingsShell = ({ data, children }: Readonly<SettingsShellProps>) 
   // they render identically. With no workspace yet, useWorkspace falls back to null on its own.
   if (data.currentWorkspace) {
     return (
-      <WorkspaceContextWrapper
-        workspace={data.currentWorkspace}
-        organization={organization}
-        deployment={{
-          isFormbricksCloud: IS_FORMBRICKS_CLOUD,
-          enterpriseLicenseRequestFormUrl: ENTERPRISE_LICENSE_REQUEST_FORM_URL,
-        }}>
+      <WorkspaceContextWrapper workspace={data.currentWorkspace} organization={organization}>
         {shell}
       </WorkspaceContextWrapper>
     );

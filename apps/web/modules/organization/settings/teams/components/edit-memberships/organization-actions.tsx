@@ -12,6 +12,7 @@ import { FORMBRICKS_ENVIRONMENT_ID_LS, removeLocalStorage } from "@/lib/localSto
 import { getAccessFlags } from "@/lib/membership/utils";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { TOrganizationTeam } from "@/modules/ee/teams/team-list/types/team";
+import type { TFeatureAccess } from "@/modules/entitlements/lib/feature-access-types";
 import { InviteMemberModal } from "@/modules/organization/settings/teams/components/invite-member/invite-member-modal";
 import {
   inviteMember,
@@ -50,8 +51,7 @@ interface OrganizationActionsProps {
   /** Decided on the server, the same way `POST /api/internal/invites` decides it (ENG-7376). */
   readonly canInvite: boolean;
   readonly userAdminTeamIds?: string[];
-  readonly enterpriseLicenseRequestFormUrl: string;
-  readonly isBulkInviteAllowed: boolean;
+  readonly bulkInviteAccess: TFeatureAccess;
   /** The CSV import also sets Member attributes: an Owner or Manager above the floor, plan on (ENG-7475). */
   readonly isMemberAttributesEnabled?: boolean;
   /** Replaces the default bottom margin, for a toolbar that spaces its actions itself. */
@@ -73,8 +73,7 @@ export const OrganizationActions = ({
   isTeamAdmin,
   canInvite,
   userAdminTeamIds,
-  enterpriseLicenseRequestFormUrl,
-  isBulkInviteAllowed,
+  bulkInviteAccess,
   isMemberAttributesEnabled = false,
   className,
 }: OrganizationActionsProps) => {
@@ -213,8 +212,7 @@ export const OrganizationActions = ({
         isOwnerOrManager={isOwnerOrManager}
         isTeamAdmin={isTeamAdmin}
         userAdminTeamIds={userAdminTeamIds}
-        enterpriseLicenseRequestFormUrl={enterpriseLicenseRequestFormUrl}
-        isBulkInviteAllowed={isBulkInviteAllowed}
+        bulkInviteAccess={bulkInviteAccess}
         isMemberAttributesEnabled={isMemberAttributesEnabled}
       />
 
