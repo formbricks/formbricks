@@ -3,10 +3,10 @@ import type { TComboboxGroupedOption, TComboboxOption } from "@/modules/ui/compo
 
 /**
  * The rule editor's and the show-if popovers' first selector (ENG-6969 T6): the fields in the groups
- * the rule sentence talks about, Questions, Hidden fields, Embedded Data and Survey info, each row with
- * its type icon and code. Regroups `getConditionValueOptions`, whose one Embedded Data group and
- * "Auto-captured" heading the shared pickers (quotas) keep: only the grouping changes here, never what
- * is offered.
+ * the rule sentence talks about, Questions, Embedded Data and Survey info, each row with its type icon
+ * and code. Passed-in and calculated fields share the one Embedded Data group, as in the shared pickers
+ * (quotas, ENG-7501). Regroups `getConditionValueOptions`, whose "Auto-captured" heading the shared
+ * pickers keep: only the grouping changes here, never what is offered.
  */
 export const toSentenceFieldGroups = (
   groups: TComboboxGroupedOption[],
@@ -14,20 +14,11 @@ export const toSentenceFieldGroups = (
 ): TComboboxGroupedOption[] => {
   const optionsOf = (value: string): TComboboxOption[] =>
     groups.find((group) => group.value === value)?.options ?? [];
-  const embeddedData = optionsOf("embeddedData");
-  // An ingested field arrives from outside (a URL parameter, ex hidden field); a computed one is set
-  // by the survey's own Set value steps. `meta.type` is what a saved condition stores for each.
-  const isHiddenField = (option: TComboboxOption) => option.meta?.type === "hiddenField";
   const known = new Set(["elements", "embeddedData", "reservedFields"]);
 
   const sentenceGroups: TComboboxGroupedOption[] = [
     { label: t("common.questions"), value: "elements", options: optionsOf("elements") },
-    { label: t("common.hidden_fields"), value: "hiddenFields", options: embeddedData.filter(isHiddenField) },
-    {
-      label: t("common.embedded_data"),
-      value: "embeddedData",
-      options: embeddedData.filter((option) => !isHiddenField(option)),
-    },
+    { label: t("common.embedded_data"), value: "embeddedData", options: optionsOf("embeddedData") },
     {
       label: t("workspace.surveys.edit.flow.survey_info"),
       value: "reservedFields",

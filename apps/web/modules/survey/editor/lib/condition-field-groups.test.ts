@@ -10,8 +10,8 @@ import { getConditionValueOptions } from "./utils";
 const t = ((key: string) => key) as unknown as TFunction;
 
 /**
- * The rule editor's first selector (ENG-6969 T6): its list groups the fields as Questions, Hidden
- * fields, Embedded Data and Survey info. The shared pickers keep their own grouping.
+ * The rule editor's first selector (ENG-6969 T6): its list groups the fields as Questions, Embedded
+ * Data and Survey info. The shared pickers keep their own grouping.
  */
 describe("toSentenceFieldGroups", () => {
   const groups = toSentenceFieldGroups(getConditionValueOptions(surveyFlowFixture, t, 4, true), t);
@@ -21,21 +21,21 @@ describe("toSentenceFieldGroups", () => {
   test("the groups come in the order the rule sentence reads them", () => {
     expect(groups.map((group) => group.label)).toEqual([
       "common.questions",
-      "common.hidden_fields",
       "common.embedded_data",
       "workspace.surveys.edit.flow.survey_info",
     ]);
   });
 
-  test("hidden fields (URL parameters) get their own group, apart from calculated Embedded Data", () => {
-    expect(values("common.hidden_fields")).toEqual(
-      expect.arrayContaining([ids.hiddenFields.panelId, ids.hiddenFields.seg])
-    );
-    expect(values("common.hidden_fields")).not.toContain(ids.variables.score);
+  test("passed-in and calculated fields share the one Embedded Data group", () => {
     expect(values("common.embedded_data")).toEqual(
-      expect.arrayContaining([ids.variables.score, ids.variables.segment])
+      expect.arrayContaining([
+        ids.hiddenFields.panelId,
+        ids.hiddenFields.seg,
+        ids.variables.score,
+        ids.variables.segment,
+      ])
     );
-    expect(values("common.embedded_data")).not.toContain(ids.hiddenFields.panelId);
+    expect(groups.map((group) => group.label)).not.toContain("common.hidden_fields");
   });
 
   test("auto-captured fields read as Survey info", () => {

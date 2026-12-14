@@ -51,8 +51,8 @@ export function LogicEditorConditions({
     { onConditionsChange }
   );
 
-  // The rule sentence's grouping of the first selector (ENG-6969 T6): Questions, Hidden fields,
-  // Embedded Data, Survey info. Quotas keep the shared grouping.
+  // The rule sentence's grouping of the first selector (ENG-6969 T6): Questions, Embedded Data,
+  // Survey info. Quotas keep the shared grouping.
   const sentenceConfig: TConditionsEditorConfig = {
     ...(config as TConditionsEditorConfig),
     getLeftOperandOptions: () => toSentenceFieldGroups(config.getLeftOperandOptions(), t),
