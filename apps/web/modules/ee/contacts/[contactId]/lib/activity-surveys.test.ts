@@ -12,7 +12,7 @@ const surveyC = "clsurveyc00000000000001";
 
 describe("getContactActivitySurveys (ENG-7961)", () => {
   beforeEach(() => {
-    vi.mocked(getSurveysByIds, { partial: true }).mockResolvedValue([{ id: surveyA }]);
+    vi.mocked(getSurveysByIds, { partial: true, deep: true }).mockResolvedValue([{ id: surveyA }]);
   });
 
   test("loads the surveys the responses and displays reference, each id once", async () => {
