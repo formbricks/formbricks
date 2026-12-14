@@ -7,20 +7,31 @@ const { initialize } = createRequire(import.meta.url)(
   "../../charts/formbricks/files/authzed-initialize.cjs"
 ) as {
   initialize: (options: {
-    run: (args: string[]) => Promise<number>;
+    run: (args: string[]) => Promise<TOutcome>;
     wait: (milliseconds: number) => Promise<void>;
     write: (line: string) => void;
   }) => Promise<number>;
 };
 
-const execute = async (exitCodes: number[]) => {
+type TOutcome = { exitCode: number; result?: object };
+// What the operator CLI prints while SpiceDB is still starting, and for a token it will never accept.
+const starting = {
+  exitCode: 2,
+  result: {
+    health: { status: "unhealthy", code: "authzed_unavailable", retryable: true },
+    status: "blocked",
+  },
+};
+const ok = { exitCode: 0, result: { status: "prepared" } };
+
+const execute = async (outcomes: TOutcome[]) => {
   const calls: string[] = [];
   const waits: number[] = [];
   const written: string[] = [];
   const exitCode = await initialize({
     run: async (args) => {
       calls.push(args.join(" "));
-      return exitCodes[calls.length - 1] ?? exitCodes.at(-1)!;
+      return outcomes[calls.length - 1] ?? outcomes.at(-1)!;
     },
     wait: async (milliseconds) => {
       waits.push(milliseconds);
@@ -32,7 +43,7 @@ const execute = async (exitCodes: number[]) => {
 
 describe("the AuthZed install hook", () => {
   test("prepares, then checks", async () => {
-    const result = await execute([0, 0]);
+    const result = await execute([ok, ok]);
 
     expect(result).toEqual({
       exitCode: 0,
@@ -43,7 +54,7 @@ describe("the AuthZed install hook", () => {
   });
 
   test("retries the preparation every five seconds until SpiceDB answers", async () => {
-    const result = await execute([1, 1, 0, 0]);
+    const result = await execute([starting, { exitCode: 1 }, ok, ok]);
 
     expect(result.exitCode).toBe(0);
     expect(result.calls).toEqual(["upgrade prepare", "upgrade prepare", "upgrade prepare", "upgrade check"]);
@@ -51,7 +62,7 @@ describe("the AuthZed install hook", () => {
   });
 
   test("gives up after 120 attempts, without checking", async () => {
-    const result = await execute([1]);
+    const result = await execute([starting]);
 
     expect(result.exitCode).toBe(1);
     expect(result.calls).toEqual(Array(120).fill("upgrade prepare"));
@@ -60,9 +71,35 @@ describe("the AuthZed install hook", () => {
   });
 
   test("fails with the check's own status", async () => {
-    const result = await execute([0, 2]);
+    const result = await execute([ok, { exitCode: 2 }]);
 
     expect(result.exitCode).toBe(2);
     expect(result.waits).toEqual([]);
+  });
+
+  test.each([
+    {
+      name: "a token SpiceDB rejects",
+      outcome: {
+        exitCode: 2,
+        result: {
+          health: { status: "unhealthy", code: "authzed_unauthenticated", retryable: false },
+          status: "blocked",
+        },
+      },
+    },
+    {
+      name: "a configuration the command refuses",
+      outcome: { exitCode: 1, result: { code: "authzed_disabled", retryable: false, status: "failed" } },
+    },
+  ])("fails at once, with the command's own status, on $name", async ({ outcome }) => {
+    const result = await execute([outcome]);
+
+    expect(result).toEqual({
+      exitCode: outcome.exitCode,
+      calls: ["upgrade prepare"],
+      waits: [],
+      written: [],
+    });
   });
 });

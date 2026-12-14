@@ -8,29 +8,60 @@ const AUTHZED_CLI = "/home/nextjs/authzed-cli/index.mjs";
 const MAX_ATTEMPTS = 120;
 const RETRY_DELAY_MS = 5000;
 
-/** Runs one operator command with its output passed through, and resolves with its exit code. */
+/**
+ * Runs one operator command with its output passed through, and resolves with its exit code and the JSON
+ * result it printed last, if any.
+ */
 const runAuthzed = (args) =>
   new Promise((resolve) => {
-    const child = spawn(process.execPath, [AUTHZED_CLI, ...args], { stdio: "inherit" });
-    child.once("error", () => resolve(127));
-    child.once("close", (code) => resolve(code ?? 1));
+    const child = spawn(process.execPath, [AUTHZED_CLI, ...args], { stdio: ["ignore", "pipe", "inherit"] });
+    let output = "";
+    child.stdout.on("data", (chunk) => {
+      process.stdout.write(chunk);
+      output += chunk;
+    });
+    child.once("error", () => resolve({ exitCode: 127 }));
+    child.once("close", (code) => {
+      let result;
+      try {
+        result = JSON.parse(
+          output
+            .trim()
+            .split("\n")
+            .findLast((line) => line.startsWith("{")) ?? "null"
+        );
+      } catch {
+        // Not a result line: the exit code alone decides.
+      }
+      resolve({ exitCode: code ?? 1, result: result ?? undefined });
+    });
   });
 
 const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+/**
+ * Whether waiting can help. The command says so itself: a failed command carries `retryable`, and one
+ * blocked by an unhealthy SpiceDB carries it on its health check. A wrong token or a disabled AuthZed is
+ * not going to change, so the hook fails at once with the command's own result as its last line.
+ */
+const isPermanent = (result) => result?.retryable === false || result?.health?.retryable === false;
 
 /**
  * Returns the exit code. Each command prints its own JSON result; when every attempt failed, one more
  * line says so in the same form. The parameters let the tests do without the image and the ten minutes.
  */
 async function initialize({ run = runAuthzed, wait = sleep, write = console.log } = {}) {
-  for (let attempt = 1; (await run(["upgrade", "prepare"])) !== 0; attempt++) {
+  for (let attempt = 1; ; attempt++) {
+    const prepared = await run(["upgrade", "prepare"]);
+    if (prepared.exitCode === 0) break;
+    if (isPermanent(prepared.result)) return prepared.exitCode;
     if (attempt >= MAX_ATTEMPTS) {
       write(JSON.stringify({ code: "authzed_unavailable", retryable: true, status: "failed" }));
       return 1;
     }
     await wait(RETRY_DELAY_MS);
   }
-  return run(["upgrade", "check"]);
+  return (await run(["upgrade", "check"])).exitCode;
 }
 
 if (module.id === "[eval]") {

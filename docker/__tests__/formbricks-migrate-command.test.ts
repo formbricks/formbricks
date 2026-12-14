@@ -257,6 +257,14 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
       service: service62.replace('entrypoint: ["sh", "-c"]', '"entrypoint": ["/usr/bin/env", "sh", "-c"]'),
     },
     {
+      name: "the image's command with the old command left after it",
+      service: service62.replace('entrypoint: ["sh", "-c"]', 'entrypoint: ["formbricks-migrate"]'),
+    },
+    {
+      name: "the image's command with an argument",
+      service: `  formbricks-migrate:\n    image: ghcr.io/formbricks/formbricks:latest\n    entrypoint: ["formbricks-migrate", "--force"]\n`,
+    },
+    {
       name: "a shell started from the command alone",
       service: `  formbricks-migrate:\n    image: ghcr.io/formbricks/formbricks:latest\n    command: ["sh", "-c", "${stockMigration}"]\n`,
     },
@@ -415,6 +423,15 @@ describe("the rendered project, which holds the service's dependencies too", () 
       null,
       2
     );
+
+  test("stops the update when the rendered service passes the image's command an argument", () => {
+    const { result } = run(readFileSync(dockerComposeTemplatePath, "utf8"), {
+      extraFiles: { ".env": "COMPOSE_FILE=docker-compose.yml:custom.yml\n" },
+      rendered: rendered({ command: ["node x.js"], entrypoint: ["formbricks-migrate"] }),
+    });
+
+    expect(result.status).toBe(1);
+  });
 
   test("does not take a dependency's entrypoint for the migration's", () => {
     const { result, unchanged } = run(readFileSync(dockerComposeTemplatePath, "utf8"), {

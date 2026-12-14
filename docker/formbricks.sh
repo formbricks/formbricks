@@ -1957,7 +1957,12 @@ formbricks_migrate_renders_image_program() {
   [[ -n "$first" ]] || return 0
   first="${first##*\[\"}"
   first="${first%\"}"
-  [[ "$first" =~ ^(/usr/local/bin/)?(node|formbricks-migrate|formbricks-authzed|formbricks-authzed-prepare)$ ]]
+  # formbricks-migrate takes no arguments, so it is accepted only as the whole entrypoint with no command.
+  if [[ "$first" =~ ^(/usr/local/bin/)?formbricks-migrate$ ]]; then
+    [[ "$service" == *"\"entrypoint\":[\"$first\"]"* && ! "$service" =~ \"command\":\[[^]] ]]
+    return
+  fi
+  [[ "$first" =~ ^(/usr/local/bin/)?(node|formbricks-authzed|formbricks-authzed-prepare)$ ]]
 }
 
 # From 6.3 the app image has no shell (ENG-7336), so a formbricks-migrate service that still starts the migration
@@ -2053,7 +2058,7 @@ migrate_formbricks_migrate_command() {
       }
       kind="nested"
     }
-    function decide(    command) {
+    function decide(    command, program) {
       if (migrate_services != 1) return 3
       command=command_text
       # The stock command is one string in a flow sequence: `[ "<command>", ]`.
@@ -2064,7 +2069,14 @@ migrate_formbricks_migrate_command() {
       }
       if (entrypoint_text ~ /^\[[[:space:]]*["\047]?sh["\047]?,[[:space:]]*["\047]?-c["\047]?[[:space:]]*\]$/ &&
         entrypoints == 1 && commands == 1 && (command == stock_command || command == stock_command_5_1)) return 0
-      # With neither key the service starts the image\047s own CMD.
+      # With neither key the service starts the image\047s own CMD. formbricks-migrate takes no arguments, so it is
+      # accepted only alone: left before a command, it would fail the migration, not the update.
+      program=entrypoints ? entrypoint_text : command_text
+      if (first_item(program) == "formbricks-migrate" || first_item(program) == "/usr/local/bin/formbricks-migrate") {
+        gsub(/[[:space:]"\047]/, "", program)
+        if (program ~ /^(\[|-)(\/usr\/local\/bin\/)?formbricks-migrate\]?$/ && (!entrypoints || !commands || command_text ~ /^(\[[[:space:]]*\]|null|~)?$/)) return 3
+        return 4
+      }
       if (entrypoints ? in_image(first_item(entrypoint_text)) : (!commands || in_image(first_item(command_text)))) return 3
       return 4
     }
