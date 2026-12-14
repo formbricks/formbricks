@@ -58,10 +58,10 @@ import { buildWebShellFile } from "@/tests/build";
  * fetch fails hands over to the next survey on the same trigger, and a creative's press called off while
  * its fetch is out is forgotten (~100 B together).
  *
- * Raised to 33,200 by the setup signals (ENG-7017, 33,186 B gz, to the next 100): `formbricks_setup_failed`
- * with its reason, and a late `formbricks_setup_successful` subscriber called at once (~150 B together).
+ * Raised to 33,300 by the setup signals (ENG-7017, 33,208 B gz, to the next 100): `formbricks_setup_failed`
+ * with its reason, and a late `formbricks_setup_successful` subscriber called at once (~170 B together).
  */
-const WEB_SHELL_MAX_GZIP_BYTES = 33_200;
+const WEB_SHELL_MAX_GZIP_BYTES = 33_300;
 
 describe("bundle size", () => {
   test("web.umd.cjs stays within its budget", async () => {

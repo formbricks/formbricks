@@ -38,8 +38,9 @@ type THandler = (payload: unknown) => void;
 const subscribers = new Map<string, Set<THandler>>();
 const debugBuffer: unknown[] = [];
 const SETUP_SUCCESSFUL_EVENT = "formbricks_setup_successful" satisfies TFormbricksEventName;
-// A tag or module that subscribes after setup is told right away. Never cleared: on the web nothing takes
-// a finished setup back (`logout()` keeps it, and a second setup in the run is refused).
+const SETUP_FAILED_EVENT = "formbricks_setup_failed" satisfies TFormbricksEventName;
+// A tag or module that subscribes after setup is told right away. Cleared by a failed setup (a forced one
+// can take a finished setup back), so it always says the SDK is set up now.
 let setupSuccessfulPayload: unknown;
 
 // Host code: a throw there must never reach SDK Core's paths that sent the event.
@@ -51,9 +52,11 @@ const callHandler = (event: string, handler: THandler, payload: unknown): void =
   }
 };
 
-const notifySubscribers = (event: string, payload: unknown): void => {
-  // A snapshot: a handler that subscribes another one must not see it called for this same event.
-  for (const handler of [...(subscribers.get(event) ?? [])]) callHandler(event, handler, payload);
+// A snapshot: a handler subscribed while this event is being delivered must not see it called for it.
+const subscribersOf = (event: string): THandler[] => [...(subscribers.get(event) ?? [])];
+
+const notifySubscribers = (event: string, payload: unknown, recipients = subscribersOf(event)): void => {
+  for (const handler of recipients) callHandler(event, handler, payload);
 };
 
 export const offFormbricksEvent = <E extends TFormbricksEventName>(
@@ -120,7 +123,10 @@ export const dispatchCoreEvent = (name: string, payload: unknown): void => {
     return;
   }
   if (!HOST_EVENTS.has(name)) return;
+  // Taken before the dataLayer push: a tag that subscribes from inside it gets the setup replay, not this too.
+  const recipients = subscribersOf(name);
   if (name === SETUP_SUCCESSFUL_EVENT) setupSuccessfulPayload = payload;
+  if (name === SETUP_FAILED_EVENT) setupSuccessfulPayload = undefined;
   pushToDataLayer(name, payload);
-  notifySubscribers(name, payload);
+  notifySubscribers(name, payload, recipients);
 };
