@@ -2077,8 +2077,8 @@ migrate_formbricks_migrate_command() {
       # accepted only alone: left before a command, it would fail the migration, not the update.
       program=entrypoints ? entrypoint_text : command_text
       if (first_item(program) == "formbricks-migrate" || first_item(program) == "/usr/local/bin/formbricks-migrate") {
-        gsub(/[[:space:]"\047]/, "", program)
-        if (program ~ /^(\[|-)?(\/usr\/local\/bin\/)?formbricks-migrate\]?$/ && (!entrypoints || !commands || command_text ~ /^(\[[[:space:]]*\]|null|~)?$/)) return 3
+        # Matched as written, not with its quotes and spaces removed: `formbricks-migrate ""` passes an argument.
+        if (program ~ /^(\[[[:space:]]*["\047]?(\/usr\/local\/bin\/)?formbricks-migrate["\047]?[[:space:]]*,?[[:space:]]*\]|(-[[:space:]]*)?["\047]?(\/usr\/local\/bin\/)?formbricks-migrate["\047]?)$/ && (!entrypoints || !commands || command_text ~ /^(\[[[:space:]]*\]|null|~)?$/)) return 3
         return 4
       }
       if (entrypoints ? in_image(first_item(entrypoint_text)) : (!commands || in_image(first_item(command_text)))) return 3

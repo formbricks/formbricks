@@ -279,6 +279,10 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
       service: `  formbricks-migrate:\n    image: ghcr.io/formbricks/formbricks:latest\n    entrypoint: ["formbricks-migrate", "--force"]\n`,
     },
     {
+      name: "the image's command as a string with an empty argument",
+      service: `  formbricks-migrate:\n    image: ghcr.io/formbricks/formbricks:latest\n    entrypoint: 'formbricks-migrate ""'\n`,
+    },
+    {
       name: "a shell started from the command alone",
       service: `  formbricks-migrate:\n    image: ghcr.io/formbricks/formbricks:latest\n    command: ["sh", "-c", "${stockMigration}"]\n`,
     },

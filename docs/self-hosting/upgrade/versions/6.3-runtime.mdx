@@ -50,8 +50,10 @@ Check these before you upgrade:
   service a command of your own, the update leaves it alone when it starts `node` or one of the image's commands;
   `formbricks-migrate` takes no arguments, so it has to be the whole entrypoint, with no `command`.
   For anything else, such as a shell, it stops before it touches the running stack and asks you to make the
-  change above by hand. While your image is pinned to a release before 6.3, which still has a shell, the update
-  leaves the service as it is.
+  change above by hand. When `.env` sets `COMPOSE_FILE`, or a `compose.yaml` sits beside
+  `docker-compose.yml`, the update never rewrites the service, because it cannot tell which file holds it: if the
+  service still starts a shell, it stops and asks for the change by hand. While your image is pinned to a release before 6.3, which still has a shell, the update leaves
+  the service as it is.
 - **Commands you run in the container:** start the command itself, not a shell. For example,
   `docker compose exec formbricks formbricks-authzed health` or
   `kubectl exec deploy/formbricks -- formbricks-authzed health`. For a one-off check, use Node:
