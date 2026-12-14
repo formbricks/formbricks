@@ -8,6 +8,7 @@ import { TContactAttributes } from "@formbricks/types/contact-attribute";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { TResponse, TResponseInput, ZResponseInput } from "@formbricks/types/responses";
 import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import { TTag } from "@formbricks/types/tags";
 import { buildPrismaResponseData } from "@/app/api/v1/lib/utils";
 import { RESPONSES_PER_PAGE } from "@/lib/constants";
@@ -76,13 +77,15 @@ type TCreateResponseContext = {
 };
 
 export const createResponseWithQuotaEvaluation = async (
-  responseInput: TResponseInput
+  responseInput: TResponseInput,
+  // The full survey the route already loaded, so quota evaluation doesn't read it again (ENG-7972).
+  loadedSurvey?: TSurvey
 ): Promise<TResponse> => {
   // Independent reads, so in parallel and before the transaction opens. The quota load never rejects (it
   // logs and returns null); evaluation checks its context against the survey of the row written.
   const [responseContext, quotaContext] = await Promise.all([
     resolveCreateResponseContext(responseInput),
-    loadQuotaEvaluationContext(responseInput.surveyId),
+    loadQuotaEvaluationContext(responseInput.surveyId, loadedSurvey),
   ]);
   const txResponse = await prisma.$transaction(async (tx) => {
     const response = await createResponse(responseInput, responseContext, tx);

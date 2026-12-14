@@ -1,15 +1,14 @@
 import type { Prisma } from "@formbricks/database/prisma";
 import { AuthenticationError, ResourceNotFoundError } from "@formbricks/types/errors";
-import { TSurvey } from "@formbricks/types/surveys/types";
 import { TTag } from "@formbricks/types/tags";
 import { DEFAULT_LOCALE } from "@/lib/constants";
 import { getDisplaysByContactId } from "@/lib/display/service";
 import { getResponsesByContactId } from "@/lib/response/service";
-import { getSurveys } from "@/lib/survey/service";
 import { getUser } from "@/lib/user/service";
 import { getWorkspace } from "@/lib/workspace/service";
 import { getTranslate } from "@/lingodotdev/server";
 import { getSession } from "@/modules/auth/lib/session";
+import { getContactActivitySurveys } from "../lib/activity-surveys";
 import { ActivityTimeline } from "./activity-timeline";
 
 interface ActivitySectionProps {
@@ -37,12 +36,13 @@ export const ActivitySection = async ({
     throw new ResourceNotFoundError("Workspace", null);
   }
 
-  const allSurveyIds = [
-    ...new Set([...(responses?.map((r) => r.surveyId) || []), ...displays.map((d) => d.surveyId)]),
-  ];
-
-  const surveys: TSurvey[] =
-    allSurveyIds.length === 0 ? [] : ((await getSurveys(workspace.id, visibleSurveyWhere)) ?? []);
+  // ENG-7961: only the surveys this contact's activity references, not the workspace's whole list.
+  const surveys = await getContactActivitySurveys(
+    workspace.id,
+    responses ?? [],
+    displays,
+    visibleSurveyWhere
+  );
 
   const session = await getSession();
   const t = await getTranslate();

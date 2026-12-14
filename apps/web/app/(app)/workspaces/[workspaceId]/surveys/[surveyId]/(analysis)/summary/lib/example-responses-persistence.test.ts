@@ -7,6 +7,7 @@ import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
 import { type TResponseWithQuotaFull } from "@formbricks/types/quota";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import { EXAMPLE_AI_GENERATED_TAG_NAME, type TGeneratedExampleDataset } from "./example-responses";
 import { persistExampleResponseDataset } from "./example-responses-persistence";
 
@@ -123,6 +124,20 @@ describe("persistExampleResponseDataset", () => {
       });
     });
 
+    test("hands the survey the caller loaded to the quota load, so it isn't read again (ENG-7972)", async () => {
+      const loadedSurvey = { id: surveyId } as TSurvey;
+
+      await persistExampleResponseDataset({
+        surveyId,
+        workspaceId,
+        dataset: buildDataset(1, 0),
+        loadedSurvey,
+      });
+
+      expect(loadQuotaEvaluationContext).toHaveBeenCalledTimes(1);
+      expect(loadQuotaEvaluationContext).toHaveBeenCalledWith(surveyId, loadedSurvey);
+    });
+
     test("skips the impression-only display write when the dataset has none", async () => {
       await persistExampleResponseDataset({
         surveyId,
@@ -156,7 +171,7 @@ describe("persistExampleResponseDataset", () => {
       // transaction opens, not once per response inside it, where each read held a second pool
       // connection (ENG-3285).
       expect(loadQuotaEvaluationContext).toHaveBeenCalledTimes(1);
-      expect(loadQuotaEvaluationContext).toHaveBeenCalledWith(surveyId);
+      expect(loadQuotaEvaluationContext).toHaveBeenCalledWith(surveyId, undefined);
       expect(resolveCreateResponseContext).toHaveBeenCalledTimes(1);
       expect(resolveCreateResponseContext).toHaveBeenCalledWith({ workspaceId });
       for (const read of [loadQuotaEvaluationContext, resolveCreateResponseContext]) {

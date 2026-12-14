@@ -75,14 +75,18 @@ export interface QuotaScreeningResult {
 
 // Returns `null` when there is nothing to screen against — no quotas, or no such survey. Throws on a
 // failed read; the write path's loader below turns that into "skip", the dry run lets it surface.
-const readQuotaEvaluationContext = async (surveyId: string): Promise<TQuotaEvaluationContext | null> => {
+// `loadedSurvey` is used only when it is the same survey; anything else falls back to the read.
+const readQuotaEvaluationContext = async (
+  surveyId: string,
+  loadedSurvey?: TSurvey
+): Promise<TQuotaEvaluationContext | null> => {
   const quotas = await getQuotas(surveyId);
 
   if (!quotas || quotas.length === 0) {
     return null;
   }
 
-  const survey = await getSurvey(surveyId);
+  const survey = loadedSurvey?.id === surveyId ? loadedSurvey : await getSurvey(surveyId);
   if (!survey) {
     return null;
   }
@@ -97,12 +101,17 @@ const readQuotaEvaluationContext = async (surveyId: string): Promise<TQuotaEvalu
  * Never throws: a failed read skips quota evaluation for this response, exactly as the same read did
  * when it ran inside `evaluateResponseQuotas`, which swallows its errors so quotas can never fail an
  * ingest.
+ *
+ * A caller that already holds the full survey (`getSurvey`'s `TSurvey`, never a partial select) passes
+ * it as `loadedSurvey`, so the write doesn't read the survey a second time: React `cache()` doesn't
+ * dedupe in route handlers (ENG-7972). A survey with another id is ignored and the survey is read.
  */
 export const loadQuotaEvaluationContext = async (
-  surveyId: string
+  surveyId: string,
+  loadedSurvey?: TSurvey
 ): Promise<TQuotaEvaluationContext | null> => {
   try {
-    return await readQuotaEvaluationContext(surveyId);
+    return await readQuotaEvaluationContext(surveyId, loadedSurvey);
   } catch (error) {
     logger.error({ error, surveyId }, "Error loading quota evaluation context");
     return null;
