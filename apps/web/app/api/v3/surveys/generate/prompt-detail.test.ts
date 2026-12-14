@@ -39,6 +39,8 @@ describe("isV3SurveyGeneratePromptDetailed", () => {
     ["用户满意度", false], // zh: "user satisfaction", too short to generate from
     ["顧客満足度", false], // ja: "customer satisfaction"
     ["NPS调查", false], // zh: "NPS survey"
+    ["Product-Market-Fit 调查，问卷", false], // 3 words: the full-width comma between them is not a word
+    ["衡量 Product-Market-Fit，了解用户的想法", true], // mixed scripts: 1 spaced word + 5 from 9 letters
   ])("%j is detailed: %s", (prompt, expected) => {
     expect(isV3SurveyGeneratePromptDetailed(prompt)).toBe(expected);
   });
@@ -50,6 +52,7 @@ describe("isV3SurveyGeneratePromptDetailed", () => {
   });
 
   test.each(helperPromptCases)("the %s helper prompt %s is detailed", (_locale, _key, prompt) => {
+    expect(prompt).toBeTypeOf("string");
     expect(isV3SurveyGeneratePromptDetailed(prompt)).toBe(true);
   });
 });
