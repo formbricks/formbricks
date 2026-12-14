@@ -67,6 +67,10 @@ describe("relation name mappings", () => {
         read: "api_key_contact_directory_reader",
         write: "api_key_contact_directory_writer",
       },
+      knowledgeGraphs: {
+        read: "api_key_knowledge_graph_reader",
+        write: "api_key_knowledge_graph_writer",
+      },
     });
   });
 
@@ -74,6 +78,8 @@ describe("relation name mappings", () => {
     expect([...ORGANIZATION_ACCESS_RELATION_NAMES].sort()).toEqual([
       "api_key_contact_directory_reader",
       "api_key_contact_directory_writer",
+      "api_key_knowledge_graph_reader",
+      "api_key_knowledge_graph_writer",
       "api_key_reader",
       "api_key_writer",
     ]);
@@ -104,15 +110,24 @@ describe("normalizeOrganizationAccess", () => {
       normalizeOrganizationAccess({
         accessControl: { read: true, write: true },
         contactDirectories: { read: true, write: false },
+        knowledgeGraphs: { read: false, write: true },
       })
     ).toEqual({
       accessControl: { read: true, write: true },
       contactDirectories: { read: true, write: false },
+      knowledgeGraphs: { read: false, write: true },
     });
     expect(normalizeOrganizationAccess({ accessControl: { read: true, write: false } })).toEqual({
       accessControl: { read: true, write: false },
       contactDirectories: NO_ACCESS,
+      knowledgeGraphs: NO_ACCESS,
     });
+  });
+
+  test("gives a key minted before Knowledge Graphs no Knowledge Graph access", () => {
+    expect(
+      normalizeOrganizationAccess({ accessControl: { read: true, write: true } }).knowledgeGraphs
+    ).toEqual(NO_ACCESS);
   });
 
   test("gives a key minted before contact directories no contact directory access", () => {
@@ -134,6 +149,7 @@ describe("normalizeOrganizationAccess", () => {
     expect(normalizeOrganizationAccess(value)).toEqual({
       accessControl: NO_ACCESS,
       contactDirectories: NO_ACCESS,
+      knowledgeGraphs: NO_ACCESS,
     });
   });
 
@@ -146,8 +162,9 @@ describe("normalizeOrganizationAccess", () => {
       normalizeOrganizationAccess({
         accessControl: { read: flagValue, write: flagValue },
         contactDirectories: { read: flagValue, write: flagValue },
+        knowledgeGraphs: { read: flagValue, write: flagValue },
       })
-    ).toEqual({ accessControl: NO_ACCESS, contactDirectories: NO_ACCESS });
+    ).toEqual({ accessControl: NO_ACCESS, contactDirectories: NO_ACCESS, knowledgeGraphs: NO_ACCESS });
   });
 });
 
@@ -157,12 +174,15 @@ describe("listOrganizationAccessRelations", () => {
       listOrganizationAccessRelations({
         accessControl: { read: true, write: false },
         contactDirectories: { read: false, write: true },
+        knowledgeGraphs: { read: true, write: false },
       })
     ).toEqual([
       { relation: "api_key_reader", granted: true },
       { relation: "api_key_writer", granted: false },
       { relation: "api_key_contact_directory_reader", granted: false },
       { relation: "api_key_contact_directory_writer", granted: true },
+      { relation: "api_key_knowledge_graph_reader", granted: true },
+      { relation: "api_key_knowledge_graph_writer", granted: false },
     ]);
   });
 });

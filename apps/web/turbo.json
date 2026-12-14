@@ -117,6 +117,7 @@
         "HTTP_PROXY",
         "HTTPS_PROXY",
         "HUB_API_KEY",
+        "TAXONOMY_ORGANIZATION_POLICY_TOKEN",
         "HUB_API_URL",
         "IMPRINT_ADDRESS",
         "IMPRINT_URL",

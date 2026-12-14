@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { SAME_ORIGIN_REQUEST_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { isTopicOrganizationAIConfigured } from "@/modules/ee/unify-feedback/topics-subtopics/lib/organization-ai";
 import { ORGANIZATION_NAME_MAX, ORGANIZATION_TIME_ZONE_MAX } from "../schemas";
 import { DELETE, PATCH } from "./route";
 
@@ -22,6 +23,9 @@ vi.mock("@/lib/organization/service", () => ({
   deleteOrganization: mocks.deleteOrganization,
 }));
 vi.mock("@/lib/ai/service", () => ({ isInstanceAIConfigured: mocks.isInstanceAIConfigured }));
+vi.mock("@/modules/ee/unify-feedback/topics-subtopics/lib/organization-ai", () => ({
+  isTopicOrganizationAIConfigured: vi.fn().mockResolvedValue(false),
+}));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsMultiOrgEnabled: mocks.getIsMultiOrgEnabled }));
 vi.mock("@/modules/auth/lib/session", () => ({ getSession: mocks.getSession }));
 vi.mock("@/app/api/v1/auth", () => ({ authenticateRequest: vi.fn() }));
@@ -196,6 +200,13 @@ describe("PATCH /api/internal/organizations/{organizationId}", () => {
 
     expect((await patch({ isAISmartToolsEnabled: requested })).status).toBe(200);
     expect(mocks.updateOrganization).toHaveBeenCalledWith(ORG_ID, { isAISmartToolsEnabled: requested });
+  });
+
+  test("a configured Topic installation can opt in without a survey AI provider", async () => {
+    mocks.isInstanceAIConfigured.mockReturnValue(false);
+    vi.mocked(isTopicOrganizationAIConfigured).mockResolvedValueOnce(true);
+    expect((await patch({ isAISmartToolsEnabled: true })).status).toBe(200);
+    expect(mocks.updateOrganization).toHaveBeenCalledWith(ORG_ID, { isAISmartToolsEnabled: true });
   });
 
   test("turns AI on when the instance is configured", async () => {

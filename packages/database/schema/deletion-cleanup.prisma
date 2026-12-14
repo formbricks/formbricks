@@ -1,0 +1,49 @@
+enum DeletionCleanupKind {
+  /// Every Hub record of a deleted survey.
+  hubSurvey
+  /// The Hub records of specific deleted responses.
+  hubResponses
+  /// Named storage objects (response file URLs) of deleted responses or surveys.
+  storageFiles
+  /// A deleted survey's whole upload folder, `{workspaceId}/private/surveys/{surveyId}/`.
+  storageSurveyFolder
+  /// One live response whose Low quality outcome changed: its Hub records are removed or rebuilt to match
+  /// the response's outcome as the drain reads it (ENG-6785). The only kind whose response still exists.
+  hubResponseOutcome
+  /// Everything a deleted organisation's feedback directory holds on the Hub: one tenant, purged whole
+  /// (ENG-7614). The only kind with no workspace or survey.
+  hubTenant
+}
+
+/// Work left over after a delete commits (ENG-3612, ENG-3614: deleted means deleted): Hub records and
+/// storage files that can't be removed inside the database transaction. A row is written in the same
+/// transaction as the delete, so a delete that commits always gets its cleanup and one that rolls back
+/// queues nothing. A worker drains it with retries, never giving up, and deletes each row once done.
+model DeletionCleanup {
+  id             String              @id @default(cuid(2))
+  createdAt      DateTime            @default(now()) @map(name: "created_at")
+  updatedAt      DateTime            @updatedAt @map(name: "updated_at")
+  kind           DeletionCleanupKind
+  /// Scoping and logs. Not foreign keys: the rows they name are usually gone already.
+  organizationId String
+  /// Set for every kind but `hubTenant`, which outlives the organisation's workspaces (the table's CHECK).
+  workspaceId    String?
+  /// Set for every kind but `hubTenant` (the table's CHECK).
+  surveyId       String?
+  /// Hub kinds: the organisation's feedback directories, read inside the delete's transaction. `hubTenant`:
+  /// exactly one.
+  tenantIds      String[]            @default([])
+  /// `hubResponses`: the deleted responses whose records go. `hubResponseOutcome`: exactly one live response.
+  responseIds    String[]            @default([])
+  /// `storageFiles`: the object keys or URLs to delete.
+  fileKeys       String[]            @default([])
+  attempts       Int                 @default(0)
+  /// Not drained before this, so a late pipeline write can't slip in behind a survey's cleanup.
+  nextAttemptAt  DateTime            @default(now())
+  /// The last failure: a short code and message, never record or file content.
+  lastError      String?
+
+  @@index([nextAttemptAt])
+  /// An organisation's oldest pending cleanup, for the Data retention health banner.
+  @@index([organizationId, createdAt])
+}

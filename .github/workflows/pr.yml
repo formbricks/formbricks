@@ -30,7 +30,15 @@ jobs:
       # test.yml checks the coverage thresholds against the queued merge commit.
       coverage: ${{ !startsWith(github.base_ref, 'release/') }}
 
-  # The required `SonarQube` check. It scans the coverage the unit-test run above already produced
+  # Native integration coverage is produced in this run, alongside the unit reports.
+  # Neither reusable test workflow receives repository secrets.
+  integration:
+    name: Run Native Integration Tests
+    uses: ./.github/workflows/integration-tests.yml
+    with:
+      coverage: ${{ !startsWith(github.base_ref, 'release/') }}
+
+  # The required `SonarQube` check. It scans the coverage the unit and native runs above already produced
   # instead of running the whole suite a second time (ENG-7529); sonarqube.yml still scans pushes to
   # `main`. A job, not a reusable workflow, so the check keeps the bare name branch protection
   # requires. No `required` entry: it never had one. Fork pull requests get no SONAR_TOKEN, as before.
@@ -40,7 +48,7 @@ jobs:
   # `main`, which sonarqube.yml scans. A skipped job reports success, so the required check still passes.
   sonarqube:
     name: SonarQube
-    needs: test
+    needs: [test, integration]
     if: github.event_name != 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -64,6 +72,7 @@ jobs:
       - uses: ./.github/actions/sonarqube-scan
         with:
           coverage: ${{ !startsWith(github.base_ref, 'release/') }}
+          native-coverage: ${{ needs.integration.outputs.coverage-available }}
           # The check fails when the quality gate fails, so a pull request into `main` cannot merge with
           # a red gate. Any other base (a backport, a stacked pull request) keeps the gate advisory;
           # `github.base_ref` is empty outside pull requests.
@@ -139,6 +148,7 @@ jobs:
         lint,
         typecheck,
         test,
+        integration,
         helm-chart-validation,
         coderabbit-config-validation,
         e2e-test,

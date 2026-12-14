@@ -1,0 +1,13 @@
+{
+  "groups": [
+    {
+      "group": "API v1 Documentation",
+      "pages": ["api-reference/rest-api", "api-reference/generate-key", "api-reference/test-key"]
+    }
+  ],
+  "openapi": {
+    "directory": "api-reference",
+    "source": "/api-reference/openapi.json"
+  },
+  "tab": "API v1 Reference"
+}

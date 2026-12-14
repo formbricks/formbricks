@@ -11,6 +11,7 @@ import {
   getCarryForwardUpdate,
 } from "@/modules/survey/editor/lib/carry-forward";
 import { getElementPickerLabel } from "@/modules/survey/editor/lib/utils";
+import { Button } from "@/modules/ui/components/button";
 import { InfoTooltip, TruncationTooltip } from "@/modules/ui/components/info-tooltip";
 import { Label } from "@/modules/ui/components/label";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/modules/ui/components/popover";
@@ -84,9 +85,12 @@ export const CarryForwardSelect = ({
             aria-label={t("workspace.surveys.edit.carry_forward")}
           />
           <PopoverTrigger asChild>
-            <button type="button" className="cursor-pointer">
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-auto cursor-pointer px-0 py-0 text-xs text-inherit not-disabled:not-aria-disabled:hover:bg-transparent">
               {t("workspace.surveys.edit.carry_forward")}
-            </button>
+            </Button>
           </PopoverTrigger>
           <InfoTooltip label={t("workspace.surveys.edit.carry_forward_help_label")}>
             {t("workspace.surveys.edit.carry_forward_help")}

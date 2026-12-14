@@ -3,6 +3,7 @@ import {
   AUTHZED_RECONCILIATION_QUEUE_NAME,
   DATA_RETENTION_QUEUE_NAME,
   JOB_NAMES,
+  TAXONOMY_CONTEXT_QUEUE_NAME,
   type TJobsQueueName,
 } from "@/src/constants";
 import { type AnyBackgroundJobDefinition, toAnyBackgroundJobDefinition } from "@/src/contracts";
@@ -72,6 +73,12 @@ export const defineRecurringJob = ({
 
 /** Every recurring job in the system. Adding one here wires the registry, the producer and the exports. */
 export const recurringJobDescriptors = {
+  taxonomyContextDelivery: defineRecurringJob({
+    label: "taxonomy context delivery",
+    name: JOB_NAMES.taxonomyContextDelivery,
+    queueName: TAXONOMY_CONTEXT_QUEUE_NAME,
+    scheduleId: "taxonomy-context-delivery",
+  }),
   // Re-dispatches lost attachment exports, fails stale ones and deletes expired archives (ENG-6862).
   attachmentExportReconcile: defineRecurringJob({
     label: "attachment export reconcile",

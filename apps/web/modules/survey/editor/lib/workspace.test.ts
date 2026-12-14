@@ -67,6 +67,8 @@ describe("getWorkspace", () => {
     });
     expect(prisma.workspace.findUnique).toHaveBeenCalledWith({
       where: { id: "testWorkspaceId" },
+      // ENG-2949: the editor's tab-focus refetch never carries custom CSS to the client.
+      omit: { knowledgeGraphId: true },
       include: {
         defaultBrandKit: { select: { styling: true, logo: true } },
         organization: { select: { linkSurveyBranding: true, inAppSurveyBranding: true } },
