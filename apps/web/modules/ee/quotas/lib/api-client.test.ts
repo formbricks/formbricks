@@ -35,10 +35,26 @@ describe("quotas API client", () => {
     expect(sentBody()).toEqual(quota);
   });
 
+  test("duplicates a loaded quota without sending its identity, timestamps or screened-in count", async () => {
+    const copy = { ...quota, name: "Under 30 (Copy)", countPartialSubmissions: true };
+    const loaded = {
+      ...copy,
+      id: QUOTA_ID,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      screenedInCount: 7,
+    };
+    routeFetch({ [`POST ${BASE}`]: [json({ data: { id: "copy", ...copy } }, 201)] });
+
+    await createQuota(loaded);
+    expect(sentBody()).toEqual(copy);
+  });
+
   test("PUTs a quota's settings to its own path", async () => {
     routeFetch({ [`PUT ${BASE}/${QUOTA_ID}`]: [json({ data: { id: QUOTA_ID, ...quota } })] });
 
-    await updateQuota(QUOTA_ID, quota);
+    const loaded = { ...quota, id: QUOTA_ID, screenedInCount: 7 };
+    await updateQuota(QUOTA_ID, loaded);
     expect(sentBody()).toEqual(quota);
   });
 
