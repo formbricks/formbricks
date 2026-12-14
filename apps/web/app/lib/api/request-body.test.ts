@@ -249,10 +249,11 @@ describe("a body read with a deadline", () => {
 });
 
 describe("requestBodyReadDeadlineMs", () => {
-  test("gives a body limit the time to arrive at about 1.1 Mbit/s, within 10 and 120 seconds", () => {
+  test("gives a body limit the time to arrive at 0.5 Mbit/s, within 10 and 120 seconds", () => {
     expect(requestBodyReadDeadlineMs(1)).toBe(10_000);
-    expect(requestBodyReadDeadlineMs(DEFAULT_REQUEST_BODY_LIMIT_BYTES)).toBe(15_253);
-    expect(requestBodyReadDeadlineMs(15.5 * 1024 * 1024)).toBe(118_204);
+    expect(requestBodyReadDeadlineMs(DEFAULT_REQUEST_BODY_LIMIT_BYTES)).toBe(33_555);
+    expect(requestBodyReadDeadlineMs(1024 * 1024)).toBe(16_778);
+    expect(requestBodyReadDeadlineMs(15.5 * 1024 * 1024)).toBe(120_000);
     expect(requestBodyReadDeadlineMs(1024 * 1024 * 1024)).toBe(120_000);
   });
 });

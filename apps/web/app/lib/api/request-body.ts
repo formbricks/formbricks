@@ -1,7 +1,7 @@
 export const DEFAULT_REQUEST_BODY_LIMIT_BYTES = 2 * 1024 * 1024;
 
 /** The slowest upload a route that holds a concurrency slot waits for, in bits per second. */
-const REQUEST_BODY_MIN_RATE_BITS_PER_SECOND = 1_100_000;
+const REQUEST_BODY_MIN_RATE_BITS_PER_SECOND = 500_000;
 const REQUEST_BODY_READ_DEADLINE_FLOOR_MS = 10_000;
 const REQUEST_BODY_READ_DEADLINE_CEILING_MS = 120_000;
 
@@ -9,8 +9,9 @@ const REQUEST_BODY_READ_DEADLINE_CEILING_MS = 120_000;
  * How long a route that holds a concurrency slot may take to receive a body of up to `limitBytes`, in
  * total. A slot is held while the body arrives, so a client trickling bytes would otherwise pin it until
  * Node gives up on the request. The deadline scales with the limit, so a route that takes a small body
- * does not wait as long as one that takes an upload: the limit's worth of bytes must fit at about
- * 1.1 Mbit/s, within 10 to 120 seconds (the default 2 MiB gives 16 s, the 15.5 MiB import limit 119 s).
+ * does not wait as long as one that takes an upload: the limit's worth of bytes must fit at 0.5 Mbit/s
+ * (a weak mobile uplink), within 10 to 120 seconds. The default 2 MiB gives 34 s; the 15.5 MiB import
+ * limit reaches the 120 s ceiling, which fits it at about 1.1 Mbit/s.
  */
 export const requestBodyReadDeadlineMs = (limitBytes: number): number =>
   Math.min(

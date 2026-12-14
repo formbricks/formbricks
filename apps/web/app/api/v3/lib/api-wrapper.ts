@@ -102,7 +102,8 @@ export type TWithV3ApiWrapperParams<S extends TV3Schemas | undefined, TProps = u
    * **before the body is read**, so what a caller holds on this process, buffered bytes included, is
    * bounded by the slots it can take (`maxPerKey` on the limiter): a refused request has read nothing
    * (ENG-8055). The price is that a client trickling its upload holds its slot while the body arrives, so
-   * the body read has a deadline (`requestBodyReadDeadlineMs`, scaled to `bodyLimitBytes`) and a late body is refused with a 400.
+   * the body read has a deadline (`requestBodyReadDeadlineMs`, scaled to `bodyLimitBytes`) and a late body
+   * is refused with a 400.
    * The slot is held until the response body is fully sent or cancelled, so a streamed response keeps its
    * slot for as long as it runs, or until the client disconnects. Share one `ConcurrencyLimiter` per
    * route, created at module scope.
