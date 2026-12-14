@@ -4,6 +4,8 @@ import { TResponseData, TResponseVariables } from "@formbricks/types/responses";
 import { TSurvey, TSurveyRecallItem } from "@formbricks/types/surveys/types";
 import { structuredClone } from "@/lib/pollyfills/structuredClone";
 import {
+  RECALL_MAX_INSERTED_LENGTH,
+  RECALL_TRUNCATION_MARKER,
   checkForEmptyFallBackValue,
   extractCompleteRecallIds,
   extractFallbackValue,
@@ -984,5 +986,100 @@ describe("parseRecallInfo — escapeValues", () => {
     const escaped = parseRecallInfo(recall("q1"), data, undefined, false, undefined, undefined, true);
 
     expect(plain).toBe(escaped);
+  });
+});
+
+describe("parseRecallInfo output budget (ENG-7940)", () => {
+  const token = "#recall:q1/fallback:x#";
+  const max = RECALL_MAX_INSERTED_LENGTH;
+
+  test("a value at the budget goes in whole, one past it is cut and marked", () => {
+    expect(parseRecallInfo(token, { q1: "a".repeat(max) })).toBe("a".repeat(max));
+    expect(parseRecallInfo(token, { q1: "a".repeat(max + 1) })).toBe(
+      `${"a".repeat(max)}${RECALL_TRUNCATION_MARKER}`
+    );
+  });
+
+  test("tokens past the budget get the marker alone, so the output stays bounded however many recall it", () => {
+    const answer = "a".repeat(60_000);
+    const result = parseRecallInfo(`${token} ${token} ${token}`, { q1: answer });
+
+    expect(result).toBe(
+      `${answer} ${"a".repeat(max - answer.length)}${RECALL_TRUNCATION_MARKER} ${RECALL_TRUNCATION_MARKER}`
+    );
+  });
+
+  test("a 1 MiB answer of quotes recalled 50 times in an escaped email body stays within the budget", () => {
+    // The ENG-7940 payload: escaping makes each `"` six characters, so this was 300M characters to sanitize.
+    const result = parseRecallInfo(
+      token.repeat(50),
+      { q1: '"'.repeat(1024 * 1024) },
+      {},
+      false,
+      "en-US",
+      undefined,
+      true
+    );
+
+    expect(result.length).toBeLessThanOrEqual(max + 50 * RECALL_TRUNCATION_MARKER.length);
+    expect(result.startsWith("&quot;".repeat(10))).toBe(true);
+  });
+
+  test("once the budget is spent, later tokens are the marker without their value being read again", () => {
+    // A list answer is joined anew on every read; thousands of tokens over a long one were a long stall.
+    const answer = Array.from({ length: max }, () => "a");
+    const join = vi.spyOn(Array.prototype, "join");
+
+    const result = parseRecallInfo(token.repeat(1000), { q1: answer });
+    const joins = join.mock.calls.length;
+    join.mockRestore();
+
+    expect(result.endsWith(RECALL_TRUNCATION_MARKER.repeat(999))).toBe(true);
+    expect(joins).toBeLessThan(10);
+  });
+
+  test("an unescaped value keeps a `&` near the cut: only escaped text has entities to protect", () => {
+    expect(parseRecallInfo(token, { q1: `${"a".repeat(max - 3)}&bcdef` })).toBe(
+      `${"a".repeat(max - 3)}&bc${RECALL_TRUNCATION_MARKER}`
+    );
+  });
+
+  test("an escaped value is never cut inside an entity", () => {
+    // 99,998 plain characters leave two for the `&quot;` that follows: it must go whole or not at all.
+    const result = parseRecallInfo(
+      token,
+      { q1: `${"a".repeat(max - 2)}"tail` },
+      {},
+      false,
+      "en-US",
+      undefined,
+      true
+    );
+
+    expect(result).toBe(`${"a".repeat(max - 2)}${RECALL_TRUNCATION_MARKER}`);
+  });
+
+  test("a cut never splits a surrogate pair", () => {
+    const result = parseRecallInfo(token, { q1: `${"a".repeat(max - 1)}😀tail` });
+
+    expect(result).toBe(`${"a".repeat(max - 1)}${RECALL_TRUNCATION_MARKER}`);
+  });
+
+  test("a cut with only a few characters left keeps all of them", () => {
+    const result = parseRecallInfo(`#recall:q1/fallback:x##recall:q2/fallback:x#`, {
+      q1: "a".repeat(max - 3),
+      q2: "bcdefg",
+    });
+
+    expect(result).toBe(`${"a".repeat(max - 3)}bcd${RECALL_TRUNCATION_MARKER}`);
+  });
+
+  test("a short value recalled many times is inserted every time, slash-wrapped values included", () => {
+    expect(parseRecallInfo(`${token}-${token}`, { q1: "Ana" })).toBe("Ana-Ana");
+    expect(parseRecallInfo(`${token}-${token}`, { q1: "Ana" }, {}, true)).toBe(String.raw`#/Ana\#-#/Ana\#`);
+  });
+
+  test("each token still takes its own fallback when the answer is missing", () => {
+    expect(parseRecallInfo("#recall:q1/fallback:one# #recall:q1/fallback:two#", {})).toBe("one two");
   });
 });
