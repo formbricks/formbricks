@@ -751,15 +751,28 @@ describe("limits and failures", () => {
     );
   });
 
-  test("processes a full-size stylesheet in well under a second", () => {
+  // A wall-clock budget fails whenever other test files share the CPU (ENG-7837), so this compares the
+  // processor against itself: four times the rules may take about four times as long, never sixteen.
+  // CPU contention slows both sizes alike, and the median of interleaved samples drops one-off stalls.
+  // The timeout only catches a hang: on a loaded CPU the samples alone can outlast the 5 s default.
+  test("processes a full-size stylesheet in time linear in its rules", { timeout: 60_000 }, () => {
     const rule = (i: number) =>
       `[data-fb-part="option"].o${i}:hover { color: #123456; background: linear-gradient(red, blue); border-radius: ${i}px }\n`;
-    let source = "";
-    for (let i = 0; source.length < CUSTOM_CSS_MAX_SOURCE_BYTES.workspace / 2; i++) source += rule(i);
-    const start = performance.now();
-    const result = run(source, null, "workspace");
-    expect(performance.now() - start).toBeLessThan(1_000);
-    expect(result.ok).toBe(true);
+    let large = "";
+    let ruleCount = 0;
+    for (; large.length < CUSTOM_CSS_MAX_SOURCE_BYTES.workspace / 2; ruleCount++) large += rule(ruleCount);
+    const small = Array.from({ length: Math.ceil(ruleCount / 4) }, (_, i) => rule(i)).join("");
+    const samples = { small: [] as number[], large: [] as number[] };
+    for (let sample = 0; sample < 5; sample++) {
+      for (const size of ["small", "large"] as const) {
+        const start = performance.now();
+        const result = run(size === "small" ? small : large, null, "workspace");
+        samples[size].push(performance.now() - start);
+        expect(result.ok).toBe(true);
+      }
+    }
+    const median = (values: number[]) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
+    expect(median(samples.large) / median(samples.small)).toBeLessThan(8);
   });
 });
 
