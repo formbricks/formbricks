@@ -1,7 +1,7 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
-import { OperationNotAllowedError } from "@formbricks/types/errors";
+import { OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { getEffectiveVisibility } from "./policy";
 import { effectivelyRestrictedWhere } from "./predicate";
 
@@ -71,6 +71,48 @@ export const assertNewlyAttachedSurveysWorkspaceVisible = async (
 ): Promise<void> => {
   const blocked = await findNewlyAttachedNotWorkspaceVisibleSurveyIds(next, previous, client);
   if (blocked.length > 0) throw new OperationNotAllowedError(SURVEY_NOT_WORKSPACE_VISIBLE_MESSAGE);
+};
+
+/**
+ * Of `surveyIds`, the ones that are not surveys of `workspaceId`: in another workspace or not there at
+ * all. The two cases are deliberately indistinguishable, so a caller learns nothing about surveys it can't
+ * see (ENG-7147).
+ */
+export const findSurveyIdsOutsideWorkspace = async (
+  surveyIds: ReadonlyArray<string>,
+  workspaceId: string,
+  client: TSurveyReader = prisma
+): Promise<string[]> => {
+  const unique = [...new Set(surveyIds)];
+  if (unique.length === 0) return [];
+
+  const rows = await client.survey.findMany({
+    where: { id: { in: unique }, workspaceId },
+    select: { id: true },
+  });
+  const inWorkspace = new Set(rows.map(({ id }) => id));
+  return unique.filter((surveyId) => !inWorkspace.has(surveyId));
+};
+
+/**
+ * The attach-time guard for an outbound connection in `workspaceId`: every newly attached survey must be
+ * one of the workspace's (`ResourceNotFoundError` otherwise, the same for a foreign and a missing survey)
+ * and workspace-visible (`OperationNotAllowedError`). The workspace check runs first, so the visibility
+ * refusal never reveals that another workspace's survey is restricted. As with visibility, only
+ * additions are checked: an id the connection already holds does not block saving an unrelated edit.
+ */
+export const assertNewlyAttachedSurveysAttachable = async (
+  workspaceId: string,
+  next: ReadonlyArray<string>,
+  previous: ReadonlyArray<string> = [],
+  client: TSurveyReader = prisma
+): Promise<void> => {
+  const existing = new Set(previous);
+  const added = next.filter((surveyId) => !existing.has(surveyId));
+  if ((await findSurveyIdsOutsideWorkspace(added, workspaceId, client)).length > 0) {
+    throw new ResourceNotFoundError("Survey", null);
+  }
+  await assertNewlyAttachedSurveysWorkspaceVisible(added, [], client);
 };
 
 type TOutboundVisibilityRow = Parameters<typeof getEffectiveVisibility>[0];

@@ -16,7 +16,11 @@ import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/pe
 import {
   SURVEY_NOT_WORKSPACE_VISIBLE_MESSAGE,
   findNotWorkspaceVisibleSurveyIds,
+  findSurveyIdsOutsideWorkspace,
 } from "@/lib/survey/visibility/outbound";
+
+/** The answer for survey ids that aren't the workspace's, the same whether they are another's or missing. */
+const SURVEYS_NOT_FOUND_IN_WORKSPACE_MESSAGE = "Surveys not found in this workspace";
 
 export const GET = withV1ApiWrapper({
   handler: async ({ req, authentication }: THandlerParams) => {
@@ -92,8 +96,20 @@ export const POST = withV1ApiWrapper({
       };
     }
 
+    // ENG-7147: only the workspace's own surveys, checked before visibility so the visibility answer never
+    // tells the caller whether another workspace's survey is restricted.
+    const surveyIds = inputValidation.data.surveyIds ?? [];
+    const foreignSurveyIds = await findSurveyIdsOutsideWorkspace(surveyIds, workspaceId);
+    if (foreignSurveyIds.length > 0) {
+      return {
+        response: responses.badRequestResponse(SURVEYS_NOT_FOUND_IN_WORKSPACE_MESSAGE, {
+          surveyIds: foreignSurveyIds.join(","),
+        }),
+      };
+    }
+
     // ENG-3283: a webhook would forward a restricted survey's responses past its access list.
-    const blockedSurveyIds = await findNotWorkspaceVisibleSurveyIds(inputValidation.data.surveyIds ?? []);
+    const blockedSurveyIds = await findNotWorkspaceVisibleSurveyIds(surveyIds);
     if (blockedSurveyIds.length > 0) {
       return {
         response: responses.badRequestResponse(SURVEY_NOT_WORKSPACE_VISIBLE_MESSAGE, {

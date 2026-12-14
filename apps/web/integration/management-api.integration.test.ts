@@ -254,6 +254,58 @@ describe("API v1 legacy environmentId", () => {
   });
 });
 
+// ENG-7147: v1 stored any survey id on a webhook, and its visibility check answered with the restricted
+// ids among them, so a key could learn whether another workspace's survey is restricted. A survey outside
+// the key's workspace now gets the same answer as one that doesn't exist, whatever its visibility.
+describe("POST /api/v1/webhooks with surveys outside the workspace", () => {
+  const subscribe = (surveyIds: string[]) =>
+    callRoute(createV1Webhook, {
+      method: "POST",
+      path: "/api/v1/webhooks",
+      apiKey,
+      body: {
+        workspaceId: owner.workspaceId,
+        name: "Cross-workspace",
+        url: "https://example.com/cross-workspace",
+        source: "zapier",
+        triggers: ["responseFinished"],
+        surveyIds,
+      },
+    });
+
+  test("refuses a foreign, a restricted foreign and a missing survey alike, and stores no webhook", async () => {
+    const stranger = await seedOwner("stranger");
+    const foreign = await prisma.survey.create({
+      data: { name: "Foreign", type: "link", status: "inProgress", workspaceId: stranger.workspaceId },
+    });
+    const restrictedForeign = await prisma.survey.create({
+      data: {
+        name: "Restricted foreign",
+        type: "link",
+        status: "inProgress",
+        workspaceId: stranger.workspaceId,
+        visibility: "restricted",
+      },
+    });
+    const own = await createSurvey("Own survey");
+
+    const answers = await Promise.all(
+      [foreign.id, restrictedForeign.id, "clmissing0000000000000000"].map(async (surveyId) => {
+        const response = await subscribe([own.id, surveyId]);
+        return { status: response.status, body: response.body, surveyId };
+      })
+    );
+
+    // The same status and message for all three, naming only the id the caller sent.
+    const { details: _details, ...shape } = answers[0].body;
+    for (const { status, body, surveyId } of answers) {
+      expect(status, JSON.stringify(body)).toBe(400);
+      expect(body).toEqual({ ...shape, details: { surveyIds: surveyId } });
+    }
+    expect(await prisma.webhook.count()).toBe(0);
+  });
+});
+
 describe("GET /api/v1/management/me with a session", () => {
   test("returns the signed-in user and never a secret auth field", async () => {
     const cookie = await signIn(owner);

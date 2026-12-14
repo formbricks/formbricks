@@ -13,7 +13,7 @@ import {
 } from "@/app/api/v3/lib/response";
 import { generateWebhookSecret } from "@/lib/crypto";
 import { capturePostHogEvent } from "@/lib/posthog";
-import { assertNewlyAttachedSurveysWorkspaceVisible } from "@/lib/survey/visibility/outbound";
+import { assertNewlyAttachedSurveysAttachable } from "@/lib/survey/visibility/outbound";
 import {
   getOrganizationIdFromWebhookId,
   getOrganizationIdFromWorkspaceId,
@@ -37,7 +37,8 @@ import { type TWebhookTestDeliveryResource, serializeCreatedWebhook } from "../s
 /**
  * Webhooks, for the workspace's Webhooks integration page. Deprecated in favour of Workflows but still
  * shipped: these routes carry the server actions' checks over unchanged — `workspace.write` on the webhook's
- * workspace, the per-workspace state-mutation budget, the attach-time survey visibility guard and the
+ * workspace, the per-workspace state-mutation budget, the attach-time survey guard (the webhook's own
+ * workspace's surveys, workspace-visible) and the
  * webhook URL's SSRF validation inside the write.
  */
 
@@ -113,7 +114,7 @@ async function requireWorkspaceWrite(
 async function requireWebhookWrite(
   context: TRequestContext,
   webhookId: string
-): Promise<Response | { userId: string; organizationId: string }> {
+): Promise<Response | { userId: string; organizationId: string; workspaceId: string }> {
   const { requestId, instance, auditLog } = context;
   if (auditLog) auditLog.targetId = webhookId;
 
@@ -123,7 +124,7 @@ async function requireWebhookWrite(
 
   const access = await requireWorkspaceWrite(context, webhook.workspaceId);
   if (access instanceof Response) return access;
-  return { userId: access.userId, organizationId: webhook.organizationId };
+  return { userId: access.userId, organizationId: webhook.organizationId, workspaceId: webhook.workspaceId };
 }
 
 /**
@@ -154,7 +155,7 @@ export async function createWebhookOperation({
 
   const { secret, ...webhookInput } = body;
   const webhook = await runRefusable(context, async () => {
-    await assertNewlyAttachedSurveysWorkspaceVisible(webhookInput.surveyIds ?? []);
+    await assertNewlyAttachedSurveysAttachable(workspaceId, webhookInput.surveyIds ?? []);
     return createWebhook(workspaceId, webhookInput, secret);
   });
   if (webhook instanceof Response) return webhook;
@@ -191,7 +192,8 @@ export async function updateWebhookOperation({
   if (auditLog) auditLog.oldObject = existing;
 
   const updated = await runRefusable(context, async () => {
-    await assertNewlyAttachedSurveysWorkspaceVisible(
+    await assertNewlyAttachedSurveysAttachable(
+      access.workspaceId,
       body.surveyIds ?? [],
       existing.ok ? existing.data.surveyIds : []
     );
