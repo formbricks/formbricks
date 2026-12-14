@@ -11,6 +11,8 @@ import {
 } from "@/app/lib/api/concurrency-limiter";
 import {
   DEFAULT_REQUEST_BODY_LIMIT_BYTES,
+  REQUEST_BODY_READ_DEADLINE_MS,
+  RequestBodyTimeoutError,
   RequestBodyTooLargeError,
   parseFormDataWithLimit,
   readRequestBodyWithLimit,
@@ -96,12 +98,14 @@ export type TWithV3ApiWrapperParams<S extends TV3Schemas | undefined, TProps = u
   bodyLimitBytes?: number;
   /**
    * Caps how many requests to this route one server process handles at once; the next one gets a 503
-   * `capacity_reached` with `Retry-After`. The slot is taken after authentication, rate limiting and
-   * **once the body has been read** within `bodyLimitBytes`: it bounds the work, not the transfer, so a
-   * client trickling its upload never holds one, and a body read meanwhile is capped like any other. It
-   * is held until the response body is fully sent or cancelled, so a streamed response keeps its slot for as
-   * long as it runs, or until the client disconnects. Share one `ConcurrencyLimiter` per route, created at
-   * module scope.
+   * `capacity_reached` with `Retry-After`. The slot is taken after authentication and rate limiting and
+   * **before the body is read**, so what a caller holds on this process, buffered bytes included, is
+   * bounded by the slots it can take (`maxPerKey` on the limiter): a refused request has read nothing
+   * (ENG-8055). The price is that a client trickling its upload holds its slot while the body arrives, so
+   * the body read has a deadline (`REQUEST_BODY_READ_DEADLINE_MS`) and a late body is refused with a 400.
+   * The slot is held until the response body is fully sent or cancelled, so a streamed response keeps its
+   * slot for as long as it runs, or until the client disconnects. Share one `ConcurrencyLimiter` per
+   * route, created at module scope.
    *
    * With `maxPerKey` on the limiter, one caller (session user or API key) can hold only that many slots;
    * the next of theirs gets a 429 with `Retry-After` instead.
@@ -127,6 +131,8 @@ type TV3ParseContext = {
   requestId: string;
   instance: string;
   bodyLimitBytes: number;
+  /** Aborts a body read that takes too long. Set only while the request holds a concurrency slot. */
+  bodyReadSignal?: AbortSignal;
 };
 
 function getUnauthenticatedDetail(authMode: TV3AuthMode): string {
@@ -320,6 +326,19 @@ function invalidBodyFailure(
   };
 }
 
+function bodyTimeoutFailure(requestId: string, instance: string): TV3InputParseFailure {
+  return invalidBodyFailure(
+    [
+      {
+        name: "body",
+        reason: `The request body was not received within ${REQUEST_BODY_READ_DEADLINE_MS / 1000} seconds`,
+      },
+    ],
+    requestId,
+    instance
+  );
+}
+
 function bodyTooLargeFailure(
   error: RequestBodyTooLargeError,
   requestId: string,
@@ -363,14 +382,17 @@ type TV3JsonBodyRead =
  */
 async function readV3JsonBody(
   req: Request,
-  { requestId, instance, bodyLimitBytes }: TV3ParseContext
+  { requestId, instance, bodyLimitBytes, bodyReadSignal }: TV3ParseContext
 ): Promise<TV3JsonBodyRead> {
   let text: string;
   try {
-    text = await readRequestBodyWithLimit(req, bodyLimitBytes);
+    text = await readRequestBodyWithLimit(req, bodyLimitBytes, bodyReadSignal);
   } catch (error) {
-    return error instanceof RequestBodyTooLargeError
-      ? { kind: "refused", failure: bodyTooLargeFailure(error, requestId, instance) }
+    if (error instanceof RequestBodyTooLargeError) {
+      return { kind: "refused", failure: bodyTooLargeFailure(error, requestId, instance) };
+    }
+    return error instanceof RequestBodyTimeoutError
+      ? { kind: "refused", failure: bodyTimeoutFailure(requestId, instance) }
       : { kind: "malformed" };
   }
 
@@ -464,7 +486,7 @@ const mediaTypeOf = (contentType: string | null): string =>
 async function parseV3FormData(
   req: NextRequest,
   schema: TV3Schema,
-  { requestId, instance, bodyLimitBytes }: TV3ParseContext
+  { requestId, instance, bodyLimitBytes, bodyReadSignal }: TV3ParseContext
 ): Promise<{ ok: true; formData: unknown } | TV3InputParseFailure> {
   if (mediaTypeOf(req.headers.get("content-type")) !== MULTIPART_FORM_DATA) {
     const detail = `The request body must be ${MULTIPART_FORM_DATA}`;
@@ -481,10 +503,13 @@ async function parseV3FormData(
 
   let form: FormData;
   try {
-    form = await parseFormDataWithLimit(req, bodyLimitBytes);
+    form = await parseFormDataWithLimit(req, bodyLimitBytes, bodyReadSignal);
   } catch (error) {
     if (error instanceof RequestBodyTooLargeError) {
       return bodyTooLargeFailure(error, requestId, instance);
+    }
+    if (error instanceof RequestBodyTimeoutError) {
+      return bodyTimeoutFailure(requestId, instance);
     }
     return invalidBodyFailure(
       [{ name: "body", reason: `Malformed ${MULTIPART_FORM_DATA} body` }],
@@ -828,10 +853,26 @@ export const withV3ApiWrapper = <S extends TV3Schemas | undefined, TProps = unkn
         return rateLimitResponse;
       }
 
+      // Taken before the body is read, because the slot is what bounds how much one caller holds on this
+      // pod: after the read, a caller could buffer a full body per request before its first refusal
+      // (ENG-8055). It depends only on the authenticated identity and the URL, both known by now. Every
+      // exit below releases it in `finally`, a parse failure included. While the slot is held the body
+      // read has a deadline, so a client trickling bytes cannot pin it.
+      const acquisition = acquireConcurrencySlot(req, authResult.authentication, concurrency, {
+        requestId,
+        instance,
+        log,
+      });
+      if ("refusal" in acquisition) {
+        return acquisition.refusal;
+      }
+      releaseSlot = acquisition.release;
+
       const parsedInputResult = await parseV3Input(req, props, schemas, {
         requestId,
         instance,
         bodyLimitBytes,
+        bodyReadSignal: releaseSlot ? AbortSignal.timeout(REQUEST_BODY_READ_DEADLINE_MS) : undefined,
       });
       if (!parsedInputResult.ok) {
         // The count and the first few names, never the array: it is as long as the caller made it,
@@ -847,16 +888,6 @@ export const withV3ApiWrapper = <S extends TV3Schemas | undefined, TProps = unkn
         );
         return parsedInputResult.response;
       }
-
-      const acquisition = acquireConcurrencySlot(req, authResult.authentication, concurrency, {
-        requestId,
-        instance,
-        log,
-      });
-      if ("refusal" in acquisition) {
-        return acquisition.refusal;
-      }
-      releaseSlot = acquisition.release;
 
       // Built after authentication, rate limiting and parsing on purpose (ENG-2872). A 401 has no actor
       // to attribute — and an unauthenticated caller could fill the audit store one row per bad key; a
