@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   isAiConfigured: vi.fn(),
   classifyAIProviderError: vi.fn(),
   getOrganization: vi.fn(),
-  getIsAISmartToolsEnabled: vi.fn(),
+  isFeatureOn: vi.fn(),
   loggerError: vi.fn(),
   loggerWarn: vi.fn(),
   wrapAiModelWithTracing: vi.fn(),
@@ -87,8 +87,8 @@ vi.mock("@/lib/organization/service", () => ({
   getOrganization: mocks.getOrganization,
 }));
 
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({
-  getIsAISmartToolsEnabled: mocks.getIsAISmartToolsEnabled,
+vi.mock("@/modules/entitlements/lib/feature-access", () => ({
+  isFeatureOn: mocks.isFeatureOn,
 }));
 
 vi.mock("@/lib/posthog/ai-tracing", () => ({
@@ -105,7 +105,7 @@ describe("AI organization service", () => {
       id: "org_1",
       isAISmartToolsEnabled: true,
     });
-    mocks.getIsAISmartToolsEnabled.mockResolvedValue(true);
+    mocks.isFeatureOn.mockResolvedValue(true);
   });
 
   test("returns the instance AI status and organization settings", async () => {
@@ -128,7 +128,7 @@ describe("AI organization service", () => {
   });
 
   test("fails closed when the organization is not entitled to AI", async () => {
-    mocks.getIsAISmartToolsEnabled.mockResolvedValueOnce(false);
+    mocks.isFeatureOn.mockResolvedValueOnce(false);
 
     await expect(assertOrganizationAIConfigured("org_1")).rejects.toThrow(OperationNotAllowedError);
   });

@@ -4,4 +4,4 @@ Creatives follow the dashboard pattern: `read` members view, `readWrite` members
 
 ## Consequences
 
-- The Enterprise license gate added later (ENG-6602, `getCreativesAccess`) runs on top of this check and does not replace it: a member still needs workspace access, and the license then decides whether Creatives are fully available, in wind-down or absent.
+- The Enterprise license gate added later (ENG-6602, `getCreativesAccess`) runs on top of this check and does not replace it: a member still needs workspace access, and the license then decides whether Creatives are available or absent.

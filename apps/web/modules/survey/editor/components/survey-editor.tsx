@@ -113,6 +113,10 @@ import {
 } from "@/modules/survey/visibility/lib/state";
 import { type TErrorSummaryItem } from "@/modules/ui/components/error-summary/error-list";
 import { PreviewSurvey } from "@/modules/ui/components/preview-survey";
+import {
+  FeatureUpsellProvider,
+  type TFeatureUpsellContext,
+} from "@/modules/upsell/components/feature-upsell-context";
 import { getEditorWorkspace, getWorkspaceLanguages } from "../lib/api-client";
 import type { TSharedSegmentEdit } from "../lib/shared-segment-edit";
 
@@ -162,7 +166,8 @@ interface SurveyEditorProps {
   quotas: TSurveyQuota[];
   isExternalUrlsAllowed: boolean;
   publicDomain: string;
-  enterpriseLicenseRequestFormUrl: string;
+  /** The access map and viewer the settings' upsells read (On, Upsell or nothing for Hidden). */
+  featureUpsell: TFeatureUpsellContext;
   surveyVisibilityGate: TSurveyVisibilityUiGate;
   /** The effective visibility (a change in flight counts as restricted), not the stored flag. */
   visibility: TSurveyVisibility;
@@ -211,7 +216,7 @@ export const SurveyEditor = ({
   quotas,
   isExternalUrlsAllowed,
   publicDomain,
-  enterpriseLicenseRequestFormUrl,
+  featureUpsell,
   surveyVisibilityGate,
   visibility,
   surveyAccess,
@@ -231,6 +236,7 @@ export const SurveyEditor = ({
     followUpCount: survey.followUps.length,
     isSurveyFollowUpsAllowed,
     isWorkflowsAllowed,
+    followUpsAccess: featureUpsell.featureAccess["follow-ups"],
   });
 
   const [activeView, setActiveView] = useState<TSurveyEditorTabs>("elements");
@@ -800,13 +806,11 @@ export const SurveyEditor = ({
               otherDirectorySegmentId={otherDirectorySegmentId}
               isSpamProtectionAllowed={isSpamProtectionAllowed}
               workspacePermission={workspacePermission}
-              isFormbricksCloud={isFormbricksCloud}
               isQuotasAllowed={isQuotasAllowed}
               quotas={quotas}
               surveySchedulingConfig={surveySchedulingConfig}
               locale={locale}
               appSetupCompleted={localWorkspace.appSetupCompleted}
-              enterpriseLicenseRequestFormUrl={enterpriseLicenseRequestFormUrl}
               hasTriggerError={hasTriggerError}
               linkedCreatives={linkedCreatives}
               sharedSegmentEdit={sharedSegmentEdit}
@@ -858,8 +862,10 @@ export const SurveyEditor = ({
   );
 
   return (
-    <EditorIssuesProvider value={issues}>
-      <OptionTextUnlocksProvider value={optionTextUnlocks}>{editor}</OptionTextUnlocksProvider>
-    </EditorIssuesProvider>
+    <FeatureUpsellProvider value={featureUpsell}>
+      <EditorIssuesProvider value={issues}>
+        <OptionTextUnlocksProvider value={optionTextUnlocks}>{editor}</OptionTextUnlocksProvider>
+      </EditorIssuesProvider>
+    </FeatureUpsellProvider>
   );
 };

@@ -5,12 +5,12 @@ import { getOrganization } from "@/lib/organization/service";
 import { capturePostHogEvent } from "@/lib/posthog";
 import { CLOUD_STRIPE_FEATURE_LOOKUP_KEYS } from "@/modules/billing/lib/stripe-catalog";
 import {
+  PRO_TRIAL_DAYS,
   addOptimisticBillingFeature,
   applySetupCheckoutUpgrade,
   createProTrialSubscription,
   ensureCloudStripeSetupForOrganization,
   ensureStripeCustomerForOrganization,
-  getProTrialDays,
   reconcileCloudStripeSubscriptionsForOrganization,
   switchOrganizationToCloudPlan,
   syncOrganizationBillingFromStripe,
@@ -49,7 +49,7 @@ async function ensureBillingCustomer(context: TBillingRequestContext): Promise<R
 }
 
 /**
- * `POST …/billing/stripe-setups`: provision the organization's Stripe customer and Hobby subscription
+ * `POST …/billing/stripe-setups`: provision the organization's Stripe customer and Free subscription
  * again, for an organization whose setup failed when it was created. Billing managers only. Audited as
  * `subscriptionAccessed`, which the server action it replaces was not.
  */
@@ -71,8 +71,8 @@ export async function retryStripeSetupOperation(context: TBillingRequestContext)
 }
 
 /**
- * `POST …/billing/hobby-subscriptions`: the onboarding "continue on Hobby" choice — make sure the
- * organization has a Stripe customer and its free Hobby subscription. Owners and managers
+ * `POST …/billing/hobby-subscriptions`: the onboarding "continue on Free" choice — make sure the
+ * organization has a Stripe customer and its Free subscription (the route keeps its Hobby-era name). Owners and managers
  * (`organization.manage`). Audited as `subscriptionAccessed`, which the server action it replaces was not.
  */
 export async function startHobbyPlanOperation(context: TBillingRequestContext): Promise<Response> {
@@ -97,7 +97,7 @@ export async function startHobbyPlanOperation(context: TBillingRequestContext): 
         { organization_id: organizationId },
         { organizationId }
       );
-      if (auditLog) auditLog.newObject = { plan: "hobby" };
+      if (auditLog) auditLog.newObject = { plan: "free" };
       return noContentResponse({ requestId });
     })
   );
@@ -105,12 +105,13 @@ export async function startHobbyPlanOperation(context: TBillingRequestContext): 
 
 /**
  * `POST …/billing/pro-trials`: the onboarding "start the free trial" choice — a Pro trial subscription,
- * once per customer (403 `trial_already_used` after that). Owners and managers (`organization.manage`).
+ * once per customer (403 `trial_already_used` after that). Billing managers
+ * (`organization.manage_billing`), as Billing also offers the trial to the billing role.
  */
 export async function startProTrialOperation(context: TBillingRequestContext): Promise<Response> {
   const { organizationId, requestId, auditLog } = context;
   const access = await requireBillingAccess(context, {
-    action: "organization.manage",
+    action: "organization.manage_billing",
     chargeStateMutation: true,
   });
   if (access instanceof Response) return access;
@@ -120,8 +121,7 @@ export async function startProTrialOperation(context: TBillingRequestContext): P
       const customerId = await ensureBillingCustomer(context);
       if (customerId instanceof Response) return customerId;
 
-      const trialDays = await getProTrialDays(organizationId);
-      await createProTrialSubscription(organizationId, customerId, trialDays);
+      await createProTrialSubscription(organizationId, customerId);
       await reconcileCloudStripeSubscriptionsForOrganization(organizationId);
       const syncedBilling = await syncOrganizationBillingFromStripe(organizationId);
       // The end date as Stripe recorded it, so lifecycle emails can count down to it.
@@ -133,7 +133,7 @@ export async function startProTrialOperation(context: TBillingRequestContext): P
       capturePostHogEvent(
         access.userId,
         "free_trial_started",
-        { plan: "pro", organization_id: organizationId, trial_duration_days: trialDays },
+        { plan: "pro", organization_id: organizationId, trial_duration_days: PRO_TRIAL_DAYS },
         { organizationId }
       );
       capturePostHogEvent(
@@ -142,12 +142,12 @@ export async function startProTrialOperation(context: TBillingRequestContext): P
         {
           organization_id: organizationId,
           trial_end: Number.isFinite(trialEndTime) ? new Date(trialEndTime).toISOString() : null,
-          trial_duration_days: trialDays,
+          trial_duration_days: PRO_TRIAL_DAYS,
         },
         { organizationId }
       );
 
-      if (auditLog) auditLog.newObject = { plan: "pro", trialDurationDays: trialDays };
+      if (auditLog) auditLog.newObject = { plan: "pro", trialDurationDays: PRO_TRIAL_DAYS };
       return noContentResponse({ requestId });
     })
   );
@@ -181,7 +181,7 @@ export async function changeBillingPlanOperation({
 
       // Mirror the client rule server-side: paid plan changes require a payment method, rejecting direct
       // calls that bypass the add-card checkout (e.g. laundering a no-card trial into paid Pro).
-      if (body.targetPlan !== "hobby" && billing.organization.billing.stripe?.hasPaymentMethod !== true) {
+      if (body.targetPlan !== "free" && billing.organization.billing.stripe?.hasPaymentMethod !== true) {
         throw new OperationNotAllowedError("payment_method_required");
       }
 

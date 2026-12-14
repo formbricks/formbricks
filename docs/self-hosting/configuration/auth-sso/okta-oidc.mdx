@@ -4,7 +4,7 @@ description: "Configure Okta as an OpenID Connect (OIDC) provider for secure Sin
 icon: "fingerprint"
 ---
 
-<Note>Okta OIDC is part of the Formbricks [Enterprise Edition](/self-hosting/advanced/license)</Note>
+<Note>Okta OIDC needs a [license](/self-hosting/advanced/license) that includes SSO, such as the Pro license.</Note>
 
 Integrating Okta with your Formbricks instance lets your users sign in with their existing Okta accounts over OpenID Connect. This guide walks you through creating an Okta app integration, finding the right issuer URL, and configuring Formbricks — including automatic user provisioning into a default team.
 
@@ -15,7 +15,7 @@ Integrating Okta with your Formbricks instance lets your users sign in with thei
 ### Requirements
 
 - An Okta org with administrator access to the Admin Console.
-- A self-hosted Formbricks instance with a valid [Enterprise license](/self-hosting/advanced/license).
+- A self-hosted Formbricks instance with a valid [license](/self-hosting/advanced/license) that includes SSO.
 - The Formbricks callback URI: `{WEBAPP_URL}/api/auth/oauth2/callback/openid`
 
 <Warning>
@@ -166,7 +166,7 @@ AUTH_SSO_DEFAULT_TEAM_ID=your-team-id-here
 4. The Team ID is displayed in the modal.
 
 <Note>
-  The Teams feature requires the **Role-Based Access Control (RBAC)** add-on on your Enterprise license. If you don't see the Teams section under **Settings → Organization**, contact [Formbricks support](mailto:support@formbricks.com) to enable it.
+  The Teams feature requires **roles and teams** on your license, part of the [Experience Suite](/self-hosting/advanced/license#the-experience-suite). If you don't see the Teams section under **Settings → Organization**, contact [Formbricks support](mailto:support@formbricks.com) to enable it.
 </Note>
 
 ## Full configuration example
@@ -219,7 +219,7 @@ AUTH_SSO_DEFAULT_TEAM_ID=your-team-id-here
 
   <Accordion title="OIDC login button does not appear">
     - Confirm that `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and `OIDC_ISSUER` are all set.
-    - Ensure your Formbricks instance has a valid Enterprise license.
+    - Ensure your Formbricks instance has a valid license that includes SSO.
     - Restart the Formbricks container after adding the environment variables.
   </Accordion>
 

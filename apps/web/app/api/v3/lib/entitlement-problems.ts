@@ -64,23 +64,15 @@ export function problemWorkflowsNotEntitled(requestId: string, instance?: string
 }
 
 /**
- * ENG-6602: the instance's license doesn't include Creatives. In wind-down (the workspace still has
- * creatives) only reading them and taking them down stay allowed, and the detail says so; otherwise
- * every creatives operation answers this. Only ever answered after the caller's own access to the
- * workspace, so it reveals nothing about a workspace the caller can't see.
+ * ENG-6602: the organization doesn't have Creatives (its Cloud plan or the instance's license), so every
+ * creatives operation answers this. Only ever answered after the caller's own access to the workspace, so
+ * it reveals nothing about a workspace the caller can't see.
  */
-export function problemCreativesNotEntitled(
-  requestId: string,
-  options: { windDown: boolean; instance?: string }
-): Response {
-  const detail = options.windDown
-    ? "Creatives is not included in this instance's license: existing creatives can only be listed, read, paused, closed or deleted"
-    : // Not "license": Formbricks Cloud has none, and Creatives isn't offered there.
-      "Creatives is not available on this instance";
-
-  return problemResponse(403, "Forbidden", detail, requestId, {
+export function problemCreativesNotEntitled(requestId: string, instance?: string): Response {
+  // Not "license": Formbricks Cloud has none; there Creatives come with the plan.
+  return problemResponse(403, "Forbidden", "Creatives is not available on this instance", requestId, {
     code: "creatives_not_entitled",
-    instance: options.instance,
+    instance,
   });
 }
 

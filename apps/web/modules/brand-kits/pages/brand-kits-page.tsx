@@ -1,14 +1,10 @@
 import { assertCan } from "@/lib/authorization";
 import { withAuthorizationSurface } from "@/lib/authorization/context";
-import { ENTERPRISE_LICENSE_REQUEST_FORM_URL, IS_FORMBRICKS_CLOUD } from "@/lib/constants";
+import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { getTranslate } from "@/lingodotdev/server";
-import {
-  getMultipleBrandKitsPermission,
-  getRemoveBrandingPermission,
-} from "@/modules/ee/license-check/lib/utils";
+import { getFeatureAccessMap } from "@/modules/entitlements/lib/feature-access";
 import { getOrganizationAuth } from "@/modules/organization/lib/utils";
 import { redirectBillingRoleFromRestrictedOrgSettings } from "@/modules/settings/lib/redirect-billing-role";
-import { getOrganizationBillingPath } from "@/modules/settings/lib/routes";
 import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper";
 import { PageHeader } from "@/modules/ui/components/page-header";
 import { BrandKitsQueryClientProvider } from "../components/brand-kits-query-client-provider";
@@ -17,7 +13,7 @@ import { BrandKitsView } from "../components/brand-kits-view";
 /**
  * Organization settings › Brand kits (ENG-7662). Owners and managers only (decision ENG-7131); the cards
  * come from `/api/internal/organizations/{id}/brand-kits` through TanStack Query. The plan flag only decides
- * whether "New brand kit" opens the upgrade prompt; the endpoint checks it again.
+ * whether a second kit opens the upsell; the endpoint checks it again.
  */
 export const BrandKitsPage = async (props: Readonly<{ params: Promise<{ organizationId: string }> }>) => {
   const params = await props.params;
@@ -32,10 +28,7 @@ export const BrandKitsPage = async (props: Readonly<{ params: Promise<{ organiza
     })
   );
 
-  const [isMultipleKitsAllowed, isRemoveBrandingAllowed] = await Promise.all([
-    getMultipleBrandKitsPermission(organization.id),
-    getRemoveBrandingPermission(organization.id),
-  ]);
+  const featureAccess = await getFeatureAccessMap(organization.id);
 
   return (
     <PageContentWrapper>
@@ -43,14 +36,9 @@ export const BrandKitsPage = async (props: Readonly<{ params: Promise<{ organiza
       <BrandKitsQueryClientProvider>
         <BrandKitsView
           organizationId={organization.id}
-          isMultipleKitsAllowed={isMultipleKitsAllowed}
-          upgradeHref={
-            IS_FORMBRICKS_CLOUD
-              ? getOrganizationBillingPath(organization.id, true)
-              : ENTERPRISE_LICENSE_REQUEST_FORM_URL
-          }
+          brandKitsAccess={featureAccess["brand-kits"]}
           isFormbricksCloud={IS_FORMBRICKS_CLOUD}
-          isRemoveBrandingAllowed={isRemoveBrandingAllowed}
+          isRemoveBrandingAllowed={featureAccess["hide-branding"] === "on"}
         />
       </BrandKitsQueryClientProvider>
     </PageContentWrapper>
