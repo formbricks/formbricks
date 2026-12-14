@@ -17,9 +17,7 @@ on:
   pull_request_target:
     types: [opened, edited, reopened]
 
-permissions:
-  contents: read
-  pull-requests: write
+permissions: {}
 
 concurrency:
   group: pr-label-sync-${{ github.event.pull_request.number }}
@@ -27,6 +25,8 @@ concurrency:
 
 jobs:
   sync-labels:
+    permissions:
+      pull-requests: write # add and remove the PR's labels
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

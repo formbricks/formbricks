@@ -54,6 +54,23 @@ describe("workflow conventions", () => {
     }
   );
 
+  test.each(["pull-requests", "id-token"])(
+    "rejects a write scope granted to every job at workflow level: %s",
+    (scope) => {
+      const workflow = hardenedJob.replace("  contents: read\n", `  contents: read\n  ${scope}: write\n`);
+      expect(checkWorkflow(workflow)).toEqual([
+        `Workflow permissions grant ${scope}: write to every job; grant write scopes on the jobs that use them.`,
+      ]);
+    }
+  );
+
+  test("accepts a write scope granted on the job that uses it", () => {
+    const workflow = hardenedJob
+      .replace("permissions:\n  contents: read\n", "permissions: {}\n")
+      .replace("    runs-on:", "    permissions:\n      pull-requests: write\n    runs-on:");
+    expect(checkWorkflow(workflow)).toEqual([]);
+  });
+
   test("rejects hardening after code execution", () => {
     const workflow = hardenedJob.replace(
       "      - uses: step-security/harden-runner@pinned-sha",
