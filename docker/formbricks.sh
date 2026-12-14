@@ -10,7 +10,7 @@ traefik_image="traefik:v3.6.25"
 stable_docker_files_url="https://raw.githubusercontent.com/formbricks/formbricks/stable/docker"
 # Says how to prepare an upgrade from a Compose file whose authzed-ops service lacks the app's environment.
 authzed_ops_upgrade_note_url="https://formbricks.com/docs/self-hosting/upgrade/versions/6.3-security-hardening#before-you-upgrade"
-migrate_command_upgrade_note_url="https://formbricks.com/docs/self-hosting/upgrade/versions/6.3-runtime#the-app-image-has-no-shell"
+migrate_command_upgrade_note_url="https://formbricks.com/docs/self-hosting/upgrade/versions/6.4-runtime#the-formbricks-migrate-service"
 # Cube reads its model from these files, bind-mounted out of the installation directory.
 bundled_cube_files=("cube/cube.js" "cube/schema/FeedbackRecords.js")
 # Resolved here, before install and update change into formbricks/: started as ./formbricks.sh, BASH_SOURCE holds a
@@ -1969,12 +1969,12 @@ formbricks_migrate_renders_image_program() {
   [[ "$first" =~ ^(/usr/local/bin/)?(node|formbricks-authzed|formbricks-authzed-prepare)$ ]]
 }
 
-# From 6.3 the app image has no shell (ENG-7336), so a formbricks-migrate service that still starts the migration
-# through `sh -c`, as every Compose file up to 6.2 does, cannot start: the update would fail at the migration, with
-# the stack already down. This gives the service the 6.3 shape: the image's `formbricks-migrate` command, which
+# From 6.4 the app image has no shell (ENG-7336), so a formbricks-migrate service that still starts the migration
+# through `sh -c`, as every Compose file up to 6.3 does, cannot start: the update would fail at the migration, with
+# the stack already down. This gives the service the 6.4 shape: the image's `formbricks-migrate` command, which
 # validates the environment and runs the migrations with the same 300 second limit.
 #
-# Only the stock command of 5.1 to 6.2 is rewritten. Returns 0 when it rewrote the service or there was nothing to
+# Only the stock command of 5.1 to 6.3 is rewritten. Returns 0 when it rewrote the service or there was nothing to
 # do: the service starts Node or one of the image's own commands, or the image this installation pins still has a
 # shell (an older release, whose stock service is right for it). Returns 1 when the operator has to change the
 # service by hand before the update can go on (a command of their own that the image may not hold, or the rewrite
@@ -2019,7 +2019,7 @@ migrate_formbricks_migrate_command() {
       gsub(/["\047]/, "", text)
       return text
     }
-    # The programs the 6.3 image holds: Node and its own commands. Anything else a service starts (a shell, `timeout`,
+    # The programs the 6.4 image holds: Node and its own commands. Anything else a service starts (a shell, `timeout`,
     # `env`) is taken for something the image may lack, so an unrecognised command stops the update, not the migration.
     function in_image(name) {
       return name ~ /^(\/usr\/local\/bin\/)?(node|formbricks-migrate|formbricks-authzed|formbricks-authzed-prepare)$/
@@ -2130,7 +2130,7 @@ migrate_formbricks_migrate_command() {
       exit (entrypoints_written == 1 && commands_removed == 1) ? 0 : 1
     }
   '
-  # The command the service ran from 5.2 to 6.2, and the one of 5.1, which had no environment check yet.
+  # The command the service ran from 5.2 to 6.3, and the one of 5.1, which had no environment check yet.
   local stock_migration='if command -v timeout >/dev/null 2>&1; then timeout 300 node packages/database/dist/scripts/apply-migrations.js; else node packages/database/dist/scripts/apply-migrations.js; fi'
   local rewrite=(awk -v "stock_command=node /home/nextjs/validate-env.mjs && $stock_migration"
     -v "stock_command_5_1=$stock_migration" "$rewrite_program" "$compose_file" "$compose_file")
@@ -2152,11 +2152,11 @@ migrate_formbricks_migrate_command() {
   if [[ $unread_files == true || $override_names_service == true ]]; then
     formbricks_migrate_renders_image_program "$compose_file" && return 0
   elif [[ $status -eq 3 ]]; then
-    # The usual case from the second 6.3 update on, and for every new installation: no command is run for it.
+    # The usual case from the second 6.4 update on, and for every new installation: no command is run for it.
     return 0
   fi
 
-  # An installation pinned to a release before 6.3 keeps its shell, and its service as it is. Node is in every
+  # An installation pinned to a release before 6.4 keeps its shell, and its service as it is. Node is in every
   # release's image, so it can say whether the command is.
   local probe_status=0
   sudo docker compose run --rm --no-deps --entrypoint node formbricks-migrate \
@@ -2226,7 +2226,7 @@ migrate_formbricks_migrate_command() {
   fi
   rm -f "$snapshot"
 
-  echo "✅ The formbricks-migrate service now runs the image's own migration command: the image has no shell from 6.3."
+  echo "✅ The formbricks-migrate service now runs the image's own migration command: the image has no shell from 6.4."
   echo "   Backup: $backup_file"
 }
 

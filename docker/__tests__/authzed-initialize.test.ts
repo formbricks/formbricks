@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { describe, expect, test } from "vitest";
 
-// The chart's install hook retried `formbricks-authzed upgrade prepare` in a shell loop. The 6.3 image has no
+// The chart's install hook retried `formbricks-authzed upgrade prepare` in a shell loop. The 6.4 image has no
 // shell (ENG-7336), so the loop is a script the chart runs with Node.
 const { initialize } = createRequire(import.meta.url)(
   "../../charts/formbricks/files/authzed-initialize.cjs"

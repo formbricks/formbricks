@@ -1,4 +1,4 @@
-// What the AuthZed install hook runs, as `node -e`: the app image has no shell from 6.3 (ENG-7336), and
+// What the AuthZed install hook runs, as `node -e`: the app image has no shell from 6.4 (ENG-7336), and
 // Node is in every release's image. On a fresh install SpiceDB may still be starting, so the first
 // preparation is retried until it succeeds, then checked. An upgrade never runs this: preparing an
 // existing installation is an explicit maintenance operation.

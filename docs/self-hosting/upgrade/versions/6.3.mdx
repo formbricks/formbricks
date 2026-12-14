@@ -47,9 +47,7 @@ icon: "arrow-up-right-dots"
 | Kubernetes with `upgrade.mode: online` | Set `upgrade.mode: maintenance` for this upgrade. Online mode refuses 6.2 → 6.3. |
 | Kubernetes with a preparation Job saved from an earlier guide | Use the 6.3 [preparation Job](/self-hosting/upgrade/prepare#helm-and-gitops). It reads `ENCRYPTION_KEY` and the auth secret from the app's Secret. |
 | Bundled Valkey | Back up the Valkey volume before the image changes to 9.2.2. See [bundled image versions](/self-hosting/upgrade/versions/6.3-runtime#bundled-image-versions). |
-| Docker Compose | When you set the 6.3 image on your `formbricks-migrate` service, give it the image's own command too. The 6.3 image has no shell, so the `sh -c` command of your 6.2 file can't start. See [the app image has no shell](/self-hosting/upgrade/versions/6.3-runtime#the-app-image-has-no-shell). |
-| Anything that starts a shell in the app container, or your own image `FROM ghcr.io/formbricks/formbricks` | The 6.3 image has no shell, package manager or tools such as `wget`. See [the app image has no shell](/self-hosting/upgrade/versions/6.3-runtime#the-app-image-has-no-shell). |
-| A private certificate authority | Node 26 trusts its own bundled root certificates. See [runtime changes](/self-hosting/upgrade/versions/6.3-runtime#the-app-image-runs-on-debian-13-and-node-26). |
+| Your own image `FROM ghcr.io/formbricks/formbricks`, or a private certificate authority | The base image is Debian 13 with Node 26. See [runtime changes](/self-hosting/upgrade/versions/6.3-runtime#the-app-image-runs-on-debian-13-and-node-26). |
 | PostgreSQL over TLS | Check the TLS parameters in `DATABASE_URL`. Migrations now apply `ssl=true`, `sslcert`, `sslkey` and `PGSSLMODE` as the app does, and stop on values they can't read. See [database TLS](/self-hosting/upgrade/versions/6.3-runtime#migrations-follow-every-tls-setting-the-app-reads). |
 | Only `WEBAPP_URL` set, without `BETTER_AUTH_URL` or `NEXTAUTH_URL` | Check that `WEBAPP_URL` is the public URL your users sign in on. See [auth base URL](/self-hosting/upgrade/versions/6.3-security-hardening#auth-base-url-falls-back-to-webapp_url). |
 | A gateway that already rate-limits the API | Set `ENVOY_RATE_LIMITING_ENABLED=1`, or the app limits the same routes itself. The Helm chart sets it when its Envoy policies are on. See [rate limits](/self-hosting/upgrade/versions/6.3-security-hardening#rate-limits-return-without-envoy). |
@@ -94,9 +92,7 @@ Dashboard Viewers see no dashboard.
   run `./formbricks.sh update`. If you run the update before preparation, it stops with a schema drift (exit `2`)
   and has stopped and migrated nothing: stop the app, prepare, then run it again. The update gives your
   `authzed-ops` service the app's environment for later upgrades and keeps the old file as
-  `docker-compose.yml.before-authzed-ops-environment`. It also gives your `formbricks-migrate` service the image's
-  own command, since [the 6.3 image has no shell](/self-hosting/upgrade/versions/6.3-runtime#the-app-image-has-no-shell),
-  and refreshes the Cube model files.
+  `docker-compose.yml.before-authzed-ops-environment`. It also refreshes the Cube model files.
 - **Docker Compose:** after the upgrade, change the environment of your `authzed-ops` service so later upgrades can
   use the usual command: read `.env`, and merge `*app-environment` in place of the `ENCRYPTION_KEY` placeholder,
   as [security hardening](/self-hosting/upgrade/versions/6.3-security-hardening#before-you-upgrade) describes.

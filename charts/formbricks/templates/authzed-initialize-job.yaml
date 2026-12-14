@@ -57,7 +57,7 @@ spec:
           {{- end }}
           securityContext:
             {{- mergeOverwrite $securityContext (.Values.authzed.initialization.securityContext | default dict) | toYaml | nindent 12 }}
-          {{- /* The 6.3 image has no shell, and earlier images lack its newer commands: Node, which every image has, runs the retry loop. */}}
+          {{- /* The 6.4 image has no shell, and earlier images lack its newer commands: Node, which every image has, runs the retry loop. */}}
           {{- if .Release.IsInstall }}
           command: ["node", "-e"]
           args:

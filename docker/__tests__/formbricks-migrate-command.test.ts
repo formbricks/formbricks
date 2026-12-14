@@ -11,11 +11,11 @@ import {
   updateFormbricksWithoutIpv6,
 } from "./formbricks-script-helpers";
 
-// From 6.3 the app image has no shell (ENG-7336). Every Compose file up to 6.2 starts the migration through
+// From 6.4 the app image has no shell (ENG-7336). Every Compose file up to 6.3 starts the migration through
 // `sh -c`, and the updater keeps the operator's file, so it has to move that one service to the image's own
 // command before it stops the stack.
 
-// The service as released, copied from the docker-compose.yml of the 6.2.10 and 5.1.5 tags.
+// The service as released, copied from the docker-compose.yml of the 6.2.10 and 5.1.5 tags; 6.3 ships the same command as 6.2.
 const stockMigration =
   "if command -v timeout >/dev/null 2>&1; then timeout 300 node packages/database/dist/scripts/apply-migrations.js; else node packages/database/dist/scripts/apply-migrations.js; fi";
 const service62 = `  # Run Formbricks Prisma migrations before Hub writes tables to the shared database.
@@ -178,7 +178,7 @@ afterEach(removeTempDirs);
 
 describe("the formbricks-migrate service of an existing Compose file", () => {
   test.each([
-    { release: "5.2 to 6.2", service: service62 },
+    { release: "5.2 to 6.3", service: service62 },
     { release: "5.1", service: service51 },
   ])("gets the image's own command in place of the stock $release shell command", ({ service }) => {
     const before = composeWith(service);
@@ -291,7 +291,9 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
 
     expect(result.status).toBe(1);
     expect(result.stdout).toContain("starts a command of your own");
-    expect(result.stdout).toContain("self-hosting/upgrade/versions/6.3-runtime#the-app-image-has-no-shell");
+    expect(result.stdout).toContain(
+      "self-hosting/upgrade/versions/6.4-runtime#the-formbricks-migrate-service"
+    );
     expect(unchanged).toBe(true);
     expect(backup).toBeUndefined();
   });

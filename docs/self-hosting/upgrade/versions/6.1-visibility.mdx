@@ -38,31 +38,30 @@ Two new environment variables:
 
 ## Complete the visibility rollout
 
-### Run the commands in the upgraded app
+### Open a shell in the upgraded app
 
 The commands below ship **inside the Formbricks image**; no host installation of `formbricks-authzed` is needed.
-Confirm every app container/pod runs the target release, then run each command in one of them by putting this
-in front of it. The image has no shell from 6.3, so start each command on its own:
+Confirm every app container/pod runs the target release, then open one shell:
 
 <Tabs>
   <Tab title="Docker and one-click">
     From your existing Compose directory:
 
     ```bash
-    docker compose exec formbricks <command>
+    docker compose exec formbricks sh
     ```
   </Tab>
   <Tab title="Kubernetes">
     Replace the namespace, deployment and app container names with your deployment's names:
 
     ```bash
-    kubectl exec -n <namespace> deploy/<app-deployment> -c <app-container> -- <command>
+    kubectl exec -it -n <namespace> deploy/<app-deployment> -c <app-container> -- sh
     ```
   </Tab>
 </Tabs>
 
-The commands use the app's existing database and AuthZed settings. Stop on any nonzero exit; do not mark the
-scope ready after a failed repair.
+Run the following steps **inside that shell**, using the app's existing database and AuthZed settings.
+Stop on any nonzero exit; do not mark the scope ready after a failed repair. Type `exit` when finished.
 
 ### Repair and verify
 
