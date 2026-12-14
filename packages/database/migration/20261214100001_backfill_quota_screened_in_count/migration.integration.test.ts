@@ -59,10 +59,37 @@ const SEED = `
     ('r_partial_1', 'q_only_partial', 'screenedIn');
 `;
 
-describe.runIf(databaseUrl)("quota screened-in count backfill against PostgreSQL", () => {
+/**
+ * Gives each `describe` a schema of its own with the previous release's tables and the seed. `migrated` runs the
+ * schema step in setup, so the backfill tests don't depend on the schema-step test, and each runs alone with `-t`.
+ */
+const useSeededSchema = ({ migrated }: { migrated: boolean }) => {
   const schema = `quota_count_${randomUUID().replaceAll("-", "")}`;
   const client = new Client(databaseUrl ? getPgConnectionConfig(databaseUrl) : undefined);
-  let prisma: PrismaClient;
+  const db = { client } as { client: Client; prisma: PrismaClient };
+
+  beforeAll(async () => {
+    await client.connect();
+    await client.query(`CREATE SCHEMA "${schema}"`);
+    await client.query(`SET search_path TO "${schema}"`);
+    await client.query(SCHEMA);
+    await client.query(SEED);
+    if (migrated) await client.query(await readSql());
+    const url = new URL(databaseUrl!);
+    url.searchParams.set("schema", schema);
+    url.searchParams.set("options", `-c search_path=${schema}`);
+    const [{ PrismaClient }, { createPrismaPgAdapter }] = await Promise.all([
+      import("../../src/prisma"),
+      import("../../src/prisma-adapter"),
+    ]);
+    db.prisma = new PrismaClient({ adapter: createPrismaPgAdapter(url.toString()).adapter });
+  });
+
+  afterAll(async () => {
+    await db.prisma.$disconnect();
+    await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+    await client.end();
+  });
 
   const counts = async () =>
     Object.fromEntries(
@@ -73,11 +100,29 @@ describe.runIf(databaseUrl)("quota screened-in count backfill against PostgreSQL
       ).rows.map(({ id, screenedInCount }) => [id, screenedInCount])
     );
 
+  return { db, counts };
+};
+
+describe.runIf(databaseUrl)("quota screened-in count schema step against PostgreSQL", () => {
+  const { db, counts } = useSeededSchema({ migrated: false });
+
+  test("the schema step applies twice and starts every quota at 0", async () => {
+    const sql = await readSql();
+    await db.client.query(sql);
+    await db.client.query(sql);
+
+    expect(await counts()).toEqual({ q_empty: 0, q_finished: 0, q_only_partial: 0, q_partial: 0 });
+  });
+});
+
+describe.runIf(databaseUrl)("quota screened-in count backfill against PostgreSQL", () => {
+  const { db, counts } = useSeededSchema({ migrated: true });
+
   // The count `handleQuotas` (apps/web/modules/ee/quotas/lib/utils.ts) takes today, without the response
   // being evaluated, which it leaves out.
   const groupByCounts = async () => {
     const quotaIds = Object.keys(await counts());
-    const rows = await prisma.responseQuotaLink.groupBy({
+    const rows = await db.prisma.responseQuotaLink.groupBy({
       by: ["quotaId"],
       where: {
         quotaId: { in: quotaIds },
@@ -91,37 +136,9 @@ describe.runIf(databaseUrl)("quota screened-in count backfill against PostgreSQL
   };
 
   const runBackfill = () =>
-    prisma.$transaction((tx) => backfillQuotaScreenedInCount.run!({ prisma, tx }), { timeout: 60_000 });
-
-  beforeAll(async () => {
-    await client.connect();
-    await client.query(`CREATE SCHEMA "${schema}"`);
-    await client.query(`SET search_path TO "${schema}"`);
-    await client.query(SCHEMA);
-    await client.query(SEED);
-    const url = new URL(databaseUrl!);
-    url.searchParams.set("schema", schema);
-    url.searchParams.set("options", `-c search_path=${schema}`);
-    const [{ PrismaClient }, { createPrismaPgAdapter }] = await Promise.all([
-      import("../../src/prisma"),
-      import("../../src/prisma-adapter"),
-    ]);
-    prisma = new PrismaClient({ adapter: createPrismaPgAdapter(url.toString()).adapter });
-  });
-
-  afterAll(async () => {
-    await prisma.$disconnect();
-    await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
-    await client.end();
-  });
-
-  test("the schema step applies twice and starts every quota at 0", async () => {
-    const sql = await readSql();
-    await client.query(sql);
-    await client.query(sql);
-
-    expect(await counts()).toEqual({ q_empty: 0, q_finished: 0, q_only_partial: 0, q_partial: 0 });
-  });
+    db.prisma.$transaction((tx) => backfillQuotaScreenedInCount.run!({ prisma: db.prisma, tx }), {
+      timeout: 60_000,
+    });
 
   test("the backfill gives every quota the count the groupBy takes", async () => {
     await runBackfill();
@@ -129,7 +146,7 @@ describe.runIf(databaseUrl)("quota screened-in count backfill against PostgreSQL
     expect(await counts()).toEqual({ q_empty: 0, q_finished: 1, q_only_partial: 0, q_partial: 3 });
     expect(await counts()).toEqual(await groupByCounts());
     // A data backfill, not an edit: the quotas' `updatedAt` is untouched.
-    const { rows } = await client.query(
+    const { rows } = await db.client.query(
       `SELECT "id" FROM "SurveyQuota" WHERE "updated_at" <> '2026-12-01 00:00:00'::timestamp(3)`
     );
     expect(rows).toEqual([]);
@@ -137,10 +154,10 @@ describe.runIf(databaseUrl)("quota screened-in count backfill against PostgreSQL
 
   test("running it again recounts: links written since and a drifted count both converge on the groupBy", async () => {
     // An old pod writes a link without the counter during the rolling upgrade, and a count went stale.
-    await client.query(
+    await db.client.query(
       `INSERT INTO "ResponseQuotaLink" ("responseId", "quotaId", "status") VALUES ('r_done_3', 'q_finished', 'screenedIn')`
     );
-    await client.query(`UPDATE "SurveyQuota" SET "screenedInCount" = 7 WHERE "id" = 'q_empty'`);
+    await db.client.query(`UPDATE "SurveyQuota" SET "screenedInCount" = 7 WHERE "id" = 'q_empty'`);
 
     await runBackfill();
 
