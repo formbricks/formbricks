@@ -211,6 +211,7 @@ describe("setup failures (ENG-7620 #4)", () => {
     harness.start({ saved: makeSavedData({ workspace: makeWorkspaceState({ expiresAt: inMinutes(-1) }) }) });
 
     expect(await harness.run("setup", SETUP, 60_000)).toMatchObject({ error: { code: "network_error" } });
+    expect(harness.events("formbricks_setup_failed")).toEqual([{ reason: "network_error" }]);
     // No 10-minute error state: the saved data keeps its success status.
     expect(harness.messages("storage.save").map((m) => JSON.parse(m.value) as unknown)).not.toContainEqual(
       expect.objectContaining({ status: expect.objectContaining({ value: "error" }) })

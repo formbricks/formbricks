@@ -1,6 +1,6 @@
 import { isDebugEnabled } from "@/bridge/host";
 import { Config, hasSavedErrorState } from "@/lib/common/config";
-import { FORMBRICKS_EVENTS, emitFormbricksEvent } from "@/lib/common/events";
+import { FORMBRICKS_EVENTS, type TSetupFailedReason, emitFormbricksEvent } from "@/lib/common/events";
 import { getExtensions } from "@/lib/common/extensions";
 import { Logger } from "@/lib/common/logger";
 import { applyLegacyMigration, usersToCarry } from "@/lib/common/setup-legacy";
@@ -230,11 +230,41 @@ type TSetupInput = TConfigInput | (TConfigInput & { userId: string; attributes: 
 export const setup = async (
   configInput: TSetupInput
 ): Promise<Result<void, MissingFieldError | NetworkError | MissingPersonError | InvalidInputError>> => {
-  if (isFirstServer(configInput.appUrl)) return runSetup(configInput);
-  const message = "The app URL changed. Restart the app to use the new server.";
-  Logger.getInstance().error(message);
-  return err({ code: "invalid_input", message });
+  if (!isFirstServer(configInput.appUrl)) {
+    const message = "The app URL changed. Restart the app to use the new server.";
+    Logger.getInstance().error(message);
+    announceSetupFailed("invalid_input");
+    return err({ code: "invalid_input", message });
+  }
+  try {
+    const result = await runSetup(configInput);
+    if (!result.ok) announceSetupFailed(setupFailedReason(result.error.code));
+    return result;
+  } catch (error) {
+    announceSetupFailed(setupFailedReason((error as { code?: unknown } | null)?.code));
+    throw error;
+  }
 };
+
+/**
+ * Without this, a tag waiting for `setup_successful` waits forever when setup fails. Only when the SDK is
+ * left not set up: a refused call while an earlier setup still runs ("already set up", another app URL) is
+ * no failure for the host.
+ */
+const announceSetupFailed = (reason: TSetupFailedReason): void => {
+  if (getIsSetup()) return;
+  emitFormbricksEvent(FORMBRICKS_EVENTS.setupFailed, { reason });
+};
+
+const KNOWN_FAILURES: ReadonlySet<unknown> = new Set<TSetupFailedReason>([
+  "missing_field",
+  "invalid_input",
+  "forbidden",
+  "network_error",
+]);
+
+const setupFailedReason = (code: unknown): TSetupFailedReason =>
+  KNOWN_FAILURES.has(code) ? (code as TSetupFailedReason) : "unknown";
 
 const runSetup = async (
   configInput: TSetupInput
@@ -264,7 +294,10 @@ const runSetup = async (
   logger.debug(existingConfig ? "Found existing configuration." : "No existing configuration found.");
 
   const errorState = checkErrorState(existingConfig, isDebug, force);
-  if (errorState === "skip") return okVoid();
+  if (errorState === "skip") {
+    announceSetupFailed("error_state");
+    return okVoid();
+  }
   if (errorState === "ignore") existingConfig = undefined;
 
   logger.debug("Start setup");

@@ -182,6 +182,8 @@ describe("ENG-7620 #15 (shared bug: a changed appUrl or workspaceId is ignored)"
       id: expect.any(String) as string,
       error: { code: "invalid_input", message: APP_URL_CHANGED },
     });
+    // The SDK still runs on the first server, so the host hears no failure.
+    expect(harness.events("formbricks_setup_failed")).toEqual([]);
 
     expect(harness.logs("error")).toContain(APP_URL_CHANGED);
     expect(harness.requests()).toHaveLength(requestCount);

@@ -347,6 +347,39 @@ describe("events", () => {
     expect(tracked).toHaveBeenCalledWith({ action: "checkout" });
   });
 
+  test("a formbricks_setup_successful subscriber added after setup is called once, right away", async () => {
+    window.formbricksSurveys = createFakeRenderer();
+    const page = await openPage({ workspace: workspaceWith() });
+    await page.setup();
+    await settle();
+
+    const late = vi.fn();
+    page.formbricks.on("formbricks_setup_successful", late);
+    await page.setup();
+    await settle();
+
+    expect(late).toHaveBeenCalledTimes(1);
+    expect(late).toHaveBeenCalledWith({ workspaceId: WORKSPACE_ID });
+  });
+
+  test("a failed setup reaches on() and the dataLayer with its reason, and readiness is never replayed", async () => {
+    const page = await openPage({ workspace: workspaceWith() });
+    const failed = vi.fn();
+    page.formbricks.on("formbricks_setup_failed", failed);
+
+    await page.setup({ appUrl: "" });
+    await settle();
+    const late = vi.fn();
+    page.formbricks.on("formbricks_setup_successful", late);
+
+    expect(failed).toHaveBeenCalledWith({ reason: "missing_field" });
+    expect(window.dataLayer).toContainEqual({
+      event: "formbricks_setup_failed",
+      formbricks: expect.objectContaining({ reason: "missing_field", workspaceId: null }),
+    });
+    expect(late).not.toHaveBeenCalled();
+  });
+
   test("in debug mode a late formbricks_debug subscriber first gets what already happened", async () => {
     window.history.replaceState(null, "", "/?formbricksDebug=true");
     window.formbricksSurveys = createFakeRenderer();
