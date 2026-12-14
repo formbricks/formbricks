@@ -44,8 +44,7 @@ describe("Quota Service", () => {
   const mockSurveyId = "survey123";
   const mockQuotaId = "quota123";
 
-  // The row Prisma returns: the service hands it back as a TSurveyQuota.
-  const mockQuota: TSurveyQuota & { screenedInCount: number } = {
+  const mockQuota: TSurveyQuota = {
     id: mockQuotaId,
     createdAt: new Date("2024-01-01"),
     updatedAt: new Date("2024-01-01"),
@@ -59,7 +58,6 @@ describe("Quota Service", () => {
     action: "endSurvey",
     endingCardId: null,
     countPartialSubmissions: false,
-    screenedInCount: 0,
   };
 
   beforeEach(() => {
@@ -74,8 +72,12 @@ describe("Quota Service", () => {
 
   describe("getQuota", () => {
     test("should return quota successfully", async () => {
-      vi.mocked(prisma.surveyQuota.findUnique).mockResolvedValue(mockQuota);
+      vi.mocked(prisma.surveyQuota.findUnique, { partial: true }).mockResolvedValue(mockQuota);
       const result = await getQuota(mockQuotaId);
+      expect(prisma.surveyQuota.findUnique).toHaveBeenCalledWith({
+        where: { id: mockQuotaId },
+        omit: { screenedInCount: true },
+      });
       expect(result).toEqual(mockQuota);
     });
 
@@ -104,13 +106,14 @@ describe("Quota Service", () => {
   describe("getQuotas", () => {
     test("should return quotas successfully", async () => {
       const mockQuotas = [mockQuota];
-      vi.mocked(prisma.surveyQuota.findMany).mockResolvedValue(mockQuotas);
+      vi.mocked(prisma.surveyQuota.findMany, { partial: true, deep: true }).mockResolvedValue(mockQuotas);
 
       const result = await getQuotas(mockSurveyId);
 
       expect(result).toEqual(mockQuotas);
       expect(validateInputs).toHaveBeenCalledWith([mockSurveyId, expect.any(Object)]);
       expect(prisma.surveyQuota.findMany).toHaveBeenCalledWith({
+        omit: { screenedInCount: true },
         where: { surveyId: mockSurveyId },
         orderBy: { createdAt: "desc" },
       });
@@ -157,12 +160,13 @@ describe("Quota Service", () => {
     };
 
     test("should create quota successfully", async () => {
-      vi.mocked(prisma.surveyQuota.create).mockResolvedValue(mockQuota);
+      vi.mocked(prisma.surveyQuota.create, { partial: true }).mockResolvedValue(mockQuota);
 
       const result = await createQuota(createInput);
 
       expect(result).toEqual(mockQuota);
       expect(prisma.surveyQuota.create).toHaveBeenCalledWith({
+        omit: { screenedInCount: true },
         data: createInput,
       });
     });
@@ -201,7 +205,7 @@ describe("Quota Service", () => {
 
     test("should update quota successfully", async () => {
       const updatedQuota = { ...mockQuota, ...updateInput };
-      vi.mocked(prisma.surveyQuota.update).mockResolvedValue(updatedQuota);
+      vi.mocked(prisma.surveyQuota.update, { partial: true }).mockResolvedValue(updatedQuota);
 
       const result = await updateQuota(updateInput, mockQuotaId);
 
@@ -209,6 +213,7 @@ describe("Quota Service", () => {
       // surveyId is immutable on update (ENG-1749) and is stripped from the persisted data.
       const { surveyId: _omittedSurveyId, ...expectedData } = updateInput;
       expect(prisma.surveyQuota.update).toHaveBeenCalledWith({
+        omit: { screenedInCount: true },
         where: { id: mockQuotaId },
         data: expectedData,
       });
@@ -217,7 +222,7 @@ describe("Quota Service", () => {
     // ENG-1749 sibling: updateQuota must not re-point a quota to a different (potentially
     // cross-tenant) survey. Even when a foreign surveyId is supplied, it must not be persisted.
     test("never persists a caller-supplied surveyId", async () => {
-      vi.mocked(prisma.surveyQuota.update).mockResolvedValue(mockQuota);
+      vi.mocked(prisma.surveyQuota.update, { partial: true }).mockResolvedValue(mockQuota);
 
       await updateQuota({ ...updateInput, surveyId: "clvictimsurvey0000000000001" }, mockQuotaId);
 
@@ -297,8 +302,8 @@ describe("Quota Service", () => {
 
     beforeEach(() => {
       vi.mocked(prisma.survey.findFirst).mockResolvedValue({ blocks: surveyBlocks } as never);
-      vi.mocked(prisma.surveyQuota.create).mockResolvedValue(mockQuota);
-      vi.mocked(prisma.surveyQuota.update).mockResolvedValue(mockQuota);
+      vi.mocked(prisma.surveyQuota.create, { partial: true }).mockResolvedValue(mockQuota);
+      vi.mocked(prisma.surveyQuota.update, { partial: true }).mockResolvedValue(mockQuota);
     });
 
     test("create writes the ids next to positions the editor sent alone", async () => {
@@ -340,12 +345,13 @@ describe("Quota Service", () => {
 
   describe("deleteQuota", () => {
     test("should delete quota successfully", async () => {
-      vi.mocked(prisma.surveyQuota.delete).mockResolvedValue(mockQuota);
+      vi.mocked(prisma.surveyQuota.delete, { partial: true }).mockResolvedValue(mockQuota);
 
       const result = await deleteQuota(mockQuotaId);
 
       expect(result).toEqual(mockQuota);
       expect(prisma.surveyQuota.delete).toHaveBeenCalledWith({
+        omit: { screenedInCount: true },
         where: { id: mockQuotaId },
       });
     });

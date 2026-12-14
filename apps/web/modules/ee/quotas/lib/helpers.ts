@@ -1,4 +1,15 @@
-import { TSurveyQuota, TSurveyQuotaAction } from "@formbricks/types/quota";
+import type { TSurveyQuota, TSurveyQuotaAction, TSurveyQuotaInput } from "@formbricks/types/quota";
+
+/** Fields shared by the quota API and editor. Keep database-only fields out of copies. */
+export const getQuotaInput = (quota: TSurveyQuotaInput): TSurveyQuotaInput => ({
+  surveyId: quota.surveyId,
+  name: quota.name,
+  limit: quota.limit,
+  logic: quota.logic,
+  action: quota.action,
+  endingCardId: quota.endingCardId,
+  countPartialSubmissions: quota.countPartialSubmissions,
+});
 
 type QuotaFull =
   | {
