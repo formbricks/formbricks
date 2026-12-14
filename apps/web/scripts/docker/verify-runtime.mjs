@@ -155,8 +155,9 @@ if (process.argv.includes("--dependencies")) {
 if (process.argv.includes("--image")) {
   const root = process.cwd();
   // UID 1001 and GID 101 match the earlier images, so existing upload volumes keep their ownership.
+  const { uid, gid, username, homedir } = userInfo();
   assert.deepEqual(
-    (({ uid, gid, username, homedir }) => ({ uid, gid, username, homedir }))(userInfo()),
+    { uid, gid, username, homedir },
     { uid: 1001, gid: 101, username: "nextjs", homedir: "/home/nextjs" },
     "The image must run as nextjs (1001:101)"
   );

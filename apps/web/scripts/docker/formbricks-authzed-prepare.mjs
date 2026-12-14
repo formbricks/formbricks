@@ -23,7 +23,9 @@ const parseArguments = (args) => {
 
 /** The validator lists each invalid variable as "  - NAME: message". Only the names are reported. */
 const invalidVariables = (output) =>
-  [...new Set([...output.matchAll(/^ *- ([A-Z][A-Z0-9_]*):/gm)].map(([, name]) => name))].sort();
+  [...new Set([...output.matchAll(/^ *- ([A-Z][A-Z0-9_]*):/gm)].map(([, name]) => name))].sort((a, b) =>
+    a.localeCompare(b, "en")
+  );
 
 /**
  * A formbricks-authzed command ends with its own sanitized JSON line. Only its error code and retryable
@@ -59,7 +61,7 @@ export async function prepare(args, env, run = runStep, root = imageRoot) {
   // once (ENG-4038). That figure is a reference, not a bound: operators size the limit from a timed rehearsal.
   const limit = env.FORMBRICKS_AUTHZED_PREPARE_STEP_TIMEOUT_SECONDS || DEFAULT_STEP_TIMEOUT_SECONDS;
   const timeoutSeconds = Number(limit);
-  if (!/^[1-9][0-9]{0,4}$/.test(limit) || timeoutSeconds < 60 || timeoutSeconds > 86400) {
+  if (!/^[1-9]\d{0,4}$/.test(limit) || timeoutSeconds < 60 || timeoutSeconds > 86400) {
     return blocked("upgrade_configuration_invalid", {
       variables: ["FORMBRICKS_AUTHZED_PREPARE_STEP_TIMEOUT_SECONDS"],
     });
