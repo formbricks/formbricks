@@ -12,7 +12,10 @@ import { describe, expect, test } from "vitest";
 // the rule simple.
 
 const repository = fileURLToPath(new URL("..", import.meta.url));
-const CONTINUATION = /(&&|\|\||\||\\|\b(?:el)?if|\bwhile|\buntil)$/;
+// A trailing operator, or `if`/`elif`/`while`/`until` standing as a keyword (alone, or after a
+// separator, `then`, `do` or `else`) rather than as an argument such as `echo if`.
+const CONTINUATION =
+  /(&&|\|\||\||\\|(?:^|[;&|(]\s*|\b(?:then|do|else)\s+)(?:el)?if|(?:^|[;&|(]\s*|\b(?:then|do|else)\s+)(?:while|until))$/;
 // A YAML block scalar (`run: |`, `- |`) ends in `|` too, but starts a script rather than continuing a pipe.
 const YAML_BLOCK = /(^|:|-)\s*[|>][-+]?$/;
 const EXITS = /\|\|\s*(exit|return)\b/;
@@ -39,7 +42,8 @@ const findSilentNegations = (source: string): number[] => {
         command = `${command.slice(0, -1)} ${lines[next]}`;
       }
       // Only a handler before the next `;` or `&` belongs to the negated command.
-      const negated = command.split(/;|(?<!&)&(?!&)/)[0];
+      // Redirections (`2>&1`, `&>`) and escaped `\;` are not separators.
+      const negated = command.replaceAll(/\d*[<>]&\d*-?|&>>?|\\;/g, " ").split(/;|(?<!&)&(?!&)/)[0];
       if (!EXITS.test(negated)) found.push(index + 1);
     }
     previous = line;
@@ -87,6 +91,12 @@ describe("findSilentNegations", () => {
   test("reads the handler of a command continued with a backslash", () => {
     expect(findSilentNegations("! grep -q \\\n  x file || exit 1\n")).toEqual([]);
     expect(findSilentNegations("! true \\\n  ; echo reached || exit 1\n")).toEqual([1]);
+    expect(findSilentNegations("! grep -q foo file 2>&1 || exit 1\n")).toEqual([]);
+    expect(findSilentNegations("! find . -exec rm {} \\; || exit 1\n")).toEqual([]);
+  });
+
+  test("treats if only as a keyword, not as an argument", () => {
+    expect(findSilentNegations("echo if\n! true\n")).toEqual([2]);
   });
 
   test("allows a negation continuing an elif", () => {
