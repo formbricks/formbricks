@@ -585,7 +585,7 @@ describe("AI organization service", () => {
     test("keeps the provider status and the retry outcome in the log", async () => {
       mocks.generateObject.mockRejectedValueOnce(buildRetryError());
 
-      await expect(generateOrganizationAIObject(objectInput())).rejects.toThrow();
+      await expect(generateOrganizationAIObject(objectInput())).rejects.toThrow(/Failed after 3 attempts/);
 
       expect(mocks.loggerError.mock.calls[0][0]).toMatchObject({
         statusCode: 500,

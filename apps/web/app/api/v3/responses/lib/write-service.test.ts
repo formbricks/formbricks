@@ -1022,7 +1022,7 @@ describe("the batch outcome write", () => {
 
       await expect(
         setScopedResponsesOutcome(IDS, "lowQuality", { workspaceId: WORKSPACE_ID })
-      ).rejects.toThrow();
+      ).rejects.toThrow("rolled back");
 
       expect(mockDrainCleanups).not.toHaveBeenCalled();
     });

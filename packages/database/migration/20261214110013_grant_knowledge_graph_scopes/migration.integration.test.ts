@@ -85,7 +85,9 @@ describe.runIf(connection)("Knowledge Graph scope upgrade through the real migra
       RETURN NEW; END $$;
       CREATE TRIGGER fail_write BEFORE UPDATE ON "oauthClient" FOR EACH ROW EXECUTE FUNCTION reject_write_scope();`);
     try {
-      await expect(runDataMigration(grantKnowledgeGraphScopesToClients)).rejects.toThrow();
+      await expect(runDataMigration(grantKnowledgeGraphScopesToClients)).rejects.toThrow(
+        "injected upgrade failure"
+      );
       expect(
         (
           await client.query(`SELECT count(*)::int AS count FROM "oauthClient"

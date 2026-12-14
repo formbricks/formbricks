@@ -6,6 +6,7 @@ import { POST as passwordResetsPost } from "@/app/api/internal/password-resets/r
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { ORIGIN } from "@/integration/oauth-flow";
 import { resetDb } from "@/integration/reset-db";
+import { ACCOUNT_DELETION_SOLE_OWNER_BLOCK_MESSAGE } from "@/modules/account/constants";
 import { queueAccountDeletionAuditEvent } from "@/modules/account/lib/account-deletion-audit";
 import { auth } from "@/modules/auth/lib/auth";
 import { auditPasswordReset } from "@/modules/auth/lib/better-auth-observability";
@@ -260,9 +261,9 @@ describe("account deletion follow-ups", () => {
     });
     const cookie = await signInCookie("delete-blocked@example.com", PASSWORD);
 
-    await expect(
-      auth.api.deleteUser({ body: { password: PASSWORD }, headers: { cookie } })
-    ).rejects.toThrow();
+    await expect(auth.api.deleteUser({ body: { password: PASSWORD }, headers: { cookie } })).rejects.toThrow(
+      ACCOUNT_DELETION_SOLE_OWNER_BLOCK_MESSAGE
+    );
 
     expect(await prisma.user.findUnique({ where: { id: userId } })).not.toBeNull();
     expect(deleteBrevoCustomerByEmail).not.toHaveBeenCalled();

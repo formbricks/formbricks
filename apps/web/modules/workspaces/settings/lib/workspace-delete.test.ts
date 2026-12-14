@@ -119,8 +119,9 @@ describe("workspace lib", () => {
     });
 
     test("throws unknown error", async () => {
-      vi.mocked(prisma.workspace.delete).mockRejectedValueOnce(new Error("fail"));
-      await expect(deleteWorkspace("p1")).rejects.toThrow("fail");
+      const error = new Error("fail");
+      vi.mocked(prisma.workspace.delete).mockRejectedValueOnce(error);
+      await expect(deleteWorkspace("p1")).rejects.toBe(error);
     });
 
     test("deletes a workspace while another workspace remains", async () => {

@@ -666,7 +666,9 @@ describe("Translation Scanner", () => {
     });
 
     test("throws for a message the runtime cannot format", () => {
-      expect(() => extractPlaceholders("{count, plural, one {# item} other {# items}")).toThrow();
+      expect(() => extractPlaceholders("{count, plural, one {# item} other {# items}")).toThrow(
+        "EXPECT_ARGUMENT_CLOSING_BRACE"
+      );
     });
   });
 

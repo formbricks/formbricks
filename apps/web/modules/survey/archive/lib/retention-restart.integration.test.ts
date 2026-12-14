@@ -238,9 +238,11 @@ describe("restoring a survey restarts its data retention (real Postgres)", () =>
     const surveyId = await archivedSurvey();
     const base = { organizationId, entity: "surveys" as const, surveyId, until: ago(-30) };
 
-    await expect(prisma.retentionExemption.create({ data: { ...base, source: "manual" } })).rejects.toThrow();
+    await expect(prisma.retentionExemption.create({ data: { ...base, source: "manual" } })).rejects.toThrow(
+      /RetentionExemption_reason_check/
+    );
     await expect(
       prisma.retentionExemption.create({ data: { ...base, source: "restore", reason: "Audit" } })
-    ).rejects.toThrow();
+    ).rejects.toThrow(/RetentionExemption_reason_check/);
   });
 });

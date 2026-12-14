@@ -564,7 +564,9 @@ describe("runQsfImport on recorded plans", () => {
     controller.abort();
     const onProgress = vi.fn();
 
-    await expect(run("simple.qsf", { signal: controller.signal, onProgress })).rejects.toThrow();
+    await expect(run("simple.qsf", { signal: controller.signal, onProgress })).rejects.toThrow(
+      "This operation was aborted"
+    );
     expect(onProgress).not.toHaveBeenCalled();
     expect(mocks.generateOrganizationAIObject).not.toHaveBeenCalled();
   });

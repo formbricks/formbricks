@@ -91,7 +91,7 @@ describe("getIsFreshInstance (real Postgres)", () => {
 
   test("the marker is a singleton", async () => {
     await prisma.instanceSetup.create({ data: {} });
-    await expect(prisma.instanceSetup.create({ data: {} })).rejects.toThrow();
+    await expect(prisma.instanceSetup.create({ data: {} })).rejects.toThrow(/Unique constraint failed/);
   });
 });
 
