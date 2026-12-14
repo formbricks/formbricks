@@ -422,10 +422,11 @@ const isTlsConnectionError = (err: unknown): boolean => {
 /**
  * Runs the Prisma CLI against `databaseUrl` with its TLS settings translated, so it verifies the server
  * whenever the URL asks for that. Prisma's config reads DATABASE_URL, which the child receives here
- * without it leaking into this process's environment. Rejects as `execFile` does when the CLI fails.
+ * without it leaking into this process's environment. `command` and the start of `args` are what starts the
+ * CLI (the migration runner passes Node and the CLI's script). Rejects as `execFile` does when the CLI fails.
  */
 export const runPrismaCli = async (
-  prismaBin: string,
+  command: string,
   args: string[],
   {
     cwd,
@@ -436,7 +437,7 @@ export const runPrismaCli = async (
   const cli = await preparePrismaCliEnvironment(databaseUrl, baseEnv);
   if (cli.verificationSkipped) logger.warn(TLS_VERIFICATION_SKIPPED_WARNING);
   try {
-    await execFileAsync(prismaBin, args, { cwd, env: cli.env });
+    await execFileAsync(command, args, { cwd, env: cli.env });
   } catch (err) {
     if (cli.verifiesServerCertificate && isTlsConnectionError(err)) {
       logger.error(TLS_VERIFICATION_FAILED_HINT);

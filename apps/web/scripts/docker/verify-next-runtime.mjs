@@ -76,7 +76,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   try {
     // The CLI only verifies its working directory; arguments cannot select another filesystem tree.
     assert.ok(process.argv.length <= 4, "Expected only build identity and variant");
-    verifyNextRuntime(process.cwd(), process.argv[2], process.argv[3]);
+    // The image build passes both as build arguments, which a RUN receives in its environment: nothing in
+    // the image could expand them into arguments. A running container sets neither.
+    /* eslint-disable turbo/no-undeclared-env-vars -- Read while the image is built, outside the Turbo task graph. */
+    const expectedId = process.argv[2] ?? process.env.FORMBRICKS_DEPLOYMENT_ID;
+    const expectedVariant = process.argv[3] ?? process.env.FORMBRICKS_BUILD_VARIANT;
+    /* eslint-enable turbo/no-undeclared-env-vars */
+    verifyNextRuntime(process.cwd(), expectedId, expectedVariant);
     console.log("Next runtime verification passed");
   } catch (error) {
     // Our assertion messages contain only fixed diagnostics and file paths. Node appends

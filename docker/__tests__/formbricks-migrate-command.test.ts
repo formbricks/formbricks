@@ -1,0 +1,300 @@
+import { load } from "js-yaml";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, expect, test } from "vitest";
+import {
+  createTempDir,
+  dockerComposeTemplatePath,
+  formbricksScriptPath,
+  removeTempDirs,
+  updateFormbricksWithoutIpv6,
+} from "./formbricks-script-helpers";
+
+// From 6.3 the app image has no shell (ENG-7336). Every Compose file up to 6.2 starts the migration through
+// `sh -c`, and the updater keeps the operator's file, so it has to move that one service to the image's own
+// command before it stops the stack.
+
+// The service as released, copied from the docker-compose.yml of the 6.2.10 and 5.1.5 tags.
+const stockMigration =
+  "if command -v timeout >/dev/null 2>&1; then timeout 300 node packages/database/dist/scripts/apply-migrations.js; else node packages/database/dist/scripts/apply-migrations.js; fi";
+const service62 = `  # Run Formbricks Prisma migrations before Hub writes tables to the shared database.
+  formbricks-migrate:
+    image: ghcr.io/formbricks/formbricks:latest
+    restart: "no"
+    env_file:
+      - path: .env
+        required: false
+    entrypoint: ["sh", "-c"]
+    command:
+      [
+        "node /home/nextjs/validate-env.mjs && ${stockMigration}",
+      ]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # validate-env requires these when .env enables AuthZed, so the migration gets the app's defaults too.
+    environment:
+      AUTHZED_ENDPOINT: \${AUTHZED_ENDPOINT:-spicedb:50051}
+`;
+const service51 = `  formbricks-migrate:
+    image: ghcr.io/formbricks/formbricks:latest
+    restart: "no"
+    entrypoint: ["sh", "-c"]
+    command:
+      [
+        '${stockMigration}',
+      ]
+    depends_on:
+      postgres:
+        condition: service_healthy
+`;
+const composeWith = (migrateService: string) => `services:
+  postgres:
+    image: pgvector/pgvector:pg18
+    # A command of the operator's own, in another service, is not the migration's.
+    entrypoint: ["sh", "-c"]
+    command: ["exec docker-entrypoint.sh postgres"]
+
+${migrateService}
+  formbricks:
+    image: ghcr.io/formbricks/formbricks:latest
+    command: ["node", "custom.js"]
+  authzed-ops:
+  spicedb:
+  hub-worker:
+`;
+
+type TComposeFile = { services: Record<string, { entrypoint?: unknown; command?: unknown }> };
+const parse = (contents: string) => load(contents) as TComposeFile;
+
+interface TScenario {
+  /** What the pulled image answers when asked for /usr/local/bin/formbricks-migrate: 0 has it, 3 does not. */
+  probeStatus?: number;
+  /** What `docker compose config --format json formbricks-migrate` prints once the file is rewritten. */
+  rendered?: string;
+  extraFiles?: Record<string, string>;
+  script?: string;
+}
+
+const renderedWithImageCommand = JSON.stringify({
+  services: { "formbricks-migrate": { command: null, entrypoint: ["formbricks-migrate"] } },
+});
+
+const run = (composeContents: string, scenario: TScenario = {}) => {
+  const tempDir = createTempDir();
+  const installationDir = join(tempDir, "formbricks");
+  const binDir = join(tempDir, "bin");
+  const commandLog = join(tempDir, "commands.log");
+  const composePath = join(installationDir, "docker-compose.yml");
+  mkdirSync(installationDir, { recursive: true });
+  mkdirSync(binDir, { recursive: true });
+  writeFileSync(composePath, composeContents);
+  writeFileSync(join(installationDir, ".env"), "FORMBRICKS_AUTHZED_V6_MIGRATION_ACKNOWLEDGED=true\n");
+  for (const [name, contents] of Object.entries(scenario.extraFiles ?? {})) {
+    writeFileSync(join(installationDir, name), contents);
+  }
+  writeFileSync(join(tempDir, "rendered.json"), scenario.rendered ?? renderedWithImageCommand);
+  writeFileSync(commandLog, "");
+  writeFileSync(
+    join(binDir, "sudo"),
+    `#!/bin/sh
+printf "%s\\n" "$*" >> "$COMMAND_LOG"
+case "$*" in
+  *"config --services") printf "authzed-ops\\nspicedb\\nhub-worker\\nformbricks\\n" ;;
+  *"--entrypoint node formbricks-migrate"*) exit "$PROBE_STATUS" ;;
+  *"--format json formbricks-migrate") cat "$RENDERED_JSON" ;;
+esac
+exit 0
+`,
+    { mode: 0o700 }
+  );
+
+  const result = spawnSync(
+    "bash",
+    [
+      "-c",
+      scenario.script ?? 'source "$1"; cd formbricks; migrate_formbricks_migrate_command docker-compose.yml',
+      "bash",
+      formbricksScriptPath,
+    ],
+    {
+      cwd: tempDir,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        COMMAND_LOG: commandLog,
+        PATH: `${binDir}:${process.env.PATH}`,
+        PROBE_STATUS: String(scenario.probeStatus ?? 0),
+        RENDERED_JSON: join(tempDir, "rendered.json"),
+      },
+    }
+  );
+  const commands = readFileSync(commandLog, "utf8").split("\n").filter(Boolean);
+  const after = readFileSync(composePath, "utf8");
+  const backupPath = `${composePath}.before-migrate-command`;
+  return {
+    result,
+    commands,
+    after,
+    unchanged: after === composeContents,
+    backup: existsSync(backupPath) ? readFileSync(backupPath, "utf8") : undefined,
+    leftovers: existsSync(`${composePath}.tmp`),
+  };
+};
+
+afterEach(removeTempDirs);
+
+describe("the formbricks-migrate service of an existing Compose file", () => {
+  test.each([
+    { release: "5.2 to 6.2", service: service62 },
+    { release: "5.1", service: service51 },
+  ])("gets the image's own command in place of the stock $release shell command", ({ service }) => {
+    const before = composeWith(service);
+    const { result, after, backup, leftovers } = run(before);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(
+      "The formbricks-migrate service now runs the image's own migration command"
+    );
+    const migrate = parse(after).services["formbricks-migrate"];
+    expect(migrate.entrypoint).toEqual(["formbricks-migrate"]);
+    expect(migrate).not.toHaveProperty("command");
+    // Nothing else of the file moved: the service keeps its other keys, and the other services their commands.
+    const {
+      entrypoint: _entrypoint,
+      command: _command,
+      ...rest
+    } = parse(before).services["formbricks-migrate"];
+    const { entrypoint: _newEntrypoint, ...newRest } = migrate;
+    expect(newRest).toEqual(rest);
+    for (const name of ["postgres", "formbricks"]) {
+      expect(parse(after).services[name]).toEqual(parse(before).services[name]);
+    }
+    // The lines of the two keys are the only ones that changed.
+    const [head, tail] = before.split(
+      /    entrypoint: \["sh", "-c"\]\n    command:\n      \[\n.*\n      \]\n/
+    );
+    expect(after).toBe(
+      `${head}    # The image has no shell. Its own command validates the environment, then runs the migrations with a\n` +
+        `    # 300 second limit.\n    entrypoint: ["formbricks-migrate"]\n${tail}`
+    );
+    expect(backup).toBe(before);
+    expect(leftovers).toBe(false);
+  });
+
+  test("keeps the file's CRLF line endings", () => {
+    const before = composeWith(service62).replaceAll("\n", "\r\n");
+    const { result, after } = run(before);
+
+    expect(result.status).toBe(0);
+    expect(after.replaceAll("\r\n", "")).not.toContain("\n");
+    expect(parse(after).services["formbricks-migrate"].entrypoint).toEqual(["formbricks-migrate"]);
+  });
+
+  test("is left alone, without a single Docker command, once it runs the image's command", () => {
+    const template = readFileSync(dockerComposeTemplatePath, "utf8");
+    expect(parse(template).services["formbricks-migrate"].entrypoint).toEqual(["formbricks-migrate"]);
+
+    const { result, commands, unchanged, backup } = run(template);
+
+    expect(result.status).toBe(0);
+    expect(commands).toEqual([]);
+    expect(unchanged).toBe(true);
+    expect(backup).toBeUndefined();
+  });
+
+  test("keeps its shell command while the pinned image still has a shell", () => {
+    const { result, commands, unchanged, backup } = run(composeWith(service62), { probeStatus: 3 });
+
+    expect(result.status).toBe(0);
+    expect(commands).toHaveLength(1);
+    expect(commands[0]).toContain("docker compose run --rm --no-deps --entrypoint node formbricks-migrate");
+    expect(unchanged).toBe(true);
+    expect(backup).toBeUndefined();
+  });
+
+  test("stops the update when the image could not be asked", () => {
+    const { result, unchanged } = run(composeWith(service62), { probeStatus: 125 });
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("Could not check whether the Formbricks image still has a shell");
+    expect(unchanged).toBe(true);
+  });
+
+  test.each([
+    {
+      name: "a shell command of the operator's own",
+      service: service62.replace("node /home/nextjs/validate-env.mjs && ", "./before-migration.sh && "),
+    },
+    {
+      name: "a shell entrypoint in block form",
+      service: service62.replace('entrypoint: ["sh", "-c"]', "entrypoint:\n      - /bin/sh\n      - -c"),
+    },
+    {
+      name: "a shell started from the command alone",
+      service: `  formbricks-migrate:\n    image: ghcr.io/formbricks/formbricks:latest\n    command: ["sh", "-c", "${stockMigration}"]\n`,
+    },
+  ])("is not rewritten when it holds $name, and the update stops", ({ service }) => {
+    const { result, unchanged, backup } = run(composeWith(service));
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("its command is not the stock one");
+    expect(result.stdout).toContain("self-hosting/upgrade/versions/6.3-runtime#the-app-image-has-no-shell");
+    expect(unchanged).toBe(true);
+    expect(backup).toBeUndefined();
+  });
+
+  test("goes back to the file before when the files Compose loads still start a shell", () => {
+    const before = composeWith(service62);
+    const { result, unchanged, leftovers } = run(before, {
+      rendered: JSON.stringify({
+        services: { "formbricks-migrate": { command: ["exit 0"], entrypoint: ["formbricks-migrate"] } },
+      }),
+    });
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain(
+      "would not run the formbricks-migrate service with the image's own command"
+    );
+    expect(unchanged).toBe(true);
+    expect(leftovers).toBe(false);
+  });
+
+  test("is not rewritten when Compose may load another file", () => {
+    const { result, unchanged } = run(composeWith(service62), {
+      extraFiles: { "compose.yaml": "services: {}\n" },
+    });
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("Docker Compose may load another file");
+    expect(unchanged).toBe(true);
+  });
+});
+
+describe("./formbricks.sh update", () => {
+  const update = (scenario: TScenario = {}) =>
+    run(composeWith(service62), { ...scenario, script: updateFormbricksWithoutIpv6 });
+
+  test("moves the service to the image's command after the pull and before it stops the stack", () => {
+    const { result, commands, after } = update();
+
+    expect(result.status).toBe(0);
+    expect(parse(after).services["formbricks-migrate"].entrypoint).toEqual(["formbricks-migrate"]);
+    const probe = commands.findIndex((command) => command.includes("--entrypoint node formbricks-migrate"));
+    expect(probe).toBeGreaterThan(commands.indexOf("docker compose pull"));
+    expect(probe).toBeLessThan(commands.indexOf("docker compose down"));
+    expect(commands.indexOf("docker compose run --rm --no-deps formbricks-migrate")).toBeGreaterThan(
+      commands.indexOf("docker compose down")
+    );
+  });
+
+  test("stops with the stack running when the service cannot run in the new image", () => {
+    const { result, commands, unchanged } = update({ probeStatus: 125 });
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("Stopped the update before touching the running stack");
+    expect(commands).not.toContain("docker compose down");
+    expect(unchanged).toBe(true);
+  });
+});

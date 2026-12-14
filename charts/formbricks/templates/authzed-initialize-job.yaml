@@ -57,22 +57,14 @@ spec:
           {{- end }}
           securityContext:
             {{- mergeOverwrite $securityContext (.Values.authzed.initialization.securityContext | default dict) | toYaml | nindent 12 }}
-          command: ["sh", "-ec"]
-          args:
-            - |
-              {{- if .Release.IsInstall }}
-              attempts=0
-              until formbricks-authzed upgrade prepare; do
-                attempts=$((attempts + 1))
-                if [ "$attempts" -ge 120 ]; then
-                  echo '{"code":"authzed_unavailable","retryable":true,"status":"failed"}'
-                  exit 1
-                fi
-                sleep 5
-              done
-              {{- end }}
-              # Upgrades are read-only: preparation is an explicit maintenance operation.
-              formbricks-authzed upgrade check
+          {{- /* The image has no shell: on install its own command retries the preparation while SpiceDB starts, then checks. */}}
+          {{- if .Release.IsInstall }}
+          command: ["formbricks-authzed-initialize"]
+          {{- else }}
+          {{- /* Upgrades are read-only: preparation is an explicit maintenance operation. */}}
+          command: ["formbricks-authzed"]
+          args: ["upgrade", "check"]
+          {{- end }}
           {{- if or .Values.deployment.envFrom (or (and .Values.externalSecret.enabled (index .Values.externalSecret.files "app-secrets")) .Values.secret.enabled) }}
           envFrom:
             {{- if or .Values.secret.enabled (and .Values.externalSecret.enabled (index .Values.externalSecret.files "app-secrets")) }}

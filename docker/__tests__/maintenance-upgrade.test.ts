@@ -1,104 +1,71 @@
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
+import { prepare } from "../../apps/web/scripts/docker/formbricks-authzed-prepare.mjs";
 
-const script = fileURLToPath(
-  new URL("../../apps/web/scripts/docker/formbricks-authzed-prepare", import.meta.url)
-);
-const directories: string[] = [];
 const acknowledgements = ["--backup-confirmed", "--writers-stopped"];
+const privateValue = "token-database-password-relationship-id";
 
-const execute = (args = acknowledgements, overrides: NodeJS.ProcessEnv = {}) => {
-  const directory = mkdtempSync(join(tmpdir(), "formbricks-maintenance-"));
-  directories.push(directory);
-  const trace = join(directory, "trace");
-  writeFileSync(trace, "");
-  for (const name of ["node", "formbricks-authzed"]) {
-    writeFileSync(
-      join(directory, name),
-      `#!/bin/sh
-printf '%s\\n' "$*" >> "$TRACE"
-printf '%s\\n' "$PRIVATE_VALUE"
-printf '%s\\n' "$PRIVATE_VALUE" >&2
-if [ -n "$STUB_OUTPUT" ]; then printf '%s\\n' "$STUB_OUTPUT" >&2; fi
-if [ "$*" = "$FAIL_STEP" ]; then
-  if [ -n "$STUB_RESULT" ]; then printf '%s\\n' "$STUB_RESULT"; fi
-  exit 1
-fi
-`,
-      { mode: 0o700 }
-    );
-  }
-  // Records each step's limit, then stands in for a step that ran out its time: it moves the stubbed clock
-  // past the limit and exits as BusyBox does (143), or as a step's own SIGTERM handler might.
-  writeFileSync(
-    join(directory, "timeout"),
-    `#!/bin/sh
-printf '%s\\n' "$1" >> "$TRACE.limits"
-shift
-command="$1"
-shift
-if [ "$TIMEOUT_STEP" = "$*" ]; then
-  printf '%s\\n' "$*" >> "$TRACE"
-  : > "$TRACE.expired"
-  exit "$TIMEOUT_EXIT"
-fi
-exec "$command" "$@"
-`,
-    { mode: 0o700 }
-  );
-  writeFileSync(
-    join(directory, "date"),
-    `#!/bin/sh\nif [ -e "$TRACE.expired" ]; then echo 1000000; else echo 1000; fi\n`,
-    { mode: 0o700 }
-  );
-  const result = spawnSync("sh", [script, ...args], {
-    cwd: directory,
-    env: {
-      ...process.env,
-      AUTHZED_ENABLED: "true",
-      AUTHZED_CONSISTENCY: "fully_consistent",
-      FAIL_STEP: "",
-      FORMBRICKS_AUTHZED_PREPARE_STEP_TIMEOUT_SECONDS: undefined,
-      STUB_OUTPUT: "",
-      STUB_RESULT: "",
-      TIMEOUT_EXIT: "143",
-      TIMEOUT_STEP: "",
-      PATH: `${directory}:${process.env.PATH}`,
-      PRIVATE_VALUE: "token-database-password-relationship-id",
-      TRACE: trace,
-      ...overrides,
-    },
-    encoding: "utf8",
-    timeout: 5_000,
-  });
-  expect(result.stderr).toBe("");
-  expect(result.stdout).not.toContain("token-database-password-relationship-id");
-  expect(result.stdout.trim().split("\n")).toHaveLength(1);
-  return {
-    ...result,
-    output: JSON.parse(result.stdout),
-    trace: readFileSync(trace, "utf8").trim().split("\n").filter(Boolean),
-    limits: existsSync(`${trace}.limits`)
-      ? readFileSync(`${trace}.limits`, "utf8").trim().split("\n").filter(Boolean)
-      : [],
+interface TStub {
+  /** The step that fails, named as in `steps` below. */
+  failStep?: string;
+  /** The step that runs out its time. */
+  timeoutStep?: string;
+  /** Extra output of every step, on stdout and stderr. */
+  stubOutput?: string;
+  /** What the failing step prints last. */
+  stubResult?: string;
+}
+
+// Stands in for the step runner: records each step and its limit, and prints a private value on both
+// streams, as a real migration or SDK error might.
+const execute = async (args = acknowledgements, env: Record<string, string> = {}, stub: TStub = {}) => {
+  const trace: string[] = [];
+  const limits: number[] = [];
+  const environments: NodeJS.ProcessEnv[] = [];
+  const run = async (
+    command: string,
+    stepArgs: string[],
+    options: { timeoutSeconds: number; capture: string; env: NodeJS.ProcessEnv; cwd: string }
+  ) => {
+    expect(command).toBe(process.execPath);
+    expect(options.cwd).toBe("/home/nextjs/");
+    // The operator CLI's steps are named by their arguments, the others by their script.
+    const [script, ...rest] = stepArgs;
+    const name = script === "/home/nextjs/authzed-cli/index.mjs" ? rest.join(" ") : script;
+    trace.push(name);
+    limits.push(options.timeoutSeconds);
+    environments.push(options.env);
+    const stderr = [privateValue, stub.stubOutput].filter(Boolean).join("\n");
+    const lines = [privateValue, options.capture === "both" ? stderr : ""];
+    if (name === stub.timeoutStep) {
+      return { exitCode: 124, timedOut: true, interruptedBy: undefined, output: lines.join("\n") };
+    }
+    const failed = name === stub.failStep;
+    if (failed && stub.stubResult) lines.push(stub.stubResult);
+    return {
+      exitCode: failed ? 1 : 0,
+      timedOut: false,
+      interruptedBy: undefined,
+      output: lines.join("\n"),
+    };
   };
+  const { exitCode, result } = await prepare(
+    args,
+    { AUTHZED_ENABLED: "true", AUTHZED_CONSISTENCY: "fully_consistent", ...env },
+    run,
+    "/home/nextjs/"
+  );
+  const stdout = JSON.stringify(result);
+  expect(stdout).not.toContain(privateValue);
+  return { status: exitCode, output: result, stdout, trace, limits, environments };
 };
-
-afterEach(() => {
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
-});
 
 describe("maintenance-only preparation", () => {
   test.each(
     [[], ["--backup-confirmed"], ["--writers-stopped"], [...acknowledgements, "--unknown"]].map((args) => ({
       args,
     }))
-  )("requires acknowledgements and recognized arguments before running commands: $args", ({ args }) => {
-    const result = execute(args);
+  )("requires acknowledgements and recognized arguments before running commands: $args", async ({ args }) => {
+    const result = await execute(args);
     expect(result.status).toBe(2);
     expect(result.trace).toEqual([]);
     expect(result.output).not.toHaveProperty("restartRequired");
@@ -106,11 +73,11 @@ describe("maintenance-only preparation", () => {
 
   test.each(["", "sha256:invalid", "sha256:" + "g".repeat(64), "token-secret"])(
     "rejects invalid digest %s",
-    (digest) => {
-      const result = execute([...acknowledgements, "--expected-current-digest", digest]);
+    async (digest) => {
+      const result = await execute([...acknowledgements, "--expected-current-digest", digest]);
       expect(result.status).toBe(2);
       expect(result.trace).toEqual([]);
-      expect(result.output.code).toBe("upgrade_invalid_arguments");
+      expect(result.output?.code).toBe("upgrade_invalid_arguments");
     }
   );
 
@@ -118,8 +85,8 @@ describe("maintenance-only preparation", () => {
     { env: { AUTHZED_ENABLED: "false" }, variable: "AUTHZED_ENABLED" },
     { env: { AUTHZED_ENABLED: "" }, variable: "AUTHZED_ENABLED" },
     { env: { AUTHZED_CONSISTENCY: "minimize_latency" }, variable: "AUTHZED_CONSISTENCY" },
-  ])("rejects incompatible authorization before migrations, naming $variable", ({ env, variable }) => {
-    const result = execute(acknowledgements, env);
+  ])("rejects incompatible authorization before migrations, naming $variable", async ({ env, variable }) => {
+    const result = await execute(acknowledgements, env);
     expect(result.status).toBe(2);
     expect(result.trace).toEqual([]);
     expect(result.output).toEqual({
@@ -129,7 +96,7 @@ describe("maintenance-only preparation", () => {
     });
   });
 
-  test("names the variables the environment check rejects, and nothing else of its output", () => {
+  test("names the variables the environment check rejects, and nothing else of its output", async () => {
     // The validator's real shape: one "  - NAME: message" line per variable, then the issues it threw.
     const validatorOutput = [
       "Invalid environment variables:",
@@ -137,10 +104,11 @@ describe("maintenance-only preparation", () => {
       "  - ENCRYPTION_KEY: Invalid input",
       "  issues: [ { path: 'ENCRYPTION_KEY', message: 'Invalid input' } ]",
     ].join("\n");
-    const result = execute(acknowledgements, {
-      FAIL_STEP: "/home/nextjs/validate-env.mjs",
-      STUB_OUTPUT: validatorOutput,
-    });
+    const result = await execute(
+      acknowledgements,
+      {},
+      { failStep: "/home/nextjs/validate-env.mjs", stubOutput: validatorOutput }
+    );
 
     expect(result.status).toBe(2);
     expect(result.trace).toEqual(["/home/nextjs/validate-env.mjs"]);
@@ -160,8 +128,8 @@ describe("maintenance-only preparation", () => {
     ["upgrade check", "upgrade_verification_failed"],
   ];
 
-  test.each(steps)("stops after %s fails, without restarting workloads", (step, code) => {
-    const result = execute(acknowledgements, { FAIL_STEP: step });
+  test.each(steps)("stops after %s fails, without restarting workloads", async (step, code) => {
+    const result = await execute(acknowledgements, {}, { failStep: step });
     expect(result.status).toBe(2);
     expect(result.output).toEqual({ status: "blocked", code });
     expect(result.trace).toEqual(
@@ -171,11 +139,8 @@ describe("maintenance-only preparation", () => {
 
   // ENG-4039: EU Cloud's graph step ran out its 30 minutes and reported only `upgrade_graph_not_ready`, which
   // read as drift in a graph a check a minute later found clean.
-  test.each([
-    { exit: "143", how: "BusyBox's SIGTERM exit" },
-    { exit: "1", how: "a step's own SIGTERM handler" },
-  ])("reports a step that ran out its time as a timeout, after $how", ({ exit }) => {
-    const result = execute(acknowledgements, { TIMEOUT_STEP: "upgrade prepare", TIMEOUT_EXIT: exit });
+  test("reports a step that ran out its time as a timeout", async () => {
+    const result = await execute(acknowledgements, {}, { timeoutStep: "upgrade prepare" });
     expect(result.status).toBe(2);
     expect(result.output).toEqual({
       status: "blocked",
@@ -186,15 +151,15 @@ describe("maintenance-only preparation", () => {
     expect(result.trace).toEqual(steps.slice(0, 4).map(([step]) => step));
   });
 
-  test("a timeout blocks subsequent steps", () => {
-    const result = execute(acknowledgements, { TIMEOUT_STEP: "health" });
+  test("a timeout blocks subsequent steps", async () => {
+    const result = await execute(acknowledgements, {}, { timeoutStep: "health" });
     expect(result.status).toBe(2);
     expect(result.trace).toEqual(steps.slice(0, 2).map(([step]) => step));
     expect(result.output).toMatchObject({ code: "upgrade_spicedb_unhealthy", reason: "timeout" });
   });
 
-  test("reports an environment check that ran out its time as a timeout, not as invalid variables", () => {
-    const result = execute(acknowledgements, { TIMEOUT_STEP: "/home/nextjs/validate-env.mjs" });
+  test("reports an environment check that ran out its time as a timeout, not as invalid variables", async () => {
+    const result = await execute(acknowledgements, {}, { timeoutStep: "/home/nextjs/validate-env.mjs" });
     expect(result.status).toBe(2);
     expect(result.trace).toEqual([steps[0][0]]);
     expect(result.output).toEqual({
@@ -205,17 +170,21 @@ describe("maintenance-only preparation", () => {
     });
   });
 
-  test("applies the configured limit to every step", () => {
-    expect(execute().limits).toEqual(Array(steps.length).fill("5400"));
-    const result = execute(acknowledgements, { FORMBRICKS_AUTHZED_PREPARE_STEP_TIMEOUT_SECONDS: "7200" });
+  test("applies the configured limit to every step", async () => {
+    expect((await execute()).limits).toEqual(Array(steps.length).fill(5400));
+    const result = await execute(acknowledgements, {
+      FORMBRICKS_AUTHZED_PREPARE_STEP_TIMEOUT_SECONDS: "7200",
+    });
     expect(result.status).toBe(0);
-    expect(result.limits).toEqual(Array(steps.length).fill("7200"));
+    expect(result.limits).toEqual(Array(steps.length).fill(7200));
   });
 
   test.each(["0", "59", "86401", "3600s", "1e4", "-1"])(
     "rejects step limit %j before running any step",
-    (limit) => {
-      const result = execute(acknowledgements, { FORMBRICKS_AUTHZED_PREPARE_STEP_TIMEOUT_SECONDS: limit });
+    async (limit) => {
+      const result = await execute(acknowledgements, {
+        FORMBRICKS_AUTHZED_PREPARE_STEP_TIMEOUT_SECONDS: limit,
+      });
       expect(result.status).toBe(2);
       expect(result.trace).toEqual([]);
       expect(result.output).toEqual({
@@ -226,11 +195,15 @@ describe("maintenance-only preparation", () => {
     }
   );
 
-  test("carries the command's own error code and retryable flag, and nothing else of its output", () => {
-    const result = execute(acknowledgements, {
-      FAIL_STEP: "upgrade prepare",
-      STUB_RESULT: '{"code":"authzed_unavailable","retryable":true,"status":"failed"}',
-    });
+  test("carries the command's own error code and retryable flag, and nothing else of its output", async () => {
+    const result = await execute(
+      acknowledgements,
+      {},
+      {
+        failStep: "upgrade prepare",
+        stubResult: '{"code":"authzed_unavailable","retryable":true,"status":"failed"}',
+      }
+    );
     expect(result.status).toBe(2);
     expect(result.output).toEqual({
       status: "blocked",
@@ -244,24 +217,32 @@ describe("maintenance-only preparation", () => {
     '{"code":"token-database-password-relationship-id","retryable":"yes","status":"failed"}',
     '{"code":"authzed_unavailable\\",\\"injected\\":\\"x","status":"failed"}',
     "authzed_unavailable retryable true",
-  ])("ignores a result line outside the closed patterns: %s", (line) => {
-    const result = execute(acknowledgements, { FAIL_STEP: "upgrade prepare", STUB_RESULT: line });
+  ])("ignores a result line outside the closed patterns: %s", async (line) => {
+    const result = await execute(acknowledgements, {}, { failStep: "upgrade prepare", stubResult: line });
     expect(result.status).toBe(2);
     expect(result.output).toEqual({ status: "blocked", code: "upgrade_graph_not_ready" });
   });
 
-  test("reuses migrations and aggregate-only preparation in order; successful preparation does not start v6", () => {
-    const result = execute();
+  test("reuses migrations and aggregate-only preparation in order; successful preparation does not start v6", async () => {
+    const result = await execute();
     expect(result.status).toBe(0);
     expect(result.trace).toEqual(steps.map(([step]) => step));
     expect(result.output).toEqual({ status: "prepared", code: "upgrade_prepared", restartRequired: true });
   });
 
-  test("passes only the reviewed digest to schema preparation", () => {
+  test("passes only the reviewed digest to schema preparation", async () => {
     const digest = `sha256:${"a".repeat(64)}`;
-    const result = execute([...acknowledgements, "--expected-current-digest", digest]);
+    const result = await execute([...acknowledgements, "--expected-current-digest", digest]);
     expect(result.status).toBe(0);
     expect(result.trace[3]).toBe(`upgrade prepare --expected-current-digest ${digest}`);
     expect(result.stdout).not.toContain(digest);
+  });
+
+  test("runs every step quietly, in production mode", async () => {
+    const { environments } = await execute(acknowledgements, { LOG_LEVEL: "debug" });
+    expect(environments).toHaveLength(steps.length);
+    for (const environment of environments) {
+      expect(environment).toMatchObject({ LOG_LEVEL: "fatal", NODE_ENV: "production" });
+    }
   });
 });

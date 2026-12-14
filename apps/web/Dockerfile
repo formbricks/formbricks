@@ -11,28 +11,66 @@
 # adds private CAs on top.
 FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS base
 
-# The runtime gets only the node binary: no npm, npx, corepack or yarn. libatomic1 is the one library the
-# binary links that Debian's slim image lacks. Prisma's schema engine, which runs the migrations, is a
-# native binary that links OpenSSL (libssl3t64) and verifies database TLS against the OS CA bundle
-# (ca-certificates); Node itself reads neither. apt-get upgrade picks up Debian security fixes released
-# after the pinned digest.
+# The runtime is distroless: glibc, libstdc++, OpenSSL (libssl3t64), CA certificates and tzdata, with no
+# shell, package manager or coreutils (ENG-7336). Nothing can therefore run a shell command in this image:
+# every RUN in the stages built on it is in exec form, and the entry points are Node scripts. Dependabot
+# moves the digest, which is where Debian security fixes for those libraries arrive.
 #
-# Debian's bundle still ships emSign roots that Mozilla and Node have dropped or distrust (ENG-4065), so
-# they are deselected here; verify-runtime.mjs fails the build if one comes back.
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime-base
+# It is the `cc` image with the Node binary copied in, not distroless' own `nodejs` image: that one ships
+# whichever Node release its digest was built with, so the Node version would follow the base image
+# instead of .nvmrc.
+FROM gcr.io/distroless/cc-debian13:latest@sha256:d3060f1f46d2e4b2e11b5dfc1244df4402ec9f3e3cc2ecca5eae6bd1ee76890a AS distroless
+
+# Everything the runtime needs that takes a shell to produce, laid out under /rootfs as it sits in the
+# image and copied there in one step.
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime-files
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
-    && apt-get install -y --no-install-recommends ca-certificates libatomic1 libssl3t64 \
-    && rm -rf /var/lib/apt/lists/* \
-    && sed -i -E 's#^(mozilla/emSign_.*\.crt)$#!\1#' /etc/ca-certificates.conf \
-    && update-ca-certificates --fresh > /dev/null
-COPY --from=base /usr/local/bin/node /usr/local/bin/node
+    && apt-get install -y --no-install-recommends ca-certificates libatomic1 \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=distroless /etc/passwd /etc/group /rootfs/etc/
 # The official image drops Node's license file, which redistributing the binary requires.
+# Fetched outside /rootfs: ADD would give the directories it creates there the file's own mode.
 ADD --checksum=sha256:8e603aa87c70d36e497004f0dec63111511cb61b7d65ace12e10ea791599286c \
-    https://raw.githubusercontent.com/nodejs/node/v26.15.0/LICENSE /usr/local/share/doc/node/LICENSE
-RUN chmod 644 /usr/local/share/doc/node/LICENSE
-COPY apps/web/scripts/docker/verify-runtime.mjs /tmp/verify-runtime.mjs
-RUN node /tmp/verify-runtime.mjs && rm /tmp/verify-runtime.mjs
+    https://raw.githubusercontent.com/nodejs/node/v26.15.0/LICENSE /tmp/node-LICENSE
+# - libatomic1 is the one library the Node binary links that the distroless image lacks. It is copied with
+#   its dpkg record, in the form distroless keeps them, so image scanners still see the package.
+# - Prisma's schema engine, which runs the migrations, verifies database TLS against the OS CA bundle; Node
+#   itself does not read it. Debian's bundle still ships emSign roots that Mozilla and Node have dropped or
+#   distrust (ENG-4065), so they are deselected here; verify-runtime.mjs fails the build if one comes back.
+# - UID 1001 and GID 101 match the earlier Alpine and Debian images, so existing upload volumes keep their
+#   ownership. The home directory holds only what the image puts there (no /etc/skel files).
+# - The migration runner replaces its staging directory under packages/database, and uploads and SAML
+#   connections are volumes, so those directories belong to nextjs.
+# - The commands are links to scripts under /home/nextjs/bin, which name Node in their first line.
+RUN set -eu; \
+    sed -i -E 's#^(mozilla/emSign_.*\.crt)$#!\1#' /etc/ca-certificates.conf; \
+    update-ca-certificates --fresh > /dev/null; \
+    install -D -m 644 /etc/ssl/certs/ca-certificates.crt /rootfs/etc/ssl/certs/ca-certificates.crt; \
+    install -D -m 644 /tmp/node-LICENSE /rootfs/usr/local/share/doc/node/LICENSE; \
+    dpkg-query -L libatomic1 | while read -r path; do \
+      if [ -L "$path" ] || [ ! -d "$path" ]; then cp -a --parents "$path" /rootfs; fi; \
+    done; \
+    mkdir -p /rootfs/var/lib/dpkg/status.d; \
+    dpkg-query --status libatomic1 | grep -v '^Status:' > /rootfs/var/lib/dpkg/status.d/libatomic1; \
+    cp /var/lib/dpkg/info/libatomic1:*.md5sums /rootfs/var/lib/dpkg/status.d/libatomic1.md5sums; \
+    echo 'nextjs:x:101:' >> /rootfs/etc/group; \
+    echo 'nextjs:x:1001:101::/home/nextjs:/sbin/nologin' >> /rootfs/etc/passwd; \
+    home=/rootfs/home/nextjs; \
+    mkdir -p "$home/packages/database/.prisma-migrations" "$home/apps/web/uploads" \
+      "$home/apps/web/saml-connection" /rootfs/usr/local/bin; \
+    chown -R 1001:101 "$home"; \
+    chown 0:0 "$home/packages" "$home/apps"; \
+    for command in formbricks-authzed formbricks-authzed-initialize formbricks-authzed-prepare formbricks-migrate; do \
+      ln -s "/home/nextjs/bin/$command.mjs" "/rootfs/usr/local/bin/$command"; \
+    done
+
+FROM distroless AS runtime-base
+COPY --from=runtime-files /rootfs/ /
+# Only the node binary: no npm, npx, corepack or yarn.
+COPY --from=base /usr/local/bin/node /usr/local/bin/node
+RUN --mount=type=bind,source=apps/web/scripts/docker/verify-runtime.mjs,target=/tmp/verify-runtime.mjs \
+    ["node", "/tmp/verify-runtime.mjs"]
 
 #
 ## step 1: Install & build
@@ -132,79 +170,55 @@ RUN --mount=type=secret,id=database_url \
 FROM runtime-base AS runner
 
 # The application and migrations invoke Node directly; the runtime contains no npm/npx or build headers.
-# UID 1001 and GID 101 match the earlier Alpine image, so existing upload volumes keep their ownership.
-# The home directory starts empty and owned by nextjs, as Alpine's adduser left it (no /etc/skel files).
-RUN groupadd --system --gid 101 nextjs \
-    && useradd --uid 1001 --gid nextjs --home-dir /home/nextjs --no-create-home \
-      --shell /usr/sbin/nologin nextjs \
-    && install -d -o nextjs -g nextjs -m 755 /home/nextjs
-
 WORKDIR /home/nextjs
 
-# Ensure no write permissions are assigned to the copied resources
+# Ownership and modes are set as each path is copied, since nothing here can run chown or chmod. Paths
+# without --chown belong to root, so the app cannot rewrite them.
 ARG FORMBRICKS_DEPLOYMENT_ID=""
 ARG FORMBRICKS_BUILD_VARIANT="local"
 LABEL com.formbricks.build.identity=$FORMBRICKS_DEPLOYMENT_ID
 LABEL com.formbricks.build.variant=$FORMBRICKS_BUILD_VARIANT
-COPY --from=installer /app/next-runtime ./
-RUN node verify-next-runtime.mjs "$FORMBRICKS_DEPLOYMENT_ID" "$FORMBRICKS_BUILD_VARIANT" \
-    && chown -R nextjs:nextjs ./ && chmod -R 755 ./
+COPY --from=installer --chown=nextjs:nextjs --chmod=755 /app/next-runtime ./
+# Exec form expands no variables: the verifier reads the build identity and variant from the two ARGs,
+# which every RUN receives in its environment.
+RUN ["node", "verify-next-runtime.mjs"]
 
-COPY --from=installer /app/apps/web/next.config.mjs .
-RUN chmod 644 ./next.config.mjs
+COPY --from=installer --chmod=644 /app/apps/web/next.config.mjs .
 
-COPY --from=installer /app/apps/web/package.json .
-RUN chmod 644 ./package.json
+COPY --from=installer --chmod=644 /app/apps/web/package.json .
 
-COPY --from=installer /app/apps/web/dist/docker/validate-env.mjs ./validate-env.mjs
-RUN chown nextjs:nextjs ./validate-env.mjs && chmod 444 ./validate-env.mjs
+COPY --from=installer --chown=nextjs:nextjs --chmod=444 /app/apps/web/dist/docker/validate-env.mjs ./validate-env.mjs
 
-COPY --from=installer /app/apps/web/dist/authzed-cli ./authzed-cli
-RUN chown -R nextjs:nextjs ./authzed-cli \
-    && find ./authzed-cli -type d -exec chmod 555 {} + \
-    && find ./authzed-cli -type f -exec chmod 444 {} +
+# Files 444 and the directories below the top one 555.
+COPY --from=installer --chown=nextjs:nextjs --chmod=a=rX /app/apps/web/dist/authzed-cli ./authzed-cli
 
-COPY --from=installer /app/apps/web/scripts/docker/formbricks-authzed /usr/local/bin/formbricks-authzed
-RUN chown root:root /usr/local/bin/formbricks-authzed && chmod 555 /usr/local/bin/formbricks-authzed
+# The container's entry points: the CMD below, and the commands /usr/local/bin links to.
+COPY --chmod=555 apps/web/scripts/docker/start.mjs apps/web/scripts/docker/run-step.mjs \
+    apps/web/scripts/docker/formbricks-migrate.mjs apps/web/scripts/docker/formbricks-authzed.mjs \
+    apps/web/scripts/docker/formbricks-authzed-initialize.mjs \
+    apps/web/scripts/docker/formbricks-authzed-prepare.mjs ./bin/
 
-COPY --from=installer /app/apps/web/scripts/docker/formbricks-authzed-prepare /usr/local/bin/formbricks-authzed-prepare
-RUN chown root:root /usr/local/bin/formbricks-authzed-prepare && chmod 555 /usr/local/bin/formbricks-authzed-prepare
+COPY --from=installer --chmod=644 /app/prisma.config.mjs ./prisma.config.mjs
 
-COPY --from=installer /app/prisma.config.mjs ./prisma.config.mjs
-RUN chmod 644 ./prisma.config.mjs
+COPY --from=installer --chown=nextjs:nextjs --chmod=644 /app/packages/database/package.json ./packages/database/package.json
 
-# Create packages/database directory structure with proper ownership for runtime migrations
-RUN mkdir -p ./packages/database/.prisma-migrations && chown -R nextjs:nextjs ./packages/database
-
-COPY --from=installer /app/packages/database/package.json ./packages/database/package.json
-RUN chown nextjs:nextjs ./packages/database/package.json && chmod 644 ./packages/database/package.json
-
-COPY --from=installer /app/packages/database/schema ./packages/database/schema
-RUN chown -R nextjs:nextjs ./packages/database/schema && chmod -R 755 ./packages/database/schema
+COPY --from=installer --chown=nextjs:nextjs --chmod=755 /app/packages/database/schema ./packages/database/schema
 
 # The migration runner invokes `prisma migrate deploy --config packages/database/prisma.config.ts`
-COPY --from=installer /app/packages/database/prisma.config.ts ./packages/database/prisma.config.ts
-RUN chown nextjs:nextjs ./packages/database/prisma.config.ts && chmod 644 ./packages/database/prisma.config.ts
+COPY --from=installer --chown=nextjs:nextjs --chmod=644 /app/packages/database/prisma.config.ts ./packages/database/prisma.config.ts
 
-COPY --from=installer /app/packages/database/dist ./packages/database/dist
-RUN chown -R nextjs:nextjs ./packages/database/dist && chmod -R 755 ./packages/database/dist
+COPY --from=installer --chown=nextjs:nextjs --chmod=755 /app/packages/database/dist ./packages/database/dist
 
 # Copy Prisma v7 generated client output and runtime packages used by the
 # generated client, Prisma CLI config loader, and PostgreSQL driver adapter.
-COPY --from=installer /app/packages/database/generated ./packages/database/generated
-RUN chown -R nextjs:nextjs ./packages/database/generated && chmod -R 755 ./packages/database/generated
+COPY --from=installer --chown=nextjs:nextjs --chmod=755 /app/packages/database/generated ./packages/database/generated
 
-COPY --from=installer /app/node_modules/@prisma ./node_modules/@prisma
-RUN chown -R nextjs:nextjs ./node_modules/@prisma && chmod -R 755 ./node_modules/@prisma
+COPY --from=installer --chown=nextjs:nextjs --chmod=755 /app/node_modules/@prisma ./node_modules/@prisma
 
-COPY --from=installer /app/node_modules/prisma ./node_modules/prisma
-RUN mkdir -p ./node_modules/.bin \
-    && ln -sf ../prisma/build/index.js ./node_modules/.bin/prisma \
-    && chown -R nextjs:nextjs ./node_modules/prisma ./node_modules/.bin \
-    && chmod -R 755 ./node_modules/prisma
+# The migration runner starts this package's CLI with Node (node_modules/prisma/build/index.js).
+COPY --from=installer --chown=nextjs:nextjs --chmod=755 /app/node_modules/prisma ./node_modules/prisma
 
-COPY --from=installer /app/node_modules/dotenv ./node_modules/dotenv
-RUN chmod -R 755 ./node_modules/dotenv
+COPY --from=installer --chmod=755 /app/node_modules/dotenv ./node_modules/dotenv
 
 # @prisma/config + its transitive chain. Required at runtime because the
 # Prisma CLI hard-requires `@prisma/config` at module load (every invocation
@@ -212,191 +226,90 @@ RUN chmod -R 755 ./node_modules/dotenv
 # any of these triggers MODULE_NOT_FOUND from inside @prisma/config or its
 # deps. Do NOT trim this list without first relocating migrations out of the
 # runtime image (e.g. via a dedicated K8s migration job + SKIP_STARTUP_MIGRATION=true).
-COPY --from=installer /app/node_modules/@standard-schema ./node_modules/@standard-schema
-COPY --from=installer /app/node_modules/c12 ./node_modules/c12
-COPY --from=installer /app/node_modules/confbox ./node_modules/confbox
-COPY --from=installer /app/node_modules/deepmerge-ts ./node_modules/deepmerge-ts
-COPY --from=installer /app/node_modules/defu ./node_modules/defu
-COPY --from=installer /app/node_modules/destr ./node_modules/destr
-COPY --from=installer /app/node_modules/effect ./node_modules/effect
-COPY --from=installer /app/node_modules/empathic ./node_modules/empathic
-COPY --from=installer /app/node_modules/exsolve ./node_modules/exsolve
-COPY --from=installer /app/node_modules/fast-check ./node_modules/fast-check
-COPY --from=installer /app/node_modules/giget ./node_modules/giget
-COPY --from=installer /app/node_modules/jiti ./node_modules/jiti
-COPY --from=installer /app/node_modules/ohash ./node_modules/ohash
-COPY --from=installer /app/node_modules/pathe ./node_modules/pathe
-COPY --from=installer /app/node_modules/perfect-debounce ./node_modules/perfect-debounce
-COPY --from=installer /app/node_modules/pkg-types ./node_modules/pkg-types
-COPY --from=installer /app/node_modules/pure-rand ./node_modules/pure-rand
-COPY --from=installer /app/node_modules/rc9 ./node_modules/rc9
-COPY --from=installer /app/node_modules/cross-spawn ./node_modules/cross-spawn
-COPY --from=installer /app/node_modules/foreground-child ./node_modules/foreground-child
-COPY --from=installer /app/node_modules/get-port-please ./node_modules/get-port-please
-COPY --from=installer /app/node_modules/graceful-fs ./node_modules/graceful-fs
-COPY --from=installer /app/node_modules/grammex ./node_modules/grammex
-COPY --from=installer /app/node_modules/graphmatch ./node_modules/graphmatch
-COPY --from=installer /app/node_modules/isexe ./node_modules/isexe
-COPY --from=installer /app/node_modules/path-key ./node_modules/path-key
-COPY --from=installer /app/node_modules/proper-lockfile ./node_modules/proper-lockfile
-COPY --from=installer /app/node_modules/remeda ./node_modules/remeda
-COPY --from=installer /app/node_modules/retry ./node_modules/retry
-COPY --from=installer /app/node_modules/shebang-command ./node_modules/shebang-command
-COPY --from=installer /app/node_modules/shebang-regex ./node_modules/shebang-regex
-COPY --from=installer /app/node_modules/signal-exit ./node_modules/signal-exit
-COPY --from=installer /app/node_modules/std-env ./node_modules/std-env
-COPY --from=installer /app/node_modules/valibot ./node_modules/valibot
-COPY --from=installer /app/node_modules/which ./node_modules/which
-COPY --from=installer /app/node_modules/zeptomatch ./node_modules/zeptomatch
-RUN chmod -R 755 \
-  ./node_modules/@standard-schema \
-  ./node_modules/c12 \
-  ./node_modules/confbox \
-  ./node_modules/deepmerge-ts \
-  ./node_modules/defu \
-  ./node_modules/destr \
-  ./node_modules/effect \
-  ./node_modules/empathic \
-  ./node_modules/exsolve \
-  ./node_modules/fast-check \
-  ./node_modules/giget \
-  ./node_modules/jiti \
-  ./node_modules/ohash \
-  ./node_modules/pathe \
-  ./node_modules/perfect-debounce \
-  ./node_modules/pkg-types \
-  ./node_modules/pure-rand \
-  ./node_modules/rc9 \
-  ./node_modules/cross-spawn \
-  ./node_modules/foreground-child \
-  ./node_modules/get-port-please \
-  ./node_modules/graceful-fs \
-  ./node_modules/grammex \
-  ./node_modules/graphmatch \
-  ./node_modules/isexe \
-  ./node_modules/path-key \
-  ./node_modules/proper-lockfile \
-  ./node_modules/remeda \
-  ./node_modules/retry \
-  ./node_modules/shebang-command \
-  ./node_modules/shebang-regex \
-  ./node_modules/signal-exit \
-  ./node_modules/std-env \
-  ./node_modules/valibot \
-  ./node_modules/which \
-  ./node_modules/zeptomatch
+COPY --from=installer --chmod=755 /app/node_modules/@standard-schema ./node_modules/@standard-schema
+COPY --from=installer --chmod=755 /app/node_modules/c12 ./node_modules/c12
+COPY --from=installer --chmod=755 /app/node_modules/confbox ./node_modules/confbox
+COPY --from=installer --chmod=755 /app/node_modules/deepmerge-ts ./node_modules/deepmerge-ts
+COPY --from=installer --chmod=755 /app/node_modules/defu ./node_modules/defu
+COPY --from=installer --chmod=755 /app/node_modules/destr ./node_modules/destr
+COPY --from=installer --chmod=755 /app/node_modules/effect ./node_modules/effect
+COPY --from=installer --chmod=755 /app/node_modules/empathic ./node_modules/empathic
+COPY --from=installer --chmod=755 /app/node_modules/exsolve ./node_modules/exsolve
+COPY --from=installer --chmod=755 /app/node_modules/fast-check ./node_modules/fast-check
+COPY --from=installer --chmod=755 /app/node_modules/giget ./node_modules/giget
+COPY --from=installer --chmod=755 /app/node_modules/jiti ./node_modules/jiti
+COPY --from=installer --chmod=755 /app/node_modules/ohash ./node_modules/ohash
+COPY --from=installer --chmod=755 /app/node_modules/pathe ./node_modules/pathe
+COPY --from=installer --chmod=755 /app/node_modules/perfect-debounce ./node_modules/perfect-debounce
+COPY --from=installer --chmod=755 /app/node_modules/pkg-types ./node_modules/pkg-types
+COPY --from=installer --chmod=755 /app/node_modules/pure-rand ./node_modules/pure-rand
+COPY --from=installer --chmod=755 /app/node_modules/rc9 ./node_modules/rc9
+COPY --from=installer --chmod=755 /app/node_modules/cross-spawn ./node_modules/cross-spawn
+COPY --from=installer --chmod=755 /app/node_modules/foreground-child ./node_modules/foreground-child
+COPY --from=installer --chmod=755 /app/node_modules/get-port-please ./node_modules/get-port-please
+COPY --from=installer --chmod=755 /app/node_modules/graceful-fs ./node_modules/graceful-fs
+COPY --from=installer --chmod=755 /app/node_modules/grammex ./node_modules/grammex
+COPY --from=installer --chmod=755 /app/node_modules/graphmatch ./node_modules/graphmatch
+COPY --from=installer --chmod=755 /app/node_modules/isexe ./node_modules/isexe
+COPY --from=installer --chmod=755 /app/node_modules/path-key ./node_modules/path-key
+COPY --from=installer --chmod=755 /app/node_modules/proper-lockfile ./node_modules/proper-lockfile
+COPY --from=installer --chmod=755 /app/node_modules/remeda ./node_modules/remeda
+COPY --from=installer --chmod=755 /app/node_modules/retry ./node_modules/retry
+COPY --from=installer --chmod=755 /app/node_modules/shebang-command ./node_modules/shebang-command
+COPY --from=installer --chmod=755 /app/node_modules/shebang-regex ./node_modules/shebang-regex
+COPY --from=installer --chmod=755 /app/node_modules/signal-exit ./node_modules/signal-exit
+COPY --from=installer --chmod=755 /app/node_modules/std-env ./node_modules/std-env
+COPY --from=installer --chmod=755 /app/node_modules/valibot ./node_modules/valibot
+COPY --from=installer --chmod=755 /app/node_modules/which ./node_modules/which
+COPY --from=installer --chmod=755 /app/node_modules/zeptomatch ./node_modules/zeptomatch
 
-COPY --from=installer /app/node_modules/pg ./node_modules/pg
-COPY --from=installer /app/node_modules/pg-connection-string ./node_modules/pg-connection-string
-COPY --from=installer /app/node_modules/pg-cloudflare ./node_modules/pg-cloudflare
-COPY --from=installer /app/node_modules/pg-int8 ./node_modules/pg-int8
-COPY --from=installer /app/node_modules/pg-pool ./node_modules/pg-pool
-COPY --from=installer /app/node_modules/pg-protocol ./node_modules/pg-protocol
-COPY --from=installer /app/node_modules/pg-types ./node_modules/pg-types
-COPY --from=installer /app/node_modules/pgpass ./node_modules/pgpass
-COPY --from=installer /app/node_modules/postgres-array ./node_modules/postgres-array
-COPY --from=installer /app/node_modules/postgres-bytea ./node_modules/postgres-bytea
-COPY --from=installer /app/node_modules/postgres-date ./node_modules/postgres-date
-COPY --from=installer /app/node_modules/postgres-interval ./node_modules/postgres-interval
-COPY --from=installer /app/node_modules/split2 ./node_modules/split2
-RUN chmod -R 755 \
-  ./node_modules/pg \
-  ./node_modules/pg-connection-string \
-  ./node_modules/pg-cloudflare \
-  ./node_modules/pg-int8 \
-  ./node_modules/pg-pool \
-  ./node_modules/pg-protocol \
-  ./node_modules/pg-types \
-  ./node_modules/pgpass \
-  ./node_modules/postgres-array \
-  ./node_modules/postgres-bytea \
-  ./node_modules/postgres-date \
-  ./node_modules/postgres-interval \
-  ./node_modules/split2
+COPY --from=installer --chmod=755 /app/node_modules/pg ./node_modules/pg
+COPY --from=installer --chmod=755 /app/node_modules/pg-connection-string ./node_modules/pg-connection-string
+COPY --from=installer --chmod=755 /app/node_modules/pg-cloudflare ./node_modules/pg-cloudflare
+COPY --from=installer --chmod=755 /app/node_modules/pg-int8 ./node_modules/pg-int8
+COPY --from=installer --chmod=755 /app/node_modules/pg-pool ./node_modules/pg-pool
+COPY --from=installer --chmod=755 /app/node_modules/pg-protocol ./node_modules/pg-protocol
+COPY --from=installer --chmod=755 /app/node_modules/pg-types ./node_modules/pg-types
+COPY --from=installer --chmod=755 /app/node_modules/pgpass ./node_modules/pgpass
+COPY --from=installer --chmod=755 /app/node_modules/postgres-array ./node_modules/postgres-array
+COPY --from=installer --chmod=755 /app/node_modules/postgres-bytea ./node_modules/postgres-bytea
+COPY --from=installer --chmod=755 /app/node_modules/postgres-date ./node_modules/postgres-date
+COPY --from=installer --chmod=755 /app/node_modules/postgres-interval ./node_modules/postgres-interval
+COPY --from=installer --chmod=755 /app/node_modules/split2 ./node_modules/split2
 
-COPY --from=installer /app/node_modules/@paralleldrive/cuid2 ./node_modules/@paralleldrive/cuid2
-RUN chmod -R 755 ./node_modules/@paralleldrive/cuid2
+COPY --from=installer --chmod=755 /app/node_modules/@paralleldrive/cuid2 ./node_modules/@paralleldrive/cuid2
 
 # Runtime migrations import uuid v7 from the database package, so copy the
 # database package's resolved install instead of the repo-root hoisted version.
-COPY --from=installer /app/packages/database/node_modules/uuid ./node_modules/uuid
-RUN chmod -R 755 ./node_modules/uuid \
-    && node --input-type=module -e "\
-      import { v7 } from 'uuid'; \
-      if (typeof v7 !== 'function') { \
-        throw new Error('uuid v7 missing in runtime image'); \
-      }"
+COPY --from=installer --chmod=755 /app/packages/database/node_modules/uuid ./node_modules/uuid
 
-COPY --from=installer /app/node_modules/@noble/hashes ./node_modules/@noble/hashes
-RUN chmod -R 755 ./node_modules/@noble/hashes
+COPY --from=installer --chmod=755 /app/node_modules/@noble/hashes ./node_modules/@noble/hashes
 
-COPY --from=installer /app/node_modules/zod ./node_modules/zod
-RUN chmod -R 755 ./node_modules/zod
-
-COPY apps/web/scripts/docker/verify-runtime.mjs ./verify-runtime.mjs
-RUN node ./verify-runtime.mjs --dependencies && rm ./verify-runtime.mjs
+COPY --from=installer --chmod=755 /app/node_modules/zod ./node_modules/zod
 
 # Pino loads transport code in worker threads via dynamic require().
 # Next.js file tracing only traces static imports, missing runtime-loaded files
 # (e.g. pino/lib/transport-stream.js, transport targets).
 # Copy the full packages to ensure all runtime files are available.
-COPY --from=installer /app/node_modules/pino ./node_modules/pino
-RUN chmod -R 755 ./node_modules/pino
-
-COPY --from=installer /app/node_modules/pino-opentelemetry-transport ./node_modules/pino-opentelemetry-transport
-RUN chmod -R 755 ./node_modules/pino-opentelemetry-transport
-
-COPY --from=installer /app/node_modules/pino-abstract-transport ./node_modules/pino-abstract-transport
-RUN chmod -R 755 ./node_modules/pino-abstract-transport
-
-COPY --from=installer /app/node_modules/otlp-logger ./node_modules/otlp-logger
-RUN chmod -R 755 ./node_modules/otlp-logger
-
-COPY --from=installer /app/node_modules/@opentelemetry/sdk-logs ./node_modules/@opentelemetry/sdk-logs
-COPY --from=installer /app/node_modules/@opentelemetry/exporter-logs-otlp-proto ./node_modules/@opentelemetry/exporter-logs-otlp-proto
-RUN chmod -R 755 \
-      ./node_modules/@opentelemetry/sdk-logs \
-      ./node_modules/@opentelemetry/exporter-logs-otlp-proto \
-    && OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 node -e "\
-      const pino = require('pino'); \
-      process.chdir('/home/nextjs/apps/web'); \
-      const runtimeRoot = process.cwd().replace(/[\/\\\\]apps[\/\\\\]web$/, ''); \
-      const target = runtimeRoot + '/node_modules/pino-opentelemetry-transport/lib/pino-opentelemetry-transport.js'; \
-      process.on('uncaughtException', (error) => { console.error(error); process.exit(1); }); \
-      process.on('unhandledRejection', (error) => { console.error(error); process.exit(1); }); \
-      const logger = pino({ \
-        transport: { \
-          target, \
-          options: { \
-            loggerName: 'formbricks-build-smoke', \
-            serviceVersion: '0.0.0', \
-            resourceAttributes: { \
-              'service.name': 'formbricks-build-smoke', \
-              'service.version': '0.0.0' \
-            } \
-          } \
-        } \
-      }); \
-      logger[pino.symbols.streamSym]?.on?.('error', (error) => { console.error(error); process.exit(1); }); \
-      logger.info('pino otel transport smoke check'); \
-      setTimeout(() => process.exit(0), 1000); \
-    "
-
-# Create a startup script to handle the conditional logic
-COPY --from=installer /app/apps/web/scripts/docker/next-start.sh /home/nextjs/start.sh
-RUN chown nextjs:nextjs /home/nextjs/start.sh && chmod +x /home/nextjs/start.sh
+COPY --from=installer --chmod=755 /app/node_modules/pino ./node_modules/pino
+COPY --from=installer --chmod=755 /app/node_modules/pino-opentelemetry-transport ./node_modules/pino-opentelemetry-transport
+COPY --from=installer --chmod=755 /app/node_modules/pino-abstract-transport ./node_modules/pino-abstract-transport
+COPY --from=installer --chmod=755 /app/node_modules/otlp-logger ./node_modules/otlp-logger
+COPY --from=installer --chmod=755 /app/node_modules/@opentelemetry/sdk-logs ./node_modules/@opentelemetry/sdk-logs
+COPY --from=installer --chmod=755 /app/node_modules/@opentelemetry/exporter-logs-otlp-proto ./node_modules/@opentelemetry/exporter-logs-otlp-proto
 
 EXPOSE 3000
 ENV HOSTNAME="0.0.0.0"
 USER nextjs
 
-# Prepare volumes for uploads and SAML connections
-# Check the finished filesystem as the runtime user, after all dependency overlays.
-RUN mkdir -p /home/nextjs/apps/web/uploads/ && \
-    mkdir -p /home/nextjs/apps/web/saml-connection && \
-    node verify-next-runtime.mjs "$FORMBRICKS_DEPLOYMENT_ID" "$FORMBRICKS_BUILD_VARIANT"
+# Check the finished filesystem as the runtime user, after all dependency overlays: the dependency audit,
+# the user, the writable paths, the commands and the log transport, then the Next runtime inventory.
+RUN --mount=type=bind,source=apps/web/scripts/docker/verify-runtime.mjs,target=/tmp/verify-runtime.mjs \
+    ["node", "/tmp/verify-runtime.mjs", "--dependencies", "--image"]
+RUN ["node", "verify-next-runtime.mjs"]
 
+# Volumes for uploads and SAML connections
 VOLUME /home/nextjs/apps/web/uploads/
 VOLUME /home/nextjs/apps/web/saml-connection
 
-CMD ["/home/nextjs/start.sh"]
+CMD ["node", "/home/nextjs/bin/start.mjs"]

@@ -135,7 +135,19 @@ if grep --fixed-strings 'upgrade prepare' <<<"${upgrade_gate}" >/dev/null; then
   printf '%s\n' "The upgrade gate must not apply schemas or repair relationships while old writers are running." >&2
   exit 1
 fi
-grep --fixed-strings 'formbricks-authzed upgrade check' <<<"${upgrade_gate}" >/dev/null
+grep --fixed-strings 'command: ["formbricks-authzed"]' <<<"${upgrade_gate}" >/dev/null
+grep --fixed-strings 'args: ["upgrade", "check"]' <<<"${upgrade_gate}" >/dev/null
+
+# The app image has no shell (ENG-7336): the hook starts the image's own commands, never `sh -c`.
+install_hook="$(helm template authzed-install "${CHART_DIR}" "${COMMON_ARGS[@]}" \
+  --show-only templates/authzed-initialize-job.yaml)"
+grep --fixed-strings 'command: ["formbricks-authzed-initialize"]' <<<"${install_hook}" >/dev/null
+for hook in "${install_hook}" "${upgrade_gate}"; do
+  if grep --extended-regexp '"(sh|/bin/sh|bash)"|^[[:space:]]+- (sh|/bin/sh|bash)$' <<<"${hook}" >/dev/null; then
+    printf '%s\n' "The AuthZed hook must not start a shell: the app image has none." >&2
+    exit 1
+  fi
+done
 
 # Render each supported ownership and datastore shape. These are intentionally render-only checks: none
 # of the operational commands are Helm hooks or automatically created Jobs.

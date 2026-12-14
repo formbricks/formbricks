@@ -4,7 +4,8 @@ const args = process.argv.slice(2);
 appendFileSync(process.env.DOCKER_CALLS, `${JSON.stringify(args)}\n`);
 
 const entrypoint = args[args.indexOf("--entrypoint") + 1];
-if (entrypoint === "sh") {
+// The image has no shell: the step inspects it with Node.
+if (entrypoint === "node") {
   process.exit(0);
 }
 if (entrypoint !== "formbricks-authzed") {
