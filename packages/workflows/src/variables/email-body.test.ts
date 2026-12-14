@@ -7,7 +7,7 @@ import {
   hasInvalidWorkflowEmailLinkTarget,
   renderWorkflowEmailBody,
 } from "./email-body";
-import { WORKFLOW_TRUNCATION_MARKER } from "./insert";
+import { WORKFLOW_TRUNCATION_MARKER, createWorkflowTextBudget } from "./insert";
 
 const INVITE_LINK = "https://forms.example.com/i/AbCdEfGhIjKlMnOpQrStUv?lang=de&source=crm";
 const INVITE_LINK_HTML = "https://forms.example.com/i/AbCdEfGhIjKlMnOpQrStUv?lang=de&amp;source=crm";
@@ -164,6 +164,16 @@ describe("renderWorkflowEmailBody budget (ENG-7940)", () => {
     );
 
     expect(body).toBe(`${"a".repeat(max - 10)}Ana`);
+  });
+
+  test("a link left out marks the body as cut, so the step logs it", () => {
+    const max = WORKFLOW_RENDER_LIMITS.maxInsertedTextLength;
+    const full: TWorkflowRunContext = { ...context, payload: { filler: "a".repeat(max - 10) } };
+    const budget = createWorkflowTextBudget(undefined, { html: true });
+
+    renderWorkflowEmailBody(`${token("payload.filler")}${linkToken}`, full, { budget });
+
+    expect(budget.isTruncated()).toBe(true);
   });
 
   test("response tokens are left for survey recall and cost nothing here", () => {
