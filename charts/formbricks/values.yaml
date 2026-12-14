@@ -1639,7 +1639,9 @@ hub:
   migration:
     ttlSecondsAfterFinished: 300
     backoffLimit: 3
-    activeDeadlineSeconds: 900
+    # Covers all attempts together. Index migrations on large feedback_records tables can run for many
+    # minutes; Helm also stops waiting at its --timeout (5m by default), so set both for large installs.
+    activeDeadlineSeconds: 3600
     waitForFormbricksMigration:
       enabled: true
       maxAttempts: 180

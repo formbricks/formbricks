@@ -48,6 +48,7 @@ bash charts/formbricks/tests/taxonomy-security-context.sh
 bash charts/formbricks/tests/web-security-context.sh
 bash charts/formbricks/tests/migration-security-context.sh
 bash charts/formbricks/tests/hub-migration-wait.sh
+bash charts/formbricks/tests/hub-migration-deadline.sh
 
 helm template qa "$chart" \
   --set formbricks.webappUrl=https://qa.example.com \
