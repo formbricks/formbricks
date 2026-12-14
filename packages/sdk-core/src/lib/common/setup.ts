@@ -233,13 +233,14 @@ export const setup = async (
 ): Promise<
   Result<void, MissingFieldError | NetworkError | ForbiddenError | MissingPersonError | InvalidInputError>
 > => {
-  if (!isFirstServer(configInput.appUrl)) {
-    const message = "The app URL changed. Restart the app to use the new server.";
-    Logger.getInstance().error(message);
-    announceSetupFailed("invalid_input");
-    return err({ code: "invalid_input", message });
-  }
   try {
+    // Inside the try: the bridge does not type-check `appUrl`, and a non-string one throws here.
+    if (!isFirstServer(configInput.appUrl)) {
+      const message = "The app URL changed. Restart the app to use the new server.";
+      Logger.getInstance().error(message);
+      announceSetupFailed("invalid_input");
+      return err({ code: "invalid_input", message });
+    }
     const result = await runSetup(configInput);
     if (!result.ok) announceSetupFailed(setupFailedReason(result.error.code));
     return result;

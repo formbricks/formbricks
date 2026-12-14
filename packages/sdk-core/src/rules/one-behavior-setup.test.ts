@@ -204,6 +204,20 @@ describe("ENG-7620 #15 (shared bug: a changed appUrl or workspaceId is ignored)"
     expect(harness.requests().filter((request) => new URL(request.url).origin === OTHER_SERVER)).toEqual([]);
   });
 
+  test("a setup whose app URL is not a string is announced as failed", async () => {
+    const harness = await createHarness();
+    harness.route(isEnvironmentRequest, () => "network");
+    harness.start();
+    await harness.run("setup", SETUP, 60_000);
+
+    await harness.run("setup", { ...SETUP, appUrl: 42 });
+
+    expect(harness.events("formbricks_setup_failed")).toEqual([
+      { reason: "network_error" },
+      { reason: "unknown" },
+    ]);
+  });
+
   test("the same origin with another path, a trailing slash or the default port is the same server", async () => {
     const harness = await setUpIdentified([]);
 
