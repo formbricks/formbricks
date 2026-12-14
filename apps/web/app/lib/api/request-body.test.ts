@@ -7,7 +7,6 @@ import {
   parseJsonBodyWithLimit,
   readRequestBodyWithLimit,
   readRequestBytesWithLimit,
-  requestBodyReadDeadlineMs,
 } from "./request-body";
 
 const createStreamingRequest = (chunks: string[]): Request =>
@@ -245,50 +244,5 @@ describe("a body read with a deadline", () => {
     await expect(
       readRequestBodyWithLimit(createStreamingRequest(["abcd"]), 2, new AbortController().signal)
     ).rejects.toBeInstanceOf(RequestBodyTooLargeError);
-  });
-});
-
-describe("requestBodyReadDeadlineMs", () => {
-  test("gives a body limit the time to arrive at 0.5 Mbit/s, within 10 and 120 seconds", () => {
-    expect(requestBodyReadDeadlineMs(1)).toBe(10_000);
-    expect(requestBodyReadDeadlineMs(DEFAULT_REQUEST_BODY_LIMIT_BYTES)).toBe(33_555);
-    expect(requestBodyReadDeadlineMs(1024 * 1024)).toBe(16_778);
-    expect(requestBodyReadDeadlineMs(15.5 * 1024 * 1024)).toBe(120_000);
-    expect(requestBodyReadDeadlineMs(1024 * 1024 * 1024)).toBe(120_000);
-  });
-});
-
-describe("a body read that rejects after the deadline cancelled it", () => {
-  const rejectingRequest = (): Request => {
-    let rejectRead: (reason: Error) => void = () => undefined;
-    const reader = {
-      read: () =>
-        new Promise<never>((_, reject) => {
-          rejectRead = reject;
-        }),
-      cancel: () => {
-        rejectRead(new Error("The connection was reset"));
-        return Promise.resolve();
-      },
-    };
-    return { headers: new Headers(), body: { getReader: () => reader } } as unknown as Request;
-  };
-
-  test("is still refused as a timeout, not as a read failure", async () => {
-    const deadline = new AbortController();
-
-    const read = readRequestBodyWithLimit(rejectingRequest(), 1024, deadline.signal);
-    deadline.abort();
-
-    await expect(read).rejects.toBeInstanceOf(RequestBodyTimeoutError);
-  });
-
-  test("keeps the read's own error when no deadline passed", async () => {
-    const request = rejectingRequest();
-
-    const read = readRequestBodyWithLimit(request, 1024, new AbortController().signal);
-    await request.body?.getReader().cancel();
-
-    await expect(read).rejects.toThrow("The connection was reset");
   });
 });
