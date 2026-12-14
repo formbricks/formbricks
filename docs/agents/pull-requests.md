@@ -40,8 +40,8 @@ SonarCloud project `formbricks_formbricks`; its API is public, no token needed.
 - A passing quality gate allows open issues; read the list.
 - On a PR into `main` the required `SonarQube` check waits for the quality gate and fails with it. Fix the
   new code, or resolve the issue in SonarCloud and rerun the job (the whole run once it is over a day old:
-  the job reads coverage artifacts that expire). The merge queue runs no scan; `main` is scanned after each
-  push (`sonarqube.yml`), and nothing blocks on that run.
+  the job reads coverage artifacts that expire). The merge queue runs no scan; `main` is scanned after a push
+  (`sonarqube.yml`, skipped when that run's unit tests fail), and nothing blocks on that run.
 - `pnpm lint` mirrors Sonar's rules (`packages/config-oxlint/sonar-parity.mjs`), so a new violation fails lint instead of a later review. Rules that existing code still breaks (`STAGED_LINES_RULE_IDS` there) are checked on the staged lines only, by the pre-commit hook.
 
 ## CI failure triage

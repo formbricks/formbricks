@@ -155,6 +155,7 @@ The table uses the OWASP Top 10 of 2021.
 | A10 Server-side request forgery | Webhook and workflow HTTP request targets are resolved and checked against private, loopback, link-local and reserved address ranges. The connection is pinned to the address that was checked. | [`validate-webhook-url.ts`](https://github.com/formbricks/formbricks/blob/main/apps/web/lib/utils/validate-webhook-url.ts) |
 
 Beyond these countermeasures, SonarQube Cloud analyses every pull request from a branch of this
-repository before it is merged and `main` after each merge, and the
+repository before it is merged, and `main` after a push. That scan is skipped when the push's unit tests
+fail; the next one covers the same code. The
 [security policy](https://github.com/formbricks/formbricks/blob/main/SECURITY.md) commits to a penetration
 test by an independent third party each year.

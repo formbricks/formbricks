@@ -116,10 +116,11 @@ repository:
         results: {}
         comment: |
           Scans pull requests from branches of this repository (the SonarQube job in
-          .github/workflows/pr.yml) and every push to main (.github/workflows/sonarqube.yml). A failed
-          quality gate blocks a pull request into main. The merge queue is not scanned: the commits
-          it tests are the ones pushed to main. Pull requests from forks get no SONAR_TOKEN, so they
-          are first scanned on main, after the merge.
+          .github/workflows/pr.yml) and pushes to main (.github/workflows/sonarqube.yml, where the
+          scan is skipped when that run's unit tests fail and the next push's scan covers the same
+          code). A failed quality gate blocks a pull request into main. The merge queue is not
+          scanned: the commits it tests are the ones pushed to main. Pull requests from forks get no
+          SONAR_TOKEN, so they are first scanned on main, after the merge.
       - name: Dependabot
         type: SCA
         rulesets:
