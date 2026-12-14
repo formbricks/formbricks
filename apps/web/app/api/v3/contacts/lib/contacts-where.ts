@@ -145,14 +145,22 @@ export const buildV3ContactsWhere = ({
   return and.length > 0 ? { ...base, AND: and } : base;
 };
 
-/** The keyset condition for the page after `cursor`, matching {@link buildV3ContactsOrderBy}. */
+/**
+ * The keyset condition for the page after `cursor`, matching {@link buildV3ContactsOrderBy}.
+ *
+ * The `OR` alone is the whole condition, but Postgres can only filter on it. The redundant bound on
+ * `createdAt` next to it is what lets the page start at the cursor in "Contact_directoryId_created_at_id_idx"
+ * (ENG-7952) instead of reading the directory's earlier contacts first and throwing them away.
+ */
 export const buildV3ContactsCursorWhere = (
   cursor: Pick<TKeysetCursor, "value" | "id">,
   sortBy: TV3ContactsSort
 ): Prisma.ContactWhereInput => {
   const value = new Date(cursor.value);
-  const comparison = sortBy === "-createdAt" ? "lt" : "gt";
+  const descending = sortBy === "-createdAt";
+  const comparison = descending ? "lt" : "gt";
   return {
+    createdAt: descending ? { lte: value } : { gte: value },
     OR: [{ createdAt: { [comparison]: value } }, { createdAt: value, id: { [comparison]: cursor.id } }],
   };
 };

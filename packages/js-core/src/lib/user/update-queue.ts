@@ -1,3 +1,4 @@
+import { CommandQueue } from "@/lib/common/command-queue";
 import { Config } from "@/lib/common/config";
 import { Logger } from "@/lib/common/logger";
 import { sendUpdates } from "@/lib/user/update";
@@ -6,9 +7,9 @@ import type { TAttributes, TUpdates } from "@/types/config";
 export class UpdateQueue {
   private static instance: UpdateQueue | null = null;
   private updates: TUpdates | null = null;
-  private debounceTimeout: NodeJS.Timeout | null = null;
   private pendingFlush: Promise<void> | null = null;
-  private readonly DEBOUNCE_DELAY = 500;
+  /** Starts the scheduled send of `pendingFlush` early; null once that send has started. */
+  private startScheduledSend: (() => void) | null = null;
   private readonly PENDING_WORK_TIMEOUT = 5000;
 
   private constructor() {}
@@ -65,7 +66,8 @@ export class UpdateQueue {
   public async waitForPendingWork(): Promise<boolean> {
     if (!this.hasPendingWork()) return true;
 
-    const flush = this.pendingFlush ?? this.processUpdates();
+    // Whoever waits needs the result now, and may itself be running inside a queued command.
+    const flush = this.flushNow();
     try {
       const succeeded = await Promise.race([
         flush.then(() => true as const),
@@ -81,10 +83,15 @@ export class UpdateQueue {
     }
   }
 
-  public async processUpdates(): Promise<void> {
+  /**
+   * Sends the queued updates once the command queue has drained, so `setUserId` / `setAttribute` calls
+   * made in the same burst go out as one request. Outside a running command queue the send starts on
+   * the next microtask.
+   */
+  public processUpdates(): Promise<void> {
     const logger = Logger.getInstance();
     if (!this.updates) {
-      return;
+      return Promise.resolve();
     }
 
     // If a flush is already in flight, reuse it instead of creating a new promise
@@ -92,11 +99,16 @@ export class UpdateQueue {
       return this.pendingFlush;
     }
 
-    if (this.debounceTimeout) {
-      clearTimeout(this.debounceTimeout);
-    }
-
+    let startSend: () => void = () => {};
     const flushPromise = new Promise<void>((resolve, reject) => {
+      let started = false;
+      startSend = (): void => {
+        if (started) return;
+        started = true;
+        this.startScheduledSend = null;
+        void handler();
+      };
+
       const handler = async (): Promise<void> => {
         try {
           const sentUpdates = this.updates;
@@ -108,8 +120,10 @@ export class UpdateQueue {
           // Clear only what this send carried: updates queued while it was in flight go in the next one.
           this.removeSentUpdates(sentUpdates);
           this.pendingFlush = null;
-          // Whoever waits on this flush also waits for the follow-up send of what is left.
-          resolve(this.updates ? this.processUpdates() : undefined);
+          // Whoever waits on this flush also waits for the follow-up send of what is left. It starts
+          // right away: the caller may be a queued command, so waiting for the queue to drain would
+          // wait on that caller.
+          resolve(this.updates ? this.flushNow() : undefined);
         } catch (error: unknown) {
           this.pendingFlush = null;
           logger.error(
@@ -118,12 +132,19 @@ export class UpdateQueue {
           reject(error instanceof Error ? error : new Error(String(error)));
         }
       };
-
-      this.debounceTimeout = setTimeout(() => void handler(), this.DEBOUNCE_DELAY);
     });
 
     this.pendingFlush = flushPromise;
+    this.startScheduledSend = startSend;
+    void CommandQueue.getInstance().wait().then(startSend);
     return flushPromise;
+  }
+
+  /** Like `processUpdates`, but starts the send now instead of when the command queue drains. */
+  public flushNow(): Promise<void> {
+    const flush = this.processUpdates();
+    this.startScheduledSend?.();
+    return flush;
   }
 
   /**

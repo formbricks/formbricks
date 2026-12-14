@@ -225,6 +225,8 @@ model Contact {
   @@index([workspaceId])
   // Built concurrently after the migrations (ONLINE_INDEXES in packages/database/src/scripts/online-indexes.ts).
   @@index([directoryId])
+  // The contacts list's keyset order (ENG-7952). Built concurrently by its own migration.
+  @@index([directoryId, createdAt, id])
 }
 
 /// Stores a user's response to a survey, including their answers and metadata.
