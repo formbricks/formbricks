@@ -68,10 +68,8 @@ export type AILanguageModel = LanguageModel;
 export type AIResolvedLanguageModel = Exclude<LanguageModel, string>;
 type GenerateTextResult = Awaited<ReturnType<typeof generateText>>;
 
-export type TGenerateObjectOptions<T = unknown> = Omit<
-  Parameters<typeof generateText>[0],
-  "model" | "output" | "experimental_output"
-> & {
+/** What `generateObject` and `streamObject` take beyond the AI SDK call they wrap. */
+interface TObjectOutputFields<T = unknown> {
   schema: FlexibleSchema<T>;
   schemaName?: string;
   schemaDescription?: string;
@@ -84,7 +82,21 @@ export type TGenerateObjectOptions<T = unknown> = Omit<
    * provider's own behaviour.
    */
   strictSchema?: boolean;
-};
+}
+
+export type TGenerateObjectOptions<T = unknown> = Omit<
+  Parameters<typeof generateText>[0],
+  "model" | "output" | "experimental_output"
+> &
+  TObjectOutputFields<T>;
+
+/** The options `generateObject` and `streamObject` share, which shape the object request the same way. */
+export type TObjectOutputOptions<T = unknown> = Pick<
+  TGenerateObjectOptions<T>,
+  "system" | "providerOptions"
+> &
+  TObjectOutputFields<T>;
+
 export interface TGenerateObjectResult<T = unknown> {
   readonly object: T;
   readonly reasoning: GenerateTextResult["reasoningText"];
@@ -102,12 +114,8 @@ export type TGenerateTextResult = GenerateTextResult;
 export type TStreamObjectOptions<T = unknown> = Omit<
   Parameters<typeof streamText>[0],
   "model" | "output" | "experimental_output"
-> & {
-  schema: FlexibleSchema<T>;
-  schemaName?: string;
-  schemaDescription?: string;
-  output?: "object";
-};
+> &
+  TObjectOutputFields<T>;
 
 export interface TStreamObjectResult<T = unknown> {
   /**
