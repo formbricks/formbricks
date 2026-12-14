@@ -82,6 +82,16 @@ describe("planActivation", () => {
     }
   );
 
+  test.each(["workspace", "restricted"] as const)(
+    "a 503 without the server's pending code stops %s without activating",
+    (choice) => {
+      expect(planActivation(choice, { ok: false, error: apiError(503) })).toEqual({
+        kind: "abort",
+        hideControls: false,
+      });
+    }
+  );
+
   test("the feature being off stops and hides the controls", () => {
     expect(
       planActivation("workspace", { ok: false, error: apiError(403, "visibility_not_enabled") })

@@ -1,4 +1,5 @@
 import type { TSurveyVisibility } from "@formbricks/types/surveys/types";
+import { V3ApiError } from "@/modules/api/lib/v3-client";
 import { classifyVisibilityError } from "./errors";
 import { type TSurveyVisibilityUiGate, showVisibilityControls } from "./state";
 
@@ -44,7 +45,10 @@ export const planActivation = (
   if (!outcome) return { kind: "change_visibility", visibility: choice };
   if (outcome.ok) return { kind: "activate", pending: false };
 
-  const errorKind = classifyVisibilityError(outcome.error);
-  if (errorKind === "pending") return { kind: "activate", pending: true };
-  return { kind: "abort", hideControls: errorKind === "not_enabled" };
+  // Only the server's own `projection_pending` proves the change was stored. A bare 503 (a proxy page,
+  // a gateway timeout) may never have reached it, so it stops like any other failure.
+  if (outcome.error instanceof V3ApiError && outcome.error.code === "projection_pending") {
+    return { kind: "activate", pending: true };
+  }
+  return { kind: "abort", hideControls: classifyVisibilityError(outcome.error) === "not_enabled" };
 };
