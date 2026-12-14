@@ -226,4 +226,10 @@ describe("the filled-in characters budget (ENG-7940)", () => {
 
     expect(subject).toHaveLength(998);
   });
+
+  test("line breaks in a value don't take the subject's room", () => {
+    const newlines: TWorkflowRunContext = { ...context, payload: { name: `${"\n".repeat(998)}Ana` } };
+
+    expect(renderWorkflowSubject(`Hi ${token("payload.name")}`, newlines, 998)).toBe("Hi Ana");
+  });
 });

@@ -130,6 +130,8 @@ export interface TWorkflowInsertBudget {
   bound: (value: string) => string;
   /** `value` when it fits what is left, spending its length; past the budget, cut or refused by kind. */
   take: (value: string) => string;
+  /** Whether `value` fits what is left whole, spending nothing. */
+  fits: (value: string) => boolean;
   /** Whether a value was cut or left out; a payload budget refuses instead, so it never cuts. */
   isTruncated: () => boolean;
   /** Records a value left out whole (a link that doesn't fit) without spending what is left. */
@@ -152,6 +154,7 @@ export const createWorkflowPayloadBudget = (
       remaining -= value.length;
       return value;
     },
+    fits: (value) => value.length <= remaining,
     isTruncated: () => false,
     noteLeftOut: () => undefined,
   };
@@ -179,6 +182,7 @@ export const createWorkflowTextBudget = (
       remaining = 0;
       return `${cut}${WORKFLOW_TRUNCATION_MARKER}`;
     },
+    fits: (value) => value.length <= remaining,
     isTruncated: () => truncated,
     noteLeftOut: () => {
       truncated = true;
@@ -192,30 +196,33 @@ export const createWorkflowTextBudget = (
  * serialized again for every token (ENG-7940).
  */
 export const createWorkflowTokenTextReader = (
-  context: TWorkflowRunContext
+  context: TWorkflowRunContext,
+  prepare: (text: string) => string = (text) => text
 ): ((token: TPathToken) => string) => {
   const texts = new Map<string, string | null>();
   return (token) => {
     let text = texts.get(token.path);
     if (text === undefined) {
       const resolved = resolveWorkflowVariable(context, token.path);
-      text = resolved.found ? valueToText(resolved.value) : null;
+      text = resolved.found ? prepare(valueToText(resolved.value)) : null;
       texts.set(token.path, text);
     }
-    return text ?? token.fallback;
+    return text ?? prepare(token.fallback);
   };
 };
 
 /**
  * Plain text insertion; bare-id survey recall tokens are left as written. Pass the step's budget when
- * the step fills in more than this one field.
+ * the step fills in more than this one field. `prepare` changes each value once, before the budget
+ * counts it.
  */
 export const renderWorkflowText = (
   template: string,
   context: TWorkflowRunContext,
-  budget: TWorkflowInsertBudget = createWorkflowPayloadBudget()
+  budget: TWorkflowInsertBudget = createWorkflowPayloadBudget(),
+  prepare?: (text: string) => string
 ): string => {
-  const readTokenText = createWorkflowTokenTextReader(context);
+  const readTokenText = createWorkflowTokenTextReader(context, prepare);
   return replaceWorkflowRecallTokens(template, (token) => budget.take(readTokenText(token)));
 };
 
@@ -233,25 +240,29 @@ export const buildWorkflowQueryString = (
     .join("&");
 
 const LINE_BREAKS = /[\r\n\u2028\u2029]/g;
+const stripLineBreaks = (text: string): string => text.replaceAll(LINE_BREAKS, "");
 
 /** A header value with line breaks stripped, so an inserted value can't start another header. */
 export const renderWorkflowHeaderValue = (
   template: string,
   context: TWorkflowRunContext,
   budget: TWorkflowInsertBudget = createWorkflowPayloadBudget()
-): string => renderWorkflowText(template, context, budget).replaceAll(LINE_BREAKS, "");
+): string => stripLineBreaks(renderWorkflowText(template, context, budget));
 
 /**
  * An email subject: Variables filled in as plain text, line breaks stripped so the subject stays one
  * header line, and cut at `maxLength` (RFC 5322's 998), since a filled-in value can make it longer. The
- * Variables are cut at the same length as they go in, so a long value is never built whole first.
+ * Variables are cut at the same length as they go in, so a long value is never built whole first. Line
+ * breaks leave each value before the budget counts it, so they never take the subject's room.
  */
 export const renderWorkflowSubject = (
   template: string,
   context: TWorkflowRunContext,
   maxLength: number
 ): string =>
-  renderWorkflowHeaderValue(template, context, createWorkflowTextBudget(maxLength)).slice(0, maxLength);
+  stripLineBreaks(
+    renderWorkflowText(template, context, createWorkflowTextBudget(maxLength), stripLineBreaks)
+  ).slice(0, maxLength);
 
 /**
  * Text whose whole value is one Variable keeps the Variable's type (a missing one becomes the fallback

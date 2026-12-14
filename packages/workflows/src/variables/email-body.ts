@@ -164,7 +164,7 @@ export const renderWorkflowEmailBody = (
       // A link goes in whole or not at all: a cut address would be a broken link. One left out spends
       // nothing, so shorter values after it still go in.
       const link = escapeWorkflowHtml(readTokenText(token));
-      if (budget.bound(link) !== link) {
+      if (!budget.fits(link)) {
         budget.noteLeftOut();
         return "";
       }

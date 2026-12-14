@@ -22,6 +22,8 @@ const context: TWorkflowRunContext = {
 
 const token = (path: string, fallback = "") => `#recall:${path}/fallback:${fallback}#`;
 const linkToken = token("steps.invite.surveyInviteLink");
+// What the budget counts: the link as it goes into the email, escaped.
+const ESCAPED_INVITE_LINK = INVITE_LINK.replaceAll("&", "&amp;");
 
 describe("renderWorkflowEmailBody", () => {
   test("escapes inserted values as HTML and hands response tokens to survey recall", () => {
@@ -164,6 +166,34 @@ describe("renderWorkflowEmailBody budget (ENG-7940)", () => {
     );
 
     expect(body).toBe(`${"a".repeat(max - 10)}Ana`);
+  });
+
+  test("a link one character over what is left is left out, and its room stays for later values", () => {
+    const max = WORKFLOW_RENDER_LIMITS.maxInsertedTextLength;
+    const fillerLength = max - ESCAPED_INVITE_LINK.length + 1;
+    const full: TWorkflowRunContext = {
+      ...context,
+      payload: { filler: "a".repeat(fillerLength), name: "A" },
+    };
+
+    const body = renderWorkflowEmailBody(
+      `${token("payload.filler")}${linkToken}${token("payload.name")}`,
+      full
+    );
+
+    expect(body).toBe(`${"a".repeat(fillerLength)}A`);
+  });
+
+  test("a link that fits exactly goes in whole", () => {
+    const max = WORKFLOW_RENDER_LIMITS.maxInsertedTextLength;
+    const fillerLength = max - ESCAPED_INVITE_LINK.length;
+    const full: TWorkflowRunContext = { ...context, payload: { filler: "a".repeat(fillerLength) } };
+
+    const body = renderWorkflowEmailBody(`${token("payload.filler")}${linkToken}`, full);
+
+    expect(body).toBe(
+      `${"a".repeat(fillerLength)}<a href="${ESCAPED_INVITE_LINK}">${ESCAPED_INVITE_LINK}</a>`
+    );
   });
 
   test("a link left out marks the body as cut, so the step logs it", () => {
