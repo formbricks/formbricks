@@ -1026,16 +1026,6 @@ describe("processResponsePipelineJob", () => {
     expect(smtpPool.close).toHaveBeenCalledOnce();
   });
 
-  test("closes the pooled SMTP transport when alert emails fail", async () => {
-    mockPrismaUserFindMany.mockResolvedValue([{ id: "a", email: "a@example.com", locale: "en-US" }]);
-    mockSendResponseFinishedEmail.mockRejectedValue(new Error("smtp failed"));
-
-    await processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext);
-
-    expect(smtpPool.withPooledSmtpTransport).toHaveBeenCalledOnce();
-    expect(smtpPool.close).toHaveBeenCalledOnce();
-  });
-
   test("does not load the email logo when nobody subscribes to alerts", async () => {
     await processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext);
 

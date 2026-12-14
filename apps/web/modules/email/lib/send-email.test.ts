@@ -391,11 +391,13 @@ describe("withPooledSmtpTransport", () => {
     mocks.constants.SMTP_PORT = "1025";
     mocks.constants.SMTP_REQUIRE_TLS = false;
     mocks.constants.SMTP_AUTHENTICATED = false;
+    mocks.constants.SMTP_USER = undefined;
+    mocks.constants.SMTP_PASSWORD = undefined;
   });
 
   const recipients = Array.from({ length: 10 }, (_, index) => `recipient-${index}@example.com`);
 
-  test("sends every email through one pooled transport with at most 3 connections, then closes it", async () => {
+  test("creates one pooled transport capped at 3 connections for every email of the step, then closes it", async () => {
     await withPooledSmtpTransport(async (transport) => {
       await Promise.all(recipients.map((to) => sendEmail({ ...email, to, transport })));
     });
@@ -479,6 +481,28 @@ describe("withPooledSmtpTransport", () => {
 
     expect(mocks.sendMail).toHaveBeenCalledTimes(2);
     expect(mocks.createTransport).toHaveBeenCalledOnce();
+  });
+
+  test("refuses a server without STARTTLS through the pool before sending credentials or message data", async () => {
+    const smtp = await startPlainSmtpServer();
+    const nodemailer = await vi.importActual<typeof import("nodemailer")>("nodemailer");
+    try {
+      mocks.constants.SMTP_HOST = "127.0.0.1";
+      mocks.constants.SMTP_PORT = String(smtp.port);
+      mocks.constants.SMTP_REQUIRE_TLS = true;
+      mocks.constants.SMTP_AUTHENTICATED = true;
+      mocks.constants.SMTP_USER = "test-user";
+      mocks.constants.SMTP_PASSWORD = "test-secret";
+      mocks.createTransport.mockImplementation((options) => nodemailer.createTransport(options));
+
+      await withPooledSmtpTransport(async (transport) => {
+        await expect(sendEmail({ ...email, transport })).rejects.toThrow("Incorrect SMTP credentials");
+      });
+      expect(smtp.commands.some((command) => /^(AUTH|MAIL|RCPT|DATA)\b/i.test(command))).toBe(false);
+      expect(smtp.commands.some((command) => /^EHLO\b/i.test(command))).toBe(true);
+    } finally {
+      await smtp.close();
+    }
   });
 
   test("opens at most 3 SMTP connections for 10 recipients against a real SMTP server", async () => {
