@@ -241,8 +241,8 @@ next upgrade replaces it, so you can read the reason:
 kubectl logs -n formbricks job/formbricks-authzed-initialize
 ```
 
-Helm 3 and Helm 4.2 or later fail the upgrade as soon as a hook Job fails. Helm 4.0 and 4.1 wait for the
-full `--timeout` instead; pass `--wait=legacy` to them to fail fast.
+Helm 3 and Helm 4.1.1 or later fail the upgrade as soon as a hook Job fails. Helm 4.0.x and 4.1.0 wait for
+the full `--timeout` instead, so upgrade Helm before you upgrade Formbricks.
 
 ## Upgrade an existing installation to v6
 

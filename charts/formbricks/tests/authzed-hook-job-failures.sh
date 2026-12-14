@@ -39,8 +39,8 @@ expect_no_ttl 'The AuthZed install hook' "${install_gate}"
 expect_no_ttl 'The AuthZed upgrade gate' "${upgrade_gate}"
 expect_no_ttl 'The AuthZed PostgreSQL bootstrap hook' "${bootstrap}"
 
-# The upgrade gate only runs the read-only `upgrade check`. A blocker is deterministic, so a retry
-# only delays the failure Helm reports.
+# The upgrade gate only runs the read-only `upgrade check`: report its first blocker instead of
+# retrying it, so Helm surfaces the failure without delay.
 grep -qxF '  backoffLimit: 0' <<<"${upgrade_gate}" ||
   fail 'The AuthZed upgrade gate must fail on its first blocked check (backoffLimit: 0).'
 # The install hook keeps one retry for a Pod lost to its node; it already waits for AuthZed itself.
